@@ -9,7 +9,7 @@ using Timer = Server.MirEnvir.Timer;
 
 namespace Server.MirObjects
 {
-    public class PlayerObject : HumanObject
+    public partial class PlayerObject : HumanObject
     {
         private long NextTradeTime;
         private long NextGroupInviteTime;
@@ -1191,6 +1191,7 @@ namespace Server.MirObjects
             GetItemInfo(Connection);
             GetMapInfo(Connection);
             GetUserInfo(Connection);
+            SendUserExtraInfo(false); //转生/称号/时装/翅膀
 
             Spawned();
 
@@ -2171,6 +2172,9 @@ namespace Server.MirObjects
                 parts = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (parts.Length == 0) return;
+
+                //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
+                if (ProcessExtraCommand(parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;
@@ -4893,6 +4897,11 @@ namespace Server.MirObjects
                 Buffs = Buffs.Where(d => d.Info.Visible).Select(e => e.Type).ToList(),
 
                 LevelEffects = LevelEffects,
+
+                RebirthLevel = ExtraRebirthTag,
+                TitleIndex = CurrentMap.Info.NoNames ? (short)0 : ExtraTitleIndex,
+                TitleName = CurrentMap.Info.NoNames ? string.Empty : ExtraTitleName,
+                TitleColour = ExtraTitleColour,
             };
         }
         public void EquipSlotItem(MirGridType grid, ulong id, int to, MirGridType gridTo, ulong idTo)

@@ -116,5 +116,11 @@
         GTCancelSale,
         HeroGiveSkill,
         HeroRemoveSkill,
+        Rebirth,
+        SetRebirth,
+        RenewLevel,
+        GiveExtraLook,
+        TakeExtraLook,
+        WearExtraLook,
     }
 }

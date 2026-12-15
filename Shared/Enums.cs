@@ -1715,6 +1715,8 @@ public enum ServerPacketIds : short
     ItemFly,
     AutoPlayRules,
     RecycleInfo,
+    ObjectExtraUpdate,
+    UserExtraInfo,
 }
 
 public enum ClientPacketIds : short

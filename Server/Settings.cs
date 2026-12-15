@@ -636,6 +636,7 @@ namespace Server
             LoadPickup();
             Server.MirEnvir.RecycleSystem.LoadConfig();
             Server.MirEnvir.BossNotice.LoadConfig();
+            Server.MirEnvir.RebirthTitleConfig.Load();
             LoadRefine();
             LoadMarriage();
             LoadMentor();

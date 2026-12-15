@@ -1688,6 +1688,7 @@ namespace Server.MirObjects
             if (Info.Flags[996]) LevelEffects |= LevelEffects.NewBlue;
             if (Info.Flags[997]) LevelEffects |= LevelEffects.YellowDragon;
             if (Info.Flags[998]) LevelEffects |= LevelEffects.Phoenix;
+            LevelEffects |= GetExtraLevelEffects();
         }
         public virtual void Revive(int hp, bool effect)
         {
@@ -1747,6 +1748,7 @@ namespace Server.MirObjects
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
+            RefreshExtraStats();
 
             //Add any rate percent changes
 
@@ -1770,6 +1772,12 @@ namespace Server.MirObjects
             if (AttackSpeed < 550) AttackSpeed = 550;
         }
         public virtual void RefreshGuildBuffs() { }
+        /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
+        public virtual void RefreshExtraStats() { }
+        /// <summary>时装/翅膀覆盖外观（PlayerObject 重写）。</summary>
+        protected virtual void ApplyLookOverrides() { }
+        /// <summary>转生光环（PlayerObject 重写）。</summary>
+        protected virtual LevelEffects GetExtraLevelEffects() { return LevelEffects.None; }
 
         public virtual void RefreshMaxExperience() { }
         protected virtual void RefreshLevelStats()
@@ -1925,6 +1933,8 @@ namespace Server.MirObjects
                 Stats[Stat.WearWeight] = Stats[Stat.WearWeight] * 2;
                 Stats[Stat.HandWeight] = Stats[Stat.HandWeight] * 2;
             }
+
+            ApplyLookOverrides();
 
             if ((OldLooks_Armour != Looks_Armour) || (OldLooks_Weapon != Looks_Weapon) || (OldLooks_WeaponEffect != Looks_WeaponEffect) || (OldLooks_Wings != Looks_Wings) || (OldLight != Light))
             {

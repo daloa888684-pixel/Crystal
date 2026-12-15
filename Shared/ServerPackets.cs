@@ -936,6 +936,12 @@ namespace ServerPackets
 
         public List<BuffType> Buffs = new List<BuffType>();
 
+        //转生 / 称号（feature-rebirth-title）
+        public byte RebirthLevel;
+        public short TitleIndex;
+        public string TitleName = string.Empty;
+        public Color TitleColour = Color.White;
+
         protected override void ReadPacket(BinaryReader reader)
         {
             ObjectID = reader.ReadUInt32();
@@ -976,6 +982,11 @@ namespace ServerPackets
             }
 
             LevelEffects = (LevelEffects)reader.ReadUInt16();
+
+            RebirthLevel = reader.ReadByte();
+            TitleIndex = reader.ReadInt16();
+            TitleName = reader.ReadString();
+            TitleColour = Color.FromArgb(reader.ReadInt32());
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -1019,6 +1030,11 @@ namespace ServerPackets
             }
 
             writer.Write((ushort)LevelEffects);
+
+            writer.Write(RebirthLevel);
+            writer.Write(TitleIndex);
+            writer.Write(TitleName ?? string.Empty);
+            writer.Write(TitleColour.ToArgb());
         }
     }
 
@@ -6929,6 +6945,119 @@ namespace ServerPackets
         protected override void WritePacket(BinaryWriter writer)
         {
             Info.Save(writer);
+        }
+    }
+
+    /// <summary>转生/称号变化时广播给周围玩家（含自己），客户端刷新头顶显示。</summary>
+    public sealed class ObjectExtraUpdate : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.ObjectExtraUpdate; }
+        }
+
+        public uint ObjectID;
+        public byte RebirthLevel;
+        public short TitleIndex;
+        public string TitleName = string.Empty;
+        public Color TitleColour = Color.White;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            ObjectID = reader.ReadUInt32();
+            RebirthLevel = reader.ReadByte();
+            TitleIndex = reader.ReadInt16();
+            TitleName = reader.ReadString();
+            TitleColour = Color.FromArgb(reader.ReadInt32());
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(ObjectID);
+            writer.Write(RebirthLevel);
+            writer.Write(TitleIndex);
+            writer.Write(TitleName ?? string.Empty);
+            writer.Write(TitleColour.ToArgb());
+        }
+    }
+
+    public class ExtraLookEntry
+    {
+        public byte Kind; //0=称号 1=时装 2=翅膀
+        public short Index;
+        public string Name = string.Empty;
+        public string Description = string.Empty;
+        public Color Colour = Color.White;
+        public bool Active;
+
+        public ExtraLookEntry() { }
+
+        public ExtraLookEntry(BinaryReader reader)
+        {
+            Kind = reader.ReadByte();
+            Index = reader.ReadInt16();
+            Name = reader.ReadString();
+            Description = reader.ReadString();
+            Colour = Color.FromArgb(reader.ReadInt32());
+            Active = reader.ReadBoolean();
+        }
+
+        public void Save(BinaryWriter writer)
+        {
+            writer.Write(Kind);
+            writer.Write(Index);
+            writer.Write(Name ?? string.Empty);
+            writer.Write(Description ?? string.Empty);
+            writer.Write(Colour.ToArgb());
+            writer.Write(Active);
+        }
+    }
+
+    /// <summary>
+    /// 只发给自己：转生等级、称号时装翅膀带来的属性（客户端自己算属性，要加上这部分），
+    /// 时装/翅膀外观覆盖（客户端自己算外观），已拥有列表（给称号窗口用）。
+    /// </summary>
+    public sealed class UserExtraInfo : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.UserExtraInfo; }
+        }
+
+        public byte RebirthLevel;
+        public byte MaxRebirth;
+        public Stats ExtraStats = new Stats();
+        public short FashionArmour = -1, FashionWeapon = -1;
+        public byte FashionWing; //0=不覆盖
+        public List<ExtraLookEntry> Entries = new List<ExtraLookEntry>();
+        public bool OpenDialog;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            RebirthLevel = reader.ReadByte();
+            MaxRebirth = reader.ReadByte();
+            ExtraStats = new Stats(reader);
+            FashionArmour = reader.ReadInt16();
+            FashionWeapon = reader.ReadInt16();
+            FashionWing = reader.ReadByte();
+            int count = reader.ReadInt32();
+            for (int i = 0; i < count; i++)
+                Entries.Add(new ExtraLookEntry(reader));
+            OpenDialog = reader.ReadBoolean();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(RebirthLevel);
+            writer.Write(MaxRebirth);
+            ExtraStats.Save(writer);
+            writer.Write(FashionArmour);
+            writer.Write(FashionWeapon);
+            writer.Write(FashionWing);
+            writer.Write(Entries.Count);
+            for (int i = 0; i < Entries.Count; i++)
+                Entries[i].Save(writer);
+            writer.Write(OpenDialog);
         }
     }
 }

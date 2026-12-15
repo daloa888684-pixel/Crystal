@@ -2575,6 +2575,8 @@ namespace Server.MirEnvir
 
         private void SaveAccounts(Stream stream)
         {
+            CharacterExtraStore.Save();
+
             using (var writer = new BinaryWriter(stream))
             {
                 writer.Write(Version);
@@ -2962,6 +2964,9 @@ namespace Server.MirEnvir
             }
 
             RankTop.Clear();
+
+            //转生/称号/时装/翅膀的角色数据（单独文件，见 RebirthTitle.cs）
+            CharacterExtraStore.Load();
 
             lock (LoadLock)
             {

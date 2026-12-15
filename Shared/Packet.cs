@@ -984,6 +984,10 @@ public abstract class Packet
                 return new S.AutoPlayRules();
             case (short)ServerPacketIds.RecycleInfo:
                 return new S.RecycleInfo();
+            case (short)ServerPacketIds.ObjectExtraUpdate:
+                return new S.ObjectExtraUpdate();
+            case (short)ServerPacketIds.UserExtraInfo:
+                return new S.UserExtraInfo();
             default:
                 return null;
         }
