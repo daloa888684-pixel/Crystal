@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 using System.Text;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -574,6 +574,11 @@ namespace Server.MirObjects
                 case "FASHION":
                 case "WING":
                     TryKind(cmd, out kind);
+                    if (!RebirthTitleConfig.KindEnabled(kind))
+                    {
+                        ReceiveChat(string.Format("本服没有开启{0}。", RebirthTitleConfig.KindName(kind)), ChatType.System);
+                        return true;
+                    }
                     if (parts.Length < 2)
                     {
                         ListLooks(kind);
