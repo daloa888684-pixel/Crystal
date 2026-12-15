@@ -2363,6 +2363,8 @@ namespace Server.MirEnvir
                 Main.RespawnTick.Process();
             }
 
+            BossNotice.Process();
+
             if (Time >= robotTime)
             {
                 robotTime = Time + Settings.Minute;
@@ -3360,7 +3362,7 @@ namespace Server.MirEnvir
                             var GT = new GTMap()
                             {
                                 Index = MapInfoList[i].GTIndex,
-                                Name = MapInfoList[i].Title,
+                                Name = MapInfoList[i].GameTitle,
                                 Price = Settings.BuyGTGold,
                                 Days = 0,
                                 Begin = 0,
@@ -4169,42 +4171,42 @@ namespace Server.MirEnvir
                 if (match)
                 {
                     foreach (var item in CharacterList[i].Inventory)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase))) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase) || item.Info.BaseName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase)))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].AccountInfo.Storage)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase))) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase) || item.Info.BaseName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase)))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].QuestInventory)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase))) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase) || item.Info.BaseName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase)))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].Equipment)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase))) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase) || item.Info.BaseName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase)))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var mail in CharacterList[i].Mail)
                         foreach (var item in mail.Items)
-                            if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase))) && !list.Contains(CharacterList[i]))
+                            if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase) || item.Info.BaseName.Equals(itemIdentifier, StringComparison.OrdinalIgnoreCase)))) && !list.Contains(CharacterList[i]))
                                 list.Add(CharacterList[i]);
                 }
                 else
                 {
                     foreach (var item in CharacterList[i].Inventory)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0)) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0 || item.Info.BaseName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].QuestInventory)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0)) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0 || item.Info.BaseName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].Equipment)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0)) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0 || item.Info.BaseName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
 
                     foreach (var item in CharacterList[i].AccountInfo.Storage)
-                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0)) && !list.Contains(CharacterList[i]))
+                        if (item != null && ((isNumeric && item.UniqueID == itemId) || (!isNumeric && (item.FriendlyName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0 || item.Info.BaseName.IndexOf(itemIdentifier, StringComparison.OrdinalIgnoreCase) >= 0))) && !list.Contains(CharacterList[i]))
                             list.Add(CharacterList[i]);
                 }
             }
@@ -4591,12 +4593,12 @@ namespace Server.MirEnvir
 
         public Map GetMap(string name, bool strict = true)
         {
-            return MapList.FirstOrDefault(t => strict ? string.Equals(t.Info.Title, name, StringComparison.CurrentCultureIgnoreCase) : t.Info.Title.StartsWith(name, StringComparison.CurrentCultureIgnoreCase));
+            return MapList.FirstOrDefault(t => strict ? (string.Equals(t.Info.Title, name, StringComparison.CurrentCultureIgnoreCase) || string.Equals(t.Info.GameTitle, name, StringComparison.CurrentCultureIgnoreCase)) : (t.Info.Title.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) || t.Info.GameTitle.StartsWith(name, StringComparison.CurrentCultureIgnoreCase)));
         }
 
         public Map GetWorldMap(string name)
         {
-            return MapList.FirstOrDefault(t => t.Info.Title.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) && t.Info.BigMap > 0);
+            return MapList.FirstOrDefault(t => (t.Info.Title.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) || t.Info.GameTitle.StartsWith(name, StringComparison.CurrentCultureIgnoreCase)) && t.Info.BigMap > 0);
         }
 
         public MapInfo GetMapInfo(int index)
@@ -4657,7 +4659,7 @@ namespace Server.MirEnvir
 
         public NPCObject GetWorldMapNPC(string name)
         {
-            return MapList.SelectMany(t1 => t1.NPCs.Where(t => t.Info.GameName.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) && t.Info.ShowOnBigMap)).FirstOrDefault();
+            return MapList.SelectMany(t1 => t1.NPCs.Where(t => (t.Info.GameName.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) || t.Info.BaseGameName.StartsWith(name, StringComparison.CurrentCultureIgnoreCase)) && t.Info.ShowOnBigMap)).FirstOrDefault();
         }
 
         public MonsterInfo GetMonsterInfo(int id, bool strict = false)

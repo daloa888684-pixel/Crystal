@@ -110,6 +110,7 @@ namespace Client.MirScenes
         public QuestTrackingDialog QuestTrackingDialog;
 
         public RankingDialog RankingDialog;
+        public RecycleDialog RecycleDialog;
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -356,6 +357,7 @@ namespace Client.MirScenes
             QuestLogDialog = new QuestDiaryDialog { Parent = this, Visible = false };
 
             RankingDialog = new RankingDialog { Parent = this, Visible = false };
+            RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -657,6 +659,9 @@ namespace Client.MirScenes
                         if (!RankingDialog.Visible) RankingDialog.Show();
                         else RankingDialog.Hide();
                         break;
+                    case KeybindOptions.Recycle:
+                        RecycleDialog.Toggle();
+                        break;
                     case KeybindOptions.Quests:
                         if (!QuestLogDialog.Visible) QuestLogDialog.Show();
                         else QuestLogDialog.Hide();
@@ -674,6 +679,7 @@ namespace Client.MirScenes
                         HelpDialog.Hide();
                         KeyboardLayoutDialog.Hide();
                         RankingDialog.Hide();
+                        RecycleDialog.Hide();
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -872,6 +878,11 @@ namespace Client.MirScenes
                     case KeybindOptions.DropView:
                         if (CMain.Time > DropViewTime)
                             DropViewTime = CMain.Time + 5000;
+                        break;
+                    case KeybindOptions.ItemBeam:
+                        Settings.ItemBeam = !Settings.ItemBeam;
+                        ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(Settings.ItemBeam ? ClientTextKeys.ItemBeamOn : ClientTextKeys.ItemBeamOff), ChatType.Hint);
+                        MapControl.TextureValid = false;
                         break;
                     case KeybindOptions.TargetDead:
                         if (CMain.Time > TargetDeadTime)
@@ -1469,6 +1480,12 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ChangePMode:
                     ChangePMode((S.ChangePMode)p);
+                    break;
+                case (short)ServerPacketIds.ItemFly:
+                    ItemFly((S.ItemFly)p);
+                    break;
+                case (short)ServerPacketIds.RecycleInfo:
+                    RecycleDialog.ReceiveInfo((S.RecycleInfo)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
@@ -3272,6 +3289,10 @@ namespace Client.MirScenes
                 ChatDialog.ReceiveChat(string.Format("{0} at {1}", p.Name, p.Location), ChatType.Hint);
             }
             */
+        }
+        private void ItemFly(S.ItemFly p)
+        {
+            ItemFlyEffect.Spawn(p);
         }
         private void ObjectGold(S.ObjectGold p)
         {

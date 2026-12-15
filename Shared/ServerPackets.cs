@@ -2138,6 +2138,7 @@ namespace ServerPackets
         public Point Location;
         public ushort Image;
         public ItemGrade grade;
+        public byte Beam; //光柱颜色编号，0 = 不显示
 
 
         protected override void ReadPacket(BinaryReader reader)
@@ -2148,6 +2149,7 @@ namespace ServerPackets
             Location = new Point(reader.ReadInt32(), reader.ReadInt32());
             Image = reader.ReadUInt16();
             grade = (ItemGrade)reader.ReadByte();
+            Beam = reader.ReadByte();
 		}
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2159,7 +2161,79 @@ namespace ServerPackets
             writer.Write(Location.Y);
             writer.Write(Image);
             writer.Write((byte)grade);
+            writer.Write(Beam);
 		}
+    }
+    //全屏拾取：物品从地面飞向拾取者
+    public sealed class ItemFly : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.ItemFly; }
+        }
+
+        public uint TargetID;     //拾取者
+        public Point From;        //物品所在格
+        public ushort Image;      //地面物品图号（金币为 0，由 Gold 决定）
+        public uint Gold;
+        public byte Beam;
+        public int Duration;      //飞行毫秒
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            TargetID = reader.ReadUInt32();
+            From = new Point(reader.ReadInt32(), reader.ReadInt32());
+            Image = reader.ReadUInt16();
+            Gold = reader.ReadUInt32();
+            Beam = reader.ReadByte();
+            Duration = reader.ReadInt32();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(TargetID);
+            writer.Write(From.X);
+            writer.Write(From.Y);
+            writer.Write(Image);
+            writer.Write(Gold);
+            writer.Write(Beam);
+            writer.Write(Duration);
+        }
+    }
+    //一键回收：服务端下发玩家的回收选项（Open = true 时打开回收界面）
+    public sealed class RecycleInfo : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.RecycleInfo; }
+        }
+
+        public bool Open;
+        public bool Enabled;
+        public bool AutoAllowed;
+        public byte AllowedGradeMask;
+        public ushort AllowedTypeMask;
+        public RecycleOptions Options = new RecycleOptions();
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Open = reader.ReadBoolean();
+            Enabled = reader.ReadBoolean();
+            AutoAllowed = reader.ReadBoolean();
+            AllowedGradeMask = reader.ReadByte();
+            AllowedTypeMask = reader.ReadUInt16();
+            Options = new RecycleOptions(reader);
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Open);
+            writer.Write(Enabled);
+            writer.Write(AutoAllowed);
+            writer.Write(AllowedGradeMask);
+            writer.Write(AllowedTypeMask);
+            Options.Save(writer);
+        }
     }
     public sealed class ObjectGold : Packet
     {

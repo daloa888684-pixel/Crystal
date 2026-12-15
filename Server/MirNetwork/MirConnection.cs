@@ -313,6 +313,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.RemoveStoragePassword:
                     RemoveStoragePassword((C.RemoveStoragePassword)p);
                     break;
+                case (short)ClientPacketIds.Recycle:
+                    Recycle((C.Recycle)p);
+                    break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
                     break;
@@ -968,6 +971,13 @@ namespace Server.MirNetwork
             Player.SetStorageUnlocked(true);
             Enqueue(new S.StoragePasswordResult { Result = 4, Removing = false, HasPassword = true, LastSetTime = Account.StoragePasswordLastSet });
         }
+        private void Recycle(C.Recycle p)
+        {
+            if (Stage != GameStage.Game || Player == null) return;
+
+            RecycleSystem.HandlePacket(Player, p.Options, p.Execute);
+        }
+
         private void RemoveStoragePassword(C.RemoveStoragePassword p)
         {
             if (Stage != GameStage.Game || Player == null || Account == null)
