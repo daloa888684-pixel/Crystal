@@ -764,7 +764,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.LocalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.LocalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 
@@ -775,7 +775,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.GlobalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.GlobalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 

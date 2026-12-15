@@ -49,7 +49,11 @@ public class ItemInfo
         get { return Globals.FishingRodShapes.Contains(Shape); }
     }
 
-    public string FriendlyName
+    /// <summary>服务端设置：把内部名换成显示名（汉化）。客户端为空，不受影响。</summary>
+    public static Func<ItemInfo, string> FriendlyNameResolver, ClientNameResolver, ClientToolTipResolver;
+
+    /// <summary>去掉尾部数字和方括号后的内部名（不翻译），用于和配置里的英文名比较。</summary>
+    public string BaseName
     {
         get
         {
@@ -58,6 +62,15 @@ public class ItemInfo
             temp = Regex.Replace(temp, @"\[[^\]]*\]", string.Empty); //hides square brackets
 
             return temp;
+        }
+    }
+
+    public string FriendlyName
+    {
+        get
+        {
+            var resolver = FriendlyNameResolver;
+            return resolver != null ? resolver(this) : BaseName;
         }
     }
 
@@ -207,8 +220,10 @@ public class ItemInfo
 
     public void Save(BinaryWriter writer)
     {
+        bool toClient = Packet.Serializing && ClientNameResolver != null;
+
         writer.Write(Index);
-        writer.Write(Name);
+        writer.Write(toClient ? ClientNameResolver(this) : Name);
         writer.Write((byte)Type);
         writer.Write((byte)Grade);
         writer.Write((byte)RequiredType);
@@ -251,9 +266,10 @@ public class ItemInfo
 
         Stats.Save(writer);
 
-        writer.Write(ToolTip != null);
-        if (ToolTip != null)
-            writer.Write(ToolTip);
+        string toolTip = toClient && ClientToolTipResolver != null && ToolTip != null ? ClientToolTipResolver(this) : ToolTip;
+        writer.Write(toolTip != null);
+        if (toolTip != null)
+            writer.Write(toolTip);
 
     }
 
