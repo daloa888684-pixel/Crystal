@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 using C = ClientPackets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -528,6 +528,7 @@ namespace Server.MirObjects
                 }
             }
             RefreshCreaturesTimeLeft();
+            ProcessRangePickup();
         }
         public override void Process(DelayedAction action)
         {
@@ -3306,6 +3307,11 @@ namespace Server.MirObjects
                         }
 
                         player.CanCreateGuild = false;
+                        break;
+
+                    case "AUTOPICKUP":
+                    case "自动拾取":
+                        ToggleAutoPickup();
                         break;
 
                     case "ALLOWTRADE":
@@ -7554,6 +7560,7 @@ namespace Server.MirObjects
             if (Account.Gold < gold) return;
 
             ItemObject ob = new ItemObject(this, gold);
+            ob.ManualDropper = this;
 
             if (!ob.Drop(5)) return;
             Account.Gold -= gold;
@@ -7565,6 +7572,13 @@ namespace Server.MirObjects
             {
                 //Send Fail
                 return;
+            }
+
+            //按拾取键：开启一段时间的范围拾取（自动拾取关闭时也能用）
+            if (Settings.RangePickupEnabled && Settings.RangePickupRange > 0)
+            {
+                _rangePickupManualUntil = Envir.Time + Settings.RangePickupManualDuration;
+                if (!RangeAutoPickupActive) _rangePickupNextTime = 0;
             }
 
             Cell cell = CurrentMap.GetCell(CurrentLocation);
@@ -7614,6 +7628,158 @@ namespace Server.MirObjects
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotPickupNotOwner), ChatType.System);
 
         }
+
+        #region Range pickup (全屏拾取)
+        //个人开关：null = 跟随服务端 AutoPickup 设置
+        public bool? AutoPickupOverride;
+        private long _rangePickupNextTime, _rangePickupManualUntil, _rangePickupFullNoticeTime;
+
+        private bool RangeAutoPickupActive
+        {
+            get { return AutoPickupOverride ?? Settings.RangePickupAuto; }
+        }
+
+        //每帧调用：到点就从范围内挑一件最近的捡起来，物品一件件飞向人物
+        private void ProcessRangePickup()
+        {
+            if (!Settings.RangePickupEnabled || Settings.RangePickupRange <= 0) return;
+            if (Envir.Time < _rangePickupNextTime) return;
+            if (!RangeAutoPickupActive && Envir.Time >= _rangePickupManualUntil) return;
+
+            if (Dead || CurrentMap == null) return;
+            if (!Settings.RangePickupInSafeZone && InSafeZone) return;
+
+            bool blocked;
+            ItemObject item = FindRangePickupTarget(out blocked);
+
+            if (item == null)
+            {
+                //没东西可捡：隔一会再扫描，避免每帧都扫一遍
+                _rangePickupNextTime = Envir.Time + 300;
+
+                if (blocked && Envir.Time >= _rangePickupFullNoticeTime)
+                {
+                    _rangePickupFullNoticeTime = Envir.Time + 30 * Settings.Second;
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RangePickupBagFull), ChatType.System);
+                }
+                return;
+            }
+
+            _rangePickupNextTime = Envir.Time + Settings.RangePickupInterval;
+            RangePickupItem(item);
+        }
+
+        private ItemObject FindRangePickupTarget(out bool blocked)
+        {
+            blocked = false;
+            ItemObject best = null;
+            int bestDistance = int.MaxValue;
+            int range = Settings.RangePickupRange;
+
+            for (int y = CurrentLocation.Y - range; y <= CurrentLocation.Y + range; y++)
+            {
+                for (int x = CurrentLocation.X - range; x <= CurrentLocation.X + range; x++)
+                {
+                    Point location = new Point(x, y);
+                    if (!CurrentMap.ValidPoint(location)) continue;
+
+                    Cell cell = CurrentMap.GetCell(location);
+                    if (cell?.Objects == null) continue;
+
+                    int distance = Functions.MaxDistance(CurrentLocation, location);
+                    if (distance >= bestDistance) continue;
+
+                    for (int i = 0; i < cell.Objects.Count; i++)
+                    {
+                        if (cell.Objects[i] is not ItemObject item) continue;
+                        if (!CanRangePickup(item, ref blocked)) continue;
+
+                        best = item;
+                        bestDistance = distance;
+                        break;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private bool CanRangePickup(ItemObject item, ref bool blocked)
+        {
+            if (item.Node == null || item.CurrentMap != CurrentMap) return false;
+            if (Envir.Time < item.DropTime + Settings.RangePickupStartDelay) return false;
+            if (item.ManualDropper == this) return false;
+
+            //归属保护：别人的东西不捡，和按键拾取同样的规则
+            if (item.Owner != null && item.Owner != this && !IsGroupMember(item.Owner)) return false;
+            if (Settings.RangePickupOwnOnly && item.Owner == null) return false;
+
+            if (item.Item == null)
+            {
+                if (!Settings.RangePickupGold) return false;
+                if (!CanGainGold(item.Gold)) { blocked = true; return false; }
+                return true;
+            }
+
+            ItemInfo info = item.Item.Info;
+            if (info == null) return false;
+            if (info.Grade < Settings.RangePickupMinGrade) return false;
+            if (Settings.RangePickupExcludeTypeSet.Contains(info.Type)) return false;
+            if (Settings.RangePickupExcludeNameSet.Count > 0 &&
+                (Settings.RangePickupExcludeNameSet.Contains(info.Name) || Settings.RangePickupExcludeNameSet.Contains(info.FriendlyName))) return false;
+
+            if (!CanGainItem(item.Item)) { blocked = true; return false; }
+            if (Settings.RangePickupCheckWeight && CurrentBagWeight + item.Item.Weight > Stats[Stat.BagWeight]) { blocked = true; return false; }
+
+            return true;
+        }
+
+        private void RangePickupItem(ItemObject ob)
+        {
+            if (Settings.RangePickupFlyEffect)
+            {
+                S.ItemFly fly = new S.ItemFly
+                {
+                    TargetID = ObjectID,
+                    From = ob.CurrentLocation,
+                    Image = ob.Item != null ? ob.Item.Image : (ushort)0,
+                    Gold = ob.Item == null ? ob.Gold : 0,
+                    Beam = ob.Item != null ? ItemObject.GetBeamColour(ob.Item) : (byte)0,
+                    Duration = Settings.RangePickupFlyTime
+                };
+                Enqueue(fly);
+                Broadcast(fly);
+            }
+
+            if (ob.Item != null)
+            {
+                UserItem userItem = ob.Item;
+
+                if (userItem.Info.ShowGroupPickup && IsGroupMember(this))
+                    for (int j = 0; j < GroupMembers.Count; j++)
+                        GroupMembers[j].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PickedUpItem), Name, userItem.FriendlyName), ChatType.System);
+
+                CurrentMap.RemoveObject(ob);
+                ob.Despawn();
+
+                GainItem(userItem);
+                Report.ItemChanged(userItem, userItem.Count, 2);
+            }
+            else
+            {
+                uint gold = ob.Gold;
+                CurrentMap.RemoveObject(ob);
+                ob.Despawn();
+                GainGold(gold);
+            }
+        }
+
+        public void ToggleAutoPickup()
+        {
+            AutoPickupOverride = !RangeAutoPickupActive;
+            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(AutoPickupOverride.Value ? ServerTextKeys.AutoPickupOn : ServerTextKeys.AutoPickupOff), ChatType.System);
+        }
+        #endregion
         public void RequestItemInfo(int itemIndex)
         {
             if (itemIndex <= 0 || Connection == null) return;
