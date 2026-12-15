@@ -2200,6 +2200,35 @@ namespace ServerPackets
             writer.Write(Duration);
         }
     }
+    //内挂：服务端告诉客户端当前地图能不能挂机（登录和每次换地图时发送）
+    public sealed class AutoPlayRules : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.AutoPlayRules; }
+        }
+
+        public bool AllowAttack;      //允许自动打怪
+        public bool AllowPotion;      //允许自动喝药和保护
+        public byte MaxRadius;        //范围挂机最大半径（格）
+        public string Message = string.Empty; //禁止时给玩家的提示
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            AllowAttack = reader.ReadBoolean();
+            AllowPotion = reader.ReadBoolean();
+            MaxRadius = reader.ReadByte();
+            Message = reader.ReadString();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(AllowAttack);
+            writer.Write(AllowPotion);
+            writer.Write(MaxRadius);
+            writer.Write(Message ?? string.Empty);
+        }
+    }
     public sealed class ObjectGold : Packet
     {
         public override short Index

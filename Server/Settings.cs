@@ -1644,6 +1644,7 @@ namespace Server
                 ItemBeamGradeColours[i] = reader.ReadByte("Beam", gradeNames[i] + "Colour", ItemBeamGradeColours[i]);
 
             LoadItemBeamNames();
+            AutoPlayConfig.Load(); //内挂规则 Configs/AutoPlay.ini
         }
 
         private static ItemGrade ParseGrade(string value, ItemGrade fallback)

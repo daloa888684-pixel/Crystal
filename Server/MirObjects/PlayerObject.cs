@@ -529,6 +529,16 @@ namespace Server.MirObjects
             }
             RefreshCreaturesTimeLeft();
             ProcessRangePickup();
+            SendAutoPlayRules();
+        }
+
+        //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
+        private Map _autoPlayRulesMap;
+        private void SendAutoPlayRules()
+        {
+            if (CurrentMap == null || CurrentMap == _autoPlayRulesMap) return;
+            _autoPlayRulesMap = CurrentMap;
+            Enqueue(AutoPlayConfig.CreateRules(CurrentMap));
         }
         public override void Process(DelayedAction action)
         {

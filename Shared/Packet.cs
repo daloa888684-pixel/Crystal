@@ -978,6 +978,8 @@ public abstract class Packet
                 return new S.GuildTerritoryPage();
             case (short)ServerPacketIds.ItemFly:
                 return new S.ItemFly();
+            case (short)ServerPacketIds.AutoPlayRules:
+                return new S.AutoPlayRules();
             default:
                 return null;
         }
