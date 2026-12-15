@@ -2138,6 +2138,7 @@ namespace ServerPackets
         public Point Location;
         public ushort Image;
         public ItemGrade grade;
+        public byte Beam; //光柱颜色编号，0 = 不显示
 
 
         protected override void ReadPacket(BinaryReader reader)
@@ -2148,6 +2149,7 @@ namespace ServerPackets
             Location = new Point(reader.ReadInt32(), reader.ReadInt32());
             Image = reader.ReadUInt16();
             grade = (ItemGrade)reader.ReadByte();
+            Beam = reader.ReadByte();
 		}
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2159,7 +2161,73 @@ namespace ServerPackets
             writer.Write(Location.Y);
             writer.Write(Image);
             writer.Write((byte)grade);
+            writer.Write(Beam);
 		}
+    }
+    //全屏拾取：物品从地面飞向拾取者
+    public sealed class ItemFly : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.ItemFly; }
+        }
+
+        public uint TargetID;     //拾取者
+        public Point From;        //物品所在格
+        public ushort Image;      //地面物品图号（金币为 0，由 Gold 决定）
+        public uint Gold;
+        public byte Beam;
+        public int Duration;      //飞行毫秒
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            TargetID = reader.ReadUInt32();
+            From = new Point(reader.ReadInt32(), reader.ReadInt32());
+            Image = reader.ReadUInt16();
+            Gold = reader.ReadUInt32();
+            Beam = reader.ReadByte();
+            Duration = reader.ReadInt32();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(TargetID);
+            writer.Write(From.X);
+            writer.Write(From.Y);
+            writer.Write(Image);
+            writer.Write(Gold);
+            writer.Write(Beam);
+            writer.Write(Duration);
+        }
+    }
+    //内挂：服务端告诉客户端当前地图能不能挂机（登录和每次换地图时发送）
+    public sealed class AutoPlayRules : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.AutoPlayRules; }
+        }
+
+        public bool AllowAttack;      //允许自动打怪
+        public bool AllowPotion;      //允许自动喝药和保护
+        public byte MaxRadius;        //范围挂机最大半径（格）
+        public string Message = string.Empty; //禁止时给玩家的提示
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            AllowAttack = reader.ReadBoolean();
+            AllowPotion = reader.ReadBoolean();
+            MaxRadius = reader.ReadByte();
+            Message = reader.ReadString();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(AllowAttack);
+            writer.Write(AllowPotion);
+            writer.Write(MaxRadius);
+            writer.Write(Message ?? string.Empty);
+        }
     }
     public sealed class ObjectGold : Packet
     {

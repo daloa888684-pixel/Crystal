@@ -17,6 +17,9 @@ namespace Server.MirDatabase
 
         public int Index;
         public string FileName = string.Empty, Title = string.Empty;
+
+        /// <summary>玩家看到的地图名（开启汉化时为中文）。</summary>
+        public string GameTitle => DisplayNames.Map(FileName, Title);
         public ushort MiniMap, BigMap, Music;
         public LightSetting Light;
         public byte MapDarkLight = 0, MineIndex = 0, GTIndex = 0;
