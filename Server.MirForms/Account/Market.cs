@@ -9,6 +9,7 @@ namespace Server.Database
         public Market()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             LoadMarket();
         }
 
@@ -23,7 +24,7 @@ namespace Server.Database
             List<AuctionInfo> activeAuctions = allAuctions.Where(a => !a.Expired && !a.Sold).ToList();
 
             // Update the TotalItemsLabel with the count of active items
-            TotalItemsLabel.Text = $"Total Items: {activeAuctions.Count}";
+            TotalItemsLabel.Text = UiLocalizer.F("Total Items: {0}", activeAuctions.Count);
 
             // Retrieve search keyword from SearchBox and convert to lowercase for case-insensitive search
             string searchKeyword = SearchBox.Text.Trim().ToLower();
@@ -53,11 +54,11 @@ namespace Server.Database
             // Update TotalItemsOwnedLabel based on the player filter results
             if (filterByPlayer && !string.IsNullOrEmpty(filteredPlayerName))
             {
-                TotalItemsOwnedLabel.Text = $"Total Items owned by: {filteredPlayerName} ({filteredPlayerItemCount})";
+                TotalItemsOwnedLabel.Text = UiLocalizer.F("Total Items owned by: {0} ({1})", filteredPlayerName, filteredPlayerItemCount);
             }
             else
             {
-                TotalItemsOwnedLabel.Text = "Total Items owned by: ";
+                TotalItemsOwnedLabel.Text = UiLocalizer.T("Total Items owned by: ");
             }
 
             // Iterate over each filtered auction listing and add it to the MarketListing

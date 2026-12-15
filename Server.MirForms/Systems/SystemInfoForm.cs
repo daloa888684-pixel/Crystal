@@ -12,11 +12,13 @@ namespace Server
         public SystemInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
         }
 
         public SystemInfoForm(int selectedTab = 0)
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             if (selectedTab > this.tabControl1.TabCount - 1) selectedTab = 0;
 

@@ -50,6 +50,7 @@ namespace Client
         public CMain()
         {
             InitializeComponent();
+            Launcher.LauncherLocalizer.Apply(this);
 
             Application.Idle += Application_Idle;
 

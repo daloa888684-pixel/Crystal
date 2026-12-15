@@ -12,6 +12,7 @@ namespace Server
         public GameShop()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             LoadGameShopItems();
 
@@ -164,11 +165,11 @@ namespace Server
             }
             else if (SelectedItems[0].Stock == 0)
             {
-                LeftinStock_label.Text = "Infinite";
+                LeftinStock_label.Text = UiLocalizer.T("Infinite");
             }
             else if (Individual_checkbox.Checked)
             {
-                LeftinStock_label.Text = "Can't calc individual levels";
+                LeftinStock_label.Text = UiLocalizer.T("Can't calc individual levels");
             }
         }
 

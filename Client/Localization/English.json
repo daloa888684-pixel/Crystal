@@ -1089,7 +1089,8 @@
     "CleanFiles": "Clean Files",
     "BadBrowserFormat": "Bad BROWSER Format",
     "BadHostFormat": "Bad HOST Format",
-    "Max": "Max"
+    "Max": "Max",
+    "FailedCloseAutoPatcherUpdate": "Failed to close AutoPatcher during update."
   },
   "Enum": {
     "MirClass_Warrior": "Warrior",
@@ -1097,7 +1098,6 @@
     "MirClass_Taoist": "Taoist",
     "MirClass_Assassin": "Assassin",
     "MirClass_Archer": "Archer",
-
     "RequiredClass_Warrior": "Warrior",
     "RequiredClass_Wizard": "Wizard",
     "RequiredClass_Taoist": "Taoist",
@@ -1105,7 +1105,6 @@
     "RequiredClass_Archer": "Archer",
     "RequiredClass_WarWizTao": "WarWizTao",
     "RequiredClass_None": "All Class",
-
     "Stat_MinAC": "MinAC",
     "Stat_MaxAC": "MaxAC",
     "Stat_MinMAC": "MinMAC",
@@ -1165,7 +1164,6 @@
     "Stat_TeleportManaPenaltyPercent": "TeleportManaPenalty",
     "Stat_Hero": "Hero",
     "Stat_Unknown": "Unknown",
-
     "BuffType_None": "None",
     "BuffType_TemporalFlux": "TemporalFlux",
     "BuffType_Hiding": "Hiding",

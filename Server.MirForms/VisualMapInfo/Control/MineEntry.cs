@@ -49,6 +49,7 @@ namespace Server.MirForms.VisualMapInfo.Control
         public MineEntry()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             InitializeRegionHighlight();
         }
 

@@ -15,6 +15,7 @@ namespace Server
         public GuildInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             for (int i = 0; i < Settings.Guild_ExperienceList.Count; i++)
                 GuildLevelListcomboBox.Items.Add(i);
@@ -85,7 +86,7 @@ namespace Server
             {
                 SelectedBuff = null;
                 BuffPanel.Enabled = false;
-                BufflblIndex.Text = "No Buff Selected";
+                BufflblIndex.Text = UiLocalizer.T("No Buff Selected");
                 BufftxtName.Text = string.Empty;
                 BuffTxtLevelReq.Text = string.Empty;
                 BufftxtPointsReq.Text = string.Empty;
@@ -115,7 +116,7 @@ namespace Server
             {
                 SelectedBuff = (GuildBuffInfo)BuffList.SelectedItem;
                 BuffPanel.Enabled = true;
-                BufflblIndex.Text = $"Index:  {SelectedBuff.Id}";
+                BufflblIndex.Text = UiLocalizer.F("Index:  {0}", SelectedBuff.Id);
                 BufftxtName.Text = SelectedBuff.Name;
                 BuffTxtLevelReq.Text = SelectedBuff.LevelRequirement.ToString();
                 BufftxtPointsReq.Text = SelectedBuff.PointsRequirement.ToString();

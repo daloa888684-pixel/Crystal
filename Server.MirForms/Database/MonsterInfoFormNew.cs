@@ -17,6 +17,7 @@ namespace Server.Database
         public MonsterInfoFormNew()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             SetDoubleBuffered(monsterInfoGridView);
 
@@ -309,33 +310,33 @@ namespace Server.Database
             if (col.ValueType == typeof(int) && int.TryParse(val, out int val1) && val1 < 0)
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a positive integer";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a positive integer");
             }
 
             if (col.ValueType == typeof(int) && !int.TryParse(val, out _))
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
             }
             else if (col.ValueType == typeof(byte) && !byte.TryParse(val, out _))
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a byte";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a byte");
             }
             else if (col.ValueType == typeof(short) && !short.TryParse(val, out _))
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a short";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a short");
             }
             else if (col.ValueType == typeof(ushort) && !ushort.TryParse(val, out _))
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a ushort";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a ushort");
             }
             else if (col.ValueType == typeof(long) && !long.TryParse(val, out _))
             {
                 e.Cancel = true;
-                monsterInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a long";
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a long");
             }
         }
 

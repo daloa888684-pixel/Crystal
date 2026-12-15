@@ -14,6 +14,7 @@ namespace Server
         public MonsterInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             ImageComboBox.Items.AddRange(Enum.GetValues(typeof(Monster)).Cast<object>().ToArray());
             UpdateInterface();

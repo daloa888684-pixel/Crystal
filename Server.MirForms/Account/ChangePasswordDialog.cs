@@ -5,6 +5,7 @@
         public ChangePasswordDialog()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             PasswordTextBox.MaxLength = Globals.MaxPasswordLength;
         }

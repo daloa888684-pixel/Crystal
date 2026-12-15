@@ -19,6 +19,7 @@ namespace Server
         public BalanceConfigForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             ClassComboBox.Items.AddRange(Enum.GetValues(typeof(MirClass)).Cast<object>().ToArray());
             HeroClassComboBox.Items.AddRange(Enum.GetValues(typeof(MirClass)).Cast<object>().ToArray());
 
@@ -1575,7 +1576,7 @@ namespace Server
                 if (!int.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    classGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                    classGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
                 }
             }
             else if (e.ColumnIndex == 3 || e.ColumnIndex == 4)
@@ -1583,7 +1584,7 @@ namespace Server
                 if (!float.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    classGridView.Rows[e.RowIndex].ErrorText = "the value must be a decimal";
+                    classGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a decimal");
                 }
             }
         }
@@ -1655,7 +1656,7 @@ namespace Server
                 if (!int.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    classCapGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                    classCapGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
                 }
             }
         }
@@ -1831,7 +1832,7 @@ namespace Server
                 if (!int.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    heroGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                    heroGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
                 }
             }
             else if (e.ColumnIndex == 3 || e.ColumnIndex == 4)
@@ -1839,7 +1840,7 @@ namespace Server
                 if (!float.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    heroGridView.Rows[e.RowIndex].ErrorText = "the value must be a decimal";
+                    heroGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a decimal");
                 }
             }
         }
@@ -1908,7 +1909,7 @@ namespace Server
                 if (!int.TryParse(e.FormattedValue.ToString(), out _))
                 {
                     e.Cancel = true;
-                    heroCapGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                    heroCapGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
                 }
             }
         }

@@ -24,6 +24,7 @@ namespace Server.Account
         public CharacterInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             LoadCharacters();
         }
 

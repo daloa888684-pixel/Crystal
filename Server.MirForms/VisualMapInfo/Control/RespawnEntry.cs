@@ -54,6 +54,7 @@ namespace Server.MirForms.VisualMapInfo.Control
         public RespawnEntry()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             InitializeRegionHighlight();
         }
 

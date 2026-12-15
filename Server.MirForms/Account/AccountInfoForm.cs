@@ -14,6 +14,7 @@ namespace Server
         public AccountInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             Setup();
         }
@@ -21,6 +22,7 @@ namespace Server
         public AccountInfoForm(string accountId, bool match = false)
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             FilterTextBox.Text = accountId;
             MatchFilterCheckBox.Checked = match;

@@ -5,6 +5,7 @@
         public RespawnsDetailForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
         }
 
         private void Chk(object sender, KeyPressEventArgs e)

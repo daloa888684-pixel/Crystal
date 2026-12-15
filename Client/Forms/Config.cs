@@ -11,6 +11,7 @@ namespace Launcher
         public Config()
         {
             InitializeComponent();
+            LauncherLocalizer.Apply(this);
         }
 
         private void Config_Load(object sender, EventArgs e)

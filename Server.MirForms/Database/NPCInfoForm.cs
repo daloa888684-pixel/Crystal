@@ -16,6 +16,7 @@ namespace Server
         public NPCInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             for (int i = 0; i < Envir.MapInfoList.Count; i++) MapComboBox.Items.Add(Envir.MapInfoList[i]);
 
