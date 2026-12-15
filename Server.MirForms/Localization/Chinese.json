@@ -767,7 +767,10 @@
     "CannotFollowIntoMapWaitHere": "{0} 无法跟随你进入此地图，将在这里等待。",
     "HasReturnedToYourSide": "{0} 已回到你身边。",
     "StoragePasswordCleared": "已清除 {0} 的仓库密码。",
-    "HeroDesummonCountdown": "你的英雄刚脱离战斗，请等待 {0} 秒后再召回。"
+    "HeroDesummonCountdown": "你的英雄刚脱离战斗，请等待 {0} 秒后再召回。",
+    "RangePickupBagFull": "背包已满或负重不足，物品留在了地上。",
+    "AutoPickupOn": "自动拾取已开启。",
+    "AutoPickupOff": "自动拾取已关闭，按拾取键可拾取附近物品。"
   },
   "Enum": {}
 }
