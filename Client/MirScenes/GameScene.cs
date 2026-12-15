@@ -873,6 +873,11 @@ namespace Client.MirScenes
                         if (CMain.Time > DropViewTime)
                             DropViewTime = CMain.Time + 5000;
                         break;
+                    case KeybindOptions.ItemBeam:
+                        Settings.ItemBeam = !Settings.ItemBeam;
+                        ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(Settings.ItemBeam ? ClientTextKeys.ItemBeamOn : ClientTextKeys.ItemBeamOff), ChatType.Hint);
+                        MapControl.TextureValid = false;
+                        break;
                     case KeybindOptions.TargetDead:
                         if (CMain.Time > TargetDeadTime)
                             TargetDeadTime = CMain.Time + 5000;
@@ -1469,6 +1474,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ChangePMode:
                     ChangePMode((S.ChangePMode)p);
+                    break;
+                case (short)ServerPacketIds.ItemFly:
+                    ItemFly((S.ItemFly)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
@@ -3272,6 +3280,10 @@ namespace Client.MirScenes
                 ChatDialog.ReceiveChat(string.Format("{0} at {1}", p.Name, p.Location), ChatType.Hint);
             }
             */
+        }
+        private void ItemFly(S.ItemFly p)
+        {
+            ItemFlyEffect.Spawn(p);
         }
         private void ObjectGold(S.ObjectGold p)
         {

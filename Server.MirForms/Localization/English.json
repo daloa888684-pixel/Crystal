@@ -769,7 +769,10 @@
     "StoragePasswordCleared": "Storage password cleared for {0}.",
     "HeroDesummonCountdown": "Your Hero recently left combat. Please wait {0} seconds before desummoning.",
     "CannotSummonPetsOnMap": "You cannot summon pets on this map.",
-    "FireWallStillActive": "Unable to recycle an existing FireWall. Please wait a moment."
+    "FireWallStillActive": "Unable to recycle an existing FireWall. Please wait a moment.",
+    "RangePickupBagFull": "Your bag is full or too heavy, items were left on the ground.",
+    "AutoPickupOn": "Auto pickup enabled.",
+    "AutoPickupOff": "Auto pickup disabled. Press the pickup key to collect items nearby."
   },
   "Enum": {}
 }

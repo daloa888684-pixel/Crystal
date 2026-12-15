@@ -1381,6 +1381,7 @@ namespace Server.MirObjects
         protected bool DropItem(UserItem item, int range = 1, bool DeathDrop = false)
         {
             ItemObject ob = new ItemObject(this, item, DeathDrop);
+            if (!DeathDrop) ob.ManualDropper = this; //自己扔的东西不会被自己的全屏拾取吸回来
 
             if (!ob.Drop(range)) return false;
 

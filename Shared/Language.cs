@@ -1,4 +1,4 @@
-// ReSharper disable InconsistentNaming
+﻿// ReSharper disable InconsistentNaming
 
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -1114,6 +1114,9 @@ public enum ClientTextKeys
     BadHostFormat,
     WarWizTao,
     WarWizTao_Assassin_Archer,
+    ToggleItemBeam,
+    ItemBeamOn,
+    ItemBeamOff,
     Max
 }
 
@@ -1888,7 +1891,10 @@ public enum ServerTextKeys
     CannotFollowIntoMapWaitHere,
     HasReturnedToYourSide,
     CannotSummonPetsOnMap,
-    FireWallStillActive
+    FireWallStillActive,
+    RangePickupBagFull,
+    AutoPickupOn,
+    AutoPickupOff
 }
 
 public class TextMap
@@ -2675,6 +2681,9 @@ public static class GameLanguage
             { nameof(ServerTextKeys.HasReturnedToYourSide), "{0} has returned to your side."},
             { nameof(ServerTextKeys.CannotSummonPetsOnMap), "You cannot summon pets on this map."},
             { nameof(ServerTextKeys.FireWallStillActive), "Unable to recycle an existing FireWall. Please wait a moment."},
+            { nameof(ServerTextKeys.RangePickupBagFull), "Your bag is full or too heavy, items were left on the ground."},
+            { nameof(ServerTextKeys.AutoPickupOn), "Auto pickup enabled."},
+            { nameof(ServerTextKeys.AutoPickupOff), "Auto pickup disabled. Press the pickup key to collect items nearby."},
 
         },
         Enum = new Dictionary<string, string>
@@ -4086,6 +4095,9 @@ public static class GameLanguage
             { nameof(ClientTextKeys.ToggleCameraMode), "Toggle Camera Mode" },
             { nameof(ClientTextKeys.TakeScreenshot), "Take Screenshot" },
             { nameof(ClientTextKeys.ToggleDropview), "Toggle Dropview" },
+            { nameof(ClientTextKeys.ToggleItemBeam), "Toggle Item Beams" },
+            { nameof(ClientTextKeys.ItemBeamOn), "Item beams shown." },
+            { nameof(ClientTextKeys.ItemBeamOff), "Item beams hidden." },
             { nameof(ClientTextKeys.HoldEnableTargetSpellLockOn), "Hold to enable target spell lock-on" },
             { nameof(ClientTextKeys.SkillbarSlot), "Skillbar Slot" },
             { nameof(ClientTextKeys.SkillbarAltSlot), "Skillbar Alt Slot" },
