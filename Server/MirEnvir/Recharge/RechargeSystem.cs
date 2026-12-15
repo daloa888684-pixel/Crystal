@@ -152,6 +152,7 @@ namespace Server.MirEnvir.Recharge
 
         public static void Start()
         {
+            RechargeConfig.Load();
             LoadLedger();
 
             if (!RechargeConfig.Enabled)
@@ -683,8 +684,7 @@ namespace Server.MirEnvir.Recharge
         {
             bool wasRunning = _running;
             Stop();
-            RechargeConfig.Load();
-            Start();
+            Start(); // Start 里会重新读 Recharge.ini
             return new List<string>
             {
                 $"Recharge.ini 已重新读取。接口{(_running ? "已启动" : "未启动")}（之前{(wasRunning ? "在运行" : "未运行")}），比例 1 元 = {RechargeConfig.Ratio} 元宝，流水 {Orders.Count} 笔。"
