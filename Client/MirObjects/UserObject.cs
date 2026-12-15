@@ -153,6 +153,7 @@ namespace Client.MirObjects
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
+            Stats.Add(ExtraStats); //转生/称号/时装/翅膀属性（服务端 UserExtraInfo 发来）
 
             SetLibraries();
             SetEffects();
@@ -310,6 +311,11 @@ namespace Client.MirObjects
                 Stats[Stat.WearWeight] = Stats[Stat.WearWeight] * 2;
                 Stats[Stat.HandWeight] = Stats[Stat.HandWeight] * 2;
             }
+
+            //时装 / 翅膀外观覆盖（和服务端 ApplyLookOverrides 一样的规则）
+            if (FashionArmour >= 0) Armour = FashionArmour;
+            if (FashionWeapon >= 0 && Weapon >= 0) Weapon = FashionWeapon;
+            if (FashionWing > 0) WingEffect = FashionWing;
         }
 
 

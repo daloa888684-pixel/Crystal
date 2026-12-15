@@ -1712,6 +1712,9 @@ public enum ServerPacketIds : short
     GuildTerritoryPage,
     StorageUnlockResult,
     StoragePasswordResult,
+    ItemFly,
+    ObjectExtraUpdate,
+    UserExtraInfo,
 }
 
 public enum ClientPacketIds : short

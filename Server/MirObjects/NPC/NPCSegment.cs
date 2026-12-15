@@ -116,6 +116,22 @@ namespace Server.MirObjects
 
             switch (parts[0].ToUpper())
             {
+                //转生 / 称号 / 时装 / 翅膀（feature-rebirth-title）
+                case "CHECKREBIRTH":
+                case "CHECKRENEWLEVEL": //996/GOM 写法
+                    if (parts.Length < 3) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckRebirth, parts[1], parts[2]));
+                    break;
+                case "CANREBIRTH":
+                    CheckList.Add(new NPCChecks(CheckType.CanRebirth));
+                    break;
+                case "CHECKTITLE":
+                case "CHECKFASHION":
+                case "CHECKWING":
+                    if (parts.Length < 2) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraLook, parts[0].ToUpper() == "CHECKTITLE" ? "0" : parts[0].ToUpper() == "CHECKFASHION" ? "1" : "2", parts[1]));
+                    break;
+
                 case "LEVEL":
                     if (parts.Length < 3) return;
 
@@ -449,6 +465,38 @@ namespace Server.MirObjects
 
             switch (parts[0].ToUpper())
             {
+                //转生 / 称号 / 时装 / 翅膀（feature-rebirth-title）
+                case "REBIRTH":
+                    acts.Add(new NPCActions(ActionType.Rebirth));
+                    break;
+                case "RENEWLEVEL": //996/GOM 写法：RENEWLEVEL 转生次数 转后等级 [属性点(本引擎无属性点，忽略)]
+                    if (parts.Length < 3) return;
+                    acts.Add(new NPCActions(ActionType.RenewLevel, parts[1], parts[2]));
+                    break;
+                case "CONFERTITLE": //996 写法：给称号（名称或编号）
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
+                    break;
+                case "DELTITLE": //996 写法：删称号
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.TakeExtraLook, "0", parts[1]));
+                    break;
+                case "SETREBIRTH":
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.SetRebirth, parts[1]));
+                    break;
+                case "GIVETITLE": case "GIVEFASHION": case "GIVEWING":
+                case "TAKETITLE": case "TAKEFASHION": case "TAKEWING":
+                case "WEARTITLE": case "WEARFASHION": case "WEARWING":
+                    {
+                        if (parts.Length < 2) return;
+                        string cmd = parts[0].ToUpper();
+                        string kind = cmd.EndsWith("TITLE") ? "0" : cmd.EndsWith("FASHION") ? "1" : "2";
+                        ActionType lookAct = cmd.StartsWith("GIVE") ? ActionType.GiveExtraLook : cmd.StartsWith("TAKE") ? ActionType.TakeExtraLook : ActionType.WearExtraLook;
+                        acts.Add(new NPCActions(lookAct, kind, parts[1]));
+                    }
+                    break;
+
                 case "MOVE":
                     if (parts.Length < 2) return;
 
@@ -764,7 +812,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.LocalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.LocalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 
@@ -775,7 +823,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.GlobalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.GlobalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 
@@ -1462,6 +1510,13 @@ namespace Server.MirObjects
                 case "USERNAME":
                     newValue = player.Name;
                     break;
+                case "REBIRTH":
+                case "RELEVEL": //996/GOM 写法
+                    newValue = player.RebirthLevel.ToString(CultureInfo.InvariantCulture);
+                    break;
+                case "TITLE":
+                    newValue = player.ExtraTitleName;
+                    break;
                 case "LEVEL":
                     newValue = player.Level.ToString(CultureInfo.InvariantCulture);
                     break;
@@ -2101,6 +2156,31 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.CheckRebirth:
+                        {
+                            if (!int.TryParse(param[1], out int reb))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[0], player.RebirthLevel, reb);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
+                                return true;
+                            }
+                        }
+                        break;
+                    case CheckType.CanRebirth:
+                        failed = !player.CanRebirth();
+                        break;
+                    case CheckType.CheckExtraLook:
+                        failed = !(byte.TryParse(param[0], out byte lookKind) && player.HasLook(lookKind, PlayerObject.ResolveLook(lookKind, param[1])));
+                        break;
+
                     case CheckType.Level:
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
@@ -3072,6 +3152,32 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.Rebirth:
+                        player.TryRebirth();
+                        break;
+                    case ActionType.SetRebirth:
+                        if (int.TryParse(param[0], out int setReb)) player.SetRebirth(setReb);
+                        break;
+                    case ActionType.RenewLevel:
+                        if (int.TryParse(param[0], out int renew) && ushort.TryParse(param[1], out ushort renewLevel))
+                            player.RenewLevel(renew, renewLevel);
+                        break;
+                    case ActionType.GiveExtraLook:
+                    case ActionType.TakeExtraLook:
+                    case ActionType.WearExtraLook:
+                        {
+                            if (!byte.TryParse(param[0], out byte lookKind)) break;
+                            short lookIndex = PlayerObject.ResolveLook(lookKind, param[1]);
+                            if (act.Type == ActionType.GiveExtraLook)
+                            {
+                                if (!player.GiveLook(lookKind, lookIndex))
+                                    MessageQueue.Enqueue(string.Format("NPC 脚本给的称号/时装/翅膀编号不存在：类型 {0} 编号 {1}，页面 {2}", lookKind, lookIndex, Key));
+                            }
+                            else if (act.Type == ActionType.TakeExtraLook) player.TakeLook(lookKind, lookIndex);
+                            else player.WearLook(lookKind, lookIndex);
+                        }
+                        break;
+
                     case ActionType.Move:
                         {
                             Map targetmap = Envir.GetMapByNameAndInstance(param[0]);
