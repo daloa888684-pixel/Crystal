@@ -529,6 +529,7 @@ namespace Server.MirObjects
             }
             RefreshCreaturesTimeLeft();
             ProcessRangePickup();
+            RecycleSystem.Process(this);
         }
         public override void Process(DelayedAction action)
         {
@@ -2177,6 +2178,25 @@ namespace Server.MirObjects
 
                 switch (parts[0].ToUpper())
                 {
+                    case "RECYCLE":
+                    case "回收":
+                        RecycleSystem.OpenDialog(this);
+                        break;
+
+                    case "一键回收":
+                        RecycleSystem.RecycleNow(this);
+                        break;
+
+                    case "自动回收":
+                        RecycleSystem.ToggleAuto(this);
+                        break;
+
+                    case "BOSS":
+                    case "BOSS刷新":
+                    case "BOSS时间":
+                        BossNotice.ShowList(this);
+                        break;
+
                     case "LOGIN":
                         GMLogin = true;
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnterGmPassword), ChatType.Hint);
@@ -7613,6 +7633,7 @@ namespace Server.MirObjects
                     CurrentMap.RemoveObject(ob);
                     ob.Despawn();
 
+                    RecycleSystem.OnPickedUp(this, item.Item);
                     return;
                 }
 
@@ -7764,6 +7785,7 @@ namespace Server.MirObjects
 
                 GainItem(userItem);
                 Report.ItemChanged(userItem, userItem.Count, 2);
+                RecycleSystem.OnPickedUp(this, userItem);
             }
             else
             {

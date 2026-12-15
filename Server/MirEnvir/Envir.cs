@@ -2363,6 +2363,8 @@ namespace Server.MirEnvir
                 Main.RespawnTick.Process();
             }
 
+            BossNotice.Process();
+
             if (Time >= robotTime)
             {
                 robotTime = Time + Settings.Minute;

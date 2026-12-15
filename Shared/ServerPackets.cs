@@ -2200,6 +2200,41 @@ namespace ServerPackets
             writer.Write(Duration);
         }
     }
+    //一键回收：服务端下发玩家的回收选项（Open = true 时打开回收界面）
+    public sealed class RecycleInfo : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.RecycleInfo; }
+        }
+
+        public bool Open;
+        public bool Enabled;
+        public bool AutoAllowed;
+        public byte AllowedGradeMask;
+        public ushort AllowedTypeMask;
+        public RecycleOptions Options = new RecycleOptions();
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Open = reader.ReadBoolean();
+            Enabled = reader.ReadBoolean();
+            AutoAllowed = reader.ReadBoolean();
+            AllowedGradeMask = reader.ReadByte();
+            AllowedTypeMask = reader.ReadUInt16();
+            Options = new RecycleOptions(reader);
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Open);
+            writer.Write(Enabled);
+            writer.Write(AutoAllowed);
+            writer.Write(AllowedGradeMask);
+            writer.Write(AllowedTypeMask);
+            Options.Save(writer);
+        }
+    }
     public sealed class ObjectGold : Packet
     {
         public override short Index

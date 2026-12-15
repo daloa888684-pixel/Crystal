@@ -1713,6 +1713,7 @@ public enum ServerPacketIds : short
     StorageUnlockResult,
     StoragePasswordResult,
     ItemFly,
+    RecycleInfo,
 }
 
 public enum ClientPacketIds : short
@@ -1877,6 +1878,7 @@ public enum ClientPacketIds : short
     UnlockStorage,
     SetStoragePassword,
     RemoveStoragePassword,
+    Recycle,
 }
 
 public enum ConquestType : byte
