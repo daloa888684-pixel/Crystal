@@ -17,6 +17,7 @@ namespace Client.MirObjects
         }
 
         public Size Size;
+        public byte Beam; //光柱颜色编号，0 = 不显示
 
 
         public ItemObject(uint objectID) : base(objectID)
@@ -35,6 +36,7 @@ namespace Client.MirObjects
             MapLocation = info.Location;
             GameScene.Scene.MapControl.AddObject(this);
             DrawFrame = info.Image;
+            Beam = info.Beam;
 
             Size = BodyLibrary.GetTrueSize(DrawFrame);
 
@@ -106,8 +108,16 @@ namespace Client.MirObjects
 
         public override void DrawEffects(bool effectsEnabled)
         {
-            
+            if (Beam == 0 || !Settings.ItemBeam) return;
 
+            //光柱底部对准物品所在格的中心
+            Point bottom = new Point(
+                (CurrentLocation.X - User.Movement.X + MapControl.OffSetX) * MapControl.CellWidth + MapControl.CellWidth / 2,
+                (CurrentLocation.Y - User.Movement.Y + MapControl.OffSetY) * MapControl.CellHeight + MapControl.CellHeight / 2);
+            bottom.Offset(User.OffSetMove);
+            bottom.Offset(GlobalDisplayLocationOffset);
+
+            ItemBeams.Draw(Beam, bottom, ObjectID);
         }
 
         public void DrawName(int y)

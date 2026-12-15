@@ -50,6 +50,9 @@ public abstract class Packet
         return p;
     }
 
+    /// <summary>正在把数据包写成要发给对方的字节（服务端发给客户端时用来替换显示名）。</summary>
+    [ThreadStatic] public static bool Serializing;
+
     public IEnumerable<byte> GetPacketBytes()
     {
         if (Index < 0) return new byte[0];
@@ -60,7 +63,16 @@ public abstract class Packet
         {
             using (var writer = new BinaryWriter(ms))
             {
-                WritePacket(writer);
+                bool wasSerializing = Serializing;
+                Serializing = true;
+                try
+                {
+                    WritePacket(writer);
+                }
+                finally
+                {
+                    Serializing = wasSerializing;
+                }
             }
 
             mem = Compressed ? CompressPacket(ms.ToArray()) : ms.ToArray();
@@ -964,6 +976,8 @@ public abstract class Packet
                 return new S.SetCompass();
             case (short)ServerPacketIds.GuildTerritoryPage:
                 return new S.GuildTerritoryPage();
+            case (short)ServerPacketIds.ItemFly:
+                return new S.ItemFly();
             default:
                 return null;
         }

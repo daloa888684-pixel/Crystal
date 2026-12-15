@@ -1,0 +1,685 @@
+# 底板汉化对照表：任务描述
+# 每行：英文原句<Tab>中文。按整行匹配（忽略行首行尾空格）。
+# 左边找不到的会显示原英文；改完重启服务端生效。
+A Mysterious Stone... with unknown ancient symbols.	一块神秘的石头……上面刻着不明的古老符号。
+There must be a way to scyther these symbols.	一定有办法破译这些符号。
+Search {OmaCavern/Yellow} for the {AncientScyther/LightSteelBlue}.	在{兽人古墓/Yellow}里寻找{远古镰刀/LightSteelBlue}。
+There seem's tobe a pattern to the Scyther..	这些破译符号似乎有某种规律……
+Maybe someone in {CastleBichon/Yellow} can scyther the	也许{比奇城/Yellow}里有人能破译这些
+ancient symbols.	古老的符号。
+Return to {CastleBichon/Yellow} Enquire about the symbols.	回到{比奇城/Yellow}打听这些符号的事。
+Please report to my Commanding Officer in	请向{比奇省/Yellow}的指挥官
+{BichonProvince/Yellow}.	报到。
+Report to {SubjugationManager/LimeGreen}	向{讨伐管理员/LimeGreen}报到
+MudWall Bounty, Has been submitted.	土城的悬赏已经提交。
+Travel to {StoneTemple/Yellow} Eliminate {Boar's/Crimson} and	前往{石墓/Yellow}消灭{野猪/Crimson}，
+collect {Boar Tooth's/LightSteelBlue}.	收集{野猪牙/LightSteelBlue}。
+I'm a fool! I've lost the Oldest Book's around.	我真是个笨蛋！我把这里最古老的书弄丢了。
+I was visiting {SabukWall/Yellow} and fell then the	我去{沙巴克城/Yellow}的时候摔了一跤，
+next thing i knew. I was surround by {Zombies/Crimson}.	回过神来，已经被{僵尸/Crimson}包围了。
+Find the Hidden Entrance in {SabukWall/Yellow} and find	找到{沙巴克城/Yellow}里的隐藏入口，找回
+the {BichonTales/LightSteelBlue}.	{比奇传说/LightSteelBlue}。
+There are {Hidden Entrances/Yellow} around here.	这附近有一些{隐藏入口/Yellow}。
+They lead to some kind of Dungeon. Rumours	它们通往某种地牢。传闻
+say they at Each Entrance. There are some kind	说每个入口那里都有某种
+of Pillar's.	石柱。
+Find the {Hidden Entrances/Yellow} and Search for the	找到{隐藏入口/Yellow}，搜寻那些
+Pillar's	石柱
+Hello Mirian, I'm still missing {Volume 1/LightSteelBlue} and {2/LightSteelBlue},	你好，玛法人，我还缺{第1卷/LightSteelBlue}和{第2卷/LightSteelBlue}，
+Please return to the {Hidden Entrance/Yellow}	请回到{隐藏入口/Yellow}，
+And retrieve {Volume 1/LightSteelBlue} and {2/LightSteelBlue}.	找回{第1卷/LightSteelBlue}和{第2卷/LightSteelBlue}。
+Please Visit {SabukWall/Yellow} and speak with {Mr.Wang/LimeGreen}.	请去{沙巴克城/Yellow}找{王先生/LimeGreen}谈谈。
+So for once the rumours are true.	看来这次传闻是真的。
+Please return to the {Hidden Entrance/Yellow}.	请回到{隐藏入口/Yellow}。
+Eliminate some {CrawlerZombies/Crimson}.	消灭一些{爬行僵尸/Crimson}。
+Hello. There are to many Insects in	你好。最近{盟重省/Yellow}的虫子
+{MongchonProvince/Yellow} these days. I can't sleep	太多了。晚上吵得我
+because of the noises at night. Could you	睡不着觉。你能帮我
+hunt these insects?	消灭这些虫子吗？
+Travel to {Stone Tomb/Yellow} and Eliminate 10	前往{石墓/Yellow}消灭10只
+{BlackMaggot/Crimson} and {WedgeMoth/Crimson}.	{黑色恶蛆/Crimson}和{楔蛾/Crimson}。
+Hello Mirian, there is a Darker Evil within	你好，玛法人，{石墓/Yellow}里有一股更黑暗的
+{Stone Temple/Yellow} There is a stone	邪恶力量。在某一层里
+within the layer's which cliams to have the capability	有一块石头，据说能
+to enter a passage into {Ancient Layer/Yellow}	打开通往{远古层/Yellow}的通道
+Find the Stone within {Stone Temple/Yellow}	找到{石墓/Yellow}里的那块石头
+Welcome to {MongchonProvince/Yellow}.	欢迎来到{盟重省/Yellow}。
+We have been getting attacked by Boar looking	我们一直受到长得像野猪的
+monsters. We got reports that these mobs are	怪物袭击。有消息说这些怪物
+coming from the {Underground Tomb/Yellow}. Can you	来自{地下墓穴/Yellow}。你能
+go there and eliminate the monsters?	去那里消灭它们吗？
+Eliminate 15 {BlackBoar/Crimson} and {RedBoar's/Crimson} in	在{石墓/Yellow}消灭15只{黑野猪/Crimson}
+{StoneTomb/Yellow}	和{红野猪/Crimson}
+How Deep have you been in {Stone Temple/Yellow}?	你在{石墓/Yellow}里走了多深？
+The {WhiteBoar/Crimson} is located on Deep Within.	{白野猪/Crimson}就在最深处。
+Eliminate the {WhiteBoar/Crimson}.	消灭{白野猪/Crimson}。
+From the rumours going around you have found	听传闻说，你在{石墓/Yellow}里找到了
+the {Ancient Layer/Yellow} in {Stone Temple/Yellow} Return and	{远古层/Yellow}。回去
+Collect {RelicRock's/LightSteelBlue} from the Ancient Layer of	从{石墓/Yellow}的远古层
+{StoneTemple/Yellow}	收集{岩石标本/LightSteelBlue}
+Kill {AncientRedBoars/Crimson}, {AncientBlackBoars/Crimson} and	击杀{远古红野猪/Crimson}、{远古黑野猪/Crimson}和
+{AncientWhiteBoar's/Crimson} for {RelicRock's/LightSteelBlue}.	{远古白野猪/Crimson}获得{岩石标本/LightSteelBlue}。
+Is it true? Youve been to the {Ancient Layer/Yellow}? Can	真的吗？你去过{远古层/Yellow}了？能不能
+you return and Collect 17 {BloodPill/LightSteelBlue} by killing	回去击杀{远古蛇蝎/Crimson}，
+{AncientSnakeScorpion's/Crimson}	收集17颗{血之药/LightSteelBlue}
+Did anyone tell you about {Death Valley/Yellow}? It's a	有人跟你说过{死亡山谷/Yellow}吗？那是
+place with lots of cliffs and rocks. The insects in	一个到处是悬崖和岩石的地方。那一带的
+this area are growing abnormally big. I've been	虫子长得异常巨大。我
+researching them for years. I was trying to get a	研究它们好多年了。几天前我想抓一只
+{Specimen/LightSteelBlue} of {WhimperingBee/Crimson} a few days ago, but	{跳跳蜂/Crimson}做{标本/LightSteelBlue}，结果
+I was attacked by them.	被它们攻击了。
+Eliminate {WhimperingBee's/Crimson} to collect	消灭{死亡山谷/Yellow}的{跳跳蜂/Crimson}，
+{BugSpecimen/LightSteelBlue} which be found in {Death Valley/Yellow}	收集{昆虫标本/LightSteelBlue}
+The Necklace is my {LifeStone/LightSteelBlue}.. This is why I have	那条项链是我的{生命之石/LightSteelBlue}……这就是我
+returned. Please find my {LifeStone/LightSteelBlue}.	回来的原因。请找回我的{生命之石/LightSteelBlue}。
+Hunt {GiantWorm's/Crimson} and return the {OldNecklace/LightSteelBlue}.	猎杀{巨型蠕虫/Crimson}，找回{老旧的项链/LightSteelBlue}。
+I went to hunt in {DeathValley/Yellow}. I ran into some	我去{死亡山谷/Yellow}打怪，遇到了一些
+{Tongs/Crimson} I thought it was a Boss Monster.	{钳虫/Crimson}，我还以为是BOSS。
+While retreating I dropped my beloved Sword.	撤退的时候，我把心爱的剑弄丢了。
+Travel to {Death Valley/Yellow} and retrieve {CharleySword/LightSteelBlue}	前往{死亡山谷/Yellow}，击杀{钳虫/Crimson}，
+by killing {Tongs/Crimson}.	找回{龙之宝剑/LightSteelBlue}。
+You.. Sir.. You.. Help I'm trapped.	你……先生……你……救救我，我被困住了。
+Last thing I remember is dying further in the valley.	我只记得自己死在了山谷深处。
+Then i was back here.	然后我就回到了这里。
+Investigate why the {Soul/LimeGreen}, has returned.	调查{亡魂/LimeGreen}为什么会回来。
+Please return my {LifeStone/LightSteelBlue} to my Daughter	请把我的{生命之石/LightSteelBlue}交给我的女儿
+{Rachel/LimeGreen}. She will know what it will mean.	{瑞秋/LimeGreen}。她会明白这意味着什么。
+Thankyou for your assistance I'm now at peace.	谢谢你的帮助，我现在可以安息了。
+Please take {OldNecklace/LightSteelBlue} to {Rachel/LimeGreen}.	请把{老旧的项链/LightSteelBlue}带给{瑞秋/LimeGreen}，
+in {MongchonProvince/Yellow}	她在{盟重省/Yellow}
+Traveler. Please enter the {SerpentDeadMine/Yellow}	旅行者，请进入{蛇谷矿区/Yellow}，
+and eliminate the threat.	消除那里的威胁。
+Eliminate 10 {GhostZombie/Crimson} and {DarkPriestZombie/Crimson}.	消灭10只{幽灵僵尸/Crimson}和{暗之僵尸神父/Crimson}。
+Thankyou traveler. For returning my son's {Robe/LightSteelBlue} I have a task	谢谢你，旅行者，把我儿子的{长袍/LightSteelBlue}带回来。如果你
+if your to the challenge. My Son was looking for some treasure in	愿意接受挑战，我还有个任务。我儿子曾在
+{SerpentDeadMine/Yellow} There was a letter in his Robes saying he found	{蛇谷矿区/Yellow}寻宝。他长袍里有封信，说他找到了
+the Gold. Please return and retrieve the {StolenGold/LightSteelBlue}	金子。请回去找回{失窃的金币/LightSteelBlue}
+Kill {RotNdZombie/Crimson} located on {SerpentDeadMine 2F/Yellow}	击杀{蛇谷矿区二层/Yellow}的{暗之石肤僵尸/Crimson}
+Have you heard of the {SerpentDeadMine/Yellow}? I keep	你听说过{蛇谷矿区/Yellow}吗？我总是
+hearing chain's. coming from the Mine its	听到矿里传出铁链的声音，
+driving me mad.	快把我逼疯了。
+Eliminate 15 {ChainGhoul's/Crimson}.	消灭15只{血尸王/Crimson}。
+Traveler... Traveler. I'm in dire need of your	旅行者……旅行者。我非常需要你的
+help... I've just received new's regarding a	帮助……我刚收到消息，
+very rare creature in {SerpentDeadMines/Yellow}	{蛇谷矿区/Yellow}里有一种非常稀有的生物，
+the {WhiteSerpent/Crimson} sound's interesting	{白蛇/Crimson}，听起来很有意思，
+does it not?	不是吗？
+Eliminate {WhiteSerpent/Crimson} in {SerpentDeadMine/Yellow}.	消灭{蛇谷矿区/Yellow}里的{白蛇/Crimson}。
+Traveler Please return to the {SerpentDeadMines/Yellow}	旅行者，请回到{蛇谷矿区/Yellow}，
+and complete the task which was on the	完成{隐藏的卷轴/LightSteelBlue}上
+{HiddenScroll/LightSteelBlue}.	的任务。
+Eliminate {RotShamanZombie's/Crimson} and retrieve	消灭{暗之萨满僵尸/Crimson}，并从{变异尸王/Crimson}身上
+{HeartOfDead/LightSteelBlue} from the {HiGreatGhoul/Crimson}	取回{死亡之心/LightSteelBlue}
+Rumours take it.. theres a very rare Sword in the	听说……北边的矿里有一把非常稀有的剑。
+Mines north. Can you please bring me it?	你能帮我拿来吗？
+Kill {HiGreatGhoul/Crimson} on {SerpentDeadMines 2F/Yellow}	击杀{蛇谷矿区二层/Yellow}的{变异尸王/Crimson}，
+and retrieve the {BloodySword/LightSteelBlue}	取回{血剑/LightSteelBlue}
+There seem's to be a Dark and Evil Aura coming	{矿区/Yellow}里好像传出一股
+from the {Mine/Yellow}	黑暗邪恶的气息
+Investigate the source of Evil in	调查{蛇谷矿区/Yellow}的
+{SerpentDeadMine/Yellow}	邪恶之源
+A Scroll with a description. It must be important.	一张写着说明的卷轴，一定很重要。
+Deliver the {HiddenScroll/LightSteelBlue} to {Dr.Kim/LimeGreen}.	把{隐藏的卷轴/LightSteelBlue}交给{金医生/LimeGreen}。
+Hello traveller. I was returning to {SerpentValley/Yellow}	旅行者你好。我从{盟重省/Yellow}回{毒蛇山谷/Yellow}的
+from {MongchonProvince/Yellow}. But I was attacked by	路上，被{恶狼/Crimson}袭击，
+{Currish/Crimson} and dropped my bag. My priceless	弄丢了包。我那枚无价的
+{JadeRing/LightSteelBlue} was in the bag.	{翡翠戒指/LightSteelBlue}就在包里。
+Find the {JadeRing/LightSteelBlue} from {Currish/Crimson}.	从{恶狼/Crimson}身上找回{翡翠戒指/LightSteelBlue}。
+Good to see you again traveler. Please can you	又见面了，旅行者。能不能帮我
+take this order to {Sam/LimeGreen} the Drapery Merchant in	把这份订单送给{道馆/Yellow}的
+{TaoVillage/Yellow}.	服装商{山姆/LimeGreen}？
+Head North through {WoomyonWoods/Yellow} and deliver	向北穿过{沃玛森林/Yellow}，把
+the {TraineeSuit/LightSteelBlue} to {Drapery Sam/LimeGreen}.	{见习套装/LightSteelBlue}交给{服装商山姆/LimeGreen}。
+Please help me. I recently moved here, and i see	请帮帮我。我刚搬到这里，到处
+Snakes everywhere! I cant go to sleep knowing	都是蛇！一想到蛇在我床底下爬，
+the Snakes are crawling under my bed.	我就睡不着觉。
+Please eliminate 10 {RedSnake/Crimson} and {TigerSnake's/Crimson}.	请消灭10条{红蛇/Crimson}和{虎蛇/Crimson}。
+The Ring still look's perfect.	戒指看起来还是完好无损。
+Please can you deliver the ring to my Daughter	能请你把戒指交给我的女儿
+{Melissa/LimeGreen}. She also requires some help.	{梅丽莎/LimeGreen}吗？她也需要一些帮助。
+Please take the {JadeRing/LightSteelBlue} to {Melissa/LimeGreen}.	请把{翡翠戒指/LightSteelBlue}带给{梅丽莎/LimeGreen}。
+Did you come to help me? Are you really going to	你是来帮我的吗？你真的愿意
+help? Thank you so much. I never settle at one	帮我？太感谢了。我从不在一个地方
+place, so I never have any neighbors to help me.	久住，所以没有邻居帮我。
+My daugther got bitten by a {RedSnake/Crimson} and the	我女儿被{红蛇/Crimson}咬了，
+poison is almost killing her. I heard there is a	毒快要了她的命。听说{苍月岛/Yellow}有位
+famous doctor, {Sandford/LimeGreen} in {PrajnaIsland/Yellow}.	名医{桑福德/LimeGreen}。
+Please visit {Sandford/LimeGreen} and retrieve the cure my	请去找{桑福德/LimeGreen}，拿回治我女儿
+daughter	的药
+Hello young Mirian, I'm planning going to	你好，年轻的玛法人，我打算经常去
+{MongchonProvince/Yellow} frequently, but i haven't left	{盟重省/Yellow}，但因为路上有蛇，
+this town because of the snake on the way.	我一直没离开这个镇子。
+Do you think you can eliminate some of those	你能帮我消灭一些
+snakes?	蛇吗？
+Eliminate 15 {RedViper/Crimson} and {TigerViper's/Crimson}	消灭15条{赤色毒蛇/Crimson}和{斑纹虎蛇/Crimson}
+Hello traveller. I also need some fruit to make	旅行者你好。酿这种酒我还需要一些水果。
+this wine. Could you get me 10 {EbonyFruit/LightSteelBlue}.	你能帮我弄10个{乌木果/LightSteelBlue}吗？
+Please collect 10 {EbonyFruit/LightSteelBlue}	请收集10个{乌木果/LightSteelBlue}
+Here's the {SnakeWine/LightSteelBlue} for {MongchonScout/LimeGreen} as	这是答应给{盟重侦察兵/LimeGreen}的
+promised. Please enjoy.	{蛇酒/LightSteelBlue}。请享用。
+Deliver the {SnakeWine/LightSteelBlue} to {MongchonScout/LimeGreen}.	把{蛇酒/LightSteelBlue}交给{盟重侦察兵/LimeGreen}。
+Please return to {Robin/LimeGreen} Warehouse Keeper in	请回到{盟重省/Yellow}找仓库管理员
+{MongchonProvince/Yellow}	{罗宾/LimeGreen}
+Do you know where {SerpentValley/Yellow} is? It's a	你知道{毒蛇山谷/Yellow}在哪儿吗？那是
+small town northwest of here. {Robert/LimeGreen} in that	这里西北边的一个小镇。镇上的{罗伯特/LimeGreen}
+town is looking for some help.	正在找人帮忙。
+Are you interested?	你有兴趣吗？
+Speak to {Robert/LimeGreen} in {SerpentValley/Yellow}	去{毒蛇山谷/Yellow}找{罗伯特/LimeGreen}谈谈
+My grandpa lives in {WoomyonWoods/Yellow}. I used	我爷爷住在{沃玛森林/Yellow}。我以前
+to visit him offen, but I've just been too busy.	常去看他，可最近实在太忙了。
+Could you visit {MasterShok/LimeGreen} in {WoomyonWoods/Yellow}	你能去{沃玛森林/Yellow}看看{硕大师/LimeGreen}，
+and see how he's doing?	看他过得怎么样吗？
+Visit {MasterShok/LimeGreen} Coordinates 312:73	拜访{硕大师/LimeGreen}，坐标312:73
+{WoomyonWood's/Yellow}	{沃玛森林/Yellow}
+Thankyou Traveller the assistance you have	谢谢你的帮助，旅行者。
+provided. I am so happy that my Friend {Soho/LimeGreen}	我的朋友{索霍/LimeGreen}平安无事，
+is alive and well. I have another task for you.	我太高兴了。我还有一个任务给你。
+Deliver {MobBlood/LightSteelBlue} to {Dr.Kim/LimeGreen} in {SerpentValley/Yellow}	把{怪物血/LightSteelBlue}交给{毒蛇山谷/Yellow}的{金医生/LimeGreen}
+I'm sorry but we are sold out of {SnakeWine/LightSteelBlue}.	抱歉，{蛇酒/LightSteelBlue}卖完了。
+I can make you some, But you will have to bring	我可以给你酿一些，但你得把
+me the ingredients.	材料带来。
+Please collect 10 {SnakeBody's/LightSteelBlue} from Snakes.	请从蛇身上收集10个{蛇躯/LightSteelBlue}。
+Thankyou, I remember this Ring it used to	谢谢你，我记得这枚戒指，它以前
+belong to my grandmother. Please take this Gift	是我祖母的。请把这份礼物带回去
+back to {Bradly/LimeGreen} to show my gratitude.	给{布拉德利/LimeGreen}，表达我的谢意。
+Please take this {BluePill/LightSteelBlue} to {Bradly/LimeGreen}	请把这颗{蓝色药丸/LightSteelBlue}带给{布拉德利/LimeGreen}
+Are you going to {Bichon/Yellow} anytime soon? If you	你最近要去{比奇/Yellow}吗？如果你
+go there, could you deliver this {SercetRecipe/LightSteelBlue}	去的话，能帮我把这份{秘方/LightSteelBlue}
+to {CraftsLady/LimeGreen}? I hear the {CraftsLady/LimeGreen} in {Bichon/Yellow}	交给{工匠女士/LimeGreen}吗？听说{比奇/Yellow}的{工匠女士/LimeGreen}
+wants my {SecretRecipe/LightSteelBlue}. I'm too busy to go	想要我的{秘方/LightSteelBlue}。我太忙了，
+there myself.	没空亲自去。
+Please delivery this recipe to {CraftsLady/LimeGreen} in	请把这份秘方交给{比奇城/Yellow}的
+{BichonWall/Yellow}.	{工匠女士/LimeGreen}。
+Have you heard of {SnakeWine/LightSteelBlue}? This Wine is made	你听说过{蛇酒/LightSteelBlue}吗？这种酒是用
+with {Red Snake/Crimson} and {Striped Snakes/Crimson}. I had this	{红蛇/Crimson}和{虎蛇/Crimson}泡的。我在
+once near the {SerpentValley/Yellow} and i still can't	{毒蛇山谷/Yellow}附近喝过一次，至今
+forget the taste of it.	忘不了那个味道。
+Please go purchase some {SnakeWine/LightSteelBlue} from {Mary/LimeGreen}	请去{玛丽/LimeGreen}那里买一些{蛇酒/LightSteelBlue}
+Recently we have discovered a new area called	最近我们发现了一个叫
+{AncientRuins/Yellow}.  However,the olny way	{远古遗迹/Yellow}的新地方。不过，去那里
+to go there is by going through EvilHeart.	唯一的路是穿过邪恶之心。
+As you can see, I cant't go throught EvilHeart	你也看到了，邪恶之心里全是怪物，
+due to all the monsters in there. Therefore,	我过不去。所以
+I'm here trying to create a force that will	我在这里组建一支队伍，
+defeat the monsters. So.. will you be able to help me	消灭怪物。所以……你能帮我
+out by killing the monsters inside of {RedCave/Yellow}?	去{赤月峡谷/Yellow}里杀怪吗？
+If are less monsters then the force will be able to	怪物少一些，队伍完成任务
+complete their task more easily.	就会容易得多。
+Eliminate 12 {GhastlyLeecher/Crimson}, {CyanoGhast/Crimson},	消灭12只{青白恶鬼/Crimson}、{靛蓝恶鬼/Crimson}、
+{MutatedManworm/Crimson} and {CrazyManworm/Crimson}.	{嗜血虫魔/Crimson}和{疯狂虫魔/Crimson}。
+Thanks for the hard work!	辛苦了！
+However there are still many dangerous monsters	不过{赤月峡谷/Yellow}里还有很多
+in {RedCave/Yellow} The monsters {DreamDevourer/Crimson}	危险的怪物。{梦魇/Crimson}
+and {DarkSoulDevouer/Crimson} still roam the area.	和{暗魂吞噬者/Crimson}还在那一带游荡。
+These monsters have been troubing by	这些怪物一直用它们的能力
+useing its abillties to stop the movement of our	阻挡我们的人前进，
+people. Can you go rid these monsters for us?	很麻烦。你能帮我们除掉它们吗？
+Travel to {RedCave/Yellow} and Eliminate 3 {DreamDevourer/Crimson}	前往{赤月峡谷/Yellow}消灭3只{梦魇/Crimson}
+and {DarkSoulDevourer/Crimson}.	和{暗魂吞噬者/Crimson}。
+A long time ago, a certain villain stole our	很久以前，一个恶人偷走了我们
+HolySword, the best sword of our school, This	门派最好的剑，圣剑。这把剑
+sword was so Holy that there is a legend, that	神圣无比，传说它
+when it smashes once storm blows and dragons	一挥就能掀起风暴、召来神龙。
+appear well... who knows it is true or not? But	嗯……谁知道是真是假呢？但
+if the sword exist Its power will be so huge that	如果这把剑真的存在，它的威力一定大得
+we can not estimate its range.	我们无法估量。
+Travel through {TreePath/Yellow} and enter the {RedValley/Yellow}	穿过{丛林迷宫/Yellow}，进入{赤月峡谷/Yellow}
+Retrieve the {JadeCrystal/LightSteelBlue} by killing {BigApes/Crimson}.	击杀{血巨人/Crimson}，取回{翡翠晶/LightSteelBlue}。
+Travel to {TreePath/Yellow} and Eliminate {RootSpider/Crimson}	前往{丛林迷宫/Yellow}消灭{幻影蜘蛛/Crimson}，
+then return to {Perry/LimeGreen} in {TaoVillage/Yellow}	然后回{道馆/Yellow}找{佩里/LimeGreen}
+Travel deep within {RedValley/Yellow} and Slay the	深入{赤月峡谷/Yellow}，斩杀
+{RedMoonEvil/Crimson}.	{赤月恶魔/Crimson}。
+Eliminate the {RedMoonEvil/Crimson}.	消灭{赤月恶魔/Crimson}。
+Now to get an {EvilHeart/LightSteelBlue}, You need to kill	现在要拿到{邪恶之心/LightSteelBlue}，你得杀
+{GreyEvilApes/Crimson}.You can find them when you	{绿巨人/Crimson}。穿过一道暗门
+through a hidden door. You can find this door on	就能找到它们。这道门在
+the 5th floor towards {KingsRoom(RedMoonEvil)/Yellow}	5层通往{赤月魔穴/Yellow}的路上，
+at 182:179 Walk in the corner and you will get through	坐标182:179，走到角落里就能穿过
+the hidden door.	暗门。
+Kill {GreyEvilApes/Crimson} for the {EvilHeart/LightSteelBlue}.	击杀{绿巨人/Crimson}获得{邪恶之心/LightSteelBlue}。
+Now, let me test you once more	现在，让我再考验你一次
+Pass through an ordeal I have prepared and bring me some	通过我准备的试炼，给我带些
+EvilApeOil. If you do this, then I'll tell you the way to	邪恶巨人油来。做到了，我就告诉你
+get the RedMoonSword	拿到赤月剑的方法
+What is in the bottle is the foul blood of a RedMoonEvil I killed...	瓶子里装的是我杀死的赤月恶魔的污血……
+If you disguised yourself as a demon of a man by	如果你把它抹在衣服上，伪装成人形恶魔，
+smearing it on your clothes and holding an EvilHeart	再拿着邪恶之心，
+You can get the RedMoonSword. To kill the RedMoonEvil and	就能拿到赤月剑。能不能杀死赤月恶魔、
+To get rid of the origin of the demon depends upon you.	铲除恶魔之源，就看你了。
+It is hard for you to kill a RedMoonEvil alone,	你一个人很难杀死赤月恶魔，
+Band together with many other heroes..	和其他英雄一起组队吧……
+Listen to {Perry's/LimeGreen} Story..	听{佩里/LimeGreen}讲故事……
+Listen to Abel's Story.	听亚伯讲故事。
+Bring me {RedMoonChip/LightSteelBlue}.	把{恶魔碎片/LightSteelBlue}带给我。
+It's a ominous demonic sword.	那是一把不祥的魔剑。
+You should seek out the sword before someone	你要赶在别人之前
+else gets it.	找到这把剑。
+Kill {RedEvilApe's/Crimson} to find the {RedMoonChip/LightSteelBlue}.	击杀{红巨人/Crimson}，找到{恶魔碎片/LightSteelBlue}。
+at 11:27 Walk in the corner and you will get through	坐标11:27，走到角落里就能穿过
+{RedSnake/Crimson} bite? Please tell {Robert/LimeGreen} that the Teeth	被{红蛇/Crimson}咬了？请告诉{罗伯特/LimeGreen}，{红蛇/Crimson}的
+of the {RedSnake/Crimson} is the main ingredient for the	牙齿是解药的主要
+cure. You don't have much time. Go and kill some	材料。时间不多了，快去杀一些
+{RedSnake's/Crimson} for the Teeth.	{红蛇/Crimson}取牙。
+Collect {RedSnakeTeeth/LightSteelBlue} for the Cure	收集{红蛇牙/LightSteelBlue}做解药
+Please travel back to {TaoVillage/Yellow} and speak with	请回{道馆/Yellow}找
+the {LeadTrainer/LimeGreen}.	{首席教官/LimeGreen}谈谈。
+We have been getting more attacks from the monsters lately.	最近怪物的袭击越来越多了。
+Do you think you can eliminate the threat?	你觉得你能消除这个威胁吗？
+Travel the Island and Eliminate 15 {ToxicGhoul's/Crimson}	在岛上消灭15只{恶灵尸王/Crimson}
+and 10 {RoninGhoul's/Crimson}.	和10只{恶灵僵尸/Crimson}。
+The {VillageChief/LimeGreen} is looking for you.	{村长/LimeGreen}正在找你。
+Speak to the {VillageChief/LimeGreen} in {Prajna Island/Yellow}	去{苍月岛/Yellow}找{村长/LimeGreen}谈谈
+Please can you take this {Algea/LightSteelBlue} to	能请你把这些{海藻/LightSteelBlue}带到
+{MongchonProvince/Yellow}.	{盟重省/Yellow}吗？
+Deliver the {Algea/LightSteelBlue} to {CraftsLady/LimeGreen} in	把{海藻/LightSteelBlue}交给{工匠女士/LimeGreen}，她在
+Travel South-East to {PrajnaTemple/Yellow} and Kill 30	往东南方去{牛魔寺庙/Yellow}，击杀30只
+{Minotaur's/Crimson}.	{牛头魔/Crimson}。
+Eliminate 20 {WindMinotaur/Crimson}, {ElecMinotaur/Crimson},	消灭20只{风之牛魔/Crimson}、{雷电牛魔/Crimson}、
+{FireMinotaur/Crimson} and {IceMinotaur/Crimson}.	{火焰牛魔/Crimson}和{冰牛魔/Crimson}。
+Eliminate 30 {LeftGuard/Crimson} and {RightGuard's/Crimson}.	消灭30只{左护法/Crimson}和{右护法/Crimson}。
+{Prajna Cave/Yellow} is where lots of Warriors died	很多勇士在{骨魔洞/Yellow}里
+fighting the monsters. A couple years ago,	和怪物战斗而死。几年前，
+we have seen these dead Warriors brought back to	我们看到这些死去的勇士又
+life, but they do not remember a thing and	复活了，但他们什么都不记得，
+attack everyone that enters the cave.	见到进洞的人就攻击。
+Please help Eliminate them.	请帮忙消灭他们。
+Head East to the {PrajnaStoneCave/Yellow} and Eliminate	向东前往{骨魔洞/Yellow}，消灭
+15 {BoneArcher's/Crimson} and 15 {BoneSpearman/Crimson}	15只{骷髅弓箭手/Crimson}和15只{骷髅长枪兵/Crimson}
+There are stonger monsters inside the tomb.	墓里面还有更强的怪物。
+{BoneBlademan/Crimson} are faster then the other	{骷髅刀斧手/Crimson}比其他怪物
+monsters. Please eliminate these monsters.	更快。请消灭这些怪物。
+Please return to the cave. And Eliminate 15	请回到洞里，消灭15只
+{BoneBlademan/Crimson}.	{骷髅刀斧手/Crimson}。
+I need your help. I have a Order.. A strange One.	我需要你的帮助。我有一份订单……很奇怪的订单。
+Can you travel to the local Cave? and collect some	你能去附近的洞穴收集一些
+{CleanSkull's/LightSteelBlue}.	{雪白的骷髅/LightSteelBlue}吗？
+Collect 20 {CleanSkull's/LightSteelBlue} by hunting {BoneArcher's/Crimson},	猎杀{骷髅弓箭手/Crimson}、{骷髅刀斧手/Crimson}和{骷髅长枪兵/Crimson}，
+{BoneBlademan/Crimson} and {BoneSpearman/Crimson}.	收集20个{雪白的骷髅/LightSteelBlue}。
+Hello Mirian, We push these {Zombie's/Crimson} back quite	你好，玛法人，我们经常要击退这些{僵尸/Crimson}。
+frequently. Could you render your assistance?	你能帮帮忙吗？
+Eliminate {CursedZombie/Crimson}, {ShiZombie/Crimson} and	在{道馆矿区/Yellow}消灭{被诅咒的僵尸/Crimson}、{石化僵尸/Crimson}和
+{HungryZombie's/Crimson} in {MineralMines/Yellow}.	{游荡恶鬼/Crimson}。
+Thankyou for your assistance brave traveller.	感谢你的帮助，勇敢的旅行者。
+Please can you return to {Helen/LimeGreen} and tell her the	能请你回去找{海伦/LimeGreen}，把这个
+news.	消息告诉她吗？
+Speak to {Heleny/LimeGreen} in {WoomyonWood's/Yellow}	去{沃玛森林/Yellow}找{海伦妮/LimeGreen}谈谈
+The {Prajna Island/Yellow} {VillageChief/LimeGreen} has asked	{苍月岛/Yellow}的{村长/LimeGreen}要求
+for the {PrajnaHistory/LightSteelBlue} Book back..	归还{苍月史书/LightSteelBlue}……
+I'm sorry to inform you We have been ransacked	很遗憾地告诉你，我们被洗劫了，
+and many precious items have been stolen.	很多贵重物品被偷走了。
+The Monster what attacked was a {Blue BigApe/Crimson}	袭击我们的怪物是一只{蓝色血巨人/Crimson}
+Kill {EvilApeSobo/Crimson} and retrieve {PrajnaHistory/LightSteelBlue}.	击杀{邪恶巨人王/Crimson}，找回{苍月史书/LightSteelBlue}。
+Travel to {RedValley/Yellow} and Search for the Attacker.	前往{赤月峡谷/Yellow}寻找袭击者。
+Traveler, Can you please assist me? I placed an	旅行者，能帮帮我吗？我在{比奇城/Yellow}的
+order with {Ann/LimeGreen} in {BichonWall/Yellow} but this	{安/LimeGreen}那里下了一份订单，可那是
+was ages ago.. Can you enquire about my order.	很久以前的事了……你能帮我问问订单的情况吗？
+Please travel to {BichonWall/Yellow} and speak to {Ann/LimeGreen}	请去{比奇城/Yellow}找服装商{安/LimeGreen}
+the Drapery Merchant.	谈谈。
+Have you ever heard of {TreePath/Yellow}? It's such a	你听说过{丛林迷宫/Yellow}吗？那里是
+great place to gather resources. Please travel	收集资源的好地方。请去
+there and collect the materials I require.	那里帮我收集需要的材料。
+Please collect 10 {RedThread's/LightSteelBlue} and {BlackThread's/LightSteelBlue}	击杀{天狼蜘蛛/Crimson}和{黑锷蜘蛛/Crimson}，
+by killing {VenomSpider's/Crimson} and {GreatSpider's/Crimson}	收集10根{红线/LightSteelBlue}和{黑线/LightSteelBlue}
+After searching the {CrushedBone's/LimeGreen} it's missing	翻找了{碎骨/LimeGreen}后，发现少了
+the {TraineeRing/LightSteelBlue}.	{见习戒指/LightSteelBlue}。
+Retrieve the {TraineeRing/LightSteelBlue} by killing {VenomSpider/Crimson}.	击杀{天狼蜘蛛/Crimson}，找回{见习戒指/LightSteelBlue}。
+You found the Book.. That's fantastic news.	你找到那本书了……真是好消息。
+It dosent look like it's been damaged.	看起来没有损坏。
+Return the {PrajnaHistory/LightSteelBlue} Book to {VillageChief/LimeGreen}	把{苍月史书/LightSteelBlue}还给{苍月岛/Yellow}的
+in {PrajnaIsland/Yellow}.	{村长/LimeGreen}。
+Traveler.. Alittle help please. I was in {TreePath/Yellow}.	旅行者……帮个小忙吧。我在{丛林迷宫/Yellow}
+Chopping {Wood/LightSteelBlue} when i was starteld and dropped	砍{木头/LightSteelBlue}的时候受了惊吓，弄丢了
+my {Axe/LightSteelBlue}	我的{斧子/LightSteelBlue}
+Locate and Kill {BloodyLureSpider/Crimson} and retrieve	找到并击杀{血之花吻蛛/Crimson}，找回
+the {WornAxe/LightSteelBlue}	{旧斧子/LightSteelBlue}
+Please head back to {TreePath/Yellow} and gather more	请回到{丛林迷宫/Yellow}，再收集一些
+{Materials/LightSteelBlue}.	{材料/LightSteelBlue}。
+Find 5 {AncientTree/LightSteelBlue} by killing {RootSpider's/Crimson}.	击杀{幻影蜘蛛/Crimson}，找到5个{老树根/LightSteelBlue}。
+Please report back to the {BichonExaminer/LimeGreen}	请回去向{比奇检查官/LimeGreen}报告
+Talk to {BichonExaminer/LimeGreen} in {BichonProvince/Yellow}	去{比奇省/Yellow}找{比奇检查官/LimeGreen}谈谈
+Student's like to take risk's.. but there's one	学生们喜欢冒险……但有一个
+missing.	失踪了。
+Search for the Missing Student.	寻找失踪的学生。
+There's been a Monster Kill Order issued.	已经发布了一份讨伐怪物的命令。
+Please carry out this Order.	请执行这份命令。
+Eliminate 4 {GangSpider/Crimson}, {RootSpider/Crimson} 5	消灭4只{钢牙蜘蛛/Crimson}、{幻影蜘蛛/Crimson}、5只
+{LureSpider/Crimson} and {GreatSpider's/Crimson}.	{花吻蜘蛛/Crimson}和{黑锷蜘蛛/Crimson}。
+I miss my Parent's so much. Please can you help?	我好想我的爸爸妈妈。你能帮帮我吗？
+Delivery {SkysLetter/LightSteelBlue} to {Sir.Mogu/LimeGreen} in {BichonWall/Yellow}.	把{飞鸽之书/LightSteelBlue}送给{比奇城/Yellow}的{莫古爵士/LimeGreen}。
+There seem's to be a lot of Zombie's presence	最近僵尸好像
+lately. Head West to the {MineralMines/Yellow}.	越来越多了。往西去{道馆矿区/Yellow}。
+Eliminate 10 {CursedPriest/Crimson}, {ShiZombie/Crimson},	消灭10只{被诅咒的神父/Crimson}、{石化僵尸/Crimson}、
+{CursedZombie's/Crimson}.	{被诅咒的僵尸/Crimson}。
+Myths and Rumours say that Collecting	神话和传闻说，收集
+{Zombie Heart's/LightSteelBlue} for a special Ridual.	{僵尸之心/LightSteelBlue}举行特殊仪式，
+repells them from the Area.	就能把它们赶出这片地区。
+Collect 10 {ZombiesHeart/LightSteelBlue} from {CursedPriest's/Crimson}.	从{被诅咒的神父/Crimson}身上收集10个{僵尸之心/LightSteelBlue}。
+The Order left day's ago..	订单几天前就发出了……
+He should have recieved her order by now..	他现在应该已经收到她的订单了……
+Locate the missing Carriage.	找到失踪的马车。
+Report that the Carriage was attacked.	报告马车遭到了袭击。
+Return to the {LeadTrainer/LimeGreen}.	回去找{首席教官/LimeGreen}。
+Please travel to the {RedValley/Yellow} and collect the	请前往{赤月峡谷/Yellow}收集
+Ingredient's.	材料。
+Kill {SpiderBat/Crimson} and collect 20 {BatPoison/LightSteelBlue}.	击杀{月魔蜘蛛/Crimson}，收集20个{蝙蝠毒/LightSteelBlue}。
+Are you interested in a Bounty?	你对悬赏感兴趣吗？
+Find and Eliminate {EvilBigApe/LightSteelBlue} in {RedValley/Yellow}.	找到并消灭{赤月峡谷/Yellow}的{邪恶血巨人/LightSteelBlue}。
+Hello traveller. Thankyou for coming.	旅行者你好，谢谢你过来。
+The reason I asked for you was to get some	我请你来，是想让你帮忙
+help keeping {WoomyonWoods/Yellow} safe. You	守护{沃玛森林/Yellow}的安全。你从{比奇城/Yellow}
+probably have seen some {CannibalPlant's/Crimson}	来这里的路上，大概见过一些
+on the way here from {BichonWall/Yellow}. We need	{食人花/Crimson}。我们得
+to hunt them down to keep merchants safe	把它们清剿干净，保护商人
+from dangerous attacks.	免受危险的袭击。
+Please collect 10 {CannibalStem/LightSteelBlue} and	请从{食人花/Crimson}身上收集10个{食人花茎/LightSteelBlue}和
+{CannibalLeafs/LightSteelBlue} From {CannibalPlant's/Crimson} and deliver	{食人花叶/LightSteelBlue}，交给
+to {MirGuide/LimeGreen} in {BichonWall/Yellow}	{比奇城/Yellow}的{传奇向导/LimeGreen}
+Hello traveller. Please listen to my story. I moved	旅行者你好。请听我讲个故事。我40年前
+to {Woomyon Woods/Yellow} 40 years ago. I was able	搬到{沃玛森林/Yellow}。那时我
+to hunt all the monsters around my home then,	还能把家附近的怪物全杀光，
+but now that I'm old and weak, I'm afraid to go	可现在我又老又弱，连
+out of my house.	家门都不敢出。
+Eliminate 10 {OmaFighter/Crimson} for {MasterShok/LimeGreen}	帮{硕大师/LimeGreen}消灭10只{半兽战士/Crimson}
+You remind me of my granschild. She went to	你让我想起了我的孙女。她去
+{Bichon/Yellow} to make money. I heard she was working	{比奇/Yellow}赚钱了。听说她在
+at a butcher's store. Could you let her know that	一家肉店干活。你能告诉她
+I'm doing well?	我过得很好吗？
+Talk to {Sarah/LimeGreen} in {BichonWall/Yellow}.	去{比奇城/Yellow}找{莎拉/LimeGreen}谈谈。
+Thankyou traveller. I was getting worried about	谢谢你，旅行者。我一直在担心
+my grandad.	我爷爷。
+I cant really see that well. My sight is getting	我眼神不太好，年纪越大
+worse as I age. I heard my sight will get better if	看得越不清楚。听说吃虫眼
+I eat bug eyes. Could you get {BugEyes/LightSteelBlue} for me?	能让视力变好。你能帮我弄些{虫眼/LightSteelBlue}吗？
+I hear that {HoroBlaster/Crimson} and {BlueHoroBlaster/Crimson} ones	听说{魔眼/Crimson}和{碧蓝魔眼/Crimson}的
+are the best.	最好。
+Kill {HoroBlaster/Crimson} and {BluHoroBlaster/Crimson} and Collect	击杀{魔眼/Crimson}和{碧蓝魔眼/Crimson}，收集
+12 {BugEye/LightSteelBlue}	12个{虫眼/LightSteelBlue}
+My friend went to {InsectCave/Yellow} to find herbs, but	我朋友去{昆虫洞/Yellow}找草药，
+hasn't returned yet. Do you think you can go	到现在还没回来。你能去
+find {Soho/LimeGreen} in {InsectCave/Yellow}?	{昆虫洞/Yellow}找找{索霍/LimeGreen}吗？
+Search for {Soho/LimeGreen} in the Second Floor of	去{昆虫洞/Yellow}二层
+{InsectCave/Yellow}.	寻找{索霍/LimeGreen}。
+{BlueHoroBlaster/Crimson} is in {InsectCave/Yellow}. The blood of	{碧蓝魔眼/Crimson}在{昆虫洞/Yellow}里。这种虫子的血
+this bug can be purified to be used as a	经过净化，可以用来
+medicine. Could you bring me 12 {BugBlood/LightSteelBlue}?	做药。你能给我带12份{虫血/LightSteelBlue}吗？
+Kill {BlueHoroBlaster's/Crimson} in {InsectCave/Yellow} and collect 12	在{昆虫洞/Yellow}击杀{碧蓝魔眼/Crimson}，收集12份
+{BugBlood/LightSteelBlue}	{虫血/LightSteelBlue}
+Hello traveller, I have another task which suit's your	旅行者你好，我还有一个适合你
+talent's.. I love my necklace in {InsectCave/Yellow}.	本事的任务……我心爱的项链丢在了{昆虫洞/Yellow}。
+Can you find and bring it back to me please?	你能帮我找回来吗？
+Kill {SpiderFrog's/Crimson} and collect {BluJadeNecklace/LightSteelBlue}.	击杀{血蛙/Crimson}，找回{蓝翡翠项链/LightSteelBlue}。
+I got attacked a couple days ago, and I got	几天前我遭到袭击，中了
+poisoned. I bought the {Antidote/LightSteelBlue} but the mobs	毒。我买了{解毒剂/LightSteelBlue}，可怪物
+took my bag.	把我的包抢走了。
+Kill {KekTal's/Crimson} and find {Soho's/LimeGreen} {Antidote/LightSteelBlue}	击杀{虎虫/Crimson}，找回{索霍/LimeGreen}的{解毒剂/LightSteelBlue}
+I lost my bag because of the insects in the cave.	因为洞里的虫子，我把包弄丢了。
+They took all my belongings. Could you please	我的东西全被它们拿走了。你能帮我
+get my stuff back?	把东西找回来吗？
+Kill {VoiletKekTal/Crimson}, {KekTal/Crimson} and {BlueHoroBlaster's/Crimson}	击杀{紫虎虫/Crimson}、{虎虫/Crimson}和{碧蓝魔眼/Crimson}
+Do you know how to get to {CastleGi-Ryoong/Yellow}? I	你知道怎么去{封魔谷/Yellow}吗？我
+need to send a CookBook to {Butcher Jim/LimeGreen} in	要把一本菜谱送给{封魔谷/Yellow}的
+{CastleGi-Ryoong/Yellow}?	{肉店老板吉姆/LimeGreen}。
+Head North through {WoomyonWoods/Yellow} and	向北穿过{沃玛森林/Yellow}，把
+deliver the {CookBook/LightSteelBlue} to {Jim/LimeGreen} in {CastleGi-Ryoong/Yellow}	{菜谱/LightSteelBlue}交给{封魔谷/Yellow}的{吉姆/LimeGreen}
+Traveler. Please Warn the {SubjugationLead/LimeGreen} in	旅行者，请提醒{沃玛森林/Yellow}的{讨伐队长/LimeGreen}
+{WoomyonWoods/Yellow} about the pending threat.	即将到来的威胁。
+Travel to {WoomyonWoods/Yellow} and warm them	前往{沃玛森林/Yellow}，提醒他们
+about the pending Threat.	即将到来的威胁。
+I got a message from {WoomyonWoods/Yellow} asking for	我收到{沃玛森林/Yellow}的求助
+some help. Can you go to {WoomyonWoods/Yellow} and	消息。你能去{沃玛森林/Yellow}
+help then with the trouble in {InsectCave/Yellow}?	帮他们解决{昆虫洞/Yellow}的麻烦吗？
+Please go speak to {MasterShok/LimeGreen} in	请去{沃玛森林/Yellow}找
+{WoomyonWoods/Yellow}.	{硕大师/LimeGreen}谈谈。
+The Howling oh the Howling.. Search for the	嚎叫声，哦，嚎叫声……找到
+Source and Kill the creature.	源头，杀死那只怪物。
+Eliminate the {OmaWarrior/Crimson}.	消灭{半兽勇士/Crimson}。
+We have been receiving new report's.	我们一直收到新的报告。
+There is a New type of creature in the {Temple/Yellow}.	{寺庙/Yellow}里出现了一种新怪物。
+Eliminate 30 {WoomaWarrior's/Crimson} and a	消灭30只{沃玛勇士/Crimson}和一只
+{WoomaGaurdian/Crimson} and return his {Horn/LightSteelBlue}.	{沃玛卫士/Crimson}，带回它的{号角/LightSteelBlue}。
+I want you to eliminate in the insects in	我想请你消灭{昆虫洞/Yellow}里的
+{InsectCave/Yellow} I'm a very light sleeper and i cannot	虫子。我睡觉很轻，虫子吵得
+sleep with noise from all the insects. Please can	我睡不着。你能
+you help me.	帮帮我吗？
+Eliminate 10 {KekTal/Crimson} and {VioletKekTal/Crimson}	消灭10只{虎虫/Crimson}和{紫虎虫/Crimson}
+We need to damage this threat quickly. Head to	我们得尽快削弱这个威胁。往
+South-West to the {Temple/Yellow} and try weaken	西南去{寺庙/Yellow}，想办法
+it's resolve.	挫挫它们的锐气。
+Eliminate 20 {Dung/Crimson} and {WoomaSoldiers/Crimson}.	消灭20只{粪虫/Crimson}和{沃玛军士/Crimson}。
+Your back, Let's hope your actions has weaken the threat.	你回来了，希望你的行动削弱了威胁。
+Travel, I have another task.	旅行者，我还有一个任务。
+I'm still worried by this threat. I have decided we	我还是很担心这个威胁。我决定
+should send these creatures a message.	给这些怪物一点颜色看看。
+Eliminate 20 {FlamingWooma's/Crimson} and	在{沃玛寺庙/Yellow}消灭20只{火焰沃玛/Crimson}和
+{WoomaFighter's/Crimson} in {WoomaTemple/Yellow}.	{沃玛战士/Crimson}。
+Template.	模板。
+Welcome to {Border Village/Yellow} Young traveller.	欢迎来到{边境村/Yellow}，年轻的旅行者。
+Before you get started with your journey	在你踏上旅程之前，
+would you please do me a quick favour?	能帮我个小忙吗？
+Transport {CannibalLeaves/LightSteelBlue} to {CraftLady/LimeGreen}	把{食人花叶/LightSteelBlue}送给{工匠女士/LimeGreen}
+You seem more like a well-trained Taoist now.	你现在看起来像个训练有素的道士了。
+I have asked Peter to give you some work	我已经请彼得给你安排一些活。
+to do. The reward should help you in many ways,	奖励会在很多方面帮到你，
+Speak to {MirGuide Peter/LimeGreen} Coordinates 328:258	去找{传奇向导彼得/LimeGreen}谈谈，坐标328:258
+You are the traveller {Jane/LimeGreen} recommended.	你就是{简/LimeGreen}推荐的那位旅行者吧。
+Please can you hunt {Deer/Crimson} and bring me some	能请你猎杀{鹿/Crimson}，给我带些
+{Deer Meat/LightSteelBlue}. If you want to know more about	{野鹿肉/LightSteelBlue}来吗？想了解更多
+butchering please press "H".	割肉的知识，请按“H”。
+Collect {Deer Meat/LightSteelBlue} by Hunting {Deer's/Crimson}	猎杀{鹿/Crimson}，收集{野鹿肉/LightSteelBlue}
+Hello Traveller. Have you heard about the	旅行者你好。你听说过目前
+Archer Captain Currently protecting the	守护这一带的弓箭手
+region? Rumours say they are looking for	队长吗？传闻他们在找
+disciples to aid in the war	弟子帮忙打仗
+Speak with {Jerald/LimeGreen} at Coordinates 320:476	去找{杰拉尔德/LimeGreen}谈谈，坐标320:476
+Could you do a favour for me as well? I want to	你也能帮我个忙吗？我想
+give a present to {Jane/LimeGreen} to show my gratitude.	送{简/LimeGreen}一份礼物，表达我的谢意。
+But i cannot leave here at the moment.	可我现在走不开。
+Find {GingerTea/LightSteelBlue} from {Scarecrows/Crimson} and Deliver	从{稻草人/Crimson}身上找到{姜茶/LightSteelBlue}，交给
+to {Assistant Jane/LimeGreen} in {BorderVillage/Yellow}.	{边境村/Yellow}的{助手简/LimeGreen}。
+The {Border village/Yellow} is in trouble! More guards are	{边境村/Yellow}有麻烦了！怪物频繁袭击，
+getting injured with frequent attacks from	越来越多的守卫
+monsters. {Ruben/LimeGreen} asked for {Relics/LightSteelBlue} for the injured.	受伤。{鲁本/LimeGreen}需要{遗物/LightSteelBlue}来救治伤员。
+Collect 10 {Relics/LightSteelBlue} by hunting {CaveMaggots/Crimson}	猎杀{洞蛆/Crimson}，收集10个{遗物/LightSteelBlue}
+You seem more like a well-trained Wizard now.	你现在看起来像个训练有素的法师了。
+Hello Traveller. Have you heard of the	旅行者你好。你听说过这一带的
+Assassin Instructor in this region?	刺客导师吗？
+He is the Master of all the Assassins. I hear	他是所有刺客的宗师。听说
+hes been looking for a new disciple lately.	他最近在找新弟子。
+It could be a rumor	也可能只是传闻
+Speak with {Cloud/LimeGreen} at Coordinates 101:411	去找{克劳德/LimeGreen}谈谈，坐标101:411
+You seem more like a well-trained Warrior now.	你现在看起来像个训练有素的战士了。
+You seem more like a well-trained Archer now.	你现在看起来像个训练有素的弓箭手了。
+I have asked {Peter/LimeGreen} to give you some work	我已经请{彼得/LimeGreen}给你安排一些活
+Assistant Jane sent you?	是助手简派你来的？
+I can't reject anyone that she has recommended,	她推荐的人我不能拒绝，
+but I cant accept just anyone as my disciple.	但我也不能随便收人做弟子。
+You will have to pass my test.	你得通过我的考验。
+Eliminate 10 {Oma's/Crimson} and {RakingCat's/Crimson}	消灭10只{半兽人/Crimson}和{钉耙猫/Crimson}
+{Assistant Jane/LimeGreen} sent you?	是{助手简/LimeGreen}派你来的？
+I can't reject anyone that she has	她推荐的人我不能
+recommended, but I cant just accept anyone	拒绝，但我也不能随便收人
+as my disciple. You will have to pass my test.	做弟子。你得通过我的考验。
+Wizard Instructor in this region?	这一带的法师导师吗？
+He is the Master of all the Wizards. I hear	他是所有法师的宗师。听说
+Speak with {MasterMage/LimeGreen} at Coordinates 314:474	去找{大法师/LimeGreen}谈谈，坐标314:474
+Taoist Instructor in this region?	这一带的道士导师吗？
+He is the Master of all the Taoists. I hear	他是所有道士的宗师。听说
+Speak with {HighTaoist/LimeGreen} he was last seen at	去找{高级道士/LimeGreen}谈谈，最后一次有人见到他是在
+Coordinates 546:559 but he was heading	坐标546:559，不过他正往
+North West.	西北方向走。
+A Recommendation.. Thats a first.	推荐信……这还是头一回。
+We need all that is able to help with this war.	这场战争需要所有能出力的人。
+Whether they join the Guard or not.	不管他们加不加入卫队。
+Please can you assist me with something.	你能帮我个忙吗？
+Hello young traveller. Have you heard	年轻的旅行者你好。你听说过
+of the Warrior Instructor in this region?	这一带的战士导师吗？
+He is the master of all Warriors. I hear	他是所有战士的宗师。听说
+It could be a rumor.	也可能只是传闻。
+Speak with {Master_Wa/LimeGreen} at Coordinates 110:317	去找{宗师/LimeGreen}谈谈，坐标110:317
+Hello traveller..	旅行者你好……
+{Butcher John/LimeGreen} is loooking for some help.	{肉店老板约翰/LimeGreen}正在找人帮忙。
+I think its an urgent matter.	我想是件急事。
+Speak to {Butcher John/LimeGreen} at Coordinates 293:603	去找{肉店老板约翰/LimeGreen}谈谈，坐标293:603
+You seem more like a well-trained Assassin now.	你现在看起来像个训练有素的刺客了。
+Young traveller my name is {Smith/LimeGreen}.	年轻的旅行者，我叫{史密斯/LimeGreen}。
+There are so my monsters outside the village	村子外面怪物太多了，
+I don't know how I'll make it to {BichonWall/Yellow}	我不知道怎么才能去{比奇城/Yellow}
+Can you help me?	你能帮帮我吗？
+Eliminate 10 {Deer/Crimson} and {Scarecrow's/Crimson}.	消灭10只{鹿/Crimson}和{稻草人/Crimson}。
+Traveller.. I still think its to dangerous outside.	旅行者……我还是觉得外面太危险。
+Can you do a another favour for me?	你能再帮我一个忙吗？
+Eliminate 10 {HookingCat's/Crimson}	消灭10只{多钩猫/Crimson}
+A Mysterious Stone... with unknown ancient	一块神秘的石头……上面刻着不明的古老
+symbols. There must be a way to scyther	符号。一定有办法破译
+these symbols.	这些符号。
+There seem's to be a pattern to the Scyther..	这些破译符号似乎有某种规律……
+Return to {CastleBichon/Yellow}	回到{比奇城/Yellow}
+Enquire about the symbols.	打听这些符号的事。
+You have been very helpful to many people in	你帮了{比奇/Yellow}的很多人。
+{Bichon/Yellow}. Do you have any spare time to help me	有空也帮帮我吗？
+as well? A long time ago, I had a friend that I	很久以前，我有个一起打猎的
+went hunting with. We went to {BichonDeadMine/Yellow}	朋友。有一天我们去{比奇废矿/Yellow}，
+one day when we where suuounded by	被一群
+dangerous creatures. We tried to escape, but	危险的怪物包围了。我们想逃，但
+there where just to many of them. My friend got	怪物实在太多了。我朋友
+hurt in battle, and he decided to stay behide	在战斗中受了伤，他决定留下来，
+while I escaped to get some help. I wanted	让我逃出去找救兵。我想
+to get some help but no one was brave enough	找人帮忙，可没人有胆量
+to go help him with me. It's already to late	跟我去救他。现在已经太晚了，
+but can you go find the remains of my friend?	你能去找找我朋友的遗骸吗？
+He always had his necklace on him.	他总是戴着他的项链。
+Try find {Vincent's/LimeGreen} friend he was last seen on	去找{文森特/LimeGreen}的朋友，最后一次有人见到他是在
+{B2 of DeadMine/Yellow}.	{矿区通道二/Yellow}。
+Hello traveller, One of the {Zombies/Crimson} killed my pet	旅行者你好，几天前一只{僵尸/Crimson}杀了我的宠物。
+a couple days ago. Please help me with my	请帮我
+revenge on the {Zombies/Crimson}!	向{僵尸/Crimson}报仇！
+Eliminate 30 {Shaman Zombies/Crimson} in	在{比奇废矿/Yellow}消灭30只
+{BichonDeadMines/Yellow}.	{萨满僵尸/Crimson}。
+I've been getting reports that {ForestYeti's/Crimson} are	最近有报告说，{森林雪人/Crimson}
+attacking only the new Warrior's lately.	专门袭击新手战士。
+Do you think you can help?	你觉得你能帮忙吗？
+Eliminate 5 {ForestYeti's/Crimson}.	消灭5只{森林雪人/Crimson}。
+The materials I need for making weapons	我打造武器需要的材料
+can be found in {DeadMineEntrance/Yellow}, but the area	在{废矿入口/Yellow}能找到，但那一带
+is infested with {Zombies/Crimson}.	到处都是{僵尸/Crimson}。
+Eliminate 5 of each {Zombie/Crimson} in the {Mines/Yellow}.	在{废矿/Yellow}里每种{僵尸/Crimson}各消灭5只。
+There have been icreasing numbers of	镇子周围的{毒蜘蛛/Crimson}
+{SpittlingSpider's/Crimson} around the town. This monster	越来越多了。这种怪物
+is poisonous and the antidote can only be made	有毒，解毒剂只能用
+from the {PoisonSack/LightSteelBlue}.	{毒药袋/LightSteelBlue}来做。
+Please find {PoisonSack's/LightSteelBlue} by hunting	猎杀{毒蜘蛛/Crimson}，
+{SpittingSpider's/Crimson}.	找到{毒药袋/LightSteelBlue}。
+I'm making special armour useing {RareCopperOre/LightSteelBlue}.	我在用{稀有铜矿/LightSteelBlue}打造特殊盔甲。
+You can find these from the {Zombies/Crimson} in the	{废矿/Yellow}里的{僵尸/Crimson}身上
+{Dead mine/Yellow}.	能找到。
+Find 10 {RareCopperOre/LightSteelBlue} by hunting {Zombies/Crimson}.	猎杀{僵尸/Crimson}，找到10块{稀有铜矿/LightSteelBlue}。
+The {Emperor/LIMEGREEN} is under my protection.	{皇帝/LIMEGREEN}由我保护。
+The morale of the City is desire. Prove you are	城里的士气很低落。证明你
+worthey	配得上
+Spread good morale about the {Emperor/LIMEGREEN} in the	在城里为{皇帝/LIMEGREEN}宣扬美名，
+City. And I will accompany you to give him	提振士气。之后我会陪你去
+the status of the current morale.	向他禀报现在的士气。
+There are creatures named {Oma/Crimson} outside	{比奇城/Yellow}和其他城镇外面
+{BichonWall/Yellow} and other towns.	有一种叫{半兽人/Crimson}的怪物。
+They are very strong and violent. They have	它们又强又凶残，一直
+been attacking the merchants. Hey, would you	在袭击商人。嘿，你
+be able to help us eliminate the danager?	能帮我们消除这个危险吗？
+Please hunt {Oma's/Crimson} and bring back 10	请猎杀{半兽人/Crimson}，带回10颗
+{OmaTeeth's/LightSteelBlue}	{兽人牙齿/LightSteelBlue}
+The {Butcher/LimeGreen} in {WoomyonWoods/Yellow} just opened a	{沃玛森林/Yellow}的{肉店老板/LimeGreen}刚开了一家
+new store. He asked me for some help.	新店。他请我帮忙。
+Collect 10 {BeefRib/LightSteelBlue} by Killing {WoomaSoldier's/Crimson}	击杀{沃玛军士/Crimson}，收集10块{牛肋排/LightSteelBlue}，
+and deliver to the {Butcher/LimeGreen} in {WoomyonWoods/Yellow}	交给{沃玛森林/Yellow}的{肉店老板/LimeGreen}
+Do you know of {CanniTea?/LightSteelBlue} Its the best Tea	你知道{食人花茶？/LightSteelBlue}吗？那是世上
+ever. I want to have some, but it's not easy	最好的茶。我想喝，可不容易
+to get. Could you ask {CraftLady/LimeGreen} to	弄到。你能请{工匠女士/LimeGreen}
+make some {CanniTea/LightSteelBlue} for me?	帮我做些{食人花茶/LightSteelBlue}吗？
+Could you please help me. I need to restock my	你能帮帮我吗？我需要补充
+supplies. Could you please find the materials	物资。你能去{比奇/Yellow}附近的
+from the {Caves/Yellow} near {Bichon/Yellow}?	{洞穴/Yellow}找些材料吗？
+Please collect 5 {BatTeeth/LightSteelBlue} and {Skull's/LightSteelBlue} from	请从{兽人古墓/Yellow}收集5颗{蝙蝠牙/LightSteelBlue}和{骷髅头骨/LightSteelBlue}，
+{OmaCave/Yellow}, and {ZombieEye/LightSteelBlue} from {BichonDeadMine/Yellow}.	从{比奇废矿/Yellow}收集{僵尸之眼/LightSteelBlue}。
+Thankyou very much brave traveller.	非常感谢你，勇敢的旅行者。
+Oh Hello Traveler.	哦，旅行者你好。
+Have you ever heard of {MongchonProvince/Yellow}?	你听说过{盟重省/Yellow}吗？
+They are in need of help.	那里需要帮助。
+Talk to {Edwin/LimeGreen} in {MongchonProvince/Yellow}.	去{盟重省/Yellow}找{埃德温/LimeGreen}谈谈。
+{OmaCave/Yellow} are located in the west part of	{兽人古墓/Yellow}在{比奇省/Yellow}的
+{BichonProvince/Yellow}. This cave is filled with strong	西边。洞里满是强大的
+monsters. It's very dark and almost like a maze	怪物，里面很黑，几乎像个
+inside. Do you think you are ready to show your	迷宫。你觉得你准备好展现
+courage?	你的勇气了吗？
+Kill {Skeleton's/Crimson} in {OmaCave/Yellow} and Collect	在{兽人古墓/Yellow}击杀{骷髅/Crimson}，收集
+{SkeletonBone's/LightSteelBlue}	{骷髅骨/LightSteelBlue}
+That body seems to be one {Vincent/LimeGreen} is looking	那具尸体好像就是{文森特/LimeGreen}要找的人。
+for. The necklace matches the description	项链和{文森特/LimeGreen}描述的
+{Vincent/LimeGreen} gave.	一模一样。
+Return the {OldNecklace/LightSteelBlue} to {Vincent/LimeGreen}.	把{老旧的项链/LightSteelBlue}还给{文森特/LimeGreen}。
+My Teacher asked me to find ingredients for	我老师让我找做药的
+medicine. You can only get them from	材料。这种材料只能从
+{RoninGhoul/Crimson}, but I cannot get close to them.	{恶灵僵尸/Crimson}身上找到，可我靠近不了它们。
+Could you get some {CorpsFlower/LightSteelBlue} for me?	你能帮我弄些{尸灵花/LightSteelBlue}吗？
+Travel to PrajnaIsland and Collect 10 {CorpsFlower/LightSteelBlue} by	前往苍月岛，猎杀{恶灵僵尸/Crimson}，
+hunting {RoninGhoul's/Crimson}	收集10朵{尸灵花/LightSteelBlue}
+Have you ever tasted {Bat Wings/LightSteelBlue} before? It's a	你尝过{蝙蝠翼/LightSteelBlue}吗？那可是
+delicacy. I've been selling this a lot latley. Do You	美味。最近卖得特别好。你
+think you can help me get some more wings?	能帮我再弄些翅膀来吗？
+Collect 10 {BatWing's/LightSteelBlue} and return to {Sarah/LimeGreen}	收集10个{蝙蝠翼/LightSteelBlue}，回去找{莎拉/LimeGreen}
+Here is the Tea you asked for. Please deliver this	这是你要的茶。请趁热
+before it gets cold.	送过去。
+Deliver the {CanniTea/LightSteelBlue} to {MirGuide/LimeGreen}	把{食人花茶/LightSteelBlue}交给{传奇向导/LimeGreen}
+Have you been to the dungeon near {Bichon/Yellow}?	你去过{比奇/Yellow}附近的洞穴吗？
+The {Skeletons/Crimson} are there. The Guard near the	那里有{骷髅/Crimson}。洞口附近的守卫
+dungeon reported that the number of {Skeletons/Crimson}	报告说，最近{骷髅/Crimson}的数量
+have been increasing lately. Do you think you	越来越多。你能
+can go eliminate 25 {Skeletons/Crimson}? This is for the	去消灭25只{骷髅/Crimson}吗？这是为了
+safety of {Bichon/Yellow}.	{比奇/Yellow}的安全。
+Eliminate 25 {Skeleton's/Crimson}	消灭25只{骷髅/Crimson}
+Hello traveller, I have a favor tou ask you. I lost	旅行者你好，我想请你帮个忙。我在{兽人古墓/Yellow}
+my sister's ring while hunting in {OmaCave/Yellow}.	打怪时弄丢了妹妹的戒指。
+Find {OliviasRing/LightSteelBlue} in {OmaCave/Yellow}	在{兽人古墓/Yellow}找到{水晶戒指/LightSteelBlue}
+Did you want me to make you {CanniTea/LightSteelBlue}? Hmm..	你想让我给你做{食人花茶/LightSteelBlue}？嗯……
+I ran out of Ingredients. Do you think you can	我的材料用完了。你能帮我
+get me 10 {CannibalLeaf/LightSteelBlue} and 10 {CannibalSeed/LightSteelBlue}?	弄10片{食人花叶/LightSteelBlue}和10颗{食人花果实/LightSteelBlue}吗？
+Collect 10 {CannibalLeaf/LightSteelBlue} and {CannibalSeed's/LightSteelBlue} from	从{食人花/Crimson}身上收集10片{食人花叶/LightSteelBlue}
+{CannibalPlant's/Crimson}	和{食人花果实/LightSteelBlue}
+There is a small farm near {Bichon/Yellow}. This farm is	{比奇/Yellow}附近有个小农场，正在
+being attacked by insects. The reports are	遭受虫子的袭击。报告
+saying that these insects live in {InsectCave/Yellow}.	说这些虫子住在{昆虫洞/Yellow}里。
+Could you hunt them in {InsectCave/Yellow} for me?	你能帮我去{昆虫洞/Yellow}消灭它们吗？
+Follow the Path North to {WoomyonWoods/Yellow} and	沿着小路向北去{沃玛森林/Yellow}，
+Eliminate 25 {SpiderFrog's/Crimson} in {InsectCave/Yellow}	在{昆虫洞/Yellow}消灭25只{血蛙/Crimson}
+Can you please do me a favour. Can you	能帮我个忙吗？能把这些
+deliver these to {Bradly/LimeGreen} in {SerpentValley/Yellow}?	送给{毒蛇山谷/Yellow}的{布拉德利/LimeGreen}吗？
+Hes ran out of {RepairOil's/LightSteelBlue}. But he needs them	他的{修复油/LightSteelBlue}用完了，可修武器
+to repair weapons. Please deliver them quickly.	离不了它。请尽快送过去。
+Deliver {RepairOil/LightSteelBlue} to {Bradly/LimeGreen}.	把{修复油/LightSteelBlue}交给{布拉德利/LimeGreen}。
+{Blacksmith Jang/LimeGreen}, has requested some help.	{铁匠张/LimeGreen}在找人帮忙。
+Please can you go speak to him he is located	请去找他谈谈，他在
+in {WoomyonWoods/Yellow} If you follow the path North	{沃玛森林/Yellow}。沿着小路向北走，
+it will lead you to {WoomyonWoods/Yellow} town.	就能到{沃玛森林/Yellow}的镇子。
+Travel to {WoomyonWoods/Yellow} and speak to {Jang/LimeGreen}.	前往{沃玛森林/Yellow}找{张/LimeGreen}谈谈。
+Hmm.. The information seems to refer to the	嗯……这些情报好像说的是
+{BoneElite/Crimson}. Can you help us and hunt	{骷髅精灵/Crimson}。你能帮我们猎杀
+this monster? We cannot leave our town since	这只怪物吗？我们自己也在受攻击，
+we are under attack as well.	离不开镇子。
+Please eliminate the {BoneElite/Crimson} and bring back his	请消灭{骷髅精灵/Crimson}，带回它的
+{Head/LightSteelBlue}.	{头颅/LightSteelBlue}。
+Speak to {CaveGuide/LimeGreen} in {TaoVillage/Yellow}	去{道馆/Yellow}找{洞穴向导/LimeGreen}谈谈
+Head West of {TaoVillage/Yellow} and Speak	往{道馆/Yellow}西边走，找
+with {CaveGuide/LimeGreen}.	{洞穴向导/LimeGreen}谈谈。
+You came right on time. {MongchonScout/LimeGreen} came	你来得正好。{盟重侦察兵/LimeGreen}刚才
+by earlier and left a message for you. Please go	来过，给你留了个口信。请去
+to the {Tavern/Yellow}	{酒馆/Yellow}
+Go speak to {MongchonScout/LimeGreen} in the {Tavern/Yellow}	去{酒馆/Yellow}找{盟重侦察兵/LimeGreen}谈谈
+Hello traveller. You are quite famous around	旅行者你好。你在这一带
+here. Could you help me as well?	很有名。你也能帮帮我吗？
+The demand for medicine has been increasing,	药的需求越来越大，
+and we are short on the ingredients for the	我们做药的材料
+medicine. We are especially short on {Web's/LightSteelBlue}	不够了。尤其缺{蛛网/LightSteelBlue}，
+which can be found from {SpittingSpiders/Crimson} could you	{毒蜘蛛/Crimson}身上能找到。你能
+please get some for me?	帮我弄一些吗？
+Please collect 10 {Web's/LightSteelBlue} from {SpittingSpider's/Crimson}	请从{毒蜘蛛/Crimson}身上收集10个{蛛网/LightSteelBlue}
+BichonWall Bounty, Has been submitted.	比奇城的悬赏已经提交。
+Collect {5 GoldChestnuts/LightSteelBlue}.	收集{5个金栗子/LightSteelBlue}。
+Travel to {OmaCave/Yellow} and collect {Skeleton Bone's/LightSteelBlue}.	前往{兽人古墓/Yellow}收集{骷髅骨/LightSteelBlue}。

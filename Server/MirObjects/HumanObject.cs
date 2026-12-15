@@ -1381,6 +1381,7 @@ namespace Server.MirObjects
         protected bool DropItem(UserItem item, int range = 1, bool DeathDrop = false)
         {
             ItemObject ob = new ItemObject(this, item, DeathDrop);
+            if (!DeathDrop) ob.ManualDropper = this; //自己扔的东西不会被自己的全屏拾取吸回来
 
             if (!ob.Drop(range)) return false;
 
@@ -1707,7 +1708,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
@@ -4011,7 +4012,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4168,7 +4169,7 @@ namespace Server.MirObjects
                 {
                     if (!TryReplaceOldestFireWallCast(activeFireWalls))
                     {
-                        ReceiveChat("Unable to recycle an existing FireWall. Please wait a moment.", ChatType.System);
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FireWallStillActive), ChatType.System);
                         return;
                     }
 
@@ -4273,7 +4274,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4401,7 +4402,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4450,7 +4451,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4701,7 +4702,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5325,7 +5326,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5721,7 +5722,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5743,7 +5744,7 @@ namespace Server.MirObjects
 
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5753,9 +5754,9 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Pets.Exists(x => x.Info.GameName == Settings.StoneName))
+            if (Pets.Exists(x => x.Info.BaseGameName == Settings.StoneName))
             {
-                MonsterObject st = Pets.First(x => x.Info.GameName == Settings.StoneName);
+                MonsterObject st = Pets.First(x => x.Info.BaseGameName == Settings.StoneName);
                 if (!st.Dead)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.OnlyOneActiveStoneAlive), Settings.StoneName), ChatType.Hint);
@@ -6996,7 +6997,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
