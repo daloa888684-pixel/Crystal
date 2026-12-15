@@ -1283,7 +1283,10 @@ public enum Spell : byte
     DarkOmaKingNuke = 215,
     HornedSorcererDustTornado = 216,
     HornedCommanderRockFall = 217,
-    HornedCommanderRockSpike = 218
+    HornedCommanderRockSpike = 218,
+
+    // 飞剑。接在 HornedCommanderRockSpike = 218 之后。打开的 PR 没有占用 219。
+    FlyingSword = 219
 }
 
 public enum SpellEffect : byte
@@ -1720,6 +1723,8 @@ public enum ServerPacketIds : short
     AutoPlayStop,
     StrengthenInfo,      //全部位强化：规则表 + 打开界面
     StrengthenResult,    //全部位强化：结果
+    FlySwordState,
+    FlySwordSortie,
 }
 
 public enum ClientPacketIds : short

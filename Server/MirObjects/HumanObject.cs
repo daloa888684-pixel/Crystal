@@ -8471,6 +8471,7 @@ namespace Server.MirObjects
 
             player.SendHealth(this);
             SendHealth(player);
+            FlySword.NotifySeen(this, player);
         }
         public override void Remove(MonsterObject monster)
         {
@@ -8490,6 +8491,7 @@ namespace Server.MirObjects
         }
         protected virtual void CleanUp()
         {
+            FlySword.Stop(this, false);
             Connection.Player = null;
             Info.Player = null;
             Info.Mount = null;
@@ -8589,6 +8591,10 @@ namespace Server.MirObjects
                     Info.MentalState = (byte)((Info.MentalState + 1) % 3);
 
                     ShowMentalState();
+                    break;
+                case Spell.FlyingSword:
+                    if (this is PlayerObject flySwordPlayer)
+                        FlySword.Toggle(flySwordPlayer, null, null);
                     break;
             }
         }

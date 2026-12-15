@@ -1920,6 +1920,23 @@ namespace Server.MirEnvir
                     PowerBase = 10,
                     Range = 9
                 });
+            // 飞剑术。已有库不会重复插入；图标可在服务端技能设置里改。
+            if (!MagicExists(Spell.FlyingSword))
+                MagicInfoList.Add(new MagicInfo
+                {
+                    Name = "FlyingSword",
+                    Spell = Spell.FlyingSword,
+                    Icon = 34,
+                    Level1 = 7,
+                    Level2 = 11,
+                    Level3 = 16,
+                    Need1 = 500,
+                    Need2 = 1100,
+                    Need3 = 1800,
+                    BaseCost = 10,
+                    LevelCost = 4,
+                    Range = 0
+                });
         }
 
         private string CanStartEnvir()

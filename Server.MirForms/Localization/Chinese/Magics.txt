@@ -110,3 +110,4 @@ TwinDrakeBlade	双龙斩
 UltimateEnchancer	无极真气
 VampireShot	吸血箭
 Vampirism	嗜血术
+FlyingSword	飞剑术

@@ -532,6 +532,7 @@ namespace Server.MirObjects
             RefreshCreaturesTimeLeft();
             ProcessRangePickup();
             RecycleSystem.Process(this);
+            FlySword.Process(this);
             SendAutoPlayRules();
             StrengthenSystem.Process(this); //全部位强化：同步规则表
         }
@@ -1600,7 +1601,9 @@ namespace Server.MirObjects
             ServerPacketIds.ObjectAttack,
             ServerPacketIds.ObjectRangeAttack,
             ServerPacketIds.ObjectMagic,
-            ServerPacketIds.ObjectHarvest
+            ServerPacketIds.ObjectHarvest,
+            ServerPacketIds.FlySwordState,
+            ServerPacketIds.FlySwordSortie
         };
 
         public override void Broadcast(Packet p)
@@ -1632,6 +1635,7 @@ namespace Server.MirObjects
             if (Info.DoubleSlash) Enqueue(new S.SpellToggle { ObjectID = ObjectID, Spell = Spell.DoubleSlash, CanUse = true }, observer);
             if (Slaying) Enqueue(new S.SpellToggle { ObjectID = ObjectID, Spell = Spell.Slaying, CanUse = true }, observer);
             if (FlamingSword) Enqueue(new S.SpellToggle { ObjectID = ObjectID, Spell = Spell.FlamingSword, CanUse = true }, observer);
+            FlySword.SendState(this, observer);
 
             if (observer.Player != null)
                 observer.Player.StopGame(24);
@@ -2199,6 +2203,12 @@ namespace Server.MirObjects
 
                 switch (parts[0].ToUpper())
                 {
+                    case "FLYSWORD":
+                    case "FLYINGSWORD":
+                    case "飞剑":
+                        FlySword.Command(this, parts);
+                        break;
+
                     case "RECYCLE":
                     case "回收":
                         RecycleSystem.OpenDialog(this);

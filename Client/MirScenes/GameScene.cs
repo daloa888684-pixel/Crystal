@@ -1130,6 +1130,11 @@ namespace Client.MirScenes
                     ToggleTime = CMain.Time + 500;
                     SendSpellToggle(actor, magic.Spell, true);
                     break;
+                case Spell.FlyingSword:
+                    if (CMain.Time < ToggleTime) return;
+                    ToggleTime = CMain.Time + 500;
+                    SendSpellToggle(actor, magic.Spell, true);
+                    break;
                 default:
                     actor.NextMagic = magic;
                     actor.NextMagicLocation = MapControl.MapLocation;
@@ -1210,6 +1215,8 @@ namespace Client.MirScenes
         {
             if (MapControl == null || User == null)
                 return;
+
+            FlySwordVisual.FlushPending();
 
             if (CMain.Time >= MoveTime)
             {
@@ -1520,6 +1527,12 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.StrengthenResult:
                     StrengthenDialog.ReceiveResult((S.StrengthenResult)p);
+                    break;
+                case (short)ServerPacketIds.FlySwordState:
+                    FlySwordVisual.ApplyState((S.FlySwordState)p);
+                    break;
+                case (short)ServerPacketIds.FlySwordSortie:
+                    FlySwordVisual.ApplySortie((S.FlySwordSortie)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);

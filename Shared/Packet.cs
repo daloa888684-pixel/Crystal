@@ -1000,6 +1000,10 @@ public abstract class Packet
                 return new S.StrengthenInfo();
             case (short)ServerPacketIds.StrengthenResult:
                 return new S.StrengthenResult();
+            case (short)ServerPacketIds.FlySwordState:
+                return new S.FlySwordState();
+            case (short)ServerPacketIds.FlySwordSortie:
+                return new S.FlySwordSortie();
             default:
                 return null;
         }
