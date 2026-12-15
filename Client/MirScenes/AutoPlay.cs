@@ -54,6 +54,25 @@ namespace Client.MirScenes
         public int TaoHealPercent = 60;
         public bool TaoBuffs = true;         //幽灵盾 / 神圣战甲术
 
+        //弓箭手
+        public bool ArcMainShot = true;      //主攻（直射箭 > 连珠箭）
+        public bool ArcElemental = true;     //凝神 + 元素箭 / 元素护盾
+        public bool ArcSpecialShot = true;   //毒箭 / 残废箭（每只怪上一次）
+        public bool ArcNapalm = true;        //群怪放烈焰箭 / 延迟爆炸
+        public bool ArcVampire = true;       //血低用吸血箭
+        public int ArcVampirePercent = 50;
+        public bool ArcSummon = true;        //召唤（蛇群 > 蟾蜍 > 吸血蜘蛛）
+        public bool ArcBackStep = true;      //怪贴身时后跃步拉开
+
+        //刺客
+        public bool AssDoubleSlash = true;   //双刀术
+        public bool AssHeavenly = true;      //迁移剑（主攻）
+        public bool AssPoisonSword = true;   //猛毒剑气（每只怪上毒）
+        public bool AssAoe = true;           //身边群怪放猫舌兰（月华乱舞）
+        public bool AssFireBurst = false;    //烈风击（身边怪多时推开）
+        public bool AssBuffs = true;         //体迅风 / 风身术
+        public bool AssMoonLight = false;    //月影术（隐身靠近再出手）
+
         private InIReader _reader;
         private string _section;
 
@@ -103,6 +122,23 @@ namespace Client.MirScenes
             TaoHeal = r.ReadBoolean(s, "TaoHeal", TaoHeal);
             TaoHealPercent = Clamp(r.ReadInt32(s, "TaoHealPercent", TaoHealPercent), 1, 99);
             TaoBuffs = r.ReadBoolean(s, "TaoBuffs", TaoBuffs);
+
+            ArcMainShot = r.ReadBoolean(s, "ArcMainShot", ArcMainShot);
+            ArcElemental = r.ReadBoolean(s, "ArcElemental", ArcElemental);
+            ArcSpecialShot = r.ReadBoolean(s, "ArcSpecialShot", ArcSpecialShot);
+            ArcNapalm = r.ReadBoolean(s, "ArcNapalm", ArcNapalm);
+            ArcVampire = r.ReadBoolean(s, "ArcVampire", ArcVampire);
+            ArcVampirePercent = Clamp(r.ReadInt32(s, "ArcVampirePercent", ArcVampirePercent), 1, 99);
+            ArcSummon = r.ReadBoolean(s, "ArcSummon", ArcSummon);
+            ArcBackStep = r.ReadBoolean(s, "ArcBackStep", ArcBackStep);
+
+            AssDoubleSlash = r.ReadBoolean(s, "AssDoubleSlash", AssDoubleSlash);
+            AssHeavenly = r.ReadBoolean(s, "AssHeavenly", AssHeavenly);
+            AssPoisonSword = r.ReadBoolean(s, "AssPoisonSword", AssPoisonSword);
+            AssAoe = r.ReadBoolean(s, "AssAoe", AssAoe);
+            AssFireBurst = r.ReadBoolean(s, "AssFireBurst", AssFireBurst);
+            AssBuffs = r.ReadBoolean(s, "AssBuffs", AssBuffs);
+            AssMoonLight = r.ReadBoolean(s, "AssMoonLight", AssMoonLight);
         }
 
         public void Save()
@@ -150,6 +186,23 @@ namespace Client.MirScenes
             r.Write(s, "TaoHeal", TaoHeal);
             r.Write(s, "TaoHealPercent", TaoHealPercent);
             r.Write(s, "TaoBuffs", TaoBuffs);
+
+            r.Write(s, "ArcMainShot", ArcMainShot);
+            r.Write(s, "ArcElemental", ArcElemental);
+            r.Write(s, "ArcSpecialShot", ArcSpecialShot);
+            r.Write(s, "ArcNapalm", ArcNapalm);
+            r.Write(s, "ArcVampire", ArcVampire);
+            r.Write(s, "ArcVampirePercent", ArcVampirePercent);
+            r.Write(s, "ArcSummon", ArcSummon);
+            r.Write(s, "ArcBackStep", ArcBackStep);
+
+            r.Write(s, "AssDoubleSlash", AssDoubleSlash);
+            r.Write(s, "AssHeavenly", AssHeavenly);
+            r.Write(s, "AssPoisonSword", AssPoisonSword);
+            r.Write(s, "AssAoe", AssAoe);
+            r.Write(s, "AssFireBurst", AssFireBurst);
+            r.Write(s, "AssBuffs", AssBuffs);
+            r.Write(s, "AssMoonLight", AssMoonLight);
         }
 
         private static int Clamp(int value, int min, int max)
@@ -192,6 +245,13 @@ namespace Client.MirScenes
         private static readonly Dictionary<uint, long> _blacklist = new Dictionary<uint, long>();
         private static readonly Dictionary<uint, long> _poisonTry = new Dictionary<uint, long>();
         private static readonly Dictionary<uint, long> _itemTry = new Dictionary<uint, long>();
+        private static readonly Dictionary<long, long> _specialTry = new Dictionary<long, long>(); //弓箭手特殊箭 / 刺客上毒：怪 ID + 技能
+        private static long _nextBackStep, _nextMoonLight;
+
+        //报给服务端的挂机状态（变了才发）
+        private static bool _sentHunting, _sentProtect, _stateSent;
+        private static Point _sentCenter;
+        private static byte _sentRadius;
         private static HashSet<string> _ignoreSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static string _ignoreSource;
 
@@ -225,7 +285,40 @@ namespace Client.MirScenes
             if (Hunting && !ServerAllowAttack)
                 Stop(string.IsNullOrEmpty(ServerMessage) ? "本地图禁止挂机" : ServerMessage);
 
+            _stateSent = false; //登录 / 换地图后重新报一次挂机状态
             StateChanged?.Invoke();
+        }
+
+        /// <summary>服务端校验不通过，强制停挂（S.AutoPlayStop）。</summary>
+        public static void ServerStop(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) reason = "服务端要求停止挂机";
+            if (Hunting) Stop(reason);
+            else Chat(reason);
+            _stateSent = false;
+        }
+
+        /// <summary>挂机状态（开没开、中心、半径、保护）变了就报给服务端，服务端据此校验。</summary>
+        private static void SendState()
+        {
+            if (User == null) return;
+
+            //手动操作暂停期间按「没在挂机」报，手动打怪走位不受挂机范围限制
+            bool active = Hunting && _pauseUntil == 0;
+            if (active && _center == Point.Empty) return; //随机传送后还没站稳
+
+            bool protect = Config.Protect || Hunting;
+            byte radius = (byte)EffectiveRadius;
+            Point center = active ? _center : Point.Empty;
+
+            if (_stateSent && _sentHunting == active && _sentProtect == protect && _sentCenter == center && _sentRadius == radius) return;
+
+            _stateSent = true;
+            _sentHunting = active;
+            _sentProtect = protect;
+            _sentCenter = center;
+            _sentRadius = radius;
+            Network.Enqueue(new C.AutoPlayState { Hunting = active, Protect = protect, Center = center, Radius = radius });
         }
 
         public static void Toggle()
@@ -262,6 +355,7 @@ namespace Client.MirScenes
 
             int radius = EffectiveRadius;
             Chat(radius == 0 ? "开始原地挂机" : $"开始范围挂机，半径 {radius} 格");
+            SendState();
             StateChanged?.Invoke();
         }
 
@@ -272,6 +366,7 @@ namespace Client.MirScenes
             _targetID = 0;
             if (User != null) User.NextMagic = null;
             if (!string.IsNullOrEmpty(reason)) Chat(reason);
+            SendState();
             StateChanged?.Invoke();
         }
 
@@ -313,6 +408,8 @@ namespace Client.MirScenes
             if ((Config.Protect || Hunting) && ServerAllowPotion)
                 ProcessProtect();
 
+            SendState();
+
             if (!Hunting) return;
 
             if (Map != _huntMap)
@@ -332,6 +429,7 @@ namespace Client.MirScenes
             {
                 _pauseUntil = CMain.Time + 3000;
                 _targetID = 0;
+                SendState(); //先告诉服务端暂停了，再让手动的攻击包发出去
                 return;
             }
             if (CMain.Time < _pauseUntil) return;
@@ -340,6 +438,7 @@ namespace Client.MirScenes
                 _pauseUntil = 0;
                 _center = User.CurrentLocation;
                 AdoptClickedTarget();
+                SendState();
             }
 
             CleanUp();
@@ -535,7 +634,7 @@ namespace Client.MirScenes
 
         private static void UseItem(UserItem item)
         {
-            Network.Enqueue(new C.UseItem { UniqueID = item.UniqueID, Grid = MirGridType.Inventory });
+            Network.Enqueue(new C.AutoPlayUseItem { UniqueID = item.UniqueID }); //服务端按禁药地图校验
             GameScene.UseItemTime = CMain.Time + 100;
             _potLockUntil = CMain.Time + 300;
         }
@@ -685,7 +784,9 @@ namespace Client.MirScenes
 
         private static void CleanUp()
         {
-            if (_hitByOthers.Count + _hitByMe.Count + _blacklist.Count + _poisonTry.Count + _itemTry.Count < 200) return;
+            if (_hitByOthers.Count + _hitByMe.Count + _blacklist.Count + _poisonTry.Count + _itemTry.Count + _specialTry.Count < 200) return;
+            foreach (long key in _specialTry.Where(x => CMain.Time - x.Value > 30000).Select(x => x.Key).ToList())
+                _specialTry.Remove(key);
             Prune(_hitByOthers, TakenTime);
             Prune(_hitByMe, TakenTime);
             Prune(_poisonTry, 30000);
@@ -707,9 +808,37 @@ namespace Client.MirScenes
         private static int ReachDistance()
         {
             ClientMagic spell = PickAttackSpell(null);
-            if (spell != null) return spell.Range == 0 ? 9 : spell.Range;
+            if (spell != null) return SpellRange(spell);
             if (User.Class == MirClass.Archer && User.HasClassWeapon) return Globals.MaxAttackRange;
             return 1;
+        }
+
+        /// <summary>技能实际能打多远。近身的刺客技能按格数写死，弓箭手的箭按弓的射程。</summary>
+        private static int SpellRange(ClientMagic spell)
+        {
+            switch (spell.Spell)
+            {
+                case Spell.HeavenlySword:
+                    return 2;
+                case Spell.PoisonSword:
+                case Spell.CrescentSlash:
+                case Spell.FireBurst:
+                    return 1;
+                case Spell.StraightShot:
+                case Spell.DoubleShot:
+                case Spell.ElementalShot:
+                case Spell.DelayedExplosion:
+                case Spell.BindingShot:
+                case Spell.VampireShot:
+                case Spell.PoisonShot:
+                case Spell.CrippleShot:
+                case Spell.NapalmShot:
+                case Spell.SummonVampire:
+                case Spell.SummonToad:
+                case Spell.SummonSnakes:
+                    return spell.Range == 0 ? Globals.MaxAttackRange : Math.Min((int)spell.Range, Globals.MaxAttackRange);
+            }
+            return spell.Range == 0 ? 9 : spell.Range;
         }
 
         private static void AttackTarget(MapObject target)
@@ -717,17 +846,24 @@ namespace Client.MirScenes
             int dist = Distance(User.CurrentLocation, target.CurrentLocation);
             if (dist <= 1 || dist <= ReachDistance()) _hitByMe[target.ObjectID] = CMain.Time; //自己在打的怪，不算抢
 
-            //法师 / 道士：放技能
+            //弓箭手：怪贴身时后跃步拉开、没宠物时召唤
+            if (Config.UseSkills && User.Class == MirClass.Archer && ArcherExtras(target, dist)) return;
+
+            //刺客：双刀术开关
+            if (Config.UseSkills && User.Class == MirClass.Assassin) AssassinToggles();
+
+            //法师 / 道士 / 弓箭手 / 刺客：放技能
             ClientMagic spell = Config.UseSkills ? PickAttackSpell(target) : null;
             if (spell != null)
             {
-                int range = spell.Range == 0 ? 9 : spell.Range;
+                int range = SpellRange(spell);
                 if (dist <= range)
                 {
                     MapObject.TargetObjectID = 0;
                     Cast(spell, target, target.CurrentLocation);
                     return;
                 }
+                //近身技能够不着时先普通靠近（刺客迁移剑 2 格），远程技能走到射程内
                 MoveToward(target.CurrentLocation, range);
                 return;
             }
@@ -813,6 +949,60 @@ namespace Client.MirScenes
             }
         }
 
+        private static void AssassinToggles()
+        {
+            if (CMain.Time < _nextToggle) return;
+            if (User.GetMagic(Spell.DoubleSlash) == null) return;
+            if (Config.AssDoubleSlash != User.DoubleSlash)
+                SetToggle(Spell.DoubleSlash, Config.AssDoubleSlash);
+        }
+
+        /// <summary>弓箭手：后跃步、召唤。返回 true 表示这一帧已经出手。</summary>
+        private static bool ArcherExtras(MapObject target, int dist)
+        {
+            if (!User.HasClassWeapon || CMain.Time < GameScene.SpellTime) return false;
+
+            //怪贴身：往反方向跳开再射
+            if (Config.ArcBackStep && dist <= 1 && CMain.Time >= _nextBackStep)
+            {
+                ClientMagic back = Usable(Spell.BackStep);
+                if (back != null)
+                {
+                    _nextBackStep = CMain.Time + 3000;
+                    //后跃步往人物面朝的反方向跳，所以面朝怪放
+                    Cast(back, null, User.CurrentLocation, Functions.DirectionFromPoint(User.CurrentLocation, target.CurrentLocation));
+                    return true;
+                }
+            }
+
+            //召唤：放在怪身上，宠物有时间限制，没宠物了就再放
+            if (Config.ArcSummon && CMain.Time >= _nextSummonTry && CountMyPets() == 0)
+            {
+                ClientMagic summon = Usable(Spell.SummonSnakes) ?? Usable(Spell.SummonToad) ?? Usable(Spell.SummonVampire);
+                if (summon != null && dist <= SpellRange(summon))
+                {
+                    _nextSummonTry = CMain.Time + 8000;
+                    MapObject.TargetObjectID = 0;
+                    Cast(summon, target, target.CurrentLocation);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryOnce(MapObject target, Spell spell, long retry)
+        {
+            long key = ((long)target.ObjectID << 8) | (byte)spell;
+            if (_specialTry.TryGetValue(key, out long last) && CMain.Time - last < retry) return false;
+            return true;
+        }
+
+        private static void MarkTry(MapObject target, Spell spell)
+        {
+            _specialTry[((long)target.ObjectID << 8) | (byte)spell] = CMain.Time;
+        }
+
         private static void SetToggle(Spell spell, bool on)
         {
             switch (spell)
@@ -820,6 +1010,7 @@ namespace Client.MirScenes
                 case Spell.Thrusting: User.Thrusting = on; break;
                 case Spell.HalfMoon: User.HalfMoon = on; break;
                 case Spell.CrossHalfMoon: User.CrossHalfMoon = on; break;
+                case Spell.DoubleSlash: User.DoubleSlash = on; break;
             }
             Network.Enqueue(new C.SpellToggle { Spell = spell, CanUse = on });
             _nextToggle = CMain.Time + 1000;
@@ -852,7 +1043,100 @@ namespace Client.MirScenes
                     }
                     if (!Config.TaoSoulFire) return null;
                     return Usable(Spell.SoulFireBall) ?? (target == null ? Known(Spell.SoulFireBall) : null);
+
+                case MirClass.Archer:
+                    return PickArcherSpell(target);
+
+                case MirClass.Assassin:
+                    return PickAssassinSpell(target);
             }
+
+            return null;
+        }
+
+        /// <summary>弓箭手：元素箭 > 群怪烈焰箭 > 血低吸血箭 > 毒箭 / 残废箭 > 直射箭 / 连珠箭。都没有时用弓普攻。</summary>
+        private static ClientMagic PickArcherSpell(MapObject target)
+        {
+            if (!User.HasClassWeapon) return null;
+
+            if (target == null)
+            {
+                //只算够得着的距离
+                if (Config.ArcMainShot) return Known(Spell.StraightShot) ?? Known(Spell.DoubleShot);
+                return null;
+            }
+
+            if (Config.ArcElemental && User.HasElements)
+            {
+                ClientMagic elemental = Usable(Spell.ElementalShot);
+                if (elemental != null) return elemental;
+            }
+
+            if (Config.ArcNapalm && CountMonsters(target.CurrentLocation, 1) >= Config.AoeCount)
+            {
+                ClientMagic aoe = Usable(Spell.NapalmShot);
+                if (aoe == null && !target.Poison.HasFlag(PoisonType.DelayedExplosion)) aoe = Usable(Spell.DelayedExplosion);
+                if (aoe != null) return aoe;
+            }
+
+            if (Config.ArcVampire && User.HP * 100 / Math.Max(1, (int)User.Stats[Stat.HP]) <= Config.ArcVampirePercent)
+            {
+                ClientMagic vampire = Usable(Spell.VampireShot);
+                if (vampire != null) return vampire;
+            }
+
+            if (Config.ArcSpecialShot)
+            {
+                ClientMagic poison = Usable(Spell.PoisonShot);
+                if (poison != null && !target.Poison.HasFlag(PoisonType.Green) && TryOnce(target, Spell.PoisonShot, 8000))
+                {
+                    return poison;
+                }
+                ClientMagic cripple = Usable(Spell.CrippleShot);
+                if (cripple != null && !target.Poison.HasFlag(PoisonType.Slow) && TryOnce(target, Spell.CrippleShot, 8000))
+                {
+                    return cripple;
+                }
+            }
+
+            if (Config.ArcMainShot)
+                return Usable(Spell.StraightShot) ?? Usable(Spell.DoubleShot);
+
+            return null;
+        }
+
+        /// <summary>刺客：身边群怪放猫舌兰 / 烈风击 > 猛毒剑气上毒 > 迁移剑。都没有时普通砍（双刀术开着会自动双刀）。</summary>
+        private static ClientMagic PickAssassinSpell(MapObject target)
+        {
+            if (target == null)
+                return Config.AssHeavenly ? Known(Spell.HeavenlySword) : null;
+
+            int around = CountMonsters(User.CurrentLocation, 1);
+
+            if (Config.AssAoe && around >= Config.AoeCount)
+            {
+                ClientMagic crescent = Usable(Spell.CrescentSlash);
+                if (crescent != null) return crescent;
+            }
+
+            if (Config.AssFireBurst && around >= Config.AoeCount)
+            {
+                ClientMagic burst = Usable(Spell.FireBurst);
+                if (burst != null) return burst;
+            }
+
+            if (Config.AssPoisonSword)
+            {
+                ClientMagic poison = Usable(Spell.PoisonSword);
+                if (poison != null && !target.Poison.HasFlag(PoisonType.Green) && TryOnce(target, Spell.PoisonSword, 8000) &&
+                    Distance(User.CurrentLocation, target.CurrentLocation) <= 1)
+                {
+                    return poison;
+                }
+            }
+
+            if (Config.AssHeavenly)
+                return Usable(Spell.HeavenlySword);
 
             return null;
         }
@@ -917,23 +1201,81 @@ namespace Client.MirScenes
                         }
                     }
                     break;
+
+                case MirClass.Archer:
+                    if (Config.ArcElemental && User.HasClassWeapon && CMain.Time >= _nextBuffTry)
+                    {
+                        //有元素球时开元素护盾，没有时凝神攒元素
+                        if (User.HasElements && !User.ElementalBarrier && Usable(Spell.ElementalBarrier) is ClientMagic barrier)
+                        {
+                            _nextBuffTry = CMain.Time + 4000;
+                            Cast(barrier, null, User.CurrentLocation);
+                            return true;
+                        }
+                        if (!User.HasElements && !User.Concentrating && !User.Buffs.Contains(BuffType.Concentration) && Usable(Spell.Concentration) is ClientMagic focus)
+                        {
+                            _nextBuffTry = CMain.Time + 4000;
+                            Cast(focus, null, User.CurrentLocation);
+                            return true;
+                        }
+                    }
+                    break;
+
+                case MirClass.Assassin:
+                    if (Config.AssBuffs && CMain.Time >= _nextBuffTry)
+                    {
+                        if (!User.Buffs.Contains(BuffType.Haste) && Usable(Spell.Haste) is ClientMagic haste)
+                        {
+                            _nextBuffTry = CMain.Time + 4000;
+                            Cast(haste, null, User.CurrentLocation);
+                            return true;
+                        }
+                        if (!User.Buffs.Contains(BuffType.LightBody) && Usable(Spell.LightBody) is ClientMagic light)
+                        {
+                            _nextBuffTry = CMain.Time + 4000;
+                            Cast(light, null, User.CurrentLocation);
+                            return true;
+                        }
+                    }
+
+                    //月影术：还没贴上怪时隐身，下一刀暴击
+                    if (Config.AssMoonLight && CMain.Time >= _nextMoonLight && !User.Buffs.Contains(BuffType.MoonLight) &&
+                        (GetTargetObject() is not MapObject near || Distance(User.CurrentLocation, near.CurrentLocation) > 2))
+                    {
+                        ClientMagic moon = Usable(Spell.MoonLight);
+                        if (moon != null)
+                        {
+                            _nextMoonLight = CMain.Time + 5000;
+                            Cast(moon, null, User.CurrentLocation);
+                            return true;
+                        }
+                    }
+                    break;
             }
 
             return false;
         }
 
-        private static void Cast(ClientMagic magic, MapObject target, Point location)
+        private static MapObject GetTargetObject()
+        {
+            if (_targetID == 0) return null;
+            return MapControl.Objects.TryGetValue(_targetID, out MapObject ob) && !ob.Dead ? ob : null;
+        }
+
+        private static void Cast(ClientMagic magic, MapObject target, Point location, MirDirection? direction = null)
         {
             if (CMain.Time < GameScene.SpellTime || User.QueuedAction != null) return;
 
             if (magic.Spell == Spell.Poisoning && target != null) _poisonTry[target.ObjectID] = CMain.Time;
+            if (target != null && (magic.Spell == Spell.PoisonShot || magic.Spell == Spell.CrippleShot || magic.Spell == Spell.PoisonSword))
+                MarkTry(target, magic.Spell);
 
             User.NextMagic = magic;
             User.NextMagicObject = target;
             User.NextMagicLocation = location;
-            User.NextMagicDirection = target == null || target == User
+            User.NextMagicDirection = direction ?? (target == null || target == User
                 ? User.Direction
-                : Functions.DirectionFromPoint(User.CurrentLocation, target.CurrentLocation);
+                : Functions.DirectionFromPoint(User.CurrentLocation, target.CurrentLocation));
             if (target != null && target != User && target.Race == ObjectType.Monster)
                 MapObject.MagicObjectID = target.ObjectID;
         }

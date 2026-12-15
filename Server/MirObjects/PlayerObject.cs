@@ -538,6 +538,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap == null || CurrentMap == _autoPlayRulesMap) return;
             _autoPlayRulesMap = CurrentMap;
+            AutoPlayGuard.MapChanged(this);
             Enqueue(AutoPlayConfig.CreateRules(CurrentMap));
         }
         public override void Process(DelayedAction action)

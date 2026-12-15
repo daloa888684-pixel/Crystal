@@ -2229,6 +2229,26 @@ namespace ServerPackets
             writer.Write(Message ?? string.Empty);
         }
     }
+    //内挂：服务端校验不通过（禁挂地图、超出挂机范围、行为检测），让客户端停止挂机
+    public sealed class AutoPlayStop : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.AutoPlayStop; }
+        }
+
+        public string Reason = string.Empty;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Reason = reader.ReadString();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Reason ?? string.Empty);
+        }
+    }
     public sealed class ObjectGold : Packet
     {
         public override short Index

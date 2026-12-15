@@ -1491,6 +1491,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.AutoPlayRules:
                     AutoPlay.ReceiveRules((S.AutoPlayRules)p);
                     break;
+                case (short)ServerPacketIds.AutoPlayStop:
+                    AutoPlay.ServerStop(((S.AutoPlayStop)p).Reason);
+                    break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
                     break;
