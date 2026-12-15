@@ -4098,6 +4098,7 @@ public static class GameLanguage
             { nameof(ClientTextKeys.BadBrowserFormat), "Bad BROWSER Format" },
             { nameof(ClientTextKeys.BadHostFormat), "Bad HOST Format" },
             { nameof(ClientTextKeys.Max), "Max" },
+            { nameof(ClientTextKeys.FailedCloseAutoPatcherUpdate), "Failed to close AutoPatcher during update." },
         },
         Enum = new Dictionary<string, string>
         {

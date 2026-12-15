@@ -765,7 +765,9 @@
     "IntelligentCreaturesCannotBeSummonedOnMap": "Intelligent creatures cannot be summoned on this map.",
     "CannotSummonHeroOnMap": "You cannot summon your Hero on this map.",
     "CannotFollowIntoMapWaitHere": "{0} cannot follow you into this map and will wait here.",
-    "HasReturnedToYourSide": "{0} has returned to your side."
+    "HasReturnedToYourSide": "{0} has returned to your side.",
+    "StoragePasswordCleared": "Storage password cleared for {0}.",
+    "HeroDesummonCountdown": "Your Hero recently left combat. Please wait {0} seconds before desummoning."
   },
   "Enum": {}
 }

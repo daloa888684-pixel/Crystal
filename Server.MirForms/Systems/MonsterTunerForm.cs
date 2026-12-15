@@ -11,6 +11,7 @@ namespace Server.MirForms.Systems
         public MonsterTunerForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             
             for (int i = 0; i < Envir.MonsterInfoList.Count; i++)
             {

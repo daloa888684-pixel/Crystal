@@ -50,6 +50,9 @@
     <None Update="Localization\Chinese.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Localization\Chinese.UI.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Localization\English.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

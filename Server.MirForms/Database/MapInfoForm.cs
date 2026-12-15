@@ -18,6 +18,7 @@ namespace Server
         public MapInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             List<string> mineItems = new() { { "Disabled" } };
             Settings.MineSetList.ForEach(x => mineItems.Add(x.Name));

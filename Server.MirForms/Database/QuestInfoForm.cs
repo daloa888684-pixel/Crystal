@@ -15,6 +15,7 @@ namespace Server
         public QuestInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             QTypeComboBox.Items.AddRange(Enum.GetValues(typeof(QuestType)).Cast<object>().ToArray());
             RequiredClassComboBox.Items.AddRange(Enum.GetValues(typeof(RequiredClass)).Cast<object>().ToArray());

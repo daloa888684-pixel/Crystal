@@ -23,6 +23,7 @@ namespace Server
         public ItemInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             ITypeComboBox.Items.AddRange(Enum.GetValues(typeof (ItemType)).Cast<object>().ToArray());
             IGradeComboBox.Items.AddRange(Enum.GetValues(typeof(ItemGrade)).Cast<object>().ToArray());
@@ -42,45 +43,45 @@ namespace Server
         {
             if ((ITypeComboBox.SelectedItem != null) && ((ItemType)ITypeComboBox.SelectedItem == ItemType.Gem))
             {
-                tabControl1.TabPages[3].Text = "Usable on";
-                ParalysischeckBox.Text = "Weapon";
-                TeleportcheckBox.Text = "Armour";
-                ClearcheckBox.Text = "Helmet";
-                ProtectioncheckBox.Text = "Necklace";
-                RevivalcheckBox.Text = "Bracelet";
-                MusclecheckBox.Text = "Ring";
-                FlamecheckBox.Text = "Amulet";
-                HealingcheckBox.Text = "Belt";
-                ProbecheckBox.Text = "Boots";
-                SkillcheckBox.Text = "Stone";
-                NoDuraLosscheckBox.Text = "Torch";
-                PickaxecheckBox.Text = "Unused";
-                label50.Text = "Base rate%";
-                label52.Text = "Success drop";
-                label51.Text = "Max stats (all)";
-                label49.Text = "Max gem stat";
-                BlinkcheckBox.Text = "Unsure?";
+                tabControl1.TabPages[3].Text = UiLocalizer.T("Usable on");
+                ParalysischeckBox.Text = UiLocalizer.T("Weapon");
+                TeleportcheckBox.Text = UiLocalizer.T("Armour");
+                ClearcheckBox.Text = UiLocalizer.T("Helmet");
+                ProtectioncheckBox.Text = UiLocalizer.T("Necklace");
+                RevivalcheckBox.Text = UiLocalizer.T("Bracelet");
+                MusclecheckBox.Text = UiLocalizer.T("Ring");
+                FlamecheckBox.Text = UiLocalizer.T("Amulet");
+                HealingcheckBox.Text = UiLocalizer.T("Belt");
+                ProbecheckBox.Text = UiLocalizer.T("Boots");
+                SkillcheckBox.Text = UiLocalizer.T("Stone");
+                NoDuraLosscheckBox.Text = UiLocalizer.T("Torch");
+                PickaxecheckBox.Text = UiLocalizer.T("Unused");
+                label50.Text = UiLocalizer.T("Base rate%");
+                label52.Text = UiLocalizer.T("Success drop");
+                label51.Text = UiLocalizer.T("Max stats (all)");
+                label49.Text = UiLocalizer.T("Max gem stat");
+                BlinkcheckBox.Text = UiLocalizer.T("Unsure?");
             }
             else
             {
-                tabControl1.TabPages[3].Text = "Special Stats";
-                ParalysischeckBox.Text = "Paralysis ring";
-                TeleportcheckBox.Text = "Teleport ring";
-                ClearcheckBox.Text = "Clear ring";
-                ProtectioncheckBox.Text = "Protection ring";
-                RevivalcheckBox.Text = "Revival ring";
-                MusclecheckBox.Text = "Muscle ring";
-                FlamecheckBox.Text = "Flame ring";
-                HealingcheckBox.Text = "Healing ring";
-                ProbecheckBox.Text = "Probe necklace";
-                SkillcheckBox.Text = "Skill necklace";
-                NoDuraLosscheckBox.Text = "No dura loss";
-                PickaxecheckBox.Text = "Pickaxe";
-                label50.Text = "Critical rate:";
-                label52.Text = "Reflect:";
-                label51.Text = "Critical Dmg:";
-                label49.Text = "HP Drain:";
-                BlinkcheckBox.Text = "Blink";
+                tabControl1.TabPages[3].Text = UiLocalizer.T("Special Stats");
+                ParalysischeckBox.Text = UiLocalizer.T("Paralysis ring");
+                TeleportcheckBox.Text = UiLocalizer.T("Teleport ring");
+                ClearcheckBox.Text = UiLocalizer.T("Clear ring");
+                ProtectioncheckBox.Text = UiLocalizer.T("Protection ring");
+                RevivalcheckBox.Text = UiLocalizer.T("Revival ring");
+                MusclecheckBox.Text = UiLocalizer.T("Muscle ring");
+                FlamecheckBox.Text = UiLocalizer.T("Flame ring");
+                HealingcheckBox.Text = UiLocalizer.T("Healing ring");
+                ProbecheckBox.Text = UiLocalizer.T("Probe necklace");
+                SkillcheckBox.Text = UiLocalizer.T("Skill necklace");
+                NoDuraLosscheckBox.Text = UiLocalizer.T("No dura loss");
+                PickaxecheckBox.Text = UiLocalizer.T("Pickaxe");
+                label50.Text = UiLocalizer.T("Critical rate:");
+                label52.Text = UiLocalizer.T("Reflect:");
+                label51.Text = UiLocalizer.T("Critical Dmg:");
+                label49.Text = UiLocalizer.T("HP Drain:");
+                BlinkcheckBox.Text = UiLocalizer.T("Blink");
             }
         }
 

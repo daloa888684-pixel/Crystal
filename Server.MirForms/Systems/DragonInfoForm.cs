@@ -10,6 +10,7 @@ namespace Server
         public DragonInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
         }
 
         private void UpdateInterface()

@@ -62,6 +62,7 @@ namespace Server.MirForms.DropBuilder
         public DropGenForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             // Array of items
             ItemLists = new List<DropItem>[37]
@@ -155,7 +156,7 @@ namespace Server.MirForms.DropBuilder
 
             tabControlSeperateItems_SelectedIndexChanged(tabControlSeperateItems, null);
             listBoxMonsters.SelectedIndex = 0;
-            labelMonsterList.Text = $"Monster Count: {Envir.MonsterInfoList.Count}";
+            labelMonsterList.Text = UiLocalizer.F("Monster Count: {0}", Envir.MonsterInfoList.Count);
         }
 
         // Gets server data
@@ -936,11 +937,11 @@ namespace Server.MirForms.DropBuilder
         //Switch to Edit mode
         private void buttonEdit_Click(object sender, EventArgs e)
         {
-            if (buttonEdit.Text == "Accept")
+            if (buttonEdit.Text == UiLocalizer.T("Accept"))
             {
                 textBoxDropList.ReadOnly = true;
                 textBoxDropList.BackColor = System.Drawing.Color.Cornsilk;
-                buttonEdit.Text = "Edit Drop File";
+                buttonEdit.Text = UiLocalizer.T("Edit Drop File");
                 //buttonEdit.Image = Properties.Resources.edit;
 
                 // Empty List<DropItem>'s
@@ -960,7 +961,7 @@ namespace Server.MirForms.DropBuilder
             {
                 textBoxDropList.ReadOnly = false;
                 textBoxDropList.BackColor = System.Drawing.Color.Honeydew;
-                buttonEdit.Text = "Accept";
+                buttonEdit.Text = UiLocalizer.T("Accept");
                 //buttonEdit.Image = Properties.Resources.accept;
 
                 buttonAdd.Enabled = false;

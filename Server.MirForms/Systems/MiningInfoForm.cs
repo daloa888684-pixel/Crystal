@@ -12,6 +12,7 @@ namespace Server
         public MiningInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             int i = 0;
 

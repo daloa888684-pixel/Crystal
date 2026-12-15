@@ -14,11 +14,13 @@ namespace Server
         public PlayerInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
         }
 
         public PlayerInfoForm(uint playerId)
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             PlayerObject player = SMain.Envir.GetPlayer(playerId);
 
@@ -61,8 +63,8 @@ namespace Server
             }
             else
             {
-                CurrentMapLabel.Text = "OFFLINE";
-                CurrentXY.Text = "OFFLINE";
+                CurrentMapLabel.Text = UiLocalizer.T("OFFLINE");
+                CurrentXY.Text = UiLocalizer.T("OFFLINE");
             }
 
             CurrentIPLabel.Text = Character.AccountInfo.LastIP;
@@ -625,8 +627,8 @@ namespace Server
             }
             else
             {
-                HeroCurrentMapLabel.Text = "OFFLINE";
-                HeroCurrentXY.Text = "OFFLINE";
+                HeroCurrentMapLabel.Text = UiLocalizer.T("OFFLINE");
+                HeroCurrentXY.Text = UiLocalizer.T("OFFLINE");
             }
         }
         private void UpdateHeroMagic()

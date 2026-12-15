@@ -34,6 +34,7 @@ namespace Launcher
         public AMain()
         {
             InitializeComponent();
+            LauncherLocalizer.Apply(this);
 
             BackColor = Color.FromArgb(1, 0, 0);
             TransparencyKey = Color.FromArgb(1, 0, 0);

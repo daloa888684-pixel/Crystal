@@ -24,6 +24,7 @@ namespace Server.Database
         public ItemInfoFormNew()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             SetDoubleBuffered(itemInfoGridView);
 
@@ -485,32 +486,32 @@ namespace Server.Database
             else if (col.ValueType == typeof(int) && col.Name != "StatAttackSpeed" && int.TryParse(val, out int val1) && val1 < 0)
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a positive integer";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a positive integer");
             }
             else if (col.ValueType == typeof(int) && !int.TryParse(val, out _))
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be an integer";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be an integer");
             }
             else if (col.ValueType == typeof(byte) && !byte.TryParse(val, out _))
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a byte";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a byte");
             }
             else if (col.ValueType == typeof(short) && !short.TryParse(val, out _))
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a short";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a short");
             }
             else if (col.ValueType == typeof(ushort) && !ushort.TryParse(val, out _))
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a ushort";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a ushort");
             }
             else if (col.ValueType == typeof(long) && !long.TryParse(val, out _))
             {
                 e.Cancel = true;
-                itemInfoGridView.Rows[e.RowIndex].ErrorText = "the value must be a long";
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a long");
             }
 
             if (!e.Cancel)
@@ -986,11 +987,11 @@ namespace Server.Database
                 if (mouseOverRow >= 0 &&
                     mouseOverCol >= 0)
                 {
-                    var colName = itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol].OwningColumn.HeaderText;
+                    var colName = itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol].OwningColumn.Name;
 
                     if (colName == "Modified" ||
-                        colName == "Index" ||
-                        colName == "Name" ||
+                        colName == "ItemIndex" ||
+                        colName == "ItemName" ||
                         itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol] is DataGridViewComboBoxCell
                         )
                     {

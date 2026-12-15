@@ -15,6 +15,7 @@ namespace Server.Account
         public Namelists()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             UpdateNamelists();
         }
 
@@ -29,9 +30,9 @@ namespace Server.Account
             {
                 NamelistView.Items.Clear();
                 NamelistView.Items.Add("Namelists directory not found.");
-                NamelistCount.Text = "Namelist Count: 0";
-                TotalPlayerLabel.Text = "Total Players: 0 (In all Namelists)";
-                TotalUniquePlayerLabel.Text = "Total Unique Players: 0 (In all Namelists)";
+                NamelistCount.Text = UiLocalizer.F("Namelist Count: {0}", 0);
+                TotalPlayerLabel.Text = UiLocalizer.F("Total Players: {0} (In all Namelists)", 0);
+                TotalUniquePlayerLabel.Text = UiLocalizer.F("Total Unique Players: {0} (In all Namelists)", 0);
                 return;
             }
 
@@ -70,9 +71,9 @@ namespace Server.Account
             }
 
             // Update the labels with the total and unique counts
-            NamelistCount.Text = $"Namelist Count: {namelistCount}";
-            TotalPlayerLabel.Text = $"Total Players: {totalPlayerCount} (In all Namelists)";
-            TotalUniquePlayerLabel.Text = $"Total Unique Players: {uniquePlayers.Count} (In all Namelists)";
+            NamelistCount.Text = UiLocalizer.F("Namelist Count: {0}", namelistCount);
+            TotalPlayerLabel.Text = UiLocalizer.F("Total Players: {0} (In all Namelists)", totalPlayerCount);
+            TotalUniquePlayerLabel.Text = UiLocalizer.F("Total Unique Players: {0} (In all Namelists)", uniquePlayers.Count);
         }
 
         private void NamelistView_SelectedIndexChanged(object sender, EventArgs e)
@@ -127,7 +128,7 @@ namespace Server.Account
             {
                 NamelistView.Items.Clear();
                 NamelistView.Items.Add("Namelists directory not found.");
-                NamelistCountLabel.Text = "Found in: 0 Namelists";
+                NamelistCountLabel.Text = UiLocalizer.F("Found in: {0} Namelists", 0);
                 return;
             }
 
@@ -141,7 +142,7 @@ namespace Server.Account
             if (string.IsNullOrEmpty(playerName))
             {
                 UpdateNamelists();
-                NamelistCountLabel.Text = "Found in: 0 Namelists";
+                NamelistCountLabel.Text = UiLocalizer.F("Found in: {0} Namelists", 0);
                 return;
             }
 
@@ -172,7 +173,7 @@ namespace Server.Account
             }
 
             // Update the NamelistCountLabel with the count of namelists containing the player
-            NamelistCountLabel.Text = $"Found in: {count} Namelists";
+            NamelistCountLabel.Text = UiLocalizer.F("Found in: {0} Namelists", count);
 
             // If no files contain the player's name, add a message to the NamelistView
             if (count == 0)

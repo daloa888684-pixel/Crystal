@@ -9,6 +9,7 @@ namespace Server
         public ConfigForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             VPathTextBox.Text = Settings.VersionPath;
             VersionCheckBox.Checked = Settings.CheckVersion;

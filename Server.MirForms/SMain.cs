@@ -21,6 +21,7 @@ namespace Server
         public SMain()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             AutoResize();
         }
@@ -108,11 +109,11 @@ namespace Server
             try
             {
                 Text = $"Total: {Envir.LastCount}, Real: {Envir.LastRealCount}";
-                PlayersLabel.Text = $"Players: {Envir.Players.Count}";
-                MonsterLabel.Text = $"Monsters: {Envir.MonsterCount}";
-                ConnectionsLabel.Text = $"Connections: {Envir.Connections.Count}";
-                BlockedIPsLabel.Text = $"Blocked IPs: {Envir.IPBlocks.Count(x => x.Value > Envir.Now)}";
-                UpTimeLabel.Text = $"Uptime: {Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 / 24}d:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 % 24}h:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 % 60}m:{Envir.Stopwatch.ElapsedMilliseconds / 1000 % 60}s";
+                PlayersLabel.Text = UiLocalizer.F("Players: {0}", Envir.Players.Count);
+                MonsterLabel.Text = UiLocalizer.F("Monsters: {0}", Envir.MonsterCount);
+                ConnectionsLabel.Text = UiLocalizer.F("Connections: {0}", Envir.Connections.Count);
+                BlockedIPsLabel.Text = UiLocalizer.F("Blocked IPs: {0}", Envir.IPBlocks.Count(x => x.Value > Envir.Now));
+                UpTimeLabel.Text = UiLocalizer.T("Uptime:") + $" {Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 / 24}d:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 % 24}h:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 % 60}m:{Envir.Stopwatch.ElapsedMilliseconds / 1000 % 60}s";
 
                 if (Settings.Multithreaded && (Envir.MobThreads != null))
                 {

@@ -18,6 +18,7 @@ namespace Server
         public ConquestInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
 
             for (int i = 0; i < Envir.MapInfoList.Count; i++)
             {

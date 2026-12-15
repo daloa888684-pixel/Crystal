@@ -13,6 +13,7 @@ namespace Server.Database
         public RecipeInfoForm()
         {
             InitializeComponent();
+            UiLocalizer.Apply(this);
             this.Load += RecipeInfoForm_Load;
             SaveButton.Click += SaveButton_Click;
         }
@@ -72,7 +73,7 @@ namespace Server.Database
             }
 
             // Update the RecipeCountLabel with the total count
-            RecipeCountLabel.Text = $"Recipe Count: {recipeCount}";
+            RecipeCountLabel.Text = UiLocalizer.F("Recipe Count: {0}", recipeCount);
         }
         #endregion
 

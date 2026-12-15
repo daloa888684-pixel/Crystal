@@ -17,6 +17,7 @@ namespace Server.MirForms.VisualMapInfo
         public VForm()
         {
             InitializeComponent(); 
+            UiLocalizer.Apply(this);
         }
 
         private void VForm_Load(object sender, EventArgs e)
@@ -270,7 +271,7 @@ namespace Server.MirForms.VisualMapInfo
 
         private void MapImage_Click(object sender, EventArgs e)
         {
-            if (RegionTabs.SelectedTab.Text == "Mining")
+            if (RegionTabs.SelectedTab.Text == UiLocalizer.T("Mining"))
                 if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Add)
                 {
                     MineEntry MineControl = new MineEntry()
@@ -289,7 +290,7 @@ namespace Server.MirForms.VisualMapInfo
                     ToolSelectedChanged(MoveButton, e);
                 }
 
-            if (RegionTabs.SelectedTab.Text == "Respawns")
+            if (RegionTabs.SelectedTab.Text == UiLocalizer.T("Respawns"))
                 if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Add)
                 {
                     RespawnEntry RespawnControl = new RespawnEntry()
@@ -311,7 +312,7 @@ namespace Server.MirForms.VisualMapInfo
 
         private void RegionTabs_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (RegionTabs.SelectedTab.Text == "Mining")
+            if (RegionTabs.SelectedTab.Text == UiLocalizer.T("Mining"))
             {
                 for (int i = RespawnPanel.Controls.Count; i > -1; --i)
                     try
@@ -323,7 +324,7 @@ namespace Server.MirForms.VisualMapInfo
                 
                 MiningFilter_SelectedIndexChanged(MiningFilter, null);
             }
-            else if (RegionTabs.SelectedTab.Text == "Respawns")
+            else if (RegionTabs.SelectedTab.Text == UiLocalizer.T("Respawns"))
             {
                 for (int i = MiningPanel.Controls.Count; i > -1; --i)
                     try
