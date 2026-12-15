@@ -597,7 +597,7 @@ namespace Server.MirObjects
                         }
                 }
 
-                currentSay.Add(lines[i].TrimEnd());
+                currentSay.Add(currentSay == say || currentSay == elseSay ? DisplayNames.Text(lines[i].TrimEnd()) : lines[i].TrimEnd());
             }
 
             NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons);

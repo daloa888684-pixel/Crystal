@@ -767,7 +767,9 @@
     "CannotFollowIntoMapWaitHere": "{0} cannot follow you into this map and will wait here.",
     "HasReturnedToYourSide": "{0} has returned to your side.",
     "StoragePasswordCleared": "Storage password cleared for {0}.",
-    "HeroDesummonCountdown": "Your Hero recently left combat. Please wait {0} seconds before desummoning."
+    "HeroDesummonCountdown": "Your Hero recently left combat. Please wait {0} seconds before desummoning.",
+    "CannotSummonPetsOnMap": "You cannot summon pets on this map.",
+    "FireWallStillActive": "Unable to recycle an existing FireWall. Please wait a moment."
   },
   "Enum": {}
 }
