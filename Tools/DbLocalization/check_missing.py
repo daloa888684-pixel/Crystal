@@ -23,7 +23,7 @@ def load_table(folder, name):
                 continue
             k, v = line.split('\t', 1)
             if v:
-                d[k] = v
+                d[k.replace('\\t', '\t')] = v
     return d
 
 def item_base(n):
@@ -77,6 +77,21 @@ def quest_lines(envir):
                     out.append(s)
     return out
 
+def act_messages(envir):
+    """脚本里 LOCALMESSAGE / GLOBALMESSAGE 的引号文字，同样查 NPCDialog.txt"""
+    out = []
+    pat = re.compile(r'^\s*(LOCALMESSAGE|GLOBALMESSAGE)\s+"([^"]*)"', re.I)
+    for sub in ('NPCs', 'SystemScripts', 'Quests'):
+        for dp, _, files in os.walk(os.path.join(envir, sub)):
+            for f in files:
+                if not f.lower().endswith('.txt'):
+                    continue
+                for line in open(os.path.join(dp, f), encoding='utf-8', errors='replace'):
+                    m = pat.match(line)
+                    if m and re.search('[A-Za-z]', m.group(2)):
+                        out.append(m.group(2).strip())
+    return out
+
 def main():
     dump, envir, tables = sys.argv[1], sys.argv[2], sys.argv[3]
     todo = {}
@@ -104,7 +119,7 @@ def main():
     tips = [r['ToolTip'].replace('\r', '').replace('\n', '\\n') for r in load_csv(os.path.join(dump, 'items.csv')) if r['ToolTip']]
     need('ToolTips.txt', tips)
     if os.path.isdir(envir):
-        need('NPCDialog.txt', say_lines(envir))
+        need('NPCDialog.txt', say_lines(envir) + act_messages(envir))
         need('QuestText.txt', quest_lines(envir))
 
     with open('待翻译.txt', 'w', encoding='utf-8', newline='\n') as f:
