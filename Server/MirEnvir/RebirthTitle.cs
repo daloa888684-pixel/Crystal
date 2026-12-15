@@ -358,6 +358,7 @@ namespace Server.MirEnvir
             sb.AppendLine("AnnounceFormat=恭喜【{0}】完成第 {1} 次转生！");
             sb.AppendLine("; 头顶名字上方显示几转");
             sb.AppendLine("ShowOverHead=true");
+            sb.AppendLine("; 聊天提示里转生次数的写法（头顶固定显示“N转”）");
             sb.AppendLine("TagFormat={0}转");
             sb.AppendLine("; true = 每一转的属性累加（3转 = 1转+2转+3转）；false = 只算当前这一转那一段的属性");
             sb.AppendLine("CumulativeStats=true");

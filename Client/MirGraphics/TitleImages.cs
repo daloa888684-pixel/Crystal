@@ -9,13 +9,13 @@ namespace Client.MirGraphics
     /// 称号图片（可选）。没有图片时头顶显示文字称号【名称】。
     /// 放在客户端 Data\Title\ 下，PNG 带透明通道，编号对应服务端 Configs\RebirthTitle\Titles.txt 的编号：
     ///   单张：  {编号}.png            例如 3.png
-    ///   动画：  {编号}_0.png, {编号}_1.png, ...  （每帧 120 毫秒，连续编号）
+    ///   动画：  {编号}_0.png, {编号}_1.png, ...  （每帧 100 毫秒，连续编号）
     /// 图片底边中心对准名字上方。
     /// </summary>
     public static class TitleImages
     {
         public static string TitlePath = @".\Data\Title\";
-        private const int FrameTime = 120;
+        private const int FrameTime = 100;
 
         private sealed class TitleTexture
         {
