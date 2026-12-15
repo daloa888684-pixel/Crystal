@@ -1713,6 +1713,8 @@ public enum ServerPacketIds : short
     StorageUnlockResult,
     StoragePasswordResult,
     ItemFly,
+    ObjectExtraUpdate,
+    UserExtraInfo,
 }
 
 public enum ClientPacketIds : short

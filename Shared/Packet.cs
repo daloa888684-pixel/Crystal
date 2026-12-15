@@ -978,6 +978,10 @@ public abstract class Packet
                 return new S.GuildTerritoryPage();
             case (short)ServerPacketIds.ItemFly:
                 return new S.ItemFly();
+            case (short)ServerPacketIds.ObjectExtraUpdate:
+                return new S.ObjectExtraUpdate();
+            case (short)ServerPacketIds.UserExtraInfo:
+                return new S.UserExtraInfo();
             default:
                 return null;
         }

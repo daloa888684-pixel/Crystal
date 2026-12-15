@@ -634,6 +634,7 @@ namespace Server
             LoadFishing();
             LoadMail();
             LoadPickup();
+            Server.MirEnvir.RebirthTitleConfig.Load();
             LoadRefine();
             LoadMarriage();
             LoadMentor();
