@@ -43,7 +43,7 @@ namespace Server.MirEnvir
             ItemInfo.ClientToolTipResolver = Enabled ? info => ToolTip(info.ToolTip) : null;
 
             if (Enabled)
-                MessageQueue.Instance.Enqueue($"底板汉化对照表已加载：物品 {_items.Count}，怪物 {_monsters.Count}，地图 {_maps.Count}，技能 {_magics.Count}，NPC {_npcs.Count}，任务 {_quests.Count}，对话 {_texts.Count}");
+                MessageQueue.Instance.Enqueue($"底板汉化对照表已加载：物品 {_items.Count}，怪物 {_monsters.Count}，地图 {_maps.Count}，技能 {_magics.Count}，NPC {_npcs.Count}，任务 {_quests.Count}，物品说明 {_toolTips.Count}，对话 {_texts.Count}");
         }
 
         private static Dictionary<string, string> Read(string folder, string file)
@@ -95,7 +95,11 @@ namespace Server.MirEnvir
         public static string ToolTip(string toolTip)
         {
             if (!Enabled || string.IsNullOrEmpty(toolTip)) return toolTip;
-            return Lookup(_toolTips, toolTip) ?? toolTip;
+            // 数据库里的说明换行是 \r\n，对照表里统一写成 \n
+            bool crlf = toolTip.Contains("\r\n");
+            string value = Lookup(_toolTips, crlf ? toolTip.Replace("\r\n", "\n") : toolTip);
+            if (value == null) return toolTip;
+            return crlf ? value.Replace("\n", "\r\n") : value;
         }
 
         /// <summary>怪物显示名：先按完整内部名（如 Zombie3），再按去掉数字和 - 后的名字。</summary>
