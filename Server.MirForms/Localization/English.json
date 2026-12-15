@@ -772,7 +772,26 @@
     "FireWallStillActive": "Unable to recycle an existing FireWall. Please wait a moment.",
     "RangePickupBagFull": "Your bag is full or too heavy, items were left on the ground.",
     "AutoPickupOn": "Auto pickup enabled.",
-    "AutoPickupOff": "Auto pickup disabled. Press the pickup key to collect items nearby."
+    "AutoPickupOff": "Auto pickup disabled. Press the pickup key to collect items nearby.",
+    "RecycleDisabled": "The recycle system is disabled.",
+    "RecycleNothing": "No items in your bag match your recycle settings.",
+    "RecycleDone": "Recycled {0} item(s), received {1}.",
+    "AutoRecycleDone": "Auto recycled {0} item(s), received {1}.",
+    "RecycleGold": "{0} gold",
+    "RecycleCredit": "{0} credit",
+    "RecycleExp": "{0} exp",
+    "RecycleGoldFull": "Your gold or credit is at the limit, some items were not recycled.",
+    "AutoRecycleOn": "Auto recycle enabled. Picked up items that match your settings will be recycled.",
+    "AutoRecycleOff": "Auto recycle disabled.",
+    "AutoRecycleNotAllowed": "Auto recycle is not available on this server.",
+    "RecycleSettingsSaved": "Recycle settings saved.",
+    "BossNoticeDisabled": "Boss notices are disabled.",
+    "BossListEmpty": "No bosses are configured.",
+    "BossListHeader": "---- Boss respawn times ----",
+    "BossListAlive": "{0}  {1}  alive",
+    "BossListRespawnIn": "{0}  {1}  respawns in {2}m {3}s",
+    "BossListSoon": "{0}  {1}  respawning soon",
+    "BossListMore": "...and {0} more."
   },
   "Enum": {}
 }

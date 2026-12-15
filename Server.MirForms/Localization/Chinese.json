@@ -772,7 +772,26 @@
     "FireWallStillActive": "火墙还在燃烧，请稍候再放。",
     "RangePickupBagFull": "背包已满或负重不足，物品留在了地上。",
     "AutoPickupOn": "自动拾取已开启。",
-    "AutoPickupOff": "自动拾取已关闭，按拾取键可拾取附近物品。"
+    "AutoPickupOff": "自动拾取已关闭，按拾取键可拾取附近物品。",
+    "RecycleDisabled": "回收功能没有开放。",
+    "RecycleNothing": "背包里没有符合回收条件的装备。",
+    "RecycleDone": "回收了 {0} 件装备，获得 {1}。",
+    "AutoRecycleDone": "自动回收了 {0} 件装备，获得 {1}。",
+    "RecycleGold": "金币 {0}",
+    "RecycleCredit": "元宝 {0}",
+    "RecycleExp": "经验 {0}",
+    "RecycleGoldFull": "金币或元宝已到上限，有些装备没有回收。",
+    "AutoRecycleOn": "自动回收已开启，捡到符合条件的装备会自动回收。",
+    "AutoRecycleOff": "自动回收已关闭。",
+    "AutoRecycleNotAllowed": "本服没有开放自动回收。",
+    "RecycleSettingsSaved": "回收设置已保存。",
+    "BossNoticeDisabled": "BOSS 公告没有开放。",
+    "BossListEmpty": "本服没有设置 BOSS 名单。",
+    "BossListHeader": "—— BOSS 刷新时间 ——",
+    "BossListAlive": "{0}  {1}  已刷新",
+    "BossListRespawnIn": "{0}  {1}  {2}分{3}秒后刷新",
+    "BossListSoon": "{0}  {1}  即将刷新",
+    "BossListMore": "……还有 {0} 个没显示。"
   },
   "Enum": {}
 }

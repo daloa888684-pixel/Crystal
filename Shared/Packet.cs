@@ -123,6 +123,8 @@ public abstract class Packet
                 return new C.SetStoragePassword();
             case (short)ClientPacketIds.RemoveStoragePassword:
                 return new C.RemoveStoragePassword();
+            case (short)ClientPacketIds.Recycle:
+                return new C.Recycle();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -980,6 +982,8 @@ public abstract class Packet
                 return new S.ItemFly();
             case (short)ServerPacketIds.AutoPlayRules:
                 return new S.AutoPlayRules();
+            case (short)ServerPacketIds.RecycleInfo:
+                return new S.RecycleInfo();
             default:
                 return null;
         }

@@ -111,6 +111,7 @@ namespace Client.MirScenes
 
         public RankingDialog RankingDialog;
         public AutoPlayDialog AutoPlayDialog;
+        public RecycleDialog RecycleDialog;
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -358,6 +359,7 @@ namespace Client.MirScenes
 
             RankingDialog = new RankingDialog { Parent = this, Visible = false };
             AutoPlayDialog = new AutoPlayDialog { Parent = this, Visible = false };
+            RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -659,6 +661,9 @@ namespace Client.MirScenes
                         if (!RankingDialog.Visible) RankingDialog.Show();
                         else RankingDialog.Hide();
                         break;
+                    case KeybindOptions.Recycle:
+                        RecycleDialog.Toggle();
+                        break;
                     case KeybindOptions.Quests:
                         if (!QuestLogDialog.Visible) QuestLogDialog.Show();
                         else QuestLogDialog.Hide();
@@ -677,6 +682,7 @@ namespace Client.MirScenes
                         KeyboardLayoutDialog.Hide();
                         RankingDialog.Hide();
                         AutoPlayDialog.Hide();
+                        RecycleDialog.Hide();
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -1490,6 +1496,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.AutoPlayRules:
                     AutoPlay.ReceiveRules((S.AutoPlayRules)p);
+                    break;
+                case (short)ServerPacketIds.RecycleInfo:
+                    RecycleDialog.ReceiveInfo((S.RecycleInfo)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
