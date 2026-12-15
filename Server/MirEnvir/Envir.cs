@@ -2048,6 +2048,7 @@ namespace Server.MirEnvir
                     http = new HttpServer();
                     http.Start();
                 }
+                Recharge.RechargeSystem.Start();
                 try
                 {
                     while (Running)
@@ -2308,6 +2309,8 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            Recharge.RechargeSystem.Process(this);
+
             if (Now.Day != dailyTime)
             {
                 dailyTime = Now.Day;
@@ -3286,6 +3289,7 @@ namespace Server.MirEnvir
             }
 
             http?.Stop();
+            Recharge.RechargeSystem.Stop();
 
             while (_thread != null)
                 Thread.Sleep(1);

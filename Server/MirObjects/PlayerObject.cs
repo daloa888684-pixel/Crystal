@@ -3314,6 +3314,49 @@ namespace Server.MirObjects
                         ToggleAutoPickup();
                         break;
 
+                    case "RECHARGEADD":
+                    case "补单":
+                        if (!IsGM) return;
+                        if (parts.Length < 4)
+                        {
+                            ReceiveChat("用法：@补单 账号或角色名 金额(元) 订单号", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.ManualCredit(Envir, Name, parts[1], parts[2], parts[3]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGEQUERY":
+                    case "充值查询":
+                        if (!IsGM) return;
+                        if (parts.Length < 2)
+                        {
+                            ReceiveChat("用法：@充值查询 订单号", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.QueryOrder(parts[1]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGELIST":
+                    case "充值记录":
+                        if (!IsGM) return;
+                        if (parts.Length < 2)
+                        {
+                            ReceiveChat("用法：@充值记录 账号或角色名", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.ListAccount(Envir, parts[1]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGERELOAD":
+                    case "充值重载":
+                        if (!IsGM) return;
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.Reload())
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
                     case "ALLOWTRADE":
                         AllowTrade = !AllowTrade;
 
