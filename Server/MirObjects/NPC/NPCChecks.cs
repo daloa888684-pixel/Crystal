@@ -70,6 +70,7 @@
         CanRebirth,
         CheckExtraLook,
         ScriptVar, //持久变量（feature-script-vars）
-        CheckStrengthen
+        CheckStrengthen,
+        BossTimer, //BOSS 刷新倒计时（claude/boss-timer）
     }
 }

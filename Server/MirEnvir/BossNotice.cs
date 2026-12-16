@@ -174,7 +174,14 @@ namespace Server.MirEnvir
         #region 判断 / 文字
         public static bool IsBoss(MonsterInfo info)
         {
-            if (!Enabled || info == null) return false;
+            if (!Enabled) return false;
+            return InList(info);
+        }
+
+        /// <summary>在不在 BOSS 名单里（不看公告总开关）。BOSS 倒计时（BossTimer.cs）也用这份名单。</summary>
+        public static bool InList(MonsterInfo info)
+        {
+            if (info == null) return false;
             if (BossCache.TryGetValue(info.Index, out bool cached)) return cached;
 
             bool boss = BossNames.ContainsKey(info.Name) || BossNames.ContainsKey(info.GameName) ||

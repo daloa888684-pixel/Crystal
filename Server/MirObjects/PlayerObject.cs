@@ -2215,7 +2215,17 @@ namespace Server.MirObjects
                     case "BOSS":
                     case "BOSS刷新":
                     case "BOSS时间":
-                        BossNotice.ShowList(this);
+                        BossTimer.Query(this); //BOSS 刷新倒计时：按 BossTimer.ini 打开界面或文字列表（功能关了照旧走 BossNotice.ShowList）
+                        break;
+
+                    case "BOSS窗口":
+                    case "BOSSWINDOW":
+                        BossTimer.OpenWindow(this);
+                        break;
+
+                    case "BOSS文字":
+                    case "BOSSTEXT":
+                        BossTimer.ShowChat(this);
                         break;
 
                     case "LOGIN":
