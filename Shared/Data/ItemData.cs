@@ -304,6 +304,9 @@ public class UserItem
     public byte RefineAdded = 0;
     public int RefineSuccessChance = 0;
 
+    //全部位强化等级（feature: claude/strengthen）。数据库 CustomVersion >= 1 才存这个字节，旧档读出来是 0。
+    public byte StrengthenLevel = 0;
+
     public bool DuraChanged;
     public int SoulBoundId = -1;
     public bool Identified = false;
@@ -337,7 +340,11 @@ public class UserItem
 
     public string FriendlyName
     {
-        get { return Count > 1 ? string.Format("{0} ({1})", Info.FriendlyName, Count) : Info.FriendlyName; }
+        get
+        {
+            string name = Info.FriendlyName + StrengthenTable.Current.NameSuffix(StrengthenLevel);
+            return Count > 1 ? string.Format("{0} ({1})", name, Count) : name;
+        }
     }
 
     public bool GMMade { get; set; }
@@ -471,6 +478,12 @@ public class UserItem
         {
             GMMade = reader.ReadBoolean();
         }
+
+        //全部位强化：自定义版本 1 起多存一个字节（客户端收包时 customVersion 是 int.MaxValue，也会读）
+        if (customVersion >= 1)
+        {
+            StrengthenLevel = reader.ReadByte();
+        }
     }
 
     public void Save(BinaryWriter writer)
@@ -522,6 +535,8 @@ public class UserItem
         SealedInfo?.Save(writer);
 
         writer.Write(GMMade);
+
+        writer.Write(StrengthenLevel);
     }
 
     public int GetTotal(Stat type)
@@ -720,7 +735,8 @@ public class UserItem
             SealedInfo = SealedInfo,
 
             IsShopItem = IsShopItem,
-            GMMade = GMMade
+            GMMade = GMMade,
+            StrengthenLevel = StrengthenLevel
         };
 
         return item;
@@ -738,6 +754,7 @@ public class UserItem
             CurrentDura == other.CurrentDura && MaxDura == other.MaxDura && GemCount == other.GemCount &&
             RefineAdded == other.RefineAdded && RefinedValue == other.RefinedValue &&
             RefineSuccessChance == other.RefineSuccessChance && AddedStats.Equals(other.AddedStats) &&
+            StrengthenLevel == other.StrengthenLevel &&
             Awake.GetAwakeLevel() == 0 && other.Awake.GetAwakeLevel() == 0 &&
             !Slots.Any(slot => slot != null) && !other.Slots.Any(slot => slot != null);
     }

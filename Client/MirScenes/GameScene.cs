@@ -113,6 +113,7 @@ namespace Client.MirScenes
         public RankingDialog RankingDialog;
         public AutoPlayDialog AutoPlayDialog;
         public RecycleDialog RecycleDialog;
+        public StrengthenDialog StrengthenDialog; //全部位强化
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -362,6 +363,7 @@ namespace Client.MirScenes
             RankingDialog = new RankingDialog { Parent = this, Visible = false };
             AutoPlayDialog = new AutoPlayDialog { Parent = this, Visible = false };
             RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
+            StrengthenDialog = new StrengthenDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -685,6 +687,7 @@ namespace Client.MirScenes
                         RankingDialog.Hide();
                         AutoPlayDialog.Hide();
                         RecycleDialog.Hide();
+                        StrengthenDialog.Hide();
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -1510,6 +1513,13 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.AutoPlayStop:
                     AutoPlay.ServerStop(((S.AutoPlayStop)p).Reason);
+                    break;
+                case (short)ServerPacketIds.StrengthenInfo: //全部位强化
+                    StrengthenTable.Current = ((S.StrengthenInfo)p).Table ?? new StrengthenTable();
+                    StrengthenDialog.ReceiveInfo((S.StrengthenInfo)p);
+                    break;
+                case (short)ServerPacketIds.StrengthenResult:
+                    StrengthenDialog.ReceiveResult((S.StrengthenResult)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
@@ -6938,7 +6948,7 @@ namespace Client.MirScenes
                 Location = new Point(4, 4),
                 OutLine = true,
                 Parent = ItemLabel,
-                Text = HoverItem.Info.Grade != ItemGrade.None ? string.Format("{0}{1}{2}", HoverItem.Info.FriendlyName, "\n", GradeString) : HoverItem.Info.FriendlyName,
+                Text = HoverItem.Info.Grade != ItemGrade.None ? string.Format("{0}{1}{2}", StrengthenTable.Current.DisplayName(HoverItem), "\n", GradeString) : StrengthenTable.Current.DisplayName(HoverItem),
             };
 
             if (HoverItem.RefineAdded > 0)
@@ -6946,6 +6956,24 @@ namespace Client.MirScenes
 
             ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, nameLabel.DisplayRectangle.Right + 4),
                 Math.Max(ItemLabel.Size.Height, nameLabel.DisplayRectangle.Bottom));
+
+            //全部位强化：名字下面一行写强化等级和加成（加成已经算进下面的属性里）
+            if (HoverItem.StrengthenLevel > 0 && StrengthenTable.TryGetCategory(HoverItem.Info.Type, out StrengthenCategory strCategory))
+            {
+                string strBonus = StrengthenTable.Describe(StrengthenTable.Current.GetCumulative(strCategory, HoverItem.StrengthenLevel));
+                MirLabel strengthenLabel = new MirLabel
+                {
+                    AutoSize = true,
+                    ForeColour = Color.Gold,
+                    Location = new Point(4, nameLabel.DisplayRectangle.Bottom),
+                    OutLine = true,
+                    Parent = ItemLabel,
+                    Text = string.Format("强化 +{0}{1}", HoverItem.StrengthenLevel, strBonus.Length > 0 ? "（" + strBonus + "）" : string.Empty),
+                };
+
+                ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, strengthenLabel.DisplayRectangle.Right + 4),
+                    Math.Max(ItemLabel.Size.Height, strengthenLabel.DisplayRectangle.Bottom));
+            }
 
             string text = "";
 
@@ -7174,6 +7202,7 @@ namespace Client.MirScenes
             if (item == null) return total;
 
             total.Add(item.AddedStats);
+            total.Add(StrengthenTable.Current.GetBonus(item)); //全部位强化
 
             if (item.Slots == null || item.Slots.Length == 0) return total;
 

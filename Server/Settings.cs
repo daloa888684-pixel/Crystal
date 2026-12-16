@@ -638,6 +638,7 @@ namespace Server
             Server.MirEnvir.BossNotice.LoadConfig();
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
+            Server.MirEnvir.StrengthenSystem.Load();
             LoadRefine();
             LoadMarriage();
             LoadMentor();

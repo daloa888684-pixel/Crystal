@@ -533,6 +533,7 @@ namespace Server.MirObjects
             ProcessRangePickup();
             RecycleSystem.Process(this);
             SendAutoPlayRules();
+            StrengthenSystem.Process(this); //全部位强化：同步规则表
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2178,6 +2179,9 @@ namespace Server.MirObjects
 
                 //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
                 if (ProcessExtraCommand(parts)) return;
+
+                //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
+                if (StrengthenSystem.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

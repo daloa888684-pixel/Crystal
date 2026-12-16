@@ -137,6 +137,12 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckExtraLook, parts[0].ToUpper() == "CHECKTITLE" ? "0" : parts[0].ToUpper() == "CHECKFASHION" ? "1" : "2", parts[1]));
                     break;
 
+                //全部位强化（claude/strengthen）：CHECKSTRENGTHEN 装备位置 比较符 等级
+                case "CHECKSTRENGTHEN":
+                    if (parts.Length < 4) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckStrengthen, parts[1], parts[2], parts[3]));
+                    break;
+
                 case "LEVEL":
                     if (parts.Length < 3) return;
 
@@ -502,6 +508,15 @@ namespace Server.MirObjects
                         ActionType lookAct = cmd.StartsWith("GIVE") ? ActionType.GiveExtraLook : cmd.StartsWith("TAKE") ? ActionType.TakeExtraLook : ActionType.WearExtraLook;
                         acts.Add(new NPCActions(lookAct, kind, parts[1]));
                     }
+                    break;
+
+                //全部位强化（claude/strengthen）
+                case "OPENSTRENGTHEN":
+                    acts.Add(new NPCActions(ActionType.OpenStrengthen));
+                    break;
+                case "SETSTRENGTHEN":
+                    if (parts.Length < 3) return;
+                    acts.Add(new NPCActions(ActionType.SetStrengthen, parts[1], parts[2]));
                     break;
 
                 case "MOVE":
@@ -2200,6 +2215,25 @@ namespace Server.MirObjects
                     case CheckType.CheckExtraLook:
                         failed = !(byte.TryParse(param[0], out byte lookKind) && player.HasLook(lookKind, PlayerObject.ResolveLook(lookKind, param[1])));
                         break;
+                    case CheckType.CheckStrengthen:
+                        {
+                            //没穿装备算 -1，所以 "CHECKSTRENGTHEN 武器 > 5" 没穿武器时不成立
+                            if (!int.TryParse(param[2], out int strLevel))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[1], Server.MirEnvir.StrengthenSystem.GetEquippedLevel(player, param[0]), strLevel);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
+                                return true;
+                            }
+                        }
+                        break;
 
                     case CheckType.Level:
                         {
@@ -3202,6 +3236,13 @@ namespace Server.MirObjects
                             else if (act.Type == ActionType.TakeExtraLook) player.TakeLook(lookKind, lookIndex);
                             else player.WearLook(lookKind, lookIndex);
                         }
+                        break;
+                    case ActionType.OpenStrengthen:
+                        Server.MirEnvir.StrengthenSystem.OpenDialog(player);
+                        break;
+                    case ActionType.SetStrengthen:
+                        if (int.TryParse(param[1], out int setStr) && !Server.MirEnvir.StrengthenSystem.SetEquippedLevel(player, param[0], setStr))
+                            MessageQueue.Enqueue(string.Format("NPC 脚本 SETSTRENGTHEN：位置 {0} 没有装备或位置写错，页面 {1}", param[0], Key));
                         break;
 
                     case ActionType.Move:

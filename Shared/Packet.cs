@@ -125,6 +125,8 @@ public abstract class Packet
                 return new C.RemoveStoragePassword();
             case (short)ClientPacketIds.Recycle:
                 return new C.Recycle();
+            case (short)ClientPacketIds.StrengthenItem:
+                return new C.StrengthenItem();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -994,6 +996,10 @@ public abstract class Packet
                 return new S.UserExtraInfo();
             case (short)ServerPacketIds.AutoPlayStop:
                 return new S.AutoPlayStop();
+            case (short)ServerPacketIds.StrengthenInfo:
+                return new S.StrengthenInfo();
+            case (short)ServerPacketIds.StrengthenResult:
+                return new S.StrengthenResult();
             default:
                 return null;
         }
