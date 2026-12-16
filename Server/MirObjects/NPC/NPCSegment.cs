@@ -151,6 +151,19 @@ namespace Server.MirObjects
                     if (parts.Length < 2) return;
                     CheckList.Add(new NPCChecks(CheckType.CheckPkState, parts[1]));
                     break;
+                //装备栏扩展（claude/extra-equip）：
+                //  CHECKEXTRAEQUIP 位置            这个扩展位有没有穿东西
+                //  CHECKEXTRAEQUIP 位置 物品名     这个扩展位穿的是不是这件（内部名或中文名）
+                //  CHECKEXTRAEQUIPCOUNT 比较符 数量  扩展位一共穿了几件
+                //  位置：ExtraEquip.ini 里的格子名（如 斗笠），或 扩展1-扩展10，或 1-10
+                case "CHECKEXTRAEQUIP":
+                    if (parts.Length < 2) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraEquip, parts[1], parts.Length > 2 ? parts[2] : string.Empty));
+                    break;
+                case "CHECKEXTRAEQUIPCOUNT":
+                    if (parts.Length < 3) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraEquipCount, parts[1], parts[2]));
+                    break;
 
                 case "LEVEL":
                     if (parts.Length < 3) return;
@@ -1385,6 +1398,12 @@ namespace Server.MirObjects
 
             switch (innerMatch)
             {
+                case "EXTRAEQUIP()": //装备栏扩展（claude/extra-equip）：<$EXTRAEQUIP(斗笠)> 显示这个扩展位穿的装备名，没穿显示 无
+                    {
+                        UserItem extraItem = Server.MirEnvir.ExtraEquipConfig.GetItem(player, oneValMatch.Groups[2].Captures[0].Value);
+                        newValue = extraItem == null ? "无" : extraItem.FriendlyName;
+                    }
+                    break;
                 case "MONSTERCOUNT()":
                     Map map = Envir.GetMapByNameAndInstance(oneValMatch.Groups[2].Captures[0].Value.ToUpper());
                     newValue = map == null ? "N/A" : map.MonsterCount.ToString();
@@ -2282,6 +2301,33 @@ namespace Server.MirObjects
                             catch (ArgumentException)
                             {
                                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
+                                return true;
+                            }
+                        }
+                        break;
+                    case CheckType.CheckExtraEquip: //装备栏扩展（claude/extra-equip）
+                        {
+                            UserItem extraItem = Server.MirEnvir.ExtraEquipConfig.GetItem(player, param[0]);
+                            if (string.IsNullOrWhiteSpace(param[1]))
+                                failed = extraItem == null;
+                            else
+                                failed = !Server.MirEnvir.ExtraEquipConfig.NameMatches(extraItem, param[1]);
+                        }
+                        break;
+                    case CheckType.CheckExtraEquipCount: //装备栏扩展（claude/extra-equip）
+                        {
+                            if (!int.TryParse(param[1], out int extraCount))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[0], Server.MirEnvir.ExtraEquipConfig.CountWorn(player), extraCount);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
                                 return true;
                             }
                         }

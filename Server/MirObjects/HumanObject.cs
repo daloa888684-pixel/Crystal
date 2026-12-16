@@ -1409,6 +1409,10 @@ namespace Server.MirObjects
                     if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                         continue;
 
+                    //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini
+                    if (ExtraEquipTable.IsExtraIndex(i) && !Server.MirEnvir.ExtraEquipConfig.CanDeathDrop(i))
+                        continue;
+
                     // TODO: Check this.
                     if (item.WeddingRing != -1 && Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID)
                         continue;
@@ -7747,7 +7751,12 @@ namespace Server.MirObjects
                         return false;
                     break;
                 default:
-                    return false;
+                    //装备栏扩展（claude/extra-equip）：14 以后是扩展装备位，只有人物有，按 ExtraEquip.ini 判断能放什么
+                    if (Race != ObjectType.Player || !ExtraEquipTable.IsExtraIndex(slot) || slot >= Info.Equipment.Length)
+                        return false;
+                    if (!ExtraEquipTable.Current.CanEquip(slot, item.Info.Type))
+                        return false;
+                    break;
             }
 
 

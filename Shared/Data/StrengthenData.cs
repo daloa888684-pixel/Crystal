@@ -255,6 +255,13 @@ public class StrengthenTable
             case ItemType.Stone:
             case ItemType.Torch:
             case ItemType.Mount:
+            //装备栏扩展（claude/extra-equip）的新类型也算“其他”
+            case ItemType.Hat:
+            case ItemType.Veil:
+            case ItemType.Shield:
+            case ItemType.SoulOrb:
+            case ItemType.BloodStone:
+            case ItemType.Medal:
                 category = StrengthenCategory.Other; return true;
             default:
                 category = StrengthenCategory.Other; return false;

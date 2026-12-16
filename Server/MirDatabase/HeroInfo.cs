@@ -20,6 +20,7 @@ namespace Server.MirDatabase
             HP = -1;
 
             Inventory = new UserItem[10];
+            Equipment = new UserItem[ExtraEquipTable.BaseSlots]; //英雄不开扩展装备位（claude/extra-equip）
 
             CreationDate = Envir.Now;
         }
@@ -28,6 +29,8 @@ namespace Server.MirDatabase
 
         public override void Load(BinaryReader reader, int version, int customVersion)
         {
+            Equipment = new UserItem[ExtraEquipTable.BaseSlots]; //英雄不开扩展装备位（claude/extra-equip）
+
             Index = reader.ReadInt32();
             Name = reader.ReadString();
             Level = reader.ReadUInt16(); 

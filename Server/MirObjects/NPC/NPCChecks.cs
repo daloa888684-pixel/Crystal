@@ -75,5 +75,7 @@
         BossTimer, //BOSS 刷新倒计时（claude/boss-timer）
         CombatPower, //战斗力（claude/combat-power）
         NewStat, //新属性（claude/new-stats）
+        CheckExtraEquip,      //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIP 位置 [物品名]
+        CheckExtraEquipCount, //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIPCOUNT 比较符 数量
     }
 }
