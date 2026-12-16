@@ -1000,6 +1000,10 @@ public abstract class Packet
                 return new S.StrengthenInfo();
             case (short)ServerPacketIds.StrengthenResult:
                 return new S.StrengthenResult();
+            case (short)ServerPacketIds.DungeonTimer:
+                return new S.DungeonTimer();
+            case (short)ServerPacketIds.DungeonResult:
+                return new S.DungeonResult();
             default:
                 return null;
         }

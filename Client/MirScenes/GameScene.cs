@@ -114,6 +114,8 @@ namespace Client.MirScenes
         public AutoPlayDialog AutoPlayDialog;
         public RecycleDialog RecycleDialog;
         public StrengthenDialog StrengthenDialog; //全部位强化
+        public DungeonTimerControl DungeonTimerControl; //副本计时结算
+        public DungeonResultDialog DungeonResultDialog; //副本计时结算
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -364,6 +366,8 @@ namespace Client.MirScenes
             AutoPlayDialog = new AutoPlayDialog { Parent = this, Visible = false };
             RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
             StrengthenDialog = new StrengthenDialog { Parent = this, Visible = false };
+            DungeonTimerControl = new DungeonTimerControl { Parent = this, Visible = false }; //副本计时结算
+            DungeonResultDialog = new DungeonResultDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -688,6 +692,7 @@ namespace Client.MirScenes
                         AutoPlayDialog.Hide();
                         RecycleDialog.Hide();
                         StrengthenDialog.Hide();
+                        DungeonResultDialog.Hide(); //副本计时结算
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -1228,6 +1233,7 @@ namespace Client.MirScenes
             }
 
             TimerControl.Process();
+            DungeonTimerControl.Process(); //副本计时结算
             CompassControl.Process();
             RankingDialog.Process();
 
@@ -1520,6 +1526,12 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.StrengthenResult:
                     StrengthenDialog.ReceiveResult((S.StrengthenResult)p);
+                    break;
+                case (short)ServerPacketIds.DungeonTimer: //副本计时结算
+                    DungeonTimerControl.Receive((S.DungeonTimer)p);
+                    break;
+                case (short)ServerPacketIds.DungeonResult:
+                    DungeonResultDialog.Receive((S.DungeonResult)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);

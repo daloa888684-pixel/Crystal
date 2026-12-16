@@ -70,6 +70,7 @@
         CanRebirth,
         CheckExtraLook,
         ScriptVar, //持久变量（feature-script-vars）
-        CheckStrengthen
+        CheckStrengthen,
+        Dungeon, //副本计时结算（feature-dungeon）
     }
 }

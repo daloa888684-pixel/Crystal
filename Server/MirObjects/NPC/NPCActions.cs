@@ -125,5 +125,6 @@
         ScriptVar, //持久变量（feature-script-vars）
         OpenStrengthen,
         SetStrengthen,
+        Dungeon, //副本计时结算（feature-dungeon）
     }
 }

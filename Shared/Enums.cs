@@ -1720,6 +1720,8 @@ public enum ServerPacketIds : short
     AutoPlayStop,
     StrengthenInfo,      //全部位强化：规则表 + 打开界面
     StrengthenResult,    //全部位强化：结果
+    DungeonTimer,        //副本计时结算：倒计时
+    DungeonResult,       //副本计时结算：结算结果
 }
 
 public enum ClientPacketIds : short

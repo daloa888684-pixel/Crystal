@@ -111,6 +111,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
 
             string tempString, tempString2;
 
@@ -469,6 +470,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1336,6 +1338,7 @@ namespace Server.MirObjects
         public string ReplaceValue(PlayerObject player, string param)
         {
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+            param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -2190,6 +2193,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
+                        break;
+                    case CheckType.Dungeon: //副本计时结算（feature-dungeon）
+                        failed = !DungeonSystem.Check(player, param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3211,6 +3217,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.Dungeon: //副本计时结算（feature-dungeon）
+                        DungeonSystem.Act(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();
