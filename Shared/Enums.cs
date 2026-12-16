@@ -1733,6 +1733,8 @@ public enum ServerPacketIds : short
     BossTimerList,       //BOSS 刷新倒计时：列表 + 打开界面
     CombatPowerInfo,     //战斗力（claude/combat-power）
     ExtraEquipInfo,      //装备栏扩展：扩展装备位配置
+    DungeonTimer,        //副本计时结算：倒计时
+    DungeonResult,       //副本计时结算：结算结果
 }
 
 public enum ClientPacketIds : short

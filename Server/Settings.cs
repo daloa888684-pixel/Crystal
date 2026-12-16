@@ -644,6 +644,7 @@ namespace Server
             Server.MirEnvir.CombatPowerSystem.Load(); //战斗力（claude/combat-power）
             Server.MirEnvir.NewStatSystem.Load(); //新属性（claude/new-stats）
             Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
+            Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
             LoadRefine();
             LoadMarriage();
             LoadMentor();

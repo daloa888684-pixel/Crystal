@@ -114,6 +114,7 @@ namespace Server.MirObjects
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
+            if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
 
             string tempString, tempString2;
 
@@ -493,6 +494,7 @@ namespace Server.MirObjects
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
+            if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1366,6 +1368,7 @@ namespace Server.MirObjects
         {
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
+            param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -2261,6 +2264,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.NewStat: //新属性（claude/new-stats）
                         failed = !RunNewStatCheck(player, param);
+                        break;
+                    case CheckType.Dungeon: //副本计时结算（feature-dungeon）
+                        failed = !DungeonSystem.Check(player, param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3325,6 +3331,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
+                        break;
+                    case ActionType.Dungeon: //副本计时结算（feature-dungeon）
+                        DungeonSystem.Act(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

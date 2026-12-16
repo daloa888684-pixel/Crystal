@@ -1008,6 +1008,10 @@ public abstract class Packet
                 return new S.CombatPowerInfo();
             case (short)ServerPacketIds.ExtraEquipInfo:
                 return new S.ExtraEquipInfo();
+            case (short)ServerPacketIds.DungeonTimer:
+                return new S.DungeonTimer();
+            case (short)ServerPacketIds.DungeonResult:
+                return new S.DungeonResult();
             default:
                 return null;
         }

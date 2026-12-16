@@ -115,6 +115,8 @@ namespace Client.MirScenes
         public RecycleDialog RecycleDialog;
         public StrengthenDialog StrengthenDialog; //全部位强化
         public BossTimerDialog BossTimerDialog; //BOSS 刷新倒计时
+        public DungeonTimerControl DungeonTimerControl; //副本计时结算
+        public DungeonResultDialog DungeonResultDialog; //副本计时结算
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -366,6 +368,8 @@ namespace Client.MirScenes
             RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
             StrengthenDialog = new StrengthenDialog { Parent = this, Visible = false };
             BossTimerDialog = new BossTimerDialog { Parent = this, Visible = false };
+            DungeonTimerControl = new DungeonTimerControl { Parent = this, Visible = false }; //副本计时结算
+            DungeonResultDialog = new DungeonResultDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -691,6 +695,7 @@ namespace Client.MirScenes
                         RecycleDialog.Hide();
                         StrengthenDialog.Hide();
                         BossTimerDialog.Hide();
+                        DungeonResultDialog.Hide(); //副本计时结算
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -1231,6 +1236,7 @@ namespace Client.MirScenes
             }
 
             TimerControl.Process();
+            DungeonTimerControl.Process(); //副本计时结算
             CompassControl.Process();
             RankingDialog.Process();
 
@@ -1532,6 +1538,12 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ExtraEquipInfo: //装备栏扩展：扩展页每帧按配置自己重排
                     ExtraEquipTable.Current = ((S.ExtraEquipInfo)p).Table ?? new ExtraEquipTable();
+                    break;
+                case (short)ServerPacketIds.DungeonTimer: //副本计时结算
+                    DungeonTimerControl.Receive((S.DungeonTimer)p);
+                    break;
+                case (short)ServerPacketIds.DungeonResult:
+                    DungeonResultDialog.Receive((S.DungeonResult)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);

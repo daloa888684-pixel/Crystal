@@ -2311,6 +2311,7 @@ namespace Server.MirEnvir
         {
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
+            DungeonSystem.Process(); //副本计时结算（feature-dungeon）
 
             if (Now.Day != dailyTime)
             {

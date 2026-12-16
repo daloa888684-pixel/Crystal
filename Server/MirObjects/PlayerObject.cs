@@ -409,6 +409,8 @@ namespace Server.MirObjects
             CurrentMap.RemoveObject(this);
             Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
 
+            DungeonSystem.OnStopGame(this); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
+
             Despawn();
             LeaveGroup();
             TradeCancel();
@@ -2196,6 +2198,7 @@ namespace Server.MirObjects
 
                 //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
                 if (StrengthenSystem.ProcessCommand(this, parts)) return;
+                if (DungeonSystem.ProcessCommand(this, parts)) return; //副本计时结算（feature-dungeon）
 
                 //红名PK规则命令：GM @重载PK、@PK值（见 PKRules.cs）
                 if (PKRules.ProcessCommand(this, parts)) return;
