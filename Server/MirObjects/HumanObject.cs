@@ -2878,6 +2878,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (this is PlayerObject attackPlayer) ScriptTriggers.OnAttack(attackPlayer, spell); //脚本触发（feature-script-vars）
+
             if (Hidden)
             {
                 for (int i = 0; i < Buffs.Count; i++)
@@ -3461,6 +3463,8 @@ namespace Server.MirObjects
 
             RegenTime = Envir.Time + RegenDelay;
             ChangeMP(-cost);
+
+            if (this is PlayerObject magicPlayer) ScriptTriggers.OnMagic(magicPlayer, magic); //脚本触发（feature-script-vars）
 
             if (spell == Spell.ShoulderDash && Race == ObjectType.Hero)
                 dir = Direction;

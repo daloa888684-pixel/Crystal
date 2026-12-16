@@ -6,7 +6,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class NPCScript
+    public partial class NPCScript
     {
         protected static Envir Envir
         {

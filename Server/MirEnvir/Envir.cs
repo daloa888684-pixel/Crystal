@@ -2310,6 +2310,7 @@ namespace Server.MirEnvir
         public void Process()
         {
             Recharge.RechargeSystem.Process(this);
+            ScriptTriggers.Process(); //脚本触发（feature-script-vars）
 
             if (Now.Day != dailyTime)
             {
@@ -2576,6 +2577,7 @@ namespace Server.MirEnvir
         private void SaveAccounts(Stream stream)
         {
             CharacterExtraStore.Save();
+            ScriptVars.Save(); //脚本持久变量（feature-script-vars）
 
             using (var writer = new BinaryWriter(stream))
             {
@@ -2967,6 +2969,7 @@ namespace Server.MirEnvir
 
             //转生/称号/时装/翅膀的角色数据（单独文件，见 RebirthTitle.cs）
             CharacterExtraStore.Load();
+            ScriptVars.Load(); //脚本持久变量（feature-script-vars，单独文件 Server.MirScriptVars.json）
 
             lock (LoadLock)
             {

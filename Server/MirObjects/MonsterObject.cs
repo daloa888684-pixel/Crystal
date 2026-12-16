@@ -996,6 +996,8 @@ namespace Server.MirObjects
 
             BossNotice.OnDied(this);
 
+            ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+
             if (Master == null && EXPOwner != null)
                 Drop();
 
