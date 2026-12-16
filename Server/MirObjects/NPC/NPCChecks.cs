@@ -68,6 +68,7 @@
         CheckMapLight,
         CheckRebirth,
         CanRebirth,
-        CheckExtraLook
+        CheckExtraLook,
+        CheckStrengthen
     }
 }

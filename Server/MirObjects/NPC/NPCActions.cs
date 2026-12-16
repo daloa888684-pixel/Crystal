@@ -122,5 +122,7 @@
         GiveExtraLook,
         TakeExtraLook,
         WearExtraLook,
+        OpenStrengthen,
+        SetStrengthen,
     }
 }

@@ -316,6 +316,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.Recycle:
                     Recycle((C.Recycle)p);
                     break;
+                case (short)ClientPacketIds.StrengthenItem:
+                    StrengthenItem((C.StrengthenItem)p);
+                    break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
                     break;
@@ -976,6 +979,14 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game || Player == null) return;
 
             RecycleSystem.HandlePacket(Player, p.Options, p.Execute);
+        }
+
+        //全部位强化
+        private void StrengthenItem(C.StrengthenItem p)
+        {
+            if (Stage != GameStage.Game || Player == null) return;
+
+            StrengthenSystem.Strengthen(Player, p.UniqueID, p.UseProtect);
         }
 
         private void RemoveStoragePassword(C.RemoveStoragePassword p)

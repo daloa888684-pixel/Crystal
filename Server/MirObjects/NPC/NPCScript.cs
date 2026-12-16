@@ -993,6 +993,9 @@ namespace Server.MirObjects
                 case RefineCheckKey:
                     player.Enqueue(new S.NPCCheckRefine());
                     break;
+                case Server.MirEnvir.StrengthenSystem.NpcKey: //全部位强化：打开强化界面
+                    Server.MirEnvir.StrengthenSystem.OpenDialog(player);
+                    break;
                 case RefineCollectKey:
                     player.CollectRefine();
                     break;
