@@ -1004,6 +1004,8 @@ public abstract class Packet
                 return new S.StrengthenResult();
             case (short)ServerPacketIds.BossTimerList:
                 return new S.BossTimerList();
+            case (short)ServerPacketIds.CombatPowerInfo: //战斗力
+                return new S.CombatPowerInfo();
             default:
                 return null;
         }

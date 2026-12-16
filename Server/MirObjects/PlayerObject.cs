@@ -540,6 +540,7 @@ namespace Server.MirObjects
             SendAutoPlayRules();
             StrengthenSystem.Process(this); //全部位强化：同步规则表
             PKRules.Process(this); //红名PK规则：变红名送监狱、红名进安全区
+            CombatPowerSystem.Process(this); //战斗力：变了就发给客户端（claude/combat-power）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2197,6 +2198,8 @@ namespace Server.MirObjects
 
                 //红名PK规则命令：GM @重载PK、@PK值（见 PKRules.cs）
                 if (PKRules.ProcessCommand(this, parts)) return;
+                //战斗力命令：@战力 / GM @战力 角色名 / GM @重载战力（见 CombatPowerSystem.cs）
+                if (CombatPowerSystem.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

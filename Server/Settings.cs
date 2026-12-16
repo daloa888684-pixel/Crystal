@@ -641,6 +641,7 @@ namespace Server
             Server.MirEnvir.StrengthenSystem.Load();
             Server.MirEnvir.PKRules.Load(); //红名PK规则（feature-pk-rules）
             Server.MirEnvir.BossTimer.LoadConfig(); //BOSS 刷新倒计时（claude/boss-timer）
+            Server.MirEnvir.CombatPowerSystem.Load(); //战斗力（claude/combat-power）
             LoadRefine();
             LoadMarriage();
             LoadMentor();

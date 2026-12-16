@@ -1527,6 +1527,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.BossTimerList: //BOSS 刷新倒计时
                     BossTimerDialog.ReceiveList((S.BossTimerList)p);
                     break;
+                case (short)ServerPacketIds.CombatPowerInfo: //战斗力（claude/combat-power）
+                    CombatPowerUI.Receive((S.CombatPowerInfo)p);
+                    break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
                     break;
@@ -2287,6 +2290,7 @@ namespace Client.MirScenes
             Credit = p.Credit;
 
             CharacterDialog = new CharacterDialog(MirGridType.Equipment, User) { Parent = this, Visible = false };
+            CombatPowerUI.Attach(CharacterDialog.CharacterPage, CombatPowerUI.KindSelf); //战斗力（claude/combat-power）
             InventoryDialog.RefreshInventory();
             foreach (SkillBarDialog Bar in SkillBarDialogs)
                 Bar.Update();
@@ -6252,6 +6256,7 @@ namespace Client.MirScenes
                 Hero.MPItem[0] = new UserItem(GetItemInfo(p.MPItemIndex));
 
             HeroDialog = new CharacterDialog(MirGridType.HeroEquipment, Hero) { Parent = this, Visible = false };
+            CombatPowerUI.Attach(HeroDialog.CharacterPage, CombatPowerUI.KindHero); //战斗力（claude/combat-power）
             HeroInventoryDialog = new HeroInventoryDialog { Parent = this };
             HeroBeltDialog = new HeroBeltDialog { Parent = this };
             HeroBuffsDialog = new BuffDialog

@@ -5136,6 +5136,9 @@ namespace Server.MirEnvir
                 LoverName = loverName,
                 AllowObserve = player.AllowObserve && Settings.AllowObserve
             });
+
+            //战斗力（claude/combat-power）：对方在线才有实时属性
+            CombatPowerSystem.SendInspect(con, Players.FirstOrDefault(x => x.Info != null && x.Info.Index == player.Index));
         }
 
         public void InspectHero(MirConnection con, int id)
@@ -5187,6 +5190,8 @@ namespace Server.MirEnvir
                 AllowObserve = false,
                 IsHero = true
             });
+
+            CombatPowerSystem.SendInspect(con, heroObject); //战斗力（claude/combat-power）
         }
 
         public void Observe(MirConnection con, string Name)

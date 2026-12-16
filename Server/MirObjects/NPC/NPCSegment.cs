@@ -112,6 +112,7 @@ namespace Server.MirObjects
 
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
+            if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
 
             string tempString, tempString2;
 
@@ -1558,6 +1559,14 @@ namespace Server.MirObjects
                 case "LEVEL":
                     newValue = player.Level.ToString(CultureInfo.InvariantCulture);
                     break;
+                case "COMBATPOWER": //战斗力（claude/combat-power）
+                case "战斗力":
+                    newValue = CombatPowerSystem.Get(player).ToString(CultureInfo.InvariantCulture);
+                    break;
+                case "HEROCOMBATPOWER":
+                case "英雄战斗力":
+                    newValue = (player.Hero == null ? 0 : CombatPowerSystem.Get(player.Hero)).ToString(CultureInfo.InvariantCulture);
+                    break;
                 case "CLASS":
                     newValue = player.Class.ToString();
                     break;
@@ -2217,6 +2226,17 @@ namespace Server.MirObjects
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
+                        break;
+                    case CheckType.CombatPower: //战斗力（claude/combat-power）
+                        try
+                        {
+                            failed = !CheckCombatPower(player, param);
+                        }
+                        catch (ArgumentException)
+                        {
+                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
+                            return true;
+                        }
                         break;
                     case CheckType.CheckRebirth:
                         {
