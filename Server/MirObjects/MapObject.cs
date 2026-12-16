@@ -211,8 +211,9 @@ namespace Server.MirObjects
 
             if (PKPoints > 0 && Envir.Time > PKPointTime)
             {
-                PKPointTime = Envir.Time + Settings.PKDelay * Settings.Second;
-                PKPoints--;
+                //红名PK规则：[PK] DecayIntervalSeconds / DecayAmount / JailDecayAmount
+                PKPointTime = Envir.Time + PKRules.DecayIntervalMs;
+                PKPoints = Math.Max(0, PKPoints - PKRules.DecayAmountFor(this));
             }
 
             if (LastHitter != null && Envir.Time > LastHitTime)

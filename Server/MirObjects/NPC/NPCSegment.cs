@@ -143,6 +143,12 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckStrengthen, parts[1], parts[2], parts[3]));
                     break;
 
+                //红名PK规则（feature-pk-rules）：CHECKPKSTATE RED/YELLOW/BROWN/WHITE（或 红名/黄名/灰名/白名）
+                case "CHECKPKSTATE":
+                    if (parts.Length < 2) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckPkState, parts[1]));
+                    break;
+
                 case "LEVEL":
                     if (parts.Length < 3) return;
 
@@ -517,6 +523,11 @@ namespace Server.MirObjects
                 case "SETSTRENGTHEN":
                     if (parts.Length < 3) return;
                     acts.Add(new NPCActions(ActionType.SetStrengthen, parts[1], parts[2]));
+                    break;
+
+                //红名PK规则（feature-pk-rules）：PKTOJAIL 把玩家送进 PKRules.ini 里配置的监狱
+                case "PKTOJAIL":
+                    acts.Add(new NPCActions(ActionType.PkToJail));
                     break;
 
                 case "MOVE":
@@ -1639,6 +1650,9 @@ namespace Server.MirObjects
                 case "PKPOINT":
                     newValue = player.PKPoints.ToString();
                     break;
+                case "PKSTATE": //红名PK规则：红名/灰名/黄名/白名
+                    newValue = Server.MirEnvir.PKRules.StateName(Server.MirEnvir.PKRules.StateOf(player));
+                    break;
                 case "GUILDWARTIME":
                     newValue = Settings.Guild_WarTime.ToString();
                     break;
@@ -2232,6 +2246,19 @@ namespace Server.MirObjects
                                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
                                 return true;
                             }
+                        }
+                        break;
+
+                    case CheckType.CheckPkState: //红名PK规则
+                        {
+                            string wantState = Server.MirEnvir.PKRules.NormalizeState(param[0]);
+                            if (wantState.Length == 0)
+                            {
+                                MessageQueue.Enqueue(string.Format("NPC 脚本 CHECKPKSTATE：状态 {0} 写错了（可写 RED/YELLOW/BROWN/WHITE 或 红名/黄名/灰名/白名），页面 {1}", param[0], Key));
+                                failed = true;
+                                break;
+                            }
+                            failed = Server.MirEnvir.PKRules.StateOf(player) != wantState;
                         }
                         break;
 
@@ -3243,6 +3270,9 @@ namespace Server.MirObjects
                     case ActionType.SetStrengthen:
                         if (int.TryParse(param[1], out int setStr) && !Server.MirEnvir.StrengthenSystem.SetEquippedLevel(player, param[0], setStr))
                             MessageQueue.Enqueue(string.Format("NPC 脚本 SETSTRENGTHEN：位置 {0} 没有装备或位置写错，页面 {1}", param[0], Key));
+                        break;
+                    case ActionType.PkToJail: //红名PK规则
+                        Server.MirEnvir.PKRules.SendToJail(player);
                         break;
 
                     case ActionType.Move:
