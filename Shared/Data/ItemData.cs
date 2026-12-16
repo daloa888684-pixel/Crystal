@@ -49,7 +49,11 @@ public class ItemInfo
         get { return Globals.FishingRodShapes.Contains(Shape); }
     }
 
-    public string FriendlyName
+    /// <summary>服务端设置：把内部名换成显示名（汉化）。客户端为空，不受影响。</summary>
+    public static Func<ItemInfo, string> FriendlyNameResolver, ClientNameResolver, ClientToolTipResolver;
+
+    /// <summary>去掉尾部数字和方括号后的内部名（不翻译），用于和配置里的英文名比较。</summary>
+    public string BaseName
     {
         get
         {
@@ -58,6 +62,15 @@ public class ItemInfo
             temp = Regex.Replace(temp, @"\[[^\]]*\]", string.Empty); //hides square brackets
 
             return temp;
+        }
+    }
+
+    public string FriendlyName
+    {
+        get
+        {
+            var resolver = FriendlyNameResolver;
+            return resolver != null ? resolver(this) : BaseName;
         }
     }
 
@@ -207,8 +220,10 @@ public class ItemInfo
 
     public void Save(BinaryWriter writer)
     {
+        bool toClient = Packet.Serializing && ClientNameResolver != null;
+
         writer.Write(Index);
-        writer.Write(Name);
+        writer.Write(toClient ? ClientNameResolver(this) : Name);
         writer.Write((byte)Type);
         writer.Write((byte)Grade);
         writer.Write((byte)RequiredType);
@@ -251,9 +266,10 @@ public class ItemInfo
 
         Stats.Save(writer);
 
-        writer.Write(ToolTip != null);
-        if (ToolTip != null)
-            writer.Write(ToolTip);
+        string toolTip = toClient && ClientToolTipResolver != null && ToolTip != null ? ClientToolTipResolver(this) : ToolTip;
+        writer.Write(toolTip != null);
+        if (toolTip != null)
+            writer.Write(toolTip);
 
     }
 
@@ -288,6 +304,9 @@ public class UserItem
     public byte RefineAdded = 0;
     public int RefineSuccessChance = 0;
 
+    //全部位强化等级（feature: claude/strengthen）。数据库 CustomVersion >= 1 才存这个字节，旧档读出来是 0。
+    public byte StrengthenLevel = 0;
+
     public bool DuraChanged;
     public int SoulBoundId = -1;
     public bool Identified = false;
@@ -321,7 +340,11 @@ public class UserItem
 
     public string FriendlyName
     {
-        get { return Count > 1 ? string.Format("{0} ({1})", Info.FriendlyName, Count) : Info.FriendlyName; }
+        get
+        {
+            string name = Info.FriendlyName + StrengthenTable.Current.NameSuffix(StrengthenLevel);
+            return Count > 1 ? string.Format("{0} ({1})", name, Count) : name;
+        }
     }
 
     public bool GMMade { get; set; }
@@ -455,6 +478,12 @@ public class UserItem
         {
             GMMade = reader.ReadBoolean();
         }
+
+        //全部位强化：自定义版本 1 起多存一个字节（客户端收包时 customVersion 是 int.MaxValue，也会读）
+        if (customVersion >= 1)
+        {
+            StrengthenLevel = reader.ReadByte();
+        }
     }
 
     public void Save(BinaryWriter writer)
@@ -506,6 +535,8 @@ public class UserItem
         SealedInfo?.Save(writer);
 
         writer.Write(GMMade);
+
+        writer.Write(StrengthenLevel);
     }
 
     public int GetTotal(Stat type)
@@ -704,7 +735,8 @@ public class UserItem
             SealedInfo = SealedInfo,
 
             IsShopItem = IsShopItem,
-            GMMade = GMMade
+            GMMade = GMMade,
+            StrengthenLevel = StrengthenLevel
         };
 
         return item;
@@ -722,6 +754,7 @@ public class UserItem
             CurrentDura == other.CurrentDura && MaxDura == other.MaxDura && GemCount == other.GemCount &&
             RefineAdded == other.RefineAdded && RefinedValue == other.RefinedValue &&
             RefineSuccessChance == other.RefineSuccessChance && AddedStats.Equals(other.AddedStats) &&
+            StrengthenLevel == other.StrengthenLevel &&
             Awake.GetAwakeLevel() == 0 && other.Awake.GetAwakeLevel() == 0 &&
             !Slots.Any(slot => slot != null) && !other.Slots.Any(slot => slot != null);
     }

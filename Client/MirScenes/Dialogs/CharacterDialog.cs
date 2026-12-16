@@ -680,7 +680,7 @@ namespace Client.MirScenes.Dialogs
                     break;
             }
 
-            NameLabel.Text = Actor.Name;
+            NameLabel.Text = Actor.RealRebirth > 0 ? string.Format("{0}  [{1}转]", Actor.Name, Actor.RealRebirth) : Actor.Name;
             GuildLabel.Text = Actor.GuildName + " " + Actor.GuildRankName;
 
             for (int i = 0; i < Magics.Length; i++)
