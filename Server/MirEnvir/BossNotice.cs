@@ -228,6 +228,7 @@ namespace Server.MirEnvir
         public static void OnSpawned(MonsterObject monster, MapRespawn respawn)
         {
             if (!Enabled || !SpawnNotice || monster?.Info == null) return;
+            if (respawn?.Map != null && respawn.Map.DungeonInstance) return; //副本里的怪不算世界 BOSS（合并 #18 副本）
             if (!IsBoss(monster.Info)) return;
 
             _countdown.Remove(respawn);
@@ -242,6 +243,7 @@ namespace Server.MirEnvir
         public static void OnDied(MonsterObject monster)
         {
             if (!Enabled || !KillNotice || monster?.Info == null || monster.Master != null) return;
+            if (monster.CurrentMap != null && monster.CurrentMap.DungeonInstance) return; //副本里的怪不算世界 BOSS（合并 #18 副本）
             if (!IsBoss(monster.Info)) return;
 
             string killer = KillerName(monster.EXPOwner) ?? KillerName(monster.LastHitter);
@@ -323,9 +325,12 @@ namespace Server.MirEnvir
             List<MapRespawn> list = new List<MapRespawn>();
 
             foreach (Map map in Envir.MapList)
+            {
+                if (map.DungeonInstance) continue; //副本复制出来的地图不进 BOSS 列表（合并 #18 副本）
                 foreach (MapRespawn respawn in map.Respawns)
                     if (respawn.Monster != null && IsBoss(respawn.Monster))
                         list.Add(respawn);
+            }
 
             _bossRespawns = list;
 

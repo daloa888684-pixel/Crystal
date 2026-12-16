@@ -107,6 +107,7 @@ namespace Server.MirEnvir
         {
             if (!Enabled || monster?.Info == null || monster.Master != null || monster.Respawn == null) return;
             if (!BossNotice.InList(monster.Info)) return;
+            if (monster.CurrentMap != null && monster.CurrentMap.DungeonInstance) return; //副本里的怪不记（合并 #18 副本）
 
             _deaths[monster.Respawn] = new DeathRecord
             {
@@ -137,9 +138,12 @@ namespace Server.MirEnvir
 
             List<MapRespawn> list = new List<MapRespawn>();
             foreach (Map map in Envir.MapList)
+            {
+                if (map.DungeonInstance) continue; //副本复制出来的地图不进 BOSS 时间表（合并 #18 副本）
                 foreach (MapRespawn respawn in map.Respawns)
                     if (respawn.Monster != null && BossNotice.InList(respawn.Monster))
                         list.Add(respawn);
+            }
 
             _respawns = list;
 
