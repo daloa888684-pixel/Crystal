@@ -461,6 +461,9 @@ namespace Client.MirGraphics
 
         private static void CleanUp()
         {
+            ItemBeams.Dispose();
+            Client.MirObjects.FlySwordSprites.Dispose();
+
             if (Sprite != null)
             {
                 if (!Sprite.Disposed)
