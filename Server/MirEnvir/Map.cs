@@ -2564,7 +2564,9 @@ namespace Server.MirEnvir
                 : MonsterType.Normal;
 
             ob.SetMonsterType(type);
-            return ob.Spawn(this);
+            bool spawned = ob.Spawn(this);
+            if (spawned) BossNotice.OnSpawned(ob, this);
+            return spawned;
         }
 
         public void LoadRoutes()

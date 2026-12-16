@@ -167,6 +167,28 @@ namespace ClientPackets
             writer.Write(CurrentPassword);
         }
     }
+    //一键回收：保存选项，Execute = true 时立即回收背包
+    public sealed class Recycle : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ClientPacketIds.Recycle; }
+        }
+
+        public RecycleOptions Options = new RecycleOptions();
+        public bool Execute;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Options = new RecycleOptions(reader);
+            Execute = reader.ReadBoolean();
+        }
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            Options.Save(writer);
+            writer.Write(Execute);
+        }
+    }
     public sealed class Login : Packet
     {
         public override short Index
@@ -2703,6 +2725,49 @@ namespace ClientPackets
             writer.Write(UniqueID);
             writer.Write(Count);
             writer.Write(HeroInventory);
+        }
+    }
+    //内挂：客户端告诉服务端挂机状态（开始、停止、改设置时发送），服务端据此校验禁挂地图和挂机范围
+    public sealed class AutoPlayState : Packet
+    {
+        public override short Index { get { return (short)ClientPacketIds.AutoPlayState; } }
+
+        public bool Hunting;          //正在自动打怪
+        public bool Protect;          //自动喝药 / 低血保护开着
+        public Point Center;          //挂机中心点
+        public byte Radius;           //玩家设的挂机半径
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Hunting = reader.ReadBoolean();
+            Protect = reader.ReadBoolean();
+            Center = new Point(reader.ReadInt32(), reader.ReadInt32());
+            Radius = reader.ReadByte();
+        }
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Hunting);
+            writer.Write(Protect);
+            writer.Write(Center.X);
+            writer.Write(Center.Y);
+            writer.Write(Radius);
+        }
+    }
+
+    //内挂：自动喝药 / 自动用卷轴走这个包（手动用物品仍走 UseItem），服务端按禁药地图拦截
+    public sealed class AutoPlayUseItem : Packet
+    {
+        public override short Index { get { return (short)ClientPacketIds.AutoPlayUseItem; } }
+
+        public ulong UniqueID;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            UniqueID = reader.ReadUInt64();
+        }
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(UniqueID);
         }
     }
 }

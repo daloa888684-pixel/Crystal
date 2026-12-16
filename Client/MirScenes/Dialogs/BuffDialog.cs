@@ -478,6 +478,7 @@ namespace Client.MirScenes.Dialogs
                 case BuffType.GameMaster:
                     return 173;
                 case BuffType.General:
+                case BuffType.NewStat: //新属性加持（claude/new-stats），借用通用 buff 图标
                     return 182;
                 case BuffType.Exp:
                     return 260;

@@ -1,0 +1,203 @@
+# 底板汉化对照表：物品说明
+# 每行：英文说明<Tab>中文说明。\n 表示换行。
+# 左边找不到的会显示原英文；改完重启服务端生效。
+Instantly heals player.	立即为玩家回血。
+Repairs equipped weapons durability to maximum.	把装备中武器的持久修复到最大。
+Used in certain Taoist spells to give red poison (reduces defences)	部分道士技能用来施红毒（降低防御）
+Required amulet for most Taoist spells.	大部分道士技能都需要的护身符。
+Bundle which contains total of 3000 Amulets	一捆护身符，共3000张
+Required amulet for the Taoists resurrection spell.	道士复活术需要的护身符。
+Strange scroll that can take you back to your Guild's Home	一张奇特的卷轴，能把你送回行会领地
+Teleports player to their last saved safezone.	把玩家传送到上次保存的安全区。
+Premium Fishing Rod purchasable from the GameShop.\n-Duration 6 Months	商城出售的高级鱼竿。\n-有效期6个月
+Required for each upgrade.	每次升级都需要。
+Click this egg to obtain a Creature.\nA Creature can pickup your items for you while you can continue the fight.	点击这颗蛋可获得一只灵物。\n灵物可以帮你捡东西，你可以继续战斗。
+With this mirror you can rename a creature.	用这面镜子可以给灵物改名。
+Special creatures produce these rare stones every 3 hours.\nBreaking this stone will grant you a random item.	特殊灵物每3小时产出一块这种稀有石头。\n打碎石头会获得一件随机物品。
+Maintain food level  for 10 hours.	保持饱食度10小时。
+You can give this to your creature.\n25%	可以喂给你的灵物。\n25%
+You can give this to your creature.\n50%	可以喂给你的灵物。\n50%
+You can give this to your creature.\n75%	可以喂给你的灵物。\n75%
+You can give this to your creature.\n100%	可以喂给你的灵物。\n100%
+When a creature's feeding reaches 0	当灵物的饱食度降到0时
+Open this box to receive a random wonder.\nWonderStrength is based on BoxStrength.	打开这个盒子可获得随机奇物。\n奇物强度取决于盒子强度。
+Increase Experience by 5% for 1 hour.	1小时内经验提高5%。
+Increase DropRate by 10% for 1 hour.	1小时内爆率提高10%。
+Increase MaxHP by 50 for 1 hour.	1小时内最大生命值增加50。
+Increase MaxMP by 50 for 1 hour.	1小时内最大魔法值增加50。
+Increase AC 1-1 for 1 hour.	1小时内防御增加1-1。
+Increase AMC 1-1 for 1 hour.	1小时内魔御增加1-1。
+Increase Speed for 30m.	30分钟内提高速度。
+Increase BagWeight by 3 for 5 hours.	5小时内背包负重增加3。
+Increase BagWeight by 5 for 5 hours.	5小时内背包负重增加5。
+Increase BagWeight by 9 for 5 hours.	5小时内背包负重增加9。
+Hitting Accuracy is increased per spell level.	技能等级越高，命中越高。
+Your weapon becomes infused with strength	你的武器注入了力量
+Increases the distance of your attack	增加你的攻击距离
+Curves the swing of the weapon allowing\nyou to hit up to 4 targets at once.\n	挥出弧形的一击，\n最多同时攻击4个目标。\n
+Charge at your target pushing them back	冲向目标，把它撞退
+The weapon performs 2 swings in one motion.\nTarget has a chance of becoming stunned\nallowing more damage.	武器一次挥出两击。\n目标有几率被击晕，\n受到更多伤害。
+Paralyses mobs and pulls them towards \nthe caster.	麻痹怪物，并把它们拉到\n施法者身边。
+Summons the spirit of fire causing a devastating\nblow to the target.	召唤火焰之灵，对目标\n造成毁灭性的一击。
+The warrior lets out a bellowing roar	战士发出一声怒吼
+Perform 2 curving swings with their weapon\nallowing them to hit up to 8 targets at once.	用武器挥出两道弧形斩击，\n最多同时攻击8个目标。
+Performs a thrust like action in 3 directions.	向3个方向发出突刺。
+Warrior enters a hardened state of mind where\nany physical damage taken is reduced.	战士进入坚韧心境，\n受到的物理伤害降低。
+Warrior enters a enraged state of mind where\neach weapon swing hits harder.	战士进入狂怒心境，\n每次挥击都更重。
+Improves all defenses and has a chance\nto reflect damage to the attacker.	提升全部防御，并有几率\n把伤害反弹给攻击者。
+Warrior charges into his foes parting them\nlike waves while dealing additional damage.	战士冲入敌阵，把敌人像波浪一样\n分开，同时造成额外伤害。
+Increases the warriors attack speed for\na set period of time. 	在一段时间内提高战士的\n攻击速度。 
+Long distance attack by hurling a fireball	投出火球进行远程攻击
+Pushes away monsters and people surrounding\nyou.	推开你周围的怪物和\n玩家。
+Stuns and confuses monsters. Can also be\nused to tame monsters.	击晕并迷惑怪物，也可以\n用来驯服怪物。
+A powerful version of the Fireball spell.	火球术的强化版。
+Throws a column of flame 5 squares straight\nahead of the caster.	向施法者前方直线\n喷出5格火焰。
+Calls a thunderbolt to attack target from the sky.	召唤雷电从天上攻击目标。
+Spell that moves you randomly within a province\nand used to escape dungeons.	在同一个省内随机传送，\n可以用来逃出洞穴。
+Creates an explosion of fire in 3x3 square causing\ndamage in its range.\n	在3x3范围内引发火焰爆炸，\n对范围内的目标造成伤害。\n
+Creates a wall of fire on the ground.	在地上生成一道火墙。
+The caster creates a bolt of lightning	施法者放出一道闪电
+Casts a ball of ice which damages the target \nwith a chance of impairing their movement \nspeed or freezing them.	放出冰球伤害目标，\n有几率减慢目标\n移动速度或将其冰冻。
+A spell that creates a thunder storm around the\ncaster causing a shock on monsters into a\nstate of confusion.	在施法者周围召唤雷暴，\n电击怪物，使其\n陷入混乱。
+Creates a protective field around caster that\nabsorbs any damage taken.	在施法者周围生成护盾，\n吸收受到的伤害。
+Chance to kill any undead mob that meets the\nlevel requirements in a single cast.	有几率一击杀死满足\n等级要求的不死系怪物。
+Draws health from the victim to replenish the\ncasters own health.	吸取目标的生命值，\n恢复施法者自己的生命值。
+Casts a powerful ice storm that circles the\nenemy causing damage on rotation.	放出强力冰暴，环绕\n敌人造成持续伤害。
+Casts a powerful column of fire that burns its\ntarget.	放出强力火柱，灼烧\n目标。
+Summons an indentical clone of the caster\nwhich will aid with attacks.	召唤一个和施法者一模一样的分身，\n协助攻击。
+Creates a huge burst of fire damaging anything\nin its range.	引发巨大的火焰爆发，\n伤害范围内的一切。
+The caster will summon a storm from the sky \nwhich drops shards of ice upon the target in a \n5x5 range.	施法者从天上召唤风暴，\n在5x5范围内向目标\n落下冰片。
+Summons a magical eye allowing the caster to \nsee his enemies weakness's.	召唤魔法之眼，让施法者\n看清敌人的弱点。
+Caster summons a meteor storm from the sky \nwhich drops molten rock on the enemies in a \n5x5 range.	施法者从天上召唤流星雨，\n在5x5范围内向敌人\n落下熔岩。
+Applies a heal over time effect on yourself or \nother friendly targets.	给自己或友方目标\n施加持续回血效果。
+Infuses your weapon with the power of spirit	给武器注入精神之力
+Casts harmful poison onto target.	对目标施放有害的毒。
+Casts a flaming amulet at the target inflicting \nfire damage.	向目标投出火焰护身符，\n造成火焰伤害。
+Summons a skeleton that will aid your attacks.	召唤一只骷髅协助你攻击。
+Hide into the shadows making it difficult for \nmobs to see you.	隐入阴影，让怪物\n难以发现你。
+Cast in 3x3 square all those effected hide into\nthe shadows making it difficult for mobs to see \nthem.	对3x3范围施放，受影响的人都会隐入\n阴影，让怪物难以\n发现他们。
+Casts a magical glyph into the sky	向天空施放魔法符文
+Reveals the targets health above their head.	在目标头顶显示其生命值。
+Creates a wave of energy that repulses foes\naway from you.	发出一道能量波，把敌人\n推开。
+Traps multiple mobs inside a hexagon prism \nmaking them immobile.	把多个怪物困在六角棱柱里，\n使其无法移动。
+Removes harmful effects from self or friendly \ntargets such as poison	清除自己或友方目标身上\n中毒等有害效果
+Applies a heal over time effect to yourself or \nfriendly targets in a 3x3 range.	在3x3范围内给自己或\n友方目标施加持续回血效果。
+Confuses mobs and enslaves them to fight for \nyou for a limited time.	迷惑怪物，让它们在\n限定时间内为你作战。
+Increases each class's primary offensive stat.	提高各职业的主要攻击属性。
+Summons a fire breathing beast which will aid \nyour attacks.	召唤一只喷火神兽\n协助你攻击。
+The taoist can bring back a dead player into \nthe living realm.	道士可以让死去的玩家\n重返人间。
+Summons an ancient spirit of thunder to aid \ntheir attacks.	召唤远古雷霆之灵\n协助攻击。
+Casts a variation of poisons and debuff affects\nin a 3x3 square area. Changes affects \ndepending on poison equipped.	在3x3范围内施放各种毒和\n减益效果。效果取决于\n装备的毒药。
+Casts a toxic poison cloud in a 3x3 square \narea	在3x3范围内施放\n毒云
+Castable on self and friendly targets	可以对自己和友方目标施放
+Increases pets defence and attack power for \na duration of time.	在一段时间内提高宠物的\n防御和攻击力。
+Increases attack damage. Passive Skill.	提高攻击伤害。被动技能。
+DollyMask	玩偶面具
+Jack Sparrow	杰克·斯派洛
+Male Assassin	男刺客
+Female Assassin	女刺客
+Santa Claus with Candy cane.	拿着拐杖糖的圣诞老人。
+Santa's best friend	圣诞老人最好的朋友
+Spider(Scythe)	蜘蛛（镰刀）
+Manectric Club\t	电击棒
+Manectric Hammer	电击锤
+Spider(BarbarianScythe)	蜘蛛（蛮族镰刀）
+RedOverAlls(M)	红色背带裤（男）
+Red/Yellow(F)	红/黄（女）
+Blue(M)	蓝色（男）
+Red/White(F)	红/白（女）
+Football Red	红色足球服
+White Dress RedTrident(F)	白裙红三叉戟（女）
+Black Dress Fan	黑裙扇子
+Black Sword(M)	黑剑（男）
+Gold Armour + Scythe(M)	金甲+镰刀（男）
+Ice King	冰雪之王
+Football Player Black uniform	黑色球衣足球员
+Football Player Red and Blue uniform	红蓝球衣足球员
+Football Player White Blue stripe uniform	白蓝条纹球衣足球员
+Football Player White uniform	白色球衣足球员
+Football Player Pink and Blue uniform	粉蓝球衣足球员
+WhiteDress Blue/Red Trident	白裙蓝/红三叉戟
+Angry Sheep	愤怒的绵羊
+Formal Male	正装男士
+Improvement of Destruction for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升攻击。\n-持续1小时\n-不可叠加
+Improvement of Destruction for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升攻击。\n-持续3小时\n-不可叠加
+Improvement of Destruction for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升攻击。\n-持续5小时\n-不可叠加
+Improvement of Magic for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升魔法。\n-持续1小时\n-不可叠加
+Improvement of Magic for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升魔法。\n-持续3小时\n-不可叠加
+Improvement of Magic for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升魔法。\n-持续5小时\n-不可叠加
+Improvement of Soul Magic for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升道术。\n-持续1小时\n-不可叠加
+Improvement of Soul Magic for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升道术。\n-持续3小时\n-不可叠加
+Improvement of Soul Magic for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升道术。\n-持续5小时\n-不可叠加
+Improvement of your Health for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升生命值。\n-持续1小时\n-不可叠加
+Improvement of your Health for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升生命值。\n-持续3小时\n-不可叠加
+Improvement of your Health for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升生命值。\n-持续5小时\n-不可叠加
+Improvement of your Mana for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升魔法值。\n-持续1小时\n-不可叠加
+Improvement of your Mana for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升魔法值。\n-持续3小时\n-不可叠加
+Improvement of your Mana for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升魔法值。\n-持续5小时\n-不可叠加
+Improvement of your Attack Speed for a certain period of time.\n-Duratiuon 1 Hour\n-None Stackable	在一段时间内提升攻击速度。\n-持续1小时\n-不可叠加
+Improvement of your Attack Speed for a certain period of time.\n-Duratiuon 3 Hours\n-None Stackable	在一段时间内提升攻击速度。\n-持续3小时\n-不可叠加
+Improvement of your Attack Speed for a certain period of time.\n-Duratiuon 5 Hours\n-None Stackable	在一段时间内提升攻击速度。\n-持续5小时\n-不可叠加
+Scroll which revives you from death.\nRessurection HP 100%\nRessurection MP 100%\n 	死后可以用它复活的卷轴。\n复活后生命值100%\n复活后魔法值100%\n
+Scroll which reduces your PK Score.\n-PK Point reduced by 100\n-Useage Once.\n	降低PK值的卷轴。\n-PK值减少100\n-只能用一次。\n
+A mysterious scroll with locations of all the towns.\n-Useage Once.	一张神秘卷轴，记载着所有城镇的位置。\n-只能用一次。
+A mysterious scroll with locations of all the \ndungeon entrances.\n-Useage Once.	一张神秘卷轴，记载着所有\n洞穴入口的位置。\n-只能用一次。
+A Scroll which allow you to Summon One Guard.\n-Summons One Guard.\n-Duration 7 Days.\n-Command @GuardsHelp	可以召唤一名卫兵的卷轴。\n-召唤一名卫兵。\n-持续7天。\n-命令 @GuardsHelp
+Ancient Horn which ables you to shout across a location.\n-Shout in Green across a location.\n-Useage Once.	古老的号角，能在当前地图喊话。\n-在当前地图用绿色字喊话。\n-只能用一次。
+Ancient Horn which ables you to shout across the nation.\n-Shout in Purple across the nation.\n-Useage Once.	古老的号角，能向全服喊话。\n-用紫色字向全服喊话。\n-只能用一次。
+Mysterious Scroll. Which changes your Gender.\n-Useage Once.	神秘卷轴，能改变你的性别。\n-只能用一次。
+Mysterious Stone. Which Gives you additional Experience.\n-Additional Experience 30%\n-None Stackable\n-Command @MysteriousStoneON\n-Command @MysteriousStoneOFF\n                  	神秘石头，能给你额外经验。\n-额外经验30%\n-不可叠加\n-命令 @MysteriousStoneON\n-命令 @MysteriousStoneOFF\n
+Premium Torch purchased from the GameShop.\n-Destruction Power +1\n-Duratiuon 3 Hours	商城购买的高级火把。\n-攻击+1\n-持续3小时
+Premium Torch purchased from the GameShop.\n-Magical Power +1\n-Duratiuon 3 Hours	商城购买的高级火把。\n-魔法+1\n-持续3小时
+Premium Torch purchased from the GameShop.\n-Soul Power +1\n-Duratiuon 3 Hours	商城购买的高级火把。\n-道术+1\n-持续3小时
+Premium Torch purchased from the GameShop.\n-Destruction Power +3\n-Duratiuon 2 Hours	商城购买的高级火把。\n-攻击+3\n-持续2小时
+Premium Torch purchased from the GameShop.\n-Magical Power +3\n-Duratiuon 2 Hours	商城购买的高级火把。\n-魔法+3\n-持续2小时
+Premium Torch purchased from the GameShop.\n-Soul Power +3\n-Duratiuon 2 Hours	商城购买的高级火把。\n-道术+3\n-持续2小时
+Additional Experience acquired for a period of time.\n-Additional Experience 30%\n-Duration 1 Hour\n-None Stackable	在一段时间内获得额外经验。\n-额外经验30%\n-持续1小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 30%\n-Duration 3 Hours\n-None Stackable	在一段时间内获得额外经验。\n-额外经验30%\n-持续3小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 30%\n-Duration 5 Hours\n-None Stackable	在一段时间内获得额外经验。\n-额外经验30%\n-持续5小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 30%\n-Duration 1 Day\n-None Stackable	在一段时间内获得额外经验。\n-额外经验30%\n-持续1天\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 50%\n-Duration 1 Hour\n-None Stackable	在一段时间内获得额外经验。\n-额外经验50%\n-持续1小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 50%\n-Duration 3 Hours\n-None Stackable	在一段时间内获得额外经验。\n-额外经验50%\n-持续3小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 50%\n-Duration 5 Hours\n-None Stackable	在一段时间内获得额外经验。\n-额外经验50%\n-持续5小时\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 50%\n-Duration 1 Day\n-None Stackable	在一段时间内获得额外经验。\n-额外经验50%\n-持续1天\n-不可叠加
+Additional Drop Rate acquired for a period of time.\n-Additional Drop Increase by 20%\n-Duration 1 Day\n-None Stackable	在一段时间内获得额外爆率。\n-爆率额外提高20%\n-持续1天\n-不可叠加
+Limited Item.\nPotion which gives the following enhancements.\n-Duration 3 Hours\n-None Stackable	限量物品。\n能提供以下强化效果的药水。\n-持续3小时\n-不可叠加
+Limited Item.\nPotion which gives the following enhancements.\n-Duration 7 Hours\n-None Stackable	限量物品。\n能提供以下强化效果的药水。\n-持续7小时\n-不可叠加
+Improvement of your Physical Defence for a certain period of time.\n-Physical Defence + 7\n-Duration 1 Day\n-None Stackable	在一段时间内提升防御。\n-防御+7\n-持续1天\n-不可叠加
+Improvement of your Accuracy for a certain period of time.\n-Duration 1 Hour\n-None Stackable	在一段时间内提升准确。\n-持续1小时\n-不可叠加
+Physical Hunting Package consists of.\n-Experience + 30%\n-MAXHP + 180\n-Destruction + 9\n-DCTorch\n-A.Speed + 8\n-Resurrection Scroll *ALL ARE 30 MINS*	物理打怪礼包包含：\n-经验+30%\n-最大生命值+180\n-攻击+9\n-攻击火把\n-攻速+8\n-复活卷轴 *全部持续30分钟*
+Magical Hunting Package consists of.\n-Experience + 30%\n-MAXHP + 180\n-Magical + 7\n-MCTorch\n-Resurrection Scroll *ALL ARE 30 MINS*	魔法打怪礼包包含：\n-经验+30%\n-最大生命值+180\n-魔法+7\n-魔法火把\n-复活卷轴 *全部持续30分钟*
+Soul Hunting Package consists of.\n-Experience + 30%\n-MAXHP + 180\n-Soul + 7\n-SCTorch\n-Resurrection Scroll *ALL ARE 30 MINS*	道术打怪礼包包含：\n-经验+30%\n-最大生命值+180\n-道术+7\n-道术火把\n-复活卷轴 *全部持续30分钟*
+Improvement of Destruction for a certain period of time.\n-Duratiuon 30 Minuets\n-None Stackable	在一段时间内提升攻击。\n-持续30分钟\n-不可叠加
+Improvement of Magic for a certain period of time.\n-Duratiuon 30 Minuets\n-None Stackable	在一段时间内提升魔法。\n-持续30分钟\n-不可叠加
+Improvement of Soul Magic for a certain period of time.\n-Duratiuon 30 Minuets\n-None Stackable	在一段时间内提升道术。\n-持续30分钟\n-不可叠加
+Improvement of your Health for a certain period of time.\n-Duratiuon 30 Minuets\n-None Stackable	在一段时间内提升生命值。\n-持续30分钟\n-不可叠加
+Improvement of your Attack Speed for a certain period of time.\n-Duratiuon 30 Minuets\n-None Stackable	在一段时间内提升攻击速度。\n-持续30分钟\n-不可叠加
+Medicine which reduces your PK Point by 10.	能让你的PK值减少10的药。
+Quest reward item.\nA mysterious box with the contents consist of:\n-ElixirOfMight[1]\n-ElixirOfDefensive[1]\n-ElixirOfGinseng[1]\n-EXP20%[1]\n-Duration  1 Day	任务奖励物品。\n一个神秘的盒子，里面有：\n-力量灵药[1]\n-防御灵药[1]\n-人参灵药[1]\n-经验20%[1]\n-持续1天
+A Mysterious potion contained from a BoxofHolyWater\n-Destruction + 7\n-Magical + 5\n-Soul + 5\n-Duration 1 Day\n-None Stackable	从圣水箱里得到的神秘药水\n-攻击+7\n-魔法+5\n-道术+5\n-持续1天\n-不可叠加
+A Mysterious potion contained from a BoxofHolyWater\n-Physical Defence + 7\n-Magical Defence + 5\n-Duration 1 Day\n-None Stackable	从圣水箱里得到的神秘药水\n-防御+7\n-魔御+5\n-持续1天\n-不可叠加
+A Mysterious potion contained from a BoxofHolyWater\n-Max HP + 50\n-Max MP + 70\n-Duration 1 Day\n-None Stackable	从圣水箱里得到的神秘药水\n-最大生命值+50\n-最大魔法值+70\n-持续1天\n-不可叠加
+Additional Experience acquired for a period of time.\n-Additional Experience 20%\n-Duration 1 Day\n-None Stackable	在一段时间内获得额外经验。\n-额外经验20%\n-持续1天\n-不可叠加
+-Allows Entry to the Premium Dungeon\n-Duration 1 Day	-可以进入高级副本\n-持续1天
+-Allows Entry to the Premium Dungeon\n-Duration 3 Days	-可以进入高级副本\n-持续3天
+-Allows Entry to the Premium Dungeon\n-Duration 7 Days	-可以进入高级副本\n-持续7天
+-Allows Entry to the Premium Dungeon\n-Duration 15 Days	-可以进入高级副本\n-持续15天
+Premium Fishing Package.\nPurchased from the GameShop package consists of:\n:RedFishingRod (6 Months)\n:PremiumReel\n:PremiumFloat\n:PremiumFinder\n:PremiumBait x7200	高级钓鱼礼包。\n在商城购买，礼包包含：\n:红色鱼竿（6个月）\n:高级渔轮\n:高级浮漂\n:高级探鱼器\n:高级鱼饵 x7200
+Costume Girl	时装女孩
+BlackTiger(F)	黑虎（女）
+BlackTiger(M)	黑虎（男）
+Bossy(F)	霸气（女）
+Bossy(M)	霸气（男）
+GymnasticsQueen	体操女王
+OldManFishing	钓鱼老人
+Pig	猪
+SkiKid	滑雪小孩
+Sportman	运动男
+Premium Torch purchased from the GameShop.\n-Destruction Power +3\n-Duratiuon 30 Minutes	商城购买的高级火把。\n-攻击+3\n-持续30分钟
+Premium Torch purchased from the GameShop.\n-Magical Power +1\n-Duratiuon 30 Minutes	商城购买的高级火把。\n-魔法+1\n-持续30分钟
+Premium Torch purchased from the GameShop.\n-Soul Power +3\n-Duratiuon 30 Minutes	商城购买的高级火把。\n-道术+3\n-持续30分钟
+Invite players to your GT.	邀请玩家到你的行会领地。
+In the Kunlun region, it seems to have lost its strength	在昆仑地区，它似乎失去了力量
+Shoes that allow you to walk quickly as if you have wings, as if you are walking on air without touching the ground. \ \When combining each set effect item with a holy relic + divine relic grade, the holy relic set effect is applied.	穿上它能健步如飞，仿佛长了翅膀，脚不沾地在空中行走。 \ \每件套装效果物品与圣物+神物品级组合时，会触发圣物套装效果。

@@ -116,5 +116,15 @@
         GTCancelSale,
         HeroGiveSkill,
         HeroRemoveSkill,
+        Rebirth,
+        SetRebirth,
+        RenewLevel,
+        GiveExtraLook,
+        TakeExtraLook,
+        WearExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        OpenStrengthen,
+        SetStrengthen,
+        NewStat, //新属性（claude/new-stats）
     }
 }
