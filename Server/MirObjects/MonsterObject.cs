@@ -994,6 +994,10 @@ namespace Server.MirObjects
             if (Respawn != null)
                 Respawn.Count--;
 
+            BossNotice.OnDied(this);
+
+            ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+
             if (Master == null && EXPOwner != null)
                 Drop();
 
