@@ -122,5 +122,6 @@
         GiveExtraLook,
         TakeExtraLook,
         WearExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
     }
 }

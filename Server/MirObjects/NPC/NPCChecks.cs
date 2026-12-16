@@ -68,6 +68,7 @@
         CheckMapLight,
         CheckRebirth,
         CanRebirth,
-        CheckExtraLook
+        CheckExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
     }
 }

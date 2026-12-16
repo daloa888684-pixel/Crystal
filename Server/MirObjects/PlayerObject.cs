@@ -267,6 +267,8 @@ namespace Server.MirObjects
         {
             if (Node == null) return;
 
+            ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
+
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
                 CurrentMapIndex = CurrentMap.Info.Index;
@@ -5261,6 +5263,8 @@ namespace Server.MirObjects
 
                 Report.ItemMoved(temp, fromGrid, grid, index, to);
 
+                if (fromGrid == MirGridType.Equipment) ScriptTriggers.OnUnequip(this, temp, index); //脚本触发（feature-script-vars）
+
                 return;
             }
 
@@ -5819,6 +5823,12 @@ namespace Server.MirObjects
                     Hero.RefreshStats();
                 else
                     RefreshStats();
+
+                if (toGrid == MirGridType.Equipment) //脚本触发（feature-script-vars）
+                {
+                    if (array[index] != null) ScriptTriggers.OnUnequip(this, array[index], to);
+                    ScriptTriggers.OnEquip(this, temp, to);
+                }
 
                 //Broadcast(GetUpdateInfo());
                 return;
@@ -7688,6 +7698,7 @@ namespace Server.MirObjects
                         for (int j = 0; j < GroupMembers.Count; j++)
                             GroupMembers[j].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PickedUpItem), Name, item.Item.FriendlyName), ChatType.System);
 
+                    ScriptTriggers.OnPickUp(this, item.Item); //脚本触发（feature-script-vars）
                     GainItem(item.Item);
 
                     Report.ItemChanged(item.Item, item.Item.Count, 2);
@@ -7845,6 +7856,7 @@ namespace Server.MirObjects
                 CurrentMap.RemoveObject(ob);
                 ob.Despawn();
 
+                ScriptTriggers.OnPickUp(this, userItem); //脚本触发（feature-script-vars）
                 GainItem(userItem);
                 Report.ItemChanged(userItem, userItem.Count, 2);
                 RecycleSystem.OnPickedUp(this, userItem);

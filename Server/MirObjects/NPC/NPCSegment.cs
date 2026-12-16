@@ -11,7 +11,7 @@ using Server.Library.MirDatabase;
 
 namespace Server.MirObjects
 {
-    public class NPCSegment
+    public partial class NPCSegment
     {
         protected static Envir Envir
         {
@@ -96,6 +96,9 @@ namespace Server.MirObjects
                 if (String.Equals(t.Key, tempKey, StringComparison.CurrentCultureIgnoreCase)) return t.Value;
             }
 
+            //持久变量也能用 %U1 这种原版写法取值（feature-script-vars）
+            if (player is PlayerObject varPlayer && ScriptVars.TryParseVar(tempKey, out var persistVar)) return ScriptVars.GetString(varPlayer, persistVar);
+
             return key;
         }
 
@@ -106,6 +109,8 @@ namespace Server.MirObjects
             parts = ParseArguments(parts);
 
             if (parts.Length == 0) return;
+
+            if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
 
             string tempString, tempString2;
 
@@ -456,6 +461,8 @@ namespace Server.MirObjects
             parts = ParseArguments(parts);
 
             if (parts.Length == 0) return;
+
+            if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1313,6 +1320,8 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
             var oneValRegex = new Regex(@"(.*?)\(((.*?))\)");
@@ -1696,6 +1705,8 @@ namespace Server.MirObjects
         }
         public string ReplaceValue(MonsterObject Monster, string param)
         {
+            param = ScriptVars.ReplaceTokens(null, param); //<$STR(G1)> <$GLOBAL(名字)>（feature-script-vars）
+
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
 
@@ -1778,6 +1789,9 @@ namespace Server.MirObjects
                 Map map;
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        failed = !ScriptVars.Check(null, param, Key);
+                        break;
                     case CheckType.CheckDay:
                         var day = Envir.Now.DayOfWeek.ToString().ToUpper();
                         var dayToCheck = param[0].ToUpper();
@@ -1949,6 +1963,9 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        failed = !ScriptVars.Check(null, param, Key);
+                        break;
                     case CheckType.Level:
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
@@ -2156,6 +2173,9 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量（feature-script-vars）
+                        failed = !ScriptVars.Check(player, param, Key);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3046,6 +3066,9 @@ namespace Server.MirObjects
                 ChatType chatType;
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        ScriptVars.Act(null, param, Key);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3152,6 +3175,9 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量（feature-script-vars）
+                        ScriptVars.Act(player, param, Key);
+                        break;
                     case ActionType.Rebirth:
                         player.TryRebirth();
                         break;
@@ -4876,6 +4902,9 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        ScriptVars.Act(null, param, Key);
+                        break;
                     case ActionType.GiveHP:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
