@@ -47,6 +47,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Localization\Chinese\*.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Localization\Chinese.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

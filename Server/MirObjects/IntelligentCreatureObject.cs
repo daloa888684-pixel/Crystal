@@ -629,6 +629,7 @@ namespace Server.MirObjects
                         ((PlayerObject)Master).Enqueue(new S.IntelligentCreaturePickup { ObjectID = ObjectID });
                     }
 
+                    ScriptTriggers.OnPickUp((PlayerObject)Master, item.Item); //脚本触发（feature-script-vars）
                     ((PlayerObject)Master).GainItem(item.Item);
                     CurrentMap.RemoveObject(ob);
                     ob.Despawn();

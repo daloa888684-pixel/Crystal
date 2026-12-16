@@ -116,5 +116,15 @@
         GTCancelSale,
         HeroGiveSkill,
         HeroRemoveSkill,
+        Rebirth,
+        SetRebirth,
+        RenewLevel,
+        GiveExtraLook,
+        TakeExtraLook,
+        WearExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        OpenStrengthen,
+        SetStrengthen,
+        OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
     }
 }

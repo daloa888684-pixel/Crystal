@@ -994,6 +994,11 @@ namespace Server.MirObjects
             if (Respawn != null)
                 Respawn.Count--;
 
+            BossNotice.OnDied(this);
+            BossTimer.OnDied(this); //BOSS 刷新倒计时：记死亡时间和击杀者（claude/boss-timer）
+
+            ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+
             if (Master == null && EXPOwner != null)
                 Drop();
 
