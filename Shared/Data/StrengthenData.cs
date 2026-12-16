@@ -309,7 +309,7 @@ public class StrengthenTable
         {
             if (pair.Value == 0) continue;
             if (sb.Length > 0) sb.Append(' ');
-            sb.Append(StatNames.TryGetValue(pair.Key, out string n) ? n : pair.Key.ToString());
+            sb.Append(StatNames.TryGetValue(pair.Key, out string n) ? n : NewStatInfo.GetName(pair.Key) ?? pair.Key.ToString()); //新属性中文名（claude/new-stats）
             sb.Append(pair.Value > 0 ? "+" : "").Append(pair.Value);
         }
         return sb.ToString();

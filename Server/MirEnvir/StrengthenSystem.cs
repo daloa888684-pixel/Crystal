@@ -253,7 +253,7 @@ namespace Server.MirEnvir
                     continue;
                 }
 
-                if (Enum.TryParse(key, true, out Stat stat) && Enum.IsDefined(typeof(Stat), stat))
+                if (NewStatInfo.TryParse(key, out Stat stat)) //新属性：倍攻、切割等中文名也认（claude/new-stats）
                     stats[stat] += max;
                 else
                     MessageQueue.Enqueue("强化配置里有不认识的属性名：" + key);

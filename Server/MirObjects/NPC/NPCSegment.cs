@@ -111,6 +111,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
 
             string tempString, tempString2;
 
@@ -469,6 +470,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -2191,6 +2193,9 @@ namespace Server.MirObjects
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
                         break;
+                    case CheckType.NewStat: //新属性（claude/new-stats）
+                        failed = !RunNewStatCheck(player, param);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3211,6 +3216,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.NewStat: //新属性（claude/new-stats）
+                        RunNewStatAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

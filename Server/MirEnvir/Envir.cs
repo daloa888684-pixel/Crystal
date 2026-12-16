@@ -2970,6 +2970,7 @@ namespace Server.MirEnvir
             //转生/称号/时装/翅膀的角色数据（单独文件，见 RebirthTitle.cs）
             CharacterExtraStore.Load();
             ScriptVars.Load(); //脚本持久变量（feature-script-vars，单独文件 Server.MirScriptVars.json）
+            NewStatSystem.ApplyDatabaseStats(); //新属性：把 NewStats.ini 的 [物品属性] [怪物属性] 套到数据库资料（claude/new-stats）
 
             lock (LoadLock)
             {

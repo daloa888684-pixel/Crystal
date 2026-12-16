@@ -70,6 +70,7 @@
         CanRebirth,
         CheckExtraLook,
         ScriptVar, //持久变量（feature-script-vars）
-        CheckStrengthen
+        CheckStrengthen,
+        NewStat, //新属性（claude/new-stats）
     }
 }

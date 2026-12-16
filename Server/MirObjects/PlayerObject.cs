@@ -2183,6 +2183,9 @@ namespace Server.MirObjects
                 //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
                 if (StrengthenSystem.ProcessCommand(this, parts)) return;
 
+                //新属性命令：@新属性 / GM @设属性 @属性buff @重载属性（见 NewStatSystem.cs）
+                if (NewStatSystem.ProcessCommand(this, parts)) return;
+
                 PlayerObject player;
                 CharacterInfo data;
                 String hintstring;
