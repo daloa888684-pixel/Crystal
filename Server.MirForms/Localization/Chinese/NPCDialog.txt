@@ -1,0 +1,2345 @@
+# 底板汉化对照表：NPC 对话
+# 每行：英文原句<Tab>中文。按整行匹配（忽略行首行尾空格），<文字/@跳转> 里的跳转名、<$变量>、{文字/颜色} 里的颜色名必须保留。
+# 左边找不到的会显示原英文；\t 表示 Tab，\n 表示换行；改完重启服务端生效。
+Hello {<$USERNAME>/KHAKI}, Want a boost?	你好 {<$USERNAME>/KHAKI}，想要提升一下吗？
+<Yes/@Yes> <No/@Exit>	<是/@Yes> <否/@Exit>
+<Spells/@SpellsWarrior>	<技能/@SpellsWarrior>
+<Level/@Level>	<等级/@Level>
+<Spells/@SpellsWizard>	<技能/@SpellsWizard>
+<Spells/@SpellsTaoist>	<技能/@SpellsTaoist>
+<Spells/@SpellsAssassin>	<技能/@SpellsAssassin>
+I will not help an evil person like you...	我不会帮助你这种恶人……
+<Close/@exit>	<关闭/@exit>
+Greetings {<$USERNAME>/GREENYELLOW}, I am {<$NPCNAME>/SEAGREEN} i travel all across	你好 {<$USERNAME>/GREENYELLOW}，我是 {<$NPCNAME>/SEAGREEN}，我走遍了
+these lands. Do you have anything for sale?	这片大陆。你有什么东西要卖吗？
+<Sell/@Sell> Items.	<出售/@Sell> 物品。
+What do you have for trade?	你有什么可以交易的？
+Nothing happens.	什么也没有发生。
+A Mysterious Stone. With Ancient symbols.	一块神秘的石头，刻着古老的符文。
+"The noise rumbles the faint whispers are <creepy/@stonetomba>"	“隆隆声中夹杂着微弱的低语，<令人毛骨悚然/@stonetomba>”
+{StoneHeart/LightSteelBlue} Required {Level22~43./KHAKI}	需要{石之心/LightSteelBlue}  {等级22~43/KHAKI}
+A Mysterious Stone with Ancient symbols.	一块刻着古老符文的神秘石头。
+"The still dont remain still for <long./@zumatemplea>"	“静止的东西不会一直<静止/@zumatemplea>”
+{ZumaHeart/LightSteelBlue} Required {Level55~70./KHAKI}	需要{祖玛之心/LightSteelBlue}  {等级55~70/KHAKI}
+"Dungeon of the Ancient <Ones/@omacavea>" {Level10~22./KHAKI}	“远古者的<地牢/@omacavea>” {等级10~22/KHAKI}
+A Mysterious Stone with Unknown symbols.	一块刻着未知符文的神秘石头。
+"Banished Creatures <within./@Woomaa>"	“被放逐的生物就在<其中/@Woomaa>”
+{WoomaHeart/LightSteelBlue} Required {Level 43~48./KHAI}	需要{沃玛之心/LightSteelBlue}  {等级43~48/KHAI}
+<Close/@Exit>	<关闭/@Exit>
+"The Bones are crunching the Fear is <within/@prajnacavea>"	“骨头嘎吱作响，恐惧就在<其中/@prajnacavea>”
+{PrajnaHeart/LightSteelBlue} Required {Level48~55./KHAKI}	需要{苍月之心/LightSteelBlue}  {等级48~55/KHAKI}
+What a strange pillar.	好奇怪的石柱。
+You get an eerie feeling when touching then pillar..	触摸这根石柱时，你感到一阵毛骨悚然……
+Welcome, how may I help you?	欢迎，有什么可以帮你？
+<Repair/@Repair> Clothes	<修理/@Repair> 衣服
+What a mysterious pillar.	好神秘的石柱。
+Someones remains.	某人的遗骸。
+The Remains of LostSoul.	迷失灵魂的遗骸。
+(*You hear a slight whisper in the wind:*)	（*你听到风中传来轻轻的低语：*）
+"Only party leaders with their parties may pass here."	“只有队长带着队伍才能通过这里。”
+"You are a party leader but your party is not present.	“你是队长，但你的队员不在这里。
+You may not pass.All Must be within 5 spots of npc."	你不能通过。所有队员必须在 NPC 周围 5 格以内。”
+"You are a party leader, Youre party is present,	“你是队长，你的队员都在，
+You have the forbidden Orb..."	而且你持有禁忌宝珠……”
+You may pass hunter!	你可以通过了，猎人！
+<Pass/@pass>                          <Do not pass/@exit>	<通过/@pass>                          <不通过/@exit>
+"Only parties weilding the forbidden Orb may pass here."	“只有持有禁忌宝珠的队伍才能通过这里。”
+<Search/@next1> the bones.	<搜查/@next1> 这些骨头。
+Ahh...where am i?	啊……我这是在哪？
+<Exit/@exit>	<离开/@exit>
+What a wierd pillar.	好古怪的石柱。
+Have you had enough and want to go back?	你受够了，想回去吗？
+<Yes/@yes>  <No/@exit>	<是/@yes>  <否/@exit>
+I can take you to the Dark Swamp.	我可以送你去黑暗沼泽。
+Please be careful, monsters are strong there.	请小心，那里的怪物很强。
+Are you ready?	准备好了吗？
+<Yes/@yes>  <No/@no>	<是/@yes>  <否/@no>
+Please turn back and never come back.	请回去吧，别再来了。
+You must prepare yourself	你得先做好准备
+Please let me know when you're ready and i'll take you.	准备好了就告诉我，我送你过去。
+<I'm ready/@transport> <I'm still not ready/@exit>	<我准备好了/@transport> <我还没准备好/@exit>
+Hello traveller, How may I help you?	你好旅行者，有什么可以帮你？
+<View/@BuySell> Store.	<查看/@BuySell> 商店。
+<Ask/@Ask> about Item	<询问/@Ask> 物品
+What Item would you like to buy or sell?	你想买或卖什么物品？
+<BuyBack/@BuyBack>	<回购/@BuyBack>
+<Back/@Main>	<返回/@Main>
+These are the items still available to purchase back.	这些是还可以买回的物品。
+I deal with <Candle/candle>,<Dungeonescape/dungeonescape>,	我经营<蜡烛/candle>、<地牢逃脱卷/dungeonescape>、
+<RandomTeleport/randomteleport>,<RepairOil/repairoil> and so on forth.	<随机传送卷/randomteleport>、<修复油/repairoil>等等。
+I have heard that there are <Townteleport/townteleport> which come	听说<回城卷/townteleport>只能从
+from monsters only	怪物身上得到
+Candles are needed when it's dark. without a candle	天黑时需要蜡烛。没有蜡烛的话
+you can not see anything-even your foot for darkness.	黑暗中你连自己的脚都看不见。
+<Back/@Ask>	<返回/@Ask>
+A Dungeonescape scroll is a magic paper that moves you promptly	地牢逃脱卷是一种魔法纸，能立刻把你送到
+to certain fields near the last village you visited.	你最后去过的村庄附近的野外。
+The power of Dungeonescape scroll is weak compared with	地牢逃脱卷的力量比不上
+TownTeleport scrolls but it could still save your liefe.	回城卷，但关键时刻也能救你一命。
+A Randomteleport scroll is a magic paper that can	随机传送卷是一种魔法纸，能让你
+make you randonly move to another place in the same map.	随机移动到同一张地图的另一个地方。
+For example if you were in a dungeon 1st floor, you will	比如你在地牢一层，使用随机传送卷
+move to another place on that floor by using the RT.	就会被传到这一层的另一个地方。
+If situation is dangerous but you still have potions, use this	如果情况危险但你还有药水，用它
+to help you out of a tight situation.	可以帮你脱离困境。
+A RepairOil makes the durabillity of you hand weapon rise,	修复油可以恢复你手中武器的持久，
+but this oil doesn't special repair your weapon, so	但它不是特修，所以
+remember that then maximum durabillity of the weapon	要记住，武器的最大持久
+goes down as time goes by.	会随着时间慢慢下降。
+If the weapon at your hand was not expensive,	如果你手上的武器不贵，
+repair with this oil sometimes during hunting.	打怪时可以时不时用修复油修一下。
+This will make hunts last longer.	这样能打得更久。
+TownTeleport scrolls carn't be made now because the ancient	回城卷现在已经做不出来了，因为古老的
+skill is lost.... however....	技艺已经失传……不过……
+I have heard that it may come randomly from Monsters	听说怪物身上偶尔会掉，
+and you can return to a village promptly by using it...	用它可以立刻回到村庄……
+Hello Traveller. What can I do for you?	你好旅行者，有什么可以帮你？
+I see you're wearing: {<$ARMOUR>/CORAL}	你穿着：{<$ARMOUR>/CORAL}
+I see you're wearing: {<$BELT>/CORAL}	你系着：{<$BELT>/CORAL}
+I see you're wearing: {<$BOOTS>/CORAL}	你穿着：{<$BOOTS>/CORAL}
+<Repair/@Repair> Drapery pieces.	<修理/@Repair> 服装。
+Which item would you like to Buy or Sell?	你想买或卖哪件物品？
+<Buy Back/@BuyBack>	<回购/@BuyBack>
+<Back/@main>	<返回/@main>
+Would you like to repair a drapery piece?	你想修理服装吗？
+Welcome, What can I do for you?	欢迎，有什么可以帮你？
+<Repair/@Repair> Bracelets or Gloves.	<修理/@Repair> 手镯或手套。
+You can repair various kinds of Bracelets and Gloves.	我可以修理各种手镯和手套。
+Hello, Are you looking for something particular?	你好，在找什么特别的东西吗？
+How can I be of assistance.	有什么可以效劳的？
+<Repair/@Repair> Weapon.	<修理/@Repair> 武器。
+Would you like to repair a weapon?	你想修理武器吗？
+Show me the weapon that needs it.	把要修的武器给我看看。
+I am craft lady, specialized in the creation of new items.	我是工艺师，专门制作新物品。
+I have been sent here to check the living conditions of people.	我被派来这里查看百姓的生活状况。
+Unfortunately, it seems that many people are still suffering from	可惜，看来很多人还在受
+poverty. So, I would like to help them with my making skills.	贫穷之苦。所以我想用我的手艺帮助他们。
+If you also want anything to be made, you may as well ask me.	如果你也想做点什么，尽管来找我。
+<Crafting/@Craft>	<合成/@Craft>
+Please select the Recipe you either want to Buy or Sell.	请选择你要买或卖的配方。
+I can send you several places nearby.	我可以送你去附近几个地方。
+<Weapon shop/@weapon>   <Armour shop/@Armour>	<武器店/@weapon>   <盔甲店/@Armour>
+<Book store/@book>   <Accessory shop/@access>	<书店/@book>   <首饰店/@access>
+<Inn/@store>	<客栈/@store>
+I will be back <later/@Exit>	我<待会/@Exit>再来
+Hello traveller. How can i help you?	你好旅行者，有什么可以帮你？
+<Access/@Storage> Storage	<打开/@Storage> 仓库
+You have <$PARCELAMOUNT> parcels waiting for you.	你有 <$PARCELAMOUNT> 个包裹待领取。
+Please visit Jessica inside the Inn	请到客栈里找杰西卡
+What item do you want to store or withdraw?	你要存放或取出什么物品？
+<Back/@Main> - <Close/@exit>	<返回/@Main> - <关闭/@exit>
+Hello I'm Edwin, the wandering warrior.	你好，我是埃德温，四处漂泊的武士。
+I transport men and goods to other places fast and safe.	我负责又快又安全地护送人和货物去别的地方。
+Just pay the fee then ill escort you to anywhere.	付了费用，我就护送你去任何地方。
+So what do you say?	怎么样？
+I'll use this <Service/@tele>	我要使用这项<服务/@tele>
+Maybe next <Time/@exit>	下次<再说/@exit>
+Which place would you like to go?	你想去哪里？
+<<BorderVillage/@Border>>	<<边境村/@Border>>
+<<BichonWall/@BichonWall>>	<<比奇城/@BichonWall>>
+<<SerpentValley/@Serpent>>	<<毒蛇山谷/@Serpent>>
+<<MudWall/@MudWall>>	<<土城/@MudWall>>
+<<TaoistSchool/@TaoVillage>>	<<道士村/@TaoVillage>>
+<<CastleGi-Ryoong/@CastleGi>>	<<封魔谷/@CastleGi>>
+Hello. I am the 'Commission Merchant'. I am in charge	你好，我是“寄售商人”，负责
+of commission sales. We are located at five places of	寄售买卖。我们分布在比奇省、
+Bichon Province, Mongchon Province, Tao Village, Prajna	盟重省、道士村、苍月岛
+Island and Past Bichon, the item sales information are	和古代比奇五个地方，物品寄售信息
+all shared by the five merchants.	由这五位商人共享。
+<Consign/@Consign> Item  <View Market/@Market>.	<寄售/@Consign> 物品  <查看市场/@Market>。
+<View Consignments/@Consignment>	<查看寄售/@Consignment>
+<Close/@exit> <Help/@help>	<关闭/@exit> <帮助/@help>
+The following are 'cautions' in the commission sale.	以下是寄售时的“注意事项”。
+1. Consignment fee: After confirming the sale,	1. 手续费：确认售出后，
+1% of the selling price is paid.	支付售价的 1%。
+2. Trust money: when it is consigned, '1,000 {Gold/Gold}' is paid.	2. 保证金：寄售时支付“1,000 {金币/Gold}”。
+3. Commission period: After 100 days of item sale registration,	3. 寄售期限：物品登记寄售 100 天后，
+the item will be automatically deleted from the list.	会自动从列表中删除。
+4. Number of commission items: Maximum 30 items are allowed	4. 寄售数量：最多可以寄售
+for sale	30 件物品
+5. Trust money amount: can be set in the range of	5. 保证金金额：可以设置在
+1,000 - 50,000,000 {Gold/Gold}.	1,000 - 50,000,000 {金币/Gold} 之间。
+Do you agree?	你同意吗？
+<Leave/@exit> <Back/@main>	<离开/@exit> <返回/@main>
+What would you like to sell?	你想卖什么？
+Welcome. What can I do for you?	欢迎，有什么可以帮你？
+<Repair/@Repair> Ring.	<修理/@Repair> 戒指。
+Which ring would you like to buy or sell?	你想买或卖哪枚戒指？
+<Buy Back/@BuyBack>.	<回购/@BuyBack>。
+Would you like to repair a ring?	你想修理戒指吗？
+<View Market/@Market>.	<查看市场/@Market>。
+I see you're holding: {<$TORCH>/CORAL}	你拿着：{<$TORCH>/CORAL}
+I see you're holding: {<$AMULET>/CORAL}	你拿着：{<$AMULET>/CORAL}
+Hello Traveler.	你好旅行者。
+Do you have anything for sale?	你有什么东西要卖吗？
+<Sell/@Sell> Items	<出售/@Sell> 物品
+Your the Traveler, I keep hearing about.	你就是我常听人说起的那位旅行者吧。
+Welcome to MudWall. Your good deed's around the these Land's.	欢迎来到土城。你在这片大陆上的善行
+are greatly admired.	广受赞誉。
+Please speak with the Local Vendor's im sure they would welcome any	请去和本地的商人们聊聊，我相信他们会欢迎
+help.	你的帮助。
+I see you're wearing: {L: <$BRACELET_L> R: <$BRACELET_R>/CORAL}	你戴着：{左：<$BRACELET_L> 右：<$BRACELET_R>/CORAL}
+How are you? Mirian <$USERNAME>!	你好吗？传奇勇士 <$USERNAME>！
+I am the Guild Territory Merchant and	我是行会领地商人，
+I'm in charge of guild territory rent and sales.	负责行会领地的租借和买卖。
+<What is/@info> a guild territory?	<什么是/@info>行会领地？
+I want to <rent/@rent> a guild territory.	我想<租借/@rent>行会领地。
+I want to <go/@move> to my guild territory.	我想<前往/@move>我的行会领地。
+I want to check the <list/@agitbuy> of guild territories.	我想查看行会领地<列表/@agitbuy>。
+I want to <trade/@trade> my guild territory.	我想<转让/@trade>我的行会领地。
+Guild territory is an exclusive space for a guild,	行会领地是行会专属的空间，
+where the members stay for privacy. Members of the	成员可以在这里私下相聚。拥有领地的
+guild that has its own territory do not have	行会成员，不必再躲在村子的
+to have secret meeting at the hidden corners of villages,	角落里开秘密会议，
+where privacy is still not guaranteed. Guild members may	那里也不一定安全。行会成员可以
+have private conversations and socialize with other members.	在领地里私聊，和其他成员交流。
+In short, it is a residence for clans.	简单来说，就是行会的驻地。
+You need 10,000,000 {Gold/Gold} to rent a guild territory and the initial	租借行会领地需要 10,000,000 {金币/Gold}，首次
+period for rent is 7 days.	租期为 7 天。
+If you want to extend, talk to the 'GT Steward' in the territory.	如需续租，请找领地里的“领地管家”。
+After paying the fee of 1,000,000 {Gold/Gold},	支付 1,000,000 {金币/Gold} 后，
+the rent will be extended for an additional 7 days.	租期再延长 7 天。
+Do you still want to rent a territory? <Rent/@agitreg> <Cancel/@exit>	你还要租借领地吗？ <租借/@agitreg> <取消/@exit>
+Then I will teleport you to the territory of you guild.	那我就把你传送到你们行会的领地。
+However, only the guild masters or the members who	不过，只有会长或者拥有领地的
+have their own territories can be transported.	行会成员才能被传送。
+If you wish to return to castles or villages, look	如果想回到城堡或村庄，请找
+for the Armed Transporter at the entrance of the	行会领地入口处的
+guild territory.	武装传送员。
+Do you want to move to the guild territory? <Move/@agitmove> <Cancel/@exit>	要前往行会领地吗？ <前往/@agitmove> <取消/@exit>
+Here, you can see all the information about ownership, trades,	在这里可以一次看到所有行会领地的归属、交易
+and sales of guild territories at once. If you intend to	和出售信息。如果想买下列表中的
+purchase a guild territory from the list, send a 'note'	某块行会领地，请给拥有该领地的会长
+to the guild master who owns the territory. And if you wish to	发“便笺”。谈妥之后如果想买下
+purchase the guild territory after reaching agreement,	这块领地，
+use the 'trade' menu of the main screen.	请使用主界面的“交易”菜单。
+By facing the guild master and selecting 'trade',	和对方会长面对面选择“交易”，
+the transaction is complete. After a successful transaction,	就完成了交易。交易成功后，
+the ownership is transferred in 24 hours and the previous owners	领地归属会在 24 小时后转移，原来的主人
+are automatically 'kicked out' from the territory.	会自动被“请出”领地。
+So, please think carefully berfore trading the guild territory.	所以，转让行会领地前请慎重考虑。
+Will you trade? <Trade/@agittrade> <Cancel/@exit>	要交易吗？ <交易/@agittrade> <取消/@exit>
+Just pay the fee then I'll escort you to anywhere.	付了费用，我就护送你去任何地方。
+My service fee is 2000 gold.	服务费是 2000 金币。
+<<WoomyonCamp/@Camp>>	<<沃玛营地/@Camp>>
+Sorry you do not have enough gold.	抱歉，你的金币不够。
+<Exit/@Exit>	<离开/@Exit>
+I see you're wearing: {<$HELMET>/CORAL}	你戴着：{<$HELMET>/CORAL}
+<Purchase/@BuySell> Helmets.	<购买/@BuySell> 头盔。
+<Repair/@Repair> Helmet.	<修理/@Repair> 头盔。
+<Purchase/@Buy>	<购买/@Buy>
+You have <$PARCELAMOUNT> parcels awaiting collection.	你有 <$PARCELAMOUNT> 个包裹等待领取。
+<Send/@SendParcel> Parcel	<寄送/@SendParcel> 包裹
+<Collect/@CollectParcel> Parcels	<领取/@CollectParcel> 包裹
+What would like to purchase?	你想买什么？
+Welcome to the Mir world.	欢迎来到传奇世界。
+It is my job to guide newbies.	我的工作是指导新手。
+Anything I can help with?	有什么可以帮你的吗？
+<Hunting info by each level/@hunting>	<各等级练级信息/@hunting>
+<Combat & Skill info/@combat>	<战斗和技能信息/@combat>
+<Basic information/@basic>	<基本信息/@basic>
+It is wise to know where to hunt with your level in Mir world.	在传奇世界里，知道自己的等级该去哪里练级很重要。
+Ask me anytime, I will be glad to guide you.	随时可以问我，我很乐意为你指路。
+<level 1~11/@level1-11>	<1~11级/@level1-11>
+<level 11~21/@level11-21>	<11~21级/@level11-21>
+<level 21~30/@level21-30>	<21~30级/@level21-30>
+<level 31~40/@level31-40>	<31~40级/@level31-40>
+<level 41+/@level41>	<41级以上/@level41>
+<Go to Main/@main>	<回到首页/@main>
+Start hunting around the town and move further.	先在城镇周围练级，再慢慢往远处走。
+Bichon-Province, WoomyonWoods, Mongchon-Province, TaoVillage,	比奇省、沃玛森林、盟重省、道士村
+and CastleGi-Ryoong are the main hunting fields.	和封魔谷是主要的练级地点。
+Please refer to the whole map by pressing B.	按 B 键可以查看全地图。
+<LV1~3/@lvl1-3>      <LV3~7/@lvl3-7>      <LV7~11/@lvl7-11>	<1~3级/@lvl1-3>      <3~7级/@lvl3-7>      <7~11级/@lvl7-11>
+<Back/@hunting>                           <Go to Main/@main>	<返回/@hunting>                           <回到首页/@main>
+If you wish for a safe hunt, try Hen, Deer, and Sheep near town.	想安全练级的话，可以打城镇附近的鸡、鹿和羊。
+They do not attack until you hit them.	你不打它们，它们就不会攻击你。
+In fact, you can get some fresh <meat/@slicemeat> and by trading it with butcher in town,	而且还能得到新鲜的<肉/@slicemeat>，拿去卖给城里的肉店老板，
+you can money in return.	就能换钱。
+<Back/@level1-11>                              <Go to Main/@main>	<返回/@level1-11>                              <回到首页/@main>
+Slice meat: Getting Meat from domestic animal such as chicken, Deer Click	挖肉：从鸡、鹿等家畜身上取肉。点击
+at dead body of those (Alt+left click) and acquire meat after slicing action.	它们的尸体（Alt+左键），挖肉动作完成后就能得到肉。
+Mining: Equip PickAxe to mine. Left click will automatically of mining.	挖矿：装备鹤嘴锄就能挖矿。左键点击会自动挖矿。
+Those acquired minerals will be used as raw material for	挖到的矿石可以用作
+crafting items or for selling.	制作物品的原料，也可以卖钱。
+<Back/@basic>              <Go to Next/@slicemeatnext>	<返回/@basic>              <下一页/@slicemeatnext>
+Medicinal stuff: You can acquire some medicinal stuff from dead body of	药材：对某些怪物的尸体做挖肉动作，
+some monsters when taken such slicing meat action.	可以得到一些药材。
+( SpittingSpider, CannibalPlant, CaveMaggot )	（ 吐丝蜘蛛、食人花、洞蛆 ）
+Item: You can acquire some item from dead body of some	物品：对某些怪物的尸体做挖肉动作，
+monsters when taken such slicing meat action.	可以得到一些物品。
+( SpiderBat, ToxicGhoul, Dung, etc )	（ 蜘蛛蝙蝠、毒尸鬼、粪虫等 ）
+<Back/@basic>                <Go to Main/@main>	<返回/@basic>                <回到首页/@main>
+Once you go far away from town, hunt HookingCat, RakingCat, Yob, Wolf,	离城镇远一些后，可以打钉耙猫、多钩猫、蛤蟆、狼、
+ShellNipper, Keratoid and etc.	盔甲虫、毒蜘蛛等。
+<Back/@level1-11>            <Go to Main/@main>	<返回/@level1-11>            <回到首页/@main>
+You can learn a special skill from Level 7.	7 级起可以学习特殊技能。
+The combat abillity will be increased, so try Oma, ForestYeti, CannibalPlant,	战斗能力会提高，这时可以去打半兽人、森林雪人、食人花、
+VisceralWorm, SpittingSpider and etc at this time.	内脏虫、吐丝蜘蛛等。
+But be specially aware of poison from Spitting Spider.	但要特别小心吐丝蜘蛛的毒。
+<Back/@level1-11>              <Go to Main/@main>	<返回/@level1-11>              <回到首页/@main>
+Go to dungeon from Level 11. It is a dark place where Candle	11 级起可以去地牢。那里很黑，蜡烛
+and Portal Scroll are considered as essential items.	和传送卷是必备物品。
+Moreover, be ready with enough potions since it is located	而且离城镇很远，
+far away from town.	要带够药水。
+<LV 11~14/@lvl11-14>      <LV 14~17/@lvl14-17>      <LV 17~22/@lvl17-22>	<11~14级/@lvl11-14>      <14~17级/@lvl14-17>      <17~22级/@lvl17-22>
+<Back/@hunting>                    <Go to Main/@main>	<返回/@hunting>                    <回到首页/@main>
+If you wish for a safe hunt, try RedSnake,	想安全练级的话，可以去毒蛇山谷打红蛇、
+TigerSnake, and in SerpentValley and OmaFighter.	虎蛇，以及半兽战士。
+If you are a Wizard who learned Hellfire skill,	如果你是学会了地狱火的法师，
+raft driving is most recommended.	最推荐打怪“放风筝”。
+<Back/@level11-21>         <Go to Main/@main>	<返回/@level11-21>         <回到首页/@main>
+If you wish for higher exp. Go OmaCave northwest	想要更多经验，就去比奇省西北的
+of Bichon-province. This is the first dungeon in Mir world where CaveBat,	半兽人洞穴。这是传奇世界的第一个地牢，有洞穴蝙蝠、
+CaveMaggot, and Skeleton appear.	洞蛆和骷髅。
+Bring Candle, Portal Scroll and enough potions.	带上蜡烛、传送卷和足够的药水。
+It is located far away from town.	那里离城镇很远。
+But be specially aware of poison from CaveMaggot. You mat be paralyzed.	但要特别小心洞蛆的毒，可能会被麻痹。
+<Back/@level11-21>                 <Go to Main/@main>	<返回/@level11-21>                 <回到首页/@main>
+Go to Dead Mine at the west of Bichon-Province or InsectCave at the	去比奇省西边的死亡矿洞，或沃玛森林
+southwest of WoomyonWoods.	西南边的昆虫洞穴。
+This place may give you a difficult time because killed Zombie will keep	这里可能会让你吃些苦头，因为被杀的僵尸会
+reviving for a few times.	复活好几次。
+Thunderbolt of Wizard is very effective in this place.	法师的雷电术在这里非常有效。
+<Back/@level11-21>                   <Go to Main/@main>	<返回/@level11-21>                   <回到首页/@main>
+It is recommended to go DeathValley, WoomaTemple,	20 级出头推荐去死亡山谷、沃玛寺庙、
+MineralMine at the first half of Level 20.	矿区。
+And go AngledStoneTomb or Treepath at Level 30 to 35.	30 到 35 级去石墓阵或林间小道。
+Unstoppable tense atmosphere during the battle will be given.	那里的战斗会让你一刻也放松不得。
+<Back/@hunting>                      <Go to Main/@main>	<返回/@hunting>                      <回到首页/@main>
+PrajnaIsland is the best hunting area at the Level of 30 to 40.	30 到 40 级最好的练级地是苍月岛。
+Prajna field, PrajnaStoneCave are good for the first	30 级出头适合去苍月岛野外、
+half of Level 30.	苍月石洞。
+Go to PrajnaTemple at Level 35 to 40.	35 到 40 级去苍月寺庙。
+RedValley would be an alternative choice at this level.	这个等级也可以选择去赤月峡谷。
+<Back/@hunting>                   <Go to Main/@main>	<返回/@hunting>                   <回到首页/@main>
+Once you achieved this level, go to ZumaTemple at the East of Mongchon	到了这个等级，就去盟重省东边的祖玛寺庙。
+Province. Party is recommended since soloing here is very difficult.	建议组队，因为单人在这里非常困难。
+By the time you get used to this place, go to PastBichon by the TimeStone	等你熟悉了这里，就通过苍月岛野外的时间之石
+in Prajna field.	去古代比奇。
+You will meet scary monsters and fire dragon.	你会遇到可怕的怪物和火龙。
+You must be a tough fighter to survive in Mir world. The first requirement is	想在传奇世界生存下去，你必须是个强悍的战士。首先要
+making yourself familiar with variety skills & combat.	熟悉各种技能和战斗
+skills. Ask me anytime, I will be glad to guide you.	技巧。随时可以问我，我很乐意为你指路。
+<Skill learning & method/@skilllearning>	<技能学习方法/@skilllearning>
+<Warrior skill/@warrskill>	<战士技能/@warrskill>
+<Wizard skill/@wizskill>	<法师技能/@wizskill>
+<Taoist skill/@taoskill>	<道士技能/@taoskill>
+<Combat Technic/@combattech>	<战斗技巧/@combattech>
+1) Get skill book of your level. (Beginner of Mid Level skill book is sold at the	1) 拿到适合你等级的技能书。（初中级技能书在城里的
+bookstore in town. High level skill book will be acquired during monster hunt.)	书店有卖，高级技能书要打怪获得。）
+The skill book will be dissappeared showing the message.	学会后技能书会消失并显示提示。
+2) Double click at skill book in your inventory.	2) 在背包里双击技能书。
+If it matches with your job and level,	如果职业和等级符合，
+it will be disappeared and success message will appear.	技能书会消失并显示学习成功。
+3) Open skill screen(F11), activate learned skill.	3) 打开技能界面（F11），启用学会的技能。
+(Decide which key will be used for quick slot.)	（设置快捷键。）
+<Back/@combat>                                    <Go to Next/@skilllearningnext>	<返回/@combat>                                    <下一页/@skilllearningnext>
+4) Detailed explanation is displayed in skill type section.	4) 技能类型里有详细说明。
+<Back/@combat>                       <Go to Main/@main>	<返回/@combat>                       <回到首页/@main>
+Warrior skill type:	战士技能：
+Select any skill you wish to know.	选择你想了解的技能。
+Remember, Warrior skills are all melee type.	记住，战士技能都是近身攻击。
+<Fencing 7/@fencing>      <ShoulderDash 30/@sdash>     <LionsRoar 36/@lionsroar>	<基本剑术 7/@fencing>      <野蛮冲撞 30/@sdash>     <狮子吼 36/@lionsroar>
+<Slaying 15/@slaying>     <TwinDrakeBlade 32/@tdb>     <CrossHalfmoon 38/@chm>	<攻杀剑术 15/@slaying>     <双龙斩 32/@tdb>     <圆月弯刀 38/@chm>
+<Thrusting 22/@thrusting>     <Entrapment 32/@entrapment>     <BladeAvalanche 38/@BA>	<刺杀剑术 22/@thrusting>     <捕绳剑 32/@entrapment>     <攻破斩 38/@BA>
+<Halfmoon 26/@halfmoon>     <FlamingSword 35/@fsword>     <Rage 44/@rage>	<半月弯刀 26/@halfmoon>     <烈火剑法 35/@fsword>     <剑气爆 44/@rage>
+<ProtectionField 39/@profield>	<护身气幕 39/@profield>
+<Back/@combat>                 <Go to Main/@main>	<返回/@combat>                 <回到首页/@main>
+Wizard skill page 1:	法师技能第 1 页：
+Characteristic of Wizard skills are all long range attack and some does	法师技能都是远程攻击，有些还能
+multiple attack. But it consumes much MP.	群体攻击，但耗蓝很多。
+<Fireball 7/@fireball>     <Hellfire 16/@hellfire>     <FireWall 24/@fwall>	<火球术 7/@fireball>     <地狱火 16/@hellfire>     <火墙 24/@fwall>
+<Repulsion 12/@repulse>     <Thunderbolt 17/@tbolt>     <Lightning 26/@lightning>	<抗拒火环 12/@repulse>     <雷电术 17/@tbolt>     <疾光电影 26/@lightning>
+<ElecShock 13/@eshock>     <Teleport 19/@tele>     <FrostCrunch 28/@fcrunch>	<诱惑之光 13/@eshock>     <瞬息移动 19/@tele>     <寒冰掌 28/@fcrunch>
+<GreatFireBall 15/@gfball>     <FireBang 22/@fbang>     <Thunderstorm 30/@tstorm>	<大火球 15/@gfball>     <爆裂火焰 22/@fbang>     <地狱雷光 30/@tstorm>
+<Back/@combat>              <Go to Next/@wizskill2>	<返回/@combat>              <下一页/@wizskill2>
+Wizard skill page 2:	法师技能第 2 页：
+<MagicShield 31/@mshield>     <Mirroring 41/@mirror>	<魔法盾 31/@mshield>     <分身术 41/@mirror>
+<TurnUndead 32/@turnundead>     <FlameField 42/@ffield>	<圣言术 32/@turnundead>     <火龙气焰 42/@ffield>
+<Vampirism 33/@vamp>     <Blizzard 44/@blizzard>	<嗜血术 33/@vamp>     <天霜冰环 44/@blizzard>
+<IceStorm 35/@icestorm>   <MeteorStrike 49/@meteor>	<冰咆哮 35/@icestorm>   <流星火雨 49/@meteor>
+<FlameDisruptor 38/@fdisrupt>	<火龙术 38/@fdisrupt>
+<Back/@combat>                   <Go to Main/@main>	<返回/@combat>                   <回到首页/@main>
+Taoist skill page 1:	道士技能第 1 页：
+Only Taoists can use tallisman or poison as one of the skills.	只有道士能用护身符或毒药作为技能材料。
+<Healing 7/@healing>     <SummonSkeleton 19/@summonskel>     <Revelation 23/@rev>	<治愈术 7/@healing>     <召唤骷髅 19/@summonskel>     <心灵启示 23/@rev>
+<SpiritSword 9/@ssword>     <Hiding 20/@hiding>     <BlessedArmour 25/@blessarm>	<精神力战法 9/@ssword>     <隐身术 20/@hiding>     <神圣战甲术 25/@blessarm>
+<Poisoning 14/@poison>     <MassHiding 21/@masshide>     <EnergyRepulsor 27/@energyrep>	<施毒术 14/@poison>     <集体隐身术 21/@masshide>     <气功波 27/@energyrep>
+<SoulFireBall 18/@sfb>   <SoulShield 22/@soulshield>   <TrapHexagon 28/@traphex>	<灵魂火符 18/@sfb>   <幽灵盾 22/@soulshield>   <困魔咒 28/@traphex>
+<Back/@combat>                         <Go to Next/@taoskill2>	<返回/@combat>                         <下一页/@taoskill2>
+Taoist skill page 2:	道士技能第 2 页：
+<Purification 30/@puri>     <MassHealing 31/@massheal>     <Hallucination 31/@halluc>	<净化术 30/@puri>     <群体治疗术 31/@massheal>     <迷魂术 31/@halluc>
+<UltimateEnhancer 33/@ultimateenhance>     <SummonShinsu 35/@summonshin>     <Reincarnation 37/@rein>	<无极真气 33/@ultimateenhance>     <召唤神兽 35/@summonshin>     <复活术 37/@rein>
+<SummonHolyDeva 38/@summondeva>     <Curse 40/@curse>     <PoisonCloud 43/@poisoncloud>	<召唤月灵 38/@summondeva>     <诅咒术 40/@curse>     <毒云 43/@poisoncloud>
+<Back/@combat>                         <Go to Main/@main>	<返回/@combat>                         <回到首页/@main>
+Fencing (Level 7)	基本剑术（7级）
+HItting accuracy will be increased in accordance with practice level.	命中率随修炼等级提高。
+<Back/@warrskill>                     <Go to Main/@main>	<返回/@warrskill>                     <回到首页/@main>
+Slaying (Level 15)	攻杀剑术（15级）
+HItting accuracy and destructive power will be increased	命中率和攻击力随
+in accordance with practice level.	修炼等级提高。
+Thrusting (Level 22)	刺杀剑术（22级）
+Attack two people straight in a row. Click to activate or deactivate the skill.	同时攻击直线上的两个目标。点击可开启或关闭该技能。
+No MP will be consumed.	不消耗魔法值。
+HalfMoon (Level 26)	半月弯刀（26级）
+Damage 4 enemies at once near by. MP will be consumed.	同时伤害身边 4 个敌人。消耗魔法值。
+ShoulderDash (Level 30)	野蛮冲撞（30级）
+Push away enemies by charging them with his shoulder, inflicting damage if	用肩膀撞开敌人，撞到障碍物时
+they hit any obstacles. Skill will be ineffective at higher level enemy.	造成伤害。对等级比你高的敌人无效。
+MP will be consumed.	消耗魔法值。
+TwinDrakeBlade (Level 32)	双龙斩（32级）
+The art of making multiple power attacks that have the energy equivalent to	如同两条巨龙腾空而起，
+two identical drakes rising the sky.	连续打出多次强力攻击。
+It has a low chance of making the enemy stunned for a while.	有较小几率让敌人眩晕一段时间。
+(Stunned Enemies get 1.5 times more damage than when they are hit under	（被眩晕的敌人受到的伤害是平时的
+normal condition).	1.5 倍。）
+Entrapment (Level 32)	捕绳剑（32级）
+Pull one enemy nearby.	把附近的一个敌人拉到身边。
+FlamingSword (Level 35)	烈火剑法（35级）
+Powerful hit on enemy.	对敌人造成强力一击。
+Keep clicking skill key and left click the target in 15 seconds.	按下技能键后在 15 秒内左键点击目标。
+LionsRoar (Level 36)	狮子吼（36级）
+Paralyze enemies within 5x5 square range for certain probability.	有一定几率麻痹 5x5 范围内的敌人。
+Skill will be ineffective at higher level enemy.	对等级比你高的敌人无效。
+CrossHalfMoon (Level 38)	圆月弯刀（38级）
+All the enemies nearby 8 o'clock direction at once.	同时攻击身边八个方向的所有敌人。
+Skill key must be clicked. MP will be consumed.	需要按技能键。消耗魔法值。
+BladeAvalanche (Level 38)	攻破斩（38级）
+Multiple area attack against enemies a distance away.	对远处的敌人进行多段范围攻击。
+Rage (Level 44)	剑气爆（44级）
+Enhances your inner force to increase its power for a certain time.	激发体内真气，在一段时间内提升威力。
+Defense power and duration time will depend on the skill level.	防御力和持续时间取决于技能等级。
+Once the skill has been used, you will have to wait to use it again.	使用后需要等待一段时间才能再次使用。
+ProtectionField (Level 39)	护身气幕（39级）
+Concentrate inner force and spreads it to all the parts of your body.	凝聚真气并散布到全身，
+This will enhance the protection from enemies.	增强对敌人攻击的防护。
+Fireball (Level 7)	火球术（7级）
+Long distance flaming attack which is basic skill of Wizard as a beginner.	法师入门的基本技能，远距离火焰攻击。
+Flame attack can damage the target distance away.	火焰可以伤害远处的目标。
+<Back/@wizskill>                     <Go to Main/@main>	<返回/@wizskill>                     <回到首页/@main>
+Repulsion (Level 12)	抗拒火环（12级）
+Allows you to push away mobs and people at 8 o'clock direction.	把身边八个方向的怪物和人推开。
+ElecShock (Level 13)	诱惑之光（13级）
+A skill that paralyses or confuses enemies by emitting a strong electric shock	瞬间释放强烈电击，使敌人麻痹或陷入混乱。
+in a flash. It's also useful for taming monsters.	也可以用来驯服怪物。
+GreatFireBall (Level 15)	大火球（15级）
+More powerful skill of the basic fireball.	比火球术更强的技能。
+Hellfire (Level 16)	地狱火（16级）
+Throws a column of flame straight ahead of the caster. (5 square range)	向施法者正前方喷出一道火柱。（5 格范围）
+Thunderbolt (Level 17)	雷电术（17级）
+Attacks enemies by calling a thunderbolt that will hit the target from the sky.	召唤从天而降的雷电攻击敌人。
+Specialized on undead type monsters.	对不死系怪物特别有效。
+Teleport (Level 19)	瞬息移动（19级）
+Allows a wizard to move instantly to a random place in a Marian Province.	法师可以瞬间移动到本省的随机地点。
+Skill training will increase the chance of landing near towns.	技能等级越高，落在城镇附近的几率越大。
+FireBang (Level 22)	爆裂火焰（22级）
+Create a 3x3 square high temperature fire flash,	制造 3x3 范围的高温火焰，
+instantly damaging every enemy in range.	瞬间伤害范围内所有敌人。
+FireWall (Level 24)	火墙（24级）
+A strong flame around targeted area with 3x3 square range.	在目标区域 3x3 范围内燃起猛烈火焰。
+Lightning (Level 26)	疾光电影（26级）
+Throws a boly of lightning forwards from the casters hands.	从施法者手中向前射出一道闪电，
+It damages all objects(9-10 enemies) in its path.	伤害路径上的所有目标（9-10 个敌人）。
+FrostCrunch (Level 28)	寒冰掌（28级）
+The art of freezing that uses the force of ice.	借助冰之力量的冰冻术。
+When it is cast, it randomly freezes enemies and after they are frozen, their	施放后会随机冻住敌人，被冻住的敌人
+speed drops significantly.	速度大幅下降。
+Thunderstorm (Level 30)	地狱雷光（30级）
+Specialized skill on Undead type monsters.	对不死系怪物特别有效的技能。
+5x5 square range attack around player(max.24 enemies).	攻击自身周围 5x5 范围（最多 24 个敌人）。
+MagicShield (Level 31)	魔法盾（31级）
+Creates a shield which protects damage from monsters.	制造护盾，抵挡怪物的伤害。
+Duration time depends on the skill level.	持续时间取决于技能等级。
+TurnUndead (Level 32)	圣言术（32级）
+Specialized in undead type monsters.	专克不死系怪物。
+As the skill level reaches max, one shot one kill will be possible.	技能等级满级时，有机会一击必杀。
+Vampirism (Level 33)	嗜血术（33级）
+Absorbs strength of enemy to recover players strength.	吸取敌人的体力来恢复自己的体力。
+IceStorm (Level 35)	冰咆哮（35级）
+Brings snow storm in a targetted area (5x5 square).	在目标区域（5x5）召唤暴风雪。
+FlameDisruptor (Level 38)	火龙术（38级）
+Create a powerful column on enemy no matter of any obstacles.	无视障碍物，在敌人身上召唤强力火柱。
+(Physical objects).	（实体障碍物。）
+Mirroring (Level 41)	分身术（41级）
+Create an image and fight enemy together. Image appears when skill is	制造一个分身和你一起战斗。点击技能时出现分身，
+clicked, click once more will remove image.	再点一次分身消失。
+MP will continously be consumed while the image is in use.	分身存在期间会持续消耗魔法值。
+FlameField (Level 42)	火龙气焰（42级）
+5x5 square range attack with a dreadful flame. (Max. 24 enemies at once)	用可怕的火焰攻击 5x5 范围。（一次最多 24 个敌人）
+Blizzard (Level 44)	天霜冰环（44级）
+Attacks all monsters in a certain area with meteors of fire falling from the sky.	召唤从天而降的火流星，攻击一定范围内的所有怪物。
+This will burn all the objects within the area.	范围内的所有目标都会被烧伤。
+It has a very long casting time but gives a higher damage than the Blizzard skill.	施法时间很长，但伤害比天霜冰环更高。
+If the caster is attacked while using the skill, it will be cancelled.	施法时如果受到攻击，技能会被打断。
+The damage inflicted raises with the skill level.	伤害随技能等级提高。
+MeteorStrike (Level 49)	流星火雨（49级）
+Healing (Level 7)	治愈术（7级）
+Heal himself or other players.	治疗自己或其他玩家。
+<Back/@taoskill>                     <Go to Main/@main>	<返回/@taoskill>                     <回到首页/@main>
+SpiritSword (Level 9)	精神力战法（9级）
+Increase attack accuracy.	提高攻击命中率。
+Poisoning (Level 14)	施毒术（14级）
+Poison that keeps giving damage over certain time to enemies.	让敌人中毒，在一段时间内持续受到伤害。
+MP and Poison will be consumed.	消耗魔法值和毒药。
+SoulFireBall (Level 18)	灵魂火符（18级）
+Executes long-distance attacks like a wizards fireball skill,	扔出护身符，像法师的火球术一样
+by hurling an amulet.	进行远距离攻击。
+MP and amulet will be consumed.	消耗魔法值和护身符。
+SummonSkeleton (Level 19)	召唤骷髅（19级）
+Create a familiar by making his shape through strong magic and resurrecting	用强大的魔力塑造形体，再把强大的灵魂
+a spirit of strong power into this shape.	注入其中，召唤出一个随从。
+Hiding (Level 20)	隐身术（20级）
+Makes invisible to mobs by hiding traces. Hiding will allow player not to be	隐藏行迹，让怪物看不见你。施放后只要
+seen if unless do not move or attack after exercising this skill.	不移动、不攻击，就不会被发现。
+It's a useful skill to make any situation 1 on 1, as you can hide and use a	很适合制造一对一的局面：你可以隐身后
+distance attack and only attacked mobs will approach you.	远程攻击，只有被打的怪物会过来找你。
+MassHiding (Level 21)	集体隐身术（21级）
+Upgrade version of hiding skill which also affect other players to be invisible.	隐身术的升级版，可以让其他玩家也隐身。
+Max. 9 people can be invisible if all are in 3x3 square area.	3x3 范围内最多可让 9 人隐身。
+SoulShield (Level 22)	幽灵盾（22级）
+Increases magic defensive power.	提高魔法防御力。
+Its duration will be extended according to practice levels and SC power.	持续时间随修炼等级和道术提高。
+Revelation (Level 23)	心灵启示（23级）
+Reveals other HP (players or mobs).	显示其他目标（玩家或怪物）的生命值。
+BlessedArmour (Level 25)	神圣战甲术（25级）
+Increases physical defensive power which also affects people around	提高物理防御力，对身边的玩家也有效。
+the player. Duration time increases are practices level.	持续时间随修炼等级提高。
+EnergyRepulsor (Level 27)	气功波（27级）
+A wave of energy that sends anything stood next to them	发出一道气波，把身边八个方向的
+at 8o'clock direction reeling backwards.	目标全部震退。
+This skill is ineffective at higher level enemy.	对等级比你高的敌人无效。
+TrapHexagon (Level 28)	困魔咒（28级）
+Trap a mob - confining it from the outer world.	困住怪物，把它与外界隔绝。
+This trap will disappear if approach nearby hexagon.	靠近困魔阵时阵法会消失。
+Trapped mob can evade it when they are attacked from distance.	被困的怪物受到远程攻击时可以逃脱。
+The trap Hexagon emits light to indicate its boundary.	困魔阵会发光显示边界。
+His skill is ineffective at higher level enemy.	对等级比你高的敌人无效。
+Purification (Level 30)	净化术（30级）
+Purifies poisoned or corrupted body by dark foce.	净化中毒或被黑暗之力侵蚀的身体。
+MassHealing (Level 31)	群体治疗术（31级）
+Heal several players at once 3X3 square max. 9 people.	一次治疗 3x3 范围内最多 9 名玩家。
+Hallucination (Level 31)	迷魂术（31级）
+Distracts enemy in chaos to fight each other.	扰乱敌人，让它们互相攻击。
+UltimateEnhancer (Level 33)	无极真气（33级）
+Increases physical attack.	提高物理攻击力。
+SummonShinsu (Level 35)	召唤神兽（35级）
+Summons a powerful fire breathing beast called Shinsu that will act as	召唤会喷火的强大神兽，
+his or her own familiar.	作为自己的随从。
+SummonHolyDeva (Level 38)	召唤月灵（38级）
+Summons a HolyDeva.	召唤月灵。
+Curse (Level 40)	诅咒术（40级）
+Reduces mob attacks (Attack Speed, DC, MC, SC)	降低怪物的攻击（攻击速度、攻击、魔法、道术）
+Reincarnation (Level 37)	复活术（37级）
+A supreme skill of Taoists which can revive a dead player.	道士的至高技能，可以复活死去的玩家。
+This skill requires long casting time and cast can be cancelled if attacked.	施法时间很长，受到攻击会被打断。
+So it is suggested to clean up the area and cast the skill with alliance protection.	建议先清理周围，在队友的保护下施放。
+Success rate depends on the skill level. It requires an Amulet of Revival.	成功率取决于技能等级。需要复活护身符。
+PoisonCloud (Level 43)	毒云（43级）
+Throw the amulet and a very strong poison cloud will appear in the area.	扔出护身符，在区域内形成极强的毒云。
+This requires high concentration of Taoism and mentality.	需要高深的道法修为和精神力。
+It requires Grey Poison.	需要灰色毒药。
+These are the basic info. You must know as beginner.	这些是新手必须知道的基本信息。
+<Basic control(rooting etc)/@basiccontrol>	<基本操作（捡东西等）/@basiccontrol>
+<Shop & NPC function/@shop>	<商店和 NPC 功能/@shop>
+<Collection (slice meat, mining etc)/@slicemeat>	<采集（挖肉、挖矿等）/@slicemeat>
+<Production(Craft&upgrade)/@craft>	<制作（合成和升级）/@craft>
+<Check other user info./@checkother>	<查看其他玩家信息/@checkother>
+<Command(part, guild, chat and etc)/@command>	<命令（组队、行会、聊天等）/@command>
+Basic control:	基本操作：
+*Item root: Left click to root the item in ground. If inventory is full or heavy	*捡物品：左键点击地上的物品即可捡起。背包满了或负重
+enough, you can't root anymore.	不够时，就捡不起来了。
+If other has priority, it will take some time to root the item.	如果别人有优先拾取权，要过一会儿才能捡。
+*Item dispose: Open the inventory and left click the item	*丢弃物品：打开背包，左键点击要丢弃的
+that will be disposed and click ground.	物品，再点击地面。
+<Back/@basic>                               <Go to Main/@main>	<返回/@basic>                               <回到首页/@main>
+<Item shop/@34678>	<物品商店/@34678>
+*Weapon  *Accessory  *Clothing  *Blacksmith  *Regent  *Peddler	*武器  *首饰  *服装  *铁匠  *药店  *货郎
+<Special shop/36487>	<特殊商店/36487>
+*Meat store  *Lottery  *Bookstore  *Warehouse	*肉店  *彩票  *书店  *仓库
+<Special structure/@37894>	<特殊建筑/@37894>
+*Palace  *Competing room	*皇宫  *竞技场
+<Special NPC/@37682>	<特殊 NPC/@37682>
+*CraftLady  *SignPost  *Coordinate  *Guard	*工艺师  *路标  *坐标  *卫士
+Production (Craft & Upgrade)	制作（合成和升级）
+This will be provided later.	以后会开放。
+Check other user info. <Ctrl+right click> to check the equipped item,	查看其他玩家信息：<Ctrl+右键> 可以查看对方的装备、
+guild information and etc.	行会信息等。
+<Chat/@54678>          <Group/@46783>          <Guild/@54768>	<聊天/@54678>          <组队/@46783>          <行会/@54768>
+*Private chat          *Group shout          *Guild shout	*私聊          *组队喊话          *行会喊话
+*Shout                             *Block guild chat	*喊话                             *屏蔽行会聊天
+*Ban private chat                            *Withdraw guild	*屏蔽私聊                            *退出行会
+*Ban shout	*屏蔽喊话
+I see you're wearing: {<$WEAPON>/CORAL}	你拿着：{<$WEAPON>/CORAL}
+Hello traveler, What can i do for you?	你好旅行者，有什么可以帮你？
+<Exchange/@mbind> Stuff	<兑换/@mbind> 物品
+I can exchange GoldBars,Bundles and Chests back in {Gold/Gold}.	我可以把金条、金砖和金箱换回{金币/Gold}。
+Tell me your wishes.	说说你想换什么。
+Exchange: <GoldBar/@GBar> into {Gold/GOLD} - Commission {(2000 Gold)/Gold}	兑换：<金条/@GBar> 换成 {金币/GOLD} - 手续费 {(2000 金币)/Gold}
+Exchange: <GoldBarBundle/@GBBundle> into {Gold/GOLD} - Commission {(10000 Gold)/Gold}	兑换：<金砖/@GBBundle> 换成 {金币/GOLD} - 手续费 {(10000 金币)/Gold}
+Exchange: <GoldChest/@GChest> into {Gold/GOLD} - Commission {(20000 Gold)/Gold}	兑换：<金箱/@GChest> 换成 {金币/GOLD} - 手续费 {(20000 金币)/Gold}
+<Back/@main> - <Close/@exit>	<返回/@main> - <关闭/@exit>
+You have no GoldBar for me to Exchange...	你没有金条可以兑换……
+Come back only if u do have one.	有了再来吧。
+<Back/@mbind> - <Close/@exit>	<返回/@mbind> - <关闭/@exit>
+You have no GoldBarBundle for me to Exchange...	你没有金砖可以兑换……
+You have no GoldChest for me to Exchange...	你没有金箱可以兑换……
+Welcome, what can I do for you?	欢迎，有什么可以帮你？
+<Sell/@Sell> Meat.	<出售/@Sell> 肉。
+<Ask/@Meathelp> about how to gain meat.	<询问/@Meathelp> 怎么获得肉。
+I will buy high quality for high price.	好肉我会高价收购，
+but if the meat is stained with soil or burned with fire	但如果肉沾了泥土或被火烤焦了，
+I'll buy it at low price.	我只能低价收。
+Meat can be gained from {Hens/Crimson}, {Deer/Crimson}, {Sheep/Crimson}, and {Wolves/Crimson}.	{鸡/Crimson}、{鹿/Crimson}、{羊/Crimson}和{狼/Crimson}身上都能得到肉。
+To get meat from any of the above, first of all kill the animal.	要从这些动物身上取肉，先把它们杀死。
+Once you have killed it, press the ALT button, while left clicking	杀死后按住 ALT 键，同时左键点击
+on the dead body for a few seconds.	尸体几秒钟。
+You should then see a piece of meat appear in your inventory.	然后你的背包里就会出现一块肉。
+Using magic to kill an animal burns the meat, reducing its quality to 0.	用魔法杀死的动物，肉会被烤焦，品质降为 0。
+Ah are you one of those villains?	啊，你是那种恶棍吗？
+I think i have seen you before...	我好像见过你……
+I can sell you items or you can sell them to me..	我可以卖东西给你，你也可以卖给我……
+But do not forgot my prices are not low...	不过别忘了，我的价钱可不低……
+<View /@BuySell> Store.	<查看 /@BuySell> 商店。
+I see you're wearing: {<$NECKLACE>/CORAL}	你戴着：{<$NECKLACE>/CORAL}
+<Repair/@Repair> Necklace.	<修理/@Repair> 项链。
+Which necklace do you want to buy or sell?	你想买或卖哪条项链？
+Would you like to repair a necklace?	你想修理项链吗？
+I will not speak to such a person like you.	我不和你这种人说话。
+Your PK POINTS: <$PKPOINT>	你的 PK 值：<$PKPOINT>
+NPC didnt select a number	NPC 没有选数字
+Hello, Do you want to play a game?	你好，想玩个游戏吗？
+All you have to do is guess what number I'm thinking	你只要猜出我心里想的数字就行
+If you guess correctly you will be gifted 100,000 {Gold/GOLD}	猜对了奖励 100,000 {金币/GOLD}
+However if you guess wrongly you will lose 10,000 {Gold/GOLD}	猜错了要输 10,000 {金币/GOLD}
+Would you like to <Play/@PLAY>?	要<玩一把/@PLAY>吗？
+<Close/@EXIT>	<关闭/@EXIT>
+Congratulations, you Won! Enjoy your 100,000 {Gold/GOLD} Coins.	恭喜你赢了！这 100,000 {金币/GOLD} 归你了。
+<Play again/@NPCNUMBER> - <Close/@EXIT>	<再玩一次/@NPCNUMBER> - <关闭/@EXIT>
+Unfortunately you lost, better luck next time.	很遗憾你输了，祝你下次好运。
+<Blacksmith/@weapon>   <Armour shop/@armour>	<铁匠铺/@weapon>   <盔甲店/@armour>
+<Accessory shop/@access>   <Inn/@store>	<首饰店/@access>   <客栈/@store>
+I see you're wearing: {L: <$RING_L> R: <$RING_R>/CORAL}	你戴着：{左：<$RING_L> 右：<$RING_R>/CORAL}
+Hey! Jude, don't make it bad... Well customer get here..	嘿，朱迪，别让它变糟……好了，客人请过来……
+How do you feel about my song?	你觉得我的歌怎么样？
+<Weapon Refine/@Refine>	<武器精炼/@Refine>
+<Retrieve Weapon/@RefineCollect>	<取回武器/@RefineCollect>
+<Check Weapon/@RefineCheck>	<查看武器/@RefineCheck>
+I can upgrade weapons for you for a small fee. To make an Upgrade you	我可以收一点费用帮你升级武器。升级需要
+need {BlackIronOre/LightSteelBlue}, Jewelery, Weapon and {Gold/Gold}. Do you have these	{黑铁矿石/LightSteelBlue}、首饰、武器和{金币/Gold}。这些你都
+ready for me?	准备好了吗？
+<Return/@main> <Close/@exit>	<返回/@main> <关闭/@exit>
+I can't guarrantee successfull refining each and every time.	我不能保证每次精炼都成功。
+<Ok/@exit>	<好的/@exit>
+Welcome <$CONQUESTOWNER(1)>,	欢迎 <$CONQUESTOWNER(1)>，
+SabukWall Tax Income:                   SabukWall NPC Tax Rate:	沙巴克税收：                   沙巴克 NPC 税率：
+$ <$CONQUESTGOLD(1)> {Gold/Yellow}                                              % <$CONQUESTRATE(1)> {Gold/Yellow}	$ <$CONQUESTGOLD(1)> {金币/Yellow}                                              % <$CONQUESTRATE(1)> {金币/Yellow}
+<Withdraw fund/@withdrawal>                                   <Sabuk Taxes/@tax>	<提取资金/@withdrawal>                                   <沙巴克税率/@tax>
+Next Conquest Date:	下次攻城时间：
+* <$CONQUESTSCHEDULE(1)> {Attacking Guild/Orange}	* <$CONQUESTSCHEDULE(1)> {攻城行会/Orange}
+<Repair Castle/@repaircastle>             <Rehire Archers/@reliveachers>      <Exit/@exit>	<修理城墙/@repaircastle>             <重新雇佣弓箭手/@reliveachers>      <离开/@exit>
+Here you can Move your Cash from Sabuk to your Guild Bank.	你可以在这里把沙巴克的资金转到你的行会仓库。
+<Withdraw fund/@withdrawal1>	<提取资金/@withdrawal1>
+Here the guild leader can change the Sabuk Tax!	会长可以在这里调整沙巴克税率！
+<Tax to 10%/@tax1>\t\t<Tax to 15%/@tax2>	<税率改为 10%/@tax1>\t\t<税率改为 15%/@tax2>
+<Tax to 20%/@tax3>\t\t<Tax to 25%/@tax4>	<税率改为 20%/@tax3>\t\t<税率改为 25%/@tax4>
+The Wall Funds must be transfered to your Guild Bank,	城墙资金必须先转到行会仓库，
+for Repairs and Archers.	才能用来修城墙和雇弓箭手。
+Where do you want to make repairs?	你想修理哪里？
+<Main/@main>	<主页/@main>
+{Left Wall/lightgreen}         <Repair/@wl>	{左城墙/lightgreen}         <修理/@wl>
+{Right Wall/lightgreen}        <Repair/@wr>	{右城墙/lightgreen}        <修理/@wr>
+{Center Wall/lightgreen}      <Repair/@wc>	{中城墙/lightgreen}      <修理/@wc>
+<Page Two/@p2> <Main/@main>	<第二页/@p2> <主页/@main>
+{Archer One/lightgreen}                         {Archer Four/lightgreen}	{弓箭手一/lightgreen}                         {弓箭手四/lightgreen}
+<Rehire/@ach1>\t\t                                <Rehire/@ach4>	<重新雇佣/@ach1>\t\t                                <重新雇佣/@ach4>
+{Archer Two/lightgreen}                         {Archer Five/lightgreen}	{弓箭手二/lightgreen}                         {弓箭手五/lightgreen}
+<Rehire/@ach2>\t\t                                <Rehire/@ach5>	<重新雇佣/@ach2>\t\t                                <重新雇佣/@ach5>
+{Archer Three/lightgreen}                       {Archer Six/lightgreen}	{弓箭手三/lightgreen}                       {弓箭手六/lightgreen}
+<Rehire/@ach3>\t\t                                <Rehire/@ach6>	<重新雇佣/@ach3>\t\t                                <重新雇佣/@ach6>
+Here you can Bring your achers back to life!	你可以在这里让弓箭手复活！
+<Page One/@reliveachers> <Main/@main>	<第一页/@reliveachers> <主页/@main>
+{Archer Seven/lightgreen}                          {Archer Ten/lightgreen}	{弓箭手七/lightgreen}                          {弓箭手十/lightgreen}
+<Rehire/@ach7>\t\t                                   <Rehire/@ach10>	<重新雇佣/@ach7>\t\t                                   <重新雇佣/@ach10>
+{Archer Eight/lightgreen}                           {Archer Eleven/lightgreen}	{弓箭手八/lightgreen}                           {弓箭手十一/lightgreen}
+<Rehire/@ach8>\t\t                                   <Rehire/@ach11>	<重新雇佣/@ach8>\t\t                                   <重新雇佣/@ach11>
+{Archer Nine/lightgreen}                            {Archer Twelve/lightgreen}	{弓箭手九/lightgreen}                            {弓箭手十二/lightgreen}
+<Rehire/@ach9>\t\t                                   <Rehire/@ach12>	<重新雇佣/@ach9>\t\t                                   <重新雇佣/@ach12>
+What kind of Poison would you like to purchase?	你想买哪种毒药？
+<Purchase/@Buy> Poison.	<购买/@Buy> 毒药。
+What Posion's do you wish to buy?	你想买什么毒药？
+Hello Mirian, I'm currently protecting the Entrance to the Swamp.	你好勇士，我正在把守沼泽的入口。
+<Bribe/@next1> to enter the swamp.	<贿赂/@next1> 我就让你进沼泽。
+<Show Relic/@next2> - (Quest Reward Item).	<出示圣物/@next2> -（任务奖励物品）。
+Are you crazy? The swamp is very dangerous.	你疯了吗？沼泽非常危险。
+<Bribe/@next1_1> 150,000 Gold	<贿赂/@next1_1> 150,000 金币
+You don't have enough funds..	你的钱不够……
+Ah that Relic, such a beautiful piece of work.	啊，那件圣物，真是件精美的作品。
+Be safe traveler.	旅行者，多保重。
+<Enter/@next2_1> the swamp.	<进入/@next2_1> 沼泽。
+Please don't try trick me.	别想骗我。
+Welcome Traveller, my name is Dean, I'm a Master Artisan..	欢迎旅行者，我叫迪恩，是一名工匠大师……
+I have specialized in Weaponry for many year's now.	我专门打造武器已经很多年了。
+<Special/@SRepair> Repair Weapon.	<特修/@SRepair> 武器。
+Traveller, You are lucky... We have the materials to do Special repairs.	旅行者，你运气不错……我们正好有特修的材料。
+Hey you... I'll let you get into the dungeon	喂你……我可以让你进地牢
+You will be right here after 3 hours.. Take care of yourself	3 小时后你会回到这里……自己小心
+<Get in/@talkwith_4>	<进去/@talkwith_4>
+I want to show you the way, but I'm exhausted	我想给你带路，可我累坏了
+I can't help you... Just wait a little while..	我帮不了你……稍等一会儿吧……
+Have you ever heard about the unknown dungeon?	你听说过那个未知的地牢吗？
+I can't explain more..	我不能说太多……
+but the time to get into dungeon is at weekend evening	不过进地牢的时间是周末晚上
+If you came to me again at this time	如果你那时候再来找我
+I can take you there	我可以带你去
+see you then...	到时候见……
+I have nothing to tell you...	我没什么可以告诉你的……
+Get out of here please	请你离开这里
+Stranger.. Stranger.. Help. I'm scared.	陌生人……陌生人……救命，我好害怕。
+My Father entered the Mines looking for possible Loot!	我爸爸进矿洞找宝贝去了！
+The Bones.. They look freshly eaten.	这些骨头……看起来是刚被啃过的。
+A pile of skull and bones.	一堆头骨和骨头。
+(Hmm?! There is a note left in the skeleton pile?)	（嗯？！骷髅堆里留着一张字条？）
+<Read/@Read>	<阅读/@Read>
+"From another being who endlessly wanders this place,"	“来自另一个在此地无尽徘徊的存在，”
+"Obtain the book and bring it to me."	“找到那本书，把它带给我。”
+(Is this the book?)	（就是这本书吗？）
+(<I should try it out./@Enter>)	（<我该试试看。/@Enter>）
+You need to have the {ScrollOfSeal/LightSteelBlue} to enter!	你必须有{封印卷轴/LightSteelBlue}才能进入！
+"Obtain the scroll and bring it to me."	“找到那张卷轴，把它带给我。”
+(Is this the scroll?)	（就是这张卷轴吗？）
+Hello i'm Chandler, the wandering warrior.	你好，我是钱德勒，四处漂泊的武士。
+Hello I'm Chandler, the wandering warrior.	你好，我是钱德勒，四处漂泊的武士。
+I will guide you to the desired store.	我会带你去你想去的商店。
+Where shall I teleport you?	要把你传送到哪里？
+<Weapon shop/@Weapon>   <Reagent store/@reagent>	<武器店/@Weapon>   <药店/@reagent>
+Welcome. Thanks for dropping in.	欢迎，感谢光临。
+The following are the items i can forge.	以下是我能锻造的物品。
+- AncientHeavyArmour  <Forge/@arm1>	- 远古重甲  <锻造/@arm1>
+- AncientRobe         <Forge/@arm2>	- 远古长袍  <锻造/@arm2>
+- AncientPlate        <Forge/@arm3>	- 远古板甲  <锻造/@arm3>
+- AncientSuit         <Forge/@arm4>	- 远古战衣  <锻造/@arm4>
+- AncientLeather      <Forge/@arm5>	- 远古皮甲  <锻造/@arm5>
+* It will cost 20,000 Gold to forge an item.	* 锻造一件物品需要 20,000 金币。
+* AncientHeavyArmour	* 远古重甲
+* Defense stats : Ac 6-20 - Amc 3-7 - Dc 0-1 - Hp +10.	* 防御属性：防御 6-20 - 魔御 3-7 - 攻击 0-1 - 生命 +10。
+* Items required for forging,	* 锻造所需材料：
+- 40 RustyArmour	- 40 个生锈的盔甲
+- 34 RhinoLeather	- 34 张犀牛皮
+- 32 MammothLeather	- 32 张猛犸皮
+- 30 LargeBone	- 30 根大骨头
+- 12 ArmourBook(DC)	- 12 本盔甲之书(攻击)
+- 10 Platinum	- 10 个白金
+-  5 StrongRope	-  5 根坚韧绳索
+<Forge Now/@arm12>    <Back/@main>	<立即锻造/@arm12>    <返回/@main>
+You don't have enough ingredients.	你的材料不够。
+Please check again.In order to make the AncientHeavyArmour,	请再检查一下。要制作远古重甲，
+* AncientRobe	* 远古长袍
+* Defense stats : Ac 4-14 - Amc 5-8 - Mc 0-7 - Hp +10.	* 防御属性：防御 4-14 - 魔御 5-8 - 魔法 0-7 - 生命 +10。
+- 34 BeastLeather	- 34 张黑豹皮
+- 32 UndeadLeather	- 32 张不死皮
+- 12 ArmourBook(MC)	- 12 本盔甲之书(魔法)
+<Forge Now/@arm23>    <Back/@main>	<立即锻造/@arm23>    <返回/@main>
+Please check again.In order to make the AncientRobe,	请再检查一下。要制作远古长袍，
+* AncientPlate	* 远古板甲
+* Defense stats : Ac 6-15 - Amc 5-10 - Sc 0-6 - Hp +10.	* 防御属性：防御 6-15 - 魔御 5-10 - 道术 0-6 - 生命 +10。
+- 34 DemonLeather	- 34 张恶魔皮
+- 32 LightLeather	- 32 张轻皮
+- 12 ArmourBook(SC)	- 12 本盔甲之书(道术)
+<Forge Now/@arm33>    <Back/@main>	<立即锻造/@arm33>    <返回/@main>
+Please check again.In order to make the AncientPlate,	请再检查一下。要制作远古板甲，
+* AncientSuit	* 远古战衣
+* Defense stats : Ac 6-15 - Amc 5-10 - Dc 0-1 - Hp +10.	* 防御属性：防御 6-15 - 魔御 5-10 - 攻击 0-1 - 生命 +10。
+- 34 MammothLeather	- 34 张猛犸皮
+- 32 BaboonLeather	- 32 张狒狒皮
+<Forge Now/@arm43>    <Back/@main>	<立即锻造/@arm43>    <返回/@main>
+Please check again.In order to make the AncientSuit,	请再检查一下。要制作远古战衣，
+* AncientLeather	* 远古皮甲
+* Defense stats : Ac 4-16 - Amc 6-10 - Mc 1-2 - Hp +10.	* 防御属性：防御 4-16 - 魔御 6-10 - 魔法 1-2 - 生命 +10。
+<Forge Now/@arm53>    <Back/@main>	<立即锻造/@arm53>    <返回/@main>
+Please check again.In order to make the AncientLeather,	请再检查一下。要制作远古皮甲，
+Hello Traveler. Have you ventured into the caves?	你好旅行者，你去过洞穴了吗？
+The Evil within are great. But the rewards can be greater.	里面的邪恶很强大，但回报可能更丰厚。
+I see you're wearing:	你戴着：
+{L: <$RING_L> R: <$RING_R>/CORAL}	{左：<$RING_L> 右：<$RING_R>/CORAL}
+{L: <$BRACELET_L> R: <$BRACELET_R>/CORAL}	{左：<$BRACELET_L> 右：<$BRACELET_R>/CORAL}
+<Repair/@Repair> Jewellery.	<修理/@Repair> 首饰。
+You can repair various kinds of Jewellery.	我可以修理各种首饰。
+This is a temporary base for the explorers.	这里是探险者的临时营地。
+It's very dangerous around here,	这一带非常危险，
+so there aren't many merchants out in the valley.	所以山谷里没什么商人。
+You should get yourself prepared here	如果你要去山谷，
+if you are going to the valley.	最好在这里做好准备。
+{Players Online/Red} <$USERCOUNT> - {You Have/Red} <$PKPOINT> {Pk Points/Red}	{在线人数/Red} <$USERCOUNT> - {你有/Red} <$PKPOINT> {点 PK 值/Red}
+{Next Sabuk Wall - <$CONQUESTSCHEDULE(1)> /LightBlue}	{下次沙巴克攻城 - <$CONQUESTSCHEDULE(1)> /LightBlue}
+Teleport to:<Bichon Wall/@move0>	传送到：<比奇城/@move0>
+Teleport to:<Woomyon Woods/@move1>	传送到：<沃玛森林/@move1>
+Teleport to:<CastleGi-Ryoong/@move2>	传送到：<封魔谷/@move2>
+Teleport to:<Serpent Valley/@move3>	传送到：<毒蛇山谷/@move3>
+Teleport to:<Tao School/@move4>	传送到：<道士村/@move4>
+Teleport to:<Mongchon Province/@move5>	传送到：<盟重省/@move5>
+Teleport to:<Prajna Island/@move9>	传送到：<苍月岛/@move9>
+Teleport to:<Past Bichon/@move10>	传送到：<远古比奇/@move10>
+Teleport to:<Waste Lands/@move6>	传送到：<废弃之地/@move6>
+Teleport to:<Seokcho Valley/@move7>	传送到：<壶中天/@move7>
+How are you. <$USERNAME>. I am the 'Guild Territory Steward'.	你好，<$USERNAME>。我是“领地管家”。
+How can I help you?	有什么可以帮你？
+Rental days remaining: <$GUILDGTRENTALDAYSLEFT>.	剩余租期：<$GUILDGTRENTALDAYSLEFT> 天。
+I want to <Extend/@extend> the rental period.	我想<续租/@extend>。
+I want to <Summon/@summon> members to the territory.	我想<召集/@summon>成员到领地。
+I want to <Apply or Cancel/@appcancel> sale of my guild territory.	我想<申请或取消/@appcancel>出售我的行会领地。
+I will summon the members scattered in the Mir continent now.	我现在就把散落在传奇大陆的成员召集过来。
+<Total summon/@agitrecall>	<全体召集/@agitrecall>
+<Individual summon/@agitonerecall>	<单独召集/@agitonerecall>
+<$GUILDEXTENDFEE> gold is required.	需要 <$GUILDEXTENDFEE> 金币。
+To extend the rental period of this territory for 7 additional days.	可以把这块领地的租期再延长7天。
+After the rental period expiration, the guild is given 7 days	租期到期后，行会有7天时间
+to extend. If no fee is paid even within the additional 7 days,	续租。如果这7天内仍未缴费，
+the ownership of the guild territory will be completely removed.	行会将彻底失去这块领地的所有权。
+<Extend rental period/@agitextend>	<延长租期/@agitextend>
+I will start & cancel the sale of guild territory.	我负责登记和取消行会领地的出售。
+After a successful transaction, the ownership shall be	交易成功后，领地所有权会在
+transferred to the buyer 24 hours later.	24小时后转给买家。
+The master and members of the guild that sold the territory	出售领地的行会会长和成员
+willbe booted out automatically.	会被自动请出领地。
+<Apply for sale of Guild territory/@@agitforsale>	<申请出售行会领地/@@agitforsale>
+<Cancel sale of Guild territory/@agitforsalecancel>	<取消出售行会领地/@agitforsalecancel>
+Hello <$USERNAME>!	你好，<$USERNAME>！
+This is the Guild Territory Bulletin Board.	这里是行会领地公告栏。
+<Look at/@TOWNBOARDLIST> the Guild Territory Bulletin Board.	<查看/@TOWNBOARDLIST>行会领地公告栏。
+<Skip/@exit> the Guild Territory Bulletin Board.	<离开/@exit>行会领地公告栏。
+Hello!	你好！
+<Buy 5 Pets Level 0/@buyp>  ~  <Price List/@PL>	<购买5只0级宠物/@buyp>  ~  <价格表/@PL>
+<Buy 5 Pets Level 7/@buysev>  ~  <Price List/@PSEV>	<购买5只7级宠物/@buysev>  ~  <价格表/@PSEV>
+<Buy 1 Elite Pet Level 0/@buysp>  ~  <Price List/@PLS>	<购买1只0级精英宠物/@buysp>  ~  <价格表/@PLS>
+<Buy 1 Elite Pet Level 7/@buyspsev>  ~  <Price List/@PLSEV>	<购买1只7级精英宠物/@buyspsev>  ~  <价格表/@PLSEV>
+<Store Pets/@storep>	<寄存宠物/@storep>
+<Retrieve Pets/@retP>	<取回宠物/@retP>
+You have no business here...	你在这里没什么事可办……
+You can't have any activate pets to use this feature	使用这个功能时，身边不能带着宠物。
+What pets would you like to purchase? <Main/@Main>	你想买哪种宠物？<返回/@Main>
+<RedViper/@pet1>  {Level 20+/Red}	<赤色毒蛇/@pet1>  {20级以上/Red}
+<WickedTong/@pet2>  {Level 25+/Red}	<邪恶钳虫/@pet2>  {25级以上/Red}
+<WildBeast/@pet3>  {Level 30+/Red}	<野兽/@pet3>  {30级以上/Red}
+<BloodRat/@pet4>  {Level 35+/Red}	<血鼠/@pet4>  {35级以上/Red}
+<SeaCreature/@pet5>  {Level 40+/Red}	<海怪/@pet5>  {40级以上/Red}
+<ClawBeast/@pet6>  {Level 45+/Red}	<利爪兽/@pet6>  {45级以上/Red}
+<DemonSlasher/@pet7>  {Level 50+/Red}	<恶魔刀客/@pet7>  {50级以上/Red}
+<DemonFighter/@pet8>  {Level 55+/Red}	<恶魔斗士/@pet8>  {55级以上/Red}
+<FrozenBasher/@pet9>  {Level 60+/Red}	<冰霜重击者/@pet9>  {60级以上/Red}
+You are not the right level or to poor.	你的等级不够，或者钱不够。
+<Main/@Main>	<返回/@Main>
+What pets would you like to purchase?  <Main/@Main>	你想买哪种宠物？  <返回/@Main>
+<RedViper/@petsev1>  {Level 20+/Red}	<赤色毒蛇/@petsev1>  {20级以上/Red}
+<WickedTong/@petsev2>  {Level 25+/Red}	<邪恶钳虫/@petsev2>  {25级以上/Red}
+<WildBeast/@petsev3>  {Level 30+/Red}	<野兽/@petsev3>  {30级以上/Red}
+<BloodRat/@petsev4>  {Level 35+/Red}	<血鼠/@petsev4>  {35级以上/Red}
+<SeaCreature/@petsev5>  {Level 40+/Red}	<海怪/@petsev5>  {40级以上/Red}
+<ClawBeast/@petsev6>  {Level 45+/Red}	<利爪兽/@petsev6>  {45级以上/Red}
+<DemonSlasher/@petsev7>  {Level 50+/Red}	<恶魔刀客/@petsev7>  {50级以上/Red}
+<DemonFighter/@petsev8>  {Level 55+/Red}	<恶魔斗士/@petsev8>  {55级以上/Red}
+<FrozenBasher/@petsev9>  {Level 60+/Red}	<冰霜重击者/@petsev9>  {60级以上/Red}
+<CrystalCrawler/@solo1>  {Level 40+/Red}	<水晶爬虫/@solo1>  {40级以上/Red}
+<DragonWarrior/@solo2>  {Level 44+/Red}	<龙战士/@solo2>  {44级以上/Red}
+<TwinHeadBeast/@solo3>  {Level 48+/Red}	<双头兽/@solo3>  {48级以上/Red}
+<BlackTortoise/@solo4>  {Level 52+/Red}	<玄武/@solo4>  {52级以上/Red}
+<SnowLord/@solo5>  {Level 56+/Red}	<雪域领主/@solo5>  {56级以上/Red}
+<SeedingsClaw/@solo6>  {Level 60+/Red}	<种子利爪/@solo6>  {60级以上/Red}
+<SnowBlest/@solo7>  {Level 64+/Red}	<雪灵/@solo7>  {64级以上/Red}
+<CrystalCrawler/@solosev1>  {Level 40+/Red}	<水晶爬虫/@solosev1>  {40级以上/Red}
+<DragonWarrior/@solosev2>  {Level 44+/Red}	<龙战士/@solosev2>  {44级以上/Red}
+<TwinHeadBeast/@solosev3>  {Level 48+/Red}	<双头兽/@solosev3>  {48级以上/Red}
+<BlackTortoise/@solosev4>  {Level 52+/Red}	<玄武/@solosev4>  {52级以上/Red}
+<SnowLord/@solosev5>  {Level 56+/Red}	<雪域领主/@solosev5>  {56级以上/Red}
+<SeedingsClaw/@solosev6>  {Level 60+/Red}	<种子利爪/@solosev6>  {60级以上/Red}
+<SnowBlest/@solosev7>  {Level 64+/Red}	<雪灵/@solosev7>  {64级以上/Red}
+Sorry you don't meet the requirements to store your pets!	抱歉，你不满足寄存宠物的条件！
+You need to bring me your token!	你得把你的凭证带来给我！
+Hello traveller, how may I help you?	旅行者你好，有什么可以帮你的？
+<Repair/@Repair> Item.	<修理/@Repair>物品。
+<Ask/@Ask> about Item.	<询问/@Ask>物品的事。
+What item would you like to buy or sell?	你想买或卖什么物品？
+You can repair various kinds of Torch's.	各种火把都可以在这里修理。
+I deal with <Candles/@candle>, <DungeonEscapes/@dungeonescape>, <RandomTeleports/@randomteleport>,	我经营<蜡烛/@candle>、<地牢逃脱卷/@dungeonescape>、<随机传送卷/@randomteleport>、
+<RepairOil/@repairoil> and so on forth.	<修复油/@repairoil>等等。
+I have heard that there are <TownTeleport/@townteleport> which monsters	听说有一种<回城卷/@townteleport>，怪物
+drop sometimes.	偶尔会掉落。
+Candles are needed when it's dark. Without a candle	天黑时需要蜡烛。没有蜡烛
+you can not see anything.	你什么都看不见。
+A DungeonEscape scroll is a magic paper that moves you promptly	地牢逃脱卷是一种魔法卷轴，能让你立刻
+TownTeleport scrolls but it could still save your life.	虽然比不上回城卷，但也能救你一命。
+make you randomly move to another place in the same map.	让你随机移动到同一地图的另一个地方。
+If the situation is dangerous but you still have potions, use this	情况危险但还有药水时，就用这个
+A RepairOil makes the durability of your hand weapon rise.	修复油可以提升手中武器的持久。
+This oil doesn't special repair your weapon, so	这种油不能特修武器，所以
+remember that the maximum durability of the weapon	要记住武器的最大持久
+If the weapon was not expensive,	如果武器不贵，
+repair with this oil occasionally during hunting.	打怪时偶尔用这种油修一下就行。
+TownTeleport scrolls can't be made now because the ancient	回城卷现在已经做不出来了，因为古老的
+I have heard that they might come randomly from monsters	听说怪物偶尔可能会掉落
+Have you heard the rumours of the beast	你听说过那头野兽的传闻吗？
+that lurks in the 4th floor?	它就潜伏在第四层。
+I'm afraid if you haven't heard of the beast	如果你连那头野兽都没听说过，
+then it's best I don't help you get to his lair.	那我最好还是别带你去它的巢穴。
+<I have heard the tails/@yes> <Exit/@exit>	<我听说过/@yes> <离开/@exit>
+You must prepare yourself for he is unforgiving	你得做好准备，它可不会手下留情
+Have you heard of the legends of Ice Hell?	你听说过冰狱的传说吗？
+I can allow you through the gate but only if	我可以放你过这道门，但前提是
+you're brave enough.	你有足够的胆量。
+<Take me in/@Go>  <No thankyou/@Exit>	<带我进去/@Go>  <不用了，谢谢/@Exit>
+An Monument which read's	一块石碑，上面写着：
+"Those who dare enters will die"	“胆敢进入者，必死无疑”
+<Enter/@move1>	<进入/@move1>
+Me and my Squad was ambushed! becareful Traveler.	我和我的小队遭到了伏击！旅行者，小心点。
+Hello <$USERNAME>, It's very strange to see new travelers.	你好，<$USERNAME>，这里很少见到新来的旅行者。
+People tend to keep away because of the temperatures.	因为太冷，大家都不愿意来这儿。
+Becarful the creatures are strong. If you like a challanege	小心，这里的怪物很强。如果你喜欢挑战，
+follow the path North. It will lead to the SnowCavern from	就沿着小路往北走，那条路通向雪洞。
+rumours some kind of Ancient Creature lives within.	传说里面住着某种远古生物。
+Welcome, How many i help you?	欢迎，有什么可以帮你的？
+Listen to the <explanation/@helpbooks> about skills.	听听关于技能的<介绍/@helpbooks>。
+Please select the Book you either want to Buy or Sell.	请选择你想买或卖的技能书。
+What kind of Books are you interested in?	你对哪类技能书感兴趣？
+Warrior:  <Skill List/@War1>	战士：  <技能列表/@War1>
+Wizard:   <Skill List/@Wiz1>	法师：  <技能列表/@Wiz1>
+Taoist:   <Skill List/@Tao1>	道士：  <技能列表/@Tao1>
+Assassin: <Skill List/@Assa1>	刺客：  <技能列表/@Assa1>
+Archer:   <Skill List/@Arc1>	弓箭手：<技能列表/@Arc1>
+Level  7: Fencing	7级：基本剑术
+Level 15: Slaying	15级：攻杀剑术
+Level 22: Thrusting	22级：刺杀剑术
+Level 26: HalfMoon	26级：半月弯刀
+Level 30: ShoulderDash	30级：野蛮冲撞
+Level 32: TwinDragonBlade	32级：双龙斩
+Level 32: Entrapment	32级：捕绳剑
+<More/@War2> <Back/@helpbooks>	<更多/@War2> <返回/@helpbooks>
+Level 35: FlamingSword	35级：烈火剑法
+Level 36: LionRoar	36级：狮子吼
+Level 38: CrossHalfMoon	38级：圆月弯刀
+Level 38: BladeAvalanche	38级：攻破斩
+Level 39: ProtectionField	39级：护身气幕
+Level 44: Rage	44级：剑气爆
+Level 50: SlashingBurst	50级：日闪
+<Back/@helpbooks>	<返回/@helpbooks>
+Level  7: FireBall	7级：火球术
+Level 12: Repulsion	12级：抗拒火环
+Level 13: ElectricShock	13级：诱惑之光
+Level 15: GreatFireball	15级：大火球
+Level 16: Hellfire	16级：地狱火
+Level 17: Thunderbolt	17级：雷电术
+<More/@Wiz2> <Back/@helpbooks>	<更多/@Wiz2> <返回/@helpbooks>
+Level 19: Teleport	19级：瞬息移动
+Level 22: FireBang	22级：爆裂火焰
+Level 24: FireWall	24级：火墙
+Level 26: Lightning	26级：疾光电影
+Level 28: FrostCrunch	28级：寒冰掌
+Level 30: Thunderstorm	30级：地狱雷光
+Level 31: MagicShield	31级：魔法盾
+Level 32: TurnUndead	32级：圣言术
+<More/@Wiz3> <Back/@helpBooks>	<更多/@Wiz3> <返回/@helpBooks>
+Level 33: Vampirism	33级：嗜血术
+Level 35: IceStrom	35级：冰咆哮
+Level 38: FlameDisruptor	38级：火龙术
+Level 41: Mirroring	41级：分身术
+Level 42: FlameField	42级：火龙气焰
+Level 44: Blizzard	44级：天霜冰环
+Level 49: MeteorStrike	49级：流星火雨
+Level 53: IceFreeze	53级：冰焰术
+<Back/@helpBooks>	<返回/@helpBooks>
+Level  7: Healing	7级：治愈术
+Level  9: SpiritSword	9级：精神力战法
+Level 14: Poisoning	14级：施毒术
+Level 18: SoulFireBall	18级：灵魂火符
+Level 19: SummonSkeletonton	19级：召唤骷髅
+Level 20: Hiding	20级：隐身术
+<More/@Tao2> <Back/@helpbooks>	<更多/@Tao2> <返回/@helpbooks>
+Level 21: MassHiding	21级：集体隐身术
+Level 22: SoulShield	22级：幽灵盾
+Level 23: Revelation	23级：心灵启示
+Level 25: BlessedArmour	25级：神圣战甲术
+Level 27: EnergyRepulsor	27级：气功波
+Level 28: TrapHexagon	28级：困魔咒
+Level 30: Purification	30级：净化术
+<More/@Tao3> <Back/@helpBooks>	<更多/@Tao3> <返回/@helpBooks>
+Level 31: MassHealing	31级：群体治疗术
+Level 31: Hallucination	31级：迷魂术
+Level 33: UltimateEnhancer	33级：无极真气
+Level 35: SummonShinsu	35级：召唤神兽
+Level 37: Reincarnation	37级：复活术
+Level 38: SummonHolyDeva	38级：召唤月灵
+Level 40: Curse	40级：诅咒术
+Level 43: PoisonCloud	43级：毒云
+Level 48: CelestalShield	48级：天上秘术
+Level  7: FatalSword	7级：绝命剑法
+Level 15: DoubleSlash	15级：双刀术
+Level 20: Haste	20级：体迅风
+Level 25: FlashDash	25级：拔刀术
+Level 27: LightBody	27级：风身术
+Level 30: HeavenlySword	30级：迁移剑
+Level 33: FireBurst	33级：烈风击
+<More/@Assa2> <Back/@helpBooks>	<更多/@Assa2> <返回/@helpBooks>
+Level 33: Trap	33级：捕缚术
+Level 34: PoisonSword	34级：猛毒剑气
+Level 36: MoonLight	36级：月影术
+Level 38: MPEater	38级：吸气
+Level 40: SwiftFeet	40级：轻身步
+Level 46: DarkBody	46级：烈火身
+Level 50: MoonBlade	50级：月华斩
+Level  7: Focus	7级：专注
+Level  9: StraightShot	9级：直射箭
+Level 11: MentalState	11级：心境
+Level 14: DoubleShot	14级：连珠箭
+Level 19: Meditation	19级：冥想
+Level 20: ElementalShot	20级：元素箭
+Level 22: ExplosiveTrap	22级：爆炸陷阱
+<More/@Arc2> <Back/@helpBooks>	<更多/@Arc2> <返回/@helpBooks>
+Level 23: Concentration	23级：凝神
+Level 26: VampireShot	26级：吸血箭
+Level 28: SummonVampire	28级：召唤吸血蜘蛛
+Level 30: BackStep	30级：后跃步
+Level 31: DelayedExplosion	31级：延迟爆炸
+Level 33: ElementalBarrier	33级：元素护盾
+Level 35: BindingShot	35级：束缚箭
+<More/@Arc3> <Back/@helpBooks>	<更多/@Arc3> <返回/@helpBooks>
+Level 37: SummonToad	37级：召唤蟾蜍
+Level 40: PoisonShot	40级：毒箭
+Level 43: CrippleShot	43级：残废箭
+Level 46: SummonSnakes	46级：召唤蛇群
+Level 48: NapalmShot	48级：烈焰箭
+Level 50: OneWithNature	50级：天人合一
+The boat goes many places. The boat will depart soon	这艘船去很多地方，马上就要开了。
+Passengers, Please board the ship.	各位乘客，请上船。
+<To Bichon Province/@wvmove> Pay 10,000 {Gold/Gold} and Board.	<前往比奇省/@wvmove> 支付10,000{金币/Gold}后上船。
+<To Prajna Island/@wvmove1> Pay 12,000 {Gold/Gold} and Board.	<前往苍月岛/@wvmove1> 支付12,000{金币/Gold}后上船。
+<Talk/@talk> about each frontiers.	<聊聊/@talk>各个边境之地。
+Which frontier do you want to talk about?	你想了解哪个边境之地？
+<Prajna Island/@talkPI>	<苍月岛/@talkPI>
+You Dont Have enough {Gold/Gold} to use my Service!	你的{金币/Gold}不够，用不了我的服务！
+Be gone, don't waste my time again!	走吧，别再浪费我的时间了！
+<$USERNAME>, I'm The Watcher of this aweful place.	<$USERNAME>，我是这个可怕地方的守望者。
+The howling coming from within this Cave sends shivers	洞里传出的嚎叫声让我
+down my spine.	背脊发凉。
+<Use./@main-1> teleport to the village stores	<使用/@main-1>传送到村里的商店
+<Weapon shop/@go-weap>   <Armour shop/@go-cloth>   <Accessory shop/@go-access>	<武器店/@go-weap>   <服装店/@go-cloth>   <首饰店/@go-access>
+<General Store/@go-pot>   <Book store/@go-book>	<杂货店/@go-pot>   <书店/@go-book>
+Glad to see you, how can I help you?	很高兴见到你，有什么可以帮你的？
+<Purchase/@Buy> Fishing Stuff.	<购买/@Buy>钓鱼用品。
+<Sell/@sell> Fish.	<出售/@sell>鱼。
+Please select what you want to buy	请选择你想买的东西
+Lay down your fishies to be sold	把要卖的鱼放下吧
+Item's you are still able to purchase back.	这些物品你还可以买回来。
+I'm dispatched from the Bichon Wall,	我是从比奇城墙派来的，
+preventing the crossed force from Bottomless Pit breaking out..	负责阻止无底深渊里的魔物冲出来。
+It may sound simple,but as a matter of fact,very difficult.	听起来简单，其实非常困难。
+The monsters attempt to break the seal endlessly.	怪物们没完没了地想要破坏封印。
+<We intend to protect the seal as well../@next>	<我们也想守护封印/@next>
+<I understand/@exit>	<我明白了/@exit>
+You know. I'm already 90 years old and have lived here	你知道吗，我已经90岁了，一辈子
+all my life. If you want to know anything about the	都住在这里。想了解这座岛的
+island, feel free to ask me at any time.	任何事情，随时来问我。
+<ask/@ask1> about the local legend	<询问/@ask1>本地的传说
+<ask/@ask2> about the monsters	<询问/@ask2>怪物的事
+<ask/@ask3> about the Bottomless Pit	<询问/@ask3>无底深渊的事
+<move outside/@Tmove>	<到外面去/@Tmove>
+<close/@exit>	<关闭/@exit>
+<Weapon shop/@weap>   <Armour shop/@cloth>	<武器店/@weap>   <服装店/@cloth>
+<Reagent store/@pot>   <Accessory shop/@jewel>	<药店/@pot>   <首饰店/@jewel>
+<Village Chief House/@chief>	<村长室/@chief>
+Hello I'm the inspector dispatched from Bichon.	你好，我是比奇派来的调查官。
+I sincerely ask you to cooperate with the authorities	如果这附近发生什么事，
+if and when something happens around here.	恳请你配合官府。
+<Ask/@ask1> what he is investigating	<问问/@ask1>他在调查什么
+<Ask/@ask2> about the Bottomless Pit	<询问/@ask2>无底深渊的事
+I'm sorry you do not have a {TimeStonePiece/LightSteelBlue}.	抱歉，你没有{时间之石/LightSteelBlue}。
+<To Bichon Province/@brdmove> Pay 2,000 {Gold/Gold} and Board.	<前往比奇省/@brdmove> 支付2,000{金币/Gold}后上船。
+<To White Valley/@brdmove1> Pay 12,000 {Gold/Gold} and Board.	<前往雪原/@brdmove1> 支付12,000{金币/Gold}后上船。
+<White Valley/@talkWV>	<雪原/@talkWV>
+WhiteValley is new fontier which has just been discovered.	雪原是刚发现的新边境之地。
+The evil within is great. But the Riches are greater.	那里的邪恶很强大，但财宝更丰厚。
+<Back/@talk>	<返回/@talk>
+Hello there <$USERNAME>. I don't have any work that	你好，<$USERNAME>。我现在没有什么
+needs doing at the moment. Come back next week and I	需要做的活。下周再来吧，
+may be able to help you.	说不定到时能帮上你。
+If you really want to go back to the past, possess a piece	如果你真想回到过去，就得有一块
+of TimeStone. This piece of stone will help you to	时间之石。这块石头能帮你
+timetravel back to the past. But if your level is below 33,	穿越回过去。但如果你的等级低于33级，
+you can not timetravel even with the stone. I know it is	就算有石头也穿越不了。我知道它很贵。
+expensive. If you don't want to buy it try the drops from	如果不想买，可以试试打怪掉落。
+monsters. It may take some time but you can save money...	可能要花点时间，但能省钱……
+<Buy/@buystone> TimeStonePiece	<购买/@buystone>时间之石
+<Sell/@sell> TimeStonePiece	<出售/@sell>时间之石
+20000 Gold for one piece...You want it?	一块20000金币……你要吗？
+<Yes/@buystonenow>\	<要/@buystonenow>\
+<No. too expensive/@exit>	<不要，太贵了/@exit>
+The missing Trainee.. Not much left on him anymore.	失踪的学徒……他身上已经没剩什么了。
+I'm the Cave researcher in this area.	我是这一带的洞穴研究者。
+I open the closed door to you. You are about to enter the land	我为你打开紧闭的大门。你即将进入一片
+filled with Sin, Fear and Shame. Are you sure you want to enter into	充满罪孽、恐惧和耻辱的土地。你确定要进入
+cursed land?	这片被诅咒的土地吗？
+<Yes, I want to enter./@next>	<是的，我要进去/@next>
+<Place Ancient Post Piece on the pillar/@next2>	<把古代柱石碎片放到柱子上/@next2>
+Your about to enter a world of death and frustration. My duty is to	你即将进入一个充满死亡和挫败的世界。我的职责是
+open the closed door. I can let you in, but you will not be able to	打开紧闭的大门。我可以让你进去，但你将无法
+return.	回来。
+<Move/@move1>	<移动/@move1>
+He seems to be pisoned, He has cold sweat on his face.	他好像中毒了，脸上冒着冷汗。
+A missing Carriage. Content's seems to be missing.	一辆失踪的马车，里面的东西好像不见了。
+Hello there <$USERNAME>,	你好，<$USERNAME>，
+I'm currently on the look out for many types of materials	我正在收购各种材料。
+Did you know material's can make many wonderful items	你知道吗，材料能做出很多好东西，
+which can help on your travels?	对你的旅途很有帮助。
+I pay well.. if ever wish to sell anything come back	我出价公道……想卖东西就回来，
+and ill take alook.	我帮你看看。
+<Sell/@Sell> Materials.	<出售/@Sell>材料。
+Show me the Material's..	把材料给我看看……
+Hello i'm Sigmund, the wandering warrior.	你好，我是流浪武士西格蒙德。
+You seem to be interested in an old tale.	你好像对一个古老的故事感兴趣。
+You seem to be interested in an old tale. Ok.	你好像对一个古老的故事感兴趣。好吧。
+What do you want to know?	你想知道什么？
+<I'd like to hear about the HolySword/@Quest>	<我想听听圣剑的事/@Quest>
+Holy Sword...	圣剑……
+It was our very best sword a long time ago. But we don't	很久以前，它是我们最好的一把剑。但现在
+have it anymore. People say that the sword is able to	已经不在我们手里了。人们说这把剑神圣庄严，
+know every kinds of demon and evil for it is holy and reverend.	能识破一切妖魔邪物。
+But a certain villain stole it and ran away with it a long time ago,	可很久以前，一个恶人偷走了它，逃得无影无踪，
+so there is nothing left but its legend...	所以现在只剩下它的传说了……
+If the HolySword still exists just one place occurs to me...	如果圣剑还在世上，我只能想到一个地方……
+<Where is it?/@quest1>	<在哪里？/@quest1>
+There.. Hm.. it is so dangerous that I can not tell you.	那里……嗯……太危险了，我不能告诉你。
+I understand your curiosity but if you are killed there,	我理解你的好奇心，但要是你死在那里，
+the responsibility of your death would fall on me.	责任就落在我身上了。
+<I can cover any problem by myself/@quest2>	<出了什么事我自己负责/@quest2>
+You killed a RootSpider, didn't you? Good job!	你杀了一只幻影蜘蛛，对吧？干得好！
+Now I am goign to tell you what you want.	现在我告诉你想知道的事。
+<Can you tell me who is the villain who stole the HolySword?/@next_quest>	<能告诉我偷圣剑的恶人是谁吗？/@next_quest>
+Please kill a RootSpider located in TreePath, Once you have completed	请去丛林迷宫杀一只幻影蜘蛛。完成
+my task. I shall tell you everything.	我的任务后，我会把一切都告诉你。
+No information about him remains. I just heard that the former	关于他的消息什么都没留下。我只听说本门派的
+Rev.taoist of this school thought he was pitiful and permitted	前任道长可怜他，允许他
+him to stay here. Because he was running away as he had committed	留在这里。因为他之前犯了重罪，
+a serious crime before. But he betrayed that trust and stole the	正在逃亡。可他辜负了这份信任，偷走了
+sword, the best sword of this school, and dissapeared.	本门派最好的剑，然后消失了。
+<Can you tell me What HolySword is?/@next_quest1>	<能告诉我圣剑是什么吗？/@next_quest1>
+The chronicle or specification for the HolySword vanished since	很久以前剑从这里消失后，关于圣剑的记载
+the sword disappeared from here long time ago. So I don't know	和说明也都失传了。所以我也不清楚
+it's detail either. People say it cayses storms to blow dragons to	具体细节。人们说它能呼风唤雨、召唤神龙。
+appear. But thats just hot air. And also an expression of pride and	不过那都是吹牛，也是本门派对那把
+love for the disappeared best sword of this school.	失踪的宝剑的骄傲和怀念。
+<Can you tell me where the HolySword is?/@next_quest2>	<能告诉我圣剑在哪里吗？/@next_quest2>
+According to the former Rev.taoist of this school, the person who	据本门派前任道长说，偷圣剑的人
+stole the HolySword went forward in to the Redmoon Valley across a	穿过丛林迷宫进了赤月峡谷。后来
+Tree path. Then a big group of heroes went there to pursue him but	一大群英雄去追他，但
+no one came back. By perfroming magical astrology I found out there	没有一个回来。我用占星术算出
+was a very strong demon in Redmoon valley and that it seemed to be	赤月峡谷里有一只非常强大的恶魔，
+related to the tragedy.	好像和这场悲剧有关。
+<I see and appreciate your answer/@next_quest3>	<我明白了，多谢指点/@next_quest3>
+A long time ago, the Redmoon valley was a the habitat of the JadeCrystal	很久以前，在魔力到来之前，赤月峡谷是
+Before the demonic power came there. If a certain special power got into	翡翠晶的产地。如果某种特殊的力量进入
+the JadeStick then taoistic defenses will come out of it,  It requires a	翡翠杖，就会生出道家的防护。要通过那里，
+JadeCrystal holding. Some special taoistic power to pass there, Only a	需要持有蕴含特殊道力的翡翠晶。只有
+taoist of the highest order is able to make a key JadeCrystal. It is	最高阶的道士才能做出钥匙翡翠晶。
+Possible that the heroes who went into the Redmoon Valley left a sign	进入赤月峡谷的英雄们可能在那里
+with a JadeCrystal there. Keep this in mind.	用翡翠晶留下了记号。记住这一点。
+I am Perry, the Rev.Taoist of this school. A young hero like you	我是本门派的道长佩里。像你这样的年轻英雄
+reminds me of my youth.	让我想起了我的青春。
+Especially of an outstanding thief 'Abel',who's story still makes	尤其是一个出众的盗贼“亚伯”，他的故事至今仍
+my blood boil. You may not be aware of it since you are still	让我热血沸腾。你还年轻，
+young. Do you want to hear about Abel?	可能没听说过。想听听亚伯的故事吗？
+<Hear/@hear> the story	<听/@hear>故事
+<Skip/@nohear> the story	<不听/@nohear>故事
+The story is over, now get out of here.	故事讲完了，你走吧。
+I miss my farther..	我想我爸爸……
+Soo many Monsters.. I hate Monsters, I wish they would all just die!	这么多怪物……我讨厌怪物，真希望它们全都死掉！
+I wonder... No that's crazy talk!	我在想……不，那太疯狂了！
+If you want to know it quickly.	如果你想尽快知道，
+Go and see the owner of this school.	就去找本门派的掌门。
+<Okay/@exit>	<好的/@exit>
+The HolyWeapon... I would never believe it.	圣器……我才不信。
+Holysword? Huh.. don't believe in the apprentice's words	圣剑？哼……别信那些徒弟的话，
+it means nothing to us who stay in the Taoist world,	对我们这些修道的人来说，它什么都不是，
+it's just a piece of Iron...	不过是一块铁罢了……
+<Then, is the sword an actual thing?/@next>	<那这把剑真的存在吗？/@next>
+<I see, I wont depend on it/@deney>	<我明白了，我不会指望它/@deney>
+What a good attitude you take!	你的态度真好！
+I'll scold these boys who are still silly	我会教训那些还在犯傻的小子
+Leave us alone, please!	请别打扰我们！
+Defenitly there is such a legend from the past but...	确实有这样一个古老的传说，不过……
+the owner of this school knows more details about it	本门派的掌门知道得更详细，
+go and ask him about it.	去问问他吧。
+Welcome <$USERNAME>, What can i do for you?	欢迎，<$USERNAME>，有什么可以帮你的？
+Come here, pal!	过来，朋友！
+I have been waiting for you a long time..	我等你很久了……
+It's your destiny you never escape from it even after you die....	这是你的命运，就算死了也逃不掉……
+Ah friend, Will you take my orders and get through the hard way?	啊，朋友，你愿意听我的吩咐，闯过这段艰难的路吗？
+<I'll follow your orders with pleasure/@Quest1>	<我很乐意听你吩咐/@Quest1>
+Well. This is my duty. This is why i have waited for you instead of	好吧，这是我的职责。这就是我不离开这里、
+leaving here You came here with a JadeCrystal.. My name is Abel,	一直等你的原因。你带着翡翠晶来了……我叫亚伯，
+and my nickname was Thunderman before i died. Originally I had	死前的绰号叫雷霆人。我从5岁起就
+striven for martial art training since I was 5 years old When I was	潜心苦练武艺。到30岁时，
+30 years old I was never scared of anyone in the world Then I was	世上已经没有我怕的人了。那时我
+arrogant for I took a pride in my martial art, consequently it made	仗着武艺自傲，结果树敌无数。
+me a lot of enemies. But I was no longer interested in community life	不过我已经对人世生活没有兴趣了
+<Next/@Quest2>	<下一页/@Quest2>
+So I disappeared from the sight of people to look for stronger monsters	于是我从人们的视线里消失，去寻找更强的怪物。
+I finally reached the highest floor of the RedMoon Valley, no one had	我终于到达了赤月峡谷的最高层，在那之前
+been until then And I found something in a ugly, wet, shady and	从没有人去过。在一个又丑又湿、阴暗
+bad-smelling room... It's the Crystal of huge demon. Filled with hatred...	发臭的房间里，我发现了一样东西……是巨大恶魔的晶石。充满了仇恨……
+anger... uncontrollably the rough heartbeasts of mad and murderous	愤怒……疯狂嗜杀的怪物那狂暴的心跳
+monster beat within it... Its power was so strong that I was frightened	在里面无法控制地跳动……它的力量强得让我
+and scared of it and I thought I should try to kill it anyhow	害怕，我觉得无论如何都要杀了它
+<That's why you need the HolySword./@Quest3>	<所以你需要圣剑/@Quest3>
+Your right. I tried hiring a HolySword, the best sword of all, from	没错。我想向山下的道观
+the taoist school located below the mountain. But they didn't trust me	借来最好的剑——圣剑。但他们不信任我
+for I had a bad reputation at that time. So they expelled me from there	因为我当时名声很差。所以他们把我赶了出来。
+It made me angry and I extorted the sword by force of arms.	我一怒之下，用武力把剑抢了过来。
+I came here with the sword but... It seems to have been the first	我带着剑来到这里，可是……这似乎是
+wrong step. My mind was still filled with arrogance at that time.	我走错的第一步。那时我心里仍满是傲慢。
+<Next/@Quest4>	<下一页/@Quest4>
+The enemy heard I had extorted a treasure and they rushed me, to	仇家听说我抢了宝物，怒气冲冲地向我扑来，
+kill with anger The people who got into the RedMoon Valley on that	要杀我。那天进入赤月峡谷的人
+day were affected by the RedMoonEvil, the origin of the demon,	都受到了恶魔之源赤月恶魔的影响，
+Consequently,madness of murder dominated their spirit. People	结果杀戮的疯狂占据了他们的心神。人们
+murdered each others, enemies and friends alike the heaps of corpses	互相残杀，不分敌友，尸体堆积如山，
+blocked the way and the flow of blood became a river of red I	堵住了道路，鲜血流成了红色的河。我
+managed to escape from it because I held a HolySword, a priceless	因为手持无价之宝圣剑才得以
+sword, But I had murdered several people already by that time.	逃脱，可那时我已经杀了好几个人。
+<Next/@Quest5>	<下一页/@Quest5>
+I tried to use anger against the RedMoonEvil, the terrible monster.	我想用愤怒去对抗可怕的怪物赤月恶魔。
+But anger and loathing can not beat demonic power. The minuet	但愤怒和憎恨赢不了魔力。就在
+I stabbed the RedMoonEvil I was showered with its blood and	我刺中赤月恶魔的那一刻，它的血溅了我一身，
+promptly demon energy made me a demon of a man Because the	魔气立刻把我变成了人形恶魔。因为
+HolySword could not protect me any more due to demon energy growning	魔气在我心中滋长，圣剑再也保护不了我，
+in my mind The HolySword also became a demon sword, a	圣剑也变成了一把魔剑，
+RedMoonSword. Ugh everything was my fault.	赤月剑。唉，一切都是我的错。
+<Then how can I killed the RedMoonEvil/@Quest6>	<那我该怎样杀死赤月恶魔？/@Quest6>
+Although RedMoonEvil defeated me and the HolySword at the time,	虽然当时赤月恶魔打败了我和圣剑，
+The HolySword filled with taoist power injured RedMoonEvil fatally.	但充满道力的圣剑也让它受了致命伤。
+In spite of the passage of time, RedMoonEvil has not fully	虽然过了这么久，赤月恶魔的伤
+recovered from the wound Therefore you who are not affected	还没有完全痊愈。所以没有受到
+with evil energy are able to kill the monster RedMoonEvil is a	邪气影响的你，能够杀死这只怪物。赤月恶魔是
+demonic creature giving serious problems to the human community	给人间带来大祸的魔物，
+We should get rid of it absolutely. Now keep in mind what I say	我们一定要除掉它。现在记住我说的话
+<Give me an order, Please./@Quest7>	<请吩咐吧/@Quest7>
+Since I became a demon of a man due to the blood of RedMoonEvil...	自从我因赤月恶魔的血变成人形恶魔……
+The RedMoonSword led me to wander over RedMoon Valley and	赤月剑就带着我在赤月峡谷游荡、
+Murder. Fighting and slaying for over 100 years when i faught against	杀戮。我打打杀杀了一百多年，直到有一次对战
+a certain RedEvilApe the RedMoonSword was finally broken I recovered	某只红巨人时，赤月剑终于断了。我从
+my spirit from grasp of the huge demonic power and I aquired a	巨大魔力的控制中恢复了心神，还学会了
+skill to let my soul remain even after my body Died. Now I would	肉身死后让灵魂留存的本事。现在我想
+like to ask you, get back the RedMoonChip and bring it to me	请你夺回恶魔碎片，带来给我。
+If left alone, other person will become a victim like me....	如果放着不管，别人也会像我一样成为牺牲品……
+<Close/@Quest8>	<关闭/@Quest8>
+Something dosent seem right in this Village.	这个村子好像有点不对劲。
+I will get to the bottom of it.	我一定要查个水落石出。
+Hello traveler. I have the lastest Mirian News.	旅行者你好，我这里有最新的玛法新闻。
+Hello Mirian, We need to improve on how we teach our	你好，玛法人，我们得改进培养
+Taoists.	道士的方法。
+<Use./@main-1> Shop moving function in village	<使用/@main-1>村内商店传送功能
+<Accessory shop/@jewel>   <Reagent store/@pot>	<首饰店/@jewel>   <药店/@pot>
+<Book store/@book>   <Grocery store/@ped>	<书店/@book>   <杂货店/@ped>
+I will be back <later/@exit>	我<等会儿/@exit>再来
+I'm the Leader of this Town.. Our wall's are strong to keep	我是这座城镇的首领……我们的城墙很坚固，
+away to creatures.	能挡住怪物。
+I had to seek refuge in this town.. My Cabin is gone.	我只好到这个镇上避难……我的小屋没了。
+You can repair various kinds of Items.	各种物品都可以在这里修理。
+Bounty Board.	悬赏榜。
+Hello I'm Denzel, the wandering warrior.	你好，我是流浪武士丹泽尔。
+Traveller, I will purchase any Stones you have.	旅行者，你有什么石头我都收。
+<Sell/@sell> Stones.	<出售/@sell>石头。
+Show me which Stones you wish to sell.	给我看看你想卖哪些石头。
+Welcome Traveller, my name is Wayne I'm a Master Artisan..	欢迎，旅行者，我叫韦恩，是一名工匠大师……
+Meat can be gained from {Hens/Crimson}, Deer/Crimson}, {Sheep/Crimson}, and {Wolves/Crimson}.	从{鸡/Crimson}、鹿/Crimson}、{羊/Crimson}和{狼/Crimson}身上可以获得肉。
+Hello i'm Denzel, the wandering warrior.	你好，我是流浪武士丹泽尔。
+I am the MasterMage Don, What's your name?	我是大法师唐，你叫什么名字？
+Welcome to my house..	欢迎来到我家……
+<To Prajna Island/@brdmove> Pay 2,000 Gold and Board.	<前往苍月岛/@brdmove> 支付2,000金币后上船。
+<To White Valley/@brdmove1> Pay 10,000 Gold and Board.	<前往雪原/@brdmove1> 支付10,000金币后上船。
+Don't get to close.. I've lost everything..	别靠太近……我已经失去了一切……
+Who sent you?	谁派你来的？
+What item do you want to buy or sell?	你想买或卖什么物品？
+My beloved house..	我心爱的房子……
+It was burned to the ground thanks to this war!	都是因为这场战争，被烧成了平地！
+I'm still waiting to hear back from the castle..	我还在等城堡那边的回信……
+Hello <$USERNAME>, My name is Jerald.	你好，<$USERNAME>，我叫杰拉尔德。
+I am the Captain of a Archer Regerment	我是一支弓箭手部队的队长。
+We were brought here for the War.	我们是为了打仗被派到这里的。
+I'm just hoping we can return home soon	我只希望我们能早点回家
+I am the Assassin-Level Warrior, it's good to see you.	我是刺客级武士，很高兴见到你。
+The first thing you need to learn is sword technique,	你首先要学的是剑术，
+you can start to practise this properly at level 7.	7级就可以开始正式练习了。
+First level up and then come and see me.	先去升级，然后再来找我。
+Looks like these bones been laying	看来这些骨头在这里
+here for a long time.	躺了很久了。
+A strong monster called BoneElite lives in OmaCave	兽人古墓里住着一只叫骷髅精灵的强大怪物
+It's difficult to kill the monster.. If you face	那只怪物很难杀……如果你遇到
+the monster.. run away!	它……快逃！
+"<Dungeon of the Ancient Ones/@omacavea>" {Level10~60./KHAKI}	“<远古地牢/@omacavea>” {10~60级/KHAKI}
+Hello Traveller. You found me hiding away from	旅行者你好。你发现我躲在这里，
+the scary monsters.	躲着那些可怕的怪物。
+<Talk/@talk> about CastleBichon	<聊聊/@talk>比奇城堡
+Current Bounty List:	当前悬赏列表：
+=== Special Bounty ===	=== 特别悬赏 ===
+<Newbie Guild Recruitment/@NR1> {Level 1~25./KHAKI}	<新手行会招募/@NR1> {1~25级/KHAKI}
+Sorry <$USERNAME>, You are to high level.	抱歉，<$USERNAME>，你的等级太高了。
+<$USERNAME>, You are currently in a guild.	<$USERNAME>，你现在已经加入了行会。
+Please leave this guild before trying again.	请先退出这个行会再试。
+<Newbie Guild Recruitment/@NR1> {Level1~25./KHAKI}	<新手行会招募/@NR1> {1~25级/KHAKI}
+<$USERNAME> You cannot leave just yet.	<$USERNAME>，你现在还不能离开。
+Hello <$USERNAME>, Are you a beginner in this game?	你好，<$USERNAME>，你是这个游戏的新手吗？
+Please press ('H') to bring up the help menu.	请按（H）打开帮助菜单。
+Hello i'm Gilbert, the wandering warrior.	你好，我是流浪武士吉尔伯特。
+and I'll take alook.	我帮你看看。
+Level 47: Hemorrhage	47级：血风击
+Level 50: CresentSlash	50级：猫舌兰
+{Meat/LightSteelBlue} can be gained from {Hens/Crimson}, {Deer/Crimson}, {Sheep/Crimson}, and {Wolves/Crimson}.	从{鸡/Crimson}、{鹿/Crimson}、{羊/Crimson}和{狼/Crimson}身上可以获得{肉/LightSteelBlue}。
+Candles are needed when it's dark. without a Candle	天黑时需要蜡烛。没有蜡烛的话
+Hello, I am Miss Do. I will be guiding the people of Level 1~30.	你好，我是多小姐，负责引导1~30级的玩家。
+The arena is a place to test your own power only	竞技场只用来测试你自身的实力，
+so summoned mobs are prohibitied to be used. The fee is 3000 Gold.	所以禁止使用召唤的宠物。费用是3000金币。
+Time Limit is 2 hours. I hope you will pass all stages and	时间限制2小时。希望你能通过所有关卡，
+go home safely.	平安回家。
+Pay 3000 Gold <and challenge./@start>	支付3000金币<开始挑战/@start>
+<Return to/@oldman> OldManInfinity.	<返回/@oldman>无限老人那里。
+<Let me think some more/@exit>	<让我再想想/@exit>
+There is already someone fighting!	已经有人在里面战斗了！
+try again later...	稍后再试吧……
+Your level is to high to fight here.	你的等级太高，不能在这里战斗。
+Try one of my sisters, MissRe or MissMi	去找我的姐妹蕾小姐或米小姐吧
+You dont have the 3000 Gold entrance fee.	你没有3000金币的入场费。
+You have already completed this quest!	你已经完成这个任务了！
+Welcome.	欢迎。
+From now on many monsters will appear in this chamber.	从现在起，这个房间里会出现很多怪物。
+Test what you are capable of by defeating the monsters.	打败它们，看看你有多大本事。
+There are 20 stages altogether.	一共有20关。
+I wonder if you can beat them all...	不知道你能不能全部打赢……
+Will you start the challenge?	要开始挑战吗？
+<I'm ready./@start1>	<我准备好了/@start1>
+You haven't beat them yet.	你还没有打败它们。
+Before deafeating the monsters,	在打败这些怪物之前，
+You cannot proceed to the next stage.	你不能进入下一关。
+<Okay./@exit>	<好的/@exit>
+You defeated them all already.	你已经把它们全打败了。
+But there are still more to go.	但后面还有更多。
+Will you continue the challenge?	要继续挑战吗？
+<Proceed./@start2>	<继续/@start2>
+<I've had enough. Let me go./@oldman>	<我受够了，让我走吧/@oldman>
+<Proceed./@start3>	<继续/@start3>
+<Proceed./@start4>	<继续/@start4>
+<Proceed./@start5>	<继续/@start5>
+<Proceed./@start6>	<继续/@start6>
+<Proceed./@start7>	<继续/@start7>
+<Proceed./@start8>	<继续/@start8>
+<Proceed./@start9>	<继续/@start9>
+<Proceed./@start10>	<继续/@start10>
+<Proceed./@start11>	<继续/@start11>
+<Proceed./@start12>	<继续/@start12>
+<Proceed./@start13>	<继续/@start13>
+<Proceed./@start14>	<继续/@start14>
+<Proceed./@start15>	<继续/@start15>
+<Proceed./@start16>	<继续/@start16>
+<Proceed./@start17>	<继续/@start17>
+<Proceed./@start18>	<继续/@start18>
+<Proceed./@start19>	<继续/@start19>
+<Proceed./@start20>	<继续/@start20>
+Wow, you defeated them all!!	哇，你把它们全打败了！！
+Oh... how can someone be so mighty...	哦……怎么会有人这么强……
+I'm so honored to meet you.	能见到你真是我的荣幸。
+You are the true hero can save the continent	危机来临时，你就是能拯救大陆的
+when the crisis arrives.	真正英雄。
+I'll send you back to the village with a prize.	我会把你送回村子，还有奖励给你。
+<Thank you./@finish>	<谢谢/@finish>
+Pay 3000 Gold <and challenge./@checklevel> start>	支付3000金币<开始挑战/@checklevel> start>
+This is the palace of Bichon wall.	这里是比奇城墙的宫殿。
+I am the Administrator. How may I help you ?	我是管理员，有什么可以帮你的？
+<Request Guild creation/@CREATEGUILD>	<申请创建行会/@CREATEGUILD>
+<Request Guild war/@REQUESTWAR>	<申请行会战/@REQUESTWAR>
+Required {Gold/Gold}: <$GUILDWARFEE> Last's for <$GUILDWARTIME> Minutes.	需要{金币/Gold}：<$GUILDWARFEE>，持续<$GUILDWARTIME>分钟。
+<Request Sabuk conquest war/@requestcastlewar>	<申请沙巴克攻城战/@requestcastlewar>
+<Ask how to create a Guild/@buildguildexp> || <Ask about Guild war/@guildwarexp>	<询问如何创建行会/@buildguildexp> || <询问行会战/@guildwarexp>
+In order to qualify for guild creation	要创建行会，
+you need to bring me several items:-	你需要带来以下物品：
+One million {Gold/Gold} & the Horn of WoomaTaurus, who lives	一百万{金币/Gold}，以及沃玛森林沃玛寺庙深处
+in deep in the Wooma Temple in Woomyon Woods.	沃玛教主的号角。
+Please keep in mind that no special characters	请注意，行会名称里
+are allowed in guild names.	不能有特殊字符。
+Guilds made by using alt codes or spaces in the name	用Alt码或空格起名的行会
+will be deleted and no refund made.	会被删除，不予退款。
+<Guild war/@guildwar2> means war done by legal request.	<行会战/@guildwar2>是指经合法申请进行的战争。
+Actually, due to the number of guilds and struggles between	由于行会众多、彼此争斗不断，
+them, the government approve <legal/@warrule> guild war.	官府批准<合法的/@warrule>行会战。
+When <requested/@propose>, war will be allowed for 3 hours.	<申请/@propose>后，允许开战3小时。
+You'll have to pay <$GUILDWARFEE> {Gold/Gold} as request fee.	你需要支付<$GUILDWARFEE>{金币/Gold}作为申请费。
+When you request guild war, names of allies will appear in blue,	申请行会战后，同盟的名字会显示为蓝色，
+on the other side, enemy names will appear orange.	对方敌人的名字会显示为橙色。
+If you are connected during a Guild War, the message:	行会战期间在线时，聊天窗口会出现
+'War with {nnn} guild' will appear in chatting window and	“与{nnn}行会开战”的消息，
+if you kill a member of the enemy guild you will not	这时杀死敌对行会的成员不会
+be regarded as PK.	被算作PK。
+<Back/@guildwarexp>	<返回/@guildwarexp>
+Guildwar cannot take place in village.	村子里不能进行行会战。
+It can be executed out of certain ranges from the	只能在离村子一定距离以外，
+village or inside contest area (like inside some buildings).	或比赛区域内（比如某些建筑里）进行。
+However, if you are PK your ID will be red in colour,	不过，如果你是PK状态，即使在战争中，
+even during war.	你的名字也会是红色。
+Proposal of guild war only can be requested	只有会长才能
+by Guildchief.	发起行会战。
+We are not collecting donation money yet.	我们暂时还不收捐款。
+To request Sabuk conquest war you should have ZumaRelic.	申请沙巴克攻城战需要祖玛圣物。
+Do you have it?	你有吗？
+Once you request to conquer Sabuk the fight will	申请攻打沙巴克后，战斗会在
+start 2 days later.	2天后开始。
+<Apply for Sabuk conquest/@requestcastlewarnow>	<申请攻打沙巴克/@requestcastlewarnow>
+Wall conquest war accepted.	攻城战申请已受理。
+Run to Sabuk wall as fast as you can	尽快跑到沙巴克城墙，
+to ask the oldman for the date and time of the war.	找老人问清攻城战的日期和时间。
+In Memory Of Luke Thompson	纪念卢克·汤普森
+May he Rest In Peace <3	愿他安息 <3
+<Read/@RM> More	<阅读/@RM>更多
+125 people die by suicide in the UK every week.	在英国，每周有125人死于自杀。
+Thats not okay. Thats why this October, Im	这是不对的。所以今年十月，我
+taking part in CALMs Lost Hours Walk, to join	参加了CALM的“失去的时光”徒步活动，和
+people across the country in smashing the	全国各地的人一起打破
+silence around suicide. The money I raise will	围绕自杀的沉默。我筹到的钱
+be going towards CALMs life-saving services,	将用于CALM的救命服务，
+so they can be there for anyone struggling,	让他们能够帮助每一个正在挣扎的人，
+no matter what.	无论遇到什么困难。
+We know talking about suicide can seem	我们知道谈论自杀可能会让人
+awkward and uncomfortable - but it could also	尴尬和不自在，但这也可能是
+be the most important conversation you ever have.	你一生中最重要的一次谈话。
+Anyone can feel suicidal. But every one of us	任何人都可能有轻生的念头。但我们每个人
+can help save a life.	都能帮助挽救一条生命。
+Welcome <$USERNAME>, I am the Awakening Master.	欢迎，<$USERNAME>，我是觉醒大师。
+<Awaken/@Awakening> Item.	<觉醒/@Awakening>物品。
+<Disassemble/@Disassemble> Item.	<分解/@Disassemble>物品。
+=== Resetting Features ===	=== 重置功能 ===
+<Downgrade/@Downgrade> Item <Reset/@Reset> Item.	<降级/@Downgrade>物品 <重置/@Reset>物品。
+Choose which Item you wish to Disassemble.	选择你想分解的物品。
+Choose which Item you wish to Downgrade.	选择你想降级的物品。
+Choose which Item you wish to Reset.	选择你想重置的物品。
+Lay down your Fish to be sold	把要卖的鱼放下吧
+How can i help you?	有什么可以帮你的？
+<Purchase/@Buy> Wine.	<购买/@Buy>酒。
+<Talk/@talk>	<聊聊/@talk>
+Rumours... Rumours... What have people have saying about me now?	传闻……传闻……大家现在又在说我什么了？
+"You once researched a Ancient <Language/@Lang>."	“你以前研究过一种古老的<语言/@Lang>。”
+"You are a crazy old <fool/@Fool>."	“你是个疯老<糊涂虫/@Fool>。”
+"Would rather not say.. Have you seen this <before?/@Before1>"	“还是不说了……你以前<见过这个吗？/@Before1>”
+"Never <Mind/@exit>	“没<事了/@exit>
+Sorry, I dont have anything to tell you.	抱歉，我没什么可告诉你的。
+Well guess the rumours are true this time..	看来这次的传闻是真的……
+Yes I researched a Ancient Language... I didn't have much luck	是的，我研究过一种古老的语言……不过没什么
+though. The most helpful information i found was at the Palace.	收获。我找到的最有用的资料在宫殿里。
+Speak with Emperor Far, he is crazy though but also lazy... I would take	去找法尔皇帝谈谈，他虽然疯疯癫癫，还很懒……我会
+him some Wine to motivate him.	给他带点酒，让他打起精神。
+What a crazy old fool, I would like to know told you that.	疯老糊涂虫，我倒想知道是谁跟你说的。
+I will show them a crazy old fool.	我会让他们看看什么叫疯老糊涂虫。
+"Have you seen this Language <Before/@before1>?"	“你以前<见过/@before1>这种语言吗？”
+Oh yes... I have seen that language before... I spent years	哦，是的……我以前见过这种语言……我花了好几年
+researching it. Go speak to Emperor Far in the Palace he knows	研究它。去宫殿找法尔皇帝谈谈，他对它
+quite alot about it.	知道得不少。
+HAHA... Mogu sent you...	哈哈……是莫古派你来的……
+Ah those symbols... Theres not much information about the Language.	啊，这些符号……关于这种语言的资料不多。
+But this is what the Stone says.	不过石头上是这么写的：
+"{Dungeon of the Ancient Ones./Gray}"	“{远古地牢/Gray}”
+Thank you <Emperor Far/@THX2>	谢谢你，<法尔皇帝/@THX2>
+Ah those symbols... I helped Sir Mogu with them in the past.	啊，这些符号……我以前帮莫古爵士研究过。
+Theres not much information about the Language..	关于这种语言的资料不多……
+Thank you <Emperor Far/@THX>	谢谢你，<法尔皇帝/@THX>
+Hmm... Think ive seen those symbols before...	嗯……我好像见过这些符号……
+Sir Mogu was asking about that language many years ago.	很多年前莫古爵士打听过这种语言。
+Travel to the Tavern and talk to him about it.	去酒馆找他谈谈吧。
+<Thank You/@exit>	<谢谢/@exit>
+More to come.	后续内容敬请期待。
+Hello i'm Kyle, the wandering warrior.	你好，我是流浪武士凯尔。
+Hello i'm Harrison, the wandering warrior.	你好，我是流浪武士哈里森。
+Hey <$USERNAME>!!	嘿，<$USERNAME>！！
+Can you call yourself a true Mirian fighter?	你敢说自己是真正的玛法勇士吗？
+Then will you test your power in the Infinite	那要不要在无限擂台上试试身手，
+Bout for unlimited challenges? <Next/@next>	接受无尽的挑战？<下一页/@next>
+The fee is only '3000 {Gold/Gold}'. What? Too expensive?	费用只要“3000{金币/Gold}”。什么？太贵了？
+You can get 3000 {Gold/Gold} just by collecting and	只要收集10个褐色栗子卖掉，就能拿到3000{金币/Gold}，
+selling 10 Brown Chestnuts!	轻轻松松！
+<What is the/@info1> Infinite Bout?	<什么是/@info1>无限擂台？
+<I Will Challenge/@challenge1>	<我要挑战/@challenge1>
+<Maybe next time/@Exit>	<下次吧/@Exit>
+Ah! What is the Infinite Bout?	啊！什么是无限擂台？
+In the Infinite Bout, you have to slay all the	在无限擂台里，你得独自杀光
+monsters that will keep appearing all by themself.	不断出现的所有怪物。
+It is a chance to prove your true power and	这是证明你真正实力、
+potential to the very limit.	发挥潜能到极限的机会。
+<What/@info2> should I bear in mind?	<有什么/@info2>需要注意的？
+My advice is simple.	我的建议很简单。
+You must rely on your own power only.	你只能靠自己的力量。
+And the time limit is two hours	时间限制是两个小时，
+So don't lose your valuable items by being reckless.	所以别因为莽撞丢了贵重物品。
+Have thorough preparation, OK?	要做好充分准备，好吗？
+<I will/@info3>	<我会的/@info3>
+I told you everything I can.	我能说的都告诉你了。
+Do you want to listen to it again?	要再听一遍吗？
+Or give it a go?	还是去试试？
+I want to <hear it again./@info1>	我想<再听一遍/@info1>
+<Challenge!/@challenge2>	<挑战！/@challenge2>
+Oh, if you fall down during the fight,	哦，如果你在战斗中倒下，
+You may lose the items you are equipped with.	可能会掉落身上装备的物品。
+Are you still willing to go ahead?	你还要继续吗？
+<Sure, Bring it on!/@challenge2>	<当然，放马过来！/@challenge2>
+Good! you are a true Mirian fighter!	好！你是真正的玛法勇士！
+<Okay/@MOVE10101>	<好的/@MOVE10101>
+I want to check the <list/@GuildTerritory> of guild territories.	我想看看行会领地<列表/@GuildTerritory>。
+This alcohol tastes great...	这酒味道真不错……
+The drinks taster even better after the job is done.	干完活再喝，味道更好。
+You know what the best wine is? The best wine is the {snakeWine/LightSteelBlue}.	你知道最好的酒是什么吗？最好的酒是{蛇酒/LightSteelBlue}。
+The wine that was made with a {Red Snake/Crimson} and {Tiger Snake/Crimson}	用{赤色毒蛇/Crimson}和{虎蛇/Crimson}泡的酒
+tastes the best.	味道最好。
+That was about ... 20... 48... years ago....	那大概是……20……48……年前的事了……
+(He's a drunk... lets ignore hine.)	（他喝醉了……别理他了。）
+Welcome <$USERNAME>, I Purchase Awakening Items	欢迎，<$USERNAME>，我收购觉醒物品
+<Sell/@Sell> Awakening Items.	<出售/@Sell>觉醒物品。
+<Disassemble/@Disassemble> Items.	<分解/@Disassemble>物品。
+Show me the Item you wish to Sell.	给我看看你想卖的物品。
+Seeking <Information/@Information>	打听<消息/@Information>
+I'm afraid I dont know anything about that.	恐怕我对这事一无所知。
+Rumours are theres a crazy old fool inside the Tavern.	听说酒馆里有个疯老糊涂虫。
+He was also enquiring about an ancient language.	他也打听过一种古老的语言。
+Ah your the traveler.. Ive been hearing about.	啊，你就是那个旅行者……我听说过你。
+Well I refuse to tell anyone about the Emperor!	我拒绝跟任何人谈论皇帝！
+<Close/exit>	<关闭/exit>
+Have you ever heard about the Emperor?	你听说过皇帝的事吗？
+Hes such a lazy good for nothing fool. Sooner we remove him	他就是个懒惰没用的糊涂虫。越早把他
+from the throne the better. Its time for the free folk to	赶下王座越好。是时候让自由的人们
+govern these lands.	来治理这片土地了。
+Hello I'm Harrison, the wandering warrior.	你好，我是流浪武士哈里森。
+You dont have a {Premium Pass/LightSteelBlue}.	你没有{高级通行证/LightSteelBlue}。
+Congratulations <$USERNAME>,	恭喜你，<$USERNAME>，
+Thank You for your contribution. As a reward you now have access	感谢你的贡献。作为奖励，你现在可以进入
+to the following Premium Dungeons which don't have any Restrictions.	以下没有任何限制的高级副本。
+<Dungeon 1/@PremDungeon1> | <Dungeon 2/@PremDungeon2> | <Dungeon 3/@PremDungeon3> - Dungeons to come.	<副本1/@PremDungeon1> | <副本2/@PremDungeon2> | <副本3/@PremDungeon3> - 更多副本即将推出。
+Quick Entry to:	快速进入：
+<Ancient Oma Cave/@AOC> | <Ancient Wooma Temple/@AWT> | <Ancient Stone Temple/@AST>	<远古天然洞穴/@AOC> | <远古沃玛寺/@AWT> | <远古石墓/@AST>
+<Ancient Zuma Temple/@AZT> | <Ancient Prajna Cave/@APC>	<远古祖玛寺/@AZT> | <远古骨魔洞/@APC>
+Hello I'm Jason, the wandering warrior.	你好，我是流浪武士杰森。
+Welcome traveller,	欢迎，旅行者，
+I sell Items for your Tiger! Please take alook!	我出售老虎坐骑用的物品！请看看吧！
+I see you have: {<$MOUNT>/CORAL}	我看到你有：{<$MOUNT>/CORAL}
+Mount Loyalty: {<$MOUNTLOYALTY>/CORAL}	坐骑忠诚度：{<$MOUNTLOYALTY>/CORAL}
+What would you like to purchase?	你想买什么？
+Hello i'm Jason, the wandering warrior.	你好，我是流浪武士杰森。
+Hello traveler.. I have been hearing good things about	旅行者你好……我听说了很多
+the Emperors good deeds.	皇帝的善举。
+Hello again traveler.. Its a fine day is it not.	又见面了，旅行者……今天天气真好，不是吗？
+Thankyou traveler you have saved me some time.	谢谢你，旅行者，你帮我省了不少时间。
+And boy o boy doesn't she talk a lot of rubbish..	哎呀，她可真能胡说八道……
+So you want my help spreading the good deed's of the <Emperor/@Emperor>?	所以你想让我帮忙宣扬<皇帝/@Emperor>的善举？
+How about you do something for me first?	不如你先帮我做件事？
+<Close@exit>	<关闭@exit>
+Very well traveler..	很好，旅行者……
+Hello again traveler.. How are you on this fine day?	又见面了，旅行者……今天过得怎么样？
+Well you have proven yourself to me.	好吧，你已经向我证明了自己。
+I shall inform those will <listen/@listen>.	我会告诉那些愿意<听/@listen>的人。
+How can I trust you? I don't even know who you are.	我怎么能信任你？我连你是谁都不知道。
+Maybe you could do something for me?	也许你可以帮我做件事？
+Farewell traveler.	再见，旅行者。
+Hello <$USERNAME>	你好，<$USERNAME>
+Seeking <Information/@information>	打听<消息/@information>
+Greetings! How can i help you?	你好！有什么可以帮你的？
+<Trade/@PEARLBUY> Creature Pearls.	<交易/@PEARLBUY>生物珍珠。
+Please select the item you want to buy.	请选择你想买的物品。
+It's my job to guide newbies.	我的工作是指导新手。
+It is wise to know where to hunt depending on your level in	在玛法世界里，知道自己的等级该去哪里打怪
+the Mir world.	是很明智的。
+In fact, you can get some fresh <meat/@slicemeat> and by trading it with a	其实你可以弄到新鲜的<肉/@slicemeat>，卖给
+butcher in any town, you can earn money in return.	任何城镇的肉店老板，就能赚到钱。
+Slice meat: Getting Meat from domestic animal such as chicken, Deer.	割肉：从鸡、鹿等家畜身上获取肉。
+Click at dead a body of those (Alt+left click) and acquire meat after slicing action.	点击它们的尸体（Alt+左键），割肉后就能获得肉。
+If you wish for higher exp cave. Go OmaCave northwest	想去经验更高的洞穴，就去西北边的兽人古墓，
+CaveMaggot, and Skeletons appear.	那里有洞蛆和骷髅。
+Bring Candles, Town Teleports and enough potions.	带上蜡烛、回城卷和足够的药水。
+But be specially aware of the poison from CaveMaggots. You may be paralyzed.	但要特别小心洞蛆的毒，可能会让你麻痹。
+This place may give you a difficult time because dead Zombies will keep	这个地方可能会让你吃点苦头，因为死掉的僵尸会不断
+A Wizard's Thunderbolt is very effective in this place.	法师的雷电术在这里非常有效。
+Once you've achieved this level, go to ZumaTemple towrads the East of Mongchon	到了这个等级，就去盟重省东边的祖玛寺庙。
+Province. A party is recommended since soloing here is very difficult.	建议组队，单刷这里非常困难。
+You will meet scary monsters and a firey dragon.	你会遇到可怕的怪物和喷火的龙。
+<Assassin skill/@sinskill>	<刺客技能/@sinskill>
+<Archer skill/@arcskill>	<弓箭手技能/@arcskill>
+Assassin skill page 1:	刺客技能 第1页：
+Assassins are members of a secret organization and their history is relatively unknown.	刺客是一个秘密组织的成员，他们的历史鲜为人知。
+They're capable of hiding themselves and performing attacks while being unseen by	他们能隐藏自己，在别人看不见时发动攻击，
+others, which naturally makes them excellent at making fast kills. It is necessary	天生擅长快速击杀。由于体力和力量较弱，
+for them to avoid being in battles with multiple enemies due to their weak vitality	他们必须避免
+and strength.	同时和多个敌人交战。
+<FatalSword 7/@fatalsword>     <LightBody 27/@lightbody>     <PoisonSword 34/@poisonsword>	<绝命剑法 7/@fatalsword>     <风身术 27/@lightbody>     <猛毒剑气 34/@poisonsword>
+<DoubleSlash 15/@doubleslash>     <HeavenlySword 30/@heavenlysword>     <MoonLight 36/@moonlight>	<双刀术 15/@doubleslash>     <迁移剑 30/@heavenlysword>     <月影术 36/@moonlight>
+<Haste 20/@haste>     <FireBurst 33/@fireburst>     <MPEater 38/@mpeater>	<体迅风 20/@haste>     <烈风击 33/@fireburst>     <吸气 38/@mpeater>
+<FlashDash 25/@flashdash>     <Trap 33/@trap>     <SwiftFeet 40/@swiftfeet>	<拔刀术 25/@flashdash>     <捕缚术 33/@trap>     <轻身步 40/@swiftfeet>
+<DarkBody 46/@darkbody>     <CresentSlash 50/@cresentslash>     <Hemorrhage 47/@hemorrhage>	<烈火身 46/@darkbody>     <猫舌兰 50/@cresentslash>     <血风击 47/@hemorrhage>
+<Back/@combat>              <Go to Main/@main>	<返回/@combat>              <返回首页/@main>
+Archer skill page 1:	弓箭手技能 第1页：
+Archers are a class of great accuracy and strength,	弓箭手是一个精准又强大的职业，
+using their powerful skills with bows to deal extraordinary	用强力的弓技从远处
+damage from range. Much like wizards, they rely on their	造成极高的伤害。和法师一样，他们依靠
+keen instincts to dodge oncoming attacks as they tend to	敏锐的直觉躲避攻击，因为他们
+leave themselves open to frontal attacks. However,	正面很容易露出破绽。不过，
+their physical prowess and deadly aim allows them to instil	他们的身体素质和致命的准头
+fear into anyone they hit.	足以让被击中的人心生恐惧。
+<Focus 7/@focus>     <ElementalShot 20/@elementalshot>     <Backstep 30/@backstep>	<专注 7/@focus>     <元素箭 20/@elementalshot>     <后跃步 30/@backstep>
+<StraightShot 9/@straightshot>     <ExplosiveTrap 22/@explosivetrap>     <DelayedExplosion 31/@delayedexplosion>	<直射箭 9/@straightshot>     <爆炸陷阱 22/@explosivetrap>     <延迟爆炸 31/@delayedexplosion>
+<MentalState 11/@mentalstate>     <Concentration 23/@concentration>     <ElementalBarrier 33/@elementalbarrier>	<心境 11/@mentalstate>     <凝神 23/@concentration>     <元素护盾 33/@elementalbarrier>
+<DoubleShot 14/@doubleshot>     <VampireShot 26/@vampireshot>     <BindingShot 35/@bindingshot>	<连珠箭 14/@doubleshot>     <吸血箭 26/@vampireshot>     <束缚箭 35/@bindingshot>
+<Meditation 19/@meditation>     <SummonVampire 28/@summonvampire>	<冥想 19/@meditation>     <召唤吸血蜘蛛 28/@summonvampire>
+<Back/@combat>              <Go to Next/@arcskill2>	<返回/@combat>              <下一页/@arcskill2>
+Archer skill page 2:	弓箭手技能 第2页：
+<SummonToad 37/@summontoad>     <PoisonShot 40/@poisonshot>     <CrippleShot 43/@crippleshot>	<召唤蟾蜍 37/@summontoad>     <毒箭 40/@poisonshot>     <残废箭 43/@crippleshot>
+<SummonSnakes 46/@summonsnakes>     <NapalmShot 48/@napalmshot>     <OneWithNature 50/@onewithnature>	<召唤蛇群 46/@summonsnakes>     <烈焰箭 48/@napalmshot>     <天人合一 50/@onewithnature>
+Focus (Level 7)	专注（7级）
+Passively increases chance to hit with physical attacks.	被动提升物理攻击的命中率。
+Can also proc a critical attack to do extra damage.	还有几率触发暴击，造成额外伤害。
+<Back/@arcskill>                     <Go to Main/@main>	<返回/@arcskill>                     <返回首页/@main>
+StraightShot (Level 9)	直射箭（9级）
+Infuses your arrow with mana to deal extra damage.	给箭注入魔力，造成额外伤害。
+MentalState (Level 11)	心境（11级）
+TO BE ADDED	待补充
+DoubleShot (Level 14)	连珠箭（14级）
+Fire double arrows at your target.	向目标连射两箭。
+Meditation (Level 19)	冥想（19级）
+Allows gathering of elements when attacking monsters.	攻击怪物时可以聚集元素。
+Can gain up to 4 elements.	最多可聚集4个元素。
+ElementalShot (Level 20)	元素箭（20级）
+High damage magical attack. Damage is increased per element.	高伤害的魔法攻击，每个元素都会提高伤害。
+Generates 2 elements if none exist. Pushes back target if	没有元素时会生成2个元素。如果弓箭手等级更高，
+archer is higher level.	会把目标击退。
+ExplosiveTrap (Level 22)	爆炸陷阱（22级）
+Lay down a row of traps that explode on contact with an enemy.	布下一排陷阱，敌人碰到就会爆炸。
+Concentration (Level 23)	凝神（23级）
+Increase the chance of gathering elements whilst active.	开启期间提高聚集元素的几率。
+VamnpireShot (Level 26)	吸血箭（26级）
+Fire a leaching arrow that can heal the archer based on	射出吸血之箭，按造成的伤害为弓箭手
+damage done. Chance to gain Vampire buff which enhances	回血。有几率获得吸血状态，强化
+Cripple Shot and OneWithNature spells.	残废箭和天人合一。
+SummonVampire (Level 28)	召唤吸血蜘蛛（28级）
+Summon a spider vampire every 40 seconds to fight for you.	每40秒召唤一只吸血蜘蛛为你作战。
+The vampire pet can leach HP to its master.	吸血蜘蛛能吸取生命值给主人。
+BackStep (Level 30)	后跃步（30级）
+Leap backwards out of danger.	向后跃出，脱离危险。
+DelayedExplosion (Level 31)	延迟爆炸（31级）
+Fire an arrow that has a delayed explosion.	射出一支延迟爆炸的箭。
+Gather more elements for more damage.	聚集的元素越多，伤害越高。
+ElementalBarrier (Level 33)	元素护盾（33级）
+Protects the caster with an elemental barrier.	用元素护盾保护施法者。
+More elements on cast increases damage reduction.	施法时元素越多，减伤越多。
+BindingShot (Level 35)	束缚箭（35级）
+SummonToad (Level 37)	召唤蟾蜍（37级）
+Summon a toad to fight for you for 15 seconds.	召唤一只蟾蜍为你作战15秒。
+The toad cannot move and will explode if its master	蟾蜍不能移动，如果主人离开
+leaves its view range.	它的视野范围，它就会爆炸。
+PoisonShot (Level 40)	毒箭（40级）
+Fire a poison arrow to green poison enemies.	射出毒箭，让敌人中绿毒。
+Lasts maximum of 15 seconds. Chance to gain Poison	最多持续15秒。有几率获得中毒
+Buff which enhances Cripple Shot and OneWithNature spells.	状态，强化残废箭和天人合一。
+CrippleShot (Level 43)	残废箭（43级）
+A special arrow that has enhances effects.	一种带有强化效果的特殊箭。
+PoisonShot buff will make Cripple shot produce a 3×3	有毒箭状态时，残废箭会造成3×3
+AOE poison attack. VampBuff will make Cripple shot	范围的毒攻击。有吸血状态时，残废箭会
+hit twice and steal HP.	命中两次并吸取生命值。
+SummonSnakes (Level 46)	召唤蛇群（46级）
+Summon a Totem that spawns a swarm of snakes that aggro	召唤一根图腾，生出一群蛇，吸引
+all monsters nearby and attack with a chance to paralysis	附近所有怪物的仇恨并攻击，有几率麻痹
+the target. Can only be cast every 80 seconds.	目标。每80秒只能施放一次。
+NapalmShot (Level 48)	烈焰箭（48级）
+Fire an arrow that explodes in a 5×5 radius around the target.	射出一支在目标周围5×5范围爆炸的箭。
+OneWithNature (Level 50)	天人合一（50级）
+Summon an elemental ring around the archer that deals damage	在弓箭手周围召唤一圈元素环，对
+to all targets within a 5×5 radius of the archer.	弓箭手周围5×5范围内所有目标造成伤害。
+Welcome Traveller, my name is Bill I'm a Master Artisan..	欢迎，旅行者，我叫比尔，是一名工匠大师……
+Please visit Mary inside the Inn	请到客栈里找玛丽
+<<Hunting/@hunting>>	<<打怪/@hunting>>
+<<Combat & Skill/@combat>>	<<战斗与技能/@combat>>
+<<Basic Information/@basic>>	<<基础知识/@basic>>
+<<Level 1>3/@lvl1-3>>      <<Level 3>7/@lvl3-7>>      <<Level 7>11/@lvl7-11>>	<<1级>3级/@lvl1-3>>      <<3级>7级/@lvl3-7>>      <<7级>11级/@lvl7-11>>
+<<Level 11>14/@lvl11-14>>      <<Level 14>17/@lvl14-17>>      <<Level 17>22/@lvl17-22>>	<<11级>14级/@lvl11-14>>      <<14级>17级/@lvl14-17>>      <<17级>22级/@lvl17-22>>
+<<Warrior skills/@warrskill>>	<<战士技能/@warrskill>>
+<<Wizard skills/@wizskill>>	<<法师技能/@wizskill>>
+<<Taoist skills/@taoskill>>	<<道士技能/@taoskill>>
+<<Assassin skills/@sinskill>>	<<刺客技能/@sinskill>>
+<<Archer skills/@arcskill>>	<<弓箭手技能/@arcskill>>
+<Combat Technic/@combattech>*Under Development*	<战斗技巧/@combattech>*开发中*
+<MoonMist 60/@moonmist>	<月雾 60/@moonmist>
+<Meditation 19/@meditation>     <SummonVampire 28/@summonvampire> <SummonToad 37/@summontoad>	<冥想 19/@meditation>     <召唤吸血蜘蛛 28/@summonvampire> <召唤蟾蜍 37/@summontoad>
+<PoisonShot 40/@poisonshot>      <StoneTrap 40/@stonetrap>       <CrippleShot 43/@crippleshot>	<毒箭 40/@poisonshot>      <石牢 40/@stonetrap>       <残废箭 43/@crippleshot>
+<SummonSnakes 46/@summonsnakes>  <NapalmShot 48/@napalmshot>     <OneWithNature 50/@onewithnature>	<召唤蛇群 46/@summonsnakes>  <烈焰箭 48/@napalmshot>     <天人合一 50/@onewithnature>
+StoneTrap (Level 40)	石牢（40级）
+TO BE ADDED.	待补充。
+<Special shop/@36487>	<特殊商店/@36487>
+<Chat/@54678>            <Group/@46783>          <Guild/@54768>	<聊天/@54678>            <组队/@46783>          <行会/@54768>
+*Private chat /Username  *Group shout !!         *Guild shout !~	*私聊 /玩家名            *组队喊话 !!            *行会喊话 !~
+*Shout !                                         *Block guild chat	*喊话 !                                          *屏蔽行会聊天
+*Ban private chat                                *Withdraw guild	*屏蔽私聊                                        *退出行会
+I am the Examiner for Bichon.	我是比奇的检查官。
+In order to go to restricted ares, you are required to have a	要去禁区，你需要有一块
+Bichon Token.	比奇令牌。
+If you would like a Bichon Token you can purchase one from me.	如果你想要比奇令牌，可以向我买。
+<Buy Bichon Token/@Buy>	<购买比奇令牌/@Buy>
+<Ask about Bichon Token/@Ask>	<询问比奇令牌/@Ask>
+In a book written 100 years ago,there is a section where it	一本100年前写的书里，有一段
+explainshow to enter hell. It is said the patch to hell was discovered	讲的是如何进入地狱。据说通往地狱的路是在
+past the BorderVillage. To investigate this area, we have prepared	边境村以外发现的。为了调查这片地区，我们安排了
+many investigators. If you'd like to see this place too, you should go	很多调查员。如果你也想去看看，就去
+ask their leader.	问问他们的首领。
+Also you will need the Bichon Token to go thought the cave.	另外，穿过洞穴需要比奇令牌。
+<Will get next time/@Exit>	<下次再买/@Exit>
+Please choose what you want to buy.	请选择你想买的东西。
+Greetings! You have come to purchase Creature Eggs, have you?	你好！你是来买生物蛋的，对吧？
+<List/@Buy> available Eggs to purchase.	<列出/@Buy>可以买的蛋。
+Please select the Egg you want to buy.	请选择你想买的蛋。
+In Memory Of John Schwartz Better known as Iceman	纪念约翰·施瓦茨，人们更熟悉他的名字“Iceman”
+Iceman was a pillar of the LOMCN community since he joined	Iceman自2003年加入LOMCN以来，一直是社区的支柱。
+in 2003, He released multiple servers throughout his time with us.	他在这些年里发布了多个服务器。
+He created his own Mir 2 Files from Crystal and called it Eden Elite,	他用Crystal制作了自己的传奇2文件，取名Eden Elite，
+the files have been used and will continue to be used by many.	这些文件已经被很多人使用，今后也会继续使用。
+Giving hundreds around the globe enjoyment of a beloved game,	他让全世界成百上千的人享受到了这款心爱的游戏。
+Sadly on 05/05/2023 at 4:12pm EST he passed away after a hard battle	不幸的是，2023年5月5日美国东部时间下午4:12，他在与败血症
+with sepsis.	艰难抗争后离世。
+Iceman was a kind and loving gentleman that will be missed by hundreds,	Iceman是一位善良、充满爱心的绅士，成百上千的人会怀念他，
+may he live on within our community.	愿他在我们的社区里永存。
+From all of us at LOMCN,	LOMCN全体成员
+We would like to send our love to his family and friends.	向他的家人和朋友致以我们的爱。
+HALT! You may not pass.	站住！你不能通过。
+I am the loyal Commander to the Emperor Far.	我是法尔皇帝的忠诚统领。
+"I can <Offer/@Bribe> you Gold to let me past."	“我可以<给你/@Bribe>金币，让我过去。”
+"I need to <see/@see> the Emperor!"	“我要<见/@see>皇帝！”
+Sorry traveller I don't trust you.	抱歉，旅行者，我不信任你。
+If you complete a task for me, I shall escort you to the Emperor!	如果你帮我完成一个任务，我就护送你去见皇帝！
+Traveller.. You are trying to bribe the Commander of the 7th Rank.	旅行者……你竟敢贿赂七品统领。
+You do know how serious that is?	你知道这有多严重吗？
+<Yes/@yes> I'm aware.	<知道/@yes>，我很清楚。
+<No/@no> I'm not aware.	<不知道/@no>，我不清楚。
+I would suggest you leave before you spend some time behind bars.	我建议你在被关进大牢之前赶紧离开。
+<News/@ask> of the village	村子里的<新闻/@ask>
+Learn about <Rebirth/@RebirthMain>	了解<转生/@RebirthMain>
+<<Create Hero/@CreateHero/Green>>	<<创建英雄/@CreateHero/Green>>
+<<ReviveHero/@ReviveHero/Red>>	<<复活英雄/@ReviveHero/Red>>
+<<SealHero/@SealHero/Yellow>>	<<封印英雄/@SealHero/Yellow>>
+<Weapon shop/@go-weap>   <Armour shop/@go-cloth>   <Inn/@go-inn>	<武器店/@go-weap>   <服装店/@go-cloth>   <客栈/@go-inn>
+<Accessory shop/@go-access>   <Reagent Store/@go-pot>   <Bichon Inner Wall/@go-palace>	<首饰店/@go-access>   <药店/@go-pot>   <比奇内城/@go-palace>
+<Book store/@go-book>  <Butcher's shop/@go-meat>   <Hairdresser/@go-hairdresser>	<书店/@go-book>  <肉店/@go-meat>   <美容院/@go-hairdresser>
+News:	新闻：
+Travelling Merchant Damian visists everyday between 9:30 to 10:30	行商达米安每天9:30到10:30来这里
+You can sell all your loot to him.	你可以把战利品都卖给他。
+He always hangs out near the book store.	他总在书店附近转悠。
+Rebirth starts at Level 60 and grants you a Rebirth Effect	60级开始可以转生，转生后会根据
+depending on your level after rebirth.	你的等级获得转生效果。
+Rebirth 1 - <Level 60-69/@RB1>	一转 - <60-69级/@RB1>
+Rebirth 2 - <Level 70-79/@RB2>	二转 - <70-79级/@RB2>
+Rebirth 3 - <Level 80+/@RB3>	三转 - <80级以上/@RB3>
+Check your rebirth eligibility above.	在上面查看你是否符合转生条件。
+You need to be above Level 60 to rebirth.	你需要60级以上才能转生。
+<Back/@RebirthMain>     <Exit/@EXIT>	<返回/@RebirthMain>     <离开/@EXIT>
+Would you like to rebirth?	你要转生吗？
+<Yes/@RB1APPLY>       <No/@RebirthMain>	<要/@RB1APPLY>       <不要/@RebirthMain>
+You are already Rebirth 1.	你已经是一转了。
+You are now Reborn.	你已经转生了。
+You need to be above Level 70 to rebirth.	你需要70级以上才能转生。
+<Yes/@RB2APPLY>       <No/@RebirthMain>	<要/@RB2APPLY>       <不要/@RebirthMain>
+You are already Rebirth 2.	你已经是二转了。
+You need to be above Level 80 to rebirth.	你需要80级以上才能转生。
+<Yes/@RB3APPLY>       <No/@RebirthMain>	<要/@RB3APPLY>       <不要/@RebirthMain>
+You are already Rebirth 3.	你已经是三转了。
+<Book store/@go-book>  <Butcher's shop/@go-meat>	<书店/@go-book>  <肉店/@go-meat>
+The empty lot across the bridge is the site	桥对面那片空地，将要竖立
+where stone statues of the top 10 World Heroes	为玛法大陆带来荣耀的
+and 10 Continental Heroes, who brought the glory to	十大世界英雄和十大大陆英雄的
+Mir continent, will be erected.	石像。
+If you wish to know the names of the heroes,	如果你想知道这些英雄的名字，
+go over there and look at the statues.	就过去看看那些石像吧。
+I am the local hairdresser, specialized in the cutting hair.	我是本地的理发师，专门剪头发。
+poverty and can't afford to get a hair cut.	穷得连头发都剪不起。
+I'm happy to do it for 20,000 gold.	我很乐意收你20,000金币帮你剪。
+However I must warn you, you will need to relog after changing your hair.	不过得提醒你，换发型后需要重新登录。
+<Haircut/@Haircut>	<理发/@Haircut>
+What haircut would you like?	你想剪什么发型？
+<Brown Hair/@Brown>	<棕色头发/@Brown>
+<Long Blue Hair/@Blue>	<蓝色长发/@Blue>
+<Long Red Hair/@Red>	<红色长发/@Red>
+<Brown Afro/@BAfro>	<棕色爆炸头/@BAfro>
+<Red Afro/@RAfro>	<红色爆炸头/@RAfro>
+<Blue Afro/@BlAfro>	<蓝色爆炸头/@BlAfro>
+<Exit/@exit>         <Back/@Main>	<离开/@exit>         <返回/@Main>
+<$USERNAME>, Those rumors was correct. The Emperor has helped me.	<$USERNAME>，那些传闻是真的。皇帝帮了我。
+I am so Thankful to him.	我非常感激他。
+<$USERNAME>, Have you heard the rumors?	<$USERNAME>，你听说那些传闻了吗？
+The Emperor has been doing a lot for the people of the City.	皇帝为城里的百姓做了很多事。
+Traveler Traveler.. There's people going around ruining everything.	旅行者，旅行者……有人到处搞破坏。
+Oh.. Sorry.. You startled me. Well Hello there..	哦……对不起……你吓了我一跳。你好啊……
+"Can you be of any assistance?"	“你能帮上什么忙吗？”
+"I'm trying to spread a good word around about the <Emperor/@emperor>."	“我想帮<皇帝/@emperor>宣扬一下美名。”
+Oh sure <$USERNAME> but please visit me again soon.	当然可以，<$USERNAME>，不过请早点再来看我。
+<$USERNAME>, Forgive me I shouldn't of judged him based on my anger.	<$USERNAME>，原谅我，我不该凭一时气愤评判他。
+I am thankful to him.. He keeps us Safe.	我很感激他……他保护着我们的安全。
+<$USERNAME>, I'm starving... What does that Emperor do? Nothing!	<$USERNAME>，我快饿死了……那个皇帝做了什么？什么都没做！
+In his palace probably waiting for his FEAST!	大概正在宫殿里等着他的盛宴吧！
+Traveler. You heard the latest?	旅行者，你听说最新消息了吗？
+Traveler. There's rumors floating about trying to remove	旅行者，有传闻说有人想把皇帝
+the Emperor from the Throne. I shall keep digging for the	赶下王座。我会继续打探
+Information come back to me soon.	消息，你过阵子再来找我。
+Greeting's Traveler. The morale of the City has improved.	你好，旅行者。城里的士气提高了。
+Greeting's Traveler. How are you on this fine day?	你好，旅行者。今天过得怎么样？
+Greeting's Traveler. How are you doing on this fine day?	你好，旅行者。今天一切还好吗？
+Greeting's Traveler. I wish times could be better..	你好，旅行者。真希望日子能好过一点……
+The Emperor needs to visit his people..	皇帝应该来看看他的百姓……
+My duty is to protect the general at all cost.	我的职责是不惜一切代价保护将军。
+My task is important but I feel sorry watching my fellow	我的任务很重要，但看着我的同伴
+soldiers dying at the battlefield while fighting against	士兵在与欧玛的战斗中一个个倒下，
+the omas.	心里很难受。
+<Enter the Dragons Lair./@tele>	<进入龙穴/@tele>
+You do not have the {DragonScale/LightSteelBlue}!	你没有{龙鳞/LightSteelBlue}！
+We've come here to subdue the Omas and already 3 months	我们来这里征讨欧玛，已经过了3个月。
+have passed. Many soldiers were killed in action due to	由于欧玛的猛烈进攻，
+fierece attacks from the Omas.	很多士兵战死沙场。
+I can not afford to lose my precious men any more so I need	我不能再失去我宝贵的士兵了，所以需要
+a new strategy to deal with the Omas.	一个对付欧玛的新战略。
+Do you have any good idea?	你有什么好主意吗？
+Feature to come..	功能即将推出……
+So, Is this what you want to refine?	那么，你要精炼的就是这个吗？
+Ir will cost <$UPGRADEWEAPONFEE>gold and You definately	需要花费<$UPGRADEWEAPONFEE>金币，而且一定
+need <BlackIronOre/@Biron>, <accessories/@Etc>, <money/@Gold> and	需要<黑铁矿/@Biron>、<首饰/@Etc>、<金钱/@Gold>和
+<Weapon/@Weapon> you wish to refine. The other materials can	你要精炼的<武器/@Weapon>。其他材料可以
+be procured from the things in your bag.	从你包里的东西中找。
+You want to go for it?	你要试试吗？
+<Accept refining/@upgradenow>	<接受精炼/@upgradenow>
+BlackIronOre is a strong metal used for making weapons.	黑铁矿是一种用来打造武器的坚硬金属。
+BlackIronOre can be obtained from the mines, the higher	黑铁矿可以在矿区挖到，纯度越高，
+the purity, the better chance of a good upgrade.	升级成功的几率越大。
+My eyesight is poor, so i will take all BlackIronOre	我眼神不好，所以会拿走
+that is in your Bag	你包里所有的黑铁矿
+<Back/@upgrade>	<返回/@upgrade>
+Accessories are items such as Necklaces, Bracelets and	首饰指项链、手镯和戒指等物品。
+Rings. The higher level needed to wear, the better	佩戴等级要求越高，
+the chance of the refine working. My eyesight is not	精炼成功的几率越大。我眼神
+very good, so i will take all accessories from your bag	不太好，所以会拿走你包里所有的首饰
+The weapon I will use is the weapon that is in your hand at	我会用你申请时
+the time of the request.	手里拿着的那把武器。
+I can't upgrade your weapon for free. As my work is of	我不能免费给你升级武器。我的手艺
+such a high standard i charge <$UPGRADEWEAPONFEE> per	这么高，每次升级要收<$UPGRADEWEAPONFEE>
+upgrade.	金币。
+I will take your <$USERWEAPON> from you to refine.	我会拿走你的<$USERWEAPON>去精炼。
+My eyesight isn't very good so I will take	我眼神不太好，所以会拿走
+all the BlackIronOre and accessories in refinery window.	精炼窗口里所有的黑铁矿和首饰。
+Please place what you would like to use in there.	请把你想用的东西放进去。
+<Cancel Upgrade/@main>	<取消升级/@main>
+It was hard but I think I have done a good job.	虽然很难，但我觉得我干得不错。
+<Get back weapon now/@getbackupgnow>	<现在取回武器/@getbackupgnow>
+<Collect weapon later/@main>	<以后再来取/@main>
+I am already working on an item for you	我已经在帮你打造一件物品了
+Come back later...	晚点再来吧……
+Hey <$USERNAME>. Are you trying to confuse me?	嘿，<$USERNAME>，你是想把我搞糊涂吗？
+You are missing one or more of the vital ingredients	你少了一样或几样关键材料。
+Check you are wearing a weapon, have the BlackIronOre, accessories	确认你装备着武器，带了黑铁矿、首饰，
+and most importantly the money.	最重要的是带了钱。
+Then try again	然后再试一次
+Here is your weapon.	这是你的武器。
+I have done my best.	我已经尽力了。
+You need to try the weapon to see if the upgrade was successful	你得试试这把武器，才知道升级有没有成功
+<More Information/@Success>	<更多说明/@Success>
+You will need to check yourself to see if it worked.	你得自己检查一下有没有成功。
+The upgrade is not finished yet, come back later!	升级还没完成，晚点再来吧！
+<Ok/@main>	<好的/@main>
+If you gave me a weapon a long time ago, you can forget about it now!	如果你很久以前把武器交给了我，现在就别想要了！
+You should have come back sooner!	你应该早点回来的！
+I will gladly die for the general, if I can protect	如果能保护将军，
+him by doing so.	我愿意为他去死。
+You know what makes my life harder?	你知道什么让我的日子更难过吗？
+Before the relief comes I can not leave the spot freely	换岗的人来之前，我连上厕所
+even for toilet. I wonder I might suffer from	都不能随便离开。我真担心哪天会
+constipation one day...	便秘……
+Hello {<$USERNAME>/KHAKI}, my name is {<$NPCNAME>/KHAKI}.	你好，{<$USERNAME>/KHAKI}，我叫{<$NPCNAME>/KHAKI}。
+<Buy/@Buy> Grocery	<购买/@Buy>杂货
+<Sell/@Sell> Grocery	<出售/@Sell>杂货
+Buy.	购买。
+Sell.	出售。
+I see you have {<$HP> | <$MAXHP> HP/RED} and {<$MP> | <$MAXMP> MP/ROYALBLUE}	我看到你有{<$HP> | <$MAXHP> 生命/RED}和{<$MP> | <$MAXMP> 魔法/ROYALBLUE}
+<Buy/@Buy> Potion	<购买/@Buy>药水
+<Sell/@Sell> Potion	<出售/@Sell>药水
+Tip: Use {@superman/LIMEGREEN} for an infinite amount of HP and MP.	提示：使用{@superman/LIMEGREEN}可获得无限生命和魔法。
+<Buy/@Buy> Boot	<购买/@Buy>鞋子
+<Sell/@Sell> Boot	<出售/@Sell>鞋子
+<Repair/@Repair> Boot	<修理/@Repair>鞋子
+<Special Repair/@SRepair> Boot	<特修/@SRepair>鞋子
+Repair.	修理。
+Special repair.	特修。
+<Buy/@Buy> Meat	<购买/@Buy>肉
+<Sell/@Sell> Meat	<出售/@Sell>肉
+<Buy/@Buy> Nothing!	<购买/@Buy>什么都没有！
+<Sell/@Sell> Nothing!	<出售/@Sell>什么都没有！
+To teleport back to this map: {@MOVE R001 100 100/LimeGreen} / Or use {@GM/LimeGreen}	传送回这张地图：{@MOVE R001 100 100/LimeGreen} / 或使用{@GM/LimeGreen}
+Tip: {@observer/LIMEGREEN} if you want to be invisible to other players.	提示：想让其他玩家看不见你，就用{@observer/LIMEGREEN}。
+Teleport to <Towns/@TeleTownMain> , <Dungeons/@Dungeons> , <Dungeon Boss/@DungeonBoss>	传送到<城镇/@TeleTownMain>、<洞穴/@Dungeons>、<洞穴BOSS/@DungeonBoss>
+<Ancient Dungeons/@Ancient>	<远古洞穴/@Ancient>
+<Weapon shop/@BWWEP>   <Armour shop/@BWCLOTHES>   <Inn/@BWINN>	<武器店/@BWWEP>   <服装店/@BWCLOTHES>   <客栈/@BWINN>
+<Accessory shop/@BWJEWL>   <Reagent Store/@BWPOT>   <Bichon Inner Wall/@BWPAL>	<首饰店/@BWJEWL>   <药店/@BWPOT>   <比奇内城/@BWPAL>
+<Book store/@BWBOOK>  <Butcher's shop/@BWMEAT>   <Hairdresser/@BWHAIR>	<书店/@BWBOOK>  <肉店/@BWMEAT>   <美容院/@BWHAIR>
+<Tavern/@BWTAVERN>  <Safezone/@BWSZ>  <Contest Room/@ContestRoom>  <Prison/@Prison>	<酒馆/@BWTAVERN>  <安全区/@BWSZ>  <比赛房间/@ContestRoom>  <监狱/@Prison>
+Caves: <Oma Cave/@OmaCave> , <Natural Cave/@NaturalCave> , <Dead Mines/@DeadMine>	洞穴：<兽人古墓/@OmaCave>、<天然洞穴/@NaturalCave>、<废矿/@DeadMine>
+<Main Menu/@Main> - <Exit/@Exit>	<主菜单/@Main> - <离开/@Exit>
+<Safezone/@WWSZ>	<安全区/@WWSZ>
+Caves: <Insect Cave/@InsectCave> , <WoomaTemple/@WoomaTemple>	洞穴：<昆虫洞/@InsectCave>、<沃玛寺庙/@WoomaTemple>
+<Weapon shop/@SVWEP>   <Reagent store/@SVPOT>  <Safezone/@SVSZ>	<武器店/@SVWEP>   <药店/@SVPOT>  <安全区/@SVSZ>
+Caves: <Serpent Dead Mine/@SDeadMine>	洞穴：<蛇谷矿区/@SDeadMine>
+<Blacksmith/@MONWEP>   <Armour shop/@MONCLOTHES>	<铁匠铺/@MONWEP>   <服装店/@MONCLOTHES>
+<Book store/@MONBOOK>   <Accessory shop/@MONJEWL>	<书店/@MONBOOK>   <首饰店/@MONJEWL>
+<Inn/@MONINN>  <Safezone/@MONSZ>	<客栈/@MONINN>  <安全区/@MONSZ>
+Caves: <Bug Cave/@BugCave> , <Zuma Temple/@ZumaTemple> ,	洞穴：<蜈蚣洞/@BugCave>、<祖玛寺庙/@ZumaTemple>、
+<Fox Cave/@FoxCave> , <Swamp/@Swamp> , <Stone Temple/@StoneTemple>	<狐月山/@FoxCave>、<异秘洞/@Swamp>、<石墓/@StoneTemple>
+<Safezone/@CGRSZ>	<安全区/@CGRSZ>
+Caves: <BlackDragonDungeon/@BlackDragonDungeon> , <White Dragon Passage/@WhiteDragonPassage>	洞穴：<黑龙地牢/@BlackDragonDungeon>、<神穿鬼路/@WhiteDragonPassage>
+<Weapon shop/@PIWEP>   <Armour shop/@PICLOTHES>	<武器店/@PIWEP>   <服装店/@PICLOTHES>
+<Reagent store/@PIPOT>   <Accessory shop/@PIJEWL>	<药店/@PIPOT>   <首饰店/@PIJEWL>
+<Village Chief House/@PICHIEF>  <Safezone@PISZ>	<村长室/@PICHIEF>  <安全区@PISZ>
+Caves: <Prajna Temple/@PrajnaTemple> , <Prajna Stone Cave/@PrajnaStoneCave>	洞穴：<牛魔寺庙/@PrajnaTemple>、<骨魔洞/@PrajnaStoneCave>
+<Weapon shop/@TVWEP>   <Armour shop/@TVCLOTHES>	<武器店/@TVWEP>   <服装店/@TVCLOTHES>
+<Accessory shop/@TVJEWL>   <Reagent store/@TVPOT>	<首饰店/@TVJEWL>   <药店/@TVPOT>
+<Book store/@TVBOOK>   <Grocery store/@TVPED>  <Safezone/@TVSZ>	<书店/@TVBOOK>   <杂货店/@TVPED>  <安全区/@TVSZ>
+Caves: <Mineral Mines/@MineralMine> , <Dark Forest/@DarkForest> ,	洞穴：<道馆矿区/@MineralMine>、<玄月林/@DarkForest>、
+<Red Valley/@RedValley> , <Lunar/@Lunar>	<赤月峡谷/@RedValley>、<业火地狱/@Lunar>
+<Weapon shop/@WVWEP>   <Armour shop/@WVCLOTHES>   <Accessory shop/@WVJEWL>	<武器店/@WVWEP>   <服装店/@WVCLOTHES>   <首饰店/@WVJEWL>
+<General Store/@WVPOT>   <Book store/@WVBOOK>  <Storage/@WVINN>	<杂货店/@WVPOT>   <书店/@WVBOOK>  <仓库/@WVINN>
+<Safezone/@WVSZ>	<安全区/@WVSZ>
+Caves: <Snow Cavern/@SnowCavern>	洞穴：<雪洞/@SnowCavern>
+To Do	待做
+//////////////////////////////////////////////////////////////////// CAVES	//////////////////////////////////////////////////////////////////// 洞穴
+//////////////////////////////////////////////////////////////////// Ghoul Cave	//////////////////////////////////////////////////////////////////// 食尸鬼洞
+TO DO	待做
+//////////////////////////////////////////////////////////////////// OC	//////////////////////////////////////////////////////////////////// 兽人古墓
+<OmaCave_1F/@OC1>	<兽人古墓一层/@OC1>
+<OmaCave_2/@OC2>	<兽人古墓二层/@OC2>
+<HiddenRoom/@OC3>	<隐秘小屋/@OC3>
+<KingsTomb/@OC4>	<国王陵墓/@OC4>
+<OmaCave_3F/@OC5>	<兽人古墓三层/@OC5>
+<NaturalCave_1F/@NC1>	<天然洞穴一层/@NC1>
+<NaturalCave_2/@NC2>	<天然洞穴二层/@NC2>
+<HiddenRoom/@NC3>	<隐秘小屋/@NC3>
+<InsectCave_1F/@IC1>	<昆虫洞一层/@IC1>
+<InsectCave_2F/@IC2>	<昆虫洞二层/@IC2>
+<InsectCave_3F/@IC3>	<昆虫洞三层/@IC3>
+<InsectCave_4F/@IC4>	<昆虫洞四层/@IC4>
+<WoomaTempleEntrance/@WT1>	<沃玛寺庙入口/@WT1>
+<WoomaTemple_1F/@WT2>	<沃玛寺庙一层/@WT2>
+<WoomaTemple_2F/@WT3>	<沃玛寺庙二层/@WT3>
+<WoomaTemple (KR)/@WT4>	<沃玛寺庙/@WT4>
+<DeadMineEntrance/@DM1>	<废矿入口/@DM1>
+<B1ofMine/@DM2>	<矿区地下一层/@DM2>
+<B1ofMine/@DM3>	<矿区地下一层/@DM3>
+<EastofDeadMine/@DM4>	<废矿区东部/@DM4>
+<B1ofMine/@DM5>	<矿区地下一层/@DM5>
+<B2ofDeadMine/@DM6>	<矿区通道二/@DM6>
+<OverPass/@DM7>	<连接天桥/@DM7>
+<1FofDeadMine/@DM8>	<矿区一层/@DM8>
+<OverPass/@DM9>	<连接天桥/@DM9>
+<OreStoragePlace/@DM10>	<矿石贮藏室/@DM10>
+<OverPass/@DM11>	<连接天桥/@DM11>
+<SouthofDeadMine/@DM12>	<废矿区南部/@DM12>
+<SealedMaze/@FC1>	<狐月山/@FC1>
+<SacredFoxHill/@FC2>	<狐月平原/@FC2>
+<SacredFoxTemple/@FC3>	<狐月神殿/@FC3>
+<LobbyofZumaTemple/@ZT1> , <ZumaTemple_1F/@ZT2> , <ZumaTemple_2F/@ZT3> , <ZumaTemple_3F/@ZT4> ,	<祖玛寺庙入口/@ZT1>、<祖玛寺庙一层/@ZT2>、<祖玛寺庙二层/@ZT3>、<祖玛寺庙三层/@ZT4>、
+<ZumaTemple_4F/@ZT5> , <ZumaTemple_5F/@ZT6> ,	<祖玛寺庙四层/@ZT5>、<祖玛寺庙五层/@ZT6>、
+<ZumaTempleLobby_7F/@ZT7> , <ZumaTemple_7F/@ZT8> , <ZumaTemple_7F/@ZT9> , <ZumaTemple_7F/@ZT10> ,	<祖玛六层大厅/@ZT7>、<祖玛神殿七层/@ZT8>、<祖玛神殿七层/@ZT9>、<祖玛神殿七层/@ZT10>、
+<ZumaTemple/@ZT11>	<祖玛寺庙/@ZT11>
+<S_1FofDungeon/@BC1> , <W_1FofDungeon/@BC2> , <N_1FofDungeon/@BC3> , <W_2FofDungeon/@BC4> ,	<地牢一层南/@BC1>、<地牢一层西/@BC2>、<地牢一层北/@BC3>、<地牢二层西/@BC4>、
+<N_2FofDungeon/@BC5> , <LifeDeathCoffin/@BC6> (KR) , <LostCave(MainCave)/@BC7> , <LostMiddleCave/@BC8> ,	<地牢二层北/@BC5>、<死亡棺材/@BC6>（BOSS）、<失落之地/@BC7>、<一线天/@BC8>、
+<SouthernLostCave/@BC9> , <WesternLostCave/@BC10> , <NorthernLostCave/@BC11> , <EasternLostCave/@BC12> , <FatallyPoisonousCave/@BC13>	<失落之地南/@BC9>、<失落之地西/@BC10>、<失落之地北/@BC11>、<失落之地东/@BC12>、<生死之间/@BC13>
+<StoneLanternRoom/@BC14> , <AmethystRoom/@BC15> , <StoneCarvedStream/@BC16> , <StrangeRocksRoom/@BC17> , <StrangeRocksPath/@BC18>	<铁灯笼屋/@BC14>、<紫水晶室/@BC15>、<石墓小溪/@BC16>、<奇异石屋/@BC17>、<奇石通道/@BC18>
+<AngledStoneTombEntrance/@ST8> , <B1_AngledStoneTomb/@ST1> , <B2_AngledStoneTomb/@ST2> ,	<石墓入口/@ST8>、<石墓一层/@ST1>、<石墓二层/@ST2>、
+<B3_AngledStoneTomb/@ST3> , <B4_AngledStoneTomb/@ST4> , <B5_AngledStoneTomb/@ST5> ,	<石墓三层/@ST3>、<石墓四层/@ST4>、<石墓五层/@ST5>、
+<B6_AngledStoneTomb/@ST6> , <B7_AngledStoneTomb/@ST7> (KR)	<石墓六层/@ST6>、<石墓七层/@ST7>（BOSS）
+<IceHellCavern/@ICH1> , <IceHellTemple(S/@ICH2>) , <IceHellTemple(N)/@ICH3> ,	<寒冰地狱入口/@ICH1>、<寒冰地狱南(/@ICH2>)、<寒冰地狱北/@ICH3>、
+<IceHellPass/@ICH4> , <DangerousCavern/@ICH5> , <IceHellTemple_KR/@ICH6>	<寒冰地狱通道/@ICH4>、<险恶之地/@ICH5>、<寒冰王座/@ICH6>
+<MineralMine_1F/@MM1>	<道馆矿区一层/@MM1>
+<MineralMine_2F/@MM2>	<道馆矿区二层/@MM2>
+<MineralMine_3F/@MM3>	<道馆矿区三层/@MM3>
+<MineralMine_4F/@MM4>	<道馆矿区四层/@MM4>
+<HellCavern_1F/@HC1>	<地狱道一层/@HC1>
+<HellCavern_2F/@HC2>	<地狱道二层/@HC2>
+<HellOverpass/@HC3>	<地狱休息室/@HC3>
+<RedCavern_1F/@RC1> , <RedCavern_2F/@RC2> , <RedCavern_3F/@RC3> , <RedCavern_4F/@RC4> ,	<赤月峡谷一层/@RC1>、<赤月峡谷二层/@RC2>、<赤月峡谷三层/@RC3>、<赤月峡谷四层/@RC4>、
+<RedCavern_5F/@RC5> , <RedCavern_6F/@RC6> , <RedCavern_7F/@RC7> , <RedCavern_8F/@RC8> ,	<赤月峡谷五层/@RC5>、<赤月峡谷六层/@RC6>、<赤月峡谷七层/@RC7>、<赤月峡谷八层/@RC8>、
+<RedCavern_9F/@RC9> , <RedCavern_10F/@RC10> , <RedCavern_11F/@RC11> , <RedCavern_12F/@RC12> ,	<赤月峡谷九层/@RC9>、<赤月峡谷十层/@RC10>、<赤月峡谷十一层/@RC11>、<赤月峡谷十二层/@RC12>、
+<RedCavern_KR/@RC13>	<赤色洞窟王座/@RC13>
+<PrajnaTempleLobby/@PT1> , <PrajnaTemple_1F/@PT2> , <PrajnaTemple_2F/@PT3> , <PrajnaTemple_3F/@PT4> ,	<牛魔寺庙入口/@PT1>、<牛魔寺庙一层/@PT2>、<牛魔寺庙二层/@PT3>、<牛魔寺庙三层/@PT4>、
+<PrajnaTemple_4F/@PT5> , <PrajnaTemple(E)_5F/@PT6> , <PrajnaTemple(W)_5F/@PT7> , <PrajnaTemple_6F/@PT8> ,	<牛魔寺庙四层/@PT5>、<牛魔寺庙五层东/@PT6>、<牛魔寺庙五层西/@PT7>、<牛魔寺庙六层/@PT8>、
+<PrajnaTemple_7F/@PT9> , <PrajnaTemple/@PT10> (KR)	<牛魔寺庙七层/@PT9>、<牛魔寺庙/@PT10>（BOSS）
+<PrajnaStoneCave_1F/@PSC1> , <PrajnaStoneCave_2F/@PSC2> , <PrajnaStoneCave(E)_3F/@PSC3> ,	<骨魔洞一层/@PSC1>、<骨魔洞二层/@PSC2>、<骨魔洞三层/@PSC3>、
+<PrajnaStoneCave(W)_3F/@PSC4> , <PrajnaStoneCave_4F/@PSC5> , <PrajnaStoneCave_5F/@PSC6> ,	<骨魔洞三层西/@PSC4>、<骨魔洞四层/@PSC5>、<骨魔洞五层/@PSC6>、
+<PrajnaStoneCave_6F/@PSC7> (KR)	<骨魔洞六层/@PSC7>（BOSS）
+<BlackDragonDungeon/@BDD1> , <BlackSnakePalace/@BDD2> ,<BlackDragonDungeon_1F/@BDD3> ,<BlackDragonDungeon_2F/@BDD4> ,	<黑龙地牢/@BDD1>、<黑蛇巢穴/@BDD2>、<黑龙地牢一层/@BDD3>、<黑龙地牢二层/@BDD4>、
+<PurgatoryHall/@BDD5> ,<WoomaPalace/@BDD6> ,<HwanMaJin/@BDD7> ,<NobleHogPalace/@BDD8> ,	<疾风殿/@BDD5>、<沃玛之地/@BDD6>、<雷霆之路/@BDD7>、<霸者大厅/@BDD8>、
+<SoleSpiritHall/@BDD9> ,<HwanMaJin2/@BDD10> ,<ZumaPalace/@BDD11> ,<PrisonHall/@BDD12> ,	<幽冥回廊/@BDD9>、<幻魔阵2/@BDD10>、<祖玛之地/@BDD11>、<炼狱回廊/@BDD12>、
+<DarkDevilPalace/@BDD13>	<封魔殿/@BDD13>
+<HellFire_1F/@HF1>	<炼狱火海一层/@HF1>
+<HellFire_2F/@HF2>	<炼狱火海二层/@HF2>
+<HellFire_3F/@HF3>	<炼狱火海三层/@HF3>
+<HellFire_KingsRoom/@HF4>	<炼狱火海王座/@HF4>
+<RedValley_1F/@RV1> , <RedValley_2F/@RV2> , <RedValley_3F/@RV3> , <RedValley_4F/@RV4> ,	<赤月峡谷一层/@RV1>、<赤月峡谷二层/@RV2>、<赤月峡谷三层/@RV3>、<赤月峡谷四层/@RV4>、
+<RedValley_5F/@RV5> , <RedValley_6F/@RV6> , <RedValley_7F/@RV7> , <RedValley_8F/@RV8> ,	<山谷密道/@RV5>、<赤月峡谷六层/@RV6>、<赤月峡谷七层/@RV7>、<赤月峡谷八层/@RV8>、
+<RedValley_9F/@RV9> , <RedValley_10F/@RV10> , <RedValley_11F/@RV11> , <Great_TaoTomb/@RV12> ,	<赤月峡谷九层/@RV9>、<赤月峡谷十层/@RV10>、<赤月峡谷十一层/@RV11>、<道神之墓/@RV12>、
+<RedMoonRoom/@RV13> (KR)	<赤月魔穴/@RV13>（BOSS）
+<SwampCavern_1F/@S1>	<异秘洞一层/@S1>
+<SwampCavern_2F/@S2>	<异秘洞二层/@S2>
+<Swamp/@S3>	<异秘洞/@S3>
+<DarkSwamp/@S4>	<异秘洞四层/@S4>
+<Lunar_1F/@L1> , <Lunar_2F/@L2> , <Lunar_3F/@L3>	<业火地狱一层/@L1>、<业火地狱二层/@L2>、<业火地狱三层/@L3>
+<Lunar_4F/@L4> , <LunarRoom/@L5> (KR)	<业火休息室/@L4>、<业火王座/@L5>（BOSS）
+CHECK TRELLO BOARD.	请查看Trello看板。
+//////////////////////////////////////////////////////////////////// WhiteDragonPassage *Movements missing*	//////////////////////////////////////////////////////////////////// 白龙通道 *缺少传送点*
+<WhiteDragonPassage 1F/@WDP1> , <WhiteDragonPassage 2F/@WDP2> , <WhiteDragonHillSide/@WDP3> ,	<神穿鬼路一层/@WDP1>、<神穿鬼路二层/@WDP2>、<龙痕丘陵/@WDP3>、
+<WhiteDragonPassage 4F/@WDP4> , <WhiteDragonPassage 5F/@WDP5>	<神穿鬼路四层/@WDP4>、<神穿鬼路五层/@WDP5>
+<SnowCavern_1F/@SC1> , <SnowCavern_2F/@SC2> , <TheSnowLair/@SC3> (KR)	<雪洞一层/@SC1>、<雪洞二层/@SC2>、<雪洞巢穴/@SC3>（BOSS）
+<AncientNaturalCave/@ANC1> , <AncientNaturalCave 2F/@ANC2> , <AncientNaturalCave 3F/@ANC3>	<远古天然洞穴一层/@ANC1>、<远古天然洞穴二层/@ANC2>、<远古天然洞穴三层/@ANC3>
+<AncientTempleEntrance/@AWT1> , <AncientTemple_1F/@AWT2> ,	<远古沃玛寺入口/@AWT1>、<远古沃玛寺一层/@AWT2>、
+<AncientTemple_2F/@AWT3> , <AncientTemple/@AWT4> (KR)	<远古沃玛寺二层/@AWT3>、<远古沃玛教主大殿/@AWT4>（BOSS）
+<AncientSTombEntrance/@AST1> , <AncientSTomb_1F/@AST2> ,	<远古石墓入口/@AST1>、<远古石墓一层/@AST2>、
+<AncientSTomb_2F/@AST3> , <AncientSTomb_3F/@AST4> (KR)	<远古石墓二层/@AST3>、<远古石墓三层/@AST4>（BOSS）
+<AncientZumaLobby/@AZT1> , <AncientZuma_1F/@AZT2> ,	<远古祖玛寺入口/@AZT1>、<远古祖玛寺一层/@AZT2>、
+<AncientZuma_2F/@AZT3> , <AncientZuma_3F/@AZT4> (KR)	<远古祖玛寺二层/@AZT3>、<远古祖玛寺三层/@AZT4>（BOSS）
+<AncientPrajna_1F/@APC1> , <AncientPrajna_2F/@APC2> , <AncientPrajna_3F/@APC3> (KR)	<远古骨魔洞一层/@APC1>、<远古骨魔洞二层/@APC2>、<远古骨魔洞三层/@APC3>（BOSS）
+You need to be Lebel 22 for mounts, Your Level: {<$LEVEL>/ORANGE}	骑坐骑需要22级，你的等级：{<$LEVEL>/ORANGE}
+<Buy/@Buy> Mount Equipment	<购买/@Buy>坐骑装备
+<Sell/@Sell> Mount Equipment	<出售/@Sell>坐骑装备
+I see you're wearing: {<$WEAPON>/CORAL} and have {<$PKPOINT>/ORANGE} PK Points.	我看到你装备着{<$WEAPON>/CORAL}，有{<$PKPOINT>/ORANGE}点PK值。
+<Buy/@Buy> Weapon	<购买/@Buy>武器
+<Sell/@Sell> Weapon	<出售/@Sell>武器
+<Repair/@Repair> Weapon	<修理/@Repair>武器
+<Special Repair/@SRepair> Weapon	<特修/@SRepair>武器
+<Buy/@Buy> Armour	<购买/@Buy>盔甲
+<Sell/@Sell> Armour	<出售/@Sell>盔甲
+<Repair/@Repair> Armour	<修理/@Repair>盔甲
+<Special Repair/@SRepair> Armour	<特修/@SRepair>盔甲
+<Buy/@Buy> Crafting Material	<购买/@Buy>制作材料
+<Sell/@Sell> Crafting Material	<出售/@Sell>制作材料
+<Craft/@Craft>	<制作/@Craft>
+<Buy/@Buy> Gem	<购买/@Buy>宝石
+<Sell/@Sell> Gem	<出售/@Sell>宝石
+Managing the affairs of a Game Master like you is a pleasure.	能为您这样的GM打理事务，是我的荣幸。
+What function would you like me to perform today <$DATE>	今天<$DATE>，您需要我做什么？
+<Guild Application/@CreateGuildCheck> , <View Market/@MARKET> , <Hero Management/@Hero>	<行会申请/@CreateGuildCheck>、<查看市场/@MARKET>、<英雄管理/@Hero>
+<Kill my Pets/@KillPets> , <Open my Storage/@STORAGE> , <Reset Quest Flags/@ResetQuestFlags>	<杀掉我的宠物/@KillPets>、<打开我的仓库/@STORAGE>、<重置任务标记/@ResetQuestFlags>
+<Rebirth Panel/@RebirthPanel> , <Event Management Page/@EventManagement> , <Guild Territory/@GT>	<转生面板/@RebirthPanel>、<活动管理页/@EventManagement>、<行会领地/@GT>
+Trust me, I'm looking after your stuff.	放心，我会看好你的东西。
+Menu: <Main Menu/@Main> - <Exit/@Exit>	菜单：<主菜单/@Main> - <离开/@Exit>
+This could be used for starting global events and other stuff as the	随着服务端发展、功能不断增加，
+server develops and adds in more functionality over time.	这里以后可以用来开启全服活动等。
+<<SabukWall/@Sabuk>>	<<沙巴克城/@Sabuk>>
+Sabuk Wall Management Panel	沙巴克城墙管理面板
+<Start War/End War/@StartWar>             <Statistics/@SWStatistics>	<开始/结束攻城战/@StartWar>             <统计/@SWStatistics>
+<Teleport to InnerWall/@InnerWall>	<传送到内城/@InnerWall>
+<Guard Check/@Guards>	<守卫检查/@Guards>
+<Gate/Wall Check/@Gates>	<城门/城墙检查/@Gates>
+<Repair All/@SWReset>	<全部修复/@SWReset>
+Current Owner of SabukWall is: <$CONQUESTOWNER(1)>	沙巴克城墙当前的主人是：<$CONQUESTOWNER(1)>
+<Back/@EventManagement>     <Exit/@Exit>	<返回/@EventManagement>     <离开/@Exit>
+<Revive All/@RepairAll>	<全部复活/@RepairAll>
+<$CONQUESTGUARD(1,1)>   <Repair/@Guard1>	<$CONQUESTGUARD(1,1)>   <修复/@Guard1>
+<$CONQUESTGUARD(1,2)>   <Repair/@Guard2>	<$CONQUESTGUARD(1,2)>   <修复/@Guard2>
+<$CONQUESTGUARD(1,3)>   <Repair/@Guard3>	<$CONQUESTGUARD(1,3)>   <修复/@Guard3>
+<$CONQUESTGUARD(1,4)>   <Repair/@Guard4>	<$CONQUESTGUARD(1,4)>   <修复/@Guard4>
+<$CONQUESTGUARD(1,5)>   <Repair/@Guard5>	<$CONQUESTGUARD(1,5)>   <修复/@Guard5>
+<$CONQUESTGUARD(1,6)>   <Repair/@Guard6>	<$CONQUESTGUARD(1,6)>   <修复/@Guard6>
+<$CONQUESTGUARD(1,7)>   <Repair/@Guard7>	<$CONQUESTGUARD(1,7)>   <修复/@Guard7>
+<$CONQUESTGUARD(1,8)>   <Repair/@Guard8>	<$CONQUESTGUARD(1,8)>   <修复/@Guard8>
+<$CONQUESTGUARD(1,9)>   <Repair/@Guard9>	<$CONQUESTGUARD(1,9)>   <修复/@Guard9>
+<$CONQUESTGUARD(1,10)>   <Repair/@Guard10>	<$CONQUESTGUARD(1,10)>   <修复/@Guard10>
+<$CONQUESTGUARD(1,11)>   <Repair/@Guard11>	<$CONQUESTGUARD(1,11)>   <修复/@Guard11>
+<$CONQUESTGUARD(1,12)>   <Repair/@Guard12>	<$CONQUESTGUARD(1,12)>   <修复/@Guard12>
+<Back/@Sabuk>     <Exit/@Exit>	<返回/@Sabuk>     <离开/@Exit>
+<Repair All Walls/@RepairAllWalls>	<修复全部城墙/@RepairAllWalls>
+Walls and Gates	城墙和城门
+<$CONQUESTWALL(1,1)>   <Repair/@Wall1>	<$CONQUESTWALL(1,1)>   <修复/@Wall1>
+<$CONQUESTWALL(1,2)>   <Repair/@Wall2>	<$CONQUESTWALL(1,2)>   <修复/@Wall2>
+<$CONQUESTWALL(1,3)>   <Repair/@Wall3>	<$CONQUESTWALL(1,3)>   <修复/@Wall3>
+<$CONQUESTGATE(1,1)>   <Repair/@Gate1>	<$CONQUESTGATE(1,1)>   <修复/@Gate1>
+<Open Gate/@OpenGate> <Close Gate/@CloseGate>	<打开城门/@OpenGate> <关闭城门/@CloseGate>
+Below are some Sabuk Statistics.	以下是沙巴克的统计数据。
+Conquest Gold Stored: <$CONQUESTGOLD(1)>	城堡金库存款：<$CONQUESTGOLD(1)>
+Conquest Intrest Rate: <$CONQUESTRATE(1)>	城堡税率：<$CONQUESTRATE(1)>
+Next Conquest Date: <$CONQUESTSCHEDULE(1)>	下次攻城日期：<$CONQUESTSCHEDULE(1)>
+Hero Management page	英雄管理页
+<<DeleteHero/@DeleteHero/Blue>>	<<删除英雄/@DeleteHero/Blue>>
+You don't currently have a Sealed Hero.	你目前没有封印的英雄。
+Hero had now passed over to the gods.	英雄已经去见神灵了。
+Here you can set your Rebirth.	在这里可以设置转生。
+Apply Rebirth          Delete Rebirth             Check Rebirth	设置转生               删除转生                   查看转生
+<Rebirth 1/@RB1>                 <Rebirth 1/@RB1DEL>                       <Rebirth 1/@RB1CHK>	<一转/@RB1>                      <一转/@RB1DEL>                            <一转/@RB1CHK>
+<Rebirth 2/@RB2>                 <Rebirth 2/@RB2DEL>                       <Rebirth 2/@RB2CHK>	<二转/@RB2>                      <二转/@RB2DEL>                            <二转/@RB2CHK>
+<Rebirth 3/@RB3>                 <Rebirth 3/@RB3DEL>                       <Rebirth 3/@RB3CHK>	<三转/@RB3>                      <三转/@RB3DEL>                            <三转/@RB3CHK>
+<All/@RB123>                             <All/@DEL123>	<全部/@RB123>                            <全部/@DEL123>
+<Check Main Rebirth Flag/@RBMAIN>      <Delete Main Rebirth Flag/@RBMAINDEL>      <Apply Main Rebirth Flag/@RBMAINADD>	<查看主转生标记/@RBMAIN>      <删除主转生标记/@RBMAINDEL>      <设置主转生标记/@RBMAINADD>
+Rebirth 1 granted.	已设置一转。
+<Back/@RebirthPanel>    <Exit/@Exit>	<返回/@RebirthPanel>    <离开/@Exit>
+Rebirth 2 granted.	已设置二转。
+Rebirth 3 granted.	已设置三转。
+Main Rebirth Flag granted.	已设置主转生标记。
+All rebirth flags applied.	已设置全部转生标记。
+Rebirth 1 cleared.	已清除一转。
+Rebirth 2 cleared.	已清除二转。
+Rebirth 3 cleared.	已清除三转。
+All rebirth flags cleared.	已清除全部转生标记。
+Main Rebirth cleared.	已清除主转生。
+You currently have Main Rebirth Effect.	你目前有主转生效果。
+You do not have Main Rebirth Effect.	你没有主转生效果。
+You currently have Rebirth 1.	你目前是一转。
+You do not have Rebirth 1.	你不是一转。
+You currently have Rebirth 2.	你目前是二转。
+You do not have Rebirth 2.	你不是二转。
+You currently have Rebirth 3.	你目前是三转。
+You do not have Rebirth 3.	你不是三转。
+Welcome to the Guild Territory Panel.	欢迎来到行会领地面板。
+Please select what GT you would like to teleport to.	请选择你要传送去的行会领地。
+<Guild Territory 1/@GT1>	<行会领地1/@GT1>
+<Guild Territory 2/@GT2>	<行会领地2/@GT2>
+<Guild Territory 3/@GT3>	<行会领地3/@GT3>
+<Guild Territory 4/@GT4>	<行会领地4/@GT4>
+<Guild Territory 5/@GT5>	<行会领地5/@GT5>
+<Guild Territory 6/@GT6>	<行会领地6/@GT6>
+<Guild Territory 7/@GT7>	<行会领地7/@GT7>
+<Guild Territory 8/@GT8>	<行会领地8/@GT8>
+<Guild Territory 9/@GT9>	<行会领地9/@GT9>
+<Guild Territory 10/@GT10>	<行会领地10/@GT10>
+<Back/@Main>  <Exit/@Exit>	<返回/@Main>  <离开/@Exit>
+<Look at Awakening Items/@Buy>	<查看觉醒物品/@Buy>
+<Buy/@Buy> Bracelet	<购买/@Buy>手镯
+<Sell/@Sell> Bracelet	<出售/@Sell>手镯
+<Repair/@Repair> Bracelet	<修理/@Repair>手镯
+<Special Repair/@SRepair> Bracelet	<特修/@SRepair>手镯
+<Buy/@Buy> Fishing Equipment	<购买/@Buy>钓鱼装备
+<Sell/@Sell> Fishing Equipment	<出售/@Sell>钓鱼装备
+I see you're wearing: {<$STONE>/CORAL}	我看到你装备着：{<$STONE>/CORAL}
+<Buy/@Buy> Stone	<购买/@Buy>石头
+<Sell/@Sell> Stone	<出售/@Sell>石头
+<Buy/@Buy> Belt	<购买/@Buy>腰带
+<Sell/@Sell> Belt	<出售/@Sell>腰带
+<Repair/@Repair> Belt	<修理/@Repair>腰带
+<Special Repair/@SRepair> Belt	<特修/@SRepair>腰带
+<Buy/@Buy> Helmet	<购买/@Buy>头盔
+<Sell/@Sell> Helmet	<出售/@Sell>头盔
+<Repair/@Repair> Helmet	<修理/@Repair>头盔
+<Special Repair/@SRepair> Helmet	<特修/@SRepair>头盔
+<Buy/@Buy> Ore	<购买/@Buy>矿石
+<Sell/@Sell> Ore	<出售/@Sell>矿石
+Sell	出售
+<Buy/@Buy> Book	<购买/@Buy>书
+<Sell/@Sell> Book	<出售/@Sell>书
+Learn all <Warrior/@Warrior> , <Wizard/@Wizard> , <Taoist/@Taoist> , <Archer/@Archer> , <Assassin/@Assassin> spells.	学会<战士/@Warrior>、<法师/@Wizard>、<道士/@Taoist>、<弓箭手/@Archer>、<刺客/@Assassin>的全部技能。
+<Buy/@Buy> Necklace	<购买/@Buy>项链
+<Sell/@Sell> Necklace	<出售/@Sell>项链
+<Repair/@Repair> Necklace	<修理/@Repair>项链
+<Special Repair/@SRepair> Necklace	<特修/@SRepair>项链
+<Buy/@Buy> Ring	<购买/@Buy>戒指
+<Sell/@Sell> Ring	<出售/@Sell>戒指
+<Repair/@Repair> Ring	<修理/@Repair>戒指
+<Special Repair/@SRepair> Ring	<特修/@SRepair>戒指
+<Look at Quest Items/@Buy>	<查看任务物品/@Buy>
+You appear to have {<$GAMEGOLD>/ORANGE} gold coins to spend.	你有{<$GAMEGOLD>/ORANGE}元宝可以花。
+<Buy/@Buy> Script	<购买/@Buy>卷轴
+<Sell/@Sell> Script	<出售/@Sell>卷轴
+TO COME	即将推出
+Hello traveller. How can I help you?	旅行者你好，有什么可以帮你的？
+Not added yet.	尚未添加。
+PremiumPass.	高级通行证。
+Welcome to the Official Crystal Mir Test Server.	欢迎来到Crystal传奇官方测试服。
+Thankyou for testing.	感谢你参与测试。
+<Game Commands/@GCommands>	<游戏命令/@GCommands>
+<Town & Caves/@TownCaves>	<城镇和洞穴/@TownCaves>
+<GameMaster/@R001>	<管理员地图/@R001>
+<Bichon/@GMBichon>	<比奇/@GMBichon>
+<Woomyon/@GMWoomyon>	<沃玛森林/@GMWoomyon>
+<CastleGi/@GMCastle>	<封魔谷/@GMCastle>
+<TaoVillage/@GMTaoVillage>	<道馆/@GMTaoVillage>
+<SerpentValley/@GMSerpent>	<毒蛇山谷/@GMSerpent>
+<Mongchon/@GMMongchon>	<盟重/@GMMongchon>
+<PrajnaIsland/@GMPrajna>	<苍月岛/@GMPrajna>
+<PastBichon SafeZone/@GMPastBichon>	<过去的比奇安全区/@GMPastBichon>
+<Back/@_UseItem(1)>	<返回/@_UseItem(1)>
+<BichonWall SafeZone/@BichonSZ>	<比奇城安全区/@BichonSZ>
+<OmaCave/@BichonOmaCave>	<兽人古墓/@BichonOmaCave>
+<DeadMines/@BichonMines>	<废矿/@BichonMines>
+<ContestRoom/@BichonContest>	<比赛房间/@BichonContest>
+<Woomyon SafeZone/@WoomyonSZ>	<沃玛安全区/@WoomyonSZ>
+<InsectCave/@WoomyonInsect>	<昆虫洞/@WoomyonInsect>
+<WoomaTemple/@WoomyonWoomaT>	<沃玛寺庙/@WoomyonWoomaT>
+<SerpentValley SafeZone/@SerpentSZ>	<毒蛇山谷安全区/@SerpentSZ>
+<SerpentMines/@SerpentMines>	<蛇谷矿区/@SerpentMines>
+<CastleGi SafeZone/@CastleGISZ>	<封魔谷安全区/@CastleGISZ>
+<BlackDragonDungeon/@BDD>	<黑龙地牢/@BDD>
+<IceTemple/@CastleIceTemp>	<冰之神殿/@CastleIceTemp>
+<DragonSwamp/@CastleDragonSwamp>	<龙之沼泽/@CastleDragonSwamp>
+<PrajnaIsland SafeZone/@PrajnaSZ>	<苍月岛安全区/@PrajnaSZ>
+<PrajnaCave/@PrajnaCave>	<骨魔洞/@PrajnaCave>
+<PrajnaTemple/@PrajnaTemple>	<牛魔寺庙/@PrajnaTemple>
+<TaoVillage SafeZone/@TaoSafeZone>	<道馆安全区/@TaoSafeZone>
+<MineralMines/@TaoMineralMines>	<道馆矿区/@TaoMineralMines>
+<TreePath/@TaoTreePath>	<丛林迷宫/@TaoTreePath>
+<DarkForest/@TaoDarkForest>	<玄月林/@TaoDarkForest>
+<RedValley/@TaoRedValley>	<赤月峡谷/@TaoRedValley>
+<Lunar/@TaoLunar>	<业火地狱/@TaoLunar>
+Player:	玩家：
+GameMaster:	GM：
+There is already someone trying before you!	已经有人在你之前尝试了！
+<Come back later/@exit>	<晚点再来/@exit>
+Which Dungeon would you like to visit?	你想去哪个洞穴？
+Teleport Region: <BichonProvince/@BPD1>	传送区域：<比奇省/@BPD1>
+Teleport Region: <SerpentValley/@SVD1>	传送区域：<毒蛇山谷/@SVD1>
+Teleport Region: <MongchonProvince/@MPD1>	传送区域：<盟重省/@MPD1>
+Teleport Region: <WoomyonWoods(S)/@WWSD1>	传送区域：<沃玛森林(南)/@WWSD1>
+Teleport Region: <WoomyonWoods(N)/@WWND1>	传送区域：<沃玛森林(北)/@WWND1>
+Please <Show me some more/@DungeonPage2> Locations	请<再给我看看/@DungeonPage2>其他地点
+Teleport Region: <SeokchoValley/@SeoVD1>	传送区域：<壶中天/@SeoVD1>
+Teleport Region: <CastleGi-Ryoong/@CGCD1>	传送区域：<封魔谷/@CGCD1>
+Teleport Region: <PrajnaIsland/@PID1>	传送区域：<苍月岛/@PID1>
+Teleport Region: <PastBichon/@PBD1> Required Level43	传送区域：<远古比奇/@PBD1> 需要43级
+Teleport Region: <WasteLands/@WLD1>	传送区域：<废弃之地/@WLD1>
+<Back/@_UseItem(50)>	<返回/@_UseItem(50)>
+Available Dungeons in BichonProvince.	比奇省可去的洞穴。
+Teleport to: <OmaCavern/@OC1>	传送到：<兽人古墓/@OC1>
+Teleport to: <DeadMines/@DM1>	传送到：<废矿/@DM1>
+Available Dungeons in SerpentValley.	毒蛇山谷可去的洞穴。
+Teleport to: <SerpentDeadMines/@SDM1>	传送到：<蛇谷矿区/@SDM1>
+Teleport to: <ViperCave/@VC1>	传送到：<蛇王洞穴/@VC1>
+Available Dungeons in MonchonProvince.	盟重省可去的洞穴。
+Teleport to: <BugCave/@BC1>	传送到：<蜈蚣洞/@BC1>
+Teleport to: <StoneTemple/@ST1>	传送到：<石墓/@ST1>
+Teleport to: <SabukSecretCave/@SSC1>	传送到：<沙巴克秘密通道/@SSC1>
+Teleport to: <ZumaTemple/@ZT1>	传送到：<祖玛寺庙/@ZT1>
+Teleport to: <FoxTemple/@FT1>	传送到：<狐月神殿/@FT1>
+Available Dungeons in WoomyonWoods(S).	沃玛森林(南)可去的洞穴。
+Teleport to: <InsectCave/@IC1>	传送到：<昆虫洞/@IC1>
+Teleport to: <WoomaTemple/@WT1>	传送到：<沃玛寺庙/@WT1>
+Available Dungeons in WoomyonWoods(N).	沃玛森林(北)可去的洞穴。
+Teleport to: <MineralMines/@MM1>	传送到：<道馆矿区/@MM1>
+Teleport to: <TreePath/@TP1>	传送到：<丛林迷宫/@TP1>
+Teleport to: <RedValley/@RV1>	传送到：<赤月峡谷/@RV1>
+Teleport to: <DarkForest/@DF1>	传送到：<玄月林/@DF1>
+Available Dungeons in SeokchoValley.	壶中天可去的洞穴。
+Teleport to: <TrollMines/@TM1>	传送到：<石槽矿区/@TM1>
+<Back/@DungeonPage2>	<返回/@DungeonPage2>
+Available Dungeons in CastleGi-Ryoong.	封魔谷可去的洞穴。
+Teleport to: <BlackDragonDungeon/@BDD1>	传送到：<黑龙地牢/@BDD1>
+Teleport to: <DragonCavern/@DC1>	传送到：<火龙洞窟/@DC1>
+Available Dungeons in PrajnaIsland.	苍月岛可去的洞穴。
+Teleport to: <PrajnaStoneCave/@PSC1>	传送到：<骨魔洞/@PSC1>
+Teleport to: <PrajnaTemple/@PT1>	传送到：<牛魔寺庙/@PT1>
+Available Dungeons in PastBichon.	过去的比奇可去的洞穴。
+Teleport to: <EvilMirPalace/@EM1>	传送到：<火龙洞窟/@EM1>
+Sorry you aint the correct level.	抱歉，你的等级不符合要求。
+Available Dungeons in WasteLands.	废弃之地可去的洞穴。
+Teleport to: <RedCave/@RC1>	传送到：<赤月峡谷/@RC1>
+Teleport to: <HellCavern/@HC1>	传送到：<地狱道/@HC1>
+Which Town or Village would you like to visit?	你想去哪个城镇或村庄？
+Teleport to: <Border Village/@BVV&T1>	传送到：<边境村/@BVV&T1>
+Teleport to: <Bichon Wall/@BWV&T1>	传送到：<比奇城/@BWV&T1>
+Teleport to: <Serpent Village/@SVV&T1>	传送到：<毒蛇山谷村/@SVV&T1>
+Teleport to: <Mud Wall/@MWV&T1>	传送到：<土城/@MWV&T1>
+Teleport to: <Sabuk Castle/@SCV&T1>	传送到：<沙巴克城/@SCV&T1>
+Please <Show me some more/@MoreV&T1> Locations	请<再给我看看/@MoreV&T1>其他地点
+Teleport to: <Fortress/@FV&T1>	传送到：<要塞/@FV&T1>
+Teleport to: <Seokcho Village/@SeoVV&T1>	传送到：<壶中天村/@SeoVV&T1>
+Teleport to: <CastleGi-Ryoong Castle/@CRCV&T1>	传送到：<封魔城堡/@CRCV&T1>
+Teleport to: <Taoist Village/@TVV&T1>	传送到：<道馆/@TVV&T1>
+Teleport to: <Prajna Town/@PTV&T1>	传送到：<苍月镇/@PTV&T1>
+Teleport to: <PastBichon Village/@PBV&T1> Required Level30	传送到：<过去的比奇村/@PBV&T1> 需要30级
+Teleport to: <WasteLands/@WLV&T1>	传送到：<废弃之地/@WLV&T1>
+<Back/@_UseItem(49)>	<返回/@_UseItem(49)>
+Sorry you are not the correct level.	抱歉，你的等级不符合要求。
+Here's the list of wines i have available.	这是我这里有的酒。
+A Guard as been summoned to assist you in your battle	已召唤一名卫兵协助你战斗
+A Mysterious evil force seems to be pushing you back.	一股神秘的邪恶力量似乎在把你往回推。
+Additional Experience has been removed.	额外经验效果已移除。
+All Guards Revived.	所有卫兵已复活。
+All Walls Repaired.	所有城墙已修复。
+By the order of <$CONQUESTOWNER(1)> Sabuk Taxes are <$CONQUESTRATE(1)>!	奉<$CONQUESTOWNER(1)>之命，沙巴克税率为<$CONQUESTRATE(1)>！
+Center Wall Repaired.	中间城墙已修复。
+Come back when you own Sabuk Wall!	等你拥有沙巴克城再来吧！
+Come back when you own this territory!	等你拥有这块领地再来吧！
+Congratulations to <$USERNAME> for reaching Level 20!	恭喜<$USERNAME>达到20级！
+Congratulations to <$USERNAME> for reaching Level 40!	恭喜<$USERNAME>达到40级！
+Congratulations to <$USERNAME> for reaching Level 60!	恭喜<$USERNAME>达到60级！
+Congratulations, You have joined the NewbieGuild.	恭喜，你已加入新手行会。
+Doors are locked until you reach level 50!	大门已锁，50级才能进入！
+Drop Increased by 20% for 1 Day.	爆率提高20%，持续1天。
+Experience Increased by 30%	经验提高30%
+Gained 1 Million Gold	获得100万金币
+Gained 10 Million Gold	获得1000万金币
+Gained 5 Million Gold	获得500万金币
+Gate Closed.	城门已关闭。
+Gate Opened.	城门已打开。
+Gate Repaired.	城门已修复。
+Gender Changed to Female. Please relog to take effect.	性别已改为女性，请重新登录后生效。
+Gender Changed to Male. Please relog to take effect.	性别已改为男性，请重新登录后生效。
+Go slay him!	去杀了它！
+Guard 1 Revived.	1号卫兵已复活。
+Guard 10 Revived.	10号卫兵已复活。
+Guard 11 Revived.	11号卫兵已复活。
+Guard 12 Revived.	12号卫兵已复活。
+Guard 2 Revived.	2号卫兵已复活。
+Guard 3 Revived.	3号卫兵已复活。
+Guard 4 Revived.	4号卫兵已复活。
+Guard 5 Revived.	5号卫兵已复活。
+Guard 6 Revived.	6号卫兵已复活。
+Guard 7 Revived.	7号卫兵已复活。
+Guard 8 Revived.	8号卫兵已复活。
+Guard 9 Revived.	9号卫兵已复活。
+I see you Mete FlyingStatue!	我看到你遇见了飞行石像！
+Moved to Gamemaster Map	已传送到管理员地图
+MysteriousPillar has been found!	找到了神秘石柱！
+Rental extend 7 additional days.	租期已延长7天。
+Return to the LostSoul	回去找迷失的亡魂
+Return to the MongchonDelegate	回去找盟重使者
+Right Wall Repaired.	右侧城墙已修复。
+SabukWall Walls/Gate/Guards Repaired/Revived	沙巴克城的城墙/城门/卫兵已修复/复活
+StrangePillar has been found!	找到了奇怪的石柱！
+WierdPillar has been found!	找到了怪异的石柱！
+You Dont have the funds to Repair Center Wall!	你的钱不够修理中间城墙！
+You Dont have the funds to Repair Left Wall!	你的钱不够修理左侧城墙！
+You Dont have the funds to Repair Main Gate!	你的钱不够修理城门！
+You Dont have the funds to Repair Right Wall!	你的钱不够修理右侧城墙！
+You are not a Gamemaster	你不是管理员
+You current have <$PKPOINT> PK Points.	你目前有<$PKPOINT>点PK值。
+You don't have Mysterious Stone!	你没有神秘石头！
+You don't own a Guard Rental Scroll	你没有卫兵租用卷轴
+You dont have the funds to rehire Archer Eight!	你的钱不够重新雇佣8号弓箭手！
+You dont have the funds to rehire Archer Eleven!	你的钱不够重新雇佣11号弓箭手！
+You dont have the funds to rehire Archer Five!	你的钱不够重新雇佣5号弓箭手！
+You dont have the funds to rehire Archer Four!	你的钱不够重新雇佣4号弓箭手！
+You dont have the funds to rehire Archer Nine!	你的钱不够重新雇佣9号弓箭手！
+You dont have the funds to rehire Archer One!	你的钱不够重新雇佣1号弓箭手！
+You dont have the funds to rehire Archer Seven!	你的钱不够重新雇佣7号弓箭手！
+You dont have the funds to rehire Archer Six!	你的钱不够重新雇佣6号弓箭手！
+You dont have the funds to rehire Archer Ten!	你的钱不够重新雇佣10号弓箭手！
+You dont have the funds to rehire Archer Three!	你的钱不够重新雇佣3号弓箭手！
+You dont have the funds to rehire Archer Twelve!	你的钱不够重新雇佣12号弓箭手！
+You dont have the funds to rehire Archer Two!	你的钱不够重新雇佣2号弓箭手！
+You fell through a hidden hole!	你掉进了一个暗洞！
+You have Closed the Main Gate!	你关上了城门！
+You have Opened the Main Gate!	你打开了城门！
+You have Rehired Archer Three!	你重新雇佣了3号弓箭手！
+You have Repaired Center Wall!	你修好了中间城墙！
+You have Repaired Left Wall!	你修好了左侧城墙！
+You have Repaired Main Gate!	你修好了城门！
+You have Repaired Right Wall!	你修好了右侧城墙！
+You have rehired Archer Eight!	你重新雇佣了8号弓箭手！
+You have rehired Archer Eleven!	你重新雇佣了11号弓箭手！
+You have rehired Archer Five!	你重新雇佣了5号弓箭手！
+You have rehired Archer Four!	你重新雇佣了4号弓箭手！
+You have rehired Archer Nine!	你重新雇佣了9号弓箭手！
+You have rehired Archer One!	你重新雇佣了1号弓箭手！
+You have rehired Archer Seven!	你重新雇佣了7号弓箭手！
+You have rehired Archer Six!	你重新雇佣了6号弓箭手！
+You have rehired Archer Ten!	你重新雇佣了10号弓箭手！
+You have rehired Archer Twelve!	你重新雇佣了12号弓箭手！
+You have rehired Archer Two!	你重新雇佣了2号弓箭手！
+You have withdrawn <$CONQUESTGOLD(1)> Sabuk Gold!	你取出了沙巴克金库的<$CONQUESTGOLD(1)>金币！
+You've Completed Bichon Lord Event	你完成了比奇领主活动
+You've found the Stone in StoneTemple	你在石墓里找到了石头
+Your Pets have been killed successfully.	你的宠物已被清除。
+[Commander Luke] Halt! You may not enter come talk to me.	[统领卢克] 站住！你不能进去，过来跟我谈谈。
+[Commander Luke] Take some time to think.	[统领卢克] 好好想一想吧。
+[Prison Guard] <$USERNAME> you are now free togo.	[狱卒] <$USERNAME>，你自由了，可以走了。
+[Sinseok Miner] Who Dares enter my Lair. You shall die with a painful death!	[石矿怪] 谁敢闯进我的巢穴？你将痛苦地死去！
