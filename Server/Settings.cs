@@ -639,6 +639,7 @@ namespace Server
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
             Server.MirEnvir.StrengthenSystem.Load();
+            Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
             LoadRefine();
             LoadMarriage();
             LoadMentor();

@@ -534,6 +534,7 @@ namespace Server.MirObjects
             RecycleSystem.Process(this);
             SendAutoPlayRules();
             StrengthenSystem.Process(this); //全部位强化：同步规则表
+            ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2182,6 +2183,9 @@ namespace Server.MirObjects
 
                 //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
                 if (StrengthenSystem.ProcessCommand(this, parts)) return;
+
+                //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
+                if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

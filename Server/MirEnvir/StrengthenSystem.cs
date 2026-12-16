@@ -547,7 +547,10 @@ namespace Server.MirEnvir
         public static int ParseSlot(string text)
         {
             text = (text ?? string.Empty).Trim();
-            if (int.TryParse(text, out int n)) return n >= 0 && n <= 13 ? n : -1;
+            if (int.TryParse(text, out int n)) return n >= 0 && n < ExtraEquipTable.TotalSlots ? n : -1; //14 以后是扩展装备位（claude/extra-equip）
+
+            int extra = ExtraEquipTable.Current.FindSlot(text); //扩展装备位的名字，如 斗笠、扩展1
+            if (extra >= 0 && !IsBaseSlotName(text)) return extra;
 
             switch (text)
             {
@@ -566,6 +569,19 @@ namespace Server.MirEnvir
                 case "宝石": return (int)EquipmentSlot.Stone;
                 case "坐骑": return (int)EquipmentSlot.Mount;
                 default: return -1;
+            }
+        }
+
+        private static bool IsBaseSlotName(string text)
+        {
+            switch (text)
+            {
+                case "武器": case "衣服": case "盔甲": case "头盔": case "火把": case "照明物": case "项链":
+                case "左手镯": case "手镯": case "右手镯": case "左戒指": case "戒指": case "右戒指":
+                case "护身符": case "腰带": case "靴子": case "鞋子": case "宝石": case "坐骑":
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -612,7 +628,7 @@ namespace Server.MirEnvir
                     if (!player.IsGM) return false;
                     if (parts.Length < 3 || !int.TryParse(parts[2], out int level))
                     {
-                        player.ReceiveChat("用法：@设强化 装备位置 等级（位置：武器 衣服 头盔 项链 左手镯 右手镯 左戒指 右戒指 腰带 靴子，或 0-13）", ChatType.System);
+                        player.ReceiveChat("用法：@设强化 装备位置 等级（位置：武器 衣服 头盔 项链 左手镯 右手镯 左戒指 右戒指 腰带 靴子，扩展装备位名字如 斗笠，或 0-23）", ChatType.System);
                         return true;
                     }
                     player.ReceiveChat(SetEquippedLevel(player, parts[1], level) ? "已设置。" : "这个位置没有装备。", ChatType.System);
@@ -647,7 +663,7 @@ namespace Server.MirEnvir
             sb.AppendLine("Enabled=true");
             sb.AppendLine("; 最高强化等级（1-250）");
             sb.AppendLine("MaxLevel=15");
-            sb.AppendLine("; 可以强化的部位，逗号分开：武器,衣服,头盔,项链,手镯,戒指,腰带,靴子,其他（其他 = 护身符/宝石/火把/坐骑）");
+            sb.AppendLine("; 可以强化的部位，逗号分开：武器,衣服,头盔,项链,手镯,戒指,腰带,靴子,其他（其他 = 护身符/宝石/火把/坐骑，以及扩展装备位的斗笠/面巾/盾牌/魂珠/血石/勋章）");
             sb.AppendLine("AllowTypes=武器,衣服,头盔,项链,手镯,戒指,腰带,靴子");
             sb.AppendLine("; true = 玩家在任何地方输入 @强化 都能打开强化界面；false = 只能找 NPC（页面 [@STRENGTHEN]）");
             sb.AppendLine("PlayerCommand=true");

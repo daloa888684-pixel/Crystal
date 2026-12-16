@@ -1521,6 +1521,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.StrengthenResult:
                     StrengthenDialog.ReceiveResult((S.StrengthenResult)p);
                     break;
+                case (short)ServerPacketIds.ExtraEquipInfo: //装备栏扩展：扩展页每帧按配置自己重排
+                    ExtraEquipTable.Current = ((S.ExtraEquipInfo)p).Table ?? new ExtraEquipTable();
+                    break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
                     break;
@@ -7143,6 +7146,11 @@ namespace Client.MirScenes
                     break;
                 case ItemType.SealedHero:
                     baseText = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ItemTypeSealedHero);
+                    break;
+                default:
+                    //装备栏扩展（claude/extra-equip）的新类型：斗笠 面巾 盾牌 魂珠 血石 勋章
+                    if (ExtraEquipTable.IsNewType(HoverItem.Info.Type))
+                        baseText = ExtraEquipTable.TypeName(HoverItem.Info.Type);
                     break;
             }
 

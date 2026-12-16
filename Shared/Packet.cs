@@ -1000,6 +1000,8 @@ public abstract class Packet
                 return new S.StrengthenInfo();
             case (short)ServerPacketIds.StrengthenResult:
                 return new S.StrengthenResult();
+            case (short)ServerPacketIds.ExtraEquipInfo:
+                return new S.ExtraEquipInfo();
             default:
                 return null;
         }
