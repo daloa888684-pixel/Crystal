@@ -1712,6 +1712,13 @@ public enum ServerPacketIds : short
     GuildTerritoryPage,
     StorageUnlockResult,
     StoragePasswordResult,
+    ItemFly,
+    AutoPlayRules,
+    RecycleInfo,
+    ObjectExtraUpdate,
+    UserExtraInfo,
+    StrengthenInfo,      //全部位强化：规则表 + 打开界面
+    StrengthenResult,    //全部位强化：结果
 }
 
 public enum ClientPacketIds : short
@@ -1876,6 +1883,8 @@ public enum ClientPacketIds : short
     UnlockStorage,
     SetStoragePassword,
     RemoveStoragePassword,
+    Recycle,
+    StrengthenItem,      //全部位强化：请求强化一件装备
 }
 
 public enum ConquestType : byte

@@ -167,6 +167,28 @@ namespace ClientPackets
             writer.Write(CurrentPassword);
         }
     }
+    //一键回收：保存选项，Execute = true 时立即回收背包
+    public sealed class Recycle : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ClientPacketIds.Recycle; }
+        }
+
+        public RecycleOptions Options = new RecycleOptions();
+        public bool Execute;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Options = new RecycleOptions(reader);
+            Execute = reader.ReadBoolean();
+        }
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            Options.Save(writer);
+            writer.Write(Execute);
+        }
+    }
     public sealed class Login : Packet
     {
         public override short Index

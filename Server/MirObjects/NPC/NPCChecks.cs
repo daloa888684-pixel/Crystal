@@ -65,6 +65,10 @@
         CheckHeroItem,
         HasGT,
         CheckBuff,
-        CheckMapLight
+        CheckMapLight,
+        CheckRebirth,
+        CanRebirth,
+        CheckExtraLook,
+        CheckStrengthen
     }
 }

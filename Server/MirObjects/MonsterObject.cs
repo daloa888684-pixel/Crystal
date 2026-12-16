@@ -994,6 +994,8 @@ namespace Server.MirObjects
             if (Respawn != null)
                 Respawn.Count--;
 
+            BossNotice.OnDied(this);
+
             if (Master == null && EXPOwner != null)
                 Drop();
 
