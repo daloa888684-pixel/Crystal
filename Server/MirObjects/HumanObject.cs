@@ -7148,11 +7148,16 @@ namespace Server.MirObjects
                 damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
             }
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Hidden)
             {
@@ -7236,6 +7241,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
@@ -7266,11 +7272,16 @@ namespace Server.MirObjects
                 damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
             }
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Hidden)
             {
@@ -7330,6 +7341,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)

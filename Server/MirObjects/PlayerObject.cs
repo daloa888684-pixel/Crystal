@@ -2200,6 +2200,8 @@ namespace Server.MirObjects
                 if (PKRules.ProcessCommand(this, parts)) return;
                 //战斗力命令：@战力 / GM @战力 角色名 / GM @重载战力（见 CombatPowerSystem.cs）
                 if (CombatPowerSystem.ProcessCommand(this, parts)) return;
+                //新属性命令：@新属性 / GM @设属性 @属性buff @重载属性（见 NewStatSystem.cs）
+                if (NewStatSystem.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

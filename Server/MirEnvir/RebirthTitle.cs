@@ -291,7 +291,7 @@ namespace Server.MirEnvir
                     continue;
                 }
 
-                if (Enum.TryParse(key, true, out Stat stat) && Enum.IsDefined(typeof(Stat), stat))
+                if (NewStatInfo.TryParse(key, out Stat stat)) //新属性：倍攻、切割等中文名也认（claude/new-stats）
                     stats[stat] += max;
             }
 

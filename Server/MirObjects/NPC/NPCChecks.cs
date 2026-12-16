@@ -73,6 +73,7 @@
         CheckStrengthen,
         CheckPkState, //红名PK规则（feature-pk-rules）
         BossTimer, //BOSS 刷新倒计时（claude/boss-timer）
-        CombatPower //战斗力（claude/combat-power）
+        CombatPower, //战斗力（claude/combat-power）
+        NewStat, //新属性（claude/new-stats）
     }
 }

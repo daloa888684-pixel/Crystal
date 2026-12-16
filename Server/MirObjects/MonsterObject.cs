@@ -2590,11 +2590,16 @@ namespace Server.MirObjects
                 attacker.DamageWeapon();
             damage += attacker.Stats[Stat.AttackBonus];
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
             {
@@ -2685,6 +2690,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
 
@@ -2701,11 +2707,16 @@ namespace Server.MirObjects
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Target != this && attacker.IsAttackTarget(this))
                 Target = attacker;
@@ -2749,6 +2760,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
 

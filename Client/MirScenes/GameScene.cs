@@ -8409,6 +8409,35 @@ namespace Client.MirScenes
                     Math.Max(ItemLabel.Size.Height, DAMAGEREDUC.DisplayRectangle.Bottom));
             }
             #endregion
+
+            #region 新属性（claude/new-stats）：倍攻、切割、反伤……
+
+            foreach (NewStatInfo.Entry newStat in NewStatInfo.All)
+            {
+                minValue = realItem.Stats[newStat.Stat];
+                maxValue = 0;
+                addValue = (!hideAdded && (!HoverItem.Info.NeedIdentify || HoverItem.Identified)) ? addedStats[newStat.Stat] : 0;
+
+                if (minValue == 0 && addValue == 0) continue;
+
+                count++;
+                MirLabel newStatLabel = new MirLabel
+                {
+                    AutoSize = true,
+                    ForeColour = addValue > 0 ? Color.Cyan : Color.White,
+                    Location = new Point(4, ItemLabel.DisplayRectangle.Bottom),
+                    OutLine = true,
+                    Parent = ItemLabel,
+                    Text = addValue != 0 && minValue != 0
+                        ? string.Format("{0}（{1}{2}{3}）", NewStatInfo.Format(newStat.Stat, minValue + addValue), addValue > 0 ? "+" : "", addValue, newStat.Percent ? "%" : "")
+                        : NewStatInfo.Format(newStat.Stat, minValue + addValue)
+                };
+
+                ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, newStatLabel.DisplayRectangle.Right + 4),
+                    Math.Max(ItemLabel.Size.Height, newStatLabel.DisplayRectangle.Bottom));
+            }
+
+            #endregion
             if (count > 0)
             {
                 ItemLabel.Size = new Size(ItemLabel.Size.Width, ItemLabel.Size.Height + 4);

@@ -1396,6 +1396,9 @@ public enum BuffType : byte
     MagicDefence,
     WonderDrug,
     Knapsack,
+
+    //新属性加持（claude/new-stats，脚本 ADDSTATBUFF 给的属性 buff）
+    NewStat,
 }
 
 [Flags]
