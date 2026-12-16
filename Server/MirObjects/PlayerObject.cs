@@ -534,6 +534,7 @@ namespace Server.MirObjects
             RecycleSystem.Process(this);
             SendAutoPlayRules();
             StrengthenSystem.Process(this); //全部位强化：同步规则表
+            CombatPowerSystem.Process(this); //战斗力：变了就发给客户端（claude/combat-power）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2182,6 +2183,9 @@ namespace Server.MirObjects
 
                 //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
                 if (StrengthenSystem.ProcessCommand(this, parts)) return;
+
+                //战斗力命令：@战力 / GM @战力 角色名 / GM @重载战力（见 CombatPowerSystem.cs）
+                if (CombatPowerSystem.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

@@ -1000,6 +1000,8 @@ public abstract class Packet
                 return new S.StrengthenInfo();
             case (short)ServerPacketIds.StrengthenResult:
                 return new S.StrengthenResult();
+            case (short)ServerPacketIds.CombatPowerInfo: //战斗力
+                return new S.CombatPowerInfo();
             default:
                 return null;
         }

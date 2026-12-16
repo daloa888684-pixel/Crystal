@@ -70,6 +70,7 @@
         CanRebirth,
         CheckExtraLook,
         ScriptVar, //持久变量（feature-script-vars）
-        CheckStrengthen
+        CheckStrengthen,
+        CombatPower //战斗力（claude/combat-power）
     }
 }

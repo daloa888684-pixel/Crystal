@@ -1720,6 +1720,7 @@ public enum ServerPacketIds : short
     AutoPlayStop,
     StrengthenInfo,      //全部位强化：规则表 + 打开界面
     StrengthenResult,    //全部位强化：结果
+    CombatPowerInfo,     //战斗力（claude/combat-power）
 }
 
 public enum ClientPacketIds : short
