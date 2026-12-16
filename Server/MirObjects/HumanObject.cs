@@ -4240,11 +4240,11 @@ namespace Server.MirObjects
                 // undead pet logic
                 if (target.Master is PlayerObject master)
                 {
-                    if (master.PKPoints < 200 &&
+                    if (!PKRules.IsRed(master.PKPoints) &&
                         (master.BrownTime == 0 &&
                         !master.AtWar(this)))
                     {
-                            BrownTime = Envir.Time + Settings.Minute;
+                            BrownTime = Envir.Time + PKRules.BrownDuration;
                     }   
                 }
 
@@ -7213,8 +7213,8 @@ namespace Server.MirObjects
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
 
-            if (Envir.Time > BrownTime && PKPoints < 200 && !AtWar(attacker))
-                attacker.BrownTime = Envir.Time + Settings.Minute;
+            if (Envir.Time > BrownTime && !PKRules.IsRed(PKPoints) && !AtWar(attacker))
+                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             ushort LevelOffset = (byte)(Level > attacker.Level ? 0 : Math.Min(10, attacker.Level - Level));
 
@@ -7414,14 +7414,14 @@ namespace Server.MirObjects
                     p.Value -= armour;
             }
 
-            if (p.Owner != null && p.Owner is PlayerObject player && Envir.Time > BrownTime && PKPoints < 200)
+            if (p.Owner != null && p.Owner is PlayerObject player && Envir.Time > BrownTime && !PKRules.IsRed(PKPoints))
             {
                 bool ownerBrowns = true;
                 if (player.MyGuild != null && MyGuild != null && MyGuild.IsAtWar() && MyGuild.IsEnemy(player.MyGuild))
                     ownerBrowns = false;
 
                 if (ownerBrowns && !player.WarZone)
-                        p.Owner.BrownTime = Envir.Time + Settings.Minute;
+                        p.Owner.BrownTime = Envir.Time + PKRules.BrownDuration;
             }
 
             if ((p.PType == PoisonType.Green) || (p.PType == PoisonType.Red)) p.Duration = Math.Max(0, p.Duration - Stats[Stat.PoisonRecovery]);

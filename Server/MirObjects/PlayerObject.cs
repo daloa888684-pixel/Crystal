@@ -247,17 +247,22 @@ namespace Server.MirObjects
                 CurrentLocation = BindLocation;
                 CurrentMapIndex = BindMapIndex;
 
-                if (Info.PKPoints >= 200)
+                if (PKRules.IsRed(Info.PKPoints) && PKRules.ReviveToJail) //红名PK规则：[Jail] ReviveToJail
                 {
-                    Map temp = Envir.GetMapByNameAndInstance(Settings.PKTownMapName, 1);
-                    Point tempLocation = new Point(Settings.PKTownPositionX, Settings.PKTownPositionY);
-
-                    if (temp != null && temp.ValidPoint(tempLocation))
+                    if (PKRules.GetJail(out Map temp, out Point tempLocation))
                     {
                         CurrentMapIndex = temp.Info.Index;
                         CurrentLocation = tempLocation;
                     }
                 }
+            }
+            else if (PKRules.JailOnLogin) //红名PK规则：[Jail] JailOnLogin
+            {
+                int jailMapIndex = CurrentMapIndex;
+                Point jailLocation = CurrentLocation;
+                PKRules.OnLoginLocation(this, ref jailMapIndex, ref jailLocation);
+                CurrentMapIndex = jailMapIndex;
+                CurrentLocation = jailLocation;
             }
 
             Info.LastLoginDate = Envir.Now;
@@ -534,6 +539,7 @@ namespace Server.MirObjects
             RecycleSystem.Process(this);
             SendAutoPlayRules();
             StrengthenSystem.Process(this); //全部位强化：同步规则表
+            PKRules.Process(this); //红名PK规则：变红名送监狱、红名进安全区
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -620,15 +626,15 @@ namespace Server.MirObjects
                 {
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ProtectedByLaw), ChatType.System);
                 }
-                else if (Envir.Time > BrownTime && PKPoints < 200)
+                else if (Envir.Time > BrownTime && !PKRules.IsRed(PKPoints))
                 {
                     UserItem weapon = hitter.Info.Equipment[(byte)EquipmentSlot.Weapon];
 
-                    hitter.PKPoints = Math.Min(int.MaxValue, LastHitter.PKPoints + 100);
+                    hitter.PKPoints = (int)Math.Min(int.MaxValue, (long)LastHitter.PKPoints + PKRules.KillAddPoints); //红名PK规则：[PK] KillAddPoints
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
-                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && Envir.Random.Next(4) == 0)
+                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0) //红名PK规则：[PK] WeaponCurseRate
                     {
                         weapon.AddedStats[Stat.Luck]--;
                         hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.WeaponHasBeenCursed), ChatType.System);
@@ -651,8 +657,11 @@ namespace Server.MirObjects
             RemoveBuff(BuffType.MagicShield);
             RemoveBuff(BuffType.ElementalBarrier);
 
-            if (PKPoints > 200)
-                RedDeathDrop(LastHitter);
+            if (PKRules.IsRedForDrop(PKPoints)) //红名PK规则：[RedDeathDrop]
+            {
+                if (PKRules.RedDropInSafeZone || !InSafeZone)
+                    RedDeathDrop(LastHitter);
+            }
             else if (!InSafeZone)
                 DeathDrop(LastHitter);
 
@@ -683,7 +692,7 @@ namespace Server.MirObjects
         }
         private void RedDeathDrop(MapObject killer)
         {
-            if (killer == null || killer.Race != ObjectType.Player)
+            if (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer) //红名PK规则：EquipDropWhenKilledByPlayer
             {
                 for (var i = 0; i < Info.Equipment.Length; i++)
                 {
@@ -710,6 +719,8 @@ namespace Server.MirObjects
                         Report.ItemChanged(item, item.Count, 1, "RedDeathDrop");
                     }
 
+                    if (PKRules.RedEquipDropRate <= 0) continue; //红名PK规则：EquipDropRate=0 身上不掉
+
                     if (item.Count > 1)
                     {
                         var percent = Envir.RandomomRange(10, 4);
@@ -732,7 +743,7 @@ namespace Server.MirObjects
 
                         Report.ItemChanged(item, count, 1, "RedDeathDrop");
                     }
-                    else if (Envir.Random.Next(10) == 0)
+                    else if (Envir.Random.Next(PKRules.RedEquipDropRate) == 0) //红名PK规则：EquipDropRate
                     {
                         if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                         {
@@ -777,6 +788,10 @@ namespace Server.MirObjects
                     continue;
 
                 if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
+                    continue;
+
+                //红名PK规则：BagDropRate（1 = 全掉，0 = 不掉）
+                if (PKRules.RedBagDropRate <= 0 || (PKRules.RedBagDropRate > 1 && Envir.Random.Next(PKRules.RedBagDropRate) != 0))
                     continue;
 
                 if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
@@ -1413,15 +1428,12 @@ namespace Server.MirObjects
             Map temp = Envir.GetMap(BindMapIndex);
             Point bindLocation = BindLocation;
 
-            if (Info.PKPoints >= 200)
+            if (PKRules.IsRed(Info.PKPoints) && PKRules.ReviveToJail) //红名PK规则：[Jail]
             {
-                temp = Envir.GetMapByNameAndInstance(Settings.PKTownMapName, 1);
-                bindLocation = new Point(Settings.PKTownPositionX, Settings.PKTownPositionY);
-
-                if (temp == null)
+                if (PKRules.GetJail(out Map jailMap, out Point jailLocation))
                 {
-                    temp = Envir.GetMap(BindMapIndex);
-                    bindLocation = BindLocation;
+                    temp = jailMap;
+                    bindLocation = jailLocation;
                 }
             }
 
@@ -1871,7 +1883,7 @@ namespace Server.MirObjects
 
             if (human is PlayerObject player)
             {
-                if (player.PKPoints >= 200)
+                if (PKRules.IsRed(player.PKPoints))
                     return Color.Red;
 
                 if (Envir.Time < player.BrownTime)
@@ -1902,7 +1914,7 @@ namespace Server.MirObjects
                     }
                 }
 
-                if (player.PKPoints >= 100)
+                if (PKRules.IsYellow(player.PKPoints))
                     return Color.Yellow;
             }
 
@@ -2182,6 +2194,9 @@ namespace Server.MirObjects
 
                 //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
                 if (StrengthenSystem.ProcessCommand(this, parts)) return;
+
+                //红名PK规则命令：GM @重载PK、@PK值（见 PKRules.cs）
+                if (PKRules.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;
@@ -4759,7 +4774,7 @@ namespace Server.MirObjects
                 case AttackMode.Peace:
                     return false;
                 case AttackMode.RedBrown:
-                    return PKPoints >= 200 || Envir.Time < BrownTime;
+                    return PKRules.IsRed(PKPoints) || Envir.Time < BrownTime;
             }
 
             return true;
@@ -4768,7 +4783,7 @@ namespace Server.MirObjects
         {
             if (attacker == null || attacker.Node == null) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
-            if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKPoints >= 200;
+            if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
             if (InSafeZone || attacker.InSafeZone || attacker.Master.InSafeZone) return false;
 
@@ -4801,7 +4816,7 @@ namespace Server.MirObjects
                 case AttackMode.Peace:
                     return false;
                 case AttackMode.RedBrown:
-                    return PKPoints >= 200 || Envir.Time < BrownTime;
+                    return PKRules.IsRed(PKPoints) || Envir.Time < BrownTime;
             }
 
             return true;
@@ -4816,7 +4831,7 @@ namespace Server.MirObjects
                 case AttackMode.Group:
                     return GroupMembers != null && GroupMembers.Contains(ally);
                 case AttackMode.RedBrown:
-                    return PKPoints < 200 & Envir.Time > BrownTime;
+                    return !PKRules.IsRed(PKPoints) & Envir.Time > BrownTime;
                 case AttackMode.Guild:
                     return MyGuild != null && MyGuild == ally.MyGuild;
                 case AttackMode.EnemyGuild:
@@ -8259,6 +8274,8 @@ namespace Server.MirObjects
 
                 if (!ob.VisibleLog[Info.Index] || !ob.Visible) return;
 
+                if (key == NPCScript.MainKey && !PKRules.CanUseNPC(this, ob)) return; //红名PK规则：[Restrict] RedCanUseNPC
+
                 var scriptID = NPCScriptID;
                 if (objectID != NPCObjectID || key == NPCScript.MainKey)
                 {
@@ -11064,6 +11081,8 @@ namespace Server.MirObjects
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNotAllowingTrade), player.Info.Name), ChatType.System);
                     return;
                 }
+
+                if (!PKRules.CanTrade(this, player)) return; //红名PK规则：[Restrict] RedCanTrade
 
                 if (!Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) || player.CurrentMap != CurrentMap)
                 {

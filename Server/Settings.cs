@@ -639,6 +639,7 @@ namespace Server
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
             Server.MirEnvir.StrengthenSystem.Load();
+            Server.MirEnvir.PKRules.Load(); //红名PK规则（feature-pk-rules）
             LoadRefine();
             LoadMarriage();
             LoadMentor();
