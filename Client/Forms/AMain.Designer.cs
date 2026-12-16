@@ -138,7 +138,7 @@ namespace Launcher
             this.Name_label.Name = "Name_label";
             this.Name_label.Size = new System.Drawing.Size(217, 25);
             this.Name_label.TabIndex = 0;
-            this.Name_label.Text = "Crystal Mir 2";
+            this.Name_label.Text = "雄哥引擎";
             this.Name_label.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.Name_label.Visible = false;
             // 
@@ -257,7 +257,7 @@ namespace Launcher
             this.Credit_label.Name = "Credit_label";
             this.Credit_label.Size = new System.Drawing.Size(114, 13);
             this.Credit_label.TabIndex = 30;
-            this.Credit_label.Text = "Powered by Crystal M2";
+            this.Credit_label.Text = "Powered by 雄哥引擎";
             this.Credit_label.Click += new System.EventHandler(this.Credit_label_Click);
             // 
             // ProgTotalEnd_pb
@@ -379,7 +379,7 @@ namespace Launcher
             this.MinimizeBox = false;
             this.Name = "AMain";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Launcher";
+            this.Text = "雄哥引擎 登录器";
             this.TransparencyKey = System.Drawing.Color.Black;
             this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.AMain_FormClosed);
             this.Load += new System.EventHandler(this.AMain_Load);

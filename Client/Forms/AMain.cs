@@ -400,7 +400,7 @@ namespace Launcher
             Launch_pb.Enabled = false;
             ProgressCurrent_pb.Width = 5;
             TotalProg_pb.Width = 5;
-            Version_label.Text = string.Format("Build: {0}.{1}.{2}", Globals.ProductCodename, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion);
+            Version_label.Text = string.Format("Build: {0}.{1}.{2}", Globals.ProductDisplayName, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion);
 
             if (Settings.P_ServerName != String.Empty)
             {
@@ -660,8 +660,8 @@ namespace Launcher
 
         private void Credit_label_Click(object sender, EventArgs e)
         {
-            if (Credit_label.Text == "Powered by Crystal M2") Credit_label.Text = "Designed by Breezer";
-            else Credit_label.Text = "Powered by Crystal M2";
+            if (Credit_label.Text == "Powered by " + Globals.ProductDisplayName) Credit_label.Text = "Designed by Breezer";
+            else Credit_label.Text = "Powered by " + Globals.ProductDisplayName;
         }
 
         private void AMain_FormClosed(object sender, FormClosedEventArgs e)

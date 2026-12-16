@@ -2144,7 +2144,7 @@ TO COME	即将推出
 Hello traveller. How can I help you?	旅行者你好，有什么可以帮你的？
 Not added yet.	尚未添加。
 PremiumPass.	高级通行证。
-Welcome to the Official Crystal Mir Test Server.	欢迎来到Crystal传奇官方测试服。
+Welcome to the Official Crystal Mir Test Server.	欢迎来到雄哥引擎测试服。
 Thankyou for testing.	感谢你参与测试。
 <Game Commands/@GCommands>	<游戏命令/@GCommands>
 <Town & Caves/@TownCaves>	<城镇和洞穴/@TownCaves>

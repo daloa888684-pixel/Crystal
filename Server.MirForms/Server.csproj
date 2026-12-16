@@ -7,6 +7,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <BaseOutputPath>..\Build\Server\</BaseOutputPath>
+    <AssemblyName>雄哥引擎服务端</AssemblyName>
+    <Product>雄哥引擎</Product>
+    <AssemblyTitle>雄哥引擎 服务端</AssemblyTitle>
+    <Description>雄哥引擎 服务端（基于开源 Crystal）</Description>
   </PropertyGroup>
 
   <PropertyGroup>
