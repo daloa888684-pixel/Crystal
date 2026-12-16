@@ -79,6 +79,7 @@ namespace Client.MirScenes
         public NPCAwakeDialog NPCAwakeDialog;
         public HelpDialog HelpDialog;
         public MountDialog MountDialog;
+        public ExtraLookDialog ExtraLookDialog;
         public FishingDialog FishingDialog;
         public FishingStatusDialog FishingStatusDialog;
         public RefineDialog RefineDialog;
@@ -110,6 +111,8 @@ namespace Client.MirScenes
         public QuestTrackingDialog QuestTrackingDialog;
 
         public RankingDialog RankingDialog;
+        public AutoPlayDialog AutoPlayDialog;
+        public RecycleDialog RecycleDialog;
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -311,6 +314,7 @@ namespace Client.MirScenes
             NoticeDialog = new NoticeDialog { Parent = this, Visible = false };
 
             MountDialog = new MountDialog { Parent = this, Visible = false };
+            ExtraLookDialog = new ExtraLookDialog { Parent = this, Visible = false };
             FishingDialog = new FishingDialog { Parent = this, Visible = false };
             FishingStatusDialog = new FishingStatusDialog { Parent = this, Visible = false };
 
@@ -356,6 +360,8 @@ namespace Client.MirScenes
             QuestLogDialog = new QuestDiaryDialog { Parent = this, Visible = false };
 
             RankingDialog = new RankingDialog { Parent = this, Visible = false };
+            AutoPlayDialog = new AutoPlayDialog { Parent = this, Visible = false };
+            RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -657,6 +663,9 @@ namespace Client.MirScenes
                         if (!RankingDialog.Visible) RankingDialog.Show();
                         else RankingDialog.Hide();
                         break;
+                    case KeybindOptions.Recycle:
+                        RecycleDialog.Toggle();
+                        break;
                     case KeybindOptions.Quests:
                         if (!QuestLogDialog.Visible) QuestLogDialog.Show();
                         else QuestLogDialog.Hide();
@@ -674,6 +683,8 @@ namespace Client.MirScenes
                         HelpDialog.Hide();
                         KeyboardLayoutDialog.Hide();
                         RankingDialog.Hide();
+                        AutoPlayDialog.Hide();
+                        RecycleDialog.Hide();
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -872,6 +883,18 @@ namespace Client.MirScenes
                     case KeybindOptions.DropView:
                         if (CMain.Time > DropViewTime)
                             DropViewTime = CMain.Time + 5000;
+                        break;
+                    case KeybindOptions.ItemBeam:
+                        Settings.ItemBeam = !Settings.ItemBeam;
+                        ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(Settings.ItemBeam ? ClientTextKeys.ItemBeamOn : ClientTextKeys.ItemBeamOff), ChatType.Hint);
+                        MapControl.TextureValid = false;
+                        break;
+                    case KeybindOptions.AutoPlayWindow:
+                        if (!AutoPlayDialog.Visible) AutoPlayDialog.Show();
+                        else AutoPlayDialog.Hide();
+                        break;
+                    case KeybindOptions.AutoPlayToggle:
+                        AutoPlay.Toggle();
                         break;
                     case KeybindOptions.TargetDead:
                         if (CMain.Time > TargetDeadTime)
@@ -1469,6 +1492,21 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ChangePMode:
                     ChangePMode((S.ChangePMode)p);
+                    break;
+                case (short)ServerPacketIds.ItemFly:
+                    ItemFly((S.ItemFly)p);
+                    break;
+                case (short)ServerPacketIds.AutoPlayRules:
+                    AutoPlay.ReceiveRules((S.AutoPlayRules)p);
+                    break;
+                case (short)ServerPacketIds.RecycleInfo:
+                    RecycleDialog.ReceiveInfo((S.RecycleInfo)p);
+                    break;
+                case (short)ServerPacketIds.ObjectExtraUpdate:
+                    ObjectExtraUpdate((S.ObjectExtraUpdate)p);
+                    break;
+                case (short)ServerPacketIds.UserExtraInfo:
+                    UserExtraInfo((S.UserExtraInfo)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
@@ -3273,6 +3311,10 @@ namespace Client.MirScenes
             }
             */
         }
+        private void ItemFly(S.ItemFly p)
+        {
+            ItemFlyEffect.Spawn(p);
+        }
         private void ObjectGold(S.ObjectGold p)
         {
             ItemObject ob = new ItemObject(p.ObjectID);
@@ -3451,6 +3493,7 @@ namespace Client.MirScenes
         }
         private void ObjectStruck(S.ObjectStruck p)
         {
+            AutoPlay.OnStruck(p.ObjectID, p.AttackerID);
             if (p.ObjectID == User.ObjectID) return;
 
             if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob))
@@ -5341,6 +5384,31 @@ namespace Client.MirScenes
             {
                 // ob.SneakingActive = p.SneakingActive;
             }
+        }
+
+        /// <summary>某个玩家的转生次数/称号变了（头顶显示）</summary>
+        private void ObjectExtraUpdate(S.ObjectExtraUpdate p)
+        {
+            if (User != null && User.ObjectID == p.ObjectID)
+                User.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour);
+            else if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob) && ob is PlayerObject player)
+                player.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour);
+        }
+
+        /// <summary>自己的转生/称号/时装/翅膀资料：属性、外观、窗口列表</summary>
+        private void UserExtraInfo(S.UserExtraInfo p)
+        {
+            if (User == null) return;
+
+            User.RealRebirth = p.RebirthLevel;
+            User.ExtraStats = p.ExtraStats ?? new Stats();
+            User.FashionArmour = p.FashionArmour;
+            User.FashionWeapon = p.FashionWeapon;
+            User.FashionWing = p.FashionWing;
+            User.RefreshStats(); //内部会重新套用外观
+
+            ExtraLookDialog.SetInfo(p);
+            if (p.OpenDialog) ExtraLookDialog.Show();
         }
 
         private void ObjectLevelEffects(S.ObjectLevelEffects p)
@@ -10491,6 +10559,8 @@ namespace Client.MirScenes
             if (MapObject.MagicObject != null && MapObject.MagicObject is MonsterObject && MapObject.MagicObject.AI == 64)
                 MapObject.MagicObjectID = 0;
 
+            AutoPlay.Process(); //内挂
+
             CheckInput();
 
             UpdateMouseObject();
@@ -12190,6 +12260,43 @@ namespace Client.MirScenes
             }
 
             return false;
+        }
+
+        //内挂：按 CheckInput 同样的规则走一步或跑一步（会自动开门）。返回 false 表示这个方向走不了。
+        public bool AutoPlayStep(MirDirection dir, bool allowRun)
+        {
+            if (User == null || User.QueuedAction != null) return false;
+
+            if (allowRun && GameScene.CanRun && CanRun(dir) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || User.Sprint))
+            {
+                int distance = User.RidingMount || (User.Sprint && !User.Sneaking) ? 3 : 2;
+                bool fail = false;
+                for (int i = 0; i <= distance; i++)
+                {
+                    if (!CheckDoorOpen(Functions.PointMove(User.CurrentLocation, dir, i)))
+                        fail = true;
+                }
+                if (!fail)
+                {
+                    User.QueuedAction = new QueuedAction { Action = MirAction.Running, Direction = dir, Location = Functions.PointMove(User.CurrentLocation, dir, distance) };
+                    return true;
+                }
+            }
+
+            if (CanWalk(dir) && CheckDoorOpen(Functions.PointMove(User.CurrentLocation, dir, 1)))
+            {
+                User.QueuedAction = new QueuedAction { Action = MirAction.Walking, Direction = dir, Location = Functions.PointMove(User.CurrentLocation, dir, 1) };
+                return true;
+            }
+
+            return false;
+        }
+
+        //内挂寻路用：只看地图格子本身能不能走（不看人和怪）
+        public bool AutoPlayCellOpen(Point p)
+        {
+            if (M2CellInfo == null || p.X < 0 || p.Y < 0 || p.X >= Width || p.Y >= Height) return false;
+            return (M2CellInfo[p.X, p.Y].BackImage & 0x20000000) == 0 && (M2CellInfo[p.X, p.Y].FrontImage & 0x8000) == 0;
         }
 
         private bool CanRideAttack()

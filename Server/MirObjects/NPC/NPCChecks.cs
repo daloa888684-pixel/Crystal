@@ -65,6 +65,10 @@
         CheckHeroItem,
         HasGT,
         CheckBuff,
-        CheckMapLight
+        CheckMapLight,
+        CheckRebirth,
+        CanRebirth,
+        CheckExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
     }
 }

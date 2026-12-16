@@ -1712,6 +1712,11 @@ public enum ServerPacketIds : short
     GuildTerritoryPage,
     StorageUnlockResult,
     StoragePasswordResult,
+    ItemFly,
+    AutoPlayRules,
+    RecycleInfo,
+    ObjectExtraUpdate,
+    UserExtraInfo,
 }
 
 public enum ClientPacketIds : short
@@ -1876,6 +1881,7 @@ public enum ClientPacketIds : short
     UnlockStorage,
     SetStoragePassword,
     RemoveStoragePassword,
+    Recycle,
 }
 
 public enum ConquestType : byte
