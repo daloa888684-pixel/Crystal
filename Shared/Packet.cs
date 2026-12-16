@@ -127,6 +127,8 @@ public abstract class Packet
                 return new C.Recycle();
             case (short)ClientPacketIds.StrengthenItem:
                 return new C.StrengthenItem();
+            case (short)ClientPacketIds.BossTimerRequest:
+                return new C.BossTimerRequest();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1000,6 +1002,8 @@ public abstract class Packet
                 return new S.StrengthenInfo();
             case (short)ServerPacketIds.StrengthenResult:
                 return new S.StrengthenResult();
+            case (short)ServerPacketIds.BossTimerList:
+                return new S.BossTimerList();
             default:
                 return null;
         }

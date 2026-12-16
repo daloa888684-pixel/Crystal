@@ -111,6 +111,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
 
             string tempString, tempString2;
 
@@ -475,6 +476,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1347,6 +1349,7 @@ namespace Server.MirObjects
         public string ReplaceValue(PlayerObject player, string param)
         {
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+            param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -1735,6 +1738,7 @@ namespace Server.MirObjects
         public string ReplaceValue(MonsterObject Monster, string param)
         {
             param = ScriptVars.ReplaceTokens(null, param); //<$STR(G1)> <$GLOBAL(名字)>（feature-script-vars）
+            param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -1820,6 +1824,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         failed = !ScriptVars.Check(null, param, Key);
+                        break;
+                    case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
+                        failed = !BossTimer.Check(param);
                         break;
                     case CheckType.CheckDay:
                         var day = Envir.Now.DayOfWeek.ToString().ToUpper();
@@ -1994,6 +2001,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         failed = !ScriptVars.Check(null, param, Key);
+                        break;
+                    case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
+                        failed = !BossTimer.Check(param);
                         break;
                     case CheckType.Level:
                         {
@@ -2204,6 +2214,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
+                        break;
+                    case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
+                        failed = !BossTimer.Check(param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3266,6 +3279,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.OpenStrengthen:
                         Server.MirEnvir.StrengthenSystem.OpenDialog(player);
+                        break;
+                    case ActionType.OpenBossTimer: //BOSS 刷新倒计时（claude/boss-timer）
+                        BossTimer.OpenWindow(player);
                         break;
                     case ActionType.SetStrengthen:
                         if (int.TryParse(param[1], out int setStr) && !Server.MirEnvir.StrengthenSystem.SetEquippedLevel(player, param[0], setStr))

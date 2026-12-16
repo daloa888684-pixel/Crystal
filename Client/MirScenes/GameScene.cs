@@ -114,6 +114,7 @@ namespace Client.MirScenes
         public AutoPlayDialog AutoPlayDialog;
         public RecycleDialog RecycleDialog;
         public StrengthenDialog StrengthenDialog; //全部位强化
+        public BossTimerDialog BossTimerDialog; //BOSS 刷新倒计时
 
         public MailListDialog MailListDialog;
         public MailComposeLetterDialog MailComposeLetterDialog;
@@ -364,6 +365,7 @@ namespace Client.MirScenes
             AutoPlayDialog = new AutoPlayDialog { Parent = this, Visible = false };
             RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
             StrengthenDialog = new StrengthenDialog { Parent = this, Visible = false };
+            BossTimerDialog = new BossTimerDialog { Parent = this, Visible = false };
 
             MailListDialog = new MailListDialog { Parent = this, Visible = false };
             MailComposeLetterDialog = new MailComposeLetterDialog { Parent = this, Visible = false };
@@ -688,6 +690,7 @@ namespace Client.MirScenes
                         AutoPlayDialog.Hide();
                         RecycleDialog.Hide();
                         StrengthenDialog.Hide();
+                        BossTimerDialog.Hide();
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
                         IntelligentCreatureOptionsGradeDialog.Hide();
@@ -1520,6 +1523,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.StrengthenResult:
                     StrengthenDialog.ReceiveResult((S.StrengthenResult)p);
+                    break;
+                case (short)ServerPacketIds.BossTimerList: //BOSS 刷新倒计时
+                    BossTimerDialog.ReceiveList((S.BossTimerList)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);

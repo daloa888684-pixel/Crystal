@@ -126,5 +126,6 @@
         OpenStrengthen,
         SetStrengthen,
         PkToJail, //红名PK规则（feature-pk-rules）
+        OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
     }
 }
