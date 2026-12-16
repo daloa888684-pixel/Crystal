@@ -1,5 +1,6 @@
 using Client.MirControls;
 using Client.MirGraphics;
+using Client.MirObjects;
 using Client.MirSounds;
 
 namespace Client.MirScenes.Dialogs
@@ -9,14 +10,14 @@ namespace Client.MirScenes.Dialogs
     /// </summary>
     public sealed class AutoPlayDialog : MirControl
     {
-        private const int DialogWidth = 330, DialogHeight = 400;
+        private const int DialogWidth = 340, DialogHeight = 440;
         private static readonly Color PanelColour = Color.FromArgb(255, 24, 20, 16);
         private static readonly Color ButtonColour = Color.FromArgb(255, 60, 48, 32);
         private static readonly Color ActiveTabColour = Color.FromArgb(255, 120, 90, 40);
         private static readonly Color BorderGold = Color.FromArgb(255, 150, 120, 70);
 
-        private readonly MirButton[] _tabButtons = new MirButton[3];
-        private readonly MirControl[] _pages = new MirControl[3];
+        private readonly MirButton[] _tabButtons = new MirButton[4];
+        private readonly MirControl[] _pages = new MirControl[4];
         private readonly List<Action> _refreshers = new List<Action>();
 
         private readonly MirLabel _ruleLabel, _stateLabel;
@@ -59,7 +60,7 @@ namespace Client.MirScenes.Dialogs
             };
             close.Click += (o, e) => Hide();
 
-            string[] tabs = { "保护", "挂机", "技能" };
+            string[] tabs = { "保护", "挂机", "战法道", "弓刺" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -79,6 +80,7 @@ namespace Client.MirScenes.Dialogs
             BuildProtectPage(_pages[0]);
             BuildHuntPage(_pages[1]);
             BuildSkillPage(_pages[2]);
+            BuildSkillPage2(_pages[3]);
 
             _ruleLabel = new MirLabel
             {
@@ -132,6 +134,8 @@ namespace Client.MirScenes.Dialogs
             AddChoice(page, "  保护动作", new[] { "不处理", "随机传送", "回城" }, () => Cfg.LowHPAction, v => Cfg.LowHPAction = v);
             AddCheck(page, "药用完提示", () => Cfg.NoPotionWarn, v => Cfg.NoPotionWarn = v);
             AddCheck(page, "挂机时药用完回城", () => Cfg.NoPotionGoHome, v => Cfg.NoPotionGoHome = v);
+            AddPotionName(page, "指定红药", Stat.HP, () => Cfg.HPPotName, v => Cfg.HPPotName = v);
+            AddPotionName(page, "指定蓝药", Stat.MP, () => Cfg.MPPotName, v => Cfg.MPPotName = v);
         }
 
         private void BuildHuntPage(MirControl page)
@@ -143,7 +147,7 @@ namespace Client.MirScenes.Dialogs
             AddCheck(page, "没怪时在范围内走动", () => Cfg.Roam, v => Cfg.Roam = v);
             AddNumber(page, "打死后等拾取（毫秒）", () => Cfg.PickupWait, v => Cfg.PickupWait = v, 0, 10000, 500);
             AddCheck(page, "走过去捡东西", () => Cfg.WalkToItems, v => Cfg.WalkToItems = v);
-            AddNote(page, "不打的怪、指定药名：在 AutoPlay.ini 里填");
+            AddIgnoreList(page);
             AddNote(page, "中途用鼠标操作会暂停 3 秒，然后以新位置继续");
         }
 
@@ -166,6 +170,29 @@ namespace Client.MirScenes.Dialogs
             AddCheck(page, "  召唤（神兽 > 骷髅）", () => Cfg.TaoSummon, v => Cfg.TaoSummon = v);
             AddCheck(page, "  治愈术", () => Cfg.TaoHeal, v => Cfg.TaoHeal = v);
             AddCheck(page, "  幽灵盾 / 神圣战甲术", () => Cfg.TaoBuffs, v => Cfg.TaoBuffs = v);
+        }
+
+        private void BuildSkillPage2(MirControl page)
+        {
+            _row = 0;
+            AddNote(page, "弓箭手（要装备弓）");
+            AddCheck(page, "  主攻（直射箭 > 连珠箭）", () => Cfg.ArcMainShot, v => Cfg.ArcMainShot = v);
+            AddCheck(page, "  凝神 + 元素箭 / 元素护盾", () => Cfg.ArcElemental, v => Cfg.ArcElemental = v);
+            AddCheck(page, "  毒箭 / 残废箭（每只怪上一次）", () => Cfg.ArcSpecialShot, v => Cfg.ArcSpecialShot = v);
+            AddCheck(page, "  群怪放烈焰箭 / 延迟爆炸", () => Cfg.ArcNapalm, v => Cfg.ArcNapalm = v);
+            AddCheck(page, "  血低用吸血箭", () => Cfg.ArcVampire, v => Cfg.ArcVampire = v);
+            AddNumber(page, "    血量低于 %", () => Cfg.ArcVampirePercent, v => Cfg.ArcVampirePercent = v, 10, 90, 5);
+            AddCheck(page, "  召唤（蛇群 > 蟾蜍 > 吸血蜘蛛）", () => Cfg.ArcSummon, v => Cfg.ArcSummon = v);
+            AddCheck(page, "  怪贴身时后跃步拉开", () => Cfg.ArcBackStep, v => Cfg.ArcBackStep = v);
+            AddNote(page, "刺客");
+            AddCheck(page, "  双刀术", () => Cfg.AssDoubleSlash, v => Cfg.AssDoubleSlash = v);
+            AddCheck(page, "  迁移剑（主攻）", () => Cfg.AssHeavenly, v => Cfg.AssHeavenly = v);
+            AddCheck(page, "  猛毒剑气（每只怪上毒）", () => Cfg.AssPoisonSword, v => Cfg.AssPoisonSword = v);
+            AddCheck(page, "  群怪放猫舌兰（月华乱舞）", () => Cfg.AssAoe, v => Cfg.AssAoe = v);
+            AddCheck(page, "  烈风击（怪多时推开）", () => Cfg.AssFireBurst, v => Cfg.AssFireBurst = v);
+            AddCheck(page, "  体迅风 / 风身术", () => Cfg.AssBuffs, v => Cfg.AssBuffs = v);
+            AddCheck(page, "  月影术（隐身靠近再出手）", () => Cfg.AssMoonLight, v => Cfg.AssMoonLight = v);
+            AddNote(page, "群攻怪数和法师共用「几只以上放群攻」");
         }
 
         #endregion
@@ -255,6 +282,144 @@ namespace Client.MirScenes.Dialogs
                 AutoPlay.SaveConfig();
             };
             _refreshers.Add(() => choice.Text = options[Math.Max(0, Math.Min(options.Length - 1, get()))]);
+        }
+
+        /// <summary>指定药名：显示当前值，「换」在背包里有的药之间切换（含自动），「输入」手动填。</summary>
+        private void AddPotionName(MirControl page, string text, Stat stat, Func<string> get, Action<string> set)
+        {
+            Point p = RowLocation();
+            new MirLabel { Parent = page, Text = text, Location = p, AutoSize = true, NotControl = true };
+
+            MirLabel value = new MirLabel
+            {
+                Parent = page,
+                Location = new Point(70, p.Y),
+                Size = new Size(DialogWidth - 170, 16),
+                ForeColour = Color.White,
+                NotControl = true
+            };
+
+            MirButton cycle = MakeButton(page, "换", new Point(DialogWidth - 98, p.Y), new Size(36, 16));
+            MirButton input = MakeButton(page, "输入", new Point(DialogWidth - 58, p.Y), new Size(36, 16));
+
+            void Show() => value.Text = string.IsNullOrWhiteSpace(get()) ? "自动（先用小药）" : get();
+
+            cycle.Click += (o, e) =>
+            {
+                List<string> names = new List<string> { string.Empty };
+                names.AddRange(InventoryPotionNames(stat));
+                int index = names.FindIndex(x => x == (get() ?? string.Empty));
+                set(names[(index + 1) % names.Count]);
+                AutoPlay.SaveConfig();
+                Show();
+            };
+
+            input.Click += (o, e) => AskText($"{text}名字（和背包里显示的一样，留空 = 自动）", get(), 50, v =>
+            {
+                set(v.Trim());
+                AutoPlay.SaveConfig();
+                Show();
+            });
+
+            _refreshers.Add(Show);
+        }
+
+        /// <summary>不打的怪：显示数量和前几个，「加目标」把当前选中的怪加进去，「清空」，「输入」手动改。</summary>
+        private void AddIgnoreList(MirControl page)
+        {
+            Point p = RowLocation();
+            new MirLabel { Parent = page, Text = "不打的怪", Location = p, AutoSize = true, NotControl = true };
+            MirLabel value = new MirLabel
+            {
+                Parent = page,
+                Location = new Point(70, p.Y),
+                Size = new Size(DialogWidth - 90, 16),
+                ForeColour = Color.White,
+                NotControl = true
+            };
+
+            Point b = RowLocation();
+            MirButton add = MakeButton(page, "加目标", new Point(70, b.Y), new Size(60, 16));
+            MirButton clear = MakeButton(page, "清空", new Point(136, b.Y), new Size(44, 16));
+            MirButton input = MakeButton(page, "输入", new Point(186, b.Y), new Size(44, 16));
+
+            void Show()
+            {
+                List<string> names = SplitNames(Cfg.IgnoreMonsters);
+                if (names.Count == 0) { value.Text = "无"; return; }
+                string text = string.Join("，", names.Take(3));
+                if (names.Count > 3) text += $" 等 {names.Count} 种";
+                value.Text = text;
+            }
+
+            add.Click += (o, e) =>
+            {
+                MapObject ob = MapObject.TargetObject ?? MapObject.MagicObject ?? MapObject.MouseObject;
+                if (ob == null || ob.Race != ObjectType.Monster || string.IsNullOrWhiteSpace(ob.Name))
+                {
+                    GameScene.Scene.OutputMessage("先用鼠标点一下要跳过的怪，再按「加目标」");
+                    return;
+                }
+                string name = ob.Name;
+                int bracket = name.IndexOf('(');
+                if (bracket > 0) name = name.Substring(0, bracket);
+                List<string> names = SplitNames(Cfg.IgnoreMonsters);
+                if (!names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
+                Cfg.IgnoreMonsters = string.Join(",", names);
+                AutoPlay.SaveConfig();
+                GameScene.Scene.OutputMessage($"挂机不打：{name}");
+                Show();
+            };
+
+            clear.Click += (o, e) =>
+            {
+                Cfg.IgnoreMonsters = string.Empty;
+                AutoPlay.SaveConfig();
+                Show();
+            };
+
+            input.Click += (o, e) => AskText("不打的怪，多个用逗号隔开（例：鸡,鹿,稻草人）", Cfg.IgnoreMonsters, 300, v =>
+            {
+                Cfg.IgnoreMonsters = string.Join(",", SplitNames(v));
+                AutoPlay.SaveConfig();
+                Show();
+            });
+
+            _refreshers.Add(Show);
+        }
+
+        private static List<string> SplitNames(string text)
+        {
+            return (text ?? string.Empty).Split(new[] { ',', '，', ';', '；' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static IEnumerable<string> InventoryPotionNames(Stat stat)
+        {
+            UserObject user = GameScene.User;
+            if (user == null) yield break;
+            HashSet<string> seen = new HashSet<string>();
+            for (int i = 0; i < user.Inventory.Length; i++)
+            {
+                UserItem item = user.Inventory[i];
+                if (item?.Info == null || item.Info.Type != ItemType.Potion || item.Info.Shape != 0) continue;
+                if (item.Info.Stats[stat] <= 0) continue;
+                string name = item.Info.FriendlyName;
+                if (seen.Add(name)) yield return name;
+            }
+        }
+
+        private static void AskText(string caption, string current, int maxLength, Action<string> done)
+        {
+            MirInputBox box = new MirInputBox(caption);
+            box.InputTextBox.MaxLength = maxLength;
+            box.InputTextBox.Text = current ?? string.Empty;
+            box.OKButton.Click += (o, e) =>
+            {
+                done(box.InputTextBox.Text ?? string.Empty);
+                box.Dispose();
+            };
+            box.Show();
         }
 
         private static MirButton MakeButton(MirControl parent, string text, Point location, Size size)

@@ -6,7 +6,8 @@ namespace Server
 {
     /// <summary>
     /// 内挂（自动打怪 / 自动喝药）服务端规则。配置文件 Configs/AutoPlay.ini。
-    /// 内挂本身跑在客户端，服务端只决定哪些地图允许挂机，登录和换地图时把规则发给客户端。
+    /// 内挂本身跑在客户端，服务端决定哪些地图允许挂机，登录和换地图时把规则发给客户端，
+    /// 并由 AutoPlayGuard 在服务端校验（禁挂地图、挂机范围、禁药地图、行为检测）。
     /// </summary>
     public static class AutoPlayConfig
     {
@@ -22,6 +23,19 @@ namespace Server
         public static string DisabledMaps = string.Empty;      //禁止自动打怪的地图，逗号分隔（地图文件名或地图名）
         public static string NoPotionMaps = string.Empty;      //连自动喝药也禁止的地图，逗号分隔
         public static string DisabledMessage = "本地图禁止挂机";
+
+        //服务端校验 [Enforce]
+        public static bool ServerCheck = true;        //服务端校验客户端报上来的挂机状态和自动喝药
+        public static byte RadiusSlack = 3;           //超出最大半径多少格才算越界（给走位留余量）
+        public static bool LogViolations = true;      //违规写服务端日志
+        //行为检测（防改过的客户端不报状态），只在禁挂 / 禁药地图上看
+        public static bool SuspectCheck = true;
+        public static int SuspectMinutes = 30;        //禁挂地图上连续打怪多少分钟算可疑
+        public static int SuspectGapSeconds = 60;     //中间停手超过多少秒算断开，重新计时
+        public static int SuspectPotionCount = 8;     //禁药地图上连续多少次在几乎相同的血量喝药算可疑
+        public static int SuspectPotionSpread = 3;    //这几次喝药时的血量百分比最多相差几
+        public static int SuspectAction = 0;          //0 只记录日志；1 记录并拦截（禁药图拦喝药、禁挂图暂停对怪攻击）
+        public static int SuspectBlockSeconds = 60;   //拦截持续多少秒
 
         private static readonly HashSet<string> DisabledMapSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> NoPotionMapSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -42,7 +56,7 @@ namespace Server
                         "; MaxRadius 范围挂机最大半径（格），玩家在内挂窗口设的半径超过这个值会被限制。",
                         "; DisabledMaps 禁止自动打怪的地图，逗号分隔，写地图文件名（如 0,3）或地图名（如 比奇省）都可以。",
                         "; NoPotionMaps 连自动喝药也禁止的地图，格式同上。",
-                        "; 说明：内挂在客户端运行，这里的限制靠客户端遵守，改过的客户端可以绕开。",
+                        "; 说明：内挂在客户端运行。客户端会把挂机状态报给服务端，服务端按 [Enforce] 校验。",
                         "[General]",
                         "Enabled=True",
                         "AllowAttack=True",
@@ -52,6 +66,22 @@ namespace Server
                         "DisabledMaps=",
                         "NoPotionMaps=",
                         "DisabledMessage=本地图禁止挂机",
+                        "; 服务端校验：ServerCheck=True 时，客户端报上来的挂机状态在禁挂地图或超出 MaxRadius+RadiusSlack 格会被拒绝并强制停挂；",
+                        "; 自动喝药 / 自动卷轴在禁药地图直接被服务端拦下。手动操作不受影响。",
+                        "; 行为检测（SuspectCheck）防改过的客户端不报状态：禁挂地图连续打怪 SuspectMinutes 分钟、",
+                        "; 或禁药地图连续 SuspectPotionCount 次在几乎相同血量（相差不超过 SuspectPotionSpread%）喝药，算可疑。",
+                        "; SuspectAction=0 只写日志（默认，不会误伤手动玩家）；=1 写日志并拦截 SuspectBlockSeconds 秒。",
+                        "[Enforce]",
+                        "ServerCheck=True",
+                        "RadiusSlack=3",
+                        "LogViolations=True",
+                        "SuspectCheck=True",
+                        "SuspectMinutes=30",
+                        "SuspectGapSeconds=60",
+                        "SuspectPotionCount=8",
+                        "SuspectPotionSpread=3",
+                        "SuspectAction=0",
+                        "SuspectBlockSeconds=60",
                     }, System.Text.Encoding.UTF8);
                 }
                 catch (Exception ex)
@@ -69,6 +99,17 @@ namespace Server
             DisabledMaps = reader.ReadString("Maps", "DisabledMaps", DisabledMaps) ?? string.Empty;
             NoPotionMaps = reader.ReadString("Maps", "NoPotionMaps", NoPotionMaps) ?? string.Empty;
             DisabledMessage = reader.ReadString("Maps", "DisabledMessage", DisabledMessage) ?? string.Empty;
+
+            ServerCheck = reader.ReadBoolean("Enforce", "ServerCheck", ServerCheck);
+            RadiusSlack = (byte)Math.Max(0, Math.Min(10, reader.ReadInt32("Enforce", "RadiusSlack", RadiusSlack)));
+            LogViolations = reader.ReadBoolean("Enforce", "LogViolations", LogViolations);
+            SuspectCheck = reader.ReadBoolean("Enforce", "SuspectCheck", SuspectCheck);
+            SuspectMinutes = Math.Max(1, Math.Min(1440, reader.ReadInt32("Enforce", "SuspectMinutes", SuspectMinutes)));
+            SuspectGapSeconds = Math.Max(5, Math.Min(3600, reader.ReadInt32("Enforce", "SuspectGapSeconds", SuspectGapSeconds)));
+            SuspectPotionCount = Math.Max(3, Math.Min(50, reader.ReadInt32("Enforce", "SuspectPotionCount", SuspectPotionCount)));
+            SuspectPotionSpread = Math.Max(0, Math.Min(20, reader.ReadInt32("Enforce", "SuspectPotionSpread", SuspectPotionSpread)));
+            SuspectAction = Math.Max(0, Math.Min(1, reader.ReadInt32("Enforce", "SuspectAction", SuspectAction)));
+            SuspectBlockSeconds = Math.Max(5, Math.Min(3600, reader.ReadInt32("Enforce", "SuspectBlockSeconds", SuspectBlockSeconds)));
 
             Fill(DisabledMapSet, DisabledMaps);
             Fill(NoPotionMapSet, NoPotionMaps);
@@ -93,13 +134,30 @@ namespace Server
                    set.Contains(map.Info.GameTitle ?? string.Empty);
         }
 
+        /// <summary>这张地图允许自动打怪。</summary>
+        public static bool AttackAllowed(Map map)
+        {
+            return Enabled && AllowAttack && !MapIn(DisabledMapSet, map);
+        }
+
+        /// <summary>这张地图允许自动喝药 / 保护。</summary>
+        public static bool PotionAllowed(Map map)
+        {
+            return Enabled && AllowPotion && !MapIn(NoPotionMapSet, map);
+        }
+
+        public static string AttackDeniedMessage
+        {
+            get { return Enabled && AllowAttack ? DisabledMessage : "服务器已关闭内挂"; }
+        }
+
         public static S.AutoPlayRules CreateRules(Map map)
         {
-            bool attack = Enabled && AllowAttack && !MapIn(DisabledMapSet, map);
-            bool potion = Enabled && AllowPotion && !MapIn(NoPotionMapSet, map);
+            bool attack = AttackAllowed(map);
+            bool potion = PotionAllowed(map);
 
             string message = string.Empty;
-            if (!attack) message = Enabled && AllowAttack ? DisabledMessage : "服务器已关闭内挂";
+            if (!attack) message = AttackDeniedMessage;
 
             return new S.AutoPlayRules
             {

@@ -1508,6 +1508,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.UserExtraInfo:
                     UserExtraInfo((S.UserExtraInfo)p);
                     break;
+                case (short)ServerPacketIds.AutoPlayStop:
+                    AutoPlay.ServerStop(((S.AutoPlayStop)p).Reason);
+                    break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
                     break;

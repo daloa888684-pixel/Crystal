@@ -754,6 +754,12 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.DeleteItem:
                     DeleteItem((C.DeleteItem)p);
                     break;
+                case (short)ClientPacketIds.AutoPlayState:
+                    if (Stage == GameStage.Game) AutoPlayGuard.ReceiveState(Player, (C.AutoPlayState)p);
+                    break;
+                case (short)ClientPacketIds.AutoPlayUseItem:
+                    if (Stage == GameStage.Game) AutoPlayGuard.AutoUseItem(Player, (C.AutoPlayUseItem)p);
+                    break;
                 default:
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InvalidPacketReceived), p.Index));
                     break;
@@ -1335,6 +1341,7 @@ namespace Server.MirNetwork
             switch (p.Grid)
             {
                 case MirGridType.Inventory:
+                    if (!AutoPlayGuard.AllowManualUseItem(Player, p.UniqueID)) break; //内挂行为检测（禁药地图）
                     Player.UseItem(p.UniqueID);
                     break;
                 case MirGridType.HeroInventory:
@@ -1467,7 +1474,7 @@ namespace Server.MirNetwork
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
                 _retryList.Enqueue(p);
-            else
+            else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.Attack(p.Direction, p.Spell);
         }
         private void RangeAttack(C.RangeAttack p)
@@ -1476,7 +1483,7 @@ namespace Server.MirNetwork
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
                 _retryList.Enqueue(p);
-            else
+            else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.RangeAttack(p.Direction, p.TargetLocation, p.TargetID);
         }
         private void Harvest(C.Harvest p)
@@ -1586,7 +1593,7 @@ namespace Server.MirNetwork
 
             if (!actor.Dead && (actor.ActionTime > Envir.Time || actor.SpellTime > Envir.Time))
                 _retryList.Enqueue(p);
-            else
+            else if (actor != Player || AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验（只管人物，不管英雄）
                 actor.BeginMagic(p.Spell, p.Direction, p.TargetID, p.Location, p.SpellTargetLock);
         }
 

@@ -413,6 +413,10 @@ public abstract class Packet
                 return new C.GuildTerritoryPage();
             case (short)ClientPacketIds.DeleteItem:
                 return new C.DeleteItem();
+            case (short)ClientPacketIds.AutoPlayState:
+                return new C.AutoPlayState();
+            case (short)ClientPacketIds.AutoPlayUseItem:
+                return new C.AutoPlayUseItem();
             default:
                 return null;
         }
@@ -988,6 +992,8 @@ public abstract class Packet
                 return new S.ObjectExtraUpdate();
             case (short)ServerPacketIds.UserExtraInfo:
                 return new S.UserExtraInfo();
+            case (short)ServerPacketIds.AutoPlayStop:
+                return new S.AutoPlayStop();
             default:
                 return null;
         }

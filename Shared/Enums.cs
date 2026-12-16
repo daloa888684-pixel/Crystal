@@ -1717,6 +1717,7 @@ public enum ServerPacketIds : short
     RecycleInfo,
     ObjectExtraUpdate,
     UserExtraInfo,
+    AutoPlayStop,
 }
 
 public enum ClientPacketIds : short
@@ -1882,6 +1883,8 @@ public enum ClientPacketIds : short
     SetStoragePassword,
     RemoveStoragePassword,
     Recycle,
+    AutoPlayState,
+    AutoPlayUseItem,
 }
 
 public enum ConquestType : byte
