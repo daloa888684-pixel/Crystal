@@ -70,6 +70,13 @@ namespace Server.MirEnvir
             { "暴击率", Stat.CriticalRate }, { "暴击伤害", Stat.CriticalDamage },
             { "吸血", Stat.HPDrainRatePercent }, { "伤害减免", Stat.DamageReductionPercent },
             { "攻击加成", Stat.AttackBonus },
+            //新属性（claude/new-stats）
+            { "倍攻", Stat.DoubleAttackPercent }, { "倍攻几率", Stat.DoubleAttackRatePercent },
+            { "切割", Stat.CutDamage }, { "反伤", Stat.ReflectDamagePercent },
+            { "固定减伤", Stat.DamageReduceValue },
+            { "对人增伤", Stat.PvPDamagePercent }, { "对怪增伤", Stat.PvEDamagePercent }, { "BOSS增伤", Stat.BossDamagePercent },
+            { "对人减伤", Stat.PvPReducePercent }, { "对怪减伤", Stat.PvEReducePercent },
+            { "破防", Stat.IgnoreDefencePercent },
         };
 
         private static readonly Dictionary<string, MirClass> ClassSections = new Dictionary<string, MirClass>(StringComparer.OrdinalIgnoreCase)
@@ -450,7 +457,7 @@ namespace Server.MirEnvir
             sb.AppendLine("; 下面的数值都是占位，按自己服调整。改完在游戏里用 GM 命令 @重载战力 生效，不用重启。");
             sb.AppendLine("; 权重可以是小数（比如 0.5），写 0 或者删掉那一行就是不算这个属性。");
             sb.AppendLine("; 属性名可以写中文（见下面），也可以写引擎里的英文名（比如 MaxDC）。");
-            sb.AppendLine("; 以后加了新属性（倍攻、切割……），在 [Weights] 里加一行 英文名=权重 就会算进去。");
+            sb.AppendLine("; 以后再加别的属性，在 [Weights] 里加一行 英文名=权重 就会算进去。");
             sb.AppendLine("; ==========================================================");
             sb.AppendLine();
             sb.AppendLine("[CombatPower]");
@@ -504,9 +511,18 @@ namespace Server.MirEnvir
             sb.AppendLine("中毒恢复=2");
             sb.AppendLine("吸血=15");
             sb.AppendLine("伤害减免=20");
-            sb.AppendLine("; 新属性示例（等引擎加了这些属性再打开）：");
-            sb.AppendLine("; DoubleAttack=30");
-            sb.AppendLine("; Cut=30");
+            sb.AppendLine("; ---- 新属性（NewStats.ini）：带 % 的按每 1% 算，切割和固定减伤按每 1 点算 ----");
+            sb.AppendLine("倍攻=3");
+            sb.AppendLine("倍攻几率=2");
+            sb.AppendLine("切割=1.5");
+            sb.AppendLine("反伤=3");
+            sb.AppendLine("固定减伤=1.5");
+            sb.AppendLine("对人增伤=2");
+            sb.AppendLine("对怪增伤=2");
+            sb.AppendLine("BOSS增伤=1");
+            sb.AppendLine("对人减伤=2");
+            sb.AppendLine("对怪减伤=2");
+            sb.AppendLine("破防=2");
             sb.AppendLine();
             sb.AppendLine("; ---- 职业单独设置：只写和 [Weights] 不一样的行，没写的沿用 [Weights] ----");
             sb.AppendLine("; 默认只算本职业的主攻击，别的职业的攻击属性按 0 算。节名可以写中文职业名或英文名。");
