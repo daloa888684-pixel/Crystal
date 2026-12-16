@@ -42,11 +42,11 @@ namespace Server.MirObjects
             switch (type)
             {
                 case "MONSTER":
-                    return Envir.Main.GetMonsterInfo(index)?.Name;
+                    return Envir.Main.GetMonsterInfo(index)?.GameName;
                 case "NPC":
-                    return Envir.Main.GetNPCInfo(index)?.Name;
+                    return Envir.Main.GetNPCInfo(index)?.GameName;
                 case "ITEM":
-                    return Envir.Main.GetItemInfo(index)?.Name;
+                    return Envir.Main.GetItemInfo(index)?.FriendlyName;
                 default:
                     return null;
             }

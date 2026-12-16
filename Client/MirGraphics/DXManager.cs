@@ -461,6 +461,8 @@ namespace Client.MirGraphics
 
         private static void CleanUp()
         {
+            ItemBeams.Dispose();
+
             if (Sprite != null)
             {
                 if (!Sprite.Disposed)

@@ -50,6 +50,9 @@ public abstract class Packet
         return p;
     }
 
+    /// <summary>正在把数据包写成要发给对方的字节（服务端发给客户端时用来替换显示名）。</summary>
+    [ThreadStatic] public static bool Serializing;
+
     public IEnumerable<byte> GetPacketBytes()
     {
         if (Index < 0) return new byte[0];
@@ -60,7 +63,16 @@ public abstract class Packet
         {
             using (var writer = new BinaryWriter(ms))
             {
-                WritePacket(writer);
+                bool wasSerializing = Serializing;
+                Serializing = true;
+                try
+                {
+                    WritePacket(writer);
+                }
+                finally
+                {
+                    Serializing = wasSerializing;
+                }
             }
 
             mem = Compressed ? CompressPacket(ms.ToArray()) : ms.ToArray();
@@ -111,6 +123,10 @@ public abstract class Packet
                 return new C.SetStoragePassword();
             case (short)ClientPacketIds.RemoveStoragePassword:
                 return new C.RemoveStoragePassword();
+            case (short)ClientPacketIds.Recycle:
+                return new C.Recycle();
+            case (short)ClientPacketIds.StrengthenItem:
+                return new C.StrengthenItem();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -399,6 +415,10 @@ public abstract class Packet
                 return new C.GuildTerritoryPage();
             case (short)ClientPacketIds.DeleteItem:
                 return new C.DeleteItem();
+            case (short)ClientPacketIds.AutoPlayState:
+                return new C.AutoPlayState();
+            case (short)ClientPacketIds.AutoPlayUseItem:
+                return new C.AutoPlayUseItem();
             default:
                 return null;
         }
@@ -964,6 +984,24 @@ public abstract class Packet
                 return new S.SetCompass();
             case (short)ServerPacketIds.GuildTerritoryPage:
                 return new S.GuildTerritoryPage();
+            case (short)ServerPacketIds.ItemFly:
+                return new S.ItemFly();
+            case (short)ServerPacketIds.AutoPlayRules:
+                return new S.AutoPlayRules();
+            case (short)ServerPacketIds.RecycleInfo:
+                return new S.RecycleInfo();
+            case (short)ServerPacketIds.ObjectExtraUpdate:
+                return new S.ObjectExtraUpdate();
+            case (short)ServerPacketIds.UserExtraInfo:
+                return new S.UserExtraInfo();
+            case (short)ServerPacketIds.AutoPlayStop:
+                return new S.AutoPlayStop();
+            case (short)ServerPacketIds.StrengthenInfo:
+                return new S.StrengthenInfo();
+            case (short)ServerPacketIds.StrengthenResult:
+                return new S.StrengthenResult();
+            case (short)ServerPacketIds.CombatPowerInfo: //战斗力
+                return new S.CombatPowerInfo();
             default:
                 return null;
         }
