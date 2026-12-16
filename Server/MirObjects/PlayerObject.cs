@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 using C = ClientPackets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -9,7 +9,7 @@ using Timer = Server.MirEnvir.Timer;
 
 namespace Server.MirObjects
 {
-    public class PlayerObject : HumanObject
+    public partial class PlayerObject : HumanObject
     {
         private long NextTradeTime;
         private long NextGroupInviteTime;
@@ -266,6 +266,8 @@ namespace Server.MirObjects
         public void StopGame(byte reason)
         {
             if (Node == null) return;
+
+            ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
@@ -528,6 +530,21 @@ namespace Server.MirObjects
                 }
             }
             RefreshCreaturesTimeLeft();
+            ProcessRangePickup();
+            RecycleSystem.Process(this);
+            SendAutoPlayRules();
+            StrengthenSystem.Process(this); //全部位强化：同步规则表
+            ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
+        }
+
+        //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
+        private Map _autoPlayRulesMap;
+        private void SendAutoPlayRules()
+        {
+            if (CurrentMap == null || CurrentMap == _autoPlayRulesMap) return;
+            _autoPlayRulesMap = CurrentMap;
+            AutoPlayGuard.MapChanged(this);
+            Enqueue(AutoPlayConfig.CreateRules(CurrentMap));
         }
         public override void Process(DelayedAction action)
         {
@@ -1024,7 +1041,7 @@ namespace Server.MirObjects
                 Width = map.Width,
                 Height = map.Height,
                 BigMap = mapInfo.BigMap,
-                Title = mapInfo.Title
+                Title = mapInfo.GameTitle
             };
 
             foreach (MovementInfo mInfo in mapInfo.Movements.Where(x => x.ShowOnBigMap))
@@ -1039,7 +1056,7 @@ namespace Server.MirObjects
                     Icon = mInfo.Icon
                 };
 
-                cmInfo.Title = destMap.Info.Title;
+                cmInfo.Title = destMap.Info.GameTitle;
 
                 info.Movements.Add(cmInfo);
             }
@@ -1179,6 +1196,7 @@ namespace Server.MirObjects
             GetItemInfo(Connection);
             GetMapInfo(Connection);
             GetUserInfo(Connection);
+            SendUserExtraInfo(false); //转生/称号/时装/翅膀
 
             Spawned();
 
@@ -1427,7 +1445,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
@@ -1715,7 +1733,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 MiniMap = CurrentMap.Info.MiniMap,
                 Lights = CurrentMap.Info.Light,
                 BigMap = CurrentMap.Info.BigMap,
@@ -2160,6 +2178,15 @@ namespace Server.MirObjects
 
                 if (parts.Length == 0) return;
 
+                //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
+                if (ProcessExtraCommand(parts)) return;
+
+                //全部位强化命令：@强化 / GM @设强化 / GM @重载强化（见 StrengthenSystem.cs）
+                if (StrengthenSystem.ProcessCommand(this, parts)) return;
+
+                //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
+                if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
+
                 PlayerObject player;
                 CharacterInfo data;
                 String hintstring;
@@ -2176,6 +2203,25 @@ namespace Server.MirObjects
 
                 switch (parts[0].ToUpper())
                 {
+                    case "RECYCLE":
+                    case "回收":
+                        RecycleSystem.OpenDialog(this);
+                        break;
+
+                    case "一键回收":
+                        RecycleSystem.RecycleNow(this);
+                        break;
+
+                    case "自动回收":
+                        RecycleSystem.ToggleAuto(this);
+                        break;
+
+                    case "BOSS":
+                    case "BOSS刷新":
+                    case "BOSS时间":
+                        BossNotice.ShowList(this);
+                        break;
+
                     case "LOGIN":
                         GMLogin = true;
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnterGmPassword), ChatType.Hint);
@@ -2685,7 +2731,7 @@ namespace Server.MirObjects
 
                     case "MAP":
                         var mapName = CurrentMap.Info.FileName;
-                        var mapTitle = CurrentMap.Info.Title;
+                        var mapTitle = CurrentMap.Info.GameTitle;
                         ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.YouAreInMapId), mapTitle, mapName)), ChatType.System);
                         break;
 
@@ -3247,7 +3293,7 @@ namespace Server.MirObjects
                         if (player.CurrentMap == null) return;
                         if (!IsGM)
                             LastProbeTime = Envir.Time + 180000;
-                        ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerLocationInfo), player.Name, player.CurrentMap.Info.Title, player.CurrentLocation.X, player.CurrentLocation.Y)), ChatType.System);
+                        ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerLocationInfo), player.Name, player.CurrentMap.Info.GameTitle, player.CurrentLocation.X, player.CurrentLocation.Y)), ChatType.System);
                         break;
 
                     case "LEAVEGUILD":
@@ -3306,6 +3352,54 @@ namespace Server.MirObjects
                         }
 
                         player.CanCreateGuild = false;
+                        break;
+
+                    case "AUTOPICKUP":
+                    case "自动拾取":
+                        ToggleAutoPickup();
+                        break;
+
+                    case "RECHARGEADD":
+                    case "补单":
+                        if (!IsGM) return;
+                        if (parts.Length < 4)
+                        {
+                            ReceiveChat("用法：@补单 账号或角色名 金额(元) 订单号", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.ManualCredit(Envir, Name, parts[1], parts[2], parts[3]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGEQUERY":
+                    case "充值查询":
+                        if (!IsGM) return;
+                        if (parts.Length < 2)
+                        {
+                            ReceiveChat("用法：@充值查询 订单号", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.QueryOrder(parts[1]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGELIST":
+                    case "充值记录":
+                        if (!IsGM) return;
+                        if (parts.Length < 2)
+                        {
+                            ReceiveChat("用法：@充值记录 账号或角色名", ChatType.System);
+                            return;
+                        }
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.ListAccount(Envir, parts[1]))
+                            ReceiveChat(line, ChatType.System);
+                        break;
+
+                    case "RECHARGERELOAD":
+                    case "充值重载":
+                        if (!IsGM) return;
+                        foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.Reload())
+                            ReceiveChat(line, ChatType.System);
                         break;
 
                     case "ALLOWTRADE":
@@ -4569,7 +4663,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
@@ -4814,6 +4908,11 @@ namespace Server.MirObjects
                 Buffs = Buffs.Where(d => d.Info.Visible).Select(e => e.Type).ToList(),
 
                 LevelEffects = LevelEffects,
+
+                RebirthLevel = ExtraRebirthTag,
+                TitleIndex = CurrentMap.Info.NoNames ? (short)0 : ExtraTitleIndex,
+                TitleName = CurrentMap.Info.NoNames ? string.Empty : ExtraTitleName,
+                TitleColour = ExtraTitleColour,
             };
         }
         public void EquipSlotItem(MirGridType grid, ulong id, int to, MirGridType gridTo, ulong idTo)
@@ -5172,6 +5271,8 @@ namespace Server.MirObjects
                 }
 
                 Report.ItemMoved(temp, fromGrid, grid, index, to);
+
+                if (fromGrid == MirGridType.Equipment) ScriptTriggers.OnUnequip(this, temp, index); //脚本触发（feature-script-vars）
 
                 return;
             }
@@ -5731,6 +5832,12 @@ namespace Server.MirObjects
                     Hero.RefreshStats();
                 else
                     RefreshStats();
+
+                if (toGrid == MirGridType.Equipment) //脚本触发（feature-script-vars）
+                {
+                    if (array[index] != null) ScriptTriggers.OnUnequip(this, array[index], to);
+                    ScriptTriggers.OnEquip(this, temp, to);
+                }
 
                 //Broadcast(GetUpdateInfo());
                 return;
@@ -7554,6 +7661,7 @@ namespace Server.MirObjects
             if (Account.Gold < gold) return;
 
             ItemObject ob = new ItemObject(this, gold);
+            ob.ManualDropper = this;
 
             if (!ob.Drop(5)) return;
             Account.Gold -= gold;
@@ -7565,6 +7673,13 @@ namespace Server.MirObjects
             {
                 //Send Fail
                 return;
+            }
+
+            //按拾取键：开启一段时间的范围拾取（自动拾取关闭时也能用）
+            if (Settings.RangePickupEnabled && Settings.RangePickupRange > 0)
+            {
+                _rangePickupManualUntil = Envir.Time + Settings.RangePickupManualDuration;
+                if (!RangeAutoPickupActive) _rangePickupNextTime = 0;
             }
 
             Cell cell = CurrentMap.GetCell(CurrentLocation);
@@ -7592,6 +7707,7 @@ namespace Server.MirObjects
                         for (int j = 0; j < GroupMembers.Count; j++)
                             GroupMembers[j].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PickedUpItem), Name, item.Item.FriendlyName), ChatType.System);
 
+                    ScriptTriggers.OnPickUp(this, item.Item); //脚本触发（feature-script-vars）
                     GainItem(item.Item);
 
                     Report.ItemChanged(item.Item, item.Item.Count, 2);
@@ -7599,6 +7715,7 @@ namespace Server.MirObjects
                     CurrentMap.RemoveObject(ob);
                     ob.Despawn();
 
+                    RecycleSystem.OnPickedUp(this, item.Item);
                     return;
                 }
 
@@ -7614,6 +7731,160 @@ namespace Server.MirObjects
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotPickupNotOwner), ChatType.System);
 
         }
+
+        #region Range pickup (全屏拾取)
+        //个人开关：null = 跟随服务端 AutoPickup 设置
+        public bool? AutoPickupOverride;
+        private long _rangePickupNextTime, _rangePickupManualUntil, _rangePickupFullNoticeTime;
+
+        private bool RangeAutoPickupActive
+        {
+            get { return AutoPickupOverride ?? Settings.RangePickupAuto; }
+        }
+
+        //每帧调用：到点就从范围内挑一件最近的捡起来，物品一件件飞向人物
+        private void ProcessRangePickup()
+        {
+            if (!Settings.RangePickupEnabled || Settings.RangePickupRange <= 0) return;
+            if (Envir.Time < _rangePickupNextTime) return;
+            if (!RangeAutoPickupActive && Envir.Time >= _rangePickupManualUntil) return;
+
+            if (Dead || CurrentMap == null) return;
+            if (!Settings.RangePickupInSafeZone && InSafeZone) return;
+
+            bool blocked;
+            ItemObject item = FindRangePickupTarget(out blocked);
+
+            if (item == null)
+            {
+                //没东西可捡：隔一会再扫描，避免每帧都扫一遍
+                _rangePickupNextTime = Envir.Time + 300;
+
+                if (blocked && Envir.Time >= _rangePickupFullNoticeTime)
+                {
+                    _rangePickupFullNoticeTime = Envir.Time + 30 * Settings.Second;
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RangePickupBagFull), ChatType.System);
+                }
+                return;
+            }
+
+            _rangePickupNextTime = Envir.Time + Settings.RangePickupInterval;
+            RangePickupItem(item);
+        }
+
+        private ItemObject FindRangePickupTarget(out bool blocked)
+        {
+            blocked = false;
+            ItemObject best = null;
+            int bestDistance = int.MaxValue;
+            int range = Settings.RangePickupRange;
+
+            for (int y = CurrentLocation.Y - range; y <= CurrentLocation.Y + range; y++)
+            {
+                for (int x = CurrentLocation.X - range; x <= CurrentLocation.X + range; x++)
+                {
+                    Point location = new Point(x, y);
+                    if (!CurrentMap.ValidPoint(location)) continue;
+
+                    Cell cell = CurrentMap.GetCell(location);
+                    if (cell?.Objects == null) continue;
+
+                    int distance = Functions.MaxDistance(CurrentLocation, location);
+                    if (distance >= bestDistance) continue;
+
+                    for (int i = 0; i < cell.Objects.Count; i++)
+                    {
+                        if (cell.Objects[i] is not ItemObject item) continue;
+                        if (!CanRangePickup(item, ref blocked)) continue;
+
+                        best = item;
+                        bestDistance = distance;
+                        break;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private bool CanRangePickup(ItemObject item, ref bool blocked)
+        {
+            if (item.Node == null || item.CurrentMap != CurrentMap) return false;
+            if (Envir.Time < item.DropTime + Settings.RangePickupStartDelay) return false;
+            if (item.ManualDropper == this) return false;
+
+            //归属保护：别人的东西不捡，和按键拾取同样的规则
+            if (item.Owner != null && item.Owner != this && !IsGroupMember(item.Owner)) return false;
+            if (Settings.RangePickupOwnOnly && item.Owner == null) return false;
+
+            if (item.Item == null)
+            {
+                if (!Settings.RangePickupGold) return false;
+                if (!CanGainGold(item.Gold)) { blocked = true; return false; }
+                return true;
+            }
+
+            ItemInfo info = item.Item.Info;
+            if (info == null) return false;
+            if (info.Grade < Settings.RangePickupMinGrade) return false;
+            if (Settings.RangePickupExcludeTypeSet.Contains(info.Type)) return false;
+            if (Settings.RangePickupExcludeNameSet.Count > 0 &&
+                (Settings.RangePickupExcludeNameSet.Contains(info.Name) || Settings.RangePickupExcludeNameSet.Contains(info.FriendlyName))) return false;
+
+            if (!CanGainItem(item.Item)) { blocked = true; return false; }
+            if (Settings.RangePickupCheckWeight && CurrentBagWeight + item.Item.Weight > Stats[Stat.BagWeight]) { blocked = true; return false; }
+
+            return true;
+        }
+
+        private void RangePickupItem(ItemObject ob)
+        {
+            if (Settings.RangePickupFlyEffect)
+            {
+                S.ItemFly fly = new S.ItemFly
+                {
+                    TargetID = ObjectID,
+                    From = ob.CurrentLocation,
+                    Image = ob.Item != null ? ob.Item.Image : (ushort)0,
+                    Gold = ob.Item == null ? ob.Gold : 0,
+                    Beam = ob.Item != null ? ItemObject.GetBeamColour(ob.Item) : (byte)0,
+                    Duration = Settings.RangePickupFlyTime
+                };
+                Enqueue(fly);
+                Broadcast(fly);
+            }
+
+            if (ob.Item != null)
+            {
+                UserItem userItem = ob.Item;
+
+                if (userItem.Info.ShowGroupPickup && IsGroupMember(this))
+                    for (int j = 0; j < GroupMembers.Count; j++)
+                        GroupMembers[j].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PickedUpItem), Name, userItem.FriendlyName), ChatType.System);
+
+                CurrentMap.RemoveObject(ob);
+                ob.Despawn();
+
+                ScriptTriggers.OnPickUp(this, userItem); //脚本触发（feature-script-vars）
+                GainItem(userItem);
+                Report.ItemChanged(userItem, userItem.Count, 2);
+                RecycleSystem.OnPickedUp(this, userItem);
+            }
+            else
+            {
+                uint gold = ob.Gold;
+                CurrentMap.RemoveObject(ob);
+                ob.Despawn();
+                GainGold(gold);
+            }
+        }
+
+        public void ToggleAutoPickup()
+        {
+            AutoPickupOverride = !RangeAutoPickupActive;
+            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(AutoPickupOverride.Value ? ServerTextKeys.AutoPickupOn : ServerTextKeys.AutoPickupOff), ChatType.System);
+        }
+        #endregion
         public void RequestItemInfo(int itemIndex)
         {
             if (itemIndex <= 0 || Connection == null) return;
@@ -9538,7 +9809,7 @@ namespace Server.MirObjects
             {
                 GroupInvitation.GroupMembers = new List<PlayerObject> { GroupInvitation };
                 GroupInvitation.Enqueue(new S.AddMember { Name = GroupInvitation.Name });
-                GroupInvitation.Enqueue(new S.GroupMembersMap { PlayerName = GroupInvitation.Name, PlayerMap = GroupInvitation.CurrentMap.Info.Title });
+                GroupInvitation.Enqueue(new S.GroupMembersMap { PlayerName = GroupInvitation.Name, PlayerMap = GroupInvitation.CurrentMap.Info.GameTitle });
                 GroupInvitation.Enqueue(new S.SendMemberLocation { MemberName = GroupInvitation.Name, MemberLocation = GroupInvitation.CurrentLocation });
             }
 
@@ -9600,10 +9871,10 @@ namespace Server.MirObjects
             for (int i = 0; i < GroupMembers.Count; i++)
             {
                 PlayerObject member = GroupMembers[i];
-                member.Enqueue(new S.GroupMembersMap { PlayerName = Name, PlayerMap = CurrentMap.Info.Title });
-                Enqueue(new S.GroupMembersMap { PlayerName = member.Name, PlayerMap = member.CurrentMap.Info.Title });
+                member.Enqueue(new S.GroupMembersMap { PlayerName = Name, PlayerMap = CurrentMap.Info.GameTitle });
+                Enqueue(new S.GroupMembersMap { PlayerName = member.Name, PlayerMap = member.CurrentMap.Info.GameTitle });
             }
-            Enqueue(new S.GroupMembersMap { PlayerName = Name, PlayerMap = CurrentMap.Info.Title });
+            Enqueue(new S.GroupMembersMap { PlayerName = Name, PlayerMap = CurrentMap.Info.GameTitle });
         }
 
         private void DisbandGroup(string reason = null)
@@ -12861,7 +13132,7 @@ namespace Server.MirObjects
                     itemAmount++;
                 }
 
-                if (ingredient.Info.FriendlyName == Settings.RefineOreName)
+                if (ingredient.Info.BaseName == Settings.RefineOreName)
                 {
                     orePurity += (short)Math.Floor(ingredient.CurrentDura / 1000M);
                     oreAmount++;
@@ -13535,7 +13806,7 @@ namespace Server.MirObjects
                     Enqueue(new S.LoverUpdate { Name = Lover.Name, Date = Info.MarriedDate, MapName = "", MarriedDays = (short)(Envir.Now - Info.MarriedDate).TotalDays });
                 else
                 {
-                    Enqueue(new S.LoverUpdate { Name = Lover.Name, Date = Info.MarriedDate, MapName = player.CurrentMap.Info.Title, MarriedDays = (short)(Envir.Now - Info.MarriedDate).TotalDays });
+                    Enqueue(new S.LoverUpdate { Name = Lover.Name, Date = Info.MarriedDate, MapName = player.CurrentMap.Info.GameTitle, MarriedDays = (short)(Envir.Now - Info.MarriedDate).TotalDays });
                     if (CheckOnline)
                     {
                         player.GetRelationship(false);

@@ -936,6 +936,12 @@ namespace ServerPackets
 
         public List<BuffType> Buffs = new List<BuffType>();
 
+        //转生 / 称号（feature-rebirth-title）
+        public byte RebirthLevel;
+        public short TitleIndex;
+        public string TitleName = string.Empty;
+        public Color TitleColour = Color.White;
+
         protected override void ReadPacket(BinaryReader reader)
         {
             ObjectID = reader.ReadUInt32();
@@ -976,6 +982,11 @@ namespace ServerPackets
             }
 
             LevelEffects = (LevelEffects)reader.ReadUInt16();
+
+            RebirthLevel = reader.ReadByte();
+            TitleIndex = reader.ReadInt16();
+            TitleName = reader.ReadString();
+            TitleColour = Color.FromArgb(reader.ReadInt32());
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -1019,6 +1030,11 @@ namespace ServerPackets
             }
 
             writer.Write((ushort)LevelEffects);
+
+            writer.Write(RebirthLevel);
+            writer.Write(TitleIndex);
+            writer.Write(TitleName ?? string.Empty);
+            writer.Write(TitleColour.ToArgb());
         }
     }
 
@@ -2138,6 +2154,7 @@ namespace ServerPackets
         public Point Location;
         public ushort Image;
         public ItemGrade grade;
+        public byte Beam; //光柱颜色编号，0 = 不显示
 
 
         protected override void ReadPacket(BinaryReader reader)
@@ -2148,6 +2165,7 @@ namespace ServerPackets
             Location = new Point(reader.ReadInt32(), reader.ReadInt32());
             Image = reader.ReadUInt16();
             grade = (ItemGrade)reader.ReadByte();
+            Beam = reader.ReadByte();
 		}
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2159,7 +2177,128 @@ namespace ServerPackets
             writer.Write(Location.Y);
             writer.Write(Image);
             writer.Write((byte)grade);
+            writer.Write(Beam);
 		}
+    }
+    //全屏拾取：物品从地面飞向拾取者
+    public sealed class ItemFly : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.ItemFly; }
+        }
+
+        public uint TargetID;     //拾取者
+        public Point From;        //物品所在格
+        public ushort Image;      //地面物品图号（金币为 0，由 Gold 决定）
+        public uint Gold;
+        public byte Beam;
+        public int Duration;      //飞行毫秒
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            TargetID = reader.ReadUInt32();
+            From = new Point(reader.ReadInt32(), reader.ReadInt32());
+            Image = reader.ReadUInt16();
+            Gold = reader.ReadUInt32();
+            Beam = reader.ReadByte();
+            Duration = reader.ReadInt32();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(TargetID);
+            writer.Write(From.X);
+            writer.Write(From.Y);
+            writer.Write(Image);
+            writer.Write(Gold);
+            writer.Write(Beam);
+            writer.Write(Duration);
+        }
+    }
+    //内挂：服务端告诉客户端当前地图能不能挂机（登录和每次换地图时发送）
+    public sealed class AutoPlayRules : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.AutoPlayRules; }
+        }
+
+        public bool AllowAttack;      //允许自动打怪
+        public bool AllowPotion;      //允许自动喝药和保护
+        public byte MaxRadius;        //范围挂机最大半径（格）
+        public string Message = string.Empty; //禁止时给玩家的提示
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            AllowAttack = reader.ReadBoolean();
+            AllowPotion = reader.ReadBoolean();
+            MaxRadius = reader.ReadByte();
+            Message = reader.ReadString();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(AllowAttack);
+            writer.Write(AllowPotion);
+            writer.Write(MaxRadius);
+            writer.Write(Message ?? string.Empty);
+        }
+    }
+    //一键回收：服务端下发玩家的回收选项（Open = true 时打开回收界面）
+    public sealed class RecycleInfo : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.RecycleInfo; }
+        }
+
+        public bool Open;
+        public bool Enabled;
+        public bool AutoAllowed;
+        public byte AllowedGradeMask;
+        public ushort AllowedTypeMask;
+        public RecycleOptions Options = new RecycleOptions();
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Open = reader.ReadBoolean();
+            Enabled = reader.ReadBoolean();
+            AutoAllowed = reader.ReadBoolean();
+            AllowedGradeMask = reader.ReadByte();
+            AllowedTypeMask = reader.ReadUInt16();
+            Options = new RecycleOptions(reader);
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Open);
+            writer.Write(Enabled);
+            writer.Write(AutoAllowed);
+            writer.Write(AllowedGradeMask);
+            writer.Write(AllowedTypeMask);
+            Options.Save(writer);
+        }
+    }
+    //内挂：服务端校验不通过（禁挂地图、超出挂机范围、行为检测），让客户端停止挂机
+    public sealed class AutoPlayStop : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.AutoPlayStop; }
+        }
+
+        public string Reason = string.Empty;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            Reason = reader.ReadString();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(Reason ?? string.Empty);
+        }
     }
     public sealed class ObjectGold : Packet
     {
@@ -6826,6 +6965,119 @@ namespace ServerPackets
         protected override void WritePacket(BinaryWriter writer)
         {
             Info.Save(writer);
+        }
+    }
+
+    /// <summary>转生/称号变化时广播给周围玩家（含自己），客户端刷新头顶显示。</summary>
+    public sealed class ObjectExtraUpdate : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.ObjectExtraUpdate; }
+        }
+
+        public uint ObjectID;
+        public byte RebirthLevel;
+        public short TitleIndex;
+        public string TitleName = string.Empty;
+        public Color TitleColour = Color.White;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            ObjectID = reader.ReadUInt32();
+            RebirthLevel = reader.ReadByte();
+            TitleIndex = reader.ReadInt16();
+            TitleName = reader.ReadString();
+            TitleColour = Color.FromArgb(reader.ReadInt32());
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(ObjectID);
+            writer.Write(RebirthLevel);
+            writer.Write(TitleIndex);
+            writer.Write(TitleName ?? string.Empty);
+            writer.Write(TitleColour.ToArgb());
+        }
+    }
+
+    public class ExtraLookEntry
+    {
+        public byte Kind; //0=称号 1=时装 2=翅膀
+        public short Index;
+        public string Name = string.Empty;
+        public string Description = string.Empty;
+        public Color Colour = Color.White;
+        public bool Active;
+
+        public ExtraLookEntry() { }
+
+        public ExtraLookEntry(BinaryReader reader)
+        {
+            Kind = reader.ReadByte();
+            Index = reader.ReadInt16();
+            Name = reader.ReadString();
+            Description = reader.ReadString();
+            Colour = Color.FromArgb(reader.ReadInt32());
+            Active = reader.ReadBoolean();
+        }
+
+        public void Save(BinaryWriter writer)
+        {
+            writer.Write(Kind);
+            writer.Write(Index);
+            writer.Write(Name ?? string.Empty);
+            writer.Write(Description ?? string.Empty);
+            writer.Write(Colour.ToArgb());
+            writer.Write(Active);
+        }
+    }
+
+    /// <summary>
+    /// 只发给自己：转生等级、称号时装翅膀带来的属性（客户端自己算属性，要加上这部分），
+    /// 时装/翅膀外观覆盖（客户端自己算外观），已拥有列表（给称号窗口用）。
+    /// </summary>
+    public sealed class UserExtraInfo : Packet
+    {
+        public override short Index
+        {
+            get { return (short)ServerPacketIds.UserExtraInfo; }
+        }
+
+        public byte RebirthLevel;
+        public byte MaxRebirth;
+        public Stats ExtraStats = new Stats();
+        public short FashionArmour = -1, FashionWeapon = -1;
+        public byte FashionWing; //0=不覆盖
+        public List<ExtraLookEntry> Entries = new List<ExtraLookEntry>();
+        public bool OpenDialog;
+
+        protected override void ReadPacket(BinaryReader reader)
+        {
+            RebirthLevel = reader.ReadByte();
+            MaxRebirth = reader.ReadByte();
+            ExtraStats = new Stats(reader);
+            FashionArmour = reader.ReadInt16();
+            FashionWeapon = reader.ReadInt16();
+            FashionWing = reader.ReadByte();
+            int count = reader.ReadInt32();
+            for (int i = 0; i < count; i++)
+                Entries.Add(new ExtraLookEntry(reader));
+            OpenDialog = reader.ReadBoolean();
+        }
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            writer.Write(RebirthLevel);
+            writer.Write(MaxRebirth);
+            ExtraStats.Save(writer);
+            writer.Write(FashionArmour);
+            writer.Write(FashionWeapon);
+            writer.Write(FashionWing);
+            writer.Write(Entries.Count);
+            for (int i = 0; i < Entries.Count; i++)
+                Entries[i].Save(writer);
+            writer.Write(OpenDialog);
         }
     }
 }

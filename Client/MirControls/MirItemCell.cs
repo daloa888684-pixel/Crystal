@@ -413,6 +413,32 @@ namespace Client.MirControls
             }
             
 
+            //装备栏扩展（claude/extra-equip）：双击斗笠/面巾/盾牌这类新类型，穿到第一个能放的扩展位（先找空格子，都满了就换第一个）
+            if (!HeroGridType && ExtraEquipTable.IsNewType(Item.Info.Type))
+            {
+                int extraSlot = -1;
+                for (int i = ExtraEquipTable.BaseSlots; i < ExtraEquipTable.TotalSlots && i < dialog.Grid.Length; i++)
+                {
+                    if (!ExtraEquipTable.Current.CanEquip(i, Item.Info.Type)) continue;
+                    if (extraSlot < 0) extraSlot = i;
+                    if (dialog.Grid[i].Item == null) { extraSlot = i; break; }
+                }
+
+                if (extraSlot < 0)
+                {
+                    GameScene.Scene.ChatDialog.ReceiveChat("服务器没有开放能放这件装备的扩展装备位。", ChatType.System);
+                    return;
+                }
+
+                if (dialog.Grid[extraSlot].CanWearItem(actor, Item))
+                {
+                    Network.Enqueue(new C.EquipItem { Grid = GridType, UniqueID = Item.UniqueID, To = extraSlot });
+                    dialog.Grid[extraSlot].Locked = true;
+                    Locked = true;
+                }
+                return;
+            }
+
             switch (Item.Info.Type)
             {
                 case ItemType.Weapon:
@@ -2120,7 +2146,8 @@ namespace Client.MirControls
                 case EquipmentSlot.Mount:
                     return type == ItemType.Mount;
                 default:
-                    return false;
+                    //装备栏扩展（claude/extra-equip）：14 以后是扩展装备位，只有人物有，按服务器发来的配置判断
+                    return GridType == MirGridType.Equipment && ExtraEquipTable.Current.CanEquip(ItemSlot, type);
             }
 
         }

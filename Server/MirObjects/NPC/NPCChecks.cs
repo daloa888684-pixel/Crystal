@@ -65,6 +65,13 @@
         CheckHeroItem,
         HasGT,
         CheckBuff,
-        CheckMapLight
+        CheckMapLight,
+        CheckRebirth,
+        CanRebirth,
+        CheckExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        CheckStrengthen,
+        CheckExtraEquip,      //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIP 位置 [物品名]
+        CheckExtraEquipCount, //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIPCOUNT 比较符 数量
     }
 }

@@ -919,7 +919,14 @@ public enum ItemType : byte
     Socket = 39,
     MonsterSpawn = 40,
     SiegeAmmo = 41, //TODO
-    SealedHero = 42
+    SealedHero = 42,
+    //装备栏扩展（claude/extra-equip）：扩展装备位用的新物品类型，接在最后
+    Hat,        //斗笠
+    Veil,       //面巾
+    Shield,     //盾牌
+    SoulOrb,    //魂珠
+    BloodStone, //血石
+    Medal,      //勋章
 }
 
 public enum MirGridType : byte
@@ -1712,6 +1719,15 @@ public enum ServerPacketIds : short
     GuildTerritoryPage,
     StorageUnlockResult,
     StoragePasswordResult,
+    ItemFly,
+    AutoPlayRules,
+    RecycleInfo,
+    ObjectExtraUpdate,
+    UserExtraInfo,
+    AutoPlayStop,
+    StrengthenInfo,      //全部位强化：规则表 + 打开界面
+    StrengthenResult,    //全部位强化：结果
+    ExtraEquipInfo,      //装备栏扩展：扩展装备位配置
 }
 
 public enum ClientPacketIds : short
@@ -1876,6 +1892,10 @@ public enum ClientPacketIds : short
     UnlockStorage,
     SetStoragePassword,
     RemoveStoragePassword,
+    Recycle,
+    AutoPlayState,
+    AutoPlayUseItem,
+    StrengthenItem,      //全部位强化：请求强化一件装备
 }
 
 public enum ConquestType : byte

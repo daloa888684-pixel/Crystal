@@ -11,7 +11,7 @@ using Server.Library.MirDatabase;
 
 namespace Server.MirObjects
 {
-    public class NPCSegment
+    public partial class NPCSegment
     {
         protected static Envir Envir
         {
@@ -96,6 +96,9 @@ namespace Server.MirObjects
                 if (String.Equals(t.Key, tempKey, StringComparison.CurrentCultureIgnoreCase)) return t.Value;
             }
 
+            //持久变量也能用 %U1 这种原版写法取值（feature-script-vars）
+            if (player is PlayerObject varPlayer && ScriptVars.TryParseVar(tempKey, out var persistVar)) return ScriptVars.GetString(varPlayer, persistVar);
+
             return key;
         }
 
@@ -107,6 +110,8 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
+
             string tempString, tempString2;
 
             var regexFlag = new Regex(@"\[(.*?)\]");
@@ -116,6 +121,42 @@ namespace Server.MirObjects
 
             switch (parts[0].ToUpper())
             {
+                //转生 / 称号 / 时装 / 翅膀（feature-rebirth-title）
+                case "CHECKREBIRTH":
+                case "CHECKRENEWLEVEL": //996/GOM 写法
+                    if (parts.Length < 3) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckRebirth, parts[1], parts[2]));
+                    break;
+                case "CANREBIRTH":
+                    CheckList.Add(new NPCChecks(CheckType.CanRebirth));
+                    break;
+                case "CHECKTITLE":
+                case "CHECKFASHION":
+                case "CHECKWING":
+                    if (parts.Length < 2) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraLook, parts[0].ToUpper() == "CHECKTITLE" ? "0" : parts[0].ToUpper() == "CHECKFASHION" ? "1" : "2", parts[1]));
+                    break;
+
+                //全部位强化（claude/strengthen）：CHECKSTRENGTHEN 装备位置 比较符 等级
+                case "CHECKSTRENGTHEN":
+                    if (parts.Length < 4) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckStrengthen, parts[1], parts[2], parts[3]));
+                    break;
+
+                //装备栏扩展（claude/extra-equip）：
+                //  CHECKEXTRAEQUIP 位置            这个扩展位有没有穿东西
+                //  CHECKEXTRAEQUIP 位置 物品名     这个扩展位穿的是不是这件（内部名或中文名）
+                //  CHECKEXTRAEQUIPCOUNT 比较符 数量  扩展位一共穿了几件
+                //  位置：ExtraEquip.ini 里的格子名（如 斗笠），或 扩展1-扩展10，或 1-10
+                case "CHECKEXTRAEQUIP":
+                    if (parts.Length < 2) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraEquip, parts[1], parts.Length > 2 ? parts[2] : string.Empty));
+                    break;
+                case "CHECKEXTRAEQUIPCOUNT":
+                    if (parts.Length < 3) return;
+                    CheckList.Add(new NPCChecks(CheckType.CheckExtraEquipCount, parts[1], parts[2]));
+                    break;
+
                 case "LEVEL":
                     if (parts.Length < 3) return;
 
@@ -441,6 +482,8 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
+
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
             var regexFlag = new Regex(@"\[(.*?)\]");
@@ -449,6 +492,47 @@ namespace Server.MirObjects
 
             switch (parts[0].ToUpper())
             {
+                //转生 / 称号 / 时装 / 翅膀（feature-rebirth-title）
+                case "REBIRTH":
+                    acts.Add(new NPCActions(ActionType.Rebirth));
+                    break;
+                case "RENEWLEVEL": //996/GOM 写法：RENEWLEVEL 转生次数 转后等级 [属性点(本引擎无属性点，忽略)]
+                    if (parts.Length < 3) return;
+                    acts.Add(new NPCActions(ActionType.RenewLevel, parts[1], parts[2]));
+                    break;
+                case "CONFERTITLE": //996 写法：给称号（名称或编号）
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
+                    break;
+                case "DELTITLE": //996 写法：删称号
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.TakeExtraLook, "0", parts[1]));
+                    break;
+                case "SETREBIRTH":
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.SetRebirth, parts[1]));
+                    break;
+                case "GIVETITLE": case "GIVEFASHION": case "GIVEWING":
+                case "TAKETITLE": case "TAKEFASHION": case "TAKEWING":
+                case "WEARTITLE": case "WEARFASHION": case "WEARWING":
+                    {
+                        if (parts.Length < 2) return;
+                        string cmd = parts[0].ToUpper();
+                        string kind = cmd.EndsWith("TITLE") ? "0" : cmd.EndsWith("FASHION") ? "1" : "2";
+                        ActionType lookAct = cmd.StartsWith("GIVE") ? ActionType.GiveExtraLook : cmd.StartsWith("TAKE") ? ActionType.TakeExtraLook : ActionType.WearExtraLook;
+                        acts.Add(new NPCActions(lookAct, kind, parts[1]));
+                    }
+                    break;
+
+                //全部位强化（claude/strengthen）
+                case "OPENSTRENGTHEN":
+                    acts.Add(new NPCActions(ActionType.OpenStrengthen));
+                    break;
+                case "SETSTRENGTHEN":
+                    if (parts.Length < 3) return;
+                    acts.Add(new NPCActions(ActionType.SetStrengthen, parts[1], parts[2]));
+                    break;
+
                 case "MOVE":
                     if (parts.Length < 2) return;
 
@@ -764,7 +848,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.LocalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.LocalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 
@@ -775,7 +859,7 @@ namespace Server.MirObjects
                         var message = match.Groups[1].Captures[0].Value;
 
                         var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.GlobalMessage, message, parts[last]));
+                        acts.Add(new NPCActions(ActionType.GlobalMessage, Server.MirEnvir.DisplayNames.Text(message), parts[last]));
                     }
                     break;
 
@@ -1265,6 +1349,8 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
             var oneValRegex = new Regex(@"(.*?)\(((.*?))\)");
@@ -1296,6 +1382,12 @@ namespace Server.MirObjects
 
             switch (innerMatch)
             {
+                case "EXTRAEQUIP()": //装备栏扩展（claude/extra-equip）：<$EXTRAEQUIP(斗笠)> 显示这个扩展位穿的装备名，没穿显示 无
+                    {
+                        UserItem extraItem = Server.MirEnvir.ExtraEquipConfig.GetItem(player, oneValMatch.Groups[2].Captures[0].Value);
+                        newValue = extraItem == null ? "无" : extraItem.FriendlyName;
+                    }
+                    break;
                 case "MONSTERCOUNT()":
                     Map map = Envir.GetMapByNameAndInstance(oneValMatch.Groups[2].Captures[0].Value.ToUpper());
                     newValue = map == null ? "N/A" : map.MonsterCount.ToString();
@@ -1461,6 +1553,13 @@ namespace Server.MirObjects
                     break;
                 case "USERNAME":
                     newValue = player.Name;
+                    break;
+                case "REBIRTH":
+                case "RELEVEL": //996/GOM 写法
+                    newValue = player.RebirthLevel.ToString(CultureInfo.InvariantCulture);
+                    break;
+                case "TITLE":
+                    newValue = player.ExtraTitleName;
                     break;
                 case "LEVEL":
                     newValue = player.Level.ToString(CultureInfo.InvariantCulture);
@@ -1641,6 +1740,8 @@ namespace Server.MirObjects
         }
         public string ReplaceValue(MonsterObject Monster, string param)
         {
+            param = ScriptVars.ReplaceTokens(null, param); //<$STR(G1)> <$GLOBAL(名字)>（feature-script-vars）
+
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
 
@@ -1723,6 +1824,9 @@ namespace Server.MirObjects
                 Map map;
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        failed = !ScriptVars.Check(null, param, Key);
+                        break;
                     case CheckType.CheckDay:
                         var day = Envir.Now.DayOfWeek.ToString().ToUpper();
                         var dayToCheck = param[0].ToUpper();
@@ -1894,6 +1998,9 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        failed = !ScriptVars.Check(null, param, Key);
+                        break;
                     case CheckType.Level:
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
@@ -2101,6 +2208,80 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ScriptVar: //持久变量（feature-script-vars）
+                        failed = !ScriptVars.Check(player, param, Key);
+                        break;
+                    case CheckType.CheckRebirth:
+                        {
+                            if (!int.TryParse(param[1], out int reb))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[0], player.RebirthLevel, reb);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
+                                return true;
+                            }
+                        }
+                        break;
+                    case CheckType.CanRebirth:
+                        failed = !player.CanRebirth();
+                        break;
+                    case CheckType.CheckExtraLook:
+                        failed = !(byte.TryParse(param[0], out byte lookKind) && player.HasLook(lookKind, PlayerObject.ResolveLook(lookKind, param[1])));
+                        break;
+                    case CheckType.CheckStrengthen:
+                        {
+                            //没穿装备算 -1，所以 "CHECKSTRENGTHEN 武器 > 5" 没穿武器时不成立
+                            if (!int.TryParse(param[2], out int strLevel))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[1], Server.MirEnvir.StrengthenSystem.GetEquippedLevel(player, param[0]), strLevel);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
+                                return true;
+                            }
+                        }
+                        break;
+                    case CheckType.CheckExtraEquip: //装备栏扩展（claude/extra-equip）
+                        {
+                            UserItem extraItem = Server.MirEnvir.ExtraEquipConfig.GetItem(player, param[0]);
+                            if (string.IsNullOrWhiteSpace(param[1]))
+                                failed = extraItem == null;
+                            else
+                                failed = !Server.MirEnvir.ExtraEquipConfig.NameMatches(extraItem, param[1]);
+                        }
+                        break;
+                    case CheckType.CheckExtraEquipCount: //装备栏扩展（claude/extra-equip）
+                        {
+                            if (!int.TryParse(param[1], out int extraCount))
+                            {
+                                failed = true;
+                                break;
+                            }
+                            try
+                            {
+                                failed = !Compare(param[0], Server.MirEnvir.ExtraEquipConfig.CountWorn(player), extraCount);
+                            }
+                            catch (ArgumentException)
+                            {
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
+                                return true;
+                            }
+                        }
+                        break;
+
                     case CheckType.Level:
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
@@ -2966,6 +3147,9 @@ namespace Server.MirObjects
                 ChatType chatType;
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        ScriptVars.Act(null, param, Key);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3072,6 +3256,42 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量（feature-script-vars）
+                        ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.Rebirth:
+                        player.TryRebirth();
+                        break;
+                    case ActionType.SetRebirth:
+                        if (int.TryParse(param[0], out int setReb)) player.SetRebirth(setReb);
+                        break;
+                    case ActionType.RenewLevel:
+                        if (int.TryParse(param[0], out int renew) && ushort.TryParse(param[1], out ushort renewLevel))
+                            player.RenewLevel(renew, renewLevel);
+                        break;
+                    case ActionType.GiveExtraLook:
+                    case ActionType.TakeExtraLook:
+                    case ActionType.WearExtraLook:
+                        {
+                            if (!byte.TryParse(param[0], out byte lookKind)) break;
+                            short lookIndex = PlayerObject.ResolveLook(lookKind, param[1]);
+                            if (act.Type == ActionType.GiveExtraLook)
+                            {
+                                if (!player.GiveLook(lookKind, lookIndex))
+                                    MessageQueue.Enqueue(string.Format("NPC 脚本给的称号/时装/翅膀编号不存在：类型 {0} 编号 {1}，页面 {2}", lookKind, lookIndex, Key));
+                            }
+                            else if (act.Type == ActionType.TakeExtraLook) player.TakeLook(lookKind, lookIndex);
+                            else player.WearLook(lookKind, lookIndex);
+                        }
+                        break;
+                    case ActionType.OpenStrengthen:
+                        Server.MirEnvir.StrengthenSystem.OpenDialog(player);
+                        break;
+                    case ActionType.SetStrengthen:
+                        if (int.TryParse(param[1], out int setStr) && !Server.MirEnvir.StrengthenSystem.SetEquippedLevel(player, param[0], setStr))
+                            MessageQueue.Enqueue(string.Format("NPC 脚本 SETSTRENGTHEN：位置 {0} 没有装备或位置写错，页面 {1}", param[0], Key));
+                        break;
+
                     case ActionType.Move:
                         {
                             Map targetmap = Envir.GetMapByNameAndInstance(param[0]);
@@ -4770,6 +4990,9 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
+                        ScriptVars.Act(null, param, Key);
+                        break;
                     case ActionType.GiveHP:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
