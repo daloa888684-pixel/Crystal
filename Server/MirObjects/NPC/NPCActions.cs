@@ -129,5 +129,6 @@
         OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
         NewStat, //新属性（claude/new-stats）
         Dungeon, //副本计时结算（feature-dungeon）
+        PlayerAttr, //人物属性和自定义BUFF（claude/player-attr-buff）
     }
 }

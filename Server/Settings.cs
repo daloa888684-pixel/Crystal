@@ -645,6 +645,7 @@ namespace Server
             Server.MirEnvir.NewStatSystem.Load(); //新属性（claude/new-stats）
             Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
             Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
+            Server.MirEnvir.PlayerAttrSystem.Load(); //自定义BUFF配置 CustomBuffs.ini（claude/player-attr-buff）
             LoadRefine();
             LoadMarriage();
             LoadMentor();

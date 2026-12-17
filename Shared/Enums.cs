@@ -1406,6 +1406,9 @@ public enum BuffType : byte
 
     //新属性加持（claude/new-stats，脚本 ADDSTATBUFF 给的属性 buff）
     NewStat,
+
+    //自定义 BUFF（claude/player-attr-buff）：只在客户端 BUFF 栏里用来显示 CustomBuffs 配置的 BUFF，服务端不放进 Buffs 列表
+    CustomBuff,
 }
 
 [Flags]
@@ -1735,6 +1738,8 @@ public enum ServerPacketIds : short
     ExtraEquipInfo,      //装备栏扩展：扩展装备位配置
     DungeonTimer,        //副本计时结算：倒计时
     DungeonResult,       //副本计时结算：结算结果
+    CustomBuffDefs,      //人物属性和自定义BUFF：BUFF 配置（名称、图标、说明）
+    PlayerAttrState,     //人物属性和自定义BUFF：脚本加的属性合计 + 身上的自定义 BUFF
 }
 
 public enum ClientPacketIds : short

@@ -154,6 +154,7 @@ namespace Client.MirObjects
             RefreshBuffs();
             RefreshGuildBuffs();
             Stats.Add(ExtraStats); //转生/称号/时装/翅膀属性（服务端 UserExtraInfo 发来）
+            if (this is not UserHeroObject) Stats.Add(PlayerAttrClient.AttrStats); //脚本人物属性 + 不显示图标的自定义BUFF（claude/player-attr-buff）
 
             SetLibraries();
             SetEffects();

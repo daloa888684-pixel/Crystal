@@ -1545,6 +1545,12 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.DungeonResult:
                     DungeonResultDialog.Receive((S.DungeonResult)p);
                     break;
+                case (short)ServerPacketIds.CustomBuffDefs: //自定义BUFF（claude/player-attr-buff）
+                    PlayerAttrClient.Receive((S.CustomBuffDefs)p);
+                    break;
+                case (short)ServerPacketIds.PlayerAttrState: //人物属性和自定义BUFF（claude/player-attr-buff）
+                    PlayerAttrClient.Receive((S.PlayerAttrState)p, BuffsDialog, User);
+                    break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);
                     break;

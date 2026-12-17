@@ -1012,6 +1012,10 @@ public abstract class Packet
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:
                 return new S.DungeonResult();
+            case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
+                return new S.CustomBuffDefs();
+            case (short)ServerPacketIds.PlayerAttrState:
+                return new S.PlayerAttrState();
             default:
                 return null;
         }
