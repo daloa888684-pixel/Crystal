@@ -273,6 +273,7 @@ namespace Server.MirObjects
             if (Node == null) return;
 
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
+            PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
@@ -544,6 +545,7 @@ namespace Server.MirObjects
             PKRules.Process(this); //红名PK规则：变红名送监狱、红名进安全区
             CombatPowerSystem.Process(this); //战斗力：变了就发给客户端（claude/combat-power）
             ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
+            PlayerAttrSystem.Process(this); //自定义BUFF：到期检查（claude/player-attr-buff）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -686,6 +688,8 @@ namespace Server.MirObjects
 
                 RemoveBuff(buff.Type);
             }
+
+            PlayerAttrSystem.OnDeath(this); //自定义BUFF：死亡消失（claude/player-attr-buff）
 
             PoisonList.Clear();
             InTrapRock = false;
@@ -1215,6 +1219,7 @@ namespace Server.MirObjects
             GetMapInfo(Connection);
             GetUserInfo(Connection);
             SendUserExtraInfo(false); //转生/称号/时装/翅膀
+            PlayerAttrSystem.OnLogin(this); //人物属性和自定义BUFF（claude/player-attr-buff）
 
             Spawned();
 
@@ -2210,6 +2215,7 @@ namespace Server.MirObjects
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
+                if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
 
                 PlayerObject player;
                 CharacterInfo data;

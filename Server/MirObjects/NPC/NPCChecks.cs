@@ -79,5 +79,6 @@
         CheckExtraEquipCount, //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIPCOUNT 比较符 数量
         Dungeon, //副本计时结算（feature-dungeon）
         ItemBox, //物品附加属性 + 物品框（claude/item-attr）
+        PlayerAttr, //人物属性和自定义BUFF（claude/player-attr-buff）
     }
 }

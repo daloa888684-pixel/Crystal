@@ -1753,6 +1753,7 @@ namespace Server.MirObjects
             RefreshBuffs();
             RefreshGuildBuffs();
             RefreshExtraStats();
+            RefreshPlayerAttrStats(); //脚本人物属性 + 自定义BUFF（claude/player-attr-buff）
 
             //Add any rate percent changes
 
@@ -1780,6 +1781,8 @@ namespace Server.MirObjects
         public virtual void RefreshGuildBuffs() { }
         /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
         public virtual void RefreshExtraStats() { }
+        /// <summary>脚本加的人物属性和自定义 BUFF 属性（PlayerObject 重写，claude/player-attr-buff）。</summary>
+        public virtual void RefreshPlayerAttrStats() { }
         /// <summary>时装/翅膀覆盖外观（PlayerObject 重写）。</summary>
         protected virtual void ApplyLookOverrides() { }
         /// <summary>转生光环（PlayerObject 重写）。</summary>

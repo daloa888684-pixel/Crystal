@@ -116,6 +116,7 @@ namespace Server.MirObjects
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
             if (ParseItemBoxCheck(parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
+            if (ParsePlayerAttrCheck(parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
 
             string tempString, tempString2;
 
@@ -497,6 +498,7 @@ namespace Server.MirObjects
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
             if (ParseItemBoxAct(acts, parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
+            if (ParsePlayerAttrAct(acts, parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1372,6 +1374,7 @@ namespace Server.MirObjects
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
+            param = PlayerAttrSystem.ReplaceTokens(player, param); //<$STAT(属性)> <$BUFFTIME(编号)> 等（claude/player-attr-buff）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -2273,6 +2276,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
                         failed = !RunItemBoxCheck(player, param);
+                        break;
+                    case CheckType.PlayerAttr: //人物属性和自定义BUFF（claude/player-attr-buff）
+                        failed = !RunPlayerAttrCheck(player, param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3343,6 +3349,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
                         RunItemBoxAct(player, param);
+                        break;
+                    case ActionType.PlayerAttr: //人物属性和自定义BUFF（claude/player-attr-buff）
+                        RunPlayerAttrAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

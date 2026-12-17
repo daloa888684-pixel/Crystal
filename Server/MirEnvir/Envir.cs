@@ -2579,6 +2579,7 @@ namespace Server.MirEnvir
         {
             CharacterExtraStore.Save();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
+            PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
 
             using (var writer = new BinaryWriter(stream))
             {
@@ -2971,6 +2972,7 @@ namespace Server.MirEnvir
             //转生/称号/时装/翅膀的角色数据（单独文件，见 RebirthTitle.cs）
             CharacterExtraStore.Load();
             ScriptVars.Load(); //脚本持久变量（feature-script-vars，单独文件 Server.MirScriptVars.json）
+            PlayerAttrSystem.LoadData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             NewStatSystem.ApplyDatabaseStats(); //新属性：把 NewStats.ini 的 [物品属性] [怪物属性] 套到数据库资料（claude/new-stats）
 
             lock (LoadLock)

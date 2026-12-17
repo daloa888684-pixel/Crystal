@@ -1016,6 +1016,10 @@ public abstract class Packet
                 return new S.DungeonResult();
             case (short)ServerPacketIds.ItemBox: //物品框（claude/item-attr）
                 return new S.ItemBox();
+            case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
+                return new S.CustomBuffDefs();
+            case (short)ServerPacketIds.PlayerAttrState:
+                return new S.PlayerAttrState();
             default:
                 return null;
         }

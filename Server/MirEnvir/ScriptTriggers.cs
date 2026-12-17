@@ -222,6 +222,20 @@ namespace Server.MirEnvir
             return slot.ToString();
         }
 
+        /// <summary>
+        /// 给别的功能用的通用触发入口（claude/player-attr-buff 的 BuffAdd / BuffEnd 用）：
+        /// 页面 [@_触发名] 和 [@_触发名(名字)]，参数放 args，排队到下一帧执行。
+        /// </summary>
+        public static void OnCustom(PlayerObject player, string trigger, Dictionary<string, string> args, params string[] names)
+        {
+            if (player == null || player.Node == null || string.IsNullOrEmpty(trigger)) return;
+
+            string[] keys = FindKeys(trigger, names);
+            if (keys == null) return;
+
+            Enqueue(player, keys, args ?? new Dictionary<string, string>());
+        }
+
         #endregion
 
         #region 执行
@@ -294,7 +308,7 @@ namespace Server.MirEnvir
             if (!player.NPCData.TryGetValue(ArgKey, out object obj) || obj is not Dictionary<string, string> args) return false;
             if (name == "TRIGGERNAME")
             {
-                if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value)) return true;
+                if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value) || args.TryGetValue("BUFFNAME", out value)) return true;
                 value = string.Empty;
                 return true;
             }
