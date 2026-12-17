@@ -115,6 +115,7 @@ namespace Server.MirObjects
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
 
             string tempString, tempString2;
 
@@ -495,6 +496,7 @@ namespace Server.MirObjects
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -2268,6 +2270,9 @@ namespace Server.MirObjects
                     case CheckType.Dungeon: //副本计时结算（feature-dungeon）
                         failed = !DungeonSystem.Check(player, param);
                         break;
+                    case CheckType.Intercept: //拦截触发点（claude/script-triggers）
+                        failed = !RunInterceptCheck(player, param);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3334,6 +3339,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.Dungeon: //副本计时结算（feature-dungeon）
                         DungeonSystem.Act(player, param);
+                        break;
+                    case ActionType.Intercept: //拦截触发点（claude/script-triggers）
+                        RunInterceptAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

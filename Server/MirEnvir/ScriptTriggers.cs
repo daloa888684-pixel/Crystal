@@ -10,7 +10,7 @@ namespace Server.MirEnvir
     /// 触发页面没有 #SAY 文字时不弹窗、也不打断玩家正在看的 NPC 对话。
     /// 除下线外都排队到下一帧执行（不在打怪/捡东西的代码中间跑脚本）。开关在 Configs\ScriptVars.ini 的 [Triggers]。
     /// </summary>
-    public static class ScriptTriggers
+    public static partial class ScriptTriggers
     {
         private static Envir Envir => Envir.Main;
 
@@ -59,6 +59,7 @@ namespace Server.MirEnvir
                 _cachedScript = script;
                 _cachedPages = script.NPCPages;
                 _pageKeys = new HashSet<string>(script.NPCPages.Select(x => x.Key), StringComparer.OrdinalIgnoreCase);
+                RebuildTriggerNames(); //拦截触发点（claude/script-triggers）：记下哪些触发写了页面
             }
 
             return _pageKeys.Contains(key);
@@ -294,6 +295,7 @@ namespace Server.MirEnvir
             if (!player.NPCData.TryGetValue(ArgKey, out object obj) || obj is not Dictionary<string, string> args) return false;
             if (name == "TRIGGERNAME")
             {
+                if (args.TryGetValue("TRIGGERNAME", out value)) return true; //拦截触发点自己给的名字（claude/script-triggers）
                 if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value)) return true;
                 value = string.Empty;
                 return true;

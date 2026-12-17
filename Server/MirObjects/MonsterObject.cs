@@ -2688,6 +2688,8 @@ namespace Server.MirObjects
                 if (IsAttackTarget(ob) && (ob.Target == null)) ob.Target = this;
             }
 
+            if (ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type)) return 0; //拦截触发点：玩家打怪掉血前（claude/script-triggers）
+
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
