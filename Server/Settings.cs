@@ -238,6 +238,31 @@ namespace Server
         public static int FishingMobSpawnChance = 5;
         public static string FishingMonster = "GiantKeratoid";
 
+        //Range pickup (全屏拾取) - Configs/PickupSystem.ini
+        public static bool RangePickupEnabled = true;          //总开关
+        public static int RangePickupRange = 8;                //拾取范围（格，以人物为中心）
+        public static bool RangePickupAuto = true;             //不按键自动拾取（玩家可用 @自动拾取 个人开关）
+        public static int RangePickupStartDelay = 1500;        //物品落地后多少毫秒才开始拾取
+        public static int RangePickupInterval = 150;           //每拾取一件的间隔（毫秒），决定吸取速度
+        public static int RangePickupManualDuration = 10000;   //按一次拾取键后持续拾取多少毫秒（关闭自动时使用）
+        public static bool RangePickupGold = true;             //是否拾取金币
+        public static bool RangePickupOwnOnly = false;         //只拾取归属自己/队伍的物品
+        public static bool RangePickupCheckWeight = true;      //负重不足时不拾取
+        public static bool RangePickupInSafeZone = true;       //安全区内是否拾取
+        public static ItemGrade RangePickupMinGrade = ItemGrade.None; //最低拾取品质
+        public static string RangePickupExcludeTypes = string.Empty;  //不拾取的物品类型，逗号分隔（ItemType 名）
+        public static string RangePickupExcludeNames = string.Empty;  //不拾取的物品名，逗号分隔
+        public static bool RangePickupFlyEffect = true;        //物品飞向人物的吸取动画
+        public static int RangePickupFlyTime = 450;            //单件飞行时间（毫秒）
+        public static HashSet<ItemType> RangePickupExcludeTypeSet = new HashSet<ItemType>();
+        public static HashSet<string> RangePickupExcludeNameSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        //Item beams (光柱) - Configs/PickupSystem.ini [Beam] + Configs/ItemBeam.txt
+        public static bool ItemBeamEnabled = true;
+        public static ItemGrade ItemBeamMinGrade = ItemGrade.Rare;
+        public static byte[] ItemBeamGradeColours = { 0, 1, 3, 5, 4, 6 }; //None,Common,Rare,Legendary,Mythical,Heroic
+        public static Dictionary<string, byte> ItemBeamNames = new Dictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+
         //Mail Settings
         public static bool MailAutoSendGold = false;
         public static bool MailAutoSendItems = false;
@@ -608,6 +633,19 @@ namespace Server
 			LoadAwakeAttribute();
             LoadFishing();
             LoadMail();
+            LoadPickup();
+            Server.MirEnvir.RecycleSystem.LoadConfig();
+            Server.MirEnvir.BossNotice.LoadConfig();
+            Server.MirEnvir.RebirthTitleConfig.Load();
+            Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
+            Server.MirEnvir.StrengthenSystem.Load();
+            Server.MirEnvir.PKRules.Load(); //红名PK规则（feature-pk-rules）
+            Server.MirEnvir.BossTimer.LoadConfig(); //BOSS 刷新倒计时（claude/boss-timer）
+            Server.MirEnvir.CombatPowerSystem.Load(); //战斗力（claude/combat-power）
+            Server.MirEnvir.NewStatSystem.Load(); //新属性（claude/new-stats）
+            Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
+            Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
+            Server.MirEnvir.ItemBoxSystem.Load(); //物品附加属性 + 物品框（claude/item-attr）
             LoadRefine();
             LoadMarriage();
             LoadMentor();
@@ -625,6 +663,9 @@ namespace Server
             }
             string settingLanguageFile = Path.Combine(languageDirectory, Language + ".json");
             GameLanguage.LoadServerLanguage(settingLanguageFile);
+
+            // 底板汉化：Localization\{语言}\ 目录下的对照表（物品/怪物/地图/技能/NPC/任务/对话）
+            Server.MirEnvir.DisplayNames.Load(Path.Combine(languageDirectory, Language));
 
         }
 
@@ -1573,6 +1614,103 @@ namespace Server
             reader.Write("Rates", "CostPer1k", MailCostPer1KGold);
             reader.Write("Rates", "InsurancePerItem", MailItemInsurancePercentage);
             reader.Write("General", "MailCapacity", MailCapacity);
+        }
+
+        public static void LoadPickup()
+        {
+            InIReader reader = new InIReader(Path.Combine(ConfigPath, "PickupSystem.ini"));
+
+            RangePickupEnabled = reader.ReadBoolean("General", "Enabled", RangePickupEnabled);
+            RangePickupRange = Math.Max(0, Math.Min(Globals.DataRange, reader.ReadInt32("General", "Range", RangePickupRange)));
+            RangePickupAuto = reader.ReadBoolean("General", "AutoPickup", RangePickupAuto);
+            RangePickupStartDelay = Math.Max(0, reader.ReadInt32("Speed", "StartDelay", RangePickupStartDelay));
+            RangePickupInterval = Math.Max(50, reader.ReadInt32("Speed", "Interval", RangePickupInterval));
+            RangePickupManualDuration = Math.Max(1000, reader.ReadInt32("Speed", "ManualDuration", RangePickupManualDuration));
+            RangePickupFlyEffect = reader.ReadBoolean("Speed", "FlyEffect", RangePickupFlyEffect);
+            RangePickupFlyTime = Math.Max(100, Math.Min(3000, reader.ReadInt32("Speed", "FlyTime", RangePickupFlyTime)));
+            RangePickupGold = reader.ReadBoolean("Filter", "Gold", RangePickupGold);
+            RangePickupOwnOnly = reader.ReadBoolean("Filter", "OwnOnly", RangePickupOwnOnly);
+            RangePickupCheckWeight = reader.ReadBoolean("Filter", "CheckWeight", RangePickupCheckWeight);
+            RangePickupInSafeZone = reader.ReadBoolean("Filter", "InSafeZone", RangePickupInSafeZone);
+            RangePickupMinGrade = ParseGrade(reader.ReadString("Filter", "MinGrade", RangePickupMinGrade.ToString()), RangePickupMinGrade);
+            RangePickupExcludeTypes = reader.ReadString("Filter", "ExcludeTypes", RangePickupExcludeTypes) ?? string.Empty;
+            RangePickupExcludeNames = reader.ReadString("Filter", "ExcludeNames", RangePickupExcludeNames) ?? string.Empty;
+
+            RangePickupExcludeTypeSet.Clear();
+            foreach (string part in RangePickupExcludeTypes.Split(new[] { ',', '，', ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Enum.TryParse(part.Trim(), true, out ItemType type))
+                    RangePickupExcludeTypeSet.Add(type);
+                else
+                    MessageQueue.Enqueue($"PickupSystem.ini: unknown ItemType '{part.Trim()}' in ExcludeTypes");
+            }
+
+            RangePickupExcludeNameSet.Clear();
+            foreach (string part in RangePickupExcludeNames.Split(new[] { ',', '，', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                RangePickupExcludeNameSet.Add(part.Trim());
+
+            ItemBeamEnabled = reader.ReadBoolean("Beam", "Enabled", ItemBeamEnabled);
+            ItemBeamMinGrade = ParseGrade(reader.ReadString("Beam", "MinGrade", ItemBeamMinGrade.ToString()), ItemBeamMinGrade);
+            string[] gradeNames = Enum.GetNames(typeof(ItemGrade));
+            for (int i = 1; i < ItemBeamGradeColours.Length && i < gradeNames.Length; i++)
+                ItemBeamGradeColours[i] = reader.ReadByte("Beam", gradeNames[i] + "Colour", ItemBeamGradeColours[i]);
+
+            LoadItemBeamNames();
+            AutoPlayConfig.Load(); //内挂规则 Configs/AutoPlay.ini
+        }
+
+        private static ItemGrade ParseGrade(string value, ItemGrade fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return fallback;
+            value = value.Trim();
+            if (Enum.TryParse(value, true, out ItemGrade grade)) return grade;
+
+            switch (value)
+            {
+                case "无": return ItemGrade.None;
+                case "普通": return ItemGrade.Common;
+                case "稀有": return ItemGrade.Rare;
+                case "传说": return ItemGrade.Legendary;
+                case "神话": return ItemGrade.Mythical;
+                case "英雄": return ItemGrade.Heroic;
+            }
+
+            MessageQueue.Enqueue($"PickupSystem.ini: unknown grade '{value}'");
+            return fallback;
+        }
+
+        public static void LoadItemBeamNames()
+        {
+            ItemBeamNames.Clear();
+            string path = Path.Combine(ConfigPath, "ItemBeam.txt");
+
+            if (!File.Exists(path))
+            {
+                File.WriteAllLines(path, new[]
+                {
+                    "# 光柱物品名单：每行 物品名=颜色编号，按名字精确匹配（英文原名或中文显示名都可以）。",
+                    "# 颜色编号：0=不显示 1=白 2=绿 3=蓝 4=紫 5=橙 6=红 7=金",
+                    "# 名单优先于品质规则，写 0 可以给某个物品关掉光柱。修改后重启服务端生效。",
+                    "# 例子：",
+                    "# 屠龙=7",
+                    "# Dragon Slayer=7",
+                });
+                return;
+            }
+
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";")) continue;
+
+                int idx = line.LastIndexOf('=');
+                if (idx <= 0) continue;
+
+                string name = line.Substring(0, idx).Trim();
+                if (!byte.TryParse(line.Substring(idx + 1).Trim(), out byte colour)) continue;
+
+                ItemBeamNames[name] = colour;
+            }
         }
 
         public static void LoadRefine()
