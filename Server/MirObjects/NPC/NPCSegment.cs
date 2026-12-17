@@ -119,6 +119,7 @@ namespace Server.MirObjects
             if (ParsePlayerAttrCheck(parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangCheck(parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
+            if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
 
             string tempString, tempString2;
 
@@ -503,6 +504,7 @@ namespace Server.MirObjects
             if (ParsePlayerAttrAct(acts, parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
+            if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -2298,6 +2300,9 @@ namespace Server.MirObjects
                     case CheckType.Intercept: //拦截触发点（claude/script-triggers）
                         failed = !RunInterceptCheck(player, param);
                         break;
+                    case CheckType.MainButton: //主界面常驻按钮（claude/main-buttons）
+                        failed = !MainButtons.IsVisible(player, param[0]);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3253,6 +3258,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
+                    case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
+                        MainButtons.Act(null, param, Key);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3379,6 +3387,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.Intercept: //拦截触发点（claude/script-triggers）
                         RunInterceptAct(player, param);
+                        break;
+                    case ActionType.MainButton: //主界面常驻按钮（claude/main-buttons）
+                        MainButtons.Act(player, param, Key);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();
@@ -5122,6 +5133,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
+                        break;
+                    case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
+                        MainButtons.Act(null, param, Key);
                         break;
                     case ActionType.GiveHP:
                         {

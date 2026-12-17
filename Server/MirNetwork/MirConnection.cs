@@ -325,6 +325,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.ItemBoxPut: //物品框：放入 / 取回 / 关闭（claude/item-attr）
                     if (Stage == GameStage.Game && Player != null) ItemBoxSystem.Put(Player, ((C.ItemBoxPut)p).UniqueID, ((C.ItemBoxPut)p).Close);
                     break;
+                case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
+                    if (Stage == GameStage.Game && Player != null) MainButtons.Click(Player, ((C.MainButtonClick)p).Name);
+                    break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
                     break;

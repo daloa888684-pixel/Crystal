@@ -1741,6 +1741,7 @@ public enum ServerPacketIds : short
     ItemBox,             //物品框（claude/item-attr）：打开/关闭/框里物品变了
     CustomBuffDefs,      //人物属性和自定义BUFF：BUFF 配置（名称、图标、说明）
     PlayerAttrState,     //人物属性和自定义BUFF：脚本加的属性合计 + 身上的自定义 BUFF
+    MainButtonList,      //主界面常驻按钮：整张按钮表（claude/main-buttons）
 }
 
 public enum ClientPacketIds : short
@@ -1911,6 +1912,7 @@ public enum ClientPacketIds : short
     StrengthenItem,      //全部位强化：请求强化一件装备
     BossTimerRequest,    //BOSS 刷新倒计时：界面里点刷新
     ItemBoxPut,          //物品框（claude/item-attr）：放入/取回/关闭
+    MainButtonClick,     //主界面常驻按钮：点了一个按钮（claude/main-buttons）
 }
 
 public enum ConquestType : byte

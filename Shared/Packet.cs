@@ -131,6 +131,8 @@ public abstract class Packet
                 return new C.BossTimerRequest();
             case (short)ClientPacketIds.ItemBoxPut: //物品框（claude/item-attr）
                 return new C.ItemBoxPut();
+            case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
+                return new C.MainButtonClick();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1020,6 +1022,8 @@ public abstract class Packet
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:
                 return new S.PlayerAttrState();
+            case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
+                return new S.MainButtonList();
             default:
                 return null;
         }

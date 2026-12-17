@@ -649,6 +649,7 @@ namespace Server
             Server.MirEnvir.PlayerAttrSystem.Load(); //自定义BUFF配置 CustomBuffs.ini（claude/player-attr-buff）
             Server.MirEnvir.ScriptTriggers.LoadInterceptConfig(); //拦截触发点（claude/script-triggers）
             Server.MirEnvir.ScriptLang.Load(); //脚本语言补强（claude/script-lang）
+            Server.MirEnvir.MainButtons.Load(); //主界面常驻按钮（claude/main-buttons）
             LoadRefine();
             LoadMarriage();
             LoadMentor();
