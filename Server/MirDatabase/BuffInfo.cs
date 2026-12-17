@@ -80,7 +80,10 @@ namespace Server.MirDatabase
                 new BuffInfo { Type = BuffType.Defence, Properties = BuffProperty.None, StackType = BuffStackType.StackDuration },
                 new BuffInfo { Type = BuffType.MagicDefence, Properties = BuffProperty.None, StackType = BuffStackType.StackDuration },
                 new BuffInfo { Type = BuffType.WonderDrug, Properties = BuffProperty.None, StackType = BuffStackType.StackDuration },
-                new BuffInfo { Type = BuffType.Knapsack, Properties = BuffProperty.None, StackType = BuffStackType.StackDuration }
+                new BuffInfo { Type = BuffType.Knapsack, Properties = BuffProperty.None, StackType = BuffStackType.StackDuration },
+
+                //新属性加持（claude/new-stats，脚本 ADDSTATBUFF）
+                new BuffInfo { Type = BuffType.NewStat, Properties = BuffProperty.None, StackType = BuffStackType.ResetStatAndDuration }
             };
 
             return info;

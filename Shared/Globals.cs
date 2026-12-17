@@ -2,6 +2,10 @@
 {
     public const string ProductCodename = "Crystal";
 
+    // 界面上显示的引擎名字（ProductCodename 保留原值，不参与显示）
+    public const string ProductDisplayName = "雄哥引擎";
+    public const string ProductBasedOn = "基于开源 Crystal（github.com/Suprcode/Crystal）";
+
     public const int
 
         MinAccountIDLength = 3,

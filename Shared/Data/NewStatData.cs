@@ -1,0 +1,94 @@
+/// <summary>
+/// 新属性（倍攻、切割、反伤……）的名字表，服务端和客户端共用（claude/new-stats）。
+/// 也负责“按属性名找属性”：脚本、配置里写中文名或 Stat 英文名都认。
+/// 算法和参数在服务端 Server/MirEnvir/NewStatSystem.cs 和 Configs/NewStats.ini。
+/// </summary>
+public static class NewStatInfo
+{
+    public sealed class Entry
+    {
+        public Stat Stat;
+        public string Name;     //显示名
+        public bool Percent;    //数值带不带 %
+        public string[] Alias;  //脚本/配置里还能这么写
+    }
+
+    /// <summary>所有新属性，按物品提示里显示的顺序。</summary>
+    public static readonly Entry[] All =
+    {
+        new Entry { Stat = Stat.DoubleAttackPercent,     Name = "倍攻",     Percent = true,  Alias = new[] { "倍攻伤害", "倍攻百分比" } },
+        new Entry { Stat = Stat.DoubleAttackRatePercent, Name = "倍攻几率", Percent = true,  Alias = new[] { "倍攻概率" } },
+        new Entry { Stat = Stat.CutDamage,               Name = "切割",     Percent = false, Alias = new[] { "切割伤害" } },
+        new Entry { Stat = Stat.ReflectDamagePercent,    Name = "反伤",     Percent = true,  Alias = new[] { "伤害反弹", "反伤百分比" } },
+        new Entry { Stat = Stat.DamageReduceValue,       Name = "固定减伤", Percent = false, Alias = new[] { "减伤值" } },
+        new Entry { Stat = Stat.PvPDamagePercent,        Name = "对人增伤", Percent = true,  Alias = new[] { "人物增伤", "PK增伤" } },
+        new Entry { Stat = Stat.PvEDamagePercent,        Name = "对怪增伤", Percent = true,  Alias = new[] { "怪物增伤", "打怪增伤" } },
+        new Entry { Stat = Stat.BossDamagePercent,       Name = "BOSS增伤", Percent = true,  Alias = new[] { "对BOSS增伤", "首领增伤" } },
+        new Entry { Stat = Stat.PvPReducePercent,        Name = "对人减伤", Percent = true,  Alias = new[] { "人物减伤", "PK减伤" } },
+        new Entry { Stat = Stat.PvEReducePercent,        Name = "对怪减伤", Percent = true,  Alias = new[] { "怪物减伤" } },
+        new Entry { Stat = Stat.IgnoreDefencePercent,    Name = "破防",     Percent = true,  Alias = new[] { "无视防御" } },
+    };
+
+    /// <summary>引擎原有属性的中文名（只用来按名字找属性，物品提示原版已有）。</summary>
+    private static readonly (string Name, Stat Stat)[] OldNames =
+    {
+        ("防御下限", Stat.MinAC), ("防御上限", Stat.MaxAC), ("防御", Stat.MaxAC),
+        ("魔御下限", Stat.MinMAC), ("魔御上限", Stat.MaxMAC), ("魔御", Stat.MaxMAC),
+        ("攻击下限", Stat.MinDC), ("攻击上限", Stat.MaxDC), ("攻击", Stat.MaxDC),
+        ("魔法下限", Stat.MinMC), ("魔法上限", Stat.MaxMC), ("魔法", Stat.MaxMC),
+        ("道术下限", Stat.MinSC), ("道术上限", Stat.MaxSC), ("道术", Stat.MaxSC),
+        ("准确", Stat.Accuracy), ("敏捷", Stat.Agility), ("生命", Stat.HP), ("血", Stat.HP), ("魔力", Stat.MP), ("蓝", Stat.MP),
+        ("攻速", Stat.AttackSpeed), ("攻击速度", Stat.AttackSpeed), ("幸运", Stat.Luck),
+        ("反弹", Stat.Reflect), ("反弹几率", Stat.Reflect), ("强度", Stat.Strong), ("神圣", Stat.Holy),
+        ("魔法躲避", Stat.MagicResist), ("毒物躲避", Stat.PoisonResist), ("生命恢复", Stat.HealthRecovery), ("魔法恢复", Stat.SpellRecovery),
+        ("暴击", Stat.CriticalRate), ("暴击几率", Stat.CriticalRate), ("暴伤", Stat.CriticalDamage), ("暴击伤害", Stat.CriticalDamage),
+        ("吸血", Stat.HPDrainRatePercent), ("减伤", Stat.DamageReductionPercent), ("百分比减伤", Stat.DamageReductionPercent),
+        ("经验", Stat.ExpRatePercent), ("经验加成", Stat.ExpRatePercent), ("爆率", Stat.ItemDropRatePercent), ("爆率加成", Stat.ItemDropRatePercent),
+        ("金币", Stat.GoldDropRatePercent), ("金币加成", Stat.GoldDropRatePercent),
+        ("生命百分比", Stat.HPRatePercent), ("魔力百分比", Stat.MPRatePercent), ("攻击加成", Stat.AttackBonus),
+    };
+
+    private static readonly Dictionary<Stat, Entry> ByStat = new Dictionary<Stat, Entry>();
+    private static readonly Dictionary<string, Stat> ByName = new Dictionary<string, Stat>(StringComparer.OrdinalIgnoreCase);
+
+    static NewStatInfo()
+    {
+        foreach (var pair in OldNames) ByName[pair.Name] = pair.Stat;
+
+        foreach (Entry e in All)
+        {
+            ByStat[e.Stat] = e;
+            ByName[e.Name] = e.Stat;
+            foreach (string a in e.Alias) ByName[a] = e.Stat;
+        }
+    }
+
+    public static bool IsNewStat(Stat stat) => ByStat.ContainsKey(stat);
+
+    /// <summary>新属性的中文名，不是新属性返回 null。</summary>
+    public static string GetName(Stat stat) => ByStat.TryGetValue(stat, out Entry e) ? e.Name : null;
+
+    public static bool IsPercent(Stat stat) => ByStat.TryGetValue(stat, out Entry e) && e.Percent;
+
+    /// <summary>"倍攻 +10%" / "切割 +50"。</summary>
+    public static string Format(Stat stat, int value)
+    {
+        string name = GetName(stat) ?? stat.ToString();
+        return string.Format("{0} {1}{2}{3}", name, value >= 0 ? "+" : "", value, IsPercent(stat) ? "%" : "");
+    }
+
+    /// <summary>按名字找属性：新属性中文名/别名、原有属性中文名、Stat 英文名（不分大小写）。</summary>
+    public static bool TryParse(string name, out Stat stat)
+    {
+        stat = Stat.Unknown;
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        name = name.Trim();
+
+        if (ByName.TryGetValue(name, out stat)) return true;
+
+        if (Enum.TryParse(name, true, out stat) && Enum.IsDefined(typeof(Stat), stat) && stat != Stat.Unknown) return true;
+
+        stat = Stat.Unknown;
+        return false;
+    }
+}

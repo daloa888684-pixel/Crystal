@@ -919,7 +919,14 @@ public enum ItemType : byte
     Socket = 39,
     MonsterSpawn = 40,
     SiegeAmmo = 41, //TODO
-    SealedHero = 42
+    SealedHero = 42,
+    //装备栏扩展（claude/extra-equip）：扩展装备位用的新物品类型，接在最后
+    Hat,        //斗笠
+    Veil,       //面巾
+    Shield,     //盾牌
+    SoulOrb,    //魂珠
+    BloodStone, //血石
+    Medal,      //勋章
 }
 
 public enum MirGridType : byte
@@ -1396,6 +1403,12 @@ public enum BuffType : byte
     MagicDefence,
     WonderDrug,
     Knapsack,
+
+    //新属性加持（claude/new-stats，脚本 ADDSTATBUFF 给的属性 buff）
+    NewStat,
+
+    //自定义 BUFF（claude/player-attr-buff）：只在客户端 BUFF 栏里用来显示 CustomBuffs 配置的 BUFF，服务端不放进 Buffs 列表
+    CustomBuff,
 }
 
 [Flags]
@@ -1712,6 +1725,21 @@ public enum ServerPacketIds : short
     GuildTerritoryPage,
     StorageUnlockResult,
     StoragePasswordResult,
+    ItemFly,
+    AutoPlayRules,
+    RecycleInfo,
+    ObjectExtraUpdate,
+    UserExtraInfo,
+    AutoPlayStop,
+    StrengthenInfo,      //全部位强化：规则表 + 打开界面
+    StrengthenResult,    //全部位强化：结果
+    BossTimerList,       //BOSS 刷新倒计时：列表 + 打开界面
+    CombatPowerInfo,     //战斗力（claude/combat-power）
+    ExtraEquipInfo,      //装备栏扩展：扩展装备位配置
+    DungeonTimer,        //副本计时结算：倒计时
+    DungeonResult,       //副本计时结算：结算结果
+    CustomBuffDefs,      //人物属性和自定义BUFF：BUFF 配置（名称、图标、说明）
+    PlayerAttrState,     //人物属性和自定义BUFF：脚本加的属性合计 + 身上的自定义 BUFF
 }
 
 public enum ClientPacketIds : short
@@ -1876,6 +1904,11 @@ public enum ClientPacketIds : short
     UnlockStorage,
     SetStoragePassword,
     RemoveStoragePassword,
+    Recycle,
+    AutoPlayState,
+    AutoPlayUseItem,
+    StrengthenItem,      //全部位强化：请求强化一件装备
+    BossTimerRequest,    //BOSS 刷新倒计时：界面里点刷新
 }
 
 public enum ConquestType : byte

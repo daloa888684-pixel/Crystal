@@ -10,7 +10,7 @@ using System.Reflection;
 
 namespace Client.MirObjects
 {
-    public class PlayerObject : MapObject
+    public partial class PlayerObject : MapObject
     {
         public override ObjectType Race
         {
@@ -160,6 +160,12 @@ namespace Client.MirObjects
             Buffs = info.Buffs;
 
             LevelEffects = info.LevelEffects;
+
+            //转生 / 称号
+            RebirthLevel = info.RebirthLevel;
+            TitleIndex = info.TitleIndex;
+            TitleName = info.TitleName;
+            TitleColour = info.TitleColour;
 
             ProcessBuffs();
 
@@ -5229,6 +5235,8 @@ namespace Client.MirObjects
                 NameLabel.Text = Name;
                 NameLabel.Location = new Point(DisplayRectangle.X + (50 - NameLabel.Size.Width) / 2, DisplayRectangle.Y - (31 - NameLabel.Size.Height / 2) + (Dead ? 35 : 8)); //was 48 -
                 NameLabel.Draw();
+
+                DrawRebirthTitle(NameLabel.Location.Y); //名字上方：几转 + 称号
             }
         }
 
