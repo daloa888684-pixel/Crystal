@@ -117,6 +117,7 @@ namespace Server.MirObjects
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
             if (ParseItemBoxCheck(parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
             if (ParsePlayerAttrCheck(parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
+            if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
 
             string tempString, tempString2;
 
@@ -499,6 +500,7 @@ namespace Server.MirObjects
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
             if (ParseItemBoxAct(acts, parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
             if (ParsePlayerAttrAct(acts, parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
+            if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -2280,6 +2282,9 @@ namespace Server.MirObjects
                     case CheckType.PlayerAttr: //人物属性和自定义BUFF（claude/player-attr-buff）
                         failed = !RunPlayerAttrCheck(player, param);
                         break;
+                    case CheckType.Intercept: //拦截触发点（claude/script-triggers）
+                        failed = !RunInterceptCheck(player, param);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3352,6 +3357,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.PlayerAttr: //人物属性和自定义BUFF（claude/player-attr-buff）
                         RunPlayerAttrAct(player, param);
+                        break;
+                    case ActionType.Intercept: //拦截触发点（claude/script-triggers）
+                        RunInterceptAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

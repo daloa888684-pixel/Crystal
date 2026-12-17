@@ -663,7 +663,14 @@ namespace Server.MirObjects
             RemoveBuff(BuffType.MagicShield);
             RemoveBuff(BuffType.ElementalBarrier);
 
-            if (PKRules.IsRedForDrop(PKPoints)) //红名PK规则：[RedDeathDrop]
+            //拦截触发点：死亡掉东西前，脚本可以让这次什么都不掉（claude/script-triggers）
+            bool redDrop = PKRules.IsRedForDrop(PKPoints);
+            bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
+            if (willDrop && !ScriptTriggers.BeforeDieDrop(this, LastHitter, redDrop))
+            {
+                //脚本拦截：不掉
+            }
+            else if (PKRules.IsRedForDrop(PKPoints)) //红名PK规则：[RedDeathDrop]
             {
                 if (PKRules.RedDropInSafeZone || !InSafeZone)
                     RedDeathDrop(LastHitter);
@@ -737,6 +744,8 @@ namespace Server.MirObjects
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
+                        if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         var temp2 = Envir.CreateFreshItem(item.Info);
                         temp2.Count = count;
 
@@ -753,6 +762,8 @@ namespace Server.MirObjects
                     }
                     else if (Envir.Random.Next(PKRules.RedEquipDropRate) == 0) //红名PK规则：EquipDropRate
                     {
+                        if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                         {
                             Info.Equipment[i] = null;
@@ -801,6 +812,8 @@ namespace Server.MirObjects
                 //红名PK规则：BagDropRate（1 = 全掉，0 = 不掉）
                 if (PKRules.RedBagDropRate <= 0 || (PKRules.RedBagDropRate > 1 && Envir.Random.Next(PKRules.RedBagDropRate) != 0))
                     continue;
+
+                if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
                 if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                 {
@@ -5289,6 +5302,14 @@ namespace Server.MirObjects
 
             if (!CanRemoveItem(grid, temp)) return;
 
+            //拦截触发点：脱装备前，脚本可以不让脱（claude/script-triggers）
+            if (fromGrid == MirGridType.Equipment && toArray[to] == null &&
+                (!ScriptTriggers.BeforeTakeOff(this, temp, index) || fromArray[index] != temp || toArray[to] != null))
+            {
+                Enqueue(p);
+                return;
+            }
+
             if (temp.Cursed)
                 UnlockCurse = false;
 
@@ -5844,6 +5865,18 @@ namespace Server.MirObjects
 
             if (actor.CanEquipItem(temp, to))
             {
+                //拦截触发点：穿装备前、换下的那件脱下前，脚本可以不让（claude/script-triggers）
+                if (toGrid == MirGridType.Equipment)
+                {
+                    UserItem old = toArray[to];
+                    if ((old != null && !ScriptTriggers.BeforeTakeOff(this, old, to)) || !ScriptTriggers.BeforeTakeOn(this, temp, to) ||
+                        array[index] != temp || toArray[to] != old) //脚本里动了背包或身上，这次不穿
+                    {
+                        Enqueue(p);
+                        return;
+                    }
+                }
+
                 if (temp.Info.NeedIdentify && !temp.Identified)
                 {
                     temp.Identified = true;

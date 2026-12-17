@@ -1390,6 +1390,21 @@ namespace Server.MirObjects
 
             return true;
         }
+        /// <summary>
+        /// 拦截触发点：掉血前（claude/script-triggers）。damage - armour 是这次要掉的血，脚本改了就改 damage。
+        /// 返回 true = 脚本让这次不掉血（按没打中处理，调用处直接 return 0）。
+        /// </summary>
+        protected bool ScriptInterceptDamage(MapObject attacker, ref int damage, int armour, DefenceType type)
+        {
+            return ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type);
+        }
+
+        /// <summary>拦截触发点：死亡时这件东西要掉，问一下脚本（claude/script-triggers）。返回 true = 脚本不让掉。</summary>
+        protected bool ScriptKeepOnDeath(UserItem item, int slot, bool equipment, int count)
+        {
+            return this is PlayerObject player && !ScriptTriggers.BeforeDieDropItem(player, item, slot, equipment, count);
+        }
+
         protected void DeathDrop(MapObject killer)
         {
             var pkbodydrop = true;
@@ -1449,6 +1464,8 @@ namespace Server.MirObjects
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
+                        if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         var temp2 = Envir.CreateFreshItem(item.Info);
                         temp2.Count = count;
 
@@ -1465,6 +1482,8 @@ namespace Server.MirObjects
                     }
                     else if (Envir.Random.Next(30) == 0)
                     {
+                        if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                         {
                             Info.Equipment[i] = null;
@@ -1526,6 +1545,8 @@ namespace Server.MirObjects
                     if (count > item.Count)
                         throw new ArgumentOutOfRangeException();
 
+                    if (ScriptKeepOnDeath(item, i, false, count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                     var temp2 = Envir.CreateFreshItem(item.Info);
                     temp2.Count = count;
 
@@ -1542,6 +1563,8 @@ namespace Server.MirObjects
                 }
                 else if (Envir.Random.Next(10) == 0)
                 {
+                    if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                     if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                     {
                         Info.Inventory[i] = null;
@@ -3466,6 +3489,13 @@ namespace Server.MirObjects
             int cost = MagicCost(magic);
 
             if (cost > MP)
+            {
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
+
+            //拦截触发点：施法前，脚本可以不让放（claude/script-triggers）
+            if (this is PlayerObject beginMagicPlayer && !ScriptTriggers.BeforeMagic(beginMagicPlayer, magic, cost, targetID, location))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return;
@@ -7117,6 +7147,7 @@ namespace Server.MirObjects
         public override Packet GetInfo() { return null; }
         public override int Attacked(HumanObject attacker, int damage, DefenceType type = DefenceType.ACAgility, bool damageWeapon = true)
         {
+            HumanObject scriptAttacker = attacker; //拦截触发点：英雄打人时这里记的是英雄本身（claude/script-triggers）
             if (attacker.Race == ObjectType.Hero)
             {
                 HeroObject heroAttacker = (HeroObject)attacker;
@@ -7190,6 +7221,8 @@ namespace Server.MirObjects
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
             }
+
+            if (ScriptInterceptDamage(scriptAttacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
@@ -7306,6 +7339,8 @@ namespace Server.MirObjects
                         ChangeHP(Stats[Stat.EnergyShieldHPGain]);
                 }
             }
+
+            if (ScriptInterceptDamage(attacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {

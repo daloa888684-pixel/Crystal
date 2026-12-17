@@ -647,6 +647,7 @@ namespace Server
             Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
             Server.MirEnvir.ItemBoxSystem.Load(); //物品附加属性 + 物品框（claude/item-attr）
             Server.MirEnvir.PlayerAttrSystem.Load(); //自定义BUFF配置 CustomBuffs.ini（claude/player-attr-buff）
+            Server.MirEnvir.ScriptTriggers.LoadInterceptConfig(); //拦截触发点（claude/script-triggers）
             LoadRefine();
             LoadMarriage();
             LoadMentor();
