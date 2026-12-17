@@ -115,6 +115,7 @@ namespace Client.MirScenes
         public RecycleDialog RecycleDialog;
         public StrengthenDialog StrengthenDialog; //全部位强化
         public BossTimerDialog BossTimerDialog; //BOSS 刷新倒计时
+        public ItemBoxDialog ItemBoxDialog; //物品框（claude/item-attr）
         public DungeonTimerControl DungeonTimerControl; //副本计时结算
         public DungeonResultDialog DungeonResultDialog; //副本计时结算
 
@@ -368,6 +369,7 @@ namespace Client.MirScenes
             RecycleDialog = new RecycleDialog { Parent = this, Visible = false };
             StrengthenDialog = new StrengthenDialog { Parent = this, Visible = false };
             BossTimerDialog = new BossTimerDialog { Parent = this, Visible = false };
+            ItemBoxDialog = new ItemBoxDialog { Parent = this, Visible = false }; //物品框（claude/item-attr）
             DungeonTimerControl = new DungeonTimerControl { Parent = this, Visible = false }; //副本计时结算
             DungeonResultDialog = new DungeonResultDialog { Parent = this, Visible = false };
 
@@ -695,6 +697,7 @@ namespace Client.MirScenes
                         RecycleDialog.Hide();
                         StrengthenDialog.Hide();
                         BossTimerDialog.Hide();
+                        ItemBoxDialog.Hide();
                         DungeonResultDialog.Hide(); //副本计时结算
                         IntelligentCreatureDialog.Hide();
                         IntelligentCreatureOptionsDialog.Hide();
@@ -1544,6 +1547,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.DungeonResult:
                     DungeonResultDialog.Receive((S.DungeonResult)p);
+                    break;
+                case (short)ServerPacketIds.ItemBox: //物品框（claude/item-attr）
+                    ItemBoxDialog.Receive((S.ItemBox)p);
                     break;
                 case (short)ServerPacketIds.ObjectItem:
                     ObjectItem((S.ObjectItem)p);

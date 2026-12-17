@@ -582,6 +582,7 @@ namespace Server.MirObjects
                         {
                             case "GOTO":
                             case "GROUPGOTO":
+                            case "OPENITEMBOX": //物品框放入后跑的页面（claude/item-attr）
                                 gotoButtons.Add(string.Format("[{0}]", parts[1].ToUpper()));
                                 break;
                             case "TIMERECALL":

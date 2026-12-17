@@ -497,6 +497,7 @@ namespace Server.MirEnvir
 
         public static UserItem GetEquipped(PlayerObject player, string slotText)
         {
+            if (ItemBoxSystem.IsBoxSlot(slotText)) return ItemBoxSystem.GetBoxItem(player); //位置写 -1 / OK框 = 物品框里那件（claude/item-attr）
             int slot = StrengthenSystem.ParseSlot(slotText);
             if (slot < 0 || slot >= player.Info.Equipment.Length) return null;
             return player.Info.Equipment[slot];

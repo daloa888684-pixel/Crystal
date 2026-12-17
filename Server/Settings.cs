@@ -645,6 +645,7 @@ namespace Server
             Server.MirEnvir.NewStatSystem.Load(); //新属性（claude/new-stats）
             Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
             Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
+            Server.MirEnvir.ItemBoxSystem.Load(); //物品附加属性 + 物品框（claude/item-attr）
             LoadRefine();
             LoadMarriage();
             LoadMentor();

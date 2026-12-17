@@ -2208,6 +2208,8 @@ namespace Server.MirObjects
                 if (NewStatSystem.ProcessCommand(this, parts)) return;
                 //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
+                //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
+                if (ItemBoxSystem.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

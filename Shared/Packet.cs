@@ -129,6 +129,8 @@ public abstract class Packet
                 return new C.StrengthenItem();
             case (short)ClientPacketIds.BossTimerRequest:
                 return new C.BossTimerRequest();
+            case (short)ClientPacketIds.ItemBoxPut: //物品框（claude/item-attr）
+                return new C.ItemBoxPut();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1012,6 +1014,8 @@ public abstract class Packet
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:
                 return new S.DungeonResult();
+            case (short)ServerPacketIds.ItemBox: //物品框（claude/item-attr）
+                return new S.ItemBox();
             default:
                 return null;
         }
