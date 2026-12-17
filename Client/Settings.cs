@@ -32,6 +32,7 @@ namespace Client
                             SoundPath = @".\Sound\",
                             ExtraDataPath = @".\Data\Extra\",
                             ShadersPath = @".\Data\Shaders\",
+                            ItemBeamPath = @".\Data\ItemBeam\",
                             MonsterPath = @".\Data\Monster\",
                             GatePath = @".\Data\Gate\",
                             FlagPath = @".\Data\Flag\",
@@ -145,6 +146,7 @@ namespace Client
             Effect = true,
             LevelEffect = true,
             DropView = true,
+            ItemBeam = true,
             NameView = true,
             HPView = true,
             TransparentChat = false,
@@ -249,6 +251,7 @@ namespace Client
             Effect = Reader.ReadBoolean("Game", "Effect", Effect);
             LevelEffect = Reader.ReadBoolean("Game", "LevelEffect", Effect);
             DropView = Reader.ReadBoolean("Game", "DropView", DropView);
+            ItemBeam = Reader.ReadBoolean("Game", "ItemBeam", ItemBeam);
             NameView = Reader.ReadBoolean("Game", "NameView", NameView);
             HPView = Reader.ReadBoolean("Game", "HPMPView", HPView);
             ModeView = Reader.ReadBoolean("Game", "ModeView", ModeView);
@@ -359,6 +362,7 @@ namespace Client
             Reader.Write("Game", "Effect", Effect);
             Reader.Write("Game", "LevelEffect", LevelEffect);
             Reader.Write("Game", "DropView", DropView);
+            Reader.Write("Game", "ItemBeam", ItemBeam);
             Reader.Write("Game", "NameView", NameView);
             Reader.Write("Game", "HPMPView", HPView);
             Reader.Write("Game", "ModeView", ModeView);

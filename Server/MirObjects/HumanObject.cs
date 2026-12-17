@@ -1381,6 +1381,7 @@ namespace Server.MirObjects
         protected bool DropItem(UserItem item, int range = 1, bool DeathDrop = false)
         {
             ItemObject ob = new ItemObject(this, item, DeathDrop);
+            if (!DeathDrop) ob.ManualDropper = this; //自己扔的东西不会被自己的全屏拾取吸回来
 
             if (!ob.Drop(range)) return false;
 
@@ -1389,6 +1390,21 @@ namespace Server.MirObjects
 
             return true;
         }
+        /// <summary>
+        /// 拦截触发点：掉血前（claude/script-triggers）。damage - armour 是这次要掉的血，脚本改了就改 damage。
+        /// 返回 true = 脚本让这次不掉血（按没打中处理，调用处直接 return 0）。
+        /// </summary>
+        protected bool ScriptInterceptDamage(MapObject attacker, ref int damage, int armour, DefenceType type)
+        {
+            return ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type);
+        }
+
+        /// <summary>拦截触发点：死亡时这件东西要掉，问一下脚本（claude/script-triggers）。返回 true = 脚本不让掉。</summary>
+        protected bool ScriptKeepOnDeath(UserItem item, int slot, bool equipment, int count)
+        {
+            return this is PlayerObject player && !ScriptTriggers.BeforeDieDropItem(player, item, slot, equipment, count);
+        }
+
         protected void DeathDrop(MapObject killer)
         {
             var pkbodydrop = true;
@@ -1406,6 +1422,10 @@ namespace Server.MirObjects
                         continue;
 
                     if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                        continue;
+
+                    //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini
+                    if (ExtraEquipTable.IsExtraIndex(i) && !Server.MirEnvir.ExtraEquipConfig.CanDeathDrop(i))
                         continue;
 
                     // TODO: Check this.
@@ -1444,6 +1464,8 @@ namespace Server.MirObjects
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
+                        if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         var temp2 = Envir.CreateFreshItem(item.Info);
                         temp2.Count = count;
 
@@ -1460,6 +1482,8 @@ namespace Server.MirObjects
                     }
                     else if (Envir.Random.Next(30) == 0)
                     {
+                        if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                         if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                         {
                             Info.Equipment[i] = null;
@@ -1521,6 +1545,8 @@ namespace Server.MirObjects
                     if (count > item.Count)
                         throw new ArgumentOutOfRangeException();
 
+                    if (ScriptKeepOnDeath(item, i, false, count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                     var temp2 = Envir.CreateFreshItem(item.Info);
                     temp2.Count = count;
 
@@ -1537,6 +1563,8 @@ namespace Server.MirObjects
                 }
                 else if (Envir.Random.Next(10) == 0)
                 {
+                    if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
+
                     if (Envir.ReturnRentalItem(item, item.RentalInformation?.OwnerName, Info))
                     {
                         Info.Inventory[i] = null;
@@ -1687,6 +1715,7 @@ namespace Server.MirObjects
             if (Info.Flags[996]) LevelEffects |= LevelEffects.NewBlue;
             if (Info.Flags[997]) LevelEffects |= LevelEffects.YellowDragon;
             if (Info.Flags[998]) LevelEffects |= LevelEffects.Phoenix;
+            LevelEffects |= GetExtraLevelEffects();
         }
         public virtual void Revive(int hp, bool effect)
         {
@@ -1707,7 +1736,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
@@ -1746,6 +1775,7 @@ namespace Server.MirObjects
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
+            RefreshExtraStats();
 
             //Add any rate percent changes
 
@@ -1767,8 +1797,16 @@ namespace Server.MirObjects
             AttackSpeed = 1400 - ((Stats[Stat.AttackSpeed] * 60) + Math.Min(370, (Level * 14)));
 
             if (AttackSpeed < 550) AttackSpeed = 550;
+
+            Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
         }
         public virtual void RefreshGuildBuffs() { }
+        /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
+        public virtual void RefreshExtraStats() { }
+        /// <summary>时装/翅膀覆盖外观（PlayerObject 重写）。</summary>
+        protected virtual void ApplyLookOverrides() { }
+        /// <summary>转生光环（PlayerObject 重写）。</summary>
+        protected virtual LevelEffects GetExtraLevelEffects() { return LevelEffects.None; }
 
         public virtual void RefreshMaxExperience() { }
         protected virtual void RefreshLevelStats()
@@ -1858,6 +1896,7 @@ namespace Server.MirObjects
 
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
+                Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
 
                 Stats[Stat.MinAC] += temp.Awake.GetAC();
                 Stats[Stat.MaxAC] += temp.Awake.GetAC();
@@ -1924,6 +1963,8 @@ namespace Server.MirObjects
                 Stats[Stat.WearWeight] = Stats[Stat.WearWeight] * 2;
                 Stats[Stat.HandWeight] = Stats[Stat.HandWeight] * 2;
             }
+
+            ApplyLookOverrides();
 
             if ((OldLooks_Armour != Looks_Armour) || (OldLooks_Weapon != Looks_Weapon) || (OldLooks_WeaponEffect != Looks_WeaponEffect) || (OldLooks_Wings != Looks_Wings) || (OldLight != Light))
             {
@@ -2867,6 +2908,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (this is PlayerObject attackPlayer) ScriptTriggers.OnAttack(attackPlayer, spell); //脚本触发（feature-script-vars）
+
             if (Hidden)
             {
                 for (int i = 0; i < Buffs.Count; i++)
@@ -3448,8 +3491,17 @@ namespace Server.MirObjects
                 return;
             }
 
+            //拦截触发点：施法前，脚本可以不让放（claude/script-triggers）
+            if (this is PlayerObject beginMagicPlayer && !ScriptTriggers.BeforeMagic(beginMagicPlayer, magic, cost, targetID, location))
+            {
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
+
             RegenTime = Envir.Time + RegenDelay;
             ChangeMP(-cost);
+
+            if (this is PlayerObject magicPlayer) ScriptTriggers.OnMagic(magicPlayer, magic); //脚本触发（feature-script-vars）
 
             if (spell == Spell.ShoulderDash && Race == ObjectType.Hero)
                 dir = Direction;
@@ -4011,7 +4063,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4168,7 +4220,7 @@ namespace Server.MirObjects
                 {
                     if (!TryReplaceOldestFireWallCast(activeFireWalls))
                     {
-                        ReceiveChat("Unable to recycle an existing FireWall. Please wait a moment.", ChatType.System);
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FireWallStillActive), ChatType.System);
                         return;
                     }
 
@@ -4224,11 +4276,11 @@ namespace Server.MirObjects
                 // undead pet logic
                 if (target.Master is PlayerObject master)
                 {
-                    if (master.PKPoints < 200 &&
+                    if (!PKRules.IsRed(master.PKPoints) &&
                         (master.BrownTime == 0 &&
                         !master.AtWar(this)))
                     {
-                            BrownTime = Envir.Time + Settings.Minute;
+                            BrownTime = Envir.Time + PKRules.BrownDuration;
                     }   
                 }
 
@@ -4273,7 +4325,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4401,7 +4453,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4450,7 +4502,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -4701,7 +4753,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5325,7 +5377,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5721,7 +5773,7 @@ namespace Server.MirObjects
         {
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5743,7 +5795,7 @@ namespace Server.MirObjects
 
             if (CurrentMap.Info.NoPets)
             {
-                ReceiveChat("You cannot summon pets on this map.", ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
                 return;
             }
             
@@ -5753,9 +5805,9 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Pets.Exists(x => x.Info.GameName == Settings.StoneName))
+            if (Pets.Exists(x => x.Info.BaseGameName == Settings.StoneName))
             {
-                MonsterObject st = Pets.First(x => x.Info.GameName == Settings.StoneName);
+                MonsterObject st = Pets.First(x => x.Info.BaseGameName == Settings.StoneName);
                 if (!st.Dead)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.OnlyOneActiveStoneAlive), Settings.StoneName), ChatType.Hint);
@@ -6996,7 +7048,7 @@ namespace Server.MirObjects
             {
                 MapIndex = CurrentMap.Info.Index,
                 FileName = CurrentMap.Info.FileName,
-                Title = CurrentMap.Info.Title,
+                Title = CurrentMap.Info.GameTitle,
                 Weather = CurrentMap.Info.WeatherParticles,
                 MiniMap = CurrentMap.Info.MiniMap,
                 BigMap = CurrentMap.Info.BigMap,
@@ -7092,6 +7144,7 @@ namespace Server.MirObjects
         public override Packet GetInfo() { return null; }
         public override int Attacked(HumanObject attacker, int damage, DefenceType type = DefenceType.ACAgility, bool damageWeapon = true)
         {
+            HumanObject scriptAttacker = attacker; //拦截触发点：英雄打人时这里记的是英雄本身（claude/script-triggers）
             if (attacker.Race == ObjectType.Hero)
             {
                 HeroObject heroAttacker = (HeroObject)attacker;
@@ -7130,11 +7183,16 @@ namespace Server.MirObjects
                 damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
             }
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Hidden)
             {
@@ -7160,6 +7218,8 @@ namespace Server.MirObjects
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
             }
+
+            if (ScriptInterceptDamage(scriptAttacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
@@ -7197,8 +7257,8 @@ namespace Server.MirObjects
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
 
-            if (Envir.Time > BrownTime && PKPoints < 200 && !AtWar(attacker))
-                attacker.BrownTime = Envir.Time + Settings.Minute;
+            if (Envir.Time > BrownTime && !PKRules.IsRed(PKPoints) && !AtWar(attacker))
+                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             ushort LevelOffset = (byte)(Level > attacker.Level ? 0 : Math.Min(10, attacker.Level - Level));
 
@@ -7218,6 +7278,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
@@ -7248,11 +7309,16 @@ namespace Server.MirObjects
                 damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
             }
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Hidden)
             {
@@ -7270,6 +7336,8 @@ namespace Server.MirObjects
                         ChangeHP(Stats[Stat.EnergyShieldHPGain]);
                 }
             }
+
+            if (ScriptInterceptDamage(attacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
@@ -7312,6 +7380,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)
@@ -7398,14 +7467,14 @@ namespace Server.MirObjects
                     p.Value -= armour;
             }
 
-            if (p.Owner != null && p.Owner is PlayerObject player && Envir.Time > BrownTime && PKPoints < 200)
+            if (p.Owner != null && p.Owner is PlayerObject player && Envir.Time > BrownTime && !PKRules.IsRed(PKPoints))
             {
                 bool ownerBrowns = true;
                 if (player.MyGuild != null && MyGuild != null && MyGuild.IsAtWar() && MyGuild.IsEnemy(player.MyGuild))
                     ownerBrowns = false;
 
                 if (ownerBrowns && !player.WarZone)
-                        p.Owner.BrownTime = Envir.Time + Settings.Minute;
+                        p.Owner.BrownTime = Envir.Time + PKRules.BrownDuration;
             }
 
             if ((p.PType == PoisonType.Green) || (p.PType == PoisonType.Red)) p.Duration = Math.Max(0, p.Duration - Stats[Stat.PoisonRecovery]);
@@ -7717,7 +7786,12 @@ namespace Server.MirObjects
                         return false;
                     break;
                 default:
-                    return false;
+                    //装备栏扩展（claude/extra-equip）：14 以后是扩展装备位，只有人物有，按 ExtraEquip.ini 判断能放什么
+                    if (Race != ObjectType.Player || !ExtraEquipTable.IsExtraIndex(slot) || slot >= Info.Equipment.Length)
+                        return false;
+                    if (!ExtraEquipTable.Current.CanEquip(slot, item.Info.Type))
+                        return false;
+                    break;
             }
 
 
