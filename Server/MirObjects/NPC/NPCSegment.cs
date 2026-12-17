@@ -115,6 +115,7 @@ namespace Server.MirObjects
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseItemBoxCheck(parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
 
             string tempString, tempString2;
 
@@ -495,6 +496,7 @@ namespace Server.MirObjects
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseItemBoxAct(acts, parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1369,6 +1371,7 @@ namespace Server.MirObjects
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
+            param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -2267,6 +2270,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.Dungeon: //副本计时结算（feature-dungeon）
                         failed = !DungeonSystem.Check(player, param);
+                        break;
+                    case CheckType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
+                        failed = !RunItemBoxCheck(player, param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3334,6 +3340,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.Dungeon: //副本计时结算（feature-dungeon）
                         DungeonSystem.Act(player, param);
+                        break;
+                    case ActionType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
+                        RunItemBoxAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

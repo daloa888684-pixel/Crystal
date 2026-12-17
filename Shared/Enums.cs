@@ -1735,6 +1735,7 @@ public enum ServerPacketIds : short
     ExtraEquipInfo,      //装备栏扩展：扩展装备位配置
     DungeonTimer,        //副本计时结算：倒计时
     DungeonResult,       //副本计时结算：结算结果
+    ItemBox,             //物品框（claude/item-attr）：打开/关闭/框里物品变了
 }
 
 public enum ClientPacketIds : short
@@ -1904,6 +1905,7 @@ public enum ClientPacketIds : short
     AutoPlayUseItem,
     StrengthenItem,      //全部位强化：请求强化一件装备
     BossTimerRequest,    //BOSS 刷新倒计时：界面里点刷新
+    ItemBoxPut,          //物品框（claude/item-attr）：放入/取回/关闭
 }
 
 public enum ConquestType : byte

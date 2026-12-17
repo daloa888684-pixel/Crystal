@@ -322,6 +322,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.BossTimerRequest: //BOSS 刷新倒计时
                     if (Stage == GameStage.Game && Player != null) BossTimer.OpenWindow(Player, false);
                     break;
+                case (short)ClientPacketIds.ItemBoxPut: //物品框：放入 / 取回 / 关闭（claude/item-attr）
+                    if (Stage == GameStage.Game && Player != null) ItemBoxSystem.Put(Player, ((C.ItemBoxPut)p).UniqueID, ((C.ItemBoxPut)p).Close);
+                    break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
                     break;
