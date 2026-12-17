@@ -132,5 +132,6 @@
         ItemBox, //物品附加属性 + 物品框（claude/item-attr）
         PlayerAttr, //人物属性和自定义BUFF（claude/player-attr-buff）
         Intercept, //拦截触发点（claude/script-triggers）
+        ScriptLang, //脚本语言补强（claude/script-lang）
     }
 }

@@ -118,6 +118,7 @@ namespace Server.MirObjects
             if (ParseItemBoxCheck(parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
             if (ParsePlayerAttrCheck(parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
+            if (ParseScriptLangCheck(parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
 
             string tempString, tempString2;
 
@@ -501,6 +502,7 @@ namespace Server.MirObjects
             if (ParseItemBoxAct(acts, parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
             if (ParsePlayerAttrAct(acts, parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
+            if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1377,6 +1379,7 @@ namespace Server.MirObjects
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
             param = PlayerAttrSystem.ReplaceTokens(player, param); //<$STAT(属性)> <$BUFFTIME(编号)> 等（claude/player-attr-buff）
+            param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -1779,6 +1782,7 @@ namespace Server.MirObjects
         public string ReplaceValue(MonsterObject Monster, string param)
         {
             param = ScriptVars.ReplaceTokens(null, param); //<$STR(G1)> <$GLOBAL(名字)>（feature-script-vars）
+            param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
 
             var regex = new Regex(@"\<\$(.*)\>");
@@ -1865,6 +1869,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         failed = !ScriptVars.Check(null, param, Key);
+                        break;
+                    case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2042,6 +2049,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         failed = !ScriptVars.Check(null, param, Key);
+                        break;
+                    case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2255,6 +2265,9 @@ namespace Server.MirObjects
                 {
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
+                        break;
+                    case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        failed = !RunScriptLangCheck(player, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -3237,6 +3250,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
+                    case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        RunScriptLangAct(null, param);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3345,6 +3361,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        RunScriptLangAct(player, param);
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
@@ -5100,6 +5119,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
+                        break;
+                    case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
+                        RunScriptLangAct(null, param);
                         break;
                     case ActionType.GiveHP:
                         {
