@@ -78,5 +78,6 @@
         CheckExtraEquip,      //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIP 位置 [物品名]
         CheckExtraEquipCount, //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIPCOUNT 比较符 数量
         Dungeon, //副本计时结算（feature-dungeon）
+        ScriptLang, //脚本语言补强（claude/script-lang）
     }
 }

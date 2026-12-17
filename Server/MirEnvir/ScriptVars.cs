@@ -549,5 +549,56 @@ namespace Server.MirEnvir
         }
 
         #endregion
+
+        #region 排行用（claude/script-lang）
+
+        /// <summary>某个个人变量在所有角色存档里的数字值（角色编号 → 值）。值为 0、没值、不是数字的跳过。</summary>
+        public static List<KeyValuePair<int, long>> PlayerNumericValues(VarRef var)
+        {
+            var list = new List<KeyValuePair<int, long>>();
+            if (!Enabled || var.Scope != VarScope.Player) return list;
+
+            lock (Lock)
+            {
+                foreach (var pair in _data.Players)
+                {
+                    VarBag bag = pair.Value;
+                    if (bag == null) continue;
+
+                    long v = 0;
+                    if (bag.Int.TryGetValue(var.Key, out long iv)) v = iv;
+                    else if (bag.Str.TryGetValue(var.Key, out string sv) && long.TryParse((sv ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long pv)) v = pv;
+
+                    if (v != 0) list.Add(new KeyValuePair<int, long>(pair.Key, v));
+                }
+            }
+            return list;
+        }
+
+        /// <summary>把所有角色（含不在线的）的某个个人变量清掉，返回清了几个角色。</summary>
+        public static int ClearAllPlayers(VarRef var)
+        {
+            int count = 0;
+            if (!Enabled || var.Scope != VarScope.Player) return count;
+
+            lock (Lock)
+            {
+                foreach (VarBag bag in _data.Players.Values)
+                {
+                    if (bag == null) continue;
+                    bool hit = bag.Int.Remove(var.Key);
+                    if (bag.Str.TryGetValue(var.Key, out _))
+                    {
+                        hit = true;
+                        if (var.Key.StartsWith("@")) bag.Str[var.Key] = string.Empty; //命名字符串变量保留声明
+                        else bag.Str.Remove(var.Key);
+                    }
+                    if (hit) count++;
+                }
+            }
+            return count;
+        }
+
+        #endregion
     }
 }
