@@ -544,6 +544,7 @@ namespace Server.MirObjects
             PKRules.Process(this); //红名PK规则：变红名送监狱、红名进安全区
             CombatPowerSystem.Process(this); //战斗力：变了就发给客户端（claude/combat-power）
             ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
+            MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2208,6 +2209,8 @@ namespace Server.MirObjects
                 if (NewStatSystem.ProcessCommand(this, parts)) return;
                 //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
+                //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
+                if (MainButtons.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

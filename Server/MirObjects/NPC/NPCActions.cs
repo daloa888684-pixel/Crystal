@@ -129,5 +129,6 @@
         OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
         NewStat, //新属性（claude/new-stats）
         Dungeon, //副本计时结算（feature-dungeon）
+        MainButton, //主界面常驻按钮（claude/main-buttons）
     }
 }

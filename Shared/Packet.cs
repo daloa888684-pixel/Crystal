@@ -129,6 +129,8 @@ public abstract class Packet
                 return new C.StrengthenItem();
             case (short)ClientPacketIds.BossTimerRequest:
                 return new C.BossTimerRequest();
+            case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
+                return new C.MainButtonClick();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1012,6 +1014,8 @@ public abstract class Packet
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:
                 return new S.DungeonResult();
+            case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
+                return new S.MainButtonList();
             default:
                 return null;
         }

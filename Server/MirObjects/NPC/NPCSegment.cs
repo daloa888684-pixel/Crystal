@@ -115,6 +115,7 @@ namespace Server.MirObjects
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
 
             string tempString, tempString2;
 
@@ -495,6 +496,7 @@ namespace Server.MirObjects
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -2268,6 +2270,9 @@ namespace Server.MirObjects
                     case CheckType.Dungeon: //副本计时结算（feature-dungeon）
                         failed = !DungeonSystem.Check(player, param);
                         break;
+                    case CheckType.MainButton: //主界面常驻按钮（claude/main-buttons）
+                        failed = !MainButtons.IsVisible(player, param[0]);
+                        break;
                     case CheckType.CheckRebirth:
                         {
                             if (!int.TryParse(param[1], out int reb))
@@ -3220,6 +3225,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
+                    case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
+                        MainButtons.Act(null, param, Key);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3334,6 +3342,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.Dungeon: //副本计时结算（feature-dungeon）
                         DungeonSystem.Act(player, param);
+                        break;
+                    case ActionType.MainButton: //主界面常驻按钮（claude/main-buttons）
+                        MainButtons.Act(player, param, Key);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();
@@ -5074,6 +5085,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
+                        break;
+                    case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
+                        MainButtons.Act(null, param, Key);
                         break;
                     case ActionType.GiveHP:
                         {

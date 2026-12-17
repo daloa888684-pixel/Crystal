@@ -116,6 +116,7 @@ namespace Client.MirScenes
         public StrengthenDialog StrengthenDialog; //全部位强化
         public BossTimerDialog BossTimerDialog; //BOSS 刷新倒计时
         public DungeonTimerControl DungeonTimerControl; //副本计时结算
+        public MainButtonBar MainButtonBar; //主界面常驻按钮（claude/main-buttons）
         public DungeonResultDialog DungeonResultDialog; //副本计时结算
 
         public MailListDialog MailListDialog;
@@ -296,6 +297,7 @@ namespace Client.MirScenes
             KeyDown += GameScene_KeyDown;
 
             MainDialog = new MainDialog { Parent = this };
+            MainButtonBar = new MainButtonBar { Parent = this }; //主界面常驻按钮：紧跟主界面创建，后面的窗口都盖在它上面（claude/main-buttons）
             ChatDialog = new ChatDialog { Parent = this };
             ChatControl = new ChatControlBar { Parent = this };
             InventoryDialog = new InventoryDialog { Parent = this };
@@ -1237,6 +1239,7 @@ namespace Client.MirScenes
 
             TimerControl.Process();
             DungeonTimerControl.Process(); //副本计时结算
+            MainButtonBar.Process(); //主界面常驻按钮：闪烁、倒计时（claude/main-buttons）
             CompassControl.Process();
             RankingDialog.Process();
 
@@ -1541,6 +1544,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算
                     DungeonTimerControl.Receive((S.DungeonTimer)p);
+                    break;
+                case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
+                    MainButtonBar.Receive((S.MainButtonList)p);
                     break;
                 case (short)ServerPacketIds.DungeonResult:
                     DungeonResultDialog.Receive((S.DungeonResult)p);
