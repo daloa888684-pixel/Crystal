@@ -994,6 +994,12 @@ namespace Server.MirObjects
             if (Respawn != null)
                 Respawn.Count--;
 
+            BossNotice.OnDied(this);
+            BossTimer.OnDied(this); //BOSS 刷新倒计时：记死亡时间和击杀者（claude/boss-timer）
+
+            ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+            DungeonSystem.OnMonsterDied(this); //副本计时结算（feature-dungeon）
+
             if (Master == null && EXPOwner != null)
                 Drop();
 
@@ -2457,7 +2463,7 @@ namespace Server.MirObjects
                         return (master.MyGuild != null && attacker.MyGuild != null) && master.MyGuild.IsEnemy(attacker.MyGuild);
                     }
                 case AttackMode.RedBrown:
-                    return Master.PKPoints >= 200 || Envir.Time < Master.BrownTime;
+                    return PKRules.IsRed(Master.PKPoints) || Envir.Time < Master.BrownTime;
                 default:
                     return true;
             }
@@ -2470,7 +2476,7 @@ namespace Server.MirObjects
 
             if (attacker.Info.AI == 6 || attacker.Info.AI == 113) // Guard
             {
-                if (Info.AI != 1 && Info.AI != 2 && Info.AI != 3 && (Master == null || Master.PKPoints >= 200)) //Not Dear/Hen/Tree/Pets or Red Master 
+                if (Info.AI != 1 && Info.AI != 2 && Info.AI != 3 && (Master == null || PKRules.IsRed(Master.PKPoints))) //Not Dear/Hen/Tree/Pets or Red Master 
                     return true;
             }
             else if (attacker.Info.AI == 58) // Tao Guard - attacks Pets
@@ -2502,7 +2508,7 @@ namespace Server.MirObjects
                     case AttackMode.EnemyGuild:
                         break;
                     case AttackMode.RedBrown:
-                        if (attacker.Master.PKPoints < 200 || Envir.Time > attacker.Master.BrownTime) return false;
+                        if (!PKRules.IsRed(attacker.Master.PKPoints) || Envir.Time > attacker.Master.BrownTime) return false;
                         break;
                     case AttackMode.Peace:
                         return false;
@@ -2552,7 +2558,7 @@ namespace Server.MirObjects
                 case AttackMode.EnemyGuild:
                     return true;
                 case AttackMode.RedBrown:
-                    return Master.PKPoints < 200 & Envir.Time > Master.BrownTime;
+                    return !PKRules.IsRed(Master.PKPoints) & Envir.Time > Master.BrownTime;
             }
             return true;
         }
@@ -2585,11 +2591,16 @@ namespace Server.MirObjects
                 attacker.DamageWeapon();
             damage += attacker.Stats[Stat.AttackBonus];
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
             {
@@ -2621,8 +2632,8 @@ namespace Server.MirObjects
             }
 
             if (Master != null && Master != attacker && (Master.Race != ObjectType.Hero || Master.Race == ObjectType.Hero && attacker != ((HeroObject)Master).Owner))
-                if (Envir.Time > Master.BrownTime && Master.PKPoints < 200)
-                    attacker.BrownTime = Envir.Time + Settings.Minute;
+                if (Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints))
+                    attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             if (EXPOwner == null || EXPOwner.Dead)
             {
@@ -2665,9 +2676,9 @@ namespace Server.MirObjects
                 }
             }
 
-            if (Master != null && Master != attacker && Master.Race == ObjectType.Player && Envir.Time > Master.BrownTime && Master.PKPoints < 200 && !((PlayerObject)Master).AtWar(attacker))
+            if (Master != null && Master != attacker && Master.Race == ObjectType.Player && Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints) && !((PlayerObject)Master).AtWar(attacker))
             {
-                attacker.BrownTime = Envir.Time + Settings.Minute;
+                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
             }
 
             for (int i = 0; i < attacker.Pets.Count; i++)
@@ -2680,6 +2691,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
 
@@ -2696,11 +2708,16 @@ namespace Server.MirObjects
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
 
-            if (armour >= damage)
+            armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
+            int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
+
+            if (NewStatSystem.Blocked(damage, armour, newStatCut))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
+
+            damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
             if (Target != this && attacker.IsAttackTarget(this))
                 Target = attacker;
@@ -2744,6 +2761,7 @@ namespace Server.MirObjects
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
+            NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }
 
@@ -2786,8 +2804,8 @@ namespace Server.MirObjects
 
             if (Master != null && p.Owner != null && p.Owner.Race == ObjectType.Player && p.Owner != Master)
             {
-                if (Envir.Time > Master.BrownTime && Master.PKPoints < 200)
-                    p.Owner.BrownTime = Envir.Time + Settings.Minute;
+                if (Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints))
+                    p.Owner.BrownTime = Envir.Time + PKRules.BrownDuration;
             }
 
             if (!ignoreDefence && (p.PType == PoisonType.Green))

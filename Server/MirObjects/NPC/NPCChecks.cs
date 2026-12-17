@@ -65,6 +65,19 @@
         CheckHeroItem,
         HasGT,
         CheckBuff,
-        CheckMapLight
+        CheckMapLight,
+        CheckRebirth,
+        CanRebirth,
+        CheckExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        CheckStrengthen,
+        CheckPkState, //红名PK规则（feature-pk-rules）
+        BossTimer, //BOSS 刷新倒计时（claude/boss-timer）
+        CombatPower, //战斗力（claude/combat-power）
+        NewStat, //新属性（claude/new-stats）
+        CheckExtraEquip,      //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIP 位置 [物品名]
+        CheckExtraEquipCount, //装备栏扩展（claude/extra-equip）：CHECKEXTRAEQUIPCOUNT 比较符 数量
+        Dungeon, //副本计时结算（feature-dungeon）
+        ScriptLang, //脚本语言补强（claude/script-lang）
     }
 }

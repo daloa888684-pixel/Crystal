@@ -148,5 +148,19 @@ public enum Stat : byte
     TeleportManaPenaltyPercent = 128,
     Hero = 129,
 
+    //新属性（claude/new-stats，见 Shared/Data/NewStatData.cs 和 Configs/NewStats.ini）
+    //接在上一个后面自动编号。上线有存档后不要在它们前面插新值，否则数据库里存的编号会对不上。
+    DoubleAttackPercent,      //倍攻：伤害 +X%
+    DoubleAttackRatePercent,  //倍攻几率：几率模式下每次攻击 X% 触发倍攻
+    CutDamage,                //切割：无视防御的固定附加伤害
+    ReflectDamagePercent,     //反伤：受到伤害的 X% 反给攻击者
+    DamageReduceValue,        //固定减伤：每次受到的伤害减 X
+    PvPDamagePercent,         //对人增伤 X%
+    PvEDamagePercent,         //对怪增伤 X%
+    BossDamagePercent,        //对 BOSS 增伤 X%
+    PvPReducePercent,         //对人减伤 X%（受到玩家/英雄的伤害）
+    PvEReducePercent,         //对怪减伤 X%（受到怪物的伤害）
+    IgnoreDefencePercent,     //破防：无视目标 X% 防御
+
     Unknown = 255
 }
