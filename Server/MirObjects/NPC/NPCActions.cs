@@ -116,5 +116,19 @@
         GTCancelSale,
         HeroGiveSkill,
         HeroRemoveSkill,
+        Rebirth,
+        SetRebirth,
+        RenewLevel,
+        GiveExtraLook,
+        TakeExtraLook,
+        WearExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        OpenStrengthen,
+        SetStrengthen,
+        PkToJail, //红名PK规则（feature-pk-rules）
+        OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
+        NewStat, //新属性（claude/new-stats）
+        Dungeon, //副本计时结算（feature-dungeon）
+        MainButton, //主界面常驻按钮（claude/main-buttons）
     }
 }
