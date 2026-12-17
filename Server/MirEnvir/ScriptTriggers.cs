@@ -309,9 +309,8 @@ namespace Server.MirEnvir
             if (!player.NPCData.TryGetValue(ArgKey, out object obj) || obj is not Dictionary<string, string> args) return false;
             if (name == "TRIGGERNAME")
             {
-                if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value) || args.TryGetValue("BUFFNAME", out value)) return true;
                 if (args.TryGetValue("TRIGGERNAME", out value)) return true; //拦截触发点自己给的名字（claude/script-triggers）
-                if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value)) return true;
+                if (args.TryGetValue("MONNAME", out value) || args.TryGetValue("ITEMNAME", out value) || args.TryGetValue("MAGICNAME", out value) || args.TryGetValue("BUFFNAME", out value)) return true;
                 value = string.Empty;
                 return true;
             }
