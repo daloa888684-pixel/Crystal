@@ -228,7 +228,8 @@ namespace Client.MirObjects
 
                 ItemInfo realItem = Functions.GetRealItem(temp.Info, Level, Class, GameScene.ItemInfoList);
 
-                if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
+                if (BagSlotTable.IsBagIndex(i)) { } //背包专属格（claude/bag-side-slots）：不算负重
+                else if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
                     CurrentHandWeight = (int)Math.Min(int.MaxValue, CurrentHandWeight + temp.Weight);
                 else
                     CurrentWearWeight = (int)Math.Min(int.MaxValue, CurrentWearWeight + temp.Weight);
@@ -256,6 +257,8 @@ namespace Client.MirObjects
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
                 Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
+                Stats bagSlotBonus = BagSlotTable.Current.GetBonus(i, temp); //背包专属格：格子额外加成（claude/bag-side-slots）
+                if (bagSlotBonus != null) Stats.Add(bagSlotBonus);
 
                 Stats[Stat.MinAC] += temp.Awake.GetAC();
                 Stats[Stat.MaxAC] += temp.Awake.GetAC();

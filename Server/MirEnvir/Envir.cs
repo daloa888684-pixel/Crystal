@@ -4338,6 +4338,9 @@ namespace Server.MirEnvir
         }
         public void CreateItemInfo(ItemType type = ItemType.Nothing)
         {
+            //背包专属格（claude/bag-side-slots）顺手修：测试包数据库的物品计数器比现有最大物品编号小（1349 < 1638），
+            //物品编辑器新建物品会和老物品撞编号，读档时绑到老物品上。这里先把计数器追到最大编号再加一。
+            if (ItemInfoList.Count > 0) ItemIndex = Math.Max(ItemIndex, ItemInfoList.Max(x => x.Index));
             ItemInfoList.Add(new ItemInfo { Index = ++ItemIndex, Type = type, RandomStatsId = 255 });
         }
         public void CreateMonsterInfo()

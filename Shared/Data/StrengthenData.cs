@@ -262,6 +262,7 @@ public class StrengthenTable
             case ItemType.SoulOrb:
             case ItemType.BloodStone:
             case ItemType.Medal:
+            case ItemType.Exclusive: //背包专属格的专属物品也算“其他”（claude/bag-side-slots）
                 category = StrengthenCategory.Other; return true;
             default:
                 category = StrengthenCategory.Other; return false;

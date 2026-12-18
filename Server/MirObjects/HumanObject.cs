@@ -1428,6 +1428,10 @@ namespace Server.MirObjects
                     if (ExtraEquipTable.IsExtraIndex(i) && !Server.MirEnvir.ExtraEquipConfig.CanDeathDrop(i))
                         continue;
 
+                    //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
+                    if (BagSlotTable.IsBagIndex(i) && !Server.MirEnvir.BagSlotConfig.CanDeathDrop(i))
+                        continue;
+
                     // TODO: Check this.
                     if (item.WeddingRing != -1 && Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID)
                         continue;
@@ -1870,7 +1874,8 @@ namespace Server.MirObjects
                 if (temp == null) continue;
                 ItemInfo realItem = Functions.GetRealItem(temp.Info, Info.Level, Info.Class, Envir.ItemInfoList);
 
-                if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
+                if (BagSlotTable.IsBagIndex(i)) { } //背包专属格（claude/bag-side-slots）：不算负重
+                else if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
                     CurrentHandWeight = (int)Math.Min(int.MaxValue, CurrentHandWeight + temp.Weight);
                 else
                     CurrentWearWeight = (int)Math.Min(int.MaxValue, CurrentWearWeight + temp.Weight);
@@ -1900,6 +1905,8 @@ namespace Server.MirObjects
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
                 Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
+                Stats bagSlotBonus = BagSlotTable.Current.GetBonus(i, temp); //背包专属格：格子额外加成（claude/bag-side-slots）
+                if (bagSlotBonus != null) Stats.Add(bagSlotBonus);
 
                 Stats[Stat.MinAC] += temp.Awake.GetAC();
                 Stats[Stat.MaxAC] += temp.Awake.GetAC();
@@ -6916,6 +6923,7 @@ namespace Server.MirObjects
         {
             for (int i = 0; i < Info.Equipment.Length; i++)
             {
+                if (BagSlotTable.IsBagIndex(i)) continue; //背包专属格里的东西不当护身符用（claude/bag-side-slots）
                 UserItem item = Info.Equipment[i];
                 if (item != null && item.Info.Type == ItemType.Amulet && item.Info.Shape == shape && item.Count >= count)
                     return item;
@@ -6927,6 +6935,7 @@ namespace Server.MirObjects
         {
             for (int i = 0; i < Info.Equipment.Length; i++)
             {
+                if (BagSlotTable.IsBagIndex(i)) continue; //背包专属格里的东西不当毒药用（claude/bag-side-slots）
                 UserItem item = Info.Equipment[i];
                 if (item != null && item.Info.Type == ItemType.Amulet && item.Count >= count)
                 {
@@ -7733,6 +7742,7 @@ namespace Server.MirObjects
         }
         public bool CanEquipItem(UserItem item, int slot)
         {
+            bool bagSlot = false; //背包专属格（claude/bag-side-slots）：不看负重，骑马也能放
             switch ((EquipmentSlot)slot)
             {
                 case EquipmentSlot.Weapon:
@@ -7790,6 +7800,14 @@ namespace Server.MirObjects
                     break;
                 default:
                     //装备栏扩展（claude/extra-equip）：14 以后是扩展装备位，只有人物有，按 ExtraEquip.ini 判断能放什么
+                    //背包专属格（claude/bag-side-slots）：24 以后是专属格，只有人物有，按 BagSlots.ini 判断能放什么
+                    if (BagSlotTable.IsBagIndex(slot))
+                    {
+                        if (Race != ObjectType.Player || slot >= Info.Equipment.Length || !Server.MirEnvir.BagSlotConfig.CanPut(slot, item.Info))
+                            return false;
+                        bagSlot = true;
+                        break;
+                    }
                     if (Race != ObjectType.Player || !ExtraEquipTable.IsExtraIndex(slot) || slot >= Info.Equipment.Length)
                         return false;
                     if (!ExtraEquipTable.Current.CanEquip(slot, item.Info.Type))
@@ -7883,6 +7901,8 @@ namespace Server.MirObjects
                     break;
             }
 
+            if (bagSlot) return true; //背包专属格（claude/bag-side-slots）
+
             if (item.Info.Type == ItemType.Weapon || item.Info.Type == ItemType.Torch)
             {
                 if (item.Weight - (Info.Equipment[slot] != null ? Info.Equipment[slot].Weight : 0) + CurrentHandWeight > Stats[Stat.HandWeight])
@@ -7916,7 +7936,7 @@ namespace Server.MirObjects
         {
             if (!SpecialMode.HasFlag(SpecialItemMode.NoDuraLoss))
                 for (int i = 0; i < Info.Equipment.Length; i++)
-                    if (i != (int)EquipmentSlot.Weapon)
+                    if (i != (int)EquipmentSlot.Weapon && !BagSlotTable.IsBagIndex(i)) //背包专属格不掉耐久（claude/bag-side-slots）
                         DamageItem(Info.Equipment[i], Envir.Random.Next(1) + 1);
         }
         public void DamageWeapon()

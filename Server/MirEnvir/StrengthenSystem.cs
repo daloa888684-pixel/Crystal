@@ -547,7 +547,10 @@ namespace Server.MirEnvir
         public static int ParseSlot(string text)
         {
             text = (text ?? string.Empty).Trim();
-            if (int.TryParse(text, out int n)) return n >= 0 && n < ExtraEquipTable.TotalSlots ? n : -1; //14 以后是扩展装备位（claude/extra-equip）
+            if (int.TryParse(text, out int n)) return n >= 0 && n < BagSlotTable.TotalSlots ? n : -1; //14 以后是扩展装备位（claude/extra-equip），24 以后是背包专属格（claude/bag-side-slots）
+
+            int bagSlot = BagSlotTable.Current.FindSlot(text); //背包专属格的名字，如 灵符、专属1（claude/bag-side-slots）
+            if (bagSlot >= 0 && !IsBaseSlotName(text) && ExtraEquipTable.Current.FindSlot(text) < 0) return bagSlot;
 
             int extra = ExtraEquipTable.Current.FindSlot(text); //扩展装备位的名字，如 斗笠、扩展1
             if (extra >= 0 && !IsBaseSlotName(text)) return extra;

@@ -1551,6 +1551,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
                     MainButtonBar.Receive((S.MainButtonList)p);
                     break;
+                case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格：专属栏每帧按配置自己重排（claude/bag-side-slots）
+                    BagSlotTable.Current = ((S.BagSlotInfo)p).Table ?? new BagSlotTable();
+                    break;
                 case (short)ServerPacketIds.DungeonResult:
                     DungeonResultDialog.Receive((S.DungeonResult)p);
                     break;
@@ -7192,6 +7195,8 @@ namespace Client.MirScenes
                     //装备栏扩展（claude/extra-equip）的新类型：斗笠 面巾 盾牌 魂珠 血石 勋章
                     if (ExtraEquipTable.IsNewType(HoverItem.Info.Type))
                         baseText = ExtraEquipTable.TypeName(HoverItem.Info.Type);
+                    else if (HoverItem.Info.Type == ItemType.Exclusive) //背包侧边专属格（claude/bag-side-slots）
+                        baseText = BagSlotTable.ExclusiveTypeName;
                     break;
             }
 
