@@ -197,7 +197,18 @@ namespace Server.MirDatabase
             return $" [{Index}] {FileName}: {Name}, {Functions.PointToString(Location)}";
         }
 
+        /// <summary>玩家看到的 NPC 名（开启汉化时为中文）。</summary>
         public string GameName
+        {
+            get
+            {
+                string display = Server.MirEnvir.DisplayNames.NPC(Name);
+                return display != Name ? display : BaseGameName;
+            }
+        }
+
+        /// <summary>内部名 '_' 后面那段（不翻译）。</summary>
+        public string BaseGameName
         {
             get
             {
@@ -220,7 +231,7 @@ namespace Server.MirDatabase
                     ObjectID = 0,
                     Index = Index,
                     FileName = FileName,
-                    Name = Name,
+                    Name = Server.MirEnvir.DisplayNames.NPC(Name),
                     MapIndex = MapIndex,
                     Location = Location,
                     Image = Image,

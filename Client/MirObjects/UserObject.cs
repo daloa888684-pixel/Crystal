@@ -153,6 +153,8 @@ namespace Client.MirObjects
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
+            Stats.Add(ExtraStats); //转生/称号/时装/翅膀属性（服务端 UserExtraInfo 发来）
+            if (this is not UserHeroObject) Stats.Add(PlayerAttrClient.AttrStats); //脚本人物属性 + 不显示图标的自定义BUFF（claude/player-attr-buff）
 
             SetLibraries();
             SetEffects();
@@ -226,7 +228,8 @@ namespace Client.MirObjects
 
                 ItemInfo realItem = Functions.GetRealItem(temp.Info, Level, Class, GameScene.ItemInfoList);
 
-                if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
+                if (BagSlotTable.IsBagIndex(i)) { } //背包专属格（claude/bag-side-slots）：不算负重
+                else if (realItem.Type == ItemType.Weapon || realItem.Type == ItemType.Torch)
                     CurrentHandWeight = (int)Math.Min(int.MaxValue, CurrentHandWeight + temp.Weight);
                 else
                     CurrentWearWeight = (int)Math.Min(int.MaxValue, CurrentWearWeight + temp.Weight);
@@ -253,6 +256,9 @@ namespace Client.MirObjects
 
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
+                Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
+                Stats bagSlotBonus = BagSlotTable.Current.GetBonus(i, temp); //背包专属格：格子额外加成（claude/bag-side-slots）
+                if (bagSlotBonus != null) Stats.Add(bagSlotBonus);
 
                 Stats[Stat.MinAC] += temp.Awake.GetAC();
                 Stats[Stat.MaxAC] += temp.Awake.GetAC();
@@ -310,6 +316,11 @@ namespace Client.MirObjects
                 Stats[Stat.WearWeight] = Stats[Stat.WearWeight] * 2;
                 Stats[Stat.HandWeight] = Stats[Stat.HandWeight] * 2;
             }
+
+            //时装 / 翅膀外观覆盖（和服务端 ApplyLookOverrides 一样的规则）
+            if (FashionArmour >= 0) Armour = FashionArmour;
+            if (FashionWeapon >= 0 && Weapon >= 0) Weapon = FashionWeapon;
+            if (FashionWing > 0) WingEffect = FashionWing;
         }
 
 
