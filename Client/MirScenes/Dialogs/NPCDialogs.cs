@@ -13,7 +13,7 @@ using System.Diagnostics;
 
 namespace Client.MirScenes.Dialogs
 {
-    public sealed class NPCDialog : MirImageControl
+    public sealed partial class NPCDialog : MirImageControl
     {
         public static Regex R = new Regex(@"<((.*?)\/(\@.*?))>");
         public static Regex C = new Regex(@"{((.*?)\/(.*?))}");
@@ -306,6 +306,7 @@ namespace Client.MirScenes.Dialogs
 
             if (resetIndex)
             {
+                LayoutBegin(lines); //排版标签 <Text|..> <Img|..> <Button|..>（claude/npc-text-layout）
                 _index = 0;
                 CurrentLines = lines;
                 UpdatePositionBar();
@@ -501,6 +502,8 @@ namespace Client.MirScenes.Dialogs
                 TextLabel[i].Text = currentLine;
                 TextLabel[i].MouseWheel += NPCDialog_MouseWheel;
             }
+
+            LayoutApply(); //自定面板大小（claude/npc-text-layout）
         }
 
         private void NewButton(string text, string key, Point p, string link = "")

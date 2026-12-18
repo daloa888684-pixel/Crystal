@@ -1341,6 +1341,9 @@ namespace Server.MirObjects
         {
             for (var i = 0; i < speech.Count; i++)
             {
+                //排版标签里的 <$变量> 先逐个换掉，免得整段标签被当成一个变量（claude/npc-text-layout）
+                speech[i] = NpcLayout.ReplaceVarsInTags(speech[i], token => ReplaceValue(player, token));
+
                 var parts = speech[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 
                 if (parts.Length == 0) continue;
