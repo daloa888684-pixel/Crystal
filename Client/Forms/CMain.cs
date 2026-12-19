@@ -80,7 +80,7 @@ namespace Client
 
         private void CMain_Load(object sender, EventArgs e)
         {
-            this.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName);
+            this.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName) + " - " + Globals.ProductDisplayName;
             try
             {
                 ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
@@ -594,7 +594,7 @@ namespace Client
         public void CreateScreenShot()
         {
             string text = string.Format("[{0} Server {1}] {2} {3:hh\\:mm\\:ss}",
-                Settings.P_ServerName.Length > 0 ? Settings.P_ServerName : "Crystal",
+                Settings.P_ServerName.Length > 0 ? Settings.P_ServerName : Globals.ProductDisplayName,
                 MapControl.User != null ? MapControl.User.Name : "",
                 Now.ToShortDateString(),
                 Now.TimeOfDay);

@@ -147,9 +147,16 @@ namespace Server.MirDatabase
             }
         }
 
-        public string GameName
+        /// <summary>去掉数字和 - 后的内部名（不翻译），用于和配置里的英文名比较。</summary>
+        public string BaseGameName
         {
             get { return Regex.Replace(Name, @"[\d-]", string.Empty); }
+        }
+
+        /// <summary>玩家看到的怪物名（开启汉化时为中文）。</summary>
+        public string GameName
+        {
+            get { return Server.MirEnvir.DisplayNames.Monster(Name, BaseGameName); }
         }
 
         public ClientMonsterInfo ClientInformation

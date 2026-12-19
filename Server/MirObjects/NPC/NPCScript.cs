@@ -6,7 +6,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class NPCScript
+    public partial class NPCScript
     {
         protected static Envir Envir
         {
@@ -158,6 +158,7 @@ namespace Server.MirObjects
                     case NPCScriptType.AutoMonster:
                     case NPCScriptType.Robot:
                         ParseDefault(lines);
+                        ParseGomTriggerPages(lines); //GOM 原名触发页面 [@KillPlay] [@GetExp] 等（claude/gom-file-triggers）
                         break;
                 }
             }
@@ -582,6 +583,7 @@ namespace Server.MirObjects
                         {
                             case "GOTO":
                             case "GROUPGOTO":
+                            case "OPENITEMBOX": //物品框放入后跑的页面（claude/item-attr）
                                 gotoButtons.Add(string.Format("[{0}]", parts[1].ToUpper()));
                                 break;
                             case "TIMERECALL":
@@ -597,7 +599,7 @@ namespace Server.MirObjects
                         }
                 }
 
-                currentSay.Add(lines[i].TrimEnd());
+                currentSay.Add(currentSay == say || currentSay == elseSay ? DisplayNames.Text(lines[i].TrimEnd()) : lines[i].TrimEnd());
             }
 
             NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons);
@@ -992,6 +994,9 @@ namespace Server.MirObjects
                     break;
                 case RefineCheckKey:
                     player.Enqueue(new S.NPCCheckRefine());
+                    break;
+                case Server.MirEnvir.StrengthenSystem.NpcKey: //全部位强化：打开强化界面
+                    Server.MirEnvir.StrengthenSystem.OpenDialog(player);
                     break;
                 case RefineCollectKey:
                     player.CollectRefine();
