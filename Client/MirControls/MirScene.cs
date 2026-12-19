@@ -202,6 +202,7 @@ namespace Client.MirControls
 
         private void NewItemInfo(S.NewItemInfo info)
         {
+            GameScene.ItemInfoList.RemoveAll(x => x.Index == info.Info.Index); //服务端 @重载属性 后会重发物品资料，替换旧的（claude/new-stats）
             GameScene.ItemInfoList.Add(info.Info);
             GameScene.OnItemInfoReceived(info.Info.Index);
         }
