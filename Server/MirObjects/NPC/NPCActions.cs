@@ -134,5 +134,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        GomFlow, //新 GOM 写法的流程命令 While/Loopgoto/RandomGoto/MessageBox（claude/gom-check-flow）
     }
 }

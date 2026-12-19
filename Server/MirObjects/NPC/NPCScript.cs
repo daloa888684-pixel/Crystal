@@ -455,6 +455,10 @@ namespace Server.MirObjects
                     {
                         nextSection = true;
                     }
+                    else if (nextLine.ToUpper().StartsWith("#OR")) //#OR 也开一个新段（claude/gom-check-flow）
+                    {
+                        nextSection = true;
+                    }
 
                     if (nextSection || nextPage)
                     {
@@ -520,6 +524,7 @@ namespace Server.MirObjects
 
             List<string> lines = scriptLines.ToList();
             List<string> currentSay = say, currentButtons = buttons;
+            int checkNeed = 0; //#OR = 1，#IF(n) = n（claude/gom-check-flow）
 
             Regex regex = new Regex(@"<.*?/(\@.*?)>");
 
@@ -554,7 +559,20 @@ namespace Server.MirObjects
                             currentSay = elseActs;
                             currentButtons = gotoButtons;
                             continue;
+                        case "OR": //#OR：下面的条件满足任意一个就成立（claude/gom-check-flow）
+                            currentSay = checks;
+                            currentButtons = null;
+                            checkNeed = 1;
+                            continue;
                         default:
+                            //#IF(n)：下面的条件满足任意 n 个就成立（claude/gom-check-flow）
+                            if (action[0].StartsWith("IF(") && action[0].EndsWith(")") && int.TryParse(action[0].Substring(3, action[0].Length - 4), out int need))
+                            {
+                                currentSay = checks;
+                                currentButtons = null;
+                                checkNeed = Math.Max(0, need);
+                                continue;
+                            }
                             throw new NotImplementedException();
                     }
                 }
@@ -595,6 +613,21 @@ namespace Server.MirObjects
                             case "ROLLYUT":
                                 buttons.Add(string.Format("[{0}]", parts[1].ToUpper()));
                                 break;
+                            case "LOOPGOTO": //Loopgoto @页面 次数（claude/gom-check-flow）
+                                gotoButtons.Add(string.Format("[{0}]", (parts[1].StartsWith("@") ? parts[1] : "@" + parts[1]).ToUpper()));
+                                break;
+                            case "RANDOMGOTO": //RandomGoto 母 子:@页面|…（claude/gom-check-flow）
+                                foreach (var pair in NPCSegment.GomRandomPairs(parts))
+                                    gotoButtons.Add(string.Format("[{0}]", pair.Value.ToUpper()));
+                                break;
+                            case "MESSAGEBOX": //MessageBox 文字 @确定 @取消：两个页面要能点（claude/gom-check-flow）
+                                for (int k = parts.Length - 1, n = 0; k > 0 && n < 2 && parts[k].StartsWith("@"); k--, n++)
+                                {
+                                    string boxPage = string.Format("[{0}]", parts[k].ToUpper());
+                                    if (currentSay == elseActs) elseButtons.Add(boxPage);
+                                    else buttons.Add(boxPage);
+                                }
+                                break;
                         }
                 }
 
@@ -602,6 +635,7 @@ namespace Server.MirObjects
             }
 
             NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons);
+            segment.CheckNeed = checkNeed; //#OR / #IF(n)（claude/gom-check-flow）
 
             for (int i = 0; i < checks.Count; i++)
                 segment.ParseCheck(checks[i]);

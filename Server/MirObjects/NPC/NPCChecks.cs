@@ -4,6 +4,7 @@
     {
         public CheckType Type;
         public List<string> Params = new List<string>();
+        public bool Not; //NOT 取反（claude/gom-check-flow）
 
         public NPCChecks(CheckType check, params string[] p)
         {
@@ -83,5 +84,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        GomCheck, //新 GOM 写法的人物判断（claude/gom-check-flow）
     }
 }

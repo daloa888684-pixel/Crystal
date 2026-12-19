@@ -110,6 +110,7 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
@@ -120,6 +121,7 @@ namespace Server.MirObjects
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangCheck(parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
 
             string tempString, tempString2;
 
@@ -505,6 +507,7 @@ namespace Server.MirObjects
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1857,10 +1860,12 @@ namespace Server.MirObjects
         public bool Check()
         {
             var failed = false;
+            int gomPassed = 0; //#OR / #IF(n) 已满足几条（claude/gom-check-flow）
 
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.ToList();
 
                 uint tempUint;
@@ -1874,6 +1879,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
+                        break;
+                    case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
+                        failed = true;
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2011,8 +2019,25 @@ namespace Server.MirObjects
                         break;
                 }
 
+                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
+                {
+                    if (!failed && ++gomPassed >= CheckNeed)
+                    {
+                        Success();
+                        return true;
+                    }
+                    continue;
+                }
+
                 if (!failed) continue;
 
+                Failed();
+                return false;
+            }
+
+            if (CheckNeed > 0 && CheckList.Count > 0) //#OR / #IF(n) 没满足够数（claude/gom-check-flow）
+            {
                 Failed();
                 return false;
             }
@@ -2024,10 +2049,12 @@ namespace Server.MirObjects
         public bool Check(MonsterObject monster)
         {
             var failed = false;
+            int gomPassed = 0; //#OR / #IF(n) 已满足几条（claude/gom-check-flow）
 
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -2054,6 +2081,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
+                        break;
+                    case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
+                        failed = true;
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2228,8 +2258,25 @@ namespace Server.MirObjects
                         break;
                 }
 
+                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
+                {
+                    if (!failed && ++gomPassed >= CheckNeed)
+                    {
+                        Success(monster);
+                        return true;
+                    }
+                    continue;
+                }
+
                 if (!failed) continue;
 
+                Failed(monster);
+                return false;
+            }
+
+            if (CheckNeed > 0 && CheckList.Count > 0) //#OR / #IF(n) 没满足够数（claude/gom-check-flow）
+            {
                 Failed(monster);
                 return false;
             }
@@ -2241,10 +2288,12 @@ namespace Server.MirObjects
         public bool Check(PlayerObject player)
         {
             var failed = false;
+            int gomPassed = 0; //#OR / #IF(n) 已满足几条（claude/gom-check-flow）
 
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(player, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -2270,6 +2319,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(player, param);
+                        break;
+                    case CheckType.GomCheck: //新 GOM 写法的人物判断（claude/gom-check-flow）
+                        failed = !RunGomCheck(player, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -3224,8 +3276,25 @@ namespace Server.MirObjects
                         break;
                 }
 
+                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
+                {
+                    if (!failed && ++gomPassed >= CheckNeed)
+                    {
+                        Success(player);
+                        return true;
+                    }
+                    continue;
+                }
+
                 if (!failed) continue;
 
+                Failed(player);
+                return false;
+            }
+
+            if (CheckNeed > 0 && CheckList.Count > 0) //#OR / #IF(n) 没满足够数（claude/gom-check-flow）
+            {
                 Failed(player);
                 return false;
             }
@@ -3342,6 +3411,7 @@ namespace Server.MirObjects
         private void Act(IList<NPCActions> acts, PlayerObject player)
         {
             MailInfo mailInfo = null;
+            Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
             for (var i = 0; i < acts.Count; i++)
             {
@@ -3372,6 +3442,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
+                        break;
+                    case ActionType.GomFlow: //新 GOM 写法的流程命令（claude/gom-check-flow）
+                        RunGomFlowAct(player, acts, ref i, param, ref gomWhileCount);
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
