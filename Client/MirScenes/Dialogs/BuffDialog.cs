@@ -78,7 +78,7 @@ namespace Client.MirScenes.Dialogs
 
         public void CreateBuff(ClientBuff buff)
         {
-            var buffImage = BuffImage(buff.Type);
+            var buffImage = buff.Type == BuffType.CustomBuff ? Client.MirObjects.PlayerAttrClient.Icon(buff) : BuffImage(buff.Type); //自定义BUFF图标（claude/player-attr-buff）
 
             var buffLibrary = Libraries.BuffIcon;
 
@@ -129,7 +129,7 @@ namespace Client.MirScenes.Dialogs
                 var image = _buffList[i];
                 var buff = Buffs[i];
 
-                var buffImage = BuffImage(buff.Type);
+                var buffImage = buff.Type == BuffType.CustomBuff ? Client.MirObjects.PlayerAttrClient.Icon(buff) : BuffImage(buff.Type); //自定义BUFF图标（claude/player-attr-buff）
                 var buffLibrary = Libraries.BuffIcon;
 
                 //ArcherSpells - VampireShot,PoisonShot
@@ -273,7 +273,7 @@ namespace Client.MirScenes.Dialogs
 
         public string BuffString(ClientBuff buff)
         {
-            string text = RegexFunctions.SeperateCamelCase(buff.Type.ToLocalizedString()) + "\n";
+            string text = buff.Type == BuffType.CustomBuff ? Client.MirObjects.PlayerAttrClient.Title(buff) : RegexFunctions.SeperateCamelCase(buff.Type.ToLocalizedString()) + "\n"; //自定义BUFF名称和说明（claude/player-attr-buff）
             bool overridestats = false;
 
             switch (buff.Type)
@@ -478,6 +478,7 @@ namespace Client.MirScenes.Dialogs
                 case BuffType.GameMaster:
                     return 173;
                 case BuffType.General:
+                case BuffType.NewStat: //新属性加持（claude/new-stats），借用通用 buff 图标
                     return 182;
                 case BuffType.Exp:
                     return 260;

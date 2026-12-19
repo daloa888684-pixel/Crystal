@@ -156,7 +156,7 @@ namespace Server.MirDatabase
         {
             return new ClientMagic
             {
-                    Name = Info.Name,
+                    Name = Server.MirEnvir.DisplayNames.Magic(Info.Name),
                     Spell = Spell,
                     BaseCost = Info.BaseCost,
                     LevelCost = Info.LevelCost,
