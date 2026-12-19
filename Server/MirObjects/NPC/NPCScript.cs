@@ -220,7 +220,7 @@ namespace Server.MirObjects
         {
             for (int i = 0; i < lines.Count; i++)
             {
-                if (!lines[i].ToUpper().StartsWith("[@_")) continue;
+                if (!lines[i].ToUpper().StartsWith("[@_") && !lines[i].Trim().ToUpper().StartsWith("[@SOFTCLOSE]")) continue; //[@SoftClose] 是 GOM 写法，照样认（claude/gom-admin-rates）
 
                 if (Type == NPCScriptType.AutoPlayer)
                 {

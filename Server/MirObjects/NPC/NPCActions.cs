@@ -134,5 +134,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        GomAdmin, //管人和倍率（claude/gom-admin-rates）
     }
 }

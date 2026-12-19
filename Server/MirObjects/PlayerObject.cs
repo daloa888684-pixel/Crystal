@@ -274,6 +274,7 @@ namespace Server.MirObjects
 
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
+            GomAdminRates.OnLogout(this); //倍率：下线暂停计时（claude/gom-admin-rates）
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
@@ -547,6 +548,7 @@ namespace Server.MirObjects
             ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
             PlayerAttrSystem.Process(this); //自定义BUFF：到期检查（claude/player-attr-buff）
             MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
+            GomAdminRates.Process(this); //倍率：到期检查（claude/gom-admin-rates）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -667,7 +669,11 @@ namespace Server.MirObjects
             //拦截触发点：死亡掉东西前，脚本可以让这次什么都不掉（claude/script-triggers）
             bool redDrop = PKRules.IsRedForDrop(PKPoints);
             bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
-            if (willDrop && !ScriptTriggers.BeforeDieDrop(this, LastHitter, redDrop))
+            if (GomAdminRates.SkipDeathDrop(this))
+            {
+                //管人：脚本 KILL 1 / KILL 3，这次死亡不掉东西（claude/gom-admin-rates）
+            }
+            else if (willDrop && !ScriptTriggers.BeforeDieDrop(this, LastHitter, redDrop))
             {
                 //脚本拦截：不掉
             }
@@ -853,6 +859,7 @@ namespace Server.MirObjects
 
             expPoint = ReduceExp(amount, targetLevel);
             expPoint = (int)(expPoint * Settings.ExpRate);
+            expPoint = GomAdminRates.ApplyKillExp(this, expPoint); //倍率：地图杀怪经验倍数 + 个人杀怪经验倍数（claude/gom-admin-rates）
 
             //party
             float[] partyExpRate = { 1.0F, 1.3F, 1.4F, 1.5F, 1.6F, 1.7F, 1.8F, 1.9F, 2F, 2.1F, 2.2F };
@@ -880,7 +887,7 @@ namespace Server.MirObjects
                     if (player.CurrentMap == CurrentMap &&
                         Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
                     {
-                        player.GainExp((uint)((float)expPoint * partyExpRate[nearCount - 1] * (float)player.Level / (float)sumLevel));
+                        player.GainExp(GomAdminRates.ApplyMemberExp(this, player, (uint)((float)expPoint * partyExpRate[nearCount - 1] * (float)player.Level / (float)sumLevel))); //倍率：队员按自己的个人倍数（claude/gom-admin-rates）
                     }
                 }
             }
@@ -893,6 +900,7 @@ namespace Server.MirObjects
             {
                 expPoint = Hero.ReduceExp(amount, targetLevel);
                 expPoint = (int)(expPoint * Settings.ExpRate);
+                expPoint = GomAdminRates.ApplyHeroExp(this, expPoint); //倍率：英雄吃地图倍数和主人个人倍数（claude/gom-admin-rates）
                 Hero.GainExp((uint)expPoint);
             }
         }
@@ -1234,6 +1242,7 @@ namespace Server.MirObjects
             GetUserInfo(Connection);
             SendUserExtraInfo(false); //转生/称号/时装/翅膀
             PlayerAttrSystem.OnLogin(this); //人物属性和自定义BUFF（claude/player-attr-buff）
+            GomAdminRates.OnLogin(this); //倍率：接着计时（claude/gom-admin-rates）
 
             Spawned();
 
@@ -2232,6 +2241,8 @@ namespace Server.MirObjects
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
+                //管人和倍率命令：@倍率 / GM @设倍率 @地图倍率 @重载倍率（见 GomAdminRates.cs）
+                if (GomAdminRates.ProcessCommand(this, parts)) return;
 
                 PlayerObject player;
                 CharacterInfo data;

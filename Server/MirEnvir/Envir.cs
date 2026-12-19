@@ -2312,6 +2312,7 @@ namespace Server.MirEnvir
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
             DungeonSystem.Process(); //副本计时结算（feature-dungeon）
+            GomAdminRates.ProcessPending(); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
 
             if (Now.Day != dailyTime)
             {
@@ -2580,6 +2581,7 @@ namespace Server.MirEnvir
             CharacterExtraStore.Save();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
+            GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
 
             using (var writer = new BinaryWriter(stream))
             {
@@ -2973,6 +2975,7 @@ namespace Server.MirEnvir
             CharacterExtraStore.Load();
             ScriptVars.Load(); //脚本持久变量（feature-script-vars，单独文件 Server.MirScriptVars.json）
             PlayerAttrSystem.LoadData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
+            GomAdminRates.LoadData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
             NewStatSystem.ApplyDatabaseStats(); //新属性：把 NewStats.ini 的 [物品属性] [怪物属性] 套到数据库资料（claude/new-stats）
 
             lock (LoadLock)
