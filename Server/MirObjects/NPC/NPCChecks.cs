@@ -83,5 +83,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
     }
 }
