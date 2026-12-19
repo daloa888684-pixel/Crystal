@@ -2049,6 +2049,7 @@ namespace Server.MirEnvir
                     http.Start();
                 }
                 Recharge.RechargeSystem.Start();
+                ScriptTriggers.RunStartup(); //开服触发 [@Startup]，只跑一次（claude/gom-file-triggers）
                 try
                 {
                     while (Running)

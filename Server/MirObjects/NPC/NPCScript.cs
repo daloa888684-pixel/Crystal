@@ -158,6 +158,7 @@ namespace Server.MirObjects
                     case NPCScriptType.AutoMonster:
                     case NPCScriptType.Robot:
                         ParseDefault(lines);
+                        ParseGomTriggerPages(lines); //GOM 原名触发页面 [@KillPlay] [@GetExp] 等（claude/gom-file-triggers）
                         break;
                 }
             }

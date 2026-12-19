@@ -120,6 +120,7 @@ namespace Server.MirObjects
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangCheck(parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
 
@@ -505,6 +506,7 @@ namespace Server.MirObjects
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1382,6 +1384,7 @@ namespace Server.MirObjects
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
             param = PlayerAttrSystem.ReplaceTokens(player, param); //<$STAT(属性)> <$BUFFTIME(编号)> 等（claude/player-attr-buff）
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
+            param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -1875,6 +1878,9 @@ namespace Server.MirObjects
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
                         break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(null, param);
+                        break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
                         break;
@@ -2054,6 +2060,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
+                        break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(null, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2270,6 +2279,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(player, param);
+                        break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(player, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -3258,6 +3270,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(null, param);
+                        break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
                         break;
@@ -3372,6 +3387,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
+                        break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(player, param);
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
@@ -5133,6 +5151,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
+                        break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(null, param);
                         break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);

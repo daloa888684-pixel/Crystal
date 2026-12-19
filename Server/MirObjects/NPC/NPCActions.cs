@@ -134,5 +134,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        GomFile, //文本读写、名单和触发页面命令（claude/gom-file-triggers）
     }
 }
