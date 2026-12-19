@@ -38,6 +38,9 @@ namespace Server.MirEnvir
         public List<DelayedAction> ActionList = new List<DelayedAction>();
         public List<HeroObject> Heroes = new List<HeroObject>();
 
+        //副本计时结算（feature-dungeon）：独立副本复制出来的地图
+        public bool DungeonInstance, DungeonCopyNPC, SpawnOnce;
+
         public List<ConquestObject> Conquest = new List<ConquestObject>();
         public ConquestObject tempConquest;
 
@@ -483,11 +486,11 @@ namespace Server.MirEnvir
 
                         Respawns.Add(info);
 
-                        if ((info.Info.SaveRespawnTime) && (info.Info.RespawnTicks != 0))
+                        if ((info.Info.SaveRespawnTime) && (info.Info.RespawnTicks != 0) && !DungeonInstance)
                             Envir.SavedSpawns.Add(info);
                     }
 
-                    for (int i = 0; i < Info.NPCs.Count; i++)
+                    for (int i = 0; i < Info.NPCs.Count && (!DungeonInstance || DungeonCopyNPC); i++)
                     {
                         NPCInfo info = Info.NPCs[i];
                         if (!ValidPoint(info.Location)) continue;
@@ -737,12 +740,16 @@ namespace Server.MirEnvir
             }
         }
 
+        /// <summary>副本：创建后马上刷一次怪。</summary>
+        public void SpawnNow() => ProcessRespawns();
+
         private void ProcessRespawns()
         {
             bool Success = true;
             for (int i = 0; i < Respawns.Count; i++)
             {
                 MapRespawn respawn = Respawns[i];
+                if (SpawnOnce && respawn.SpawnedOnce) continue; //副本：只刷一次
                 if ((respawn.Info.RespawnTicks != 0) && (Envir.RespawnTick.CurrentTickcounter < respawn.NextSpawnTick)) continue;
                 if ((respawn.Info.RespawnTicks == 0) && (Envir.Time < respawn.RespawnTime)) continue;
 
@@ -755,6 +762,7 @@ namespace Server.MirEnvir
                 }
                 if (Success)
                 {
+                    respawn.SpawnedOnce = true;
                     respawn.ErrorCount = 0;
                     long delay = Math.Max(1, respawn.Info.Delay - respawn.Info.RandomDelay + Envir.Random.Next(respawn.Info.RandomDelay * 2));
                     respawn.RespawnTime = Envir.Time + (delay * Settings.Minute);
@@ -2543,6 +2551,7 @@ namespace Server.MirEnvir
         public long RespawnTime;
         public ulong NextSpawnTick;
         public byte ErrorCount = 0;
+        public bool SpawnedOnce; //副本：已经刷过一次
 
         public List<RouteInfo> Route;
         public List<Point> WalkableCells;
@@ -2564,7 +2573,9 @@ namespace Server.MirEnvir
                 : MonsterType.Normal;
 
             ob.SetMonsterType(type);
-            return ob.Spawn(this);
+            bool spawned = ob.Spawn(this);
+            if (spawned) BossNotice.OnSpawned(ob, this);
+            return spawned;
         }
 
         public void LoadRoutes()

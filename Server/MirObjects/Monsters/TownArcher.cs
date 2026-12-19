@@ -101,7 +101,7 @@ namespace Server.MirObjects.Monsters
                                 case ObjectType.Player:
                                     PlayerObject playerob = (PlayerObject)ob;
                                     if (!ob.IsAttackTarget(this)) continue;
-                                    if (playerob.PKPoints < 200 || ob.Hidden && (!CoolEye || Level < ob.Level)) continue;
+                                    if (!PKRules.IsRed(playerob.PKPoints) || ob.Hidden && (!CoolEye || Level < ob.Level)) continue;
                                     Target = ob;
                                     return;
                                 default:

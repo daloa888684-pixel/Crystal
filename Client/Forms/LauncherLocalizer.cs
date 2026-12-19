@@ -19,7 +19,7 @@ namespace Launcher
             { "Fullscreen", "全屏" },
             { "Game", "游戏" },
             { "Graphics", "画面" },
-            { "Launcher", "登录器" },
+            { "Launcher", "雄哥引擎 登录器" },
             { "Legend of Mir", "传奇2" },
             { "Password", "密码" },
             { "Resolution", "分辨率" },
