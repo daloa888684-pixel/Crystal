@@ -2309,6 +2309,7 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
             DungeonSystem.Process(); //副本计时结算（feature-dungeon）

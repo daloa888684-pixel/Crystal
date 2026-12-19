@@ -134,5 +134,6 @@
         Intercept, //拦截触发点（claude/script-triggers）
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
+        GomMovePet, //传送放物、技能宝宝（claude/gom-move-magic-pet）
     }
 }

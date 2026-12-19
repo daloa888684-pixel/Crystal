@@ -830,6 +830,7 @@ namespace Server.MirObjects
             if (AttackSpeed < 400) AttackSpeed = 400;
 
             RefreshBuffs();
+            GomMovePet.ApplySlave(this); //脚本改过的宝宝属性、攻击倍数（claude/gom-move-magic-pet）
         }
 
         protected virtual void RefreshBuffs()
