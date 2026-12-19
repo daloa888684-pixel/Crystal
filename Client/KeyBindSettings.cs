@@ -100,7 +100,11 @@
         HeroEquipment,
         HeroSkills,
         TargetSpellLockOn,
-        PetmodeFocusMasterTarget
+        PetmodeFocusMasterTarget,
+        ItemBeam,
+        AutoPlayWindow,
+        AutoPlayToggle,
+        Recycle,
     }
 
     public class KeyBind
@@ -231,6 +235,8 @@
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BigmapOpenClose), function = KeybindOptions.Bigmap, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.B };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.RankingOpenClose), function = KeybindOptions.Ranking, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.K };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OpenRecycle), function = KeybindOptions.Recycle, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.None };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HelpOpenClose), function = KeybindOptions.Help, RequireAlt = 2, RequireShift = 0, RequireTilde = 2, RequireCtrl = 0, Key = Keys.H };
             list.Add(InputKey);
@@ -375,6 +381,12 @@
             InputKey = new KeyBind { Group = "Toggle", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.TakeScreenshot), function = KeybindOptions.Screenshot, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.PrintScreen };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Toggle", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ToggleDropview), function = KeybindOptions.DropView, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Tab };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "Toggle", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ToggleItemBeam), function = KeybindOptions.ItemBeam, RequireAlt = 1, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.W };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "Toggle", Description = "内挂设置窗口", function = KeybindOptions.AutoPlayWindow, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Home };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "Toggle", Description = "开始/停止挂机", function = KeybindOptions.AutoPlayToggle, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.End };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Combat", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HoldEnableTargetSpellLockOn), function = KeybindOptions.TargetSpellLockOn, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.None };
             list.Add(InputKey);

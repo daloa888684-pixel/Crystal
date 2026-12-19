@@ -19,6 +19,10 @@ namespace Client.MirScenes.Dialogs
 
         public MirItemCell[] Grid;
         private MirGridType GridType;
+
+        //装备栏扩展（claude/extra-equip）：扩展装备页和打开它的按钮（只有人物有，英雄没有）
+        public ExtraEquipDialog ExtraPanel;
+        public MirLabel ExtraButton;
         public MagicButton[] Magics;
 
         public int StartIndex;
@@ -224,7 +228,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true,
             };
 
-            Grid = new MirItemCell[Enum.GetNames(typeof(EquipmentSlot)).Length];
+            Grid = new MirItemCell[ExtraEquipTable.TotalSlots]; //原 14 个 + 扩展装备位（claude/extra-equip），扩展格子在下面建
 
             Grid[(int)EquipmentSlot.Weapon] = new MirItemCell
             {
@@ -346,6 +350,29 @@ namespace Client.MirScenes.Dialogs
                 Parent = CharacterPage,
                 Location = new Point(203, 62),
             };
+
+            //装备栏扩展（claude/extra-equip）：扩展格子放在单独的扩展页里，Grid[14..] 指向它们，原来按 Grid 下标找格子的代码照常能用
+            ExtraPanel = new ExtraEquipDialog(this, gridType) { Parent = GameScene.Scene, Visible = false };
+            for (int i = ExtraEquipTable.BaseSlots; i < Grid.Length; i++)
+                Grid[i] = ExtraPanel.GetCell(i - ExtraEquipTable.BaseSlots);
+
+            ExtraButton = new MirLabel
+            {
+                Parent = CharacterPage,
+                Location = new Point(8, 8),
+                Size = new Size(64, 20),
+                DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                BackColour = Color.FromArgb(255, 70, 50, 25),
+                Border = true,
+                BorderColour = Color.FromArgb(255, 200, 160, 90),
+                ForeColour = Color.Gold,
+                Text = ExtraEquipTable.Current.ButtonText,
+                Sound = SoundList.ButtonA,
+                Visible = false,
+            };
+            ExtraButton.MouseEnter += (o, e) => ExtraButton.BackColour = Color.FromArgb(255, 110, 80, 35);
+            ExtraButton.MouseLeave += (o, e) => ExtraButton.BackColour = Color.FromArgb(255, 70, 50, 25);
+            ExtraButton.Click += (o, e) => ExtraPanel.Toggle();
 
             // STATS I
             HealthLabel = new MirLabel
@@ -656,6 +683,15 @@ namespace Client.MirScenes.Dialogs
 
         private void RefreshInterface()
         {
+            //装备栏扩展（claude/extra-equip）：只有人物显示按钮；服务器开着扩展位，或者扩展位里还穿着东西才显示
+            if (ExtraButton != null)
+            {
+                bool showExtra = GridType == MirGridType.Equipment && ExtraPanel != null && ExtraPanel.HasAnythingToShow();
+                ExtraButton.Visible = showExtra;
+                if (showExtra && ExtraButton.Text != ExtraEquipTable.Current.ButtonText) ExtraButton.Text = ExtraEquipTable.Current.ButtonText;
+                if (!showExtra && ExtraPanel != null && ExtraPanel.Visible) ExtraPanel.Hide();
+            }
+
             int offSet = Actor.Gender == MirGender.Male ? 0 : 1;
 
             Index = 504;// +offSet;
@@ -680,7 +716,7 @@ namespace Client.MirScenes.Dialogs
                     break;
             }
 
-            NameLabel.Text = Actor.Name;
+            NameLabel.Text = Actor.RealRebirth > 0 ? string.Format("{0}  [{1}转]", Actor.Name, Actor.RealRebirth) : Actor.Name;
             GuildLabel.Text = Actor.GuildName + " " + Actor.GuildRankName;
 
             for (int i = 0; i < Magics.Length; i++)
@@ -694,6 +730,14 @@ namespace Client.MirScenes.Dialogs
                 Magics[i].Visible = true;
                 Magics[i].Update(Actor.Magics[i + StartIndex]);
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && ExtraPanel != null && !ExtraPanel.IsDisposed)
+                ExtraPanel.Dispose();
+            ExtraPanel = null;
+            base.Dispose(disposing);
         }
 
         public MirItemCell GetCell(ulong id)

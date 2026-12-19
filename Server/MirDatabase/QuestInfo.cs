@@ -202,16 +202,16 @@ namespace Server.MirDatabase
                         switch (line)
                         {
                             case descriptionCollectKey:
-                                Description.Add(innerLine);
+                                Description.Add(Server.MirEnvir.DisplayNames.Text(innerLine));
                                 break;
                             case descriptionTaskKey:
-                                TaskDescription.Add(innerLine);
+                                TaskDescription.Add(Server.MirEnvir.DisplayNames.Text(innerLine));
                                 break;
                             case descriptionReturnKey:
-                                ReturnDescription.Add(innerLine);
+                                ReturnDescription.Add(Server.MirEnvir.DisplayNames.Text(innerLine));
                                 break;
                             case descriptionCompletionKey:
-                                CompletionDescription.Add(innerLine);
+                                CompletionDescription.Add(Server.MirEnvir.DisplayNames.Text(innerLine));
                                 break;
                             case carryItemsKey:
                                 QuestItemTask t = ParseItem(innerLine);
@@ -394,7 +394,7 @@ namespace Server.MirDatabase
                 Index = Index,
                 NPCIndex = NpcIndex,
                 FinishNPCIndex = FinishNpcIndex,
-                Name = Name,
+                Name = Server.MirEnvir.DisplayNames.Quest(Name),
                 Group = Group,
                 Description = description,
                 TaskDescription = taskDescription,
