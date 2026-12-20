@@ -1,7 +1,8 @@
-using Client.MirControls;
+﻿using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
 using Client.MirSounds;
+using SlimDX;
 using C = ClientPackets;
 using S = ServerPackets;
 
@@ -138,7 +139,7 @@ namespace Client.MirScenes.Dialogs
             {
                 //文字按钮（或图库名写错、图片编号 -1 都退回文字按钮）
                 entry.BaseBack = Color.FromArgb(info.BackColour);
-                MirLabel label = new MirLabel
+                MirLabel label = new FramedLabel
                 {
                     Parent = this,
                     Size = new Size(info.Width > 0 ? info.Width : _layoutDefaultWidth(), info.Height > 0 ? info.Height : _layoutDefaultHeight()),
@@ -385,6 +386,39 @@ namespace Client.MirScenes.Dialogs
         }
 
         #endregion
+
+        /// <summary>
+        /// 文字按钮的边框：外圈黑线 + 金色描边 + 内圈上亮下暗的立体边，看起来和传奇原版界面的按钮一个风格。
+        /// 闪烁时金色那圈跟着 BorderColour 变色。
+        /// </summary>
+        private sealed class FramedLabel : MirLabel
+        {
+            private static readonly Color Outer = Color.FromArgb(255, 16, 10, 4);
+            private static readonly Color InnerLight = Color.FromArgb(255, 150, 120, 70);
+            private static readonly Color InnerDark = Color.FromArgb(255, 40, 26, 12);
+
+            protected override void DrawBorder()
+            {
+                if (!Border || Size.Width <= 4 || Size.Height <= 4) return;
+
+                Rectangle r = DisplayRectangle;
+                DXManager.Sprite.Flush();
+                DrawRect(r.Left - 2, r.Top - 2, r.Right + 1, r.Bottom + 1, Outer);
+                DrawRect(r.Left - 1, r.Top - 1, r.Right, r.Bottom, BorderColour);
+                //内圈：上、左亮，下、右暗
+                DXManager.Line.Draw(new[] { new Vector2(r.Left, r.Bottom - 1), new Vector2(r.Left, r.Top), new Vector2(r.Right - 1, r.Top) }, InnerLight);
+                DXManager.Line.Draw(new[] { new Vector2(r.Left, r.Bottom - 1), new Vector2(r.Right - 1, r.Bottom - 1), new Vector2(r.Right - 1, r.Top) }, InnerDark);
+            }
+
+            private static void DrawRect(float left, float top, float right, float bottom, Color colour)
+            {
+                DXManager.Line.Draw(new[]
+                {
+                    new Vector2(left, top), new Vector2(right, top), new Vector2(right, bottom),
+                    new Vector2(left, bottom), new Vector2(left, top)
+                }, colour);
+            }
+        }
 
         protected override void Dispose(bool disposing)
         {

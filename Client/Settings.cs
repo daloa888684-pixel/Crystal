@@ -69,7 +69,9 @@ namespace Client
         public static int RemainingErrorLogs = 100;
 
         //Graphics
-        public static bool FullScreen = true, Borderless = true, TopMost = true, MouseClip = false;
+        public static bool FullScreen = true, Borderless = false, TopMost = true, MouseClip = false;
+        // 窗口模式带系统边框（标题栏、最小化、关闭），False = 无边框。旧的 Borderless 键不再读取，老配置升级后也会有边框。
+        public static bool WindowFrame = true;
         public static string FontName = "Arial"; //"MS Sans Serif"
         public static float FontSize = 8F;
         public static bool UseMouseCursors = true;
@@ -212,7 +214,8 @@ namespace Client
 
             //Graphics
             FullScreen = Reader.ReadBoolean("Graphics", "FullScreen", FullScreen);
-            Borderless = Reader.ReadBoolean("Graphics", "Borderless", Borderless);
+            WindowFrame = Reader.ReadBoolean("Graphics", "WindowFrame", WindowFrame);
+            Borderless = !WindowFrame;
             MouseClip = Reader.ReadBoolean("Graphics", "MouseClip", MouseClip);
             TopMost = Reader.ReadBoolean("Graphics", "AlwaysOnTop", TopMost);
             FPSCap = Reader.ReadBoolean("Graphics", "FPSCap", FPSCap);
@@ -339,7 +342,7 @@ namespace Client
         {
             //Graphics
             Reader.Write("Graphics", "FullScreen", FullScreen);
-            Reader.Write("Graphics", "Borderless", Borderless);
+            Reader.Write("Graphics", "WindowFrame", WindowFrame);
             Reader.Write("Graphics", "MouseClip", MouseClip);
             Reader.Write("Graphics", "AlwaysOnTop", TopMost);
             Reader.Write("Graphics", "FPSCap", FPSCap);

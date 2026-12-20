@@ -67,7 +67,7 @@ namespace Client
 
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Selectable, true);
-            FormBorderStyle = Settings.FullScreen || Settings.Borderless ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
+            ApplyWindowFrame(this);
 
             Graphics = CreateGraphics();
             Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -80,7 +80,7 @@ namespace Client
 
         private void CMain_Load(object sender, EventArgs e)
         {
-            this.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName) + " - " + Globals.ProductDisplayName;
+            this.Text = WindowTitle;
             try
             {
                 ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
@@ -508,7 +508,7 @@ namespace Client
                     DebugTextLabel = null;
                 }
 
-                Program.Form.Text = $"{GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName)} - {text}";
+                Program.Form.Text = $"{WindowTitle} - {text}";
             }
         }
 
@@ -568,11 +568,32 @@ namespace Client
             HintBaseLabel.Location = point;
         }
 
+        // 窗口标题：有服务器名时“服务器名 - 雄哥引擎”，否则只写“雄哥引擎”
+        public static string WindowTitle =>
+            string.IsNullOrWhiteSpace(Settings.P_ServerName) ? Globals.ProductDisplayName : $"{Settings.P_ServerName} - {Globals.ProductDisplayName}";
+
+        // 窗口模式默认带系统标题栏和边框（像 GOM 客户端那样），Mir2Config.ini [Graphics] WindowFrame=False 切回无边框。
+        // 最小化可用；最大化按钮等于切全屏（WndProc 里拦了 SC_MAXIMIZE），不拉伸窗口，避免 DX 画面变形。
+        private static void ApplyWindowFrame(Form form)
+        {
+            if (Settings.FullScreen || Settings.Borderless)
+            {
+                form.FormBorderStyle = FormBorderStyle.None;
+                return;
+            }
+
+            form.FormBorderStyle = FormBorderStyle.FixedSingle;
+            form.MinimizeBox = true;
+            form.MaximizeBox = true;
+            form.ShowIcon = true;
+            form.ControlBox = true;
+        }
+
         private static void ToggleFullScreen()
         {
             Settings.FullScreen = !Settings.FullScreen;
 
-            Program.Form.FormBorderStyle = Settings.FullScreen || Settings.Borderless ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
+            ApplyWindowFrame(Program.Form);
 
             Program.Form.TopMost = Settings.FullScreen;
 

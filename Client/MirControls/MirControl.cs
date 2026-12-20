@@ -1048,10 +1048,13 @@ namespace Client.MirControls
 
                 if (Controls != null)
                 {
-                    for (int i = Controls.Count - 1; i >= 0; i--)
+                    //先拷一份再逐个释放：子控件释放时可能顺带释放别的子控件（兄弟窗口），
+                    //直接按下标倒着删会越界（第六版小退时 GameScene 释放报 ArgumentOutOfRangeException）
+                    MirControl[] children = Controls.ToArray();
+                    for (int i = children.Length - 1; i >= 0; i--)
                     {
-                        if (Controls[i] != null && !Controls[i].IsDisposed)
-                            Controls[i].Dispose();
+                        if (children[i] != null && !children[i].IsDisposed)
+                            children[i].Dispose();
                     }
 
                     Controls = null;
