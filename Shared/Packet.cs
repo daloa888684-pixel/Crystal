@@ -1024,6 +1024,8 @@ public abstract class Packet
                 return new S.PlayerAttrState();
             case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
                 return new S.MainButtonList();
+            case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格（claude/bag-side-slots）
+                return new S.BagSlotInfo();
             default:
                 return null;
         }

@@ -927,6 +927,7 @@ public enum ItemType : byte
     SoulOrb,    //魂珠
     BloodStone, //血石
     Medal,      //勋章
+    Exclusive,  //专属物品（claude/bag-side-slots）：背包侧边专属格用的新物品类型，接在最后
 }
 
 public enum MirGridType : byte
@@ -1742,6 +1743,7 @@ public enum ServerPacketIds : short
     CustomBuffDefs,      //人物属性和自定义BUFF：BUFF 配置（名称、图标、说明）
     PlayerAttrState,     //人物属性和自定义BUFF：脚本加的属性合计 + 身上的自定义 BUFF
     MainButtonList,      //主界面常驻按钮：整张按钮表（claude/main-buttons）
+    BagSlotInfo,         //背包侧边专属格：专属格配置（claude/bag-side-slots）
 }
 
 public enum ClientPacketIds : short

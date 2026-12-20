@@ -120,6 +120,7 @@ namespace Server.MirObjects
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangCheck(parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseBagSlotCheck(parts)) return; //背包侧边专属格（claude/bag-side-slots）
 
             string tempString, tempString2;
 
@@ -505,6 +506,7 @@ namespace Server.MirObjects
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (ParseBagSlotAct(acts, parts)) return; //背包侧边专属格（claude/bag-side-slots）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1381,6 +1383,7 @@ namespace Server.MirObjects
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
             param = PlayerAttrSystem.ReplaceTokens(player, param); //<$STAT(属性)> <$BUFFTIME(编号)> 等（claude/player-attr-buff）
+            param = BagSlotConfig.ReplaceTokens(player, param); //<$BAGSLOT(位置)> <$BAGSLOTCOUNT>（claude/bag-side-slots）
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
 
             var regex = new Regex(@"\<\$(.*)\>");
@@ -2302,6 +2305,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.MainButton: //主界面常驻按钮（claude/main-buttons）
                         failed = !MainButtons.IsVisible(player, param[0]);
+                        break;
+                    case CheckType.BagSlot: //背包侧边专属格（claude/bag-side-slots）
+                        failed = !RunBagSlotCheck(player, param);
                         break;
                     case CheckType.CheckRebirth:
                         {
@@ -3390,6 +3396,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.MainButton: //主界面常驻按钮（claude/main-buttons）
                         MainButtons.Act(player, param, Key);
+                        break;
+                    case ActionType.BagSlot: //背包侧边专属格（claude/bag-side-slots）
+                        BagSlotConfig.Act(player, param, Key);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();

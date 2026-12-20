@@ -547,6 +547,7 @@ namespace Server.MirObjects
             ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
             PlayerAttrSystem.Process(this); //自定义BUFF：到期检查（claude/player-attr-buff）
             MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
+            BagSlotConfig.Process(this); //背包侧边专属格：同步专属格配置（claude/bag-side-slots）
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -718,6 +719,10 @@ namespace Server.MirObjects
                         continue;
 
                     if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                        continue;
+
+                    //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
+                    if (BagSlotTable.IsBagIndex(i) && !BagSlotConfig.CanDeathDrop(i))
                         continue;
 
                     // TODO: Check this.
@@ -2227,6 +2232,8 @@ namespace Server.MirObjects
                 if (NewStatSystem.ProcessCommand(this, parts)) return;
                 //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
+                //背包专属格命令：GM @重载专属栏（见 BagSlotConfig.cs，claude/bag-side-slots）
+                if (BagSlotConfig.ProcessCommand(this, parts)) return;
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
@@ -8143,7 +8150,7 @@ namespace Server.MirObjects
                     return false;
             }
 
-            if (RidingMount && item.Info.Type != ItemType.Torch)
+            if (RidingMount && item.Info.Type != ItemType.Torch && !BagSlotTable.IsBagIndex(Array.IndexOf(Info.Equipment, item))) //背包专属格骑马也能取（claude/bag-side-slots）
             {
                 return false;
             }

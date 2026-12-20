@@ -23,6 +23,7 @@ namespace Client.MirScenes.Dialogs
         //装备栏扩展（claude/extra-equip）：扩展装备页和打开它的按钮（只有人物有，英雄没有）
         public ExtraEquipDialog ExtraPanel;
         public MirLabel ExtraButton;
+        public BagSlotDialog BagPanel; //背包侧边专属格（claude/bag-side-slots）
         public MagicButton[] Magics;
 
         public int StartIndex;
@@ -228,7 +229,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true,
             };
 
-            Grid = new MirItemCell[ExtraEquipTable.TotalSlots]; //原 14 个 + 扩展装备位（claude/extra-equip），扩展格子在下面建
+            Grid = new MirItemCell[BagSlotTable.TotalSlots]; //原 14 个 + 扩展装备位（claude/extra-equip）+ 背包专属格（claude/bag-side-slots），后两种格子在下面建
 
             Grid[(int)EquipmentSlot.Weapon] = new MirItemCell
             {
@@ -353,8 +354,13 @@ namespace Client.MirScenes.Dialogs
 
             //装备栏扩展（claude/extra-equip）：扩展格子放在单独的扩展页里，Grid[14..] 指向它们，原来按 Grid 下标找格子的代码照常能用
             ExtraPanel = new ExtraEquipDialog(this, gridType) { Parent = GameScene.Scene, Visible = false };
-            for (int i = ExtraEquipTable.BaseSlots; i < Grid.Length; i++)
+            for (int i = ExtraEquipTable.BaseSlots; i < ExtraEquipTable.TotalSlots; i++)
                 Grid[i] = ExtraPanel.GetCell(i - ExtraEquipTable.BaseSlots);
+
+            //背包侧边专属格（claude/bag-side-slots）：专属格贴在背包旁边，Grid[24..] 指向它们，穿脱、刷新、找格子的代码照常能用
+            BagPanel = new BagSlotDialog(this, gridType) { Parent = GameScene.Scene, Visible = false };
+            for (int i = BagSlotTable.BaseIndex; i < BagSlotTable.TotalSlots; i++)
+                Grid[i] = BagPanel.GetCell(i - BagSlotTable.BaseIndex);
 
             ExtraButton = new MirLabel
             {
@@ -737,6 +743,9 @@ namespace Client.MirScenes.Dialogs
             if (disposing && ExtraPanel != null && !ExtraPanel.IsDisposed)
                 ExtraPanel.Dispose();
             ExtraPanel = null;
+            if (disposing && BagPanel != null && !BagPanel.IsDisposed)
+                BagPanel.Dispose();
+            BagPanel = null;
             base.Dispose(disposing);
         }
 

@@ -374,7 +374,8 @@ namespace Client.MirControls
             if (Locked || GridType == MirGridType.Inspect || GridType == MirGridType.TrustMerchant || GridType == MirGridType.GuildStorage || GridType == MirGridType.Craft) return;
 
             if (!HeroGridType && MapObject.User.Fishing) return;
-            if (MapObject.User.RidingMount && Item.Info.Type != ItemType.Scroll && Item.Info.Type != ItemType.Potion && Item.Info.Type != ItemType.Torch) return;
+            if (MapObject.User.RidingMount && Item.Info.Type != ItemType.Scroll && Item.Info.Type != ItemType.Potion && Item.Info.Type != ItemType.Torch
+                && Item.Info.Type != ItemType.Exclusive && !(GridType == MirGridType.Equipment && BagSlotTable.IsBagIndex(ItemSlot))) return; //背包专属格骑马也能放能取（claude/bag-side-slots）
 
             if (GridType == MirGridType.BuyBack)
             {
@@ -412,6 +413,30 @@ namespace Client.MirControls
                     return;
             }
             
+
+            //背包专属格（claude/bag-side-slots）：双击专属物品（或名单里的物品），放进第一个能放的专属格（先找空格子，都满了就换第一个）
+            //  名单里的普通物品只在没有别的用法（杂物、材料、矿石、肉、任务物品）时才自动放，药水、装备这些双击还是原来的用法，要放进专属格就拖进去
+            if (!HeroGridType && (GridType == MirGridType.Inventory || GridType == MirGridType.Storage)
+                && (Item.Info.Type == ItemType.Exclusive || Item.Info.Type == ItemType.Nothing || Item.Info.Type == ItemType.CraftingMaterial
+                    || Item.Info.Type == ItemType.Ore || Item.Info.Type == ItemType.Meat || Item.Info.Type == ItemType.Quest))
+            {
+                int bagSlot = BagSlotTable.Current.FindSlotFor(Item.Info, MapObject.User.Equipment);
+                if (bagSlot < 0 && Item.Info.Type == ItemType.Exclusive)
+                {
+                    GameScene.Scene.ChatDialog.ReceiveChat("没有能放这件物品的专属格。", ChatType.System);
+                    return;
+                }
+                if (bagSlot >= 0 && bagSlot < dialog.Grid.Length && dialog.Grid[bagSlot] != null)
+                {
+                    if (dialog.Grid[bagSlot].CanWearItem(actor, Item))
+                    {
+                        Network.Enqueue(new C.EquipItem { Grid = GridType, UniqueID = Item.UniqueID, To = bagSlot });
+                        dialog.Grid[bagSlot].Locked = true;
+                        Locked = true;
+                    }
+                    return;
+                }
+            }
 
             //装备栏扩展（claude/extra-equip）：双击斗笠/面巾/盾牌这类新类型，穿到第一个能放的扩展位（先找空格子，都满了就换第一个）
             if (!HeroGridType && ExtraEquipTable.IsNewType(Item.Info.Type))
@@ -820,7 +845,7 @@ namespace Client.MirControls
                 if (itemCell.Item == null) count++;
             }
 
-            if (Item == null || count < 1 || (MapObject.User.RidingMount && Item.Info.Type != ItemType.Torch)) return;
+            if (Item == null || count < 1 || (MapObject.User.RidingMount && Item.Info.Type != ItemType.Torch && !(GridType == MirGridType.Equipment && BagSlotTable.IsBagIndex(ItemSlot)))) return; //背包专属格骑马也能取（claude/bag-side-slots）
 
             if (Item.Info.StackSize > 1)
             {
@@ -2092,7 +2117,7 @@ namespace Client.MirControls
 
         private bool CanRemoveItem(UserItem i)
         {
-            if(MapObject.User.RidingMount && i.Info.Type != ItemType.Torch)
+            if(MapObject.User.RidingMount && i.Info.Type != ItemType.Torch && !BagSlotTable.IsBagIndex(Array.IndexOf(MapObject.User.Equipment, i))) //背包专属格骑马也能取（claude/bag-side-slots）
             {
                 return false;
             }
@@ -2146,6 +2171,9 @@ namespace Client.MirControls
                 case EquipmentSlot.Mount:
                     return type == ItemType.Mount;
                 default:
+                    //背包专属格（claude/bag-side-slots）：24 以后是专属格，只有人物有，按服务器发来的配置判断（类型 + Shape，或物品名单）
+                    if (BagSlotTable.IsBagIndex(ItemSlot))
+                        return GridType == MirGridType.Equipment && BagSlotTable.Current.CanPut(ItemSlot, i.Info);
                     //装备栏扩展（claude/extra-equip）：14 以后是扩展装备位，只有人物有，按服务器发来的配置判断
                     return GridType == MirGridType.Equipment && ExtraEquipTable.Current.CanEquip(ItemSlot, type);
             }
@@ -2486,7 +2514,8 @@ namespace Client.MirControls
                     break;
             }
 
-            if (i.Info.Type == ItemType.Weapon || i.Info.Type == ItemType.Torch)
+            if (GridType == MirGridType.Equipment && BagSlotTable.IsBagIndex(ItemSlot)) { } //背包专属格不算负重（claude/bag-side-slots）
+            else if (i.Info.Type == ItemType.Weapon || i.Info.Type == ItemType.Torch)
             {
                 if (i.Weight - (Item != null ? Item.Weight : 0) + actor.CurrentHandWeight > actor.Stats[Stat.HandWeight])
                 {
