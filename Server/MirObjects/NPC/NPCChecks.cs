@@ -86,5 +86,6 @@
         MainButton, //主界面常驻按钮（claude/main-buttons）
         BagSlot, //背包侧边专属格（claude/bag-side-slots）
         GomCheck, //新 GOM 写法的人物判断（claude/gom-check-flow）
+        VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
     }
 }

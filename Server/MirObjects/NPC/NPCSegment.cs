@@ -123,6 +123,7 @@ namespace Server.MirObjects
             if (ParseMainButtonCheck(parts)) return; //主界面常驻按钮（claude/main-buttons）
             if (ParseBagSlotCheck(parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
 
             string tempString, tempString2;
 
@@ -511,6 +512,7 @@ namespace Server.MirObjects
             if (ParseBagSlotAct(acts, parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1891,6 +1893,9 @@ namespace Server.MirObjects
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
+                    case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
+                        failed = !RunVarsFetchCheck(null, param);
+                        break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
                         break;
@@ -2092,6 +2097,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
+                        break;
+                    case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
+                        failed = !RunVarsFetchCheck(null, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2330,6 +2338,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomCheck: //新 GOM 写法的人物判断（claude/gom-check-flow）
                         failed = !RunGomCheck(player, param);
+                        break;
+                    case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
+                        failed = !RunVarsFetchCheck(player, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -3338,6 +3349,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
+                    case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
+                        RunVarsFetchAct(null, param);
+                        break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
                         break;
@@ -3459,6 +3473,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomFlow: //新 GOM 写法的流程命令（claude/gom-check-flow）
                         RunGomFlowAct(player, acts, ref i, param, ref gomWhileCount);
+                        break;
+                    case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
+                        RunVarsFetchAct(player, param);
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
@@ -5226,6 +5243,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
+                        break;
+                    case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
+                        RunVarsFetchAct(null, param);
                         break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);

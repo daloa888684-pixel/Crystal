@@ -600,5 +600,78 @@ namespace Server.MirEnvir
         }
 
         #endregion
+            #region 按角色编号读写别人的变量（claude/gom-vars-fetch：GETHUMVAR / SETHUMVAR / CALCHUMVAR）
+
+        //存档本来就按角色编号存，所以不在线的角色也能读写。只认个人变量（U/T、HUMAN 名字），全服变量用普通写法就行。
+
+        private static VarBag BagByIndex(int charIndex, bool create)
+        {
+            if (!_data.Players.TryGetValue(charIndex, out VarBag bag) || bag == null)
+            {
+                if (!create) return null;
+                bag = new VarBag();
+                _data.Players[charIndex] = bag;
+            }
+            return bag;
+        }
+
+        /// <summary>变量写法（"U1"、"T1"、"HUMAN 名字"）转成别人的变量。命名变量的类型看对方存档里有没有声明成字符串。</summary>
+        public static bool TryGetOtherVar(int charIndex, string spec, out VarRef var)
+        {
+            var = default;
+            if (!Enabled || string.IsNullOrWhiteSpace(spec)) return false;
+
+            int space = spec.IndexOf(' ');
+            if (space > 0 && TryParseScope(spec.Substring(0, space), out VarScope scope))
+            {
+                string name = spec.Substring(space + 1).Trim();
+                if (name.Length == 0) return false;
+                var = new VarRef { Scope = scope, Key = "@" + name, Display = (scope == VarScope.Global ? "GLOBAL " : "HUMAN ") + name };
+                lock (Lock)
+                {
+                    VarBag bag = scope == VarScope.Global ? _data.Global : BagByIndex(charIndex, false);
+                    var.IsString = bag != null && bag.Str.ContainsKey(var.Key);
+                }
+                return true;
+            }
+
+            return TryParseVar(spec, out var);
+        }
+
+        public static string GetStringByIndex(int charIndex, VarRef var)
+        {
+            lock (Lock)
+            {
+                VarBag bag = var.Scope == VarScope.Global ? _data.Global : BagByIndex(charIndex, false);
+                if (bag == null) return var.IsString ? string.Empty : "0";
+                if (var.IsString) return bag.Str.TryGetValue(var.Key, out string s) ? s ?? string.Empty : string.Empty;
+                return (bag.Int.TryGetValue(var.Key, out long v) ? v : 0).ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        /// <summary>写别人的变量。整数变量写不是整数的值返回 false，不改。</summary>
+        public static bool SetStringByIndex(int charIndex, VarRef var, string value)
+        {
+            value ??= string.Empty;
+            lock (Lock)
+            {
+                VarBag bag = var.Scope == VarScope.Global ? _data.Global : BagByIndex(charIndex, true);
+                if (var.IsString)
+                {
+                    if (value.Length == 0 && !var.Key.StartsWith("@")) bag.Str.Remove(var.Key);
+                    else bag.Str[var.Key] = value;
+                    return true;
+                }
+
+                string t = value.Trim();
+                if (t.Length == 0) t = "0";
+                if (!long.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out long v)) return false;
+                if (v == 0) bag.Int.Remove(var.Key);
+                else bag.Int[var.Key] = v;
+                return true;
+            }
+        }
+
+        #endregion
     }
 }
