@@ -1106,6 +1106,8 @@ namespace Server.MirObjects
             int ownerGoldBonus = EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0;
             int totalItemBonus = ownerItemBonus + profile.ItemDropBonusPercent;
             int totalGoldBonus = ownerGoldBonus + profile.GoldDropBonusPercent;
+            totalItemBonus = GomAdminRates.ApplyBurst(EXPOwner, totalItemBonus); //倍率：杀怪爆率倍数 KILLMONBURSTRATE（claude/gom-admin-rates）
+            totalGoldBonus = GomAdminRates.ApplyBurstGold(EXPOwner, totalGoldBonus);
 
             for (int i = 0; i < Info.Drops.Count; i++)
             {
@@ -2586,6 +2588,7 @@ namespace Server.MirObjects
 
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
+            damage = GomAdminRates.ApplyPower(attacker, damage); //倍率：攻击倍数 POWERRATE（claude/gom-admin-rates）
 
             if (damageWeapon)
                 attacker.DamageWeapon();

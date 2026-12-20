@@ -135,5 +135,6 @@
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
         BagSlot, //背包侧边专属格（claude/bag-side-slots）
+        GomAdmin, //管人和倍率（claude/gom-admin-rates）
     }
 }

@@ -1169,6 +1169,12 @@ namespace Server.MirNetwork
                     return;
                 }
 
+                if (!GomAdminRates.AllowSoftClose(Player)) //小退前触发 [@SoftClose]，脚本 DIABLESOFTCLOSE 可以不让小退（claude/gom-admin-rates）
+                {
+                    Enqueue(new S.LogOutFailed());
+                    return;
+                }
+
                 Player.StopGame(23);
 
                 Stage = GameStage.Select;

@@ -507,6 +507,7 @@ namespace Server.MirObjects
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
             if (ParseBagSlotAct(acts, parts)) return; //背包侧边专属格（claude/bag-side-slots）
+            if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1388,6 +1389,7 @@ namespace Server.MirObjects
             param = PlayerAttrSystem.ReplaceTokens(player, param); //<$STAT(属性)> <$BUFFTIME(编号)> 等（claude/player-attr-buff）
             param = BagSlotConfig.ReplaceTokens(player, param); //<$BAGSLOT(位置)> <$BAGSLOTCOUNT>（claude/bag-side-slots）
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
+            param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -3270,6 +3272,9 @@ namespace Server.MirObjects
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
                         break;
+                    case ActionType.GomAdmin: //管人和倍率：没有玩家时只能踢人、改地图倍率（claude/gom-admin-rates）
+                        RunGomAdminActGlobal(param);
+                        break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
                         File.WriteAllLines(tempString, new string[] { });
@@ -3402,6 +3407,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.BagSlot: //背包侧边专属格（claude/bag-side-slots）
                         BagSlotConfig.Act(player, param, Key);
+                        break;
+                    case ActionType.GomAdmin: //管人和倍率（claude/gom-admin-rates）
+                        RunGomAdminAct(player, param);
                         break;
                     case ActionType.Rebirth:
                         player.TryRebirth();
@@ -5148,6 +5156,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
+                        break;
+                    case ActionType.GomAdmin: //管人和倍率：没有玩家时只能踢人、改地图倍率（claude/gom-admin-rates）
+                        RunGomAdminActGlobal(param);
                         break;
                     case ActionType.GiveHP:
                         {
