@@ -4,6 +4,7 @@
     {
         public CheckType Type;
         public List<string> Params = new List<string>();
+        public bool Not; //NOT 取反（claude/gom-check-flow）
 
         public NPCChecks(CheckType check, params string[] p)
         {
@@ -84,5 +85,6 @@
         ScriptLang, //脚本语言补强（claude/script-lang）
         MainButton, //主界面常驻按钮（claude/main-buttons）
         BagSlot, //背包侧边专属格（claude/bag-side-slots）
+        GomCheck, //新 GOM 写法的人物判断（claude/gom-check-flow）
     }
 }

@@ -136,5 +136,6 @@
         MainButton, //主界面常驻按钮（claude/main-buttons）
         BagSlot, //背包侧边专属格（claude/bag-side-slots）
         GomAdmin, //管人和倍率（claude/gom-admin-rates）
+        GomFlow, //新 GOM 写法的流程命令 While/Loopgoto/RandomGoto/MessageBox（claude/gom-check-flow）
     }
 }
