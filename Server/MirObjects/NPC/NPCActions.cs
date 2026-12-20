@@ -138,5 +138,6 @@
         GomAdmin, //管人和倍率（claude/gom-admin-rates）
         GomFlow, //新 GOM 写法的流程命令 While/Loopgoto/RandomGoto/MessageBox（claude/gom-check-flow）
         VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
+        GomFile, //文本读写、名单和触发页面命令（claude/gom-file-triggers）
     }
 }

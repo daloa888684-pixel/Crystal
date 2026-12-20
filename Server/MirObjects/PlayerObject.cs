@@ -273,6 +273,7 @@ namespace Server.MirObjects
             if (Node == null) return;
 
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
+            ScriptTriggers.OnStopGameGom(this, reason); //小退 [@PlayReconnection]、大退 [@PlayOffLine]（claude/gom-file-triggers）
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
             GomAdminRates.OnLogout(this); //倍率：下线暂停计时（claude/gom-admin-rates）
 
@@ -709,6 +710,7 @@ namespace Server.MirObjects
             PoisonList.Clear();
             InTrapRock = false;
 
+            ScriptTriggers.OnKillPlayer(this, LastHitter); //杀人触发 [@KillPlay]，给杀人的一方跑（claude/gom-file-triggers）
             CallDefaultNPC(DefaultNPCType.Die);
 
             Report.Died(CurrentMap.Info.FileName);
@@ -948,6 +950,9 @@ namespace Server.MirObjects
             {
                 amount += (uint)Math.Max(0, (amount * Stats[Stat.ExpRatePercent]) / 100);
             }
+
+            amount = ScriptTriggers.BeforeGetExp(this, amount); //得经验触发 [@GetExp]，脚本能改这次的经验（claude/gom-file-triggers）
+            if (amount == 0) return;
 
             if (Info.Mentor != 0 && !Info.IsMentor)
             {
@@ -1457,6 +1462,7 @@ namespace Server.MirObjects
             Enqueue(GetFishInfo());
             GroupMemberMapNameChanged();
             GetPlayerLocation();
+            ScriptTriggers.OnRevival(this, "原地复活"); //复活触发 [@Revival]（claude/gom-file-triggers）
         }
         public void TownRevive()
         {
@@ -1513,6 +1519,7 @@ namespace Server.MirObjects
             Enqueue(GetFishInfo());
             GroupMemberMapNameChanged();
             GetPlayerLocation();
+            ScriptTriggers.OnRevival(this, "回城复活"); //复活触发 [@Revival]（claude/gom-file-triggers）
         }
         public override bool Teleport(Map temp, Point location, bool effects = true, byte effectnumber = 0)
         {
@@ -7699,6 +7706,14 @@ namespace Server.MirObjects
             }
 
             if (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontDrop))
+            {
+                Enqueue(p);
+                return;
+            }
+
+            //丢物品前触发 [@HumDropBagItem] / [@HeroDropBagItem]：脚本可以不让丢；跑完再确认东西还在原格子（claude/gom-file-triggers）
+            if (!ScriptTriggers.BeforeDropBagItem(this, temp, count, isHeroItem) || Dead ||
+                (isHeroItem ? currentHero.Info.Inventory[index] : Info.Inventory[index]) != temp || count > temp.Count)
             {
                 Enqueue(p);
                 return;

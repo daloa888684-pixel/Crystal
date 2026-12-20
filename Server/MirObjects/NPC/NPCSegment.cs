@@ -124,6 +124,7 @@ namespace Server.MirObjects
             if (ParseBagSlotCheck(parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
 
@@ -513,6 +514,7 @@ namespace Server.MirObjects
             if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1395,6 +1397,7 @@ namespace Server.MirObjects
             param = BagSlotConfig.ReplaceTokens(player, param); //<$BAGSLOT(位置)> <$BAGSLOTCOUNT>（claude/bag-side-slots）
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
             param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
+            param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
 
             var regex = new Regex(@"\<\$(.*)\>");
             var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
@@ -1896,6 +1899,9 @@ namespace Server.MirObjects
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
                         break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(null, param);
+                        break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
                         break;
@@ -2100,6 +2106,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(null, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -2341,6 +2350,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
+                        break;
+                    case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
+                        failed = !RunGomFileCheck(player, param);
                         break;
                     case CheckType.BossTimer: //BOSS 刷新倒计时（claude/boss-timer）
                         failed = !BossTimer.Check(param);
@@ -3352,6 +3364,9 @@ namespace Server.MirObjects
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
                         break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(null, param);
+                        break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
                         break;
@@ -3476,6 +3491,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
+                        break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(player, param);
                         break;
                     case ActionType.NewStat: //新属性（claude/new-stats）
                         RunNewStatAct(player, param);
@@ -5246,6 +5264,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
+                        RunGomFileAct(null, param);
                         break;
                     case ActionType.MainButton: //主界面常驻按钮：没有玩家时只能改全服（claude/main-buttons）
                         MainButtons.Act(null, param, Key);
