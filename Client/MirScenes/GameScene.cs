@@ -3997,7 +3997,7 @@ namespace Client.MirScenes
             NPCDialog.BigButtonDialog.Hide();
             NPCDialog.NewText(p.Page);
 
-            if (p.Page.Count > 0 || NPCDialog.BigButtons.Count > 0)
+            if (p.Page.Count > 0 || NPCDialog.BigButtons.Count > 0 || NPCDialog.HasLayout) //只有排版标签的页面也要显示（claude/npc-text-layout）
                 NPCDialog.Show();
             else
                 NPCDialog.Hide();
