@@ -501,6 +501,7 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
@@ -3428,6 +3429,9 @@ namespace Server.MirObjects
                         }
                         break;
 
+                    case ActionType.GomMovePet: //传送放物、技能宝宝：没有玩家时只能整图传送、放物品、清物品、改地图名（claude/gom-move-magic-pet）
+                        RunGomMovePetActGlobal(null, param);
+                        break;
                     case ActionType.MonClear:
                         if (!int.TryParse(param[1], out tempInt)) return;
 
@@ -4308,6 +4312,9 @@ namespace Server.MirObjects
                         }
                         break;
 
+                    case ActionType.GomMovePet: //传送放物、技能宝宝（claude/gom-move-magic-pet）
+                        RunGomMovePetAct(player, param);
+                        break;
                     case ActionType.MonClear:
                         {
                             if (!int.TryParse(param[1], out int tempInt)) return;
@@ -5346,6 +5353,9 @@ namespace Server.MirObjects
                                 mob.Spawn(map, new Point(Param2, Param3));
                             }
                         }
+                        break;
+                    case ActionType.GomMovePet: //传送放物、技能宝宝：没有玩家时只能整图传送、放物品、清物品、改地图名（claude/gom-move-magic-pet）
+                        RunGomMovePetActGlobal(null, param);
                         break;
                     case ActionType.MonClear:
                         {

@@ -218,7 +218,7 @@ namespace Server.MirDatabase
 
         public long GetDelay()
         {
-            return Info.DelayBase - (Level * Info.DelayReduction);
+            return Server.MirEnvir.GomMovePet.ApplySkillDec(this, Info.DelayBase - (Level * Info.DelayReduction)); //减去 SetSkillDecCD 设的冷却（claude/gom-move-magic-pet）
         }
     }
 }

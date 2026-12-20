@@ -632,6 +632,11 @@ namespace Server.MirObjects
                                     else buttons.Add(boxPage);
                                 }
                                 break;
+                            case "GROUPMAPMOVE": //组队传送的触发页也要载入（claude/gom-move-magic-pet）
+                            case "GROUPMOVE":
+                                foreach (string part in parts.Skip(2))
+                                    if (part.StartsWith("@")) gotoButtons.Add(string.Format("[{0}]", part.ToUpper()));
+                                break;
                         }
                 }
 
