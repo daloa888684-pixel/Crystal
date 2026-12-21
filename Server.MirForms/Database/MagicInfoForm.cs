@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+﻿using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 namespace Server
@@ -14,6 +15,8 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<MagicInfo>(MagiclistBox, info => DatabaseEditorText.Magic(info.Name));
             MagicSearchBox_TextChanged(this, EventArgs.Empty);
             UpdateMagicForm();
         }
@@ -50,11 +53,16 @@ namespace Server
             else
             {
                 tabControl1.Enabled = true;
-                lblSelected.Text = UiLocalizer.T("Selected Skill: ") + _selectedMagicInfo.ToString();
-                lblDamageExample.Text =
-                    $"Damage @ Skill level 0: {GetMinPower(0):000}-{GetMaxPower(0):000}   |||   level 1: {GetMinPower(1):000}-{GetMaxPower(1):000}   |||   level 2: {GetMinPower(2):000}-{GetMaxPower(2):000}   |||   level 3: {GetMinPower(3):000}-{GetMaxPower(3):000}";
-                lblDamageExplained.Text =
-                    $"Damage: {{Random(minstat-maxstat) + [<(random({_selectedMagicInfo.MPowerBase}-{_selectedMagicInfo.MPowerBase + _selectedMagicInfo.MPowerBonus})/4) X (skill level +1)> + random<{_selectedMagicInfo.PowerBase}-{_selectedMagicInfo.PowerBonus + _selectedMagicInfo.PowerBase}>]}}  X  {{{_selectedMagicInfo.MultiplierBase} + (skill level * {_selectedMagicInfo.MultiplierBonus})}}";
+                lblSelected.Text = UiLocalizer.T("Selected Skill: ") + DatabaseEditorText.Magic(_selectedMagicInfo.Name);
+                lblDamageExample.Text = UiLocalizer.F(
+                    "Skill damage at levels 0–3: {0:000}–{1:000} / {2:000}–{3:000} / {4:000}–{5:000} / {6:000}–{7:000}",
+                    GetMinPower(0), GetMaxPower(0), GetMinPower(1), GetMaxPower(1),
+                    GetMinPower(2), GetMaxPower(2), GetMinPower(3), GetMaxPower(3));
+                lblDamageExplained.Text = UiLocalizer.F(
+                    "Damage formula: (random attack + random({0}–{1}) ÷ 4 × (skill level + 1) + random({2}–{3})) × ({4} + skill level × {5})",
+                    _selectedMagicInfo.MPowerBase, _selectedMagicInfo.MPowerBase + _selectedMagicInfo.MPowerBonus,
+                    _selectedMagicInfo.PowerBase, _selectedMagicInfo.PowerBase + _selectedMagicInfo.PowerBonus,
+                    _selectedMagicInfo.MultiplierBase, _selectedMagicInfo.MultiplierBonus);
                 txtSkillIcon.Text = _selectedMagicInfo.Icon.ToString();
                 txtSkillLvl1Points.Text = _selectedMagicInfo.Need1.ToString();
                 txtSkillLvl1Req.Text = _selectedMagicInfo.Level1.ToString();
@@ -78,7 +86,7 @@ namespace Server
                 ItemInfo Book = Envir.GetBook((short)_selectedMagicInfo.Spell);
                 if (Book != null)
                 {
-                    lblBookValid.Text = Book.Name;
+                    lblBookValid.Text = DatabaseEditorText.Item(Book);
                 }
                 else
                 {
@@ -1004,13 +1012,14 @@ namespace Server
                 return;
             }
 
-            string searchText = MagicSearchBox.Text.ToLower();
+            string searchText = MagicSearchBox.Text.Trim();
             MagiclistBox.Items.Clear();
 
             // Add filtered items to the list
             foreach (var magic in Envir.MagicInfoList)
             {
-                if (!string.IsNullOrEmpty(magic.Name) && magic.Name.ToLower().Contains(searchText))
+                if (DatabaseEditorText.Matches(DatabaseEditorText.Magic(magic.Name), searchText) ||
+                    DatabaseEditorText.Matches(magic.Spell.ToString(), searchText))
                 {
                     MagiclistBox.Items.Add(magic);
                 }

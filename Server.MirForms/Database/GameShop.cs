@@ -1,4 +1,5 @@
-﻿using Server.MirEnvir;
+using Server.Database;
+using Server.MirEnvir;
 
 namespace Server
 {
@@ -13,6 +14,17 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<GameShopItem>(GameShopListBox, item => DatabaseEditorText.Item(item.Info));
+            DatabaseEditorText.Format<string>(ItemComboBox, DatabaseEditorText.Item);
+            foreach (var combo in new[] { ClassFilter_lb, SectionFilter_lb, Class_combo })
+                DatabaseEditorText.Format<string>(combo, UiLocalizer.T);
+            DatabaseEditorText.Format<string>(CategoryFilter_lb, category =>
+            {
+                string key = "ShopCategory." + category;
+                string translated = UiLocalizer.T(key);
+                return translated == key ? UiLocalizer.T(category) : translated;
+            });
 
             LoadGameShopItems();
 
@@ -61,21 +73,36 @@ namespace Server
                 GameShopListBox.Items.Add(SMain.EditEnvir.GameShopList[i]);
             }
 
-            ClassFilter_lb.Text = "All Classes";
-            CategoryFilter_lb.Text = "All Categories";
-            SectionFilter_lb.Text = "All Items";
+            ClassFilter_lb.SelectedItem = "All Classes";
+            CategoryFilter_lb.SelectedItem = "All Categories";
+            SectionFilter_lb.SelectedItem = "All Items";
         }
 
         private void UpdateGameShopList()
         {
+            string classFilter = ClassFilter_lb.SelectedItem as string ?? "All Classes";
+            string categoryFilter = CategoryFilter_lb.SelectedItem as string ?? "All Categories";
+            string section = SectionFilter_lb.SelectedItem as string ?? "All Items";
+            string search = GameShopSearchBox.Text.Trim();
 
-            GameShopListBox.Items.Clear();
-            for (int i = 0; i < SMain.EditEnvir.GameShopList.Count; i++)
+            GameShopListBox.BeginUpdate();
+            try
             {
-                if (ClassFilter_lb.Text == "All Classes" || SMain.EditEnvir.GameShopList[i].Class == ClassFilter_lb.Text)
-                    if (SectionFilter_lb.Text == "All Items" || SMain.EditEnvir.GameShopList[i].TopItem && SectionFilter_lb.Text == "Top Items" || SMain.EditEnvir.GameShopList[i].Deal && SectionFilter_lb.Text == "Sale Items" || SMain.EditEnvir.GameShopList[i].Date > Envir.Now.AddDays(-7) && SectionFilter_lb.Text == "New Items")
-                        if (CategoryFilter_lb.Text == "All Categories" || SMain.EditEnvir.GameShopList[i].Category == CategoryFilter_lb.Text)
-                            GameShopListBox.Items.Add(SMain.EditEnvir.GameShopList[i]);
+                GameShopListBox.Items.Clear();
+                foreach (var item in Envir.GameShopList)
+                {
+                    if (classFilter != "All Classes" && item.Class != classFilter) continue;
+                    if (categoryFilter != "All Categories" && item.Category != categoryFilter) continue;
+                    if (section == "Top Items" && !item.TopItem ||
+                        section == "Sale Items" && !item.Deal ||
+                        section == "New Items" && item.Date <= Envir.Now.AddDays(-7)) continue;
+                    if (DatabaseEditorText.Matches(DatabaseEditorText.Item(item.Info), search))
+                        GameShopListBox.Items.Add(item);
+                }
+            }
+            finally
+            {
+                GameShopListBox.EndUpdate();
             }
         }
 
@@ -94,7 +121,7 @@ namespace Server
                 GPPrice_textbox.Text = String.Empty;
                 Stock_textbox.Text = String.Empty;
                 Individual_checkbox.Checked = false;
-                Class_combo.Text = "All";
+                Class_combo.SelectedItem = "All";
                 Category_textbox.Text = "";
                 TopItem_checkbox.Checked = false;
                 DealofDay_checkbox.Checked = false;
@@ -118,7 +145,7 @@ namespace Server
             GPPrice_textbox.Text = SelectedItems[0].CreditPrice.ToString();
             Stock_textbox.Text = SelectedItems[0].Stock.ToString();
             Individual_checkbox.Checked = SelectedItems[0].iStock;
-            Class_combo.Text = SelectedItems[0].Class;
+            Class_combo.SelectedItem = SelectedItems[0].Class;
             Category_textbox.Text = SelectedItems[0].Category;
             TopItem_checkbox.Checked = SelectedItems[0].TopItem;
             DealofDay_checkbox.Checked = SelectedItems[0].Deal;
@@ -231,7 +258,7 @@ namespace Server
         {
             if (SelectedItems.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Items?", "Remove Items?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Items?"), UiLocalizer.T("Remove Items?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < SelectedItems.Count; i++) Envir.Remove(SelectedItems[i]);
 
@@ -345,9 +372,9 @@ namespace Server
 
         private void ResetFilter_button_Click(object sender, EventArgs e)
         {
-            ClassFilter_lb.Text = "All Classes";
-            CategoryFilter_lb.Text = "All Categories";
-            SectionFilter_lb.Text = "All Items";
+            ClassFilter_lb.SelectedItem = "All Classes";
+            CategoryFilter_lb.SelectedItem = "All Categories";
+            SectionFilter_lb.SelectedItem = "All Items";
             UpdateGameShopList();
 
         }
@@ -356,12 +383,12 @@ namespace Server
         {
             if (SMain.Envir.Running)
             {
-                if (MessageBox.Show("Reseting purchase logs cannot be reverted and will set stock levels back to defaults, This will take effect instantly.", "Remove Logs?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                if (MessageBox.Show(UiLocalizer.T("Reseting purchase logs cannot be reverted and will set stock levels back to defaults, This will take effect instantly."), UiLocalizer.T("Remove Logs?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 SMain.Envir.ClearGameshopLog();
             }
             else
             {
-                if (MessageBox.Show("Reseting purchase logs cannot be reverted and will set stock levels back to defaults, This will take effect when you start the server", "Remove Logs?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                if (MessageBox.Show(UiLocalizer.T("Reseting purchase logs cannot be reverted and will set stock levels back to defaults, This will take effect when you start the server"), UiLocalizer.T("Remove Logs?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 SMain.Envir.ResetGS = true;
             }
         }
@@ -408,7 +435,7 @@ namespace Server
         {
             if (SMain.EditEnvir.ItemInfoList == null || SMain.EditEnvir.ItemInfoList.Count == 0)
             {
-                MessageBox.Show("No items available to add.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("No items available to add."), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -478,19 +505,7 @@ namespace Server
         #region Search Box
         private void GameShopSearchBox_TextChanged(object sender, EventArgs e)
         {
-            string searchText = GameShopSearchBox.Text.Trim().ToLower();
-
-            GameShopListBox.Items.Clear();
-
-            foreach (var item in SMain.EditEnvir.GameShopList)
-            {
-                // Add to list if search text is empty or the item matches the search criteria
-                if (string.IsNullOrEmpty(searchText) ||
-                    (!string.IsNullOrEmpty(item.Info?.Name) && item.Info.Name.ToLower().Contains(searchText)))
-                {
-                    GameShopListBox.Items.Add(item);
-                }
-            }
+            UpdateGameShopList();
         }
 
         #endregion
@@ -499,7 +514,7 @@ namespace Server
         {
             if (GameShopListBox.Items.Count == 0)
             {
-                MessageBox.Show("No items to export.", "Export Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("No items to export."), UiLocalizer.T("Export Failed"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -538,7 +553,7 @@ namespace Server
 
             File.WriteAllLines(saveDialog.FileName, lines);
 
-            MessageBox.Show("Export complete.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(UiLocalizer.T("Export complete."), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

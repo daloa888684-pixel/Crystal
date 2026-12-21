@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+﻿using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 namespace Server
@@ -10,11 +11,20 @@ namespace Server
         public Envir Envir => SMain.EditEnvir;
 
         private List<MonsterInfo> _selectedMonsterInfos;
+        private readonly TextBox _nameSearch;
+        private readonly ToolTip _aiTip = new();
+        private int _listCount = -1;
 
         public MonsterInfoForm()
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<MonsterInfo>(MonsterInfoListBox, info => $"{info.Index}: {DatabaseEditorText.Monster(info)}");
+            DatabaseEditorText.Format<Enum>(ImageComboBox, DatabaseEditorText.EnumName);
+            _nameSearch = DatabaseEditorText.AddSearchBox(MonsterInfoListBox);
+            _nameSearch.TextChanged += (_, _) => UpdateInterface(true);
+            Disposed += (_, _) => _aiTip.Dispose();
 
             ImageComboBox.Items.AddRange(Enum.GetValues(typeof(Monster)).Cast<object>().ToArray());
             UpdateInterface();
@@ -29,7 +39,7 @@ namespace Server
         {
             if (_selectedMonsterInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Monsters?", "Remove Monsters?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Monsters?"), UiLocalizer.T("Remove Monsters?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedMonsterInfos.Count; i++) Envir.Remove(_selectedMonsterInfos[i]);
 
@@ -38,15 +48,9 @@ namespace Server
             UpdateInterface();
         }
 
-        private void UpdateInterface()
+        private void UpdateInterface(bool refresh = false)
         {
-            if (MonsterInfoListBox.Items.Count != Envir.MonsterInfoList.Count)
-            {
-                MonsterInfoListBox.Items.Clear();
-
-                for (int i = 0; i < Envir.MonsterInfoList.Count; i++)
-                    MonsterInfoListBox.Items.Add(Envir.MonsterInfoList[i]);
-            }
+            if (refresh || _listCount != Envir.MonsterInfoList.Count) RefreshMonsterList();
 
             _selectedMonsterInfos = MonsterInfoListBox.SelectedItems.Cast<MonsterInfo>().ToList();
 
@@ -179,16 +183,27 @@ namespace Server
         }
         private void RefreshMonsterList()
         {
+            var selected = MonsterInfoListBox.SelectedItems.Cast<MonsterInfo>().ToHashSet();
+            string search = _nameSearch.Text.Trim();
+            _listCount = Envir.MonsterInfoList.Count;
+
             MonsterInfoListBox.SelectedIndexChanged -= MonsterInfoListBox_SelectedIndexChanged;
-
-            List<bool> selected = new List<bool>();
-
-            for (int i = 0; i < MonsterInfoListBox.Items.Count; i++) selected.Add(MonsterInfoListBox.GetSelected(i));
-            MonsterInfoListBox.Items.Clear();
-            for (int i = 0; i < Envir.MonsterInfoList.Count; i++) MonsterInfoListBox.Items.Add(Envir.MonsterInfoList[i]);
-            for (int i = 0; i < selected.Count; i++) MonsterInfoListBox.SetSelected(i, selected[i]);
-
-            MonsterInfoListBox.SelectedIndexChanged += MonsterInfoListBox_SelectedIndexChanged;
+            MonsterInfoListBox.BeginUpdate();
+            try
+            {
+                MonsterInfoListBox.Items.Clear();
+                foreach (MonsterInfo monster in Envir.MonsterInfoList)
+                    if (DatabaseEditorText.Matches(DatabaseEditorText.Monster(monster), search))
+                    {
+                        int index = MonsterInfoListBox.Items.Add(monster);
+                        if (selected.Contains(monster)) MonsterInfoListBox.SetSelected(index, true);
+                    }
+            }
+            finally
+            {
+                MonsterInfoListBox.EndUpdate();
+                MonsterInfoListBox.SelectedIndexChanged += MonsterInfoListBox_SelectedIndexChanged;
+            }
         }
         private void MonsterInfoListBox_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -205,6 +220,7 @@ namespace Server
         }
         private void AITextBox_TextChanged(object sender, EventArgs e)
         {
+            _aiTip.SetToolTip(AITextBox, byte.TryParse(AITextBox.Text, out byte ai) ? DatabaseEditorText.MonsterAi(ai) : string.Empty);
             if (ActiveControl != sender) return;
 
             byte temp;
@@ -604,7 +620,7 @@ namespace Server
 
             if (!data.StartsWith("Monster", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Cannot Paste, Copied data is not Monster Information.");
+                MessageBox.Show(UiLocalizer.T("Cannot Paste, Copied data is not Monster Information."));
                 return;
             }
 
@@ -667,7 +683,7 @@ namespace Server
 
             File.WriteAllLines(MonsterListPath, list);
 
-            MessageBox.Show(monsterInfos.Count() + " Items have been exported");
+            MessageBox.Show(UiLocalizer.F("{0} monsters have been exported.", monsterInfos.Count()));
         }
 
         private void ImportButton_Click(object sender, EventArgs e)

@@ -20,6 +20,7 @@ namespace Server.Database
         private Dictionary<int, string> _gemItemHeaderMappings = new();
 
         private DataTable Table;
+        private DatabaseEditorPages _pages;
 
         public ItemInfoFormNew()
         {
@@ -32,12 +33,8 @@ namespace Server.Database
             InitializeItemInfoGridView();
 
             CreateDynamicColumns();
-
-            PopulateTable();
-
             MapHeaderText();
-
-            LoadDropRecipeQuestFiles();
+            PopulateTable();
 
             // register after initializing data to prevent erroneous throws
             itemInfoGridView.CellValueChanged += CellValueChanged;
@@ -65,13 +62,13 @@ namespace Server.Database
         {
             Dictionary<String, String> filterItems = new()
             {
-                { "-1", "" }
+                { "-1", UiLocalizer.T("All") }
             };
 
             var types = Enum.GetValues(typeof(ItemType));
             foreach (ItemType type in types)
             {
-                filterItems.Add(((byte)type).ToString(), type.ToString());
+                filterItems.Add(((byte)type).ToString(), DatabaseEditorText.EnumName(type));
             }
 
             drpFilterType.DataSource = new BindingSource(filterItems, null);
@@ -81,9 +78,15 @@ namespace Server.Database
 
         private void InitializeItemInfoGridView()
         {
+            itemInfoGridView.AutoGenerateColumns = false;
             Modified.ValueType = typeof(bool);
             ItemIndex.ValueType = typeof(int);
+            ItemIndex.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            ItemIndex.Width = 68;
             ItemName.ValueType = typeof(string);
+            ItemName.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            ItemName.Width = 225;
+            DatabaseEditorDisplayCell.Use(ItemName, value => DatabaseEditorText.Item((string)value));
             ItemRandomStatsId.ValueType = typeof(byte);
             ItemRequiredAmount.ValueType = typeof(byte);
             ItemImage.ValueType = typeof(ushort);
@@ -141,7 +144,7 @@ namespace Server.Database
             ItemSet.DisplayMember = "Display";
         }
 
-        public static DataTable Enum2DataTable<T>()
+        public static DataTable Enum2DataTable<T>() where T : Enum
         {
             DataTable enumTable = new DataTable();
             enumTable.Columns.Add(new DataColumn("Value", Enum.GetUnderlyingType(typeof(T))));
@@ -152,7 +155,7 @@ namespace Server.Database
             {
                 EnumRow = enumTable.NewRow();
                 EnumRow["Value"] = E;
-                EnumRow["Display"] = E.ToString();
+                EnumRow["Display"] = DatabaseEditorText.EnumName(E);
                 enumTable.Rows.Add(EnumRow);
             }
 
@@ -166,7 +169,7 @@ namespace Server.Database
                 if (stat == Stat.Unknown) continue;
 
                 var key = stat.ToString();
-                var strKey = RegexFunctions.SeperateCamelCase(key.Replace("Rate", "").Replace("Multiplier", "").Replace("Percent", ""));
+                var strKey = DatabaseEditorText.EnumName(stat);
 
                 var sign = "";
 
@@ -192,7 +195,7 @@ namespace Server.Database
 
                 var col = new DataGridViewCheckBoxColumn
                 {
-                    HeaderText = bind.ToString(),
+                    HeaderText = DatabaseEditorText.EnumName(bind),
                     Name = "Bind" + bind.ToString(),
                     ValueType = typeof(bool),
                     DataPropertyName = "Bind" + bind.ToString()
@@ -207,7 +210,7 @@ namespace Server.Database
 
                 var col = new DataGridViewCheckBoxColumn
                 {
-                    HeaderText = special.ToString(),
+                    HeaderText = DatabaseEditorText.EnumName(special),
                     Name = "Special" + special.ToString(),
                     ValueType = typeof(bool),
                     DataPropertyName = "Special" + special.ToString()
@@ -225,6 +228,9 @@ namespace Server.Database
             {
                 Table.Columns.Add(col.DataPropertyName, col.ValueType);
             }
+
+            DatabaseEditorText.AddNameSearch(Table, "ItemName", DatabaseEditorText.Item);
+            Table.BeginLoadData();
 
             foreach (ItemInfo item in Envir.ItemInfoList)
             {
@@ -289,31 +295,21 @@ namespace Server.Database
                 Table.Rows.Add(row);
             }
 
-            itemInfoGridView.DataSource = Table;
+            Table.EndLoadData();
+            _pages = new DatabaseEditorPages(itemInfoGridView, Table);
 
             itemInfoGridView.Columns["Modified"].ReadOnly = true;
         }
 
         private void UpdateFilter()
         {
-            if (itemInfoGridView.DataSource == null)
-            {
-                return;
-            }
+            if (itemInfoGridView.DataSource == null ||
+                drpFilterType.SelectedItem is not KeyValuePair<string, string> type) return;
 
-            var filterText = txtSearch.Text;
-            var filterType = ((KeyValuePair<string, string>)drpFilterType.SelectedItem).Key;
-
-            if (string.IsNullOrEmpty(filterText) &&
-                filterType == "-1")
-            {
-                (itemInfoGridView.DataSource as DataTable).DefaultView.RowFilter = string.Empty;
-                return;
-            }
-
-            string rowFilter = string.Format("([ItemType] = '{0}' OR '{0}' = -1) AND [ItemName] LIKE '%{1}%'", filterType, filterText);
-
-            (itemInfoGridView.DataSource as DataTable).DefaultView.RowFilter = rowFilter;
+            string search = txtSearch.Text.Trim();
+            string typeFilter = type.Key == "-1" ? string.Empty : $"[ItemType] = {type.Key}";
+            string nameFilter = search.Length == 0 ? string.Empty : DatabaseEditorText.NameFilter(search);
+            _pages.Filter(string.Join(" AND ", new[] { typeFilter, nameFilter }.Where(filter => filter.Length > 0)));
         }
 
         private void SaveForm()
@@ -324,18 +320,16 @@ namespace Server.Database
                 lastIndex = Envir.ItemInfoList.Max(x => x.Index);
             }
 
-            foreach (DataGridViewRow row in itemInfoGridView.Rows)
+            foreach (DataRow row in Table.Rows)
             {
-                var name = row.Cells["ItemName"].Value;
-
-                if (name == null || name.GetType() == typeof(System.DBNull) || string.IsNullOrWhiteSpace((string)name))
+                if (row.RowState == DataRowState.Deleted || string.IsNullOrWhiteSpace(row.Field<string>("ItemName")))
                 {
                     continue;
                 }
 
                 ItemInfo item;
 
-                if (string.IsNullOrEmpty((string)row.Cells["ItemIndex"].FormattedValue))
+                if (row.IsNull("ItemIndex"))
                 {
                     Envir.ItemInfoList.Add(item = new ItemInfo());
 
@@ -343,44 +337,44 @@ namespace Server.Database
                 }
                 else
                 {
-                    int index = (int)row.Cells["ItemIndex"].Value;
+                    int index = (int)row["ItemIndex"];
 
                     item = Envir.ItemInfoList.FirstOrDefault(x => x.Index == index);
 
-                    if (row.Cells["Modified"].Value != null && (bool)row.Cells["Modified"].Value == false) continue;
+                    if (item == null || row.IsNull("Modified") || !(bool)row["Modified"]) continue;
                 }
 
-                item.Name = (string)row.Cells["ItemName"].Value;
-                item.Type = (ItemType)row.Cells["ItemType"].Value;
-                item.Grade = (ItemGrade)row.Cells["ItemGrade"].Value;
-                item.RequiredType = (RequiredType)row.Cells["ItemRequiredType"].Value;
-                item.RequiredGender = (RequiredGender)row.Cells["ItemRequiredGender"].Value;
-                item.RequiredClass = (RequiredClass)row.Cells["ItemRequiredClass"].Value;
-                item.Set = (ItemSet)row.Cells["ItemSet"].Value;
-                item.RandomStatsId = (byte)row.Cells["ItemRandomStatsId"].Value;
-                item.RequiredAmount = (byte)row.Cells["ItemRequiredAmount"].Value;
-                item.Image = (ushort)row.Cells["ItemImage"].Value;
-                item.Shape = (short)row.Cells["ItemShape"].Value;
-                item.Effect = (byte)row.Cells["ItemEffect"].Value;
-                item.StackSize = (ushort)row.Cells["ItemStackSize"].Value;
-                item.Slots = (byte)row.Cells["ItemSlots"].Value;
-                item.Weight = (byte)row.Cells["ItemWeight"].Value;
+                item.Name = (string)row["ItemName"];
+                item.Type = (ItemType)row["ItemType"];
+                item.Grade = (ItemGrade)row["ItemGrade"];
+                item.RequiredType = (RequiredType)row["ItemRequiredType"];
+                item.RequiredGender = (RequiredGender)row["ItemRequiredGender"];
+                item.RequiredClass = (RequiredClass)row["ItemRequiredClass"];
+                item.Set = (ItemSet)row["ItemSet"];
+                item.RandomStatsId = (byte)row["ItemRandomStatsId"];
+                item.RequiredAmount = (byte)row["ItemRequiredAmount"];
+                item.Image = (ushort)row["ItemImage"];
+                item.Shape = (short)row["ItemShape"];
+                item.Effect = (byte)row["ItemEffect"];
+                item.StackSize = (ushort)row["ItemStackSize"];
+                item.Slots = (byte)row["ItemSlots"];
+                item.Weight = (byte)row["ItemWeight"];
 
-                item.StartItem = (bool)row.Cells["StartItem"].Value;
-                item.NeedIdentify = (bool)row.Cells["NeedIdentify"].Value;
-                item.ShowGroupPickup = (bool)row.Cells["ShowGroupPickup"].Value;
-                item.GlobalDropNotify = (bool)row.Cells["GlobalDropNotify"].Value;
-                item.ClassBased = (bool)row.Cells["ClassBased"].Value;
-                item.LevelBased = (bool)row.Cells["LevelBased"].Value;
-                item.CanMine = (bool)row.Cells["CanMine"].Value;
-                item.CanFastRun = (bool)row.Cells["CanFastRun"].Value;
-                item.CanAwakening = (bool)row.Cells["CanAwakening"].Value;
+                item.StartItem = (bool)row["StartItem"];
+                item.NeedIdentify = (bool)row["NeedIdentify"];
+                item.ShowGroupPickup = (bool)row["ShowGroupPickup"];
+                item.GlobalDropNotify = (bool)row["GlobalDropNotify"];
+                item.ClassBased = (bool)row["ClassBased"];
+                item.LevelBased = (bool)row["LevelBased"];
+                item.CanMine = (bool)row["CanMine"];
+                item.CanFastRun = (bool)row["CanFastRun"];
+                item.CanAwakening = (bool)row["CanAwakening"];
 
-                var light = ((byte)row.Cells["ItemLightRange"].Value % 15) + ((byte)row.Cells["ItemLightIntensity"].Value * 15);
+                var light = ((byte)row["ItemLightRange"] % 15) + ((byte)row["ItemLightIntensity"] * 15);
                 item.Light = (byte)Math.Min(byte.MaxValue, light);
-                item.Durability = (ushort)row.Cells["ItemDurability"].Value;
-                item.Price = (uint)row.Cells["ItemPrice"].Value;
-                item.ToolTip = row.Cells["ItemToolTip"].Value.ToString();
+                item.Durability = (ushort)row["ItemDurability"];
+                item.Price = (uint)row["ItemPrice"];
+                item.ToolTip = row["ItemToolTip"].ToString();
 
                 item.Stats.Clear();
                 item.Bind = BindMode.None;
@@ -394,7 +388,7 @@ namespace Server.Database
 
                         Stat enumStat = (Stat)Enum.Parse(typeof(Stat), stat);
 
-                        item.Stats[enumStat] = (int)row.Cells[col.Name].Value;
+                        item.Stats[enumStat] = (int)row[col.DataPropertyName];
                     }
                     else if (col.Name.StartsWith("Bind"))
                     {
@@ -402,7 +396,7 @@ namespace Server.Database
 
                         BindMode enumBind = (BindMode)Enum.Parse(typeof(BindMode), bind);
 
-                        if ((bool)row.Cells[col.Name].Value)
+                        if ((bool)row[col.DataPropertyName])
                         {
                             item.Bind |= enumBind;
                         }
@@ -413,7 +407,7 @@ namespace Server.Database
 
                         SpecialItemMode enumSpecial = (SpecialItemMode)Enum.Parse(typeof(SpecialItemMode), special);
 
-                        if ((bool)row.Cells[col.Name].Value)
+                        if ((bool)row[col.DataPropertyName])
                         {
                             item.Unique |= enumSpecial;
                         }
@@ -478,7 +472,7 @@ namespace Server.Database
                     if (existingIndex != currentIndex)
                     {
                         e.Cancel = true;
-                        itemInfoGridView.Rows[e.RowIndex].ErrorText = "An item with this name already exists.";
+                        itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("An item with this name already exists.");
                     }
                 }
             }
@@ -642,9 +636,8 @@ namespace Server.Database
 
             UpdateFilter();
 
-            var filterType = ((KeyValuePair<string, string>)drpFilterType.SelectedItem).Value;
-
-            if (filterType == global::ItemType.Gem.ToString())
+            if (drpFilterType.SelectedItem is KeyValuePair<string, string> type &&
+                type.Key == ((byte)global::ItemType.Gem).ToString())
             {
                 SwapGemContext(true);
             }
@@ -685,7 +678,7 @@ namespace Server.Database
                     if (columns.Length < 2)
                     {
                         fileError = true;
-                        MessageBox.Show("No columns to import.");
+                        MessageBox.Show(UiLocalizer.T("No columns to import."));
                     }
 
                     if (!fileError)
@@ -713,7 +706,7 @@ namespace Server.Database
                                 if (cells.Length != columns.Length)
                                 {
                                     fileError = true;
-                                    MessageBox.Show($"Row {i} column count does not match the headers column count.");
+                                    MessageBox.Show(UiLocalizer.F("Row {0} column count does not match the headers column count.", i));
                                     break;
                                 }
 
@@ -779,7 +772,10 @@ namespace Server.Database
                                     dataRow["Modified"] = true;
                                     if (isNew)
                                     {
+                                    {
+                                        dataRow[DatabaseEditorPages.ShowingColumn] = false;
                                         Table.Rows.Add(dataRow);
+                                    }
                                     }
                                     rowsEdited++;
 
@@ -788,7 +784,7 @@ namespace Server.Database
                                 {
                                     fileError = true;
 
-                                    MessageBox.Show($"Error when importing item {cells[0]}. {ex.Message}");
+                                    MessageBox.Show(UiLocalizer.F("Error when importing item {0}. {1}", cells[0], ex.Message));
 
                                     break;
                                 }
@@ -804,27 +800,26 @@ namespace Server.Database
                         itemInfoGridView.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
                         if (!fileError)
                         {
-                            MessageBox.Show($"{rowsEdited} items have been imported.");
+                            MessageBox.Show(UiLocalizer.F("{0} items have been imported.", rowsEdited));
                         }
                         else
                         {
                             itemInfoGridView.ClearSelection();
-                            itemInfoGridView.Rows[rowsEdited].Selected = true;
-                            itemInfoGridView.CurrentCell = itemInfoGridView.Rows[rowsEdited].Cells[0];
+                            _pages.Refresh();
                         }
                         this.Text = formTitle;
                     }
                 }
                 else
                 {
-                    MessageBox.Show("No rows to import.");
+                    MessageBox.Show(UiLocalizer.T("No rows to import."));
                 }
             }
         }
 
         private void btnExport_Click(object sender, EventArgs e)
         {
-            if (itemInfoGridView.Rows.Count > 0)
+            if (_pages.Results.Count > 0)
             {
                 SaveFileDialog sfd = new SaveFileDialog();
                 sfd.Filter = "CSV (*.csv)|*.csv";
@@ -841,7 +836,7 @@ namespace Server.Database
                         catch (IOException ex)
                         {
                             fileError = true;
-                            MessageBox.Show("It wasn't possible to write the data to the disk." + ex.Message);
+                            MessageBox.Show(UiLocalizer.T("It wasn't possible to write the data to the disk.") + ex.Message);
                         }
                     }
                     if (!fileError)
@@ -850,7 +845,7 @@ namespace Server.Database
                         {
                             int columnCount = itemInfoGridView.Columns.Count;
                             string columnNames = "";
-                            var outputCsv = new List<string>(itemInfoGridView.Rows.Count + 1);
+                            var outputCsv = new List<string>(_pages.Results.Count + 1);
                             for (int i = 1; i < columnCount; i++)
                             {
                                 columnNames += itemInfoGridView.Columns[i].Name.ToString() + ",";
@@ -858,13 +853,13 @@ namespace Server.Database
                             outputCsv.Add(columnNames);
 
                             var line = new StringBuilder();
-                            for (int i = 1; (i - 1) < itemInfoGridView.Rows.Count; i++)
+                            for (int i = 1; (i - 1) < _pages.Results.Count; i++)
                             {
                                 line.Clear();
 
-                                var row = itemInfoGridView.Rows[i - 1];
+                                DataRowView row = _pages.Results[i - 1];
 
-                                var name = row.Cells["ItemName"].Value;
+                                var name = row["ItemName"];
                                 if (name == null || name.GetType() == typeof(System.DBNull) || string.IsNullOrWhiteSpace((string)name))
                                 {
                                     continue;
@@ -872,18 +867,18 @@ namespace Server.Database
 
                                 for (int j = 1; j < columnCount; j++)
                                 {
-                                    var cell = row.Cells[j];
+                                    object value = row[itemInfoGridView.Columns[j].DataPropertyName];
 
                                     var col = itemInfoGridView.Columns[j];
 
                                     var valueType = col.ValueType;
                                     if (valueType.IsEnum)
                                     {
-                                        line.Append(((Enum.ToObject(valueType, cell.Value ?? 0))?.ToString() ?? "") + ",");
+                                        line.Append(((Enum.ToObject(valueType, value == DBNull.Value ? 0 : value))?.ToString() ?? "") + ",");
                                     }
                                     else
                                     {
-                                        var val = cell.Value?.ToString() ?? "";
+                                        var val = value?.ToString() ?? "";
 
                                         if (col.Name == "ItemToolTip")
                                         {
@@ -901,18 +896,18 @@ namespace Server.Database
                             }
 
                             File.WriteAllLines(sfd.FileName, outputCsv, Encoding.UTF8);
-                            MessageBox.Show("Data Exported Successfully.", "Info");
+                            MessageBox.Show(UiLocalizer.T("Data Exported Successfully."), UiLocalizer.T("Info"));
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show("Error :" + ex.Message);
+                            MessageBox.Show(UiLocalizer.T("Error :") + ex.Message);
                         }
                     }
                 }
             }
             else
             {
-                MessageBox.Show("No Items To Export.", "Info");
+                MessageBox.Show(UiLocalizer.T("No Items To Export."), UiLocalizer.T("Info"));
             }
         }
 
@@ -998,14 +993,14 @@ namespace Server.Database
                         return;
                     }
 
-                    String promptText = $"Enter new value for column [{colName}]:";
+                    string promptText = UiLocalizer.F("Enter new value for column [{0}]:", itemInfoGridView.Columns[mouseOverCol].HeaderText);
                     if (itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol] is DataGridViewCheckBoxCell)
                     {
-                        promptText += $"{Environment.NewLine}[[Enter 1 for tick or 0 for untick]]";
+                        promptText += Environment.NewLine + UiLocalizer.T("Enter 1 for tick or 0 for untick");
                     }
 
                     var updateValue = Interaction.InputBox(promptText,
-                                                        "Bulk Update",
+                                                        UiLocalizer.T("Bulk Update"),
                                                         String.Empty);
 
                     if (!String.IsNullOrEmpty(updateValue))
@@ -1063,17 +1058,10 @@ namespace Server.Database
 
         private void CellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
-
-            if (itemInfoGridView.CurrentCell is DataGridViewComboBoxCell ||
-                itemInfoGridView.CurrentCell is DataGridViewCheckBoxCell &&
-                e.RowIndex != -1)
-            {
-                if (itemInfoGridView.Rows[e.RowIndex].DataBoundItem != null)
-                {
-                    itemInfoGridView.Rows[e.RowIndex].Cells["Modified"].Value = true;
-                }
-            }
-
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                itemInfoGridView.Columns[e.ColumnIndex].Name == "Modified") return;
+            if (itemInfoGridView.Rows[e.RowIndex].DataBoundItem is DataRowView entry)
+                entry.Row["Modified"] = true;
         }
 
         private void ItemInfoGridView_SelectionChanged(object sender, EventArgs e)
@@ -1082,7 +1070,8 @@ namespace Server.Database
                 itemInfoGridView.CurrentRow.Index != -1)
             {
                 var itemType = itemInfoGridView.CurrentRow.Cells["ItemType"];
-                bool isGemSelected = (global::ItemType)itemType.Value == global::ItemType.Gem;
+                bool isGemSelected = itemType.Value is not null && itemType.Value != DBNull.Value &&
+                    (global::ItemType)itemType.Value == global::ItemType.Gem;
                 SwapGemContext(isGemSelected);
             }
         }
@@ -1112,7 +1101,7 @@ namespace Server.Database
             if (inError.Count > 0)
             {
                 String msg = string.Join(Environment.NewLine, inError);
-                if (MessageBox.Show($"The following items are invalid: {msg}", "Discard Invalid Items?", MessageBoxButtons.OKCancel) != DialogResult.OK)
+                if (MessageBox.Show(UiLocalizer.F("The following items are invalid: {0}", msg), UiLocalizer.T("Discard Invalid Items?"), MessageBoxButtons.OKCancel) != DialogResult.OK)
                 {
                     e.Cancel = true;
                     return;
@@ -1134,52 +1123,52 @@ namespace Server.Database
 
             foreach (var entry in _defaultItemHeaderMappings)
             {
-                switch (entry.Value.Trim())
+                switch (itemInfoGridView.Columns[entry.Key].Name)
                 {
-                    case nameof(SpecialItemMode.Paralize):
-                        _gemItemHeaderMappings.Add(entry.Key, "Weapon");
+                    case "Special" + nameof(SpecialItemMode.Paralize):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Weapon"));
                         break;
-                    case nameof(SpecialItemMode.Teleport):
-                        _gemItemHeaderMappings.Add(entry.Key, "Armour");
+                    case "Special" + nameof(SpecialItemMode.Teleport):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Armour"));
                         break;
-                    case nameof(SpecialItemMode.ClearRing):
-                        _gemItemHeaderMappings.Add(entry.Key, "Helmet");
+                    case "Special" + nameof(SpecialItemMode.ClearRing):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Helmet"));
                         break;
-                    case nameof(SpecialItemMode.Protection):
-                        _gemItemHeaderMappings.Add(entry.Key, "Necklace");
+                    case "Special" + nameof(SpecialItemMode.Protection):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Necklace"));
                         break;
-                    case nameof(SpecialItemMode.Revival):
-                        _gemItemHeaderMappings.Add(entry.Key, "Bracelet");
+                    case "Special" + nameof(SpecialItemMode.Revival):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Bracelet"));
                         break;
-                    case nameof(SpecialItemMode.Muscle):
-                        _gemItemHeaderMappings.Add(entry.Key, "Ring");
+                    case "Special" + nameof(SpecialItemMode.Muscle):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Ring"));
                         break;
-                    case nameof(SpecialItemMode.Flame):
-                        _gemItemHeaderMappings.Add(entry.Key, "Amulet");
+                    case "Special" + nameof(SpecialItemMode.Flame):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Amulet"));
                         break;
-                    case nameof(SpecialItemMode.Healing):
-                        _gemItemHeaderMappings.Add(entry.Key, "Belt");
+                    case "Special" + nameof(SpecialItemMode.Healing):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Belt"));
                         break;
-                    case nameof(SpecialItemMode.Probe):
-                        _gemItemHeaderMappings.Add(entry.Key, "Boots");
+                    case "Special" + nameof(SpecialItemMode.Probe):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Boots"));
                         break;
-                    case nameof(SpecialItemMode.Skill):
-                        _gemItemHeaderMappings.Add(entry.Key, "Stone");
+                    case "Special" + nameof(SpecialItemMode.Skill):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Stone"));
                         break;
-                    case nameof(SpecialItemMode.NoDuraLoss):
-                        _gemItemHeaderMappings.Add(entry.Key, "Torch");
+                    case "Special" + nameof(SpecialItemMode.NoDuraLoss):
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Torch"));
                         break;
-                    case "Critical Damage":
-                        _gemItemHeaderMappings.Add(entry.Key, "Max Stats (All)");
+                    case "StatCriticalDamage":
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Max Stats (All)"));
                         break;
-                    case "Critical":
-                        _gemItemHeaderMappings.Add(entry.Key, "Base Rate %");
+                    case "StatCriticalRate":
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Base Rate %"));
                         break;
-                    case "Reflect":
-                        _gemItemHeaderMappings.Add(entry.Key, "Success Drop");
+                    case "StatReflect":
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Success Drop"));
                         break;
-                    case "HP Drain %":
-                        _gemItemHeaderMappings.Add(entry.Key, "Max Gem Stat");
+                    case "StatHPDrainRatePercent":
+                        _gemItemHeaderMappings.Add(entry.Key, UiLocalizer.T("Max Gem Stat"));
                         break;
                 }
             }
@@ -1220,31 +1209,28 @@ namespace Server.Database
         private readonly HashSet<string> dirtyQuestFiles = new HashSet<string>();
         private readonly HashSet<string> dirtyNpcFiles = new HashSet<string>();
         private string ItemNameCellOldValue;
+        private DataRow itemNameEditedRow;
         private void ItemInfoGridView_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
-            if (itemInfoGridView.Columns[e.ColumnIndex].Name == "ItemName")
-            {
-                ItemNameCellOldValue = itemInfoGridView.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString();
-            }
-            else
-            {
-                ItemNameCellOldValue = string.Empty;
-            }
+            itemNameEditedRow = null;
+            if (itemInfoGridView.Columns[e.ColumnIndex].Name != "ItemName") return;
+
+            var bound = itemInfoGridView.Rows[e.RowIndex].DataBoundItem as DataRowView;
+            itemNameEditedRow = bound?.Row;
+            ItemNameCellOldValue = itemNameEditedRow?.Field<string>("ItemName");
         }
         private void ItemInfoGridView_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
-            if (itemInfoGridView.Columns[e.ColumnIndex].Name == "ItemName" &&
-               e.RowIndex != -1)
-            {
-                var newName = itemInfoGridView.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString() ?? string.Empty;
-                ItemNameChange(ItemNameCellOldValue, newName);
-                ItemNameCellOldValue = string.Empty;
-            }
+            if (itemNameEditedRow == null) return;
+            DataRow row = itemNameEditedRow;
+            itemNameEditedRow = null;
+            ItemNameChange(ItemNameCellOldValue, row.Field<string>("ItemName"));
         }
         private Dictionary<string, string[]> LoadScriptFiles(string path, string searchPattern)
         {
             var filesContent = new Dictionary<string, string[]>();
-            foreach (var file in Directory.GetFiles(path, searchPattern, SearchOption.AllDirectories))
+            if (!Directory.Exists(path)) return filesContent;
+            foreach (var file in Directory.EnumerateFiles(path, searchPattern, SearchOption.AllDirectories))
             {
                 filesContent.Add(file, File.ReadAllLines(file));
             }
@@ -1263,13 +1249,15 @@ namespace Server.Database
         }
         private void LoadDropRecipeQuestFiles()
         {
-            dropFilesContent = LoadScriptFiles(@"Envir\Drops", "*.txt");
+            if (npcScriptFilesContent != null) return;
 
-            recipeFilesContent = LoadScriptFiles(@"Envir\Recipe", "*.txt");
+            dropFilesContent = LoadScriptFiles(Settings.DropPath, "*.txt");
 
-            questScriptFilesContent = LoadScriptFiles(@"Envir\Quests", "*.txt");
+            recipeFilesContent = LoadScriptFiles(Settings.RecipePath, "*.txt");
 
-            npcScriptFilesContent = LoadScriptFiles(@"Envir\NPCs", "*.txt");
+            questScriptFilesContent = LoadScriptFiles(Settings.QuestPath, "*.txt");
+
+            npcScriptFilesContent = LoadScriptFiles(Settings.NPCPath, "*.txt");
         }
 
         private void SaveDropRecipeQuestFiles()
@@ -1311,6 +1299,8 @@ namespace Server.Database
                     return;
                 }
 
+                // Only a committed internal-name change needs to inspect script text.
+                LoadDropRecipeQuestFiles();
                 foreach (var file in dropFilesContent)
                 {
                     var lines = file.Value;

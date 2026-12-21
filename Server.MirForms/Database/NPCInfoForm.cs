@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+﻿using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -17,6 +18,10 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<NPCInfo>(NPCInfoListBox, info =>
+                $"[{info.Index}] {DatabaseEditorText.Npc(info.Name)} · {info.FileName} · {info.Location}");
+            DatabaseEditorText.Format<MapInfo>(MapComboBox, info => $"{info.Index}: {DatabaseEditorText.Map(info)}");
 
             for (int i = 0; i < Envir.MapInfoList.Count; i++) MapComboBox.Items.Add(Envir.MapInfoList[i]);
 
@@ -46,7 +51,7 @@ namespace Server
         {
             if (_selectedNPCInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected NPCs?", "Remove NPCs?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected NPCs?"), UiLocalizer.T("Remove NPCs?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedNPCInfos.Count; i++) Envir.Remove(_selectedNPCInfos[i]);
 
@@ -290,7 +295,7 @@ namespace Server
 
             if (!data.StartsWith("NPC", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Cannot Paste, Copied data is not NPC Information.");
+                MessageBox.Show(UiLocalizer.T("Cannot Paste, Copied data is not NPC Information."));
                 return;
             }
 
@@ -337,7 +342,7 @@ namespace Server
                     sw.WriteLine(NPCs[j].ToText());
                 }
             }
-            MessageBox.Show("NPC Export complete");
+            MessageBox.Show(UiLocalizer.T("NPC Export complete"));
         }
 
         private void ImportButton_Click(object sender, EventArgs e)
@@ -362,7 +367,7 @@ namespace Server
             }
 
             UpdateInterface();
-            MessageBox.Show("NPC Import complete");
+            MessageBox.Show(UiLocalizer.T("NPC Import complete"));
         }
 
         private void OpenNButton_Click(object sender, EventArgs e)
@@ -628,7 +633,7 @@ namespace Server
         #region NPC Search
         private void NPCSearchBox_TextChanged(object sender, EventArgs e)
         {
-            string searchText = NPCSearchBox.Text.Trim().ToLower();
+            string searchText = NPCSearchBox.Text.Trim();
 
             // Show all items if the search box is empty or contains only whitespace
             if (string.IsNullOrWhiteSpace(searchText))
@@ -642,8 +647,8 @@ namespace Server
             // Filter NPCs based on search text
             foreach (var npc in Envir.NPCInfoList)
             {
-                if (!string.IsNullOrEmpty(npc.Name) && npc.Name.ToLower().Contains(searchText) ||
-                    !string.IsNullOrEmpty(npc.FileName) && npc.FileName.ToLower().Contains(searchText))
+                if (DatabaseEditorText.Matches(DatabaseEditorText.Npc(npc.Name), searchText) ||
+                    DatabaseEditorText.Matches(npc.FileName, searchText))
                 {
                     NPCInfoListBox.Items.Add(npc);
                 }

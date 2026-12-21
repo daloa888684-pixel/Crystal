@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+﻿using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 using System.Diagnostics;
 
@@ -11,11 +12,27 @@ namespace Server
         public Envir Envir => SMain.EditEnvir;
 
         private List<QuestInfo> _selectedQuestInfos;
+        private readonly Dictionary<TextBox, (Func<QuestInfo, string> Read, Func<string, string> Display)> _previews = new();
+        private readonly ToolTip _previewTip = new();
+        private bool _settingPreview;
 
         public QuestInfoForm()
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<QuestInfo>(QuestInfoListBox, quest => $"{quest.Index}: {DatabaseEditorText.Quest(quest.Name)}");
+            DatabaseEditorText.Format<QuestInfo>(RequiredQuestComboBox, quest =>
+                quest.Index == 0 && quest.Name == "None" ? UiLocalizer.T("None") : DatabaseEditorText.Quest(quest.Name));
+            DatabaseEditorText.Format<Enum>(QTypeComboBox, DatabaseEditorText.EnumName);
+            DatabaseEditorText.Format<Enum>(RequiredClassComboBox, DatabaseEditorText.EnumName);
+
+            Preview(QNameTextBox, quest => quest.Name, DatabaseEditorText.Quest);
+            Preview(QGotoTextBox, quest => quest.GotoMessage, DatabaseEditorText.QuestText);
+            Preview(QKillTextBox, quest => quest.KillMessage, DatabaseEditorText.QuestText);
+            Preview(QItemTextBox, quest => quest.ItemMessage, DatabaseEditorText.QuestText);
+            Preview(QFlagTextBox, quest => quest.FlagMessage, DatabaseEditorText.QuestText);
+            Disposed += (_, _) => _previewTip.Dispose();
 
             QTypeComboBox.Items.AddRange(Enum.GetValues(typeof(QuestType)).Cast<object>().ToArray());
             RequiredClassComboBox.Items.AddRange(Enum.GetValues(typeof(RequiredClass)).Cast<object>().ToArray());
@@ -24,6 +41,37 @@ namespace Server
             QuestSearchBox_TextChanged(this, EventArgs.Empty);
 
             UpdateInterface();
+        }
+
+        private void Preview(TextBox box, Func<QuestInfo, string> read, Func<string, string> display)
+        {
+            _previews.Add(box, (read, display));
+            _previewTip.SetToolTip(box, UiLocalizer.T("Chinese preview. Focus this field to edit the original text."));
+            box.Enter += (_, _) => SetPreview(box, edit: true);
+            box.Leave += (_, _) =>
+            {
+                SetPreview(box, edit: false);
+                if (box == QNameTextBox) RefreshQuestList();
+            };
+        }
+
+        private void SetPreview(TextBox box, bool edit)
+        {
+            var field = _previews[box];
+            var quest = _selectedQuestInfos?.FirstOrDefault();
+            string raw = quest == null ? string.Empty : field.Read(quest);
+            if (quest != null && _selectedQuestInfos.Any(entry => field.Read(entry) != raw))
+                raw = string.Empty;
+
+            _settingPreview = true;
+            try
+            {
+                box.Text = edit ? raw : field.Display(raw);
+            }
+            finally
+            {
+                _settingPreview = false;
+            }
         }
 
         private void AddButton_Click(object sender, EventArgs e)
@@ -49,7 +97,7 @@ namespace Server
         {
             if (_selectedQuestInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Quests?", "Remove Quests?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Quests?"), UiLocalizer.T("Remove Quests?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++) Envir.Remove(_selectedQuestInfos[i]);
 
@@ -77,14 +125,10 @@ namespace Server
             QuestInfoPanel.Enabled = true;
             QuestIndexTextBox.Text = info.Index.ToString();
             QFileNameTextBox.Text = info.FileName;
-            QNameTextBox.Text = info.Name;
             QGroupTextBox.Text = info.Group;
             QTypeComboBox.SelectedItem = info.Type;
 
-            QGotoTextBox.Text = info.GotoMessage;
-            QKillTextBox.Text = info.KillMessage;
-            QItemTextBox.Text = info.ItemMessage;
-            QFlagTextBox.Text = info.FlagMessage;
+            foreach (TextBox box in _previews.Keys) SetPreview(box, box.Focused);
 
             RequiredMinLevelTextBox.Text = info.RequiredMinLevel.ToString();
             RequiredMaxLevelTextBox.Text = info.RequiredMaxLevel.ToString();
@@ -107,7 +151,6 @@ namespace Server
                 info = _selectedQuestInfos[i];
 
                 if (QFileNameTextBox.Text != info.FileName) QFileNameTextBox.Text = string.Empty;
-                if (QNameTextBox.Text != info.Name) QNameTextBox.Text = string.Empty;
                 if (QGroupTextBox.Text != info.Group) QGroupTextBox.Text = string.Empty;
 
                 if (QTypeComboBox.SelectedItem != null &&
@@ -115,13 +158,6 @@ namespace Server
                 {
                     QTypeComboBox.SelectedItem = null;
                 }
-
-                if (QGotoTextBox.Text != info.GotoMessage) QGotoTextBox.Text = string.Empty;
-                if (QKillTextBox.Text != info.KillMessage) QKillTextBox.Text = string.Empty;
-                if (QItemTextBox.Text != info.ItemMessage) QItemTextBox.Text = string.Empty;
-
-                // BUG 1: compare against FlagMessage (not ItemMessage)
-                if (QFlagTextBox.Text != info.FlagMessage) QFlagTextBox.Text = string.Empty;
 
                 if (RequiredMinLevelTextBox.Text != info.RequiredMinLevel.ToString())
                     RequiredMinLevelTextBox.Text = string.Empty;
@@ -154,14 +190,10 @@ namespace Server
             QuestInfoPanel.Enabled = false;
             QuestIndexTextBox.Text = string.Empty;
             QFileNameTextBox.Text = string.Empty;
-            QNameTextBox.Text = string.Empty;
             QGroupTextBox.Text = string.Empty;
             QTypeComboBox.SelectedItem = null;
 
-            QGotoTextBox.Text = string.Empty;
-            QKillTextBox.Text = string.Empty;
-            QItemTextBox.Text = string.Empty;
-            QFlagTextBox.Text = string.Empty;
+            foreach (TextBox box in _previews.Keys) SetPreview(box, box.Focused);
 
             RequiredMinLevelTextBox.Text = string.Empty;
             RequiredMaxLevelTextBox.Text = string.Empty;
@@ -173,31 +205,24 @@ namespace Server
 
         private void RefreshQuestList(bool preserveSelection = true)
         {
+            var selected = preserveSelection ? QuestInfoListBox.SelectedItem : null;
+            string search = QuestSearchBox.Text.Trim();
+
             QuestInfoListBox.SelectedIndexChanged -= QuestInfoListBox_SelectedIndexChanged;
-
-            // Capture selection indices only if preserving
-            List<int> selectedIndices = preserveSelection
-                ? QuestInfoListBox.SelectedIndices.Cast<int>().ToList()
-                : new List<int>();
-
             QuestInfoListBox.BeginUpdate();
-
-            QuestInfoListBox.Items.Clear();
-            // Fast add
-            QuestInfoListBox.Items.AddRange(Envir.QuestInfoList.ToArray());
-
-            // Clear selection, then optionally restore
-            QuestInfoListBox.ClearSelected();
-            if (preserveSelection)
+            try
             {
-                foreach (int i in selectedIndices)
-                    if (i >= 0 && i < QuestInfoListBox.Items.Count)
-                        QuestInfoListBox.SetSelected(i, true);
+                QuestInfoListBox.Items.Clear();
+                QuestInfoListBox.Items.AddRange(Envir.QuestInfoList.Where(quest =>
+                    DatabaseEditorText.Matches(DatabaseEditorText.Quest(quest.Name), search) ||
+                    DatabaseEditorText.Matches(quest.FileName, search)).ToArray());
+                if (selected != null) QuestInfoListBox.SelectedItem = selected;
             }
-
-            QuestInfoListBox.EndUpdate();
-
-            QuestInfoListBox.SelectedIndexChanged += QuestInfoListBox_SelectedIndexChanged;
+            finally
+            {
+                QuestInfoListBox.EndUpdate();
+                QuestInfoListBox.SelectedIndexChanged += QuestInfoListBox_SelectedIndexChanged;
+            }
         }
 
         private void QuestInfoListBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -216,7 +241,7 @@ namespace Server
 
             if (!data.StartsWith("Quest", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Cannot Paste, Copied data is not Quest Information.");
+                MessageBox.Show(UiLocalizer.T("Cannot Paste, Copied data is not Quest Information."));
                 return;
             }
 
@@ -263,7 +288,7 @@ namespace Server
                     sw.WriteLine(Quests[j].ToText());
                 }
             }
-            MessageBox.Show("Quest Export complete");
+            MessageBox.Show(UiLocalizer.T("Quest Export complete"));
         }
 
 
@@ -284,17 +309,15 @@ namespace Server
 
             RefreshQuestList();
             UpdateInterface();
-            MessageBox.Show("Quest Import complete");
+            MessageBox.Show(UiLocalizer.T("Quest Import complete"));
         }
 
         private void QNameTextBox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (_settingPreview || ActiveControl != sender) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++)
                 _selectedQuestInfos[i].Name = ActiveControl.Text;
-
-            RefreshQuestList();
         }
 
         private void QGroupTextBox_TextChanged(object sender, EventArgs e)
@@ -324,7 +347,7 @@ namespace Server
 
         private void QGotoTextBox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (_settingPreview || ActiveControl != sender) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++)
                 _selectedQuestInfos[i].GotoMessage = ActiveControl.Text;
@@ -333,7 +356,7 @@ namespace Server
 
         private void QKillTextBox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (_settingPreview || ActiveControl != sender) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++)
                 _selectedQuestInfos[i].KillMessage = ActiveControl.Text;
@@ -342,7 +365,7 @@ namespace Server
 
         private void QItemTextBox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (_settingPreview || ActiveControl != sender) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++)
                 _selectedQuestInfos[i].ItemMessage = ActiveControl.Text;
@@ -350,7 +373,7 @@ namespace Server
 
         private void QFlagTextBox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (_settingPreview || ActiveControl != sender) return;
 
             for (int i = 0; i < _selectedQuestInfos.Count; i++)
                 _selectedQuestInfos[i].FlagMessage = ActiveControl.Text;
@@ -393,14 +416,10 @@ namespace Server
 
         private void RequiredQuestComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || RequiredQuestComboBox.SelectedItem is not QuestInfo required) return;
 
-            for (int i = 0; i < _selectedQuestInfos.Count; i++)
-            {
-                QuestInfo temp = (QuestInfo)RequiredQuestComboBox.SelectedItem;
-
-                _selectedQuestInfos[i].RequiredQuest = temp.Index;
-            }
+            foreach (QuestInfo quest in _selectedQuestInfos)
+                quest.RequiredQuest = required.Index;
         }
 
         private void RequiredClassComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -454,27 +473,8 @@ namespace Server
         #region Quest Search
         private void QuestSearchBox_TextChanged(object sender, EventArgs e)
         {
-            string searchText = QuestSearchBox.Text.Trim().ToLower();
-
-            // Show all items if the search box is empty or contains only whitespace
-            if (string.IsNullOrWhiteSpace(searchText))
-            {
-                RefreshQuestList();
-                QuestInfoListBox.ClearSelected();
-                return;
-            }
-
-            QuestInfoListBox.Items.Clear();
-
-            // Filter quests based on search text
-            foreach (var quest in Envir.QuestInfoList)
-            {
-                if (!string.IsNullOrEmpty(quest.Name) && quest.Name.ToLower().Contains(searchText) ||
-                    !string.IsNullOrEmpty(quest.FileName) && quest.FileName.ToLower().Contains(searchText))
-                {
-                    QuestInfoListBox.Items.Add(quest);
-                }
-            }
+            RefreshQuestList();
+            UpdateInterface();
         }
         #endregion
     }
