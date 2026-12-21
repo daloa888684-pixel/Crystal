@@ -3283,6 +3283,8 @@ namespace Server.MirEnvir
             _thread.Start();
         }
 
+        public bool NetworkListening => Running && _listener?.Server.IsBound == true;
+
         public void Stop()
         {
             Running = false;

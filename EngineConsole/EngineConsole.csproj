@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows7.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>雄哥引擎控制台</AssemblyName>
+    <Product>雄哥引擎</Product>
+    <Description>雄哥引擎单机服务端控制台</Description>
+    <BaseOutputPath>..\Build\EngineConsole\</BaseOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Server.MirForms\Server.csproj" />
+  </ItemGroup>
+</Project>

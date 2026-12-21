@@ -18,6 +18,7 @@ namespace Server.MirForms
 
             try
             {
+                using var lease = ServerInstallLease.Acquire(Directory.GetCurrentDirectory());
                 Settings.Load();
 
                 Application.EnableVisualStyles();
@@ -25,6 +26,11 @@ namespace Server.MirForms
                 Application.Run(new SMain());
 
                 Settings.Save();
+            }
+            catch (InvalidOperationException ex)
+            {
+                Logger.GetLogger().Error(ex);
+                MessageBox.Show(ex.Message, "雄哥引擎服务端", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch(Exception ex)
             {
