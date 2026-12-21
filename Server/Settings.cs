@@ -88,7 +88,7 @@ namespace Server
                            AllowCreateArcher = true,
                            RequireStoragePassword = true;
 
-        public static volatile ServerPackets.CharacterPanelDisplay CharacterPanel = new();
+        public static volatile ServerPackets.ClientDisplayOptions ClientDisplay = new();
         public static int AllowedResolution = 1024;
 
         //Optional
@@ -439,11 +439,12 @@ namespace Server
             AllowCreateArcher = Reader.ReadBoolean("Permission", "AllowCreateArcher", AllowCreateArcher);
             RequireStoragePassword = Reader.ReadBoolean("Permission", "RequireStoragePassword", RequireStoragePassword);
             AllowedResolution = Reader.ReadInt32("Permission", "MaxResolution", AllowedResolution);
-            var panelDefaults = new ServerPackets.CharacterPanelDisplay();
-            CharacterPanel = new ServerPackets.CharacterPanelDisplay(
+            var panelDefaults = new ServerPackets.ClientDisplayOptions();
+            ClientDisplay = new ServerPackets.ClientDisplayOptions(
                 Reader.ReadBoolean("Client", "ShowCombatPower", panelDefaults.ShowCombatPower),
-                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX), 0, ServerPackets.CharacterPanelDisplay.MaximumCoordinate),
-                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY), 0, ServerPackets.CharacterPanelDisplay.MaximumCoordinate));
+                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
+                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
+                Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory));
 
             //Optional
             SafeZoneBorder = Reader.ReadBoolean("Optional", "SafeZoneBorder", SafeZoneBorder);
@@ -754,10 +755,11 @@ namespace Server
             Reader.Write("Permission", "AllowCreateArcher", AllowCreateArcher);
             Reader.Write("Permission", "RequireStoragePassword", RequireStoragePassword);
             Reader.Write("Permission", "MaxResolution", AllowedResolution);
-            var panel = CharacterPanel;
+            var panel = ClientDisplay;
             Reader.Write("Client", "ShowCombatPower", panel.ShowCombatPower);
             Reader.Write("Client", "ExtraEquipButtonX", panel.ExtraButtonX);
             Reader.Write("Client", "ExtraEquipButtonY", panel.ExtraButtonY);
+            Reader.Write("Client", "SinglePageInventory", panel.SinglePageInventory);
 
             //Optional
             Reader.Write("Optional", "SafeZoneBorder", SafeZoneBorder);

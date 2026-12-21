@@ -20,7 +20,7 @@ namespace Client.MirScenes
         public static GameScene Scene;
         public static bool Observing;
         public static bool AllowObserve;
-        public S.CharacterPanelDisplay CharacterPanelAppearance { get; private set; } = new();
+        public S.ClientDisplayOptions DisplayOptions { get; private set; } = new();
 
         public static UserObject User
         {
@@ -1547,7 +1547,8 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ExtraEquipInfo:
                     var equipment = (S.ExtraEquipInfo)p;
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
-                    CharacterPanelAppearance = equipment.Display;
+                    DisplayOptions = equipment.Display;
+                    InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
                     CombatPowerUI.RefreshAppearance();
                     break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算

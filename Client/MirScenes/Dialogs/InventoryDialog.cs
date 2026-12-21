@@ -17,6 +17,13 @@ namespace Client.MirScenes.Dialogs
         public MirButton CloseButton, ItemButton, ItemButton2, QuestButton, AddButton, DelItemButton;
         public MirLabel GoldLabel, WeightLabel;
 
+        private enum BagPage { Items, Items2, Quest }
+        private BagPage _page;
+        private bool _singlePage;
+        private bool _expanded;
+        private readonly MirControl[] _slotFrames = new MirControl[80];
+        private readonly MirLabel _sortButton;
+
         private bool _deleteMode;
         private Size _binSize;
         private MirImageControl _deleteCursorIcon;
@@ -145,6 +152,24 @@ namespace Client.MirScenes.Dialogs
             };
 
 
+            _sortButton = new MirLabel
+            {
+                Parent = this,
+                Location = new Point(151, 210),
+                Size = new Size(29, 17),
+                Text = "整理",
+                DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                ForeColour = Color.Gold,
+                BackColour = Color.FromArgb(255, 70, 50, 25),
+                Border = true,
+                BorderColour = Color.FromArgb(255, 150, 120, 70),
+            };
+            _sortButton.Click += (_, _) =>
+            {
+                if (GameScene.SelectedCell == null)
+                    Network.Enqueue(new C.Chat { Message = "@整理背包" });
+            };
+
             Grid = new MirItemCell[8 * 10];
 
             for (int x = 0; x < 8; x++)
@@ -152,6 +177,16 @@ namespace Client.MirScenes.Dialogs
                 for (int y = 0; y < 10; y++)
                 {
                     int idx = 8 * y + x;
+                    _slotFrames[idx] = new MirControl
+                    {
+                        Parent = this,
+                        Size = new Size(37, 33),
+                        Border = true,
+                        BorderColour = Color.FromArgb(255, 110, 88, 60),
+                        DrawControlTexture = true,
+                        NotControl = true,
+                        Visible = false,
+                    };
                     Grid[idx] = new MirItemCell
                     {
                         ItemSlot = 6 + idx,
@@ -249,23 +284,67 @@ namespace Client.MirScenes.Dialogs
                 }
                 else if (sender == QuestButton)
                 {
-                    Reset();
-
-                    ItemButton.Index = 737;
-                    ItemButton2.Index = 738;
-                    QuestButton.Index = 198;
-
-                    if (GameScene.User.Inventory.Length == 46)
-                    {
-                        ItemButton2.Index = 169;
-                    }
-
-                    foreach (var grid in QuestGrid)
-                    {
-                        grid.Visible = true;
-                    }
+                    ShowQuestItems();
                 }
             }
+        }
+
+        private void ShowQuestItems()
+        {
+            _page = BagPage.Quest;
+            Reset();
+            ArrangePage(false);
+            _sortButton.Visible = false;
+            ItemButton.Index = 737;
+            ItemButton2.Index = GameScene.User.Inventory.Length == 46 ? 169 : 738;
+            QuestButton.Index = 198;
+            foreach (var cell in QuestGrid) cell.Visible = true;
+        }
+
+        public void SetSinglePage(bool enabled)
+        {
+            if (_singlePage == enabled) return;
+
+            _singlePage = enabled;
+            ItemButton2.Visible = !enabled;
+            QuestButton.Location = new Point(enabled ? 76 : 146, 7);
+            if (GameScene.User == null) return;
+
+            if (_page == BagPage.Quest) ShowQuestItems();
+            else RefreshInventory();
+        }
+
+        private void ArrangePage(bool expanded)
+        {
+            if (_expanded == expanded) return;
+
+            _expanded = expanded;
+            AutoSize = !expanded;
+            DrawImage = !expanded;
+            DrawControlTexture = expanded;
+            BackColour = expanded ? Color.FromArgb(255, 24, 20, 16) : Color.Empty;
+            Border = expanded;
+            BorderColour = Color.FromArgb(255, 150, 120, 70);
+            if (expanded) Size = new Size(312, 401);
+
+            int offset = expanded ? 165 : 0;
+            GoldLabel.Location = new Point(40, 212 + offset);
+            WeightLabel.Location = new Point(268, 212 + offset);
+            WeightBar.Location = new Point(182, 217 + offset);
+            DelItemButton.Location = new Point(291, 212 + offset);
+            _sortButton.Location = new Point(151, 210 + offset);
+            for (int i = 0; i < Grid.Length; i++)
+            {
+                int y = expanded ? i / 8 : (i / 8) % 5;
+                Grid[i].Location = new Point(37 * (i % 8) + 9, 33 * y + 37);
+                _slotFrames[i].Location = Grid[i].Location;
+            }
+
+            for (int i = 0; i < LockBar.Length; i++)
+                LockBar[i].Location = new Point(9 + i % 2 * 148, 37 + i / 2 * 33 + offset);
+
+            Location = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - Size.Width)),
+                Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
         }
 
         private bool TryMoveSelectedInventoryItem(bool toSecondBag)
@@ -329,14 +408,16 @@ namespace Client.MirScenes.Dialogs
                 LockBar[i].Visible = false;
             }
 
+            foreach (var frame in _slotFrames) frame.Visible = false;
             AddButton.Visible = false;
+            _sortButton.Visible = true;
         }
-
-
 
         public void RefreshInventory()
         {
+            _page = BagPage.Items;
             Reset();
+            ArrangePage(_singlePage);
 
             ItemButton.Index = 197;
             ItemButton2.Index = 738;
@@ -347,18 +428,30 @@ namespace Client.MirScenes.Dialogs
                 ItemButton2.Index = 169;
             }
 
-            foreach (var grid in Grid)
+            int openSlots = GameScene.User.Inventory.Length;
+            for (int i = 0; i < Grid.Length; i++)
             {
-                if (grid.ItemSlot < 46)
-                    grid.Visible = true;
-                else
-                    grid.Visible = false;
+                Grid[i].Visible = Grid[i].ItemSlot < (_singlePage ? openSlots : 46);
+                var frame = _slotFrames[i];
+                frame.Visible = _singlePage;
+                if (_singlePage)
+                    frame.BackColour = Grid[i].Visible ? Color.FromArgb(255, 34, 28, 21) : Color.FromArgb(255, 51, 43, 37);
             }
+
+            if (_singlePage) AddButton.Visible = openSlots < 86;
         }
 
         public void RefreshInventory2()
         {
+            if (_singlePage)
+            {
+                RefreshInventory();
+                return;
+            }
+
+            _page = BagPage.Items2;
             Reset();
+            ArrangePage(false);
 
             ItemButton.Index = 737;
             ItemButton2.Index = 168;
@@ -385,7 +478,7 @@ namespace Client.MirScenes.Dialogs
         {
             WeightLabel.Text = GameScene.User.Inventory.Count(t => t == null).ToString();
             //WeightLabel.Text = (MapObject.User.MaxBagWeight - MapObject.User.CurrentBagWeight).ToString();
-            GoldLabel.Text = GameScene.Gold.ToString("###,###,##0");
+            GoldLabel.Text = _expanded ? $"金币 {GameScene.Gold:N0}" : GameScene.Gold.ToString("###,###,##0");
 
             // Delete-mode cursor icon follows the mouse
             if (_deleteMode && _deleteCursorIcon != null && _deleteCursorIcon.Visible)

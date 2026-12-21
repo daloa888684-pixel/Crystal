@@ -2,7 +2,7 @@
 
 namespace ServerPackets
 {
-    public sealed record CharacterPanelDisplay(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32)
+    public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32, bool SinglePageInventory = false)
     {
         public const int MaximumCoordinate = 1024;
     }
@@ -16,13 +16,18 @@ namespace ServerPackets
         }
 
         public ExtraEquipTable Table = new ExtraEquipTable();
-        public CharacterPanelDisplay Display = new();
+        public ClientDisplayOptions Display = new();
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Table = new ExtraEquipTable(reader);
             if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(bool) + 2 * sizeof(int))
-                Display = new CharacterPanelDisplay(reader.ReadBoolean(), reader.ReadInt32(), reader.ReadInt32());
+            {
+                bool showCombatPower = reader.ReadBoolean();
+                int buttonX = reader.ReadInt32(), buttonY = reader.ReadInt32();
+                bool singlePage = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+                Display = new ClientDisplayOptions(showCombatPower, buttonX, buttonY, singlePage);
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -31,6 +36,7 @@ namespace ServerPackets
             writer.Write(Display.ShowCombatPower);
             writer.Write(Display.ExtraButtonX);
             writer.Write(Display.ExtraButtonY);
+            writer.Write(Display.SinglePageInventory);
         }
     }
 }

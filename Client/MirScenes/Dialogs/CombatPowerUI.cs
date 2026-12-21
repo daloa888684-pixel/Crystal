@@ -88,7 +88,7 @@ namespace Client.MirScenes.Dialogs
             if (e.Label == null || e.Label.IsDisposed) return;
 
             e.Label.Text = string.Format("战斗力 {0}", e.Value);
-            e.Label.Visible = e.Show && GameScene.Scene?.CharacterPanelAppearance.ShowCombatPower != false;
+            e.Label.Visible = e.Show && GameScene.Scene?.DisplayOptions.ShowCombatPower != false;
         }
     }
 }
