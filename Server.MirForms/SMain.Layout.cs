@@ -61,6 +61,7 @@ namespace Server
             PlayersOnlineListView.Resize += (_, _) => AutoResize();
 
             ConfigureM2Menu();
+            workspace.Controls.Add(CreateQuickEditBar());
             ConfigureM2StatusBar();
             ResumeLayout(true);
         }
