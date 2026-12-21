@@ -1,0 +1,376 @@
+using Server.MirEnvir;
+using System.Globalization;
+
+namespace Server
+{
+    internal sealed partial class M2GroupedSettingsForm
+    {
+        private const string Restart = "重启 M2 生效。";
+        private const string Reload = "运行中保存后重读，停服时保存则在下一次开服时加载。";
+
+        private void AddGamePages()
+        {
+            AddRatePage();
+            IniPage("PK 控制", "PKRules.ini", Reload,
+                ("PK 点数", new[]
+                {
+                    Number("击杀增加点数", "PK", "KillAddPoints", 100, 0, 1000000),
+                    Number("黄名阈值", "PK", "YellowThreshold", 100, 0, int.MaxValue),
+                    Number("红名阈值", "PK", "RedThreshold", 200, 1, int.MaxValue),
+                    Number("衰减间隔（秒，0 沿用旧值）", "PK", "DecayIntervalSeconds", 0, 0, 86400),
+                    Number("每次减少点数", "PK", "DecayAmount", 1, 0, 1000000),
+                    Number("狱中每次减少（0 沿用）", "PK", "JailDecayAmount", 0, 0, 1000000),
+                    Number("褐名持续（秒）", "PK", "BrownSeconds", 60, 0, 86400),
+                    Number("武器诅咒几率分母", "PK", "WeaponCurseRate", 4, 0, 1000000),
+                }),
+                ("红名活动", new[]
+                {
+                    Choose("安全区规则", "Restrict", "RedSafeZone", "0", ("允许", "0"), ("送监狱", "1")),
+                    Flag("红名可以交易", "Restrict", "RedCanTrade", true),
+                    Flag("红名可使用 NPC", "Restrict", "RedCanUseNPC", true),
+                    Flag("允许使用监狱地图里的 NPC", "Restrict", "RedNPCOnJailMap", true),
+                }));
+
+            IniPage("人物死亡与坐标", "PKRules.ini", Reload,
+                ("红名死亡掉落", new[]
+                {
+                    Number("装备掉落几率分母", "RedDeathDrop", "EquipDropRate", 10, 0, 1000000),
+                    Number("背包掉落几率分母", "RedDeathDrop", "BagDropRate", 1, 0, 1000000),
+                    Flag("被玩家击杀时掉装备", "RedDeathDrop", "EquipDropWhenKilledByPlayer", false),
+                    Flag("安全区死亡也按红名规则掉落", "RedDeathDrop", "DropInSafeZone", true),
+                }),
+                ("监狱坐标", new[]
+                {
+                    TextValue("地图文件名（空沿用旧设置）", "Jail", "Map"),
+                    Number("X（-1 沿用旧设置）", "Jail", "X", -1, -1, 100000),
+                    Number("Y（-1 沿用旧设置）", "Jail", "Y", -1, -1, 100000),
+                    Flag("红名复活送监狱", "Jail", "ReviveToJail", true),
+                    Flag("转为红名时送监狱", "Jail", "JailOnTurnRed", false),
+                    Flag("红名登录时送监狱", "Jail", "JailOnLogin", false),
+                }));
+
+            AddTimeAndFeePage();
+            IniPage("脚本环境", "ScriptLang.ini", Restart,
+                ("脚本时间", new[] { TextValue("UTC 偏移小时（-14 至 14，空用系统时区）", "Time", "UtcOffset",
+                    isValid: value => value.Trim().Length == 0 ||
+                        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double offset) && offset >= -14 && offset <= 14) }),
+                ("脚本限制", new[]
+                {
+                    Number("变量排序最多名次", "Rank", "MaxRank", 100, 1, 1000),
+                    Number("单行权重选项上限", "Random", "MaxWeightItems", 100, 2, 1000),
+                }));
+            AddFeatureFilesPage();
+        }
+
+        private void AddFeatureFilesPage()
+        {
+            var page = Page("专项功能", "打开对应原配置，可维护多条规则、编号和动态分组。");
+            Button Config(string title, string filename)
+            {
+                var button = Open(title, () => new M2FeatureFileForm(filename));
+                button.Enabled = File.Exists(Path.Combine(Settings.ConfigPath, filename));
+                return button;
+            }
+
+            M2OptionLayout.ArrangePage(page, new Control[]
+            {
+                M2OptionLayout.Group("怪物与副本",
+                    (null, Config("BOSS 倒计时", "BossTimer.ini")),
+                    (null, Config("BOSS 公告", "BossNotice.ini")),
+                    (null, Config("副本规则", "Dungeon.ini"))),
+                M2OptionLayout.Group("人物与装备",
+                    (null, Config("战斗力权重", "CombatPower.ini")),
+                    (null, Config("物品附加属性框", "ItemBox.ini")),
+                    (null, Config("背包专属栏", "BagSlots.ini")),
+                    (null, Config("扩展装备槽", "ExtraEquip.ini"))),
+            }, new Control[]
+            {
+                M2OptionLayout.Group("脚本和自定义规则",
+                    (null, Config("自定义状态", "CustomBuffs.ini")),
+                    (null, Config("脚本变量", "ScriptVars.ini")),
+                    (null, Config("脚本触发", "GomTriggers.ini"))),
+                M2OptionLayout.Group("逐级表与费用",
+                    (null, Config("角色经验表", "ExpList.ini")),
+                    (null, Config("英雄经验表", "HeroExpList.ini")),
+                    (null, Config("行会规则与费用", "GuildSettings.ini"))),
+            });
+        }
+
+        private void AddRatePage()
+        {
+            var tab = Page("升级经验与倍率", "经验和爆率沿用服务器设置，个人与地图倍率由倍率配置控制。");
+            M2OptionLayout.ArrangePage(tab, new Control[]
+            {
+                M2OptionLayout.Group("全局倍率与休息经验",
+                    (null, Open("打开经验和爆率参数", () => new ConfigForm(ConfigForm.Section.Game)))),
+                M2OptionLayout.Group("公告、职业爆率和免助跑",
+                    (null, Open("打开游戏功能参数", () => new ConfigForm(ConfigForm.Section.Features)))),
+            });
+            IniPage("个人与地图倍率", "GomAdminRates.ini", Reload,
+                ("倍率", new[]
+                {
+                    Flag("启用个人和地图倍率", "GomAdminRates", "Enabled", true),
+                    Flag("下线后仍按真实时间扣除", "GomAdminRates", "OfflineTick", false),
+                    Number("倍率上限（100 表示 1 倍）", "GomAdminRates", "MaxRate", 10000, 100, 1000000),
+                    Flag("英雄沿用主人个人经验倍率", "GomAdminRates", "HeroFollowOwnerExp", true),
+                    Flag("组队经验各用自身倍率", "GomAdminRates", "GroupUseOwnRate", true),
+                    Flag("爆率同时影响金币", "GomAdminRates", "BurstAffectGold", false),
+                }));
+        }
+
+        private void AddTimeAndFeePage()
+        {
+            var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, ushort.MaxValue);
+            var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
+            var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
+            var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);
+            var tab = Page("时间与费用", "Setup.ini · 新的存档周期、掉落和传送使用已保存的值。", () =>
+            {
+                Settings.SaveDelay = (int)saveDelay.Value;
+                Settings.ItemTimeOut = (int)itemDelay.Value;
+                Settings.PlayerDiedItemTimeOut = (int)deathDelay.Value;
+                Settings.TeleportToNPCCost = (int)npcFee.Value;
+                Settings.Save();
+            });
+            M2OptionLayout.ArrangePage(tab, new Control[]
+            {
+                M2OptionLayout.Group("时间控制",
+                    ("存档间隔（分钟）", saveDelay),
+                    ("普通掉落留地（分钟）", itemDelay),
+                    ("人物死亡掉落留地（分钟）", deathDelay)),
+                M2OptionLayout.Group("价格费用", ("传送到 NPC（金币）", npcFee)),
+            });
+        }
+
+        private void AddClientPages()
+        {
+            AddClientDisplayPage();
+
+            IniPage("内挂控制", "AutoPlay.ini", Restart,
+                ("内挂权限", new[]
+                {
+                    Flag("允许使用内挂", "General", "Enabled", true),
+                    Flag("允许自动打怪", "General", "AllowAttack", true),
+                    Number("挂机最大半径（格）", "General", "MaxRadius", 15, 0, Globals.DataRange * 2),
+                }),
+                ("地图限制", new[]
+                {
+                    TextValue("禁挂地图（逗号分隔）", "Maps", "DisabledMaps"),
+                    TextValue("进入禁挂地图提示", "Maps", "DisabledMessage", "本地图禁止挂机"),
+                }),
+                ("服务端校验", new[]
+                {
+                    Flag("校验挂机状态和自动用药", "Enforce", "ServerCheck", true),
+                    Number("允许的额外走位（格）", "Enforce", "RadiusSlack", 3, 0, 10),
+                    Flag("记录违规日志", "Enforce", "LogViolations", true),
+                    Flag("检测禁挂、禁药地图的异常行为", "Enforce", "SuspectCheck", true),
+                    Number("持续攻击判定（分钟）", "Enforce", "SuspectMinutes", 30, 1, 1440),
+                    Number("计时重置间隔（秒）", "Enforce", "SuspectGapSeconds", 60, 5, 3600),
+                    Choose("异常处理", "Enforce", "SuspectAction", "0", ("记录日志", "0"), ("记录并拦截", "1")),
+                    Number("拦截时长（秒）", "Enforce", "SuspectBlockSeconds", 60, 5, 3600),
+                }));
+
+            IniPage("装备信息显示", "ExtraEquip.ini", Reload,
+                ("扩展装备界面", new[]
+                {
+                    Flag("启用装备扩展栏", "ExtraEquip", "Enabled", true),
+                    TextValue("入口按钮文字", "ExtraEquip", "ButtonText", "扩展装备"),
+                    TextValue("面板标题", "ExtraEquip", "Title", "扩展装备"),
+                }));
+
+            IniPage("内挂药品设置", "AutoPlay.ini", Restart,
+                ("自动喝药与保护", new[]
+                {
+                    Flag("允许自动用药和低血保护", "General", "AllowPotion", true),
+                    TextValue("禁药地图（逗号分隔）", "Maps", "NoPotionMaps"),
+                }),
+                ("禁药地图判定", new[]
+                {
+                    Number("连续异常用药次数", "Enforce", "SuspectPotionCount", 8, 3, 50),
+                    Number("计算异常的最大血量差（%）", "Enforce", "SuspectPotionSpread", 3, 0, 20),
+                }));
+
+            AddWeatherPage();
+
+            IniPage("内挂控制二", "PickupSystem.ini", Restart,
+                ("拾取范围", new[]
+                {
+                    Flag("启用范围拾取", "General", "Enabled", true),
+                    Flag("启用自动拾取", "General", "AutoPickup", true),
+                    Number("最大范围（格）", "General", "Range", 8, 0, Globals.DataRange),
+                }),
+                ("拾取速度", new[]
+                {
+                    Number("开始延时（毫秒）", "Speed", "StartDelay", 1500, 0, int.MaxValue),
+                    Number("拾取间隔（毫秒）", "Speed", "Interval", 150, 50, int.MaxValue),
+                    Number("手动拾取持续时间（毫秒）", "Speed", "ManualDuration", 10000, 1000, int.MaxValue),
+                    Flag("显示拾取飞行效果", "Speed", "FlyEffect", true),
+                    Number("飞行效果持续时间（毫秒）", "Speed", "FlyTime", 450, 100, 3000),
+                }),
+                ("拾取条件", new[]
+                {
+                    Flag("允许自动拾取金币", "Filter", "Gold", true),
+                    Flag("仅拾取自己有归属的物品", "Filter", "OwnOnly", false),
+                    Flag("拾取时检查负重", "Filter", "CheckWeight", true),
+                    Flag("允许安全区内拾取", "Filter", "InSafeZone", true),
+                }));
+
+            IniPage("自定义属性", "NewStats.ini", Reload,
+                ("计算规则", new[]
+                {
+                    Flag("启用扩展属性", "总开关", "Enabled", true),
+                    Number("最小伤害", "总开关", "MinDamage", 1, 0, 1000000),
+                    Choose("倍攻模式", "倍攻", "Mode", "0", ("常驻", "0"), ("按几率", "1")),
+                    Number("默认触发几率（%）", "倍攻", "DefaultRate", 0, 0, 100),
+                    Number("倍攻百分比上限", "倍攻", "MaxPercent", 500, 0, 100000),
+                    Number("切割数值上限", "切割", "MaxValue", 0, 0, int.MaxValue),
+                }),
+                ("伤害限制", new[]
+                {
+                    Number("反伤百分比上限", "反伤", "MaxPercent", 50, 0, 1000),
+                    Number("反伤数值上限", "反伤", "MaxDamage", 0, 0, int.MaxValue),
+                    Number("对玩家减伤百分比上限", "减伤", "PvPMaxPercent", 80, 0, 100),
+                    Number("对怪物减伤百分比上限", "减伤", "PvEMaxPercent", 80, 0, 100),
+                    Number("破防百分比上限", "破防", "MaxPercent", 100, 0, 100),
+                }));
+        }
+
+        private void AddClientDisplayPage()
+        {
+            var current = Settings.ClientDisplay;
+            var combatPower = new CheckBox { Name = "ShowCombatPower", Text = "显示战斗力", AutoSize = true, Checked = current.ShowCombatPower };
+            var gmEffect = new CheckBox { Name = "GameMasterEffect", Text = "显示管理员效果", AutoSize = true, Checked = Settings.GameMasterEffect };
+            var x = Spin("ExtraEquipButtonX", current.ExtraButtonX, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
+            var y = Spin("ExtraEquipButtonY", current.ExtraButtonY, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
+            var resolution = Spin("MaxResolution", Settings.AllowedResolution, 0, int.MaxValue);
+            var inventory = new ComboBox { Name = "InventoryLayout", DropDownStyle = ComboBoxStyle.DropDownList };
+            inventory.Items.AddRange(new object[] { "两页", "单页 80 格" });
+            inventory.SelectedIndex = current.SinglePageInventory ? 1 : 0;
+
+            var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () =>
+            {
+                Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(combatPower.Checked,
+                    (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1);
+                Settings.AllowedResolution = (int)resolution.Value;
+                Settings.GameMasterEffect = gmEffect.Checked;
+                Settings.Save();
+            });
+            M2OptionLayout.ArrangePage(view, new Control[]
+            {
+                M2OptionLayout.Group("人物面板",
+                    (null, combatPower), ("扩展装备按钮 X", x), ("扩展装备按钮 Y", y)),
+                M2OptionLayout.Group("客户端显示",
+                    ("最大分辨率宽度", resolution), (null, gmEffect), ("背包页布局", inventory)),
+            }, new Control[]
+            {
+                M2OptionLayout.Group("主界面按钮",
+                    (null, Open("编辑常驻按钮布局和文字", () => new M2GroupedSettingsForm(Section.Buttons)))),
+            });
+        }
+
+        private void AddWeatherPage()
+        {
+            var maps = new ComboBox { Name = "ClimateMap", AutoCompleteSource = AutoCompleteSource.ListItems, AutoCompleteMode = AutoCompleteMode.SuggestAppend };
+            var lights = new ComboBox { Name = "ClimateLight", DropDownStyle = ComboBoxStyle.DropDownList };
+            var particles = new CheckedListBox { Name = "WeatherParticles", CheckOnClick = true, Height = 205 };
+            var mapList = SMain.EditEnvir.MapInfoList.ToArray();
+            maps.Items.AddRange(mapList.Select(map => (object)$"{Database.DatabaseEditorText.Map(map)} · {map.FileName} ({map.Index})").ToArray());
+            var lightChoices = Enum.GetValues<LightSetting>();
+            lights.Items.AddRange(lightChoices.Select(light => (object)Database.DatabaseEditorText.EnumName(light)).ToArray());
+            var weatherChoices = Enum.GetValues<WeatherSetting>().Where(weather => weather != WeatherSetting.None).ToArray();
+            foreach (var weather in weatherChoices) particles.Items.Add(Database.DatabaseEditorText.EnumName(weather));
+
+            maps.SelectedIndexChanged += (_, _) =>
+            {
+                if (maps.SelectedIndex < 0) return;
+                var map = mapList[maps.SelectedIndex];
+                lights.SelectedIndex = Array.IndexOf(lightChoices, map.Light);
+                for (int i = 0; i < weatherChoices.Length; i++)
+                    particles.SetItemChecked(i, map.WeatherParticles.HasFlag(weatherChoices[i]));
+            };
+            if (mapList.Length > 0) maps.SelectedIndex = 0;
+            var tab = Page("天气系统", "Server.MirDB · 逐地图保存。玩家重新进入该地图时读取天气和照明。", () =>
+            {
+                if (maps.SelectedIndex < 0 || lights.SelectedIndex < 0)
+                    throw new InvalidOperationException("请选择地图和照明值。");
+                var weather = WeatherSetting.None;
+                foreach (int i in particles.CheckedIndices) weather |= weatherChoices[i];
+                Envir.SaveMapClimate(mapList[maps.SelectedIndex].Index, lightChoices[lights.SelectedIndex], weather);
+            });
+            M2OptionLayout.ArrangePage(tab, new Control[]
+            {
+                M2OptionLayout.Group("地图与照明", ("地图", maps), ("照明", lights),
+                    (null, Open("打开完整地图信息", () => new MapInfoForm()))),
+                M2OptionLayout.Group("天气粒子", (null, particles)),
+            });
+        }
+
+        private void AddButtonsPage()
+        {
+            const string file = "MainButtons.ini";
+            const string reload = Reload;
+            IniPage("按钮布局", file, reload,
+                ("布局", new[]
+                {
+                    Flag("显示主界面常驻按钮", "MainButtons", "Enabled", true),
+                    Choose("锚点", "MainButtons", "Anchor", "右下",
+                        ("左上", "左上"), ("右上", "右上"), ("左下", "左下"), ("右下", "右下"), ("上方居中", "上中")),
+                    Number("横向偏移", "MainButtons", "OffsetX", 0, -4000, 4000),
+                    Number("纵向偏移", "MainButtons", "OffsetY", 0, -4000, 4000),
+                    Number("每行按钮数", "MainButtons", "PerLine", 6, 1, 50),
+                    Number("按钮间距", "MainButtons", "Spacing", 4, 0, 100),
+                }),
+                ("按钮", new[]
+                {
+                    Number("默认宽度", "MainButtons", "Width", 48, 8, 400),
+                    Number("默认高度", "MainButtons", "Height", 48, 8, 400),
+                    Number("点击间隔（毫秒）", "MainButtons", "ClickCooldown", 500, 0, 60000),
+                    Flag("竖排常驻按钮", "MainButtons", "Vertical", false),
+                }));
+
+            var ini = IniDocument(file);
+            var groups = new List<(string Group, Field[] Fields)>();
+            for (int slot = 1; slot <= MainButtons.MaxButtons; slot++)
+            {
+                string section = $"Button{slot}";
+                string name = ini.Read(section, "Name", "");
+                if (name.Length == 0) continue;
+                groups.Add(($"按钮 {slot} · {name}", new[]
+                {
+                    Flag("启用按钮", section, "Enabled", true),
+                    Flag("默认显示按钮", section, "Show", true),
+                    TextValue("显示文字", section, "Text"),
+                    TextValue("悬浮说明", section, "Hint"),
+                    TextValue("NPC 页面", section, "Page"),
+                    TextValue("聊天命令（@ 开头）", section, "Chat",
+                        isValid: value => value.Trim().Length == 0 || value.TrimStart().StartsWith('@')),
+                    Number("显示顺序", section, "Order", slot, int.MinValue, int.MaxValue),
+                }));
+            }
+            if (groups.Count > 0) IniPage("现有按钮", file, reload, groups.ToArray());
+        }
+
+        private void AddPerformancePage()
+        {
+            var multi = new CheckBox { Name = "Multithreaded", Text = "使用多线程处理怪物", Checked = Settings.Multithreaded, AutoSize = true };
+            var alone = new CheckBox { Name = "MonsterProcessWhenAlone", Text = "无人在线时仍处理怪物", Checked = Settings.MonsterProcessWhenAlone, AutoSize = true };
+            var threads = Spin("ThreadLimit", Settings.ThreadLimit, 1, int.MaxValue);
+            var tab = Page("怪物处理与线程", "Setup.ini · 先停服再保存，线程数在重启 M2 后生效。", () =>
+            {
+                if (Envir.Main.Running) throw new InvalidOperationException("请先停止服务端，再保存线程参数。");
+                Settings.Multithreaded = multi.Checked;
+                Settings.MonsterProcessWhenAlone = alone.Checked;
+                Settings.ThreadLimit = (int)threads.Value;
+                Settings.Save();
+            });
+            M2OptionLayout.ArrangePage(tab, new Control[]
+            {
+                M2OptionLayout.Group("怪物处理", (null, alone)),
+                M2OptionLayout.Group("线程", (null, multi), ("怪物处理线程上限", threads)),
+            });
+        }
+
+        private static NumericUpDown Spin(string name, int value, int min, int max) =>
+            new() { Name = name, Maximum = max, Minimum = min, Value = Math.Clamp(value, min, max) };
+    }
+}

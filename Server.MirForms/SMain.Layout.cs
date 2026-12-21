@@ -154,8 +154,10 @@ namespace Server
             systemToolStripMenuItem.Text = "功能设置";
             monsterTunerToolStripMenuItem.Text = "怪物调整";
             configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
-            configToolStripMenuItem1.DropDownItems.Insert(1, SettingsMenu("参数设置", ConfigForm.Section.Game));
-            configToolStripMenuItem1.DropDownItems.Add(SettingsMenu("客户端设置", ConfigForm.Section.Client));
+            configToolStripMenuItem1.DropDownItems.Insert(1, OptionsMenu("参数设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Game)));
+            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("游戏命令", () => new M2GameCommandsForm()));
+            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("性能参数", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Performance)));
+            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("客户端设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Client)));
 
             dragonSystemToolStripMenuItem.Text = "神龙";
             miningToolStripMenuItem.Text = "采矿";
@@ -227,12 +229,19 @@ namespace Server
             MainMenuStrip = MainMenu;
         }
 
-        private ToolStripMenuItem SettingsMenu(string caption, ConfigForm.Section section)
+        private ToolStripMenuItem OptionsMenu(string caption, Func<Form> factory)
         {
             return new ToolStripMenuItem(caption, null, (_, _) =>
             {
-                using var form = new ConfigForm(section);
-                form.ShowDialog(this);
+                try
+                {
+                    using var form = factory();
+                    form.ShowDialog(this);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
+                {
+                    MessageBox.Show(this, ex.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             });
         }
 

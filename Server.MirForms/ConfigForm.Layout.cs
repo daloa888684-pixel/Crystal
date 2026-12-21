@@ -2,7 +2,7 @@ namespace Server
 {
     public partial class ConfigForm
     {
-        internal enum Section { Basic, Game, Client }
+        internal enum Section { Basic, Game, Client, Features }
 
         private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
         private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
@@ -142,6 +142,7 @@ namespace Server
             {
                 Section.Game => tabPage6,
                 Section.Client => clientPage,
+                Section.Features => tabPage5,
                 _ => tabPage2
             };
             ResumeLayout(true);
