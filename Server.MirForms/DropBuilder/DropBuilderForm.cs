@@ -1,4 +1,5 @@
-﻿using Server.MirEnvir;
+﻿using Server.Database;
+using Server.MirEnvir;
 
 namespace Server.MirForms.DropBuilder
 {
@@ -63,6 +64,8 @@ namespace Server.MirForms.DropBuilder
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<MonsterDropInfo>(listBoxMonsters, info => DatabaseEditorText.Monster(info.Name));
 
             // Array of items
             ItemLists = new List<DropItem>[37]
@@ -148,6 +151,9 @@ namespace Server.MirForms.DropBuilder
                 listBoxTransform
             };
 
+            foreach (ListBox list in ItemListBoxes)
+                DatabaseEditorText.Format<string>(list, DatabaseEditorText.Item);
+
             // Add monsters to list
             for (int i = 0; i < Envir.MonsterInfoList.Count; i++)
             {
@@ -155,7 +161,7 @@ namespace Server.MirForms.DropBuilder
             }
 
             tabControlSeperateItems_SelectedIndexChanged(tabControlSeperateItems, null);
-            listBoxMonsters.SelectedIndex = 0;
+            if (listBoxMonsters.Items.Count > 0) listBoxMonsters.SelectedIndex = 0;
             labelMonsterList.Text = UiLocalizer.F("Monster Count: {0}", Envir.MonsterInfoList.Count);
         }
 
@@ -359,7 +365,7 @@ namespace Server.MirForms.DropBuilder
                     }
                     catch (Exception)
                     {
-                        MessageBox.Show("Unreadable level filters.");
+                        MessageBox.Show(UiLocalizer.T("Unreadable level filters."));
                         break;
                     }
                 }
@@ -676,7 +682,9 @@ namespace Server.MirForms.DropBuilder
             checkBoxCap.Checked = false;
 
             labelMobLevel.Text =
-                $"Currently Editing: {((MonsterDropInfo)listBoxMonsters.SelectedItem).Name} - Level: {Envir.MonsterInfoList[listBoxMonsters.SelectedIndices[0]].Level}";
+                UiLocalizer.F("Currently Editing: {0} - Level: {1}",
+                    DatabaseEditorText.Monster(((MonsterDropInfo)listBoxMonsters.SelectedItem).Name),
+                    Envir.MonsterInfoList[listBoxMonsters.SelectedIndices[0]].Level);
         }
 
         public string GetPathOfSelectedItem()
@@ -1002,7 +1010,15 @@ namespace Server.MirForms.DropBuilder
 
         private void textBoxSearch_TextChanged(object sender, EventArgs e)
         {
-            int index = listBoxMonsters.FindString(textBoxSearch.Text, -1);
+            string search = textBoxSearch.Text.Trim();
+            int index = -1;
+            for (int i = 0; i < listBoxMonsters.Items.Count; i++)
+            {
+                var monster = (MonsterDropInfo)listBoxMonsters.Items[i];
+                if (!DatabaseEditorText.Matches(DatabaseEditorText.Monster(monster.Name), search)) continue;
+                index = i;
+                break;
+            }
 
             if (index != -1)
             {
