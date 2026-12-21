@@ -23,6 +23,7 @@ namespace Client.MirObjects
         public bool TradeLocked;
         public uint TradeGoldAmount;
         public bool AllowTrade;
+        public bool GlobalFastRun { get; private set; }
 
         public bool RentalGoldLocked;
         public bool RentalItemLocked;
@@ -71,6 +72,7 @@ namespace Client.MirObjects
         public virtual void Load(S.UserInformation info)
         {
             Id = info.RealId;
+            GlobalFastRun = info.GlobalFastRun;
             Name = info.Name;
             Settings.LoadTrackedQuests(info.Name);
             NameColour = info.NameColour;

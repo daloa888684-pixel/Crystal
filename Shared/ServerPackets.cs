@@ -626,6 +626,7 @@ namespace ServerPackets
         public bool CreatureSummoned;
         public bool AllowObserve;
         public bool Observer;
+        public bool GlobalFastRun;
 
 
 
@@ -708,6 +709,7 @@ namespace ServerPackets
             CreatureSummoned = reader.ReadBoolean();
             AllowObserve = reader.ReadBoolean();
             Observer = reader.ReadBoolean();
+            GlobalFastRun = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -800,6 +802,7 @@ namespace ServerPackets
             writer.Write(CreatureSummoned);
             writer.Write(AllowObserve);
             writer.Write(Observer);
+            writer.Write(GlobalFastRun);
         }
     }
 
