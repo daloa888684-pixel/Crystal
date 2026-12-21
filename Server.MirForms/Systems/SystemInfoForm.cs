@@ -21,9 +21,7 @@ namespace Server
             InitializeComponent();
             UiLocalizer.Apply(this);
 
-            if (selectedTab > this.tabControl1.TabCount - 1) selectedTab = 0;
 
-            this.tabControl1.SelectedIndex = selectedTab;
 
             UpdateFishing();
             UpdateMail();
@@ -35,6 +33,7 @@ namespace Server
             UpdateSpawnTick();
             UpdateHeroes();
             ArrangeM2Features();
+            tabControl1.SelectedIndex = selectedTab >= 0 && selectedTab < tabControl1.TabCount ? selectedTab : 0;
         }
 
         #region Update

@@ -31,6 +31,9 @@ namespace Server.MirEnvir
         public static bool AllowAdded = true;         //是否允许回收极品（玩家还要自己勾选“回收极品”）
         public static bool SkipBound = true;          //绑定（灵魂绑定 / 不可出售）不回收
         public static bool SkipShopItem = true;       //商城买的物品不回收
+        private static bool AllowStrengthened;
+        private static bool AllowEquipped;
+        private static bool AllowBagSlots;
         public static bool SkipSocketed = true;       //镶了宝石的不回收
         public static bool LogEnabled = true;
         public static int AutoDelay = 300;            //自动回收在拾取后多少毫秒执行（合并成一条提示）
@@ -66,6 +69,7 @@ namespace Server.MirEnvir
             Enabled = reader.ReadBoolean("General", "Enabled", true);
             AutoAllowed = reader.ReadBoolean("General", "AutoAllowed", true);
             AllowAdded = reader.ReadBoolean("General", "AllowAdded", true);
+            (AllowStrengthened, AllowEquipped, AllowBagSlots) = ReadProtectionOptions(reader);
             SkipBound = reader.ReadBoolean("General", "SkipBound", true);
             SkipShopItem = reader.ReadBoolean("General", "SkipShopItem", true);
             SkipSocketed = reader.ReadBoolean("General", "SkipSocketed", true);
@@ -100,6 +104,25 @@ namespace Server.MirEnvir
             MessageQueue.Enqueue($"一键回收：{(Enabled ? "开启" : "关闭")}，单独定价 {ItemRewards.Count} 件，禁止回收 {ItemBlocked.Count} 件。");
         }
 
+        public static (bool Strengthened, bool Equipped, bool BagSlots) ReadProtectionOptions() =>
+            ReadProtectionOptions(new InIReader(ConfigFile));
+
+        private static (bool Strengthened, bool Equipped, bool BagSlots) ReadProtectionOptions(InIReader reader) =>
+            (reader.ReadBoolean("General", "AllowStrengthened", false),
+             reader.ReadBoolean("General", "AllowEquipped", false),
+             reader.ReadBoolean("General", "AllowBagSlots", false));
+
+        public static void SaveProtectionOptions(bool strengthened, bool equipped, bool bagSlots)
+        {
+            if (!File.Exists(ConfigFile))
+                WriteDefaultConfig();
+
+            var reader = new InIReader(ConfigFile);
+            reader.Write("General", "AllowStrengthened", strengthened);
+            reader.Write("General", "AllowEquipped", equipped);
+            reader.Write("General", "AllowBagSlots", bagSlots);
+        }
+
         private static void WriteDefaultConfig()
         {
             File.WriteAllLines(ConfigFile, new[]
@@ -118,6 +141,10 @@ namespace Server.MirEnvir
                 "Enabled=True",
                 "AutoAllowed=True",
                 "AllowAdded=True",
+                "; 允许回收已强化装备、身上普通装备、专属格物品。后两项仅用于手动一键回收。",
+                "AllowStrengthened=False",
+                "AllowEquipped=False",
+                "AllowBagSlots=False",
                 "SkipBound=True",
                 "SkipShopItem=True",
                 "SkipSocketed=True",
@@ -357,6 +384,8 @@ namespace Server.MirEnvir
         public static bool CanRecycle(PlayerObject player, UserItem item, RecycleOptions options)
         {
             if (item?.Info == null) return false;
+            if (item.StrengthenLevel > 0 && !AllowStrengthened) return false;
+
             ItemInfo info = item.Info;
 
             if (!AllowedTypes.Contains(info.Type)) return false;
@@ -399,6 +428,22 @@ namespace Server.MirEnvir
             return reward;
         }
 
+        private static IEnumerable<(UserItem[] Items, int Slot)> RecycleSlots(PlayerObject player, bool auto)
+        {
+            UserItem[] inventory = player.Info.Inventory;
+            for (int slot = 0; slot < inventory.Length; slot++)
+                yield return (inventory, slot);
+
+            if (auto || (!AllowEquipped && !AllowBagSlots)) yield break;
+
+            UserItem[] equipment = player.Info.Equipment;
+            for (int slot = 0; slot < equipment.Length; slot++)
+            {
+                bool allowed = BagSlotTable.IsBagIndex(slot) ? AllowBagSlots : AllowEquipped;
+                if (allowed) yield return (equipment, slot);
+            }
+        }
+
         public static void RecycleInventory(PlayerObject player, RecycleOptions options, ulong? onlyUniqueId, bool auto)
         {
             if (!Enabled)
@@ -414,10 +459,10 @@ namespace Server.MirEnvir
             bool goldFull = false;
             List<string> log = LogEnabled ? new List<string>() : null;
 
-            UserItem[] inventory = player.Info.Inventory;
-            for (int i = 0; i < inventory.Length; i++)
+            bool equipmentChanged = false;
+            foreach (var (items, slot) in RecycleSlots(player, auto))
             {
-                UserItem item = inventory[i];
+                UserItem item = items[slot];
                 if (item == null) continue;
                 if (onlyUniqueId.HasValue && item.UniqueID != onlyUniqueId.Value) continue;
                 if (!CanRecycle(player, item, options)) continue;
@@ -435,7 +480,8 @@ namespace Server.MirEnvir
                     continue;
                 }
 
-                inventory[i] = null;
+                items[slot] = null;
+                equipmentChanged |= items == player.Info.Equipment;
                 player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                 player.Report?.ItemChanged(item, item.Count, 1, auto ? "AutoRecycle" : "Recycle");
 
@@ -454,6 +500,7 @@ namespace Server.MirEnvir
                 return;
             }
 
+            if (equipmentChanged) player.RefreshStats();
             player.RefreshBagWeight();
 
             if (gold > 0) { player.GainGold((uint)gold); player.Report?.GoldChanged((uint)gold, false, "Recycle"); }

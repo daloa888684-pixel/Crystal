@@ -363,6 +363,25 @@ namespace Server.MirEnvir
             return name;
         }
 
+        private static (HumanObject Owner, UserItem[] Items, int Index, bool Worn)? FindStrengthenTarget(PlayerObject player, ulong uniqueID)
+        {
+            int index = Array.FindIndex(player.Info.Inventory, item => item?.UniqueID == uniqueID);
+            if (index >= 0) return (player, player.Info.Inventory, index, false);
+
+            index = Array.FindIndex(player.Info.Equipment, item => item?.UniqueID == uniqueID);
+            if (index >= 0) return (player, player.Info.Equipment, index, true);
+
+            if (!player.HeroSpawned || player.Hero is not { Dead: false } hero) return null;
+
+            index = Array.FindIndex(hero.Info.Inventory, item => item?.UniqueID == uniqueID);
+            if (index >= 0) return (hero, hero.Info.Inventory, index, false);
+
+            index = Array.FindIndex(hero.Info.Equipment, item => item?.UniqueID == uniqueID);
+            if (index >= 0) return (hero, hero.Info.Equipment, index, true);
+
+            return null;
+        }
+
         public static void Strengthen(PlayerObject player, ulong uniqueID, bool useProtect)
         {
             if (player == null || player.Dead) return;
@@ -380,31 +399,20 @@ namespace Server.MirEnvir
                 return;
             }
 
-            //在背包或身上找这件装备
-            UserItem item = null;
-            int invIndex = -1, equipIndex = -1;
-            for (int i = 0; i < player.Info.Inventory.Length; i++)
+            var target = FindStrengthenTarget(player, uniqueID);
+            if (target == null)
             {
-                if (player.Info.Inventory[i]?.UniqueID != uniqueID) continue;
-                item = player.Info.Inventory[i];
-                invIndex = i;
-                break;
-            }
-            if (item == null)
-            {
-                for (int i = 0; i < player.Info.Equipment.Length; i++)
-                {
-                    if (player.Info.Equipment[i]?.UniqueID != uniqueID) continue;
-                    item = player.Info.Equipment[i];
-                    equipIndex = i;
-                    break;
-                }
+                Result(player, uniqueID, StrengthenResultType.Error, 0, "找不到这件装备，请从人物或已召出的英雄身上重新选择。", ChatType.System);
+                return;
             }
 
-            if (item == null)
+            var (owner, items, index, worn) = target.Value;
+            UserItem item = items[index];
+
+            void RefreshAfterChange()
             {
-                Result(player, uniqueID, StrengthenResultType.Error, 0, "找不到这件装备，请从背包或身上重新放一次。", ChatType.System);
-                return;
+                if (worn || owner != player) owner.RefreshStats();
+                player.RefreshBagWeight();
             }
 
             if (!StrengthenTable.TryGetCategory(item.Info.Type, out StrengthenCategory category) || !t.IsAllowed(category))
@@ -475,8 +483,7 @@ namespace Server.MirEnvir
             {
                 item.StrengthenLevel = (byte)next;
                 player.Enqueue(new S.RefreshItem { Item = item });
-                if (equipIndex >= 0) player.RefreshStats();
-                else player.RefreshBagWeight();
+                RefreshAfterChange();
 
                 string desc = StrengthenTable.Describe(t.GetLevelStats(category, next));
                 Result(player, uniqueID, StrengthenResultType.Success, item.StrengthenLevel,
@@ -520,8 +527,7 @@ namespace Server.MirEnvir
                 case StrengthenFail.Reset:
                     item.StrengthenLevel = fail == StrengthenFail.Reset ? (byte)0 : (byte)Math.Max(0, oldLevel - rule.FailDrop);
                     player.Enqueue(new S.RefreshItem { Item = item });
-                    if (equipIndex >= 0) player.RefreshStats();
-                    else player.RefreshBagWeight();
+                    RefreshAfterChange();
                     Result(player, uniqueID, fail == StrengthenFail.Reset ? StrengthenResultType.FailReset : StrengthenResultType.FailDrop, item.StrengthenLevel,
                         string.Format("强化失败，{0} 掉到 +{1}。", oldName, item.StrengthenLevel), ChatType.System);
                     break;
@@ -529,9 +535,8 @@ namespace Server.MirEnvir
                 case StrengthenFail.Break:
                     player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     player.Report?.ItemDeleted(item, item.Count, "强化破碎");
-                    if (invIndex >= 0) player.Info.Inventory[invIndex] = null;
-                    if (equipIndex >= 0) player.Info.Equipment[equipIndex] = null;
-                    player.RefreshStats();
+                    items[index] = null;
+                    RefreshAfterChange();
                     Result(player, uniqueID, StrengthenResultType.FailBreak, 0, string.Format("强化失败，{0} 碎掉了！", oldName), ChatType.System);
                     break;
             }

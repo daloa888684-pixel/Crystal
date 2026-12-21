@@ -4192,7 +4192,7 @@ public static class GameLanguage
             { nameof(ClientTextKeys.RecycleAuto), "Auto recycle on pickup" },
             { nameof(ClientTextKeys.RecycleSave), "Save" },
             { nameof(ClientTextKeys.RecycleNow), "Recycle now" },
-            { nameof(ClientTextKeys.RecycleHint), "Only items in your bag are recycled. Worn, bound or socketed items are kept." },
+            { nameof(ClientTextKeys.RecycleHint), "Upgraded items, equipped gear and dedicated slots are protected by default. The server controls which items can be recycled." },
             { nameof(ClientTextKeys.RecycleDisabledHint), "Recycling is not available on this server." },
             { nameof(ClientTextKeys.HoldEnableTargetSpellLockOn), "Hold to enable target spell lock-on" },
             { nameof(ClientTextKeys.SkillbarSlot), "Skillbar Slot" },
