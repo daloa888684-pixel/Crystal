@@ -2,6 +2,7 @@ using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
 using Client.MirSounds;
+using SlimDX;
 using C = ClientPackets;
 using S = ServerPackets;
 
@@ -141,7 +142,7 @@ namespace Client.MirScenes.Dialogs
             {
                 //文字按钮（或图库名写错、图片编号 -1 都退回文字按钮）
                 entry.BaseBack = Color.FromArgb(info.BackColour);
-                MirLabel label = new MirLabel
+                MirLabel label = new FramedLabel
                 {
                     Parent = this,
                     Size = new Size(info.Width > 0 ? info.Width : _layoutDefaultWidth(), info.Height > 0 ? info.Height : _layoutDefaultHeight()),
@@ -387,6 +388,59 @@ namespace Client.MirScenes.Dialogs
         }
 
         #endregion
+
+        private sealed class FramedLabel : MirLabel
+        {
+            private static readonly Color Shadow = Color.FromArgb(255, 16, 10, 4);
+            private static readonly Color BevelLight = Color.FromArgb(255, 150, 120, 70);
+            private static readonly Color BevelDark = Color.FromArgb(255, 40, 26, 12);
+
+            private Rectangle _paintedBounds;
+            private Vector2[] _outline, _goldEdge, _topLeft, _bottomRight;
+
+            protected override void DrawBorder()
+            {
+                if (!Border) return;
+
+                Rectangle bounds = DisplayRectangle;
+                if (bounds.Width < 6 || bounds.Height < 6)
+                {
+                    base.DrawBorder();
+                    return;
+                }
+
+                if (_paintedBounds != bounds)
+                {
+                    _paintedBounds = bounds;
+                    _outline = Outline(bounds, 0);
+                    _goldEdge = Outline(bounds, 1);
+
+                    var topLeft = new Vector2(bounds.Left + 2, bounds.Top + 2);
+                    var topRight = new Vector2(bounds.Right - 3, bounds.Top + 2);
+                    var bottomLeft = new Vector2(bounds.Left + 2, bounds.Bottom - 3);
+                    var bottomRight = new Vector2(bounds.Right - 3, bounds.Bottom - 3);
+                    _topLeft = new[] { bottomLeft, topLeft, topRight };
+                    _bottomRight = new[] { bottomLeft, bottomRight, topRight };
+                }
+
+                DXManager.Sprite.Flush();
+                DXManager.Line.Draw(_outline, Shadow);
+                DXManager.Line.Draw(_goldEdge, BorderColour);
+                DXManager.Line.Draw(_topLeft, BevelLight);
+                DXManager.Line.Draw(_bottomRight, BevelDark);
+            }
+
+            private static Vector2[] Outline(Rectangle bounds, int inset)
+            {
+                float left = bounds.Left + inset, right = bounds.Right - 1 - inset;
+                float top = bounds.Top + inset, bottom = bounds.Bottom - 1 - inset;
+                return new[]
+                {
+                    new Vector2(left, top), new Vector2(right, top), new Vector2(right, bottom),
+                    new Vector2(left, bottom), new Vector2(left, top)
+                };
+            }
+        }
 
         protected override void Dispose(bool disposing)
         {

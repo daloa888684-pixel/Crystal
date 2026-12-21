@@ -571,8 +571,9 @@ namespace Client
 
         private void ApplyWindowMode()
         {
-            FormBorderStyle = Settings.FullScreen ? FormBorderStyle.None : FormBorderStyle.FixedSingle;
-            MinimizeBox = !Settings.FullScreen;
+            bool showFrame = !Settings.FullScreen && Settings.WindowFrame;
+            FormBorderStyle = showFrame ? FormBorderStyle.FixedSingle : FormBorderStyle.None;
+            MinimizeBox = showFrame;
             MaximizeBox = false;
             TopMost = Settings.FullScreen;
             ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
