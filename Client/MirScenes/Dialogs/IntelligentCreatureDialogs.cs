@@ -387,7 +387,7 @@ namespace Client.MirScenes.Dialogs
             if (HoverLabel.Visible && HoverLabelParent != null && HoverLabelParent == BlackStoneImageFG)
             {
                 if (GameScene.User.IntelligentCreatures[selectedCreature].CreatureRules.CanProduceBlackStone)
-                    HoverLabel.Text = string.Format("{0}", Functions.PrintTimeSpanFromSeconds(blackstoneProduceTime - GameScene.User.IntelligentCreatures[selectedCreature].BlackstoneTime));
+                    HoverLabel.Text = RemainingTime(blackstoneProduceTime - GameScene.User.IntelligentCreatures[selectedCreature].BlackstoneTime);
                 else
                     HoverLabel.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.NoProduction);
             }
@@ -423,7 +423,7 @@ namespace Client.MirScenes.Dialogs
             if (sender == BlackStoneImageBG || sender == BlackStoneImageFG)
             {
                 HoverLabel.Visible = true;
-                HoverLabel.Text = string.Format("{0}", Functions.PrintTimeSpanFromSeconds(blackstoneProduceTime - GameScene.User.IntelligentCreatures[selectedCreature].BlackstoneTime));
+                HoverLabel.Text = RemainingTime(blackstoneProduceTime - GameScene.User.IntelligentCreatures[selectedCreature].BlackstoneTime);
                 HoverLabel.Size = BlackStoneImageBG.Size;
                 HoverLabel.Location = new Point(BlackStoneImageBG.Location.X + 5, BlackStoneImageBG.Location.Y - 2);
                 HoverLabelParent = BlackStoneImageFG;
@@ -724,13 +724,32 @@ namespace Client.MirScenes.Dialogs
             int selectedCreature = BeforeAfterDraw();
             if (selectedCreature < 0) return;
 
-            var rules = GameScene.User.IntelligentCreatures[selectedCreature].CreatureRules;
+            ClientIntelligentCreature pet = GameScene.User.IntelligentCreatures[selectedCreature];
+            var rules = pet.CreatureRules;
+            var language = GameLanguage.ClientTextMap;
+            string automatic;
+            if (rules.AutoPickupEnabled && rules.SemiAutoPickupEnabled && rules.AutoPickupRange == rules.SemiAutoPickupRange)
+            {
+                string autoMode = language.GetLocalization(ClientTextKeys.CreaturePickupAuto);
+                string semiMode = language.GetLocalization(ClientTextKeys.CreaturePickupSemiAuto);
+                automatic = language.GetLocalization(ClientTextKeys.CreaturePickupRange, rules.AutoPickupRange, $"{autoMode}/{semiMode}");
+            }
+            else
+            {
+                automatic = rules.AutoPickupEnabled ? PickupMode(rules.AutoPickupRange, ClientTextKeys.CreaturePickupAuto) : "";
+                if (rules.SemiAutoPickupEnabled)
+                {
+                    string semi = PickupMode(rules.SemiAutoPickupRange, ClientTextKeys.CreaturePickupSemiAuto);
+                    automatic = automatic.Length == 0 ? semi : $"{automatic}, {semi}";
+                }
+            }
+            string mouse = rules.MousePickupEnabled ? PickupMode(rules.MousePickupRange, ClientTextKeys.CreaturePickupMouse) : "";
+            if (automatic.Length > 0 && mouse.Length > 0) automatic += ", ";
 
-            var semi = rules.SemiAutoPickupEnabled ? string.Format("{0}x{0} {1}{2}{3}", rules.AutoPickupRange, rules.AutoPickupEnabled ? "auto/" : "", rules.SemiAutoPickupEnabled ? "semi-auto" : "", rules.MousePickupEnabled ? ", " : "") : "";
-            var mouse = rules.SemiAutoPickupEnabled ? string.Format("{0}x{0} mouse", rules.MousePickupRange) : "";
-
-            CreatureName.Text = GameScene.User.IntelligentCreatures[selectedCreature].CustomName;
-            CreatureInfo.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.CanPickupItems), semi, mouse);
+            CreatureName.Text = DisplayName(pet);
+            CreatureInfo.Text = automatic.Length + mouse.Length == 0
+                ? language.GetLocalization(ClientTextKeys.CreatureNoPickup)
+                : language.GetLocalization(ClientTextKeys.CanPickupItems, automatic, mouse);
             CreatureInfo1.Text = rules.CanProduceBlackStone ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CanProduceBlackStones) : "";
             CreatureInfo2.Text = rules.CanProduceBlackStone ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CanProducePearlsBuyCreatureItems) : "";
 
@@ -743,13 +762,13 @@ namespace Client.MirScenes.Dialogs
             {
                 var seconds = (GameScene.User.IntelligentCreatures[selectedCreature].Expire - CMain.Now).TotalSeconds;
 
-                CreatureDeadline.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.Expire), Functions.PrintTimeSpanFromSeconds(seconds));
+                CreatureDeadline.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Expire, RemainingTime(seconds));
             }
 
             if (GameScene.User.IntelligentCreatures[selectedCreature].MaintainFoodTime == 0)
                 CreatureMaintainFoodBuff.Text = "0";
             else
-                CreatureMaintainFoodBuff.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.FoodBuff), Functions.PrintTimeSpanFromSeconds(GameScene.User.IntelligentCreatures[selectedCreature].MaintainFoodTime));
+                CreatureMaintainFoodBuff.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FoodBuff, RemainingTime(pet.MaintainFoodTime));
 
             int StartIndex = CreatureButtons[SelectedCreatureSlot].AnimDefaultIdx;
             int AnimCount = CreatureButtons[SelectedCreatureSlot].AnimDefaultCount;
@@ -788,6 +807,29 @@ namespace Client.MirScenes.Dialogs
                 CreatureImage.OffSet = 0;
                 AnimNeedSwitch = false;
             }
+        }
+
+        private static string PickupMode(int range, ClientTextKeys mode) =>
+            GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CreaturePickupRange, range,
+                GameLanguage.ClientTextMap.GetLocalization(mode));
+
+        internal static string DisplayName(ClientIntelligentCreature pet) =>
+            string.IsNullOrEmpty(pet.CustomName) ||
+            pet.CustomName.Equals(pet.PetType.ToString(), StringComparison.OrdinalIgnoreCase)
+                ? pet.PetType.ToLocalizedString()
+                : pet.CustomName;
+
+        private static string RemainingTime(double seconds)
+        {
+            seconds = Math.Max(seconds, 0);
+            if (!string.Equals(Settings.Language, "Chinese", StringComparison.OrdinalIgnoreCase))
+                return Functions.PrintTimeSpanFromSeconds(seconds);
+
+            var time = TimeSpan.FromSeconds(seconds);
+            if (time.Days > 0) return $"{time.Days}天 {time.Hours:00}小时 {time.Minutes:00}分 {time.Seconds:00}秒";
+            if (time.Hours > 0) return $"{time.Hours}小时 {time.Minutes:00}分 {time.Seconds:00}秒";
+            if (time.Minutes > 0) return $"{time.Minutes}分 {time.Seconds:00}秒";
+            return $"{time.Seconds}秒";
         }
 
         public int GetCreatureFromSlot(int slotidx)
@@ -918,7 +960,7 @@ namespace Client.MirScenes.Dialogs
 
             PetType = pet.PetType;
 
-            NameLabel.Text = pet.CustomName.ToString();
+            NameLabel.Text = IntelligentCreatureDialog.DisplayName(pet);
 
             PetButton.Index = pet.Icon;
             PetButton.PressedIndex = pet.Icon;
@@ -934,7 +976,7 @@ namespace Client.MirScenes.Dialogs
             if (setnew) SetButtonInfo(pet);
             else
             {
-                NameLabel.Text = pet.CustomName.ToString();
+                NameLabel.Text = IntelligentCreatureDialog.DisplayName(pet);
             }
         }
 
