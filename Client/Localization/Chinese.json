@@ -168,6 +168,7 @@
     "NoMount": "你没有坐骑。",
     "NoFishingRod": "你没有拿着鱼竿。",
     "AttemptingConnect": "正在尝试连接服务器。{0}尝试次数：{1}",
+    "RetryingConnect": "服务器未开启或暂时无法连接，正在重试。{0}尝试次数：{1}",
     "CreatingCharactersDisabled": "目前禁止创建新角色。",
     "InvalidCharacterName": "你的角色名称不合法。",
     "NoClass": "你选择的职业不存在。请联系 GM 获取帮助。",

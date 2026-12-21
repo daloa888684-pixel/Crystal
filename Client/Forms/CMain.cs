@@ -749,6 +749,7 @@ namespace Client
             {
                 Settings.Save();
 
+                Network.Disconnect();
                 DXManager.Dispose();
                 SoundManager.Dispose();
             }
