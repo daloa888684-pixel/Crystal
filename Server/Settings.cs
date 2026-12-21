@@ -148,6 +148,7 @@ namespace Server
         public static int MonsterRarityEliteItemDropBonusPercent = 75,
                           MonsterRarityEliteGoldDropBonusPercent = 75;
 
+        public static bool GlobalFastRun = true;
         public static bool PetSave = false;
 
         public static int MaxBossTames = 1;
@@ -455,6 +456,7 @@ namespace Server
             ExpRate = Reader.ReadSingle("Game", "ExpRate", ExpRate);
             ItemTimeOut = Reader.ReadInt32("Game", "ItemTimeOut", ItemTimeOut);
             PlayerDiedItemTimeOut = Reader.ReadInt32("Game", "PlayerDiedItemTimeOut", PlayerDiedItemTimeOut);
+            GlobalFastRun = Reader.ReadBoolean("Game", "GlobalFastRun", true);
             PetSave = Reader.ReadBoolean("Game", "PetSave", PetSave);
             MaxBossTames = Math.Max(0, Reader.ReadInt32("Game", "MaxBossTames", MaxBossTames));
             PKDelay = Reader.ReadInt32("Game", "PKDelay", PKDelay);
@@ -764,6 +766,7 @@ namespace Server
             Reader.Write("Game", "ExpRate", ExpRate);
             Reader.Write("Game", "ItemTimeOut", ItemTimeOut);
             Reader.Write("Game", "PlayerDiedItemTimeOut", PlayerDiedItemTimeOut);
+            Reader.Write("Game", "GlobalFastRun", GlobalFastRun);
             Reader.Write("Game", "PetSave", PetSave);
             Reader.Write("Game", "MaxBossTames", MaxBossTames);
             Reader.Write("Game", "PKDelay", PKDelay);

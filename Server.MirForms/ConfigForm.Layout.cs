@@ -4,6 +4,13 @@ namespace Server
     {
         internal enum Section { Basic, Game, Client }
 
+        private readonly CheckBox _globalFastRun = new()
+        {
+            AutoSize = true,
+            Name = "GlobalFastRunCheckBox",
+            Text = "全局免助跑",
+        };
+
         private void ArrangeM2Settings(Section section)
         {
             SuspendLayout();
@@ -102,6 +109,11 @@ namespace Server
                     M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
                     M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
                         (null, RemoveArcDrops), (null, ReaddArcDrops))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("移动", (null, _globalFastRun),
+                        (null, new Label { AutoSize = true, Text = "保存后重新进入游戏生效。" }))
                 });
 
             SaveButton.Text = "保存并关闭";

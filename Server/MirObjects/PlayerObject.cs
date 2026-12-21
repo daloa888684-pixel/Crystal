@@ -14,6 +14,7 @@ namespace Server.MirObjects
         private long NextTradeTime;
         private long NextGroupInviteTime;
 
+        public bool GlobalFastRun { get; } = Settings.GlobalFastRun;
         public string GMPassword = Settings.GMPassword;
         public bool GMLogin, EnableGroupRecall, EnableGuildInvite, AllowMarriage, AllowLoverRecall, AllowMentor, HasMapShout, HasServerShout; //TODO - Remove        
 
@@ -1762,6 +1763,7 @@ namespace Server.MirObjects
                 ExpandedStorageExpiryTime = Account.ExpandedStorageExpiryDate,
                 AllowObserve = AllowObserve,
                 Observer = c != Connection,
+                GlobalFastRun = GlobalFastRun,
             };
 
             //Copy this method to prevent modification before sending packet information.

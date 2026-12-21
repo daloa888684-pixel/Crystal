@@ -11742,7 +11742,7 @@ namespace Client.MirScenes
                 direction = MouseDirection();
                 if (AutoRun)
                 {
-                    if (GameScene.CanRun && CanRun(direction) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || (User.Sneaking && User.Sprint))) //slow remove
+                    if (CanBeginRun && CanRun(direction) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || (User.Sneaking && User.Sprint))) //slow remove
                     {
                         int distance = User.RidingMount || User.Sprint && !User.Sneaking ? 3 : 2;
                         bool fail = false;
@@ -11900,7 +11900,7 @@ namespace Client.MirScenes
 
                         GameScene.CanRun = User.FastRun ? true : GameScene.CanRun;
 
-                        if (GameScene.CanRun && CanRun(direction) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || (User.Sneaking && User.Sprint))) //slow removed
+                        if (CanBeginRun && CanRun(direction) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || (User.Sneaking && User.Sprint))) //slow removed
                         {
                             int distance = User.RidingMount || User.Sprint && !User.Sneaking ? 3 : 2;
                             bool fail = false;
@@ -11964,7 +11964,7 @@ namespace Client.MirScenes
                 {
                     MirDirection dir = Functions.DirectionFromPoint(User.CurrentLocation, CurrentPath.First().Location);
 
-                    if (GameScene.CanRun && CanRun(dir) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && CurrentPath.Count > (User.RidingMount ? 2 : 1))
+                    if (CanBeginRun && CanRun(dir) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && CurrentPath.Count > (User.RidingMount ? 2 : 1))
                     {
                         User.QueuedAction = new QueuedAction { Action = MirAction.Running, Direction = dir, Location = Functions.PointMove(User.CurrentLocation, dir, User.RidingMount ? 3 : 2) };
                         return;
@@ -12360,6 +12360,8 @@ namespace Client.MirScenes
         private long _doorTime = 0;
 
 
+        private bool CanBeginRun => GameScene.CanRun || User.GlobalFastRun;
+
         private bool CanRun(MirDirection dir)
         {
             if (User.InTrapRock) return false;
@@ -12383,7 +12385,7 @@ namespace Client.MirScenes
         {
             if (User == null || User.QueuedAction != null) return false;
 
-            if (allowRun && GameScene.CanRun && CanRun(dir) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || User.Sprint))
+            if (allowRun && CanBeginRun && CanRun(dir) && CMain.Time > GameScene.NextRunTime && User.HP >= 10 && (!User.Sneaking || User.Sprint))
             {
                 int distance = User.RidingMount || (User.Sprint && !User.Sneaking) ? 3 : 2;
                 bool fail = false;
