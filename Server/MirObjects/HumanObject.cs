@@ -465,7 +465,7 @@ namespace Server.MirObjects
                     case BuffType.ClearRing:
                         if (!HasAnyBuffs(buff.Type, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = false;
+                            Hidden = this is PlayerObject { GomModeInvisible: true };
                         }
                         if (buff.Type == BuffType.MoonLight || buff.Type == BuffType.DarkBody)
                         {
@@ -860,7 +860,7 @@ namespace Server.MirObjects
             if (HP == amount) return;
 
             HP = amount <= Stats[Stat.HP] ? amount : Stats[Stat.HP];
-            HP = GMNeverDie ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0) Die();
 
@@ -896,7 +896,7 @@ namespace Server.MirObjects
             if (amount == 0) return;
 
             HP += amount;
-            HP = GMNeverDie ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
 
             if (HP < 0) HP = 0;
 

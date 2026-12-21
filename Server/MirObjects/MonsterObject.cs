@@ -982,6 +982,7 @@ namespace Server.MirObjects
 
             if (EXPOwner != null && EXPOwner.Node != null && Master == null && (EXPOwner.Race == ObjectType.Player || EXPOwner.Race == ObjectType.Hero))
             {
+                if (GetAttacker(EXPOwner) is PlayerObject recipient) recipient.GomLastKilledMonster = Info;
                 EXPOwner.WinExp(Experience, Level);
 
                 if (EXPOwner.Race != ObjectType.Hero)
@@ -2696,7 +2697,9 @@ namespace Server.MirObjects
 
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            bool wasAlive = !Dead;
             ChangeHP(armour - damage);
+            if (wasAlive && Dead && GetAttacker(attacker) is PlayerObject finisher) finisher.GomLastKilledMonster = Info;
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;
         }

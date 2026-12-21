@@ -1,0 +1,364 @@
+using System.Drawing;
+using System.Globalization;
+using Server.MirDatabase;
+using Server.MirEnvir;
+using S = ServerPackets;
+
+namespace Server.MirObjects
+{
+    public partial class NPCSegment
+    {
+        private static readonly Dictionary<string, (int Min, int Max)> PlayerChecks = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["CHECKPOSELEVEL"] = (3, 3),
+            ["CHECKPOSEGENDER"] = (2, 2),
+            ["CHECKPOSEDIR"] = (1, 1),
+            ["ISHIGH"] = (2, 2),
+            ["CHECKATTACKMODE"] = (2, 2),
+            ["CHECKMEMBERLEVEL"] = (3, 3),
+            ["CHECKMEMBERTYPE"] = (2, 2),
+            ["CHECKUSERDATE"] = (4, 4),
+            ["CHECKNAMEDATETIMELIST"] = (4, 4),
+            ["CHECKSTATEVALUE"] = (4, 4),
+            ["KILLBYHUM"] = (1, 1),
+            ["PLAYDIE"] = (1, 2),
+            ["CHECKKILLMONNAME"] = (2, 2),
+            ["HITMON"] = (2, 2),
+            ["CHECKFIRSTBLOOD"] = (2, 2),
+            ["CHECKSUCKDAMAGE"] = (3, 4),
+        };
+
+        private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["GETPOSENAME"] = (2, 3),
+            ["CHANGEATTATCKMODE"] = (2, 2),
+            ["CHANGEATTACKMODE"] = (2, 2),
+            ["SETHUMATTACKMODE"] = (2, 3),
+            ["HUMANHP"] = (2, 3),
+            ["ADDHPPER"] = (2, 3),
+            ["MAKEPOSION"] = (3, 4),
+            ["DETOXIFCATION"] = (1, 2),
+            ["GETSTATEVALUE"] = (3, 4),
+            ["GMEXECUTE"] = (2, 24),
+            ["SETSUCKDAMAGE"] = (2, 2),
+            ["STRUCKDAMAGEABSORB"] = (3, 3),
+            ["HIGHLEVELKILLMONFIXEXP"] = (2, 2),
+            ["CHANGENAMECOLOR"] = (2, 2),
+            ["CHANGEMODE"] = (3, 3),
+            ["CHANGEDAMAGE"] = (3, 3),
+            ["SETNEXTDAMAGE"] = (2, 2),
+        };
+
+        private bool ParseGomPlayerCheck(string command, string line)
+        {
+            if (!PlayerChecks.TryGetValue(command, out var arity)) return false;
+            string[] tokens = ParseArguments(ScriptLangTokens(line).ToArray());
+            if (tokens.Length < arity.Min || tokens.Length > arity.Max)
+            {
+                GomParseError($"{command} 参数数量不正确（{line}）");
+                tokens = new[] { "BAD" };
+            }
+            else if (command.Equals("CHECKFIRSTBLOOD", StringComparison.OrdinalIgnoreCase) || command.Equals("HITMON", StringComparison.OrdinalIgnoreCase))
+                PlayerObject.GomTrackHits = true;
+            CheckList.Add(new NPCChecks(CheckType.GomPlayer, tokens));
+            return true;
+        }
+
+        private bool ParseGomPlayerAct(List<NPCActions> actions, string command, string line)
+        {
+            if (!PlayerActions.TryGetValue(command, out var arity)) return false;
+            string[] tokens = ParseArguments(ScriptLangTokens(line).ToArray());
+            if (tokens.Length < arity.Min || tokens.Length > arity.Max)
+                GomParseError($"{command} 参数数量不正确（{line}）");
+            else
+                actions.Add(new NPCActions(ActionType.GomPlayer, tokens));
+            return true;
+        }
+
+        private static PlayerObject FacingPlayer(PlayerObject player)
+        {
+            if (player.CurrentMap == null || !player.CurrentMap.ValidPoint(player.Front)) return null;
+            return player.CurrentMap.GetCell(player.Front)?.Objects?.OfType<PlayerObject>().FirstOrDefault(other =>
+                other != player && !other.Dead && Functions.FacingEachOther(player.Direction, player.CurrentLocation,
+                    other.Direction, other.CurrentLocation));
+        }
+
+        private bool RunGomPlayerCheck(PlayerObject player, List<string> p)
+        {
+            switch (p[0].ToUpperInvariant())
+            {
+                case "CHECKPOSELEVEL":
+                    return FacingPlayer(player) is PlayerObject other && ComparePlayerValue(player, p, other.Level, 1);
+                case "CHECKPOSEGENDER":
+                    return FacingPlayer(player) is PlayerObject partner && CheckPoseGender(partner, SLValue(player, p[1]));
+                case "CHECKPOSEDIR":
+                    return FacingPlayer(player) != null;
+                case "ISHIGH":
+                    return IsOnlineHighest(player, SLValue(player, p[1]));
+                case "CHECKATTACKMODE":
+                    return TryAttackMode(SLValue(player, p[1]), out AttackMode mode) && player.AMode == mode;
+                case "CHECKMEMBERLEVEL":
+                    return ScriptVars.Enabled && ComparePlayerValue(player, p,
+                        ScriptVars.GetInt(player, ScriptVars.Named(player, ScriptVars.VarScope.Player, "会员等级", false)), 1);
+                case "CHECKMEMBERTYPE":
+                    return ScriptVars.Enabled && string.Equals(
+                        ScriptVars.GetString(player, ScriptVars.Named(player, ScriptVars.VarScope.Player, "会员类型", true)),
+                        SLValue(player, p[1]), StringComparison.OrdinalIgnoreCase);
+                case "CHECKUSERDATE":
+                case "CHECKNAMEDATETIMELIST":
+                    return TryMemberDays(player, SLValue(player, p[1]), out long days) && ComparePlayerValue(player, p, days, 2);
+                case "CHECKSTATEVALUE":
+                    return TryPoison(SLValue(player, p[1]), out PoisonType poison) &&
+                        ComparePlayerValue(player, p, player.GomPoisonRemainingSeconds(poison), 2);
+                case "KILLBYHUM":
+                    return player.GomHasDeathSource("PLAYER");
+                case "PLAYDIE":
+                    return player.Dead && (p.Count == 1 || player.GomHasDeathSource(SLValue(player, p[1])));
+                case "CHECKKILLMONNAME":
+                    return MonsterMatches(player.GomLastKilledMonster, SLValue(player, p[1]));
+                case "HITMON":
+                    string name = SLValue(player, p[1]);
+                    if (!ScriptTriggers.TryGetArg(player, "TARGETISMONSTER", out string isMonster))
+                        return MonsterMatches(player.GomLastHitMonster, name);
+                    if (isMonster != "1" || string.IsNullOrEmpty(name)) return false;
+                    ScriptTriggers.TryGetArg(player, "TARGETCODE", out string code);
+                    ScriptTriggers.TryGetArg(player, "TARGETNAME", out string display);
+                    return name.Equals(code, StringComparison.OrdinalIgnoreCase) || name.Equals(display, StringComparison.OrdinalIgnoreCase);
+                case "CHECKFIRSTBLOOD":
+                    return SLInt(player, p[1], out long window) && window >= 1 && window <= PlayerObject.GomHitHistorySeconds &&
+                        player.GomIsFirstHit((int)window);
+                case "CHECKSUCKDAMAGE":
+                    return p.Count == 3
+                        ? ComparePlayerValue(player, p, player.GomDamageAbsorb, 1)
+                        : FindMonster(SLValue(player, p[1])) is { } monster &&
+                            ComparePlayerValue(player, p, player.GomGetMonsterAbsorb(monster), 2);
+                default:
+                    return false;
+            }
+        }
+
+        private void RunGomPlayerAct(PlayerObject player, List<string> p)
+        {
+            string cmd = p[0].ToUpperInvariant();
+            switch (cmd)
+            {
+                case "GETPOSENAME":
+                    string target = p.Count == 3 ? $"{p[1]} {p[2]}" : p[1];
+                    SLSet(player, target, FacingPlayer(player)?.Name ?? "");
+                    return;
+                case "CHANGEATTATCKMODE":
+                case "CHANGEATTACKMODE":
+                case "SETHUMATTACKMODE":
+                    PlayerObject targetPlayer = p.Count == 3 ? Envir.GetPlayer(SLValue(player, p[1])) : player;
+                    if (targetPlayer != null && TryAttackMode(SLValue(player, p[^1]), out AttackMode attackMode))
+                    {
+                        targetPlayer.AMode = attackMode;
+                        targetPlayer.Enqueue(new S.ChangeAMode { Mode = attackMode });
+                        return;
+                    }
+                    break;
+                case "HUMANHP":
+                case "ADDHPPER":
+                    bool mp = p.Count == 3 && string.Equals(SLValue(player, p[2]), "MP", StringComparison.OrdinalIgnoreCase);
+                    if (p.Count == 3 && !mp && !string.Equals(SLValue(player, p[2]), "HP", StringComparison.OrdinalIgnoreCase)) break;
+                    if (SLInt(player, p[1], out long percent) && percent >= (cmd == "HUMANHP" ? 0 : -100) && percent <= 100)
+                    {
+                        player.GomChangeHealthPercent((int)percent, mp, cmd == "HUMANHP");
+                        return;
+                    }
+                    break;
+                case "MAKEPOSION":
+                    long strength = 0;
+                    if (TryPoison(SLValue(player, p[1]), out PoisonType type) && SLInt(player, p[2], out long seconds) &&
+                        seconds > 0 && seconds <= int.MaxValue && (p.Count == 3 || (SLInt(player, p[3], out strength) && strength >= 0 && strength <= int.MaxValue)))
+                    {
+                        player.ApplyPoison(new Poison { PType = type, Duration = seconds, TickTime = Envir.Time + 1000, TickSpeed = 1000, Value = (int)strength });
+                        return;
+                    }
+                    break;
+                case "DETOXIFCATION":
+                    if (p.Count == 1)
+                    {
+                        player.GomClearPoison(null);
+                        return;
+                    }
+                    if (TryPoison(SLValue(player, p[1]), out PoisonType remove))
+                    {
+                        player.GomClearPoison(remove);
+                        return;
+                    }
+                    break;
+                case "GETSTATEVALUE":
+                    if (TryPoison(SLValue(player, p[1]), out PoisonType state))
+                    {
+                        SLSet(player, p.Count == 4 ? $"{p[2]} {p[3]}" : p[2], player.GomPoisonRemainingSeconds(state));
+                        return;
+                    }
+                    break;
+                case "GMEXECUTE":
+                    if (player.GomExecuteGm(string.Join(" ", p.Skip(1).Select(token => SLValue(player, token))))) return;
+                    break;
+                case "SETSUCKDAMAGE":
+                    if (TryPlayerAmount(player, p[1], out int absorb))
+                    {
+                        player.GomDamageAbsorb = absorb;
+                        return;
+                    }
+                    break;
+                case "STRUCKDAMAGEABSORB":
+                    if (FindMonster(SLValue(player, p[1])) is { } monster && TryPlayerAmount(player, p[2], out int monsterAbsorb))
+                    {
+                        player.GomSetMonsterAbsorb(monster, monsterAbsorb);
+                        return;
+                    }
+                    break;
+                case "HIGHLEVELKILLMONFIXEXP":
+                    if (TryPlayerSwitch(SLValue(player, p[1]), out bool fullExp))
+                    {
+                        player.GomFullMonsterExp = fullExp;
+                        return;
+                    }
+                    break;
+                case "CHANGENAMECOLOR":
+                    if (TryPlayerColour(SLValue(player, p[1]), out Color colour))
+                    {
+                        player.GomNameColour = colour;
+                        player.RefreshNameColour();
+                        return;
+                    }
+                    break;
+                case "CHANGEMODE":
+                    if (TryPlayerSwitch(SLValue(player, p[2]), out bool enabled) && player.GomSetMode(SLValue(player, p[1]), enabled)) return;
+                    break;
+                case "CHANGEDAMAGE":
+                    if (TryPlayerAmount(player, p[2], out int rate) && rate <= 10000 && player.GomSetDamageRate(SLValue(player, p[1]), rate)) return;
+                    break;
+                case "SETNEXTDAMAGE":
+                    if (TryPlayerAmount(player, p[1], out int nextDamage))
+                    {
+                        player.GomSetNextDamage(nextDamage);
+                        return;
+                    }
+                    if (SLValue(player, p[1]).Equals("CLEAR", StringComparison.OrdinalIgnoreCase))
+                    {
+                        player.GomSetNextDamage(-1);
+                        return;
+                    }
+                    break;
+            }
+            GomParseError($"{cmd} 的目标、参数或权限不符合要求");
+        }
+
+        private static bool ComparePlayerValue(PlayerObject player, List<string> parts, long left, int index) =>
+            GomIsOp(parts[index]) && SLInt(player, parts[index + 1], out long right) && GomCompare(parts[index], left, right);
+
+        private static bool SLInt(PlayerObject player, string value, out long result) =>
+            long.TryParse(SLValue(player, value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+
+        private static bool TryPlayerAmount(PlayerObject player, string value, out int result) =>
+            int.TryParse(SLValue(player, value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result) && result >= 0;
+
+        private static bool TryPlayerSwitch(string raw, out bool enabled)
+        {
+            string value = raw.Trim().ToUpperInvariant();
+            enabled = value is "ON" or "TRUE" or "1" or "开";
+            return enabled || value is "OFF" or "FALSE" or "0" or "关";
+        }
+
+        private static bool TryPlayerColour(string value, out Color colour)
+        {
+            value = value.Trim();
+            colour = Color.Empty;
+            if (value.Equals("DEFAULT", StringComparison.OrdinalIgnoreCase)) return true;
+            if (value.Length == 7 && value[0] == '#' && int.TryParse(value.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
+            {
+                colour = Color.FromArgb(unchecked((int)0xFF000000) | rgb);
+                return true;
+            }
+            if (Enum.TryParse(value, true, out KnownColor known) && !char.IsDigit(value[0]) && Enum.IsDefined(known) && known != KnownColor.Transparent)
+            {
+                colour = Color.FromKnownColor(known);
+                return !colour.IsSystemColor;
+            }
+            return false;
+        }
+
+        private static MonsterInfo FindMonster(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            return Envir.MonsterInfoList.FirstOrDefault(monster => value.Equals(monster.Name, StringComparison.OrdinalIgnoreCase))
+                ?? Envir.MonsterInfoList.FirstOrDefault(monster => value.Equals(monster.GameName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool MonsterMatches(MonsterInfo monster, string value) => monster != null && value.Length != 0 &&
+            (value.Equals(monster.Name, StringComparison.OrdinalIgnoreCase) || value.Equals(monster.GameName, StringComparison.OrdinalIgnoreCase));
+
+        private static bool CheckPoseGender(PlayerObject other, string value) => value.Trim().ToUpperInvariant() switch
+        {
+            "MALE" or "男" or "0" => other.Gender == MirGender.Male,
+            "FEMALE" or "女" or "1" => other.Gender == MirGender.Female,
+            _ => false
+        };
+
+        private static bool TryAttackMode(string value, out AttackMode mode)
+        {
+            value = value.Trim() switch
+            {
+                "和平" => "Peace", "组队" => "Group", "行会" => "Guild", "敌对" => "EnemyGuild",
+                "红名" => "RedBrown", "全体" => "All", _ => value.Trim()
+            };
+            return Enum.TryParse(value, true, out mode) && Enum.IsDefined(mode);
+        }
+
+        private static bool TryPoison(string value, out PoisonType type)
+        {
+            value = value.Trim() switch
+            {
+                "绿毒" => "Green", "红毒" => "Red", "减速" => "Slow", "冰冻" => "Frozen",
+                "眩晕" => "Stun", "麻痹" => "Paralysis", _ => value.Trim()
+            };
+            return Enum.TryParse(value, true, out type) && type is PoisonType.Green or PoisonType.Red or PoisonType.Slow or
+                PoisonType.Frozen or PoisonType.Stun or PoisonType.Paralysis;
+        }
+
+        private static bool IsOnlineHighest(PlayerObject player, string field)
+        {
+            Func<PlayerObject, int> score = field.Trim().ToUpperInvariant() switch
+            {
+                "DC" or "攻击" => target => target.Stats[Stat.MaxDC],
+                "MC" or "魔法" => target => target.Stats[Stat.MaxMC],
+                "SC" or "道术" => target => target.Stats[Stat.MaxSC],
+                "AC" or "防御" => target => target.Stats[Stat.MaxAC],
+                "MAC" or "魔防" => target => target.Stats[Stat.MaxMAC],
+                "PK" => target => target.PKPoints,
+                _ => null
+            };
+            if (score == null) return false;
+            int threshold = score(player);
+            return Envir.Players.All(other => score(other) <= threshold);
+        }
+
+        private static bool TryMemberDays(PlayerObject player, string path, out long days)
+        {
+            days = 0;
+            if (!GomTextFiles.TryResolve(path, out string full, out _)) return false;
+            var lines = GomTextFiles.ReadLines(full, out _);
+            if (lines == null) return false;
+            string accountDate = null;
+            foreach (string line in lines)
+            {
+                string[] parts = line.Split(new[] { '|', '\t' }, 2, StringSplitOptions.TrimEntries);
+                if (parts.Length != 2) continue;
+                if (parts[0].Equals(player.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    accountDate = parts[1];
+                    break;
+                }
+                if (parts[0].Equals(player.Account?.AccountID, StringComparison.OrdinalIgnoreCase)) accountDate ??= parts[1];
+            }
+            if (!ScriptLang.TryParseDateTime(accountDate, out DateTime expiration)) return false;
+            days = (expiration.Date - ScriptLang.LocalNow.Date).Days;
+            return true;
+        }
+    }
+}
