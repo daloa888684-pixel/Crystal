@@ -158,6 +158,7 @@ public enum ClientTextKeys
     NoMount,
     NoFishingRod,
     AttemptingConnect,
+    RetryingConnect,
 
     CreatingCharactersDisabled,
     InvalidCharacterName,
@@ -2937,6 +2938,7 @@ public static class GameLanguage
             { nameof(ClientTextKeys.NoMount), "You do not own a mount." },
             { nameof(ClientTextKeys.NoFishingRod), "You are not holding a fishing rod." },
             { nameof(ClientTextKeys.AttemptingConnect), "Attempting to connect to the server.{0}Attempt:{1}" },
+            { nameof(ClientTextKeys.RetryingConnect), "Server unavailable. Retrying…{0}Attempt: {1}" },
 
             { nameof(ClientTextKeys.CreatingCharactersDisabled), "Creating new characters is currently disabled." },
             { nameof(ClientTextKeys.InvalidCharacterName), "Your Character Name is not acceptable." },

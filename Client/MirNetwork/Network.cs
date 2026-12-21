@@ -1,255 +1,214 @@
-﻿using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Client.MirControls;
 using C = ClientPackets;
-
 
 namespace Client.MirNetwork
 {
     static class Network
     {
+        private const int RetryInterval = 5000;
+        private const int MaxAttempts = 20;
+
+        // The game thread owns the connection and all packet state. Socket tasks
+        // only complete their own operation and never replace the active socket.
         private static TcpClient _client;
-        public static int ConnectAttempt = 0;
-        public static int MaxAttempts = 20;
-        public static bool ErrorShown;
-        public static bool Connected;
-        public static long TimeOutTime, TimeConnected, RetryTime = CMain.Time + 5000;
+        private static NetworkStream _stream;
+        private static Task _connecting;
+        private static Task<int> _reading;
+        private static Task _writing;
+        private static byte[] _readBuffer;
+        private static byte[] _pendingData = Array.Empty<byte>();
+        private static readonly Queue<Packet> SendQueue = new();
+        private static bool _retry;
+        private static long _retryTime;
+        private static long _handshakeDeadline;
+        private static long _keepAliveTime;
 
-        private static ConcurrentQueue<Packet> _receiveList;
-        private static ConcurrentQueue<Packet> _sendList;
-
-        static byte[] _rawData = new byte[0];
-        static readonly byte[] _rawBytes = new byte[8 * 1024];
+        public static int ConnectAttempt { get; private set; }
+        public static bool ConnectionFailed { get; set; }
+        public static bool Connected { get; set; }
 
         public static void Connect()
         {
-            if (_client != null)
-                Disconnect();
-
-            if (ConnectAttempt >= MaxAttempts)
-            {
-                if (ErrorShown)
-                {
-                    return;
-                }
-
-                ErrorShown = true;
-
-                MirMessageBox errorBox = new(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ErrorConnectingToServer), MirMessageBoxButtons.Cancel);
-                errorBox.CancelButton.Click += (o, e) => Program.Form.Close();
-                errorBox.Label.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.MaximumConnectionAttemptsReached), MaxAttempts);
-                errorBox.Show();
-                return;
-            }
-
-            ConnectAttempt++;
-
-            try
-            {
-                _client = new TcpClient { NoDelay = true };
-                _client?.BeginConnect(Settings.IPAddress, Settings.Port, Connection, null);
-            }
-            catch (ObjectDisposedException ex)
-            {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
-                Disconnect();
-            }
-        }
-
-        private static void Connection(IAsyncResult result)
-        {
-            try
-            {
-                _client?.EndConnect(result);
-
-                if ((_client != null &&
-                    !_client.Connected) ||
-                    _client == null)
-                {
-                    Connect();
-                    return;
-                }
-
-                _receiveList = new ConcurrentQueue<Packet>();
-                _sendList = new ConcurrentQueue<Packet>();
-                _rawData = new byte[0];
-
-                TimeOutTime = CMain.Time + Settings.TimeOut;
-                TimeConnected = CMain.Time;
-
-                BeginReceive();
-            }
-            catch (SocketException)
-            {
-                Thread.Sleep(100);
-                Connect();
-            }
-            catch (Exception ex)
-            {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
-                Disconnect();
-            }
-        }
-
-        private static void BeginReceive()
-        {
-            if (_client == null || !_client.Connected) return;
-
-            try
-            {
-                _client.Client.BeginReceive(_rawBytes, 0, _rawBytes.Length, SocketFlags.None, ReceiveData, _rawBytes);
-            }
-            catch
-            {
-                Disconnect();
-            }
-        }
-        private static void ReceiveData(IAsyncResult result)
-        {
-            if (_client == null || !_client.Connected) return;
-
-            int dataRead;
-
-            try
-            {
-                dataRead = _client.Client.EndReceive(result);
-            }
-            catch
-            {
-                Disconnect();
-                return;
-            }
-
-            if (dataRead == 0)
-            {
-                Disconnect();
-            }
-
-            byte[] rawBytes = result.AsyncState as byte[];
-
-            byte[] temp = _rawData;
-            _rawData = new byte[dataRead + temp.Length];
-            Buffer.BlockCopy(temp, 0, _rawData, 0, temp.Length);
-            Buffer.BlockCopy(rawBytes, 0, _rawData, temp.Length, dataRead);
-
-            Packet p;
-            List<byte> data = new List<byte>();
-
-            while ((p = Packet.ReceivePacket(_rawData, out _rawData)) != null)
-            {
-                data.AddRange(p.GetPacketBytes());
-                _receiveList.Enqueue(p);
-            }
-
-            CMain.BytesReceived += data.Count;
-
-            BeginReceive();
-        }
-
-        private static void BeginSend(List<byte> data)
-        {
-            if (_client == null || !_client.Connected || data.Count == 0) return;
-            
-            try
-            {
-                _client.Client.BeginSend(data.ToArray(), 0, data.Count, SocketFlags.None, SendData, null);
-            }
-            catch
-            {
-                Disconnect();
-            }
-        }
-        private static void SendData(IAsyncResult result)
-        {
-            try
-            {
-                _client.Client.EndSend(result);
-            }
-            catch
-            { }
+            Disconnect();
+            ConnectAttempt = 0;
+            ConnectionFailed = false;
+            _retry = true;
+            _retryTime = CMain.Time;
         }
 
         public static void Disconnect()
         {
-            if (_client == null) return;
-
-            _client?.Close();
-
-            TimeConnected = 0;
+            _retry = false;
             Connected = false;
-            _sendList = null;
-            _client = null;
+            CloseTransport();
+        }
 
-            _receiveList = null;
+        private static void CloseTransport()
+        {
+            _client?.Dispose();
+            ObserveFault(_connecting);
+            ObserveFault(_reading);
+            ObserveFault(_writing);
+
+            _client = null;
+            _stream = null;
+            _connecting = null;
+            _reading = null;
+            _writing = null;
+            _readBuffer = null;
+            _pendingData = Array.Empty<byte>();
+            SendQueue.Clear();
+        }
+
+        private static void ObserveFault(Task operation)
+        {
+            if (operation == null) return;
+
+            // Closing a socket can complete abandoned operations with an error.
+            _ = operation.ContinueWith(static failed => { _ = failed.Exception; },
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+
+        private static void BeginConnect()
+        {
+            if (ConnectAttempt >= MaxAttempts)
+            {
+                _retry = false;
+                var box = new MirMessageBox(
+                    GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ErrorConnectingToServer),
+                    MirMessageBoxButtons.Cancel);
+                box.CancelButton.Click += (_, _) => Program.Form.Close();
+                box.Label.Text = GameLanguage.ClientTextMap.GetLocalization(
+                    ClientTextKeys.MaximumConnectionAttemptsReached, MaxAttempts);
+                box.Show();
+                return;
+            }
+
+            ConnectAttempt++;
+            _retryTime = CMain.Time + RetryInterval;
+            _client = new TcpClient { NoDelay = true };
+            _connecting = _client.ConnectAsync(Settings.IPAddress, Settings.Port);
         }
 
         public static void Process()
         {
-            if (_client == null || !_client.Connected)
+            try
             {
-                if (Connected)
+                if (_client == null)
                 {
-                    while (_receiveList != null && !_receiveList.IsEmpty)
-                    {
-                        if (!_receiveList.TryDequeue(out Packet p) || p == null) continue;
-                        if (!(p is ServerPackets.Disconnect) && !(p is ServerPackets.ClientVersion)) continue;
+                    if (_retry && CMain.Time >= _retryTime)
+                        BeginConnect();
+                    return;
+                }
 
-                        MirScene.ActiveScene.ProcessPacket(p);
-                        _receiveList = null;
+                if (_connecting != null)
+                {
+                    if (!_connecting.IsCompleted)
+                    {
+                        if (CMain.Time >= _retryTime) TransportClosed();
                         return;
                     }
 
-                    MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LostConnectionWithServer), true);
-                    Disconnect();
+                    _connecting.GetAwaiter().GetResult();
+                    _connecting = null;
+                    _stream = _client.GetStream();
+                    _readBuffer = new byte[8 * 1024];
+                    _handshakeDeadline = CMain.Time + RetryInterval;
+                    _keepAliveTime = CMain.Time + Settings.TimeOut;
+                    ReadNext();
+                }
+
+                ProcessIncoming();
+                if (_stream == null) return;
+
+                if (!Connected && CMain.Time >= _handshakeDeadline)
+                {
+                    TransportClosed();
                     return;
                 }
-                else if (CMain.Time >= RetryTime)
-                {
-                    RetryTime = CMain.Time + 5000;
-                    Connect();
-                }
+
+                ProcessOutgoing();
+            }
+            catch (Exception error) when (error is SocketException or IOException)
+            {
+                TransportClosed();
+            }
+        }
+
+        private static void ReadNext()
+        {
+            _reading = _stream.ReadAsync(_readBuffer, 0, _readBuffer.Length);
+        }
+
+        private static void ProcessIncoming()
+        {
+            if (!_reading.IsCompleted) return;
+
+            int count = _reading.GetAwaiter().GetResult();
+            if (count == 0)
+            {
+                TransportClosed();
                 return;
             }
 
-            if (!Connected && TimeConnected > 0 && CMain.Time > TimeConnected + 5000)
+            var stream = _stream;
+            int offset = _pendingData.Length;
+            Array.Resize(ref _pendingData, offset + count);
+            Buffer.BlockCopy(_readBuffer, 0, _pendingData, offset, count);
+            CMain.BytesReceived += count;
+
+            while (Packet.ReceivePacket(_pendingData, out _pendingData) is Packet packet)
+            {
+                MirScene.ActiveScene?.ProcessPacket(packet);
+                if (_stream != stream) return;
+            }
+
+            ReadNext();
+        }
+
+        private static void ProcessOutgoing()
+        {
+            if (_writing != null)
+            {
+                if (!_writing.IsCompleted) return;
+                _writing.GetAwaiter().GetResult();
+                _writing = null;
+            }
+
+            if (Connected && SendQueue.Count == 0 && CMain.Time > _keepAliveTime)
+                SendQueue.Enqueue(new C.KeepAlive());
+
+            if (SendQueue.Count == 0) return;
+
+            var data = new List<byte>();
+            while (SendQueue.TryDequeue(out Packet packet))
+                data.AddRange(packet.GetPacketBytes());
+
+            byte[] bytes = data.ToArray();
+            CMain.BytesSent += bytes.Length;
+            _keepAliveTime = CMain.Time + Settings.TimeOut;
+            _writing = _stream.WriteAsync(bytes, 0, bytes.Length);
+        }
+
+        private static void TransportClosed()
+        {
+            if (Connected)
             {
                 Disconnect();
-                Connect();
+                MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LostConnectionWithServer), true);
                 return;
             }
 
-
-
-            while (_receiveList != null && !_receiveList.IsEmpty)
-            {
-                if (!_receiveList.TryDequeue(out Packet p) || p == null) continue;
-                MirScene.ActiveScene.ProcessPacket(p);
-            }
-
-
-            if (CMain.Time > TimeOutTime && _sendList != null && _sendList.IsEmpty)
-                _sendList.Enqueue(new C.KeepAlive());
-
-            if (_sendList == null || _sendList.IsEmpty) return;
-
-            TimeOutTime = CMain.Time + Settings.TimeOut;
-
-            List<byte> data = new List<byte>();
-            while (!_sendList.IsEmpty)
-            {
-                if (!_sendList.TryDequeue(out Packet p)) continue;
-                data.AddRange(p.GetPacketBytes());
-            }
-
-            CMain.BytesSent += data.Count;
-
-            BeginSend(data);
+            ConnectionFailed = true;
+            CloseTransport();
         }
-        
-        public static void Enqueue(Packet p)
+
+        public static void Enqueue(Packet packet)
         {
-            if (_sendList != null && p != null)
-                _sendList.Enqueue(p);
+            if (_stream != null && packet != null)
+                SendQueue.Enqueue(packet);
         }
     }
 }

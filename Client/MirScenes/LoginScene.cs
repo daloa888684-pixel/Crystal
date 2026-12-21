@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Client.MirControls;
 using Client.MirGraphics;
@@ -19,6 +19,7 @@ namespace Client.MirScenes
         private ChangePasswordDialog _password;
 
         private MirMessageBox _connectBox;
+        private int _versionAttempt = -1;
 
         private InputKeyDialog _ViewKey;
 
@@ -92,16 +93,22 @@ namespace Client.MirScenes
 
         public override void Process()
         {
-            if (!Network.Connected && _connectBox.Label != null)
-                _connectBox.Label.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.AttemptingConnect),"\n\n", Network.ConnectAttempt);
+            if (Network.Connected || _connectBox?.Label is not { IsDisposed: false } label)
+                return;
+
+            if (Network.ConnectionFailed || _versionAttempt != Network.ConnectAttempt)
+            {
+                var key = Network.ConnectionFailed ? ClientTextKeys.RetryingConnect : ClientTextKeys.AttemptingConnect;
+                label.Text = GameLanguage.ClientTextMap.GetLocalization(key, "\n\n", Network.ConnectAttempt);
+            }
         }
         public override void ProcessPacket(Packet p)
         {
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
-                    Network.Connected = true;
-                    SendVersion();
+                    if (!Network.Connected)
+                        SendVersion();
                     break;
                 case (short)ServerPacketIds.ClientVersion:
                     ClientVersion((S.ClientVersion) p);
@@ -132,7 +139,10 @@ namespace Client.MirScenes
 
         private  void SendVersion()
         {
-            _connectBox.Label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
+            _versionAttempt = Network.ConnectAttempt;
+            Network.ConnectionFailed = false;
+            if (_connectBox?.Label is { IsDisposed: false } label)
+                label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
             C.ClientVersion p = new C.ClientVersion();
             try
@@ -160,8 +170,10 @@ namespace Client.MirScenes
                     Network.Disconnect();
                     break;
                 case 1:
-                    _connectBox.Dispose();
-                    _login.Show();
+                    Network.Connected = true;
+                    _connectBox?.Dispose();
+                    _connectBox = null;
+                    _login?.Show();
                     break;
             }
         }
