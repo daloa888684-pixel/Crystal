@@ -145,6 +145,7 @@ namespace Client.MirScenes
                 label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
             C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true };
+            p.SupportsScriptPlayerState = true;
             try
             {
                 byte[] sum;

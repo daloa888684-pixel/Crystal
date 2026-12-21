@@ -14,6 +14,7 @@ namespace Server.MirObjects
         private bool ParseGomAdminAct(List<NPCActions> acts, string[] parts, string line)
         {
             string cmd = parts[0].ToUpper();
+            if (ParseScriptPlayerVisualAct(acts, cmd, line)) return true;
             switch (cmd)
             {
                 case "KICK":
@@ -87,6 +88,7 @@ namespace Server.MirObjects
         private void RunGomAdminAct(PlayerObject player, IList<string> p)
         {
             if (p.Count == 0) return;
+            if (RunScriptPlayerVisualAct(player, p)) return;
             switch (p[0])
             {
                 case "KICK":

@@ -12,6 +12,7 @@ namespace Client.MirObjects
 {
     public partial class PlayerObject : MapObject
     {
+        internal int ScriptBodyColourArgb { get; set; }
         public override ObjectType Race
         {
             get { return ObjectType.Player; }
@@ -115,6 +116,7 @@ namespace Client.MirObjects
         {
             Name = info.Name;
             NameColour = info.NameColour;
+            ScriptBodyColourArgb = info.ScriptBodyColourArgb;
             GuildName = info.GuildName;
             GuildRankName = info.GuildRankName;
             Class = info.Class;
@@ -5046,6 +5048,8 @@ namespace Client.MirObjects
         {
             bool oldGrayScale = DXManager.GrayScale;
             Color drawColour = ApplyDrawColour();                     
+            if (ScriptBodyColourArgb != 0 && DrawColour == Color.White)
+                drawColour = Color.FromArgb(ScriptBodyColourArgb);
 
             if (BodyLibrary != null)
                 BodyLibrary.Draw(DrawFrame + ArmourOffSet, DrawLocation, drawColour, true);

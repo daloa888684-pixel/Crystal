@@ -29,6 +29,7 @@ namespace Server.MirNetwork
 
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
+        public bool SupportsScriptPlayerState { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -232,6 +233,13 @@ namespace Server.MirNetwork
         public void Enqueue(Packet p)
         {
             if (p == null) return;
+            if (!SupportsScriptPlayerState && (p is S.ScriptWalkThrough || p is S.ScriptBodyColour))
+            {
+                if (p.Observable)
+                    foreach (MirConnection observer in Observers)
+                        observer.Enqueue(p);
+                return;
+            }
             if (_sendList != null && p != null)
                 _sendList.Enqueue(p);
 
@@ -888,6 +896,7 @@ namespace Server.MirNetwork
             }
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
+            SupportsScriptPlayerState = p.SupportsScriptPlayerState;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1 });
 

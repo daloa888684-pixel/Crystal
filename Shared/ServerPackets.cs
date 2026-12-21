@@ -627,6 +627,7 @@ namespace ServerPackets
         public bool AllowObserve;
         public bool Observer;
         public bool GlobalFastRun;
+        public int ScriptBodyColourArgb;
 
 
 
@@ -710,6 +711,8 @@ namespace ServerPackets
             AllowObserve = reader.ReadBoolean();
             Observer = reader.ReadBoolean();
             GlobalFastRun = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            if (Index == (short)ServerPacketIds.UserInformation && reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(int))
+                ScriptBodyColourArgb = reader.ReadInt32();
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -803,6 +806,8 @@ namespace ServerPackets
             writer.Write(AllowObserve);
             writer.Write(Observer);
             writer.Write(GlobalFastRun);
+            if (Index == (short)ServerPacketIds.UserInformation && ScriptBodyColourArgb != 0)
+                writer.Write(ScriptBodyColourArgb);
         }
     }
 
@@ -944,6 +949,7 @@ namespace ServerPackets
         public short TitleIndex;
         public string TitleName = string.Empty;
         public Color TitleColour = Color.White;
+        public int ScriptBodyColourArgb;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -990,6 +996,8 @@ namespace ServerPackets
             TitleIndex = reader.ReadInt16();
             TitleName = reader.ReadString();
             TitleColour = Color.FromArgb(reader.ReadInt32());
+            if (Index == (short)ServerPacketIds.ObjectPlayer && reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(int))
+                ScriptBodyColourArgb = reader.ReadInt32();
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -1038,6 +1046,8 @@ namespace ServerPackets
             writer.Write(TitleIndex);
             writer.Write(TitleName ?? string.Empty);
             writer.Write(TitleColour.ToArgb());
+            if (Index == (short)ServerPacketIds.ObjectPlayer && ScriptBodyColourArgb != 0)
+                writer.Write(ScriptBodyColourArgb);
         }
     }
 

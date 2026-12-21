@@ -2496,6 +2496,8 @@ namespace Server.MirObjects
                 {
                     MapObject ob = cell.Objects[i];
 
+                    if (this is PlayerObject walkingPlayer && walkingPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
+
                     if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                     {
                         NPCObject NPC = (NPCObject)ob;
@@ -2633,6 +2635,8 @@ namespace Server.MirObjects
                     for (int i = 0; i < cell.Objects.Count; i++)
                     {
                         MapObject ob = cell.Objects[i];
+
+                        if (this is PlayerObject runningPlayer && runningPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
 
                         if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                         {

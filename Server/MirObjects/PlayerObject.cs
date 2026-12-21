@@ -1765,6 +1765,7 @@ namespace Server.MirObjects
                 AllowObserve = AllowObserve,
                 Observer = c != Connection,
                 GlobalFastRun = GlobalFastRun,
+                ScriptBodyColourArgb = ScriptBodyColourArgb,
             };
 
             //Copy this method to prevent modification before sending packet information.
@@ -4962,6 +4963,7 @@ namespace Server.MirObjects
                 TitleIndex = CurrentMap.Info.NoNames ? (short)0 : ExtraTitleIndex,
                 TitleName = CurrentMap.Info.NoNames ? string.Empty : ExtraTitleName,
                 TitleColour = ExtraTitleColour,
+                ScriptBodyColourArgb = ScriptBodyColourArgb,
             };
         }
         public void EquipSlotItem(MirGridType grid, ulong id, int to, MirGridType gridTo, ulong idTo)

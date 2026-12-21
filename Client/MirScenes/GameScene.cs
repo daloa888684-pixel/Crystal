@@ -1635,6 +1635,12 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ObjectColourChanged:
                     ObjectColourChanged((S.ObjectColourChanged)p);
                     break;
+                case (short)ServerPacketIds.ScriptWalkThrough:
+                    if (User != null) User.ScriptWalkThrough = ((S.ScriptWalkThrough)p).Flags;
+                    break;
+                case (short)ServerPacketIds.ScriptBodyColour:
+                    UpdateScriptBodyColour((S.ScriptBodyColour)p);
+                    break;
                 case (short)ServerPacketIds.ObjectGuildNameChanged:
                     ObjectGuildNameChanged((S.ObjectGuildNameChanged)p);
                     break;
@@ -2381,6 +2387,15 @@ namespace Client.MirScenes
         {
             PlayerObject player = new PlayerObject(p.ObjectID);
             player.Load(p);
+        }
+
+        private void UpdateScriptBodyColour(S.ScriptBodyColour packet)
+        {
+            var player = User?.ObjectID == packet.ObjectID ? User : MapControl.Objects.GetValueOrDefault(packet.ObjectID) as PlayerObject;
+            if (player == null) return;
+
+            player.ScriptBodyColourArgb = packet.ColourArgb;
+            MapControl.TextureValid = false;
         }
 
         private void ObjectHero(S.ObjectHero p)
@@ -12302,8 +12317,11 @@ namespace Client.MirScenes
                 return false;
 
             foreach (var ob in Objects.Values)
+            {
+                if (ob.CurrentLocation == p && User?.ScriptWalkThrough.Allows(ob.Race) == true) continue;
                 if (ob.CurrentLocation == p && ob.Blocking)
                     return false;
+            }
 
             return true;
         }

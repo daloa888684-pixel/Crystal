@@ -24,6 +24,7 @@ namespace Client.MirObjects
         public uint TradeGoldAmount;
         public bool AllowTrade;
         public bool GlobalFastRun { get; private set; }
+        internal ScriptWalkThroughFlags ScriptWalkThrough { get; set; }
 
         public bool RentalGoldLocked;
         public bool RentalItemLocked;
@@ -73,6 +74,7 @@ namespace Client.MirObjects
         {
             Id = info.RealId;
             GlobalFastRun = info.GlobalFastRun;
+            ScriptBodyColourArgb = info.ScriptBodyColourArgb;
             Name = info.Name;
             Settings.LoadTrackedQuests(info.Name);
             NameColour = info.NameColour;

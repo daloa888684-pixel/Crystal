@@ -1,0 +1,42 @@
+; 只在本机测试服使用。两名玩家在空旷位置测试人物和怪物各自的阻挡。
+[@MAIN]
+#SAY
+<开启穿人/@穿人开> <关闭穿人/@穿人关>
+<开启穿怪/@穿怪开> <关闭穿怪/@穿怪关>
+<身体变红/@红色> <身体恢复原色/@原色>
+
+[@穿人开]
+#ACT
+THROUGHHUM HUMAN ON
+#SAY
+<返回/@MAIN>
+
+[@穿人关]
+#ACT
+THROUGHHUM HUMAN OFF
+#SAY
+<返回/@MAIN>
+
+[@穿怪开]
+#ACT
+THROUGHHUM MONSTER ON
+#SAY
+<返回/@MAIN>
+
+[@穿怪关]
+#ACT
+THROUGHHUM MONSTER OFF
+#SAY
+<返回/@MAIN>
+
+[@红色]
+#ACT
+SETBODYCOLOR #FF3030
+#SAY
+<返回/@MAIN>
+
+[@原色]
+#ACT
+SETBODYCOLOR DEFAULT
+#SAY
+<返回/@MAIN>
