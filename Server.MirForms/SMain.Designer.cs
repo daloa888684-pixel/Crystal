@@ -37,14 +37,14 @@ namespace Server
             components = new Container();
             MainTabs = new TabControl();
             tabPage1 = new TabPage();
-            LogTextBox = new TextBox();
+            LogTextBox = new RichTextBox();
             tabPage2 = new TabPage();
-            DebugLogTextBox = new TextBox();
+            DebugLogTextBox = new RichTextBox();
             tabPage3 = new TabPage();
             groupBox1 = new GroupBox();
             GlobalMessageButton = new Button();
             GlobalMessageTextBox = new TextBox();
-            ChatLogTextBox = new TextBox();
+            ChatLogTextBox = new RichTextBox();
             tabPage4 = new TabPage();
             PlayersOnlineListView = new CustomFormControl.ListViewNF();
             indexHeader = new ColumnHeader();
@@ -115,7 +115,6 @@ namespace Server
             monsterTunerToolStripMenuItem = new ToolStripMenuItem();
             dropBuilderToolStripMenuItem = new ToolStripMenuItem();
             CharacterToolStripMenuItem = new ToolStripMenuItem();
-            UpTimeLabel = new ToolStripTextBox();
             InterfaceTimer = new Timer(components);
             mapHeader = new ColumnHeader();
             MainTabs.SuspendLayout();
@@ -165,7 +164,7 @@ namespace Server
             LogTextBox.Multiline = true;
             LogTextBox.Name = "LogTextBox";
             LogTextBox.ReadOnly = true;
-            LogTextBox.ScrollBars = ScrollBars.Vertical;
+            LogTextBox.ScrollBars = RichTextBoxScrollBars.Vertical;
             LogTextBox.Size = new Size(550, 373);
             LogTextBox.TabIndex = 2;
             // 
@@ -189,7 +188,7 @@ namespace Server
             DebugLogTextBox.Multiline = true;
             DebugLogTextBox.Name = "DebugLogTextBox";
             DebugLogTextBox.ReadOnly = true;
-            DebugLogTextBox.ScrollBars = ScrollBars.Vertical;
+            DebugLogTextBox.ScrollBars = RichTextBoxScrollBars.Vertical;
             DebugLogTextBox.Size = new Size(550, 373);
             DebugLogTextBox.TabIndex = 3;
             // 
@@ -246,7 +245,7 @@ namespace Server
             ChatLogTextBox.Multiline = true;
             ChatLogTextBox.Name = "ChatLogTextBox";
             ChatLogTextBox.ReadOnly = true;
-            ChatLogTextBox.ScrollBars = ScrollBars.Vertical;
+            ChatLogTextBox.ScrollBars = RichTextBoxScrollBars.Vertical;
             ChatLogTextBox.Size = new Size(549, 310);
             ChatLogTextBox.TabIndex = 4;
             // 
@@ -414,7 +413,7 @@ namespace Server
             // MainMenu
             // 
             MainMenu.BackColor = Color.Transparent;
-            MainMenu.Items.AddRange(new ToolStripItem[] { controlToolStripMenuItem, accountToolStripMenuItem, databaseFormsToolStripMenuItem, configToolStripMenuItem1, CharacterToolStripMenuItem, UpTimeLabel });
+            MainMenu.Items.AddRange(new ToolStripItem[] { controlToolStripMenuItem, accountToolStripMenuItem, databaseFormsToolStripMenuItem, configToolStripMenuItem1, CharacterToolStripMenuItem });
             MainMenu.Location = new Point(0, 0);
             MainMenu.Name = "MainMenu";
             MainMenu.Padding = new Padding(7, 2, 0, 2);
@@ -750,14 +749,6 @@ namespace Server
             CharacterToolStripMenuItem.Text = "Characters";
             CharacterToolStripMenuItem.Click += CharacterToolStripMenuItem_Click;
             // 
-            // UpTimeLabel
-            // 
-            UpTimeLabel.Alignment = ToolStripItemAlignment.Right;
-            UpTimeLabel.BorderStyle = BorderStyle.None;
-            UpTimeLabel.Name = "UpTimeLabel";
-            UpTimeLabel.ReadOnly = true;
-            UpTimeLabel.Size = new Size(200, 20);
-            UpTimeLabel.Text = "Uptime:";
             // 
             // InterfaceTimer
             // 
@@ -808,7 +799,7 @@ namespace Server
 
         private TabControl MainTabs;
         private TabPage tabPage1;
-        private TextBox LogTextBox;
+        private RichTextBox LogTextBox;
         private StatusStrip StatusBar;
         private ToolStripStatusLabel PlayersLabel;
         private ToolStripStatusLabel MonsterLabel;
@@ -821,7 +812,7 @@ namespace Server
         private ToolStripMenuItem closeServerToolStripMenuItem;
         private Timer InterfaceTimer;
         private TabPage tabPage2;
-        private TextBox DebugLogTextBox;
+        private RichTextBox DebugLogTextBox;
         private TabPage tabPage3;
         private ToolStripMenuItem accountToolStripMenuItem;
         private ToolStripMenuItem databaseFormsToolStripMenuItem;
@@ -879,16 +870,14 @@ namespace Server
         private ColumnHeader columnHeader4;
         private ColumnHeader columnHeader5;
         private ColumnHeader columnHeader6;
-        private ToolStripTextBox UpTimeLabel;
         private ToolStripMenuItem heroesToolStripMenuItem;
         private ToolStripMenuItem CharacterToolStripMenuItem;
         private ToolStripMenuItem recipeToolStripMenuItem;
         private ToolStripMenuItem accountsToolStripMenuItem1;
         private ToolStripMenuItem marketToolStripMenuItem;
         private ToolStripMenuItem namelistsToolStripMenuItem;
-        internal TextBox ChatLogTextBox;
+        internal RichTextBox ChatLogTextBox;
         private ColumnHeader columnHeader7;
         private ColumnHeader mapHeader;
     }
 }
-

@@ -64,6 +64,7 @@ namespace Server.MirForms.DropBuilder
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeM2Drops();
 
             DatabaseEditorText.Format<MonsterDropInfo>(listBoxMonsters, info => DatabaseEditorText.Monster(info.Name));
 
@@ -162,7 +163,7 @@ namespace Server.MirForms.DropBuilder
 
             tabControlSeperateItems_SelectedIndexChanged(tabControlSeperateItems, null);
             if (listBoxMonsters.Items.Count > 0) listBoxMonsters.SelectedIndex = 0;
-            labelMonsterList.Text = UiLocalizer.F("Monster Count: {0}", Envir.MonsterInfoList.Count);
+            labelMonsterList.Text = $"怪物总数 {Envir.MonsterInfoList.Count}";
         }
 
         // Gets server data
@@ -365,7 +366,7 @@ namespace Server.MirForms.DropBuilder
                     }
                     catch (Exception)
                     {
-                        MessageBox.Show(UiLocalizer.T("Unreadable level filters."));
+                        MessageBox.Show(this, "等级范围无效。", "爆率编辑器");
                         break;
                     }
                 }
@@ -682,7 +683,7 @@ namespace Server.MirForms.DropBuilder
             checkBoxCap.Checked = false;
 
             labelMobLevel.Text =
-                UiLocalizer.F("Currently Editing: {0} - Level: {1}",
+                string.Format("{0} · {1} 级",
                     DatabaseEditorText.Monster(((MonsterDropInfo)listBoxMonsters.SelectedItem).Name),
                     Envir.MonsterInfoList[listBoxMonsters.SelectedIndices[0]].Level);
         }
@@ -945,11 +946,11 @@ namespace Server.MirForms.DropBuilder
         //Switch to Edit mode
         private void buttonEdit_Click(object sender, EventArgs e)
         {
-            if (buttonEdit.Text == UiLocalizer.T("Accept"))
+            if (!textBoxDropList.ReadOnly)
             {
                 textBoxDropList.ReadOnly = true;
                 textBoxDropList.BackColor = System.Drawing.Color.Cornsilk;
-                buttonEdit.Text = UiLocalizer.T("Edit Drop File");
+                buttonEdit.Text = "编辑文件";
                 //buttonEdit.Image = Properties.Resources.edit;
 
                 // Empty List<DropItem>'s
@@ -969,7 +970,7 @@ namespace Server.MirForms.DropBuilder
             {
                 textBoxDropList.ReadOnly = false;
                 textBoxDropList.BackColor = System.Drawing.Color.Honeydew;
-                buttonEdit.Text = UiLocalizer.T("Accept");
+                buttonEdit.Text = "确认写入";
                 //buttonEdit.Image = Properties.Resources.accept;
 
                 buttonAdd.Enabled = false;

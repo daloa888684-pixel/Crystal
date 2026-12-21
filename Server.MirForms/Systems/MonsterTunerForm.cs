@@ -12,6 +12,7 @@ namespace Server.MirForms.Systems
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeM2MonsterSettings();
             
             for (int i = 0; i < Envir.MonsterInfoList.Count; i++)
             {
@@ -79,7 +80,7 @@ namespace Server.MirForms.Systems
             }
             catch
             {
-                MessageBox.Show("Value validation failed. Please correct before updating", "Notice",
+                MessageBox.Show(this, "数值无效，请修正后重新应用。", "怪物调整",
                 MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
                 return;
             }

@@ -1,0 +1,172 @@
+using Server.Database;
+using Server.MirDatabase;
+using Server.MirEnvir;
+
+namespace Server
+{
+    public partial class SystemInfoForm
+    {
+        private void ArrangeM2Features()
+        {
+            SuspendLayout();
+            Text = "功能设置";
+            tabPage1.Text = "钓鱼";
+            tabPage2.Text = "邮件";
+            tabPage3.Text = "商店转卖";
+            tabPage4.Text = "精炼";
+            tabPage5.Text = "婚姻";
+            tabPage6.Text = "师徒";
+            tabPage7.Text = "宝石";
+            tabPage8.Text = "刷怪计时";
+            tabPage9.Text = "英雄";
+
+            MailFreeWithStampCheckbox.Text = "使用邮票时免邮费";
+            MailAutoSendItemsCheckbox.Text = "自动邮寄物品";
+            MailAutoSendGoldCheckbox.Text = "自动邮寄金币";
+            GoodsOnCheckBox.Text = "启用物品转卖";
+            WeaponOnly_checkbox.Text = "仅允许精炼武器";
+            LoverRecall_checkbox.Text = "允许通过婚戒召回伴侣";
+            MenteeSkillBoost_checkbox.Text = "师徒同队时徒弟技能熟练度翻倍";
+            GemStatCheckBox.Text = "宝石属性独立判定";
+
+            FishingMobIndexComboBox.FormattingEnabled = true;
+            FishingMobIndexComboBox.Format += (_, e) =>
+            {
+                if (e.ListItem is MonsterInfo monster)
+                    e.Value = DatabaseEditorText.Monster(monster);
+            };
+
+            M2OptionLayout.ArrangePage(tabPage1,
+                new Control[]
+                {
+                    M2OptionLayout.Group("钓鱼规则", ("每轮尝试次数", FishingAttemptsTextBox),
+                        ("初始成功率（%）", FishingSuccessRateStartTextBox),
+                        ("成功率倍率", FishingSuccessRateMultiplierTextBox), ("间隔（毫秒）", FishingDelayTextBox)),
+                    M2OptionLayout.Group("钓鱼遇怪", ("刷出怪物", FishingMobIndexComboBox),
+                        ("刷怪概率（%）", MonsterSpawnChanceTextBox))
+                });
+            M2OptionLayout.ArrangePage(tabPage2,
+                new Control[]
+                {
+                    M2OptionLayout.Group("邮费与保险", (null, MailFreeWithStampCheckbox),
+                        ("每千金币邮费", MailCostPer1kTextBox), ("物品保险费率（%）", MailInsurancePercentageTextBox)),
+                    M2OptionLayout.Group("自动邮寄", (null, MailAutoSendItemsCheckbox), (null, MailAutoSendGoldCheckbox))
+                });
+            M2OptionLayout.ArrangePage(tabPage3,
+                new Control[]
+                {
+                    M2OptionLayout.Group("转卖", (null, GoodsOnCheckBox), ("最多保留商品数", GoodsMaxStoredTextBox)),
+                    M2OptionLayout.Group("回购", ("回购时限（分钟）", GoodsBuyBackTimeTextBox),
+                        ("最多保留回购物品数", GoodsBuyBackMaxStoredTextBox))
+                });
+            M2OptionLayout.ArrangePage(tabPage4,
+                new Control[]
+                {
+                    M2OptionLayout.Group("条件与费用", (null, WeaponOnly_checkbox),
+                        ("精炼时间（分钟）", RefineTime_textbox), ("所需矿石内部名", OreName_textbox), ("精炼费用", RefineCost_textbox)),
+                    M2OptionLayout.Group("结果与属性", ("基础成功率（%）", BaseChance_textbox),
+                        ("普通属性增量", NormalStat_textbox), ("暴击概率（%）", CritChance_textbox),
+                        ("暴击增量倍率", CritMultiplier_textbox), ("武器衰减系数", WepDimReturn_textbox),
+                        ("其他装备衰减系数", ItemDimReturn_textbox))
+                });
+            M2OptionLayout.ArrangePage(tabPage5,
+                new Control[]
+                {
+                    M2OptionLayout.Group("结婚条件", ("最低等级", RequiredLevel_textbox),
+                        ("结婚冷却（天）", MarriageCooldown_textbox)),
+                    M2OptionLayout.Group("婚戒与收益", (null, LoverRecall_checkbox),
+                        ("补发婚戒费用", ReplaceRingCost_textbox), ("同队经验加成（%）", LoverBonusEXP_textbox))
+                });
+            M2OptionLayout.ArrangePage(tabPage6,
+                new Control[]
+                {
+                    M2OptionLayout.Group("师徒条件", ("师徒最低等级差", MentorLevelGap_textbox),
+                        ("关系时长（天）", MentorLength_textbox)),
+                    M2OptionLayout.Group("同队与结算收益", (null, MenteeSkillBoost_checkbox),
+                        ("师父伤害加成（%）", MentorDamageBoost_textbox), ("徒弟经验加成（%）", MenteeExpBoost_textbox),
+                        ("结束时结算给师父的经验（%）", MenteeExpBank_textbox))
+                });
+            M2OptionLayout.ArrangePage(tabPage7,
+                new Control[] { M2OptionLayout.Group("镶嵌规则", (null, GemStatCheckBox)) });
+
+            ArrangeRespawnSettings();
+            ArrangeHeroSettings();
+
+            var close = new Button { Text = "关闭并保存" };
+            close.Click += (_, _) => Close();
+            M2OptionLayout.AddFooter(this, tabControl1, close);
+            M2OptionLayout.ArrangeWindow(this, tabControl1, new Size(830, 570), new Size(710, 440));
+            ResumeLayout(true);
+        }
+
+        private void ArrangeRespawnSettings()
+        {
+            btnSpawnTickAdd.Text = "新增规则";
+            btnSpawnTickRemove.Text = "删除规则";
+            label30.Text = "在线人数至少";
+            label31.Text = "间隔倍数";
+            pnlSpawnTickConfig.MinimumSize = new Size(260, 72);
+            lbSpawnTickList.Format += (_, e) =>
+            {
+                if (e.ListItem is RespawnTickOption option)
+                    e.Value = $"在线人数 ≥ {option.UserCount}";
+            };
+
+            toolTip1.SetToolTip(txtSpawnTickDefault, "无玩家或没有命中规则时使用的默认间隔，单位为分钟。");
+            toolTip1.SetToolTip(txtSpawnTickSpeed, "1.0 使用默认间隔，0.9 表示间隔缩短至默认值的 90%。");
+            toolTip1.SetToolTip(txtSpawnTickUsers, "达到此在线人数后适用选中的间隔倍数。");
+
+            var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+            btnSpawnTickAdd.AutoSize = true;
+            btnSpawnTickRemove.AutoSize = true;
+            actions.Controls.Add(btnSpawnTickAdd);
+            actions.Controls.Add(btnSpawnTickRemove);
+
+            M2OptionLayout.ArrangePage(tabPage8,
+                new Control[]
+                {
+                    M2OptionLayout.Group("在线人数规则", (null, lbSpawnTickList), (null, actions)),
+                    M2OptionLayout.Group("计时设置", ("默认间隔（分钟）", txtSpawnTickDefault),
+                        (null, pnlSpawnTickConfig))
+                });
+        }
+
+        private void ArrangeHeroSettings()
+        {
+            AllowNewHero_checkBox.Text = "允许创建英雄";
+            AllowWarriorHero_checkBox.Text = "战士";
+            AllowWizardHero_checkBox.Text = "法师";
+            AllowTaoistHero_checkBox.Text = "道士";
+            AllowAssassinHero_checkBox.Text = "刺客";
+            AllowArcherHero_checkBox.Text = "弓手";
+            label36.Text = "@ADDHERO 添加英雄";
+            label37.Text = "@DELETEHERO 删除所选英雄";
+            label38.Text = "@REVIVEHERO 复活所选英雄";
+            label39.Text = "@MANAGEHERO 打开英雄管理";
+            label40.Text = "@SEALHERO 将当前英雄存入英雄封印道具";
+
+            HeroSealItem_ComboBox.FormattingEnabled = true;
+            HeroSealItem_ComboBox.Format += (_, e) =>
+            {
+                if (e.ListItem is ItemInfo item)
+                    e.Value = DatabaseEditorText.Item(item);
+            };
+
+            M2OptionLayout.ArrangePage(tabPage9,
+                new Control[]
+                {
+                    M2OptionLayout.Group("英雄职业", (null, AllowNewHero_checkBox), (null, AllowWarriorHero_checkBox),
+                        (null, AllowWizardHero_checkBox), (null, AllowTaoistHero_checkBox),
+                        (null, AllowAssassinHero_checkBox), (null, AllowArcherHero_checkBox)),
+                    M2OptionLayout.Group("创建与封印", ("玩家最低等级", MinPlayerLevelHero_textBox),
+                        ("英雄数量上限（0–9）", MaxPlayerHeroCount_textBox), ("最大封印次数", MaxHeroSealCount_textBox),
+                        ("英雄封印道具", HeroSealItem_ComboBox))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("NPC 命令", (null, label36), (null, label37), (null, label38),
+                        (null, label39), (null, label40))
+                });
+        }
+    }
+}

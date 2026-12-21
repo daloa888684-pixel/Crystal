@@ -13,6 +13,7 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeM2Features();
         }
 
         public SystemInfoForm(int selectedTab = 0)
@@ -33,6 +34,7 @@ namespace Server
             UpdateGem();
             UpdateSpawnTick();
             UpdateHeroes();
+            ArrangeM2Features();
         }
 
         #region Update
@@ -54,7 +56,7 @@ namespace Server
             MirDatabase.MonsterInfo fishingMob = Envir.GetMonsterInfo(Settings.FishingMonster);
 
             if (fishingMob != null)
-                FishingMobIndexComboBox.SelectedIndex = Envir.GetMonsterInfo(Settings.FishingMonster).Index - 1;
+                FishingMobIndexComboBox.SelectedItem = fishingMob;
         }
 
         private void UpdateMail()
@@ -161,7 +163,7 @@ namespace Server
             }
             ItemInfo sealItem = Envir.GetItemInfo(Settings.HeroSealItemName);
             if (sealItem != null)
-                HeroSealItem_ComboBox.SelectedIndex = sealItem.Index - 4;
+                HeroSealItem_ComboBox.SelectedItem = sealItem;
         }
         #endregion
 
@@ -758,7 +760,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
             if (lbSpawnTickList.SelectedIndex == -1) return;
-            if (MessageBox.Show("Are you sure you want to delete the index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, "删除选中的刷怪计时规则？", "删除规则", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             Envir.RespawnTick.Respawn.RemoveAt(lbSpawnTickList.SelectedIndex);
             //lbSpawnTickList.Items.RemoveAt(lbSpawnTickList.SelectedIndex);
 
