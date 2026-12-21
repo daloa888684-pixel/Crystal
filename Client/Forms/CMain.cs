@@ -67,7 +67,7 @@ namespace Client
 
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Selectable, true);
-            FormBorderStyle = Settings.FullScreen || Settings.Borderless ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
+            ApplyWindowMode();
 
             Graphics = CreateGraphics();
             Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -125,6 +125,9 @@ namespace Client
 
         private static void CMain_Deactivate(object sender, EventArgs e)
         {
+            if (Settings.FullScreen || Settings.MouseClip)
+                Cursor.Clip = Rectangle.Empty;
+
             MapControl.MapButtons = MouseButtons.None;
             Shift = false;
             Alt = false;
@@ -154,11 +157,6 @@ namespace Client
 
             try
             {
-                if (e.Alt && e.KeyCode == Keys.Enter)
-                {
-                    ToggleFullScreen();
-                    return;
-                }
 
                 if (MirScene.ActiveScene != null)
                     MirScene.ActiveScene.OnKeyDown(e);
@@ -385,6 +383,9 @@ namespace Client
 
         private static void RenderEnvironment()
         {
+            if (Program.Form.WindowState == FormWindowState.Minimized)
+                return;
+
             try
             {
                 if (DXManager.DeviceLost)
@@ -568,27 +569,67 @@ namespace Client
             HintBaseLabel.Location = point;
         }
 
-        private static void ToggleFullScreen()
+        private void ApplyWindowMode()
         {
-            Settings.FullScreen = !Settings.FullScreen;
+            FormBorderStyle = Settings.FullScreen ? FormBorderStyle.None : FormBorderStyle.FixedSingle;
+            MinimizeBox = !Settings.FullScreen;
+            MaximizeBox = false;
+            TopMost = Settings.FullScreen;
+            ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+        }
 
-            Program.Form.FormBorderStyle = Settings.FullScreen || Settings.Borderless ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
+        private void ToggleFullScreen()
+        {
+            if (DXManager.Device == null)
+                return;
 
-            Program.Form.TopMost = Settings.FullScreen;
+            if (Settings.FullScreen || Settings.MouseClip)
+                Cursor.Clip = Rectangle.Empty;
 
-            DXManager.Parameters.Windowed = !Settings.FullScreen;
+            bool wasFullScreen = Settings.FullScreen;
+            Settings.FullScreen = !wasFullScreen;
 
-            Program.Form.ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
-
-            DXManager.ResetDevice();
-
-            if (MirScene.ActiveScene == GameScene.Scene)
+            try
             {
-                GameScene.Scene.MapControl.FloorValid = false; 
-                GameScene.Scene.TextureValid = false;
+                DXManager.ResetDevice();
+            }
+            catch (Direct3D9Exception ex)
+            {
+                Settings.FullScreen = wasFullScreen;
+                DXManager.ResetDevice();
+                ApplyWindowMode();
+                SaveError(ex.ToString());
+                return;
             }
 
-            Program.Form.CenterToScreen();
+            // Direct3D can resize the outer window when leaving exclusive fullscreen.
+            ApplyWindowMode();
+
+            if (MirScene.ActiveScene is GameScene scene)
+            {
+                scene.MapControl.FloorValid = false;
+                scene.TextureValid = false;
+            }
+
+            CenterToScreen();
+            Settings.SaveDisplayMode();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData != (Keys.Alt | Keys.Enter))
+                return base.ProcessCmdKey(ref msg, keyData);
+
+            try
+            {
+                ToggleFullScreen();
+            }
+            catch (Exception ex)
+            {
+                SaveError(ex.ToString());
+            }
+
+            return true;
         }
 
         public void CreateScreenShot()
@@ -715,18 +756,10 @@ namespace Client
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0112) // WM_SYSCOMMAND
+            if (Settings.FullScreen && m.Msg == 0x0112 && m.WParam.ToInt32() == 0xF100) // WM_SYSCOMMAND / SC_KEYMENU
             {
-                if (m.WParam.ToInt32() == 0xF100) // SC_KEYMENU
-                {
-                    m.Result = IntPtr.Zero;
-                    return;
-                }
-                else if (m.WParam.ToInt32() == 0xF030) // SC_MAXIMISE
-                {
-                    ToggleFullScreen();
-                    return;
-                }
+                m.Result = IntPtr.Zero;
+                return;
             }
 
             base.WndProc(ref m);

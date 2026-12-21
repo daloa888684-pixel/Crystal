@@ -28,6 +28,7 @@ namespace Client.MirScenes.Dialogs
         }
 
         private readonly List<Entry> _entries = new List<Entry>();
+        private static readonly Color ButtonBorder = Color.FromArgb(255, 200, 160, 90);
         private MainButtonLayout _layout = new MainButtonLayout();
         private bool _enabled;
         private int _layoutWidth, _layoutHeight, _layoutMainTop;
@@ -116,6 +117,8 @@ namespace Client.MirScenes.Dialogs
                     Index = info.Index,
                     HoverIndex = info.HoverIndex,
                     PressedIndex = info.PressIndex,
+                    Border = true,
+                    BorderColour = ButtonBorder,
                     Sound = SoundList.ButtonA,
                     Hint = info.Hint,
                 };
@@ -145,7 +148,7 @@ namespace Client.MirScenes.Dialogs
                     DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak,
                     BackColour = entry.BaseBack,
                     Border = true,
-                    BorderColour = Color.FromArgb(255, 200, 160, 90),
+                    BorderColour = ButtonBorder,
                     ForeColour = textColour,
                     OutLine = true,
                     Text = string.IsNullOrEmpty(info.Text) ? info.Name : info.Text,
@@ -347,8 +350,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     if (entry.Info.Flash)
                     {
-                        entry.Control.Border = _flashOn || entry.Control is MirLabel;
-                        entry.Control.BorderColour = _flashOn ? Color.Gold : Color.FromArgb(255, 200, 160, 90);
+                        entry.Control.BorderColour = _flashOn ? Color.Gold : ButtonBorder;
                         if (entry.Control is MirLabel label && MouseControl != label)
                             label.BackColour = _flashOn ? Lighten(Lighten(entry.BaseBack)) : entry.BaseBack;
                     }

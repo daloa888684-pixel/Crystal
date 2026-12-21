@@ -290,8 +290,8 @@ namespace Client.MirGraphics
             if (clientSize.Width == 0 || clientSize.Height == 0) return;
 
             DXManager.Parameters.Windowed = !Settings.FullScreen;
-            DXManager.Parameters.BackBufferWidth = clientSize.Width;
-            DXManager.Parameters.BackBufferHeight = clientSize.Height;
+            DXManager.Parameters.BackBufferWidth = Settings.ScreenWidth;
+            DXManager.Parameters.BackBufferHeight = Settings.ScreenHeight;
             DXManager.Parameters.PresentationInterval = Settings.FPSCap ? PresentInterval.Default : PresentInterval.Immediate;
             DXManager.Device.Reset(DXManager.Parameters);
 
