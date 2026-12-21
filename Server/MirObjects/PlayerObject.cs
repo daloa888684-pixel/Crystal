@@ -1968,8 +1968,6 @@ namespace Server.MirObjects
         {
             if (string.IsNullOrEmpty(message)) return;
 
-            MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
-
             if (GMLogin)
             {
                 if (message == GMPassword)
@@ -1988,6 +1986,8 @@ namespace Server.MirObjects
                 GMLogin = false;
                 return;
             }
+
+            MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
             if (Info.ChatBanned)
             {
@@ -2309,17 +2309,13 @@ namespace Server.MirObjects
                         return;
 
                     case "KILL":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         if (parts.Length >= 2)
                         {
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
-                            if (player == null)
-                            {
-                                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CouldNotFind, parts[1]), ChatType.System);
-                                return;
-                            }
+                            if (player == null) return;
 
                             if (!player.GMNeverDie)
                             {
@@ -2364,7 +2360,7 @@ namespace Server.MirObjects
                         return;
 
                     case "CHANGEGENDER":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         data = parts.Length < 2 ? Info : Envir.GetCharacterInfo(parts[1]);
 
@@ -2391,13 +2387,13 @@ namespace Server.MirObjects
                         break;
 
                     case "LEVEL":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         ushort level;
                         ushort old;
                         if (parts.Length >= 3)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (ushort.TryParse(parts[2], out level))
                             {
@@ -2439,11 +2435,11 @@ namespace Server.MirObjects
                         break;
 
                     case "LEVELHERO":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         if (parts.Length >= 3)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (ushort.TryParse(parts[2], out level))
                             {
@@ -2489,53 +2485,7 @@ namespace Server.MirObjects
                         break;
 
                     case "MAKE":
-                        {
-                            if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
-
-                            ItemInfo iInfo;
-                            int itemIndex = 0;
-
-                            if (Int32.TryParse(parts[1], out itemIndex))
-                            {
-                                iInfo = Envir.GetItemInfo(itemIndex);
-                            }
-                            else
-                            {
-                                iInfo = Envir.GetItemInfo(parts[1]);
-                            }
-
-                            if (iInfo == null) return;
-
-                            ushort itemCount = 1;
-                            if (parts.Length >= 3 && !ushort.TryParse(parts[2], out itemCount))
-                                itemCount = 1;
-
-                            var tempCount = itemCount;
-
-                            while (itemCount > 0)
-                            {
-                                if (iInfo.StackSize >= itemCount)
-                                {
-                                    item = Envir.CreateDropItem(iInfo);
-                                    item.GMMade = true;
-                                    item.Count = itemCount;
-
-                                    if (CanGainItem(item)) GainItem(item);
-
-                                    return;
-                                }
-                                item = Envir.CreateDropItem(iInfo);
-                                item.GMMade = true;
-                                item.Count = iInfo.StackSize;
-                                itemCount -= iInfo.StackSize;
-
-                                if (!CanGainItem(item)) return;
-                                GainItem(item);
-                            }
-
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemHasBeenCreated), iInfo.FriendlyName, tempCount), ChatType.System);
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerAttemptCreateItem), Name, iInfo.FriendlyName, tempCount));
-                        }
+                        MakeCommandItem(parts);
                         break;
                     case "CLEARBUFFS":
                         foreach (var buff in Buffs)
@@ -2546,11 +2496,11 @@ namespace Server.MirObjects
                         break;
 
                     case "CLEARBAG":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         player = this;
 
                         if (parts.Length >= 2)
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                         if (player == null) return;
                         for (int i = 0; i < player.Info.Inventory.Length; i++)
@@ -2565,7 +2515,7 @@ namespace Server.MirObjects
                         break;
 
                     case "SUPERMAN":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         GMNeverDie = !GMNeverDie;
 
@@ -2575,7 +2525,7 @@ namespace Server.MirObjects
                         break;
 
                     case "GAMEMASTER":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         GMGameMaster = !GMGameMaster;
 
@@ -2585,7 +2535,7 @@ namespace Server.MirObjects
                         break;
 
                     case "OBSERVER":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         Observer = !Observer;
 
                         hintstring = Observer ? GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ObserverMode) : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NormalMode);
@@ -2598,11 +2548,14 @@ namespace Server.MirObjects
                         ReceiveChat(hintstring, ChatType.Hint);
                         break;
                     case "RECALL":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
+                        if (parts.Length < 2)
+                        {
+                            CommandFeedback("用法：@RECALL 角色名。");
+                            return;
+                        }
 
-                        if (parts.Length < 2) return;
-                        player = Envir.GetPlayer(parts[1]);
-
+                        player = FindCommandPlayer(parts[1]);
                         if (player == null) return;
 
                         player.Teleport(CurrentMap, Front);
@@ -2818,7 +2771,7 @@ namespace Server.MirObjects
 
                     case "BACKUPPLAYER":
                         {
-                            if (!IsGM || parts.Length < 2) return;
+                            if (!RequireCommandGm() || parts.Length < 2) return;
 
                             var info = Envir.GetCharacterInfo(parts[1]);
 
@@ -2837,7 +2790,7 @@ namespace Server.MirObjects
 
                     case "ARCHIVEPLAYER":
                         {
-                            if (!IsGM || parts.Length < 2) return;
+                            if (!RequireCommandGm() || parts.Length < 2) return;
 
                             data = Envir.GetCharacterInfo(parts[1]);
 
@@ -2873,7 +2826,7 @@ namespace Server.MirObjects
 
                     case "LOADPLAYER":
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (parts.Length < 2) return;
 
@@ -2908,7 +2861,7 @@ namespace Server.MirObjects
 
                     case "RESTOREPLAYER":
                         {
-                            if (!IsGM || parts.Length < 2) return;
+                            if (!RequireCommandGm() || parts.Length < 2) return;
 
                             AccountInfo account = null;
 
@@ -2999,7 +2952,13 @@ namespace Server.MirObjects
                         break;
 
                     case "MAPMOVE":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
+                        if (parts.Length < 2)
+                        {
+                            CommandFeedback("用法：@MAPMOVE 地图名 [实例] [X Y]。");
+                            return;
+                        }
+
                         var instanceID = 1; x = 0; y = 0;
 
                         if (parts.Length == 3 || parts.Length == 5)
@@ -3007,12 +2966,8 @@ namespace Server.MirObjects
 
                         if (instanceID < 1) instanceID = 1;
 
-                        var map = Envir.GetMapByNameAndInstance(parts[1], instanceID);
-                        if (map == null)
-                        {
-                            ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MapCouldNotBeFound), parts[1], instanceID)), ChatType.System);
-                            return;
-                        }
+                        var map = FindCommandMap(parts[1], instanceID);
+                        if (map == null) return;
 
                         if (parts.Length == 4 || parts.Length == 5)
                         {
@@ -3042,41 +2997,28 @@ namespace Server.MirObjects
                         break;
 
                     case "GOTO":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
+                        if (parts.Length < 2)
+                        {
+                            CommandFeedback("用法：@GOTO 角色名。");
+                            return;
+                        }
 
-                        if (parts.Length < 2) return;
-                        player = Envir.GetPlayer(parts[1]);
-
+                        player = FindCommandPlayer(parts[1]);
                         if (player == null) return;
 
                         Teleport(player.CurrentMap, player.CurrentLocation);
                         break;
-
                     case "MOB":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         if (parts.Length < 2)
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotEnoughParamsSpawnMonster), ChatType.System);
                             return;
                         }
 
-                        MonsterInfo mInfo = null;
-                        int monsterIndex = 0;
-
-                        if (Int32.TryParse(parts[1], out monsterIndex))
-                        {
-                            mInfo = Envir.GetMonsterInfo(monsterIndex, false);
-                        }
-                        else
-                        {
-                            mInfo = Envir.GetMonsterInfo(parts[1]);
-                        }
-
-                        if (mInfo == null)
-                        {
-                            ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MonsterDoesNotExist), parts[1])), ChatType.System);
-                            return;
-                        }
+                        MonsterInfo mInfo = FindCommandMonster(parts[1]);
+                        if (mInfo == null) return;
 
                         if (conquestAIs.Contains(mInfo.AI))
                         {
@@ -3090,13 +3032,20 @@ namespace Server.MirObjects
                         int spread = 0;
                         if (parts.Length >= 4)
                             int.TryParse(parts[3], out spread);
+                        if (count == 0 || spread < 0 || spread == int.MaxValue)
+                        {
+                            CommandFeedback("怪物数量或范围无效。");
+                            return;
+                        }
 
-                        for (int i = 0; i < count; i++)
+                        uint spawned = 0;
+                        for (uint i = 0; i < count; i++)
                         {
                             MonsterObject monster = MonsterObject.GetMonster(mInfo);
                             if (monster == null)
                             {
-                                return;
+                                CommandFeedback($"无法生成怪物：{mInfo.GameName}。");
+                                break;
                             }
 
                             if (monster is IntelligentCreatureObject)
@@ -3106,33 +3055,27 @@ namespace Server.MirObjects
                             }
 
                             monster.GMMade = true;
+                            bool success = spread == 0 && monster.Spawn(CurrentMap, Front);
+                            for (int attempt = 0; spread > 0 && !success && attempt < 20; attempt++)
+                                success = monster.Spawn(CurrentMap, CurrentLocation.Add(Envir.Random.Next(-spread, spread + 1), Envir.Random.Next(-spread, spread + 1)));
 
-                            if (spread == 0)
-                                monster.Spawn(CurrentMap, Front);
-                            else
-                                for (int _ = 0; _ < 20; _++)
-                                    if (monster.Spawn(CurrentMap, CurrentLocation.Add(Envir.Random.Next(-spread, spread + 1), Envir.Random.Next(-spread, spread + 1))))
-                                        break;
+                            if (success) spawned++;
                         }
 
-                        ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MonsterSpawned), mInfo.Name, count)), ChatType.System);
+                        if (spawned == 0) CommandFeedback($"没能放下怪物「{mInfo.GameName}」，请检查位置或范围。");
+                        else if (spawned < count) CommandFeedback($"只生成了 {spawned}/{count} 只「{mInfo.GameName}」。");
+                        else CommandFeedback(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MonsterSpawned, mInfo.GameName, spawned));
                         break;
 
                     case "RECALLMOB":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
-
-                        MonsterInfo mInfo2 = null;
-                        int monsterIndex2 = 0;
-
-                        if (Int32.TryParse(parts[1], out monsterIndex2))
+                        if (!RequireCommandGm(allowTestServer: true)) return;
+                        if (parts.Length < 2)
                         {
-                            mInfo2 = Envir.GetMonsterInfo(monsterIndex2, false);
-                        }
-                        else
-                        {
-                            mInfo2 = Envir.GetMonsterInfo(parts[1]);
+                            CommandFeedback("用法：@RECALLMOB 怪物名或编号 [数量] [等级]。");
+                            return;
                         }
 
+                        MonsterInfo mInfo2 = FindCommandMonster(parts[1]);
                         if (mInfo2 == null) return;
 
                         count = 1;
@@ -3144,13 +3087,22 @@ namespace Server.MirObjects
                         if (parts.Length > 3)
                             if (!byte.TryParse(parts[3], out petlevel) || petlevel > 7) petlevel = 0;
 
-                        if (!IsGM && (Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= Globals.MaxPets)) return;
+                        if (!IsGM && Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= Globals.MaxPets)
+                        {
+                            CommandFeedback("宠物数量已达上限。");
+                            return;
+                        }
 
+                        uint recalled = 0;
                         for (int i = 0; i < count; i++)
                         {
                             MonsterObject monster = MonsterObject.GetMonster(mInfo2);
 
-                            if (monster == null) return;
+                            if (monster == null)
+                            {
+                                CommandFeedback($"无法生成怪物：{mInfo2.GameName}。");
+                                break;
+                            }
 
                             if (conquestAIs.Contains(monster.Info.AI))
                             {
@@ -3168,15 +3120,22 @@ namespace Server.MirObjects
                             monster.MaxPetLevel = 7;
                             monster.Direction = Direction;
                             monster.ActionTime = Envir.Time + 1000;
-                            monster.Spawn(CurrentMap, Front);
+                            if (!monster.Spawn(CurrentMap, Front))
+                            {
+                                CommandFeedback($"没能放下宠物「{mInfo2.GameName}」，请换个位置。");
+                                break;
+                            }
+
                             Pets.Add(monster);
+                            recalled++;
                         }
 
-                        ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PetHasBeenRecalled), mInfo2.Name, count)), ChatType.System);
+                        if (recalled > 0)
+                            CommandFeedback(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PetHasBeenRecalled, mInfo2.GameName, recalled));
                         break;
 
                     case "RELOADDROPS":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         Envir.ReloadDrops();
 
@@ -3184,7 +3143,7 @@ namespace Server.MirObjects
                         break;
 
                     case "RELOADNPCS":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         Envir.ReloadNPCs();
 
@@ -3192,22 +3151,22 @@ namespace Server.MirObjects
                         break;
 
                     case "CLEARIPBLOCKS":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         Envir.IPBlocks.Clear();
                         break;
 
                     case "GIVEGOLD":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         player = this;
 
                         if (parts.Length > 2)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (!uint.TryParse(parts[2], out count)) return;
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                             if (player == null)
                             {
@@ -3230,16 +3189,16 @@ namespace Server.MirObjects
                         break;
 
                     case "GIVEPEARLS":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         player = this;
 
                         if (parts.Length > 2)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (!uint.TryParse(parts[2], out count)) return;
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                             if (player == null)
                             {
@@ -3262,16 +3221,16 @@ namespace Server.MirObjects
 
                         break;
                     case "GIVECREDIT":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         player = this;
 
                         if (parts.Length > 2)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
                             if (!uint.TryParse(parts[2], out count)) return;
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                             if (player == null)
                             {
@@ -3294,7 +3253,7 @@ namespace Server.MirObjects
 
                         break;
                     case "GIVESKILL":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 3) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 3) return;
 
                         byte spellLevel = 0;
 
@@ -3309,9 +3268,9 @@ namespace Server.MirObjects
 
                         if (parts.Length > 3)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                             if (player == null)
                             {
@@ -3392,7 +3351,7 @@ namespace Server.MirObjects
 
                     case "CREATEGUILD":
 
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         player = parts.Length < 3 ? this : Envir.GetPlayer(parts[1]);
 
@@ -3442,7 +3401,7 @@ namespace Server.MirObjects
 
                     case "RECHARGEADD":
                     case "补单":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         if (parts.Length < 4)
                         {
                             ReceiveChat("用法：@补单 账号或角色名 金额(元) 订单号", ChatType.System);
@@ -3454,7 +3413,7 @@ namespace Server.MirObjects
 
                     case "RECHARGEQUERY":
                     case "充值查询":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         if (parts.Length < 2)
                         {
                             ReceiveChat("用法：@充值查询 订单号", ChatType.System);
@@ -3466,7 +3425,7 @@ namespace Server.MirObjects
 
                     case "RECHARGELIST":
                     case "充值记录":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         if (parts.Length < 2)
                         {
                             ReceiveChat("用法：@充值记录 账号或角色名", ChatType.System);
@@ -3478,7 +3437,7 @@ namespace Server.MirObjects
 
                     case "RECHARGERELOAD":
                     case "充值重载":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         foreach (string line in Server.MirEnvir.Recharge.RechargeSystem.Reload())
                             ReceiveChat(line, ChatType.System);
                         break;
@@ -3493,7 +3452,7 @@ namespace Server.MirObjects
                         break;
 
                     case "TRIGGER":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         if (parts.Length < 2) return;
 
                         if (parts.Length >= 3)
@@ -3526,7 +3485,7 @@ namespace Server.MirObjects
                         ChatTime = 0;
                         break;
                     case "SETFLAG":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         if (parts.Length < 2) return;
 
@@ -3547,7 +3506,7 @@ namespace Server.MirObjects
                         break;
 
                     case "LISTFLAGS":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         for (int i = 0; i < Info.Flags.Length; i++)
                         {
@@ -3558,7 +3517,7 @@ namespace Server.MirObjects
                         break;
 
                     case "CLEARFLAGS":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         player = parts.Length > 1 && IsGM ? Envir.GetPlayer(parts[1]) : this;
 
@@ -3574,11 +3533,11 @@ namespace Server.MirObjects
                         }
                         break;
                     case "CLEARMOB":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         if (parts.Length > 1)
                         {
-                            map = Envir.GetMapByNameAndInstance(parts[1]);
+                            map = FindCommandMap(parts[1], 0);
 
                             if (map == null) return;
 
@@ -3607,7 +3566,7 @@ namespace Server.MirObjects
                         break;
 
                     case "CHANGECLASS": //@changeclass [Player] [Class]
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         data = parts.Length <= 2 || !IsGM ? Info : Envir.GetCharacterInfo(parts[1]);
 
@@ -3633,7 +3592,7 @@ namespace Server.MirObjects
                         Die();
                         break;
                     case "HAIR":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         if (parts.Length < 2)
                         {
@@ -3650,7 +3609,7 @@ namespace Server.MirObjects
                         break;
 
                     case "DECO":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         int.TryParse(parts[1], out tempInt);
 
@@ -3669,13 +3628,13 @@ namespace Server.MirObjects
                         break;
 
                     case "ADJUSTPKPOINT":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                         if (parts.Length > 2)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
 
-                            player = Envir.GetPlayer(parts[1]);
+                            player = FindCommandPlayer(parts[1]);
 
                             if (player == null) return;
 
@@ -3694,7 +3653,7 @@ namespace Server.MirObjects
 
                     case "AWAKENING":
                         {
-                            if ((!IsGM && !Settings.TestServer) || parts.Length < 3) return;
+                            if (!RequireCommandGm(allowTestServer: true) || parts.Length < 3) return;
 
                             ItemType type;
 
@@ -3737,7 +3696,7 @@ namespace Server.MirObjects
                         break;
                     case "REMOVEAWAKENING":
                         {
-                            if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                            if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
 
                             ItemType type;
 
@@ -3772,7 +3731,7 @@ namespace Server.MirObjects
                         break;
 
                     case "STARTWAR":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
                         if (parts.Length < 2) return;
 
                         GuildObject enemyGuild = Envir.GetGuild(parts[1]);
@@ -3900,7 +3859,7 @@ namespace Server.MirObjects
 
                     case "INFO":
                         {
-                            if (!IsGM && !Settings.TestServer) return;
+                            if (!RequireCommandGm(allowTestServer: true)) return;
 
                             MapObject ob = null;
 
@@ -3947,7 +3906,7 @@ namespace Server.MirObjects
                         break;
 
                     case "CLEARQUESTS":
-                        if (!IsGM && !Settings.TestServer) return;
+                        if (!RequireCommandGm(allowTestServer: true)) return;
 
                         player = parts.Length > 1 && IsGM ? Envir.GetPlayer(parts[1]) : this;
 
@@ -3968,7 +3927,7 @@ namespace Server.MirObjects
                         break;
 
                     case "SETQUEST":
-                        if ((!IsGM && !Settings.TestServer) || parts.Length < 3) return;
+                        if (!RequireCommandGm(allowTestServer: true) || parts.Length < 3) return;
 
                         player = parts.Length > 3 && IsGM ? Envir.GetPlayer(parts[3]) : this;
 
@@ -4030,7 +3989,7 @@ namespace Server.MirObjects
 
                     case "STARTCONQUEST":
                         {
-                            if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                            if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
                             int conquestID;
 
                             if (parts.Length < 1)
@@ -4076,7 +4035,7 @@ namespace Server.MirObjects
                         break;
                     case "RESETCONQUEST":
                         {
-                            if ((!IsGM && !Settings.TestServer) || parts.Length < 2) return;
+                            if (!RequireCommandGm(allowTestServer: true) || parts.Length < 2) return;
                             int conquestID;
 
                             if (parts.Length < 1)
@@ -4230,7 +4189,7 @@ namespace Server.MirObjects
                         }
                         break;
                     case "REVIVE":
-                        if (!IsGM) return;
+                        if (!RequireCommandGm()) return;
 
                         if (parts.Length < 2)
                         {
@@ -4259,7 +4218,7 @@ namespace Server.MirObjects
 
                         if (parts.Length > 2)
                         {
-                            if (!IsGM) return;
+                            if (!RequireCommandGm()) return;
                             player = Envir.GetPlayer(parts[1]);
 
                             if (player == null)
