@@ -154,7 +154,7 @@ namespace Server.MirEnvir
                 Gold = Gold,
                 Items = Items,
                 Opened = Opened,
-                Collected = Collected,
+                Collected = Collected || Parcel,
                 DateSent = DateSent
             };
         }

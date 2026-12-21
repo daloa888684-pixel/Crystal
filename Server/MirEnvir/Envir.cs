@@ -4426,6 +4426,22 @@ namespace Server.MirEnvir
 
             return item;
         }
+        public List<UserItem> CreateFreshItemStacks(ItemInfo info, int count)
+        {
+            var items = new List<UserItem>();
+            if (info.StackSize == 0) return items;
+
+            while (count > 0)
+            {
+                UserItem item = CreateFreshItem(info);
+                item.Count = (ushort)Math.Min(info.StackSize, count);
+                items.Add(item);
+                count -= item.Count;
+            }
+
+            return items;
+        }
+
         public UserItem CreateDropItem(int index)
         {
             return CreateDropItem(GetItemInfo(index));

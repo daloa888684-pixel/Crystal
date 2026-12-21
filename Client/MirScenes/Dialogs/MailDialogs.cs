@@ -1176,17 +1176,18 @@ namespace Client.MirScenes.Dialogs
 
             CollectButton = new MirButton
             {
-                Index = 370,
-                HoverIndex = 371,
-                PressedIndex = 372,
+                Index = 680,
+                HoverIndex = 681,
+                PressedIndex = 682,
                 Parent = this,
                 Library = Libraries.Title,
                 Sound = SoundList.ButtonA,
-                Location = new Point(30, 350)
+                Location = new Point(30, 350),
+                Hint = "领取物品和金币",
             };
             CollectButton.Click += (o, e) =>
             {
-                Network.Enqueue(new C.CollectParcel { MailID = Mail.MailID }); 
+                if (Mail != null) Network.Enqueue(new C.CollectParcel { MailID = Mail.MailID });
             };
 
             CancelButton = new MirButton
@@ -1240,20 +1241,7 @@ namespace Client.MirScenes.Dialogs
                 }
             }
 
-            if (!Mail.Collected)
-            {
-                CollectButton.Index = 683;
-                CollectButton.HoverIndex = 684;
-                CollectButton.PressedIndex = 685;
-                CollectButton.Enabled = false;
-            }
-            else
-            {
-                CollectButton.Index = 680;
-                CollectButton.HoverIndex = 681;
-                CollectButton.PressedIndex = 682;
-                CollectButton.Enabled = true;
-            }
+            CollectButton.Enabled = Mail.Gold > 0 || Mail.Items.Count > 0;
 
             Visible = true;
         }

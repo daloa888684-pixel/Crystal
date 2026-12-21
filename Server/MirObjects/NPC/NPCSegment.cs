@@ -3818,6 +3818,7 @@ namespace Server.MirObjects
 
                     case ActionType.GiveItem:
                         {
+                            if (param.Count == 0) break;
                             if (param.Count < 2 || !ushort.TryParse(param[1], out ushort count)) count = 1;
 
                             var info = Envir.GetItemInfo(param[0]);
@@ -3828,30 +3829,19 @@ namespace Server.MirObjects
                                 break;
                             }
 
-                            while (count > 0)
+                            if (info.StackSize == 0)
                             {
-                                UserItem item = Envir.CreateFreshItem(info);
-
-                                if (item == null)
-                                {
-                                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedCreateUserItemPage), param[0], Key));
-                                    return;
-                                }
-
-                                if (item.Info.StackSize > count)
-                                {
-                                    item.Count = count;
-                                    count = 0;
-                                }
-                                else
-                                {
-                                    count -= item.Info.StackSize;
-                                    item.Count = item.Info.StackSize;
-                                }
-
-                                if (player.CanGainItem(item))
-                                    player.GainItem(item);
+                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FailedCreateUserItemPage, param[0], Key));
+                                break;
                             }
+
+                            if (count > player.Info.Inventory.Length * info.StackSize)
+                            {
+                                player.ReceiveChat("背包已满。", ChatType.System);
+                                break;
+                            }
+
+                            player.ReceiveDelivery(Envir.CreateFreshItemStacks(info, count));
                         }
                         break;
 

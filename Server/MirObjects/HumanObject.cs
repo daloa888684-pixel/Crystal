@@ -1607,19 +1607,21 @@ namespace Server.MirObjects
 
             return count;
         }
-        protected void AddItem(UserItem item)
+        protected void AddItem(UserItem item) => TryAddInventoryItem(Info.Inventory, item);
+
+        private bool TryAddInventoryItem(UserItem[] inventory, UserItem item)
         {
             if (item.Info.StackSize > 1) //Stackable
             {
-                for (int i = 0; i < Info.Inventory.Length; i++)
+                for (int i = 0; i < inventory.Length; i++)
                 {
-                    UserItem temp = Info.Inventory[i];
+                    UserItem temp = inventory[i];
                     if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
                         temp.Count += item.Count;
-                        return;
+                        return true;
                     }
                     item.Count -= (ushort)(temp.Info.StackSize - temp.Count);
                     temp.Count = temp.Info.StackSize;
@@ -1630,37 +1632,48 @@ namespace Server.MirObjects
             {
                 for (int i = PotionBeltMinimum; i < PotionBeltMaximum; i++)
                 {
-                    if (Info.Inventory[i] != null) continue;
-                    Info.Inventory[i] = item;
-                    return;
+                    if (inventory[i] != null) continue;
+                    inventory[i] = item;
+                    return true;
                 }
             }
             else if (item.Info.Type == ItemType.Amulet)
             {
                 for (int i = AmuletBeltMinimum; i < AmuletBeltMaximum; i++)
                 {
-                    if (Info.Inventory[i] != null) continue;
-                    Info.Inventory[i] = item;
-                    return;
+                    if (inventory[i] != null) continue;
+                    inventory[i] = item;
+                    return true;
                 }
             }
             else
             {
-                for (int i = BeltSize; i < Info.Inventory.Length; i++)
+                for (int i = BeltSize; i < inventory.Length; i++)
                 {
-                    if (Info.Inventory[i] != null) continue;
-                    Info.Inventory[i] = item;
-                    return;
+                    if (inventory[i] != null) continue;
+                    inventory[i] = item;
+                    return true;
                 }
             }
 
-            for (int i = 0; i < Info.Inventory.Length; i++)
+            for (int i = 0; i < inventory.Length; i++)
             {
-                if (Info.Inventory[i] != null) continue;
-                Info.Inventory[i] = item;
-                return;
+                if (inventory[i] != null) continue;
+                inventory[i] = item;
+                return true;
             }
+            return false;
         }
+
+        protected bool CanReceiveDelivery(IReadOnlyList<UserItem> items)
+        {
+            var inventory = Info.Inventory.Select(item => item?.Clone()).ToArray();
+            foreach (UserItem item in items)
+                if (!TryAddInventoryItem(inventory, item.Clone())) return false;
+
+            return true;
+        }
+
         protected bool CorrectStartItem(ItemInfo info)
         {
             switch (Class)

@@ -12322,48 +12322,38 @@ namespace Server.MirObjects
         public void CollectMail(ulong mailID)
         {
             MailInfo mail = Info.Mail.SingleOrDefault(e => e.MailID == mailID);
-
-            if (mail == null) return;
-
-            if (!mail.Collected)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MailCollectFromPostOffice), ChatType.System);
-                return;
-            }
+            if (mail == null || !mail.Parcel) return;
 
             if (!CanGainGold(mail.Gold))
             {
-                Enqueue(new S.ParcelCollected { Result = -1 });
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GoldLimitReached), ChatType.System);
                 return;
             }
 
-            if (mail.Items.Count > 0)
-            {
-                if (!CanGainItems(mail.Items.ToArray()))
-                {
-                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotCollectWhenBagFull), ChatType.System);
-                    return;
-                }
+            if (!ReceiveDelivery(mail.Items)) return;
 
-                for (int i = 0; i < mail.Items.Count; i++)
-                {
-                    GainItem(mail.Items[i]);
-                }
-            }
+            if (mail.Gold > 0) GainGold(mail.Gold);
 
-            if (mail.Gold > 0)
-            {
-                GainGold(mail.Gold);
-            }
-
-            mail.Items = new List<UserItem>();
+            mail.Items.Clear();
             mail.Gold = 0;
-
             mail.Collected = true;
 
             Enqueue(new S.ParcelCollected { Result = 1 });
-
             GetMail();
+        }
+
+        public bool ReceiveDelivery(IReadOnlyList<UserItem> items)
+        {
+            if (items.Count == 0) return true;
+
+            if (!CanReceiveDelivery(items))
+            {
+                ReceiveChat("背包已满。", ChatType.System);
+                return false;
+            }
+
+            foreach (UserItem item in items) GainItem(item);
+            return true;
         }
 
         public void DeleteMail(ulong mailID)
@@ -14200,8 +14190,6 @@ namespace Server.MirObjects
             uint CreditCost = 0;
             uint GoldCost = 0;
 
-            List<UserItem> mailItems = new List<UserItem>();
-
             for (int i = 0; i < shopList.Count; i++)
             {
                 if (shopList[i].GIndex == GIndex)
@@ -14285,6 +14273,16 @@ namespace Server.MirObjects
 
             if (canAfford)
             {
+                ItemInfo itemInfo = Envir.GetItemInfo(Product.ItemIndex);
+                if (itemInfo == null || itemInfo.StackSize == 0)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouBuyItemNotInShop), ChatType.System);
+                    return;
+                }
+
+                var items = Envir.CreateFreshItemStacks(itemInfo, Quantity * Product.Count);
+                if (!ReceiveDelivery(items)) return;
+
                 MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerBuyItemEnoughCurrency), Info.Name, Product.Info.FriendlyName, Quantity, PType));
                 if (PType == 0)
                 {
@@ -14331,48 +14329,7 @@ namespace Server.MirObjects
             }
 
             Report.ItemGSBought(Product, Quantity, CreditCost, GoldCost);
-
-            int quantity = Quantity * Product.Count;
-
-            if (Product.Info.StackSize <= 1 || quantity == 1)
-            {
-                for (int i = 0; i < quantity; i++)
-                {
-                    UserItem mailItem = Envir.CreateFreshItem(Envir.GetItemInfo(Product.Info.Index));
-
-                    mailItems.Add(mailItem);
-                }
-            }
-            else
-            {
-                while (quantity > 0)
-                {
-                    UserItem mailItem = Envir.CreateFreshItem(Envir.GetItemInfo(Product.Info.Index));
-                    mailItem.Count = 0;
-                    for (int i = 0; i < mailItem.Info.StackSize; i++)
-                    {
-                        mailItem.Count++;
-                        quantity--;
-                        if (quantity == 0) break;
-                    }
-                    if (mailItem.Count == 0) break;
-
-                    mailItems.Add(mailItem);
-
-                }
-            }
-
-            MailInfo mail = new MailInfo(Info.Index)
-            {
-                MailID = ++Envir.NextMailID,
-                Sender = "Gameshop",
-                Message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ThankYouPurchaseGameshop),
-                Items = mailItems,
-            };
-            mail.Send();
-
-            MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerBuyingItemsSent), Info.Name, Product.Info.FriendlyName, Quantity));
-            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PurchasesSentMailbox), ChatType.Hint);
+            ReceiveChat("商城购买已放入背包。", ChatType.Hint);
         }
 
         public void GetGameShop()
