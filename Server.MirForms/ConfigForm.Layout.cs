@@ -4,6 +4,10 @@ namespace Server
     {
         internal enum Section { Basic, Game, Client }
 
+        private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
+        private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.CharacterPanelDisplay.MaximumCoordinate };
+        private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.CharacterPanelDisplay.MaximumCoordinate };
+
         private readonly CheckBox _globalFastRun = new()
         {
             AutoSize = true,
@@ -100,7 +104,10 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("界面显示", ("允许的最大分辨率", Resolution_textbox),
-                        (null, gameMasterEffect_CheckBox))
+                        (null, gameMasterEffect_CheckBox)),
+                    M2OptionLayout.Group("人物面板", (null, _showCombatPower), ("扩展装备按钮 X", _extraEquipButtonX),
+                        ("扩展装备按钮 Y", _extraEquipButtonY),
+                        (null, new Label { Text = "保存后在线更新。", AutoSize = true }))
                 });
 
             M2OptionLayout.ArrangePage(tabPage5,

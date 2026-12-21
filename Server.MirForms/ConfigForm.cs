@@ -57,6 +57,10 @@ namespace Server
             tbRestedExpBonus.Text = Settings.RestedExpBonus.ToString();
             tbMaxRestedBonus.Text = Settings.RestedMaxBonus.ToString();
             _globalFastRun.Checked = Settings.GlobalFastRun;
+            var panel = Settings.CharacterPanel;
+            _showCombatPower.Checked = panel.ShowCombatPower;
+            _extraEquipButtonX.Value = panel.ExtraButtonX;
+            _extraEquipButtonY.Value = panel.ExtraButtonY;
             ArrangeM2Settings(section);
         }
 
@@ -123,6 +127,8 @@ namespace Server
             Settings.SafeZoneBorder = SafeZoneBorderCheckBox.Checked;
             Settings.SafeZoneHealing = SafeZoneHealingCheckBox.Checked;
             Settings.GlobalFastRun = _globalFastRun.Checked;
+            Settings.CharacterPanel = new ServerPackets.CharacterPanelDisplay(
+                _showCombatPower.Checked, (int)_extraEquipButtonX.Value, (int)_extraEquipButtonY.Value);
             Settings.GameMasterEffect = gameMasterEffect_CheckBox.Checked;
             if (int.TryParse(lineMessageTimeTextBox.Text, out tempint))
                 Settings.LineMessageTimer = tempint;

@@ -2,6 +2,11 @@
 
 namespace ServerPackets
 {
+    public sealed record CharacterPanelDisplay(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32)
+    {
+        public const int MaximumCoordinate = 1024;
+    }
+
     /// <summary>扩展装备位配置。登录后和 GM 重载配置后发。</summary>
     public sealed class ExtraEquipInfo : Packet
     {
@@ -11,15 +16,21 @@ namespace ServerPackets
         }
 
         public ExtraEquipTable Table = new ExtraEquipTable();
+        public CharacterPanelDisplay Display = new();
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Table = new ExtraEquipTable(reader);
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(bool) + 2 * sizeof(int))
+                Display = new CharacterPanelDisplay(reader.ReadBoolean(), reader.ReadInt32(), reader.ReadInt32());
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             (Table ?? new ExtraEquipTable()).Save(writer);
+            writer.Write(Display.ShowCombatPower);
+            writer.Write(Display.ExtraButtonX);
+            writer.Write(Display.ExtraButtonY);
         }
     }
 }

@@ -22,7 +22,13 @@ namespace Server.MirEnvir
         private static bool[] _deathDrop = new bool[ExtraEquipTable.MaxSlots];
 
         private static int _version = 1;
-        private static readonly ConditionalWeakTable<PlayerObject, StrongBox<int>> SentVersion = new ConditionalWeakTable<PlayerObject, StrongBox<int>>();
+        private sealed class SentState
+        {
+            public int Version;
+            public S.CharacterPanelDisplay Display;
+        }
+
+        private static readonly ConditionalWeakTable<PlayerObject, SentState> Sent = new();
 
         #region 配置
 
@@ -152,11 +158,13 @@ namespace Server.MirEnvir
         {
             if (player == null || player.Node == null) return;
 
-            StrongBox<int> box = SentVersion.GetOrCreateValue(player);
-            if (box.Value == _version) return;
-            box.Value = _version;
+            SentState state = Sent.GetOrCreateValue(player);
+            S.CharacterPanelDisplay display = Settings.CharacterPanel;
+            if (state.Version == _version && state.Display == display) return;
 
-            player.Enqueue(new S.ExtraEquipInfo { Table = ExtraEquipTable.Current });
+            state.Version = _version;
+            state.Display = display;
+            player.Enqueue(new S.ExtraEquipInfo { Table = ExtraEquipTable.Current, Display = display });
         }
 
         #endregion

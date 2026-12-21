@@ -365,7 +365,6 @@ namespace Client.MirScenes.Dialogs
             ExtraButton = new MirLabel
             {
                 Parent = CharacterPage,
-                Location = new Point(8, 8),
                 Size = new Size(64, 20),
                 DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
                 BackColour = Color.FromArgb(255, 70, 50, 25),
@@ -694,7 +693,15 @@ namespace Client.MirScenes.Dialogs
             {
                 bool showExtra = GridType == MirGridType.Equipment && ExtraPanel != null && ExtraPanel.HasAnythingToShow();
                 ExtraButton.Visible = showExtra;
-                if (showExtra && ExtraButton.Text != ExtraEquipTable.Current.ButtonText) ExtraButton.Text = ExtraEquipTable.Current.ButtonText;
+                if (showExtra)
+                {
+                    var appearance = GameScene.Scene.CharacterPanelAppearance;
+                    var location = new Point(
+                        Math.Clamp(appearance.ExtraButtonX, 0, Math.Max(0, CharacterPage.Size.Width - ExtraButton.Size.Width)),
+                        Math.Clamp(appearance.ExtraButtonY, 0, Math.Max(0, CharacterPage.Size.Height - ExtraButton.Size.Height)));
+                    if (ExtraButton.Location != location) ExtraButton.Location = location;
+                    if (ExtraButton.Text != ExtraEquipTable.Current.ButtonText) ExtraButton.Text = ExtraEquipTable.Current.ButtonText;
+                }
                 if (!showExtra && ExtraPanel != null && ExtraPanel.Visible) ExtraPanel.Hide();
             }
 
