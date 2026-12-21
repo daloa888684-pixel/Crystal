@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -28,6 +28,7 @@ namespace Server.MirNetwork
         public readonly string IPAddress;
 
         public GameStage Stage;
+        public bool SupportsCurrencyDisplay { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -886,6 +887,7 @@ namespace Server.MirNetwork
                 }
             }
 
+            SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1 });
 

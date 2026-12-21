@@ -386,12 +386,12 @@ namespace Server.MirObjects
         }
 
 
-        private List<NPCPage> ParsePages(IList<string> lines, string key = MainKey)
+        private List<NPCPage> ParsePages(IList<string> lines, string key = MainKey, bool literalKey = false)
         {
             List<NPCPage> pages = new List<NPCPage>();
             List<string> buttons = new List<string>();
 
-            NPCPage page = ParsePage(lines, key);
+            NPCPage page = ParsePage(lines, key, literalKey);
             pages.Add(page);
 
             buttons.AddRange(page.Buttons);
@@ -413,7 +413,7 @@ namespace Server.MirObjects
             return pages;
         }
 
-        private NPCPage ParsePage(IList<string> scriptLines, string sectionName)
+        private NPCPage ParsePage(IList<string> scriptLines, string sectionName, bool literalKey = false)
         {
             bool nextPage = false, nextSection = false;
 
@@ -422,7 +422,7 @@ namespace Server.MirObjects
             NPCPage Page = new NPCPage(sectionName);
 
             //Cleans arguments out of search page name
-            string tempSectionName = Page.ArgumentParse(sectionName);
+            string tempSectionName = literalKey ? sectionName : Page.ArgumentParse(sectionName);
 
             //parse all individual pages in a script, defined by sectionName
             for (int i = 0; i < lines.Count; i++)

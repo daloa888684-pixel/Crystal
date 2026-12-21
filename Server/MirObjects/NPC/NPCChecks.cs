@@ -1,4 +1,4 @@
-﻿namespace Server.MirObjects
+namespace Server.MirObjects
 {
     public class NPCChecks
     {
@@ -88,5 +88,6 @@
         GomCheck, //新 GOM 写法的人物判断（claude/gom-check-flow）
         VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
         GomFile, //文本读写和名单（claude/gom-file-triggers）
+        CustomCurrency,
     }
 }

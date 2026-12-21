@@ -1,4 +1,4 @@
-﻿public enum MouseCursor : byte
+public enum MouseCursor : byte
 {
     None,
     Default,
@@ -1744,6 +1744,7 @@ public enum ServerPacketIds : short
     PlayerAttrState,     //人物属性和自定义BUFF：脚本加的属性合计 + 身上的自定义 BUFF
     MainButtonList,      //主界面常驻按钮：整张按钮表（claude/main-buttons）
     BagSlotInfo,         //背包侧边专属格：专属格配置（claude/bag-side-slots）
+    CurrencyDisplay,
 }
 
 public enum ClientPacketIds : short

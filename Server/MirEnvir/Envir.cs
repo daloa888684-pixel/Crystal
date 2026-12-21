@@ -54,7 +54,7 @@ namespace Server.MirEnvir
 
         public const int MinVersion = 60;
         public const int Version = 117;
-        public const int CustomVersion = 1; //全部位强化：1 = UserItem 多存强化等级（claude/strengthen）
+        public const int CustomVersion = 2; // 1：物品强化等级。2：角色自定义货币余额。
         public static readonly string DatabasePath = Path.Combine(".", "Server.MirDB");
         public static readonly string AccountPath = Path.Combine(".", "Server.MirADB");
         public static readonly string BackUpPath = Path.Combine(".", "Back Up");

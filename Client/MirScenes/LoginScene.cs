@@ -144,7 +144,7 @@ namespace Client.MirScenes
             if (_connectBox?.Label is { IsDisposed: false } label)
                 label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
-            C.ClientVersion p = new C.ClientVersion();
+            C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true };
             try
             {
                 byte[] sum;

@@ -1,4 +1,4 @@
-﻿using Client.MirControls;
+using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
 using Client.MirObjects;
@@ -15,7 +15,7 @@ using Client.MirGraphics.Particles;
 
 namespace Client.MirScenes
 {
-    public sealed class GameScene : MirScene
+    public sealed partial class GameScene : MirScene
     {
         public static GameScene Scene;
         public static bool Observing;
@@ -1550,6 +1550,9 @@ namespace Client.MirScenes
                     DisplayOptions = equipment.Display;
                     InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
                     CombatPowerUI.RefreshAppearance();
+                    break;
+                case (short)ServerPacketIds.CurrencyDisplay:
+                    ReceiveCurrencyDisplay((S.CurrencyDisplay)p);
                     break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算
                     DungeonTimerControl.Receive((S.DungeonTimer)p);
@@ -4001,7 +4004,7 @@ namespace Client.MirScenes
             NPCTime = 0;
             NPCDialog.BigButtons.Clear();
             NPCDialog.BigButtonDialog.Hide();
-            NPCDialog.NewText(p.Page);
+            NPCDialog.NewText(PrepareCurrencySpeech(p.Page));
 
             if (p.Page.Count > 0 || NPCDialog.BigButtons.Count > 0 || NPCDialog.HasLayout) //只有排版标签的页面也要显示（claude/npc-text-layout）
                 NPCDialog.Show();

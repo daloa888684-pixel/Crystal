@@ -112,6 +112,7 @@ namespace Server.MirObjects
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseCurrencyCheck(parts, line)) return;
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
@@ -503,6 +504,7 @@ namespace Server.MirObjects
 
             if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
+            if (ParseCurrencyAct(acts, parts, line)) return;
             if (ParseBossTimerAct(acts, parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
             if (ParseNewStatAct(acts, parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonAct(acts, parts)) return; //副本计时结算（feature-dungeon）
@@ -1353,6 +1355,7 @@ namespace Server.MirObjects
             for (var i = 0; i < speech.Count; i++)
             {
                 //排版标签里的 <$变量> 先逐个换掉，免得整段标签被当成一个变量（claude/npc-text-layout）
+                speech[i] = CurrencySystem.ReplaceTokens(player, speech[i], display: true);
                 speech[i] = NpcLayout.ReplaceVarsInTags(speech[i], token => ReplaceValue(player, token));
 
                 var parts = speech[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -1390,6 +1393,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
@@ -1894,6 +1898,7 @@ namespace Server.MirObjects
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
                         break;
+                    case CheckType.CustomCurrency:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
@@ -2102,6 +2107,7 @@ namespace Server.MirObjects
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
                         break;
+                    case CheckType.CustomCurrency:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
@@ -2492,6 +2498,10 @@ namespace Server.MirObjects
                                 return true;
                             }
                         }
+                        break;
+
+                    case CheckType.CustomCurrency:
+                        failed = !CompareCurrency(player, param);
                         break;
 
                     case CheckType.CheckGold:
@@ -3520,6 +3530,10 @@ namespace Server.MirObjects
                     case ActionType.BagSlot: //背包侧边专属格（claude/bag-side-slots）
                         BagSlotConfig.Act(player, param, Key);
                         break;
+                    case ActionType.CustomCurrency:
+                        RunCurrencyAct(player, param);
+                        break;
+
                     case ActionType.GomAdmin: //管人和倍率（claude/gom-admin-rates）
                         RunGomAdminAct(player, param);
                         break;

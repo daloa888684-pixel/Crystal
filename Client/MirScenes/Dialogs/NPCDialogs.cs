@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Client.MirControls;
@@ -300,14 +300,14 @@ namespace Client.MirScenes.Dialogs
         }
 
 
-        public void NewText(List<string> lines, bool resetIndex = true)
+        public void NewText(List<string> lines, bool resetIndex = true, bool preservePosition = false)
         {
             Size = TrueSize;
 
             if (resetIndex)
             {
                 LayoutBegin(lines); //排版标签 <Text|..> <Img|..> <Button|..>（claude/npc-text-layout）
-                _index = 0;
+                _index = preservePosition ? _index : 0;
                 CurrentLines = lines;
                 UpdatePositionBar();
                 for (int i = lines.Count - 1; i >= 0; i--)
@@ -377,6 +377,9 @@ namespace Client.MirScenes.Dialogs
                 }
             }                
             
+            _index = Math.Clamp(_index, 0, Math.Max(0, lines.Count - MaximumLines));
+            if (preservePosition) UpdatePositionBar();
+
             if (lines.Count > MaximumLines)
             {
                 Index = 385;
@@ -399,7 +402,8 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = 0; i < TextLabel.Length; i++)
             {
-                if (TextLabel[i] != null) TextLabel[i].Text = "";
+                TextLabel[i]?.Dispose();
+                TextLabel[i] = null;
             }
 
             TextButtons.Clear();
