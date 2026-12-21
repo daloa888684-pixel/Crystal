@@ -25,7 +25,7 @@ namespace Server.MirEnvir
         private sealed class SentState
         {
             public int Version;
-            public S.CharacterPanelDisplay Display;
+            public S.ClientDisplayOptions Display;
         }
 
         private static readonly ConditionalWeakTable<PlayerObject, SentState> Sent = new();
@@ -159,7 +159,7 @@ namespace Server.MirEnvir
             if (player == null || player.Node == null) return;
 
             SentState state = Sent.GetOrCreateValue(player);
-            S.CharacterPanelDisplay display = Settings.CharacterPanel;
+            S.ClientDisplayOptions display = Settings.ClientDisplay;
             if (state.Version == _version && state.Display == display) return;
 
             state.Version = _version;

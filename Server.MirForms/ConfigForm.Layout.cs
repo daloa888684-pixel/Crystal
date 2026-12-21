@@ -5,14 +5,21 @@ namespace Server
         internal enum Section { Basic, Game, Client }
 
         private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
-        private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.CharacterPanelDisplay.MaximumCoordinate };
-        private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.CharacterPanelDisplay.MaximumCoordinate };
+        private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
+        private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
 
         private readonly CheckBox _globalFastRun = new()
         {
             AutoSize = true,
             Name = "GlobalFastRunCheckBox",
             Text = "全局免助跑",
+        };
+
+        private readonly ComboBox _inventoryLayout = new()
+        {
+            Name = "InventoryLayout",
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Items = { "两页", "单页 80 格" },
         };
 
         private void ArrangeM2Settings(Section section)
@@ -108,6 +115,10 @@ namespace Server
                     M2OptionLayout.Group("人物面板", (null, _showCombatPower), ("扩展装备按钮 X", _extraEquipButtonX),
                         ("扩展装备按钮 Y", _extraEquipButtonY),
                         (null, new Label { Text = "保存后在线更新。", AutoSize = true }))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("背包", ("显示方式", _inventoryLayout))
                 });
 
             M2OptionLayout.ArrangePage(tabPage5,

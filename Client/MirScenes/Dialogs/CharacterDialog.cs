@@ -695,7 +695,7 @@ namespace Client.MirScenes.Dialogs
                 ExtraButton.Visible = showExtra;
                 if (showExtra)
                 {
-                    var appearance = GameScene.Scene.CharacterPanelAppearance;
+                    var appearance = GameScene.Scene.DisplayOptions;
                     var location = new Point(
                         Math.Clamp(appearance.ExtraButtonX, 0, Math.Max(0, CharacterPage.Size.Width - ExtraButton.Size.Width)),
                         Math.Clamp(appearance.ExtraButtonY, 0, Math.Max(0, CharacterPage.Size.Height - ExtraButton.Size.Height)));

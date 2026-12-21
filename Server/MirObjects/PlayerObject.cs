@@ -3779,6 +3779,11 @@ namespace Server.MirObjects
                             enemyGuild.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.HasStartedWar), MyGuild.Name), ChatType.System);
                         }
                         break;
+                    case "SORTBAG":
+                    case "整理背包":
+                        SortInventory();
+                        break;
+
                     case "ADDINVENTORY":
                         {
                             int openLevel = (int)((Info.Inventory.Length - 46) / 4);
@@ -5480,6 +5485,33 @@ namespace Server.MirObjects
 
             Enqueue(p);
         }
+        private void SortInventory()
+        {
+            if (TradePartner != null)
+            {
+                ReceiveChat("请结束交易后再整理背包。", ChatType.System);
+                return;
+            }
+
+            var inventory = Info.Inventory;
+            var items = inventory.Skip(BeltSize).Where(item => item != null)
+                .OrderBy(item => item.Info.Type)
+                .ThenBy(item => item.ItemIndex)
+                .ThenBy(item => item.UniqueID)
+                .ToArray();
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                int target = BeltSize + i;
+                if (inventory[target] == items[i]) continue;
+
+                int from = Array.IndexOf(inventory, items[i], target + 1);
+                if (from >= 0) MoveItem(MirGridType.Inventory, from, target);
+            }
+
+            ReceiveChat("背包已整理。", ChatType.System);
+        }
+
         public void MoveItem(MirGridType grid, int from, int to)
         {
             S.MoveItem p = new S.MoveItem { Grid = grid, From = from, To = to, Success = false };
