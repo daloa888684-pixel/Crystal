@@ -38,6 +38,8 @@ namespace Server.MirObjects
 
         public uint Gold;
         public UserItem Item;
+        public long DropTime = Envir.Time; //落地时间，全屏拾取的延迟从这里算
+        public MapObject ManualDropper;    //主动扔到地上的人（死亡掉落不算）
 
 
         public override int Health
@@ -371,7 +373,9 @@ namespace Server.MirObjects
                         Name = Item.Count > 1 ? string.Format("{0} ({1})", Name, Item.Count) : Name,
                         NameColour = NameColour,
                         Location = CurrentLocation,
-                        Image = Item.Image
+                        Image = Item.Image,
+                        grade = Item.Info.Grade,
+                        Beam = GetBeamColour(Item)
                     };
 
             return new S.ObjectGold
@@ -383,6 +387,24 @@ namespace Server.MirObjects
         }
 
 
+
+        //光柱颜色：名单优先，其次按品质；0 = 不显示
+        public static byte GetBeamColour(UserItem item)
+        {
+            if (!Settings.ItemBeamEnabled || item == null || item.Info == null) return 0;
+
+            if (Settings.ItemBeamNames.Count > 0)
+            {
+                if (Settings.ItemBeamNames.TryGetValue(item.Info.Name, out byte byName)) return byName;
+                if (Settings.ItemBeamNames.TryGetValue(item.Info.FriendlyName, out byName)) return byName;
+            }
+
+            ItemGrade grade = item.Info.Grade;
+            if (grade == ItemGrade.None || grade < Settings.ItemBeamMinGrade) return 0;
+
+            int index = (int)grade;
+            return index < Settings.ItemBeamGradeColours.Length ? Settings.ItemBeamGradeColours[index] : (byte)0;
+        }
 
         public override void Process(DelayedAction action)
         {

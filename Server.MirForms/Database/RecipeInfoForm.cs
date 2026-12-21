@@ -1,4 +1,5 @@
-﻿using System;
+using Server.Database;
+using System;
 using System.IO;
 using System.Windows.Forms;
 
@@ -6,6 +7,7 @@ namespace Server.Database
 {
     public partial class RecipeInfoForm : Form
     {
+        private readonly TextBox _recipeSearch;
         private string currentFilePath;
         private bool isModified = false;
         private bool _ignoreItemSelectionEvent = false;
@@ -14,6 +16,30 @@ namespace Server.Database
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<string>(RecipeList, DatabaseEditorText.Item);
+            foreach (var combo in new[] { ItemComboBox, Tool1ComboBox, Tool2ComboBox, Tool3ComboBox,
+                IngredientName1ComboBox, IngredientName2ComboBox, IngredientName3ComboBox, IngredientName4ComboBox,
+                IngredientName5ComboBox, IngredientName6ComboBox })
+                DatabaseEditorText.Format<string>(combo, DatabaseEditorText.Item);
+
+            foreach (var combo in new[] { Tool1ComboBox, Tool2ComboBox, Tool3ComboBox,
+                IngredientName1ComboBox, IngredientName2ComboBox, IngredientName3ComboBox, IngredientName4ComboBox,
+                IngredientName5ComboBox, IngredientName6ComboBox })
+                combo.SelectionChangeCommitted += (_, _) => isModified = true;
+
+            foreach (var input in new[] { CraftAmountTextBox, ChanceTextBox, GoldTextBox,
+                IngredientAmount1TextBox, IngredientAmount2TextBox, IngredientAmount3TextBox,
+                IngredientAmount4TextBox, IngredientAmount5TextBox, IngredientAmount6TextBox,
+                IngredientDura1TextBox, IngredientDura2TextBox, IngredientDura3TextBox,
+                IngredientDura4TextBox, IngredientDura5TextBox, IngredientDura6TextBox })
+                input.TextChanged += (_, _) =>
+                {
+                    if (!_ignoreItemSelectionEvent) isModified = true;
+                };
+
+            _recipeSearch = DatabaseEditorText.AddSearchBox(RecipeList);
+            _recipeSearch.TextChanged += (_, _) => FindRecipe();
             this.Load += RecipeInfoForm_Load;
             SaveButton.Click += SaveButton_Click;
         }
@@ -21,37 +47,35 @@ namespace Server.Database
         #region Form Load
         private void RecipeInfoForm_Load(object sender, EventArgs e)
         {
-            // Define the directory path where the recipes are stored
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
-
-            // Clear the selected item in the ItemComboBox on load
-            ItemComboBox.SelectedIndex = -1;  // No item selected initially
-
-            // Check if the directory exists
-            if (Directory.Exists(directoryPath))
-            {
-                // Get all recipe files (with .txt extension) from the directory
-                string[] recipeFiles = Directory.GetFiles(directoryPath, "*.txt");
-
-                // Clear existing items in the RecipeList (if any)
-                RecipeList.Items.Clear();
-
-                // Add recipe filenames to the RecipeList
-                foreach (string recipeFile in recipeFiles)
-                {
-                    // Get the filename without the extension
-                    string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(recipeFile);
-                    RecipeList.Items.Add(fileNameWithoutExtension);
-                }
-            }
+            ItemComboBox.SelectedIndex = -1;
+            if (Directory.Exists(Settings.RecipePath))
+                RefreshRecipes();
             else
-            {
-                MessageBox.Show("The recipe directory does not exist.", "Directory Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+                MessageBox.Show(UiLocalizer.T("The recipe directory does not exist."), UiLocalizer.T("Directory Error"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
 
             LoadItemsIntoComboBox();
             UpdateRecipeCount();
+        }
+
+        private void RefreshRecipes()
+        {
+            RecipeList.Items.Clear();
+            RecipeList.Items.AddRange(Directory.EnumerateFiles(Settings.RecipePath, "*.txt")
+                .Select(Path.GetFileNameWithoutExtension).ToArray());
+        }
+
+        private void FindRecipe()
+        {
+            string search = _recipeSearch.Text.Trim();
+            if (search.Length == 0) return;
+
+            for (int i = 0; i < RecipeList.Items.Count; i++)
+            {
+                if (!DatabaseEditorText.Matches(DatabaseEditorText.Item((string)RecipeList.Items[i]), search)) continue;
+                RecipeList.SelectedIndex = i;
+                break;
+            }
         }
         #endregion
 
@@ -134,12 +158,10 @@ namespace Server.Database
             {
                 // Read the lines from the recipe file and parse as needed
                 string[] fileLines = File.ReadAllLines(filePath);
-                ParseAndDisplayRecipe(fileLines);
-
-                // Temporarily ignore the combo box event while we select the item
                 _ignoreItemSelectionEvent = true;
                 try
                 {
+                    ParseAndDisplayRecipe(fileLines);
                     SetItemComboBoxSelection(recipeName);
                 }
                 finally
@@ -147,13 +169,12 @@ namespace Server.Database
                     _ignoreItemSelectionEvent = false;
                 }
 
-                // Set isModified to true since the recipe was loaded and might be changed
-                isModified = true;
+                isModified = false;
                 currentFilePath = filePath; // Store the current file path for later rename operations
             }
             else
             {
-                MessageBox.Show("The selected recipe file does not exist.", "File Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.T("The selected recipe file does not exist."), UiLocalizer.T("File Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         #endregion
@@ -366,7 +387,7 @@ namespace Server.Database
             }
             else
             {
-                MessageBox.Show("No items found in the ItemInfoList.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("No items found in the ItemInfoList."), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         #endregion
@@ -396,7 +417,7 @@ namespace Server.Database
             }
             else
             {
-                MessageBox.Show("No items found in the ItemInfoList.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("No items found in the ItemInfoList."), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         #endregion
@@ -439,12 +460,12 @@ namespace Server.Database
                     WriteIngredient(writer, IngredientName6ComboBox, IngredientAmount6TextBox, IngredientDura6TextBox);
                 }
 
-                MessageBox.Show("Recipe saved successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(UiLocalizer.T("Recipe saved successfully."), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 isModified = false;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error saving recipe: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.F("Error saving recipe: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void WriteIngredient(StreamWriter writer, ComboBox nameComboBox, TextBox amountTextBox, TextBox duraTextBox)
@@ -482,7 +503,7 @@ namespace Server.Database
             // Ensure the directory exists
             if (!Directory.Exists(directoryPath))
             {
-                MessageBox.Show("The recipe directory does not exist.", "Directory Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.T("The recipe directory does not exist."), UiLocalizer.T("Directory Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -516,12 +537,13 @@ namespace Server.Database
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to create the new recipe file. Error: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.F("Failed to create the new recipe file. Error: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
             // Update the form to display the new recipe
-            RecipeList.Items.Add(newRecipeName);
+            _recipeSearch.Clear();
+            if (!RecipeList.Items.Contains(newRecipeName)) RecipeList.Items.Add(newRecipeName);
             RecipeList.SelectedItem = newRecipeName; // Automatically select the new recipe
 
             // Reset all combo boxes and text boxes to their default values
@@ -559,7 +581,7 @@ namespace Server.Database
             currentFilePath = newRecipePath;
             isModified = true;
 
-            MessageBox.Show($"New recipe created: {newRecipeName}.txt", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(UiLocalizer.F("New recipe created: {0}.txt", newRecipeName), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             UpdateRecipeCount();
         }
         #endregion
@@ -614,8 +636,8 @@ namespace Server.Database
             if (File.Exists(newFilePath))
             {
                 MessageBox.Show(
-                    $"A recipe named '{newItemName}' already exists. Cannot rename.",
-                    "Rename Error",
+                    UiLocalizer.F("A recipe named '{0}' already exists. Cannot rename.", newItemName),
+                    UiLocalizer.T("Rename Error"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning
                 );
@@ -632,8 +654,8 @@ namespace Server.Database
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Error renaming recipe file: {ex.Message}",
-                        "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(UiLocalizer.F("Error renaming recipe file: {0}", ex.Message),
+                        UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -645,7 +667,7 @@ namespace Server.Database
             // Check if a recipe has been selected from the RecipeList
             if (RecipeList.SelectedIndex == -1)
             {
-                MessageBox.Show("Please select a recipe from the list.", "No Recipe Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("Please select a recipe from the list."), UiLocalizer.T("No Recipe Selected"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -669,12 +691,12 @@ namespace Server.Database
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Error opening file: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(UiLocalizer.F("Error opening file: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             else
             {
-                MessageBox.Show("The selected recipe file does not exist.", "File Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.T("The selected recipe file does not exist."), UiLocalizer.T("File Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         #endregion
@@ -692,7 +714,7 @@ namespace Server.Database
             // Check if a recipe is selected
             if (RecipeList.SelectedIndex == -1)
             {
-                MessageBox.Show("Please select a recipe to delete.", "No Recipe Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalizer.T("Please select a recipe to delete."), UiLocalizer.T("No Recipe Selected"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -704,8 +726,8 @@ namespace Server.Database
 
             // Confirm deletion
             var result = MessageBox.Show(
-                $"Are you sure you want to delete the recipe: {selectedRecipeName}?",
-                "Confirm Deletion",
+                UiLocalizer.F("Are you sure you want to delete the recipe: {0}?", DatabaseEditorText.Item(selectedRecipeName)),
+                UiLocalizer.T("Confirm Deletion"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question
             );
@@ -718,19 +740,19 @@ namespace Server.Database
                 {
                     File.Delete(filePath);
                     RecipeList.Items.Remove(selectedRecipeName); // Remove from the list
-                    MessageBox.Show($"Recipe deleted: {selectedRecipeName}.txt", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(UiLocalizer.F("Recipe deleted: {0}.txt", selectedRecipeName), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                     // Clear the form and reset controls
                     ClearForm();
                 }
                 else
                 {
-                    MessageBox.Show("The selected recipe file does not exist.", "File Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(UiLocalizer.T("The selected recipe file does not exist."), UiLocalizer.T("File Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to delete the recipe file. Error: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(UiLocalizer.F("Failed to delete the recipe file. Error: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
             // Update the recipe count

@@ -22,8 +22,22 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            AddAboutMenu();
 
             AutoResize();
+        }
+
+        private void AddAboutMenu()
+        {
+            var about = new ToolStripMenuItem("关于");
+            about.Click += (s, e) => MessageBox.Show(
+                Globals.ProductDisplayName + " 服务端\r\n" +
+                "版本：" + Application.ProductVersion + "\r\n\r\n" +
+                Globals.ProductBasedOn + "\r\n" +
+                "服务端按 GPL v3 授权，客户端按 MIT 授权，详见程序目录里的 LICENSE 文件。\r\n" +
+                "原作者和贡献者保留各自的版权。",
+                "关于 " + Globals.ProductDisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MainMenu.Items.Add(about);
         }
 
         private void AutoResize()

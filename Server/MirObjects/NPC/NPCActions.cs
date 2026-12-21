@@ -116,5 +116,29 @@
         GTCancelSale,
         HeroGiveSkill,
         HeroRemoveSkill,
+        Rebirth,
+        SetRebirth,
+        RenewLevel,
+        GiveExtraLook,
+        TakeExtraLook,
+        WearExtraLook,
+        ScriptVar, //持久变量（feature-script-vars）
+        OpenStrengthen,
+        SetStrengthen,
+        PkToJail, //红名PK规则（feature-pk-rules）
+        OpenBossTimer, //BOSS 刷新倒计时（claude/boss-timer）
+        NewStat, //新属性（claude/new-stats）
+        Dungeon, //副本计时结算（feature-dungeon）
+        ItemBox, //物品附加属性 + 物品框（claude/item-attr）
+        PlayerAttr, //人物属性和自定义BUFF（claude/player-attr-buff）
+        Intercept, //拦截触发点（claude/script-triggers）
+        ScriptLang, //脚本语言补强（claude/script-lang）
+        MainButton, //主界面常驻按钮（claude/main-buttons）
+        BagSlot, //背包侧边专属格（claude/bag-side-slots）
+        GomAdmin, //管人和倍率（claude/gom-admin-rates）
+        GomFlow, //新 GOM 写法的流程命令 While/Loopgoto/RandomGoto/MessageBox（claude/gom-check-flow）
+        VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
+        GomFile, //文本读写、名单和触发页面命令（claude/gom-file-triggers）
+        GomMovePet, //传送放物、技能宝宝（claude/gom-move-magic-pet）
     }
 }

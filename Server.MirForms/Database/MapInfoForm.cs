@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+﻿using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 
@@ -14,11 +15,37 @@ namespace Server
         private List<MovementInfo> _selectedMovementInfos;
         private List<MineZone> _selectedMineZones;
         private MapInfo _info;
+        private int _mapCount = -1;
 
         public MapInfoForm()
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+
+            DatabaseEditorText.Format<MapInfo>(MapInfoListBox, info => $"{info.Index}: {DatabaseEditorText.Map(info)}");
+            DatabaseEditorText.Format<MapInfo>(DestMapComboBox, info => $"{info.Index}: {DatabaseEditorText.Map(info)}");
+            DatabaseEditorText.Format<MonsterInfo>(MonsterInfoComboBox, info => $"{info.Index}: {DatabaseEditorText.Monster(info)}");
+            DatabaseEditorText.Format<Enum>(LightsComboBox, DatabaseEditorText.EnumName);
+            DatabaseEditorText.Format<Enum>(lstParticles, DatabaseEditorText.EnumName);
+            DatabaseEditorText.Format<string>(MineComboBox, DatabaseEditorText.Mine);
+            DatabaseEditorText.Format<string>(MineZoneComboBox, DatabaseEditorText.Mine);
+            DatabaseEditorText.Format<string>(ConquestComboBox, UiLocalizer.T);
+
+            DatabaseEditorText.Format<RespawnInfo>(RespawnInfoListBox, info =>
+            {
+                MonsterInfo monster = Envir.MonsterInfoList.Find(entry => entry.Index == info.MonsterIndex);
+                return UiLocalizer.F("Monster: {0} - {1} - {2} - {3} - {4} - {5} - {6} - {7} - {8} - {9} - {10}",
+                    info.MonsterIndex, monster == null ? UiLocalizer.T("Unknown") : DatabaseEditorText.Monster(monster),
+                    Functions.PointToString(info.Location), info.Count, info.Spread, info.Delay, info.Direction,
+                    info.RandomDelay, info.RespawnIndex, info.SaveRespawnTime, info.RespawnTicks);
+            });
+            DatabaseEditorText.Format<MovementInfo>(MovementInfoListBox, info =>
+            {
+                MapInfo map = Envir.MapInfoList.Find(entry => entry.Index == info.MapIndex);
+                return map == null ? info.ToString() : $"{info.Source} → {DatabaseEditorText.Map(map)} · {info.Destination}";
+            });
+            DatabaseEditorText.Format<MineZone>(MZListlistBox, info =>
+                UiLocalizer.F("Mining set: {0} · {1}", MineZoneName(info), info.Location));
 
             List<string> mineItems = new() { { "Disabled" } };
             Settings.MineSetList.ForEach(x => mineItems.Add(x.Name));
@@ -40,6 +67,13 @@ namespace Server
 
             UpdateInterface(true);
         }
+        private string MineZoneName(MineZone info)
+        {
+            var list = Settings.MineSetList;
+            if (info.Mine == 0) return UiLocalizer.T("Disabled");
+            return info.Mine <= list.Count ? DatabaseEditorText.Mine(list[info.Mine - 1].Name) : info.Mine.ToString();
+        }
+
         private void MapInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
             Envir.SaveDB();
@@ -48,32 +82,14 @@ namespace Server
 
         private void UpdateInterface(bool refresh = false)
         {
-            MapInfoListBox.SelectedIndexChanged -= MapInfoListBox_SelectedIndexChanged;
-
-            if (refresh || MapInfoListBox.Items.Count != Envir.MapInfoList.Count)
+            if (_mapCount != Envir.MapInfoList.Count)
             {
-                MapInfo selectedMap = MapInfoListBox.SelectedItem as MapInfo;
-
-                MapInfoListBox.Items.Clear();
+                _mapCount = Envir.MapInfoList.Count;
                 DestMapComboBox.Items.Clear();
-                lstParticles.SelectedItems.Clear();
-
-                for (int i = 0; i < Envir.MapInfoList.Count; i++)
-                {
-                    if (!string.IsNullOrEmpty(MapSearchTextBox.Text) &&
-                        !Envir.MapInfoList[i].Title.Contains(MapSearchTextBox.Text, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    MapInfoListBox.Items.Add(Envir.MapInfoList[i]);
-                    DestMapComboBox.Items.Add(Envir.MapInfoList[i]);
-                }
-                // Restore the selection if possible
-                if (selectedMap != null && MapInfoListBox.Items.Contains(selectedMap))
-                {
-                    MapInfoListBox.SelectedItem = selectedMap;
-                }
+                DestMapComboBox.Items.AddRange(Envir.MapInfoList.ToArray());
+                refresh = true;
             }
-            MapInfoListBox.SelectedIndexChanged += MapInfoListBox_SelectedIndexChanged;
+            if (refresh) RefreshMapList();
 
             _selectedMapInfos = MapInfoListBox.SelectedItems.Cast<MapInfo>().ToList();
 
@@ -579,16 +595,27 @@ namespace Server
 
         private void RefreshMapList()
         {
+            var selected = MapInfoListBox.SelectedItems.Cast<MapInfo>().ToHashSet();
+            string search = MapSearchTextBox.Text.Trim();
+
             MapInfoListBox.SelectedIndexChanged -= MapInfoListBox_SelectedIndexChanged;
-
-            List<bool> selected = new List<bool>();
-
-            for (int i = 0; i < MapInfoListBox.Items.Count; i++) selected.Add(MapInfoListBox.GetSelected(i));
-            MapInfoListBox.Items.Clear();
-            for (int i = 0; i < Envir.MapInfoList.Count; i++) MapInfoListBox.Items.Add(Envir.MapInfoList[i]);
-            for (int i = 0; i < selected.Count; i++) MapInfoListBox.SetSelected(i, selected[i]);
-
-            MapInfoListBox.SelectedIndexChanged += MapInfoListBox_SelectedIndexChanged;
+            MapInfoListBox.BeginUpdate();
+            try
+            {
+                MapInfoListBox.Items.Clear();
+                foreach (MapInfo map in Envir.MapInfoList)
+                    if (DatabaseEditorText.Matches(DatabaseEditorText.Map(map), search) ||
+                        DatabaseEditorText.Matches(map.FileName, search))
+                    {
+                        int index = MapInfoListBox.Items.Add(map);
+                        if (selected.Contains(map)) MapInfoListBox.SetSelected(index, true);
+                    }
+            }
+            finally
+            {
+                MapInfoListBox.EndUpdate();
+                MapInfoListBox.SelectedIndexChanged += MapInfoListBox_SelectedIndexChanged;
+            }
         }
         private void RefreshSafeZoneList()
         {
@@ -659,7 +686,7 @@ namespace Server
         {
             if (_selectedMapInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected maps?", "Remove Maps?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected maps?"), UiLocalizer.T("Remove Maps?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedMapInfos.Count; i++) Envir.Remove(_selectedMapInfos[i]);
 
@@ -750,7 +777,7 @@ namespace Server
         {
             if (_selectedSafeZoneInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected SafeZones?", "Remove SafeZones?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected SafeZones?"), UiLocalizer.T("Remove SafeZones?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedSafeZoneInfos.Count; i++) _info.SafeZones.Remove(_selectedSafeZoneInfos[i]);
 
@@ -834,7 +861,7 @@ namespace Server
         {
             if (_selectedRespawnInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Respawns?", "Remove Respawns?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Respawns?"), UiLocalizer.T("Remove Respawns?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedRespawnInfos.Count; i++) _info.Respawns.Remove(_selectedRespawnInfos[i]);
 
@@ -1003,7 +1030,7 @@ namespace Server
 
             if (!data.StartsWith("Respawn", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Cannot Paste, Copied data is not Respawn Information.");
+                MessageBox.Show(UiLocalizer.T("Cannot Paste, Copied data is not Respawn Information."));
                 return;
             }
 
@@ -1035,7 +1062,7 @@ namespace Server
         {
             if (_selectedMovementInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Movements?", "Remove Movements?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Movements?"), UiLocalizer.T("Remove Movements?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedMovementInfos.Count; i++) _info.Movements.Remove(_selectedMovementInfos[i]);
 
@@ -1157,7 +1184,7 @@ namespace Server
 
             if (!data.StartsWith("Map", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("Cannot Paste, Copied data is not Map Information.");
+                MessageBox.Show(UiLocalizer.T("Cannot Paste, Copied data is not Map Information."));
                 return;
             }
 
@@ -1358,7 +1385,7 @@ namespace Server
         {
             if (_selectedMineZones.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected MineZones?", "Remove MineZones?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected MineZones?"), UiLocalizer.T("Remove MineZones?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedMineZones.Count; i++) _info.MineZones.Remove(_selectedMineZones[i]);
             UpdateMineZoneInterface();
@@ -1533,7 +1560,7 @@ namespace Server
                     }
                 }
             }
-            MessageBox.Show("Map Info Export Complete");
+            MessageBox.Show(UiLocalizer.T("Map Info Export Complete"));
         }
         private String PrintMapAttributes(MapInfo map)
         {
@@ -1609,7 +1636,7 @@ namespace Server
             if (!hasImported) return;
 
             UpdateInterface(true);
-            MessageBox.Show("MonGen Import complete");
+            MessageBox.Show(UiLocalizer.T("MonGen Import complete"));
         }
         private void ExportMonGenButton_Click(object sender, EventArgs e)
         {
@@ -1646,7 +1673,7 @@ namespace Server
                     }
                 }
             }
-            MessageBox.Show("MonGen Export complete");
+            MessageBox.Show(UiLocalizer.T("MonGen Export complete"));
         }
 
         private void VisualizerButton_Click(object sender, EventArgs e)

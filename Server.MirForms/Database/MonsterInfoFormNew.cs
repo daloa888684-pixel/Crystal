@@ -13,6 +13,7 @@ namespace Server.Database
         private readonly Array StatEnums = Enum.GetValues(typeof(Stat));
 
         private DataTable Table;
+        private DatabaseEditorPages _pages;
 
         public MonsterInfoFormNew()
         {
@@ -26,8 +27,6 @@ namespace Server.Database
             CreateDynamicColumns();
 
             PopulateTable();
-
-            LoadQuestScript();
 
             rbtnViewBasic.Checked = true;
             monsterInfoGridView.CellBeginEdit += MonsterInfoGridView_CellBeginEdit;
@@ -47,10 +46,18 @@ namespace Server.Database
 
         private void InitializeItemInfoGridView()
         {
+            monsterInfoGridView.AutoGenerateColumns = false;
             Modified.ValueType = typeof(bool);
             MonsterIndex.ValueType = typeof(int);
+            MonsterIndex.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            MonsterIndex.Width = 68;
             MonsterName.ValueType = typeof(string);
+            MonsterName.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            MonsterName.Width = 225;
             MonsterAI.ValueType = typeof(byte);
+            MonsterAI.Width = 145;
+            DatabaseEditorDisplayCell.Use(MonsterName, value => DatabaseEditorText.Monster((string)value));
+            DatabaseEditorDisplayCell.Use(MonsterAI, value => DatabaseEditorText.MonsterAi((byte)value));
             MonsterEffect.ValueType = typeof(byte);
             MonsterLevel.ValueType = typeof(ushort);
             MonsterLight.ValueType = typeof(byte);
@@ -74,7 +81,7 @@ namespace Server.Database
             this.MonsterImage.DisplayMember = "Display";
         }
 
-        public static DataTable Enum2DataTable<T>(bool sort = false)
+        public static DataTable Enum2DataTable<T>(bool sort = false) where T : Enum
         {
             DataTable enumTable = new DataTable();
             enumTable.Columns.Add(new DataColumn("Value", Enum.GetUnderlyingType(typeof(T))));
@@ -92,7 +99,7 @@ namespace Server.Database
             {
                 EnumRow = enumTable.NewRow();
                 EnumRow["Value"] = e;
-                EnumRow["Display"] = e.ToString();
+                EnumRow["Display"] = DatabaseEditorText.EnumName(e);
                 enumTable.Rows.Add(EnumRow);
             }
 
@@ -106,7 +113,7 @@ namespace Server.Database
                 if (stat == Stat.Unknown) continue;
 
                 var key = stat.ToString();
-                var strKey = RegexFunctions.SeperateCamelCase(key.Replace("Rate", "").Replace("Multiplier", "").Replace("Percent", ""));
+                var strKey = DatabaseEditorText.EnumName(stat);
 
                 var sign = "";
 
@@ -136,6 +143,9 @@ namespace Server.Database
             {
                 Table.Columns.Add(col.DataPropertyName, col.ValueType);
             }
+
+            DatabaseEditorText.AddNameSearch(Table, "MonsterName", DatabaseEditorText.Monster);
+            Table.BeginLoadData();
 
             foreach (MirDatabase.MonsterInfo item in Envir.MonsterInfoList)
             {
@@ -174,22 +184,14 @@ namespace Server.Database
                 Table.Rows.Add(row);
             }
 
-            monsterInfoGridView.DataSource = Table;
+            Table.EndLoadData();
+            _pages = new DatabaseEditorPages(monsterInfoGridView, Table);
         }
 
         private void UpdateFilter()
         {
-            var filterText = txtSearch.Text;
-
-            if (string.IsNullOrEmpty(filterText))
-            {
-                (monsterInfoGridView.DataSource as DataTable).DefaultView.RowFilter = "";
-                return;
-            }
-
-            string rowFilter = string.Format("[MonsterName] LIKE '%{0}%'", filterText);
-
-            (monsterInfoGridView.DataSource as DataTable).DefaultView.RowFilter = rowFilter;
+            string search = txtSearch.Text.Trim();
+            _pages.Filter(search.Length == 0 ? string.Empty : DatabaseEditorText.NameFilter(search));
         }
 
         private void SaveForm()
@@ -200,18 +202,16 @@ namespace Server.Database
                 lastIndex = Envir.MonsterInfoList.Max(x => x.Index);
             }
 
-            foreach (DataGridViewRow row in monsterInfoGridView.Rows)
+            foreach (DataRow row in Table.Rows)
             {
-                var name = row.Cells["MonsterName"].Value;
-
-                if (name == null || name.GetType() == typeof(System.DBNull) || string.IsNullOrWhiteSpace((string)name))
+                if (row.RowState == DataRowState.Deleted || string.IsNullOrWhiteSpace(row.Field<string>("MonsterName")))
                 {
                     continue;
                 }
 
                 MonsterInfo monster;
 
-                if (string.IsNullOrEmpty((string)row.Cells["MonsterIndex"].FormattedValue))
+                if (row.IsNull("MonsterIndex"))
                 {
                     Envir.MonsterInfoList.Add(monster = new MonsterInfo());
 
@@ -219,31 +219,31 @@ namespace Server.Database
                 }
                 else
                 {
-                    int index = (int)row.Cells["MonsterIndex"].Value;
+                    int index = (int)row["MonsterIndex"];
 
                     monster = Envir.MonsterInfoList.FirstOrDefault(x => x.Index == index);
 
-                    if (row.Cells["Modified"].Value != null && (bool)row.Cells["Modified"].Value == false) continue;
+                    if (monster == null || row.IsNull("Modified") || !(bool)row["Modified"]) continue;
                 }
 
-                monster.Name = (string)row.Cells["MonsterName"].Value;
-                monster.Image = (Monster)row.Cells["MonsterImage"].Value;
-                monster.AI = (byte)row.Cells["MonsterAI"].Value;
-                monster.Level = (ushort)row.Cells["MonsterLevel"].Value;
-                monster.Effect = (byte)row.Cells["MonsterEffect"].Value;
-                monster.Light = (byte)row.Cells["MonsterLight"].Value;
-                monster.AttackSpeed = (ushort)row.Cells["MonsterAttackSpeed"].Value;
-                monster.MoveSpeed = (ushort)row.Cells["MonsterMoveSpeed"].Value;
-                monster.ViewRange = (byte)row.Cells["MonsterViewRange"].Value;
-                monster.CoolEye = (byte)row.Cells["MonsterCoolEye"].Value;
-                monster.Experience = (uint)row.Cells["MonsterExperience"].Value;
-                monster.CanPush = (bool)row.Cells["MonsterCanPush"].Value;
-                monster.CanTame = (bool)row.Cells["MonsterCanTame"].Value;
-                monster.IsBoss = row.Cells["MonsterIsBoss"].Value != null && (bool)row.Cells["MonsterIsBoss"].Value;
-                monster.Undead = (bool)row.Cells["MonsterUndead"].Value;
-                monster.AutoRev = (bool)row.Cells["MonsterAutoRev"].Value;
-                monster.CanRecall = row.Cells["MonsterRecall"].Value != null && (bool)row.Cells["MonsterRecall"].Value;
-                monster.DropPath = row.Cells["MonsterDropPath"].Value?.ToString() ?? string.Empty;
+                monster.Name = (string)row["MonsterName"];
+                monster.Image = (Monster)row["MonsterImage"];
+                monster.AI = (byte)row["MonsterAI"];
+                monster.Level = (ushort)row["MonsterLevel"];
+                monster.Effect = (byte)row["MonsterEffect"];
+                monster.Light = (byte)row["MonsterLight"];
+                monster.AttackSpeed = (ushort)row["MonsterAttackSpeed"];
+                monster.MoveSpeed = (ushort)row["MonsterMoveSpeed"];
+                monster.ViewRange = (byte)row["MonsterViewRange"];
+                monster.CoolEye = (byte)row["MonsterCoolEye"];
+                monster.Experience = (uint)row["MonsterExperience"];
+                monster.CanPush = (bool)row["MonsterCanPush"];
+                monster.CanTame = (bool)row["MonsterCanTame"];
+                monster.IsBoss = row["MonsterIsBoss"] != null && (bool)row["MonsterIsBoss"];
+                monster.Undead = (bool)row["MonsterUndead"];
+                monster.AutoRev = (bool)row["MonsterAutoRev"];
+                monster.CanRecall = row["MonsterRecall"] != null && (bool)row["MonsterRecall"];
+                monster.DropPath = row["MonsterDropPath"]?.ToString() ?? string.Empty;
 
                 monster.Stats.Clear();
 
@@ -255,7 +255,7 @@ namespace Server.Database
 
                         Stat enumStat = (Stat)Enum.Parse(typeof(Stat), stat);
 
-                        monster.Stats[enumStat] = (int)row.Cells[col.Name].Value;
+                        monster.Stats[enumStat] = (int)row[col.DataPropertyName];
                     }
                 }
             }
@@ -418,7 +418,7 @@ namespace Server.Database
                     if (columns.Length < 2)
                     {
                         fileError = true;
-                        MessageBox.Show("No columns to import.");
+                        MessageBox.Show(UiLocalizer.T("No columns to import."));
                     }
 
                     if (!fileError)
@@ -441,7 +441,7 @@ namespace Server.Database
                             if (cells.Length != columns.Length)
                             {
                                 fileError = true;
-                                MessageBox.Show($"Row {i} column count does not match the headers column count.");
+                                MessageBox.Show(UiLocalizer.F("Row {0} column count does not match the headers column count.", i));
                                 break;
                             }
 
@@ -501,7 +501,10 @@ namespace Server.Database
                                 monsterInfoGridView.EndEdit();
                                 if (isNew)
                                 {
+                                {
+                                    dataRow[DatabaseEditorPages.ShowingColumn] = false;
                                     Table.Rows.Add(dataRow);
+                                }
                                 }
                                 rowsEdited++;
                             }
@@ -510,7 +513,7 @@ namespace Server.Database
                                 fileError = true;
                                 monsterInfoGridView.EndEdit();
 
-                                MessageBox.Show($"Error when importing item {cells[0]}. {ex.Message}");
+                                MessageBox.Show(UiLocalizer.F("Error when importing item {0}. {1}", cells[0], ex.Message));
                                 break;
                             }
                         }
@@ -518,26 +521,25 @@ namespace Server.Database
                         monsterInfoGridView.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
                         if (!fileError)
                         {
-                            MessageBox.Show($"{rowsEdited} monsters have been imported.");
+                            MessageBox.Show(UiLocalizer.F("{0} monsters have been imported.", rowsEdited));
                         }
                         else
                         {
                             monsterInfoGridView.ClearSelection();
-                            monsterInfoGridView.Rows[rowsEdited].Selected = true;
-                            monsterInfoGridView.CurrentCell = monsterInfoGridView.Rows[rowsEdited].Cells[0];
+                            _pages.Refresh();
                         }
                     }
                 }
                 else
                 {
-                    MessageBox.Show("No rows to import.");
+                    MessageBox.Show(UiLocalizer.T("No rows to import."));
                 }
             }
         }
 
         private void btnExport_Click(object sender, EventArgs e)
         {
-            if (monsterInfoGridView.Rows.Count > 0)
+            if (_pages.Results.Count > 0)
             {
                 SaveFileDialog sfd = new SaveFileDialog();
                 sfd.Filter = "CSV (*.csv)|*.csv";
@@ -554,7 +556,7 @@ namespace Server.Database
                         catch (IOException ex)
                         {
                             fileError = true;
-                            MessageBox.Show("It wasn't possible to write the data to the disk." + ex.Message);
+                            MessageBox.Show(UiLocalizer.T("It wasn't possible to write the data to the disk.") + ex.Message);
                         }
                     }
                     if (!fileError)
@@ -563,44 +565,44 @@ namespace Server.Database
                         {
                             int columnCount = monsterInfoGridView.Columns.Count;
                             string columnNames = "";
-                            string[] outputCsv = new string[monsterInfoGridView.Rows.Count + 1];
+                            string[] outputCsv = new string[_pages.Results.Count + 1];
                             for (int i = 1; i < columnCount; i++)
                             {
                                 columnNames += monsterInfoGridView.Columns[i].Name.ToString() + ",";
                             }
                             outputCsv[0] += columnNames;
 
-                            for (int i = 1; (i - 1) < monsterInfoGridView.Rows.Count; i++)
+                            for (int i = 1; (i - 1) < _pages.Results.Count; i++)
                             {
                                 for (int j = 1; j < columnCount; j++)
                                 {
-                                    var cell = monsterInfoGridView.Rows[i - 1].Cells[j];
+                                    object value = _pages.Results[i - 1][monsterInfoGridView.Columns[j].DataPropertyName];
 
                                     var valueType = monsterInfoGridView.Columns[j].ValueType;
                                     if (valueType.IsEnum)
                                     {
-                                        outputCsv[i] += ((Enum.ToObject(valueType, cell.Value ?? 0))?.ToString() ?? "") + ",";
+                                        outputCsv[i] += ((Enum.ToObject(valueType, value == DBNull.Value ? 0 : value))?.ToString() ?? "") + ",";
                                     }
                                     else
                                     {
-                                        outputCsv[i] += (cell.Value?.ToString() ?? "") + ",";
+                                        outputCsv[i] += (value?.ToString() ?? "") + ",";
                                     }
                                 }
                             }
 
                             File.WriteAllLines(sfd.FileName, outputCsv, Encoding.UTF8);
-                            MessageBox.Show("Data Exported Successfully.", "Info");
+                            MessageBox.Show(UiLocalizer.T("Data Exported Successfully."), UiLocalizer.T("Info"));
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show("Error :" + ex.Message);
+                            MessageBox.Show(UiLocalizer.T("Error :") + ex.Message);
                         }
                     }
                 }
             }
             else
             {
-                MessageBox.Show("No Monsters To Export.", "Info");
+                MessageBox.Show(UiLocalizer.T("No Monsters To Export."), UiLocalizer.T("Info"));
             }
         }
 
@@ -665,30 +667,28 @@ namespace Server.Database
         private Dictionary<string, string[]> questScriptFilesContent;
         private bool questFileChange;
         private string monsterNameCellOldValue;
+        private DataRow monsterNameEditedRow;
         private void MonsterInfoGridView_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
-            if (monsterInfoGridView.Columns[e.ColumnIndex].Name == "MonsterName")
-            {
-                monsterNameCellOldValue = monsterInfoGridView.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString();
-            }
-            else
-            {
-                monsterNameCellOldValue = string.Empty;
-            }
+            monsterNameEditedRow = null;
+            if (monsterInfoGridView.Columns[e.ColumnIndex].Name != "MonsterName") return;
+
+            var bound = monsterInfoGridView.Rows[e.RowIndex].DataBoundItem as DataRowView;
+            monsterNameEditedRow = bound?.Row;
+            monsterNameCellOldValue = monsterNameEditedRow?.Field<string>("MonsterName");
         }
         private void MonsterInfoGridView_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
-            if (monsterInfoGridView.Columns[e.ColumnIndex].Name == "MonsterName" && e.RowIndex != -1)
-            {
-                var newName = monsterInfoGridView.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString() ?? string.Empty;
-                MonsterNameChange(monsterNameCellOldValue, newName);
-                monsterNameCellOldValue = string.Empty;
-            }
+            if (monsterNameEditedRow == null) return;
+            DataRow row = monsterNameEditedRow;
+            monsterNameEditedRow = null;
+            MonsterNameChange(monsterNameCellOldValue, row.Field<string>("MonsterName"));
         }
         private Dictionary<string, string[]> LoadScriptFiles(string path, string searchPattern)
         {
             var filesContent = new Dictionary<string, string[]>();
-            foreach (var file in Directory.GetFiles(path, searchPattern, SearchOption.AllDirectories))
+            if (!Directory.Exists(path)) return filesContent;
+            foreach (var file in Directory.EnumerateFiles(path, searchPattern, SearchOption.AllDirectories))
             {
                 filesContent.Add(file, File.ReadAllLines(file));
             }
@@ -704,7 +704,7 @@ namespace Server.Database
 
         private void LoadQuestScript()
         {
-            questScriptFilesContent = LoadScriptFiles(@"Envir\Quests", "*.txt");
+            questScriptFilesContent ??= LoadScriptFiles(Settings.QuestPath, "*.txt");
         }
 
         private void SaveQuestScript()
@@ -717,6 +717,7 @@ namespace Server.Database
             if (!string.IsNullOrWhiteSpace(oldName) && !string.IsNullOrWhiteSpace(newName) && !oldName.Equals(newName, StringComparison.OrdinalIgnoreCase))
             {
 
+                LoadQuestScript();
                 foreach (var file in questScriptFilesContent)
                 {
                     var lines = file.Value;

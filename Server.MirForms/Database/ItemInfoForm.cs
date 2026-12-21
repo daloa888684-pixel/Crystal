@@ -1,4 +1,5 @@
-﻿using Server.MirEnvir;
+﻿using Server.Database;
+using Server.MirEnvir;
 
 namespace Server
 {
@@ -8,6 +9,7 @@ namespace Server
 
         public Envir Envir => SMain.EditEnvir;
         private List<ItemInfo> _selectedItemInfos;
+        private readonly TextBox _nameSearch;
 
         public class ComboBoxItem
         {
@@ -25,6 +27,14 @@ namespace Server
             InitializeComponent();
             UiLocalizer.Apply(this);
 
+            DatabaseEditorText.Format<ItemInfo>(ItemInfoListBox, item => $"{item.Index}: {DatabaseEditorText.Item(item)}");
+            foreach (var combo in new[] { ITypeComboBox, IGradeComboBox, RTypeComboBox, RClassComboBox,
+                RGenderComboBox, ISetComboBox, ITypeFilterComboBox })
+                DatabaseEditorText.Format<Enum>(combo, DatabaseEditorText.EnumName);
+
+            _nameSearch = DatabaseEditorText.AddSearchBox(ItemInfoListBox);
+            _nameSearch.TextChanged += (_, _) => UpdateInterface(true);
+
             ITypeComboBox.Items.AddRange(Enum.GetValues(typeof (ItemType)).Cast<object>().ToArray());
             IGradeComboBox.Items.AddRange(Enum.GetValues(typeof(ItemGrade)).Cast<object>().ToArray());
             RTypeComboBox.Items.AddRange(Enum.GetValues(typeof (RequiredType)).Cast<object>().ToArray());
@@ -33,7 +43,7 @@ namespace Server
             ISetComboBox.Items.AddRange(Enum.GetValues(typeof(ItemSet)).Cast<object>().ToArray());
 
             ITypeFilterComboBox.Items.AddRange(Enum.GetValues(typeof(ItemType)).Cast<object>().ToArray());
-            ITypeFilterComboBox.Items.Add(new ComboBoxItem { Text = "All" });
+            ITypeFilterComboBox.Items.Add(new ComboBoxItem { Text = UiLocalizer.T("All") });
             ITypeFilterComboBox.SelectedIndex = ITypeFilterComboBox.Items.Count - 1;
 
             UpdateInterface();
@@ -87,18 +97,7 @@ namespace Server
 
         public void UpdateInterface(bool refreshList = false)
         {
-            if (refreshList)
-            {
-                ItemInfoListBox.Items.Clear();
-
-                for (int i = 0; i < Envir.ItemInfoList.Count; i++)
-                {
-                    if (ITypeFilterComboBox.SelectedItem == null ||
-                        ITypeFilterComboBox.SelectedIndex == ITypeFilterComboBox.Items.Count - 1 ||
-                        Envir.ItemInfoList[i].Type == (ItemType)ITypeFilterComboBox.SelectedItem)
-                        ItemInfoListBox.Items.Add(Envir.ItemInfoList[i]);
-                }
-            }
+            if (refreshList) RefreshItemList();
 
             _selectedItemInfos = ItemInfoListBox.SelectedItems.Cast<ItemInfo>().ToList();
 
@@ -449,22 +448,28 @@ namespace Server
 
         private void RefreshItemList()
         {
+            var selected = ItemInfoListBox.SelectedItems.Cast<ItemInfo>().ToHashSet();
+            string search = _nameSearch.Text.Trim();
+            ItemType? type = ITypeFilterComboBox.SelectedItem is ItemType value ? value : null;
+
             ItemInfoListBox.SelectedIndexChanged -= ItemInfoListBox_SelectedIndexChanged;
-
-            List<bool> selected = new List<bool>();
-
-            for (int i = 0; i < ItemInfoListBox.Items.Count; i++) selected.Add(ItemInfoListBox.GetSelected(i));
-            ItemInfoListBox.Items.Clear();
-            for (int i = 0; i < Envir.ItemInfoList.Count; i++)
+            ItemInfoListBox.BeginUpdate();
+            try
             {
-                if (ITypeFilterComboBox.SelectedItem == null ||
-                    ITypeFilterComboBox.SelectedIndex == ITypeFilterComboBox.Items.Count - 1 ||
-                    Envir.ItemInfoList[i].Type == (ItemType)ITypeFilterComboBox.SelectedItem)
-                    ItemInfoListBox.Items.Add(Envir.ItemInfoList[i]);
-            };
-            for (int i = 0; i < selected.Count; i++) ItemInfoListBox.SetSelected(i, selected[i]);
-
-            ItemInfoListBox.SelectedIndexChanged += ItemInfoListBox_SelectedIndexChanged;
+                ItemInfoListBox.Items.Clear();
+                foreach (ItemInfo item in Envir.ItemInfoList)
+                    if ((!type.HasValue || item.Type == type.Value) &&
+                        DatabaseEditorText.Matches(DatabaseEditorText.Item(item), search))
+                    {
+                        int index = ItemInfoListBox.Items.Add(item);
+                        if (selected.Contains(item)) ItemInfoListBox.SetSelected(index, true);
+                    }
+            }
+            finally
+            {
+                ItemInfoListBox.EndUpdate();
+                ItemInfoListBox.SelectedIndexChanged += ItemInfoListBox_SelectedIndexChanged;
+            }
         }
 
         private void AddButton_Click(object sender, EventArgs e)
@@ -496,7 +501,7 @@ namespace Server
         {
             if (_selectedItemInfos.Count == 0) return;
 
-            if (MessageBox.Show("Are you sure you want to remove the selected Items?", "Remove Items?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected Items?"), UiLocalizer.T("Remove Items?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedItemInfos.Count; i++) Envir.Remove(_selectedItemInfos[i]);
 
