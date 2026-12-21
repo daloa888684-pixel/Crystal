@@ -10,6 +10,8 @@ namespace Server.MirForms.DropBuilder
             Text = "爆率编辑器";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            SizeGripStyle = SizeGripStyle.Show;
             ClientSize = new Size(1160, 700);
             MinimumSize = new Size(1010, 620);
 

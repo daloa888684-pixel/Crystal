@@ -46,13 +46,13 @@ namespace Server
                     M2OptionLayout.Group("游戏监听", ("监听地址", IPAddressTextBox), ("端口", PortTextBox)),
                     M2OptionLayout.Group("连接限制",
                         ("超时（毫秒）", TimeOutTextBox), ("最大在线人数", MaxUserTextBox),
-                        ("每 IP 连接上限", maxConnectionsPerIP), ("重登间隔（毫秒，预留）", RelogDelayTextBox))
+                        ("每 IP 连接上限", maxConnectionsPerIP), ("重登预留（毫秒）", RelogDelayTextBox))
                 },
                 new Control[]
                 {
                     M2OptionLayout.Group("HTTP 服务", (null, StartHTTPCheckBox),
                         ("监听地址", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox)),
-                    M2OptionLayout.Group("数据库", ("自动存档间隔（分钟）", SaveDelayTextBox))
+                    M2OptionLayout.Group("数据库", ("存档周期（分钟）", SaveDelayTextBox))
                 });
 
             M2OptionLayout.ArrangePage(tabPage1,
@@ -88,19 +88,20 @@ namespace Server
                         ("累计时长上限倍数", tbMaxRestedBonus))
                 });
 
+            // Move client controls before disposing the old game-features containers.
+            M2OptionLayout.ArrangePage(clientPage,
+                new Control[]
+                {
+                    M2OptionLayout.Group("界面显示", ("允许的最大分辨率", Resolution_textbox),
+                        (null, gameMasterEffect_CheckBox))
+                });
+
             M2OptionLayout.ArrangePage(tabPage5,
                 new Control[]
                 {
                     M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
                     M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
                         (null, RemoveArcDrops), (null, ReaddArcDrops))
-                });
-
-            M2OptionLayout.ArrangePage(clientPage,
-                new Control[]
-                {
-                    M2OptionLayout.Group("界面显示", ("允许的最大分辨率", Resolution_textbox),
-                        (null, gameMasterEffect_CheckBox))
                 });
 
             SaveButton.Text = "保存并关闭";

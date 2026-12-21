@@ -36,10 +36,10 @@ namespace Server
                 });
 
             ArrangeRandomStats();
-            var close = new Button { Text = "关闭" };
+            var close = new Button { Text = "关闭并保存" };
             close.Click += (_, _) => Close();
             M2OptionLayout.AddFooter(this, tabControl1, close);
-            M2OptionLayout.ArrangeWindow(this, tabControl1, new Size(980, 680), new Size(800, 520));
+            M2OptionLayout.ArrangeWindow(this, tabControl1, new Size(980, 680), new Size(870, 520));
             ResumeLayout(true);
         }
 
@@ -50,6 +50,27 @@ namespace Server
                 if (e.ListItem is MirClass value)
                     e.Value = DatabaseEditorText.EnumName(value);
             };
+
+            // Keep header measurement out of the fill-column resize loop, including during handle creation.
+            foreach (DataGridView grid in new[] { basis, caps })
+            {
+                grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+                grid.ColumnHeadersHeight = Math.Max(grid.Font.Height + 12, 26);
+                grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+                grid.RowHeadersWidth = 32;
+            }
+
+            basis.Columns[0].MinimumWidth = 110;
+            basis.Columns[0].FillWeight = 142;
+            basis.Columns[1].MinimumWidth = 91;
+            basis.Columns[1].FillWeight = 116;
+            for (int i = 2; i < basis.Columns.Count; i++)
+                basis.Columns[i].MinimumWidth = 66;
+
+            caps.Columns[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            caps.Columns[0].MinimumWidth = 102;
+            caps.Columns[1].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            caps.Columns[1].MinimumWidth = 67;
 
             string[] headers = { "属性", "成长公式", "初始值", "成长值", "成长间隔", "成长上限" };
             for (int index = 0; index < basis.Columns.Count; index++)

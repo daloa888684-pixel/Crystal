@@ -239,6 +239,7 @@ namespace Server
         {
             StatusBar.Padding = new Padding(8, 0, 13, 0);
             StatusBar.ShowItemToolTips = true;
+            StatusBar.SizingGrip = true;
             StatusBar.Items.Insert(0, serviceStatus);
             StatusBar.Items.Add(memoryStatus);
             StatusBar.Items.Add(uptimeStatus);

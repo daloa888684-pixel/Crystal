@@ -41,7 +41,10 @@ namespace Server
                 {
                     M2OptionLayout.Group("钓鱼规则", ("每轮尝试次数", FishingAttemptsTextBox),
                         ("初始成功率（%）", FishingSuccessRateStartTextBox),
-                        ("成功率倍率", FishingSuccessRateMultiplierTextBox), ("间隔（毫秒）", FishingDelayTextBox)),
+                        ("成功率倍率", FishingSuccessRateMultiplierTextBox), ("间隔（毫秒）", FishingDelayTextBox))
+                },
+                new Control[]
+                {
                     M2OptionLayout.Group("钓鱼遇怪", ("刷出怪物", FishingMobIndexComboBox),
                         ("刷怪概率（%）", MonsterSpawnChanceTextBox))
                 });
@@ -84,7 +87,7 @@ namespace Server
                         ("关系时长（天）", MentorLength_textbox)),
                     M2OptionLayout.Group("同队与结算收益", (null, MenteeSkillBoost_checkbox),
                         ("师父伤害加成（%）", MentorDamageBoost_textbox), ("徒弟经验加成（%）", MenteeExpBoost_textbox),
-                        ("结束时结算给师父的经验（%）", MenteeExpBank_textbox))
+                        ("师父结算经验（%）", MenteeExpBank_textbox))
                 });
             M2OptionLayout.ArrangePage(tabPage7,
                 new Control[] { M2OptionLayout.Group("镶嵌规则", (null, GemStatCheckBox)) });
@@ -159,8 +162,11 @@ namespace Server
                         (null, AllowWizardHero_checkBox), (null, AllowTaoistHero_checkBox),
                         (null, AllowAssassinHero_checkBox), (null, AllowArcherHero_checkBox)),
                     M2OptionLayout.Group("创建与封印", ("玩家最低等级", MinPlayerLevelHero_textBox),
-                        ("英雄数量上限（0–9）", MaxPlayerHeroCount_textBox), ("最大封印次数", MaxHeroSealCount_textBox),
-                        ("英雄封印道具", HeroSealItem_ComboBox))
+                        ("英雄数量上限（0–9）", MaxPlayerHeroCount_textBox), ("最大封印次数", MaxHeroSealCount_textBox))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("英雄封印道具", ("封印道具", HeroSealItem_ComboBox))
                 },
                 new Control[]
                 {

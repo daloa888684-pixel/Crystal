@@ -769,9 +769,9 @@ namespace Server
             Controls.Add(MainTabs);
             Controls.Add(StatusBar);
             Controls.Add(MainMenu);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             Margin = new Padding(4, 3, 4, 3);
-            MaximizeBox = false;
+            MaximizeBox = true;
             Name = "SMain";
             Text = "雄哥引擎 服务端";
             FormClosing += SMain_FormClosing;

@@ -45,7 +45,9 @@ namespace Server
 
             SaveDelayTextBox.Text = Settings.SaveDelay.ToString();
 
-            ServerVersionLabel.Text = Globals.ProductDisplayName + " " + Application.ProductVersion;
+            string version = Application.ProductVersion;
+            int build = version.IndexOf('+');
+            ServerVersionLabel.Text = build >= 0 && version.Length > build + 9 ? version[..(build + 9)] : version;
             DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? "（需要更新）" : "");
             maxConnectionsPerIP.Text = Settings.MaxIP.ToString();
             expRateInput.Value = Math.Round((decimal)Settings.ExpRate, 2);

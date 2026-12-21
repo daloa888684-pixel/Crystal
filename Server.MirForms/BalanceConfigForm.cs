@@ -14,6 +14,7 @@ namespace Server
         public bool HeroBaseStatsChanged = false;
         public bool RandomItemStatsChanged = false;
         public bool GuildsChanged = false;
+        private bool equipmentWeightsChanged;
 
         public bool Populating = false;
 
@@ -41,6 +42,12 @@ namespace Server
             BindStatChoices<StatFormula>(HeroBaseStatFormula, FormulaCaption);
 
             BindStatChoices<Stat>(HeroCapType, value => DatabaseEditorText.EnumName(value));
+
+            ClassComboBox.SelectedIndex = 0;
+            Populating = true;
+            UpdateClassStatGridView();
+            UpdateClassCapGridView();
+            Populating = false;
 
             // Populate hero tab (keep it simple, like other tabs).
             if (HeroClassComboBox.Items.Count > 0)
@@ -72,6 +79,7 @@ namespace Server
                 SMain.Envir.RequiresHeroBaseStatUpdate();
             }
 
+            if (equipmentWeightsChanged) Settings.SaveEquipmentWeights();
             if (RandomItemStatsChanged) Settings.SaveRandomItemStats();
             if (GuildsChanged) Settings.SaveGuildSettings();
         }
@@ -288,6 +296,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.MagicResistWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void PoisonResistWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -303,6 +312,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.PoisonResistWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CritialRateWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -318,6 +328,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.CriticalRateWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CriticalDamagetextbox_TextChanged(object sender, EventArgs e)
@@ -333,6 +344,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.CriticalDamageWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void FreezingWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -348,6 +360,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.FreezingAttackWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void PoisonAttackWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -363,24 +376,28 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.PoisonAttackWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CanResistMagiccheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanResistMagic = CanResistMagiccheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void CanResistPoisoncheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanResistPoison = CanResistPoisoncheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void CanFreezecheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanFreeze = CanFreezecheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void HealthRegenWeighttextBox_TextChanged(object sender, EventArgs e)
@@ -394,8 +411,8 @@ namespace Server
                 return;
             }
             ActiveControl.BackColor = SystemColors.Window;
-            BaseStatsChanged = true;
             Settings.HealthRegenWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void ManaRegenWeighttextBox_TextChanged(object sender, EventArgs e)
@@ -409,8 +426,8 @@ namespace Server
                 return;
             }
             ActiveControl.BackColor = SystemColors.Window;
-            BaseStatsChanged = true;
             Settings.ManaRegenWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         #endregion
