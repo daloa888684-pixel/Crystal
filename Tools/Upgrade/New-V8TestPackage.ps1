@@ -32,7 +32,14 @@ foreach ($role in $publishFolders.Keys) {
     $languageFolder = Join-Path $folder 'Localization'
     foreach ($file in Get-ChildItem -LiteralPath $languageFolder -File -Recurse | Sort-Object FullName) {
         $name = $file.FullName.Substring($folder.Length + 1).Replace('\', '/')
+        if ($name -notin @('Localization/Chinese.json', 'Localization/Chinese.UI.json') -and
+            !$name.StartsWith('Localization/Chinese/', [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
         $files["$role/$name"] = $file.FullName
+    }
+    if (!$files.Contains("$role/Localization/Chinese.json")) {
+        throw "Missing Chinese localization in $folder."
     }
 
     $logging = Join-Path $folder 'log4net.config'
