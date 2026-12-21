@@ -69,7 +69,7 @@ namespace Client
         public static int RemainingErrorLogs = 100;
 
         //Graphics
-        public static bool FullScreen = true, Borderless = true, TopMost = true, MouseClip = false;
+        public static bool FullScreen = false, Borderless = true, TopMost = true, MouseClip = false;
         public static string FontName = "Arial"; //"MS Sans Serif"
         public static float FontSize = 8F;
         public static bool UseMouseCursors = true;
@@ -335,10 +335,15 @@ namespace Client
             
         }
 
+        public static void SaveDisplayMode()
+        {
+            Reader.Write("Graphics", "FullScreen", FullScreen);
+        }
+
         public static void Save()
         {
             //Graphics
-            Reader.Write("Graphics", "FullScreen", FullScreen);
+            SaveDisplayMode();
             Reader.Write("Graphics", "Borderless", Borderless);
             Reader.Write("Graphics", "MouseClip", MouseClip);
             Reader.Write("Graphics", "AlwaysOnTop", TopMost);
