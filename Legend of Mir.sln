@@ -54,6 +54,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LibraryViewer", "LibraryVie
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AutoPatcherAdminV2", "AutoPatcherAdminV2\AutoPatcherAdminV2.csproj", "{62390781-39B3-FC03-AC20-1BF6E7BC9E62}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EngineConsole", "EngineConsole\EngineConsole.csproj", "{EDF21278-436A-4F65-852B-AE89107E48C5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -100,6 +102,10 @@ Global
 		{62390781-39B3-FC03-AC20-1BF6E7BC9E62}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{62390781-39B3-FC03-AC20-1BF6E7BC9E62}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{62390781-39B3-FC03-AC20-1BF6E7BC9E62}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EDF21278-436A-4F65-852B-AE89107E48C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EDF21278-436A-4F65-852B-AE89107E48C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EDF21278-436A-4F65-852B-AE89107E48C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EDF21278-436A-4F65-852B-AE89107E48C5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

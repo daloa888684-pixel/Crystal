@@ -1,0 +1,482 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using Server;
+using Server.MirEnvir;
+
+namespace EngineConsole;
+
+internal sealed class EngineConsoleForm : Form
+{
+    private static readonly Color Accent = Color.FromArgb(31, 105, 112);
+    private static readonly Color Surface = Color.FromArgb(247, 249, 250);
+    private static readonly Envir World = Envir.Main;
+
+    private readonly string root;
+    private readonly ConsoleData data;
+    private readonly InIReader consoleSettings = new(@"Configs\Console.ini");
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 250 };
+    private readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    private readonly ToolStripStatusLabel status = new();
+    private readonly RichTextBox log = new()
+    {
+        Dock = DockStyle.Fill, BackColor = Color.FromArgb(24, 35, 39), ForeColor = Color.WhiteSmoke,
+        BorderStyle = BorderStyle.None, ReadOnly = true, DetectUrls = false, WordWrap = false
+    };
+    private readonly Label endpoint = new() { AutoSize = true };
+    private readonly Label scheduleStatus = new() { AutoSize = true };
+    private readonly DateTimePicker scheduledTime = new()
+    {
+        Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm:ss", Width = 205, ShowUpDown = true
+    };
+    private readonly CheckBox cleanOnStart = new() { Text = "启动前暂存过期日志", AutoSize = true };
+    private readonly NumericUpDown retention = new() { Minimum = 1, Maximum = 365, Width = 72, Value = 30 };
+    private readonly CheckBox basic = new() { Text = "基本配置（Setup.ini）", AutoSize = true, Checked = true };
+    private readonly CheckBox features = new() { Text = "其他功能配置", AutoSize = true };
+    private readonly CheckBox accounts = new() { Text = "账号与角色", AutoSize = true, Checked = true };
+    private readonly CheckBox world = new() { Text = "底板数据库", AutoSize = true, Checked = true };
+    private readonly CheckBox runtime = new() { Text = "常用运行数据", AutoSize = true };
+    private readonly ListBox cleanFiles = new() { Dock = DockStyle.Fill };
+    private readonly Label backupResult = new() { AutoSize = true, MaximumSize = new Size(740, 0) };
+    private readonly List<Button> offlineButtons = [];
+    private Button start = null!;
+    private Button stop = null!;
+    private Button manage = null!;
+    private DateTime? scheduled;
+    private bool busy;
+    private bool readyReported;
+    private IReadOnlyList<string> pendingStartupCleanup = [];
+
+    public EngineConsoleForm(string root)
+    {
+        this.root = root;
+        data = new ConsoleData(root);
+        Text = "雄哥引擎控制台";
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(900, 575);
+        MinimumSize = new Size(750, 470);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Microsoft YaHei UI", 9);
+        BackColor = Surface;
+        cleanOnStart.Checked = consoleSettings.ReadBoolean("Cleanup", "BeforeStart", false, false);
+        retention.Value = Math.Clamp(consoleSettings.ReadInt32("Cleanup", "RetainDays", 30, false), 1, 365);
+        scheduledTime.Value = DateTime.Now.AddMinutes(2);
+        cleanOnStart.CheckedChanged += (_, _) => SaveCleanupSettings();
+        retention.ValueChanged += (_, _) => SaveCleanupSettings();
+
+        Controls.Add(tabs);
+        var bar = new StatusStrip();
+        bar.Items.Add(status);
+        Controls.Add(bar);
+        BuildControl();
+        BuildAccounts();
+        BuildConfiguration();
+        BuildBackup();
+        BuildCleanup();
+        BuildAbout();
+        SyncControls();
+        Write($"服务端目录  {root}", Color.LightSkyBlue);
+        timer.Tick += Tick;
+        timer.Start();
+        FormClosing += OnClosing;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) timer.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private void BuildControl()
+    {
+        TabPage page = Page("服务端控制");
+        page.Controls.Add(log);
+        var options = Rows(DockStyle.Top);
+        options.Controls.Add(Row(endpoint,
+            start = Button("启动服务端", () => Run(StartServer)),
+            stop = Button("停止并保存", async () => await StopServer())));
+        options.Controls.Add(Row(new Label { Text = "定时启动", AutoSize = true }, scheduledTime,
+            Button("设置定时", () => Run(SetSchedule)),
+            Button("取消定时", () =>
+            {
+                scheduled = null;
+                pendingStartupCleanup = [];
+                SyncControls();
+                Write("定时启动已取消。", Color.LightSkyBlue);
+            }), scheduleStatus));
+        options.Controls.Add(Row(cleanOnStart));
+        page.Controls.Add(options);
+    }
+
+    private void BuildAccounts()
+    {
+        TabPage page = Page("账号管理");
+        var content = Rows(DockStyle.Fill);
+        content.Controls.Add(Heading("角色与账号"));
+        content.Controls.Add(new Label { Text = "服务端启动后，可以查询和编辑账号、角色、封禁及管理员状态。", AutoSize = true });
+        manage = Button("打开账号管理", () =>
+        {
+            using var form = new AccountInfoForm();
+            form.ShowDialog(this);
+        });
+        content.Controls.Add(manage);
+        page.Controls.Add(content);
+    }
+
+    private void BuildConfiguration()
+    {
+        TabPage page = Page("配置向导");
+        var content = Rows(DockStyle.Fill);
+        content.Controls.Add(Heading("本机测试服配置"));
+        content.Controls.Add(new Label { Text = "停服后可调整回环地址、端口、账号权限和现有服务端设置。保存后在下次启动时生效。", AutoSize = true });
+        var summary = new Label { AutoSize = true };
+        page.Enter += (_, _) => summary.Text = $"当前 {Settings.IPAddress}:{Settings.Port}    注册新账号{(Settings.AllowNewAccount ? "开启" : "关闭")}";
+        content.Controls.Add(summary);
+        var edit = Button("打开服务器设置", async () => await OfflineOperation(() =>
+        {
+            using var form = new ConfigForm();
+            form.ShowDialog(this);
+            Settings.Load();
+            return Task.CompletedTask;
+        }));
+        offlineButtons.Add(edit);
+        content.Controls.Add(edit);
+        page.Controls.Add(content);
+    }
+
+    private void BuildBackup()
+    {
+        TabPage page = Page("数据备份");
+        var content = Rows(DockStyle.Fill);
+        content.Controls.Add(Heading("选择要写入备份的文件"));
+        content.Controls.Add(Row(basic, features, accounts, world, runtime));
+        content.Controls.Add(new Label { Text = $"保存目录  {data.ArchiveDirectory}", AutoSize = true });
+        var create = Button("立即备份", async () =>
+        {
+            await OfflineOperation(async () =>
+            {
+                var files = data.SelectBackupFiles(basic.Checked, features.Checked, accounts.Checked, world.Checked, runtime.Checked);
+                string archive = await Task.Run(() => data.CreateArchive(files));
+                backupResult.Text = $"已备份 {files.Count} 个文件\n{archive}";
+                Write("备份已写入  " + archive, Color.LightGreen);
+            });
+        });
+        var restore = Button("还原备份…", async () =>
+        {
+            await OfflineOperation(async () =>
+            {
+                using var dialog = new OpenFileDialog
+                {
+                    InitialDirectory = Directory.Exists(data.ArchiveDirectory) ? data.ArchiveDirectory : root,
+                    Filter = "雄哥引擎备份 (*.zip)|*.zip", CheckFileExists = true
+                };
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                var files = data.ReadArchivePaths(dialog.FileName);
+                if (MessageBox.Show(this, $"停服还原 {files.Count} 个文件？还原前会保存当前对应文件。\n\n{string.Join("\n", files.Take(8))}",
+                        "确认还原", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+                string? rollback = await Task.Run(() => data.RestoreArchive(dialog.FileName));
+                Settings.Load();
+                backupResult.Text = $"已按 SHA-256 校验并还原 {files.Count} 个文件。\n还原前备份  {rollback ?? "无已有文件"}";
+                Write("文件已按 SHA-256 校验并还原。", Color.LightGreen);
+            });
+        });
+        offlineButtons.AddRange([create, restore]);
+        content.Controls.Add(Row(create, restore));
+        content.Controls.Add(backupResult);
+        page.Controls.Add(content);
+    }
+
+    private void BuildCleanup()
+    {
+        TabPage page = Page("数据清理");
+        var options = Rows(DockStyle.Top);
+        options.Controls.Add(Heading("过期日志"));
+        options.Controls.Add(new Label { Text = "将旧日志移到控制台备份的清理暂存目录，方便恢复。", AutoSize = true });
+        var preview = Button("预览清理范围", () => Run(() => PreviewCleanup()));
+        var commit = Button("暂存清理…", () => Run(() =>
+        {
+            var files = PreviewCleanup();
+            if (ConfirmCleanup(files, "清理过期日志")) Quarantine(files);
+        }));
+        offlineButtons.AddRange([preview, commit]);
+        options.Controls.Add(Row(new Label { Text = "保留天数", AutoSize = true }, retention, preview, commit));
+        page.Controls.Add(cleanFiles);
+        page.Controls.Add(options);
+    }
+
+    private void BuildAbout()
+    {
+        TabPage page = Page("相关信息");
+        var content = Rows(DockStyle.Fill);
+        content.Controls.Add(Heading("雄哥引擎控制台"));
+        content.Controls.Add(new Label { AutoSize = true, Text = $"程序版本  {Application.ProductVersion}" });
+        content.Controls.Add(new Label { AutoSize = true, Text = $"服务端位置  {root}" });
+        content.Controls.Add(new Label { AutoSize = true, Text = "运行平台  Windows · .NET 8" });
+        page.Controls.Add(content);
+    }
+
+    private void SetSchedule()
+    {
+        EnsureOffline();
+        if (scheduledTime.Value <= DateTime.Now) throw new InvalidOperationException("请选择晚于当前时间的启动时刻。");
+        scheduled = null;
+        pendingStartupCleanup = ConfirmStartupCleanup();
+        scheduled = scheduledTime.Value;
+        Write($"定时启动已设置  {scheduled:yyyy-MM-dd HH:mm:ss}", Color.LightSkyBlue);
+        SyncControls();
+    }
+
+    private void StartServer()
+    {
+        EnsureOffline();
+        scheduled = null;
+        pendingStartupCleanup = [];
+        StartServer(ConfirmStartupCleanup());
+    }
+
+    private void StartServer(IReadOnlyList<string> cleanup)
+    {
+        EnsureOffline();
+        Settings.Load();
+        Program.CheckLocalConfiguration();
+        var address = IPAddress.Parse(Settings.IPAddress);
+        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener =>
+                listener.Address.Equals(address) && (listener.Port == Settings.Port || listener.Port == 3000)))
+            throw new InvalidOperationException("回环端口已被占用，请先关闭对应的本机服务。");
+
+        if (cleanup.Count > 0)
+        {
+            var expired = data.ListOldLogs((int)retention.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Quarantine(cleanup.Where(expired.Contains).ToArray());
+        }
+        readyReported = false;
+        World.Start();
+        Write($"正在启动  {Settings.IPAddress}:{Settings.Port}", Color.LightSkyBlue);
+        SyncControls();
+    }
+
+    private async Task StopServer()
+    {
+        if (busy || !World.Running) return;
+        busy = true;
+        SyncControls();
+        Write("正在停服并保存角色数据。", Color.Khaki);
+        try
+        {
+            await Task.Run(World.Stop);
+            Write("服务端已停止。", Color.LightGreen);
+        }
+        catch (Exception error)
+        {
+            Report(error);
+        }
+        finally
+        {
+            busy = false;
+            SyncControls();
+        }
+    }
+
+    private void Tick(object? sender, EventArgs args)
+    {
+        while (MessageQueue.Instance.MessageLog.TryDequeue(out var message))
+        {
+            bool failure = message.Contains("异常") || message.Contains("失败") ||
+                message.Contains("exception", StringComparison.OrdinalIgnoreCase) ||
+                message.Contains("error", StringComparison.OrdinalIgnoreCase);
+            Write(message.TrimEnd(), failure ? Color.LightSalmon : Color.Gainsboro, timestamp: false);
+        }
+        while (MessageQueue.Instance.DebugLog.TryDequeue(out _)) { }
+        while (MessageQueue.Instance.ChatLog.TryDequeue(out _)) { }
+
+        if (World.NetworkListening && !readyReported)
+        {
+            Write($"服务端正在监听  {Settings.IPAddress}:{Settings.Port}", Color.LightGreen);
+            readyReported = true;
+        }
+        if (!busy && scheduled is DateTime due && DateTime.Now >= due)
+        {
+            scheduled = null;
+            var cleanup = pendingStartupCleanup;
+            pendingStartupCleanup = [];
+            Run(() => StartServer(cleanup), showMessage: false);
+        }
+        SyncControls();
+    }
+
+    private void SyncControls()
+    {
+        bool running = World.Running;
+        start.Enabled = !busy && !running;
+        stop.Enabled = !busy && running;
+        manage.Enabled = !busy && World.NetworkListening;
+        foreach (var button in offlineButtons) button.Enabled = !busy && !running;
+        endpoint.Text = $"游戏服务  {Settings.IPAddress}:{Settings.Port}";
+        status.Text = busy ? "处理中" : World.NetworkListening ? "服务端运行中" : running ? "正在启动" : "服务端已停止";
+        scheduleStatus.Text = scheduled is DateTime due ? $"计划 {due:HH:mm:ss}" : "未安排";
+    }
+
+    private void EnsureOffline()
+    {
+        if (World.Running) throw new InvalidOperationException("请先停服。");
+        foreach (var process in Process.GetProcessesByName("雄哥引擎服务端"))
+        {
+            using (process)
+            {
+                string? path;
+                try { path = process.MainModule?.FileName; }
+                catch (System.ComponentModel.Win32Exception) { continue; }
+                catch (InvalidOperationException) { continue; }
+                if (string.Equals(Path.GetDirectoryName(path), root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("同一目录中的 M2 窗口正在打开，请先退出它。");
+            }
+        }
+    }
+
+    private IReadOnlyList<string> PreviewCleanup()
+    {
+        EnsureOffline();
+        var files = data.ListOldLogs((int)retention.Value);
+        cleanFiles.Items.Clear();
+        cleanFiles.Items.AddRange(files.Cast<object>().ToArray());
+        if (files.Count == 0) cleanFiles.Items.Add("没有符合条件的过期日志。");
+        return files;
+    }
+
+    private IReadOnlyList<string> ConfirmStartupCleanup()
+    {
+        if (!cleanOnStart.Checked) return [];
+        var files = data.ListOldLogs((int)retention.Value);
+        return ConfirmCleanup(files, "启动前清理") ? files : [];
+    }
+
+    private bool ConfirmCleanup(IReadOnlyList<string> files, string title) => files.Count > 0 &&
+        MessageBox.Show(this, $"将暂存 {files.Count} 个过期日志。\n\n{string.Join("\n", files.Take(5))}",
+            title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    private void Quarantine(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return;
+        string location = data.QuarantineLogs(files);
+        cleanFiles.Items.Clear();
+        cleanFiles.Items.Add($"已暂存 {files.Count} 个文件至 {location}");
+        Write($"已暂存 {files.Count} 个过期日志  {location}", Color.Khaki);
+    }
+
+    private void SaveCleanupSettings()
+    {
+        Run(() =>
+        {
+            consoleSettings.Write("Cleanup", "BeforeStart", cleanOnStart.Checked);
+            consoleSettings.Write("Cleanup", "RetainDays", (int)retention.Value);
+            consoleSettings.Save();
+        });
+    }
+
+    private async Task OfflineOperation(Func<Task> action)
+    {
+        if (busy) return;
+        try
+        {
+            EnsureOffline();
+            busy = true;
+            SyncControls();
+            await action();
+        }
+        catch (Exception exception)
+        {
+            Report(exception);
+        }
+        finally
+        {
+            busy = false;
+            SyncControls();
+        }
+    }
+
+    private void Run(Action action, bool showMessage = true)
+    {
+        try { action(); }
+        catch (Exception error)
+        {
+            if (showMessage) Report(error);
+            else Write(error.Message, Color.LightSalmon);
+        }
+    }
+
+    private void Report(Exception error)
+    {
+        Write(error.Message, Color.LightSalmon);
+        MessageBox.Show(this, error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    private void OnClosing(object? sender, FormClosingEventArgs args)
+    {
+        if (busy)
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        if (!World.Running) return;
+        args.Cancel = true;
+        if (MessageBox.Show(this, "关闭控制台前停止服务端并保存?", Text,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            StopAndClose();
+    }
+
+    private async void StopAndClose()
+    {
+        await StopServer();
+        if (!World.Running) Close();
+    }
+
+    private void Write(string text, Color color, bool timestamp = true)
+    {
+        if (log.TextLength > 180000)
+        {
+            string existing = log.Text;
+            int boundary = existing.IndexOf('\n', 40000);
+            log.Select(0, boundary < 0 ? 40000 : boundary + 1);
+            log.SelectedText = "";
+        }
+        log.SelectionStart = log.TextLength;
+        log.SelectionColor = color;
+        log.AppendText((timestamp ? $"{DateTime.Now:HH:mm:ss}  " : "") + text + Environment.NewLine);
+        log.ScrollToCaret();
+    }
+
+    private TabPage Page(string name)
+    {
+        var page = new TabPage(name) { BackColor = Surface, Padding = new Padding(14) };
+        tabs.TabPages.Add(page);
+        return page;
+    }
+
+    private static FlowLayoutPanel Rows(DockStyle dock) => new()
+    {
+        Dock = dock, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+        AutoScroll = dock == DockStyle.Fill, AutoSize = dock == DockStyle.Top, Padding = new Padding(0, 4, 0, 8)
+    };
+
+    private static FlowLayoutPanel Row(params Control[] controls)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 5) };
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    private static Label Heading(string text) => new()
+    {
+        Text = text, AutoSize = true, ForeColor = Accent, Font = new Font("Microsoft YaHei UI", 14, FontStyle.Bold),
+        Margin = new Padding(0, 4, 0, 14)
+    };
+
+    private static Button Button(string text, Action action)
+    {
+        var button = new Button { Text = text, AutoSize = true, Padding = new Padding(6, 2, 6, 2) };
+        button.Click += (_, _) => action();
+        return button;
+    }
+}
