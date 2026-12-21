@@ -20,6 +20,7 @@ namespace Client.MirScenes
         public static GameScene Scene;
         public static bool Observing;
         public static bool AllowObserve;
+        public S.CharacterPanelDisplay CharacterPanelAppearance { get; private set; } = new();
 
         public static UserObject User
         {
@@ -1543,8 +1544,11 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.CombatPowerInfo: //战斗力（claude/combat-power）
                     CombatPowerUI.Receive((S.CombatPowerInfo)p);
                     break;
-                case (short)ServerPacketIds.ExtraEquipInfo: //装备栏扩展：扩展页每帧按配置自己重排
-                    ExtraEquipTable.Current = ((S.ExtraEquipInfo)p).Table ?? new ExtraEquipTable();
+                case (short)ServerPacketIds.ExtraEquipInfo:
+                    var equipment = (S.ExtraEquipInfo)p;
+                    ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
+                    CharacterPanelAppearance = equipment.Display;
+                    CombatPowerUI.RefreshAppearance();
                     break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算
                     DungeonTimerControl.Receive((S.DungeonTimer)p);

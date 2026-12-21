@@ -76,13 +76,19 @@ namespace Client.MirScenes.Dialogs
             Refresh(kind);
         }
 
+        public static void RefreshAppearance()
+        {
+            for (byte kind = 0; kind < Entries.Length; kind++)
+                Refresh(kind);
+        }
+
         private static void Refresh(byte kind)
         {
             Entry e = Entries[kind];
             if (e.Label == null || e.Label.IsDisposed) return;
 
             e.Label.Text = string.Format("战斗力 {0}", e.Value);
-            e.Label.Visible = e.Show;
+            e.Label.Visible = e.Show && GameScene.Scene?.CharacterPanelAppearance.ShowCombatPower != false;
         }
     }
 }
