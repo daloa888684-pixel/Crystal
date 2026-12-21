@@ -5,6 +5,21 @@ namespace Server
 {
     public partial class SMain
     {
+        private void OpenQuickEditPath(string path, string caption)
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo(Path.GetFullPath(path))
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Win32Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "无法打开" + caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private ToolStrip CreateQuickEditBar()
         {
             var bar = new ToolStrip
@@ -41,17 +56,7 @@ namespace Server
                         return;
                     }
 
-                    try
-                    {
-                        using var process = Process.Start(new ProcessStartInfo(Path.GetFullPath(path))
-                        {
-                            UseShellExecute = true
-                        });
-                    }
-                    catch (Win32Exception ex)
-                    {
-                        MessageBox.Show(this, ex.Message, "无法打开" + caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
+                    OpenQuickEditPath(path, caption);
                 };
 
                 refreshPaths.Add(Refresh);
@@ -69,12 +74,7 @@ namespace Server
             string scripts = Path.Combine(envir, "SystemScripts");
             bar.Items.Add(new ToolStripLabel("快捷编辑"));
             AddPath("Envir", envir);
-            AddPath("Market", Path.Combine(envir, "Market_Def"), Path.Combine(envir, "Market"), Path.Combine(envir, "Market.txt"));
-            AddPath("QManage", Path.Combine(envir, "MapQuest_def", "QManage.txt"),
-                Path.Combine(scripts, "QManage.txt"), Path.Combine(envir, "QManage.txt"));
-            AddPath("QFunction", Path.Combine(envir, "Market_Def", "QFunction-0.txt"),
-                Path.Combine(envir, "Market_Def", "QFunction.txt"), Path.Combine(scripts, "QFunction.txt"),
-                Path.Combine(envir, "QFunction.txt"));
+            AddScriptAndMarketButtons(bar, refreshPaths, envir, scripts);
             AddPath("NPC 脚本", Settings.NPCPath);
             AddPath("登录脚本", Path.Combine(scripts, Settings.DefaultNPCFilename, "Login.txt"));
             bar.Items.Add(new ToolStripSeparator());
