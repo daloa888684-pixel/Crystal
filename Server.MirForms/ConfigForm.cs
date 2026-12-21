@@ -6,7 +6,9 @@ namespace Server
 {
     public partial class ConfigForm : Form
     {
-        public ConfigForm()
+        public ConfigForm() : this(Section.Basic) { }
+
+        internal ConfigForm(Section section)
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
@@ -43,8 +45,10 @@ namespace Server
 
             SaveDelayTextBox.Text = Settings.SaveDelay.ToString();
 
-            ServerVersionLabel.Text = Globals.ProductDisplayName + " " + Application.ProductVersion;
-            DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? " (Update needed)" : "");
+            string version = Application.ProductVersion;
+            int build = version.IndexOf('+');
+            ServerVersionLabel.Text = build >= 0 && version.Length > build + 9 ? version[..(build + 9)] : version;
+            DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? "（需要更新）" : "");
             maxConnectionsPerIP.Text = Settings.MaxIP.ToString();
             expRateInput.Value = Math.Round((decimal)Settings.ExpRate, 2);
             dropRateInput.Value = Math.Round((decimal)Settings.DropRate, 2);
@@ -52,6 +56,7 @@ namespace Server
             tbRestedBuffLength.Text = Settings.RestedBuffLength.ToString();
             tbRestedExpBonus.Text = Settings.RestedExpBonus.ToString();
             tbMaxRestedBonus.Text = Settings.RestedMaxBonus.ToString();
+            ArrangeM2Settings(section);
         }
 
         private void ConfigForm_FormClosed(object sender, FormClosedEventArgs e)
@@ -267,7 +272,7 @@ namespace Server
 
             if (!Directory.Exists(dropPath))
             {
-                MessageBox.Show("Drops directory not found!");
+                MessageBox.Show("找不到爆率目录。");
                 return;
             }
 
@@ -326,11 +331,11 @@ namespace Server
                     }
                 }
 
-                MessageBox.Show($"Processed files. Modified {totalModified} entries.");
+                MessageBox.Show($"处理完成，已修改 {totalModified} 条记录。");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error: {ex.Message}");
+                MessageBox.Show($"处理爆率失败：{ex.Message}");
             }
         }
         private void RemoveSinDrops_Click(object sender, EventArgs e)

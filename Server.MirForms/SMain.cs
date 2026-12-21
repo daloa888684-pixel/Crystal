@@ -22,31 +22,20 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
-            AddAboutMenu();
+            ApplyM2Layout();
 
             AutoResize();
-        }
-
-        private void AddAboutMenu()
-        {
-            var about = new ToolStripMenuItem("关于");
-            about.Click += (s, e) => MessageBox.Show(
-                Globals.ProductDisplayName + " 服务端\r\n" +
-                "版本：" + Application.ProductVersion + "\r\n\r\n" +
-                Globals.ProductBasedOn + "\r\n" +
-                "服务端按 GPL v3 授权，客户端按 MIT 授权，详见程序目录里的 LICENSE 文件。\r\n" +
-                "原作者和贡献者保留各自的版权。",
-                "关于 " + Globals.ProductDisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            MainMenu.Items.Add(about);
         }
 
         private void AutoResize()
         {
             int columnCount = PlayersOnlineListView.Columns.Count;
+            int availableWidth = PlayersOnlineListView.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
+            if (availableWidth <= 0) return;
 
             foreach (ColumnHeader column in PlayersOnlineListView.Columns)
             {
-                column.Width = PlayersOnlineListView.Width / (columnCount - 1) - 1;
+                column.Width = availableWidth / (columnCount - 1);
             }
 
             indexHeader.Width = 2;
@@ -122,25 +111,7 @@ namespace Server
         {
             try
             {
-                Text = $"Total: {Envir.LastCount}, Real: {Envir.LastRealCount}";
-                PlayersLabel.Text = UiLocalizer.F("Players: {0}", Envir.Players.Count);
-                MonsterLabel.Text = UiLocalizer.F("Monsters: {0}", Envir.MonsterCount);
-                ConnectionsLabel.Text = UiLocalizer.F("Connections: {0}", Envir.Connections.Count);
-                BlockedIPsLabel.Text = UiLocalizer.F("Blocked IPs: {0}", Envir.IPBlocks.Count(x => x.Value > Envir.Now));
-                UpTimeLabel.Text = UiLocalizer.T("Uptime:") + $" {Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 / 24}d:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 / 60 % 24}h:{Envir.Stopwatch.ElapsedMilliseconds / 1000 / 60 % 60}m:{Envir.Stopwatch.ElapsedMilliseconds / 1000 % 60}s";
-
-                if (Settings.Multithreaded && (Envir.MobThreads != null))
-                {
-                    CycleDelayLabel.Text = $"CycleDelays: {Envir.LastRunTime:0000}";
-                    for (int i = 0; i < Envir.MobThreads.Length; i++)
-                    {
-                        if (Envir.MobThreads[i] == null) break;
-                        CycleDelayLabel.Text = CycleDelayLabel.Text + $"|{Envir.MobThreads[i].LastRunTime:0000}";
-
-                    }
-                }
-                else
-                    CycleDelayLabel.Text = $"CycleDelay: {Envir.LastRunTime}";
+                UpdateM2Status();
 
                 while (!MessageQueue.MessageLog.IsEmpty)
                 {
@@ -148,7 +119,7 @@ namespace Server
 
                     if (!MessageQueue.MessageLog.TryDequeue(out message)) continue;
 
-                    LogTextBox.AppendText(message);
+                    AppendLogLine(LogTextBox, message);
                 }
 
                 while (!MessageQueue.DebugLog.IsEmpty)
@@ -157,7 +128,7 @@ namespace Server
 
                     if (!MessageQueue.DebugLog.TryDequeue(out message)) continue;
 
-                    DebugLogTextBox.AppendText(message);
+                    AppendLogLine(DebugLogTextBox, message);
                 }
 
                 while (!MessageQueue.ChatLog.IsEmpty)
@@ -166,7 +137,7 @@ namespace Server
 
                     if (!MessageQueue.ChatLog.TryDequeue(out message)) continue;
 
-                    ChatLogTextBox.AppendText(message);
+                    AppendLogLine(ChatLogTextBox, message);
                 }
 
                 ProcessPlayersOnlineTab(false);
@@ -184,8 +155,8 @@ namespace Server
 
             ListItem.SubItems.Add(character.Name);
             ListItem.SubItems.Add(character.Level.ToString());
-            ListItem.SubItems.Add(character.Class.ToString());
-            ListItem.SubItems.Add(character.Gender.ToString());
+            ListItem.SubItems.Add(UiLocalizer.T(character.Class.ToString()));
+            ListItem.SubItems.Add(character.Gender == MirGender.Male ? "男" : "女");
 
             string mapName = MapInfo.GetMapTitleByIndex(character.CurrentMapIndex);
             ListItem.SubItems.Add($"{mapName}");
@@ -467,7 +438,7 @@ namespace Server
         {
             if (!SMain.Envir.Running)
             {
-                MessageBox.Show("Server must be running to tune monsters", "Notice",
+                MessageBox.Show("需先启动服务端才能调整怪物。", "怪物调整",
                 MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
                 return;
             }
@@ -543,14 +514,14 @@ namespace Server
                     }
                     else
                     {
-                        tempItem.SubItems.Add("DELETED");
+                        tempItem.SubItems.Add("已删除");
                         tempItem.ForeColor = Color.Red;
                     }
 
                     tempItem.SubItems.Add($"{guild.Membercount}/{guild.MemberCap}");
                     tempItem.SubItems.Add(guild.Level.ToString());
                     tempItem.SubItems.Add($"{guild.Gold}");
-                    tempItem.SubItems.Add(guild.HasGT ? guild.GTRent.ToString() : "None");
+                    tempItem.SubItems.Add(guild.HasGT ? guild.GTRent.ToString() : "无");
 
                     GuildListView.Items.Add(tempItem);
                 }

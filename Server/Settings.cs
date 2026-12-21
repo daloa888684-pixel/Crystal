@@ -836,20 +836,9 @@ namespace Server
             Reader.Write("DropGold", "DropGold", DropGold);
             Reader.Write("DropGold", "MaxDropGold", MaxDropGold);
             
-            Reader.Write("Items", "MagicResistWeight", MagicResistWeight);
-            Reader.Write("Items", "PoisonResistWeight", PoisonResistWeight);
-            Reader.Write("Items", "CriticalRateWeight", CriticalRateWeight);
-            Reader.Write("Items", "CriticalDamageWeight", CriticalDamageWeight);
-            Reader.Write("Items", "FreezingAttackWeight", FreezingAttackWeight);
-            Reader.Write("Items", "PoisonAttackWeight", PoisonAttackWeight);
-            Reader.Write("Items", "HealthRegenWeight", HealthRegenWeight);
-            Reader.Write("Items", "ManaRegenWeight", ManaRegenWeight);
+            SaveEquipmentWeights();
             Reader.Write("Items", "MaxLuck", MaxLuck);
             Reader.Write("Items", "SealDelay", ItemSealDelay);
-
-            Reader.Write("Items", "PvpCanResistMagic", PvpCanResistMagic);
-            Reader.Write("Items", "PvpCanResistPoison", PvpCanResistPoison);
-            Reader.Write("Items", "PvpCanFreeze", PvpCanFreeze);
 
             Reader.Write("Bonus", "RangeAccuracyBonus", RangeAccuracyBonus);
 
@@ -996,6 +985,21 @@ namespace Server
                     ClassBaseStats[i].Caps[(Stat)stat] = reader.ReadInt32("Caps", key, 0, false);
                 }
             }
+        }
+
+        public static void SaveEquipmentWeights()
+        {
+            Reader.Write("Items", "MagicResistWeight", MagicResistWeight);
+            Reader.Write("Items", "PoisonResistWeight", PoisonResistWeight);
+            Reader.Write("Items", "CriticalRateWeight", CriticalRateWeight);
+            Reader.Write("Items", "CriticalDamageWeight", CriticalDamageWeight);
+            Reader.Write("Items", "FreezingAttackWeight", FreezingAttackWeight);
+            Reader.Write("Items", "PoisonAttackWeight", PoisonAttackWeight);
+            Reader.Write("Items", "HealthRegenWeight", HealthRegenWeight);
+            Reader.Write("Items", "ManaRegenWeight", ManaRegenWeight);
+            Reader.Write("Items", "PvpCanResistMagic", PvpCanResistMagic);
+            Reader.Write("Items", "PvpCanResistPoison", PvpCanResistPoison);
+            Reader.Write("Items", "PvpCanFreeze", PvpCanFreeze);
         }
 
         public static void LoadHeroBaseStats()

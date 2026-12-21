@@ -1,0 +1,120 @@
+namespace Server
+{
+    public partial class ConfigForm
+    {
+        internal enum Section { Basic, Game, Client }
+
+        private void ArrangeM2Settings(Section section)
+        {
+            SuspendLayout();
+            Text = "服务器设置";
+
+            tabPage2.Text = "网络连接";
+            tabPage1.Text = "版本校验";
+            tabPage3.Text = "登录与权限";
+            tabPage6.Text = "游戏倍率";
+            tabPage5.Text = "游戏功能";
+            var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
+
+            configTabs.TabPages.Clear();
+            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage1, tabPage3, tabPage6, tabPage5, clientPage });
+
+            StartHTTPCheckBox.Text = "启用 HTTP 服务";
+            VersionCheckBox.Text = "启用客户端版本校验";
+            VPathBrowseButton.Text = "浏览客户端文件";
+            AccountCheckBox.Text = "允许注册新账号";
+            PasswordCheckBox.Text = "允许修改密码";
+            LoginCheckBox.Text = "允许账号登录";
+            StartGameCheckBox.Text = "允许进入游戏";
+            NCharacterCheckBox.Text = "允许创建角色";
+            DCharacterCheckBox.Text = "允许删除角色";
+            AllowAssassinCheckBox.Text = "允许创建刺客";
+            AllowArcherCheckBox.Text = "允许创建弓手";
+            WarehousePasswordCheckBox.Text = "仓库需要密码";
+            ObserveCheckBox.Text = "允许观察模式";
+            SafeZoneBorderCheckBox.Text = "显示安全区边界";
+            SafeZoneHealingCheckBox.Text = "安全区自动恢复";
+            gameMasterEffect_CheckBox.Text = "显示管理员效果";
+            RemoveSinDrops.Text = "移除刺客职业爆率";
+            RemoveArcDrops.Text = "移除弓手职业爆率";
+            ReaddSinDrops.Text = "恢复刺客职业爆率";
+            ReaddArcDrops.Text = "恢复弓手职业爆率";
+
+            M2OptionLayout.ArrangePage(tabPage2,
+                new Control[]
+                {
+                    M2OptionLayout.Group("游戏监听", ("监听地址", IPAddressTextBox), ("端口", PortTextBox)),
+                    M2OptionLayout.Group("连接限制",
+                        ("超时（毫秒）", TimeOutTextBox), ("最大在线人数", MaxUserTextBox),
+                        ("每 IP 连接上限", maxConnectionsPerIP), ("重登预留（毫秒）", RelogDelayTextBox))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("HTTP 服务", (null, StartHTTPCheckBox),
+                        ("监听地址", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox)),
+                    M2OptionLayout.Group("数据库", ("存档周期（分钟）", SaveDelayTextBox))
+                });
+
+            M2OptionLayout.ArrangePage(tabPage1,
+                new Control[]
+                {
+                    M2OptionLayout.Group("版本校验", (null, VersionCheckBox),
+                        ("校验文件路径", VPathTextBox), (null, VPathBrowseButton))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("版本信息", ("服务端版本", ServerVersionLabel), ("数据库版本", DBVersionLabel))
+                });
+
+            M2OptionLayout.ArrangePage(tabPage3,
+                new Control[]
+                {
+                    M2OptionLayout.Group("账号", (null, AccountCheckBox), (null, PasswordCheckBox), (null, LoginCheckBox)),
+                    M2OptionLayout.Group("角色", (null, StartGameCheckBox), (null, NCharacterCheckBox),
+                        (null, DCharacterCheckBox), (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("游戏世界", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox),
+                        (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
+                });
+
+            M2OptionLayout.ArrangePage(tabPage6,
+                new Control[]
+                {
+                    M2OptionLayout.Group("全局倍率", ("经验倍率", expRateInput), ("爆率倍率", dropRateInput)),
+                    M2OptionLayout.Group("休息经验", ("恢复周期（分钟）", tbRestedPeriod),
+                        ("加成时长（分钟）", tbRestedBuffLength), ("经验加成（%）", tbRestedExpBonus),
+                        ("累计时长上限倍数", tbMaxRestedBonus))
+                });
+
+            // Move client controls before disposing the old game-features containers.
+            M2OptionLayout.ArrangePage(clientPage,
+                new Control[]
+                {
+                    M2OptionLayout.Group("界面显示", ("允许的最大分辨率", Resolution_textbox),
+                        (null, gameMasterEffect_CheckBox))
+                });
+
+            M2OptionLayout.ArrangePage(tabPage5,
+                new Control[]
+                {
+                    M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
+                    M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
+                        (null, RemoveArcDrops), (null, ReaddArcDrops))
+                });
+
+            SaveButton.Text = "保存并关闭";
+            M2OptionLayout.AddFooter(this, configTabs, SaveButton, "监听设置在下次启动服务端时生效。");
+            M2OptionLayout.ArrangeWindow(this, configTabs, new Size(790, 550), new Size(690, 440));
+
+            configTabs.SelectedTab = section switch
+            {
+                Section.Game => tabPage6,
+                Section.Client => clientPage,
+                _ => tabPage2
+            };
+            ResumeLayout(true);
+        }
+    }
+}

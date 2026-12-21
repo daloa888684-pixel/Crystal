@@ -73,7 +73,7 @@ namespace Server.Systems
 
             GuildChatBox.Clear();
 
-            string[] chatLogLines = main.ChatLogTextBox.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            string[] chatLogLines = main.ChatLogTextBox.Lines;
 
             foreach (var line in chatLogLines)
             {

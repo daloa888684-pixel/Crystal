@@ -1,4 +1,5 @@
-﻿using Server.MirEnvir;
+﻿using Server.Database;
+using Server.MirEnvir;
 using Shared.Extensions;
 
 namespace Server
@@ -13,6 +14,7 @@ namespace Server
         public bool HeroBaseStatsChanged = false;
         public bool RandomItemStatsChanged = false;
         public bool GuildsChanged = false;
+        private bool equipmentWeightsChanged;
 
         public bool Populating = false;
 
@@ -29,23 +31,23 @@ namespace Server
             UpdateStatInterface();
             UpdateRandomItemStats();
 
-            this.BaseStatType.ValueType = typeof(Stat);
-            this.BaseStatType.DataSource = Enum.GetValues(typeof(Stat));
+            BindStatChoices<Stat>(BaseStatType, value => DatabaseEditorText.EnumName(value));
 
-            this.BaseStatFormula.ValueType = typeof(StatFormula);
-            this.BaseStatFormula.DataSource = Enum.GetValues(typeof(StatFormula));
+            BindStatChoices<StatFormula>(BaseStatFormula, FormulaCaption);
 
-            this.CapType.ValueType = typeof(Stat);
-            this.CapType.DataSource = Enum.GetValues(typeof(Stat));
+            BindStatChoices<Stat>(CapType, value => DatabaseEditorText.EnumName(value));
 
-            this.HeroBaseStatType.ValueType = typeof(Stat);
-            this.HeroBaseStatType.DataSource = Enum.GetValues(typeof(Stat));
+            BindStatChoices<Stat>(HeroBaseStatType, value => DatabaseEditorText.EnumName(value));
 
-            this.HeroBaseStatFormula.ValueType = typeof(StatFormula);
-            this.HeroBaseStatFormula.DataSource = Enum.GetValues(typeof(StatFormula));
+            BindStatChoices<StatFormula>(HeroBaseStatFormula, FormulaCaption);
 
-            this.HeroCapType.ValueType = typeof(Stat);
-            this.HeroCapType.DataSource = Enum.GetValues(typeof(Stat));
+            BindStatChoices<Stat>(HeroCapType, value => DatabaseEditorText.EnumName(value));
+
+            ClassComboBox.SelectedIndex = 0;
+            Populating = true;
+            UpdateClassStatGridView();
+            UpdateClassCapGridView();
+            Populating = false;
 
             // Populate hero tab (keep it simple, like other tabs).
             if (HeroClassComboBox.Items.Count > 0)
@@ -58,6 +60,8 @@ namespace Server
                 UpdateHeroClassCapGridView();
                 Populating = false;
             }
+
+            ArrangeM2Balance();
         }
 
         private void BalanceConfigForm_FormClosed(object sender, FormClosedEventArgs e)
@@ -75,6 +79,7 @@ namespace Server
                 SMain.Envir.RequiresHeroBaseStatUpdate();
             }
 
+            if (equipmentWeightsChanged) Settings.SaveEquipmentWeights();
             if (RandomItemStatsChanged) Settings.SaveRandomItemStats();
             if (GuildsChanged) Settings.SaveGuildSettings();
         }
@@ -291,6 +296,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.MagicResistWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void PoisonResistWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -306,6 +312,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.PoisonResistWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CritialRateWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -321,6 +328,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.CriticalRateWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CriticalDamagetextbox_TextChanged(object sender, EventArgs e)
@@ -336,6 +344,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.CriticalDamageWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void FreezingWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -351,6 +360,7 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.FreezingAttackWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void PoisonAttackWeighttextbox_TextChanged(object sender, EventArgs e)
@@ -366,24 +376,28 @@ namespace Server
             }
             ActiveControl.BackColor = SystemColors.Window;
             Settings.PoisonAttackWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void CanResistMagiccheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanResistMagic = CanResistMagiccheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void CanResistPoisoncheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanResistPoison = CanResistPoisoncheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void CanFreezecheckBox_CheckedChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
             Settings.PvpCanFreeze = CanFreezecheckBox.Checked;
+            equipmentWeightsChanged = true;
         }
 
         private void HealthRegenWeighttextBox_TextChanged(object sender, EventArgs e)
@@ -397,8 +411,8 @@ namespace Server
                 return;
             }
             ActiveControl.BackColor = SystemColors.Window;
-            BaseStatsChanged = true;
             Settings.HealthRegenWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         private void ManaRegenWeighttextBox_TextChanged(object sender, EventArgs e)
@@ -412,8 +426,8 @@ namespace Server
                 return;
             }
             ActiveControl.BackColor = SystemColors.Window;
-            BaseStatsChanged = true;
             Settings.ManaRegenWeight = temp;
+            equipmentWeightsChanged = true;
         }
 
         #endregion
@@ -436,7 +450,8 @@ namespace Server
 
         private void RISDeleteIndexbutton_Click(object sender, EventArgs e)
         {
-            if (MessageBox.Show("Are you sure you want to delete the last index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (Settings.RandomItemStatsList.Count == 0) return;
+            if (MessageBox.Show(this, "删除最后一组随机属性预设？", "删除末组", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             RandomItemStatsChanged = true;
             RISIndexcomboBox.Items.Remove(Settings.RandomItemStatsList.Count - 1);
             Settings.RandomItemStatsList.RemoveAt(Settings.RandomItemStatsList.Count - 1);
@@ -1686,7 +1701,7 @@ namespace Server
         {
             if (Populating) return;
 
-            var str = string.Format("{0} - {1}\r\r", ((MirClass)SelectedClassID), type);
+            var str = string.Format("{0} · {1}\r\n", DatabaseEditorText.EnumName((MirClass)SelectedClassID), DatabaseEditorText.EnumName(type));
 
             BaseStats classStats = Settings.ClassBaseStats[SelectedClassID];
 
@@ -1700,7 +1715,7 @@ namespace Server
 
                 for (int level = 1; level <= 50; level++)
                 {
-                    str += string.Format("Level {0}\t: {1}\n", level, Math.Min(cap, stat.Calculate((MirClass)SelectedClassID, level)));
+                    str += string.Format("{0} 级：{1}\n", level, Math.Min(cap, stat.Calculate((MirClass)SelectedClassID, level)));
                 }
 
                 lblClassStatExample.Text = str;
@@ -1766,7 +1781,7 @@ namespace Server
 
                 if (classStats.Stats.Any(x => x.Type == type))
                 {
-                    MessageBox.Show(string.Format($"The stat '{type}' exists more than once so will not be saved."));
+                    MessageBox.Show(string.Format($"属性“{DatabaseEditorText.EnumName(type)}”重复，无法保存。"));
                     continue;
                 }
 
@@ -1939,7 +1954,7 @@ namespace Server
         {
             if (Populating) return;
 
-            var str = string.Format("{0} - {1}\r\r", ((MirClass)HeroSelectedClassID), type);
+            var str = string.Format("{0} · {1}\r\n", DatabaseEditorText.EnumName((MirClass)HeroSelectedClassID), DatabaseEditorText.EnumName(type));
 
             BaseStats classStats = Settings.HeroBaseStats[HeroSelectedClassID];
 
@@ -1953,7 +1968,7 @@ namespace Server
 
                 for (int level = 1; level <= 50; level++)
                 {
-                    str += string.Format("Level {0}\t: {1}\n", level, Math.Min(cap, stat.Calculate((MirClass)HeroSelectedClassID, level)));
+                    str += string.Format("{0} 级：{1}\n", level, Math.Min(cap, stat.Calculate((MirClass)HeroSelectedClassID, level)));
                 }
 
                 if (lblHeroStatExample != null)
@@ -2017,7 +2032,7 @@ namespace Server
 
                 if (classStats.Stats.Any(x => x.Type == type))
                 {
-                    MessageBox.Show(string.Format($"The stat '{type}' exists more than once so will not be saved."));
+                    MessageBox.Show(string.Format($"属性“{DatabaseEditorText.EnumName(type)}”重复，无法保存。"));
                     continue;
                 }
 

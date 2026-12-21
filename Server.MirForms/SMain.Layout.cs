@@ -1,0 +1,295 @@
+using System.Text;
+using GameEnvironment = Server.MirEnvir.Envir;
+
+namespace Server
+{
+    public partial class SMain
+    {
+        private static readonly Color LogBackground = Color.FromArgb(24, 34, 46);
+        private static readonly Color TimestampColor = Color.FromArgb(160, 183, 208);
+
+        private readonly ToolStripStatusLabel serviceStatus = new("已停止");
+        private readonly ToolStripStatusLabel memoryStatus = new("内存 0 MiB");
+        private readonly ToolStripStatusLabel uptimeStatus = new("运行 00:00:00");
+
+        private void ApplyM2Layout()
+        {
+            SuspendLayout();
+
+            Text = Globals.ProductDisplayName + " M2 服务端";
+            ClientSize = new Size(984, 620);
+            MinimumSize = new Size(880, 470);
+            StartPosition = FormStartPosition.CenterScreen;
+
+            tabPage1.Text = "运行日志";
+            tabPage2.Text = "调试日志";
+            tabPage3.Text = "聊天日志";
+            tabPage4.Text = "在线角色";
+            tabPage5.Text = "行会状态";
+            MainTabs.Padding = new Point(15, 6);
+            foreach (TabPage page in MainTabs.TabPages)
+                page.Padding = new Padding(8);
+
+            var workspace = new Panel
+            {
+                BackColor = Color.FromArgb(233, 239, 246),
+                Dock = DockStyle.Fill,
+                Padding = new Padding(12, 10, 12, 8)
+            };
+            workspace.Controls.Add(MainTabs);
+            Controls.Add(workspace);
+            Controls.SetChildIndex(workspace, 0);
+
+            StyleLog(LogTextBox, Color.FromArgb(224, 234, 245));
+            StyleLog(DebugLogTextBox, Color.FromArgb(246, 206, 128));
+            StyleLog(ChatLogTextBox, Color.FromArgb(151, 224, 214));
+            ArrangeAnnouncement();
+
+            indexHeader.Text = "编号";
+            nameHeader.Text = "姓名";
+            levelHeader.Text = "等级";
+            classHeader.Text = "职业";
+            genderHeader.Text = "性别";
+            mapHeader.Text = "所在地图";
+            columnHeader1.Text = "编号";
+            columnHeader2.Text = "行会名称";
+            columnHeader3.Text = "会长";
+            columnHeader4.Text = "成员";
+            columnHeader5.Text = "等级";
+            columnHeader6.Text = "金币";
+            columnHeader7.Text = "行会领地租期";
+            PlayersOnlineListView.Resize += (_, _) => AutoResize();
+
+            ConfigureM2Menu();
+            ConfigureM2StatusBar();
+            ResumeLayout(true);
+        }
+
+        private void ArrangeAnnouncement()
+        {
+            groupBox1.Text = "全服公告";
+            groupBox1.Height = 61;
+            GlobalMessageButton.Text = "发送";
+            GlobalMessageButton.AutoSize = true;
+            GlobalMessageButton.MinimumSize = new Size(82, 0);
+            GlobalMessageButton.Dock = DockStyle.Fill;
+            GlobalMessageTextBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            GlobalMessageTextBox.TabIndex = 0;
+            GlobalMessageButton.TabIndex = 1;
+
+            var composer = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(4, 0, 4, 4)
+            };
+            composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            composer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            composer.Controls.Add(GlobalMessageTextBox, 0, 0);
+            composer.Controls.Add(GlobalMessageButton, 1, 0);
+            groupBox1.Controls.Add(composer);
+            tabPage3.Controls.SetChildIndex(ChatLogTextBox, 0);
+        }
+
+        private static void StyleLog(RichTextBox viewer, Color text)
+        {
+            viewer.Dock = DockStyle.Fill;
+            viewer.BackColor = LogBackground;
+            viewer.ForeColor = text;
+            viewer.BorderStyle = BorderStyle.None;
+            viewer.DetectUrls = false;
+        }
+
+        private static void AppendLogLine(RichTextBox viewer, string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return;
+
+            int end = message.StartsWith('[') ? message.IndexOf("]: ", StringComparison.Ordinal) : -1;
+            if (end >= 0)
+            {
+                viewer.SelectionStart = viewer.TextLength;
+                viewer.SelectionLength = 0;
+                viewer.SelectionColor = TimestampColor;
+                viewer.AppendText(message[..(end + 3)]);
+                message = message[(end + 3)..];
+            }
+
+            viewer.SelectionStart = viewer.TextLength;
+            viewer.SelectionLength = 0;
+            viewer.SelectionColor = viewer.ForeColor;
+            viewer.AppendText(message);
+        }
+
+        private void ConfigureM2Menu()
+        {
+            MainMenu.Items.Clear();
+            controlToolStripMenuItem.DropDownItems.Clear();
+
+            controlToolStripMenuItem.Text = "控制";
+            startServerToolStripMenuItem.Text = "启动服务端";
+            stopServerToolStripMenuItem.Text = "停止服务端";
+            rebootServerToolStripMenuItem.Text = "重启服务端";
+            closeServerToolStripMenuItem.Text = "退出服务端";
+            controlToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                startServerToolStripMenuItem, stopServerToolStripMenuItem, rebootServerToolStripMenuItem,
+                toolStripSeparator1, closeServerToolStripMenuItem
+            });
+
+            var view = new ToolStripMenuItem("查看");
+            foreach (TabPage page in MainTabs.TabPages)
+            {
+                var item = new ToolStripMenuItem(page.Text);
+                item.Click += (_, _) => MainTabs.SelectedTab = page;
+                view.DropDownItems.Add(item);
+            }
+
+            configToolStripMenuItem1.Text = "选项";
+            serverToolStripMenuItem.Text = "基本设置";
+            balanceToolStripMenuItem.Text = "物品装备与属性";
+            systemToolStripMenuItem.Text = "功能设置";
+            monsterTunerToolStripMenuItem.Text = "怪物调整";
+            configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
+            configToolStripMenuItem1.DropDownItems.Insert(1, SettingsMenu("参数设置", ConfigForm.Section.Game));
+            configToolStripMenuItem1.DropDownItems.Add(SettingsMenu("客户端设置", ConfigForm.Section.Client));
+
+            dragonSystemToolStripMenuItem.Text = "神龙";
+            miningToolStripMenuItem.Text = "采矿";
+            fishingToolStripMenuItem.Text = "钓鱼";
+            mailToolStripMenuItem.Text = "邮件";
+            goodsToolStripMenuItem.Text = "商店转卖";
+            refiningToolStripMenuItem.Text = "精炼";
+            relationshipToolStripMenuItem.Text = "婚姻";
+            mentorToolStripMenuItem.Text = "师徒";
+            gemToolStripMenuItem.Text = "宝石";
+            conquestToolStripMenuItem.Text = "攻城";
+            respawnsToolStripMenuItem.Text = "刷怪计时";
+            heroesToolStripMenuItem.Text = "英雄";
+            systemToolStripMenuItem.DropDownItems.Remove(guildsToolStripMenuItem);
+
+            var manage = new ToolStripMenuItem("管理");
+            accountToolStripMenuItem.Text = "账号与交易";
+            accountsToolStripMenuItem1.Text = "账号管理";
+            marketToolStripMenuItem.Text = "市场管理";
+            namelistsToolStripMenuItem.Text = "名单管理";
+            CharacterToolStripMenuItem.Text = "角色管理";
+            guildsToolStripMenuItem.Text = "行会设置";
+            databaseFormsToolStripMenuItem.Text = "数据库";
+            mapInfoToolStripMenuItem.Text = "地图信息";
+            itemInfoToolStripMenuItem.Text = "物品信息";
+            monsterInfoToolStripMenuItem.Text = "怪物信息";
+            itemNEWToolStripMenuItem.Text = "物品信息（新）";
+            monsterExperimentalToolStripMenuItem.Text = "怪物信息（新）";
+            nPCInfoToolStripMenuItem.Text = "NPC 信息";
+            questInfoToolStripMenuItem.Text = "任务信息";
+            magicInfoToolStripMenuItem.Text = "技能设置";
+            gameshopToolStripMenuItem.Text = "游戏商城";
+            recipeToolStripMenuItem.Text = "配方信息";
+            manage.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                accountToolStripMenuItem, CharacterToolStripMenuItem, guildsToolStripMenuItem,
+                toolStripMenuItem1, databaseFormsToolStripMenuItem
+            });
+
+            var tools = new ToolStripMenuItem("工具");
+            reloadToolStripMenuItem.Text = "重载";
+            nPCsToolStripMenuItem.Text = "NPC";
+            dropsToolStripMenuItem.Text = "爆率";
+            lineMessageToolStripMenuItem.Text = "滚动公告";
+            clearBlockedIPsToolStripMenuItem.Text = "清空封禁 IP";
+            dropBuilderToolStripMenuItem.Text = "爆率编辑器";
+            tools.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                reloadToolStripMenuItem, clearBlockedIPsToolStripMenuItem, dropBuilderToolStripMenuItem
+            });
+
+            var help = new ToolStripMenuItem("帮助");
+            help.DropDownItems.Add(new ToolStripMenuItem("关于雄哥引擎", null, ShowAbout));
+
+            MainMenu.Items.AddRange(new ToolStripItem[]
+            {
+                controlToolStripMenuItem, view, configToolStripMenuItem1, manage, tools, help
+            });
+            MainMenuStrip = MainMenu;
+        }
+
+        private ToolStripMenuItem SettingsMenu(string caption, ConfigForm.Section section)
+        {
+            return new ToolStripMenuItem(caption, null, (_, _) =>
+            {
+                using var form = new ConfigForm(section);
+                form.ShowDialog(this);
+            });
+        }
+
+        private void ShowAbout(object sender, EventArgs e)
+        {
+            MessageBox.Show(this, Globals.ProductDisplayName + " 服务端\r\n" +
+                "版本：" + Application.ProductVersion + "\r\n\r\n" +
+                Globals.ProductBasedOn + "\r\n" +
+                "服务端按 GPL v3 授权，客户端按 MIT 授权，详见程序目录里的 LICENSE 文件。\r\n" +
+                "原作者和贡献者保留各自的版权。",
+                "关于 " + Globals.ProductDisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void ConfigureM2StatusBar()
+        {
+            StatusBar.Padding = new Padding(8, 0, 13, 0);
+            StatusBar.ShowItemToolTips = true;
+            StatusBar.SizingGrip = true;
+            StatusBar.Items.Insert(0, serviceStatus);
+            StatusBar.Items.Add(memoryStatus);
+            StatusBar.Items.Add(uptimeStatus);
+
+            PlayersLabel.Text = "在线 0";
+            MonsterLabel.Text = "怪物 0";
+            ConnectionsLabel.Text = "连接 0";
+            BlockedIPsLabel.Text = "封禁 IP 0";
+            CycleDelayLabel.Text = "主循环 0 毫秒";
+            foreach (ToolStripStatusLabel label in StatusBar.Items)
+            {
+                label.BorderSides = ToolStripStatusLabelBorderSides.Right;
+                label.Padding = new Padding(4, 0, 4, 0);
+            }
+
+            uptimeStatus.BorderSides = ToolStripStatusLabelBorderSides.None;
+        }
+
+        private void UpdateM2Status()
+        {
+            bool running = Envir.Running;
+            serviceStatus.Text = running ? "运行中" : "已停止";
+            serviceStatus.ForeColor = running ? Color.FromArgb(33, 109, 88) : SystemColors.ControlText;
+
+            PlayersLabel.Text = $"在线 {Envir.Players.Count}";
+            MonsterLabel.Text = $"怪物 {Envir.MonsterCount}";
+            ConnectionsLabel.Text = $"连接 {Envir.Connections.Count}";
+            BlockedIPsLabel.Text = $"封禁 IP {GameEnvironment.IPBlocks.Count(x => x.Value > Envir.Now)}";
+            memoryStatus.Text = $"内存 {Environment.WorkingSet / 1048576d:0} MiB";
+            memoryStatus.ToolTipText = "当前服务端进程的工作集内存";
+            TimeSpan elapsed = Envir.Stopwatch.Elapsed;
+            uptimeStatus.Text = elapsed.Days > 0
+                ? $"运行 {elapsed.Days} 天 {elapsed:hh\\:mm\\:ss}"
+                : $"运行 {elapsed:hh\\:mm\\:ss}";
+
+            CycleDelayLabel.Text = $"主循环 {GameEnvironment.LastRunTime} 毫秒";
+            var details = new StringBuilder($"主循环最近一轮处理对象 {GameEnvironment.LastCount}，实际执行 {GameEnvironment.LastRealCount}");
+            if (Settings.Multithreaded && Envir.MobThreads != null)
+            {
+                for (int index = 0; index < Envir.MobThreads.Length; index++)
+                {
+                    var thread = Envir.MobThreads[index];
+                    if (thread == null)
+                        break;
+
+                    details.Append($"\r\n怪物线程 {index + 1}：{thread.LastRunTime} 毫秒");
+                }
+            }
+
+            CycleDelayLabel.ToolTipText = details.ToString();
+        }
+    }
+}

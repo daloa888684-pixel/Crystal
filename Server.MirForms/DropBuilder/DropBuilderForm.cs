@@ -16,7 +16,7 @@ namespace Server.MirForms.DropBuilder
 
     public partial class DropGenForm : Form
     {
-        string Gold = "0", GoldOdds;
+        string Gold = "0", GoldOdds = string.Empty;
 
         List<DropItem>
             Weapon = new List<DropItem>(),
@@ -64,6 +64,7 @@ namespace Server.MirForms.DropBuilder
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeM2Drops();
 
             DatabaseEditorText.Format<MonsterDropInfo>(listBoxMonsters, info => DatabaseEditorText.Monster(info.Name));
 
@@ -162,7 +163,7 @@ namespace Server.MirForms.DropBuilder
 
             tabControlSeperateItems_SelectedIndexChanged(tabControlSeperateItems, null);
             if (listBoxMonsters.Items.Count > 0) listBoxMonsters.SelectedIndex = 0;
-            labelMonsterList.Text = UiLocalizer.F("Monster Count: {0}", Envir.MonsterInfoList.Count);
+            labelMonsterList.Text = $"怪物总数 {Envir.MonsterInfoList.Count}";
         }
 
         // Gets server data
@@ -175,16 +176,9 @@ namespace Server.MirForms.DropBuilder
 
             textBoxDropList.Text += $";Gold{Environment.NewLine}";
             if (Gold != "0")
-            {
                 textBoxDropList.Text += $"1/{GoldOdds} Gold {Gold}{Environment.NewLine}";
-                textBoxGoldAmount.Text = Gold;
-                textBoxGoldOdds.Text = GoldOdds;
-            }
-            else
-            {
-                textBoxGoldAmount.Text = "0";
-                textBoxGoldOdds.Text = string.Empty;
-            }
+
+            RefreshGoldFields();
                 
             textBoxDropList.Text += string.Format("{0};Weapons{0}", Environment.NewLine);
             for (int i = 0; i < Weapon.Count; i++)
@@ -365,7 +359,7 @@ namespace Server.MirForms.DropBuilder
                     }
                     catch (Exception)
                     {
-                        MessageBox.Show(UiLocalizer.T("Unreadable level filters."));
+                        MessageBox.Show(this, "等级范围无效。", "爆率编辑器");
                         break;
                     }
                 }
@@ -670,20 +664,21 @@ namespace Server.MirForms.DropBuilder
         // Choose another monster.
         private void listBoxMonsters_SelectedItemChanged(object sender, EventArgs e)
         {
-            // Empty List<DropItem>'s
-            foreach (var item in ItemLists)
-                item.Clear();
+            if (listBoxMonsters.SelectedItem is not MonsterDropInfo selected)
+                return;
 
-            LoadDropFile(false);
-            UpdateDropFile();
+            string path = GetPathOfSelectedItem();
+            textBoxDropList.Text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            LoadDropFile(textBoxDropList.Lines);
+            RefreshGoldFields();
 
             textBoxMinLevel.Text = string.Empty;
             textBoxMaxLevel.Text = string.Empty;
             checkBoxCap.Checked = false;
 
             labelMobLevel.Text =
-                UiLocalizer.F("Currently Editing: {0} - Level: {1}",
-                    DatabaseEditorText.Monster(((MonsterDropInfo)listBoxMonsters.SelectedItem).Name),
+                string.Format("{0} · {1} 级",
+                    DatabaseEditorText.Monster(selected.Name),
                     Envir.MonsterInfoList[listBoxMonsters.SelectedIndices[0]].Level);
         }
 
@@ -709,26 +704,25 @@ namespace Server.MirForms.DropBuilder
         }
 
         // Load the monster.txt drop file.
-        private void LoadDropFile(bool edit)
+        private void LoadDropFile(string[] lines)
         {
-            var lines = (edit == false) ? File.ReadAllLines(GetPathOfSelectedItem()) : textBoxDropList.Lines;
+            foreach (var items in ItemLists)
+                items.Clear();
 
-            for (int i = 0; i < lines.Length; i++)
+            Gold = "0";
+            GoldOdds = string.Empty;
+            for (int i = 0; i + 1 < lines.Length; i++)
             {
-                if (lines[i].StartsWith(";Gold"))
+                if (!lines[i].StartsWith(";Gold", StringComparison.Ordinal))
+                    continue;
+
+                string[] parts = lines[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 3 && parts[0].StartsWith("1/", StringComparison.Ordinal) &&
+                    parts[1].Equals("Gold", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (lines[i + 1].StartsWith("1/"))
-                    {
-                        var workingLine = lines[i + 1].Split(' ');
-                        GoldOdds = workingLine[0].Remove(0,2);
-                        Gold = workingLine[2];
-                        break;
-                    }
-                    else
-                    {
-                        GoldOdds = "0";
-                        Gold = "0";
-                    }
+                    GoldOdds = parts[0][2..];
+                    Gold = parts[2];
+                    break;
                 }
             }
 
@@ -923,14 +917,24 @@ namespace Server.MirForms.DropBuilder
 
             if (dropFile == null) return;
 
-            using (FileStream fs = new FileStream(dropFile, FileMode.Create))
+            string pending = Path.Combine(Path.GetDirectoryName(dropFile), Path.GetRandomFileName());
+            try
             {
-                using (StreamWriter sw = new StreamWriter(fs))
-                {
-                    foreach (string line in textBoxDropList.Lines)
-                        sw.Write(line + sw.NewLine);
-                }
+                File.WriteAllText(pending, textBoxDropList.Text);
+                File.Move(pending, dropFile, overwrite: true);
             }
+            finally
+            {
+                if (File.Exists(pending))
+                    File.Delete(pending);
+            }
+        }
+
+        private void RefreshGoldFields()
+        {
+            textBoxGoldAmount.Text = Gold;
+            textBoxGoldOdds.Text = Gold == "0" ? string.Empty : GoldOdds;
+            buttonUpdateGold.Enabled = false;
         }
 
         //Edit gold amount/odds
@@ -945,19 +949,15 @@ namespace Server.MirForms.DropBuilder
         //Switch to Edit mode
         private void buttonEdit_Click(object sender, EventArgs e)
         {
-            if (buttonEdit.Text == UiLocalizer.T("Accept"))
+            if (!textBoxDropList.ReadOnly)
             {
+                SaveDropFile();
+                LoadDropFile(textBoxDropList.Lines);
+                RefreshGoldFields();
+
                 textBoxDropList.ReadOnly = true;
                 textBoxDropList.BackColor = System.Drawing.Color.Cornsilk;
-                buttonEdit.Text = UiLocalizer.T("Edit Drop File");
-                //buttonEdit.Image = Properties.Resources.edit;
-
-                // Empty List<DropItem>'s
-                foreach (var item in ItemLists)
-                    item.Clear();
-
-                LoadDropFile(true);
-                UpdateDropFile();
+                buttonEdit.Text = "编辑文件";
 
                 buttonAdd.Enabled = true;
                 listBoxMonsters.Enabled = true;
@@ -969,7 +969,7 @@ namespace Server.MirForms.DropBuilder
             {
                 textBoxDropList.ReadOnly = false;
                 textBoxDropList.BackColor = System.Drawing.Color.Honeydew;
-                buttonEdit.Text = UiLocalizer.T("Accept");
+                buttonEdit.Text = "确认写入";
                 //buttonEdit.Image = Properties.Resources.accept;
 
                 buttonAdd.Enabled = false;
