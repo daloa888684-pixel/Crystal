@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <BaseOutputPath>..\Build\Server\</BaseOutputPath>
+    <BaseOutputPath Condition="'$(ArtifactsPath)' == ''">..\Build\Server\</BaseOutputPath>
     <AssemblyName>雄哥引擎服务端</AssemblyName>
     <Product>雄哥引擎</Product>
     <AssemblyTitle>雄哥引擎 服务端</AssemblyTitle>
