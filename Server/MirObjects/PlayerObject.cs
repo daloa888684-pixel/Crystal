@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using C = ClientPackets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -548,6 +548,7 @@ namespace Server.MirObjects
             PKRules.Process(this); //红名PK规则：变红名送监狱、红名进安全区
             CombatPowerSystem.Process(this); //战斗力：变了就发给客户端（claude/combat-power）
             ExtraEquipConfig.Process(this); //装备栏扩展：同步扩展装备位配置
+            CurrencySystem.Sync(this);
             PlayerAttrSystem.Process(this); //自定义BUFF：到期检查（claude/player-attr-buff）
             MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
             BagSlotConfig.Process(this); //背包侧边专属格：同步专属格配置（claude/bag-side-slots）
@@ -2250,6 +2251,7 @@ namespace Server.MirObjects
                 if (NewStatSystem.ProcessCommand(this, parts)) return;
                 //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
+                if (ProcessCurrencyCommand(parts)) return;
                 //背包专属格命令：GM @重载专属栏（见 BagSlotConfig.cs，claude/bag-side-slots）
                 if (BagSlotConfig.ProcessCommand(this, parts)) return;
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
@@ -11222,6 +11224,8 @@ namespace Server.MirObjects
 
             TradePartner = TradeInvitation;
             TradeInvitation.TradePartner = this;
+            Array.Clear(_currencyOffer);
+            Array.Clear(TradePartner._currencyOffer);
             TradeInvitation = null;
 
             Enqueue(new S.TradeAccept { Name = TradePartner.Info.Name });
@@ -11341,6 +11345,17 @@ namespace Server.MirObjects
                 }
             }
 
+            if (!TryPrepareCurrencyTrade(TradePartner, out long[] ownBalances, out long[] otherBalances))
+            {
+                const string message = "货币禁止交易、余额不足或收款方超过上限。请重新确认报价。";
+                ReceiveChat(message, ChatType.System);
+                TradePartner.ReceiveChat(message, ChatType.System);
+                Enqueue(new S.TradeCancel { Unlock = true });
+                TradePartner.Enqueue(new S.TradeCancel { Unlock = true });
+                TradeUnlock();
+                return;
+            }
+
             //swap items
             if (CanTrade)
             {
@@ -11368,16 +11383,32 @@ namespace Server.MirObjects
                         TradePair[p].TradeGoldAmount = 0;
                     }
 
-                    TradePair[p].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TradeSuccessful), ChatType.System);
-                    TradePair[p].Enqueue(new S.TradeConfirm());
+                }
 
-                    TradePair[p].TradeLocked = false;
-                    TradePair[p].TradePartner = null;
+                if (ownBalances != null)
+                {
+                    for (int slot = 0; slot < CurrencySystem.Count; slot++)
+                    {
+                        CurrencySystem.SetBalance(this, slot, ownBalances[slot]);
+                        CurrencySystem.SetBalance(TradePartner, slot, otherBalances[slot]);
+                    }
+                }
+
+                foreach (PlayerObject trader in TradePair)
+                {
+                    trader.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TradeSuccessful), ChatType.System);
+                    trader.Enqueue(new S.TradeConfirm());
+
+                    Array.Clear(trader._currencyOffer);
+                    trader.TradeLocked = false;
+                    trader.TradePartner = null;
                 }
             }
         }
         public void TradeCancel()
         {
+            Array.Clear(_currencyOffer);
+            if (TradePartner != null) Array.Clear(TradePartner._currencyOffer);
             TradeUnlock();
 
             if (TradePartner == null)

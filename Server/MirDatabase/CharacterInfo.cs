@@ -15,6 +15,7 @@ namespace Server.MirDatabase
         public int Index;
         public string Name;
         public ushort Level;
+        public readonly long[] CurrencyBalances = new long[CurrencySystem.Count];
         public MirClass Class;
         public MirGender Gender;
         public byte Hair;
@@ -386,6 +387,13 @@ namespace Server.MirDatabase
 
             if (version > 100)
                 HeroBehaviour = (HeroBehaviour)reader.ReadByte();
+
+            Array.Clear(CurrencyBalances);
+            if (customVersion >= 2)
+            {
+                for (int i = 0; i < CurrencyBalances.Length; i++)
+                    CurrencyBalances[i] = Math.Max(0, reader.ReadInt64());
+            }
         }
 
         public virtual void Save(BinaryWriter writer)
@@ -567,6 +575,8 @@ namespace Server.MirDatabase
             writer.Write(CurrentHeroIndex);
             writer.Write(HeroSpawned);
             writer.Write((byte)HeroBehaviour);
+            foreach (long balance in CurrencyBalances)
+                writer.Write(balance);
         }
 
         public SelectInfo ToSelectInfo()

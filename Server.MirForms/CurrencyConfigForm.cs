@@ -1,0 +1,111 @@
+using System.Globalization;
+using Server.MirEnvir;
+
+namespace Server
+{
+    internal sealed class CurrencyConfigForm : Form
+    {
+        private readonly DataGridView _rows = new()
+        {
+            Dock = DockStyle.Fill,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            AllowUserToResizeRows = false,
+            RowHeadersVisible = false,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        };
+
+        public CurrencyConfigForm()
+        {
+            Text = "自定义货币";
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(860, 306);
+            MinimumSize = new Size(740, 300);
+            AutoScaleMode = AutoScaleMode.Font;
+
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "编号", ReadOnly = true, FillWeight = 48 });
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "CurrencyName", HeaderText = "名称", FillWeight = 135 });
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "Icon", HeaderText = "图标编号", FillWeight = 85 });
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "Maximum", HeaderText = "余额上限", FillWeight = 170 });
+            _rows.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Trade", HeaderText = "允许交易", FillWeight = 85 });
+            _rows.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Visible", HeaderText = "背包显示", FillWeight = 85 });
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "PositionX", HeaderText = "X", FillWeight = 50 });
+            _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "PositionY", HeaderText = "Y", FillWeight = 50 });
+
+            foreach (DataGridViewColumn column in _rows.Columns)
+                column.SortMode = DataGridViewColumnSortMode.NotSortable;
+
+            var rules = CurrencySystem.Rules;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                CurrencyRule rule = rules[i];
+                _rows.Rows.Add(i + 1, rule.Name, rule.Icon,
+                    rule.Maximum.ToString(CultureInfo.InvariantCulture), rule.Trade, rule.Visible, rule.Position.X, rule.Position.Y);
+            }
+
+            var note = new Label
+            {
+                AutoSize = true,
+                Text = "X 和 Y 相对背包底部。图标使用 Prguse.Lib 的编号，填 -1 时只显示文字。保存后在线生效。",
+                Margin = new Padding(6, 6, 6, 6)
+            };
+
+            var save = new Button { Text = "保存并关闭", AutoSize = true };
+            save.Click += (_, _) => SaveRules();
+            AcceptButton = save;
+            var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
+            CancelButton = cancel;
+
+            var buttons = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                Padding = new Padding(3)
+            };
+            buttons.Controls.Add(save);
+            buttons.Controls.Add(cancel);
+            var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill, Padding = new Padding(8) };
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(note, 0, 0);
+            layout.Controls.Add(_rows, 0, 1);
+            layout.Controls.Add(buttons, 0, 2);
+            Controls.Add(layout);
+        }
+
+        private void SaveRules()
+        {
+            _rows.EndEdit();
+            var rules = new List<CurrencyRule>();
+            foreach (DataGridViewRow row in _rows.Rows)
+            {
+                string Cell(string data) => Convert.ToString(row.Cells[data].Value, CultureInfo.InvariantCulture)?.Trim() ?? "";
+                if (!int.TryParse(Cell("Icon"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int icon) ||
+                    !long.TryParse(Cell("Maximum"), NumberStyles.None, CultureInfo.InvariantCulture, out long maximum) ||
+                    !int.TryParse(Cell("PositionX"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int x) ||
+                    !int.TryParse(Cell("PositionY"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int y))
+                {
+                    MessageBox.Show(this, $"第 {row.Index + 1} 行的图标、上限或坐标须为整数。", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                rules.Add(new CurrencyRule(Cell("CurrencyName"), icon, maximum, row.Cells["Trade"].Value is true,
+                    row.Cells["Visible"].Value is true, new Point(x, y)));
+            }
+
+            try
+            {
+                CurrencySystem.Save(rules);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+    }
+}

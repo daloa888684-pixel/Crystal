@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using Server.MirDatabase;
 using Server.MirObjects;
@@ -652,7 +652,8 @@ namespace Server
             Server.MirEnvir.BossTimer.LoadConfig(); //BOSS 刷新倒计时（claude/boss-timer）
             Server.MirEnvir.CombatPowerSystem.Load(); //战斗力（claude/combat-power）
             Server.MirEnvir.NewStatSystem.Load(); //新属性（claude/new-stats）
-            Server.MirEnvir.ExtraEquipConfig.Load(); //装备栏扩展（claude/extra-equip）
+            Server.MirEnvir.ExtraEquipConfig.Load();
+            Server.MirEnvir.CurrencySystem.Load(); //装备栏扩展（claude/extra-equip）
             Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
             Server.MirEnvir.ItemBoxSystem.Load(); //物品附加属性 + 物品框（claude/item-attr）
             Server.MirEnvir.PlayerAttrSystem.Load(); //自定义BUFF配置 CustomBuffs.ini（claude/player-attr-buff）

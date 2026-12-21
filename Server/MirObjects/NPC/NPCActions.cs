@@ -1,4 +1,4 @@
-﻿namespace Server.MirObjects
+namespace Server.MirObjects
 {
     public class NPCActions
     {
@@ -140,5 +140,6 @@
         VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
         GomFile, //文本读写、名单和触发页面命令（claude/gom-file-triggers）
         GomMovePet, //传送放物、技能宝宝（claude/gom-move-magic-pet）
+        CustomCurrency,
     }
 }
