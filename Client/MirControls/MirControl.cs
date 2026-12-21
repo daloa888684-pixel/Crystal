@@ -1013,11 +1013,22 @@ namespace Client.MirControls
         #region Disposable
         public bool IsDisposed { get; private set; }
 
+        private bool _disposing;
+
         public void Dispose()
         {
-            if (IsDisposed)
+            if (IsDisposed || _disposing)
                 return;
-            Dispose(true);
+
+            _disposing = true;
+            try
+            {
+                Dispose(true);
+            }
+            finally
+            {
+                _disposing = false;
+            }
         }
 
         protected virtual void Dispose(bool disposing)
@@ -1048,10 +1059,15 @@ namespace Client.MirControls
 
                 if (Controls != null)
                 {
-                    for (int i = Controls.Count - 1; i >= 0; i--)
+                    var children = Controls;
+                    // Disposal callbacks can remove several controls from the parent.
+                    while (children.Count > 0)
                     {
-                        if (Controls[i] != null && !Controls[i].IsDisposed)
-                            Controls[i].Dispose();
+                        MirControl child = children[^1];
+                        if (child != null && !child.IsDisposed)
+                            child.Dispose();
+
+                        children.Remove(child);
                     }
 
                     Controls = null;
