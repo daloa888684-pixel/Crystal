@@ -153,7 +153,11 @@ namespace Client.MirScenes.Dialogs
                     if (item != null && item.UniqueID == _uniqueID) return item;
                 foreach (UserItem item in GameScene.User.Equipment)
                     if (item != null && item.UniqueID == _uniqueID) return item;
-                return null;
+
+                if (GameScene.Hero == null) return null;
+
+                return Array.Find(GameScene.Hero.Inventory, item => item?.UniqueID == _uniqueID)
+                    ?? Array.Find(GameScene.Hero.Equipment, item => item?.UniqueID == _uniqueID);
             }
         }
 
@@ -162,10 +166,10 @@ namespace Client.MirScenes.Dialogs
             MirItemCell cell = GameScene.SelectedCell;
             if (cell == null || cell.Item == null) return;
 
-            if (cell.GridType != MirGridType.Inventory && cell.GridType != MirGridType.Equipment)
+            if (cell.GridType is not (MirGridType.Inventory or MirGridType.Equipment or MirGridType.HeroInventory or MirGridType.HeroEquipment))
             {
                 ResultLabel.ForeColour = Color.OrangeRed;
-                ResultLabel.Text = "只能放背包或身上的装备。";
+                ResultLabel.Text = "只能放人物或英雄的装备。";
                 return;
             }
 

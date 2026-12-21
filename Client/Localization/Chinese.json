@@ -1104,7 +1104,7 @@
     "RecycleAuto": "自动回收（捡到就回收）",
     "RecycleSave": "保存设置",
     "RecycleNow": "一键回收",
-    "RecycleHint": "只回收背包里的装备，身上穿的、绑定的、镶了宝石的不会回收。",
+    "RecycleHint": "默认保护强化装备、身上装备和专属格物品。具体范围由服务端设置决定。",
     "RecycleDisabledHint": "本服没有开放回收。",
     "HoldEnableTargetSpellLockOn": "按住以启用目标技能锁定",
     "SkillbarSlot": "技能栏槽位",

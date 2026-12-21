@@ -1104,7 +1104,7 @@
     "RecycleAuto": "Auto recycle on pickup",
     "RecycleSave": "Save",
     "RecycleNow": "Recycle now",
-    "RecycleHint": "Only items in your bag are recycled. Worn, bound or socketed items are kept.",
+    "RecycleHint": "Upgraded items, equipped gear and dedicated slots are protected by default. The server controls which items can be recycled.",
     "RecycleDisabledHint": "Recycling is not available on this server.",
     "HoldEnableTargetSpellLockOn": "Hold to enable target spell lock-on",
     "SkillbarSlot": "Skillbar Slot",

@@ -170,6 +170,11 @@ namespace Server
             respawnsToolStripMenuItem.Text = "刷怪计时";
             heroesToolStripMenuItem.Text = "英雄";
             systemToolStripMenuItem.DropDownItems.Remove(guildsToolStripMenuItem);
+            systemToolStripMenuItem.DropDownItems.Add(new ToolStripMenuItem("一键回收", null, (_, _) =>
+            {
+                using var form = new SystemInfoForm(SystemInfoForm.RecycleSettingsTab);
+                form.ShowDialog(this);
+            }));
 
             var manage = new ToolStripMenuItem("管理");
             accountToolStripMenuItem.Text = "账号与交易";

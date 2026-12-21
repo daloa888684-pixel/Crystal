@@ -6,6 +6,30 @@ namespace Server
 {
     public partial class SystemInfoForm
     {
+        internal const int RecycleSettingsTab = 9;
+
+        private void ArrangeRecycleSettings()
+        {
+            var options = RecycleSystem.ReadProtectionOptions();
+            var strengthened = new CheckBox { AutoSize = true, Text = "允许回收已强化装备", Checked = options.Strengthened };
+            var equipped = new CheckBox { AutoSize = true, Text = "允许手动回收身上装备", Checked = options.Equipped };
+            var bagSlots = new CheckBox { AutoSize = true, Text = "允许手动回收专属格物品", Checked = options.BagSlots };
+            var note = new Label { AutoSize = true, Text = "保存后重启服务端生效。自动回收只检查普通背包。" };
+            var page = new TabPage("一键回收");
+            tabControl1.TabPages.Add(page);
+            M2OptionLayout.ArrangePage(page, new Control[]
+            {
+                M2OptionLayout.Group("物品保护", (null, strengthened), (null, equipped), (null, bagSlots), (null, note))
+            });
+
+            FormClosing += (_, e) =>
+            {
+                var selected = (strengthened.Checked, equipped.Checked, bagSlots.Checked);
+                if (!e.Cancel && selected != options)
+                    RecycleSystem.SaveProtectionOptions(selected.Item1, selected.Item2, selected.Item3);
+            };
+        }
+
         private void ArrangeM2Features()
         {
             SuspendLayout();
@@ -94,6 +118,7 @@ namespace Server
 
             ArrangeRespawnSettings();
             ArrangeHeroSettings();
+            ArrangeRecycleSettings();
 
             var close = new Button { Text = "关闭并保存" };
             close.Click += (_, _) => Close();
