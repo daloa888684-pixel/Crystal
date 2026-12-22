@@ -537,6 +537,7 @@ namespace Server.MirObjects
             if (ParseFlowFiles(line, acts)) return;
             if (ParseHeroScript(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
+            if (ParseDynamicNpcRoute(acts, parts, line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -3631,6 +3632,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.DynamicNpcRoute:
+                        RunDynamicNpcRoute(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);

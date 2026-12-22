@@ -153,5 +153,6 @@ namespace Server.MirObjects
         ScriptVisual,
         CustomItemTooltip,
         MonsterExtension,
+        DynamicNpcRoute,
     }
 }
