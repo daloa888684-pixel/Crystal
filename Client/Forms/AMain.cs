@@ -35,6 +35,7 @@ namespace Launcher
         {
             InitializeComponent();
             LauncherLocalizer.Apply(this);
+            Credit_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherPoweredBy, Globals.ProductDisplayName);
 
             BackColor = Color.FromArgb(1, 0, 0);
             TransparencyKey = Color.FromArgb(1, 0, 0);
@@ -94,7 +95,7 @@ namespace Launcher
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.ToString(), "Error");
+                MessageBox.Show(ex.ToString(), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherUnexpectedError));
                 Completed = true;
                 SaveError(ex.ToString());
             }
@@ -400,7 +401,9 @@ namespace Launcher
             Launch_pb.Enabled = false;
             ProgressCurrent_pb.Width = 5;
             TotalProg_pb.Width = 5;
-            Version_label.Text = string.Format("Build: {0}.{1}.{2}", Globals.ProductDisplayName, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion);
+            string build = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherBuildDebug);
+            if (!Settings.UseTestConfig) build = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherBuildRelease);
+            Version_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ClientBuildInfo, Globals.ProductDisplayName, build, Application.ProductVersion);
 
             if (Settings.P_ServerName != String.Empty)
             {
@@ -620,7 +623,7 @@ namespace Launcher
 
                 if (Settings.P_Concurrency > 1)
                 {
-                    CurrentFile_label.Text = string.Format("<Concurrent> {0}", ActiveDownloads.Count);
+                    CurrentFile_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherConcurrentDownloads, ActiveDownloads.Count);
                     SpeedLabel.Text = ToSize(currentBytes / _stopwatch.Elapsed.TotalSeconds);
                 }
                 else
@@ -660,8 +663,8 @@ namespace Launcher
 
         private void Credit_label_Click(object sender, EventArgs e)
         {
-            if (Credit_label.Text == "Powered by " + Globals.ProductDisplayName) Credit_label.Text = "Designed by Breezer";
-            else Credit_label.Text = "Powered by " + Globals.ProductDisplayName;
+            string engineCredit = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherPoweredBy, Globals.ProductDisplayName);
+            Credit_label.Text = Credit_label.Text == engineCredit ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherDesignerCredit) : engineCredit;
         }
 
         private void AMain_FormClosed(object sender, FormClosedEventArgs e)

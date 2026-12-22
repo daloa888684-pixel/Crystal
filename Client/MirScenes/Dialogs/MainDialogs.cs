@@ -435,8 +435,8 @@ namespace Client.MirScenes.Dialogs
 
             if (Settings.HPView)
             {
-                HealthLabel.Text = string.Format("HP {0}/{1}", User.HP, User.Stats[Stat.HP]);
-                ManaLabel.Text = HPOnly ? "" : string.Format("MP {0}/{1} ", User.MP, User.Stats[Stat.MP]);
+                HealthLabel.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HudHealthValue, User.HP, User.Stats[Stat.HP]);
+                ManaLabel.Text = HPOnly ? "" : GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HudManaValue, User.MP, User.Stats[Stat.MP]);
                 TopLabel.Text = string.Empty;
                 BottomLabel.Text = string.Empty;
             }
