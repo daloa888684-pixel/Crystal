@@ -1925,6 +1925,7 @@ public enum ClientPacketIds : short
     GomMessagesReady = 303,
     ScriptWindowShown = 304,
     ScriptViewport = 305,
+    NpcAdvancedSubmit = 309,
 }
 
 public enum ScriptWindowKind : byte

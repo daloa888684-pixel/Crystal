@@ -3047,6 +3047,7 @@ namespace ServerPackets
         public override short Index { get { return (short)ServerPacketIds.NPCResponse; } }
 
         public List<string> Page;
+        public uint FormVersion;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -3056,6 +3057,8 @@ namespace ServerPackets
 
             for (int i = 0; i < count; i++)
                 Page.Add(reader.ReadString());
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(uint))
+                FormVersion = reader.ReadUInt32();
         }
         protected override void WritePacket(BinaryWriter writer)
         {
@@ -3063,6 +3066,7 @@ namespace ServerPackets
 
             for (int i = 0; i < Page.Count; i++)
                 writer.Write(Page[i]);
+            if (FormVersion != 0) writer.Write(FormVersion);
         }
     }
     public sealed class ObjectHide : Packet

@@ -9,6 +9,7 @@ namespace Client.MirScenes.Dialogs
         public MirLabel TextLabel1, TextLabel2;
         private long ViewTime = 10000;
         private long CurrentTime = 0;
+        private List<MirLabel> _richLines = new();
 
         public ChatNoticeDialog()
         {
@@ -67,11 +68,21 @@ namespace Client.MirScenes.Dialogs
 
         public void ShowNotice(string text, int type = 0)
         {
+            foreach (var label in _richLines) label.Dispose();
+            _richLines.Clear();
+
             Index = type == 0 ? 1361 : 1363;
             Layout.Index = type == 0 ? 1360 : 1362;
             TextLabel1.Text = TextLabel2.Text = text;
             TextLabel1.Visible = type == 0;
             TextLabel2.Visible = type == 1;
+            if (NpcAdvancedLayout.HasRichText(text))
+            {
+                MirLabel template = type == 0 ? TextLabel1 : TextLabel2;
+                TextLabel1.Visible = TextLabel2.Visible = false;
+                _richLines = NpcRichNotice.Create(this, text, template.Font, new Point(0, 4),
+                    660, template.ForeColour, Color.Transparent, centered: true);
+            }
 
             Show();
             CurrentTime = CMain.Time + ViewTime;

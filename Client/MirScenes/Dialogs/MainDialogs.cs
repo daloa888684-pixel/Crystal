@@ -597,6 +597,7 @@ namespace Client.MirScenes.Dialogs
             KeyPress += ChatPanel_KeyPress;
             KeyDown += ChatPanel_KeyDown;
             MouseWheel += ChatPanel_MouseWheel;
+            Disposing += (_, _) => ChatFont.Dispose();
 
             ChatTextBox = new MirTextBox
             {
@@ -607,7 +608,7 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(1, 54),
                 MaxLength = Globals.MaxChatLength,
                 Visible = false,
-                Font = ChatFont,
+                Font = (Font)ChatFont.Clone(),
             };
             ChatTextBox.TextBox.KeyPress += ChatTextBox_KeyPress;
             ChatTextBox.TextBox.KeyDown += ChatTextBox_KeyDown;
@@ -865,6 +866,14 @@ namespace Client.MirScenes.Dialogs
 
         private void AppendChat(string text, ChatType type, Color foreColour, Color backColour)
         {
+            if (NpcRichNotice.Applies(type, text))
+            {
+                if (StartIndex == History.Count - LineCount) StartIndex++;
+                FullHistory.Add(new ChatHistory { Text = text, BackColour = backColour, ForeColour = foreColour, Type = type });
+                Update();
+                return;
+            }
+
             List<string> chat = new List<string>();
 
             int chatWidth = Settings.Resolution != 800 ? 614 : 390;
@@ -967,6 +976,18 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = StartIndex; i < History.Count; i++)
             {
+                var row = History[i];
+                if (NpcRichNotice.Applies(row.Type, row.Text))
+                {
+                    var labels = NpcRichNotice.Create(this, row.Text, ChatFont, new Point(1, y),
+                        Settings.Resolution != 800 ? 614 : 390, row.ForeColour, row.BackColour);
+                    foreach (MirLabel label in labels) label.MouseWheel += ChatPanel_MouseWheel;
+                    ChatLines.AddRange(labels);
+                    y += 13;
+                    if (i - StartIndex == LineCount - 1) break;
+                    continue;
+                }
+
                 MirLabel temp = new MirLabel
                 {
                     AutoSize = true,
@@ -976,7 +997,7 @@ namespace Client.MirScenes.Dialogs
                     OutLine = false,
                     Parent = this,
                     Text = History[i].Text,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                 };
                 temp.MouseWheel += ChatPanel_MouseWheel;
                 ChatLines.Add(temp);
@@ -1050,7 +1071,7 @@ namespace Client.MirScenes.Dialogs
                     Text = name,
                     ForeColour = Color.Blue,
                     Sound = SoundList.ButtonC,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                     OutLine = false,
                 };
 

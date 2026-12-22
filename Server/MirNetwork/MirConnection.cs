@@ -35,6 +35,7 @@ namespace Server.MirNetwork
         internal int ScriptViewportHeight { get; private set; }
         public bool SupportsLineNotice { get; private set; }
         public bool SupportsScriptNotices { get; private set; }
+        public bool SupportsNpcAdvancedLayout { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -743,6 +744,10 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.NPCConfirmInput:
                     NPCConfirmInput((C.NPCConfirmInput)p);
                     break;
+                case (short)ClientPacketIds.NpcAdvancedSubmit:
+                    if (Stage == GameStage.Game && SupportsNpcAdvancedLayout)
+                        Player.SubmitNpcForm((C.NpcAdvancedSubmit)p);
+                    break;
                 case (short)ClientPacketIds.ReportIssue:
                     ReportIssue((C.ReportIssue)p);
                     break;
@@ -915,6 +920,7 @@ namespace Server.MirNetwork
             SupportsItemInstanceDetails = p.SupportsItemInstanceDetails;
             SupportsLineNotice = p.SupportsLineNotice;
             SupportsScriptNotices = p.SupportsScriptNotices;
+            SupportsNpcAdvancedLayout = p.SupportsNpcAdvancedLayout;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true });
 
