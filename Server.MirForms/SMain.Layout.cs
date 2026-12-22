@@ -26,6 +26,7 @@ namespace Server
             tabPage3.Text = "聊天日志";
             tabPage4.Text = "在线角色";
             tabPage5.Text = "行会状态";
+            MainTabs.TabPages.Add(CreateConnectionPage());
             MainTabs.Padding = new Point(15, 6);
             foreach (TabPage page in MainTabs.TabPages)
                 page.Padding = new Padding(8);
@@ -157,6 +158,11 @@ namespace Server
             configToolStripMenuItem1.DropDownItems.Insert(1, SettingsMenu("参数设置", ConfigForm.Section.Game));
             configToolStripMenuItem1.DropDownItems.Add(SettingsMenu("客户端设置", ConfigForm.Section.Client));
             configToolStripMenuItem1.DropDownItems.Add(CreateDatabaseReloadMenu());
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("爆率倍率与极品概率", null, (_, _) =>
+            {
+                using var form = new EquipmentQualityForm();
+                form.ShowDialog(this);
+            }));
 
             dragonSystemToolStripMenuItem.Text = "神龙";
             miningToolStripMenuItem.Text = "采矿";

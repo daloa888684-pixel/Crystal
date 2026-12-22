@@ -1,4 +1,4 @@
-namespace Server
+﻿namespace Server
 {
     public partial class ConfigForm
     {
@@ -33,9 +33,10 @@ namespace Server
             tabPage6.Text = "游戏倍率";
             tabPage5.Text = "游戏功能";
             var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
+            var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
 
             configTabs.TabPages.Clear();
-            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage1, tabPage3, tabPage6, tabPage5, clientPage });
+            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage3, tabPage1, maintenancePage, tabPage6, tabPage5, clientPage });
 
             StartHTTPCheckBox.Text = "启用 HTTP 服务";
             VersionCheckBox.Text = "启用客户端版本校验";
@@ -58,6 +59,13 @@ namespace Server
             ReaddSinDrops.Text = "恢复刺客职业爆率";
             ReaddArcDrops.Text = "恢复弓手职业爆率";
 
+            M2OptionLayout.ArrangePage(maintenancePage,
+                new Control[]
+                {
+                    M2OptionLayout.Group("数据保存", ("存档周期（分钟）", SaveDelayTextBox)),
+                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟）", lineMessageTimeTextBox), (null, CreateLineNoticeButton()))
+                });
+
             M2OptionLayout.ArrangePage(tabPage2,
                 new Control[]
                 {
@@ -69,8 +77,7 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("HTTP 服务", (null, StartHTTPCheckBox),
-                        ("监听地址", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox)),
-                    M2OptionLayout.Group("数据库", ("存档周期（分钟）", SaveDelayTextBox))
+                        ("监听地址", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox))
                 });
 
             M2OptionLayout.ArrangePage(tabPage1,
@@ -87,14 +94,15 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage3,
                 new Control[]
                 {
-                    M2OptionLayout.Group("账号", (null, AccountCheckBox), (null, PasswordCheckBox), (null, LoginCheckBox)),
-                    M2OptionLayout.Group("角色", (null, StartGameCheckBox), (null, NCharacterCheckBox),
-                        (null, DCharacterCheckBox), (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
+                    M2OptionLayout.Group("账号与进服", (null, AccountCheckBox), (null, PasswordCheckBox),
+                        (null, LoginCheckBox), (null, StartGameCheckBox)),
+                    M2OptionLayout.Group("角色创建与删除", (null, NCharacterCheckBox), (null, DCharacterCheckBox),
+                        (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
                 },
                 new Control[]
                 {
-                    M2OptionLayout.Group("游戏世界", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox),
-                        (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
+                    M2OptionLayout.Group("账号保护与观战", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox)),
+                    M2OptionLayout.Group("安全区", (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
                 });
 
             M2OptionLayout.ArrangePage(tabPage6,
@@ -124,8 +132,6 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage5,
                 new Control[]
                 {
-                    M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
-                    M2OptionLayout.Group("定时公告", (null, CreateLineNoticeButton())),
                     M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
                         (null, RemoveArcDrops), (null, ReaddArcDrops))
                 },

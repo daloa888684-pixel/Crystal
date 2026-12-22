@@ -112,6 +112,7 @@ namespace Server
             try
             {
                 UpdateM2Status();
+                UpdateConnectionPage();
 
                 while (!MessageQueue.MessageLog.IsEmpty)
                 {

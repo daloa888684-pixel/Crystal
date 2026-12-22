@@ -3304,6 +3304,15 @@ namespace Server.MirEnvir
 
         public bool NetworkListening => Running && _listener?.Server.IsBound == true;
 
+        public (string Game, string Status) GetActiveEndpoints() => (DescribeEndpoint(_listener), DescribeEndpoint(_StatusPort));
+
+        private static string DescribeEndpoint(TcpListener listener)
+        {
+            try { return listener?.Server?.LocalEndPoint?.ToString() ?? "未监听"; }
+            catch (SocketException) { return "未监听"; }
+            catch (ObjectDisposedException) { return "未监听"; }
+        }
+
         public void Stop()
         {
             Running = false;
@@ -4564,6 +4573,25 @@ namespace Server.MirEnvir
                 item.CurrentDura = (ushort)Math.Min(ushort.MaxValue, item.CurrentDura + dura * 1000);
             }
 
+            if (!EquipmentQualityRates.ApplyOverride(this, item, stat))
+            {
+                RollOriginalEquipmentStats(item, stat);
+            }
+            if (stat.CurseChance > 0 && Random.Next(100) <= stat.CurseChance) item.Cursed = true;
+
+            if (stat.SlotChance > 0 && Random.Next(stat.SlotChance) == 0)
+            {
+                var slot = (byte)(RandomomRange(stat.SlotMaxStat - 1, stat.SlotStatChance) + 1);
+
+                if (slot > item.Info.Slots)
+                {
+                    item.SetSlotSize(slot);
+                }
+            }
+        }
+
+        private void RollOriginalEquipmentStats(UserItem item, RandomItemStat stat)
+        {
             if (stat.MaxAcChance > 0 && Random.Next(stat.MaxAcChance) == 0) item.AddedStats[Stat.MaxAC] = (byte)(RandomomRange(stat.MaxAcMaxStat - 1, stat.MaxAcStatChance) + 1);
             if (stat.MaxMacChance > 0 && Random.Next(stat.MaxMacChance) == 0) item.AddedStats[Stat.MaxMAC] = (byte)(RandomomRange(stat.MaxMacMaxStat - 1, stat.MaxMacStatChance) + 1);
             if (stat.MaxDcChance > 0 && Random.Next(stat.MaxDcChance) == 0) item.AddedStats[Stat.MaxDC] = (byte)(RandomomRange(stat.MaxDcMaxStat - 1, stat.MaxDcStatChance) + 1);
@@ -4585,17 +4613,6 @@ namespace Server.MirEnvir
             if (stat.PoisonAttackChance > 0 && Random.Next(stat.PoisonAttackChance) == 0) item.AddedStats[Stat.PoisonAttack] = (byte)(RandomomRange(stat.PoisonAttackMaxStat - 1, stat.PoisonAttackStatChance) + 1);
             if (stat.AttackSpeedChance > 0 && Random.Next(stat.AttackSpeedChance) == 0) item.AddedStats[Stat.AttackSpeed] = (sbyte)(RandomomRange(stat.AttackSpeedMaxStat - 1, stat.AttackSpeedStatChance) + 1);
             if (stat.LuckChance > 0 && Random.Next(stat.LuckChance) == 0) item.AddedStats[Stat.Luck] = (sbyte)(RandomomRange(stat.LuckMaxStat - 1, stat.LuckStatChance) + 1);
-            if (stat.CurseChance > 0 && Random.Next(100) <= stat.CurseChance) item.Cursed = true;
-
-            if (stat.SlotChance > 0 && Random.Next(stat.SlotChance) == 0)
-            {
-                var slot = (byte)(RandomomRange(stat.SlotMaxStat - 1, stat.SlotStatChance) + 1);
-
-                if (slot > item.Info.Slots)
-                {
-                    item.SetSlotSize(slot);
-                }
-            }
         }
 
         public int RandomomRange(int count, int rate)

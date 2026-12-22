@@ -644,6 +644,7 @@ namespace Server
             LoadMail();
             LoadPickup();
             Server.MirEnvir.RecycleSystem.LoadConfig();
+            Server.MirEnvir.EquipmentQualityRates.Load();
             Server.MirEnvir.BossNotice.LoadConfig();
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
