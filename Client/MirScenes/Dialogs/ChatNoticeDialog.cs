@@ -9,6 +9,7 @@ namespace Client.MirScenes.Dialogs
         public MirLabel TextLabel1, TextLabel2;
         private long ViewTime = 10000;
         private long CurrentTime = 0;
+        private UserItem _linkedItem;
 
         public ChatNoticeDialog()
         {
@@ -50,10 +51,16 @@ namespace Client.MirScenes.Dialogs
                 Index = 1360,
                 Library = Libraries.Prguse,
                 Location = new Point(0, 0),
-                Parent = this
+                Parent = this,
+                NotControl = true
             };
 
             AfterDraw += ChatNotice_AfterDraw;
+            Click += (_, _) =>
+            {
+                if (_linkedItem != null) GameScene.Scene.CreateItemLabel(_linkedItem);
+            };
+            MouseLeave += (_, _) => CloseLinkedTooltip();
         }
 
         private void ChatNotice_AfterDraw(object sender, EventArgs e)
@@ -61,12 +68,35 @@ namespace Client.MirScenes.Dialogs
 
             if (CurrentTime < CMain.Time)
             {
+                CloseLinkedTooltip();
                 Hide();
             }
         }
 
         public void ShowNotice(string text, int type = 0)
         {
+            ShowNotice(text, type, null);
+        }
+
+        public void ShowLinkedNotice(string text)
+        {
+            UserItem item = null;
+            var match = RegexFunctions.ChatItemLinks.Match(text);
+            if (match.Success)
+            {
+                string link = match.Groups[1].Value;
+                int marker = link.LastIndexOf('/');
+                if (marker >= 0 && ulong.TryParse(link[(marker + 1)..], out ulong id))
+                    item = GameScene.ChatItemList.FirstOrDefault(entry => entry.UniqueID == id);
+            }
+            ShowNotice(RegexFunctions.CleanChatString(text), 0, item);
+        }
+
+        private void ShowNotice(string text, int type, UserItem item)
+        {
+            CloseLinkedTooltip();
+            _linkedItem = item;
+            NotControl = item == null;
             Index = type == 0 ? 1361 : 1363;
             Layout.Index = type == 0 ? 1360 : 1362;
             TextLabel1.Text = TextLabel2.Text = text;
@@ -75,6 +105,12 @@ namespace Client.MirScenes.Dialogs
 
             Show();
             CurrentTime = CMain.Time + ViewTime;
+        }
+
+        private void CloseLinkedTooltip()
+        {
+            if (_linkedItem != null && GameScene.HoverItem == _linkedItem)
+                GameScene.Scene?.DisposeItemLabel();
         }
     }
 }

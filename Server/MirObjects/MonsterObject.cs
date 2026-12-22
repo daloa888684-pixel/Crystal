@@ -1147,7 +1147,9 @@ namespace Server.MirObjects
                         }
 
                         if (drop.QuestRequired) continue;
-                        if (!DropItem(item)) return;
+                        if (DropVisibility.TryMonsterDrop(item, () => DropItem(item)
+                            ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed) == DropVisibility.DropResult.Failed)
+                            return;
                     }
                 }
             }
@@ -1164,15 +1166,9 @@ namespace Server.MirObjects
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            if (!item.Info.GlobalDropNotify)
-                return ob.Drop(Settings.DropRange);
-
-            foreach (var player in Envir.Players)
-            {
-                player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasDroppedItem), Name, item.FriendlyName), ChatType.System2);
-            }
-
-            return ob.Drop(Settings.DropRange);
+            if (!ob.Drop(Settings.DropRange)) return false;
+            DropVisibility.RareMonsterDrop(this, item);
+            return true;
         }
 
         protected virtual bool DropGold(uint gold)

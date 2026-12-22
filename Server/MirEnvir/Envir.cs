@@ -3277,6 +3277,7 @@ namespace Server.MirEnvir
         {
             if (Running || _thread != null) return;
 
+            DropVisibility.Load();
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };

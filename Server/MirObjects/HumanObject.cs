@@ -1476,6 +1476,7 @@ namespace Server.MirObjects
                         if (!DropItem(temp2, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
 
@@ -1504,6 +1505,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                         {
                             foreach (var player in Envir.Players)

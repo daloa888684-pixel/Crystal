@@ -590,6 +590,7 @@ namespace Client.MirScenes.Dialogs
             KeyPress += ChatPanel_KeyPress;
             KeyDown += ChatPanel_KeyDown;
             MouseWheel += ChatPanel_MouseWheel;
+            Disposing += (_, _) => ChatFont.Dispose();
 
             ChatTextBox = new MirTextBox
             {
@@ -600,7 +601,7 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(1, 54),
                 MaxLength = Globals.MaxChatLength,
                 Visible = false,
-                Font = ChatFont,
+                Font = (Font)ChatFont.Clone(),
             };
             ChatTextBox.TextBox.KeyPress += ChatTextBox_KeyPress;
             ChatTextBox.TextBox.KeyDown += ChatTextBox_KeyDown;
@@ -791,7 +792,7 @@ namespace Client.MirScenes.Dialogs
                 case ChatType.Announcement:
                     backColour = Color.Blue;
                     foreColour = Color.White;
-                    GameScene.Scene.ChatNoticeDialog.ShowNotice(RegexFunctions.CleanChatString(text));
+                    GameScene.Scene.ChatNoticeDialog.ShowLinkedNotice(text);
                     break;
                 case ChatType.LineMessage:
                     backColour = Color.Blue;
@@ -962,7 +963,7 @@ namespace Client.MirScenes.Dialogs
                     OutLine = false,
                     Parent = this,
                     Text = History[i].Text,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                 };
                 temp.MouseWheel += ChatPanel_MouseWheel;
                 ChatLines.Add(temp);
@@ -1001,7 +1002,8 @@ namespace Client.MirScenes.Dialogs
                         string text = currentLine.Substring(0, capture.Index - 1 - offSet) + " ";
                         Size size = TextRenderer.MeasureText(CMain.Graphics, text, temp.Font, temp.Size, TextFormatFlags.TextBoxControl);
 
-                        ChatLink(values[0], ulong.Parse(values[1]), temp.Location.Add(new Point(size.Width - 10, 0)));
+                        bool darkBackground = History[i].BackColour == Color.Blue || History[i].BackColour == Color.DarkRed;
+                        ChatLink(values[0], ulong.Parse(values[1]), temp.Location.Add(new Point(size.Width - 10, 0)), darkBackground);
                     }
                     catch(Exception ex)
                     {
@@ -1021,12 +1023,14 @@ namespace Client.MirScenes.Dialogs
 
         }
 
-        private void ChatLink(string name, ulong uniqueID, Point p)
+        private void ChatLink(string name, ulong uniqueID, Point p, bool darkBackground)
         {
             UserItem item = GameScene.ChatItemList.FirstOrDefault(x => x.UniqueID == uniqueID);
 
             if (item != null)
             {
+                Color normal = darkBackground ? Color.Gold : Color.Blue;
+                Color hover = darkBackground ? Color.White : Color.Red;
                 MirLabel temp = new MirLabel
                 {
                     AutoSize = true,
@@ -1034,20 +1038,21 @@ namespace Client.MirScenes.Dialogs
                     Parent = this,
                     Location = p,
                     Text = name,
-                    ForeColour = Color.Blue,
+                    ForeColour = normal,
                     Sound = SoundList.ButtonC,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                     OutLine = false,
                 };
 
-                temp.MouseEnter += (o, e) => temp.ForeColour = Color.Red;
+                temp.MouseEnter += (o, e) => temp.ForeColour = hover;
                 temp.MouseLeave += (o, e) =>
                 {
-                    GameScene.Scene.DisposeItemLabel();
-                    temp.ForeColour = Color.Blue;
+                    CloseChatTooltip(item);
+                    temp.ForeColour = normal;
                 };
-                temp.MouseDown += (o, e) => temp.ForeColour = Color.Blue;
-                temp.MouseUp += (o, e) => temp.ForeColour = Color.Red;
+                temp.Disposing += (_, _) => CloseChatTooltip(item);
+                temp.MouseDown += (o, e) => temp.ForeColour = normal;
+                temp.MouseUp += (o, e) => temp.ForeColour = hover;
 
                 temp.Click += (o, e) =>
                 {
@@ -1056,6 +1061,11 @@ namespace Client.MirScenes.Dialogs
 
                 LinkedItemButtons.Add(temp);
             }
+        }
+
+        private static void CloseChatTooltip(UserItem item)
+        {
+            if (GameScene.HoverItem == item) GameScene.Scene?.DisposeItemLabel();
         }
 
 

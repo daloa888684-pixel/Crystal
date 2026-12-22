@@ -768,6 +768,7 @@ namespace Server.MirObjects
                         if (!DropItem(temp2, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
 
@@ -794,6 +795,7 @@ namespace Server.MirObjects
                         if (!DropItem(item, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                             foreach (var player in Envir.Players)
                             {
@@ -2259,6 +2261,7 @@ namespace Server.MirObjects
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
+                if (DropVisibility.ProcessCommand(this, parts)) return;
                 //管人和倍率命令：@倍率 / GM @设倍率 @地图倍率 @重载倍率（见 GomAdminRates.cs）
                 if (GomAdminRates.ProcessCommand(this, parts)) return;
 
