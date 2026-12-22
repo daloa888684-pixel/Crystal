@@ -162,11 +162,12 @@ namespace Client
 
         public static void CheckResolutionSetting()
         {
-            var parsedOK = DisplayResolutions.GetDisplayResolutions();
-            if (!parsedOK)
+            if (!DisplayResolutions.GetDisplayResolutions())
             {
-                MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CouldNotGetDisplayResolutions), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GetDisplayResolutionIssue), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Environment.Exit(0);
+                // A remote or virtual display can report no matching full-screen modes.
+                // The windowed back buffer does not require a matching monitor mode.
+                Settings.FullScreen = false;
+                DisplayResolutions.DisplaySupportedResolutions.Add(eSupportedResolution.w1024h768);
             }
 
             if (!DisplayResolutions.IsSupported(Settings.Resolution))
