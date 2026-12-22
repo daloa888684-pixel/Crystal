@@ -522,6 +522,7 @@ namespace Server.MirObjects
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (GomMessageCommands.Parse(acts, parts, line)) return;
             if (ParseBagSlotAct(acts, parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
@@ -3435,6 +3436,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
+                    case ActionType.GomMessage:
+                        GomMessageCommands.Run(null, param, Key);
+                        break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
@@ -3585,6 +3589,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptMail:
                         RunMailAction(player, param, mailInfo);
+                        break;
+                    case ActionType.GomMessage:
+                        GomMessageCommands.Run(player, param, Key);
                         break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);

@@ -30,6 +30,7 @@ namespace Server.MirNetwork
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
         public bool SupportsItemInstanceDetails { get; private set; }
+        public bool SupportsGomMessages { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -294,6 +295,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.ClientVersion:
                     ClientVersion((C.ClientVersion) p);
                     break;
+                case (short)ClientPacketIds.GomMessagesReady:
+                    SupportsGomMessages = true;
+                    break;
                 case (short)ClientPacketIds.Disconnect:
                     Disconnect(22);
                     break;
@@ -329,6 +333,9 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                     if (Stage == GameStage.Game && Player != null) MainButtons.Click(Player, ((C.MainButtonClick)p).Name);
+                    break;
+                case (short)ClientPacketIds.GomPanelButtonClick:
+                    if (Stage == GameStage.Game && Player != null) GomMessageCommands.Click(Player, (C.GomPanelButtonClick)p);
                     break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);

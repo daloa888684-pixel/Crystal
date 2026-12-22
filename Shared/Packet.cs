@@ -133,6 +133,10 @@ public abstract class Packet
                 return new C.ItemBoxPut();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
+            case (short)ClientPacketIds.GomPanelButtonClick:
+                return new C.GomPanelButtonClick();
+            case (short)ClientPacketIds.GomMessagesReady:
+                return new C.GomMessagesReady();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1016,6 +1020,10 @@ public abstract class Packet
                 return new S.CurrencyDisplay();
             case (short)ServerPacketIds.ItemInstanceDetails:
                 return new S.ItemInstanceDetails();
+            case (short)ServerPacketIds.GomNotice:
+                return new S.GomNotice();
+            case (short)ServerPacketIds.GomClientAction:
+                return new S.GomClientAction();
             case (short)ServerPacketIds.DungeonTimer:
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:

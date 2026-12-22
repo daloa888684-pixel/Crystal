@@ -579,6 +579,13 @@ namespace Client.MirScenes.Dialogs
         public string ChatPrefix = "";
 
         public bool Transparent;
+        private readonly Dictionary<ChatType, (Color Foreground, Color Background)> _gomColours = new();
+
+        public void SetGomColour(ChatType type, int foreground, int background) =>
+            _gomColours[type] = (Color.FromArgb(foreground), Color.FromArgb(background));
+
+        public void ReceiveGomNotice(string text, int foreground, int background) =>
+            AppendChat(text, ChatType.LineMessage, Color.FromArgb(foreground), Color.FromArgb(background));
 
         public ChatDialog()
         {
@@ -851,6 +858,13 @@ namespace Client.MirScenes.Dialogs
                     break;
             }
 
+            if (_gomColours.TryGetValue(type, out var custom))
+                (foreColour, backColour) = custom;
+            AppendChat(text, type, foreColour, backColour);
+        }
+
+        private void AppendChat(string text, ChatType type, Color foreColour, Color backColour)
+        {
             List<string> chat = new List<string>();
 
             int chatWidth = Settings.Resolution != 800 ? 614 : 390;

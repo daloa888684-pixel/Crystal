@@ -148,5 +148,6 @@ namespace Server.MirObjects
         GomFlowFiles,
         GomHero,
         ScriptMail,
+        GomMessage,
     }
 }
