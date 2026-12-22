@@ -1,0 +1,97 @@
+using Server.MirEnvir;
+using S = ServerPackets;
+
+namespace Server.MirObjects;
+
+public partial class PlayerObject
+{
+    internal IEnumerable<(int Slot, UserItem Item)> GomStorageItems()
+    {
+        if (Account?.Storage == null || !CanAccessStorage()) yield break;
+        for (int slot = 0; slot < Account.Storage.Length; slot++)
+            if (Account.IsValidStorageIndex(slot) && Account.Storage[slot] is UserItem item)
+                yield return (slot, item);
+    }
+
+    internal UserItem GomFindItemById(ulong id) => Info.Inventory.Concat(Info.Equipment)
+        .FirstOrDefault(item => item?.UniqueID == id) ?? GomStorageItems().FirstOrDefault(entry => entry.Item.UniqueID == id).Item;
+
+    internal bool GomTakeItems(Func<UserItem, bool> filter, int count, bool fromStorage)
+    {
+        var source = fromStorage ? Account?.Storage : Info.Inventory;
+        if (source == null) return false;
+        IEnumerable<(int Slot, UserItem Item)> slots = fromStorage ? GomStorageItems() :
+            source.Select((item, index) => (index, item));
+
+        var matches = slots.Where(entry => entry.Item?.Info != null && entry.Item.Count > 0 &&
+            entry.Item.RentalInformation == null && entry.Item.WeddingRing == -1 && filter(entry.Item)).ToArray();
+        if (matches.Sum(entry => (long)entry.Item.Count) < count) return false;
+
+        foreach (var (slot, item) in matches)
+        {
+            ushort taken = (ushort)Math.Min(item.Count, count);
+            if (taken == item.Count) source[slot] = null;
+            else item.Count -= taken;
+
+            if (!fromStorage) Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = taken });
+            Report.ItemChanged(item, taken, 1, fromStorage ? "TakeStorageItem" : "Take");
+            count -= taken;
+            if (count == 0) break;
+        }
+
+        if (fromStorage && Connection?.StorageSent == true)
+        {
+            Connection.StorageSent = false;
+            SendStorage();
+        }
+        if (!fromStorage) RefreshBagWeight();
+        return true;
+    }
+
+    internal bool GomUnequip(int slot)
+    {
+        if (Dead || Info.Equipment[slot] is not UserItem item) return false;
+        int destination = Array.FindIndex(Info.Inventory, cell => cell == null);
+        if (destination < 0 || (long)item.Weight + CurrentBagWeight > Stats[Stat.BagWeight]) return false;
+        RemoveItem(MirGridType.Inventory, item.UniqueID, destination);
+        return Info.Equipment[slot] != item && Info.Inventory[destination] == item;
+    }
+
+    internal bool GomEquip(UserItem item, int? slot)
+    {
+        if (Dead || item?.Info == null || item.Info.IsConsumable) return false;
+        if (!slot.HasValue)
+        {
+            for (int index = 0; index < Info.Equipment.Length; index++)
+            {
+                if (Info.Equipment[index] != null || BagSlotTable.IsBagIndex(index) || !CanEquipItem(item, index)) continue;
+                slot = index;
+                break;
+            }
+        }
+        if (!slot.HasValue) return false;
+        EquipItem(MirGridType.Inventory, item.UniqueID, slot.Value);
+        return Info.Equipment[slot.Value] == item;
+    }
+
+    internal int GomEatItems(Func<UserItem, bool> matches, int count)
+    {
+        int used = 0;
+        while (used < count)
+        {
+            UserItem potion = Info.Inventory.FirstOrDefault(item => item?.Info?.Type == ItemType.Potion && item.Count > 0 && matches(item));
+            if (potion == null) break;
+            int before = potion.Count;
+            UseItem(potion.UniqueID);
+            if (potion.Count == before && Info.Inventory.Contains(potion)) break;
+            used++;
+        }
+        return used;
+    }
+
+    internal void GomRefreshEquipmentItem(UserItem item)
+    {
+        Enqueue(new S.RefreshItem { Item = item });
+        RefreshStats();
+    }
+}
