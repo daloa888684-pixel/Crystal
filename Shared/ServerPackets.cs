@@ -28,12 +28,16 @@ namespace ServerPackets
             get { return (short)ServerPacketIds.Connected; }
         }
 
+        public bool SupportsGomMessages = true;
+
         protected override void ReadPacket(BinaryReader reader)
         {
+            SupportsGomMessages = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
+            writer.Write(SupportsGomMessages);
         }
     }
     public sealed class ClientVersion : Packet

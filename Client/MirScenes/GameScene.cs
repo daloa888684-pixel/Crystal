@@ -1560,6 +1560,13 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
                     MainButtonBar.Receive((S.MainButtonList)p);
                     break;
+                case (short)ServerPacketIds.GomNotice:
+                    var gomNotice = (S.GomNotice)p;
+                    ChatDialog.ReceiveGomNotice(ExpandGomClientVars(gomNotice.Message), gomNotice.Foreground, gomNotice.Background);
+                    break;
+                case (short)ServerPacketIds.GomClientAction:
+                    ReceiveGomClientAction((S.GomClientAction)p);
+                    break;
                 case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格：专属栏每帧按配置自己重排（claude/bag-side-slots）
                     BagSlotTable.Current = ((S.BagSlotInfo)p).Table ?? new BagSlotTable();
                     break;

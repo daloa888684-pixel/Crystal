@@ -107,6 +107,8 @@ namespace Client.MirScenes
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
+                    if (((S.Connected)p).SupportsGomMessages)
+                        Network.Enqueue(new C.GomMessagesReady());
                     if (!Network.Connected)
                         SendVersion();
                     break;

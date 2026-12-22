@@ -2429,6 +2429,11 @@ namespace Server.MirEnvir
 
         public void Broadcast(Packet p)
         {
+            if (p is S.Chat or S.GomNotice)
+            {
+                GomMessageCommands.Broadcast(Players, p);
+                return;
+            }
             for (var i = 0; i < Players.Count; i++) Players[i].Enqueue(p);
         }
 

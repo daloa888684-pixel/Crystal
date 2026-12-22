@@ -26,6 +26,8 @@ namespace Server.MirEnvir
         public static readonly string[] GomTriggerPageNames =
         {
             "Startup", "KillPlay", "GetExp", "Revival", "PlayReconnection", "PlayOffLine", "HumDropBagItem", "HeroDropBagItem",
+            "ItemBagButtonClick1", "ItemBagButtonClick2", "ItemBagButtonClick3", "ItemBagButtonClick4", "ItemBagButtonClick5",
+            "ItemEquipButtonClick1", "ItemEquipButtonClick2", "ItemEquipButtonClick3", "ItemEquipButtonClick4", "ItemEquipButtonClick5",
         };
 
         private static readonly HashSet<int> _inGetExp = new HashSet<int>();

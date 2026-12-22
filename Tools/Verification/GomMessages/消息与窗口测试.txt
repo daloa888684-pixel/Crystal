@@ -1,0 +1,66 @@
+[@_GomMsgNotice]
+#ACT
+GuildNoticeMsg #00FFCC #202040 QA17-GLOBAL
+
+[@_GomMsgColour]
+#ACT
+ChangeHearMsgColor Hint #FFDD66 #342210
+SENDMSG 6 QA17-COLOUR
+
+[@_GomMsgMute]
+#ACT
+FILTERGLOBALMSG 1
+SENDMSG 6 QA17-PRIVATE
+
+[@_GomMsgUnmute]
+#ACT
+FILTERGLOBALMSG 0
+
+[@_GomMsgWindow]
+#ACT
+OpenClientDlg 1
+
+[@_GomMsgEquip]
+#ACT
+OpenClientDlg 2
+
+[@_GomMsgEmail]
+#ACT
+OPENEMAILDLG
+
+[@_GomMsgStorage]
+#ACT
+OPENSTORAGEVIEW
+
+[@_GomMsgShop]
+#ACT
+OpenSndaShopDlg
+
+[@_GomMsgClip]
+#ACT
+SetClipboardText QA17 本机复制
+
+[@_GomMsgVariable]
+#ACT
+MOV T7 "QA17-VARIABLE"
+SendHumVarToClient T7
+GuildNoticeMsg #00FFCC #202040 {{CLIENTVAR:T7}}
+
+[@_GomMsgButtons]
+#ACT
+SETITEMBAGBUTTONINFO 1 1 55 208 QA17-背包操作
+SETITEMBAGBUTTONINFO EQUIP 1 1 105 208 QA17-装备操作
+OpenClientDlg 1
+
+[@_GomMsgHideButtons]
+#ACT
+SETITEMBAGBUTTONINFO 1 0
+SETITEMBAGBUTTONINFO EQUIP 1 0
+
+[@ItemBagButtonClick1]
+#ACT
+SENDMSG 6 QA17-BAG-CLICK
+
+[@ItemEquipButtonClick1]
+#ACT
+SENDMSG 6 QA17-EQUIP-CLICK
