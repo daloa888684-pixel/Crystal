@@ -1,4 +1,4 @@
-public enum MouseCursor : byte
+﻿public enum MouseCursor : byte
 {
     None,
     Default,
@@ -1922,6 +1922,7 @@ public enum ClientPacketIds : short
     GomPanelButtonClick = 302,
     GomMessagesReady = 303,
     ScriptWindowShown = 304,
+    ScriptViewport = 305,
 }
 
 public enum ScriptWindowKind : byte

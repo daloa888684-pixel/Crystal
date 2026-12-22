@@ -31,6 +31,8 @@ namespace Server.MirNetwork
         public bool SupportsCurrencyDisplay { get; private set; }
         public bool SupportsItemInstanceDetails { get; private set; }
         public bool SupportsGomMessages { get; private set; }
+        internal int ScriptViewportWidth { get; private set; }
+        internal int ScriptViewportHeight { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -336,6 +338,15 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.GomPanelButtonClick:
                     if (Stage == GameStage.Game && Player != null) GomMessageCommands.Click(Player, (C.GomPanelButtonClick)p);
+                    break;
+                case (short)ClientPacketIds.ScriptViewport:
+                    var viewport = (C.ScriptViewport)p;
+                    if (Stage == GameStage.Game && Player != null && viewport.Width <= Math.Max(1024, Settings.AllowedResolution) &&
+                        (viewport.Width, viewport.Height) is (1024, 768) or (1280, 800) or (1366, 768) or (1920, 1080))
+                    {
+                        ScriptViewportWidth = viewport.Width;
+                        ScriptViewportHeight = viewport.Height;
+                    }
                     break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
@@ -1169,6 +1180,7 @@ namespace Server.MirNetwork
             //    return;
             //}
 
+            ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
             Player.StartGame();
         }

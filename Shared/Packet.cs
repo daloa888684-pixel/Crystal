@@ -139,6 +139,8 @@ public abstract class Packet
                 return new C.GomMessagesReady();
             case (short)ClientPacketIds.ScriptWindowShown:
                 return new C.ScriptWindowShown();
+            case (short)ClientPacketIds.ScriptViewport:
+                return new C.ScriptViewport();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:

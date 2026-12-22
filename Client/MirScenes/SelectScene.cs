@@ -488,6 +488,8 @@ namespace Client.MirScenes
                     }
 
                     ActiveScene = new GameScene();
+                    if (p.RequestScriptViewport)
+                        Network.Enqueue(new C.ScriptViewport { Width = (ushort)Settings.ScreenWidth, Height = (ushort)Settings.ScreenHeight });
                     Dispose();
                     break;
             }

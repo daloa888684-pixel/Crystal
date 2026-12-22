@@ -411,6 +411,7 @@ namespace ServerPackets
 
         public byte Result;
         public int Resolution;
+        public bool RequestScriptViewport;
 
         /*
          * 0: Disabled.
@@ -423,12 +424,14 @@ namespace ServerPackets
         {
             Result = reader.ReadByte();
             Resolution = reader.ReadInt32();
+            RequestScriptViewport = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Result);
             writer.Write(Resolution);
+            writer.Write(RequestScriptViewport);
         }
     }
     public sealed class StartGameBanned : Packet
