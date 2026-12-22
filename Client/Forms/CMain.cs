@@ -642,7 +642,7 @@ namespace Client
 
         public void CreateScreenShot()
         {
-            string text = string.Format("[{0} Server {1}] {2} {3:hh\\:mm\\:ss}",
+            string text = string.Format(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ScreenshotServerStamp),
                 Settings.P_ServerName.Length > 0 ? Settings.P_ServerName : Globals.ProductDisplayName,
                 MapControl.User != null ? MapControl.User.Name : "",
                 Now.ToShortDateString(),

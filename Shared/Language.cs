@@ -1177,6 +1177,16 @@ public enum ClientTextKeys
     DefaultNoticeRead,
     DefaultNoticeAgreement,
     DefaultNoticeDatabase,
+    MentorCharacterLevel,
+    ScreenshotServerStamp,
+    LauncherBuildDebug,
+    LauncherBuildRelease,
+    LauncherConcurrentDownloads,
+    LauncherPoweredBy,
+    LauncherDesignerCredit,
+    LauncherUnexpectedError,
+    LauncherBrowserUnavailable,
+    ImageLibraryVersionMismatch,
 }
 
 public enum ServerTextKeys
@@ -4271,6 +4281,16 @@ public static class GameLanguage
             { nameof(ClientTextKeys.DefaultNoticeRead), "             !!MUST READ!!" },
             { nameof(ClientTextKeys.DefaultNoticeAgreement), "By clicking close and continuing to play the\r\ngame you are agreeing to the terms of\r\nservice above." },
             { nameof(ClientTextKeys.DefaultNoticeDatabase), "DATABASE" },
+            { nameof(ClientTextKeys.MentorCharacterLevel), "Lv {0}" },
+            { nameof(ClientTextKeys.ScreenshotServerStamp), "[{0} Server {1}] {2} {3:hh\\:mm\\:ss}" },
+            { nameof(ClientTextKeys.LauncherBuildDebug), "Debug" },
+            { nameof(ClientTextKeys.LauncherBuildRelease), "Release" },
+            { nameof(ClientTextKeys.LauncherConcurrentDownloads), "<Concurrent> {0}" },
+            { nameof(ClientTextKeys.LauncherPoweredBy), "Powered by {0}" },
+            { nameof(ClientTextKeys.LauncherDesignerCredit), "Designed by Breezer" },
+            { nameof(ClientTextKeys.LauncherUnexpectedError), "Error" },
+            { nameof(ClientTextKeys.LauncherBrowserUnavailable), "Internet Explorer is not installed in the system. Do you want to download and install it?" },
+            { nameof(ClientTextKeys.ImageLibraryVersionMismatch), "Wrong library version: expected {0}, found {1}." },
         },
         Enum = new Dictionary<string, string>
         {

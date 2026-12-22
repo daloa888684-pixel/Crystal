@@ -1,5 +1,15 @@
 {
   "Text": {
+    "MentorCharacterLevel": "Lv {0}",
+    "ScreenshotServerStamp": "[{0} Server {1}] {2} {3:hh\\:mm\\:ss}",
+    "LauncherBuildDebug": "Debug",
+    "LauncherBuildRelease": "Release",
+    "LauncherConcurrentDownloads": "<Concurrent> {0}",
+    "LauncherPoweredBy": "Powered by {0}",
+    "LauncherDesignerCredit": "Designed by Breezer",
+    "LauncherUnexpectedError": "Error",
+    "LauncherBrowserUnavailable": "Internet Explorer is not installed in the system. Do you want to download and install it?",
+    "ImageLibraryVersionMismatch": "Wrong library version: expected {0}, found {1}.",
     "LowLevel": "You are not a high enough level.",
     "LowGold": "Not enough gold.",
     "LevelUp": "Congratulations! You have leveled up. Your HP and MP have been restored.",
