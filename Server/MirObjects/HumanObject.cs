@@ -16,6 +16,7 @@ namespace Server.MirObjects
         }
 
         public CharacterInfo Info;
+        internal int? ScriptTamingLimit;
 
         protected MirConnection connection;
         public virtual MirConnection Connection
@@ -4135,9 +4136,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            var petBonus = Globals.MaxPets - 3;
-
-            if (Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= magic.Level + petBonus) return;
+            int maxTamed = ScriptTamingLimit ?? (magic.Level + Globals.MaxPets - 3);
+            if (Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= maxTamed) return;
 
             int rate = (int)(target.Stats[Stat.HP] / 100);
             if (rate <= 2) rate = 2;
@@ -4148,6 +4148,7 @@ namespace Server.MirObjects
 
             if (target.Master != null)
             {
+                GomSlaveRest.Clear(target);
                 target.SetHP(target.Stats[Stat.HP] / 10);
                 target.Master.Pets.Remove(target);
             }
@@ -7309,6 +7310,10 @@ namespace Server.MirObjects
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
+            int petRate = GomSlaveRest.GetAttackRate(attacker, human: true);
+            if (petRate == 0) return 0;
+            damage = GomSlaveRest.ScaleDamage(damage, petRate);
+
             var armour = GetArmour(type, attacker, out bool hit);
 
             if (!hit)

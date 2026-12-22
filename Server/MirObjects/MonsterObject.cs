@@ -831,6 +831,7 @@ namespace Server.MirObjects
 
             RefreshBuffs();
             GomMovePet.ApplySlave(this); //脚本改过的宝宝属性、攻击倍数（claude/gom-move-magic-pet）
+            GomSlaveRest.ApplyStats(this);
         }
 
         protected virtual void RefreshBuffs()
@@ -887,6 +888,7 @@ namespace Server.MirObjects
                 colour = GetRarityProfile().NameColour;
             }
 
+            colour = GomSlaveRest.GetNameColour(this) ?? colour;
             if (Envir.Time < ShockTime)
                 colour = Color.Peru;
             else if (Envir.Time < RageTime)
@@ -1226,9 +1228,7 @@ namespace Server.MirObjects
 
             if (Master != null && TameTime > 0 && Envir.Time >= TameTime)
             {
-                Master.Pets.Remove(this);
-                Master = null;
-                Broadcast(new S.ObjectName { ObjectID = ObjectID, Name = Name });
+                ReleaseTame(clearTarget: false);
             }
 
             ProcessAI();
@@ -1236,6 +1236,17 @@ namespace Server.MirObjects
             ProcessBuffs();
             ProcessRegen();
             ProcessPoison();
+        }
+
+        internal void ReleaseTame(bool clearTarget = true)
+        {
+            if (Master == null) return;
+            Master.Pets.Remove(this);
+            Master = null;
+            TameTime = 0;
+            if (clearTarget) Target = null;
+            GomSlaveRest.Clear(this);
+            Broadcast(new S.ObjectName { ObjectID = ObjectID, Name = Name });
         }
 
         public override void SetOperateTime()
@@ -2474,6 +2485,7 @@ namespace Server.MirObjects
         public override bool IsAttackTarget(MonsterObject attacker)
         {
             if (attacker == null || attacker.Node == null) return false;
+            if (GomSlaveRest.GetAttackRate(attacker, human: false) == 0) return false;
             if (Dead || attacker == this) return false;
             if (attacker.Race == ObjectType.Creature) return false;
 
@@ -2703,6 +2715,10 @@ namespace Server.MirObjects
 
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
+            int petRate = GomSlaveRest.GetAttackRate(attacker, human: false);
+            if (petRate == 0) return 0;
+            damage = GomSlaveRest.ScaleDamage(damage, petRate);
+
             if (Target == null && attacker.IsAttackTarget(this))
                 Target = attacker;
 

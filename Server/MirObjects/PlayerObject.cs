@@ -4820,6 +4820,7 @@ namespace Server.MirObjects
         public override bool IsAttackTarget(MonsterObject attacker)
         {
             if (attacker == null || attacker.Node == null) return false;
+            if (GomSlaveRest.GetAttackRate(attacker, human: true) == 0) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
             if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
