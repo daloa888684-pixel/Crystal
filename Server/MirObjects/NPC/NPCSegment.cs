@@ -111,6 +111,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseMailCheck(parts)) return;
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyCheck(parts, line)) return;
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
@@ -502,6 +503,7 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseMailAction(acts, line, parts)) return;
             if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyAct(acts, parts, line)) return;
@@ -2346,6 +2348,9 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ScriptMail:
+                        failed = !CheckUnreadMail(player, param);
+                        break;
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
                         break;
@@ -3494,6 +3499,9 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptMail:
+                        RunMailAction(player, param, mailInfo);
+                        break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
                         break;
