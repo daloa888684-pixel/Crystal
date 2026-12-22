@@ -716,6 +716,9 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.GameshopBuy:
                     GameshopBuy((C.GameshopBuy)p);
                     return;
+                case (short)ClientPacketIds.ScriptWindowShown:
+                    if (Stage == GameStage.Game) ScriptTriggers.PersonWindow(Player, ((C.ScriptWindowShown)p).Kind);
+                    break;
                 case (short)ClientPacketIds.NPCConfirmInput:
                     NPCConfirmInput((C.NPCConfirmInput)p);
                     break;
@@ -889,7 +892,7 @@ namespace Server.MirNetwork
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
-            Enqueue(new S.ClientVersion { Result = 1 });
+            Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true });
 
             Stage = GameStage.Login;
         }

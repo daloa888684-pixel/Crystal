@@ -1,6 +1,8 @@
 ﻿using Client.MirControls;
 using Client.MirGraphics;
+using Client.MirNetwork;
 using Client.MirSounds;
+using C = ClientPackets;
 
 namespace Client.MirScenes.Dialogs
 {
@@ -510,6 +512,7 @@ namespace Client.MirScenes.Dialogs
             ResetTabs();
             ResetClass();
             GetCategories();
+            if (Network.SupportsScriptWindowEvents) Network.Enqueue(new C.ScriptWindowShown { Kind = ScriptWindowKind.GameShop });
         }
 
         protected override void Dispose(bool disposing)

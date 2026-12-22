@@ -287,11 +287,14 @@ namespace Client.MirScenes.Dialogs
         {
             var map = GameScene.Scene.MapControl;
             if (map.BigMap <= 0) return;
+            bool wasVisible = Visible;
 
             SearchTextBox.Enabled = false;
 
             base.Show();
             TargetMyLocation();
+            if (!wasVisible && Network.SupportsScriptWindowEvents)
+                Network.Enqueue(new C.ScriptWindowShown { Kind = ScriptWindowKind.BigMap });
         }
 
         private void TargetMyLocation()

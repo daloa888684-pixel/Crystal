@@ -2611,6 +2611,7 @@ namespace Server.MirObjects
                 Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical });
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
+                ScriptTriggers.PersonCritical(attacker, this, damage);
             }
 
             if (Target != this && attacker.IsAttackTarget(this))
@@ -2698,6 +2699,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
 
@@ -2768,6 +2770,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
 
