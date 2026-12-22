@@ -1,4 +1,5 @@
-﻿using Client.MirSounds.Libraries;
+using Client.MirSounds.Libraries;
+using NAudio;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
@@ -69,22 +70,37 @@ namespace Client.MirSounds
             int sampleRate = 44100;
             int channelCount = 2;
 
-            _OneShots = new WaveOutEvent
+            var output = new WaveOutEvent
             {
                 DesiredLatency = OutputLatency,
                 NumberOfBuffers = OutputBufferCount
             };
-            mixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channelCount));
-            mixer.ReadFully = true;
+            var effectsMixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channelCount));
+            effectsMixer.ReadFully = true;
             // Scale samples independently; WaveOut volume is shared with music outputs.
-            _effectsVolume = new VolumeSampleProvider(mixer) { Volume = ScaleVolume(_vol) };
-            _OneShots.Init(_effectsVolume);
-            _OneShots.Volume = 1.0f;
-            _OneShots.Play();
+            var effectsVolume = new VolumeSampleProvider(effectsMixer) { Volume = ScaleVolume(_vol) };
+            try
+            {
+                output.Init(effectsVolume);
+                output.Volume = 1.0f;
+                output.Play();
+            }
+            catch (MmException ex) when (ex.Result is MmResult.BadDeviceId or MmResult.NoDriver)
+            {
+                output.Dispose();
+                CMain.SaveError($"未找到可用的音频输出设备（{ex.Result}），客户端以静音模式继续运行。");
+                return;
+            }
+
+            mixer = effectsMixer;
+            _effectsVolume = effectsVolume;
+            _OneShots = output;
         }
 
         public static void PlaySound(int index, bool loop = false, int delay = 0)
         {
+            if (_OneShots == null) return;
+
             CheckSoundTimeOut();
 
             if (delay > 0)
@@ -139,6 +155,8 @@ namespace Client.MirSounds
 
         public static void PlayMusic(int index, bool loop = false)
         {
+            if (_OneShots == null) return;
+
             StopMusic();
 
             if (_indexList.TryGetValue(index, out string value))
@@ -237,6 +255,9 @@ namespace Client.MirSounds
         public static void Dispose()
         {
             _OneShots?.Dispose();
+            _OneShots = null;
+            mixer = null;
+            _effectsVolume = null;
             _music?.Dispose();
 
             foreach (var sound in _loopingSounds.Values) { sound.Stop(); }
