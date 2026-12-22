@@ -3937,6 +3937,7 @@ namespace Server.MirObjects
                                 monster.ActionTime = Envir.Time + 1000;
                                 monster.Spawn(player.CurrentMap, player.CurrentLocation);
                                 player.Pets.Add(monster);
+                                ScriptTriggers.PetSocialEvent("GetSlave", player, monster);
                             }
                         }
                         break;

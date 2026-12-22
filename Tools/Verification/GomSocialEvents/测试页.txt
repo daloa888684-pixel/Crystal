@@ -1,0 +1,114 @@
+[@CreateGroup]
+#ACT
+LOCALMESSAGE "QA23:CreateGroup:<$MEMBERNAME>" Hint
+
+[@AddGroupMember]
+#ACT
+LOCALMESSAGE "QA23:AddGroupMember:<$MEMBERNAME>" Hint
+
+[@LeaveGroup]
+#ACT
+LOCALMESSAGE "QA23:LeaveGroup:<$LEADERNAME>" Hint
+
+[@KickGroupMember]
+#ACT
+LOCALMESSAGE "QA23:KickGroupMember:<$LEADERNAME>" Hint
+
+[@JoinGuildBefore]
+#ACT
+LOCALMESSAGE "QA23:JoinGuildBefore:<$GUILDNAME>" Hint
+#IF
+CHECK [823] 1
+#ACT
+CANCELTRIGGER
+
+[@JoinGuild]
+#ACT
+LOCALMESSAGE "QA23:JoinGuild:<$GUILDNAME>" Hint
+
+[@LeaveGuild]
+#ACT
+LOCALMESSAGE "QA23:LeaveGuild:<$GUILDNAME>" Hint
+
+[@CreateGuildBefore]
+#ACT
+LOCALMESSAGE "QA23:CreateGuildBefore:<$GUILDNAME>" Hint
+
+[@GuildNoticeChanged]
+#ACT
+LOCALMESSAGE "QA23:GuildNoticeChanged:<$NOTICE>" Hint
+
+[@TradeBefore]
+#ACT
+LOCALMESSAGE "QA23:TradeBefore:<$TARGETNAME>" Hint
+#IF
+CHECK [823] 1
+#ACT
+CANCELTRIGGER
+
+[@TradeComplete]
+#ACT
+LOCALMESSAGE "QA23:TradeComplete:<$TARGETNAME>" Hint
+
+[@StoreItem]
+#ACT
+LOCALMESSAGE "QA23:StoreItem:<$ITEMCODE>" Hint
+
+[@TakeBackItem]
+#ACT
+LOCALMESSAGE "QA23:TakeBackItem:<$ITEMCODE>" Hint
+
+[@KillOtherSlave]
+#ACT
+LOCALMESSAGE "QA23:KillOtherSlave:<$SLAVENAME>" Hint
+
+[@SlaveDied]
+#ACT
+LOCALMESSAGE "QA23:SlaveDied:<$SLAVENAME>" Hint
+
+[@SlaveLevelUp]
+#ACT
+LOCALMESSAGE "QA23:SlaveLevelUp:<$SLAVELEVEL>" Hint
+
+[@GetSlave]
+#ACT
+LOCALMESSAGE "QA23:GetSlave:<$SLAVECODE>" Hint
+
+[@Triggerchat]
+#ACT
+LOCALMESSAGE "QA23:Triggerchat:<$CHATMSG>" Hint
+CANCELTRIGGER
+
+[@ClickNPC]
+#ACT
+LOCALMESSAGE "QA23:ClickNPC:<$NPCNAME>" Hint
+
+[@QueryUserState]
+#ACT
+LOCALMESSAGE "QA23:QueryUserState:<$TARGETNAME>" Hint
+
+[@ConfirmMove]
+#ACT
+LOCALMESSAGE "QA23:ConfirmMove:<$MOVETYPE>" Hint
+CANCELTRIGGER
+
+[@ConfirmDearRecall]
+#ACT
+LOCALMESSAGE "QA23:ConfirmDearRecall:<$RECALLTYPE>" Hint
+CANCELTRIGGER
+
+[@CastleWarStart]
+#ACT
+LOCALMESSAGE "QA23:CastleWarStart:<$CASTLENAME>" Hint
+
+[@CastleWarSoonEnd]
+#ACT
+LOCALMESSAGE "QA23:CastleWarSoonEnd:<$CASTLENAME>" Hint
+
+[@CastleWarEnd]
+#ACT
+LOCALMESSAGE "QA23:CastleWarEnd:<$CASTLENAME>" Hint
+
+[@CastleTaken]
+#ACT
+LOCALMESSAGE "QA23:CastleTaken:<$GUILDNAME>" Hint

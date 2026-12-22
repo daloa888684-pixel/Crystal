@@ -938,6 +938,7 @@ namespace Server.MirEnvir
                         monster.Spawn(player.CurrentMap, player.CurrentLocation);
 
                     monster.Master.Pets.Add(monster);
+                    ScriptTriggers.PetSocialEvent("GetSlave", monster.Master, monster);
                     break;
                 case Spell.Stonetrap:
                     monster = (MonsterObject)data[2];
@@ -951,6 +952,7 @@ namespace Server.MirEnvir
                         monster.Spawn(player.CurrentMap, player.CurrentLocation);
 
                     monster.Master.Pets.Add(monster);
+                    ScriptTriggers.PetSocialEvent("GetSlave", monster.Master, monster);
                     break;
                 #endregion
 

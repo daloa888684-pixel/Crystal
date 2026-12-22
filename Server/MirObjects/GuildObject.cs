@@ -553,6 +553,8 @@ namespace Server.MirObjects
 
             if (formerMember != null)
             {
+                ScriptTriggers.SocialEvent(formerMember, "LeaveGuild", ("GUILDNAME", Name),
+                    ("REMOVAL", kickSelf ? "退出" : "移除"));
                 formerMember.Info.GuildIndex = -1;
                 formerMember.MyGuild = null;
                 formerMember.MyGuildRank = null;

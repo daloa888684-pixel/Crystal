@@ -61,6 +61,7 @@ namespace Server.MirObjects
         public Map PalaceMap;
 
         private bool AtWar = false;
+        private bool _reportedNearEnd;
 
         public DateTime WarStartTime;
         public DateTime WarEndTime;
@@ -217,8 +218,14 @@ namespace Server.MirObjects
             }
             set
             {
+                bool changed = AtWar != value;
                 AtWar = value;
                 AtWarChanged();
+                if (changed)
+                {
+                    _reportedNearEnd = false;
+                    ScriptTriggers.CastleEvent(this, value ? "CastleWarStart" : "CastleWarEnd");
+                }
             }
         }
 
@@ -508,6 +515,16 @@ namespace Server.MirObjects
         public void Process()
         {
             if (ScheduleTimer < Envir.Time) AutoSchedule();
+            if (WarIsOn && !_reportedNearEnd)
+            {
+                DateTime end = StartType == ConquestType.Forced ? WarEndTime :
+                    Envir.Now.Date.AddHours(Info.StartHour).AddMinutes(Info.WarLength);
+                if (end > Envir.Now && end - Envir.Now <= TimeSpan.FromMinutes(5))
+                {
+                    _reportedNearEnd = true;
+                    ScriptTriggers.CastleEvent(this, "CastleWarSoonEnd");
+                }
+            }
             if (WarIsOn && (GameType == ConquestGame.KingOfHill || GameType == ConquestGame.Classic || GameType == ConquestGame.ControlPoints)) ScorePoints();
         }
 
@@ -555,6 +572,7 @@ namespace Server.MirObjects
             if (player != null && player.MyGuild != null && player.MyGuild.Conquest != null) return;
 
             GuildObject tmpPrevious = null;
+            int previousOwner = GuildInfo.Owner;
 
             switch (GameType)
             {
@@ -621,6 +639,7 @@ namespace Server.MirObjects
             if (Guild != null &&
                 (tmpPrevious == null || Guild != tmpPrevious))
             {
+                if (GuildInfo.Owner != previousOwner) ScriptTriggers.CastleEvent(this, "CastleTaken");
                 UpdatePlayers(Guild);
                 if (tmpPrevious != null)
                 {
