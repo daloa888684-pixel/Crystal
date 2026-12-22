@@ -1,0 +1,4 @@
+[@_QA39VisualRoot]
+#ACT
+CASTSTATUS ROOT self 12
+LOCALMESSAGE "QA39: 禁锢 12 秒" Hint
