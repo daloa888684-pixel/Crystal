@@ -7403,6 +7403,7 @@ namespace Server.MirObjects
                 StruckTime = Envir.Time + 500;
             }
 
+            damage = armour + attacker.LimitScriptOutgoing(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);

@@ -9,7 +9,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class MonsterObject : MapObject
+    public partial class MonsterObject : MapObject
     {
         public static MonsterObject GetMonster(MonsterInfo info)
         {
@@ -831,6 +831,7 @@ namespace Server.MirObjects
 
             RefreshBuffs();
             GomMovePet.ApplySlave(this); //脚本改过的宝宝属性、攻击倍数（claude/gom-move-magic-pet）
+            ApplyScriptMonsterChanges();
         }
 
         protected virtual void RefreshBuffs()
@@ -894,6 +895,7 @@ namespace Server.MirObjects
             else if (Envir.Time < HallucinationTime)
                 colour = Color.MediumOrchid;
 
+            colour = _scriptNameColour ?? colour;
             if (colour == NameColour || !send) return;
 
             NameColour = colour;
@@ -967,6 +969,7 @@ namespace Server.MirObjects
         public override void Die()
         {
             if (Dead) return;
+            if (TryUseScriptLife()) return;
 
             HP = 0;
             Dead = true;
@@ -1002,7 +1005,10 @@ namespace Server.MirObjects
             DungeonSystem.OnMonsterDied(this); //副本计时结算（feature-dungeon）
 
             if (Master == null && EXPOwner != null)
+            {
                 Drop();
+                SpawnQueuedScriptDrops();
+            }
 
             Master = null;
 
@@ -1202,6 +1208,7 @@ namespace Server.MirObjects
         {
             base.Process();
 
+            if (!Dead) CheckScriptMonsterExpiry();
             RefreshNameColour();
 
             if (Target != null && (Target.CurrentMap != CurrentMap || !Target.IsAttackTarget(this) || !Functions.InRange(CurrentLocation, Target.CurrentLocation, Globals.DataRange)))
@@ -1729,6 +1736,7 @@ namespace Server.MirObjects
                 }
             }
 
+            if (ProcessScriptRally()) return;
             CheckAlone();
 
             if (!Alone || Settings.MonsterProcessWhenAlone)
@@ -1737,6 +1745,7 @@ namespace Server.MirObjects
 
                 ProcessSearch();
                 ProcessRoam();
+                RefreshScriptTaunt();
                 ProcessTarget();
             }
         }
@@ -2694,6 +2703,7 @@ namespace Server.MirObjects
 
             if (ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type)) return 0; //拦截触发点：玩家打怪掉血前（claude/script-triggers）
 
+            damage = armour + LimitScriptIncoming(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
@@ -2764,6 +2774,7 @@ namespace Server.MirObjects
 
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
@@ -2799,6 +2810,7 @@ namespace Server.MirObjects
             if (armour >= damage) return 0;
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = 0, Direction = Direction, Location = CurrentLocation });
 
+            damage = armour + LimitScriptIncoming(damage - armour);
             ChangeHP(armour - damage);
             return damage - armour;
         }
@@ -2886,7 +2898,7 @@ namespace Server.MirObjects
                 Name = Name,
                 NameColour = NameColour,
                 Location = CurrentLocation,
-                Image = Info.Image,
+                Image = _scriptAppearance ?? Info.Image,
                 Direction = Direction,
                 Effect = Info.Effect,
                 AI = Info.AI,
