@@ -589,6 +589,9 @@ namespace Server.MirObjects
                 case DelayedType.NPC:
                     CompleteNPC(action.Params);
                     break;
+                case DelayedType.ScriptNotice:
+                    CompleteScriptNotice(action);
+                    break;
                 case DelayedType.Poison:
                     CompletePoison(action.Params);
                     break;
@@ -1561,6 +1564,8 @@ namespace Server.MirObjects
 
             if (!base.Teleport(temp, location, effects)) return false;
             ScriptTriggers.PersonLeftMap(this, oldMap, oldLocation);
+
+            if (mapChanged) ClearMapScriptNotices(oldMap);
 
             if (!temp.Info.RequiredGroup)
             {

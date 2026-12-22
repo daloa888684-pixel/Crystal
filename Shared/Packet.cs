@@ -1030,6 +1030,8 @@ public abstract class Packet
                 return new S.GomClientAction();
             case (short)ServerPacketIds.LineNotice:
                 return new S.LineNotice();
+            case (short)ServerPacketIds.ScriptNotice:
+                return new S.ScriptNotice();
             case (short)ServerPacketIds.DungeonTimer:
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:

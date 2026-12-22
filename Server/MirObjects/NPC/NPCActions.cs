@@ -149,5 +149,6 @@ namespace Server.MirObjects
         GomHero,
         ScriptMail,
         GomMessage,
+        ScriptNotice,
     }
 }

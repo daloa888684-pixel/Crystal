@@ -12,6 +12,7 @@ namespace ClientPackets
         public byte[] VersionHash;
         public bool SupportsCurrencyDisplay;
         public bool SupportsLineNotice;
+        public bool SupportsScriptNotices;
         public bool SupportsItemInstanceDetails;
 
         protected override void ReadPacket(BinaryReader reader)
@@ -20,7 +21,7 @@ namespace ClientPackets
             SupportsCurrencyDisplay = ReadCapability(reader);
             // Read each optional slot once, including reserved slots.
             SupportsLineNotice = ReadCapability(reader);
-            _ = ReadCapability(reader);
+            SupportsScriptNotices = ReadCapability(reader);
             SupportsItemInstanceDetails = ReadCapability(reader);
         }
 
@@ -31,7 +32,7 @@ namespace ClientPackets
             writer.Write(SupportsCurrencyDisplay);
 
             // Leave gaps as false and omit the trailing unset slots for legacy clients.
-            ReadOnlySpan<bool> capabilities = stackalloc bool[] { SupportsLineNotice, false, SupportsItemInstanceDetails };
+            ReadOnlySpan<bool> capabilities = stackalloc bool[] { SupportsLineNotice, SupportsScriptNotices, SupportsItemInstanceDetails };
             int count = capabilities.Length;
             while (count > 0 && !capabilities[count - 1]) count--;
             for (int slot = 0; slot < count; slot++) writer.Write(capabilities[slot]);
