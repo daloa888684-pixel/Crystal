@@ -64,6 +64,8 @@ namespace Server.MirObjects
         }
 
         public long CellTime, PKPointTime, LastHitTime, EXPOwnerTime;
+        internal long ScriptRootUntil { get; set; }
+        protected bool ScriptRooted => Envir.Time < ScriptRootUntil;
         public Color NameColour = Color.White;
 
         public bool Dead, Undead, Harvested, AutoRev;

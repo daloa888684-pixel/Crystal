@@ -639,6 +639,7 @@ namespace Server.MirObjects
             {
                 return 
                     !Dead && 
+                    !ScriptRooted &&
                     Envir.Time > MoveTime && 
                     Envir.Time > ActionTime && 
                     Envir.Time > ShockTime &&
@@ -2657,6 +2658,7 @@ namespace Server.MirObjects
 
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
+            ScriptCombatState.AdjustHit(attacker, this, ref damage, ref armour);
             damage = GomAdminRates.ApplyPower(attacker, damage); //倍率：攻击倍数 POWERRATE（claude/gom-admin-rates）
 
             if (damageWeapon)

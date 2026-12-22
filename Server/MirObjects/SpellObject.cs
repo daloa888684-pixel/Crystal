@@ -125,6 +125,7 @@ namespace Server.MirObjects
         {
             if (ScriptVisualOnly) return;
             if (Envir.Time < StartTime) return;
+            using var skillDamage = ScriptCombatState.EnterSkill(Caster as HumanObject, Spell);
             switch (Spell)
             {
                 case Spell.FireWall:

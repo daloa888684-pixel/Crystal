@@ -547,6 +547,7 @@ namespace Server.MirObjects
             }
 
             if (ParseClientConvenience(acts, parts)) return;
+            if (ParseScriptCombat(acts, parts, line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -3657,6 +3658,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ClientConvenience:
                         RunClientConvenience(player, param);
+                        break;
+                    case ActionType.ScriptCombat:
+                        RunScriptCombat(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);

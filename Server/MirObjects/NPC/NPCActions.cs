@@ -157,5 +157,6 @@ namespace Server.MirObjects
         ScriptExternalData,
         ShowGameValidation,
         ClientConvenience,
+        ScriptCombat,
     }
 }

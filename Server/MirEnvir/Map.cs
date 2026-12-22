@@ -871,6 +871,7 @@ namespace Server.MirEnvir
 
             if (player == null || player.Info == null || player.Node == null) return;
 
+            using var skillDamage = ScriptCombatState.EnterSkill(player, magic.Spell);
             int value, value2;
             Point location;
             Cell cell;
