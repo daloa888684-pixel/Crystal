@@ -8,7 +8,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class HumanObject : MapObject
+    public partial class HumanObject : MapObject
     {
         public override ObjectType Race
         {
@@ -125,7 +125,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return !Dead && Envir.Time >= ActionTime && !InTrapRock && !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen);
+                return !Dead && !ScriptRooted && Envir.Time >= ActionTime && !InTrapRock && !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen);
             }
         }
         public virtual bool CanRun
@@ -246,6 +246,7 @@ namespace Server.MirObjects
         }
         public long GetDelayTime(long original)
         {
+            original = ScriptCombat?.GetDelay(1, original) ?? original;
             if (CurrentPoison.HasFlag(PoisonType.Slow))
             {
                 return original * 2;
@@ -323,6 +324,7 @@ namespace Server.MirObjects
             ProcessBuffs();
             ProcessRegen();
             ProcessPoison();
+            ScriptCombat?.Process(this);
 
             UserItem item;
             if (Envir.Time > TorchTime)
@@ -2906,7 +2908,7 @@ namespace Server.MirObjects
             Enqueue(new S.RangeAttack { TargetID = targetID, Target = location, Spell = spell });
             Broadcast(new S.ObjectRangeAttack { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, TargetID = targetID, Target = location, Spell = spell });
 
-            AttackTime = Envir.Time + AttackSpeed;
+            AttackTime = Envir.Time + (ScriptCombat?.GetDelay(2, AttackSpeed) ?? AttackSpeed);
             ActionTime = Envir.Time + 550;
             RegenTime = Envir.Time + RegenDelay;
         }
@@ -3038,7 +3040,7 @@ namespace Server.MirObjects
             Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
             Broadcast(new S.ObjectAttack { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, Level = level });
 
-            AttackTime = Envir.Time + AttackSpeed;
+            AttackTime = Envir.Time + (ScriptCombat?.GetDelay(2, AttackSpeed) ?? AttackSpeed);
             ActionTime = Envir.Time + 550;
             RegenTime = Envir.Time + RegenDelay;
 
@@ -3466,13 +3468,17 @@ namespace Server.MirObjects
         public virtual MapObject DefaultMagicTarget => this;
         public void Magic(Spell spell, MirDirection dir, uint targetID, Point location, bool spellTargetLock = false)
         {
-            if (!CanCast)
+            CastMagic(GetMagic(spell), dir, targetID, location, spellTargetLock);
+        }
+
+        private void CastMagic(UserMagic magic, MirDirection dir, uint targetID, Point location, bool spellTargetLock,
+            bool silent = false, bool bypassAction = false)
+        {
+            if (bypassAction ? !CanScriptCastIgnoringAction : !CanCast)
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return;
             }
-
-            UserMagic magic = GetMagic(spell);
 
             if (magic == null)
             {
@@ -3480,6 +3486,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            Spell spell = magic.Spell;
             if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
 
             if (Hidden)
@@ -3489,24 +3496,24 @@ namespace Server.MirObjects
             }
 
             AttackTime = Envir.Time + MoveDelay;
-            SpellTime = Envir.Time + 1800; //Spell Delay
+            SpellTime = Envir.Time + (ScriptCombat?.GetDelay(3, 1800) ?? 1800);
 
-            if (spell != Spell.ShoulderDash)
+            if (!bypassAction && spell != Spell.ShoulderDash)
             {
                 ActionTime = Envir.Time + MoveDelay;
             }
 
             LogTime = Envir.Time + Globals.LogDelay;
 
-            long delay = magic.GetDelay();
+            long delay = ScriptCombat?.GetDelay(3, magic.GetDelay()) ?? magic.GetDelay();
 
-            if (magic != null && Envir.Time < (magic.CastTime + delay))
+            if (!magic.IsScriptCast && Envir.Time < (magic.CastTime + delay))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return;
             }
 
-            int cost = MagicCost(magic);
+            int cost = magic.IsScriptCast ? 0 : MagicCost(magic);
 
             if (cost > MP)
             {
@@ -3572,6 +3579,7 @@ namespace Server.MirObjects
 
             bool cast = true;
             byte level = magic.Level;
+            using var skillDamage = ScriptCombatState.EnterSkill(this, spell);
             switch (spell)
             {
                 case Spell.FireBall:
@@ -3851,8 +3859,11 @@ namespace Server.MirObjects
                 magic.CastTime = Envir.Time;
             }
 
-            Enqueue(new S.Magic { Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
-            Broadcast(new S.ObjectMagic { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+            if (!silent)
+            {
+                Enqueue(new S.Magic { Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+                Broadcast(new S.ObjectMagic { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+            }
         }
 
         #region Elemental System
@@ -5979,6 +5990,7 @@ namespace Server.MirObjects
         protected void CompleteMagic(IList<object> data)
         {
             UserMagic magic = (UserMagic)data[0];
+            using var skillDamage = ScriptCombatState.EnterSkill(this, magic.Spell);
             int value;
             MapObject target;
             Point targetLocation;
@@ -6865,6 +6877,7 @@ namespace Server.MirObjects
             if (FatalSword)
                 defence = DefenceType.Agility;
 
+            using var skillDamage = ScriptCombatState.EnterSkill(this, userMagic?.Spell ?? Spell.None);
             if (target.Attacked(this, damage, defence, damageWeapon) <= 0) return;
             if (FatalSword)
             {
@@ -6980,6 +6993,7 @@ namespace Server.MirObjects
         }
         public void LevelMagic(UserMagic magic)
         {
+            if (magic.IsScriptCast) return;
             byte exp = (byte)(Envir.Random.Next(3) + 1);
 
             if (Settings.MentorSkillBoost && Info.Mentor != 0 && Info.IsMentor)
@@ -7186,6 +7200,7 @@ namespace Server.MirObjects
 
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
+            ScriptCombatState.AdjustHit(scriptAttacker, this, ref damage, ref armour);
             damage = GomAdminRates.ApplyPower(attacker, damage); //倍率：攻击倍数 POWERRATE（claude/gom-admin-rates）
 
             if (damageWeapon)
