@@ -21,6 +21,7 @@ namespace ClientPackets
         public bool SupportsScriptPlayerState;
         public bool SupportsMultiItemBox;
         public bool SupportsScriptMapWeather;
+        public bool SupportsScriptExperience;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -37,6 +38,7 @@ namespace ClientPackets
             SupportsScriptPlayerState = ReadCapability(reader);
             SupportsMultiItemBox = ReadCapability(reader);
             SupportsScriptMapWeather = ReadCapability(reader);
+            SupportsScriptExperience = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -68,6 +70,23 @@ namespace ClientPackets
                     if (!SupportsScriptPlayerState)
                     {
                         for (int slot = count; slot < capabilities.Length; slot++) writer.Write(false);
+                        writer.Write(false);
+                    }
+                    writer.Write(false);
+                }
+                writer.Write(true);
+            }
+            if (SupportsScriptExperience)
+            {
+                if (!SupportsScriptMapWeather)
+                {
+                    if (!SupportsMultiItemBox)
+                    {
+                        if (!SupportsScriptPlayerState)
+                        {
+                            for (int slot = count; slot < capabilities.Length; slot++) writer.Write(false);
+                            writer.Write(false);
+                        }
                         writer.Write(false);
                     }
                     writer.Write(false);

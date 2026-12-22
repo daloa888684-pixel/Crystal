@@ -36,6 +36,7 @@ namespace Server.MirObjects
             ["CHANGEATTACKMODE"] = (2, 2),
             ["SETHUMATTACKMODE"] = (2, 3),
             ["HUMANHP"] = (2, 3),
+            ["CHANGEEXP"] = (3, 4),
             ["ADDHPPER"] = (2, 3),
             ["MAKEPOSION"] = (3, 4),
             ["DETOXIFCATION"] = (1, 2),
@@ -185,6 +186,18 @@ namespace Server.MirObjects
                         return;
                     }
                     break;
+                case "CHANGEEXP":
+                    string experienceOperation = SLValue(player, p[1]);
+                    if (experienceOperation is not ("=" or "+" or "-") ||
+                        !SLInt(player, p[2], out long experienceAmount) || experienceAmount < 0)
+                        break;
+                    if (p.Count == 4 && SLValue(player, p[3]) is not ("" or "0"))
+                    {
+                        GomParseError("CHANGEEXP 只接受省略或 0 的聚灵珠参数");
+                        return;
+                    }
+                    player.GomChangeExperience(experienceOperation, experienceAmount);
+                    return;
                 case "HUMANHP":
                 case "ADDHPPER":
                     bool mp = p.Count == 3 && string.Equals(SLValue(player, p[2]), "MP", StringComparison.OrdinalIgnoreCase);
