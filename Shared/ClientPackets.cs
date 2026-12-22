@@ -11,17 +11,29 @@ namespace ClientPackets
 
         public byte[] VersionHash;
         public bool SupportsCurrencyDisplay;
+        public bool SupportsScriptNotices;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             VersionHash = reader.ReadBytes(reader.ReadInt32());
             SupportsCurrencyDisplay = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            // Optional capability slot 0 is assigned to LineNotice. Script notices use slot 1.
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= 2)
+            {
+                reader.ReadByte();
+                SupportsScriptNotices = reader.ReadBoolean();
+            }
         }
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(VersionHash.Length);
             writer.Write(VersionHash);
             writer.Write(SupportsCurrencyDisplay);
+            if (SupportsScriptNotices)
+            {
+                writer.Write((byte)0); // Slot 0 is reserved for LineNotice.
+                writer.Write(SupportsScriptNotices);
+            }
         }
     }
     public sealed class Disconnect : Packet

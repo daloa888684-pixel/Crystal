@@ -427,6 +427,8 @@ namespace Client.MirScenes
 
             if (MapInfoList.Count > 0)
                 RecreateBigMapButtons();
+
+            _scriptNoticeOverlay = new ScriptNoticeOverlay { Parent = this };
         }
 
         private void UpdateMouseCursor()
@@ -1226,6 +1228,7 @@ namespace Client.MirScenes
             if (MapControl == null || User == null)
                 return;
 
+            _scriptNoticeOverlay.Tick();
             if (CMain.Time >= MoveTime)
             {
                 MoveTime = CMain.Time + 100; //Move Speed
@@ -2207,6 +2210,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.UpdateNotice:
                     ShowNotice((S.UpdateNotice)p);
                     break;
+                case (short)ServerPacketIds.ScriptNotice:
+                    _scriptNoticeOverlay.Receive((S.ScriptNotice)p);
+                    break;
                 case (short)ServerPacketIds.Roll:
                     Roll((S.Roll)p);
                     break;
@@ -2373,6 +2379,8 @@ namespace Client.MirScenes
 
             User.SetAction();
         }
+        private ScriptNoticeOverlay _scriptNoticeOverlay;
+
         private void ReceiveChat(S.Chat p)
         {
             ChatDialog.ReceiveChat(p.Message, p.Type);

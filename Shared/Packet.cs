@@ -1014,6 +1014,8 @@ public abstract class Packet
                 return new S.ExtraEquipInfo();
             case (short)ServerPacketIds.CurrencyDisplay:
                 return new S.CurrencyDisplay();
+            case (short)ServerPacketIds.ScriptNotice:
+                return new S.ScriptNotice();
             case (short)ServerPacketIds.DungeonTimer:
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:

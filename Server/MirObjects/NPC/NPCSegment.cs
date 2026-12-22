@@ -502,6 +502,7 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseNoticeAction(acts, line, parts)) return;
             if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyAct(acts, parts, line)) return;
@@ -3494,6 +3495,9 @@ namespace Server.MirObjects
 
                 switch (act.Type)
                 {
+                    case ActionType.ScriptNotice:
+                        RunNoticeAction(player, param);
+                        break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
                         break;

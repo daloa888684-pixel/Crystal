@@ -1,0 +1,28 @@
+# NPC 公告和倒计时
+
+在 NPC 的 #ACT 中调用下列命令。含空格的文字用双引号包住。颜色可填传奇调色板编号或 #RRGGBB。多行用反斜杠分隔。
+
+| 命令 | 参数顺序 |
+| --- | --- |
+| SendCenterMsg | 前景色 背景色 文字 发送范围 秒数 [@页签] [对齐] [Y] [显示背景] |
+| SendMoveMsg | 发送范围 前景色 背景色 Y 滚动次数 文字 |
+| SendMoveCenterMsg | 前景色 背景色 文字 发送范围 秒数 位置 Y 背景参数 素材参数 消息编号 |
+| SendVerticalMoveMsg | 文字 前景色 背景色 Y 滚动次数 发送范围 |
+| SendTopChatBoardMsg | 发送范围 前景色 背景色 秒数 文字 [是否隐藏角色名] |
+| SendDelayMsg | 文字 秒数 前景色 换图取消(0或1) @页签 |
+| SendMoveHintMsg | 文字 前景色 背景色 [X偏移] [Y偏移] [屏幕坐标(1)或鼠标坐标(0)] |
+| SendMultiLineMsg | 前景色 背景色 多行文字 发送范围 秒数 位置 Y 显示背景 背景透明度 消息编号 |
+| ClearSendCenterMsg | [消息编号]。编号省略时清除当前角色的倒计时和延时跳转 |
+| ClearDelayGoto 1 | 清除当前角色的公告倒计时 |
+
+SendCenterMsg、SendMoveCenterMsg 和 SendMultiLineMsg 的发送范围支持 0 自己、1 所有玩家、2 行会、4 当前地图。SendCenterMsg 的 5 重置自己的倒计时。SendMoveMsg、SendVerticalMoveMsg 和 SendTopChatBoardMsg 使用 0 全服、1 自己。跨服和国家模式暂未接入。SendMoveCenterMsg 的素材参数保留位置，客户端使用文字滚动。
+
+倒计时可在中心公告文字中放 %d，延时公告也接受 %s。到时只为发起角色执行同一 NPC 脚本中的指定页。小退后取消本次角色会话的倒计时。使用相同的非零消息编号可替换对应展示。旧客户端按普通提示收文字，倒计时跳页由服务端执行。
+
+    [@预告]
+    #ACT
+    SendCenterMsg 251 0 "还剩 %d 秒" 0 5 @结束
+
+    [@结束]
+    #ACT
+    LOCALMESSAGE "倒计时结束" Hint

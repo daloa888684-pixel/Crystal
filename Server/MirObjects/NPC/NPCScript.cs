@@ -613,6 +613,11 @@ namespace Server.MirObjects
                                 if (parts.Length > 2)
                                     gotoButtons.Add(string.Format("[{0}]", parts[2].ToUpper()));
                                 break;
+                            case "SENDCENTERMSG":
+                            case "SENDDELAYMSG":
+                                string noticePage = NPCSegment.StaticNoticePage(lines[i], parts[0].ToUpperInvariant());
+                                if (noticePage != null) gotoButtons.Add(noticePage);
+                                break;
                             case "ROLLDIE":
                             case "ROLLYUT":
                                 buttons.Add(string.Format("[{0}]", parts[1].ToUpper()));
