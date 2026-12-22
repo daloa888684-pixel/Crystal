@@ -19,6 +19,7 @@ public partial class NPCSegment
         ["TAKE"] = (1, 3, 0),
         ["TAKEITEM"] = (1, 3, 0),
         ["DELITEMBYMAKEINDEX"] = (1, 1, 0),
+        ["LOOPBAGITEMS"] = (4, 4, 0),
         ["TAKEEX"] = (1, 1, 0),
         ["CHANGEITEMDURA"] = (4, 4, 0),
         ["EATITEM"] = (1, 2, 0),
@@ -94,6 +95,10 @@ public partial class NPCSegment
                 DeleteBagItemsById(player, selector);
                 return true;
 
+            case "LOOPBAGITEMS":
+                LoopBagItems(player, selector, args);
+                return true;
+
             case "CHANGEITEMDURA":
                 success = ChangeGomItemDurability(player, selector, SLValue(player, args[2]), args[3], args[4]);
                 break;
@@ -137,6 +142,50 @@ public partial class NPCSegment
         var targets = player.Info.Inventory.Where(item => item?.Info != null && item.Count > 0 && ids.Contains(item.UniqueID)).ToArray();
         foreach (UserItem item in targets)
             player.GomTakeItems(candidate => ReferenceEquals(candidate, item), item.Count, false);
+    }
+
+    private const string BagLoopActive = "GomLoopBagItemsActive";
+
+    private void LoopBagItems(PlayerObject player, string callback, IList<string> args)
+    {
+        if (!ScriptVars.Enabled || !NPCScript.TryFlowTarget(callback, false, out var target) ||
+            target.Args.Length != 0 || target.Result.Length != 0 ||
+            !NPCScript.TryFlowVariable(player, args[2], out var idVariable) ||
+            !NPCScript.TryFlowVariable(player, args[3], out var nameVariable) || !nameVariable.IsString ||
+            !NPCScript.TryFlowVariable(player, args[4], out var countVariable))
+        {
+            GomParseError("LOOPBAGITEMS 需要有效的回调标签和三个变量");
+            return;
+        }
+
+        var script = NPCScript.Get(player.NPCScriptID);
+        if (script == null || !script.HasFlowPage(target.Key))
+        {
+            GomParseError($"LOOPBAGITEMS 找不到本 NPC 的回调 {callback}");
+            return;
+        }
+        if (!player.NPCData.TryAdd(BagLoopActive, true))
+        {
+            GomParseError("LOOPBAGITEMS 不能在自己的回调内再次启动");
+            return;
+        }
+
+        try
+        {
+            ulong[] originalIds = player.Info.Inventory.Where(item => item?.Info != null)
+                .Select(item => item.UniqueID).ToArray();
+            foreach (ulong id in originalIds)
+            {
+                var item = player.Info.Inventory.FirstOrDefault(candidate => candidate?.UniqueID == id);
+                if (item?.Info == null) continue;
+
+                ScriptVars.SetString(player, idVariable, id.ToString(CultureInfo.InvariantCulture));
+                ScriptVars.SetString(player, nameVariable, item.Info.FriendlyName);
+                ScriptVars.SetString(player, countVariable, item.Count.ToString(CultureInfo.InvariantCulture));
+                script.RunFlowSubpage(player, target);
+            }
+        }
+        finally { player.NPCData.Remove(BagLoopActive); }
     }
 
     private static object ReadGomItemCommand(PlayerObject player, string command, IList<string> args)
