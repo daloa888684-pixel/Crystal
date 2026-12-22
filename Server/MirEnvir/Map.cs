@@ -655,6 +655,7 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            MonsterFireZones.Process(this);
             ProcessRespawns();
 
             for (int i = 0; i < Doors.Count; i++)

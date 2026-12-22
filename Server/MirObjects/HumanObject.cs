@@ -7476,6 +7476,7 @@ namespace Server.MirObjects
             }
 
             if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
+            damage = armour + attacker.LimitScriptOutgoing(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);

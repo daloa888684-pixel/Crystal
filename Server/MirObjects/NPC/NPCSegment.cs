@@ -514,6 +514,7 @@ namespace Server.MirObjects
             if (ParseNoticeAction(acts, line, parts)) return;
             if (ParseVisualAct(acts, parts)) return;
             if (ParseCustomTooltipAct(acts, parts)) return;
+            if (ParseMonsterExtension(acts, parts)) return;
             if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyAct(acts, parts, line)) return;
@@ -3441,6 +3442,11 @@ namespace Server.MirObjects
                     RunVisualAct(null, param);
                     continue;
                 }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(null, param);
+                    continue;
+                }
                 Map map;
                 ChatType chatType;
                 switch (act.Type)
@@ -3602,6 +3608,11 @@ namespace Server.MirObjects
                 if (act.Type == ActionType.CustomItemTooltip)
                 {
                     RunCustomTooltipAct(player, param);
+                    continue;
+                }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(player, param);
                     continue;
                 }
                 switch (act.Type)
@@ -5388,6 +5399,11 @@ namespace Server.MirObjects
                 if (act.Type == ActionType.ScriptVisual)
                 {
                     RunVisualAct(null, param, monster);
+                    continue;
+                }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(null, param, monster);
                     continue;
                 }
                 switch (act.Type)

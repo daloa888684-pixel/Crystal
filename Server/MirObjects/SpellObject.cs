@@ -31,6 +31,7 @@ namespace Server.MirObjects
         public Spell Spell;
         public Point CastLocation;
         public bool Show, Decoration;
+        public bool ScriptVisualOnly;
 
         //ExplosiveTrap
         public int ExplosiveTrapID;
@@ -122,6 +123,7 @@ namespace Server.MirObjects
         }
         public void ProcessSpell(MapObject ob)
         {
+            if (ScriptVisualOnly) return;
             if (Envir.Time < StartTime) return;
             switch (Spell)
             {

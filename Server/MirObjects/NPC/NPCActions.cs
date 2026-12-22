@@ -152,5 +152,6 @@ namespace Server.MirObjects
         ScriptNotice,
         ScriptVisual,
         CustomItemTooltip,
+        MonsterExtension,
     }
 }

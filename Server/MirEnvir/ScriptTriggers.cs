@@ -107,6 +107,7 @@ namespace Server.MirEnvir
             {
                 ["MONNAME"] = display,
                 ["MONCODE"] = code,
+                ["MONID"] = monster.ObjectID.ToString(),
                 ["MONLEVEL"] = monster.Level.ToString(),
                 ["MONMAP"] = monster.CurrentMap?.Info?.FileName ?? string.Empty,
                 ["MONX"] = monster.CurrentLocation.X.ToString(),
