@@ -1745,6 +1745,7 @@ public enum ServerPacketIds : short
     MainButtonList,      //主界面常驻按钮：整张按钮表（claude/main-buttons）
     BagSlotInfo,         //背包侧边专属格：专属格配置（claude/bag-side-slots）
     CurrencyDisplay,
+    ScriptVisual = 310,
 }
 
 public enum ClientPacketIds : short

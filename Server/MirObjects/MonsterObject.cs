@@ -663,9 +663,18 @@ namespace Server.MirObjects
                     (!CurrentPoison.HasFlag(PoisonType.Stun) || (Info.Light == 10 || Info.Light == 5));
             }
         }
+        private readonly Color? _scriptMonsterNameColour;
+        internal bool ScriptLargeHealthBar { get; }
+
         protected internal MonsterObject(MonsterInfo info)
         {
             Info = info;
+            ScriptVisuals.MonsterDisplay display = ScriptVisuals.ForMonster(info.Name);
+            if (display != null)
+            {
+                _scriptMonsterNameColour = NpcLayout.ParseColour(display.NameColour);
+                ScriptLargeHealthBar = display.LargeHealthBar;
+            }
 
             Stats = new Stats();
 
@@ -3518,10 +3527,28 @@ namespace Server.MirObjects
 
         public override void SendHealth(HumanObject player)
         {
+            if (_scriptMonsterNameColour != null || ScriptLargeHealthBar)
+                ScriptVisuals.Send(player, CreateScriptMonsterDisplay());
             if (!player.IsMember(Master) && !(player.IsMember(EXPOwner) && AutoRev) && Envir.Time > RevTime) return;
             byte time = Math.Min(byte.MaxValue, (byte)Math.Max(5, (RevTime - Envir.Time) / 1000));
             player.Enqueue(new S.ObjectHealth { ObjectID = ObjectID, Percent = PercentHealth, Expire = time });
         }
+
+        public override void BroadcastInfo()
+        {
+            base.BroadcastInfo();
+            if (_scriptMonsterNameColour != null || ScriptLargeHealthBar)
+                ScriptVisuals.SendNearby(CurrentMap, CurrentLocation, CreateScriptMonsterDisplay());
+        }
+
+        private S.ScriptVisual CreateScriptMonsterDisplay() => new S.ScriptVisual
+        {
+            Kind = S.ScriptVisualKind.MonsterDisplay,
+            ObjectId = ObjectID,
+            Value = PercentHealth,
+            Colour = _scriptMonsterNameColour?.ToArgb() ?? 0,
+            Style = ScriptLargeHealthBar ? 1 : 0
+        };
 
         public void PetExp(uint amount)
         {

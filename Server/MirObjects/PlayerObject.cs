@@ -495,6 +495,7 @@ namespace Server.MirObjects
 
             base.Process();
 
+            ProcessScriptHealth();
             if (Settings.RestedPeriod > 0 && Envir.Time > RestedTime)
             {
                 _restedCounter = InSafeZone ? _restedCounter + 1 : _restedCounter;

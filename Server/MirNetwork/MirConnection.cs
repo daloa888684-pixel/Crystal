@@ -29,6 +29,7 @@ namespace Server.MirNetwork
 
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
+        public bool SupportsScriptVisuals { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -888,6 +889,7 @@ namespace Server.MirNetwork
             }
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
+            SupportsScriptVisuals = p.SupportsScriptVisuals;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1 });
 

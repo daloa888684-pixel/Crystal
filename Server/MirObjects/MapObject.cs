@@ -846,6 +846,14 @@ namespace Server.MirObjects
             byte time = Math.Min(byte.MaxValue, (byte)Math.Max(5, (RevTime - Envir.Time) / 1000));
             Packet p = new S.ObjectHealth { ObjectID = ObjectID, Percent = PercentHealth, Expire = time };
 
+            if (this is MonsterObject { ScriptLargeHealthBar: true })
+            {
+                if (CurrentMap != null)
+                    foreach (PlayerObject viewer in CurrentMap.Players)
+                        if (viewer.Connection?.SupportsScriptVisuals == true &&
+                            Functions.InRange(CurrentLocation, viewer.CurrentLocation, Globals.DataRange))
+                            viewer.Enqueue(p);
+            }
             if (Envir.Time < RevTime)
             {
                 CurrentMap.Broadcast(p, CurrentLocation);
