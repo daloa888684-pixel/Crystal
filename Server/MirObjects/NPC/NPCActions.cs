@@ -144,5 +144,6 @@ namespace Server.MirObjects
         ItemInstanceDetails,
         GomMapMonster,
         GomGuildCastle,
+        GomSlaveRest,
     }
 }

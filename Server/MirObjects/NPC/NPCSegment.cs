@@ -128,6 +128,7 @@ namespace Server.MirObjects
             if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseMapMonster(line, null)) return;
             if (ParseGuildCastle(line, null)) return;
+            if (ParseSlaveRest(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -523,6 +524,7 @@ namespace Server.MirObjects
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseMapMonster(line, acts)) return;
             if (ParseGuildCastle(line, acts)) return;
+            if (ParseSlaveRest(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
@@ -1917,6 +1919,9 @@ namespace Server.MirObjects
                     case CheckType.GomGuildCastle:
                         failed = !RunGuildCastleCheck(null, param);
                         break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2131,6 +2136,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomGuildCastle:
                         failed = !RunGuildCastleCheck(null, param);
+                        break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2384,6 +2392,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomGuildCastle:
                         failed = !RunGuildCastleCheck(player, param);
+                        break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3408,6 +3419,9 @@ namespace Server.MirObjects
                     case ActionType.GomGuildCastle:
                         RunGuildCastleAct(null, param);
                         break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(null, param);
+                        break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
                         break;
@@ -3552,6 +3566,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomGuildCastle:
                         RunGuildCastleAct(player, param);
+                        break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(player, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -5303,6 +5320,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomGuildCastle:
                         RunGuildCastleAct(null, param);
+                        break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
