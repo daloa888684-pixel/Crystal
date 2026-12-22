@@ -2001,9 +2001,11 @@ namespace Server.MirEnvir
                 Time = Stopwatch.ElapsedMilliseconds;
 
                 var conTime = Time;
-                var saveTime = Time + Settings.SaveDelay * Settings.Minute;
+                int saveMinutes = Settings.SaveDelay;
+                int noticeMinutes = Settings.LineMessageTimer;
+                var saveTime = Time + saveMinutes * Settings.Minute;
                 var userTime = Time + Settings.Minute * 5;
-                var lineMessageTime = Time + Settings.Minute * Settings.LineMessageTimer;
+                var lineMessageTime = Time + noticeMinutes * Settings.Minute;
                 var processTime = Time + 1000;
                 var startTime = Time;
 
@@ -2150,9 +2152,16 @@ namespace Server.MirEnvir
 
                         Process();
 
+                        int configuredSaveMinutes = Settings.SaveDelay;
+                        if (saveMinutes != configuredSaveMinutes)
+                        {
+                            saveMinutes = configuredSaveMinutes;
+                            saveTime = Time + saveMinutes * Settings.Minute;
+                        }
+
                         if (Time >= saveTime)
                         {
-                            saveTime = Time + Settings.SaveDelay * Settings.Minute;
+                            saveTime = Time + saveMinutes * Settings.Minute;
                             BeginSaveAccounts();
                             SaveDB();
                             SaveGuilds();
@@ -2170,9 +2179,16 @@ namespace Server.MirEnvir
                             });
                         }
 
+                        int configuredNoticeMinutes = Settings.LineMessageTimer;
+                        if (noticeMinutes != configuredNoticeMinutes)
+                        {
+                            noticeMinutes = configuredNoticeMinutes;
+                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                        }
+
                         if (LineMessages.Count > 0 && Time >= lineMessageTime)
                         {
-                            lineMessageTime = Time + Settings.Minute * Settings.LineMessageTimer;
+                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
                             Broadcast(new S.Chat
                             {
                                 Message = LineMessages[Random.Next(LineMessages.Count)],

@@ -67,17 +67,18 @@ namespace Server
             ArrangeM2Settings(section);
         }
 
-        private void ConfigForm_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            Settings.Save();
-            Settings.LoadVersion();
-        }
-
         private void SaveButton_Click(object sender, EventArgs e)
         {
-            Save();
-            Settings.Save();
-            Close();
+            try
+            {
+                Settings.ApplySetup(Save);
+                Settings.LoadVersion();
+                Close();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException or OverflowException)
+            {
+                MessageBox.Show(this, $"设置保存失败：{error.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         public void Save()
