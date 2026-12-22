@@ -1,0 +1,101 @@
+[@_QA24NoHero]
+#IF
+CheckHaveHero
+#SAY
+QA24:NoHero:FAIL
+#ELSESAY
+QA24:NoHero:PASS
+
+[@_QA24HaveHero]
+#IF
+CheckHaveHero 1
+#SAY
+QA24:HaveHero:PASS
+#ELSESAY
+QA24:HaveHero:FAIL
+
+[@_QA24IsWizard]
+#IF
+CheckHeroJob Wizard
+#SAY
+QA24:IsWizard:PASS
+#ELSESAY
+QA24:IsWizard:FAIL
+
+[@_QA24IsTao]
+#IF
+CheckHeroJob 道士
+#SAY
+QA24:IsTao:PASS
+#ELSESAY
+QA24:IsTao:FAIL
+
+[@_QA24PkZero]
+#IF
+CheckHeroPkPoint = 0
+#SAY
+QA24:PkZero:PASS
+#ELSESAY
+QA24:PkZero:FAIL
+
+[@_QA24PkPositive]
+#IF
+CheckHeroPkPoint > 0
+#SAY
+QA24:PkPositive:PASS
+#ELSESAY
+QA24:PkPositive:FAIL
+
+[@_QA24Change]
+#ACT
+ChangeHeroJob Taoist
+#SAY
+QA24:Change:PASS
+
+[@_QA24Clear]
+#ACT
+ClearHeroAllSkill
+#SAY
+QA24:Clear:PASS
+
+[@_QA24Shield]
+#ACT
+SetHeroSuckDamage = 15 500 100
+#SAY
+QA24:Shield:PASS
+
+[@_QA24Shield15]
+#IF
+CheckHeroSuckDamage = 15
+#SAY
+QA24:Shield15:PASS
+#ELSESAY
+QA24:Shield15:FAIL
+
+[@_QA24Shield5]
+#IF
+CheckHeroSuckDamage = 5
+#SAY
+QA24:Shield5:PASS
+#ELSESAY
+QA24:Shield5:FAIL
+
+[@_QA24Shield0]
+#IF
+CheckHeroSuckDamage = 0
+#SAY
+QA24:Shield0:PASS
+#ELSESAY
+QA24:Shield0:FAIL
+
+[@HeroLogin]
+#ACT
+LOCALMESSAGE "QA24:HeroLogin:<$HERONAME>" Hint
+
+[@HeroGetExp]
+#ACT
+LOCALMESSAGE "QA24:HeroGetExp:<$HEROGETEXP>" Hint
+
+[@HeroLevelUp]
+#ACT
+LOCALMESSAGE "QA24:HeroLevelUp:<$HEROLEVEL>" Hint

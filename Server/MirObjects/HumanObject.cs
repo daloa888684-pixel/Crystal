@@ -7302,6 +7302,7 @@ namespace Server.MirObjects
             }
 
             LastHitter = attacker;
+            if (this is PlayerObject victim) victim.HeroLastHitter = scriptAttacker as HeroObject;
             LastHitTime = Envir.Time + 10000;
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
@@ -7324,6 +7325,7 @@ namespace Server.MirObjects
             Enqueue(new S.Struck { AttackerID = attacker.ObjectID });
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
@@ -7413,6 +7415,7 @@ namespace Server.MirObjects
             }
 
             LastHitter = attacker.Master ?? attacker;
+            if (this is PlayerObject victim) victim.HeroLastHitter = attacker.Master as HeroObject;
             LastHitTime = Envir.Time + 10000;
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
@@ -7430,6 +7433,7 @@ namespace Server.MirObjects
                 StruckTime = Envir.Time + 500;
             }
 
+            if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);

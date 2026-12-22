@@ -146,5 +146,6 @@ namespace Server.MirObjects
         GomGuildCastle,
         GomSlaveRest,
         GomFlowFiles,
+        GomHero,
     }
 }

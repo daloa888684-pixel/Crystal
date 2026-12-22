@@ -130,6 +130,7 @@ namespace Server.MirObjects
             if (ParseGuildCastle(line, null)) return;
             if (ParseSlaveRest(line, null)) return;
             if (ParseFlowFiles(line, null)) return;
+            if (ParseHeroScript(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -527,6 +528,7 @@ namespace Server.MirObjects
             if (ParseGuildCastle(line, acts)) return;
             if (ParseSlaveRest(line, acts)) return;
             if (ParseFlowFiles(line, acts)) return;
+            if (ParseHeroScript(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
@@ -1928,6 +1930,9 @@ namespace Server.MirObjects
                     case CheckType.GomFlowFiles:
                         failed = !RunFlowFileCheck(null, param);
                         break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2148,6 +2153,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomFlowFiles:
                         failed = !RunFlowFileCheck(null, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2407,6 +2415,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomFlowFiles:
                         failed = !RunFlowFileCheck(player, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3437,6 +3448,9 @@ namespace Server.MirObjects
                     case ActionType.GomFlowFiles:
                         if (RunFlowFileAct(null, param)) return;
                         break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
+                        break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
                         break;
@@ -3587,6 +3601,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomFlowFiles:
                         if (RunFlowFileAct(player, param)) return;
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(player, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -5350,6 +5367,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomFlowFiles:
                         if (RunFlowFileAct(null, param)) return;
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);

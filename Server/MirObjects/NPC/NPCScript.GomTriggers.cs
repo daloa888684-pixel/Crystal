@@ -1,4 +1,4 @@
-using Server.MirEnvir;
+﻿using Server.MirEnvir;
 
 namespace Server.MirObjects
 {
@@ -22,7 +22,7 @@ namespace Server.MirObjects
                 bool moneyChange = name.Equals("MoneyChange", StringComparison.OrdinalIgnoreCase) ||
                     (name.StartsWith("MoneyChange(", StringComparison.OrdinalIgnoreCase) && name.EndsWith(")") &&
                      int.TryParse(name[12..^1], out int slot) && slot >= 1 && slot <= CurrencySystem.Count);
-                if (!moneyChange && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames)
+                if (!moneyChange && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
                 if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;

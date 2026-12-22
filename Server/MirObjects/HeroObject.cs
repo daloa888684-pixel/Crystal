@@ -22,6 +22,11 @@ namespace Server.MirObjects
 
         public HeroInfo HInfo;
         public new PlayerObject Owner;
+        public override int PKPoints
+        {
+            get => HInfo.PKPoints;
+            set => HInfo.PKPoints = value;
+        }
         public override int PotionBeltMinimum => 0;
         public override int PotionBeltMaximum => 2;
         public override int AmuletBeltMinimum => 1;
@@ -690,6 +695,7 @@ namespace Server.MirObjects
             base.LevelUp();
 
             Owner.Enqueue(new S.HeroLevelChanged { Level = Level, Experience = Experience, MaxExperience = MaxExperience });
+            ScriptTriggers.OnHeroScript(this, "HeroLevelUp");
         }
         protected override void SendHealthChanged()
         {
@@ -1172,6 +1178,7 @@ namespace Server.MirObjects
             Experience += amount;
 
             Owner.Enqueue(new S.GainHeroExperience { Amount = amount });
+            ScriptTriggers.OnHeroScript(this, "HeroGetExp", amount);
 
             if (Experience < MaxExperience) return;
             if (Level >= ushort.MaxValue) return;
@@ -1192,6 +1199,25 @@ namespace Server.MirObjects
             Experience = experience;
 
             LevelUp();
+        }
+
+        internal void ResetScriptHeroSkills()
+        {
+            NextMagicSpell = Spell.None;
+            foreach (var action in ActionList.Where(action => action.Type == DelayedType.Magic))
+                action.FlaggedToRemove = true;
+            RefreshStats();
+            SendInfo();
+        }
+
+        internal int ScriptHeroAbsorb(int received)
+        {
+            if (received <= 0 || HInfo.ScriptAbsorbRemaining <= 0 || HInfo.ScriptAbsorbPermille <= 0 ||
+                Envir.Random.Next(100) >= HInfo.ScriptAbsorbChance) return received;
+
+            int absorbed = Math.Min(HInfo.ScriptAbsorbRemaining, (int)((long)received * HInfo.ScriptAbsorbPermille / 1000));
+            HInfo.ScriptAbsorbRemaining -= absorbed;
+            return received - absorbed;
         }
 
         private void SendInfo()
