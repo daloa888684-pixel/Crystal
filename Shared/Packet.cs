@@ -131,6 +131,8 @@ public abstract class Packet
                 return new C.BossTimerRequest();
             case (short)ClientPacketIds.ItemBoxPut: //物品框（claude/item-attr）
                 return new C.ItemBoxPut();
+            case (short)ClientPacketIds.ItemBoxSlotPut:
+                return new C.ItemBoxSlotPut();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
             case (short)ClientPacketIds.GomPanelButtonClick:
@@ -1044,6 +1046,8 @@ public abstract class Packet
                 return new S.DungeonResult();
             case (short)ServerPacketIds.ItemBox: //物品框（claude/item-attr）
                 return new S.ItemBox();
+            case (short)ServerPacketIds.ItemBoxSlots:
+                return new S.ItemBoxSlots();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:

@@ -1590,6 +1590,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ItemBox: //物品框（claude/item-attr）
                     ItemBoxDialog.Receive((S.ItemBox)p);
                     break;
+                case (short)ServerPacketIds.ItemBoxSlots:
+                    ItemBoxDialog.ReceiveSlots((S.ItemBoxSlots)p);
+                    break;
                 case (short)ServerPacketIds.CustomBuffDefs: //自定义BUFF（claude/player-attr-buff）
                     PlayerAttrClient.Receive((S.CustomBuffDefs)p);
                     break;

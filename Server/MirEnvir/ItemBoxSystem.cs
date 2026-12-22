@@ -109,7 +109,7 @@ namespace Server.MirEnvir
             public uint NPCObjectID;
             public int ScriptID;
             public string Page = string.Empty;
-            public ulong UniqueID;
+            public ulong[] Items = new ulong[1];
         }
 
         private static readonly ConditionalWeakTable<PlayerObject, BoxState> States = new ConditionalWeakTable<PlayerObject, BoxState>();
@@ -119,22 +119,23 @@ namespace Server.MirEnvir
             return player != null && States.TryGetValue(player, out BoxState s) ? s : null;
         }
 
-        /// <summary>“位置”是不是指物品框。</summary>
-        public static bool IsBoxSlot(string text)
+        /// <summary>旧的位置别名指第一格，BOX1 至 BOX6 指定具体位置。</summary>
+        public static bool IsBoxSlot(string text) => TryGetBoxSlot(text, out _);
+
+        internal static bool TryGetBoxSlot(string text, out int slot)
         {
-            text = (text ?? string.Empty).Trim();
-            switch (text.ToUpperInvariant())
-            {
-                case "-1":
-                case "OK框":
-                case "物品框":
-                case "框":
-                case "OKBOX":
-                case "BOX":
-                case "ITEMBOX":
-                    return true;
-            }
-            return false;
+            slot = 0;
+            string name = (text ?? string.Empty).Trim().ToUpperInvariant();
+            if (name is "-1" or "OK框" or "物品框" or "框" or "OKBOX" or "BOX" or "ITEMBOX")
+                return true;
+
+            if (!name.StartsWith("BOX", StringComparison.Ordinal) ||
+                !int.TryParse(name.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out int number) ||
+                number < 1 || number > ItemBoxSlotLimits.MaxSlots)
+                return false;
+
+            slot = number - 1;
+            return true;
         }
 
         /// <summary>框还开着：玩家正在和打开框的那个 NPC 说话，而且 NPC 在附近。</summary>
@@ -155,15 +156,17 @@ namespace Server.MirEnvir
         }
 
         /// <summary>框里的物品（会核对它还在背包里、玩家还在这个 NPC 旁边）。没有返回 null。</summary>
-        public static UserItem GetBoxItem(PlayerObject player)
+        public static UserItem GetBoxItem(PlayerObject player, int slot = 0)
         {
             if (!Enabled) return null;
 
             BoxState state = GetState(player);
-            if (state == null || state.UniqueID == 0 || !StillAtNPC(player, state)) return null;
+            if (state == null || (uint)slot >= (uint)state.Items.Length ||
+                state.Items[slot] == 0 || !StillAtNPC(player, state))
+                return null;
 
-            UserItem item = FindInInventory(player, state.UniqueID, out _);
-            if (item == null) state.UniqueID = 0; //被卖了、丢了、扔仓库了
+            UserItem item = FindInInventory(player, state.Items[slot], out _);
+            if (item == null) state.Items[slot] = 0;
             return item;
         }
 
@@ -188,7 +191,7 @@ namespace Server.MirEnvir
             equipped = false;
             if (player == null) return null;
 
-            if (IsBoxSlot(slotText)) return GetBoxItem(player);
+            if (TryGetBoxSlot(slotText, out int boxSlot)) return GetBoxItem(player, boxSlot);
 
             int slot = StrengthenSystem.ParseSlot(slotText);
             if (slot < 0 || slot >= player.Info.Equipment.Length) return null;
@@ -197,8 +200,22 @@ namespace Server.MirEnvir
             return player.Info.Equipment[slot];
         }
 
-        /// <summary>脚本 OPENITEMBOX：打开框（框是空的）。page = 放进物品后跑的页面，比如 @鉴定放入。</summary>
-        public static void Open(PlayerObject player, string page, string title, string hint)
+        public static void Open(PlayerObject player, string page, string title, string hint) =>
+            OpenBox(player, page, title, hint, 1);
+
+        public static void OpenMultiple(PlayerObject player, int slots, string title, string hint)
+        {
+            if (player == null || slots is < 2 or > ItemBoxSlotLimits.MaxSlots) return;
+            if (player.Connection?.SupportsMultiItemBox != true)
+            {
+                player.ReceiveChat("此物品框需要支持多格的客户端。", ChatType.System);
+                return;
+            }
+
+            OpenBox(player, string.Empty, title, hint, slots);
+        }
+
+        private static void OpenBox(PlayerObject player, string page, string title, string hint, int slots)
         {
             if (player == null) return;
             if (!Enabled)
@@ -207,30 +224,39 @@ namespace Server.MirEnvir
                 return;
             }
 
-            BoxState state = GetState(player);
-            if (state == null)
+            BoxState state = States.GetOrCreateValue(player);
+            var items = new ulong[slots];
+            if (state.NPCObjectID == player.NPCObjectID)
             {
-                state = new BoxState();
-                States.Add(player, state);
+                int keep = Math.Min(items.Length, state.Items.Length);
+                for (int slot = 0; slot < keep; slot++)
+                {
+                    ulong id = state.Items[slot];
+                    if (id != 0 && FindInInventory(player, id, out _) != null)
+                        items[slot] = id;
+                }
             }
-
-            //同一个 NPC 再打开一次（比如结果页面里又写了 OPENITEMBOX）时，框里的物品留着，玩家可以接着鉴定 / 洗练
-            ulong keep = 0;
-            if (state.UniqueID != 0 && state.NPCObjectID == player.NPCObjectID && FindInInventory(player, state.UniqueID, out _) != null)
-                keep = state.UniqueID;
 
             state.NPCObjectID = player.NPCObjectID;
             state.ScriptID = player.NPCScriptID;
             state.Page = NormalizePage(page);
-            state.UniqueID = keep;
+            state.Items = items;
+            SendState(player, state, 1, title: string.IsNullOrWhiteSpace(title) ? DefaultTitle : title,
+                hint: string.IsNullOrWhiteSpace(hint) ? DefaultHint : hint);
+        }
 
-            player.Enqueue(new S.ItemBox
+        private static void SendState(PlayerObject player, BoxState state, byte mode, string message = "",
+            string title = "", string hint = "")
+        {
+            if (state.Items.Length == 1)
             {
-                Mode = 1,
-                Title = string.IsNullOrWhiteSpace(title) ? DefaultTitle : title,
-                Hint = string.IsNullOrWhiteSpace(hint) ? DefaultHint : hint,
-                UniqueID = keep,
-            });
+                player.Enqueue(new S.ItemBox { Mode = mode, Title = title, Hint = hint,
+                    UniqueID = mode == 0 ? 0 : state.Items[0], Message = message });
+                return;
+            }
+
+            player.Enqueue(new S.ItemBoxSlots { Mode = mode, Title = title, Hint = hint, Message = message,
+                Items = mode == 0 ? Array.Empty<ulong>() : (ulong[])state.Items.Clone() });
         }
 
         /// <summary>"@鉴定" → "[@鉴定]"；空 = 不跑页面。</summary>
@@ -242,12 +268,13 @@ namespace Server.MirEnvir
             return page.ToUpper();
         }
 
-        /// <summary>客户端放入 / 取回 / 关闭（C.ItemBoxPut）。</summary>
-        public static void Put(PlayerObject player, ulong uniqueID, bool close)
+        public static void Put(PlayerObject player, ulong uniqueID, bool close) =>
+            PutSlot(player, 0, uniqueID, close);
+
+        public static void PutSlot(PlayerObject player, int slot, ulong uniqueID, bool close)
         {
             BoxState state = GetState(player);
             if (state == null) return;
-
             if (close)
             {
                 States.Remove(player);
@@ -256,15 +283,14 @@ namespace Server.MirEnvir
 
             if (!Enabled || !StillAtNPC(player, state))
             {
-                States.Remove(player);
-                player.Enqueue(new S.ItemBox { Mode = 0 });
+                Close(player);
                 return;
             }
 
+            if ((uint)slot >= (uint)state.Items.Length) return;
             if (uniqueID == 0)
             {
-                state.UniqueID = 0;
-                player.Enqueue(new S.ItemBox { Mode = 2, UniqueID = 0 });
+                ReturnItem(player, slot);
                 return;
             }
 
@@ -273,43 +299,43 @@ namespace Server.MirEnvir
             if (item == null) refuse = "只能放背包里的物品。";
             else if (!AllowBound && item.SoulBoundId != -1) refuse = "绑定的物品不能放进来。";
             else if (!AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
+            else if (state.Items[slot] != uniqueID && Array.IndexOf(state.Items, uniqueID) >= 0)
+                refuse = "这件物品已在其他格。";
 
             if (refuse != null)
             {
-                player.Enqueue(new S.ItemBox { Mode = 2, UniqueID = state.UniqueID, Message = refuse });
+                SendState(player, state, 2, refuse);
                 return;
             }
 
-            state.UniqueID = uniqueID;
-            player.Enqueue(new S.ItemBox { Mode = 2, UniqueID = uniqueID });
+            state.Items[slot] = uniqueID;
+            SendState(player, state, 2);
 
-            //跑“放入后”页面（和 DELAYGOTO 一样走延时动作，不用在页面按钮里列出来）
+            // 单格脚本直接跑原页面。多格由 NPC 对话中的确认链接统一执行。
             if (state.Page.Length > 0)
                 player.ActionList.Add(new DelayedAction(DelayedType.NPC, -1, state.NPCObjectID, state.ScriptID, state.Page));
         }
 
-        /// <summary>脚本 RETURNOKITEM：把框清空（物品本来就在背包里，等于退回）。</summary>
-        public static void ReturnItem(PlayerObject player)
+        public static void ReturnItem(PlayerObject player, int slot = 0)
+        {
+            BoxState state = GetState(player);
+            if (state == null || (uint)slot >= (uint)state.Items.Length) return;
+
+            state.Items[slot] = 0;
+            SendState(player, state, 2);
+        }
+
+        public static void Close(PlayerObject player)
         {
             BoxState state = GetState(player);
             if (state == null) return;
-
-            state.UniqueID = 0;
-            player.Enqueue(new S.ItemBox { Mode = 2, UniqueID = 0 });
-        }
-
-        /// <summary>脚本 CLOSEITEMBOX：关框。</summary>
-        public static void Close(PlayerObject player)
-        {
-            if (GetState(player) == null) return;
             States.Remove(player);
-            player.Enqueue(new S.ItemBox { Mode = 0 });
+            SendState(player, state, 0);
         }
 
-        /// <summary>脚本 TAKEOKITEM：收走框里的物品（从背包删掉）。没东西返回 false。</summary>
-        public static bool TakeItem(PlayerObject player, string pageKey)
+        public static bool TakeItem(PlayerObject player, string pageKey, int slot = 0)
         {
-            UserItem item = GetBoxItem(player);
+            UserItem item = GetBoxItem(player, slot);
             if (item == null) return false;
 
             FindInInventory(player, item.UniqueID, out int index);
@@ -319,11 +345,10 @@ namespace Server.MirEnvir
             player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
             player.Report?.ItemDeleted(item, item.Count, "物品框收走");
             player.RefreshBagWeight();
-
-            ReturnItem(player);
+            ReturnItem(player, slot);
 
             if (Log)
-                MessageQueue.Enqueue(string.Format("[物品框] {0} 的 {1}({2}) 被脚本收走，页面 {3}", player.Name, item.Info.Name, item.UniqueID, pageKey));
+                MessageQueue.Enqueue($"[物品框] {player.Name} 的 {item.Info.Name}({item.UniqueID}) 被脚本收走，位置 BOX{slot + 1}，页面 {pageKey}");
             return true;
         }
 
