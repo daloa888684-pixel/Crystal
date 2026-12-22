@@ -1,0 +1,162 @@
+[@_QA19CreateA]
+#ACT
+AddGuild GuildQaRed
+#SAY
+QA19:CreateA:PASS
+
+[@_QA19CreateB]
+#ACT
+AddGuild GuildQaBlue
+#SAY
+QA19:CreateB:PASS
+
+[@_QA19Promote]
+#ACT
+ChangeGuildMaster GuildQaRed MapQaDeputy
+#SAY
+QA19:Promote:PASS
+
+[@_QA19Demote]
+#ACT
+DelGuildMaster GuildQaRed MapQaDeputy
+#SAY
+QA19:Demote:PASS
+
+[@_QA19Cap]
+#ACT
+CHANGEGUILDMEMBERMAXLIMITCOUNT GuildQaRed = 40
+AddGuildMemberCount + 3
+#SAY
+QA19:Cap:PASS
+
+[@_QA19CheckCap]
+#IF
+CHECKGUILDMEMBERMAXLIMITCOUNT SELF = 43
+#SAY
+QA19:CheckCap:PASS
+#ELSESAY
+QA19:CheckCap:FAIL
+
+[@_QA19Files]
+#ACT
+AddGuildHumVar GuildQaRed U801 U802
+GuildSaveToList QuestDiary/qa-guild-members.txt GuildQaRed "<$USERNAME>|<$STR(U801)>"
+SortGuildToList QuestDiary/qa-guild-order.txt 0 1
+#SAY
+QA19:Files:PASS
+
+[@_QA19Same]
+#IF
+MapHumIsSameGuild 1
+#SAY
+QA19:Same:PASS
+#ELSESAY
+QA19:Same:FAIL
+
+[@_QA19Different]
+#IF
+MapHumIsSameGuild 1
+#SAY
+QA19:Different:FAIL
+#ELSESAY
+QA19:Different:PASS
+
+[@_QA19Declare]
+#ACT
+AddWarGuild GuildQaRed GuildQaBlue
+#SAY
+QA19:Declare:PASS
+
+[@_QA19War]
+#IF
+CheckWarGuild GuildQaBlue
+#SAY
+QA19:War:PASS
+#ELSESAY
+QA19:War:FAIL
+
+[@_QA19Peace]
+#ACT
+SETGUILDWAR GuildQaRed GuildQaBlue 0
+#SAY
+QA19:Peace:PASS
+
+[@_QA19Alliance]
+#ACT
+SETGUILDWAR GuildQaRed GuildQaBlue ALLY
+#SAY
+QA19:Alliance:PASS
+
+[@_QA19Allied]
+#IF
+CheckAllyGuild GuildQaBlue
+#SAY
+QA19:Allied:PASS
+#ELSESAY
+QA19:Allied:FAIL
+
+[@_QA19RemoveAlliance]
+#ACT
+SETGUILDWAR GuildQaRed GuildQaBlue UNALLY
+#SAY
+QA19:RemoveAlliance:PASS
+
+[@_QA19Door]
+#IF
+CHECKCASTLEDOOR QA19Castle 关闭 1
+#SAY
+QA19:Door:PASS
+#ELSESAY
+QA19:Door:FAIL
+
+[@_QA19OpenDoor]
+#IF
+CHECKCASTLEDOOR QA19Castle 开启 1
+#SAY
+QA19:OpenDoor:PASS
+#ELSESAY
+QA19:OpenDoor:FAIL
+
+[@_QA19RegisterAll]
+#ACT
+AddAttackSabukAll QA19List 1
+#SAY
+QA19:RegisterAll:PASS
+
+[@_QA19Register]
+#ACT
+ADDTOCASTLEWARLIST QA19Castle GuildQaBlue 0
+#SAY
+QA19:Register:PASS
+
+[@_QA19UnderWar]
+#IF
+CHECKUNDERWAR QA19Castle
+#SAY
+QA19:UnderWar:PASS
+#ELSESAY
+QA19:UnderWar:FAIL
+
+[@_QA19Where]
+#IF
+CHECKCASTLEWARAREA QA19Castle
+#SAY
+QA19:Where:PASS
+#ELSESAY
+QA19:Where:FAIL
+
+[@_QA19WarDay]
+#IF
+CASTLEWARAY QA19Castle = 0
+#SAY
+QA19:WarDay:PASS
+#ELSESAY
+QA19:WarDay:FAIL
+
+[@_QA19OwnerDay]
+#IF
+CASTLECHANGEDAY QA19Castle = 0
+#SAY
+QA19:OwnerDay:PASS
+#ELSESAY
+QA19:OwnerDay:FAIL
