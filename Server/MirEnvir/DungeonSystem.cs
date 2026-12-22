@@ -396,6 +396,7 @@ namespace Server.MirEnvir
             if (!Enabled) return "副本系统没有开启。";
             if (info == null) return "没有这个副本。";
             if (player.Dead) return "死亡状态不能进入副本。";
+            if (!PKRules.CanEnterDungeon(player)) return "红名不能进入副本。";
             if (GetRun(player) != null) return "你已经在副本里了。";
             if (info.MinLevel > 0 && player.Level < info.MinLevel) return string.Format("进入【{0}】需要等级 {1}。", info.Name, info.MinLevel);
             if (info.MaxLevel > 0 && player.Level > info.MaxLevel) return string.Format("【{0}】只能 {1} 级以下进入。", info.Name, info.MaxLevel);
@@ -413,6 +414,7 @@ namespace Server.MirEnvir
         private static string CheckMember(PlayerObject member, DungeonInfo info)
         {
             if (member.Dead) return "死亡状态";
+            if (!PKRules.CanEnterDungeon(member)) return "红名不能进入副本";
             if (GetRun(member) != null) return "已经在副本里";
             if (info.MinLevel > 0 && member.Level < info.MinLevel) return "等级不够";
             if (info.MaxLevel > 0 && member.Level > info.MaxLevel) return "等级太高";

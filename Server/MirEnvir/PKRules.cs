@@ -48,6 +48,7 @@ namespace Server.MirEnvir
         //[Restrict]
         public static int RedSafeZone = 0;            //0 = 不限制；1 = 红名进安全区就送监狱（监狱地图里的安全区除外）
         public static bool RedCanTrade = true;        //红名能不能和别人交易
+        public static bool RedCanEnterDungeon { get; private set; }
         public static bool RedCanUseNPC = true;       //红名能不能点 NPC
         public static bool RedNPCOnJailMap = true;    //上面关掉时，监狱地图里的 NPC 还能不能点（方便放赎罪 NPC）
 
@@ -161,6 +162,8 @@ namespace Server.MirEnvir
             }
             return true;
         }
+
+        public static bool CanEnterDungeon(PlayerObject player) => RedCanEnterDungeon || !IsRed(player.PKPoints);
 
         public static bool CanUseNPC(PlayerObject player, NPCObject npc)
         {
@@ -294,6 +297,7 @@ namespace Server.MirEnvir
 
                 RedSafeZone = GetInt(ini, "Restrict", "RedSafeZone", 0, 0, 1);
                 RedCanTrade = GetBool(ini, "Restrict", "RedCanTrade", true);
+                RedCanEnterDungeon = GetBool(ini, "Restrict", "RedCanEnterDungeon", false);
                 RedCanUseNPC = GetBool(ini, "Restrict", "RedCanUseNPC", true);
                 RedNPCOnJailMap = GetBool(ini, "Restrict", "RedNPCOnJailMap", true);
 
@@ -417,6 +421,8 @@ RedSafeZone=0
 RedCanTrade=1
 ; 红名能不能点 NPC（GM 不受限）
 RedCanUseNPC=1
+; 0 禁止红名进入副本，1 允许；组队按每位角色判断。
+RedCanEnterDungeon=0
 ; 上面设 0 时，监狱地图里的 NPC 还能不能点（方便放赎罪/洗红 NPC）
 RedNPCOnJailMap=1
 ";
