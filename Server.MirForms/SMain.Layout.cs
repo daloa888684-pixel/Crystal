@@ -26,6 +26,7 @@ namespace Server
             tabPage3.Text = "聊天日志";
             tabPage4.Text = "在线角色";
             tabPage5.Text = "行会状态";
+            MainTabs.TabPages.Add(CreateConnectionPage());
             MainTabs.Padding = new Point(15, 6);
             foreach (TabPage page in MainTabs.TabPages)
                 page.Padding = new Padding(8);
@@ -158,6 +159,24 @@ namespace Server
             configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("游戏命令", () => new M2GameCommandsForm()));
             configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("性能参数", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Performance)));
             configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("客户端设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Client)));
+            configToolStripMenuItem1.DropDownItems.Add(CreateDatabaseReloadMenu());
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("爆率倍率与极品概率", null, (_, _) =>
+            {
+                using var form = new EquipmentQualityForm();
+                form.ShowDialog(this);
+            }));
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
+            {
+                try
+                {
+                    using var form = new MapParameterForm();
+                    form.ShowDialog(this);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                {
+                    MessageBox.Show(this, ex.Message, "地图参数", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }));
 
             dragonSystemToolStripMenuItem.Text = "神龙";
             miningToolStripMenuItem.Text = "采矿";

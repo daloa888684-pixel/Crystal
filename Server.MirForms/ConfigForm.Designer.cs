@@ -1089,7 +1089,7 @@
             Margin = new Padding(3, 4, 3, 4);
             Name = "ConfigForm";
             Text = "Server Config Form";
-            FormClosed += ConfigForm_FormClosed;
+
             configTabs.ResumeLayout(false);
             tabPage1.ResumeLayout(false);
             tabPage1.PerformLayout();

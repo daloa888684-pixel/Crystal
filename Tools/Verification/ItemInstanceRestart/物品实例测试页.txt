@@ -1,0 +1,36 @@
+[@_QA30Mark]
+#ACT
+SetItemBind 武器 1
+SetItemState 武器 0 1
+SetItemState 武器 1 1
+SetItemState 武器 2 1
+SetItemState 武器 RECYCLE 1
+SetItemFlag 武器 16 1
+ChangeItemName 武器 "金羽验收剑"
+ChangeItemNameColor 武器 251
+GetItemCreateInfo 武器 U340 T341 T342 T343 T344 T345
+#SAY
+QA30:Mark:OK
+
+[@_QA30Check]
+#IF
+CheckItemBind 武器
+CheckItemState 武器 0
+CheckItemState 武器 1
+CheckItemState 武器 2
+CheckItemState 武器 RECYCLE
+CheckItemFlag 武器 16
+CheckItemNameColor 武器 251
+#SAY
+QA30:Check:OK
+#ELSESAY
+QA30:Check:FAIL
+
+[@_QA30Unbind]
+#ACT
+SetItemBind 武器 0
+SetItemState 武器 0 0
+SetItemState 武器 1 0
+SetItemState 武器 2 0
+#SAY
+QA30:Unbind:OK

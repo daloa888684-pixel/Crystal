@@ -98,6 +98,7 @@ namespace Server.MirDatabase
         public byte Level, Key;
         public ushort Experience;
         public bool IsTempSpell;
+        internal bool IsScriptCast { get; set; }
         public long CastTime;
 
         private MagicInfo GetMagicInfo(Spell spell)

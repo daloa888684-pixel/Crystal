@@ -45,14 +45,13 @@ namespace Client
         public static bool Shift, Alt, Ctrl, Tilde, SpellTargetLock;
         public static double BytesSent, BytesReceived;
 
-        public static KeyBindSettings InputKeys = new KeyBindSettings();
+        private static readonly Lazy<KeyBindSettings> KeyBindings = new(() => new KeyBindSettings());
+        public static KeyBindSettings InputKeys => KeyBindings.Value;
 
         public CMain()
         {
             InitializeComponent();
             Launcher.LauncherLocalizer.Apply(this);
-
-            Application.Idle += Application_Idle;
 
             MouseClick += CMain_MouseClick;
             MouseDown += CMain_MouseDown;
@@ -91,8 +90,11 @@ namespace Client
                 SlimDX.Configuration.EnableObjectTracking = true;
 
                 DXManager.Create();
+                // Window messages can arrive while Direct3D initializes. The login scene needs a ready device.
+                MirScene.ActiveScene = new LoginScene();
                 SoundManager.Create();
                 CenterToScreen();
+                Application.Idle += Application_Idle;
             }
             catch (Exception ex)
             {
@@ -753,6 +755,7 @@ namespace Client
             }
             else
             {
+                Application.Idle -= Application_Idle;
                 Settings.Save();
 
                 Network.Disconnect();

@@ -51,7 +51,9 @@ namespace Server
             DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? "（需要更新）" : "");
             maxConnectionsPerIP.Text = Settings.MaxIP.ToString();
             expRateInput.Value = Math.Round((decimal)Settings.ExpRate, 2);
-            dropRateInput.Value = Math.Round((decimal)Settings.DropRate, 2);
+            dropRateInput.Minimum = 0.01M;
+            dropRateInput.Value = float.IsFinite(Settings.DropRate)
+                ? Math.Round((decimal)Math.Clamp(Settings.DropRate, .01F, 100F), 2) : 1M;
             tbRestedPeriod.Text = Settings.RestedPeriod.ToString();
             tbRestedBuffLength.Text = Settings.RestedBuffLength.ToString();
             tbRestedExpBonus.Text = Settings.RestedExpBonus.ToString();
@@ -65,16 +67,18 @@ namespace Server
             ArrangeM2Settings(section);
         }
 
-        private void ConfigForm_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            Settings.Save();
-            Settings.LoadVersion();
-        }
-
         private void SaveButton_Click(object sender, EventArgs e)
         {
-            Save();
-            Close();
+            try
+            {
+                Settings.ApplySetup(Save);
+                Settings.LoadVersion();
+                Close();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException or OverflowException)
+            {
+                MessageBox.Show(this, $"设置保存失败：{error.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         public void Save()

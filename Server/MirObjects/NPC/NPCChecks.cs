@@ -89,5 +89,13 @@ namespace Server.MirObjects
         VarsFetch, //取数到变量、读写别人变量（claude/gom-vars-fetch）
         GomFile, //文本读写和名单（claude/gom-file-triggers）
         CustomCurrency,
+        ItemInstanceDetails,
+        GomMapMonster,
+        GomGuildCastle,
+        GomSlaveRest,
+        GomFlowFiles,
+        GomHero,
+        ScriptMail,
+        GomPlayer,
     }
 }

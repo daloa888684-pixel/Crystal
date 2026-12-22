@@ -1,4 +1,4 @@
-using Client.MirControls;
+﻿using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
 using Client.MirObjects;
@@ -361,6 +361,7 @@ namespace Client.MirScenes
             SkillBarDialogs.Add(Bar2);
             ChatOptionDialog = new ChatOptionDialog { Parent = this, Visible = false };
             ChatNoticeDialog = new ChatNoticeDialog { Parent = this, Visible = false };
+            _lineNoticeBanner = new LineNoticeBanner { Parent = this };
 
             QuestListDialog = new QuestListDialog { Parent = this, Visible = false };
             QuestDetailDialog = new QuestDetailDialog { Parent = this, Visible = false };
@@ -427,6 +428,8 @@ namespace Client.MirScenes
 
             if (MapInfoList.Count > 0)
                 RecreateBigMapButtons();
+
+            _scriptNoticeOverlay = new ScriptNoticeOverlay { Parent = this };
         }
 
         private void UpdateMouseCursor()
@@ -1199,7 +1202,10 @@ namespace Client.MirScenes
         protected internal override void DrawControl()
         {
             if (MapControl != null && !MapControl.IsDisposed)
+            {
                 MapControl.DrawControl();
+                DrawScriptScreenEffects();
+            }
             base.DrawControl();
 
 
@@ -1225,6 +1231,10 @@ namespace Client.MirScenes
         {
             if (MapControl == null || User == null)
                 return;
+
+            _lineNoticeBanner.Process();
+            _scriptNoticeOverlay.Tick();
+            UpdateConvenienceProgress();
 
             if (CMain.Time >= MoveTime)
             {
@@ -1259,11 +1269,12 @@ namespace Client.MirScenes
 
             if (ItemLabel != null && !ItemLabel.IsDisposed)
             {
+                ProcessCustomTooltipRequests();
                 ItemLabel.BringToFront();
 
                 int x = CMain.MPoint.X + 28, y = CMain.MPoint.Y + 28;
                 if (x + ItemLabel.Size.Width > Settings.ScreenWidth)
-                    x = Settings.ScreenWidth - ItemLabel.Size.Width;
+                    x = Math.Max(0, CMain.MPoint.X - ItemLabel.Size.Width - 12);
 
                 if (y + ItemLabel.Size.Height > Settings.ScreenHeight)
                     y = Settings.ScreenHeight - ItemLabel.Size.Height;
@@ -1554,11 +1565,21 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.CurrencyDisplay:
                     ReceiveCurrencyDisplay((S.CurrencyDisplay)p);
                     break;
+                case (short)ServerPacketIds.CustomItemTooltipInfo:
+                    ReceiveCustomTooltip((S.CustomItemTooltipInfo)p);
+                    break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算
                     DungeonTimerControl.Receive((S.DungeonTimer)p);
                     break;
                 case (short)ServerPacketIds.MainButtonList: //主界面常驻按钮（claude/main-buttons）
                     MainButtonBar.Receive((S.MainButtonList)p);
+                    break;
+                case (short)ServerPacketIds.GomNotice:
+                    var gomNotice = (S.GomNotice)p;
+                    ChatDialog.ReceiveGomNotice(ExpandGomClientVars(gomNotice.Message), gomNotice.Foreground, gomNotice.Background);
+                    break;
+                case (short)ServerPacketIds.GomClientAction:
+                    ReceiveGomClientAction((S.GomClientAction)p);
                     break;
                 case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格：专属栏每帧按配置自己重排（claude/bag-side-slots）
                     BagSlotTable.Current = ((S.BagSlotInfo)p).Table ?? new BagSlotTable();
@@ -1634,6 +1655,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ObjectColourChanged:
                     ObjectColourChanged((S.ObjectColourChanged)p);
+                    break;
+                case (short)ServerPacketIds.ScriptWalkThrough:
+                    if (User != null) User.ScriptWalkThrough = ((S.ScriptWalkThrough)p).Flags;
                     break;
                 case (short)ServerPacketIds.ObjectGuildNameChanged:
                     ObjectGuildNameChanged((S.ObjectGuildNameChanged)p);
@@ -1820,6 +1844,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.MapEffect:
                     MapEffect((S.MapEffect)p);
+                    break;
+                case (short)ServerPacketIds.ScriptVisual:
+                    ReceiveScriptVisual((S.ScriptVisual)p);
                     break;
                 case (short)ServerPacketIds.AllowObserve:
                     AllowObserve = ((S.AllowObserve)p).Allow;
@@ -2207,6 +2234,15 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.UpdateNotice:
                     ShowNotice((S.UpdateNotice)p);
                     break;
+                case (short)ServerPacketIds.ItemInstanceDetails:
+                    ReceiveInstanceDetails((S.ItemInstanceDetails)p);
+                    break;
+                case (short)ServerPacketIds.LineNotice:
+                    _lineNoticeBanner.Enqueue((S.LineNotice)p);
+                    break;
+                case (short)ServerPacketIds.ScriptNotice:
+                    _scriptNoticeOverlay.Receive((S.ScriptNotice)p);
+                    break;
                 case (short)ServerPacketIds.Roll:
                     Roll((S.Roll)p);
                     break;
@@ -2218,6 +2254,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.NewMonsterInfo:
                     NewMonsterInfo((S.NewMonsterInfo)p);
+                    break;
+                case (short)ServerPacketIds.ClientConvenience:
+                    ReceiveConvenience((S.ClientConvenience)p);
                     break;
                 case (short)ServerPacketIds.NewNPCInfo:
                     NewNPCInfo((S.NewNPCInfo)p);
@@ -2373,6 +2412,10 @@ namespace Client.MirScenes
 
             User.SetAction();
         }
+        private LineNoticeBanner _lineNoticeBanner;
+
+        private ScriptNoticeOverlay _scriptNoticeOverlay;
+
         private void ReceiveChat(S.Chat p)
         {
             ChatDialog.ReceiveChat(p.Message, p.Type);
@@ -4004,6 +4047,7 @@ namespace Client.MirScenes
             NPCTime = 0;
             NPCDialog.BigButtons.Clear();
             NPCDialog.BigButtonDialog.Hide();
+            NPCDialog.AdvancedVersion = p.FormVersion;
             NPCDialog.NewText(PrepareCurrencySpeech(p.Page));
 
             if (p.Page.Count > 0 || NPCDialog.BigButtons.Count > 0 || NPCDialog.HasLayout) //只有排版标签的页面也要显示（claude/npc-text-layout）
@@ -7000,11 +7044,11 @@ namespace Client.MirScenes
             MirLabel nameLabel = new MirLabel
             {
                 AutoSize = true,
-                ForeColour = GradeNameColor(HoverItem.Info.Grade),
-                Location = new Point(4, 4),
+                ForeColour = DisplayInstanceColor(item),
+                Location = new Point(4, ItemLabel.Size.Height + 4),
                 OutLine = true,
                 Parent = ItemLabel,
-                Text = HoverItem.Info.Grade != ItemGrade.None ? string.Format("{0}{1}{2}", StrengthenTable.Current.DisplayName(HoverItem), "\n", GradeString) : StrengthenTable.Current.DisplayName(HoverItem),
+                Text = HoverItem.Info.Grade != ItemGrade.None ? $"{DisplayInstanceName(item)}\n{GradeString}" : DisplayInstanceName(item),
             };
 
             if (HoverItem.RefineAdded > 0)
@@ -10021,7 +10065,10 @@ namespace Client.MirScenes
             HoverItem = item;
             ItemInfo realItem = Functions.GetRealItem(item.Info, level, job, ItemInfoList);
 
-            ItemLabel = new MirControl
+            CustomItemTooltip tooltip = hideAdded || item.Info.NeedIdentify && !item.Identified ? null : GetCustomTooltip(item);
+            _tooltipFlags = (inspect, hideDura, hideAdded);
+            _comparedTooltipItem = null;
+            ItemLabel = new CustomTooltipPanel
             {
                 BackColour = Color.FromArgb(255, 0, 0, 0),
                 Border = true,
@@ -10029,11 +10076,13 @@ namespace Client.MirScenes
                 DrawControlTexture = true,
                 NotControl = true,
                 Parent = this,
-                Opacity = 0.8F
+                Opacity = 0.8F,
+                Background = tooltip?.Background
             };
 
+            if (!string.IsNullOrEmpty(tooltip?.Top)) AddTooltipLine(tooltip.Top, Color.Gold);
             //Name Info Label
-            MirControl[] outlines = new MirControl[11];
+            MirControl[] outlines = new MirControl[12];
             outlines[0] = NameInfoLabel(item, inspect, hideDura);
             //Attribute Info1 Label - Attack Info
             outlines[1] = AttackInfoLabel(item, inspect, hideAdded);
@@ -10055,7 +10104,9 @@ namespace Client.MirScenes
             outlines[9] = StoryInfoLabel(item, inspect);
             //GM Made
             outlines[10] = GMMadeLabel(item);
+            outlines[11] = InstanceItemLabel(item);
 
+            AppendCustomTooltip(item, tooltip, inspect, hideAdded);
             foreach (var outline in outlines)
             {
                 if (outline != null)
@@ -10873,7 +10924,9 @@ namespace Client.MirScenes
 
             if (MapObject.User.Dead) DXManager.SetGrayscale(true);
 
-            DXManager.DrawOpaque(ControlTexture, new Rectangle(0, 0, Settings.ScreenWidth, Settings.ScreenHeight), Vector3.Zero, Color.White, Opacity);
+            Point shake = Settings.Effect ? GameScene.Scene.ScriptShakeOffset : Point.Empty;
+            DXManager.DrawOpaque(ControlTexture, new Rectangle(0, 0, Settings.ScreenWidth, Settings.ScreenHeight),
+                new Vector3(shake.X, shake.Y, 0), Color.White, Opacity);
 
             if (MapObject.User.Dead) DXManager.SetGrayscale(false);
 
@@ -12302,8 +12355,11 @@ namespace Client.MirScenes
                 return false;
 
             foreach (var ob in Objects.Values)
+            {
+                if (ob.CurrentLocation == p && User?.ScriptWalkThrough.Allows(ob.Race) == true) continue;
                 if (ob.CurrentLocation == p && ob.Blocking)
                     return false;
+            }
 
             return true;
         }

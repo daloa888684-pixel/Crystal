@@ -156,6 +156,7 @@ namespace Server.MirObjects
         private bool ParseVarsFetchAct(List<NPCActions> acts, string[] parts, string line)
         {
             string cmd = parts[0].ToUpper();
+            if (ParseGomItemAct(acts, cmd, line)) return true;
             if (!IsVarsFetchCommand(cmd, false)) return false;
 
             if (!ScriptVars.Enabled)
@@ -446,6 +447,7 @@ namespace Server.MirObjects
 
         private void RunVarsFetchAct(PlayerObject player, IList<string> p)
         {
+            if (p.Count > 0 && RunGomItemAct(player, p)) return;
             if (p.Count < 2 || !ScriptVars.Enabled) return;
 
             string cmd = p[0];

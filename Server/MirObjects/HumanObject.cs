@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 ﻿using Server.MirDatabase;
 using Server.MirEnvir;
 using Server.MirNetwork;
@@ -8,7 +8,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class HumanObject : MapObject
+    public partial class HumanObject : MapObject
     {
         public override ObjectType Race
         {
@@ -16,6 +16,7 @@ namespace Server.MirObjects
         }
 
         public CharacterInfo Info;
+        internal int? ScriptTamingLimit;
 
         protected MirConnection connection;
         public virtual MirConnection Connection
@@ -125,7 +126,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return !Dead && Envir.Time >= ActionTime && !InTrapRock && !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen);
+                return !Dead && !ScriptRooted && Envir.Time >= ActionTime && !InTrapRock && !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen);
             }
         }
         public virtual bool CanRun
@@ -246,6 +247,7 @@ namespace Server.MirObjects
         }
         public long GetDelayTime(long original)
         {
+            original = ScriptCombat?.GetDelay(1, original) ?? original;
             if (CurrentPoison.HasFlag(PoisonType.Slow))
             {
                 return original * 2;
@@ -256,6 +258,8 @@ namespace Server.MirObjects
         {
             if ((Race == ObjectType.Player && Connection == null) || Node == null || Info == null) return;
 
+            if (_scriptBodyColourUntil != 0 && Envir.Time >= _scriptBodyColourUntil)
+                SetScriptBodyColour(Color.Empty, 0);
             if (CellTime + 700 < Envir.Time) _stepCounter = 0;
 
             if (Sneaking) CheckSneakRadius();
@@ -323,6 +327,7 @@ namespace Server.MirObjects
             ProcessBuffs();
             ProcessRegen();
             ProcessPoison();
+            ScriptCombat?.Process(this);
 
             UserItem item;
             if (Envir.Time > TorchTime)
@@ -450,6 +455,7 @@ namespace Server.MirObjects
                 if ((buff.ExpireTime > 0 || buff.StackType == BuffStackType.Infinite) && !buff.FlagForRemoval) continue;
 
                 Buffs.RemoveAt(i);
+                ScriptTriggers.PersonBuff(this, "DelBuff", buff);
                 Enqueue(new S.RemoveBuff { Type = buff.Type, ObjectID = ObjectID });
 
                 if (buff.Info.Visible)
@@ -465,7 +471,7 @@ namespace Server.MirObjects
                     case BuffType.ClearRing:
                         if (!HasAnyBuffs(buff.Type, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = false;
+                            Hidden = this is PlayerObject { GomModeInvisible: true };
                         }
                         if (buff.Type == BuffType.MoonLight || buff.Type == BuffType.DarkBody)
                         {
@@ -775,17 +781,23 @@ namespace Server.MirObjects
         }
         private void ProcessItems()
         {
+            DateTime now = Envir.Now;
+            bool inventoryChanged = false, equipmentChanged = false;
             for (var i = 0; i < Info.Inventory.Length; i++)
             {
                 var item = Info.Inventory[i];
 
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemHasExpiredFromInventory), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.Inventory[i] = null;
+                    inventoryChanged = true;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Inventory, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "背包");
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
 
                 if (item?.RentalInformation?.RentalLocked == true && item?.RentalInformation?.ExpiryDate <= Envir.Now)
                 {
@@ -798,13 +810,17 @@ namespace Server.MirObjects
             {
                 var item = Info.Equipment[i];
 
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.EquipmentExpired), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.Equipment[i] = null;
+                    equipmentChanged = true;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Equipment, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "装备");
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
 
                 if (item?.RentalInformation?.RentalLocked == true && item?.RentalInformation?.ExpiryDate <= Envir.Now)
                 {
@@ -813,19 +829,31 @@ namespace Server.MirObjects
                 }
             }
 
+            if (equipmentChanged) RefreshStats();
+            else if (inventoryChanged) RefreshBagWeight();
             if (Info.AccountInfo == null) return;
 
             for (int i = 0; i < Info.AccountInfo.Storage.Length; i++)
             {
                 var item = Info.AccountInfo.Storage[i];
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemExpiredFromStorage), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.AccountInfo.Storage[i] = null;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Storage, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "仓库");
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
             }
+        }
+
+        private void ScheduleNextExpiry(UserItem item, DateTime now)
+        {
+            if (item?.ExpireInfo == null) return;
+            long remaining = (long)Math.Ceiling((item.ExpireInfo.ExpiryDate - now).TotalMilliseconds);
+            ItemExpireTime = Math.Min(ItemExpireTime, Envir.Time + Math.Max(1L, remaining));
         }
         public override void Process(DelayedAction action)
         {
@@ -860,7 +888,7 @@ namespace Server.MirObjects
             if (HP == amount) return;
 
             HP = amount <= Stats[Stat.HP] ? amount : Stats[Stat.HP];
-            HP = GMNeverDie ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0) Die();
 
@@ -896,7 +924,7 @@ namespace Server.MirObjects
             if (amount == 0) return;
 
             HP += amount;
-            HP = GMNeverDie ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
 
             if (HP < 0) HP = 0;
 
@@ -1021,6 +1049,12 @@ namespace Server.MirObjects
         {
             if (item == null || item.Count < 1 ||
                 (item.RentalInformation != null && item.RentalInformation.BindingFlags != BindMode.None)) return false;
+
+            if (MapParameters.BlocksItem(this, item.Info))
+            {
+                (this as PlayerObject ?? (this as HeroObject)?.Owner)?.ReceiveChat("这张地图禁用该物品。", ChatType.Hint);
+                return false;
+            }
 
             switch (Gender)
             {
@@ -1476,6 +1510,7 @@ namespace Server.MirObjects
                         if (!DropItem(temp2, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
 
@@ -1504,6 +1539,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                         {
                             foreach (var player in Envir.Players)
@@ -1607,7 +1643,12 @@ namespace Server.MirObjects
 
             return count;
         }
-        protected void AddItem(UserItem item) => TryAddInventoryItem(Info.Inventory, item);
+        protected void AddItem(UserItem item)
+        {
+            int count = item.Count;
+            if (TryAddInventoryItem(Info.Inventory, item))
+                ScriptTriggers.PersonItemEvent(this, "ItemIntoBag", item, Array.IndexOf(Info.Inventory, item), "背包", count);
+        }
 
         private bool TryAddInventoryItem(UserItem[] inventory, UserItem item)
         {
@@ -1616,7 +1657,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < inventory.Length; i++)
                 {
                     UserItem temp = inventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
@@ -1784,9 +1825,11 @@ namespace Server.MirObjects
 
             Stats.Clear();
 
+            _activeCustomEquipmentStats = null;
             RefreshLevelStats();
             RefreshBagWeight();
             RefreshEquipmentStats();
+            if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
             RefreshItemSetStats();
             RefreshMirSetStats();
             RefreshSkills();
@@ -1817,6 +1860,25 @@ namespace Server.MirObjects
             if (AttackSpeed < 550) AttackSpeed = 550;
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
+            ScriptTriggers.PersonStatsRefreshed(this);
+            SendCustomEquipmentStats();
+        }
+
+        private static readonly Stats EmptyCustomEquipmentStats = new();
+        private Stats _activeCustomEquipmentStats;
+        private Stats _sentCustomEquipmentStats;
+
+        internal void SendCustomEquipmentStats(bool force = false)
+        {
+            PlayerObject viewer = this as PlayerObject ?? (this as HeroObject)?.Owner;
+            if (viewer?.Connection?.SupportsCustomItemTooltip != true) return;
+            Stats active = _activeCustomEquipmentStats ?? EmptyCustomEquipmentStats;
+            if (!force && (ReferenceEquals(_sentCustomEquipmentStats, active) ||
+                (_sentCustomEquipmentStats ?? EmptyCustomEquipmentStats).Equals(active)))
+                return;
+
+            _sentCustomEquipmentStats = active;
+            viewer.Enqueue(new S.CustomItemTooltipInfo { ForHero = this is HeroObject, EquippedStats = active });
         }
         public virtual void RefreshGuildBuffs() { }
         /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
@@ -1917,6 +1979,12 @@ namespace Server.MirObjects
 
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
+                CustomItemTooltip custom = ItemTooltipStore.Find(temp);
+                if (custom?.Lines.Count > 0)
+                {
+                    _activeCustomEquipmentStats ??= new Stats();
+                    custom.AddStats(_activeCustomEquipmentStats);
+                }
                 Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
                 Stats bagSlotBonus = BagSlotTable.Current.GetBonus(i, temp); //背包专属格：格子额外加成（claude/bag-side-slots）
                 if (bagSlotBonus != null) Stats.Add(bagSlotBonus);
@@ -2496,6 +2564,13 @@ namespace Server.MirObjects
                 {
                     MapObject ob = cell.Objects[i];
 
+                    if (GameValidation.BlocksPlayerStep(this, ob))
+                    {
+                        Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                        return false;
+                    }
+                    if (this is PlayerObject walkingPlayer && walkingPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
+
                     if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                     {
                         NPCObject NPC = (NPCObject)ob;
@@ -2633,6 +2708,13 @@ namespace Server.MirObjects
                     for (int i = 0; i < cell.Objects.Count; i++)
                     {
                         MapObject ob = cell.Objects[i];
+
+                        if (GameValidation.BlocksPlayerStep(this, ob))
+                        {
+                            Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                            return false;
+                        }
+                        if (this is PlayerObject runningPlayer && runningPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
 
                         if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                         {
@@ -2906,7 +2988,7 @@ namespace Server.MirObjects
             Enqueue(new S.RangeAttack { TargetID = targetID, Target = location, Spell = spell });
             Broadcast(new S.ObjectRangeAttack { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, TargetID = targetID, Target = location, Spell = spell });
 
-            AttackTime = Envir.Time + AttackSpeed;
+            AttackTime = Envir.Time + (ScriptCombat?.GetDelay(2, AttackSpeed) ?? AttackSpeed);
             ActionTime = Envir.Time + 550;
             RegenTime = Envir.Time + RegenDelay;
         }
@@ -3038,7 +3120,7 @@ namespace Server.MirObjects
             Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
             Broadcast(new S.ObjectAttack { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, Level = level });
 
-            AttackTime = Envir.Time + AttackSpeed;
+            AttackTime = Envir.Time + (ScriptCombat?.GetDelay(2, AttackSpeed) ?? AttackSpeed);
             ActionTime = Envir.Time + 550;
             RegenTime = Envir.Time + RegenDelay;
 
@@ -3466,13 +3548,30 @@ namespace Server.MirObjects
         public virtual MapObject DefaultMagicTarget => this;
         public void Magic(Spell spell, MirDirection dir, uint targetID, Point location, bool spellTargetLock = false)
         {
-            if (!CanCast)
+            if (!MapAllowsSpell(spell)) return;
+            CastMagic(GetMagic(spell), dir, targetID, location, spellTargetLock);
+        }
+
+        private bool MapAllowsSpell(Spell spell)
+        {
+            if (MapParameters.BlocksSpell(this, spell))
+            {
+                (this as PlayerObject ?? (this as HeroObject)?.Owner)?.ReceiveChat("这张地图禁用该技能。", ChatType.Hint);
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return false;
+            }
+
+            return true;
+        }
+
+        private void CastMagic(UserMagic magic, MirDirection dir, uint targetID, Point location, bool spellTargetLock,
+            bool silent = false, bool bypassAction = false)
+        {
+            if (bypassAction ? !CanScriptCastIgnoringAction : !CanCast)
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return;
             }
-
-            UserMagic magic = GetMagic(spell);
 
             if (magic == null)
             {
@@ -3480,6 +3579,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            Spell spell = magic.Spell;
             if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
 
             if (Hidden)
@@ -3489,24 +3589,24 @@ namespace Server.MirObjects
             }
 
             AttackTime = Envir.Time + MoveDelay;
-            SpellTime = Envir.Time + 1800; //Spell Delay
+            SpellTime = Envir.Time + (ScriptCombat?.GetDelay(3, 1800) ?? 1800);
 
-            if (spell != Spell.ShoulderDash)
+            if (!bypassAction && spell != Spell.ShoulderDash)
             {
                 ActionTime = Envir.Time + MoveDelay;
             }
 
             LogTime = Envir.Time + Globals.LogDelay;
 
-            long delay = magic.GetDelay();
+            long delay = ScriptCombat?.GetDelay(3, magic.GetDelay()) ?? magic.GetDelay();
 
-            if (magic != null && Envir.Time < (magic.CastTime + delay))
+            if (!magic.IsScriptCast && Envir.Time < (magic.CastTime + delay))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return;
             }
 
-            int cost = MagicCost(magic);
+            int cost = magic.IsScriptCast ? 0 : MagicCost(magic);
 
             if (cost > MP)
             {
@@ -3572,6 +3672,7 @@ namespace Server.MirObjects
 
             bool cast = true;
             byte level = magic.Level;
+            using var skillDamage = ScriptCombatState.EnterSkill(this, spell);
             switch (spell)
             {
                 case Spell.FireBall:
@@ -3851,8 +3952,11 @@ namespace Server.MirObjects
                 magic.CastTime = Envir.Time;
             }
 
-            Enqueue(new S.Magic { Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
-            Broadcast(new S.ObjectMagic { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+            if (!silent)
+            {
+                Enqueue(new S.Magic { Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+                Broadcast(new S.ObjectMagic { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell, TargetID = targetID, Target = location, Cast = cast, Level = level });
+            }
         }
 
         #region Elemental System
@@ -4135,9 +4239,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            var petBonus = Globals.MaxPets - 3;
-
-            if (Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= magic.Level + petBonus) return;
+            int maxTamed = ScriptTamingLimit ?? (magic.Level + Globals.MaxPets - 3);
+            if (Pets.Count(t => !t.Dead && t.Race != ObjectType.Creature) >= maxTamed) return;
 
             int rate = (int)(target.Stats[Stat.HP] / 100);
             if (rate <= 2) rate = 2;
@@ -4148,6 +4251,7 @@ namespace Server.MirObjects
 
             if (target.Master != null)
             {
+                GomSlaveRest.Clear(target);
                 target.SetHP(target.Stats[Stat.HP] / 10);
                 target.Master.Pets.Remove(target);
             }
@@ -4163,6 +4267,7 @@ namespace Server.MirObjects
             //target.HealthChanged = true;
             target.BroadcastHealthChange();
             Pets.Add(target);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, target);
             target.Target = null;
             target.RageTime = 0;
             target.ShockTime = 0;
@@ -4375,6 +4480,7 @@ namespace Server.MirObjects
             monster.RefreshNameColour(false);
 
             Pets.Add(monster);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
 
             action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, monster, Front, false);
             CurrentMap.ActionList.Add(action);
@@ -5426,6 +5532,7 @@ namespace Server.MirObjects
             monster.RefreshNameColour(false);
             monster.Target = target;
             Pets.Add(monster);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
 
             monster.Spawn(CurrentMap, CurrentLocation);
 
@@ -5979,6 +6086,7 @@ namespace Server.MirObjects
         protected void CompleteMagic(IList<object> data)
         {
             UserMagic magic = (UserMagic)data[0];
+            using var skillDamage = ScriptCombatState.EnterSkill(this, magic.Spell);
             int value;
             MapObject target;
             Point targetLocation;
@@ -6865,6 +6973,7 @@ namespace Server.MirObjects
             if (FatalSword)
                 defence = DefenceType.Agility;
 
+            using var skillDamage = ScriptCombatState.EnterSkill(this, userMagic?.Spell ?? Spell.None);
             if (target.Attacked(this, damage, defence, damageWeapon) <= 0) return;
             if (FatalSword)
             {
@@ -6980,6 +7089,7 @@ namespace Server.MirObjects
         }
         public void LevelMagic(UserMagic magic)
         {
+            if (magic.IsScriptCast) return;
             byte exp = (byte)(Envir.Random.Next(3) + 1);
 
             if (Settings.MentorSkillBoost && Info.Mentor != 0 && Info.IsMentor)
@@ -7186,6 +7296,7 @@ namespace Server.MirObjects
 
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
+            ScriptCombatState.AdjustHit(scriptAttacker, this, ref damage, ref armour);
             damage = GomAdminRates.ApplyPower(attacker, damage); //倍率：攻击倍数 POWERRATE（claude/gom-admin-rates）
 
             if (damageWeapon)
@@ -7243,6 +7354,7 @@ namespace Server.MirObjects
                 CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical }, CurrentLocation);
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
+                ScriptTriggers.PersonCritical(scriptAttacker, this, damage);
             }
 
             if (ScriptInterceptDamage(scriptAttacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
@@ -7279,6 +7391,7 @@ namespace Server.MirObjects
             }
 
             LastHitter = attacker;
+            if (this is PlayerObject victim) victim.HeroLastHitter = scriptAttacker as HeroObject;
             LastHitTime = Envir.Time + 10000;
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
@@ -7301,14 +7414,20 @@ namespace Server.MirObjects
             Enqueue(new S.Struck { AttackerID = attacker.ObjectID });
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
+            int petRate = GomSlaveRest.GetAttackRate(attacker, human: true);
+            if (petRate == 0) return 0;
+            damage = GomSlaveRest.ScaleDamage(damage, petRate);
+
             var armour = GetArmour(type, attacker, out bool hit);
 
             if (!hit)
@@ -7386,6 +7505,7 @@ namespace Server.MirObjects
             }
 
             LastHitter = attacker.Master ?? attacker;
+            if (this is PlayerObject victim) victim.HeroLastHitter = attacker.Master as HeroObject;
             LastHitTime = Envir.Time + 10000;
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
@@ -7403,10 +7523,13 @@ namespace Server.MirObjects
                 StruckTime = Envir.Time + 500;
             }
 
+            if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
+            damage = armour + attacker.LimitScriptOutgoing(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)
@@ -7694,7 +7817,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.Inventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -7712,7 +7835,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.Inventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -7741,7 +7864,7 @@ namespace Server.MirObjects
                     {
                         UserItem bagItem = Info.Inventory[u];
 
-                        if (!items[i].CanStackWith(bagItem)) continue;
+                        if (!ItemInstanceStore.CanStack(items[i], bagItem)) continue;
 
                         if (bagItem.Count + count > bagItem.Info.StackSize) stackOffset++;
 
@@ -7961,10 +8084,12 @@ namespace Server.MirObjects
         public void DamageItem(UserItem item, int amount, bool isChanged = false)
         {
             if (item == null || item.CurrentDura == 0 || item.Info.Type == ItemType.Amulet) return;
-            if ((item.WeddingRing == Info.Married) && (Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID)) return;
+            if ((item.WeddingRing == Info.Married) && (Info.Equipment[(int)EquipmentSlot.RingL]?.UniqueID == item.UniqueID)) return;
             if (item.GetTotal(Stat.Strong) > 0) amount = Math.Max(1, amount - item.GetTotal(Stat.Strong));
             item.CurrentDura = (ushort)Math.Max(ushort.MinValue, item.CurrentDura - amount);
             item.DuraChanged = true;
+            if (item.CurrentDura == 0)
+                ScriptTriggers.PersonItemEvent(this, "ItemDamage", item, Array.IndexOf(Info.Equipment, item), "装备");
 
             if (item.CurrentDura > 0 && isChanged != true) return;
             Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
@@ -8566,6 +8691,31 @@ namespace Server.MirObjects
 
             player.SendHealth(this);
             SendHealth(player);
+            player.SendScriptBodyColour(this);
+            SendScriptBodyColour(player);
+        }
+
+        private Color _scriptBodyColour;
+        private long _scriptBodyColourUntil;
+
+        internal void SetScriptBodyColour(Color colour, int duration)
+        {
+            _scriptBodyColour = colour;
+            _scriptBodyColourUntil = duration > 0 && !colour.IsEmpty ? Envir.Time + duration * 1000L : 0;
+            ScriptVisuals.SendNearby(CurrentMap, CurrentLocation, CreateBodyColourPacket());
+        }
+
+        private S.ScriptVisual CreateBodyColourPacket() => new S.ScriptVisual
+        {
+            Kind = S.ScriptVisualKind.BodyColour,
+            ObjectId = ObjectID,
+            Colour = _scriptBodyColour.ToArgb()
+        };
+
+        internal void SendScriptBodyColour(HumanObject viewer)
+        {
+            if (!_scriptBodyColour.IsEmpty)
+                ScriptVisuals.Send(viewer, CreateBodyColourPacket());
         }
         public override void Remove(MonsterObject monster)
         {
@@ -8742,6 +8892,7 @@ namespace Server.MirObjects
 
             Broadcast(GetMountInfo());
             Enqueue(GetMountInfo());
+            ScriptTriggers.PersonMount(this);
         }
         public void IncreaseMountLoyalty(int amount)
         {

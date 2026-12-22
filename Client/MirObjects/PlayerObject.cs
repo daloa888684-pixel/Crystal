@@ -882,6 +882,9 @@ namespace Client.MirObjects
                 _ => Color.White
             };
 
+            if (newColour == Color.White && !ScriptBodyColour.IsEmpty)
+                newColour = ScriptBodyColour;
+
             if (newColour != DrawColour)
             {
                 DrawColour = newColour;

@@ -1,0 +1,80 @@
+using System.Globalization;
+using Server.MirObjects;
+
+namespace Server.MirEnvir
+{
+    public static partial class ScriptTriggers
+    {
+        internal static readonly string[] SocialPageNames =
+        {
+            "CreateGroup", "AddGroupMember", "LeaveGroup", "KickGroupMember",
+            "JoinGuildBefore", "JoinGuild", "LeaveGuild", "CreateGuildBefore", "GuildNoticeChanged",
+            "TradeBefore", "TradeComplete", "StoreItem", "TakeBackItem",
+            "KillOtherSlave", "SlaveDied", "SlaveLevelUp", "GetSlave",
+            "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
+            "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken"
+        };
+
+        private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
+        {
+            var args = new Dictionary<string, string>();
+            foreach (var (key, value) in values) args[key] = value ?? string.Empty;
+            return args;
+        }
+
+        internal static void SocialEvent(PlayerObject player, string name, params (string Key, string Value)[] values)
+        {
+            if (player?.Node == null) return;
+            var keys = GomKeys(name, name);
+            if (keys != null) Enqueue(player, keys, SocialArgs(values));
+        }
+
+        internal static bool BeforeSocialEvent(PlayerObject player, string name, params (string Key, string Value)[] values)
+        {
+            if (player?.Node == null) return true;
+            var keys = GomKeys(name, name);
+            return keys == null || RunIntercept(player, keys, SocialArgs(values));
+        }
+
+        internal static bool BeforePlayerChat(PlayerObject player, string message)
+        {
+            if (!HasGomTrigger("Triggerchat", "Triggerchat")) return true;
+            return BeforeSocialEvent(player, "Triggerchat", ("CHATMSG", message));
+        }
+
+        internal static void StorageEvent(PlayerObject player, string name, UserItem item, int from, int to)
+        {
+            if (!HasGomTrigger(name, name)) return;
+            SocialEvent(player, name, ("ITEMCODE", item.Info.Name), ("ITEMNAME", item.Info.FriendlyName),
+                ("CURITEMMAKEINDEX", item.UniqueID.ToString(CultureInfo.InvariantCulture)),
+                ("FROMSLOT", from.ToString(CultureInfo.InvariantCulture)), ("TOSLOT", to.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        private static PlayerObject PetOwner(MapObject actor) => actor as PlayerObject ?? (actor as HeroObject)?.Owner;
+
+        internal static void PetSocialEvent(string name, MapObject master, MonsterObject pet)
+        {
+            if (pet.Race != ObjectType.Monster || !HasGomTrigger(name, name)) return;
+            SocialEvent(PetOwner(master), name, ("SLAVENAME", pet.Info.GameName), ("SLAVECODE", pet.Info.Name),
+                ("SLAVELEVEL", pet.PetLevel.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        internal static void PetDied(MonsterObject pet)
+        {
+            if (pet.Master == null || pet.Race != ObjectType.Monster) return;
+            PetSocialEvent("SlaveDied", pet.Master, pet);
+            if (!HasGomTrigger("KillOtherSlave", "KillOtherSlave")) return;
+            var victim = PetOwner(pet.Master);
+            var killer = PetOwner(pet.EXPOwner);
+            if (killer == null || killer == victim) return;
+            SocialEvent(killer, "KillOtherSlave", ("SLAVENAME", pet.Info.GameName), ("OWNERNAME", victim?.Name));
+        }
+
+        internal static void CastleEvent(ConquestObject castle, string name)
+        {
+            if (!HasGomTrigger(name, name)) return;
+            foreach (var player in Envir.Players)
+                SocialEvent(player, name, ("CASTLENAME", castle.Info.Name), ("GUILDNAME", castle.Guild?.Name));
+        }
+    }
+}

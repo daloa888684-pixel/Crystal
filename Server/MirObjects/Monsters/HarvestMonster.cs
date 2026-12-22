@@ -1,4 +1,5 @@
 ﻿using Server.MirDatabase;
+using Server.MirEnvir;
 using S = ServerPackets;
 
 namespace Server.MirObjects.Monsters
@@ -32,8 +33,14 @@ namespace Server.MirObjects.Monsters
                     {
                         if (player.CanGainItem(_drops[i]))
                         {
-                            player.GainItem(_drops[i]);
-                            _drops.RemoveAt(i);
+                            UserItem item = _drops[i];
+                            var outcome = DropVisibility.TryMonsterDrop(item, () =>
+                            {
+                                player.GainItem(item);
+                                return DropVisibility.DropResult.Dropped;
+                            });
+                            if (outcome == DropVisibility.DropResult.Dropped) DropVisibility.RareMonsterDrop(this, item);
+                            if (outcome != DropVisibility.DropResult.Failed) _drops.RemoveAt(i);
                         }
                     }
                 }
@@ -58,7 +65,8 @@ namespace Server.MirObjects.Monsters
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0, EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0);
+                var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0,
+                    EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0, Server.MirEnvir.MapParameters.DropMultiplier(CurrentMap));
 
                 if (reward != null)
                 {

@@ -28,12 +28,16 @@ namespace ServerPackets
             get { return (short)ServerPacketIds.Connected; }
         }
 
+        public bool SupportsGomMessages = true;
+
         protected override void ReadPacket(BinaryReader reader)
         {
+            SupportsGomMessages = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
+            writer.Write(SupportsGomMessages);
         }
     }
     public sealed class ClientVersion : Packet
@@ -44,19 +48,33 @@ namespace ServerPackets
         }
 
         public byte Result;
+        public bool SupportsCustomItemTooltip;
         /*
          * 0: Wrong Version
          * 1: Correct Version
          */
+        public bool SupportsScriptWindowEvents;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Result = reader.ReadByte();
+            SupportsScriptWindowEvents = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= 5)
+            {
+                reader.BaseStream.Position += 4;
+                SupportsCustomItemTooltip = reader.ReadBoolean();
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Result);
+            writer.Write(SupportsScriptWindowEvents);
+            if (SupportsCustomItemTooltip)
+            {
+                writer.Write(0);
+                writer.Write(SupportsCustomItemTooltip);
+            }
         }
     }
     public sealed class Disconnect : Packet
@@ -404,6 +422,7 @@ namespace ServerPackets
 
         public byte Result;
         public int Resolution;
+        public bool RequestScriptViewport;
 
         /*
          * 0: Disabled.
@@ -416,12 +435,14 @@ namespace ServerPackets
         {
             Result = reader.ReadByte();
             Resolution = reader.ReadInt32();
+            RequestScriptViewport = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Result);
             writer.Write(Resolution);
+            writer.Write(RequestScriptViewport);
         }
     }
     public sealed class StartGameBanned : Packet
@@ -3037,6 +3058,7 @@ namespace ServerPackets
         public override short Index { get { return (short)ServerPacketIds.NPCResponse; } }
 
         public List<string> Page;
+        public uint FormVersion;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -3046,6 +3068,8 @@ namespace ServerPackets
 
             for (int i = 0; i < count; i++)
                 Page.Add(reader.ReadString());
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(uint))
+                FormVersion = reader.ReadUInt32();
         }
         protected override void WritePacket(BinaryWriter writer)
         {
@@ -3053,6 +3077,7 @@ namespace ServerPackets
 
             for (int i = 0; i < Page.Count; i++)
                 writer.Write(Page[i]);
+            if (FormVersion != 0) writer.Write(FormVersion);
         }
     }
     public sealed class ObjectHide : Packet

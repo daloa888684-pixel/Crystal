@@ -141,5 +141,23 @@ namespace Server.MirObjects
         GomFile, //文本读写、名单和触发页面命令（claude/gom-file-triggers）
         GomMovePet, //传送放物、技能宝宝（claude/gom-move-magic-pet）
         CustomCurrency,
+        ItemInstanceDetails,
+        GomMapMonster,
+        GomGuildCastle,
+        GomSlaveRest,
+        GomFlowFiles,
+        GomHero,
+        ScriptMail,
+        GomMessage,
+        ScriptNotice,
+        ScriptVisual,
+        CustomItemTooltip,
+        MonsterExtension,
+        DynamicNpcRoute,
+        ScriptExternalData,
+        ShowGameValidation,
+        ClientConvenience,
+        ScriptCombat,
+        GomPlayer,
     }
 }

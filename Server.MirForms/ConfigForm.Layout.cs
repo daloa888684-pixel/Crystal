@@ -1,4 +1,4 @@
-namespace Server
+﻿namespace Server
 {
     public partial class ConfigForm
     {
@@ -33,11 +33,12 @@ namespace Server
             tabPage6.Text = "游戏倍率";
             tabPage5.Text = "游戏功能";
             var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
+            var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
 
             configTabs.TabPages.Clear();
-            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage1, tabPage3, tabPage6, tabPage5, clientPage });
+            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage3, tabPage1, maintenancePage, tabPage6, tabPage5, clientPage });
 
-            StartHTTPCheckBox.Text = "启用 HTTP 服务";
+            StartHTTPCheckBox.Text = "启用 HTTP 服务（需重启）";
             VersionCheckBox.Text = "启用客户端版本校验";
             VPathBrowseButton.Text = "浏览客户端文件";
             AccountCheckBox.Text = "允许注册新账号";
@@ -50,7 +51,7 @@ namespace Server
             AllowArcherCheckBox.Text = "允许创建弓手";
             WarehousePasswordCheckBox.Text = "仓库需要密码";
             ObserveCheckBox.Text = "允许观察模式";
-            SafeZoneBorderCheckBox.Text = "显示安全区边界";
+            SafeZoneBorderCheckBox.Text = "显示安全区边界（已有地图需重启）";
             SafeZoneHealingCheckBox.Text = "安全区自动恢复";
             gameMasterEffect_CheckBox.Text = "显示管理员效果";
             RemoveSinDrops.Text = "移除刺客职业爆率";
@@ -58,10 +59,20 @@ namespace Server
             ReaddSinDrops.Text = "恢复刺客职业爆率";
             ReaddArcDrops.Text = "恢复弓手职业爆率";
 
+            M2OptionLayout.ArrangePage(maintenancePage,
+                new Control[]
+                {
+                    M2OptionLayout.Group("数据保存", ("存档周期（分钟）", SaveDelayTextBox)),
+                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟）", lineMessageTimeTextBox), (null, CreateLineNoticeButton())),
+                    M2OptionLayout.Group("启动时读取",
+                        ("数据库文件（需重启）", new TextBox { Name = "DatabaseRuntimePath", Text = MirEnvir.Envir.DatabasePath, ReadOnly = true }),
+                        ("地图文件目录（需重启）", new TextBox { Name = "MapRuntimePath", Text = Settings.MapPath, ReadOnly = true }))
+                });
+
             M2OptionLayout.ArrangePage(tabPage2,
                 new Control[]
                 {
-                    M2OptionLayout.Group("游戏监听", ("监听地址", IPAddressTextBox), ("端口", PortTextBox)),
+                    M2OptionLayout.Group("游戏监听", ("监听地址（需重启）", IPAddressTextBox), ("游戏端口（需重启）", PortTextBox)),
                     M2OptionLayout.Group("连接限制",
                         ("超时（毫秒）", TimeOutTextBox), ("最大在线人数", MaxUserTextBox),
                         ("每 IP 连接上限", maxConnectionsPerIP), ("重登预留（毫秒）", RelogDelayTextBox))
@@ -69,8 +80,7 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("HTTP 服务", (null, StartHTTPCheckBox),
-                        ("监听地址", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox)),
-                    M2OptionLayout.Group("数据库", ("存档周期（分钟）", SaveDelayTextBox))
+                        ("监听地址（需重启）", HTTPIPAddressTextBox), ("可信 IP 地址", HTTPTrustedIPAddressTextBox))
                 });
 
             M2OptionLayout.ArrangePage(tabPage1,
@@ -87,14 +97,15 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage3,
                 new Control[]
                 {
-                    M2OptionLayout.Group("账号", (null, AccountCheckBox), (null, PasswordCheckBox), (null, LoginCheckBox)),
-                    M2OptionLayout.Group("角色", (null, StartGameCheckBox), (null, NCharacterCheckBox),
-                        (null, DCharacterCheckBox), (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
+                    M2OptionLayout.Group("账号与进服", (null, AccountCheckBox), (null, PasswordCheckBox),
+                        (null, LoginCheckBox), (null, StartGameCheckBox)),
+                    M2OptionLayout.Group("角色创建与删除", (null, NCharacterCheckBox), (null, DCharacterCheckBox),
+                        (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
                 },
                 new Control[]
                 {
-                    M2OptionLayout.Group("游戏世界", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox),
-                        (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
+                    M2OptionLayout.Group("账号保护与观战", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox)),
+                    M2OptionLayout.Group("安全区", (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
                 });
 
             M2OptionLayout.ArrangePage(tabPage6,
@@ -110,7 +121,7 @@ namespace Server
             M2OptionLayout.ArrangePage(clientPage,
                 new Control[]
                 {
-                    M2OptionLayout.Group("界面显示", ("允许的最大分辨率", Resolution_textbox),
+                    M2OptionLayout.Group("界面显示", ("最大分辨率（重新进游戏）", Resolution_textbox),
                         (null, gameMasterEffect_CheckBox)),
                     M2OptionLayout.Group("人物面板", (null, _showCombatPower), ("扩展装备按钮 X", _extraEquipButtonX),
                         ("扩展装备按钮 Y", _extraEquipButtonY),
@@ -124,7 +135,6 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage5,
                 new Control[]
                 {
-                    M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
                     M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
                         (null, RemoveArcDrops), (null, ReaddArcDrops))
                 },
@@ -135,7 +145,7 @@ namespace Server
                 });
 
             SaveButton.Text = "保存并关闭";
-            M2OptionLayout.AddFooter(this, configTabs, SaveButton, "监听设置在下次启动服务端时生效。");
+            M2OptionLayout.AddFooter(this, configTabs, SaveButton, "运行参数保存后生效。标有「需重启」的项目在下次启动时应用。");
             M2OptionLayout.ArrangeWindow(this, configTabs, new Size(790, 550), new Size(690, 440));
 
             configTabs.SelectedTab = section switch

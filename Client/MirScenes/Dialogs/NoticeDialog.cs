@@ -9,6 +9,10 @@ namespace Client.MirScenes.Dialogs
 {
     public sealed class NoticeDialog : MirImageControl
     {
+        private const string StockTitle = "Welcome to Legend of Mir 2";
+        private const string StockAgreement = "By clicking close and continuing to play the\r\ngame you are agreeing to the terms of\r\nservice above.";
+        private const string StockDatabase = "(DATABASE/https://github.com/Suprcode/mir2-database/tree/main/Jev)";
+
         public static Regex C = new Regex(@"{((.*?)\/(.*?))}");
         public static Regex L = new Regex(@"\(((.*?)\/(.*?))\)");
 
@@ -186,24 +190,32 @@ namespace Client.MirScenes.Dialogs
 
         public void Update(Notice notice)
         {
-            this.Notice = notice;
-
-            List<string> temp = new List<string>();
-
             if (string.IsNullOrWhiteSpace(notice.Message))
             {
                 return;
             }
 
-            string[] lines = notice.Message.Split(new string[] { "\r\n" }, StringSplitOptions.None);
-
-            foreach (string line in lines)
-            {
-                temp.Add(line);
-            }
-
-            NewText(temp);
+            Notice = LocalizeNotice(notice);
+            NewText(Notice.Message.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).ToList());
             Visible = true;
+        }
+
+        private static Notice LocalizeNotice(Notice notice)
+        {
+            if (!string.Equals(Settings.Language, "Chinese", StringComparison.OrdinalIgnoreCase) || notice.Title != StockTitle)
+                return notice;
+
+            var language = GameLanguage.ClientTextMap;
+            string database = StockDatabase.Replace("DATABASE", language.GetLocalization(ClientTextKeys.DefaultNoticeDatabase), StringComparison.Ordinal);
+            return new Notice
+            {
+                Title = language.GetLocalization(ClientTextKeys.DefaultNoticeTitle),
+                Message = notice.Message.ReplaceLineEndings("\r\n")
+                    .Replace("             !!MUST READ!!", language.GetLocalization(ClientTextKeys.DefaultNoticeRead), StringComparison.Ordinal)
+                    .Replace(StockAgreement, language.GetLocalization(ClientTextKeys.DefaultNoticeAgreement), StringComparison.Ordinal)
+                    .Replace(StockDatabase, database, StringComparison.Ordinal),
+                LastUpdate = notice.LastUpdate,
+            };
         }
 
         public void NewText(List<string> lines, bool resetIndex = true)

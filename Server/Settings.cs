@@ -401,7 +401,7 @@ namespace Server
             }
         }
 
-        public static void Load()
+        private static void LoadSetup()
         {            
             //General
             VersionPath = Reader.ReadString("General", "VersionPath", VersionPath);
@@ -575,6 +575,12 @@ namespace Server
             ArchiveInactiveCharacterAfterMonths = Math.Max(1, Reader.ReadInt32("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths));
             ArchiveDeletedCharacterAfterMonths = Math.Max(1, Reader.ReadInt32("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths));
 
+        }
+
+        public static void Load()
+        {
+            LoadSetup();
+
             if (!Directory.Exists(EnvirPath))
                 Directory.CreateDirectory(EnvirPath);
             if (!Directory.Exists(ConfigPath))
@@ -644,6 +650,7 @@ namespace Server
             LoadMail();
             LoadPickup();
             Server.MirEnvir.RecycleSystem.LoadConfig();
+            Server.MirEnvir.EquipmentQualityRates.Load();
             Server.MirEnvir.BossNotice.LoadConfig();
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
@@ -721,6 +728,28 @@ namespace Server
         }
 
         public static void Save()
+        {
+            SaveSetup();
+            SaveAwakeAttribute();
+        }
+
+        public static void ApplySetup(Action update)
+        {
+            try
+            {
+                update();
+                SaveSetup();
+            }
+            catch
+            {
+                LoadSetup();
+                throw;
+            }
+        }
+
+        private static void SaveSetup() => Reader.WriteBatch(WriteSetup);
+
+        private static void WriteSetup()
         {
             //General
             Reader.Write("General", "VersionPath", VersionPath);
@@ -884,8 +913,6 @@ namespace Server
             Reader.Write("Game", "TeleportToNPCCost", TeleportToNPCCost);
 
             Reader.Write("Game", "HeroName", HeroName);
-
-            SaveAwakeAttribute();
         }
 
         public static void LoadEXP()

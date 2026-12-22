@@ -1,0 +1,16 @@
+[@_QA36Open]
+#SAY
+QA36:Open:OK
+<尝试进入/@Enter>
+
+[@Enter]
+#ACT
+MOVE qa36-arena 15 16
+#SAY
+QA36:Enter:OK
+
+[@_QA36MapCast]
+#ACT
+RELEASEMAGIC Healing 0 1 2 0 1
+#SAY
+QA36:MapCast:OK

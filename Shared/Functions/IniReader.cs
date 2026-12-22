@@ -5,6 +5,7 @@ public class InIReader
     #region Fields
     private readonly List<string> _contents;
     private readonly string _fileName;
+    private bool _batching;
     #endregion
 
     #region Constructor
@@ -69,6 +70,7 @@ public class InIReader
 
     public void Save()
     {
+        if (_batching) return;
         try
         {
             File.WriteAllLines(_fileName, _contents);
@@ -78,6 +80,34 @@ public class InIReader
         }
     }
     #endregion
+
+    public void WriteBatch(Action write)
+    {
+        if (_batching) throw new InvalidOperationException("An INI write batch is already running.");
+        var original = new List<string>(_contents);
+        string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        _batching = true;
+        try
+        {
+            write();
+            if (_contents.SequenceEqual(original, StringComparer.Ordinal)) return;
+            File.WriteAllLines(temporary, _contents);
+            File.Move(temporary, _fileName, overwrite: true);
+        }
+        catch
+        {
+            _contents.Clear();
+            _contents.AddRange(original);
+            throw;
+        }
+        finally
+        {
+            _batching = false;
+            try { File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
 
     #region Read
     public bool ReadBoolean(string section, string key, bool Default, bool writeWhenNull = true)

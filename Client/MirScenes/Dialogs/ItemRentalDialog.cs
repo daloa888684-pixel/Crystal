@@ -24,12 +24,14 @@ namespace Client.MirScenes.Dialogs
 
             // Title
 
-            var windowTitle = new MirImageControl
+            var windowTitle = new MirLabel
             {
-                Index = 0,
-                Library = Libraries.Prguse3,
-                Location = new Point(22, 8),
-                Parent = this
+                AutoSize = true,
+                Location = new Point(22, 6),
+                Parent = this,
+                ForeColour = Color.Wheat,
+                NotControl = true,
+                Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.RentalListTitle)
             };
 
             // Rented Tab

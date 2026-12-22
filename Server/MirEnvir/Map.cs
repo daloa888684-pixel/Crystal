@@ -655,6 +655,8 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            MonsterFireZones.Process(this);
+            if (Players.Count == 0) MapParameters.ResetRing(this);
             ProcessRespawns();
 
             for (int i = 0; i < Doors.Count; i++)
@@ -869,6 +871,7 @@ namespace Server.MirEnvir
 
             if (player == null || player.Info == null || player.Node == null) return;
 
+            using var skillDamage = ScriptCombatState.EnterSkill(player, magic.Spell);
             int value, value2;
             Point location;
             Cell cell;
@@ -938,6 +941,7 @@ namespace Server.MirEnvir
                         monster.Spawn(player.CurrentMap, player.CurrentLocation);
 
                     monster.Master.Pets.Add(monster);
+                    ScriptTriggers.PetSocialEvent("GetSlave", monster.Master, monster);
                     break;
                 case Spell.Stonetrap:
                     monster = (MonsterObject)data[2];
@@ -951,6 +955,7 @@ namespace Server.MirEnvir
                         monster.Spawn(player.CurrentMap, player.CurrentLocation);
 
                     monster.Master.Pets.Add(monster);
+                    ScriptTriggers.PetSocialEvent("GetSlave", monster.Master, monster);
                     break;
                 #endregion
 
@@ -2391,8 +2396,23 @@ namespace Server.MirEnvir
         }
 
 
+        private readonly List<SafeZoneInfo> _configuredStartZones = new();
+
+        internal SafeZoneInfo AddConfiguredStartZone(Point location, ushort radius)
+        {
+            var zone = new SafeZoneInfo { Info = Info, Location = location, Size = radius, StartPoint = true };
+            _configuredStartZones.Add(zone);
+            if (!Info.SafeZones.Any(original => original.Location == location && original.Size == radius))
+                CreateSafeZone(zone);
+            return zone;
+        }
+
         public SafeZoneInfo GetSafeZone(Point location)
         {
+            foreach (SafeZoneInfo zone in _configuredStartZones)
+                if (Functions.InRange(zone.Location, location, zone.Size))
+                    return zone;
+
             for (int i = 0; i < Info.SafeZones.Count; i++)
             {
                 SafeZoneInfo szi = Info.SafeZones[i];

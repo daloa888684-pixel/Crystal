@@ -24,6 +24,7 @@ namespace Client.MirObjects
         public uint TradeGoldAmount;
         public bool AllowTrade;
         public bool GlobalFastRun { get; private set; }
+        internal ScriptWalkThroughFlags ScriptWalkThrough { get; set; }
 
         public bool RentalGoldLocked;
         public bool RentalItemLocked;
@@ -143,6 +144,8 @@ namespace Client.MirObjects
             base.SetEffects();
         }
 
+        public Stats CustomEquipmentStats = new();
+
         public void RefreshStats()
         {
             Stats.Clear();
@@ -150,6 +153,7 @@ namespace Client.MirObjects
             RefreshLevelStats();
             RefreshBagWeight();
             RefreshEquipmentStats();
+            Stats.Add(CustomEquipmentStats);
             RefreshItemSetStats();
             RefreshMirSetStats();
             RefreshSkills();

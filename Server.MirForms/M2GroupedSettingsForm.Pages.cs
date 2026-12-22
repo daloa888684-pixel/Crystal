@@ -124,14 +124,13 @@ namespace Server
             var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
             var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
             var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);
-            var tab = Page("时间与费用", "Setup.ini · 新的存档周期、掉落和传送使用已保存的值。", () =>
+            var tab = Page("时间与费用", "Setup.ini · 新的存档周期、掉落和传送使用已保存的值。", () => Settings.ApplySetup(() =>
             {
                 Settings.SaveDelay = (int)saveDelay.Value;
                 Settings.ItemTimeOut = (int)itemDelay.Value;
                 Settings.PlayerDiedItemTimeOut = (int)deathDelay.Value;
                 Settings.TeleportToNPCCost = (int)npcFee.Value;
-                Settings.Save();
-            });
+            }));
             M2OptionLayout.ArrangePage(tab, new Control[]
             {
                 M2OptionLayout.Group("时间控制",
@@ -247,14 +246,13 @@ namespace Server
             inventory.Items.AddRange(new object[] { "两页", "单页 80 格" });
             inventory.SelectedIndex = current.SinglePageInventory ? 1 : 0;
 
-            var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () =>
+            var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () => Settings.ApplySetup(() =>
             {
                 Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(combatPower.Checked,
                     (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1);
                 Settings.AllowedResolution = (int)resolution.Value;
                 Settings.GameMasterEffect = gmEffect.Checked;
-                Settings.Save();
-            });
+            }));
             M2OptionLayout.ArrangePage(view, new Control[]
             {
                 M2OptionLayout.Group("人物面板",
@@ -358,10 +356,12 @@ namespace Server
             var tab = Page("怪物处理与线程", "Setup.ini · 先停服再保存，线程数在重启 M2 后生效。", () =>
             {
                 if (Envir.Main.Running) throw new InvalidOperationException("请先停止服务端，再保存线程参数。");
-                Settings.Multithreaded = multi.Checked;
-                Settings.MonsterProcessWhenAlone = alone.Checked;
-                Settings.ThreadLimit = (int)threads.Value;
-                Settings.Save();
+                Settings.ApplySetup(() =>
+                {
+                    Settings.Multithreaded = multi.Checked;
+                    Settings.MonsterProcessWhenAlone = alone.Checked;
+                    Settings.ThreadLimit = (int)threads.Value;
+                });
             });
             M2OptionLayout.ArrangePage(tab, new Control[]
             {

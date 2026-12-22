@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -12,7 +12,7 @@ namespace Server.MirNetwork
 {
     public enum GameStage { None, Login, Select, Game, Observer, Disconnected }
 
-    public class MirConnection
+    public partial class MirConnection
     {
         protected static Envir Envir
         {
@@ -29,6 +29,17 @@ namespace Server.MirNetwork
 
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
+        public bool SupportsItemInstanceDetails { get; private set; }
+        public bool SupportsGomMessages { get; private set; }
+        internal int ScriptViewportWidth { get; private set; }
+        internal int ScriptViewportHeight { get; private set; }
+        public bool SupportsLineNotice { get; private set; }
+        public bool SupportsScriptNotices { get; private set; }
+        public bool SupportsNpcAdvancedLayout { get; private set; }
+        public bool SupportsScriptVisuals { get; private set; }
+        public bool SupportsCustomItemTooltip { get; private set; }
+        public bool SupportsClientConvenience { get; private set; }
+        public bool SupportsScriptPlayerState { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -232,6 +243,7 @@ namespace Server.MirNetwork
         public void Enqueue(Packet p)
         {
             if (p == null) return;
+            TrackTooltipItems(p);
             if (_sendList != null && p != null)
                 _sendList.Enqueue(p);
 
@@ -265,6 +277,8 @@ namespace Server.MirNetwork
             while (_retryList.Count > 0)
                 _receiveList.Enqueue(_retryList.Dequeue());
 
+            if (Stage == GameStage.Game) ProcessBufferedPlayerMove();
+
             if (Envir.Time > TimeOutTime)
             {
                 Disconnect(21);
@@ -292,6 +306,9 @@ namespace Server.MirNetwork
             {
                 case (short)ClientPacketIds.ClientVersion:
                     ClientVersion((C.ClientVersion) p);
+                    break;
+                case (short)ClientPacketIds.GomMessagesReady:
+                    SupportsGomMessages = true;
                     break;
                 case (short)ClientPacketIds.Disconnect:
                     Disconnect(22);
@@ -328,6 +345,21 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                     if (Stage == GameStage.Game && Player != null) MainButtons.Click(Player, ((C.MainButtonClick)p).Name);
+                    break;
+                case (short)ClientPacketIds.GomPanelButtonClick:
+                    if (Stage == GameStage.Game && Player != null) GomMessageCommands.Click(Player, (C.GomPanelButtonClick)p);
+                    break;
+                case (short)ClientPacketIds.ScriptViewport:
+                    var viewport = (C.ScriptViewport)p;
+                    if (Stage == GameStage.Game && Player != null && viewport.Width <= Math.Max(1024, Settings.AllowedResolution) &&
+                        (viewport.Width, viewport.Height) is (1024, 768) or (1280, 800) or (1366, 768) or (1920, 1080))
+                    {
+                        ScriptViewportWidth = viewport.Width;
+                        ScriptViewportHeight = viewport.Height;
+                    }
+                    break;
+                case (short)ClientPacketIds.RequestCustomItemTooltip:
+                    RequestCustomItemTooltip(((C.RequestCustomItemTooltip)p).ItemId);
                     break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
@@ -716,8 +748,15 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.GameshopBuy:
                     GameshopBuy((C.GameshopBuy)p);
                     return;
+                case (short)ClientPacketIds.ScriptWindowShown:
+                    if (Stage == GameStage.Game) ScriptTriggers.PersonWindow(Player, ((C.ScriptWindowShown)p).Kind);
+                    break;
                 case (short)ClientPacketIds.NPCConfirmInput:
                     NPCConfirmInput((C.NPCConfirmInput)p);
+                    break;
+                case (short)ClientPacketIds.NpcAdvancedSubmit:
+                    if (Stage == GameStage.Game && SupportsNpcAdvancedLayout)
+                        Player.SubmitNpcForm((C.NpcAdvancedSubmit)p);
                     break;
                 case (short)ClientPacketIds.ReportIssue:
                     ReportIssue((C.ReportIssue)p);
@@ -772,6 +811,10 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.AutoPlayUseItem:
                     if (Stage == GameStage.Game) AutoPlayGuard.AutoUseItem(Player, (C.AutoPlayUseItem)p);
+                    break;
+                case (short)ClientPacketIds.SetFashionVisibility:
+                    if (Stage == GameStage.Game && SupportsClientConvenience)
+                        Player.SetScriptFashion(((C.SetFashionVisibility)p).Show);
                     break;
                 default:
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InvalidPacketReceived), p.Index));
@@ -888,8 +931,16 @@ namespace Server.MirNetwork
             }
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
+            SupportsItemInstanceDetails = p.SupportsItemInstanceDetails;
+            SupportsLineNotice = p.SupportsLineNotice;
+            SupportsScriptNotices = p.SupportsScriptNotices;
+            SupportsNpcAdvancedLayout = p.SupportsNpcAdvancedLayout;
+            SupportsScriptVisuals = p.SupportsScriptVisuals;
+            SupportsCustomItemTooltip = p.SupportsCustomItemTooltip;
+            SupportsClientConvenience = p.SupportsClientConvenience;
+            SupportsScriptPlayerState = p.SupportsScriptPlayerState;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
-            Enqueue(new S.ClientVersion { Result = 1 });
+            Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });
 
             Stage = GameStage.Login;
         }
@@ -1157,6 +1208,7 @@ namespace Server.MirNetwork
             //    return;
             //}
 
+            ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
             Player.StartGame();
         }
@@ -1208,6 +1260,7 @@ namespace Server.MirNetwork
         private void Walk(C.Walk p)
         {
             if (Stage != GameStage.Game) return;
+            if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
                 _retryList.Enqueue(p);
@@ -1217,6 +1270,7 @@ namespace Server.MirNetwork
         private void Run(C.Run p)
         {
             if (Stage != GameStage.Game) return;
+            if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
                 _retryList.Enqueue(p);
@@ -2195,6 +2249,7 @@ namespace Server.MirNetwork
         private void NPCConfirmInput(C.NPCConfirmInput p)
         {
             if (Stage != GameStage.Game) return;
+            if (GameValidation.TryReply(Player, p)) return;
 
             Player.NPCData["NPCInputStr"] = p.Value;
 
@@ -2373,6 +2428,7 @@ namespace Server.MirNetwork
         public void CheckItem(UserItem item)
         {
             CheckItemInfo(item.Info);
+            SendItemInstanceDetails(item);
 
             for (int i = 0; i < item.Slots.Length; i++)
             {
@@ -2382,6 +2438,13 @@ namespace Server.MirNetwork
             }
 
             CheckHeroInfo(item);
+        }
+        internal void SendItemInstanceDetails(UserItem item, bool force = false)
+        {
+            if (!SupportsItemInstanceDetails || item == null || item.UniqueID == 0 ||
+                !force && !ItemInstanceStore.HasPresentation(item)) return;
+
+            Enqueue(ItemInstanceStore.Packet(item, Envir));
         }
         private void CheckHeroInfo(UserItem item)
         {

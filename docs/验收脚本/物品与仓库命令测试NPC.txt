@@ -1,0 +1,154 @@
+; 仅供本机第 16 项验收，需准备个人仓库第 2 格的木剑。
+[@MAIN]
+#SAY
+<准备测试物品/@Prepare>
+<GetUserItemName/@GetUserItemName> <GetItemNameByMakeIndex/@GetItemNameByMakeIndex> <GetDBItemFieldValue/@GetDBItemFieldValue>
+<GetAllDBItemFieldValue/@GetAllDBItemFieldValue> <GetDBMonsterFieldValue/@GetDBMonsterFieldValue> <Take/@Take>
+<TakeItem/@TakeItem> <TakeEx/@TakeEx> <ChangeItemDura/@ChangeItemDura>
+<EatItem/@EatItem> <AutoTakeOnItem/@AutoTakeOnItem> <TakeOnItem/@TakeOnItem>
+<UpgradeItemEx/@UpgradeItemEx> <GetStorageItemCount/@GetStorageItemCount> <GetStorageItemInfo/@GetStorageItemInfo>
+<TakeStorageItem/@TakeStorageItem> <Prepare/@Prepare> <UpgradeZero/@UpgradeZero>
+<TakeShortfall/@TakeShortfall> <TakeStorageShortfall/@TakeStorageShortfall>
+
+[@GetUserItemName]
+#ACT
+GetUserItemName Weapon A810
+#SAY
+QA16:GetUserItemName:ACT
+<返回/@MAIN>
+
+[@GetItemNameByMakeIndex]
+#ACT
+GetItemNameByMakeIndex A811 A812
+#SAY
+QA16:GetItemNameByMakeIndex:ACT
+<返回/@MAIN>
+
+[@GetDBItemFieldValue]
+#ACT
+GetDBItemFieldValue WoodenSword Price U810
+#SAY
+QA16:GetDBItemFieldValue:ACT
+<返回/@MAIN>
+
+[@GetAllDBItemFieldValue]
+#ACT
+GetAllDBItemFieldValue MaxDC U811
+#SAY
+QA16:GetAllDBItemFieldValue:ACT
+<返回/@MAIN>
+
+[@GetDBMonsterFieldValue]
+#ACT
+GetDBMonsterFieldValue Hen Level U812
+#SAY
+QA16:GetDBMonsterFieldValue:ACT
+<返回/@MAIN>
+
+[@Take]
+#ACT
+Take WoodenSwo* 2
+#SAY
+QA16:Take:ACT
+<返回/@MAIN>
+
+[@TakeItem]
+#ACT
+TakeItem WoodenSwo* 1
+#SAY
+QA16:TakeItem:ACT
+<返回/@MAIN>
+
+[@TakeEx]
+#ACT
+TakeEx Weapon
+#SAY
+QA16:TakeEx:ACT
+<返回/@MAIN>
+
+[@ChangeItemDura]
+#ACT
+ChangeItemDura Weapon MAX = 12000
+ChangeItemDura Weapon CURRENT = 7000
+#SAY
+QA16:ChangeItemDura:ACT
+<返回/@MAIN>
+
+[@EatItem]
+#ACT
+EatItem (HP)DrugSmall 2
+#SAY
+QA16:EatItem:ACT
+<返回/@MAIN>
+
+[@AutoTakeOnItem]
+#ACT
+AutoTakeOnItem
+#SAY
+QA16:AutoTakeOnItem:ACT
+<返回/@MAIN>
+
+[@TakeOnItem]
+#ACT
+TakeOnItem WoodenSword Weapon
+#SAY
+QA16:TakeOnItem:ACT
+<返回/@MAIN>
+
+[@UpgradeItemEx]
+#ACT
+UPGRADEITEMEX Weapon MaxDC 2 100 U813
+#SAY
+QA16:UpgradeItemEx:ACT
+<返回/@MAIN>
+
+[@GetStorageItemCount]
+#ACT
+GetStorageItemCount WoodenSword U814
+#SAY
+QA16:GetStorageItemCount:ACT
+<返回/@MAIN>
+
+[@GetStorageItemInfo]
+#ACT
+GetStorageItemInfo 2 MakeIndex A813
+#SAY
+QA16:GetStorageItemInfo:ACT
+<返回/@MAIN>
+
+[@TakeStorageItem]
+#ACT
+TakeStorageItem WoodenSword 1
+#SAY
+QA16:TakeStorageItem:ACT
+<返回/@MAIN>
+
+[@Prepare]
+#ACT
+CHANGELEVEL 40
+GIVEITEM WoodenSword 7
+GIVEITEM (HP)DrugSmall 5
+#SAY
+QA16:Prepare:ACT
+<返回/@MAIN>
+
+[@UpgradeZero]
+#ACT
+UPGRADEITEMEX Weapon MaxDC 2 0 U813
+#SAY
+QA16:UpgradeZero:ACT
+<返回/@MAIN>
+
+[@TakeShortfall]
+#ACT
+Take WoodenSwo* 1000
+#SAY
+QA16:TakeShortfall:ACT
+<返回/@MAIN>
+
+[@TakeStorageShortfall]
+#ACT
+TakeStorageItem WoodenSword 1000
+#SAY
+QA16:TakeStorageShortfall:ACT
+<返回/@MAIN>

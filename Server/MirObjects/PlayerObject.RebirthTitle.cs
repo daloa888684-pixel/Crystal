@@ -83,6 +83,7 @@ namespace Server.MirObjects
         protected override void ApplyLookOverrides()
         {
             if (Info == null) return;
+            if (!ScriptFashionShown) return;
 
             ExtraLookInfo fashion = GetActiveLook(1);
             if (fashion != null)

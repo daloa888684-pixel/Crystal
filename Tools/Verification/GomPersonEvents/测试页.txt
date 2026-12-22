@@ -1,0 +1,77 @@
+[@PkPointChanged]
+#ACT
+LOCALMESSAGE "QA22:PkPointChanged:<$OLDPKPOINT>:<$NEWPKPOINT>" Hint
+
+[@DieDropBefore]
+#ACT
+LOCALMESSAGE "QA22:DieDropBefore:<$KILLERNAME>" Hint
+CANCELTRIGGER
+
+[@RevivalBefore]
+#ACT
+LOCALMESSAGE "QA22:RevivalBefore:<$REVIVALTYPE>" Hint
+
+[@UseItemBefore]
+#ACT
+LOCALMESSAGE "QA22:UseItemBefore:<$ITEMCODE>" Hint
+CANCELTRIGGER
+
+[@ItemIntoBag]
+#ACT
+LOCALMESSAGE "QA22:ItemIntoBag:<$ITEMCODE>" Hint
+
+[@ItemExpired]
+#ACT
+LOCALMESSAGE "QA22:ItemExpired:<$ITEMCODE>" Hint
+
+[@LeaveMap]
+#ACT
+LOCALMESSAGE "QA22:LeaveMap:<$OLDMAP>:<$NEWMAP>" Hint
+
+[@BlastHit]
+#ACT
+LOCALMESSAGE "QA22:BlastHit:<$TARGETNAME>" Hint
+
+[@StatsChanged]
+#ACT
+LOCALMESSAGE "QA22:StatsChanged:<$STATCHANGECOUNT>" Hint
+
+[@AddBuff]
+#ACT
+LOCALMESSAGE "QA22:AddBuff:<$BUFFNAME>" Hint
+
+[@RefreshBuff]
+#ACT
+LOCALMESSAGE "QA22:RefreshBuff:<$BUFFNAME>" Hint
+
+[@DelBuff]
+#ACT
+LOCALMESSAGE "QA22:DelBuff:<$BUFFNAME>" Hint
+
+[@EnterCombat]
+#ACT
+LOCALMESSAGE "QA22:EnterCombat:<$TARGETNAME>" Hint
+
+[@LeaveCombat]
+#ACT
+LOCALMESSAGE "QA22:LeaveCombat:<$COMBATSTATE>" Hint
+
+[@ItemDamage]
+#ACT
+LOCALMESSAGE "QA22:ItemDamage:<$ITEMCODE>" Hint
+
+[@OnHorse]
+#ACT
+LOCALMESSAGE "QA22:OnHorse:<$MOUNTED>" Hint
+
+[@OpenBigMap]
+#ACT
+LOCALMESSAGE "QA22:OpenBigMap:大地图已打开" Hint
+
+[@OpenGameShop]
+#ACT
+LOCALMESSAGE "QA22:OpenGameShop:商城已打开" Hint
+
+[@GameShopBought]
+#ACT
+LOCALMESSAGE "QA22:GameShopBought:<$ITEMCODE>:<$GOLDCOST>" Hint

@@ -64,6 +64,7 @@ namespace Server
             if (_tabs.SelectedTab == null) return;
             var page = _pages[_tabs.SelectedTab];
             _save.Enabled = page.Save != null;
+            _status.ForeColor = SystemColors.ControlText;
             _status.Text = page.Hint;
         }
 
@@ -74,11 +75,13 @@ namespace Server
             try
             {
                 page.Save();
+                _status.ForeColor = SystemColors.ControlText;
                 _status.Text = "已保存。 " + page.Hint;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                MessageBox.Show(this, ex.Message, "保存设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _status.ForeColor = Color.Firebrick;
+                _status.Text = $"保存失败。{ex.Message}";
             }
         }
 

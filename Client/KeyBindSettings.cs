@@ -220,6 +220,8 @@
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameshopOpenClose), function = KeybindOptions.GameShop, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Y };
             list.Add(InputKey);
+            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.RentalListOpenClose), function = KeybindOptions.Rental, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.None };
+            list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.QuestDiaryOpenClose), function = KeybindOptions.Quests, RequireAlt = 0, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Q };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OptionsOpenClose), function = KeybindOptions.Options, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.F12 };
@@ -414,11 +416,22 @@
                     if (lst[i].RequireTilde == 1)
                         output = output != "" ? output + " + ~" : "~";
 
-                    output = output != "" ? output + " + " + lst[i].Key.ToString() : lst[i].Key.ToString();
+                    string key = FormatKeyName(lst[i].Key);
+                    output = output != "" ? output + " + " + key : key;
                     return output;
                 }
             }
             return "";
+        }
+
+        private static string FormatKeyName(Keys key)
+        {
+            int code = (int)key;
+            if (code >= (int)Keys.D0 && code <= (int)Keys.D9)
+                return (code - (int)Keys.D0).ToString();
+            if (code >= (int)Keys.NumPad0 && code <= (int)Keys.NumPad9)
+                return GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.KeyNumpad, code - (int)Keys.NumPad0);
+            return key.ToString();
         }
     }
 

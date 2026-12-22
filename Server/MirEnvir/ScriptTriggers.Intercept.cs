@@ -198,6 +198,8 @@ namespace Server.MirEnvir
                     {
                         var args = DamageArgs(hit, type);
                         AddObjectArgs(args, "TARGET", target);
+                        args["TARGETOBJECTID"] = target.ObjectID.ToString();
+                        args["TARGETISMONSTER"] = target is MonsterObject ? "1" : "0";
                         args["TRIGGERNAME"] = args["TARGETNAME"];
                         if (!RunIntercept(attackPlayer, keys, args)) return 0;
                         hit = ReadDamage(args, hit);
@@ -236,6 +238,12 @@ namespace Server.MirEnvir
             if (hit <= 0) return false;
 
             int changed = BeforeDamage(attacker, target, hit, type);
+            if (changed > 0 && attacker is PlayerObject dealer)
+                changed = dealer.GomAdjustOutgoingHit(target, changed);
+            if (changed > 0 && target is PlayerObject recipient)
+                changed = recipient.GomAdjustIncomingHit(attacker, changed);
+            if (changed > 0 && PlayerObject.GomTrackHits && attacker is PlayerObject player)
+                player.GomRecordHit(target, Envir.Main.Time);
             if (changed == hit) return false;
 
             if (changed <= 0)

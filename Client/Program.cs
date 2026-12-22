@@ -17,6 +17,27 @@ namespace Client
         [STAThread]
         private static void Main(string[] args)
         {
+            LoadAppLocalGraphicsRuntime();
+            RunClient(args);
+        }
+
+        private static void LoadAppLocalGraphicsRuntime()
+        {
+            string applicationDirectory = Path.GetDirectoryName(Environment.ProcessPath);
+            if (string.IsNullOrEmpty(applicationDirectory)) return;
+
+            // SlimDX is loaded from the bundle extraction directory. Preload its optional
+            // side-by-side native dependencies from beside the executable before the JIT loads SlimDX.
+            foreach (string library in new[] { "msvcr100.dll", "msvcp100.dll", "d3dx9_43.dll" })
+            {
+                string path = Path.Combine(applicationDirectory, library);
+                if (File.Exists(path)) NativeLibrary.TryLoad(path, out _);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RunClient(string[] args)
+        {
             if (args.Length > 0)
             {
                 foreach (var arg in args)
@@ -162,11 +183,12 @@ namespace Client
 
         public static void CheckResolutionSetting()
         {
-            var parsedOK = DisplayResolutions.GetDisplayResolutions();
-            if (!parsedOK)
+            if (!DisplayResolutions.GetDisplayResolutions())
             {
-                MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CouldNotGetDisplayResolutions), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GetDisplayResolutionIssue), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Environment.Exit(0);
+                // A remote or virtual display can report no matching full-screen modes.
+                // The windowed back buffer does not require a matching monitor mode.
+                Settings.FullScreen = false;
+                DisplayResolutions.DisplaySupportedResolutions.Add(eSupportedResolution.w1024h768);
             }
 
             if (!DisplayResolutions.IsSupported(Settings.Resolution))
