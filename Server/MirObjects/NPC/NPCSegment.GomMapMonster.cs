@@ -21,14 +21,14 @@ namespace Server.MirObjects
                 "CHECKMONADDBYTE" => 2,
                 "CHECKRANGEMONADDBYTE" or "SETRANGEMONADDBYTE" => 7,
                 "MONGENEX" or "MOVEMONTOPOS" or "DELMONHPEX" => 7,
-                "RANDOMKILLMON" => 4,
+                "RANDOMKILLMON" or "SETWEATHEREFFECT" => 4,
                 "DELMONHP" => 2,
                 _ => 0,
             };
             if (minimum == 0) return false;
 
             bool condition = actions == null;
-            if (parts.Length < minimum || (condition
+            if (parts.Length < minimum || (command == "SETWEATHEREFFECT" && parts.Length != 4) || (condition
                 ? command is not ("CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE" or "FINDMONPOINT")
                 : command is "CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE"))
             {
@@ -100,6 +100,13 @@ namespace Server.MirObjects
             string name = SLValue(player, p[2]);
             switch (p[0])
             {
+                case "SETWEATHEREFFECT":
+                    if (TryScriptInt(player, p[2], 0, 3, out int weather) &&
+                        TryScriptInt(player, p[3], 0, int.MaxValue, out int seconds))
+                        map.ApplyScriptWeather(weather, seconds);
+                    else
+                        GomParseError("SETWEATHEREFFECT 需要天气编号 0 至 3 和非负秒数");
+                    break;
                 case "RANDOMKILLMON":
                     int drop = 0;
                     if (!TryScriptInt(player, p[3], 1, ScriptMonsterLimit, out int count) ||

@@ -1755,6 +1755,7 @@ public enum ServerPacketIds : short
     ClientConvenience = 313,
     ScriptWalkThrough = 315,
     ItemBoxSlots = 316,
+    ScriptMapWeather = 318,
 }
 
 public enum ClientPacketIds : short

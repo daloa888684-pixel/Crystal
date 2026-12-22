@@ -6,7 +6,7 @@ using S = ServerPackets;
 
 namespace Server.MirEnvir
 {
-    public class Map
+    public partial class Map
     {
         private static Envir Envir
         {
@@ -656,6 +656,7 @@ namespace Server.MirEnvir
         public void Process()
         {
             MonsterFireZones.Process(this);
+            ProcessScriptWeather();
             if (Players.Count == 0) MapParameters.ResetRing(this);
             ProcessRespawns();
 
