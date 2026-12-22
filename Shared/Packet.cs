@@ -1058,6 +1058,8 @@ public abstract class Packet
                 return new S.CustomItemTooltipInfo();
             case (short)ServerPacketIds.ClientConvenience:
                 return new S.ClientConvenience();
+            case (short)ServerPacketIds.ScriptWalkThrough:
+                return new S.ScriptWalkThrough();
             default:
                 return null;
         }

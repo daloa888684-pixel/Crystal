@@ -1656,6 +1656,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ObjectColourChanged:
                     ObjectColourChanged((S.ObjectColourChanged)p);
                     break;
+                case (short)ServerPacketIds.ScriptWalkThrough:
+                    if (User != null) User.ScriptWalkThrough = ((S.ScriptWalkThrough)p).Flags;
+                    break;
                 case (short)ServerPacketIds.ObjectGuildNameChanged:
                     ObjectGuildNameChanged((S.ObjectGuildNameChanged)p);
                     break;
@@ -12352,8 +12355,11 @@ namespace Client.MirScenes
                 return false;
 
             foreach (var ob in Objects.Values)
+            {
+                if (ob.CurrentLocation == p && User?.ScriptWalkThrough.Allows(ob.Race) == true) continue;
                 if (ob.CurrentLocation == p && ob.Blocking)
                     return false;
+            }
 
             return true;
         }

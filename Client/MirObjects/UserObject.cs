@@ -24,6 +24,7 @@ namespace Client.MirObjects
         public uint TradeGoldAmount;
         public bool AllowTrade;
         public bool GlobalFastRun { get; private set; }
+        internal ScriptWalkThroughFlags ScriptWalkThrough { get; set; }
 
         public bool RentalGoldLocked;
         public bool RentalItemLocked;

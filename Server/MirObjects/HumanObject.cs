@@ -2569,6 +2569,7 @@ namespace Server.MirObjects
                         Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                         return false;
                     }
+                    if (this is PlayerObject walkingPlayer && walkingPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
 
                     if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                     {
@@ -2713,6 +2714,7 @@ namespace Server.MirObjects
                             Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                             return false;
                         }
+                        if (this is PlayerObject runningPlayer && runningPlayer.ScriptWalkThrough.Allows(ob.Race)) continue;
 
                         if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                         {

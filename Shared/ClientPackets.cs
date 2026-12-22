@@ -18,6 +18,7 @@ namespace ClientPackets
         public bool SupportsScriptVisuals;
         public bool SupportsCustomItemTooltip;
         public bool SupportsClientConvenience;
+        public bool SupportsScriptPlayerState;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -31,6 +32,7 @@ namespace ClientPackets
             SupportsScriptVisuals = ReadCapability(reader);
             SupportsCustomItemTooltip = ReadCapability(reader);
             SupportsClientConvenience = ReadCapability(reader);
+            SupportsScriptPlayerState = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -43,7 +45,9 @@ namespace ClientPackets
             ReadOnlySpan<bool> capabilities = stackalloc bool[] { SupportsLineNotice, SupportsScriptNotices, SupportsItemInstanceDetails, SupportsNpcAdvancedLayout, SupportsScriptVisuals, SupportsCustomItemTooltip, SupportsClientConvenience };
             int count = capabilities.Length;
             while (count > 0 && !capabilities[count - 1]) count--;
+            if (SupportsScriptPlayerState) count = capabilities.Length;
             for (int slot = 0; slot < count; slot++) writer.Write(capabilities[slot]);
+            if (SupportsScriptPlayerState) writer.Write(true);
         }
 
         private static bool ReadCapability(BinaryReader reader) =>

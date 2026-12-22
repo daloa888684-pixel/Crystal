@@ -108,7 +108,8 @@ namespace Server.MirObjects
                 case "H.SETBODYCOLOR":
                     HumanObject target = name == "H.SETBODYCOLOR" ? player.Hero : player;
                     if (target?.Node == null || args.Count < 2) return;
-                    Color? colour = args[1] == "255" ? Color.Empty : NpcLayout.ParseColour(args[1]);
+                    Color? colour = args[1] == "255" || args[1].Equals("DEFAULT", StringComparison.OrdinalIgnoreCase)
+                        ? Color.Empty : NpcLayout.ParseColour(args[1]);
                     if (colour.HasValue)
                         target.SetScriptBodyColour(colour.Value, Math.Clamp(Arg(args, 2), 0, 86400));
                     return;

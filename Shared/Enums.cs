@@ -1753,6 +1753,7 @@ public enum ServerPacketIds : short
     ScriptVisual = 310,
     CustomItemTooltipInfo = 312,
     ClientConvenience = 313,
+    ScriptWalkThrough = 315,
 }
 
 public enum ClientPacketIds : short
