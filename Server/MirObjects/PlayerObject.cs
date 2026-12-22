@@ -2423,6 +2423,12 @@ namespace Server.MirObjects
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnterGmPassword), ChatType.Hint);
                         return;
 
+                    case "TESTSTATUS":
+                        if (!RequireCommandGm()) return;
+                        if (!GomTestStatus(parts.Skip(1).ToArray()))
+                            CommandFeedback("用法：@TESTSTATUS 类型 秒数 [0或1]。");
+                        return;
+
                     case "KILL":
                         if (!RequireCommandGm()) return;
 
