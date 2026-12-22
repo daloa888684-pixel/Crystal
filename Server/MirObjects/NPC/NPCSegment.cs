@@ -539,6 +539,12 @@ namespace Server.MirObjects
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
             if (ParseDynamicNpcRoute(acts, parts, line)) return;
             if (ParseExternalData(acts, parts, line)) return;
+            if (parts[0].Equals("SHOWGAMEVALIDATEDLG", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length == 2) acts.Add(new NPCActions(ActionType.ShowGameValidation, parts[1]));
+                else MessageQueue.Enqueue($"验证码：页面 {Key} 的 SHOWGAMEVALIDATEDLG 参数数量不正确。");
+                return;
+            }
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -3460,6 +3466,9 @@ namespace Server.MirObjects
                     case ActionType.GomMessage:
                         GomMessageCommands.Run(null, param, Key);
                         break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(null, param[0]);
+                        break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
@@ -3640,6 +3649,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptExternalData:
                         RunExternalData(player, param);
+                        break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(player, param[0]);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);

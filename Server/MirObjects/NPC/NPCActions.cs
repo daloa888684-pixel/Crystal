@@ -155,5 +155,6 @@ namespace Server.MirObjects
         MonsterExtension,
         DynamicNpcRoute,
         ScriptExternalData,
+        ShowGameValidation,
     }
 }

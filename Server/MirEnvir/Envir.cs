@@ -3450,6 +3450,7 @@ namespace Server.MirEnvir
             RobotNPC = NPCScript.GetOrAdd((uint)Random.Next(3000000, 3999999), Settings.RobotNPCFilename, NPCScriptType.Robot);
             DynamicNpcRoutes.Start();
             ScriptExternalData.Start();
+            GameValidation.Load();
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnvirStarted));           
 
