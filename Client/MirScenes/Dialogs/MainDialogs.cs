@@ -2173,6 +2173,8 @@ namespace Client.MirScenes.Dialogs
         public MirImageControl CharacterPage, ClassImage;
         public MirLabel NameLabel;
         public MirLabel GuildLabel, LoverLabel;
+        private readonly ExtraEquipDialog ExtraEquipPanel;
+        private readonly MirLabel ExtraEquipButton;
 
 
 
@@ -2207,6 +2209,26 @@ namespace Client.MirScenes.Dialogs
                 Library = Libraries.Prguse,
                 Location = new Point(8, 70),
             };
+            ExtraEquipPanel = new ExtraEquipDialog(this, MirGridType.Inspect) { Parent = GameScene.Scene, Visible = false };
+            ExtraEquipButton = new MirLabel
+            {
+                Parent = CharacterPage,
+                Location = new Point(8, 28),
+                Size = new Size(90, 20),
+                DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                ForeColour = Color.Gold,
+                BackColour = Color.FromArgb(255, 70, 50, 25),
+                Border = true,
+                BorderColour = Color.FromArgb(255, 200, 160, 90),
+                Sound = SoundList.ButtonA,
+                Visible = false,
+            };
+            ExtraEquipButton.Click += (_, _) => ExtraEquipPanel.Toggle();
+            VisibleChanged += (_, _) =>
+            {
+                if (!Visible && !ExtraEquipPanel.IsDisposed) ExtraEquipPanel.Hide();
+            };
+
             CharacterPage.AfterDraw += (o, e) =>
             {
                 if (Libraries.StateItems == null) return;
@@ -2563,6 +2585,10 @@ namespace Client.MirScenes.Dialogs
             MailButton.Visible = !IsHero;
             FriendButton.Visible = !IsHero;
             GroupButton.Visible = !IsHero;
+
+            ExtraEquipPanel.Hide();
+            ExtraEquipButton.Text = ExtraEquipTable.Current.ButtonText;
+            ExtraEquipButton.Visible = !IsHero && Items.Length > ExtraEquipTable.BaseSlots && ExtraEquipPanel.HasAnythingToShow();
 
         }
 
