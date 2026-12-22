@@ -401,6 +401,16 @@ namespace Client.MirScenes.Dialogs
         public MirImageControl BulletImage, SpacerImage;
         public MirLabel BulletLabel;
 
+        private static readonly Dictionary<string, ClientTextKeys> GroupNames = new()
+        {
+            ["Belt"] = ClientTextKeys.KeyGroupBelt,
+            ["Combat"] = ClientTextKeys.KeyGroupCombat,
+            ["Dialogs"] = ClientTextKeys.KeyGroupDialogs,
+            ["General"] = ClientTextKeys.KeyGroupGeneral,
+            ["Skillbar"] = ClientTextKeys.KeyGroupSkillbar,
+            ["Toggle"] = ClientTextKeys.KeyGroupToggle,
+        };
+
         public KeybindHeadingRow(string groupName)
         {
             BulletImage = new MirImageControl
@@ -416,7 +426,9 @@ namespace Client.MirScenes.Dialogs
             BulletLabel = new MirLabel
             {
                 Parent = this,
-                Text = groupName,
+                Text = GroupNames.TryGetValue(groupName, out var key)
+                    ? GameLanguage.ClientTextMap.GetLocalization(key)
+                    : groupName,
                 Size = new Size(100, 20),
                 Location = new Point(20, 5),
                 Font = new Font(Settings.FontName, Settings.FontSize + 1, FontStyle.Bold),

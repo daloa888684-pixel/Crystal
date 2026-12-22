@@ -8,6 +8,22 @@ namespace Client.MirScenes.Dialogs
 {
     public sealed class GameShopDialog : MirImageControl
     {
+        private static readonly Color SelectedCategory = Color.FromArgb(230, 200, 160);
+        private static readonly Color HoveredCategory = Color.FromArgb(160, 140, 110);
+        private static readonly Dictionary<string, ClientTextKeys> CategoryNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Show All"] = ClientTextKeys.ShopCategoryAll,
+            ["Potion"] = ClientTextKeys.ShopCategoryPotion,
+            ["Special"] = ClientTextKeys.ShopCategorySpecial,
+            ["Torch"] = ClientTextKeys.ShopCategoryTorch,
+            ["Scroll"] = ClientTextKeys.ShopCategoryScroll,
+            ["Creature"] = ClientTextKeys.ShopCategoryCreature,
+            ["Transform"] = ClientTextKeys.ShopCategoryTransform,
+            ["Package"] = ClientTextKeys.ShopCategoryPackage,
+            ["Fishing"] = ClientTextKeys.ShopCategoryFishing,
+            ["Mount"] = ClientTextKeys.ShopCategoryMount,
+        };
+
         public GameShopViewer Viewer;
         public MirLabel PageNumberLabel, totalGold, totalCredits;
         public MirButton ALL, War, Sin, Tao, Wiz, Arch;
@@ -427,46 +443,36 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = 0; i < Filters.Length; i++)
             {
-                Filters[i] = new MirLabel
+                int slot = i;
+                var label = new MirLabel
                 {
                     Parent = this,
                     Size = new Size(90, 20),
                     Location = new Point(15, 103 + (15 * i)),
-                    Text = "Testing - " + i.ToString(),
                     ForeColour = Color.Gray,
                     Font = new Font(Settings.FontName, 7F),
+                    NotControl = true,
                 };
-                Filters[i].Click += (o, e) =>
+                Filters[i] = label;
+                label.Click += (_, _) =>
                 {
-                    MirLabel lab = (MirLabel)o;
-                    TypeFilter = lab.Text;
+                    int categoryIndex = CStartIndex + slot;
+                    if (categoryIndex >= CategoryList.Count) return;
+                    TypeFilter = CategoryList[categoryIndex];
                     Page = 0;
                     StartIndex = 0;
+                    SetCategories();
                     UpdateShop();
-                    for (int p = 0; p < Filters.Length; p++)
-                    {
-                        if (Filters[p].Text == lab.Text) Filters[p].ForeColour = Color.FromArgb(230, 200, 160);
-                        else Filters[p].ForeColour = Color.Gray;
-                    }
-
                 };
-                Filters[i].MouseEnter += (o, e) =>
+                label.MouseEnter += (_, _) =>
                 {
-                    MirLabel lab = (MirLabel)o;
-                    for (int p = 0; p < Filters.Length; p++)
-                    {
-                        if (Filters[p].Text == lab.Text && Filters[p].ForeColour != Color.FromArgb(230, 200, 160)) Filters[p].ForeColour = Color.FromArgb(160, 140, 110);
-                    }
+                    if (label.ForeColour != SelectedCategory) label.ForeColour = HoveredCategory;
                 };
-                Filters[i].MouseLeave += (o, e) =>
+                label.MouseLeave += (_, _) =>
                 {
-                    MirLabel lab = (MirLabel)o;
-                    for (int p = 0; p < Filters.Length; p++)
-                    {
-                        if (Filters[p].Text == lab.Text && Filters[p].ForeColour != Color.FromArgb(230, 200, 160)) Filters[p].ForeColour = Color.Gray;
-                    }
+                    if (label.ForeColour != SelectedCategory) label.ForeColour = Color.Gray;
                 };
-                Filters[i].MouseWheel += FilterScrolling;
+                label.MouseWheel += FilterScrolling;
             }
 
             Viewer = new GameShopViewer();
@@ -686,10 +692,14 @@ namespace Client.MirScenes.Dialogs
         {
             for (int i = 0; i < Filters.Length; i++)
             {
-                if (i < CategoryList.Count)
+                int categoryIndex = CStartIndex + i;
+                if (categoryIndex < CategoryList.Count)
                 {
-                    Filters[i].Text = CategoryList[i + CStartIndex];
-                    Filters[i].ForeColour = Filters[i].Text == TypeFilter ? Color.FromArgb(230, 200, 160) : Color.Gray;
+                    string category = CategoryList[categoryIndex];
+                    Filters[i].Text = CategoryNames.TryGetValue(category.Trim(), out var key)
+                        ? GameLanguage.ClientTextMap.GetLocalization(key)
+                        : category;
+                    Filters[i].ForeColour = category == TypeFilter ? SelectedCategory : Color.Gray;
                     Filters[i].NotControl = false;
                 }
                 else

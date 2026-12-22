@@ -70,7 +70,8 @@ namespace Client.MirScenes
                 BorderColour = Color.Black,
                 Location = new Point(5, Settings.ScreenHeight - 20),
                 Parent = _background,
-                Text = string.Format("Build: {0}.{1}.{2}", Globals.ProductDisplayName, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion),
+                Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ClientBuildInfo,
+                    Globals.ProductDisplayName, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion),
             };
 
             TestLabel = new MirImageControl

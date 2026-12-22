@@ -45,7 +45,8 @@ namespace Client
         public static bool Shift, Alt, Ctrl, Tilde, SpellTargetLock;
         public static double BytesSent, BytesReceived;
 
-        public static KeyBindSettings InputKeys = new KeyBindSettings();
+        private static readonly Lazy<KeyBindSettings> KeyBindings = new(() => new KeyBindSettings());
+        public static KeyBindSettings InputKeys => KeyBindings.Value;
 
         public CMain()
         {
