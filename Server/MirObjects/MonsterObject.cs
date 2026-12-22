@@ -1152,12 +1152,38 @@ namespace Server.MirObjects
             return result;
         }
 
-        protected virtual void Drop()
+        protected virtual void Drop() => DropAtRate(1);
+
+        internal static void ScatterScriptLoot(PlayerObject player, MonsterInfo loot, int ratePercent)
+        {
+            Map map = player?.CurrentMap;
+            if (map == null || loot?.Drops.Count is not > 0 || map.Info.NoDropMonster) return;
+
+            Point location = player.CurrentLocation;
+            MapObject target = player.Target;
+            if (target != null && target.Node != null && !target.Dead &&
+                target.CurrentMap == map && map.ValidPoint(target.CurrentLocation))
+                location = target.CurrentLocation;
+
+            double rate = GomAdminRates.Enabled ? ratePercent / 100d : 1;
+            if (rate <= 0) return;
+
+            var dropper = new MonsterObject(loot)
+            {
+                CurrentMap = map,
+                CurrentLocation = location,
+                EXPOwner = player,
+                _scriptLootTemplate = true,
+            };
+            dropper.DropAtRate(rate);
+        }
+
+        private void DropAtRate(double rate)
         {
             if (CurrentMap.Info.NoDropMonster)
                 return;
 
-            double mapMultiplier = MapParameters.DropMultiplier(CurrentMap);
+            double mapMultiplier = MapParameters.DropMultiplier(CurrentMap) * rate;
             if (mapMultiplier <= 0) return;
             MonsterRarityProfile profile = GetRarityProfile();
             int ownerItemBonus = EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0;
@@ -1213,13 +1239,14 @@ namespace Server.MirObjects
         }
 
         private MapObject _itemDropKiller;
+        private bool _scriptLootTemplate;
 
         protected virtual bool DropItem(UserItem item)
         {
             if (CurrentMap.Info.NoDropMonster)
                 return false;
 
-            ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
+            if (!_scriptLootTemplate) ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
 
             ItemObject ob = new ItemObject(this, item)
             {
