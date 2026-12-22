@@ -19,6 +19,7 @@ namespace ClientPackets
         public bool SupportsCustomItemTooltip;
         public bool SupportsClientConvenience;
         public bool SupportsScriptPlayerState;
+        public bool SupportsMultiItemBox;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -33,6 +34,7 @@ namespace ClientPackets
             SupportsCustomItemTooltip = ReadCapability(reader);
             SupportsClientConvenience = ReadCapability(reader);
             SupportsScriptPlayerState = ReadCapability(reader);
+            SupportsMultiItemBox = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -48,6 +50,15 @@ namespace ClientPackets
             if (SupportsScriptPlayerState) count = capabilities.Length;
             for (int slot = 0; slot < count; slot++) writer.Write(capabilities[slot]);
             if (SupportsScriptPlayerState) writer.Write(true);
+            if (SupportsMultiItemBox)
+            {
+                if (!SupportsScriptPlayerState)
+                {
+                    for (int slot = count; slot < capabilities.Length; slot++) writer.Write(false);
+                    writer.Write(false);
+                }
+                writer.Write(true);
+            }
         }
 
         private static bool ReadCapability(BinaryReader reader) =>

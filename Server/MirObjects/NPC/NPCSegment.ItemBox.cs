@@ -93,16 +93,32 @@ namespace Server.MirObjects
                         return true;
                     }
 
+                case "OPENMULTIITEMBOX":
+                    if (parts.Length < 2 || !int.TryParse(parts[1], out int slots) ||
+                        slots < 2 || slots > ItemBoxSlotLimits.MaxSlots)
+                    {
+                        ItemBoxScriptError("OPENMULTIITEMBOX 需要 2 至 6 个格子。", line);
+                        return true;
+                    }
+                    string multiTitle = parts.Length >= 3 ? parts[2].Trim('"') : string.Empty;
+                    string multiHint = parts.Length >= 4 ? string.Join(" ", parts, 3, parts.Length - 3).Trim('"') : string.Empty;
+                    acts.Add(new NPCActions(ActionType.ItemBox, "OPENMULTI", parts[1], multiTitle, multiHint));
+                    return true;
+
                 case "CLOSEITEMBOX":
                     acts.Add(new NPCActions(ActionType.ItemBox, "CLOSE"));
                     return true;
 
                 case "RETURNOKITEM":
-                    acts.Add(new NPCActions(ActionType.ItemBox, "RETURN"));
-                    return true;
-
                 case "TAKEOKITEM":
-                    acts.Add(new NPCActions(ActionType.ItemBox, "TAKE"));
+                    string slot = parts.Length >= 2 ? parts[1] : "BOX1";
+                    if (!ItemBoxSystem.TryGetBoxSlot(slot, out _))
+                    {
+                        ItemBoxScriptError("物品框位置请写 BOX1 至 BOX6。", line);
+                        return true;
+                    }
+                    string action = parts[0].Equals("RETURNOKITEM", StringComparison.OrdinalIgnoreCase) ? "RETURN" : "TAKE";
+                    acts.Add(new NPCActions(ActionType.ItemBox, action, slot));
                     return true;
 
                 case "CHANGEITEMADDVALUE":
@@ -244,16 +260,22 @@ namespace Server.MirObjects
                     ItemBoxSystem.Open(player, p.Count >= 2 ? p[1] : string.Empty, p.Count >= 3 ? p[2] : string.Empty, p.Count >= 4 ? p[3] : string.Empty);
                     return;
 
+                case "OPENMULTI":
+                    if (int.TryParse(p[1], out int slots)) ItemBoxSystem.OpenMultiple(player, slots, p[2], p[3]);
+                    return;
+
                 case "CLOSE":
                     ItemBoxSystem.Close(player);
                     return;
 
                 case "RETURN":
-                    ItemBoxSystem.ReturnItem(player);
+                    if (ItemBoxSystem.TryGetBoxSlot(p[1], out int returnSlot))
+                        ItemBoxSystem.ReturnItem(player, returnSlot);
                     return;
 
                 case "TAKE":
-                    if (!ItemBoxSystem.TakeItem(player, Key))
+                    if (!ItemBoxSystem.TryGetBoxSlot(p[1], out int takeSlot) ||
+                        !ItemBoxSystem.TakeItem(player, Key, takeSlot))
                         MessageQueue.Enqueue(string.Format("物品框脚本：TAKEOKITEM 时框里没有物品，页面 {0}", Key));
                     return;
 

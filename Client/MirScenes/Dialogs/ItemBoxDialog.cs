@@ -19,9 +19,11 @@ namespace Client.MirScenes.Dialogs
 
         private readonly MirLabel TitleLabel, ItemNameLabel, HintLabel, MessageLabel, ReturnButton;
         private readonly MirButton CloseButton;
-        private readonly ItemBoxSlot Slot;
+        private readonly ItemBoxSlot[] Slots = new ItemBoxSlot[ItemBoxSlotLimits.MaxSlots];
+        private readonly MirLabel[] SlotNumbers = new MirLabel[ItemBoxSlotLimits.MaxSlots];
 
-        private ulong _uniqueID;
+        private ulong[] _items = new ulong[1];
+        private bool IsMultiple => _items.Length > 1;
         private bool _closingFromServer;
         private long _nextSend;
 
@@ -59,13 +61,28 @@ namespace Client.MirScenes.Dialogs
             };
             CloseButton.Click += (o, e) => Hide();
 
-            Slot = new ItemBoxSlot
+            for (int slot = 0; slot < Slots.Length; slot++)
             {
-                Parent = this,
-                Location = new Point(14, 34),
-                Size = new Size(42, 42),
-                Owner = this,
-            };
+                Slots[slot] = new ItemBoxSlot
+                {
+                    Parent = this,
+                    Location = new Point(14, 34),
+                    Size = new Size(42, 42),
+                    Owner = this,
+                    SlotIndex = slot,
+                    Visible = slot == 0,
+                };
+                SlotNumbers[slot] = new MirLabel
+                {
+                    Parent = this,
+                    Text = (slot + 1).ToString(),
+                    Size = new Size(42, 14),
+                    DrawFormat = TextFormatFlags.HorizontalCenter,
+                    ForeColour = Color.Gold,
+                    NotControl = true,
+                    Visible = false,
+                };
+            }
 
             ItemNameLabel = new MirLabel
             {
@@ -119,63 +136,67 @@ namespace Client.MirScenes.Dialogs
             BeforeDraw += (o, e) => CheckStillOpen();
         }
 
-        /// <summary>框里那件（到背包里按 UniqueID 找，服务端刷新物品后拿到的是新数据）。</summary>
-        public UserItem CurrentItem
+        public UserItem CurrentItem => ItemAt(0);
+
+        private UserItem ItemAt(int slot)
         {
-            get
-            {
-                if (_uniqueID == 0 || GameScene.User == null) return null;
-                foreach (UserItem item in GameScene.User.Inventory)
-                    if (item != null && item.UniqueID == _uniqueID) return item;
+            if ((uint)slot >= (uint)_items.Length || _items[slot] == 0 || GameScene.User == null)
                 return null;
-            }
+
+            ulong id = _items[slot];
+            return Array.Find(GameScene.User.Inventory, item => item?.UniqueID == id);
         }
 
-        /// <summary>NPC 对话框关了，或者框里的物品不在背包了，就跟着处理。</summary>
         private void CheckStillOpen()
         {
             if (!Visible) return;
-
             if (GameScene.Scene.NPCDialog == null || !GameScene.Scene.NPCDialog.Visible)
             {
                 Hide();
                 return;
             }
 
-            if (_uniqueID != 0 && CurrentItem == null)
+            for (int slot = 0; slot < _items.Length; slot++)
             {
-                _uniqueID = 0;
-                RefreshItem();
+                if (_items[slot] == 0 || ItemAt(slot) != null) continue;
+                _items[slot] = 0;
+                if (slot == 0) RefreshItem();
             }
         }
 
-        public void PlaceSelected()
+        public void PlaceSelected(int slot = 0)
         {
+            if ((uint)slot >= (uint)_items.Length) return;
             MirItemCell cell = GameScene.SelectedCell;
             if (cell == null || cell.Item == null) return;
-
             if (cell.GridType != MirGridType.Inventory)
             {
                 MessageLabel.Text = "只能放背包里的物品。";
                 return;
             }
 
-            UserItem item = cell.Item;
-            GameScene.SelectedCell = null;
-
             if (CMain.Time < _nextSend) return;
             _nextSend = CMain.Time + 300;
-
+            var itemId = cell.Item.UniqueID;
+            GameScene.SelectedCell = null;
             MessageLabel.Text = string.Empty;
-            Network.Enqueue(new C.ItemBoxPut { UniqueID = item.UniqueID });
+            SendSlot(slot, itemId);
         }
 
-        public void TakeBack()
+        public void TakeBack(int slot = 0)
         {
-            if (_uniqueID == 0) return;
+            if ((uint)slot >= (uint)_items.Length || _items[slot] == 0) return;
             GameScene.Scene.DisposeItemLabel();
             MessageLabel.Text = string.Empty;
-            Network.Enqueue(new C.ItemBoxPut { UniqueID = 0 });
+            SendSlot(slot, 0);
+        }
+
+        private void SendSlot(int slot, ulong item, bool close = false)
+        {
+            if (IsMultiple)
+                Network.Enqueue(new C.ItemBoxSlotPut { Slot = (byte)slot, UniqueID = item, Close = close });
+            else
+                Network.Enqueue(new C.ItemBoxPut { UniqueID = item, Close = close });
         }
 
         private void RefreshItem()
@@ -191,36 +212,68 @@ namespace Client.MirScenes.Dialogs
 
             ItemNameLabel.Text = item.FriendlyName;
             ItemNameLabel.ForeColour = Color.White;
-            ReturnButton.Visible = true;
+            ReturnButton.Visible = !IsMultiple;
         }
 
-        //服务端：打开 / 关闭 / 框里物品变了
-        public void Receive(S.ItemBox p)
+        public void Receive(S.ItemBox p) =>
+            ReceiveState(p.Mode, new[] { p.UniqueID }, p.Title, p.Hint, p.Message);
+
+        public void ReceiveSlots(S.ItemBoxSlots p)
         {
-            switch (p.Mode)
+            if (p.Mode == 0 || (p.Items.Length >= 2 && p.Items.Length <= Slots.Length))
+                ReceiveState(p.Mode, p.Items, p.Title, p.Hint, p.Message);
+        }
+
+        private void ReceiveState(byte mode, ulong[] items, string title, string hint, string message)
+        {
+            switch (mode)
             {
                 case 0:
                     _closingFromServer = true;
                     Hide();
                     _closingFromServer = false;
-                    return;
+                    break;
 
                 case 1:
-                    _uniqueID = p.UniqueID;
-                    TitleLabel.Text = string.IsNullOrEmpty(p.Title) ? "物品框" : p.Title;
-                    HintLabel.Text = p.Hint ?? string.Empty;
+                    _items = items;
+                    TitleLabel.Text = string.IsNullOrEmpty(title) ? "物品框" : title;
+                    HintLabel.Text = hint ?? string.Empty;
                     MessageLabel.Text = string.Empty;
+                    ArrangeSlots();
                     RefreshItem();
                     PlaceNextToNPC();
                     if (!Visible) base.Show();
-                    return;
+                    break;
 
                 case 2:
-                    _uniqueID = p.UniqueID;
-                    MessageLabel.Text = p.Message ?? string.Empty;
+                    if (!Visible || items.Length != _items.Length) return;
+                    _items = items;
+                    MessageLabel.Text = message ?? string.Empty;
                     RefreshItem();
-                    return;
+                    break;
             }
+        }
+
+        private void ArrangeSlots()
+        {
+            const int columns = 4;
+            for (int slot = 0; slot < Slots.Length; slot++)
+            {
+                bool active = slot < _items.Length;
+                Slots[slot].Visible = active;
+                SlotNumbers[slot].Visible = active && IsMultiple;
+                if (!active) continue;
+                int x = 14 + slot % columns * 52;
+                int y = 34 + slot / columns * 59;
+                Slots[slot].Location = new Point(x, y);
+                SlotNumbers[slot].Location = new Point(x, y + 42);
+            }
+
+            int hintY = IsMultiple ? 34 + ((_items.Length + columns - 1) / columns) * 59 : 82;
+            ItemNameLabel.Visible = !IsMultiple;
+            HintLabel.Location = new Point(12, hintY);
+            MessageLabel.Location = new Point(12, hintY + 42);
+            Size = new Size(DialogWidth, hintY + 68);
         }
 
         private void PlaceNextToNPC()
@@ -235,11 +288,11 @@ namespace Client.MirScenes.Dialogs
             else
             {
                 x = (Settings.ScreenWidth - DialogWidth) / 2;
-                y = (Settings.ScreenHeight - DialogHeight) / 2;
+                y = (Settings.ScreenHeight - Size.Height) / 2;
             }
 
             x = Math.Max(0, Math.Min(x, Settings.ScreenWidth - DialogWidth));
-            y = Math.Max(0, Math.Min(y, Settings.ScreenHeight - DialogHeight));
+            y = Math.Max(0, Math.Min(y, Settings.ScreenHeight - Size.Height));
             Location = new Point(x, y);
         }
 
@@ -253,16 +306,18 @@ namespace Client.MirScenes.Dialogs
             if (!Visible) return;
             base.Hide();
 
-            if (GameScene.HoverItem != null && GameScene.HoverItem.UniqueID == _uniqueID) GameScene.Scene.DisposeItemLabel();
-            _uniqueID = 0;
+            if (GameScene.HoverItem != null && Array.IndexOf(_items, GameScene.HoverItem.UniqueID) >= 0)
+                GameScene.Scene.DisposeItemLabel();
 
-            if (!_closingFromServer) Network.Enqueue(new C.ItemBoxPut { UniqueID = 0, Close = true });
+            if (!_closingFromServer) SendSlot(0, 0, close: true);
+            _items = new ulong[1];
         }
 
         /// <summary>物品框里放物品的格子。</summary>
         private sealed class ItemBoxSlot : MirControl
         {
             public ItemBoxDialog Owner;
+            public int SlotIndex;
 
             public ItemBoxSlot()
             {
@@ -280,17 +335,17 @@ namespace Client.MirScenes.Dialogs
 
                 if (e.Button == MouseButtons.Right)
                 {
-                    Owner.TakeBack();
+                    Owner.TakeBack(SlotIndex);
                     return;
                 }
 
-                if (GameScene.SelectedCell != null) Owner.PlaceSelected();
+                if (GameScene.SelectedCell != null) Owner.PlaceSelected(SlotIndex);
             }
 
             protected override void OnMouseEnter()
             {
                 base.OnMouseEnter();
-                UserItem item = Owner?.CurrentItem;
+                UserItem item = Owner?.ItemAt(SlotIndex);
                 if (item == null) return;
                 GameScene.Scene.DisposeItemLabel();
                 GameScene.Scene.CreateItemLabel(item);
@@ -307,7 +362,7 @@ namespace Client.MirScenes.Dialogs
             {
                 base.DrawControl();
 
-                UserItem item = Owner?.CurrentItem;
+                UserItem item = Owner?.ItemAt(SlotIndex);
                 if (item == null) return;
 
                 Size imgSize = Libraries.Items.GetTrueSize(item.Image);
