@@ -8693,6 +8693,8 @@ namespace Server.MirObjects
             SendHealth(player);
             player.SendScriptBodyColour(this);
             SendScriptBodyColour(player);
+            if (player is PlayerObject entering) entering.SendRunTrail(this);
+            if (this is PlayerObject present) present.SendRunTrail(player);
         }
 
         private Color _scriptBodyColour;

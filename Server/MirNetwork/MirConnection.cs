@@ -42,6 +42,7 @@ namespace Server.MirNetwork
         public bool SupportsMultiItemBox { get; private set; }
         public bool SupportsScriptMapWeather { get; private set; }
         public bool SupportsScriptExperience { get; private set; }
+        public bool SupportsScriptRunTrail { get; private set; }
         public bool SupportsScriptPlayerState { get; private set; }
 
         private TcpClient _client;
@@ -951,6 +952,7 @@ namespace Server.MirNetwork
             SupportsMultiItemBox = p.SupportsMultiItemBox;
             SupportsScriptMapWeather = p.SupportsScriptMapWeather;
             SupportsScriptExperience = p.SupportsScriptExperience;
+            SupportsScriptRunTrail = p.SupportsScriptRunTrail;
             SupportsScriptPlayerState = p.SupportsScriptPlayerState;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });

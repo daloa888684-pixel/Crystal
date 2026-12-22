@@ -18,6 +18,7 @@ namespace Server.MirObjects
                 case "CLEARSCREENEFFECT":
                 case "DELMAPEFFECT":
                 case "SCENEVIBRATION":
+                case "SETSHADOWSHOW":
                 case "SETBODYCOLOR":
                 case "H.SETBODYCOLOR":
                 case "HUMANHP":
@@ -103,6 +104,11 @@ namespace Server.MirObjects
                     return;
                 case "SCENEVIBRATION":
                     ShakeScene(player, args);
+                    return;
+                case "SETSHADOWSHOW":
+                    if (args.Count == 3 && Number(args, 1, 0, 1, out int enabled) &&
+                        Number(args, 2, 0, 86400, out int seconds))
+                        player.SetRunTrail(enabled == 1, seconds);
                     return;
                 case "SETBODYCOLOR":
                 case "H.SETBODYCOLOR":
