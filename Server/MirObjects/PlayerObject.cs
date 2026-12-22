@@ -52,6 +52,7 @@ namespace Server.MirObjects
             }
         }
         public HeroObject Hero;
+        internal HeroObject HeroLastHitter;
 
         protected AccountInfo account;
         public virtual AccountInfo Account
@@ -644,6 +645,8 @@ namespace Server.MirObjects
                     UserItem weapon = hitter.Info.Equipment[(byte)EquipmentSlot.Weapon];
 
                     hitter.PKPoints = (int)Math.Min(int.MaxValue, (long)LastHitter.PKPoints + PKRules.KillAddPoints); //红名PK规则：[PK] KillAddPoints
+                    if (HeroLastHitter?.Owner == hitter)
+                        HeroLastHitter.PKPoints = (int)Math.Min(int.MaxValue, (long)HeroLastHitter.PKPoints + PKRules.KillAddPoints);
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
@@ -691,6 +694,7 @@ namespace Server.MirObjects
 
             HP = 0;
             Dead = true;
+            HeroLastHitter = null;
 
             LogTime = Envir.Time;
             BrownTime = Envir.Time;
@@ -14994,7 +14998,9 @@ namespace Server.MirObjects
         {
             get { return Hero != null; }
         }
-        public void SummonHero()
+        public void SummonHero() => SummonHero(raiseScriptLogin: true);
+
+        private void SummonHero(bool raiseScriptLogin)
         {
             if (CurrentMap.Info.NoHero)
             {
@@ -15021,6 +15027,17 @@ namespace Server.MirObjects
             Hero = hero;
             Info.HeroSpawned = true;
             Enqueue(new S.UpdateHeroSpawnState { State = hero.Dead ? HeroSpawnState.Dead : HeroSpawnState.Summoned });
+            if (raiseScriptLogin && !hero.Dead) ScriptTriggers.OnHeroScript(hero, "HeroLogin");
+        }
+
+        internal void ChangeScriptHeroJob(MirClass job)
+        {
+            if (CurrentHero == null || CurrentHero.Class == job) return;
+            bool summoned = Hero != null;
+            if (summoned) DespawnHero();
+            CurrentHero.Class = job;
+            if (summoned && CurrentMap?.Info.NoHero == false) SummonHero(raiseScriptLogin: false);
+            ManageHeroes();
         }
         private void SpawnHero(HeroObject hero)
         {

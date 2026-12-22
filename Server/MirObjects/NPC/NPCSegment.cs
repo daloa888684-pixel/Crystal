@@ -125,6 +125,7 @@ namespace Server.MirObjects
             if (ParseBagSlotCheck(parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseHeroScript(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -517,6 +518,7 @@ namespace Server.MirObjects
             if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseHeroScript(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
@@ -1905,6 +1907,9 @@ namespace Server.MirObjects
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
                         break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2113,6 +2118,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2357,6 +2365,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3375,6 +3386,9 @@ namespace Server.MirObjects
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
                         break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
+                        break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
                         break;
@@ -3505,6 +3519,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(player, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -5275,6 +5292,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
