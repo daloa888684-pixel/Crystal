@@ -90,5 +90,6 @@ namespace Server.MirObjects
         GomFile, //文本读写和名单（claude/gom-file-triggers）
         CustomCurrency,
         ItemInstanceDetails,
+        GomMapMonster,
     }
 }

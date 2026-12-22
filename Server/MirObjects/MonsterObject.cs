@@ -565,6 +565,8 @@ namespace Server.MirObjects
         }
 
         public int HP;
+        internal byte ScriptMapMarker;
+        internal Color? ScriptMapNameColour;
 
         public ushort MoveSpeed;
 
@@ -887,6 +889,9 @@ namespace Server.MirObjects
                 colour = GetRarityProfile().NameColour;
             }
 
+            if (ScriptMapNameColour.HasValue)
+                colour = ScriptMapNameColour.Value;
+
             if (Envir.Time < ShockTime)
                 colour = Color.Peru;
             else if (Envir.Time < RageTime)
@@ -1010,6 +1015,15 @@ namespace Server.MirObjects
             Envir.MonsterCount--;
             if (CurrentMap != null)
             CurrentMap.MonsterCount--;
+        }
+
+        internal void KillByMapScript(PlayerObject player, bool drop)
+        {
+            if (Dead || Master != null) return;
+            EXPOwner = drop ? EXPOwner ?? player : null;
+            bool unownedDrop = drop && EXPOwner == null;
+            Die();
+            if (unownedDrop) Drop();
         }
 
         public MapObject GetAttacker(MapObject attacker)

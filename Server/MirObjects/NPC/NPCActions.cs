@@ -142,5 +142,6 @@ namespace Server.MirObjects
         GomMovePet, //传送放物、技能宝宝（claude/gom-move-magic-pet）
         CustomCurrency,
         ItemInstanceDetails,
+        GomMapMonster,
     }
 }
