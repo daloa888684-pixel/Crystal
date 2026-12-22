@@ -160,12 +160,12 @@ namespace Server.MirEnvir
         /// 把 [物品属性] [怪物属性] 写进数据库的物品/怪物资料（覆盖写法：配置写多少就是多少，写 0 清掉）。
         /// 启动读完数据库后调一次，@重载属性 时再调。返回改动的物品资料，用来通知在线玩家。
         /// </summary>
-        public static List<ItemInfo> ApplyDatabaseStats()
+        public static List<ItemInfo> ApplyDatabaseStats(bool items = true, bool monsters = true)
         {
             List<ItemInfo> changedItems = new List<ItemInfo>();
             if (Envir == null) return changedItems;
 
-            foreach (var rule in ItemRules)
+            foreach (var rule in items ? ItemRules : Enumerable.Empty<KeyValuePair<string, Stats>>())
             {
                 List<ItemInfo> found = Envir.ItemInfoList.Where(x => NameMatches(rule.Key, x.Index, x.Name, x.FriendlyName)).ToList();
                 if (found.Count == 0)
@@ -179,7 +179,7 @@ namespace Server.MirEnvir
                 }
             }
 
-            foreach (var rule in MonsterRules)
+            foreach (var rule in monsters ? MonsterRules : Enumerable.Empty<KeyValuePair<string, Stats>>())
             {
                 List<MonsterInfo> found = Envir.MonsterInfoList.Where(x => NameMatches(rule.Key, x.Index, x.Name, x.GameName)).ToList();
                 if (found.Count == 0)

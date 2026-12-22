@@ -41,7 +41,7 @@ namespace Server.MirEnvir
             RandomWrapper.Value.Next(minValue, maxValue);
     }
 
-    public class Envir
+    public partial class Envir
     {
         public static Envir Main { get; } = new Envir();
 
@@ -2310,6 +2310,7 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            ProcessDatabaseReload();
             GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
@@ -3462,6 +3463,7 @@ namespace Server.MirEnvir
 
         private void StopEnvir()
         {
+            CancelDatabaseReload();
             SaveGoods(true);
 
             MapList.Clear();
@@ -5454,18 +5456,7 @@ namespace Server.MirEnvir
         public void ReloadDrops()
         {
             for (var i = 0; i < MonsterInfoList.Count; i++)
-            {
-                string path = Path.Combine(Settings.DropPath, MonsterInfoList[i].Name + ".txt");
-
-                if (!string.IsNullOrEmpty(MonsterInfoList[i].DropPath))
-                {
-                    path = Path.Combine(Settings.DropPath, MonsterInfoList[i].DropPath + ".txt");
-                }
-
-                MonsterInfoList[i].Drops.Clear();
-
-                DropInfo.Load(MonsterInfoList[i].Drops, MonsterInfoList[i].Name, path, 0, true);
-            }
+                ReloadMonsterDrops(MonsterInfoList[i]);
 
             FishingDrops.Clear();
             for (int i = 0; i < 19; i++)
