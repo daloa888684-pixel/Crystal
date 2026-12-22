@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using GameEnvironment = Server.MirEnvir.Envir;
 
 namespace Server
@@ -162,6 +162,18 @@ namespace Server
             {
                 using var form = new EquipmentQualityForm();
                 form.ShowDialog(this);
+            }));
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
+            {
+                try
+                {
+                    using var form = new MapParameterForm();
+                    form.ShowDialog(this);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                {
+                    MessageBox.Show(this, ex.Message, "地图参数", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }));
 
             dragonSystemToolStripMenuItem.Text = "神龙";

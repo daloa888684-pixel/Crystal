@@ -1,0 +1,9 @@
+[@main]
+#SAY
+地图时间和进入条件由服务端地图参数控制。
+<进入限时地图/@Enter>
+<离开/@exit>
+
+[@Enter]
+#ACT
+MOVE TimedArena 20 20
