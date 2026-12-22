@@ -1,0 +1,106 @@
+[@_QA18Spawn]
+#ACT
+MonGenEx SELF 18 18 QA18Hen 0 1 13 Gold
+MonGenEx SELF 23 22 QA18Hen 0 1 15 Aqua
+#SAY
+QA18:Spawn:PASS
+
+[@_QA18Point]
+#IF
+FindMonPoint SELF QA18Hen U801 U802 U803
+#ACT
+FindMapMonsterHealth SELF QA18Hen U804 U805
+#SAY
+QA18:Point:PASS
+#ELSESAY
+QA18:Point:FAIL
+
+[@_QA18Probe]
+#ACT
+PROBEMON SELF QA18Hen 251 0 "QA18:PROBE:%X,%Y" 2
+#SAY
+QA18:Probe:PASS
+
+[@_QA18Walk]
+#IF
+CHECKMAPMOVE SELF 19 19
+#SAY
+QA18:Walk:PASS
+#ELSESAY
+QA18:Walk:FAIL
+
+[@_QA18Blocked]
+#IF
+CHECKMAPMOVE SELF 18 18
+#SAY
+QA18:Blocked:FAIL
+#ELSESAY
+QA18:Blocked:PASS
+
+[@_QA18Outside]
+#IF
+CHECKMAPMOVE SELF 999 999
+#SAY
+QA18:Outside:FAIL
+#ELSESAY
+QA18:Outside:PASS
+
+[@_QA18Move]
+#ACT
+MoveMonToPos QA18Hen SELF 18 18 19 19
+#SAY
+QA18:Move:PASS
+
+[@_QA18Mark]
+#ACT
+SetRangeMonAddByte SELF QA18Hen 19 19 1 27
+#SAY
+QA18:Mark:PASS
+
+[@_QA18Marked]
+#IF
+CheckMonAddByte SELF QA18Hen 19 19 1 27
+#SAY
+QA18:Marked:PASS
+#ELSESAY
+QA18:Marked:FAIL
+
+[@_QA18Target]
+#IF
+CheckMonAddByte 27
+#SAY
+QA18:Target:PASS
+#ELSESAY
+QA18:Target:FAIL
+
+[@_QA18Cut]
+#ACT
+DelMonHp SELF QA18Hen 30
+#SAY
+QA18:Cut:PASS
+
+[@_QA18CutTarget]
+#ACT
+DelMonHp 10 1
+#SAY
+QA18:CutTarget:PASS
+
+[@_QA18CutArea]
+#ACT
+DelMonHpEx SELF QA18Hen 19 19 1 15 2
+#SAY
+QA18:CutArea:PASS
+
+[@_QA18Kill]
+#ACT
+RandomKillMon SELF QA18Hen 1 0
+#SAY
+QA18:Kill:PASS
+
+[@_QA18Gone]
+#ACT
+RandomKillMon SELF QA18Hen 2 0
+FindMonPoint SELF QA18Hen U801 U802 U803
+FindMapMonsterHealth SELF QA18Hen U804 U805
+#SAY
+QA18:Gone:PASS
