@@ -42,6 +42,7 @@ internal sealed class EngineConsoleForm : Form
     private Button start = null!;
     private Button stop = null!;
     private Button manage = null!;
+    private Button editConfiguration = null!;
     private DateTime? scheduled;
     private bool busy;
     private bool readyReported;
@@ -128,19 +129,14 @@ internal sealed class EngineConsoleForm : Form
         TabPage page = Page("配置向导");
         var content = Rows(DockStyle.Fill);
         content.Controls.Add(Heading("本机测试服配置"));
-        content.Controls.Add(new Label { Text = "停服后可调整回环地址、端口、账号权限和现有服务端设置。保存后在下次启动时生效。", AutoSize = true });
-        var summary = new Label { AutoSize = true };
-        page.Enter += (_, _) => summary.Text = $"当前 {Settings.IPAddress}:{Settings.Port}    注册新账号{(Settings.AllowNewAccount ? "开启" : "关闭")}";
-        content.Controls.Add(summary);
-        var edit = Button("打开服务器设置", async () => await OfflineOperation(() =>
+        content.Controls.Add(new Label { Text = "运行中可保存设置。标有「需重启」的项目在下次启动时应用。", AutoSize = true });
+        editConfiguration = Button("打开服务器设置", async () => await OfflineOperation(() =>
         {
             using var form = new ConfigForm();
             form.ShowDialog(this);
-            Settings.Load();
             return Task.CompletedTask;
-        }));
-        offlineButtons.Add(edit);
-        content.Controls.Add(edit);
+        }, allowRunning: true));
+        content.Controls.Add(editConfiguration);
         page.Controls.Add(content);
     }
 
@@ -292,7 +288,7 @@ internal sealed class EngineConsoleForm : Form
 
         if (World.NetworkListening && !readyReported)
         {
-            Write($"服务端正在监听  {Settings.IPAddress}:{Settings.Port}", Color.LightGreen);
+            Write($"服务端正在监听  {World.GetActiveEndpoints().Game}", Color.LightGreen);
             readyReported = true;
         }
         if (!busy && scheduled is DateTime due && DateTime.Now >= due)
@@ -311,8 +307,11 @@ internal sealed class EngineConsoleForm : Form
         start.Enabled = !busy && !running;
         stop.Enabled = !busy && running;
         manage.Enabled = !busy && World.NetworkListening;
+        editConfiguration.Enabled = !busy && (!running || World.NetworkListening);
         foreach (var button in offlineButtons) button.Enabled = !busy && !running;
-        endpoint.Text = $"游戏服务  {Settings.IPAddress}:{Settings.Port}";
+        endpoint.Text = World.NetworkListening
+            ? $"游戏服务  {World.GetActiveEndpoints().Game}"
+            : $"游戏服务配置  {Settings.IPAddress}:{Settings.Port}";
         status.Text = busy ? "处理中" : World.NetworkListening ? "服务端运行中" : running ? "正在启动" : "服务端已停止";
         scheduleStatus.Text = scheduled is DateTime due ? $"计划 {due:HH:mm:ss}" : "未安排";
     }
@@ -374,12 +373,12 @@ internal sealed class EngineConsoleForm : Form
         });
     }
 
-    private async Task OfflineOperation(Func<Task> action)
+    private async Task OfflineOperation(Func<Task> action, bool allowRunning = false)
     {
         if (busy) return;
         try
         {
-            EnsureOffline();
+            if (!allowRunning || !World.Running) EnsureOffline();
             busy = true;
             SyncControls();
             await action();
