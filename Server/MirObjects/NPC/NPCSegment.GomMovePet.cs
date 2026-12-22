@@ -187,7 +187,7 @@ namespace Server.MirObjects
         private void GmpLog(string text) => MessageQueue.Enqueue(text + "，页面 " + Key);
 
         /// <summary>有玩家时执行。</summary>
-        private void RunGomMovePetAct(PlayerObject player, IList<string> p)
+        private void RunGomMovePetAct(PlayerObject player, IList<string> p, ItemInstanceStore.Origin origin)
         {
             if (p.Count == 0) return;
             string Q(int i, string def = "") => p.Count > i ? p[i] : def;
@@ -198,7 +198,7 @@ namespace Server.MirObjects
                 case "THROWITEM":
                 case "CLEARITEMMAP":
                 case "MAPDESC":
-                    RunGomMovePetActGlobal(player, p);
+                    RunGomMovePetActGlobal(player, p, origin);
                     return;
 
                 case "GUILDMOVE":
@@ -353,7 +353,7 @@ namespace Server.MirObjects
         }
 
         /// <summary>没有玩家时（机器人、怪物脚本、全局页面）只能做和人无关的：整图传送、放物品、清物品、改地图名（要写地图）。</summary>
-        private void RunGomMovePetActGlobal(PlayerObject player, IList<string> p)
+        private void RunGomMovePetActGlobal(PlayerObject player, IList<string> p, ItemInstanceStore.Origin origin)
         {
             if (p.Count == 0) return;
             string Q(int i, string def = "") => p.Count > i ? p[i] : def;
@@ -388,7 +388,7 @@ namespace Server.MirObjects
                         if (map == null) { GmpLog("THROWITEM：找不到地图 " + Q(1)); return; }
                         string err = GomMovePet.ThrowItem(map, GmpInt(player, Q(2)), GmpInt(player, Q(3)), GmpInt(player, Q(4)), Q(5),
                             GmpInt(player, Q(6), 1), GmpInt(player, Q(7)), Q(8).Trim() == "1", player,
-                            Q(10).Trim() == "1", Q(11).Trim() == "1", out _);
+                            Q(10).Trim() == "1", Q(11).Trim() == "1", out _, origin);
                         //参数 8（能不能立即捡）雄哥引擎没有对应：地上物品总是马上能捡，见说明
                         if (err != null) GmpLog("THROWITEM：" + err);
                         return;

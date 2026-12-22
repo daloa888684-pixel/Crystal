@@ -10,8 +10,33 @@ namespace Server.MirEnvir
     {
         internal sealed record Origin(string Player, string Monster, string Map, DateTime UtcTime)
         {
-            public string LocalTime => ScriptLang.ToLocal(UtcTime).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-            public override string ToString() => $"{Player} 在 {Map} 击杀 {Monster}，{LocalTime}";
+            public int SourceType { get; init; } = 5;
+            public string SourceLabel { get; init; } = "";
+
+            public string LocalTime => UtcTime == DateTime.MinValue ? "" :
+                ScriptLang.ToLocal(UtcTime).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+            public override string ToString()
+            {
+                if (SourceLabel.Length != 0) return SourceLabel;
+                if (SourceType == 5 && Player != "*" && Monster != "*")
+                    return $"{Player} 在 {Map} 击杀 {Monster}" + (LocalTime.Length == 0 ? "" : $"，{LocalTime}");
+                string type = SourceType switch
+                {
+                    1 => "GM制造",
+                    2 => "NPC制造",
+                    3 => "购买商铺",
+                    4 => "购买商店",
+                    5 => "怪物掉落",
+                    6 => "系统给予",
+                    7 => "挖矿",
+                    8 => "挖肉",
+                    9 => "宝箱",
+                    _ => "",
+                };
+                return string.Join(" · ", new[] { type, Map, Player, Monster, LocalTime }
+                    .Where(field => !string.IsNullOrEmpty(field) && field != "*"));
+            }
         }
 
         internal sealed record Details(
