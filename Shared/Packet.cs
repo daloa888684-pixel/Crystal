@@ -141,6 +141,8 @@ public abstract class Packet
                 return new C.ScriptWindowShown();
             case (short)ClientPacketIds.ScriptViewport:
                 return new C.ScriptViewport();
+            case (short)ClientPacketIds.RequestCustomItemTooltip:
+                return new C.RequestCustomItemTooltip();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1050,6 +1052,8 @@ public abstract class Packet
                 return new S.BagSlotInfo();
             case (short)ServerPacketIds.ScriptVisual:
                 return new S.ScriptVisual();
+            case (short)ServerPacketIds.CustomItemTooltipInfo:
+                return new S.CustomItemTooltipInfo();
             default:
                 return null;
         }

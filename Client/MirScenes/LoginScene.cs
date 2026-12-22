@@ -146,7 +146,7 @@ namespace Client.MirScenes
             if (_connectBox?.Label is { IsDisposed: false } label)
                 label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
-            C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true, SupportsItemInstanceDetails = true, SupportsLineNotice = true, SupportsScriptNotices = true, SupportsNpcAdvancedLayout = true, SupportsScriptVisuals = true };
+            C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true, SupportsItemInstanceDetails = true, SupportsLineNotice = true, SupportsScriptNotices = true, SupportsNpcAdvancedLayout = true, SupportsScriptVisuals = true, SupportsCustomItemTooltip = true };
             try
             {
                 byte[] sum;
@@ -173,6 +173,7 @@ namespace Client.MirScenes
                     break;
                 case 1:
                     Network.SupportsScriptWindowEvents = p.SupportsScriptWindowEvents;
+                    Network.SupportsCustomItemTooltip = p.SupportsCustomItemTooltip;
                     Network.Connected = true;
                     _connectBox?.Dispose();
                     _connectBox = null;

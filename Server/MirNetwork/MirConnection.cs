@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -12,7 +12,7 @@ namespace Server.MirNetwork
 {
     public enum GameStage { None, Login, Select, Game, Observer, Disconnected }
 
-    public class MirConnection
+    public partial class MirConnection
     {
         protected static Envir Envir
         {
@@ -37,6 +37,7 @@ namespace Server.MirNetwork
         public bool SupportsScriptNotices { get; private set; }
         public bool SupportsNpcAdvancedLayout { get; private set; }
         public bool SupportsScriptVisuals { get; private set; }
+        public bool SupportsCustomItemTooltip { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -240,6 +241,7 @@ namespace Server.MirNetwork
         public void Enqueue(Packet p)
         {
             if (p == null) return;
+            TrackTooltipItems(p);
             if (_sendList != null && p != null)
                 _sendList.Enqueue(p);
 
@@ -351,6 +353,9 @@ namespace Server.MirNetwork
                         ScriptViewportWidth = viewport.Width;
                         ScriptViewportHeight = viewport.Height;
                     }
+                    break;
+                case (short)ClientPacketIds.RequestCustomItemTooltip:
+                    RequestCustomItemTooltip(((C.RequestCustomItemTooltip)p).ItemId);
                     break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
@@ -923,8 +928,9 @@ namespace Server.MirNetwork
             SupportsScriptNotices = p.SupportsScriptNotices;
             SupportsNpcAdvancedLayout = p.SupportsNpcAdvancedLayout;
             SupportsScriptVisuals = p.SupportsScriptVisuals;
+            SupportsCustomItemTooltip = p.SupportsCustomItemTooltip;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
-            Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true });
+            Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });
 
             Stage = GameStage.Login;
         }

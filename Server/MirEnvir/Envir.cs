@@ -2591,6 +2591,7 @@ namespace Server.MirEnvir
         {
             CharacterExtraStore.Save();
             ItemInstanceStore.Save();
+            ItemTooltipStore.Save();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
@@ -3005,6 +3006,7 @@ namespace Server.MirEnvir
                     NextAccountID = reader.ReadInt32();
                     NextCharacterID = reader.ReadInt32();
                     NextUserItemID = reader.ReadUInt64();
+                    ItemTooltipStore.Load(NextUserItemID);
                     if (LoadVersion > 98)
                         NextHeroID = reader.ReadInt32();
 

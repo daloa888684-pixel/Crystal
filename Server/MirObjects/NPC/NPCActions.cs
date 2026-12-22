@@ -151,5 +151,6 @@ namespace Server.MirObjects
         GomMessage,
         ScriptNotice,
         ScriptVisual,
+        CustomItemTooltip,
     }
 }

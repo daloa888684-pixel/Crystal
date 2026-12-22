@@ -48,6 +48,7 @@ namespace ServerPackets
         }
 
         public byte Result;
+        public bool SupportsCustomItemTooltip;
         /*
          * 0: Wrong Version
          * 1: Correct Version
@@ -58,12 +59,22 @@ namespace ServerPackets
         {
             Result = reader.ReadByte();
             SupportsScriptWindowEvents = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= 5)
+            {
+                reader.BaseStream.Position += 4;
+                SupportsCustomItemTooltip = reader.ReadBoolean();
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Result);
             writer.Write(SupportsScriptWindowEvents);
+            if (SupportsCustomItemTooltip)
+            {
+                writer.Write(0);
+                writer.Write(SupportsCustomItemTooltip);
+            }
         }
     }
     public sealed class Disconnect : Packet
