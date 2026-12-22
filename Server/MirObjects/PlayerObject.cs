@@ -4615,6 +4615,8 @@ namespace Server.MirObjects
                 CallDefaultNPC(DefaultNPCType.MapCoord, CurrentMap.Info.FileName, activeCoord.X, activeCoord.Y);
             }
 
+            if (Envir.DynamicNpcRoutes.TryMove(this, location)) return true;
+
             //Map movements
             for (int i = 0; i < CurrentMap.Info.Movements.Count; i++)
             {

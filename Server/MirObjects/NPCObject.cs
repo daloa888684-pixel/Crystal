@@ -45,6 +45,11 @@ namespace Server.MirObjects
         public bool NeedSave;
 
         public NPCObject(NPCInfo info)
+            : this(info, null)
+        {
+        }
+
+        internal NPCObject(NPCInfo info, Map dynamicMap)
         {
             Info = info;
             NameColour = Color.Lime;
@@ -52,10 +57,32 @@ namespace Server.MirObjects
             Direction = (MirDirection)Envir.Random.Next(3);
             TurnTime = Envir.Time + Envir.Random.Next(100);
 
+            if (dynamicMap != null)
+                CurrentMap = dynamicMap;
             Envir.NPCs.Add(this);
 
-            Spawned();
-            LoadScript();
+            if (dynamicMap == null)
+            {
+                Spawned();
+                LoadScript();
+            }
+            else
+            {
+                try
+                {
+                    LoadScript();
+                    dynamicMap.AddObject(this);
+                    Spawned();
+                }
+                catch
+                {
+                    if (Node != null) Despawn();
+                    dynamicMap.RemoveObject(this);
+                    Envir.NPCs.Remove(this);
+                    Envir.Scripts.Remove(ScriptID);
+                    throw;
+                }
+            }
         }
 
         private void LoadScript()
