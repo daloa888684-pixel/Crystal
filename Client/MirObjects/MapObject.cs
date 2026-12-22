@@ -112,6 +112,8 @@ namespace Client.MirObjects
 
         public MLibrary BodyLibrary;
         public Color DrawColour = Color.White, NameColour = Color.White, LightColour = Color.White;
+        public Color ScriptBodyColour;
+        public bool ScriptLargeHealthBar;
         public MirLabel NameLabel, ChatLabel, GuildLabel;
         public long ChatTime;
         public int DrawFrame, DrawWingFrame;
@@ -474,6 +476,15 @@ namespace Client.MirObjects
 
             if (Dead) return;
             if (Race != ObjectType.Player && Race != ObjectType.Monster && Race != ObjectType.Hero) return;
+
+            if (ScriptLargeHealthBar && Race == ObjectType.Monster)
+            {
+                Point origin = new Point(DisplayRectangle.X - 28, DisplayRectangle.Y - 72);
+                Libraries.Prguse2.Draw(0, origin, new Size(110, 12), Color.White);
+                int fill = (int)(108 * Math.Clamp((int)PercentHealth, 0, 100) / 100.0);
+                if (fill > 0) Libraries.Prguse2.Draw(1, origin + new Size(1, 2), new Size(fill, 8), Color.White);
+                return;
+            }
 
             if (CMain.Time >= HealthTime)
             {

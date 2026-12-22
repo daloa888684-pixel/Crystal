@@ -257,6 +257,8 @@ namespace Server.MirObjects
         {
             if ((Race == ObjectType.Player && Connection == null) || Node == null || Info == null) return;
 
+            if (_scriptBodyColourUntil != 0 && Envir.Time >= _scriptBodyColourUntil)
+                SetScriptBodyColour(Color.Empty, 0);
             if (CellTime + 700 < Envir.Time) _stepCounter = 0;
 
             if (Sneaking) CheckSneakRadius();
@@ -8612,6 +8614,31 @@ namespace Server.MirObjects
 
             player.SendHealth(this);
             SendHealth(player);
+            player.SendScriptBodyColour(this);
+            SendScriptBodyColour(player);
+        }
+
+        private Color _scriptBodyColour;
+        private long _scriptBodyColourUntil;
+
+        internal void SetScriptBodyColour(Color colour, int duration)
+        {
+            _scriptBodyColour = colour;
+            _scriptBodyColourUntil = duration > 0 && !colour.IsEmpty ? Envir.Time + duration * 1000L : 0;
+            ScriptVisuals.SendNearby(CurrentMap, CurrentLocation, CreateBodyColourPacket());
+        }
+
+        private S.ScriptVisual CreateBodyColourPacket() => new S.ScriptVisual
+        {
+            Kind = S.ScriptVisualKind.BodyColour,
+            ObjectId = ObjectID,
+            Colour = _scriptBodyColour.ToArgb()
+        };
+
+        internal void SendScriptBodyColour(HumanObject viewer)
+        {
+            if (!_scriptBodyColour.IsEmpty)
+                ScriptVisuals.Send(viewer, CreateBodyColourPacket());
         }
         public override void Remove(MonsterObject monster)
         {

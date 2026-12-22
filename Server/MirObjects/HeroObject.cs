@@ -264,6 +264,7 @@ namespace Server.MirObjects
         {
             base.Add(player);
 
+            SendScriptBodyColour(player);
             if (player is PlayerObject viewer)
             {
                 viewer.Enqueue(new S.ObjectColourChanged

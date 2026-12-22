@@ -1048,6 +1048,8 @@ public abstract class Packet
                 return new S.MainButtonList();
             case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格（claude/bag-side-slots）
                 return new S.BagSlotInfo();
+            case (short)ServerPacketIds.ScriptVisual:
+                return new S.ScriptVisual();
             default:
                 return null;
         }

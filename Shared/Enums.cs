@@ -1750,6 +1750,7 @@ public enum ServerPacketIds : short
     GomClientAction = 301,
     LineNotice = 306,
     ScriptNotice = 307,
+    ScriptVisual = 310,
 }
 
 public enum ClientPacketIds : short

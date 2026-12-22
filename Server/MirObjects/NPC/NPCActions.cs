@@ -150,5 +150,6 @@ namespace Server.MirObjects
         ScriptMail,
         GomMessage,
         ScriptNotice,
+        ScriptVisual,
     }
 }

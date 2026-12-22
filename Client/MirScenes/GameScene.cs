@@ -1202,7 +1202,10 @@ namespace Client.MirScenes
         protected internal override void DrawControl()
         {
             if (MapControl != null && !MapControl.IsDisposed)
+            {
                 MapControl.DrawControl();
+                DrawScriptScreenEffects();
+            }
             base.DrawControl();
 
 
@@ -1832,6 +1835,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.MapEffect:
                     MapEffect((S.MapEffect)p);
+                    break;
+                case (short)ServerPacketIds.ScriptVisual:
+                    ReceiveScriptVisual((S.ScriptVisual)p);
                     break;
                 case (short)ServerPacketIds.AllowObserve:
                     AllowObserve = ((S.AllowObserve)p).Allow;
@@ -10900,7 +10906,9 @@ namespace Client.MirScenes
 
             if (MapObject.User.Dead) DXManager.SetGrayscale(true);
 
-            DXManager.DrawOpaque(ControlTexture, new Rectangle(0, 0, Settings.ScreenWidth, Settings.ScreenHeight), Vector3.Zero, Color.White, Opacity);
+            Point shake = Settings.Effect ? GameScene.Scene.ScriptShakeOffset : Point.Empty;
+            DXManager.DrawOpaque(ControlTexture, new Rectangle(0, 0, Settings.ScreenWidth, Settings.ScreenHeight),
+                new Vector3(shake.X, shake.Y, 0), Color.White, Opacity);
 
             if (MapObject.User.Dead) DXManager.SetGrayscale(false);
 
