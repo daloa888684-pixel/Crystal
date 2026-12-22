@@ -36,6 +36,7 @@ namespace Client.MirScenes.Dialogs
 
             _layoutControls.Clear();
             _layoutTags.Clear();
+            ClearAdvancedControls();
             _layoutPanelSize = Size.Empty;
 
             DrawImage = true;
@@ -52,10 +53,11 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = lines.Count - 1; i >= 0; i--)
             {
-                if (!NpcLayout.HasTag(lines[i])) continue;
+                if (!NpcLayout.HasTag(lines[i]) && !NpcAdvancedLayout.HasWidgets(lines[i])) continue;
 
                 List<NpcLayoutTag> tags = new List<NpcLayoutTag>();
                 string rest = NpcLayout.Extract(lines[i], tags);
+                rest = NpcAdvancedLayout.ExtractWidgets(rest, tags);
                 _layoutTags.InsertRange(0, tags);
 
                 if (string.IsNullOrWhiteSpace(rest))
@@ -282,7 +284,10 @@ namespace Client.MirScenes.Dialogs
 
                         button.Location = new Point(x, y);
                         button.Parent = this;
-                        HookLink(button, link);
+                        if (tag.GetBool("submit"))
+                            button.Click += (_, _) => SubmitAdvanced(link);
+                        else
+                            HookLink(button, link);
 
                         if (text.Length > 0)
                         {
@@ -324,7 +329,7 @@ namespace Client.MirScenes.Dialogs
                     }
             }
 
-            return null;
+            return CreateAdvancedControl(tag);
         }
     }
 }

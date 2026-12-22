@@ -391,6 +391,8 @@ public abstract class Packet
                 return new C.GameshopBuy();
             case (short)ClientPacketIds.NPCConfirmInput:
                 return new C.NPCConfirmInput();
+            case (short)ClientPacketIds.NpcAdvancedSubmit:
+                return new C.NpcAdvancedSubmit();
             case (short)ClientPacketIds.ReportIssue:
                 return new C.ReportIssue();
             case (short)ClientPacketIds.GetRanking:

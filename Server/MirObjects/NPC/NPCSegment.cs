@@ -1357,6 +1357,8 @@ namespace Server.MirObjects
                 //排版标签里的 <$变量> 先逐个换掉，免得整段标签被当成一个变量（claude/npc-text-layout）
                 speech[i] = CurrencySystem.ReplaceTokens(player, speech[i], display: true);
                 speech[i] = NpcLayout.ReplaceVarsInTags(speech[i], token => ReplaceValue(player, token));
+                if (NpcAdvancedLayout.HasWidgets(speech[i]))
+                    speech[i] = NpcAdvancedLayout.ReplaceWidgetVariables(speech[i], token => ReplaceValue(player, token));
 
                 var parts = speech[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 
@@ -1393,6 +1395,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = player == null ? param : player.ReplaceNpcFormValues(param);
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）

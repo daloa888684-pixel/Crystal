@@ -595,6 +595,12 @@ namespace Server.MirObjects
 
                     //排版标签 <Text|..|link=@页面> <Button|..> <Img|..> <Layout|..> 能点去的页面也算这一页的按钮（claude/npc-text-layout）
                     currentButtons.AddRange(NpcLayout.GetLinks(lines[i]));
+                    if (NpcAdvancedLayout.HasRichText(lines[i]))
+                    {
+                        var richButtons = currentSay == elseActs || currentSay == elseSay ? elseButtons : buttons;
+                        foreach (var span in NpcAdvancedLayout.RichSpans(lines[i]))
+                            if (span.Link != null) richButtons.Add($"[{span.Link}]");
+                    }
 
                     //Check if line has a goto command
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -872,6 +878,8 @@ namespace Server.MirObjects
         {
             key = key.ToUpper();
 
+            if (!player.NPCDelayed && player.RequiresNpcForm(objectID, ScriptID, key)) return;
+
             if (!player.NPCDelayed)
             {
                 if (key != MainKey)
@@ -938,7 +946,9 @@ namespace Server.MirObjects
 
         private void Response(PlayerObject player, NPCPage page)
         {
-            player.Enqueue(new S.NPCResponse { Page = player.NPCSpeech });
+            var response = new S.NPCResponse { Page = player.NPCSpeech };
+            player.SendNpcFormPage(response);
+            player.Enqueue(response);
 
             ProcessSpecial(player, page);
         }
