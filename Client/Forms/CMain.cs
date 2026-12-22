@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -52,8 +52,6 @@ namespace Client
             InitializeComponent();
             Launcher.LauncherLocalizer.Apply(this);
 
-            Application.Idle += Application_Idle;
-
             MouseClick += CMain_MouseClick;
             MouseDown += CMain_MouseDown;
             MouseUp += CMain_MouseUp;
@@ -91,8 +89,11 @@ namespace Client
                 SlimDX.Configuration.EnableObjectTracking = true;
 
                 DXManager.Create();
+                // Window messages can arrive while Direct3D initializes. The login scene needs a ready device.
+                MirScene.ActiveScene = new LoginScene();
                 SoundManager.Create();
                 CenterToScreen();
+                Application.Idle += Application_Idle;
             }
             catch (Exception ex)
             {
@@ -753,6 +754,7 @@ namespace Client
             }
             else
             {
+                Application.Idle -= Application_Idle;
                 Settings.Save();
 
                 Network.Disconnect();
