@@ -3445,6 +3445,7 @@ namespace Server.MirObjects
 
         private void Act(IList<NPCActions> acts)
         {
+            ItemInstanceStore.Origin pendingItemOrigin = null;
             for (var i = 0; i < acts.Count; i++)
             {
                 string tempString = string.Empty;
@@ -3565,7 +3566,10 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GomMovePet: //传送放物、技能宝宝：没有玩家时只能整图传送、放物品、清物品、改地图名（claude/gom-move-magic-pet）
-                        RunGomMovePetActGlobal(null, param);
+                        RunGomMovePetActGlobal(null, param, TakeThrowItemOrigin(param, ref pendingItemOrigin));
+                        break;
+                    case ActionType.ItemInstanceDetails when param[0] == "SETTHROWITEMLY":
+                        pendingItemOrigin = ParseItemOrigin(param);
                         break;
                     case ActionType.MonClear:
                         if (!int.TryParse(param[1], out tempInt)) return;
@@ -3592,6 +3596,7 @@ namespace Server.MirObjects
         }
         private void Act(IList<NPCActions> acts, PlayerObject player)
         {
+            ItemInstanceStore.Origin pendingItemOrigin = null;
             MailInfo mailInfo = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
@@ -3640,7 +3645,12 @@ namespace Server.MirObjects
                 switch (act.Type)
                 {
                     case ActionType.ItemInstanceDetails:
-                        RunInstanceItemAction(player, param);
+                        if (param[0] == "SETTHROWITEMLY")
+                            pendingItemOrigin = ParseItemOrigin(param);
+                        else if (param[0] == "CHANGEMAKEITEMINFO")
+                            ChangeItemOrigin(player, param, TakeItemOrigin(ref pendingItemOrigin));
+                        else
+                            RunInstanceItemAction(player, param);
                         break;
                     case ActionType.ScriptMail:
                         RunMailAction(player, param, mailInfo);
@@ -4021,7 +4031,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GiveItem:
-                        GiveScriptItems(player, param);
+                        GiveScriptItems(player, param, TakeItemOrigin(ref pendingItemOrigin));
                         break;
 
                     case ActionType.TakeItem:
@@ -4488,7 +4498,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GomMovePet: //传送放物、技能宝宝（claude/gom-move-magic-pet）
-                        RunGomMovePetAct(player, param);
+                        RunGomMovePetAct(player, param, TakeThrowItemOrigin(param, ref pendingItemOrigin));
                         break;
                     case ActionType.MonClear:
                         {
@@ -5419,6 +5429,7 @@ namespace Server.MirObjects
         }
         private void Act(IList<NPCActions> acts, MonsterObject monster)
         {
+            ItemInstanceStore.Origin pendingItemOrigin = null;
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
@@ -5555,7 +5566,10 @@ namespace Server.MirObjects
                         }
                         break;
                     case ActionType.GomMovePet: //传送放物、技能宝宝：没有玩家时只能整图传送、放物品、清物品、改地图名（claude/gom-move-magic-pet）
-                        RunGomMovePetActGlobal(null, param);
+                        RunGomMovePetActGlobal(null, param, TakeThrowItemOrigin(param, ref pendingItemOrigin));
+                        break;
+                    case ActionType.ItemInstanceDetails when param[0] == "SETTHROWITEMLY":
+                        pendingItemOrigin = ParseItemOrigin(param);
                         break;
                     case ActionType.MonClear:
                         {

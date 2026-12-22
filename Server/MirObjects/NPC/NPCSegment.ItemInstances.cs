@@ -11,9 +11,11 @@ namespace Server.MirObjects
         {
             string command = parts[0].ToUpperInvariant();
             if (command is not ("SETITEMBIND" or "SETITEMSTATE" or "SETITEMFLAG" or
-                "CHANGEITEMNAME" or "CHANGEITEMNAMECOLOR" or "GETITEMCREATEINFO")) return false;
+                "CHANGEITEMNAME" or "CHANGEITEMNAMECOLOR" or "GETITEMCREATEINFO" or
+                "SETTHROWITEMLY" or "CHANGEMAKEITEMINFO")) return false;
             var tokens = InstanceItemFields.Matches(line).Select(match =>
                 match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value).ToArray();
+            tokens[0] = command;
             actions.Add(new NPCActions(ActionType.ItemInstanceDetails, ParseArguments(tokens)));
             return true;
         }
@@ -87,7 +89,7 @@ namespace Server.MirObjects
             if (command == "GETITEMCREATEINFO")
             {
                 var source = details.DropOrigin;
-                SLSet(player, parameters[2], source == null ? 0 : 5);
+                SLSet(player, parameters[2], source?.SourceType ?? 0);
                 if (parameters.Count > 3) SLSet(player, parameters[3], source?.ToString() ?? "");
                 if (parameters.Count > 4) SLSet(player, parameters[4], source?.Player ?? "");
                 if (parameters.Count > 5) SLSet(player, parameters[5], source?.Monster ?? "");

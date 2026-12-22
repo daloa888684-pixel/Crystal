@@ -330,7 +330,11 @@ namespace Server.MirEnvir
         /// ownerOnly：只有 owner 和他的队友能先捡，1 分钟后谁都能捡。separate：可叠加物品也一件一组。返回 null 表示成功。
         /// </summary>
         public static string ThrowItem(Map map, int x, int y, int range, string itemName, int count, int seconds,
-            bool notice, PlayerObject owner, bool ownerOnly, bool separate, out int placed)
+            bool notice, PlayerObject owner, bool ownerOnly, bool separate, out int placed) =>
+            ThrowItem(map, x, y, range, itemName, count, seconds, notice, owner, ownerOnly, separate, out placed, null);
+
+        internal static string ThrowItem(Map map, int x, int y, int range, string itemName, int count, int seconds,
+            bool notice, PlayerObject owner, bool ownerOnly, bool separate, out int placed, ItemInstanceStore.Origin origin)
         {
             placed = 0;
             if (map == null) return "找不到地图";
@@ -382,7 +386,10 @@ namespace Server.MirEnvir
                     ob.Owner = owner;
                     ob.OwnerTime = Envir.Time + Settings.Minute;
                 }
-                if (ob.Drop(Math.Max(range, 1) + 2)) placed++;
+                if (!ob.Drop(Math.Max(range, 1) + 2)) continue;
+                if (origin != null && ob.Item != null)
+                    ItemInstanceStore.Set(ob.Item, new ItemInstanceStore.Details(DropOrigin: origin));
+                placed++;
             }
 
             if (placed > 0 && notice)

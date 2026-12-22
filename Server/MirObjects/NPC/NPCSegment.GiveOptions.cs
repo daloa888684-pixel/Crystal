@@ -5,7 +5,7 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
-        private void GiveScriptItems(PlayerObject player, List<string> parameters)
+        private void GiveScriptItems(PlayerObject player, List<string> parameters, ItemInstanceStore.Origin origin)
         {
             if (parameters.Count == 0) return;
 
@@ -84,9 +84,16 @@ namespace Server.MirObjects
                 item.SoulBoundId = bound;
                 if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
                 item.AddedStats.Add(stats);
+                if (origin != null)
+                    ItemInstanceStore.Set(item, new ItemInstanceStore.Details(DropOrigin: origin));
             }
 
-            if (player.ReceiveDelivery(items) && seconds > 0)
+            bool received = player.ReceiveDelivery(items);
+            if (!received && origin != null)
+                foreach (UserItem item in items)
+                    ItemInstanceStore.RemoveLostDrop(item);
+
+            if (received && seconds > 0)
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
         }
 
