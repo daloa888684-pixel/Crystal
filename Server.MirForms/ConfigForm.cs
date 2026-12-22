@@ -6,7 +6,21 @@ namespace Server
 {
     public partial class ConfigForm : Form
     {
+        public enum SetupPage { Network, Permissions, Version, Maintenance }
+
         public ConfigForm() : this(Section.Basic) { }
+
+        public ConfigForm(SetupPage page) : this(Section.Basic)
+        {
+            configTabs.SelectedTab = page switch
+            {
+                SetupPage.Network => tabPage2,
+                SetupPage.Permissions => tabPage3,
+                SetupPage.Version => tabPage1,
+                SetupPage.Maintenance => configTabs.TabPages["MaintenanceSettingsPage"],
+                _ => throw new ArgumentOutOfRangeException(nameof(page)),
+            };
+        }
 
         internal ConfigForm(Section section)
         {
