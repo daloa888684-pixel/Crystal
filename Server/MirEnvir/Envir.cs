@@ -2075,6 +2075,7 @@ namespace Server.MirEnvir
                         {
                             conTime = Time;
 
+                            ProcessConfigurationReloads();
                             AdjustLights();
 
                             lock (Connections)
@@ -2475,7 +2476,49 @@ namespace Server.MirEnvir
             }
         }
 
+        private static readonly object DatabaseWriteLock = new();
+
         public void SaveDB()
+        {
+            lock (DatabaseWriteLock) SaveDatabase();
+        }
+
+        public static void SaveMapClimate(int index, LightSetting light, WeatherSetting weather)
+        {
+            lock (DatabaseWriteLock)
+            {
+                if (Main.Running && !Main.NetworkListening)
+                    throw new InvalidOperationException("正在启动服务端。请在监听就绪后保存地图天气。");
+
+                var editMap = Edit.MapInfoList.Find(map => map.Index == index);
+                if (editMap == null) throw new InvalidOperationException("地图已不存在。");
+                var liveMap = Main.NetworkListening ? Main.MapInfoList.Find(map => map.Index == index) : null;
+                if (Main.NetworkListening && liveMap == null)
+                    throw new InvalidOperationException("该地图仅存在于编辑区。请停服后保存。");
+
+                var editClimate = (editMap.Light, editMap.WeatherParticles);
+                var liveClimate = liveMap == null ? editClimate : (liveMap.Light, liveMap.WeatherParticles);
+                editMap.Light = light;
+                editMap.WeatherParticles = weather;
+                if (liveMap != null)
+                {
+                    liveMap.Light = light;
+                    liveMap.WeatherParticles = weather;
+                }
+                try
+                {
+                    (liveMap == null ? Edit : Main).SaveDatabase();
+                }
+                catch
+                {
+                    (editMap.Light, editMap.WeatherParticles) = editClimate;
+                    if (liveMap != null) (liveMap.Light, liveMap.WeatherParticles) = liveClimate;
+                    throw;
+                }
+            }
+        }
+
+        private void SaveDatabase()
         {
             if (File.Exists(DatabasePath))
             {
@@ -2490,59 +2533,71 @@ namespace Server.MirEnvir
                 File.Copy(DatabasePath, backupFile);
             }
 
-            using (var stream = File.Create(DatabasePath))
-            using (var writer = new BinaryWriter(stream))
+            string temporary = $"{DatabasePath}.{Guid.NewGuid():N}.tmp";
+            try
             {
-                writer.Write(Version);
-                writer.Write(CustomVersion);
-                writer.Write(MapIndex);
-                writer.Write(ItemIndex);
-                writer.Write(MonsterIndex);
-                writer.Write(NPCIndex);
-                writer.Write(QuestIndex);
-                writer.Write(GameshopIndex);
-                writer.Write(ConquestIndex);
-                writer.Write(RespawnIndex);
-
-                writer.Write(MapInfoList.Count);
-                for (var i = 0; i < MapInfoList.Count; i++)
-                    MapInfoList[i].Save(writer);
-
-                writer.Write(ItemInfoList.Count);
-                for (var i = 0; i < ItemInfoList.Count; i++)
-                    ItemInfoList[i].Save(writer);
-
-                writer.Write(MonsterInfoList.Count);
-                for (var i = 0; i < MonsterInfoList.Count; i++)
-                    MonsterInfoList[i].Save(writer);
-
-                writer.Write(NPCInfoList.Count);
-                for (var i = 0; i < NPCInfoList.Count; i++)
-                    NPCInfoList[i].Save(writer);
-
-                writer.Write(QuestInfoList.Count);
-                for (var i = 0; i < QuestInfoList.Count; i++)
-                    QuestInfoList[i].Save(writer);
-
-                DragonInfo.Save(writer);
-                writer.Write(MagicInfoList.Count);
-                for (var i = 0; i < MagicInfoList.Count; i++)
-                    MagicInfoList[i].Save(writer);
-
-                writer.Write(GameShopList.Count);
-                for (var i = 0; i < GameShopList.Count; i++)
-                    GameShopList[i].Save(writer);
-
-                writer.Write(ConquestInfoList.Count);
-                for (var i = 0; i < ConquestInfoList.Count; i++)
-                    ConquestInfoList[i].Save(writer);
-
-                RespawnTick.Save(writer);
-
-                writer.Write(GTMapList.Count);
-                for (var i = 0; i < GTMapList.Count; i++)
-                    GTMapList[i].Save(writer);
+                using (var stream = File.Create(temporary))
+                using (var writer = new BinaryWriter(stream))
+                    WriteDatabaseContents(writer);
+                File.Move(temporary, DatabasePath, true);
             }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+        }
+
+        private void WriteDatabaseContents(BinaryWriter writer)
+        {
+            writer.Write(Version);
+            writer.Write(CustomVersion);
+            writer.Write(MapIndex);
+            writer.Write(ItemIndex);
+            writer.Write(MonsterIndex);
+            writer.Write(NPCIndex);
+            writer.Write(QuestIndex);
+            writer.Write(GameshopIndex);
+            writer.Write(ConquestIndex);
+            writer.Write(RespawnIndex);
+
+            writer.Write(MapInfoList.Count);
+            for (var i = 0; i < MapInfoList.Count; i++)
+                MapInfoList[i].Save(writer);
+
+            writer.Write(ItemInfoList.Count);
+            for (var i = 0; i < ItemInfoList.Count; i++)
+                ItemInfoList[i].Save(writer);
+
+            writer.Write(MonsterInfoList.Count);
+            for (var i = 0; i < MonsterInfoList.Count; i++)
+                MonsterInfoList[i].Save(writer);
+
+            writer.Write(NPCInfoList.Count);
+            for (var i = 0; i < NPCInfoList.Count; i++)
+                NPCInfoList[i].Save(writer);
+
+            writer.Write(QuestInfoList.Count);
+            for (var i = 0; i < QuestInfoList.Count; i++)
+                QuestInfoList[i].Save(writer);
+
+            DragonInfo.Save(writer);
+            writer.Write(MagicInfoList.Count);
+            for (var i = 0; i < MagicInfoList.Count; i++)
+                MagicInfoList[i].Save(writer);
+
+            writer.Write(GameShopList.Count);
+            for (var i = 0; i < GameShopList.Count; i++)
+                GameShopList[i].Save(writer);
+
+            writer.Write(ConquestInfoList.Count);
+            for (var i = 0; i < ConquestInfoList.Count; i++)
+                ConquestInfoList[i].Save(writer);
+
+            RespawnTick.Save(writer);
+
+            writer.Write(GTMapList.Count);
+            for (var i = 0; i < GTMapList.Count; i++)
+                GTMapList[i].Save(writer);
         }
 
 
@@ -3318,6 +3373,37 @@ namespace Server.MirEnvir
 
             _thread = new Thread(WorkLoop) { IsBackground = true };
             _thread.Start();
+        }
+
+        public enum ConfigurationReload
+        {
+            PkRules, Rates, MainButtons, ExtraEquipment, NewStats
+        }
+
+        private readonly ConcurrentQueue<ConfigurationReload> _configurationReloads = new();
+
+        public void ReloadConfiguration(ConfigurationReload option) => _configurationReloads.Enqueue(option);
+
+        private void ProcessConfigurationReloads()
+        {
+            while (_configurationReloads.TryDequeue(out var option))
+            {
+                try
+                {
+                    switch (option)
+                    {
+                        case ConfigurationReload.PkRules: PKRules.Load(); break;
+                        case ConfigurationReload.Rates: GomAdminRates.Load(); break;
+                        case ConfigurationReload.MainButtons: MainButtons.Load(); break;
+                        case ConfigurationReload.ExtraEquipment: ExtraEquipConfig.Load(); break;
+                        case ConfigurationReload.NewStats: NewStatSystem.Reload(); break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageQueue.Enqueue($"重读设置失败（{option}）：{ex.Message}");
+                }
+            }
         }
 
         public bool NetworkListening => Running && _listener?.Server.IsBound == true;
