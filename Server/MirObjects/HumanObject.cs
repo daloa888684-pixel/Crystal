@@ -775,17 +775,22 @@ namespace Server.MirObjects
         }
         private void ProcessItems()
         {
+            DateTime now = Envir.Now;
+            bool inventoryChanged = false, equipmentChanged = false;
             for (var i = 0; i < Info.Inventory.Length; i++)
             {
                 var item = Info.Inventory[i];
 
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemHasExpiredFromInventory), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.Inventory[i] = null;
+                    inventoryChanged = true;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Inventory, i);
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
 
                 if (item?.RentalInformation?.RentalLocked == true && item?.RentalInformation?.ExpiryDate <= Envir.Now)
                 {
@@ -798,13 +803,16 @@ namespace Server.MirObjects
             {
                 var item = Info.Equipment[i];
 
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.EquipmentExpired), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.Equipment[i] = null;
+                    equipmentChanged = true;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Equipment, i);
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
 
                 if (item?.RentalInformation?.RentalLocked == true && item?.RentalInformation?.ExpiryDate <= Envir.Now)
                 {
@@ -813,19 +821,30 @@ namespace Server.MirObjects
                 }
             }
 
+            if (equipmentChanged) RefreshStats();
+            else if (inventoryChanged) RefreshBagWeight();
             if (Info.AccountInfo == null) return;
 
             for (int i = 0; i < Info.AccountInfo.Storage.Length; i++)
             {
                 var item = Info.AccountInfo.Storage[i];
-                if (item?.ExpireInfo?.ExpiryDate <= Envir.Now)
+                if (item?.ExpireInfo?.ExpiryDate <= now)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemExpiredFromStorage), item.Info.FriendlyName), ChatType.Hint);
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.AccountInfo.Storage[i] = null;
+                    ScriptTriggers.OnItemExpired(this, item, MirGridType.Storage, i);
                     continue;
                 }
+                ScheduleNextExpiry(item, now);
             }
+        }
+
+        private void ScheduleNextExpiry(UserItem item, DateTime now)
+        {
+            if (item?.ExpireInfo == null) return;
+            long remaining = (long)Math.Ceiling((item.ExpireInfo.ExpiryDate - now).TotalMilliseconds);
+            ItemExpireTime = Math.Min(ItemExpireTime, Envir.Time + Math.Max(1L, remaining));
         }
         public override void Process(DelayedAction action)
         {
