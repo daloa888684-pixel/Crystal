@@ -49,6 +49,7 @@ namespace Server.MirObjects
                 {
                     case "CHECKTEXTLIST": case "CHECKCONTAINSTEXTLIST": case "CHECKCONTAINSTEXTLISTEX": case "GETSTRINGPOSEX":
                     case "CHECKIPLIST": case "CHECKACCOUNTLIST": case "CHECKNAMEIPLIST": case "CHECKACCOUNTIPLIST":
+                    case "GOMHASHTABLECONTAINSKEY":
                         return true;
                 }
                 return false;
@@ -61,6 +62,8 @@ namespace Server.MirObjects
                 case "WRITECONFIGFILEITEM": case "READCONFIGFILEITEM": case "DELCONFIGFILEITEM": case "DELCONFIGFILESECTION":
                 case "ADDIPLIST": case "DELIPLIST": case "ADDACCOUNTLIST": case "DELACCOUNTLIST":
                 case "CHANGEGETEXP": case "STOPITEMDROP": case "H.STOPITEMDROP":
+                case "GOMHASHTABLECREATE": case "GOMHASHTABLEGET": case "GOMHASHTABLEREMOVE":
+                case "GOMHASHTABLECLEAR": case "GOMHASHTABLELOAD": case "GOMHASHTABLELOADEX":
                     return true;
             }
             return false;
@@ -126,6 +129,11 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "GOMHASHTABLECONTAINSKEY":
+                    if (t.Length != 2) { err = "写法是 GOMHashTableContainsKey 键"; break; }
+                    CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
+                    return true;
+
                 case "CHECKTEXTLIST":
                     if (t.Length < 3) { err = "写法是 CHECKTEXTLIST 文件 文字 [文字2]"; break; }
                     GomCheckPathAtLoad(t[1], line);
@@ -173,6 +181,12 @@ namespace Server.MirObjects
             if (!IsGomFileCommand(cmd, false)) return false;
 
             string[] t = GomFileTokens(line);
+            if (cmd.StartsWith("GOMHASHTABLE", StringComparison.Ordinal))
+            {
+                ParseGomHashTableAct(acts, cmd, t, line);
+                return true;
+            }
+
             string usage = null;
 
             switch (cmd)
@@ -376,6 +390,8 @@ namespace Server.MirObjects
             if (p.Count == 0) return false;
             string cmd = p[0];
             if (cmd == "FAIL") return false;
+            if (cmd == "GOMHASHTABLECONTAINSKEY")
+                return GomScriptHashTable.Contains(SLValue(player, p[1]));
             if (p.Count < 2 || !GomPath(player, p[1], out string full)) return false;
 
             var lines = GomTextFiles.PeekLines(full, out string error);
@@ -446,6 +462,11 @@ namespace Server.MirObjects
         {
             if (p.Count == 0) return;
             string cmd = p[0];
+            if (cmd.StartsWith("GOMHASHTABLE", StringComparison.Ordinal))
+            {
+                RunGomHashTableAct(player, p);
+                return;
+            }
 
             switch (cmd)
             {
