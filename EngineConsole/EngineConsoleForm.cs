@@ -42,7 +42,7 @@ internal sealed class EngineConsoleForm : Form
     private Button start = null!;
     private Button stop = null!;
     private Button manage = null!;
-    private Button editConfiguration = null!;
+    private readonly List<Button> setupButtons = new();
     private DateTime? scheduled;
     private bool busy;
     private bool readyReported;
@@ -129,15 +129,27 @@ internal sealed class EngineConsoleForm : Form
         TabPage page = Page("配置向导");
         var content = Rows(DockStyle.Fill);
         content.Controls.Add(Heading("本机测试服配置"));
-        content.Controls.Add(new Label { Text = "运行中可保存设置。标有「需重启」的项目在下次启动时应用。", AutoSize = true });
-        editConfiguration = Button("打开服务器设置", async () => await OfflineOperation(() =>
-        {
-            using var form = new ConfigForm();
-            form.ShowDialog(this);
-            return Task.CompletedTask;
-        }, allowRunning: true));
-        content.Controls.Add(editConfiguration);
+        content.Controls.Add(new Label { Text = "按顺序检查下列设置。标有「需重启」的项目在下次启动时应用。", AutoSize = true });
+
+        AddSetupRow("网络连接", "核对游戏监听地址、端口和连接限制。", ConfigForm.SetupPage.Network);
+        AddSetupRow("登录与权限", "核对账号注册、角色创建及进入游戏的权限。", ConfigForm.SetupPage.Permissions);
+        AddSetupRow("版本校验", "核对客户端文件和版本校验开关。", ConfigForm.SetupPage.Version);
+        AddSetupRow("服务维护", "核对存档周期、数据库文件路径及地图目录。", ConfigForm.SetupPage.Maintenance);
         page.Controls.Add(content);
+
+        void AddSetupRow(string caption, string hint, ConfigForm.SetupPage target)
+        {
+            var open = Button(caption, async () => await OfflineOperation(() =>
+            {
+                using var form = new ConfigForm(target);
+                form.ShowDialog(this);
+                return Task.CompletedTask;
+            }, allowRunning: true));
+            open.Name = "Setup" + target;
+            open.MinimumSize = new Size(124, 0);
+            setupButtons.Add(open);
+            content.Controls.Add(Row(open, new Label { Text = hint, AutoSize = true, Margin = new Padding(6, 10, 0, 0) }));
+        }
     }
 
     private void BuildBackup()
@@ -307,7 +319,7 @@ internal sealed class EngineConsoleForm : Form
         start.Enabled = !busy && !running;
         stop.Enabled = !busy && running;
         manage.Enabled = !busy && World.NetworkListening;
-        editConfiguration.Enabled = !busy && (!running || World.NetworkListening);
+        foreach (Button button in setupButtons) button.Enabled = !busy && (!running || World.NetworkListening);
         foreach (var button in offlineButtons) button.Enabled = !busy && !running;
         endpoint.Text = World.NetworkListening
             ? $"游戏服务  {World.GetActiveEndpoints().Game}"
