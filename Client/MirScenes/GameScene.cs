@@ -1679,6 +1679,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.GainHeroExperience:
                     GainHeroExperience((S.GainHeroExperience)p);
                     break;
+                case (short)ServerPacketIds.ScriptExperience:
+                    User.Experience = ((S.ScriptExperience)p).Experience;
+                    break;
                 case (short)ServerPacketIds.LevelChanged:
                     LevelChanged((S.LevelChanged)p);
                     break;

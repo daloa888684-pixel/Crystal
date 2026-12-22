@@ -952,6 +952,37 @@ namespace Server.MirObjects
                 Hero.GainExp((uint)expPoint);
             }
         }
+        internal void GomChangeExperience(string operation, long amount)
+        {
+            Int128 adjusted = operation switch
+            {
+                "+" => (Int128)Experience + amount,
+                "-" => (Int128)Experience - amount,
+                _ => amount,
+            };
+            long experience = (long)Int128.Clamp(adjusted, 0, long.MaxValue);
+            if (Experience == experience) return;
+
+            ushort previousLevel = Level;
+            while (Level < ushort.MaxValue && MaxExperience > 0 && experience >= MaxExperience)
+            {
+                experience -= MaxExperience;
+                Level++;
+                RefreshLevelStats();
+            }
+            Experience = experience;
+
+            if (Level != previousLevel)
+            {
+                LevelUp();
+                if (!IsGM) Envir.CheckRankUpdate(Info);
+            }
+            else if (Connection?.SupportsScriptExperience == true)
+                Enqueue(new S.ScriptExperience { Experience = Experience });
+            else
+                Enqueue(new S.LevelChanged { Level = Level, Experience = Experience, MaxExperience = MaxExperience });
+        }
+
         public override void GainExp(uint amount)
         {
             if (!CanGainExp) return;

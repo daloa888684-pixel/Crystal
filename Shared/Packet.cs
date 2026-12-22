@@ -1050,6 +1050,8 @@ public abstract class Packet
                 return new S.ItemBoxSlots();
             case (short)ServerPacketIds.ScriptMapWeather:
                 return new S.ScriptMapWeather();
+            case (short)ServerPacketIds.ScriptExperience:
+                return new S.ScriptExperience();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:
