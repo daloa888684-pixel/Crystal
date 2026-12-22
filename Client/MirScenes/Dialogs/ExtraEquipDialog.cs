@@ -15,7 +15,7 @@ namespace Client.MirScenes.Dialogs
     {
         private const int Columns = 2, ColumnWidth = 122, RowHeight = 42, TopHeight = 30, Padding = 8;
 
-        private readonly CharacterDialog Owner;
+        private readonly MirControl Owner;
         private readonly MirLabel TitleLabel, EmptyLabel;
         private readonly MirButton CloseButton;
         private readonly MirControl[] Frames = new MirControl[ExtraEquipTable.MaxSlots];
@@ -24,7 +24,7 @@ namespace Client.MirScenes.Dialogs
 
         private string _layoutKey = string.Empty;
 
-        public ExtraEquipDialog(CharacterDialog owner, MirGridType gridType)
+        public ExtraEquipDialog(MirControl owner, MirGridType gridType)
         {
             Owner = owner;
 
@@ -137,17 +137,13 @@ namespace Client.MirScenes.Dialogs
         /// <summary>按当前配置排格子：只显示开着的格子和还穿着东西的格子。每帧检查一次，有变化才重排。</summary>
         public void RefreshLayout()
         {
-            if (Owner == null || Owner.IsDisposed || !Owner.Visible || GameScene.Scene == null || GameScene.Scene.CharacterDialog != Owner)
+            var scene = GameScene.Scene;
+            if (Owner == null || Owner.IsDisposed || !Owner.Visible || scene == null ||
+                (Owner != scene.CharacterDialog && Owner != scene.InspectDialog))
             {
                 Hide();
                 return;
             }
-
-            //贴在人物面板左边，放不下就放右边
-            int x = Owner.Location.X - Size.Width;
-            if (x < 0) x = Owner.Location.X + Owner.Size.Width;
-            Point loc = new Point(x, Owner.Location.Y + 90);
-            if (Location != loc) Location = loc;
 
             ExtraEquipTable t = ExtraEquipTable.Current;
             System.Text.StringBuilder key = new System.Text.StringBuilder();
@@ -157,8 +153,13 @@ namespace Client.MirScenes.Dialogs
                 ExtraEquipSlot slot = t.Slots[i];
                 key.Append(SlotVisible(t, i) ? '1' : '0').Append(t.IsSlotOpen(ExtraEquipTable.BaseSlots + i) ? 'o' : 'c').Append(slot?.Name).Append('|');
             }
-            if (key.ToString() == _layoutKey) return;
-            _layoutKey = key.ToString();
+            string layoutKey = key.ToString();
+            if (layoutKey == _layoutKey)
+            {
+                PositionBesideOwner();
+                return;
+            }
+            _layoutKey = layoutKey;
 
             TitleLabel.Text = t.Title;
 
@@ -187,6 +188,17 @@ namespace Client.MirScenes.Dialogs
             EmptyLabel.Visible = shown == 0;
             int rows = Math.Max(1, (shown + Columns - 1) / Columns);
             Size = new Size(Size.Width, TopHeight + rows * RowHeight + Padding);
+            PositionBesideOwner();
+        }
+
+        private void PositionBesideOwner()
+        {
+            int x = Owner.Location.X - Size.Width;
+            if (x < 0) x = Owner.Location.X + Owner.Size.Width;
+            x = Math.Clamp(x, 0, Math.Max(0, Settings.ScreenWidth - Size.Width));
+            int y = Math.Clamp(Owner.Location.Y + 90, 0, Math.Max(0, Settings.ScreenHeight - Size.Height));
+            var position = new Point(x, y);
+            if (Location != position) Location = position;
         }
     }
 }
