@@ -120,6 +120,11 @@ namespace Server.MirObjects
                     if (parts.Length < 3) return GmpBad(line);
                     acts.Add(new NPCActions(ActionType.GomMovePet, "SLAVEABIL", P(1), P(2), P(3, "*")));
                     return true;
+                case "GETSLAVEINFO":
+                    if (parts.Length < 4 || parts.Length > 8) return GmpBad(line, "GetSlaveInfo 参数数量不正确");
+                    acts.Add(new NPCActions(ActionType.GomMovePet, "GETSLAVEINFO", P(1), GmpVarName(P(2)), GmpVarName(P(3)),
+                        P(4, "0"), GmpVarName(P(5)), GmpVarName(P(6)), GmpVarName(P(7))));
+                    return true;
                 case "GETSLAVEABILITY":
                     if (parts.Length < 3) return GmpBad(line);
                     acts.Add(new NPCActions(ActionType.GomMovePet, "GETSLAVEABIL", P(1), GmpVarName(P(2)), P(3, "*")));
@@ -171,7 +176,7 @@ namespace Server.MirObjects
         {
             name = (name ?? string.Empty).Trim().TrimStart('%');
             if (player == null || name.Length == 0) return;
-            if (ScriptVars.TryParseVar(name, out ScriptVars.VarRef v))
+            if (NPCScript.TryFlowVariable(player, name, out ScriptVars.VarRef v))
             {
                 ScriptVars.SetString(player, v, value);
                 return;
@@ -303,6 +308,23 @@ namespace Server.MirObjects
                         return;
                     }
 
+                case "GETSLAVEINFO":
+                    {
+                        int petNumber = GmpInt(player, Q(1));
+                        var pets = GomMovePet.LivePets(player, "*");
+                        var pet = petNumber > 0 && petNumber <= pets.Count ? pets[petNumber - 1] : null;
+                        string name = pet?.Info.GameName ?? "-1";
+                        if (pet != null && GmpInt(player, Q(4)) == 1)
+                            name += pet.PetLevel.ToString(CultureInfo.InvariantCulture);
+
+                        GmpSetVar(player, Q(2), name);
+                        GmpSetVar(player, Q(3), ((int?)pet?.PetLevel ?? -1).ToString(CultureInfo.InvariantCulture));
+                        GmpSetVar(player, Q(5), (pet?.CurrentLocation.X ?? -1).ToString(CultureInfo.InvariantCulture));
+                        GmpSetVar(player, Q(6), (pet?.CurrentLocation.Y ?? -1).ToString(CultureInfo.InvariantCulture));
+                        long remaining = pet == null ? -1 : Math.Max(0, (pet.TameTime - Envir.Time + 999) / 1000);
+                        GmpSetVar(player, Q(7), remaining.ToString(CultureInfo.InvariantCulture));
+                        return;
+                    }
                 case "GETSLAVEABIL":
                     {
                         int type = GmpInt(player, Q(1));
