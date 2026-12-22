@@ -2310,6 +2310,7 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            ScriptExternalData.Process(this);
             GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
@@ -3429,6 +3430,7 @@ namespace Server.MirEnvir
             DefaultNPC = NPCScript.GetOrAdd((uint)Random.Next(1000000, 1999999), Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
             MonsterNPC = NPCScript.GetOrAdd((uint)Random.Next(2000000, 2999999), Settings.MonsterNPCFilename, NPCScriptType.AutoMonster);
             RobotNPC = NPCScript.GetOrAdd((uint)Random.Next(3000000, 3999999), Settings.RobotNPCFilename, NPCScriptType.Robot);
+            ScriptExternalData.Start();
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnvirStarted));           
 
@@ -3462,6 +3464,7 @@ namespace Server.MirEnvir
 
         private void StopEnvir()
         {
+            ScriptExternalData.Stop();
             SaveGoods(true);
 
             MapList.Clear();

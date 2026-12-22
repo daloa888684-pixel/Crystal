@@ -518,6 +518,7 @@ namespace Server.MirObjects
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
+            if (ParseExternalData(acts, parts, line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1395,6 +1396,7 @@ namespace Server.MirObjects
         {
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+            param = ScriptExternalData.ReplaceTokens(player, param);
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
@@ -3496,6 +3498,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.ScriptExternalData:
+                        RunExternalData(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
