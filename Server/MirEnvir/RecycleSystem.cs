@@ -384,6 +384,7 @@ namespace Server.MirEnvir
         public static bool CanRecycle(PlayerObject player, UserItem item, RecycleOptions options)
         {
             if (item?.Info == null) return false;
+            if (ItemInstanceStore.Blocks(item, ServerPackets.InstanceItemRestrictions.Recycle)) return false;
             if (item.StrengthenLevel > 0 && !AllowStrengthened) return false;
 
             ItemInfo info = item.Info;

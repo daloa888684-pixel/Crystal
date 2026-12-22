@@ -29,6 +29,7 @@ namespace Server.MirNetwork
 
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
+        public bool SupportsItemInstanceDetails { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -888,6 +889,7 @@ namespace Server.MirNetwork
             }
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
+            SupportsItemInstanceDetails = p.SupportsItemInstanceDetails;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1 });
 
@@ -2373,6 +2375,7 @@ namespace Server.MirNetwork
         public void CheckItem(UserItem item)
         {
             CheckItemInfo(item.Info);
+            SendItemInstanceDetails(item);
 
             for (int i = 0; i < item.Slots.Length; i++)
             {
@@ -2382,6 +2385,13 @@ namespace Server.MirNetwork
             }
 
             CheckHeroInfo(item);
+        }
+        internal void SendItemInstanceDetails(UserItem item, bool force = false)
+        {
+            if (!SupportsItemInstanceDetails || item == null || item.UniqueID == 0 ||
+                !force && !ItemInstanceStore.HasPresentation(item)) return;
+
+            Enqueue(ItemInstanceStore.Packet(item, Envir));
         }
         private void CheckHeroInfo(UserItem item)
         {

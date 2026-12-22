@@ -2581,6 +2581,7 @@ namespace Server.MirEnvir
         private void SaveAccounts(Stream stream)
         {
             CharacterExtraStore.Save();
+            ItemInstanceStore.Save();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
@@ -3440,6 +3441,7 @@ namespace Server.MirEnvir
             Connections.Clear();
 
             LoadAccounts();
+            ItemInstanceStore.Load(NextUserItemID);
 
             LoadGuilds();
 

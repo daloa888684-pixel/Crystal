@@ -1153,10 +1153,14 @@ namespace Server.MirObjects
             }
         }
 
+        private MapObject _itemDropKiller;
+
         protected virtual bool DropItem(UserItem item)
         {
             if (CurrentMap.Info.NoDropMonster)
                 return false;
+
+            ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
 
             ItemObject ob = new ItemObject(this, item)
             {
@@ -2696,6 +2700,7 @@ namespace Server.MirObjects
 
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             return damage - armour;

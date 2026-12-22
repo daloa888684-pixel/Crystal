@@ -728,7 +728,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                    if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                         continue;
 
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
@@ -816,7 +816,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -1034,7 +1034,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < Info.QuestInventory.Length; i++)
                 {
                     UserItem temp = Info.QuestInventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
@@ -5133,7 +5133,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if ((temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
+            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+                (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
                 return;
@@ -5289,7 +5290,8 @@ namespace Server.MirObjects
             }
 
             if (grid == MirGridType.Storage &&
-                (temp.Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Store) ||
+                 temp.Info.Bind.HasFlag(BindMode.DontStore) ||
                  (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -5461,7 +5463,8 @@ namespace Server.MirObjects
             if (!CanRemoveItem(gridTo, slotTemp)) return;
 
             if (gridTo == MirGridType.Storage &&
-                (slotTemp.Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(slotTemp, S.InstanceItemRestrictions.Store) ||
+                 slotTemp.Info.Bind.HasFlag(BindMode.DontStore) ||
                  (slotTemp.RentalInformation != null && slotTemp.RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -5658,7 +5661,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontStore))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Store) ||
+                temp.Info.Bind.HasFlag(BindMode.DontStore))
             {
                 Enqueue(p);
                 return;
@@ -5866,7 +5870,8 @@ namespace Server.MirObjects
                 }
             }
 
-            if ((temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
+            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+                (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
                 return;
@@ -5879,7 +5884,8 @@ namespace Server.MirObjects
                     return;
                 }
             if (grid == MirGridType.Storage && toArray[to] != null &&
-                (toArray[to].Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(toArray[to], S.InstanceItemRestrictions.Store) ||
+                 toArray[to].Info.Bind.HasFlag(BindMode.DontStore) ||
                  (toArray[to].RentalInformation != null && toArray[to].RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -6674,6 +6680,8 @@ namespace Server.MirObjects
 
             temp = originalItem.Clone();
             temp.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
+            ItemInstanceStore.Copy(originalItem, temp);
+            Connection.SendItemInstanceDetails(temp);
             temp.Count = count;
 
             Report.ItemSplit(originalItem, temp, grid);
@@ -6927,8 +6935,9 @@ namespace Server.MirObjects
             }
 
             // A merge must not launder binding, rental, or expiry restrictions.
-            if (!tempFrom.CanStackWith(tempTo) ||
-                (gridTo == MirGridType.Storage && tempFrom.Info.Bind.HasFlag(BindMode.DontStore)) ||
+            if (!ItemInstanceStore.CanStack(tempFrom, tempTo) ||
+                (gridTo == MirGridType.Storage && (tempFrom.Info.Bind.HasFlag(BindMode.DontStore) ||
+                    ItemInstanceStore.Blocks(tempFrom, S.InstanceItemRestrictions.Store))) ||
                 ((gridTo == MirGridType.HeroInventory || gridTo == MirGridType.HeroEquipment) &&
                  tempFrom.Info.Bind.HasFlag(BindMode.NoHero)))
             {
@@ -7694,7 +7703,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontDrop))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
+                temp.Info.Bind.HasFlag(BindMode.DontDrop))
             {
                 Enqueue(p);
                 return;
@@ -7708,6 +7718,7 @@ namespace Server.MirObjects
 
             //丢物品前触发 [@HumDropBagItem] / [@HeroDropBagItem]：脚本可以不让丢；跑完再确认东西还在原格子（claude/gom-file-triggers）
             if (!ScriptTriggers.BeforeDropBagItem(this, temp, count, isHeroItem) || Dead ||
+                ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
                 (isHeroItem ? currentHero.Info.Inventory[index] : Info.Inventory[index]) != temp || count > temp.Count)
             {
                 Enqueue(p);
@@ -7737,6 +7748,7 @@ namespace Server.MirObjects
             {
                 UserItem temp2 = temp.Clone();
                 temp2.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
+                ItemInstanceStore.Copy(temp, temp2);
                 temp2.Count = count;
                 if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop))
                     if (!DropItem(temp2))
@@ -8207,7 +8219,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.QuestInventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -8759,7 +8771,8 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || temp.Info.Bind.HasFlag(BindMode.DontTrade) ||
+                if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
+                    temp.Info.Bind.HasFlag(BindMode.DontSell) || temp.Info.Bind.HasFlag(BindMode.DontTrade) ||
                     (temp.RentalInformation != null &&
                      (temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontSell) ||
                       temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade))))
@@ -10645,7 +10658,8 @@ namespace Server.MirObjects
                         Enqueue(p);
                         return;
                     }
-                    if (Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
+                    if (ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
+                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
                     {
                         Enqueue(p);
                         return;
@@ -11037,7 +11051,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontTrade))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
+                temp.Info.Bind.HasFlag(BindMode.DontTrade))
             {
                 Enqueue(p);
                 return;
@@ -12314,7 +12329,8 @@ namespace Server.MirObjects
                     return;
                 }
                 UserItem item = Info.Inventory[slot];
-                if (item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
+                if (ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
+                    item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
                     (item.RentalInformation != null &&
                      (item.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade) ||
                       item.RentalInformation.BindingFlags.HasFlag(BindMode.NoMail))))

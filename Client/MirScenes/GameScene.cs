@@ -2207,6 +2207,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.UpdateNotice:
                     ShowNotice((S.UpdateNotice)p);
                     break;
+                case (short)ServerPacketIds.ItemInstanceDetails:
+                    ReceiveInstanceDetails((S.ItemInstanceDetails)p);
+                    break;
                 case (short)ServerPacketIds.Roll:
                     Roll((S.Roll)p);
                     break;
@@ -7000,11 +7003,11 @@ namespace Client.MirScenes
             MirLabel nameLabel = new MirLabel
             {
                 AutoSize = true,
-                ForeColour = GradeNameColor(HoverItem.Info.Grade),
+                ForeColour = DisplayInstanceColor(item),
                 Location = new Point(4, 4),
                 OutLine = true,
                 Parent = ItemLabel,
-                Text = HoverItem.Info.Grade != ItemGrade.None ? string.Format("{0}{1}{2}", StrengthenTable.Current.DisplayName(HoverItem), "\n", GradeString) : StrengthenTable.Current.DisplayName(HoverItem),
+                Text = HoverItem.Info.Grade != ItemGrade.None ? $"{DisplayInstanceName(item)}\n{GradeString}" : DisplayInstanceName(item),
             };
 
             if (HoverItem.RefineAdded > 0)
@@ -10033,7 +10036,7 @@ namespace Client.MirScenes
             };
 
             //Name Info Label
-            MirControl[] outlines = new MirControl[11];
+            MirControl[] outlines = new MirControl[12];
             outlines[0] = NameInfoLabel(item, inspect, hideDura);
             //Attribute Info1 Label - Attack Info
             outlines[1] = AttackInfoLabel(item, inspect, hideAdded);
@@ -10055,6 +10058,7 @@ namespace Client.MirScenes
             outlines[9] = StoryInfoLabel(item, inspect);
             //GM Made
             outlines[10] = GMMadeLabel(item);
+            outlines[11] = InstanceItemLabel(item);
 
             foreach (var outline in outlines)
             {
