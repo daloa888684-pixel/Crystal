@@ -38,6 +38,7 @@ namespace Server.MirNetwork
         public bool SupportsNpcAdvancedLayout { get; private set; }
         public bool SupportsScriptVisuals { get; private set; }
         public bool SupportsCustomItemTooltip { get; private set; }
+        public bool SupportsClientConvenience { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -810,6 +811,10 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.AutoPlayUseItem:
                     if (Stage == GameStage.Game) AutoPlayGuard.AutoUseItem(Player, (C.AutoPlayUseItem)p);
                     break;
+                case (short)ClientPacketIds.SetFashionVisibility:
+                    if (Stage == GameStage.Game && SupportsClientConvenience)
+                        Player.SetScriptFashion(((C.SetFashionVisibility)p).Show);
+                    break;
                 default:
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InvalidPacketReceived), p.Index));
                     break;
@@ -931,6 +936,7 @@ namespace Server.MirNetwork
             SupportsNpcAdvancedLayout = p.SupportsNpcAdvancedLayout;
             SupportsScriptVisuals = p.SupportsScriptVisuals;
             SupportsCustomItemTooltip = p.SupportsCustomItemTooltip;
+            SupportsClientConvenience = p.SupportsClientConvenience;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });
 

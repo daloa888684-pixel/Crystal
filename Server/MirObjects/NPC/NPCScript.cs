@@ -397,6 +397,7 @@ namespace Server.MirObjects
 
             buttons.AddRange(page.Buttons);
             buttons.AddRange(page.ExternalCallbacks);
+            buttons.AddRange(page.ProgressPages);
 
             for (int i = 0; i < buttons.Count; i++)
             {
@@ -411,6 +412,7 @@ namespace Server.MirObjects
                 page = ParsePage(lines, section);
                 buttons.AddRange(page.Buttons);
                 buttons.AddRange(page.ExternalCallbacks);
+                buttons.AddRange(page.ProgressPages);
 
                 pages.Add(page);
             }

@@ -1234,6 +1234,8 @@ namespace Client.MirScenes
 
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
+            UpdateConvenienceProgress();
+
             if (CMain.Time >= MoveTime)
             {
                 MoveTime = CMain.Time + 100; //Move Speed
@@ -2249,6 +2251,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.NewMonsterInfo:
                     NewMonsterInfo((S.NewMonsterInfo)p);
+                    break;
+                case (short)ServerPacketIds.ClientConvenience:
+                    ReceiveConvenience((S.ClientConvenience)p);
                     break;
                 case (short)ServerPacketIds.NewNPCInfo:
                     NewNPCInfo((S.NewNPCInfo)p);

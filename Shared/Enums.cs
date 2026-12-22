@@ -1752,6 +1752,7 @@ public enum ServerPacketIds : short
     ScriptNotice = 307,
     ScriptVisual = 310,
     CustomItemTooltipInfo = 312,
+    ClientConvenience = 313,
 }
 
 public enum ClientPacketIds : short
@@ -1929,6 +1930,7 @@ public enum ClientPacketIds : short
     ScriptViewport = 305,
     NpcAdvancedSubmit = 309,
     RequestCustomItemTooltip = 311,
+    SetFashionVisibility = 314,
 }
 
 public enum ScriptWindowKind : byte

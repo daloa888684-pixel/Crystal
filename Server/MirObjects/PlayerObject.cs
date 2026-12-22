@@ -558,6 +558,7 @@ namespace Server.MirObjects
             BagSlotConfig.Process(this); //背包侧边专属格：同步专属格配置（claude/bag-side-slots）
             GomAdminRates.Process(this); //倍率：到期检查（claude/gom-admin-rates）
             GameValidation.Process(this);
+            GameConvenience.Process(this);
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端

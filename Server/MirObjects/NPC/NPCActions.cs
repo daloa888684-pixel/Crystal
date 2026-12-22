@@ -156,5 +156,6 @@ namespace Server.MirObjects
         DynamicNpcRoute,
         ScriptExternalData,
         ShowGameValidation,
+        ClientConvenience,
     }
 }

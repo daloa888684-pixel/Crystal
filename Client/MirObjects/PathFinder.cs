@@ -191,7 +191,7 @@ namespace Client.MirObjects
             }
         }
 
-        public List<Node> FindPath(Point start, Point target, int MaxNodes = 0)
+        public List<Node> FindPath(Point start, Point target, int MaxNodes = 0, int maxExpansions = int.MaxValue)
         {
             Node startNode = GetNode(start);
             Node targetNode = GetNode(target);
@@ -206,6 +206,7 @@ namespace Client.MirObjects
                 Node currentNode = openSet.RemoveFirst();
 
                 closedSet.Add(currentNode);
+                if (closedSet.Count > maxExpansions) return null;
 
                 if (currentNode == targetNode)
                 {

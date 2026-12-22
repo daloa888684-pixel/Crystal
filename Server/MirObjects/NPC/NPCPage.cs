@@ -9,6 +9,7 @@ namespace Server.MirObjects
         public List<string> Args = new List<string>();
         public List<string> Buttons = new List<string>();
         internal HashSet<string> ExternalCallbacks = new(StringComparer.OrdinalIgnoreCase);
+        internal HashSet<string> ProgressPages = new(StringComparer.OrdinalIgnoreCase);
 
         public List<int> ScriptCalls = new List<int>();
 

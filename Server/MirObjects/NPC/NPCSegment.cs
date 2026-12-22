@@ -546,6 +546,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (ParseClientConvenience(acts, parts)) return;
+
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
             var regexFlag = new Regex(@"\[(.*?)\]");
@@ -3652,6 +3654,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ShowGameValidation:
                         GameValidation.Show(player, param[0]);
+                        break;
+                    case ActionType.ClientConvenience:
+                        RunClientConvenience(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
