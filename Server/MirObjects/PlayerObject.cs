@@ -71,7 +71,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return base.CanMove && !Fishing;
+                return base.CanWalk && !Fishing;
             }
         }
         public override bool CanAttack
