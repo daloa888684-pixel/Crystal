@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 namespace Server.MirObjects
@@ -24,6 +25,9 @@ namespace Server.MirObjects
                 "CHANGEGUILDMEMBERMAXLIMITCOUNT" or "ADDGUILDHUMVAR" or "GUILDSAVETOLIST" or "SORTGUILDTOLIST" => 4,
                 _ => 0,
             };
+            if (count == 0)
+                count = GuildInfo.GetDevelopmentIndex(command, check: true) >= 0 ? -3 :
+                    GuildInfo.GetDevelopmentIndex(command, check: false) >= 0 ? 3 : 0;
             if (count == 0) return false;
             bool check = actions == null;
             if (check != (count < 0) || parts.Length < Math.Abs(count))
@@ -41,6 +45,12 @@ namespace Server.MirObjects
         private bool RunGuildCastleCheck(PlayerObject player, IList<string> p)
         {
             string Get(int i) => i < p.Count ? SLValue(player, p[i]) : string.Empty;
+
+            int development = GuildInfo.GetDevelopmentIndex(p[0], check: true);
+            if (development >= 0)
+                return player?.MyGuild != null && p.Count == 3 &&
+                    TryGuildNumber(Get(2), 0, int.MaxValue, out int expected) &&
+                    CompareGuildValue(player.MyGuild.Info.GetDevelopment(development), Get(1), expected);
 
             switch (p[0])
             {
@@ -81,6 +91,15 @@ namespace Server.MirObjects
         private void RunGuildCastleAct(PlayerObject player, IList<string> p)
         {
             string Get(int i) => i < p.Count ? SLValue(player, p[i]) : string.Empty;
+
+            int development = GuildInfo.GetDevelopmentIndex(p[0], check: false);
+            if (development >= 0)
+            {
+                if (player?.MyGuild != null && p.Count == 3 && Get(1) is "+" or "-" &&
+                    TryGuildNumber(Get(2), 0, int.MaxValue, out int amount))
+                    player.MyGuild.Info.AdjustDevelopment(development, Get(1) == "+" ? amount : -amount);
+                return;
+            }
 
             switch (p[0])
             {
