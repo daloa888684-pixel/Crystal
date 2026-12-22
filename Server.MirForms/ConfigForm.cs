@@ -51,7 +51,9 @@ namespace Server
             DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? "（需要更新）" : "");
             maxConnectionsPerIP.Text = Settings.MaxIP.ToString();
             expRateInput.Value = Math.Round((decimal)Settings.ExpRate, 2);
-            dropRateInput.Value = Math.Round((decimal)Settings.DropRate, 2);
+            dropRateInput.Minimum = 0.01M;
+            dropRateInput.Value = float.IsFinite(Settings.DropRate)
+                ? Math.Round((decimal)Math.Clamp(Settings.DropRate, .01F, 100F), 2) : 1M;
             tbRestedPeriod.Text = Settings.RestedPeriod.ToString();
             tbRestedBuffLength.Text = Settings.RestedBuffLength.ToString();
             tbRestedExpBonus.Text = Settings.RestedExpBonus.ToString();
@@ -74,6 +76,7 @@ namespace Server
         private void SaveButton_Click(object sender, EventArgs e)
         {
             Save();
+            Settings.Save();
             Close();
         }
 

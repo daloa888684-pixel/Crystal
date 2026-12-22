@@ -52,6 +52,7 @@ namespace Server.MirObjects
             }
         }
         public HeroObject Hero;
+        internal HeroObject HeroLastHitter;
 
         protected AccountInfo account;
         public virtual AccountInfo Account
@@ -71,7 +72,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return base.CanMove && !Fishing;
+                return base.CanWalk && !Fishing;
             }
         }
         public override bool CanAttack
@@ -177,6 +178,7 @@ namespace Server.MirObjects
 
         public PlayerObject TradePartner = null;
         public bool TradeLocked = false;
+        private bool _checkingTradeScript;
         public uint TradeGoldAmount = 0;
 
         public PlayerObject ItemRentalPartner = null;
@@ -495,6 +497,8 @@ namespace Server.MirObjects
 
             base.Process();
 
+            ScriptTriggers.CheckPersonCombat(this);
+            ProcessScriptHealth();
             if (Settings.RestedPeriod > 0 && Envir.Time > RestedTime)
             {
                 _restedCounter = InSafeZone ? _restedCounter + 1 : _restedCounter;
@@ -553,6 +557,28 @@ namespace Server.MirObjects
             MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
             BagSlotConfig.Process(this); //背包侧边专属格：同步专属格配置（claude/bag-side-slots）
             GomAdminRates.Process(this); //倍率：到期检查（claude/gom-admin-rates）
+            GameValidation.Process(this);
+            GameConvenience.Process(this);
+            bool hiddenNames = MapParameters.HideNames(CurrentMap);
+            if (_mapNamesHidden != hiddenNames)
+            {
+                _mapNamesHidden = hiddenNames;
+                BroadcastInfo();
+                if (HeroSpawned) Hero?.BroadcastInfo();
+            }
+            MapParameters.Process(this, ref _nextMapParameterCheck, ref _lastMapRadius);
+        }
+
+        private long _nextMapParameterCheck;
+        private int _lastMapRadius = -1;
+        private bool _mapNamesHidden;
+
+        private void OnParameterMapEnter(bool charge = true)
+        {
+            _nextMapParameterCheck = 0;
+            _lastMapRadius = -1;
+            _mapNamesHidden = MapParameters.HideNames(CurrentMap);
+            MapParameters.Enter(this, charge);
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -585,6 +611,9 @@ namespace Server.MirObjects
                     break;
                 case DelayedType.NPC:
                     CompleteNPC(action.Params);
+                    break;
+                case DelayedType.ScriptNotice:
+                    CompleteScriptNotice(action);
                     break;
                 case DelayedType.Poison:
                     CompletePoison(action.Params);
@@ -622,6 +651,7 @@ namespace Server.MirObjects
 
                     if (item == null) continue;
                     if (!(item.Info.Unique.HasFlag(SpecialItemMode.Revival)) || item.CurrentDura < 1000) continue;
+                    ScriptTriggers.BeforePersonRevive(this, "复活戒指");
                     SetHP(Stats[Stat.HP]);
                     item.CurrentDura = (ushort)(item.CurrentDura - 1000);
                     Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
@@ -643,7 +673,11 @@ namespace Server.MirObjects
                 {
                     UserItem weapon = hitter.Info.Equipment[(byte)EquipmentSlot.Weapon];
 
+                    int previousPk = hitter.PKPoints;
                     hitter.PKPoints = (int)Math.Min(int.MaxValue, (long)LastHitter.PKPoints + PKRules.KillAddPoints); //红名PK规则：[PK] KillAddPoints
+                    if (HeroLastHitter?.Owner == hitter)
+                        HeroLastHitter.PKPoints = (int)Math.Min(int.MaxValue, (long)HeroLastHitter.PKPoints + PKRules.KillAddPoints);
+                    ScriptTriggers.PersonPkChanged(hitter, this, previousPk);
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
@@ -671,13 +705,14 @@ namespace Server.MirObjects
             RemoveBuff(BuffType.ElementalBarrier);
 
             //拦截触发点：死亡掉东西前，脚本可以让这次什么都不掉（claude/script-triggers）
+            GomScriptValues.RememberDeath(this);
             bool redDrop = PKRules.IsRedForDrop(PKPoints);
             bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
             if (GomAdminRates.SkipDeathDrop(this))
             {
                 //管人：脚本 KILL 1 / KILL 3，这次死亡不掉东西（claude/gom-admin-rates）
             }
-            else if (willDrop && !ScriptTriggers.BeforeDieDrop(this, LastHitter, redDrop))
+            else if (willDrop && !ScriptTriggers.BeforePersonDieDrop(this, LastHitter, redDrop))
             {
                 //脚本拦截：不掉
             }
@@ -691,6 +726,7 @@ namespace Server.MirObjects
 
             HP = 0;
             Dead = true;
+            HeroLastHitter = null;
 
             LogTime = Envir.Time;
             BrownTime = Envir.Time;
@@ -728,7 +764,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                    if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                         continue;
 
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
@@ -768,6 +804,7 @@ namespace Server.MirObjects
                         if (!DropItem(temp2, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
 
@@ -794,6 +831,7 @@ namespace Server.MirObjects
                         if (!DropItem(item, Settings.DropRange, true))
                             continue;
 
+                        DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                             foreach (var player in Envir.Players)
                             {
@@ -816,7 +854,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -1034,7 +1072,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < Info.QuestInventory.Length; i++)
                 {
                     UserItem temp = Info.QuestInventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
@@ -1172,12 +1210,23 @@ namespace Server.MirObjects
                 CurrentMapIndex = BindMapIndex;
                 CurrentLocation = BindLocation;
             }
+            if (!MapParameters.CanEnter(this, temp, returning: true, hint: false) || MapParameters.Expired(this, temp))
+            {
+                if (!MapParameters.FindExit(this, temp, out temp, out Point exit))
+                {
+                    StartGameFailed();
+                    return;
+                }
+                CurrentLocation = exit;
+            }
+
             CurrentMapIndex = temp.Info.Index;
             temp.AddObject(this);
             CurrentMap = temp;
             Envir.Players.Add(this);
 
             StartGameSuccess();
+            OnParameterMapEnter(charge: false);
 
             if (!IsGM && CurrentMap?.Info?.RequiredGroup == true)
             {
@@ -1203,7 +1252,7 @@ namespace Server.MirObjects
         {
             Connection.Stage = GameStage.Game;
 
-            Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution });
+            Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution, RequestScriptViewport = true });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
 
             if (Settings.TestServer)
@@ -1456,6 +1505,7 @@ namespace Server.MirObjects
         {
             if (!Dead) return;
 
+            ScriptTriggers.BeforePersonRevive(this, "原地复活");
             base.Revive(hp, effect);
 
             GetObjects();
@@ -1483,6 +1533,12 @@ namespace Server.MirObjects
             }
 
             if (temp == null || !temp.ValidPoint(bindLocation)) return;
+            bool mapChanged = CurrentMap != temp;
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return;
+
+            ScriptTriggers.BeforePersonRevive(this, "回城复活");
+            Map previous = CurrentMap;
+            Point previousLocation = CurrentLocation;
 
             Dead = false;
             SetHP(Stats[Stat.HP]);
@@ -1494,6 +1550,7 @@ namespace Server.MirObjects
 
             CurrentMap = temp;
             CurrentLocation = bindLocation;
+            ScriptTriggers.PersonLeftMap(this, previous, previousLocation);
 
             CurrentMap.AddObject(this);
 
@@ -1513,6 +1570,7 @@ namespace Server.MirObjects
             });
 
             GetObjects();
+            if (mapChanged) OnParameterMapEnter();
             Enqueue(new S.Revived());
             Broadcast(new S.ObjectRevived { ObjectID = ObjectID, Effect = true });
 
@@ -1530,6 +1588,7 @@ namespace Server.MirObjects
             Map oldMap = CurrentMap;
             Point oldLocation = CurrentLocation;
             bool mapChanged = temp != oldMap;
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return false;
 
             // RequiredGroup PRE-GATE (deny before leaving source) ---
             if (temp.Info.RequiredGroup && !IsGM)
@@ -1544,6 +1603,9 @@ namespace Server.MirObjects
             }
 
             if (!base.Teleport(temp, location, effects)) return false;
+            ScriptTriggers.PersonLeftMap(this, oldMap, oldLocation);
+
+            if (mapChanged) ClearMapScriptNotices(oldMap);
 
             if (!temp.Info.RequiredGroup)
             {
@@ -1562,6 +1624,7 @@ namespace Server.MirObjects
 
             if (mapChanged)
             {
+                OnParameterMapEnter();
                 ApplyMapEntryRules(mapChanged);
             }
 
@@ -1784,6 +1847,7 @@ namespace Server.MirObjects
             packet.CreatureSummoned = CreatureSummoned;
 
             Enqueue(packet, c);
+            if (c == Connection) SendCustomEquipmentStats(true);
         }
         private void GetMapInfo(MirConnection c)
         {
@@ -2034,6 +2098,7 @@ namespace Server.MirObjects
             string[] parts;
 
             message = message.Replace("$pos", Functions.PointToString(CurrentLocation));
+            if (!message.StartsWith("@", StringComparison.Ordinal) && !ScriptTriggers.BeforePlayerChat(this, message)) return;
 
 
             Packet p;
@@ -2075,6 +2140,7 @@ namespace Server.MirObjects
 
                 ReceiveChat(string.Format("/{0}", message), ChatType.WhisperOut);
                 player.ReceiveChat(string.Format("{0}=>{1}", Name, message.Remove(0, parts[0].Length)), ChatType.WhisperIn);
+                ForwardGmWhisper(player, message.Substring(parts[0].Length).TrimStart());
             }
             else if (message.StartsWith("!!"))
             {
@@ -2217,15 +2283,8 @@ namespace Server.MirObjects
             }
             else if (message.StartsWith("@!"))
             {
-                if (!IsGM) return;
-
-                message = String.Format("(*){0}:{1}", Name, message.Remove(0, 2));
-
-                message = ProcessChatItems(message, Envir.Players, linkedItems);
-
-                p = new S.Chat { Message = message, Type = ChatType.Announcement };
-
-                Envir.Broadcast(p);
+                if (GmCommandConfig.Resolve(this, "!", out string command) && command == "ANNOUNCE")
+                    SendGmAnnouncement(message.Substring(2), linkedItems);
             }
             else if (message.StartsWith("@"))
             {
@@ -2235,6 +2294,8 @@ namespace Server.MirObjects
                 parts = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (parts.Length == 0) return;
+                string requestedCommand = parts[0];
+                if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0])) return;
 
                 //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
                 if (ProcessExtraCommand(parts)) return;
@@ -2259,6 +2320,7 @@ namespace Server.MirObjects
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
+                if (DropVisibility.ProcessCommand(this, parts)) return;
                 //管人和倍率命令：@倍率 / GM @设倍率 @地图倍率 @重载倍率（见 GomAdminRates.cs）
                 if (GomAdminRates.ProcessCommand(this, parts)) return;
 
@@ -2278,6 +2340,23 @@ namespace Server.MirObjects
 
                 switch (parts[0].ToUpper())
                 {
+                    case "ANNOUNCE":
+                        if (!IsGM) return;
+                        SendGmAnnouncement(message.TrimStart().Substring(requestedCommand.Length).TrimStart(), linkedItems);
+                        return;
+                    case "VIEWWHISPER":
+                        if (!GmCommandConfig.CanViewWhisper(this)) return;
+                        _viewWhisper = !_viewWhisper;
+                        string state = _viewWhisper ? "开启" : "关闭";
+                        CommandFeedback($"私聊查看已{state}。");
+                        MessageQueue.Enqueue($"GM {Name} {state}私聊查看。");
+                        return;
+                    case "RELOADCOMMANDS":
+                        if (!IsGM) return;
+                        GmCommandConfig.Load(Envir.CustomCommands, out string commandReloadMessage);
+                        CommandFeedback(commandReloadMessage);
+                        MessageQueue.Enqueue(commandReloadMessage);
+                        return;
                     case "RECYCLE":
                     case "回收":
                         RecycleSystem.OpenDialog(this);
@@ -2739,6 +2818,9 @@ namespace Server.MirObjects
                                 return;
                             }
 
+                            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", player.Name), ("RECALLTYPE", "夫妻")) ||
+                                !ScriptTriggers.BeforeSocialEvent(player, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "夫妻")))
+                                return;
                             LastRecallTime = Envir.Time + 60000;
                             player.LastRecallTime = Envir.Time + 60000;
 
@@ -2753,6 +2835,9 @@ namespace Server.MirObjects
                         break;
                     case "TIME":
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.TheTimeIs), Envir.Now.ToString("hh:mm tt")), ChatType.System);
+                        break;
+                    case "MENTORRECALL":
+                        RecallMentorPartner();
                         break;
 
                     case "ROLL":
@@ -3131,6 +3216,7 @@ namespace Server.MirObjects
                             }
 
                             Pets.Add(monster);
+                            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
                             recalled++;
                         }
 
@@ -4302,7 +4388,7 @@ namespace Server.MirObjects
             }
             else
             {
-                message = String.Format("{0}:{1}", CurrentMap.Info.NoNames ? "?????" : Name, " " + message);
+                message = String.Format("{0}:{1}", MapParameters.HideNames(CurrentMap) ? "?????" : Name, " " + message);
 
                 message = ProcessChatItems(message, null, linkedItems);
 
@@ -4547,7 +4633,7 @@ namespace Server.MirObjects
             if (page.Length > 0)
             {
                 var script = NPCScript.Get(scriptid);
-                script.Call(this, npcid, page.ToUpper());
+                script.Call(this, npcid, page);
             }
         }
         private UserItem GetBait(int count)
@@ -4615,6 +4701,8 @@ namespace Server.MirObjects
                 CallDefaultNPC(DefaultNPCType.MapCoord, CurrentMap.Info.FileName, activeCoord.X, activeCoord.Y);
             }
 
+            if (Envir.DynamicNpcRoutes.TryMove(this, location)) return true;
+
             //Map movements
             for (int i = 0; i < CurrentMap.Info.Movements.Count; i++)
             {
@@ -4648,9 +4736,6 @@ namespace Server.MirObjects
 
                 if (temp == null || !temp.ValidPoint(info.Destination)) continue;
 
-                CurrentMap.RemoveObject(this);
-                Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
-
                 CompleteMapMovement(temp, info.Destination, CurrentMap, CurrentLocation);
                 return true;
             }
@@ -4667,6 +4752,11 @@ namespace Server.MirObjects
             Point checklocation = (Point)data[3];
 
             if (CurrentMap != checkmap || CurrentLocation != checklocation) return;
+            if (temp != checkmap && !MapParameters.CanEnter(this, temp))
+            {
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
 
             // --- RG pre-gate (deny before leaving source) ---
             if (temp.Info.RequiredGroup && !IsGM)
@@ -4676,6 +4766,7 @@ namespace Server.MirObjects
                 if (have < required)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MustBeInGroupMembers, required), ChatType.System);
+                    Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                     return; // stay on source
                 }
             }
@@ -4689,13 +4780,14 @@ namespace Server.MirObjects
 
             bool mapChanged = temp != CurrentMap;
 
-            // --- Detach from source AFTER gate (no broadcast here) ---
+            // Detach after all entry checks have passed.
             if (checkmap != null && checkmap.ValidPoint(checklocation))
             {
                 var srcCell = checkmap.GetCell(checklocation);
                 if (srcCell != null && srcCell.Objects != null && srcCell.Objects.Contains(this))
                 {
                     checkmap.RemoveObject(this);
+                    Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
                 }
             }
 
@@ -4706,6 +4798,7 @@ namespace Server.MirObjects
 
             CurrentMap.AddObject(this);
 
+            ScriptTriggers.PersonLeftMap(this, checkmap, checklocation);
             MovementTime = Envir.Time + MovementDelay;
 
             Enqueue(new S.MapChanged
@@ -4740,6 +4833,7 @@ namespace Server.MirObjects
             // Entry rules (includes NoPets)
             if (mapChanged)
             {
+                OnParameterMapEnter();
                 ApplyMapEntryRules(mapChanged);
             }
 
@@ -4798,6 +4892,7 @@ namespace Server.MirObjects
             if (attacker.Race == ObjectType.Hero) attacker = ((HeroObject)attacker).Owner;
             if (Dead || InSafeZone || attacker.InSafeZone || attacker == this || GMGameMaster) return false;
             if (CurrentMap.Info.NoFight) return false;
+            if (MapParameters.FreeForAll(CurrentMap)) return true;
 
             switch (attacker.AMode)
             {
@@ -4820,6 +4915,7 @@ namespace Server.MirObjects
         public override bool IsAttackTarget(MonsterObject attacker)
         {
             if (attacker == null || attacker.Node == null) return false;
+            if (GomSlaveRest.GetAttackRate(attacker, human: true) == 0) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
             if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
@@ -4909,6 +5005,8 @@ namespace Server.MirObjects
             //should never use this but i leave it in for safety
             if (Observer) return null;
 
+            bool anonymous = MapParameters.FreeForAll(CurrentMap);
+            bool hideNames = anonymous || CurrentMap.Info.NoNames;
             string gName = "";
             string conquest = "";
             if (MyGuild != null)
@@ -4925,10 +5023,10 @@ namespace Server.MirObjects
             return new S.ObjectPlayer
             {
                 ObjectID = ObjectID,
-                Name = CurrentMap.Info.NoNames ? "?????" : Name,
+                Name = hideNames ? "?????" : Name,
                 NameColour = NameColour,
-                GuildName = CurrentMap.Info.NoNames ? "?????" : gName,
-                GuildRankName = CurrentMap.Info.NoNames ? "?????" : MyGuildRank != null ? MyGuildRank.Name : "",
+                GuildName = anonymous ? string.Empty : hideNames ? "?????" : gName,
+                GuildRankName = anonymous ? string.Empty : hideNames ? "?????" : MyGuildRank != null ? MyGuildRank.Name : "",
                 Class = Class,
                 Gender = Gender,
                 Level = Level,
@@ -4958,9 +5056,9 @@ namespace Server.MirObjects
 
                 LevelEffects = LevelEffects,
 
-                RebirthLevel = ExtraRebirthTag,
-                TitleIndex = CurrentMap.Info.NoNames ? (short)0 : ExtraTitleIndex,
-                TitleName = CurrentMap.Info.NoNames ? string.Empty : ExtraTitleName,
+                RebirthLevel = anonymous ? (byte)0 : ExtraRebirthTag,
+                TitleIndex = hideNames ? (short)0 : ExtraTitleIndex,
+                TitleName = hideNames ? string.Empty : ExtraTitleName,
                 TitleColour = ExtraTitleColour,
             };
         }
@@ -5133,7 +5231,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if ((temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
+            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+                (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
                 return;
@@ -5289,7 +5388,8 @@ namespace Server.MirObjects
             }
 
             if (grid == MirGridType.Storage &&
-                (temp.Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Store) ||
+                 temp.Info.Bind.HasFlag(BindMode.DontStore) ||
                  (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -5461,7 +5561,8 @@ namespace Server.MirObjects
             if (!CanRemoveItem(gridTo, slotTemp)) return;
 
             if (gridTo == MirGridType.Storage &&
-                (slotTemp.Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(slotTemp, S.InstanceItemRestrictions.Store) ||
+                 slotTemp.Info.Bind.HasFlag(BindMode.DontStore) ||
                  (slotTemp.RentalInformation != null && slotTemp.RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -5658,7 +5759,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontStore))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Store) ||
+                temp.Info.Bind.HasFlag(BindMode.DontStore))
             {
                 Enqueue(p);
                 return;
@@ -5677,6 +5779,7 @@ namespace Server.MirObjects
                 RefreshBagWeight();
 
                 Report.ItemMoved(temp, MirGridType.Inventory, MirGridType.Storage, from, to);
+                ScriptTriggers.StorageEvent(this, "StoreItem", temp, from, to);
 
                 p.Success = true;
                 Enqueue(p);
@@ -5745,6 +5848,7 @@ namespace Server.MirObjects
                 Account.Storage[from] = null;
 
                 Report.ItemMoved(temp, MirGridType.Storage, MirGridType.Inventory, from, to);
+                ScriptTriggers.StorageEvent(this, "TakeBackItem", temp, from, to);
 
                 p.Success = true;
                 RefreshBagWeight();
@@ -5866,7 +5970,8 @@ namespace Server.MirObjects
                 }
             }
 
-            if ((temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
+            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+                (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
                 return;
@@ -5879,7 +5984,8 @@ namespace Server.MirObjects
                     return;
                 }
             if (grid == MirGridType.Storage && toArray[to] != null &&
-                (toArray[to].Info.Bind.HasFlag(BindMode.DontStore) ||
+                (ItemInstanceStore.Blocks(toArray[to], S.InstanceItemRestrictions.Store) ||
+                 toArray[to].Info.Bind.HasFlag(BindMode.DontStore) ||
                  (toArray[to].RentalInformation != null && toArray[to].RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))))
             {
                 Enqueue(p);
@@ -6073,6 +6179,12 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item)
+            {
+                Enqueue(p);
+                return;
+            }
+
             switch (item.Info.Type)
             {
                 case ItemType.Potion:
@@ -6158,7 +6270,9 @@ namespace Server.MirObjects
                             }
                             break;
                         case 1: //TT
-                            if (!Teleport(Envir.GetMap(BindMapIndex), BindLocation))
+                            var home = Envir.GetMap(BindMapIndex);
+                            if (home == null || !ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", home.Info.FileName), ("MOVETYPE", "回城卷")) ||
+                                !Teleport(home, BindLocation))
                             {
                                 Enqueue(p);
                                 return;
@@ -6169,7 +6283,8 @@ namespace Server.MirObjects
                             }
                             break;
                         case 2: //RT
-                            if (!TeleportRandom(200, item.Info.Durability))
+                            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName), ("MOVETYPE", "随机卷")) ||
+                                !TeleportRandom(200, item.Info.Durability))
                             {
                                 Enqueue(p);
                                 return;
@@ -6543,6 +6658,7 @@ namespace Server.MirObjects
                         monster.MaxPetLevel = 7;
 
                         Pets.Add(monster);
+                        ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
                     }
 
                     if (conquestOnly)
@@ -6674,6 +6790,8 @@ namespace Server.MirObjects
 
             temp = originalItem.Clone();
             temp.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
+            ItemInstanceStore.Copy(originalItem, temp);
+            Connection.SendItemInstanceDetails(temp);
             temp.Count = count;
 
             Report.ItemSplit(originalItem, temp, grid);
@@ -6927,8 +7045,9 @@ namespace Server.MirObjects
             }
 
             // A merge must not launder binding, rental, or expiry restrictions.
-            if (!tempFrom.CanStackWith(tempTo) ||
-                (gridTo == MirGridType.Storage && tempFrom.Info.Bind.HasFlag(BindMode.DontStore)) ||
+            if (!ItemInstanceStore.CanStack(tempFrom, tempTo) ||
+                (gridTo == MirGridType.Storage && (tempFrom.Info.Bind.HasFlag(BindMode.DontStore) ||
+                    ItemInstanceStore.Blocks(tempFrom, S.InstanceItemRestrictions.Store))) ||
                 ((gridTo == MirGridType.HeroInventory || gridTo == MirGridType.HeroEquipment) &&
                  tempFrom.Info.Bind.HasFlag(BindMode.NoHero)))
             {
@@ -7694,7 +7813,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontDrop))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
+                temp.Info.Bind.HasFlag(BindMode.DontDrop))
             {
                 Enqueue(p);
                 return;
@@ -7708,6 +7828,7 @@ namespace Server.MirObjects
 
             //丢物品前触发 [@HumDropBagItem] / [@HeroDropBagItem]：脚本可以不让丢；跑完再确认东西还在原格子（claude/gom-file-triggers）
             if (!ScriptTriggers.BeforeDropBagItem(this, temp, count, isHeroItem) || Dead ||
+                ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
                 (isHeroItem ? currentHero.Info.Inventory[index] : Info.Inventory[index]) != temp || count > temp.Count)
             {
                 Enqueue(p);
@@ -7737,6 +7858,7 @@ namespace Server.MirObjects
             {
                 UserItem temp2 = temp.Clone();
                 temp2.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
+                ItemInstanceStore.Copy(temp, temp2);
                 temp2.Count = count;
                 if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop))
                     if (!DropItem(temp2))
@@ -8048,6 +8170,8 @@ namespace Server.MirObjects
 
                 if (CurrentMap.ValidPoint(p))
                 {
+                    if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName),
+                        ("MOVETYPE", "NPC"), ("NPCNAME", ob.Name))) return;
                     Account.Gold -= cost;
                     Enqueue(new S.LoseGold { Gold = cost });
                     Teleport(CurrentMap, p);
@@ -8055,6 +8179,21 @@ namespace Server.MirObjects
 
                 break;
             }
+        }
+
+        private void RecallMentorPartner()
+        {
+            if (Dead || Info.Mentor <= 0 || Envir.Time < LastRecallTime) return;
+            var related = Envir.GetCharacterInfo(Info.Mentor);
+            if (related == null) return;
+            var mentor = Envir.GetPlayer(related.Name);
+            if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
+                CurrentMap.Info.NoPosition || mentor.CurrentMap == null || mentor.CurrentMap.Info.NoPosition) return;
+            var destination = mentor.CurrentMap;
+            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", mentor.Name), ("RECALLTYPE", "师徒")) ||
+                !ScriptTriggers.BeforeSocialEvent(mentor, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "师徒"))) return;
+            if (Teleport(destination, mentor.Front) || Teleport(destination, mentor.CurrentLocation))
+                LastRecallTime = Envir.Time + 60000;
         }
         public void SearchMap(string text)
         {
@@ -8207,7 +8346,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.QuestInventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -8346,7 +8485,7 @@ namespace Server.MirObjects
             if (NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
 
             var script = NPCScript.Get(NPCScriptID);
-            script.Call(this, NPCObjectID, key.ToUpper());
+            script.Call(this, NPCObjectID, key);
 
             CallNPCNextPage();
         }
@@ -8355,7 +8494,7 @@ namespace Server.MirObjects
         {
             if (Dead) return;
 
-            key = key.ToUpper();
+            bool isMain = string.Equals(key, NPCScript.MainKey, StringComparison.OrdinalIgnoreCase);
 
             for (int i = 0; i < CurrentMap.NPCs.Count; i++)
             {
@@ -8367,15 +8506,16 @@ namespace Server.MirObjects
 
                 if (!ob.VisibleLog[Info.Index] || !ob.Visible) return;
 
-                if (key == NPCScript.MainKey && !PKRules.CanUseNPC(this, ob)) return; //红名PK规则：[Restrict] RedCanUseNPC
+                if (isMain && !PKRules.CanUseNPC(this, ob)) return; //红名PK规则：[Restrict] RedCanUseNPC
 
                 var scriptID = NPCScriptID;
-                if (objectID != NPCObjectID || key == NPCScript.MainKey)
+                if (objectID != NPCObjectID || isMain)
                 {
                     scriptID = ob.ScriptID;
                 }
 
                 var script = NPCScript.Get(scriptID);
+                if (key == NPCScript.MainKey) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
                 script.Call(this, objectID, key);
 
                 break;
@@ -8759,7 +8899,8 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || temp.Info.Bind.HasFlag(BindMode.DontTrade) ||
+                if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
+                    temp.Info.Bind.HasFlag(BindMode.DontSell) || temp.Info.Bind.HasFlag(BindMode.DontTrade) ||
                     (temp.RentalInformation != null &&
                      (temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontSell) ||
                       temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade))))
@@ -9718,6 +9859,7 @@ namespace Server.MirObjects
 
             // Take a snapshot BEFORE modifying
             var oldGroup = GroupMembers.ToList();
+            string previousLeader = oldGroup.FirstOrDefault()?.Name ?? Name;
 
             // Remove self from the group list held by remaining members
             GroupMembers.Remove(this);
@@ -9739,6 +9881,7 @@ namespace Server.MirObjects
             // Clear self
             GroupMembers = null;
             Enqueue(new S.DeleteGroup());
+            ScriptTriggers.SocialEvent(this, "LeaveGroup", ("LEADERNAME", previousLeader));
 
             // --- Immediate RG enforcement ---
             // Self first
@@ -9852,6 +9995,8 @@ namespace Server.MirObjects
             }
 
             player.Enqueue(new S.DeleteGroup());
+            if (player != this)
+                ScriptTriggers.SocialEvent(player, "KickGroupMember", ("LEADERNAME", Name));
             player.LeaveGroup(); // will enforce RG for self & others
         }
 
@@ -9911,7 +10056,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (GroupInvitation.GroupMembers == null)
+            bool newParty = GroupInvitation.GroupMembers == null;
+            if (newParty)
             {
                 GroupInvitation.GroupMembers = new List<PlayerObject> { GroupInvitation };
                 GroupInvitation.Enqueue(new S.AddMember { Name = GroupInvitation.Name });
@@ -9952,6 +10098,10 @@ namespace Server.MirObjects
             }
 
             GroupMembers.Add(this);
+            var leader = GroupMembers[0];
+            if (newParty) ScriptTriggers.SocialEvent(leader, "CreateGroup", ("MEMBERNAME", Name));
+            ScriptTriggers.SocialEvent(this, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
+            ScriptTriggers.SocialEvent(leader, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
 
             for (int j = 0; j < Pets.Count; j++)
                 Pets[j].BroadcastHealthChange();
@@ -10208,6 +10358,8 @@ namespace Server.MirObjects
                 return false;
             }
 
+            if (!ScriptTriggers.BeforeSocialEvent(this, "CreateGuildBefore", ("GUILDNAME", guildName))) return false;
+            if (MyGuild != null || Info.GuildIndex != -1 || Envir.GetGuild(guildName) != null) return false;
             if (!Info.AccountInfo.AdminAccount)
             {
                 //check if we have the required items
@@ -10460,6 +10612,8 @@ namespace Server.MirObjects
                 return;
             }
             MyGuild.NewNotice(notice);
+            ScriptTriggers.SocialEvent(this, "GuildNoticeChanged", ("GUILDNAME", MyGuild.Name),
+                ("NOTICE", string.Join(" | ", notice)));
         }
         public void GuildInvite(bool accept)
         {
@@ -10478,6 +10632,13 @@ namespace Server.MirObjects
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), PendingGuildInvite.Name), ChatType.System);
                 return;
             }
+            var guild = PendingGuildInvite;
+            if (!ScriptTriggers.BeforeSocialEvent(this, "JoinGuildBefore", ("GUILDNAME", guild.Name)))
+            {
+                if (PendingGuildInvite == guild) PendingGuildInvite = null;
+                return;
+            }
+            if (PendingGuildInvite != guild || MyGuild != null || Info.GuildIndex != -1 || !guild.HasRoom()) return;
             PendingGuildInvite.NewMember(this);
             Info.GuildIndex = PendingGuildInvite.Guildindex;
             MyGuild = PendingGuildInvite;
@@ -10494,6 +10655,7 @@ namespace Server.MirObjects
             RefreshStats();
             if (MyGuild.BuffList.Count > 0)
                 Enqueue(new S.GuildBuffList() { ActiveBuffs = MyGuild.BuffList });
+            ScriptTriggers.SocialEvent(this, "JoinGuild", ("GUILDNAME", MyGuild.Name));
         }
         public void RequestGuildInfo(byte Type)
         {
@@ -10645,7 +10807,8 @@ namespace Server.MirObjects
                         Enqueue(p);
                         return;
                     }
-                    if (Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
+                    if (ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
+                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
                     {
                         Enqueue(p);
                         return;
@@ -11037,7 +11200,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (temp.Info.Bind.HasFlag(BindMode.DontTrade))
+            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
+                temp.Info.Bind.HasFlag(BindMode.DontTrade))
             {
                 Enqueue(p);
                 return;
@@ -11308,6 +11472,24 @@ namespace Server.MirObjects
 
             if (!TradeLocked || !TradePartner.TradeLocked) return;
 
+            PlayerObject other = TradePartner;
+            if (_checkingTradeScript || other._checkingTradeScript) return;
+            _checkingTradeScript = true;
+            bool permitted;
+            try
+            {
+                permitted = ScriptTriggers.BeforeSocialEvent(this, "TradeBefore", ("TARGETNAME", other.Name)) &&
+                    ScriptTriggers.BeforeSocialEvent(other, "TradeBefore", ("TARGETNAME", Name));
+            }
+            finally { _checkingTradeScript = false; }
+            if (TradePartner != other || other.TradePartner != this || !TradeLocked || !other.TradeLocked) return;
+            if (!permitted)
+            {
+                Enqueue(new S.TradeCancel { Unlock = true });
+                other.Enqueue(new S.TradeCancel { Unlock = true });
+                TradeUnlock();
+                return;
+            }
             PlayerObject[] TradePair = new PlayerObject[2] { TradePartner, this };
 
             bool CanTrade = true;
@@ -11403,6 +11585,8 @@ namespace Server.MirObjects
                     trader.TradeLocked = false;
                     trader.TradePartner = null;
                 }
+                ScriptTriggers.SocialEvent(TradePair[0], "TradeComplete", ("TARGETNAME", TradePair[1].Name));
+                ScriptTriggers.SocialEvent(TradePair[1], "TradeComplete", ("TARGETNAME", TradePair[0].Name));
             }
         }
         public void TradeCancel()
@@ -12314,7 +12498,8 @@ namespace Server.MirObjects
                     return;
                 }
                 UserItem item = Info.Inventory[slot];
-                if (item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
+                if (ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
+                    item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
                     (item.RentalInformation != null &&
                      (item.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade) ||
                       item.RentalInformation.BindingFlags.HasFlag(BindMode.NoMail))))
@@ -14392,6 +14577,7 @@ namespace Server.MirObjects
             }
 
             Report.ItemGSBought(Product, Quantity, CreditCost, GoldCost);
+            ScriptTriggers.PersonBought(this, Product, Quantity, CreditCost, GoldCost);
             ReceiveChat("商城购买已放入背包。", ChatType.Hint);
         }
 
@@ -14994,7 +15180,9 @@ namespace Server.MirObjects
         {
             get { return Hero != null; }
         }
-        public void SummonHero()
+        public void SummonHero() => SummonHero(raiseScriptLogin: true);
+
+        private void SummonHero(bool raiseScriptLogin)
         {
             if (CurrentMap.Info.NoHero)
             {
@@ -15021,6 +15209,17 @@ namespace Server.MirObjects
             Hero = hero;
             Info.HeroSpawned = true;
             Enqueue(new S.UpdateHeroSpawnState { State = hero.Dead ? HeroSpawnState.Dead : HeroSpawnState.Summoned });
+            if (raiseScriptLogin && !hero.Dead) ScriptTriggers.OnHeroScript(hero, "HeroLogin");
+        }
+
+        internal void ChangeScriptHeroJob(MirClass job)
+        {
+            if (CurrentHero == null || CurrentHero.Class == job) return;
+            bool summoned = Hero != null;
+            if (summoned) DespawnHero();
+            CurrentHero.Class = job;
+            if (summoned && CurrentMap?.Info.NoHero == false) SummonHero(raiseScriptLogin: false);
+            ManageHeroes();
         }
         private void SpawnHero(HeroObject hero)
         {

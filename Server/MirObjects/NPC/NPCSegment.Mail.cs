@@ -1,0 +1,186 @@
+using System.Text.RegularExpressions;
+using Server.MirDatabase;
+using Server.MirEnvir;
+
+namespace Server.MirObjects
+{
+    public partial class NPCSegment
+    {
+        private static readonly Regex MailArguments = new(@"""([^""]*)""|([^\s""]+)", RegexOptions.Compiled);
+
+        private bool ParseMailCheck(string[] parts)
+        {
+            if (parts[0].ToUpperInvariant() is not ("CHECKUNREADMAIL" or "CHECKMAILCOUNT" or
+                "CHECKMAIL" or "CHECKEMAILNOTREADCOUNT"))
+                return false;
+
+            CheckList.Add(new NPCChecks(CheckType.ScriptMail, parts[1..]));
+            return true;
+        }
+
+        private bool ParseMailAction(List<NPCActions> actions, string line, string[] parts)
+        {
+            switch (parts[0].ToUpperInvariant())
+            {
+                case "SENDMAIL" when parts.Length == 2:
+                    actions.Add(new NPCActions(ActionType.ScriptMail, "COMPOSED", parts[1]));
+                    return true;
+                case "SENDMAIL" when parts.Length > 2:
+                    var gom = SplitMailArguments(line);
+                    if (gom.Length is >= 3 and <= 5)
+                        actions.Add(new NPCActions(ActionType.ScriptMail, "GOM", gom[1], gom[2],
+                            gom.Length >= 4 ? gom[3] : "0", gom.Length == 5 ? gom[4] : string.Empty));
+                    else
+                        LogScriptMail("SENDMAIL 需要标题、正文、发送方式和可选角色名");
+                    return true;
+                case "SENDEMAIL":
+                    var fields = SplitMailArguments(line);
+                    if (fields.Length >= 4)
+                        actions.Add(new NPCActions(ActionType.ScriptMail, "TEXT", fields[1], fields[2],
+                            string.Join(" ", fields.Skip(3))));
+                    else
+                        LogScriptMail("SENDEMAIL 需要收件人、标题与正文");
+                    return true;
+                case "GETUNREADMAILCOUNT":
+                    if (parts.Length is 2 or 3)
+                        actions.Add(new NPCActions(ActionType.ScriptMail, "COUNT", parts[1],
+                            parts.Length == 3 ? parts[2] : "SELF"));
+                    else
+                        LogScriptMail("GETUNREADMAILCOUNT 需要目标变量，可跟收件人");
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string[] SplitMailArguments(string line) =>
+            MailArguments.Matches(line).Select(match =>
+                match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value).ToArray();
+
+        private IEnumerable<CharacterInfo> MailRecipients(PlayerObject player, string name, bool namedOnly = false)
+        {
+            if (namedOnly) return NamedMailRecipient(name);
+
+            switch (name.ToUpperInvariant())
+            {
+                case "SELF":
+                    return new[] { player.Info };
+                case "ALL":
+                    return Envir.CharacterList.Where(info => !info.Deleted);
+                case "ONLINE":
+                    return Envir.CharacterList.Where(info => !info.Deleted && info.Player?.Node != null &&
+                        info.Player.Connection.Connected);
+                default:
+                    return NamedMailRecipient(name);
+            }
+        }
+
+        private static CharacterInfo[] NamedMailRecipient(string name)
+        {
+            var recipient = Envir.GetCharacterInfo(name);
+            return recipient == null || recipient.Deleted ? Array.Empty<CharacterInfo>() : new[] { recipient };
+        }
+
+        private static long UnreadMailCount(IEnumerable<CharacterInfo> recipients) =>
+            recipients.Sum(info => (long)info.Mail.Count(mail => !mail.Opened));
+
+        private bool CheckUnreadMail(PlayerObject player, List<string> parameters)
+        {
+            if (parameters.Count == 0)
+                return UnreadMailCount(MailRecipients(player, "SELF")) > 0;
+
+            int offset = parameters.Count == 3 ? 1 : 0;
+            if (parameters.Count != offset + 2 ||
+                !long.TryParse(parameters[offset + 1], out long target))
+            {
+                LogScriptMail("CHECKUNREADMAIL 格式为 [收件人] 比较符 数量");
+                return false;
+            }
+
+            string op = parameters[offset] switch { "=" => "==", "<>" => "!=", var value => value };
+            if (op is not ("==" or "!=" or ">" or ">=" or "<" or "<="))
+            {
+                LogScriptMail($"不支持的邮件比较符 {op}");
+                return false;
+            }
+
+            var recipients = MailRecipients(player, offset == 0 ? "SELF" : parameters[0]).ToArray();
+            return recipients.Length != 0 && Compare(op, UnreadMailCount(recipients), target);
+        }
+
+        private void RunMailAction(PlayerObject player, List<string> parameters, MailInfo draft)
+        {
+            if (parameters[0] == "COUNT")
+            {
+                SLSet(player, parameters[1], UnreadMailCount(MailRecipients(player, parameters[2])));
+                return;
+            }
+
+            bool composed = parameters[0] == "COMPOSED";
+            bool gom = parameters[0] == "GOM";
+            if (composed && (draft == null || draft.Sent))
+            {
+                LogScriptMail("SENDMAIL 需要一封尚未发出的 COMPOSEMAIL 草稿");
+                return;
+            }
+
+            string target = parameters[1];
+            if (gom)
+            {
+                target = parameters[3] switch
+                {
+                    "0" => "SELF",
+                    "1" => "ONLINE",
+                    "2" => "ALL",
+                    "3" => parameters[4],
+                    _ => string.Empty
+                };
+                if (string.IsNullOrWhiteSpace(target))
+                {
+                    LogScriptMail("SENDMAIL 发送方式应为 0、1、2 或 3。方式 3 需要填写指定角色名");
+                    return;
+                }
+            }
+
+            string message = composed ? draft.Message :
+                (gom ? parameters[1] + "\n" + parameters[2] : parameters[2] + "\n" + parameters[3]).Replace("#10", "\n");
+            bool useDraft = composed || gom && draft != null && !draft.Sent;
+            if (message.Length > 500)
+            {
+                LogScriptMail("脚本邮件的标题和正文合计最多 500 字符");
+                return;
+            }
+
+            bool delivered = false;
+            foreach (var recipient in MailRecipients(player, target, namedOnly: gom && parameters[3] == "3"))
+            {
+                var mail = new MailInfo(recipient.Index)
+                {
+                    RecipientInfo = recipient,
+                    Sender = useDraft ? draft.Sender : "系统",
+                    Message = message,
+                    Gold = useDraft ? draft.Gold : 0,
+                };
+                if (useDraft)
+                {
+                    foreach (UserItem source in draft.Items)
+                    {
+                        UserItem item = source.Clone();
+                        item.UniqueID = ++Envir.NextUserItemID;
+                        mail.Items.Add(item);
+                    }
+                }
+                mail.Send();
+                delivered = true;
+            }
+
+            if (!delivered)
+                LogScriptMail($"找不到邮件收件人 {target}");
+            else if (useDraft)
+                draft.DateSent = Envir.Now;
+        }
+
+        private void LogScriptMail(string message) =>
+            MessageQueue.Enqueue($"NPC 邮件 [{Key}] {message}");
+    }
+}

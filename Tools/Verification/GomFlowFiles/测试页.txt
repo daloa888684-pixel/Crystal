@@ -1,0 +1,103 @@
+[@_QA21Jump]
+#ACT
+GOTO @_QA21Destination("MiX",6)
+#SAY
+QA21:Jump:PASS
+
+[@_QA21Destination]
+#SAY
+QA21:Destination:<$PARAM1>,<$PARAM2>
+
+[@_QA21JumpReturn]
+#ACT
+GOTO @_QA21Return(123|N$跳转结果)
+#SAY
+QA21:JumpReturn:<$STR(N$跳转结果)>
+
+[@_QA21Return]
+#ACT
+RETURN <$PARAM1>
+#SAY
+QA21:Return:PASS
+
+[@_QA21Nested]
+#ACT
+CALLEX @_QA21Mid(92|N$嵌套结果)
+#SAY
+QA21:Nested:<$STR(N$嵌套结果)>
+
+[@_QA21Mid]
+#ACT
+CALLEX @_QA21Return(<$PARAM1>|N$中间)
+RETURN <$STR(N$中间)>
+#SAY
+QA21:Mid:PASS
+
+[@_QA21External]
+#CALLEX QuestDiary/qa-function.txt @External(42|N$外部)
+#SAY
+QA21:External:<$STR(N$外部)>
+
+[@_QA21Link]
+#SAY
+QA21:Link:PASS
+<领取/@_QA21To,MiX,8>
+
+[@_QA21To]
+#SAY
+QA21:To:<$PARAM1>,<$PARAM2>
+
+[@_QA21Random]
+#IF
+RANDOMEX 2 2
+#SAY
+QA21:Random:PASS
+#ELSESAY
+QA21:Random:FAIL
+
+[@_QA21Never]
+#IF
+RANDOMEX 0 2
+#SAY
+QA21:Never:FAIL
+#ELSESAY
+QA21:Never:PASS
+
+[@_QA21Numbers]
+#ACT
+GetRandomNumbers -2 1 7 U801 U809
+#SAY
+QA21:Numbers:PASS
+
+[@_QA21Texts]
+#ACT
+GetRandomTexts QuestDiary/qa-source.txt 5 T801 U810
+#SAY
+QA21:Texts:PASS
+
+[@_QA21Files]
+#ACT
+ForceDirectories QuestDiary/qa-fresh/Subfolder
+CREATEFILE QuestDiary/qa-fresh/Subfolder/created.txt
+CopyFile QuestDiary/qa-source.txt QuestDiary/qa-fresh/Subfolder/copied.txt
+#SAY
+QA21:Files:PASS
+
+[@_QA21Exists]
+#IF
+FileExists QuestDiary/qa-fresh/Subfolder/copied.txt
+#SAY
+QA21:Exists:PASS
+#ELSESAY
+QA21:Exists:FAIL
+
+[@_QA21Blocked]
+#ACT
+CREATEFILE QuestDiary/../../qa-out.txt
+CREATEFILE QuestDiary/should-not-exist.exe
+#SAY
+QA21:Blocked:PASS
+
+[@_QA21Constants]
+#SAY
+QA21:Constants:#测试标记#

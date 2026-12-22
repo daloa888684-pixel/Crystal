@@ -9,7 +9,7 @@ using S = ServerPackets;
 
 namespace Server.MirObjects
 {
-    public class MonsterObject : MapObject
+    public partial class MonsterObject : MapObject
     {
         public static MonsterObject GetMonster(MonsterInfo info)
         {
@@ -565,6 +565,8 @@ namespace Server.MirObjects
         }
 
         public int HP;
+        internal byte ScriptMapMarker;
+        internal Color? ScriptMapNameColour;
 
         public ushort MoveSpeed;
 
@@ -637,6 +639,7 @@ namespace Server.MirObjects
             {
                 return 
                     !Dead && 
+                    !ScriptRooted &&
                     Envir.Time > MoveTime && 
                     Envir.Time > ActionTime && 
                     Envir.Time > ShockTime &&
@@ -663,9 +666,18 @@ namespace Server.MirObjects
                     (!CurrentPoison.HasFlag(PoisonType.Stun) || (Info.Light == 10 || Info.Light == 5));
             }
         }
+        private readonly Color? _scriptMonsterNameColour;
+        internal bool ScriptLargeHealthBar { get; }
+
         protected internal MonsterObject(MonsterInfo info)
         {
             Info = info;
+            ScriptVisuals.MonsterDisplay display = ScriptVisuals.ForMonster(info.Name);
+            if (display != null)
+            {
+                _scriptMonsterNameColour = NpcLayout.ParseColour(display.NameColour);
+                ScriptLargeHealthBar = display.LargeHealthBar;
+            }
 
             Stats = new Stats();
 
@@ -741,6 +753,26 @@ namespace Server.MirObjects
             }
 
             base.Spawned();
+            SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Spawn);
+        }
+
+        private long _nextConfiguredSpeech;
+
+        public override void Broadcast(Packet packet)
+        {
+            base.Broadcast(packet);
+            if (packet is S.ObjectAttack or S.ObjectRangeAttack or S.ObjectMagic && Envir.Time >= _nextConfiguredSpeech &&
+                SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Attack))
+                _nextConfiguredSpeech = Envir.Time + 12 * Settings.Second;
+        }
+
+        private bool SpeakFromConfiguration(SmallGameConfigs.SpeechEvent speechEvent)
+        {
+            if (Race != ObjectType.Monster || !SmallGameConfigs.GetSpeech(this, speechEvent, out string text))
+                return false;
+
+            base.Broadcast(new S.ObjectChat { ObjectID = ObjectID, Text = $"{Name}：{text}", Type = ChatType.Normal });
+            return true;
         }
 
         protected virtual void RefreshBase()
@@ -831,6 +863,8 @@ namespace Server.MirObjects
 
             RefreshBuffs();
             GomMovePet.ApplySlave(this); //脚本改过的宝宝属性、攻击倍数（claude/gom-move-magic-pet）
+            GomSlaveRest.ApplyStats(this);
+            ApplyScriptMonsterChanges();
         }
 
         protected virtual void RefreshBuffs()
@@ -887,6 +921,10 @@ namespace Server.MirObjects
                 colour = GetRarityProfile().NameColour;
             }
 
+            if (ScriptMapNameColour.HasValue)
+                colour = ScriptMapNameColour.Value;
+
+            colour = GomSlaveRest.GetNameColour(this) ?? colour;
             if (Envir.Time < ShockTime)
                 colour = Color.Peru;
             else if (Envir.Time < RageTime)
@@ -894,6 +932,7 @@ namespace Server.MirObjects
             else if (Envir.Time < HallucinationTime)
                 colour = Color.MediumOrchid;
 
+            colour = _scriptNameColour ?? colour;
             if (colour == NameColour || !send) return;
 
             NameColour = colour;
@@ -967,6 +1006,7 @@ namespace Server.MirObjects
         public override void Die()
         {
             if (Dead) return;
+            if (TryUseScriptLife()) return;
 
             HP = 0;
             Dead = true;
@@ -974,6 +1014,7 @@ namespace Server.MirObjects
             DeadTime = Envir.Time + DeadDelay;
 
             Broadcast(new S.ObjectDied { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation });
+            SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Death);
 
             if (Info.HasDieScript && (Envir.MonsterNPC != null))
             {
@@ -999,10 +1040,14 @@ namespace Server.MirObjects
             BossTimer.OnDied(this); //BOSS 刷新倒计时：记死亡时间和击杀者（claude/boss-timer）
 
             ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+            ScriptTriggers.PetDied(this);
             DungeonSystem.OnMonsterDied(this); //副本计时结算（feature-dungeon）
 
             if (Master == null && EXPOwner != null)
+            {
                 Drop();
+                SpawnQueuedScriptDrops();
+            }
 
             Master = null;
 
@@ -1010,6 +1055,15 @@ namespace Server.MirObjects
             Envir.MonsterCount--;
             if (CurrentMap != null)
             CurrentMap.MonsterCount--;
+        }
+
+        internal void KillByMapScript(PlayerObject player, bool drop)
+        {
+            if (Dead || Master != null) return;
+            EXPOwner = drop ? EXPOwner ?? player : null;
+            bool unownedDrop = drop && EXPOwner == null;
+            Die();
+            if (unownedDrop) Drop();
         }
 
         public MapObject GetAttacker(MapObject attacker)
@@ -1102,6 +1156,8 @@ namespace Server.MirObjects
             if (CurrentMap.Info.NoDropMonster)
                 return;
 
+            double mapMultiplier = MapParameters.DropMultiplier(CurrentMap);
+            if (mapMultiplier <= 0) return;
             MonsterRarityProfile profile = GetRarityProfile();
             int ownerItemBonus = EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0;
             int ownerGoldBonus = EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0;
@@ -1114,7 +1170,7 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus);
+                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier);
 
                 if (reward != null)
                 {
@@ -1147,16 +1203,22 @@ namespace Server.MirObjects
                         }
 
                         if (drop.QuestRequired) continue;
-                        if (!DropItem(item)) return;
+                        if (DropVisibility.TryMonsterDrop(item, () => DropItem(item)
+                            ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed) == DropVisibility.DropResult.Failed)
+                            return;
                     }
                 }
             }
         }
 
+        private MapObject _itemDropKiller;
+
         protected virtual bool DropItem(UserItem item)
         {
             if (CurrentMap.Info.NoDropMonster)
                 return false;
+
+            ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
 
             ItemObject ob = new ItemObject(this, item)
             {
@@ -1164,15 +1226,9 @@ namespace Server.MirObjects
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            if (!item.Info.GlobalDropNotify)
-                return ob.Drop(Settings.DropRange);
-
-            foreach (var player in Envir.Players)
-            {
-                player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasDroppedItem), Name, item.FriendlyName), ChatType.System2);
-            }
-
-            return ob.Drop(Settings.DropRange);
+            if (!ob.Drop(Settings.DropRange)) return false;
+            DropVisibility.RareMonsterDrop(this, item);
+            return true;
         }
 
         protected virtual bool DropGold(uint gold)
@@ -1202,6 +1258,7 @@ namespace Server.MirObjects
         {
             base.Process();
 
+            if (!Dead) CheckScriptMonsterExpiry();
             RefreshNameColour();
 
             if (Target != null && (Target.CurrentMap != CurrentMap || !Target.IsAttackTarget(this) || !Functions.InRange(CurrentLocation, Target.CurrentLocation, Globals.DataRange)))
@@ -1226,9 +1283,7 @@ namespace Server.MirObjects
 
             if (Master != null && TameTime > 0 && Envir.Time >= TameTime)
             {
-                Master.Pets.Remove(this);
-                Master = null;
-                Broadcast(new S.ObjectName { ObjectID = ObjectID, Name = Name });
+                ReleaseTame(clearTarget: false);
             }
 
             ProcessAI();
@@ -1236,6 +1291,17 @@ namespace Server.MirObjects
             ProcessBuffs();
             ProcessRegen();
             ProcessPoison();
+        }
+
+        internal void ReleaseTame(bool clearTarget = true)
+        {
+            if (Master == null) return;
+            Master.Pets.Remove(this);
+            Master = null;
+            TameTime = 0;
+            if (clearTarget) Target = null;
+            GomSlaveRest.Clear(this);
+            Broadcast(new S.ObjectName { ObjectID = ObjectID, Name = Name });
         }
 
         public override void SetOperateTime()
@@ -1729,6 +1795,7 @@ namespace Server.MirObjects
                 }
             }
 
+            if (ProcessScriptRally()) return;
             CheckAlone();
 
             if (!Alone || Settings.MonsterProcessWhenAlone)
@@ -1737,6 +1804,7 @@ namespace Server.MirObjects
 
                 ProcessSearch();
                 ProcessRoam();
+                RefreshScriptTaunt();
                 ProcessTarget();
             }
         }
@@ -2474,6 +2542,7 @@ namespace Server.MirObjects
         public override bool IsAttackTarget(MonsterObject attacker)
         {
             if (attacker == null || attacker.Node == null) return false;
+            if (GomSlaveRest.GetAttackRate(attacker, human: false) == 0) return false;
             if (Dead || attacker == this) return false;
             if (attacker.Race == ObjectType.Creature) return false;
 
@@ -2589,6 +2658,7 @@ namespace Server.MirObjects
 
             armour = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(armour * ArmourRate))));
             damage = (int)Math.Max(int.MinValue, (Math.Min(int.MaxValue, (decimal)(damage * DamageRate))));
+            ScriptCombatState.AdjustHit(attacker, this, ref damage, ref armour);
             damage = GomAdminRates.ApplyPower(attacker, damage); //倍率：攻击倍数 POWERRATE（claude/gom-admin-rates）
 
             if (damageWeapon)
@@ -2611,6 +2681,7 @@ namespace Server.MirObjects
                 Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical });
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
+                ScriptTriggers.PersonCritical(attacker, this, damage);
             }
 
             if (Target != this && attacker.IsAttackTarget(this))
@@ -2694,15 +2765,22 @@ namespace Server.MirObjects
 
             if (ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type)) return 0; //拦截触发点：玩家打怪掉血前（claude/script-triggers）
 
+            damage = armour + LimitScriptIncoming(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
 
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
+            int petRate = GomSlaveRest.GetAttackRate(attacker, human: false);
+            if (petRate == 0) return 0;
+            damage = GomSlaveRest.ScaleDamage(damage, petRate);
+
             if (Target == null && attacker.IsAttackTarget(this))
                 Target = attacker;
 
@@ -2764,10 +2842,12 @@ namespace Server.MirObjects
 
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
 
@@ -2799,6 +2879,7 @@ namespace Server.MirObjects
             if (armour >= damage) return 0;
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = 0, Direction = Direction, Location = CurrentLocation });
 
+            damage = armour + LimitScriptIncoming(damage - armour);
             ChangeHP(armour - damage);
             return damage - armour;
         }
@@ -2886,7 +2967,7 @@ namespace Server.MirObjects
                 Name = Name,
                 NameColour = NameColour,
                 Location = CurrentLocation,
-                Image = Info.Image,
+                Image = _scriptAppearance ?? Info.Image,
                 Direction = Direction,
                 Effect = Info.Effect,
                 AI = Info.AI,
@@ -3518,10 +3599,28 @@ namespace Server.MirObjects
 
         public override void SendHealth(HumanObject player)
         {
+            if (_scriptMonsterNameColour != null || ScriptLargeHealthBar)
+                ScriptVisuals.Send(player, CreateScriptMonsterDisplay());
             if (!player.IsMember(Master) && !(player.IsMember(EXPOwner) && AutoRev) && Envir.Time > RevTime) return;
             byte time = Math.Min(byte.MaxValue, (byte)Math.Max(5, (RevTime - Envir.Time) / 1000));
             player.Enqueue(new S.ObjectHealth { ObjectID = ObjectID, Percent = PercentHealth, Expire = time });
         }
+
+        public override void BroadcastInfo()
+        {
+            base.BroadcastInfo();
+            if (_scriptMonsterNameColour != null || ScriptLargeHealthBar)
+                ScriptVisuals.SendNearby(CurrentMap, CurrentLocation, CreateScriptMonsterDisplay());
+        }
+
+        private S.ScriptVisual CreateScriptMonsterDisplay() => new S.ScriptVisual
+        {
+            Kind = S.ScriptVisualKind.MonsterDisplay,
+            ObjectId = ObjectID,
+            Value = PercentHealth,
+            Colour = _scriptMonsterNameColour?.ToArgb() ?? 0,
+            Style = ScriptLargeHealthBar ? 1 : 0
+        };
 
         public void PetExp(uint amount)
         {
@@ -3536,6 +3635,7 @@ namespace Server.MirObjects
 
             PetExperience = (uint)(PetExperience - ((PetLevel + 1) * 20000));
             PetLevel++;
+            ScriptTriggers.PetSocialEvent("SlaveLevelUp", Master, this);
             RefreshAll();
             OperateTime = 0;
             BroadcastHealthChange();

@@ -21,7 +21,7 @@ namespace Client.Resolution
             {
                 List<string> list = new();
 
-                DEVMODE vDevMode = new DEVMODE();
+                DEVMODE vDevMode = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
                 int i = 0;
                 while (EnumDisplaySettings(null, i, ref vDevMode))
                 {
@@ -83,14 +83,14 @@ namespace Client.Resolution
             return true;
         }
 
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         internal static extern bool EnumDisplaySettings(
               string deviceName, int modeNum, ref DEVMODE devMode);
         const int ENUM_CURRENT_SETTINGS = -1;
 
         const int ENUM_REGISTRY_SETTINGS = -2;
 
-        [StructLayout(LayoutKind.Sequential)]
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         internal struct DEVMODE
         {
             private const int CCHDEVICENAME = 0x20;

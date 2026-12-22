@@ -1,0 +1,313 @@
+using System.Globalization;
+using System.Text.Json;
+using Server.MirDatabase;
+using Server.MirObjects;
+using S = ServerPackets;
+
+namespace Server.MirEnvir
+{
+    internal static class DropVisibility
+    {
+        internal enum DropResult { Skipped, Failed, Dropped }
+
+        private const string StatePath = "Server.MirMonDropLimits.json";
+        private static readonly object QuotaLock = new();
+        private static readonly Dictionary<string, int> Used = new(StringComparer.OrdinalIgnoreCase);
+
+        private static volatile Dictionary<string, int> _limits = new(StringComparer.OrdinalIgnoreCase);
+        private static DateTime _today;
+        private static bool _quotaUnavailable;
+        private static DropDisplaySettings _settings = new();
+
+        private sealed class DropDisplaySettings
+        {
+            public bool PreviewEnabled { get; init; }
+            public bool EquipmentDeathHint { get; init; } = true;
+            public bool LinkRareAnnouncements { get; init; } = true;
+            public string[] HiddenItems { get; init; } = Array.Empty<string>();
+            public string[] AllowedMonsters { get; init; } = Array.Empty<string>();
+        }
+
+        private sealed record DailyUsage(DateTime Date, Dictionary<string, int> Counts);
+
+        public static void Load()
+        {
+            _settings = new DropDisplaySettings();
+            string display = Path.Combine(Settings.ConfigPath, "DropVisibility.json");
+            if (File.Exists(display))
+            {
+                try
+                {
+                    using var reader = File.OpenRead(display);
+                    _settings = JsonSerializer.Deserialize<DropDisplaySettings>(reader) ?? new DropDisplaySettings();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    MessageQueue.Instance.Enqueue($"掉落显示配置读取失败：{ex.Message}");
+                }
+            }
+
+            lock (QuotaLock)
+            {
+                Used.Clear();
+                _today = DateTime.Now.Date;
+                _quotaUnavailable = false;
+                if (File.Exists(StatePath))
+                {
+                    try
+                    {
+                        using var reader = File.OpenRead(StatePath);
+                        var data = JsonSerializer.Deserialize<DailyUsage>(reader);
+                        if (data?.Counts == null) throw new InvalidDataException("缺少限爆计数。");
+                        if (data.Date.Date == _today)
+                            foreach (var pair in data.Counts)
+                                if (pair.Value > 0) Used[pair.Key] = pair.Value;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+                    {
+                        _quotaUnavailable = true;
+                        MessageQueue.Instance.Enqueue($"每日限爆计数读取失败：{ex.Message}");
+                    }
+                }
+            }
+
+            ReloadLimits();
+        }
+
+        private static bool ReloadLimits()
+        {
+            var updated = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            string path = Path.Combine(Settings.ConfigPath, "MonDropLimitList.txt");
+            try
+            {
+                if (File.Exists(path))
+                {
+                    int lineNumber = 0;
+                    foreach (string line in File.ReadLines(path))
+                    {
+                        lineNumber++;
+                        string row = line.Split(';', 2)[0].Trim();
+                        if (row.Length == 0 || row.StartsWith('#')) continue;
+                        int separator = row.LastIndexOfAny(new[] { ' ', '\t', '=' });
+                        if (separator <= 0 || !int.TryParse(row[(separator + 1)..], NumberStyles.None,
+                            CultureInfo.InvariantCulture, out int total) || total < 0)
+                            throw new InvalidDataException($"第 {lineNumber} 行需要物品英文内部名和非负数量。");
+
+                        string name = row[..separator].TrimEnd(' ', '\t', '=').Trim();
+                        if (name.Length == 0 || !updated.TryAdd(name, total))
+                            throw new InvalidDataException($"第 {lineNumber} 行物品名为空或重复。");
+                    }
+                }
+                lock (QuotaLock) _limits = updated;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageQueue.Instance.Enqueue($"重读 MonDropLimitList.txt 失败：{ex.Message}");
+                return false;
+            }
+        }
+
+        public static DropResult TryMonsterDrop(UserItem item, Func<DropResult> drop)
+        {
+            string name = item.Info.Name;
+            if (!_limits.ContainsKey(name)) return drop();
+
+            int amount = item.Count;
+            bool reserved;
+            DateTime date = DateTime.Now.Date;
+
+            lock (QuotaLock)
+            {
+                if (_today != date)
+                {
+                    _today = date;
+                    Used.Clear();
+                    _quotaUnavailable = false;
+                }
+
+                reserved = _limits.TryGetValue(name, out int limit);
+                if (reserved)
+                {
+                    int before = Used.GetValueOrDefault(name);
+                    if (_quotaUnavailable || amount <= 0 || amount > limit - before) return DropResult.Skipped;
+
+                    Used[name] = before + amount;
+                    if (!SaveUsage())
+                    {
+                        Used[name] = before;
+                        return DropResult.Skipped;
+                    }
+                }
+            }
+
+            DropResult result = DropResult.Failed;
+            try
+            {
+                result = drop();
+                return result;
+            }
+            finally
+            {
+                if (reserved && result != DropResult.Dropped)
+                {
+                    lock (QuotaLock)
+                    {
+                        if (_today == date)
+                        {
+                            Used[name] -= amount;
+                            if (Used[name] <= 0) Used.Remove(name);
+                            SaveUsage();
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool SaveUsage()
+        {
+            try
+            {
+                string next = StatePath + ".tmp";
+                using (var writer = File.Create(next))
+                {
+                    JsonSerializer.Serialize(writer, new DailyUsage(_today, Used));
+                    writer.Flush(true);
+                }
+                File.Move(next, StatePath, true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageQueue.Instance.Enqueue($"保存每日限爆计数失败：{ex.Message}");
+                return false;
+            }
+        }
+
+        public static void EquipmentLost(HumanObject owner, UserItem item)
+        {
+            PlayerObject player = owner as PlayerObject ?? (owner as HeroObject)?.Owner;
+            if (player == null || !_settings.EquipmentDeathHint) return;
+
+            string who = owner == player ? "你身上" : "你的英雄身上";
+            if (player.Connection != null && _settings.LinkRareAnnouncements)
+                SendLink(player, item.Clone(), link => $"{who}掉落了 {link}。", ChatType.System2);
+            else
+                player.ReceiveChat($"{who}掉落了 {item.FriendlyName}。", ChatType.System2);
+        }
+
+        public static void RareMonsterDrop(MapObject source, UserItem item)
+        {
+            if (!item.Info.GlobalDropNotify) return;
+
+            UserItem snapshot = _settings.LinkRareAnnouncements ? item.Clone() : null;
+            for (int i = Envir.Main.Players.Count - 1; i >= 0; i--)
+            {
+                if (i >= Envir.Main.Players.Count) continue;
+                PlayerObject player = Envir.Main.Players[i];
+                if (player?.Connection == null || player.Node == null) continue;
+                if (snapshot != null)
+                    SendLink(player, snapshot, link => $"极品掉落：{source.Name} 掉落了 {link}。", ChatType.Announcement);
+                else
+                    player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PlayerHasDroppedItem,
+                        source.Name, item.FriendlyName), ChatType.System2);
+            }
+        }
+
+        private static void SendLink(PlayerObject player, UserItem item, Func<string, string> message, ChatType type)
+        {
+            string title = item.FriendlyName.Replace('<', '（').Replace('>', '）').Replace('/', '／')
+                .Replace('\r', ' ').Replace('\n', ' ');
+            if (title.Length > 28) title = title[..28];
+            player.CheckItem(item);
+            player.Enqueue(new S.NewChatItem { Item = item });
+            player.ReceiveChat(message($"<{title}/{item.UniqueID}>"), type);
+        }
+
+        public static bool ProcessCommand(PlayerObject player, string[] parts)
+        {
+            switch (parts[0].ToUpperInvariant())
+            {
+                case "重读限爆":
+                case "RELOADMONDROPLIMITLIST":
+                    if (player.IsGM)
+                        player.ReceiveChat(ReloadLimits() ? "每日限爆表已重读。" : "限爆表重读失败，保留当前设置。", ChatType.Hint);
+                    return true;
+                case "爆率":
+                case "MONDROPS":
+                    ShowPreview(player, parts);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static void ShowPreview(PlayerObject player, string[] parts)
+        {
+            if (!_settings.PreviewEnabled)
+            {
+                player.ReceiveChat("服务器当前关闭了爆率查看。", ChatType.Hint);
+                return;
+            }
+
+            if (parts.Length < 2)
+            {
+                player.ReceiveChat("用法 @爆率 怪物名 [页码]", ChatType.Hint);
+                return;
+            }
+
+            int page = 1;
+            bool hasPage = parts.Length > 2 && int.TryParse(parts[^1], out page);
+            if (!hasPage) page = 1;
+            string search = string.Join(" ", parts.Skip(1).Take(parts.Length - (hasPage ? 2 : 1)));
+            var allowed = new HashSet<string>(_settings.AllowedMonsters ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            MonsterInfo monster = Envir.Main.MonsterInfoList.FirstOrDefault(info =>
+                (allowed.Count == 0 || allowed.Contains(info.Name)) &&
+                (info.Name.Equals(search, StringComparison.OrdinalIgnoreCase) ||
+                 DisplayNames.Monster(info.Name, info.GameName).Equals(search, StringComparison.OrdinalIgnoreCase)));
+
+            if (monster == null)
+            {
+                player.ReceiveChat("找不到可查看的怪物。", ChatType.Hint);
+                return;
+            }
+
+            var hidden = new HashSet<string>(_settings.HiddenItems ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            var candidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (DropInfo drop in monster.Drops)
+                CollectVisibleDrops(drop, string.Empty, candidates, hidden);
+
+            const int perPage = 5;
+            int pages = Math.Max(1, (candidates.Count + perPage - 1) / perPage);
+            page = Math.Clamp(page, 1, pages);
+            string display = DisplayNames.Monster(monster.Name, monster.GameName);
+            player.ReceiveChat($"{display} 掉落表（{page}/{pages}）｜显示原始配置，实际受倍率与限爆影响。", ChatType.Hint);
+            if (candidates.Count == 0)
+            {
+                player.ReceiveChat("没有公开的物品掉落。", ChatType.Hint);
+                return;
+            }
+
+            foreach (var row in candidates.Skip((page - 1) * perPage).Take(perPage))
+                player.ReceiveChat($"{row.Key}  {string.Join("、", row.Value.Distinct().Take(3))}", ChatType.Hint);
+        }
+
+        private static void CollectVisibleDrops(DropInfo drop, string group, Dictionary<string, List<string>> entries, HashSet<string> hidden)
+        {
+            if (drop.QuestRequired || drop.Chance <= 0) return;
+            if (drop.Item != null)
+            {
+                if (hidden.Contains(drop.Item.Name)) return;
+                string name = DisplayNames.ItemClientName(drop.Item);
+                if (!entries.TryGetValue(name, out var conditions)) entries.Add(name, conditions = new());
+                conditions.Add($"{group}1/{drop.Chance}");
+            }
+            else if (drop.GroupedDrop != null)
+            {
+                string type = drop.GroupedDrop.First ? "首个" : drop.GroupedDrop.Random ? "随机" : "分组";
+                foreach (var nested in drop.GroupedDrop)
+                    CollectVisibleDrops(nested, $"{group}{type}1/{drop.Chance} × ", entries, hidden);
+            }
+        }
+    }
+}

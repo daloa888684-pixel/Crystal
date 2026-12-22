@@ -1,0 +1,65 @@
+[@_QA20Near]
+#IF
+CheckSlaveInRange BoneFamiliar 6
+#SAY
+QA20:Near:PASS
+#ELSESAY
+QA20:Near:FAIL
+
+[@_QA20Far]
+#IF
+CheckSlaveInRange BoneFamiliar 0
+#SAY
+QA20:Far:FAIL
+#ELSESAY
+QA20:Far:PASS
+
+[@_QA20Inherit]
+#ACT
+ChangeSlaveAbil BoneFamiliar 0 50 0
+ChangeSlaveAbil BoneFamiliar 1 25 0
+#SAY
+QA20:Inherit:PASS
+
+[@_QA20Colour]
+#ACT
+ChangeSlaveNameColor BoneFamiliar Gold 2
+#SAY
+QA20:Colour:PASS
+
+[@_QA20Heal]
+#ACT
+MEBabyHP BoneFamiliar - 35 0
+MEBabyHP BoneFamiliar + 10 0
+#SAY
+QA20:Heal:PASS
+
+[@_QA20OnlyPve]
+#ACT
+ChangeSlaveAttackHumPowerRate BoneFamiliar 0 0
+#SAY
+QA20:OnlyPve:PASS
+
+[@_QA20Boost]
+#ACT
+ChangeSlaveAttackHumPowerRate BoneFamiliar 200 2
+#SAY
+QA20:Boost:PASS
+
+[@_QA20Betray]
+#ACT
+GetCallMob BoneFamiliar
+#SAY
+QA20:Betray:PASS
+
+[@_QA20Block]
+#ACT
+CHANGEMAXTAMMINGSLAVECOUNT 0
+#SAY
+QA20:Block:PASS
+
+[@_QA20Allow]
+#ACT
+CHANGEMAXTAMMINGSLAVECOUNT 1
+#SAY
+QA20:Allow:PASS

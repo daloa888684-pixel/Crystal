@@ -27,6 +27,8 @@ namespace Client.MirNetwork
         public static int ConnectAttempt { get; private set; }
         public static bool ConnectionFailed { get; set; }
         public static bool Connected { get; set; }
+        public static bool SupportsScriptWindowEvents { get; set; }
+        public static bool SupportsCustomItemTooltip { get; set; }
 
         public static void Connect()
         {
@@ -39,8 +41,10 @@ namespace Client.MirNetwork
 
         public static void Disconnect()
         {
+            SupportsCustomItemTooltip = false;
             _retry = false;
             Connected = false;
+            SupportsScriptWindowEvents = false;
             CloseTransport();
         }
 

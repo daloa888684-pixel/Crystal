@@ -143,6 +143,8 @@ namespace Client.MirObjects
             base.SetEffects();
         }
 
+        public Stats CustomEquipmentStats = new();
+
         public void RefreshStats()
         {
             Stats.Clear();
@@ -150,6 +152,7 @@ namespace Client.MirObjects
             RefreshLevelStats();
             RefreshBagWeight();
             RefreshEquipmentStats();
+            Stats.Add(CustomEquipmentStats);
             RefreshItemSetStats();
             RefreshMirSetStats();
             RefreshSkills();

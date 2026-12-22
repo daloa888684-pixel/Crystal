@@ -112,6 +112,7 @@ namespace Server
             try
             {
                 UpdateM2Status();
+                UpdateConnectionPage();
 
                 while (!MessageQueue.MessageLog.IsEmpty)
                 {
@@ -493,6 +494,7 @@ namespace Server
         private void lineMessageToolStripMenuItem_Click(object sender, EventArgs e)
         {
             Envir.ReloadLineMessages();
+            SmallGameConfigs.ReloadNotices();
         }
 
         #region Guild View Tab

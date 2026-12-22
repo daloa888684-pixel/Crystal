@@ -7,23 +7,34 @@ namespace Client
         public const long CleanDelay = 600000;
 
         public static int ScreenWidth = 1024, ScreenHeight = 768;
-        private static InIReader Reader = new InIReader(@".\Mir2Config.ini");
+        private static InIReader Reader;
         private static InIReader QuestTrackingReader = new InIReader(Path.Combine(UserDataPath, @".\QuestTracking.ini"));
 
-        private static bool _useTestConfig;
-        public static bool UseTestConfig
+        public static bool UseTestConfig { get; set; }
+
+        private static void WithConfigLock(Action update)
         {
-            get
+            // Loading the INI also writes missing defaults. Other instances must
+            // see a completed configuration before deciding whether to use the launcher.
+            using var configLock = new Mutex(false, @"Local\XiongGeEngine.ClientConfig");
+            try
             {
-                return _useTestConfig;
+                if (!configLock.WaitOne(TimeSpan.FromSeconds(15)))
+                    throw new IOException("Timed out waiting for the client configuration.");
             }
-            set
+            catch (AbandonedMutexException)
             {
-                if (value == true)
-                {
-                    Reader = new InIReader(@".\Mir2Test.ini");
-                }
-                _useTestConfig = value;
+                // The abandoned mutex is owned by this thread.
+            }
+
+            try
+            {
+                Reader = new InIReader(UseTestConfig ? @".\Mir2Test.ini" : @".\Mir2Config.ini");
+                update();
+            }
+            finally
+            {
+                configLock.ReleaseMutex();
             }
         }
 
@@ -69,7 +80,7 @@ namespace Client
         public static int RemainingErrorLogs = 100;
 
         //Graphics
-        public static bool FullScreen = false, Borderless = true, TopMost = true, MouseClip = false;
+        public static bool FullScreen = false, WindowFrame = true, TopMost = true, MouseClip = false;
         public static string FontName = "Arial"; //"MS Sans Serif"
         public static float FontSize = 8F;
         public static bool UseMouseCursors = true;
@@ -204,15 +215,18 @@ namespace Client
 
         public static void Load()
         {
+            WithConfigLock(LoadConfig);
+        }
 
-
+        private static void LoadConfig()
+        {
             if (!Directory.Exists(DataPath)) Directory.CreateDirectory(DataPath);
             if (!Directory.Exists(MapPath)) Directory.CreateDirectory(MapPath);
             if (!Directory.Exists(SoundPath)) Directory.CreateDirectory(SoundPath);
 
             //Graphics
             FullScreen = Reader.ReadBoolean("Graphics", "FullScreen", FullScreen);
-            Borderless = Reader.ReadBoolean("Graphics", "Borderless", Borderless);
+            WindowFrame = Reader.ReadBoolean("Graphics", "WindowFrame", true);
             MouseClip = Reader.ReadBoolean("Graphics", "MouseClip", MouseClip);
             TopMost = Reader.ReadBoolean("Graphics", "AlwaysOnTop", TopMost);
             FPSCap = Reader.ReadBoolean("Graphics", "FPSCap", FPSCap);
@@ -337,14 +351,24 @@ namespace Client
 
         public static void SaveDisplayMode()
         {
+            WithConfigLock(SaveDisplayModeConfig);
+        }
+
+        private static void SaveDisplayModeConfig()
+        {
             Reader.Write("Graphics", "FullScreen", FullScreen);
+            Reader.Write("Graphics", "WindowFrame", WindowFrame);
         }
 
         public static void Save()
         {
+            WithConfigLock(SaveConfig);
+        }
+
+        private static void SaveConfig()
+        {
             //Graphics
-            SaveDisplayMode();
-            Reader.Write("Graphics", "Borderless", Borderless);
+            SaveDisplayModeConfig();
             Reader.Write("Graphics", "MouseClip", MouseClip);
             Reader.Write("Graphics", "AlwaysOnTop", TopMost);
             Reader.Write("Graphics", "FPSCap", FPSCap);

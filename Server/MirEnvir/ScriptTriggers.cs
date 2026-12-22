@@ -90,11 +90,13 @@ namespace Server.MirEnvir
 
         public static void OnMonsterKilled(MonsterObject monster)
         {
-            if (!KillMob || monster?.Info == null || monster.Master != null) return;
+            if (monster?.Info == null || monster.Master != null) return;
 
             MapObject owner = monster.EXPOwner;
             if (owner is HeroObject hero) owner = hero.Owner;
             if (owner is not PlayerObject player || player.Node == null) return;
+            GomScriptValues.RememberMonster(player, monster);
+            if (!KillMob) return;
 
             string code = monster.Info.Name;
             string display = monster.Info.GameName;
@@ -105,6 +107,7 @@ namespace Server.MirEnvir
             {
                 ["MONNAME"] = display,
                 ["MONCODE"] = code,
+                ["MONID"] = monster.ObjectID.ToString(),
                 ["MONLEVEL"] = monster.Level.ToString(),
                 ["MONMAP"] = monster.CurrentMap?.Info?.FileName ?? string.Empty,
                 ["MONX"] = monster.CurrentLocation.X.ToString(),
@@ -190,6 +193,9 @@ namespace Server.MirEnvir
                 ["ITEMNAME"] = item.Info.FriendlyName,
                 ["ITEMCODE"] = item.Info.Name,
                 ["ITEMCOUNT"] = item.Count.ToString(),
+                ["CURITEMNAME"] = item.Info.Name,
+                ["CURITEMDURA"] = item.CurrentDura.ToString(),
+                ["CURITEMMAKEINDEX"] = item.UniqueID.ToString(),
             };
 
             if (slot >= 0)
@@ -249,6 +255,7 @@ namespace Server.MirEnvir
         /// <summary>Envir.Process 每帧调用一次。</summary>
         public static void Process()
         {
+            GomTextFiles.EnsureConfig();
             if (_queue.Count == 0) return;
 
             //交换队列：执行过程中新产生的触发留到下一帧

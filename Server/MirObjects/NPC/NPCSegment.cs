@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 ﻿using Server.MirDatabase;
 using Server.MirEnvir;
 using System.Globalization;
@@ -111,6 +111,8 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseInstanceItemCheck(parts)) return;
+            if (ParseMailCheck(parts)) return;
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyCheck(parts, line)) return;
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
@@ -125,6 +127,11 @@ namespace Server.MirObjects
             if (ParseBagSlotCheck(parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseMapMonster(line, null)) return;
+            if (ParseGuildCastle(line, null)) return;
+            if (ParseSlaveRest(line, null)) return;
+            if (ParseFlowFiles(line, null)) return;
+            if (ParseHeroScript(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -502,6 +509,12 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseInstanceItemAct(acts, line, parts)) return;
+            if (ParseMailAction(acts, line, parts)) return;
+            if (ParseNoticeAction(acts, line, parts)) return;
+            if (ParseVisualAct(acts, parts)) return;
+            if (ParseCustomTooltipAct(acts, parts)) return;
+            if (ParseMonsterExtension(acts, parts)) return;
             if (ParseGomMovePetAct(acts, parts, line)) return; //传送放物、技能宝宝（claude/gom-move-magic-pet，见 NPCSegment.GomMovePet.cs）
             if (ParseScriptVarAct(acts, parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyAct(acts, parts, line)) return;
@@ -513,11 +526,28 @@ namespace Server.MirObjects
             if (ParseInterceptAct(acts, parts)) return; //拦截触发点（claude/script-triggers）
             if (ParseScriptLangAct(acts, parts, line)) return; //脚本语言补强（claude/script-lang，见 NPCSegment.ScriptLang.cs）
             if (ParseMainButtonAct(acts, parts)) return; //主界面常驻按钮（claude/main-buttons）
+            if (GomMessageCommands.Parse(acts, parts, line)) return;
             if (ParseBagSlotAct(acts, parts)) return; //背包侧边专属格（claude/bag-side-slots）
             if (ParseGomAdminAct(acts, parts, line)) return; //管人和倍率（claude/gom-admin-rates）
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
+            if (ParseMapMonster(line, acts)) return;
+            if (ParseGuildCastle(line, acts)) return;
+            if (ParseSlaveRest(line, acts)) return;
+            if (ParseFlowFiles(line, acts)) return;
+            if (ParseHeroScript(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
+            if (ParseDynamicNpcRoute(acts, parts, line)) return;
+            if (ParseExternalData(acts, parts, line)) return;
+            if (parts[0].Equals("SHOWGAMEVALIDATEDLG", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length == 2) acts.Add(new NPCActions(ActionType.ShowGameValidation, parts[1]));
+                else MessageQueue.Enqueue($"验证码：页面 {Key} 的 SHOWGAMEVALIDATEDLG 参数数量不正确。");
+                return;
+            }
+
+            if (ParseClientConvenience(acts, parts)) return;
+            if (ParseScriptCombat(acts, parts, line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -632,17 +662,17 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.TakePearls, parts[1]));
                     break;
 
+                case "GIVE":
                 case "GIVEITEM":
                     if (parts.Length < 2) return;
 
-                    string count = parts.Length < 3 ? string.Empty : parts[2];
-                    acts.Add(new NPCActions(ActionType.GiveItem, parts[1], count));
+                    acts.Add(new NPCActions(ActionType.GiveItem, parts[1..]));
                     break;
 
                 case "TAKEITEM":
                     if (parts.Length < 3) return;
 
-                    count = parts.Length < 3 ? string.Empty : parts[2];
+                    string count = parts.Length < 3 ? string.Empty : parts[2];
                     string dura = parts.Length > 3 ? parts[3] : "";
 
                     acts.Add(new NPCActions(ActionType.TakeItem, parts[1], count, dura));
@@ -674,7 +704,7 @@ namespace Server.MirObjects
                 case "GOTO":
                     if (parts.Length < 2) return;
 
-                    acts.Add(new NPCActions(ActionType.Goto, parts[1]));
+                    acts.Add(new NPCActions(ActionType.Goto, ScriptLangTokens(line)[1]));
                     break;
 
                 case "CALL":
@@ -1357,6 +1387,8 @@ namespace Server.MirObjects
                 //排版标签里的 <$变量> 先逐个换掉，免得整段标签被当成一个变量（claude/npc-text-layout）
                 speech[i] = CurrencySystem.ReplaceTokens(player, speech[i], display: true);
                 speech[i] = NpcLayout.ReplaceVarsInTags(speech[i], token => ReplaceValue(player, token));
+                if (NpcAdvancedLayout.HasWidgets(speech[i]))
+                    speech[i] = NpcAdvancedLayout.ReplaceWidgetVariables(speech[i], token => ReplaceValue(player, token));
 
                 var parts = speech[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 
@@ -1393,8 +1425,12 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = NPCScript.ReplaceFlowTokens(player, param);
+            param = GomScriptValues.ReplaceTokens(player, param);
+            param = player == null ? param : player.ReplaceNpcFormValues(param);
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+            param = ScriptExternalData.ReplaceTokens(player, param);
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
@@ -1905,6 +1941,21 @@ namespace Server.MirObjects
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
                         break;
+                    case CheckType.GomMapMonster:
+                        failed = !RunMapMonsterCheck(null, param);
+                        break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(null, param);
+                        break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(null, param);
+                        break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(null, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2113,6 +2164,21 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.GomMapMonster:
+                        failed = !RunMapMonsterCheck(null, param);
+                        break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(null, param);
+                        break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(null, param);
+                        break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(null, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2346,6 +2412,12 @@ namespace Server.MirObjects
 
                 switch (check.Type)
                 {
+                    case CheckType.ItemInstanceDetails:
+                        failed = !CheckInstanceItem(player, param);
+                        break;
+                    case CheckType.ScriptMail:
+                        failed = !CheckUnreadMail(player, param);
+                        break;
                     case CheckType.ScriptVar: //持久变量（feature-script-vars）
                         failed = !ScriptVars.Check(player, param, Key);
                         break;
@@ -2357,6 +2429,21 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
+                        break;
+                    case CheckType.GomMapMonster:
+                        failed = !RunMapMonsterCheck(player, param);
+                        break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(player, param);
+                        break;
+                    case CheckType.GomSlaveRest:
+                        failed = !RunSlaveRestCheck(player, param);
+                        break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(player, param);
+                        break;
+                    case CheckType.GomHero:
+                        failed = !CheckHeroScript(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3362,6 +3449,16 @@ namespace Server.MirObjects
 
                 NPCActions act = acts[i];
                 List<string> param = act.Params.ToList();
+                if (act.Type == ActionType.ScriptVisual)
+                {
+                    RunVisualAct(null, param);
+                    continue;
+                }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(null, param);
+                    continue;
+                }
                 Map map;
                 ChatType chatType;
                 switch (act.Type)
@@ -3369,11 +3466,32 @@ namespace Server.MirObjects
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
+                    case ActionType.GomMessage:
+                        GomMessageCommands.Run(null, param, Key);
+                        break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(null, param[0]);
+                        break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.GomMapMonster:
+                        RunMapMonsterAct(null, param);
+                        break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(null, param);
+                        break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(null, param);
+                        break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(null, param)) return;
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
@@ -3473,6 +3591,11 @@ namespace Server.MirObjects
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
+                if (act.Type == ActionType.GomGuildCastle && act.Params.Count > 0 && act.Params[0] == "GUILDSAVETOLIST")
+                {
+                    RunGuildCastleAct(player, act.Params);
+                    continue;
+                }
                 List<string> param = act.Params.Select(t => FindVariable(player, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -3492,10 +3615,52 @@ namespace Server.MirObjects
                     }
                 }
 
+                if (act.Type == ActionType.ScriptVisual)
+                {
+                    RunVisualAct(player, param);
+                    continue;
+                }
+                if (act.Type == ActionType.CustomItemTooltip)
+                {
+                    RunCustomTooltipAct(player, param);
+                    continue;
+                }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(player, param);
+                    continue;
+                }
                 switch (act.Type)
                 {
+                    case ActionType.ItemInstanceDetails:
+                        RunInstanceItemAction(player, param);
+                        break;
+                    case ActionType.ScriptMail:
+                        RunMailAction(player, param, mailInfo);
+                        break;
+                    case ActionType.GomMessage:
+                        GomMessageCommands.Run(player, param, Key);
+                        break;
+                    case ActionType.ScriptNotice:
+                        RunNoticeAction(player, param);
+                        break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.DynamicNpcRoute:
+                        RunDynamicNpcRoute(player, param);
+                        break;
+                    case ActionType.ScriptExternalData:
+                        RunExternalData(player, param);
+                        break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(player, param[0]);
+                        break;
+                    case ActionType.ClientConvenience:
+                        RunClientConvenience(player, param);
+                        break;
+                    case ActionType.ScriptCombat:
+                        RunScriptCombat(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
@@ -3505,6 +3670,21 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
+                        break;
+                    case ActionType.GomMapMonster:
+                        RunMapMonsterAct(player, param);
+                        break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(player, param);
+                        break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(player, param);
+                        break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(player, param)) return;
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(player, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -3831,32 +4011,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GiveItem:
-                        {
-                            if (param.Count == 0) break;
-                            if (param.Count < 2 || !ushort.TryParse(param[1], out ushort count)) count = 1;
-
-                            var info = Envir.GetItemInfo(param[0]);
-
-                            if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedToGetItemInfoPage), param[0], Key));
-                                break;
-                            }
-
-                            if (info.StackSize == 0)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FailedCreateUserItemPage, param[0], Key));
-                                break;
-                            }
-
-                            if (count > player.Info.Inventory.Length * info.StackSize)
-                            {
-                                player.ReceiveChat("背包已满。", ChatType.System);
-                                break;
-                            }
-
-                            player.ReceiveDelivery(Envir.CreateFreshItemStacks(info, count));
-                        }
+                        GiveScriptItems(player, param);
                         break;
 
                     case ActionType.TakeItem:
@@ -3937,6 +4092,7 @@ namespace Server.MirObjects
                                 monster.ActionTime = Envir.Time + 1000;
                                 monster.Spawn(player.CurrentMap, player.CurrentLocation);
                                 player.Pets.Add(monster);
+                                ScriptTriggers.PetSocialEvent("GetSlave", player, monster);
                             }
                         }
                         break;
@@ -4177,6 +4333,11 @@ namespace Server.MirObjects
 
                     case ActionType.Goto:
                         {
+                            if (NPCScript.TryFlowTarget(param[0], false, out var call) && call.Result.Length > 0)
+                            {
+                                InvokeFlowSubpage(player, call, null);
+                                break;
+                            }
                             DelayedAction action = new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
                             player.ActionList.Add(action);
                         }
@@ -5265,6 +5426,16 @@ namespace Server.MirObjects
                     }
                 }
 
+                if (act.Type == ActionType.ScriptVisual)
+                {
+                    RunVisualAct(null, param, monster);
+                    continue;
+                }
+                if (act.Type == ActionType.MonsterExtension)
+                {
+                    RunMonsterExtension(null, param, monster);
+                    continue;
+                }
                 switch (act.Type)
                 {
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
@@ -5275,6 +5446,21 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.GomMapMonster:
+                        RunMapMonsterAct(null, param);
+                        break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(null, param);
+                        break;
+                    case ActionType.GomSlaveRest:
+                        RunSlaveRestAct(null, param);
+                        break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(null, param)) return;
+                        break;
+                    case ActionType.GomHero:
+                        ActHeroScript(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);

@@ -22,6 +22,7 @@ namespace Server.MirObjects
 
         // Sanjian
         SpellEffect,
+        ScriptNotice,
     }
 
     public class DelayedAction

@@ -133,6 +133,18 @@ public abstract class Packet
                 return new C.ItemBoxPut();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
+            case (short)ClientPacketIds.GomPanelButtonClick:
+                return new C.GomPanelButtonClick();
+            case (short)ClientPacketIds.GomMessagesReady:
+                return new C.GomMessagesReady();
+            case (short)ClientPacketIds.ScriptWindowShown:
+                return new C.ScriptWindowShown();
+            case (short)ClientPacketIds.ScriptViewport:
+                return new C.ScriptViewport();
+            case (short)ClientPacketIds.RequestCustomItemTooltip:
+                return new C.RequestCustomItemTooltip();
+            case (short)ClientPacketIds.SetFashionVisibility:
+                return new C.SetFashionVisibility();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -391,6 +403,8 @@ public abstract class Packet
                 return new C.GameshopBuy();
             case (short)ClientPacketIds.NPCConfirmInput:
                 return new C.NPCConfirmInput();
+            case (short)ClientPacketIds.NpcAdvancedSubmit:
+                return new C.NpcAdvancedSubmit();
             case (short)ClientPacketIds.ReportIssue:
                 return new C.ReportIssue();
             case (short)ClientPacketIds.GetRanking:
@@ -1014,6 +1028,16 @@ public abstract class Packet
                 return new S.ExtraEquipInfo();
             case (short)ServerPacketIds.CurrencyDisplay:
                 return new S.CurrencyDisplay();
+            case (short)ServerPacketIds.ItemInstanceDetails:
+                return new S.ItemInstanceDetails();
+            case (short)ServerPacketIds.GomNotice:
+                return new S.GomNotice();
+            case (short)ServerPacketIds.GomClientAction:
+                return new S.GomClientAction();
+            case (short)ServerPacketIds.LineNotice:
+                return new S.LineNotice();
+            case (short)ServerPacketIds.ScriptNotice:
+                return new S.ScriptNotice();
             case (short)ServerPacketIds.DungeonTimer:
                 return new S.DungeonTimer();
             case (short)ServerPacketIds.DungeonResult:
@@ -1028,6 +1052,12 @@ public abstract class Packet
                 return new S.MainButtonList();
             case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格（claude/bag-side-slots）
                 return new S.BagSlotInfo();
+            case (short)ServerPacketIds.ScriptVisual:
+                return new S.ScriptVisual();
+            case (short)ServerPacketIds.CustomItemTooltipInfo:
+                return new S.CustomItemTooltipInfo();
+            case (short)ServerPacketIds.ClientConvenience:
+                return new S.ClientConvenience();
             default:
                 return null;
         }

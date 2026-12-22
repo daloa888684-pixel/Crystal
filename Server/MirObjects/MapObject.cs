@@ -64,6 +64,8 @@ namespace Server.MirObjects
         }
 
         public long CellTime, PKPointTime, LastHitTime, EXPOwnerTime;
+        internal long ScriptRootUntil { get; set; }
+        protected bool ScriptRooted => Envir.Time < ScriptRootUntil;
         public Color NameColour = Color.White;
 
         public bool Dead, Undead, Harvested, AutoRev;
@@ -570,7 +572,8 @@ namespace Server.MirObjects
 
         public virtual Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
-            if (!HasBuff(type, out Buff buff))
+            bool existed = HasBuff(type, out Buff buff);
+            if (!existed)
             {
                 buff = new Buff(type)
                 {
@@ -667,6 +670,7 @@ namespace Server.MirObjects
                     break;
             }
 
+            if (!updateOnly || !existed) ScriptTriggers.PersonBuff(this, existed ? "RefreshBuff" : "AddBuff", buff);
             return buff;
         }
 
@@ -846,6 +850,14 @@ namespace Server.MirObjects
             byte time = Math.Min(byte.MaxValue, (byte)Math.Max(5, (RevTime - Envir.Time) / 1000));
             Packet p = new S.ObjectHealth { ObjectID = ObjectID, Percent = PercentHealth, Expire = time };
 
+            if (this is MonsterObject { ScriptLargeHealthBar: true })
+            {
+                if (CurrentMap != null)
+                    foreach (PlayerObject viewer in CurrentMap.Players)
+                        if (viewer.Connection?.SupportsScriptVisuals == true &&
+                            Functions.InRange(CurrentLocation, viewer.CurrentLocation, Globals.DataRange))
+                            viewer.Enqueue(p);
+            }
             if (Envir.Time < RevTime)
             {
                 CurrentMap.Broadcast(p, CurrentLocation);

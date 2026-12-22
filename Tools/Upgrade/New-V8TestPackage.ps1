@@ -4,12 +4,15 @@
     [Parameter(Mandatory = $true)]
     [string]$ClientPublish,
     [Parameter(Mandatory = $true)]
-    [string]$ArchivePath
+    [string]$ArchivePath,
+    [string]$DotNet = 'dotnet'
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+. (Join-Path $PSScriptRoot 'Assert-SingleFileBundle.ps1')
+$sdk = (Get-Command $DotNet -CommandType Application).Source
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 $revision = (git -C $repository rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') {
@@ -27,12 +30,20 @@ foreach ($role in $publishFolders.Keys) {
     if ($program.Count -ne 1 -or !(($program[0].VersionInfo.ProductVersion).EndsWith("+$revision"))) {
         throw "Expected one program built from $revision in $folder."
     }
+    Assert-SingleFileBundle -Path $program[0].FullName -DotNet $sdk -Client:($role -eq '客户端')
 
     $files["$role/$($program[0].Name)"] = $program[0].FullName
     $languageFolder = Join-Path $folder 'Localization'
     foreach ($file in Get-ChildItem -LiteralPath $languageFolder -File -Recurse | Sort-Object FullName) {
         $name = $file.FullName.Substring($folder.Length + 1).Replace('\', '/')
+        if ($name -notin @('Localization/Chinese.json', 'Localization/Chinese.UI.json') -and
+            !$name.StartsWith('Localization/Chinese/', [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
         $files["$role/$name"] = $file.FullName
+    }
+    if (!$files.Contains("$role/Localization/Chinese.json")) {
+        throw "Missing Chinese localization in $folder."
     }
 
     $logging = Join-Path $folder 'log4net.config'

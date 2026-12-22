@@ -1,10 +1,10 @@
-using System.Drawing;
+﻿using System.Drawing;
 ﻿using Server.MirEnvir;
 using Server.MirDatabase;
 
 namespace Server.MirObjects
 {
-    public class ConquestObject
+    public partial class ConquestObject
     {
         protected static Envir Envir
         {
@@ -61,6 +61,7 @@ namespace Server.MirObjects
         public Map PalaceMap;
 
         private bool AtWar = false;
+        private bool _reportedNearEnd;
 
         public DateTime WarStartTime;
         public DateTime WarEndTime;
@@ -86,6 +87,7 @@ namespace Server.MirObjects
 
         public void Bind()
         {
+            LoadScriptWar();
             //Bind Info to Saved Archer objects or create new objects
             for (var j = 0; j < Info.ConquestGuards.Count; j++)
             {
@@ -217,8 +219,14 @@ namespace Server.MirObjects
             }
             set
             {
+                bool changed = AtWar != value;
                 AtWar = value;
                 AtWarChanged();
+                if (changed)
+                {
+                    _reportedNearEnd = false;
+                    ScriptTriggers.CastleEvent(this, value ? "CastleWarStart" : "CastleWarEnd");
+                }
             }
         }
 
@@ -507,13 +515,24 @@ namespace Server.MirObjects
 
         public void Process()
         {
-            if (ScheduleTimer < Envir.Time) AutoSchedule();
+            if (!ProcessScriptWar() && ScheduleTimer < Envir.Time) AutoSchedule();
+            if (WarIsOn && !_reportedNearEnd)
+            {
+                DateTime end = _scriptWarActive || StartType == ConquestType.Forced ? WarEndTime :
+                    Envir.Now.Date.AddHours(Info.StartHour).AddMinutes(Info.WarLength);
+                if (end > Envir.Now && end - Envir.Now <= TimeSpan.FromMinutes(5))
+                {
+                    _reportedNearEnd = true;
+                    ScriptTriggers.CastleEvent(this, "CastleWarSoonEnd");
+                }
+            }
             if (WarIsOn && (GameType == ConquestGame.KingOfHill || GameType == ConquestGame.Classic || GameType == ConquestGame.ControlPoints)) ScorePoints();
         }
 
         public void Reset()
         {
             GuildInfo.Owner = -1;
+            RecordScriptOwner();
             GuildInfo.AttackerID = -1;
             GuildInfo.GoldStorage = 0;
             GuildInfo.NPCRate = 0;
@@ -555,12 +574,15 @@ namespace Server.MirObjects
             if (player != null && player.MyGuild != null && player.MyGuild.Conquest != null) return;
 
             GuildObject tmpPrevious = null;
+            int previousOwnerId = GuildInfo.Owner;
+            int previousOwner = GuildInfo.Owner;
 
             switch (GameType)
             {
                 case ConquestGame.CapturePalace:
+                    if (player?.MyGuild == null) return;
                     if (StartType == ConquestType.Request)
-                        if (player.MyGuild.Guildindex != GuildInfo.AttackerID) break;
+                        if (player == null || !EligibleScriptAttacker(player.MyGuild.Guildindex)) break;
 
                     if (Guild != null)
                     {
@@ -576,8 +598,9 @@ namespace Server.MirObjects
                     break;
                 case ConquestGame.KingOfHill:
                 case ConquestGame.Classic:
+                    if (winningGuild == null) return;
                     if (StartType == ConquestType.Request)
-                        if (winningGuild.Guildindex != GuildInfo.AttackerID) break;
+                        if (!EligibleScriptAttacker(winningGuild.Guildindex)) break;
 
                     if (Guild != null)
                     {
@@ -591,6 +614,7 @@ namespace Server.MirObjects
                     Guild.Conquest = this;
                     break;
                 case ConquestGame.ControlPoints:
+                    if (winningGuild == null || (_scriptWarActive && winningGuild != Guild && !EligibleScriptAttacker(winningGuild.Guildindex))) return;
 
                     if (Guild != null)
                     {
@@ -621,6 +645,8 @@ namespace Server.MirObjects
             if (Guild != null &&
                 (tmpPrevious == null || Guild != tmpPrevious))
             {
+                if (GuildInfo.Owner != previousOwnerId) RecordScriptOwner();
+                if (GuildInfo.Owner != previousOwner) ScriptTriggers.CastleEvent(this, "CastleTaken");
                 UpdatePlayers(Guild);
                 if (tmpPrevious != null)
                 {
@@ -806,7 +832,7 @@ namespace Server.MirObjects
                         {
                             if (ConquestMap.Players[i].WarZone && ConquestMap.Players[i].MyGuild != null && !ConquestMap.Players[i].Dead && Functions.InRange(Info.KingLocation, ConquestMap.Players[i].CurrentLocation, Info.KingSize))
                             {
-                                if (StartType == ConquestType.Request && ConquestMap.Players[i].MyGuild.Guildindex != GuildInfo.AttackerID) continue;
+                                if (StartType == ConquestType.Request && !EligibleScriptAttacker(ConquestMap.Players[i].MyGuild.Guildindex)) continue;
 
                                 if (ConquestMap.Players[i].MyGuild.Conquest != null && ConquestMap.Players[i].MyGuild.Conquest != this) continue;
 
@@ -892,7 +918,7 @@ namespace Server.MirObjects
 
                     if (guildCounter == 1 && takingGuild != Guild)
                     {
-                        if (StartType == ConquestType.Request && takingGuild.Guildindex != GuildInfo.AttackerID) return;
+                        if (StartType == ConquestType.Request && !EligibleScriptAttacker(takingGuild.Guildindex)) return;
 
                         TakeConquest(null, takingGuild);
                     }
@@ -906,6 +932,7 @@ namespace Server.MirObjects
 
         public void StartWar(ConquestGame type)
         {
+            if (!WarIsOn) RecordWarStarted();
             WarIsOn = true;
 
             foreach (var pl in Envir.Players)
@@ -962,6 +989,7 @@ namespace Server.MirObjects
                     break;
             }
 
+            CompleteScriptWar();
             foreach (var pl in Envir.Players)
                 pl.BroadcastInfo();
         }

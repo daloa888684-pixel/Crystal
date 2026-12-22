@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using GameEnvironment = Server.MirEnvir.Envir;
 
 namespace Server
@@ -26,6 +26,7 @@ namespace Server
             tabPage3.Text = "聊天日志";
             tabPage4.Text = "在线角色";
             tabPage5.Text = "行会状态";
+            MainTabs.TabPages.Add(CreateConnectionPage());
             MainTabs.Padding = new Point(15, 6);
             foreach (TabPage page in MainTabs.TabPages)
                 page.Padding = new Padding(8);
@@ -156,6 +157,24 @@ namespace Server
             configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
             configToolStripMenuItem1.DropDownItems.Insert(1, SettingsMenu("参数设置", ConfigForm.Section.Game));
             configToolStripMenuItem1.DropDownItems.Add(SettingsMenu("客户端设置", ConfigForm.Section.Client));
+            configToolStripMenuItem1.DropDownItems.Add(CreateDatabaseReloadMenu());
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("爆率倍率与极品概率", null, (_, _) =>
+            {
+                using var form = new EquipmentQualityForm();
+                form.ShowDialog(this);
+            }));
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
+            {
+                try
+                {
+                    using var form = new MapParameterForm();
+                    form.ShowDialog(this);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                {
+                    MessageBox.Show(this, ex.Message, "地图参数", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }));
 
             dragonSystemToolStripMenuItem.Text = "神龙";
             miningToolStripMenuItem.Text = "采矿";

@@ -1,0 +1,7 @@
+[@MAIN]
+#SAY
+<仓库/@STORAGE>
+
+[@STORAGE]
+#SAY
+测试仓库

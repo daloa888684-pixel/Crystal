@@ -11,6 +11,7 @@ namespace Server.MirDatabase
         public byte AutoHPPercent;
         public byte AutoMPPercent;
         public ushort SealCount;
+        internal int ScriptAbsorbRemaining, ScriptAbsorbPermille, ScriptAbsorbChance;
         public HeroInfo(ClientPackets.NewHero p)
         {
             Name = p.Name;

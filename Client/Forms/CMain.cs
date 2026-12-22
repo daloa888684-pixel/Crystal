@@ -52,8 +52,6 @@ namespace Client
             InitializeComponent();
             Launcher.LauncherLocalizer.Apply(this);
 
-            Application.Idle += Application_Idle;
-
             MouseClick += CMain_MouseClick;
             MouseDown += CMain_MouseDown;
             MouseUp += CMain_MouseUp;
@@ -80,7 +78,7 @@ namespace Client
 
         private void CMain_Load(object sender, EventArgs e)
         {
-            this.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName) + " - " + Globals.ProductDisplayName;
+            Text = Globals.ProductDisplayName;
             try
             {
                 ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
@@ -91,8 +89,11 @@ namespace Client
                 SlimDX.Configuration.EnableObjectTracking = true;
 
                 DXManager.Create();
+                // Window messages can arrive while Direct3D initializes. The login scene needs a ready device.
+                MirScene.ActiveScene = new LoginScene();
                 SoundManager.Create();
                 CenterToScreen();
+                Application.Idle += Application_Idle;
             }
             catch (Exception ex)
             {
@@ -509,7 +510,7 @@ namespace Client
                     DebugTextLabel = null;
                 }
 
-                Program.Form.Text = $"{GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GameName)} - {text}";
+                Program.Form.Text = $"{Globals.ProductDisplayName} - {text}";
             }
         }
 
@@ -571,9 +572,11 @@ namespace Client
 
         private void ApplyWindowMode()
         {
-            FormBorderStyle = Settings.FullScreen ? FormBorderStyle.None : FormBorderStyle.FixedSingle;
-            MinimizeBox = !Settings.FullScreen;
-            MaximizeBox = false;
+            bool showFrame = !Settings.FullScreen && Settings.WindowFrame;
+            FormBorderStyle = showFrame ? FormBorderStyle.FixedSingle : FormBorderStyle.None;
+            MinimizeBox = showFrame;
+            MaximizeBox = showFrame;
+            ShowIcon = showFrame;
             TopMost = Settings.FullScreen;
             ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
         }
@@ -620,6 +623,12 @@ namespace Client
             if (keyData != (Keys.Alt | Keys.Enter))
                 return base.ProcessCmdKey(ref msg, keyData);
 
+            RequestFullScreenToggle();
+            return true;
+        }
+
+        private void RequestFullScreenToggle()
+        {
             try
             {
                 ToggleFullScreen();
@@ -628,8 +637,6 @@ namespace Client
             {
                 SaveError(ex.ToString());
             }
-
-            return true;
         }
 
         public void CreateScreenShot()
@@ -747,6 +754,7 @@ namespace Client
             }
             else
             {
+                Application.Idle -= Application_Idle;
                 Settings.Save();
 
                 Network.Disconnect();
@@ -757,10 +765,22 @@ namespace Client
 
         protected override void WndProc(ref Message m)
         {
-            if (Settings.FullScreen && m.Msg == 0x0112 && m.WParam.ToInt32() == 0xF100) // WM_SYSCOMMAND / SC_KEYMENU
+            const int WmSysCommand = 0x0112, ScMaximize = 0xF030, ScKeyMenu = 0xF100;
+            if (m.Msg == WmSysCommand)
             {
-                m.Result = IntPtr.Zero;
-                return;
+                int command = m.WParam.ToInt32() & 0xFFF0;
+                if (command == ScMaximize && !Settings.FullScreen && Settings.WindowFrame)
+                {
+                    // Use the game's fullscreen mode to keep the configured render size.
+                    RequestFullScreenToggle();
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
+                if (command == ScKeyMenu && Settings.FullScreen)
+                {
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
             }
 
             base.WndProc(ref m);

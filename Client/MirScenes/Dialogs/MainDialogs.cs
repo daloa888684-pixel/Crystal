@@ -579,6 +579,13 @@ namespace Client.MirScenes.Dialogs
         public string ChatPrefix = "";
 
         public bool Transparent;
+        private readonly Dictionary<ChatType, (Color Foreground, Color Background)> _gomColours = new();
+
+        public void SetGomColour(ChatType type, int foreground, int background) =>
+            _gomColours[type] = (Color.FromArgb(foreground), Color.FromArgb(background));
+
+        public void ReceiveGomNotice(string text, int foreground, int background) =>
+            AppendChat(text, ChatType.LineMessage, Color.FromArgb(foreground), Color.FromArgb(background));
 
         public ChatDialog()
         {
@@ -590,6 +597,7 @@ namespace Client.MirScenes.Dialogs
             KeyPress += ChatPanel_KeyPress;
             KeyDown += ChatPanel_KeyDown;
             MouseWheel += ChatPanel_MouseWheel;
+            Disposing += (_, _) => ChatFont.Dispose();
 
             ChatTextBox = new MirTextBox
             {
@@ -600,7 +608,7 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(1, 54),
                 MaxLength = Globals.MaxChatLength,
                 Visible = false,
-                Font = ChatFont,
+                Font = (Font)ChatFont.Clone(),
             };
             ChatTextBox.TextBox.KeyPress += ChatTextBox_KeyPress;
             ChatTextBox.TextBox.KeyDown += ChatTextBox_KeyDown;
@@ -791,7 +799,7 @@ namespace Client.MirScenes.Dialogs
                 case ChatType.Announcement:
                     backColour = Color.Blue;
                     foreColour = Color.White;
-                    GameScene.Scene.ChatNoticeDialog.ShowNotice(RegexFunctions.CleanChatString(text));
+                    GameScene.Scene.ChatNoticeDialog.ShowLinkedNotice(text);
                     break;
                 case ChatType.LineMessage:
                     backColour = Color.Blue;
@@ -849,6 +857,21 @@ namespace Client.MirScenes.Dialogs
                     backColour = Color.White;
                     foreColour = Color.Black;
                     break;
+            }
+
+            if (_gomColours.TryGetValue(type, out var custom))
+                (foreColour, backColour) = custom;
+            AppendChat(text, type, foreColour, backColour);
+        }
+
+        private void AppendChat(string text, ChatType type, Color foreColour, Color backColour)
+        {
+            if (NpcRichNotice.Applies(type, text))
+            {
+                if (StartIndex == History.Count - LineCount) StartIndex++;
+                FullHistory.Add(new ChatHistory { Text = text, BackColour = backColour, ForeColour = foreColour, Type = type });
+                Update();
+                return;
             }
 
             List<string> chat = new List<string>();
@@ -953,6 +976,18 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = StartIndex; i < History.Count; i++)
             {
+                var row = History[i];
+                if (NpcRichNotice.Applies(row.Type, row.Text))
+                {
+                    var labels = NpcRichNotice.Create(this, row.Text, ChatFont, new Point(1, y),
+                        Settings.Resolution != 800 ? 614 : 390, row.ForeColour, row.BackColour);
+                    foreach (MirLabel label in labels) label.MouseWheel += ChatPanel_MouseWheel;
+                    ChatLines.AddRange(labels);
+                    y += 13;
+                    if (i - StartIndex == LineCount - 1) break;
+                    continue;
+                }
+
                 MirLabel temp = new MirLabel
                 {
                     AutoSize = true,
@@ -962,7 +997,7 @@ namespace Client.MirScenes.Dialogs
                     OutLine = false,
                     Parent = this,
                     Text = History[i].Text,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                 };
                 temp.MouseWheel += ChatPanel_MouseWheel;
                 ChatLines.Add(temp);
@@ -1001,7 +1036,8 @@ namespace Client.MirScenes.Dialogs
                         string text = currentLine.Substring(0, capture.Index - 1 - offSet) + " ";
                         Size size = TextRenderer.MeasureText(CMain.Graphics, text, temp.Font, temp.Size, TextFormatFlags.TextBoxControl);
 
-                        ChatLink(values[0], ulong.Parse(values[1]), temp.Location.Add(new Point(size.Width - 10, 0)));
+                        bool darkBackground = History[i].BackColour == Color.Blue || History[i].BackColour == Color.DarkRed;
+                        ChatLink(values[0], ulong.Parse(values[1]), temp.Location.Add(new Point(size.Width - 10, 0)), darkBackground);
                     }
                     catch(Exception ex)
                     {
@@ -1021,12 +1057,14 @@ namespace Client.MirScenes.Dialogs
 
         }
 
-        private void ChatLink(string name, ulong uniqueID, Point p)
+        private void ChatLink(string name, ulong uniqueID, Point p, bool darkBackground)
         {
             UserItem item = GameScene.ChatItemList.FirstOrDefault(x => x.UniqueID == uniqueID);
 
             if (item != null)
             {
+                Color normal = darkBackground ? Color.Gold : Color.Blue;
+                Color hover = darkBackground ? Color.White : Color.Red;
                 MirLabel temp = new MirLabel
                 {
                     AutoSize = true,
@@ -1034,20 +1072,21 @@ namespace Client.MirScenes.Dialogs
                     Parent = this,
                     Location = p,
                     Text = name,
-                    ForeColour = Color.Blue,
+                    ForeColour = normal,
                     Sound = SoundList.ButtonC,
-                    Font = ChatFont,
+                    Font = (Font)ChatFont.Clone(),
                     OutLine = false,
                 };
 
-                temp.MouseEnter += (o, e) => temp.ForeColour = Color.Red;
+                temp.MouseEnter += (o, e) => temp.ForeColour = hover;
                 temp.MouseLeave += (o, e) =>
                 {
-                    GameScene.Scene.DisposeItemLabel();
-                    temp.ForeColour = Color.Blue;
+                    CloseChatTooltip(item);
+                    temp.ForeColour = normal;
                 };
-                temp.MouseDown += (o, e) => temp.ForeColour = Color.Blue;
-                temp.MouseUp += (o, e) => temp.ForeColour = Color.Red;
+                temp.Disposing += (_, _) => CloseChatTooltip(item);
+                temp.MouseDown += (o, e) => temp.ForeColour = normal;
+                temp.MouseUp += (o, e) => temp.ForeColour = hover;
 
                 temp.Click += (o, e) =>
                 {
@@ -1056,6 +1095,11 @@ namespace Client.MirScenes.Dialogs
 
                 LinkedItemButtons.Add(temp);
             }
+        }
+
+        private static void CloseChatTooltip(UserItem item)
+        {
+            if (GameScene.HoverItem == item) GameScene.Scene?.DisposeItemLabel();
         }
 
 
@@ -1527,6 +1571,7 @@ namespace Client.MirScenes.Dialogs
         public MirLabel BindNumberLabel = new MirLabel();
 
         public MirImageControl[] CoolDowns = new MirImageControl[8];
+        private readonly MirLabel[] cooldownNumbers = new MirLabel[8];
 
         public SkillBarDialog()
         {
@@ -1578,6 +1623,17 @@ namespace Client.MirScenes.Dialogs
                     NotControl = true,
                     UseOffSet = true,
                     Opacity = 0.6F
+                };
+                cooldownNumbers[i] = new MirLabel
+                {
+                    ForeColour = Color.White,
+                    OutLineColour = Color.Black,
+                    Parent = this,
+                    Location = new Point(i * 25 + 15, 6),
+                    Size = new Size(24, 16),
+                    DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                    NotControl = true,
+                    Visible = false
                 };
             }
 
@@ -1694,6 +1750,8 @@ namespace Client.MirScenes.Dialogs
                     Cells[i - 1].Index = magic.Icon * 2;
                     Cells[i - 1].Hint = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SkillMpCooldownKey), magic.Name,
                         (magic.BaseCost + (magic.LevelCost * magic.Level)), Functions.PrintTimeSpanFromMilliSeconds(magic.Delay), key);
+                    string remark = SkillDescriptions.Get(magic.Spell);
+                    if (remark.Length != 0) Cells[i - 1].Hint += "\n" + remark;
 
                     KeyNameLabels[i - 1].Text = "";
                 }
@@ -1708,39 +1766,23 @@ namespace Client.MirScenes.Dialogs
 
         private void ProcessSkillDelay()
         {
-            if (!Visible) return;
+            if (!Visible || GameScene.User == null) return;
 
             int offset = BarIndex * 8;
-
             for (int i = 0; i < Cells.Length; i++)
             {
-                foreach (var magic in GameScene.User.Magics)
-                {
-                    if (magic.Key != i + offset + 1) continue;
+                ClientMagic magic = GameScene.User.Magics.FirstOrDefault(m => m.Key == i + offset + 1);
+                long remaining = magic == null ? 0 : magic.CastTime + magic.Delay - CMain.Time;
+                bool active = magic != null && magic.Delay > 0 && remaining > 0;
+                CoolDowns[i].Visible = active;
+                cooldownNumbers[i].Visible = active;
+                if (!active) continue;
 
-                    int totalFrames = 22;
-                    long timeLeft = magic.CastTime + magic.Delay - CMain.Time;
-
-                    if (timeLeft < 100)
-                    {
-                        if (timeLeft > 0)
-                        {
-                            CoolDowns[i].Visible = false;
-                            // CoolDowns[i].Dispose();
-                        }
-                        else
-                            continue;
-                    }
-
-                    int delayPerFrame = (int)(magic.Delay / totalFrames);
-                    int startFrame = totalFrames - (int)(timeLeft / delayPerFrame);
-
-                    if ((CMain.Time <= magic.CastTime + magic.Delay))
-                    {
-                        CoolDowns[i].Visible = true;
-                        CoolDowns[i].Index = 1260 + startFrame;
-                    }
-                }
+                int frame = (int)Math.Clamp((1 - (double)remaining / magic.Delay) * 22, 0, 21);
+                CoolDowns[i].Index = 1260 + frame;
+                cooldownNumbers[i].Text = remaining < 1000
+                    ? (remaining / 1000D).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                    : Math.Ceiling(remaining / 1000D).ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 
@@ -1761,7 +1803,7 @@ namespace Client.MirScenes.Dialogs
         }
     }
 
-    public sealed class MiniMapDialog : MirImageControl
+    public sealed partial class MiniMapDialog : MirImageControl
     {
         public MirImageControl LightSetting, NewMail;
         public MirButton ToggleButton, BigMapButton, MailButton;
@@ -1778,10 +1820,11 @@ namespace Client.MirScenes.Dialogs
             Index = 2090;
             Library = Libraries.Prguse;
             Location = new Point(Settings.ScreenWidth - 126, 0);
-            PixelDetect = true;
+            PixelDetect = false; //地图画在透明边框内，整个地图区域都应接收鼠标输入。
 
             BeforeDraw += MiniMap_BeforeDraw;
             AfterDraw += MiniMapDialog_AfterDraw;
+            Click += MiniMapPathClick;
 
             MapNameLabel = new MirLabel
             {
@@ -1931,6 +1974,7 @@ namespace Client.MirScenes.Dialogs
             if (viewRect.Y < 0) viewRect.Y = 0;
 
             Libraries.MiniMap.Draw(map.MiniMap, viewRect, drawLocation, Color.FromArgb(255, 255, 255), _fade);
+            DrawConvenienceRoute(map, viewRect, drawLocation, scaleX, scaleY);
 
 
             int startPointX = (int)(viewRect.X / scaleX);
@@ -2538,6 +2582,7 @@ namespace Client.MirScenes.Dialogs
         public MirImageControl VolumeBar, MusicVolumeBar;
 
         public MirButton CloseButton;
+        private readonly MirLabel fashionToggle;
 
 
         public OptionDialog()
@@ -2804,6 +2849,27 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 460
             };
             ObserveOff.Click += (o, e) => ToggleObserve(false);
+
+            fashionToggle = new MirLabel
+            {
+                Parent = this,
+                Location = new Point(17, 40),
+                Size = new Size(94, 22),
+                DrawFormat = TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter,
+                BackColour = Color.FromArgb(205, 40, 34, 29),
+                Border = true,
+                BorderColour = Color.FromArgb(145, 119, 75),
+                ForeColour = Color.Wheat,
+                Visible = false,
+                Hint = "切换其他玩家看到的时装和翅膀"
+            };
+            fashionToggle.Click += (_, _) => GameScene.Scene?.ToggleConvenienceFashion();
+            BeforeDraw += (_, _) =>
+            {
+                fashionToggle.Visible = GameScene.Scene?.ConvenienceAvailable == true;
+                if (fashionToggle.Visible)
+                    fashionToggle.Text = GameScene.Scene.ConvenienceFashion ? "外观：时装" : "外观：简装";
+            };
         }
 
         private void ToggleObserve(bool allow)
