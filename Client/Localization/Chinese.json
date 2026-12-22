@@ -1,5 +1,7 @@
 {
   "Text": {
+    "HudHealthValue": "生命 {0}/{1}",
+    "HudManaValue": "法力 {0}/{1}",
     "MentorCharacterLevel": "等级 {0}",
     "ScreenshotServerStamp": "[{0}服务器 {1}] {2} {3:hh\\:mm\\:ss}",
     "LauncherBuildDebug": "调试版",

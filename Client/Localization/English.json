@@ -1,5 +1,7 @@
 {
   "Text": {
+    "HudHealthValue": "HP {0}/{1}",
+    "HudManaValue": "MP {0}/{1}",
     "MentorCharacterLevel": "Lv {0}",
     "ScreenshotServerStamp": "[{0} Server {1}] {2} {3:hh\\:mm\\:ss}",
     "LauncherBuildDebug": "Debug",

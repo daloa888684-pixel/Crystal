@@ -1187,6 +1187,8 @@ public enum ClientTextKeys
     LauncherUnexpectedError,
     LauncherBrowserUnavailable,
     ImageLibraryVersionMismatch,
+    HudHealthValue,
+    HudManaValue,
 }
 
 public enum ServerTextKeys
@@ -4291,6 +4293,8 @@ public static class GameLanguage
             { nameof(ClientTextKeys.LauncherUnexpectedError), "Error" },
             { nameof(ClientTextKeys.LauncherBrowserUnavailable), "Internet Explorer is not installed in the system. Do you want to download and install it?" },
             { nameof(ClientTextKeys.ImageLibraryVersionMismatch), "Wrong library version: expected {0}, found {1}." },
+            { nameof(ClientTextKeys.HudHealthValue), "HP {0}/{1}" },
+            { nameof(ClientTextKeys.HudManaValue), "MP {0}/{1}" },
         },
         Enum = new Dictionary<string, string>
         {
