@@ -26,6 +26,7 @@ namespace Server.MirObjects
             ["HITMON"] = (2, 2),
             ["CHECKFIRSTBLOOD"] = (2, 2),
             ["CHECKSUCKDAMAGE"] = (3, 4),
+            ["CHECKBAGITEM"] = (3, 4),
         };
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
@@ -127,6 +128,8 @@ namespace Server.MirObjects
                 case "CHECKFIRSTBLOOD":
                     return SLInt(player, p[1], out long window) && window >= 1 && window <= PlayerObject.GomHitHistorySeconds &&
                         player.GomIsFirstHit((int)window);
+                case "CHECKBAGITEM":
+                    return CheckBagItem(player, p);
                 case "CHECKSUCKDAMAGE":
                     return p.Count == 3
                         ? ComparePlayerValue(player, p, player.GomDamageAbsorb, 1)
@@ -135,6 +138,31 @@ namespace Server.MirObjects
                 default:
                     return false;
             }
+        }
+
+        private bool CheckBagItem(PlayerObject player, List<string> parameters)
+        {
+            string mode = parameters.Count == 4 ? SLValue(player, parameters[3]).Trim() : "0";
+            string variable = GmpVarName(parameters[2]);
+            if (mode is not ("" or "0" or "1"))
+            {
+                GmpSetVar(player, variable, string.Empty);
+                return false;
+            }
+
+            HashSet<ulong> bagIds = player.Info.Inventory
+                .Where(item => item?.Info != null)
+                .Select(item => mode == "1" ? (ulong)item.Info.Index : item.UniqueID)
+                .ToHashSet();
+            var matches = new List<ulong>();
+            foreach (string token in SLValue(player, parameters[1]).Split(',', StringSplitOptions.TrimEntries))
+            {
+                if (ulong.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && bagIds.Remove(id))
+                    matches.Add(id);
+            }
+
+            GmpSetVar(player, variable, string.Join(",", matches.Select(id => id.ToString(CultureInfo.InvariantCulture))));
+            return matches.Count > 0;
         }
 
         private void RunGomPlayerAct(PlayerObject player, List<string> p)

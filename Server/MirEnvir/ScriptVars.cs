@@ -372,6 +372,11 @@ namespace Server.MirEnvir
                 {
                     case "STR":
                         if (arg != null && TryParseVar(arg, out VarRef var)) return GetString(player, var);
+                        if (player != null && arg != null && VarRegex.IsMatch(arg))
+                        {
+                            foreach (var entry in player.NPCVar)
+                                if (string.Equals(entry.Key, arg, StringComparison.OrdinalIgnoreCase)) return entry.Value;
+                        }
                         break;
                     case "HUMAN":
                     case "GLOBAL":
