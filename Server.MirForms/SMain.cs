@@ -493,6 +493,7 @@ namespace Server
         private void lineMessageToolStripMenuItem_Click(object sender, EventArgs e)
         {
             Envir.ReloadLineMessages();
+            SmallGameConfigs.ReloadNotices();
         }
 
         #region Guild View Tab

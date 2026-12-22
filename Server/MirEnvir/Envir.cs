@@ -2021,6 +2021,7 @@ namespace Server.MirEnvir
                 }
 
                 StartEnvir();
+                SmallGameConfigs.Start(this);
                 var canstartserver = CanStartEnvir();
                 if (canstartserver != "true")
                 {
@@ -2175,6 +2176,7 @@ namespace Server.MirEnvir
                                 Type = ChatType.LineMessage
                             });
                         }
+                        SmallGameConfigs.Tick(this);
 
                         //   if (Players.Count == 0) Thread.Sleep(1);
                         //   GC.Collect();
