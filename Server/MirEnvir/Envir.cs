@@ -3346,8 +3346,6 @@ namespace Server.MirEnvir
 
             LoadDB();
 
-            ItemInstanceStore.Load(NextUserItemID);
-
             BuffInfoList.Clear();
             foreach (var buff in BuffInfo.Load())
             {
@@ -3443,6 +3441,7 @@ namespace Server.MirEnvir
             Connections.Clear();
 
             LoadAccounts();
+            ItemInstanceStore.Load(NextUserItemID);
 
             LoadGuilds();
 
