@@ -1679,6 +1679,11 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.GainHeroExperience:
                     GainHeroExperience((S.GainHeroExperience)p);
                     break;
+                case (short)ServerPacketIds.ScriptRunTrail:
+                    var trail = (S.ScriptRunTrail)p;
+                    if (MapControl.Objects.TryGetValue(trail.ObjectId, out var runner) && runner is PlayerObject playerTrail)
+                        playerTrail.ApplyRunTrail(trail.Enabled, trail.RemainingMilliseconds);
+                    break;
                 case (short)ServerPacketIds.ScriptExperience:
                     User.Experience = ((S.ScriptExperience)p).Experience;
                     break;

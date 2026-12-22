@@ -4885,6 +4885,7 @@ namespace Client.MirObjects
 
         public override void Draw()
         {
+            DrawRunTrail();
             DrawBehindEffects(Settings.Effect);
 
             float oldOpacity = DXManager.Opacity;
