@@ -671,6 +671,7 @@ namespace Server.MirObjects
             RemoveBuff(BuffType.ElementalBarrier);
 
             //拦截触发点：死亡掉东西前，脚本可以让这次什么都不掉（claude/script-triggers）
+            GomScriptValues.RememberDeath(this);
             bool redDrop = PKRules.IsRedForDrop(PKPoints);
             bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
             if (GomAdminRates.SkipDeathDrop(this))
@@ -1203,7 +1204,7 @@ namespace Server.MirObjects
         {
             Connection.Stage = GameStage.Game;
 
-            Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution });
+            Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution, RequestScriptViewport = true });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
 
             if (Settings.TestServer)

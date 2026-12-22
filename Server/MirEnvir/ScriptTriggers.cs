@@ -90,11 +90,13 @@ namespace Server.MirEnvir
 
         public static void OnMonsterKilled(MonsterObject monster)
         {
-            if (!KillMob || monster?.Info == null || monster.Master != null) return;
+            if (monster?.Info == null || monster.Master != null) return;
 
             MapObject owner = monster.EXPOwner;
             if (owner is HeroObject hero) owner = hero.Owner;
             if (owner is not PlayerObject player || player.Node == null) return;
+            GomScriptValues.RememberMonster(player, monster);
+            if (!KillMob) return;
 
             string code = monster.Info.Name;
             string display = monster.Info.GameName;
@@ -190,6 +192,9 @@ namespace Server.MirEnvir
                 ["ITEMNAME"] = item.Info.FriendlyName,
                 ["ITEMCODE"] = item.Info.Name,
                 ["ITEMCOUNT"] = item.Count.ToString(),
+                ["CURITEMNAME"] = item.Info.Name,
+                ["CURITEMDURA"] = item.CurrentDura.ToString(),
+                ["CURITEMMAKEINDEX"] = item.UniqueID.ToString(),
             };
 
             if (slot >= 0)

@@ -1916,6 +1916,7 @@ public enum ClientPacketIds : short
     BossTimerRequest,    //BOSS 刷新倒计时：界面里点刷新
     ItemBoxPut,          //物品框（claude/item-attr）：放入/取回/关闭
     MainButtonClick,     //主界面常驻按钮：点了一个按钮（claude/main-buttons）
+    ScriptViewport = 305,
 }
 
 public enum ConquestType : byte

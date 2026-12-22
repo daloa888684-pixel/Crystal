@@ -1393,6 +1393,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = GomScriptValues.ReplaceTokens(player, param);
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
