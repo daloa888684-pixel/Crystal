@@ -126,6 +126,8 @@ namespace Server.MirEnvir
                     "HIGHLEVELINFO" => ReadLeader(pk: false),
                     "HIGHPKINFO" => ReadLeader(pk: true),
                     "RANKNAME" => player?.MyGuildRank?.Name ?? string.Empty,
+                    "GUILDBUILDPOINT" or "GUILDAURAEPOINT" or "GUILDSTABILITYPOINT" or "GUILDFLOURISHPOINT" =>
+                        Number(player?.MyGuild?.Info.GetDevelopment(GuildInfo.GetDevelopmentIndex(token, false)) ?? 0),
                     "CURITEMNAME" or "CURRTEMNAME" => ItemArgument(player, "CURITEMNAME"),
                     "CURITEMDURA" or "CURRTEMDURA" => ItemArgument(player, "CURITEMDURA"),
                     "CURITEMMAKEINDEX" or "CURRTEMMAKEINDEX" => ItemArgument(player, "CURITEMMAKEINDEX"),

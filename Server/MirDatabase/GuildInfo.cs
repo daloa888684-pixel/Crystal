@@ -4,7 +4,7 @@ using Server.MirObjects;
 
 namespace Server.MirDatabase
 {
-    public class GuildInfo
+    public partial class GuildInfo
     {
         public int GuildIndex = 0;
         public string Name = "";
@@ -184,6 +184,8 @@ namespace Server.MirDatabase
                 GTPrice = reader.ReadInt32();
                 GTBegin = DateTime.FromBinary(reader.ReadInt64());
             }
+
+            ReadDevelopment(reader);
         }
 
         public void Save(BinaryWriter writer)
@@ -252,6 +254,7 @@ namespace Server.MirDatabase
             writer.Write(GTKey);
             writer.Write(GTPrice);
             writer.Write(GTBegin.ToBinary());
+            WriteDevelopment(writer);
         }
     }
 }
