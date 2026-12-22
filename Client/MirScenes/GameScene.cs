@@ -1593,6 +1593,14 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ItemBoxSlots:
                     ItemBoxDialog.ReceiveSlots((S.ItemBoxSlots)p);
                     break;
+                case (short)ServerPacketIds.ScriptMapWeather:
+                    var weather = (S.ScriptMapWeather)p;
+                    if (MapControl.Index == weather.MapIndex && MapControl.Weather != weather.Weather)
+                    {
+                        MapControl.Weather = weather.Weather;
+                        MapControl.UpdateWeather();
+                    }
+                    break;
                 case (short)ServerPacketIds.CustomBuffDefs: //自定义BUFF（claude/player-attr-buff）
                     PlayerAttrClient.Receive((S.CustomBuffDefs)p);
                     break;
@@ -12600,7 +12608,7 @@ namespace Client.MirScenes
 
         public void UpdateWeather()
         {
-            for (int i = GameScene.Scene.ParticleEngines.Count - 1; i > 0; i--)
+            for (int i = GameScene.Scene.ParticleEngines.Count - 1; i >= 0; i--)
                 GameScene.Scene.ParticleEngines[i].Dispose();
 
             GameScene.Scene.ParticleEngines.Clear();
