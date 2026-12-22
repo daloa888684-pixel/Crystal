@@ -93,5 +93,6 @@ namespace Server.MirObjects
         GomMapMonster,
         GomGuildCastle,
         GomSlaveRest,
+        GomFlowFiles,
     }
 }

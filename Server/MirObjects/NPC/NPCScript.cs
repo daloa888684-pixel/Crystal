@@ -147,6 +147,7 @@ namespace Server.MirObjects
 
                 lines = ParseInsert(lines);
                 lines = ParseInclude(lines);
+                GomFlowFiles.ExpandDefinitions(lines);
 
                 switch (Type)
                 {
@@ -399,6 +400,8 @@ namespace Server.MirObjects
             for (int i = 0; i < buttons.Count; i++)
             {
                 string section = buttons[i];
+                if (section.Contains(',') && !section.Contains('(') && TryFlowTarget(section, true, out var link))
+                    section = link.Key;
 
                 bool match = pages.Any(t => t.Key.ToUpper() == section.ToUpper());
 
@@ -535,6 +538,15 @@ namespace Server.MirObjects
 
                 if (lines[i].StartsWith(";")) continue;
 
+                if (lines[i].StartsWith("#CALLEX ", StringComparison.OrdinalIgnoreCase))
+                {
+                    string call = lines[i][1..];
+                    (currentSay == elseActs || currentSay == elseSay ? elseActs : acts).Add(call);
+                    var callTokens = NPCSegment.FlowCallTokens(call);
+                    if (callTokens.Count == 2 && TryFlowTarget(callTokens[1], false, out var calledPage))
+                        gotoButtons.Add(calledPage.Key);
+                    continue;
+                }
                 if (lines[i].StartsWith("#"))
                 {
                     string[] action = lines[i].Remove(0, 1).ToUpper().Trim().Split(' ');
@@ -602,7 +614,17 @@ namespace Server.MirObjects
                     if (parts.Count() > 1)
                         switch (parts[0].ToUpper())
                         {
+                            case "CALLEX":
+                                var callTokens = NPCSegment.FlowCallTokens(lines[i]);
+                                if (callTokens.Count == 2 && TryFlowTarget(callTokens[1], false, out var calledPage))
+                                    gotoButtons.Add(calledPage.Key);
+                                break;
                             case "GOTO":
+                                var jump = NPCSegment.FlowCallTokens(lines[i]);
+                                if (jump.Count == 2 && jump[1].Contains('(') && TryFlowTarget(jump[1], false, out var destination))
+                                    gotoButtons.Add(destination.Key);
+                                gotoButtons.Add(string.Format("[{0}]", parts[1].ToUpper()));
+                                break;
                             case "GROUPGOTO":
                             case "OPENITEMBOX": //物品框放入后跑的页面（claude/item-attr）
                                 gotoButtons.Add(string.Format("[{0}]", parts[1].ToUpper()));
@@ -870,13 +892,14 @@ namespace Server.MirObjects
         }
         public void Call(PlayerObject player, uint objectID, string key)
         {
+            string rawKey = key;
             key = key.ToUpper();
 
             if (!player.NPCDelayed)
             {
                 if (key != MainKey)
                 {
-                    if (player.NPCObjectID != objectID) return;
+                    if (player.NPCObjectID != objectID || player.NPCPage == null) return;
 
                     bool found = false;
 
@@ -884,7 +907,10 @@ namespace Server.MirObjects
                     {
                         if (!player.NPCSuccess.TryGetValue(segment, out bool result)) break; //no result for segment ?
 
-                        if ((result ? segment.Buttons : segment.ElseButtons).Any(s => s.ToUpper() == key))
+                        if ((result ? segment.Buttons : segment.ElseButtons).Any(s =>
+                            s.Contains(',') && !s.Contains('(')
+                                ? string.Equals(segment.ReplaceFlowLink(player, s), rawKey, StringComparison.Ordinal)
+                                : string.Equals(s, key, StringComparison.OrdinalIgnoreCase)))
                         {
                             found = true;
                         }
@@ -911,26 +937,43 @@ namespace Server.MirObjects
                 return;
             }
 
+            FlowTarget arguments = null;
+            if (rawKey.Contains(',') && !rawKey.Contains('(') && TryFlowTarget(rawKey, true, out var link))
+                arguments = link;
+            else if (rawKey.Contains('(') && TryFlowTarget(rawKey, false, out var jump) &&
+                HasFlowPage(jump.Key) && !HasFlowPage(rawKey))
+                arguments = jump;
+            if (arguments != null) key = arguments.Key;
+
             for (int i = 0; i < NPCPages.Count; i++)
             {
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                player.NPCSpeech = new List<string>();
-                player.NPCSuccess.Clear();
+                FlowFrame frame = arguments == null ? null : new FlowFrame { Args = arguments.Args };
 
-                foreach (NPCSegment segment in page.SegmentList)
+                void Render()
                 {
-                    if (page.BreakFromSegments)
+                    player.NPCSpeech = new List<string>();
+                    player.NPCSuccess.Clear();
+                    foreach (NPCSegment segment in page.SegmentList)
                     {
-                        page.BreakFromSegments = false;
-                        break;
+                        if (page.BreakFromSegments || frame?.Returned == true)
+                        {
+                            page.BreakFromSegments = false;
+                            break;
+                        }
+                        ProcessSegment(player, page, segment, objectID);
                     }
-
-                    ProcessSegment(player, page, segment, objectID);
+                    Response(player, page);
                 }
 
-                Response(player, page);
+                if (frame == null) Render();
+                else
+                {
+                    WithFlowFrame(player, frame, Render);
+                    break;
+                }
             }
 
             player.NPCData.Remove("NPCInputStr");

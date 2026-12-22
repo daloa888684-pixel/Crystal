@@ -129,6 +129,7 @@ namespace Server.MirObjects
             if (ParseMapMonster(line, null)) return;
             if (ParseGuildCastle(line, null)) return;
             if (ParseSlaveRest(line, null)) return;
+            if (ParseFlowFiles(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -525,6 +526,7 @@ namespace Server.MirObjects
             if (ParseMapMonster(line, acts)) return;
             if (ParseGuildCastle(line, acts)) return;
             if (ParseSlaveRest(line, acts)) return;
+            if (ParseFlowFiles(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
@@ -682,7 +684,7 @@ namespace Server.MirObjects
                 case "GOTO":
                     if (parts.Length < 2) return;
 
-                    acts.Add(new NPCActions(ActionType.Goto, parts[1]));
+                    acts.Add(new NPCActions(ActionType.Goto, ScriptLangTokens(line)[1]));
                     break;
 
                 case "CALL":
@@ -1401,6 +1403,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = NPCScript.ReplaceFlowTokens(player, param);
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
@@ -1922,6 +1925,9 @@ namespace Server.MirObjects
                     case CheckType.GomSlaveRest:
                         failed = !RunSlaveRestCheck(null, param);
                         break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2139,6 +2145,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomSlaveRest:
                         failed = !RunSlaveRestCheck(null, param);
+                        break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2395,6 +2404,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomSlaveRest:
                         failed = !RunSlaveRestCheck(player, param);
+                        break;
+                    case CheckType.GomFlowFiles:
+                        failed = !RunFlowFileCheck(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3422,6 +3434,9 @@ namespace Server.MirObjects
                     case ActionType.GomSlaveRest:
                         RunSlaveRestAct(null, param);
                         break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(null, param)) return;
+                        break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
                         break;
@@ -3569,6 +3584,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomSlaveRest:
                         RunSlaveRestAct(player, param);
+                        break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(player, param)) return;
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -4216,6 +4234,11 @@ namespace Server.MirObjects
 
                     case ActionType.Goto:
                         {
+                            if (NPCScript.TryFlowTarget(param[0], false, out var call) && call.Result.Length > 0)
+                            {
+                                InvokeFlowSubpage(player, call, null);
+                                break;
+                            }
                             DelayedAction action = new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
                             player.ActionList.Add(action);
                         }
@@ -5323,6 +5346,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomSlaveRest:
                         RunSlaveRestAct(null, param);
+                        break;
+                    case ActionType.GomFlowFiles:
+                        if (RunFlowFileAct(null, param)) return;
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
