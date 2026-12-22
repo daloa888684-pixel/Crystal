@@ -28,6 +28,7 @@ namespace Server
                     Choose("安全区规则", "Restrict", "RedSafeZone", "0", ("允许", "0"), ("送监狱", "1")),
                     Flag("红名可以交易", "Restrict", "RedCanTrade", true),
                     Flag("红名可使用 NPC", "Restrict", "RedCanUseNPC", true),
+                    Flag("红名可进入副本", "Restrict", "RedCanEnterDungeon", false),
                     Flag("允许使用监狱地图里的 NPC", "Restrict", "RedNPCOnJailMap", true),
                 }));
 
