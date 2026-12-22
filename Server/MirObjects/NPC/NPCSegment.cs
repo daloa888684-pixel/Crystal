@@ -113,6 +113,7 @@ namespace Server.MirObjects
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseInstanceItemCheck(parts)) return;
             if (ParseMailCheck(parts)) return;
+            if (ParseGomPlayerCheck(parts[0], line)) return;
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyCheck(parts, line)) return;
             if (ParseBossTimerCheck(parts)) return; //BOSS 刷新倒计时（claude/boss-timer）
@@ -548,6 +549,7 @@ namespace Server.MirObjects
 
             if (ParseClientConvenience(acts, parts)) return;
             if (ParseScriptCombat(acts, parts, line)) return;
+            if (ParseGomPlayerAct(acts, parts[0], line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1935,6 +1937,7 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
@@ -2159,6 +2162,7 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
@@ -2426,6 +2430,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomCheck: //新 GOM 写法的人物判断（claude/gom-check-flow）
                         failed = !RunGomCheck(player, param);
+                        break;
+                    case CheckType.GomPlayer:
+                        failed = !RunGomPlayerCheck(player, param);
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
@@ -3667,6 +3674,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomFlow: //新 GOM 写法的流程命令（claude/gom-check-flow）
                         RunGomFlowAct(player, acts, ref i, param, ref gomWhileCount);
+                        break;
+                    case ActionType.GomPlayer:
+                        RunGomPlayerAct(player, param);
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);

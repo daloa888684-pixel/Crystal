@@ -158,5 +158,6 @@ namespace Server.MirObjects
         ShowGameValidation,
         ClientConvenience,
         ScriptCombat,
+        GomPlayer,
     }
 }

@@ -96,5 +96,6 @@ namespace Server.MirObjects
         GomFlowFiles,
         GomHero,
         ScriptMail,
+        GomPlayer,
     }
 }

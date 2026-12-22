@@ -691,7 +691,7 @@ namespace Server.MirObjects
                     case BuffType.DarkBody:
                         if (!HasAnyBuffs(b, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = false;
+                            Hidden = this is PlayerObject { GomModeInvisible: true };
                         }
                         break;
                 }

@@ -1,0 +1,321 @@
+; 仅在测试服使用。每条命令一个页面，ACT 页要核对实际状态。
+[@MAIN]
+#SAY
+第 15 项人物命令验收
+<人物与会员/@人物与会员> <伤害与死亡/@伤害与死亡> <状态与外观/@状态与外观>
+
+[@准备会员]
+#ACT
+VAR Integer HUMAN 会员等级 3
+VAR String HUMAN 会员类型 金卡
+#SAY
+QA:会员准备
+<返回主页/@MAIN>
+
+[@人物与会员]
+#SAY
+人物与会员
+<准备会员/@准备会员>
+<CHECKPOSELEVEL/@CHECKPOSELEVEL> <CHECKPOSEGENDER/@CHECKPOSEGENDER>
+<CHECKPOSEDIR/@CHECKPOSEDIR> <GETPOSENAME/@GETPOSENAME>
+<IsHigh/@IsHigh> <CHECKMEMBERLEVEL/@CHECKMEMBERLEVEL>
+<CHECKMEMBERTYPE/@CHECKMEMBERTYPE> <CHECKUSERDATE/@CHECKUSERDATE>
+<CHECKNAMEDATETIMELIST/@CHECKNAMEDATETIMELIST> <CheckAttackMode/@CheckAttackMode>
+<ChangeAttatckMode/@ChangeAttatckMode> <SetHumAttackMode/@SetHumAttackMode>
+<返回主页/@MAIN>
+
+[@CHECKPOSELEVEL]
+#IF
+CHECKPOSELEVEL = 40
+#SAY
+QA:CHECKPOSELEVEL:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKPOSELEVEL:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKPOSEGENDER]
+#IF
+CHECKPOSEGENDER Female
+#SAY
+QA:CHECKPOSEGENDER:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKPOSEGENDER:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKPOSEDIR]
+#IF
+CHECKPOSEDIR
+#SAY
+QA:CHECKPOSEDIR:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKPOSEDIR:FAIL
+<返回本组/@人物与会员>
+
+[@GETPOSENAME]
+#ACT
+GETPOSENAME A700
+#SAY
+QA:GETPOSENAME:ACT
+<返回本组/@人物与会员>
+
+[@IsHigh]
+#IF
+IsHigh DC
+#SAY
+QA:IsHigh:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:IsHigh:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKMEMBERLEVEL]
+#IF
+CHECKMEMBERLEVEL = 3
+#SAY
+QA:CHECKMEMBERLEVEL:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKMEMBERLEVEL:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKMEMBERTYPE]
+#IF
+CHECKMEMBERTYPE 金卡
+#SAY
+QA:CHECKMEMBERTYPE:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKMEMBERTYPE:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKUSERDATE]
+#IF
+CHECKUSERDATE NameLists/人物命令验收.txt > 1
+#SAY
+QA:CHECKUSERDATE:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKUSERDATE:FAIL
+<返回本组/@人物与会员>
+
+[@CHECKNAMEDATETIMELIST]
+#IF
+CHECKNAMEDATETIMELIST NameLists/人物命令验收.txt > 1
+#SAY
+QA:CHECKNAMEDATETIMELIST:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CHECKNAMEDATETIMELIST:FAIL
+<返回本组/@人物与会员>
+
+[@CheckAttackMode]
+#IF
+CHECKATTACKMODE All
+#SAY
+QA:CheckAttackMode:PASS
+<返回本组/@人物与会员>
+#ELSESAY
+QA:CheckAttackMode:FAIL
+<返回本组/@人物与会员>
+
+[@ChangeAttatckMode]
+#ACT
+ChangeAttatckMode All
+#SAY
+QA:ChangeAttatckMode:ACT
+<返回本组/@人物与会员>
+
+[@SetHumAttackMode]
+#ACT
+SetHumAttackMode GomQAFemale Peace
+#SAY
+QA:SetHumAttackMode:ACT
+<返回本组/@人物与会员>
+
+[@伤害与死亡]
+#SAY
+伤害与死亡
+<KillByHum/@KillByHum> <PlayDie/@PlayDie>
+<CheckKillMonName/@CheckKillMonName> <HITMON/@HITMON>
+<Checkfirstblood/@Checkfirstblood> <SetSuckDamage/@SetSuckDamage>
+<CheckSuckDamage/@CheckSuckDamage> <STRUCKDAMAGEABSORB/@STRUCKDAMAGEABSORB>
+<HighLevelKillMonFixExp/@HighLevelKillMonFixExp> <ChangeDamage/@ChangeDamage>
+<SetNextDamage/@SetNextDamage>
+<返回主页/@MAIN>
+
+[@KillByHum]
+#IF
+KillByHum
+#SAY
+QA:KillByHum:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:KillByHum:FAIL
+<返回本组/@伤害与死亡>
+
+[@PlayDie]
+#IF
+PlayDie MONSTER
+#SAY
+QA:PlayDie:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:PlayDie:FAIL
+<返回本组/@伤害与死亡>
+
+[@CheckKillMonName]
+#IF
+CheckKillMonName Hen
+#SAY
+QA:CheckKillMonName:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:CheckKillMonName:FAIL
+<返回本组/@伤害与死亡>
+
+[@HITMON]
+#IF
+HITMON Hen
+#SAY
+QA:HITMON:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:HITMON:FAIL
+<返回本组/@伤害与死亡>
+
+[@Checkfirstblood]
+#IF
+Checkfirstblood 30
+#SAY
+QA:Checkfirstblood:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:Checkfirstblood:FAIL
+<返回本组/@伤害与死亡>
+
+[@SetSuckDamage]
+#ACT
+SetSuckDamage 7
+#SAY
+QA:SetSuckDamage:ACT
+<返回本组/@伤害与死亡>
+
+[@CheckSuckDamage]
+#IF
+CheckSuckDamage = 7
+CheckSuckDamage Hen = 3
+#SAY
+QA:CheckSuckDamage:PASS
+<返回本组/@伤害与死亡>
+#ELSESAY
+QA:CheckSuckDamage:FAIL
+<返回本组/@伤害与死亡>
+
+[@STRUCKDAMAGEABSORB]
+#ACT
+STRUCKDAMAGEABSORB Hen 3
+#SAY
+QA:STRUCKDAMAGEABSORB:ACT
+<返回本组/@伤害与死亡>
+
+[@HighLevelKillMonFixExp]
+#ACT
+HighLevelKillMonFixExp ON
+#SAY
+QA:HighLevelKillMonFixExp:ACT
+<返回本组/@伤害与死亡>
+
+[@ChangeDamage]
+#ACT
+ChangeDamage MONSTER 150
+#SAY
+QA:ChangeDamage:ACT
+<返回本组/@伤害与死亡>
+
+[@SetNextDamage]
+#ACT
+SetNextDamage 17
+#SAY
+QA:SetNextDamage:ACT
+<返回本组/@伤害与死亡>
+
+[@状态与外观]
+#SAY
+状态与外观
+<HUMANHP/@HUMANHP> <ADDHPPER/@ADDHPPER>
+<MAKEPOSION/@MAKEPOSION> <Detoxifcation/@Detoxifcation>
+<GetStateValue/@GetStateValue> <CheckStateValue/@CheckStateValue>
+<CHANGENAMECOLOR/@CHANGENAMECOLOR> <CHANGEMODE/@CHANGEMODE>
+<Gmexecute/@Gmexecute>
+<返回主页/@MAIN>
+
+[@HUMANHP]
+#ACT
+HUMANHP 50 HP
+HUMANHP 50 MP
+#SAY
+QA:HUMANHP:ACT
+<返回本组/@状态与外观>
+
+[@ADDHPPER]
+#ACT
+ADDHPPER -10 HP
+ADDHPPER 10 MP
+#SAY
+QA:ADDHPPER:ACT
+<返回本组/@状态与外观>
+
+[@MAKEPOSION]
+#ACT
+MAKEPOSION Green 20 1
+#SAY
+QA:MAKEPOSION:ACT
+<返回本组/@状态与外观>
+
+[@Detoxifcation]
+#ACT
+Detoxifcation Green
+#SAY
+QA:Detoxifcation:ACT
+<返回本组/@状态与外观>
+
+[@GetStateValue]
+#ACT
+GetStateValue Green U700
+#SAY
+QA:GetStateValue:ACT
+<返回本组/@状态与外观>
+
+[@CheckStateValue]
+#IF
+CheckStateValue Green > 0
+#SAY
+QA:CheckStateValue:PASS
+<返回本组/@状态与外观>
+#ELSESAY
+QA:CheckStateValue:FAIL
+<返回本组/@状态与外观>
+
+[@CHANGENAMECOLOR]
+#ACT
+CHANGENAMECOLOR Gold
+#SAY
+QA:CHANGENAMECOLOR:ACT
+<返回本组/@状态与外观>
+
+[@CHANGEMODE]
+#ACT
+CHANGEMODE INVINCIBLE ON
+#SAY
+QA:CHANGEMODE:ACT
+<返回本组/@状态与外观>
+
+[@Gmexecute]
+#ACT
+GMEXECUTE MAKE WoodenSword 1
+#SAY
+QA:Gmexecute:ACT
+<返回本组/@状态与外观>

@@ -727,6 +727,7 @@ namespace Server.MirObjects
             HP = 0;
             Dead = true;
             HeroLastHitter = null;
+            GomRememberDeath(LastHitTime >= Envir.Time ? LastHitter : null);
 
             LogTime = Envir.Time;
             BrownTime = Envir.Time;
@@ -904,7 +905,7 @@ namespace Server.MirObjects
             int expPoint;
             uint originalAmount = amount;
 
-            expPoint = ReduceExp(amount, targetLevel);
+            expPoint = GomFullMonsterExp && targetLevel > 0 ? (int)Math.Clamp(amount, 1U, (uint)int.MaxValue) : ReduceExp(amount, targetLevel);
             expPoint = (int)(expPoint * Settings.ExpRate);
             expPoint = GomAdminRates.ApplyKillExp(this, expPoint); //倍率：地图杀怪经验倍数 + 个人杀怪经验倍数（claude/gom-admin-rates）
 
@@ -2029,7 +2030,7 @@ namespace Server.MirObjects
                     return Color.Yellow;
             }
 
-            return Color.White;
+            return human is PlayerObject owner && !owner.GomNameColour.IsEmpty ? owner.GomNameColour : Color.White;
         }
         public void Chat(string message, List<ChatItem> linkedItems = null)
         {
