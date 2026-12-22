@@ -143,5 +143,6 @@ namespace Server.MirObjects
         CustomCurrency,
         ItemInstanceDetails,
         GomMapMonster,
+        GomGuildCastle,
     }
 }

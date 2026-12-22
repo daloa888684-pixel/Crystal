@@ -279,14 +279,30 @@ namespace Server.MirObjects
             }
 
             AllOk:
-            Ranks[rankIndex].Members.Add(Member);
-            MemberRank.Members.Remove(Member);
+            MoveGuildMember(Member, MemberRank, Ranks[rankIndex], self.Info.Name);
+            return true;
+        }
 
-            MemberRank = Ranks[rankIndex];
+        internal bool SetScriptLeader(string name, bool promote)
+        {
+            GuildRank former = Ranks.FirstOrDefault(rank => rank.Members.Any(member =>
+                string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase)));
+            if (former == null || promote == (former.Index == 0)) return false;
+            GuildMember member = former.Members.First(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (promote && (Envir.GetCharacterInfo(member.Id)?.Level ?? 0) < Settings.Guild_RequiredLevel) return false;
+            if (!promote && former.Members.Count < 2) return false;
+            if (Ranks.Count < 2) Ranks.Add(new GuildRank { Index = 1, Name = "Members" });
+            MoveGuildMember(member, former, promote ? Ranks[0] : Ranks[^1], member.Name);
+            return true;
+        }
 
+        private void MoveGuildMember(GuildMember Member, GuildRank former, GuildRank MemberRank, string actorName)
+        {
+            former.Members.Remove(Member);
+            MemberRank.Members.Add(Member);
             List<GuildRank> NewRankList = new List<GuildRank>
             {
-                Ranks[rankIndex]
+                MemberRank
             };
             NeedSave = true;
 
@@ -315,8 +331,8 @@ namespace Server.MirObjects
             PlayerObject player = (PlayerObject)Member.Player;
             if (player != null)
             {
-                player.MyGuildRank = Ranks[rankIndex];
-                player.Enqueue(new ServerPackets.GuildMemberChange() { Name = self.Info.Name, Status = (byte)8, Ranks = NewRankList });
+                player.MyGuildRank = MemberRank;
+                player.Enqueue(new ServerPackets.GuildMemberChange() { Name = actorName, Status = (byte)8, Ranks = NewRankList });
                 player.BroadcastInfo();
             }
 
@@ -328,7 +344,6 @@ namespace Server.MirObjects
                         player.Enqueue(new ServerPackets.GuildMemberChange() { Name = Member.Name, Status = (byte)5, RankIndex = (byte)MemberRank.Index });
                         player.GuildMembersChanged = true;
                     }
-            return true;
         }
 
         public bool NewRank(PlayerObject Self)

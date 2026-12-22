@@ -127,6 +127,7 @@ namespace Server.MirObjects
             if (ParseGomCheck(parts, line)) return; //新 GOM 写法的人物判断（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchCheck(parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseMapMonster(line, null)) return;
+            if (ParseGuildCastle(line, null)) return;
             if (ParseGomFileCheck(parts, line)) return; //文本读写和名单（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string tempString, tempString2;
@@ -521,6 +522,7 @@ namespace Server.MirObjects
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseMapMonster(line, acts)) return;
+            if (ParseGuildCastle(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
             string fileName;
@@ -1912,6 +1914,9 @@ namespace Server.MirObjects
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
                         break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(null, param);
+                        break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
                         break;
@@ -2123,6 +2128,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
+                        break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(null, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(null, param);
@@ -2373,6 +2381,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(player, param);
+                        break;
+                    case CheckType.GomGuildCastle:
+                        failed = !RunGuildCastleCheck(player, param);
                         break;
                     case CheckType.GomFile: //文本读写和名单（claude/gom-file-triggers）
                         failed = !RunGomFileCheck(player, param);
@@ -3394,6 +3405,9 @@ namespace Server.MirObjects
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);
                         break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(null, param);
+                        break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
                         break;
@@ -3492,6 +3506,11 @@ namespace Server.MirObjects
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
+                if (act.Type == ActionType.GomGuildCastle && act.Params.Count > 0 && act.Params[0] == "GUILDSAVETOLIST")
+                {
+                    RunGuildCastleAct(player, act.Params);
+                    continue;
+                }
                 List<string> param = act.Params.Select(t => FindVariable(player, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -3530,6 +3549,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(player, param);
+                        break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(player, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(player, param);
@@ -5278,6 +5300,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);
+                        break;
+                    case ActionType.GomGuildCastle:
+                        RunGuildCastleAct(null, param);
                         break;
                     case ActionType.GomFile: //文本读写、名单、触发页面命令（claude/gom-file-triggers）
                         RunGomFileAct(null, param);
