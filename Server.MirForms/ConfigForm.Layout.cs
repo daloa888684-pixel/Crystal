@@ -125,6 +125,7 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("公告", ("滚动间隔（分钟）", lineMessageTimeTextBox)),
+                    M2OptionLayout.Group("定时公告", (null, CreateLineNoticeButton())),
                     M2OptionLayout.Group("职业爆率维护", (null, RemoveSinDrops), (null, ReaddSinDrops),
                         (null, RemoveArcDrops), (null, ReaddArcDrops))
                 },

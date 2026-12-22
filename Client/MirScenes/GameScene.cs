@@ -361,6 +361,7 @@ namespace Client.MirScenes
             SkillBarDialogs.Add(Bar2);
             ChatOptionDialog = new ChatOptionDialog { Parent = this, Visible = false };
             ChatNoticeDialog = new ChatNoticeDialog { Parent = this, Visible = false };
+            _lineNoticeBanner = new LineNoticeBanner { Parent = this };
 
             QuestListDialog = new QuestListDialog { Parent = this, Visible = false };
             QuestDetailDialog = new QuestDetailDialog { Parent = this, Visible = false };
@@ -1226,6 +1227,7 @@ namespace Client.MirScenes
             if (MapControl == null || User == null)
                 return;
 
+            _lineNoticeBanner.Process();
             if (CMain.Time >= MoveTime)
             {
                 MoveTime = CMain.Time + 100; //Move Speed
@@ -2217,6 +2219,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ItemInstanceDetails:
                     ReceiveInstanceDetails((S.ItemInstanceDetails)p);
                     break;
+                case (short)ServerPacketIds.LineNotice:
+                    _lineNoticeBanner.Enqueue((S.LineNotice)p);
+                    break;
                 case (short)ServerPacketIds.Roll:
                     Roll((S.Roll)p);
                     break;
@@ -2383,6 +2388,8 @@ namespace Client.MirScenes
 
             User.SetAction();
         }
+        private LineNoticeBanner _lineNoticeBanner;
+
         private void ReceiveChat(S.Chat p)
         {
             ChatDialog.ReceiveChat(p.Message, p.Type);

@@ -11,30 +11,34 @@ namespace ClientPackets
 
         public byte[] VersionHash;
         public bool SupportsCurrencyDisplay;
+        public bool SupportsLineNotice;
         public bool SupportsItemInstanceDetails;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             VersionHash = reader.ReadBytes(reader.ReadInt32());
-            SupportsCurrencyDisplay = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
-            // Optional capability slots 0 and 1 are assigned to the announcement features.
-            if (reader.BaseStream.Length - reader.BaseStream.Position >= 3)
-            {
-                reader.ReadUInt16();
-                SupportsItemInstanceDetails = reader.ReadBoolean();
-            }
+            SupportsCurrencyDisplay = ReadCapability(reader);
+            // Read each optional slot once, including reserved slots.
+            SupportsLineNotice = ReadCapability(reader);
+            _ = ReadCapability(reader);
+            SupportsItemInstanceDetails = ReadCapability(reader);
         }
+
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(VersionHash.Length);
             writer.Write(VersionHash);
             writer.Write(SupportsCurrencyDisplay);
-            if (SupportsItemInstanceDetails)
-            {
-                writer.Write((ushort)0);
-                writer.Write(SupportsItemInstanceDetails);
-            }
+
+            // Leave gaps as false and omit the trailing unset slots for legacy clients.
+            ReadOnlySpan<bool> capabilities = stackalloc bool[] { SupportsLineNotice, false, SupportsItemInstanceDetails };
+            int count = capabilities.Length;
+            while (count > 0 && !capabilities[count - 1]) count--;
+            for (int slot = 0; slot < count; slot++) writer.Write(capabilities[slot]);
         }
+
+        private static bool ReadCapability(BinaryReader reader) =>
+            reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
     }
     public sealed class Disconnect : Packet
     {

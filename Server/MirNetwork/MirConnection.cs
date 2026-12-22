@@ -33,6 +33,7 @@ namespace Server.MirNetwork
         public bool SupportsGomMessages { get; private set; }
         internal int ScriptViewportWidth { get; private set; }
         internal int ScriptViewportHeight { get; private set; }
+        public bool SupportsLineNotice { get; private set; }
 
         private TcpClient _client;
         private ConcurrentQueue<Packet> _receiveList;
@@ -911,6 +912,7 @@ namespace Server.MirNetwork
 
             SupportsCurrencyDisplay = p.SupportsCurrencyDisplay;
             SupportsItemInstanceDetails = p.SupportsItemInstanceDetails;
+            SupportsLineNotice = p.SupportsLineNotice;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true });
 

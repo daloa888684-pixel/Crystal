@@ -2393,8 +2393,23 @@ namespace Server.MirEnvir
         }
 
 
+        private readonly List<SafeZoneInfo> _configuredStartZones = new();
+
+        internal SafeZoneInfo AddConfiguredStartZone(Point location, ushort radius)
+        {
+            var zone = new SafeZoneInfo { Info = Info, Location = location, Size = radius, StartPoint = true };
+            _configuredStartZones.Add(zone);
+            if (!Info.SafeZones.Any(original => original.Location == location && original.Size == radius))
+                CreateSafeZone(zone);
+            return zone;
+        }
+
         public SafeZoneInfo GetSafeZone(Point location)
         {
+            foreach (SafeZoneInfo zone in _configuredStartZones)
+                if (Functions.InRange(zone.Location, location, zone.Size))
+                    return zone;
+
             for (int i = 0; i < Info.SafeZones.Count; i++)
             {
                 SafeZoneInfo szi = Info.SafeZones[i];

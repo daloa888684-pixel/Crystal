@@ -743,6 +743,26 @@ namespace Server.MirObjects
             }
 
             base.Spawned();
+            SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Spawn);
+        }
+
+        private long _nextConfiguredSpeech;
+
+        public override void Broadcast(Packet packet)
+        {
+            base.Broadcast(packet);
+            if (packet is S.ObjectAttack or S.ObjectRangeAttack or S.ObjectMagic && Envir.Time >= _nextConfiguredSpeech &&
+                SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Attack))
+                _nextConfiguredSpeech = Envir.Time + 12 * Settings.Second;
+        }
+
+        private bool SpeakFromConfiguration(SmallGameConfigs.SpeechEvent speechEvent)
+        {
+            if (Race != ObjectType.Monster || !SmallGameConfigs.GetSpeech(this, speechEvent, out string text))
+                return false;
+
+            base.Broadcast(new S.ObjectChat { ObjectID = ObjectID, Text = $"{Name}：{text}", Type = ChatType.Normal });
+            return true;
         }
 
         protected virtual void RefreshBase()
@@ -981,6 +1001,7 @@ namespace Server.MirObjects
             DeadTime = Envir.Time + DeadDelay;
 
             Broadcast(new S.ObjectDied { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation });
+            SpeakFromConfiguration(SmallGameConfigs.SpeechEvent.Death);
 
             if (Info.HasDieScript && (Envir.MonsterNPC != null))
             {
