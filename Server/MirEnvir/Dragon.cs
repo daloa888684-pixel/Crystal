@@ -187,7 +187,10 @@ namespace Server.MirEnvir
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            return ob.DragonDrop(DropArea.Width / 2);
+            var outcome = DropVisibility.TryMonsterDrop(item, () => ob.DragonDrop(DropArea.Width / 2)
+                ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
+            if (outcome == DropVisibility.DropResult.Dropped) DropVisibility.RareMonsterDrop(LinkedMonster, item);
+            return outcome != DropVisibility.DropResult.Failed;
         }
 
         protected bool DropGold(uint gold)
