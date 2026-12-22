@@ -12,7 +12,7 @@ namespace Server.MirNetwork
 {
     public enum GameStage { None, Login, Select, Game, Observer, Disconnected }
 
-    public class MirConnection
+    public partial class MirConnection
     {
         protected static Envir Envir
         {
@@ -264,6 +264,8 @@ namespace Server.MirNetwork
 
             while (_retryList.Count > 0)
                 _receiveList.Enqueue(_retryList.Dequeue());
+
+            if (Stage == GameStage.Game) ProcessBufferedPlayerMove();
 
             if (Envir.Time > TimeOutTime)
             {
@@ -1208,6 +1210,7 @@ namespace Server.MirNetwork
         private void Walk(C.Walk p)
         {
             if (Stage != GameStage.Game) return;
+            if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
                 _retryList.Enqueue(p);
@@ -1217,6 +1220,7 @@ namespace Server.MirNetwork
         private void Run(C.Run p)
         {
             if (Stage != GameStage.Game) return;
+            if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
                 _retryList.Enqueue(p);
@@ -2195,6 +2199,7 @@ namespace Server.MirNetwork
         private void NPCConfirmInput(C.NPCConfirmInput p)
         {
             if (Stage != GameStage.Game) return;
+            if (GameValidation.TryReply(Player, p)) return;
 
             Player.NPCData["NPCInputStr"] = p.Value;
 

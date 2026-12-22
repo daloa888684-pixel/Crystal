@@ -518,6 +518,12 @@ namespace Server.MirObjects
             if (ParseGomAct(acts, parts, line)) return; //新 GOM 写法的流程命令（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
+            if (parts[0].Equals("SHOWGAMEVALIDATEDLG", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length == 2) acts.Add(new NPCActions(ActionType.ShowGameValidation, parts[1]));
+                else MessageQueue.Enqueue($"验证码：页面 {Key} 的 SHOWGAMEVALIDATEDLG 参数数量不正确。");
+                return;
+            }
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -3369,6 +3375,9 @@ namespace Server.MirObjects
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(null, param[0]);
+                        break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(null, param);
                         break;
@@ -3496,6 +3505,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.ShowGameValidation:
+                        GameValidation.Show(player, param[0]);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);

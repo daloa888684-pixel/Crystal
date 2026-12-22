@@ -2496,6 +2496,12 @@ namespace Server.MirObjects
                 {
                     MapObject ob = cell.Objects[i];
 
+                    if (GameValidation.BlocksPlayerStep(this, ob))
+                    {
+                        Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                        return false;
+                    }
+
                     if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                     {
                         NPCObject NPC = (NPCObject)ob;
@@ -2633,6 +2639,12 @@ namespace Server.MirObjects
                     for (int i = 0; i < cell.Objects.Count; i++)
                     {
                         MapObject ob = cell.Objects[i];
+
+                        if (GameValidation.BlocksPlayerStep(this, ob))
+                        {
+                            Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                            return false;
+                        }
 
                         if (ob.Race == ObjectType.Merchant && Race == ObjectType.Player)
                         {
