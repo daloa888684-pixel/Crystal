@@ -538,6 +538,7 @@ namespace Server.MirObjects
             if (ParseHeroScript(line, acts)) return;
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
             if (ParseDynamicNpcRoute(acts, parts, line)) return;
+            if (ParseExternalData(acts, parts, line)) return;
 
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
@@ -1420,6 +1421,7 @@ namespace Server.MirObjects
             param = player == null ? param : player.ReplaceNpcFormValues(param);
             param = CurrencySystem.ReplaceTokens(player, param);
             param = ScriptVars.ReplaceTokens(player, param); //<$STR(U1)> <$HUMAN(名字)> 触发参数（feature-script-vars）
+            param = ScriptExternalData.ReplaceTokens(player, param);
             param = BossTimer.ReplaceTokens(param); //<$BOSSTIME(名字)> 等（claude/boss-timer）
             param = DungeonSystem.ReplaceTokens(player, param); //<$DUNGEONGRADE> 等（feature-dungeon）
             param = ItemBoxSystem.ReplaceTokens(player, param); //<$OKITEMNAME> <$ITEMADDVALUE(位置,属性)> 等（claude/item-attr）
@@ -3635,6 +3637,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.DynamicNpcRoute:
                         RunDynamicNpcRoute(player, param);
+                        break;
+                    case ActionType.ScriptExternalData:
+                        RunExternalData(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);
