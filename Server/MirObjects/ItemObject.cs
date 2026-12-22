@@ -132,6 +132,7 @@ namespace Server.MirObjects
         {
             if (Envir.Time > ExpireTime)
             {
+                if (Item != null) ItemInstanceStore.RemoveLostDrop(Item);
                 CurrentMap.RemoveObject(this);
                 Despawn();
                 return;

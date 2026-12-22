@@ -1,0 +1,66 @@
+using Client.MirControls;
+using S = ServerPackets;
+
+namespace Client.MirScenes
+{
+    public sealed partial class GameScene
+    {
+        private readonly Dictionary<ulong, S.ItemInstanceDetails> _itemInstanceDetails = new();
+
+        private void ReceiveInstanceDetails(S.ItemInstanceDetails details)
+        {
+            if (details.ItemId == 0) return;
+            if (details.DisplayName.Length == 0 && details.NameColor == 0 && details.BoundTo.Length == 0 &&
+                details.Restrictions == S.InstanceItemRestrictions.None && details.DropSource.Length == 0)
+                _itemInstanceDetails.Remove(details.ItemId);
+            else
+                _itemInstanceDetails[details.ItemId] = details;
+        }
+
+        private string DisplayInstanceName(UserItem item)
+        {
+            string original = StrengthenTable.Current.DisplayName(item);
+            if (!_itemInstanceDetails.TryGetValue(item.UniqueID, out var details) || details.DisplayName.Length == 0)
+                return original;
+
+            return item.StrengthenLevel > 0 ? $"{details.DisplayName} +{item.StrengthenLevel}" : details.DisplayName;
+        }
+
+        private Color DisplayInstanceColor(UserItem item)
+        {
+            if (_itemInstanceDetails.TryGetValue(item.UniqueID, out var details) && details.NameColor != 0)
+                return Color.FromArgb(details.NameColor);
+            return GradeNameColor(item.Info.Grade);
+        }
+
+        private MirControl InstanceItemLabel(UserItem item)
+        {
+            if (!_itemInstanceDetails.TryGetValue(item.UniqueID, out var details)) return null;
+
+            var lines = new List<string>();
+            if (details.BoundTo.Length > 0) lines.Add($"绑定角色：{details.BoundTo}");
+            var restrictions = new List<string>();
+            if ((details.Restrictions & S.InstanceItemRestrictions.Drop) != 0) restrictions.Add("丢弃");
+            if ((details.Restrictions & S.InstanceItemRestrictions.Trade) != 0) restrictions.Add("交易");
+            if ((details.Restrictions & S.InstanceItemRestrictions.Store) != 0) restrictions.Add("存仓");
+            if ((details.Restrictions & S.InstanceItemRestrictions.Recycle) != 0) restrictions.Add("回收");
+            if (restrictions.Count > 0) lines.Add($"禁止：{string.Join("、", restrictions)}");
+            if (details.DropSource.Length > 0) lines.Add($"来源：{details.DropSource}");
+            if (lines.Count == 0) return null;
+
+            var label = new MirLabel
+            {
+                Location = new Point(4, ItemLabel.Size.Height),
+                AutoSize = true,
+                ForeColour = Color.PaleGoldenrod,
+                OutLine = true,
+                Parent = ItemLabel,
+                Text = string.Join("\n", lines),
+            };
+
+            ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, label.Size.Width + 7),
+                Math.Max(ItemLabel.Size.Height, label.Location.Y + label.Size.Height + 4));
+            return label;
+        }
+    }
+}

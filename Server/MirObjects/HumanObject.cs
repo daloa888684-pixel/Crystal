@@ -1616,7 +1616,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < inventory.Length; i++)
                 {
                     UserItem temp = inventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
@@ -7694,7 +7694,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.Inventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -7712,7 +7712,7 @@ namespace Server.MirObjects
                 {
                     UserItem bagItem = Info.Inventory[i];
 
-                    if (!item.CanStackWith(bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
+                    if (!ItemInstanceStore.CanStack(item, bagItem) || bagItem.Count >= bagItem.Info.StackSize) continue;
 
                     if (bagItem.Count + count <= bagItem.Info.StackSize) return true;
 
@@ -7741,7 +7741,7 @@ namespace Server.MirObjects
                     {
                         UserItem bagItem = Info.Inventory[u];
 
-                        if (!items[i].CanStackWith(bagItem)) continue;
+                        if (!ItemInstanceStore.CanStack(items[i], bagItem)) continue;
 
                         if (bagItem.Count + count > bagItem.Info.StackSize) stackOffset++;
 
