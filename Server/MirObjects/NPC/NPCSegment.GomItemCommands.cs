@@ -18,6 +18,7 @@ public partial class NPCSegment
         ["TAKESTORAGEITEM"] = (2, 2, 0),
         ["TAKE"] = (1, 3, 0),
         ["TAKEITEM"] = (1, 3, 0),
+        ["DELITEMBYMAKEINDEX"] = (1, 1, 0),
         ["TAKEEX"] = (1, 1, 0),
         ["CHANGEITEMDURA"] = (4, 4, 0),
         ["EATITEM"] = (1, 2, 0),
@@ -89,6 +90,10 @@ public partial class NPCSegment
                 success = TryGomEquipmentSlot(player, selector, out int removeSlot) && player.GomUnequip(removeSlot);
                 break;
 
+            case "DELITEMBYMAKEINDEX":
+                DeleteBagItemsById(player, selector);
+                return true;
+
             case "CHANGEITEMDURA":
                 success = ChangeGomItemDurability(player, selector, SLValue(player, args[2]), args[3], args[4]);
                 break;
@@ -120,6 +125,18 @@ public partial class NPCSegment
 
         if (!success) GomParseError($"{command} 未完成（参数不正确、目标缺失或当前物品状态不允许）");
         return true;
+    }
+
+    private static void DeleteBagItemsById(PlayerObject player, string list)
+    {
+        var ids = new HashSet<ulong>();
+        foreach (string value in list.Split(',', StringSplitOptions.TrimEntries))
+            if (ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id != 0)
+                ids.Add(id);
+
+        var targets = player.Info.Inventory.Where(item => item?.Info != null && item.Count > 0 && ids.Contains(item.UniqueID)).ToArray();
+        foreach (UserItem item in targets)
+            player.GomTakeItems(candidate => ReferenceEquals(candidate, item), item.Count, false);
     }
 
     private static object ReadGomItemCommand(PlayerObject player, string command, IList<string> args)
