@@ -5116,6 +5116,8 @@ namespace Server.MirEnvir
 
             CharacterInfo player = GetCharacterInfo(id);
             if (player == null) return;
+            if (con.Player?.Info != player)
+                ScriptTriggers.SocialEvent(con.Player, "QueryUserState", ("TARGETNAME", player.Name));
 
             CharacterInfo Lover = null;
             string loverName = "";

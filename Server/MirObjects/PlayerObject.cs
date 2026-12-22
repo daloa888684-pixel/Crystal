@@ -177,6 +177,7 @@ namespace Server.MirObjects
 
         public PlayerObject TradePartner = null;
         public bool TradeLocked = false;
+        private bool _checkingTradeScript;
         public uint TradeGoldAmount = 0;
 
         public PlayerObject ItemRentalPartner = null;
@@ -2034,6 +2035,7 @@ namespace Server.MirObjects
             string[] parts;
 
             message = message.Replace("$pos", Functions.PointToString(CurrentLocation));
+            if (!message.StartsWith("@", StringComparison.Ordinal) && !ScriptTriggers.BeforePlayerChat(this, message)) return;
 
 
             Packet p;
@@ -2752,6 +2754,9 @@ namespace Server.MirObjects
                                 return;
                             }
 
+                            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", player.Name), ("RECALLTYPE", "夫妻")) ||
+                                !ScriptTriggers.BeforeSocialEvent(player, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "夫妻")))
+                                return;
                             LastRecallTime = Envir.Time + 60000;
                             player.LastRecallTime = Envir.Time + 60000;
 
@@ -2766,6 +2771,9 @@ namespace Server.MirObjects
                         break;
                     case "TIME":
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.TheTimeIs), Envir.Now.ToString("hh:mm tt")), ChatType.System);
+                        break;
+                    case "MENTORRECALL":
+                        RecallMentorPartner();
                         break;
 
                     case "ROLL":
@@ -3144,6 +3152,7 @@ namespace Server.MirObjects
                             }
 
                             Pets.Add(monster);
+                            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
                             recalled++;
                         }
 
@@ -5695,6 +5704,7 @@ namespace Server.MirObjects
                 RefreshBagWeight();
 
                 Report.ItemMoved(temp, MirGridType.Inventory, MirGridType.Storage, from, to);
+                ScriptTriggers.StorageEvent(this, "StoreItem", temp, from, to);
 
                 p.Success = true;
                 Enqueue(p);
@@ -5763,6 +5773,7 @@ namespace Server.MirObjects
                 Account.Storage[from] = null;
 
                 Report.ItemMoved(temp, MirGridType.Storage, MirGridType.Inventory, from, to);
+                ScriptTriggers.StorageEvent(this, "TakeBackItem", temp, from, to);
 
                 p.Success = true;
                 RefreshBagWeight();
@@ -6178,7 +6189,9 @@ namespace Server.MirObjects
                             }
                             break;
                         case 1: //TT
-                            if (!Teleport(Envir.GetMap(BindMapIndex), BindLocation))
+                            var home = Envir.GetMap(BindMapIndex);
+                            if (home == null || !ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", home.Info.FileName), ("MOVETYPE", "回城卷")) ||
+                                !Teleport(home, BindLocation))
                             {
                                 Enqueue(p);
                                 return;
@@ -6189,7 +6202,8 @@ namespace Server.MirObjects
                             }
                             break;
                         case 2: //RT
-                            if (!TeleportRandom(200, item.Info.Durability))
+                            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName), ("MOVETYPE", "随机卷")) ||
+                                !TeleportRandom(200, item.Info.Durability))
                             {
                                 Enqueue(p);
                                 return;
@@ -6563,6 +6577,7 @@ namespace Server.MirObjects
                         monster.MaxPetLevel = 7;
 
                         Pets.Add(monster);
+                        ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
                     }
 
                     if (conquestOnly)
@@ -8074,6 +8089,8 @@ namespace Server.MirObjects
 
                 if (CurrentMap.ValidPoint(p))
                 {
+                    if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName),
+                        ("MOVETYPE", "NPC"), ("NPCNAME", ob.Name))) return;
                     Account.Gold -= cost;
                     Enqueue(new S.LoseGold { Gold = cost });
                     Teleport(CurrentMap, p);
@@ -8081,6 +8098,21 @@ namespace Server.MirObjects
 
                 break;
             }
+        }
+
+        private void RecallMentorPartner()
+        {
+            if (Dead || Info.Mentor <= 0 || Envir.Time < LastRecallTime) return;
+            var related = Envir.GetCharacterInfo(Info.Mentor);
+            if (related == null) return;
+            var mentor = Envir.GetPlayer(related.Name);
+            if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
+                CurrentMap.Info.NoPosition || mentor.CurrentMap == null || mentor.CurrentMap.Info.NoPosition) return;
+            var destination = mentor.CurrentMap;
+            if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", mentor.Name), ("RECALLTYPE", "师徒")) ||
+                !ScriptTriggers.BeforeSocialEvent(mentor, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "师徒"))) return;
+            if (Teleport(destination, mentor.Front) || Teleport(destination, mentor.CurrentLocation))
+                LastRecallTime = Envir.Time + 60000;
         }
         public void SearchMap(string text)
         {
@@ -8402,6 +8434,7 @@ namespace Server.MirObjects
                 }
 
                 var script = NPCScript.Get(scriptID);
+                if (key == NPCScript.MainKey) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
                 script.Call(this, objectID, key);
 
                 break;
@@ -9745,6 +9778,7 @@ namespace Server.MirObjects
 
             // Take a snapshot BEFORE modifying
             var oldGroup = GroupMembers.ToList();
+            string previousLeader = oldGroup.FirstOrDefault()?.Name ?? Name;
 
             // Remove self from the group list held by remaining members
             GroupMembers.Remove(this);
@@ -9766,6 +9800,7 @@ namespace Server.MirObjects
             // Clear self
             GroupMembers = null;
             Enqueue(new S.DeleteGroup());
+            ScriptTriggers.SocialEvent(this, "LeaveGroup", ("LEADERNAME", previousLeader));
 
             // --- Immediate RG enforcement ---
             // Self first
@@ -9879,6 +9914,8 @@ namespace Server.MirObjects
             }
 
             player.Enqueue(new S.DeleteGroup());
+            if (player != this)
+                ScriptTriggers.SocialEvent(player, "KickGroupMember", ("LEADERNAME", Name));
             player.LeaveGroup(); // will enforce RG for self & others
         }
 
@@ -9938,7 +9975,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (GroupInvitation.GroupMembers == null)
+            bool newParty = GroupInvitation.GroupMembers == null;
+            if (newParty)
             {
                 GroupInvitation.GroupMembers = new List<PlayerObject> { GroupInvitation };
                 GroupInvitation.Enqueue(new S.AddMember { Name = GroupInvitation.Name });
@@ -9979,6 +10017,10 @@ namespace Server.MirObjects
             }
 
             GroupMembers.Add(this);
+            var leader = GroupMembers[0];
+            if (newParty) ScriptTriggers.SocialEvent(leader, "CreateGroup", ("MEMBERNAME", Name));
+            ScriptTriggers.SocialEvent(this, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
+            ScriptTriggers.SocialEvent(leader, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
 
             for (int j = 0; j < Pets.Count; j++)
                 Pets[j].BroadcastHealthChange();
@@ -10235,6 +10277,8 @@ namespace Server.MirObjects
                 return false;
             }
 
+            if (!ScriptTriggers.BeforeSocialEvent(this, "CreateGuildBefore", ("GUILDNAME", guildName))) return false;
+            if (MyGuild != null || Info.GuildIndex != -1 || Envir.GetGuild(guildName) != null) return false;
             if (!Info.AccountInfo.AdminAccount)
             {
                 //check if we have the required items
@@ -10487,6 +10531,8 @@ namespace Server.MirObjects
                 return;
             }
             MyGuild.NewNotice(notice);
+            ScriptTriggers.SocialEvent(this, "GuildNoticeChanged", ("GUILDNAME", MyGuild.Name),
+                ("NOTICE", string.Join(" | ", notice)));
         }
         public void GuildInvite(bool accept)
         {
@@ -10505,6 +10551,13 @@ namespace Server.MirObjects
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), PendingGuildInvite.Name), ChatType.System);
                 return;
             }
+            var guild = PendingGuildInvite;
+            if (!ScriptTriggers.BeforeSocialEvent(this, "JoinGuildBefore", ("GUILDNAME", guild.Name)))
+            {
+                if (PendingGuildInvite == guild) PendingGuildInvite = null;
+                return;
+            }
+            if (PendingGuildInvite != guild || MyGuild != null || Info.GuildIndex != -1 || !guild.HasRoom()) return;
             PendingGuildInvite.NewMember(this);
             Info.GuildIndex = PendingGuildInvite.Guildindex;
             MyGuild = PendingGuildInvite;
@@ -10521,6 +10574,7 @@ namespace Server.MirObjects
             RefreshStats();
             if (MyGuild.BuffList.Count > 0)
                 Enqueue(new S.GuildBuffList() { ActiveBuffs = MyGuild.BuffList });
+            ScriptTriggers.SocialEvent(this, "JoinGuild", ("GUILDNAME", MyGuild.Name));
         }
         public void RequestGuildInfo(byte Type)
         {
@@ -11337,6 +11391,24 @@ namespace Server.MirObjects
 
             if (!TradeLocked || !TradePartner.TradeLocked) return;
 
+            PlayerObject other = TradePartner;
+            if (_checkingTradeScript || other._checkingTradeScript) return;
+            _checkingTradeScript = true;
+            bool permitted;
+            try
+            {
+                permitted = ScriptTriggers.BeforeSocialEvent(this, "TradeBefore", ("TARGETNAME", other.Name)) &&
+                    ScriptTriggers.BeforeSocialEvent(other, "TradeBefore", ("TARGETNAME", Name));
+            }
+            finally { _checkingTradeScript = false; }
+            if (TradePartner != other || other.TradePartner != this || !TradeLocked || !other.TradeLocked) return;
+            if (!permitted)
+            {
+                Enqueue(new S.TradeCancel { Unlock = true });
+                other.Enqueue(new S.TradeCancel { Unlock = true });
+                TradeUnlock();
+                return;
+            }
             PlayerObject[] TradePair = new PlayerObject[2] { TradePartner, this };
 
             bool CanTrade = true;
@@ -11432,6 +11504,8 @@ namespace Server.MirObjects
                     trader.TradeLocked = false;
                     trader.TradePartner = null;
                 }
+                ScriptTriggers.SocialEvent(TradePair[0], "TradeComplete", ("TARGETNAME", TradePair[1].Name));
+                ScriptTriggers.SocialEvent(TradePair[1], "TradeComplete", ("TARGETNAME", TradePair[0].Name));
             }
         }
         public void TradeCancel()

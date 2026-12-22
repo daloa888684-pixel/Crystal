@@ -1006,6 +1006,7 @@ namespace Server.MirObjects
             BossTimer.OnDied(this); //BOSS 刷新倒计时：记死亡时间和击杀者（claude/boss-timer）
 
             ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
+            ScriptTriggers.PetDied(this);
             DungeonSystem.OnMonsterDied(this); //副本计时结算（feature-dungeon）
 
             if (Master == null && EXPOwner != null)
@@ -3571,6 +3572,7 @@ namespace Server.MirObjects
 
             PetExperience = (uint)(PetExperience - ((PetLevel + 1) * 20000));
             PetLevel++;
+            ScriptTriggers.PetSocialEvent("SlaveLevelUp", Master, this);
             RefreshAll();
             OperateTime = 0;
             BroadcastHealthChange();

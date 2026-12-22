@@ -4183,6 +4183,7 @@ namespace Server.MirObjects
             //target.HealthChanged = true;
             target.BroadcastHealthChange();
             Pets.Add(target);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, target);
             target.Target = null;
             target.RageTime = 0;
             target.ShockTime = 0;
@@ -4395,6 +4396,7 @@ namespace Server.MirObjects
             monster.RefreshNameColour(false);
 
             Pets.Add(monster);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
 
             action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, monster, Front, false);
             CurrentMap.ActionList.Add(action);
@@ -5446,6 +5448,7 @@ namespace Server.MirObjects
             monster.RefreshNameColour(false);
             monster.Target = target;
             Pets.Add(monster);
+            ScriptTriggers.PetSocialEvent("GetSlave", this, monster);
 
             monster.Spawn(CurrentMap, CurrentLocation);
 
