@@ -1229,6 +1229,7 @@ namespace Server.MirObjects
             Info.Equipment.CopyTo(packet.Equipment, 0);
 
             Owner.Enqueue(packet);
+            SendCustomEquipmentStats(true);
 
             SendBaseStats();
         }

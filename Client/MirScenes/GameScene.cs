@@ -1259,11 +1259,12 @@ namespace Client.MirScenes
 
             if (ItemLabel != null && !ItemLabel.IsDisposed)
             {
+                ProcessCustomTooltipRequests();
                 ItemLabel.BringToFront();
 
                 int x = CMain.MPoint.X + 28, y = CMain.MPoint.Y + 28;
                 if (x + ItemLabel.Size.Width > Settings.ScreenWidth)
-                    x = Settings.ScreenWidth - ItemLabel.Size.Width;
+                    x = Math.Max(0, CMain.MPoint.X - ItemLabel.Size.Width - 12);
 
                 if (y + ItemLabel.Size.Height > Settings.ScreenHeight)
                     y = Settings.ScreenHeight - ItemLabel.Size.Height;
@@ -1553,6 +1554,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.CurrencyDisplay:
                     ReceiveCurrencyDisplay((S.CurrencyDisplay)p);
+                    break;
+                case (short)ServerPacketIds.CustomItemTooltipInfo:
+                    ReceiveCustomTooltip((S.CustomItemTooltipInfo)p);
                     break;
                 case (short)ServerPacketIds.DungeonTimer: //副本计时结算
                     DungeonTimerControl.Receive((S.DungeonTimer)p);
@@ -7001,7 +7005,7 @@ namespace Client.MirScenes
             {
                 AutoSize = true,
                 ForeColour = GradeNameColor(HoverItem.Info.Grade),
-                Location = new Point(4, 4),
+                Location = new Point(4, ItemLabel.Size.Height + 4),
                 OutLine = true,
                 Parent = ItemLabel,
                 Text = HoverItem.Info.Grade != ItemGrade.None ? string.Format("{0}{1}{2}", StrengthenTable.Current.DisplayName(HoverItem), "\n", GradeString) : StrengthenTable.Current.DisplayName(HoverItem),
@@ -10021,7 +10025,10 @@ namespace Client.MirScenes
             HoverItem = item;
             ItemInfo realItem = Functions.GetRealItem(item.Info, level, job, ItemInfoList);
 
-            ItemLabel = new MirControl
+            CustomItemTooltip tooltip = hideAdded || item.Info.NeedIdentify && !item.Identified ? null : GetCustomTooltip(item);
+            _tooltipFlags = (inspect, hideDura, hideAdded);
+            _comparedTooltipItem = null;
+            ItemLabel = new CustomTooltipPanel
             {
                 BackColour = Color.FromArgb(255, 0, 0, 0),
                 Border = true,
@@ -10029,9 +10036,11 @@ namespace Client.MirScenes
                 DrawControlTexture = true,
                 NotControl = true,
                 Parent = this,
-                Opacity = 0.8F
+                Opacity = 0.8F,
+                Background = tooltip?.Background
             };
 
+            if (!string.IsNullOrEmpty(tooltip?.Top)) AddTooltipLine(tooltip.Top, Color.Gold);
             //Name Info Label
             MirControl[] outlines = new MirControl[11];
             outlines[0] = NameInfoLabel(item, inspect, hideDura);
@@ -10056,6 +10065,7 @@ namespace Client.MirScenes
             //GM Made
             outlines[10] = GMMadeLabel(item);
 
+            AppendCustomTooltip(item, tooltip, inspect, hideAdded);
             foreach (var outline in outlines)
             {
                 if (outline != null)

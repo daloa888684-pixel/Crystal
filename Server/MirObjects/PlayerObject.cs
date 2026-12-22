@@ -1784,6 +1784,7 @@ namespace Server.MirObjects
             packet.CreatureSummoned = CreatureSummoned;
 
             Enqueue(packet, c);
+            if (c == Connection) SendCustomEquipmentStats(true);
         }
         private void GetMapInfo(MirConnection c)
         {

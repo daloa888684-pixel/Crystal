@@ -1784,9 +1784,11 @@ namespace Server.MirObjects
 
             Stats.Clear();
 
+            _activeCustomEquipmentStats = null;
             RefreshLevelStats();
             RefreshBagWeight();
             RefreshEquipmentStats();
+            if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
             RefreshItemSetStats();
             RefreshMirSetStats();
             RefreshSkills();
@@ -1817,6 +1819,24 @@ namespace Server.MirObjects
             if (AttackSpeed < 550) AttackSpeed = 550;
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
+            SendCustomEquipmentStats();
+        }
+
+        private static readonly Stats EmptyCustomEquipmentStats = new();
+        private Stats _activeCustomEquipmentStats;
+        private Stats _sentCustomEquipmentStats;
+
+        internal void SendCustomEquipmentStats(bool force = false)
+        {
+            PlayerObject viewer = this as PlayerObject ?? (this as HeroObject)?.Owner;
+            if (viewer?.Connection?.SupportsCustomItemTooltip != true) return;
+            Stats active = _activeCustomEquipmentStats ?? EmptyCustomEquipmentStats;
+            if (!force && (ReferenceEquals(_sentCustomEquipmentStats, active) ||
+                (_sentCustomEquipmentStats ?? EmptyCustomEquipmentStats).Equals(active)))
+                return;
+
+            _sentCustomEquipmentStats = active;
+            viewer.Enqueue(new S.CustomItemTooltipInfo { ForHero = this is HeroObject, EquippedStats = active });
         }
         public virtual void RefreshGuildBuffs() { }
         /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
@@ -1917,6 +1937,12 @@ namespace Server.MirObjects
 
                 Stats.Add(realItem.Stats);
                 Stats.Add(temp.AddedStats);
+                CustomItemTooltip custom = ItemTooltipStore.Find(temp);
+                if (custom?.Lines.Count > 0)
+                {
+                    _activeCustomEquipmentStats ??= new Stats();
+                    custom.AddStats(_activeCustomEquipmentStats);
+                }
                 Stats.Add(StrengthenTable.Current.GetBonus(temp)); //全部位强化
                 Stats bagSlotBonus = BagSlotTable.Current.GetBonus(i, temp); //背包专属格：格子额外加成（claude/bag-side-slots）
                 if (bagSlotBonus != null) Stats.Add(bagSlotBonus);

@@ -144,7 +144,7 @@ namespace Client.MirScenes
             if (_connectBox?.Label is { IsDisposed: false } label)
                 label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
-            C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true };
+            C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true, SupportsCustomItemTooltip = true };
             try
             {
                 byte[] sum;
@@ -170,6 +170,7 @@ namespace Client.MirScenes
                     Network.Disconnect();
                     break;
                 case 1:
+                    Network.SupportsCustomItemTooltip = p.SupportsCustomItemTooltip;
                     Network.Connected = true;
                     _connectBox?.Dispose();
                     _connectBox = null;

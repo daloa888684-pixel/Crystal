@@ -133,6 +133,8 @@ public abstract class Packet
                 return new C.ItemBoxPut();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
+            case (short)ClientPacketIds.RequestCustomItemTooltip:
+                return new C.RequestCustomItemTooltip();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1028,6 +1030,8 @@ public abstract class Packet
                 return new S.MainButtonList();
             case (short)ServerPacketIds.BagSlotInfo: //背包侧边专属格（claude/bag-side-slots）
                 return new S.BagSlotInfo();
+            case (short)ServerPacketIds.CustomItemTooltipInfo:
+                return new S.CustomItemTooltipInfo();
             default:
                 return null;
         }
