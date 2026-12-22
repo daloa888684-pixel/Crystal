@@ -468,12 +468,40 @@ namespace Server.MirEnvir
             return RunIntercept(player, keys, args);
         }
 
+        private static string[] TakeOffNames(ItemInfo item)
+        {
+            var names = new List<string> { item.Name, item.FriendlyName };
+            foreach (string original in names.ToArray())
+            {
+                if (string.IsNullOrWhiteSpace(original)) continue;
+                string name = original.Trim();
+                char gender = item.RequiredGender switch
+                {
+                    RequiredGender.Male => '男',
+                    RequiredGender.Female => '女',
+                    _ => '\0',
+                };
+                if (name.Length >= 3 && (name[^3] is '(' or '（') &&
+                    (name[^2] is '男' or '女') && (name[^1] is ')' or '）'))
+                {
+                    gender = name[^2];
+                    name = name[..^3].TrimEnd();
+                }
+
+                if (gender == '\0' || name.Length == 0) continue;
+                names.Add($"{name}({gender})");
+                names.Add($"{name}（{gender}）");
+                names.Add(name);
+            }
+            return names.ToArray();
+        }
+
         /// <summary>脱装备前（包括换装时被换下来的那件）。返回 false = 不让脱。</summary>
         public static bool BeforeTakeOff(PlayerObject player, UserItem item, int slot)
         {
             if (!TakeOffBeforeOn || player == null || item?.Info == null || !HasTrigger("TakeOffBefore")) return true;
 
-            string[] keys = FindKeys("TakeOffBefore", item.Info.Name, item.Info.FriendlyName);
+            string[] keys = FindKeys("TakeOffBefore", TakeOffNames(item.Info));
             if (keys == null) return true;
 
             var args = ItemArgs(item, slot);
