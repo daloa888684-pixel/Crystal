@@ -106,6 +106,7 @@ function Update-LibrarySlot([byte[]]$slot, [object[]]$captionRows) {
     } finally { $bitmap.Dispose() }
 
     foreach ($row in $captionRows) {
+        if ($row.Opaque -eq 'True') { continue }
         $right = [int]$row.X + [int]$row.Width
         $bottom = [int]$row.Y + [int]$row.Height
         for ($y = [int]$row.Y; $y -lt $bottom; $y++) {
