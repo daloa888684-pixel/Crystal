@@ -4547,7 +4547,7 @@ namespace Server.MirObjects
             if (page.Length > 0)
             {
                 var script = NPCScript.Get(scriptid);
-                script.Call(this, npcid, page.ToUpper());
+                script.Call(this, npcid, page);
             }
         }
         private UserItem GetBait(int count)
@@ -8346,7 +8346,7 @@ namespace Server.MirObjects
             if (NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
 
             var script = NPCScript.Get(NPCScriptID);
-            script.Call(this, NPCObjectID, key.ToUpper());
+            script.Call(this, NPCObjectID, key);
 
             CallNPCNextPage();
         }
@@ -8355,7 +8355,7 @@ namespace Server.MirObjects
         {
             if (Dead) return;
 
-            key = key.ToUpper();
+            bool isMain = string.Equals(key, NPCScript.MainKey, StringComparison.OrdinalIgnoreCase);
 
             for (int i = 0; i < CurrentMap.NPCs.Count; i++)
             {
@@ -8367,10 +8367,10 @@ namespace Server.MirObjects
 
                 if (!ob.VisibleLog[Info.Index] || !ob.Visible) return;
 
-                if (key == NPCScript.MainKey && !PKRules.CanUseNPC(this, ob)) return; //红名PK规则：[Restrict] RedCanUseNPC
+                if (isMain && !PKRules.CanUseNPC(this, ob)) return; //红名PK规则：[Restrict] RedCanUseNPC
 
                 var scriptID = NPCScriptID;
-                if (objectID != NPCObjectID || key == NPCScript.MainKey)
+                if (objectID != NPCObjectID || isMain)
                 {
                     scriptID = ob.ScriptID;
                 }
