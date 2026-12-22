@@ -52,8 +52,9 @@ namespace Server
 
             AddTimeAndFeePage();
             IniPage("脚本环境", "ScriptLang.ini", Restart,
-                ("脚本时间", new[] { TextValue("UTC 偏移小时（-14 至 14，空用系统时区）", "Time", "UtcOffset",
-                    isValid: value => value.Trim().Length == 0 ||
+                ("脚本时间", new[] { TextValue("UTC 偏移小时（默认 8，Local 用系统时区）", "Time", "UtcOffset",
+                    ScriptLang.DefaultUtcOffset.ToString(CultureInfo.InvariantCulture),
+                    isValid: value => value.Trim().Length == 0 || value.Trim().Equals("Local", StringComparison.OrdinalIgnoreCase) ||
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double offset) && offset >= -14 && offset <= 14) }),
                 ("脚本限制", new[]
                 {

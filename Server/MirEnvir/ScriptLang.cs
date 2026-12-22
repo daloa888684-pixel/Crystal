@@ -17,8 +17,10 @@ namespace Server.MirEnvir
 
         public static string ConfigFile => Path.Combine(Settings.ConfigPath, "ScriptLang.ini");
 
+        public const double DefaultUtcOffset = 8;
+
         /// <summary>脚本用的时区（小时）。null = 用服务器电脑自己的时区。</summary>
-        public static double? UtcOffset = null;
+        public static double? UtcOffset = DefaultUtcOffset;
         /// <summary>SORTVAR 一次最多取多少名。</summary>
         public static int MaxRank = 100;
         /// <summary>RANDOMWEIGHT 最多多少个选项。</summary>
@@ -36,12 +38,13 @@ namespace Server.MirEnvir
 
                 var reader = new InIReader(ConfigFile);
                 string offset = (reader.ReadString("Time", "UtcOffset", string.Empty) ?? string.Empty).Trim();
-                if (offset.Length == 0) UtcOffset = null;
+                if (offset.Length == 0) UtcOffset = DefaultUtcOffset;
+                else if (offset.Equals("Local", StringComparison.OrdinalIgnoreCase)) UtcOffset = null;
                 else if (double.TryParse(offset, NumberStyles.Float, CultureInfo.InvariantCulture, out double o) && o >= -14 && o <= 14) UtcOffset = o;
                 else
                 {
-                    UtcOffset = null;
-                    MessageQueue.Enqueue("ScriptLang.ini：UtcOffset=" + offset + " 看不懂，改用服务器电脑的时区");
+                    UtcOffset = DefaultUtcOffset;
+                    MessageQueue.Enqueue($"ScriptLang.ini：UtcOffset={offset} 无效，已使用默认 UTC+{DefaultUtcOffset}。");
                 }
 
                 MaxRank = Math.Clamp(reader.ReadInt32("Rank", "MaxRank", 100), 1, 1000);
@@ -60,13 +63,13 @@ namespace Server.MirEnvir
             {
                 "; 脚本语言补强（字符串、时间、随机、排序）配置。改完重启服务端生效。说明见 脚本语言补强说明.md",
                 "; [Time] UtcOffset = 脚本里的时间按哪个时区算，单位小时。",
-                ";   留空 = 用服务器电脑自己的时区。国内玩家写 8（北京时间），科特迪瓦写 0。",
+                ";   默认 8（北京时间），留空也使用 8。填写 Local 可使用服务器电脑的时区。填写 0 则使用 UTC。",
                 ";   只影响本功能的 GETTIME / CHKTIME / CHKDATE / CHKWEEKDAY / <$TIME(...)> 等；原版 HOUR / MIN / DAYOFWEEK 检查不受影响（原版按 UTC 算）。",
                 ";   时间戳（GETTIME 目标 时间戳）是全球统一的秒数，不受时区影响。",
                 "; [Rank] MaxRank = SORTVAR 一次最多取多少名（1-1000）。",
                 "; [Random] MaxWeightItems = RANDOMWEIGHT 一行最多多少个选项。",
                 "[Time]",
-                "UtcOffset=",
+                "UtcOffset=" + DefaultUtcOffset.ToString(CultureInfo.InvariantCulture),
                 "[Rank]",
                 "MaxRank=100",
                 "[Random]",
