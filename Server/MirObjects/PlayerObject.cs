@@ -2075,6 +2075,7 @@ namespace Server.MirObjects
 
                 ReceiveChat(string.Format("/{0}", message), ChatType.WhisperOut);
                 player.ReceiveChat(string.Format("{0}=>{1}", Name, message.Remove(0, parts[0].Length)), ChatType.WhisperIn);
+                ForwardGmWhisper(player, message.Substring(parts[0].Length).TrimStart());
             }
             else if (message.StartsWith("!!"))
             {
@@ -2217,15 +2218,8 @@ namespace Server.MirObjects
             }
             else if (message.StartsWith("@!"))
             {
-                if (!IsGM) return;
-
-                message = String.Format("(*){0}:{1}", Name, message.Remove(0, 2));
-
-                message = ProcessChatItems(message, Envir.Players, linkedItems);
-
-                p = new S.Chat { Message = message, Type = ChatType.Announcement };
-
-                Envir.Broadcast(p);
+                if (GmCommandConfig.Resolve(this, "!", out string command) && command == "ANNOUNCE")
+                    SendGmAnnouncement(message.Substring(2), linkedItems);
             }
             else if (message.StartsWith("@"))
             {
@@ -2235,6 +2229,8 @@ namespace Server.MirObjects
                 parts = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (parts.Length == 0) return;
+                string requestedCommand = parts[0];
+                if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0])) return;
 
                 //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
                 if (ProcessExtraCommand(parts)) return;
@@ -2278,6 +2274,23 @@ namespace Server.MirObjects
 
                 switch (parts[0].ToUpper())
                 {
+                    case "ANNOUNCE":
+                        if (!IsGM) return;
+                        SendGmAnnouncement(message.TrimStart().Substring(requestedCommand.Length).TrimStart(), linkedItems);
+                        return;
+                    case "VIEWWHISPER":
+                        if (!GmCommandConfig.CanViewWhisper(this)) return;
+                        _viewWhisper = !_viewWhisper;
+                        string state = _viewWhisper ? "开启" : "关闭";
+                        CommandFeedback($"私聊查看已{state}。");
+                        MessageQueue.Enqueue($"GM {Name} {state}私聊查看。");
+                        return;
+                    case "RELOADCOMMANDS":
+                        if (!IsGM) return;
+                        GmCommandConfig.Load(Envir.CustomCommands, out string commandReloadMessage);
+                        CommandFeedback(commandReloadMessage);
+                        MessageQueue.Enqueue(commandReloadMessage);
+                        return;
                     case "RECYCLE":
                     case "回收":
                         RecycleSystem.OpenDialog(this);

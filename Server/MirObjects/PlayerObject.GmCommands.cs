@@ -1,10 +1,30 @@
 using Server.MirDatabase;
 using Server.MirEnvir;
+using S = ServerPackets;
 
 namespace Server.MirObjects
 {
     public partial class PlayerObject
     {
+        private bool _viewWhisper;
+
+        private void ForwardGmWhisper(PlayerObject recipient, string message)
+        {
+            foreach (PlayerObject viewer in Envir.Players)
+            {
+                if (!viewer._viewWhisper || viewer == this || viewer == recipient ||
+                    !GmCommandConfig.CanViewWhisper(viewer)) continue;
+
+                viewer.ReceiveChat($"[私聊] {Name} → {recipient.Name}：{message}", ChatType.Hint);
+            }
+        }
+
+        private void SendGmAnnouncement(string message, List<ChatItem> linkedItems)
+        {
+            string announcement = ProcessChatItems($"(*){Name}:{message}", Envir.Players, linkedItems);
+            Envir.Broadcast(new S.Chat { Message = announcement, Type = ChatType.Announcement });
+        }
+
         private bool RequireCommandGm(bool allowTestServer = false)
         {
             if (IsGM || (allowTestServer && Settings.TestServer)) return true;
