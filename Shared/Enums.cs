@@ -1745,6 +1745,7 @@ public enum ServerPacketIds : short
     MainButtonList,      //主界面常驻按钮：整张按钮表（claude/main-buttons）
     BagSlotInfo,         //背包侧边专属格：专属格配置（claude/bag-side-slots）
     CurrencyDisplay,
+    ClientConvenience = 313,
 }
 
 public enum ClientPacketIds : short
@@ -1916,6 +1917,7 @@ public enum ClientPacketIds : short
     BossTimerRequest,    //BOSS 刷新倒计时：界面里点刷新
     ItemBoxPut,          //物品框（claude/item-attr）：放入/取回/关闭
     MainButtonClick,     //主界面常驻按钮：点了一个按钮（claude/main-buttons）
+    SetFashionVisibility = 314,
 }
 
 public enum ConquestType : byte

@@ -8,6 +8,7 @@ namespace Server.MirObjects
         public List<NPCSegment> SegmentList = new List<NPCSegment>();
         public List<string> Args = new List<string>();
         public List<string> Buttons = new List<string>();
+        internal HashSet<string> ProgressPages = new(StringComparer.OrdinalIgnoreCase);
 
         public List<int> ScriptCalls = new List<int>();
 

@@ -1527,6 +1527,7 @@ namespace Client.MirScenes.Dialogs
         public MirLabel BindNumberLabel = new MirLabel();
 
         public MirImageControl[] CoolDowns = new MirImageControl[8];
+        private readonly MirLabel[] cooldownNumbers = new MirLabel[8];
 
         public SkillBarDialog()
         {
@@ -1578,6 +1579,17 @@ namespace Client.MirScenes.Dialogs
                     NotControl = true,
                     UseOffSet = true,
                     Opacity = 0.6F
+                };
+                cooldownNumbers[i] = new MirLabel
+                {
+                    ForeColour = Color.White,
+                    OutLineColour = Color.Black,
+                    Parent = this,
+                    Location = new Point(i * 25 + 15, 6),
+                    Size = new Size(24, 16),
+                    DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                    NotControl = true,
+                    Visible = false
                 };
             }
 
@@ -1694,6 +1706,8 @@ namespace Client.MirScenes.Dialogs
                     Cells[i - 1].Index = magic.Icon * 2;
                     Cells[i - 1].Hint = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SkillMpCooldownKey), magic.Name,
                         (magic.BaseCost + (magic.LevelCost * magic.Level)), Functions.PrintTimeSpanFromMilliSeconds(magic.Delay), key);
+                    string remark = SkillDescriptions.Get(magic.Spell);
+                    if (remark.Length != 0) Cells[i - 1].Hint += "\n" + remark;
 
                     KeyNameLabels[i - 1].Text = "";
                 }
@@ -1708,39 +1722,23 @@ namespace Client.MirScenes.Dialogs
 
         private void ProcessSkillDelay()
         {
-            if (!Visible) return;
+            if (!Visible || GameScene.User == null) return;
 
             int offset = BarIndex * 8;
-
             for (int i = 0; i < Cells.Length; i++)
             {
-                foreach (var magic in GameScene.User.Magics)
-                {
-                    if (magic.Key != i + offset + 1) continue;
+                ClientMagic magic = GameScene.User.Magics.FirstOrDefault(m => m.Key == i + offset + 1);
+                long remaining = magic == null ? 0 : magic.CastTime + magic.Delay - CMain.Time;
+                bool active = magic != null && magic.Delay > 0 && remaining > 0;
+                CoolDowns[i].Visible = active;
+                cooldownNumbers[i].Visible = active;
+                if (!active) continue;
 
-                    int totalFrames = 22;
-                    long timeLeft = magic.CastTime + magic.Delay - CMain.Time;
-
-                    if (timeLeft < 100)
-                    {
-                        if (timeLeft > 0)
-                        {
-                            CoolDowns[i].Visible = false;
-                            // CoolDowns[i].Dispose();
-                        }
-                        else
-                            continue;
-                    }
-
-                    int delayPerFrame = (int)(magic.Delay / totalFrames);
-                    int startFrame = totalFrames - (int)(timeLeft / delayPerFrame);
-
-                    if ((CMain.Time <= magic.CastTime + magic.Delay))
-                    {
-                        CoolDowns[i].Visible = true;
-                        CoolDowns[i].Index = 1260 + startFrame;
-                    }
-                }
+                int frame = (int)Math.Clamp((1 - (double)remaining / magic.Delay) * 22, 0, 21);
+                CoolDowns[i].Index = 1260 + frame;
+                cooldownNumbers[i].Text = remaining < 1000
+                    ? (remaining / 1000D).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                    : Math.Ceiling(remaining / 1000D).ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 
@@ -1761,7 +1759,7 @@ namespace Client.MirScenes.Dialogs
         }
     }
 
-    public sealed class MiniMapDialog : MirImageControl
+    public sealed partial class MiniMapDialog : MirImageControl
     {
         public MirImageControl LightSetting, NewMail;
         public MirButton ToggleButton, BigMapButton, MailButton;
@@ -1778,10 +1776,11 @@ namespace Client.MirScenes.Dialogs
             Index = 2090;
             Library = Libraries.Prguse;
             Location = new Point(Settings.ScreenWidth - 126, 0);
-            PixelDetect = true;
+            PixelDetect = false; //地图画在透明边框内，整个地图区域都应接收鼠标输入。
 
             BeforeDraw += MiniMap_BeforeDraw;
             AfterDraw += MiniMapDialog_AfterDraw;
+            Click += MiniMapPathClick;
 
             MapNameLabel = new MirLabel
             {
@@ -1931,6 +1930,7 @@ namespace Client.MirScenes.Dialogs
             if (viewRect.Y < 0) viewRect.Y = 0;
 
             Libraries.MiniMap.Draw(map.MiniMap, viewRect, drawLocation, Color.FromArgb(255, 255, 255), _fade);
+            DrawConvenienceRoute(map, viewRect, drawLocation, scaleX, scaleY);
 
 
             int startPointX = (int)(viewRect.X / scaleX);
@@ -2538,6 +2538,7 @@ namespace Client.MirScenes.Dialogs
         public MirImageControl VolumeBar, MusicVolumeBar;
 
         public MirButton CloseButton;
+        private readonly MirLabel fashionToggle;
 
 
         public OptionDialog()
@@ -2804,6 +2805,27 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 460
             };
             ObserveOff.Click += (o, e) => ToggleObserve(false);
+
+            fashionToggle = new MirLabel
+            {
+                Parent = this,
+                Location = new Point(17, 40),
+                Size = new Size(94, 22),
+                DrawFormat = TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter,
+                BackColour = Color.FromArgb(205, 40, 34, 29),
+                Border = true,
+                BorderColour = Color.FromArgb(145, 119, 75),
+                ForeColour = Color.Wheat,
+                Visible = false,
+                Hint = "切换其他玩家看到的时装和翅膀"
+            };
+            fashionToggle.Click += (_, _) => GameScene.Scene?.ToggleConvenienceFashion();
+            BeforeDraw += (_, _) =>
+            {
+                fashionToggle.Visible = GameScene.Scene?.ConvenienceAvailable == true;
+                if (fashionToggle.Visible)
+                    fashionToggle.Text = GameScene.Scene.ConvenienceFashion ? "外观：时装" : "外观：简装";
+            };
         }
 
         private void ToggleObserve(bool allow)

@@ -519,6 +519,8 @@ namespace Server.MirObjects
             if (ParseVarsFetchAct(acts, parts, line)) return; //取数到变量、读写别人变量（claude/gom-vars-fetch，见 NPCSegment.VarsFetch.cs）
             if (ParseGomFileAct(acts, parts, line)) return; //文本读写、名单、触发页面命令（claude/gom-file-triggers，见 NPCSegment.GomFile.cs）
 
+            if (ParseClientConvenience(acts, parts)) return;
+
             string fileName;
             var regexQuote = new Regex("\"([^\"]*)\"");
             var regexFlag = new Regex(@"\[(.*?)\]");
@@ -3496,6 +3498,9 @@ namespace Server.MirObjects
                 {
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
                         ScriptVars.Act(player, param, Key);
+                        break;
+                    case ActionType.ClientConvenience:
+                        RunClientConvenience(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
                         RunScriptLangAct(player, param);

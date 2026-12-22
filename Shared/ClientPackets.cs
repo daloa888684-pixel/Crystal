@@ -11,17 +11,29 @@ namespace ClientPackets
 
         public byte[] VersionHash;
         public bool SupportsCurrencyDisplay;
+        public bool SupportsClientConvenience;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             VersionHash = reader.ReadBytes(reader.ReadInt32());
             SupportsCurrencyDisplay = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= 7)
+            {
+                reader.BaseStream.Position += 6; // Optional feature slots 0–5 are reserved by earlier work.
+                SupportsClientConvenience = reader.ReadBoolean();
+            }
         }
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(VersionHash.Length);
             writer.Write(VersionHash);
             writer.Write(SupportsCurrencyDisplay);
+            if (SupportsClientConvenience)
+            {
+                writer.Write(0);
+                writer.Write((ushort)0);
+                writer.Write(SupportsClientConvenience);
+            }
         }
     }
     public sealed class Disconnect : Packet
