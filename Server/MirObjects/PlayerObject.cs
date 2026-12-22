@@ -553,6 +553,26 @@ namespace Server.MirObjects
             MainButtons.Process(this); //主界面常驻按钮：登录、重载、脚本改了就重发（claude/main-buttons）
             BagSlotConfig.Process(this); //背包侧边专属格：同步专属格配置（claude/bag-side-slots）
             GomAdminRates.Process(this); //倍率：到期检查（claude/gom-admin-rates）
+            bool hiddenNames = MapParameters.HideNames(CurrentMap);
+            if (_mapNamesHidden != hiddenNames)
+            {
+                _mapNamesHidden = hiddenNames;
+                BroadcastInfo();
+                if (HeroSpawned) Hero?.BroadcastInfo();
+            }
+            MapParameters.Process(this, ref _nextMapParameterCheck, ref _lastMapRadius);
+        }
+
+        private long _nextMapParameterCheck;
+        private int _lastMapRadius = -1;
+        private bool _mapNamesHidden;
+
+        private void OnParameterMapEnter(bool charge = true)
+        {
+            _nextMapParameterCheck = 0;
+            _lastMapRadius = -1;
+            _mapNamesHidden = MapParameters.HideNames(CurrentMap);
+            MapParameters.Enter(this, charge);
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -1172,12 +1192,23 @@ namespace Server.MirObjects
                 CurrentMapIndex = BindMapIndex;
                 CurrentLocation = BindLocation;
             }
+            if (!MapParameters.CanEnter(this, temp, returning: true, hint: false) || MapParameters.Expired(this, temp))
+            {
+                if (!MapParameters.FindExit(this, temp, out temp, out Point exit))
+                {
+                    StartGameFailed();
+                    return;
+                }
+                CurrentLocation = exit;
+            }
+
             CurrentMapIndex = temp.Info.Index;
             temp.AddObject(this);
             CurrentMap = temp;
             Envir.Players.Add(this);
 
             StartGameSuccess();
+            OnParameterMapEnter(charge: false);
 
             if (!IsGM && CurrentMap?.Info?.RequiredGroup == true)
             {
@@ -1483,6 +1514,8 @@ namespace Server.MirObjects
             }
 
             if (temp == null || !temp.ValidPoint(bindLocation)) return;
+            bool mapChanged = CurrentMap != temp;
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return;
 
             Dead = false;
             SetHP(Stats[Stat.HP]);
@@ -1513,6 +1546,7 @@ namespace Server.MirObjects
             });
 
             GetObjects();
+            if (mapChanged) OnParameterMapEnter();
             Enqueue(new S.Revived());
             Broadcast(new S.ObjectRevived { ObjectID = ObjectID, Effect = true });
 
@@ -1530,6 +1564,7 @@ namespace Server.MirObjects
             Map oldMap = CurrentMap;
             Point oldLocation = CurrentLocation;
             bool mapChanged = temp != oldMap;
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return false;
 
             // RequiredGroup PRE-GATE (deny before leaving source) ---
             if (temp.Info.RequiredGroup && !IsGM)
@@ -1562,6 +1597,7 @@ namespace Server.MirObjects
 
             if (mapChanged)
             {
+                OnParameterMapEnter();
                 ApplyMapEntryRules(mapChanged);
             }
 
@@ -4302,7 +4338,7 @@ namespace Server.MirObjects
             }
             else
             {
-                message = String.Format("{0}:{1}", CurrentMap.Info.NoNames ? "?????" : Name, " " + message);
+                message = String.Format("{0}:{1}", MapParameters.HideNames(CurrentMap) ? "?????" : Name, " " + message);
 
                 message = ProcessChatItems(message, null, linkedItems);
 
@@ -4648,9 +4684,6 @@ namespace Server.MirObjects
 
                 if (temp == null || !temp.ValidPoint(info.Destination)) continue;
 
-                CurrentMap.RemoveObject(this);
-                Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
-
                 CompleteMapMovement(temp, info.Destination, CurrentMap, CurrentLocation);
                 return true;
             }
@@ -4667,6 +4700,11 @@ namespace Server.MirObjects
             Point checklocation = (Point)data[3];
 
             if (CurrentMap != checkmap || CurrentLocation != checklocation) return;
+            if (temp != checkmap && !MapParameters.CanEnter(this, temp))
+            {
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
 
             // --- RG pre-gate (deny before leaving source) ---
             if (temp.Info.RequiredGroup && !IsGM)
@@ -4676,6 +4714,7 @@ namespace Server.MirObjects
                 if (have < required)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MustBeInGroupMembers, required), ChatType.System);
+                    Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                     return; // stay on source
                 }
             }
@@ -4689,13 +4728,14 @@ namespace Server.MirObjects
 
             bool mapChanged = temp != CurrentMap;
 
-            // --- Detach from source AFTER gate (no broadcast here) ---
+            // Detach after all entry checks have passed.
             if (checkmap != null && checkmap.ValidPoint(checklocation))
             {
                 var srcCell = checkmap.GetCell(checklocation);
                 if (srcCell != null && srcCell.Objects != null && srcCell.Objects.Contains(this))
                 {
                     checkmap.RemoveObject(this);
+                    Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
                 }
             }
 
@@ -4740,6 +4780,7 @@ namespace Server.MirObjects
             // Entry rules (includes NoPets)
             if (mapChanged)
             {
+                OnParameterMapEnter();
                 ApplyMapEntryRules(mapChanged);
             }
 
@@ -4798,6 +4839,7 @@ namespace Server.MirObjects
             if (attacker.Race == ObjectType.Hero) attacker = ((HeroObject)attacker).Owner;
             if (Dead || InSafeZone || attacker.InSafeZone || attacker == this || GMGameMaster) return false;
             if (CurrentMap.Info.NoFight) return false;
+            if (MapParameters.FreeForAll(CurrentMap)) return true;
 
             switch (attacker.AMode)
             {
@@ -4909,6 +4951,8 @@ namespace Server.MirObjects
             //should never use this but i leave it in for safety
             if (Observer) return null;
 
+            bool anonymous = MapParameters.FreeForAll(CurrentMap);
+            bool hideNames = anonymous || CurrentMap.Info.NoNames;
             string gName = "";
             string conquest = "";
             if (MyGuild != null)
@@ -4925,10 +4969,10 @@ namespace Server.MirObjects
             return new S.ObjectPlayer
             {
                 ObjectID = ObjectID,
-                Name = CurrentMap.Info.NoNames ? "?????" : Name,
+                Name = hideNames ? "?????" : Name,
                 NameColour = NameColour,
-                GuildName = CurrentMap.Info.NoNames ? "?????" : gName,
-                GuildRankName = CurrentMap.Info.NoNames ? "?????" : MyGuildRank != null ? MyGuildRank.Name : "",
+                GuildName = anonymous ? string.Empty : hideNames ? "?????" : gName,
+                GuildRankName = anonymous ? string.Empty : hideNames ? "?????" : MyGuildRank != null ? MyGuildRank.Name : "",
                 Class = Class,
                 Gender = Gender,
                 Level = Level,
@@ -4958,9 +5002,9 @@ namespace Server.MirObjects
 
                 LevelEffects = LevelEffects,
 
-                RebirthLevel = ExtraRebirthTag,
-                TitleIndex = CurrentMap.Info.NoNames ? (short)0 : ExtraTitleIndex,
-                TitleName = CurrentMap.Info.NoNames ? string.Empty : ExtraTitleName,
+                RebirthLevel = anonymous ? (byte)0 : ExtraRebirthTag,
+                TitleIndex = hideNames ? (short)0 : ExtraTitleIndex,
+                TitleName = hideNames ? string.Empty : ExtraTitleName,
                 TitleColour = ExtraTitleColour,
             };
         }

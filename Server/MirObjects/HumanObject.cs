@@ -1022,6 +1022,12 @@ namespace Server.MirObjects
             if (item == null || item.Count < 1 ||
                 (item.RentalInformation != null && item.RentalInformation.BindingFlags != BindMode.None)) return false;
 
+            if (MapParameters.BlocksItem(this, item.Info))
+            {
+                (this as PlayerObject ?? (this as HeroObject)?.Owner)?.ReceiveChat("这张地图禁用该物品。", ChatType.Hint);
+                return false;
+            }
+
             switch (Gender)
             {
                 case MirGender.Male:
@@ -3466,6 +3472,13 @@ namespace Server.MirObjects
         public virtual MapObject DefaultMagicTarget => this;
         public void Magic(Spell spell, MirDirection dir, uint targetID, Point location, bool spellTargetLock = false)
         {
+            if (MapParameters.BlocksSpell(this, spell))
+            {
+                (this as PlayerObject ?? (this as HeroObject)?.Owner)?.ReceiveChat("这张地图禁用该技能。", ChatType.Hint);
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
+
             if (!CanCast)
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });

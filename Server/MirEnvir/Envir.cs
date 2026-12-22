@@ -2581,6 +2581,7 @@ namespace Server.MirEnvir
         private void SaveAccounts(Stream stream)
         {
             CharacterExtraStore.Save();
+            MapParameters.SaveVisits();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
@@ -3277,6 +3278,7 @@ namespace Server.MirEnvir
         {
             if (Running || _thread != null) return;
 
+            MapParameters.Load();
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };
@@ -5112,6 +5114,7 @@ namespace Server.MirEnvir
 
             CharacterInfo player = GetCharacterInfo(id);
             if (player == null) return;
+            if (player.Player != null && player.Player != con.Player && MapParameters.FreeForAll(player.Player.CurrentMap)) return;
 
             CharacterInfo Lover = null;
             string loverName = "";
@@ -5184,6 +5187,7 @@ namespace Server.MirEnvir
             {
                 return;
             }
+            if (heroObject.Owner != con.Player && MapParameters.FreeForAll(heroObject.CurrentMap)) return;
 
             HeroInfo heroInfo = GetHeroInfo(heroObject.Info.Index);
 

@@ -153,6 +153,8 @@ namespace Server.MirEnvir
             if (level > Info.Drops.Length) return;
             if (Info.Drops[level - 1] == null) return;
             if (LinkedMonster == null) return;
+            double mapMultiplier = MapParameters.DropMultiplier(LinkedMonster.CurrentMap);
+            if (mapMultiplier <= 0) return;
             List<DragonInfo.DropInfo> droplist = new List<DragonInfo.DropInfo>(Info.Drops[level - 1]);
 
             for (int i = 0; i < droplist.Count; i++)
@@ -160,6 +162,7 @@ namespace Server.MirEnvir
                 DragonInfo.DropInfo drop = droplist[i];
 
                 int rate = (int)(drop.Chance / Settings.DropRate); if (rate < 1) rate = 1;
+                if (mapMultiplier != 1) rate = Math.Clamp((int)Math.Min(int.MaxValue, Math.Ceiling(rate / mapMultiplier)), 1, int.MaxValue);
                 if (Envir.Random.Next(rate) != 0) continue;
 
                 if (drop.Gold > 0)

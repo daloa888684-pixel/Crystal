@@ -1283,7 +1283,7 @@ namespace Server.MirObjects
             return new S.ObjectHero
             {
                 ObjectID = ObjectID,
-                Name = CurrentMap.Info.NoNames ? "?????" : Name,
+                Name = MapParameters.HideNames(CurrentMap) ? "?????" : Name,
                 NameColour = NameColour,
                 Class = Class,
                 Gender = Gender,

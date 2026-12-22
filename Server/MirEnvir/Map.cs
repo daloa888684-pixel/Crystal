@@ -655,6 +655,7 @@ namespace Server.MirEnvir
 
         public void Process()
         {
+            if (Players.Count == 0) MapParameters.ResetRing(this);
             ProcessRespawns();
 
             for (int i = 0; i < Doors.Count; i++)

@@ -1,0 +1,24 @@
+{
+  "TimedArena": {
+    "DropPercent": 200,
+    "MinLevel": 20,
+    "MinRebirth": 1,
+    "Currency": "金币",
+    "CurrencyAmount": 500,
+    "SpendCurrency": false,
+    "MaxSeconds": 300,
+    "ExitMap": "HomeMap",
+    "ExitX": 16,
+    "ExitY": 16,
+    "BlockedSpells": "Teleport",
+    "BlockedItems": "RandomTeleport",
+    "HideNames": true,
+    "CenterX": 20,
+    "CenterY": 20,
+    "StartRadius": 16,
+    "FinalRadius": 3,
+    "ShrinkStep": 2,
+    "ShrinkSeconds": 20,
+    "OutsideDamage": 10
+  }
+}

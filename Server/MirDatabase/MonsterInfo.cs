@@ -514,7 +514,7 @@ namespace Server.MirDatabase
             return lines;
         }
 
-        public DropRewardInfo AttemptDrop(int itemDropRatePercentOffset = 0, int goldDropRatePercentOffset = 0)
+        public DropRewardInfo AttemptDrop(int itemDropRatePercentOffset = 0, int goldDropRatePercentOffset = 0, double mapMultiplier = 1)
         {
             int rate = (int)(Chance / (Settings.DropRate));
 
@@ -524,6 +524,8 @@ namespace Server.MirDatabase
             }
 
             if (rate < 1) rate = 1;
+            if (mapMultiplier <= 0) return null;
+            if (mapMultiplier != 1) rate = Math.Clamp((int)Math.Min(int.MaxValue, Math.Ceiling(rate / mapMultiplier)), 1, int.MaxValue);
 
             if (Envir.Random.Next(rate) != 0)
             {
@@ -557,7 +559,7 @@ namespace Server.MirDatabase
 
                 foreach (var item in GroupedDrop)
                 {
-                    var reward = item.AttemptDrop(itemDropRatePercentOffset, goldDropRatePercentOffset);
+                    var reward = item.AttemptDrop(itemDropRatePercentOffset, goldDropRatePercentOffset, mapMultiplier);
 
                     if (reward != null)
                     {

@@ -1102,6 +1102,8 @@ namespace Server.MirObjects
             if (CurrentMap.Info.NoDropMonster)
                 return;
 
+            double mapMultiplier = MapParameters.DropMultiplier(CurrentMap);
+            if (mapMultiplier <= 0) return;
             MonsterRarityProfile profile = GetRarityProfile();
             int ownerItemBonus = EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0;
             int ownerGoldBonus = EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0;
@@ -1114,7 +1116,7 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus);
+                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier);
 
                 if (reward != null)
                 {

@@ -156,6 +156,18 @@ namespace Server
             configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
             configToolStripMenuItem1.DropDownItems.Insert(1, SettingsMenu("参数设置", ConfigForm.Section.Game));
             configToolStripMenuItem1.DropDownItems.Add(SettingsMenu("客户端设置", ConfigForm.Section.Client));
+            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
+            {
+                try
+                {
+                    using var form = new MapParameterForm();
+                    form.ShowDialog(this);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                {
+                    MessageBox.Show(this, ex.Message, "地图参数", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }));
 
             dragonSystemToolStripMenuItem.Text = "神龙";
             miningToolStripMenuItem.Text = "采矿";
