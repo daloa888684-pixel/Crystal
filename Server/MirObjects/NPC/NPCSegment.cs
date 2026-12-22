@@ -632,17 +632,17 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.TakePearls, parts[1]));
                     break;
 
+                case "GIVE":
                 case "GIVEITEM":
                     if (parts.Length < 2) return;
 
-                    string count = parts.Length < 3 ? string.Empty : parts[2];
-                    acts.Add(new NPCActions(ActionType.GiveItem, parts[1], count));
+                    acts.Add(new NPCActions(ActionType.GiveItem, parts[1..]));
                     break;
 
                 case "TAKEITEM":
                     if (parts.Length < 3) return;
 
-                    count = parts.Length < 3 ? string.Empty : parts[2];
+                    string count = parts.Length < 3 ? string.Empty : parts[2];
                     string dura = parts.Length > 3 ? parts[3] : "";
 
                     acts.Add(new NPCActions(ActionType.TakeItem, parts[1], count, dura));
@@ -3831,32 +3831,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GiveItem:
-                        {
-                            if (param.Count == 0) break;
-                            if (param.Count < 2 || !ushort.TryParse(param[1], out ushort count)) count = 1;
-
-                            var info = Envir.GetItemInfo(param[0]);
-
-                            if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedToGetItemInfoPage), param[0], Key));
-                                break;
-                            }
-
-                            if (info.StackSize == 0)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FailedCreateUserItemPage, param[0], Key));
-                                break;
-                            }
-
-                            if (count > player.Info.Inventory.Length * info.StackSize)
-                            {
-                                player.ReceiveChat("背包已满。", ChatType.System);
-                                break;
-                            }
-
-                            player.ReceiveDelivery(Envir.CreateFreshItemStacks(info, count));
-                        }
+                        GiveScriptItems(player, param);
                         break;
 
                     case ActionType.TakeItem:

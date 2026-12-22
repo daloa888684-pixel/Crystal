@@ -1,0 +1,110 @@
+using System.Globalization;
+using Server.MirEnvir;
+
+namespace Server.MirObjects
+{
+    public partial class NPCSegment
+    {
+        private void GiveScriptItems(PlayerObject player, List<string> parameters)
+        {
+            if (parameters.Count == 0) return;
+
+            var info = Envir.GetItemInfo(parameters[0]);
+            if (info == null)
+            {
+                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
+                    ServerTextKeys.FailedToGetItemInfoPage, parameters[0], Key));
+                return;
+            }
+
+            if (info.StackSize == 0)
+            {
+                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
+                    ServerTextKeys.FailedCreateUserItemPage, parameters[0], Key));
+                return;
+            }
+
+            int firstOption = parameters.Count > 1 && !parameters[1].Contains('=') ? 2 : 1;
+            ushort count = 1;
+            if (firstOption == 2 && !ushort.TryParse(parameters[1], NumberStyles.None, CultureInfo.InvariantCulture, out count))
+            {
+                // The original command treated an omitted or invalid quantity as one.
+                if (parameters.Count <= firstOption) count = 1;
+                else
+                {
+                    LogGiveOption("数量必须是无符号整数");
+                    return;
+                }
+            }
+
+            if (count > player.Info.Inventory.Length * (long)info.StackSize)
+            {
+                player.ReceiveChat("背包已满。", ChatType.System);
+                return;
+            }
+
+            int bound = -1;
+            long seconds = 0;
+            var stats = new Stats();
+            for (int i = firstOption; i < parameters.Count; i++)
+            {
+                string[] option = parameters[i].Split('=', 2, StringSplitOptions.TrimEntries);
+                string key = option[0].ToUpperInvariant();
+                if (option.Length != 2 || key.Length == 0 || option[1].Length == 0)
+                {
+                    LogGiveOption($"参数 {parameters[i]} 需要使用 名称=值");
+                    return;
+                }
+
+                string value = option[1];
+                switch (key)
+                {
+                    case "BIND" when value is "0" or "1":
+                        bound = value == "1" ? player.Info.Index : -1;
+                        break;
+                    case "EXPIRE" when TryGiveExpiry(value, out seconds):
+                        break;
+                    default:
+                        if (!char.IsLetter(key[0]) || !Enum.TryParse(key, true, out Stat stat) ||
+                            !Enum.IsDefined(stat) || !int.TryParse(value, NumberStyles.AllowLeadingSign,
+                                CultureInfo.InvariantCulture, out int amount) || amount is < short.MinValue or > short.MaxValue)
+                        {
+                            LogGiveOption($"无效的物品参数 {parameters[i]}");
+                            return;
+                        }
+                        stats[stat] = amount;
+                        break;
+                }
+            }
+
+            DateTime expires = seconds > 0 ? Envir.Now.AddSeconds(seconds) : DateTime.MinValue;
+            List<UserItem> items = Envir.CreateFreshItemStacks(info, count);
+            foreach (UserItem item in items)
+            {
+                item.SoulBoundId = bound;
+                if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
+                item.AddedStats.Add(stats);
+            }
+
+            if (player.ReceiveDelivery(items) && seconds > 0)
+                player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
+        }
+
+        private static bool TryGiveExpiry(string value, out long seconds)
+        {
+            seconds = 0;
+            if (value.Length == 0) return false;
+            char unit = char.ToLowerInvariant(value[^1]);
+            long scale = unit switch { 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, _ => 0 };
+            ReadOnlySpan<char> number = scale == 0 ? value.AsSpan() : value.AsSpan(0, value.Length - 1);
+            if (scale == 0) scale = 1;
+            if (!long.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) ||
+                amount < 1 || amount > 315360000 / scale) return false;
+
+            seconds = amount * scale;
+            return true;
+        }
+
+        private void LogGiveOption(string message) => MessageQueue.Enqueue($"发物品 [{Key}]：{message}");
+    }
+}
