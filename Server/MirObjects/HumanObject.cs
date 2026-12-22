@@ -451,6 +451,7 @@ namespace Server.MirObjects
                 if ((buff.ExpireTime > 0 || buff.StackType == BuffStackType.Infinite) && !buff.FlagForRemoval) continue;
 
                 Buffs.RemoveAt(i);
+                ScriptTriggers.PersonBuff(this, "DelBuff", buff);
                 Enqueue(new S.RemoveBuff { Type = buff.Type, ObjectID = ObjectID });
 
                 if (buff.Info.Visible)
@@ -789,6 +790,7 @@ namespace Server.MirObjects
                     Info.Inventory[i] = null;
                     inventoryChanged = true;
                     ScriptTriggers.OnItemExpired(this, item, MirGridType.Inventory, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "背包");
                     continue;
                 }
                 ScheduleNextExpiry(item, now);
@@ -811,6 +813,7 @@ namespace Server.MirObjects
                     Info.Equipment[i] = null;
                     equipmentChanged = true;
                     ScriptTriggers.OnItemExpired(this, item, MirGridType.Equipment, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "装备");
                     continue;
                 }
                 ScheduleNextExpiry(item, now);
@@ -835,6 +838,7 @@ namespace Server.MirObjects
                     Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                     Info.AccountInfo.Storage[i] = null;
                     ScriptTriggers.OnItemExpired(this, item, MirGridType.Storage, i);
+                    ScriptTriggers.PersonItemEvent(this, "ItemExpired", item, i, "仓库");
                     continue;
                 }
                 ScheduleNextExpiry(item, now);
@@ -1627,7 +1631,12 @@ namespace Server.MirObjects
 
             return count;
         }
-        protected void AddItem(UserItem item) => TryAddInventoryItem(Info.Inventory, item);
+        protected void AddItem(UserItem item)
+        {
+            int count = item.Count;
+            if (TryAddInventoryItem(Info.Inventory, item))
+                ScriptTriggers.PersonItemEvent(this, "ItemIntoBag", item, Array.IndexOf(Info.Inventory, item), "背包", count);
+        }
 
         private bool TryAddInventoryItem(UserItem[] inventory, UserItem item)
         {
@@ -1837,6 +1846,7 @@ namespace Server.MirObjects
             if (AttackSpeed < 550) AttackSpeed = 550;
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
+            ScriptTriggers.PersonStatsRefreshed(this);
         }
         public virtual void RefreshGuildBuffs() { }
         /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
@@ -7266,6 +7276,7 @@ namespace Server.MirObjects
                 CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical }, CurrentLocation);
                 damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
+                ScriptTriggers.PersonCritical(scriptAttacker, this, damage);
             }
 
             if (ScriptInterceptDamage(scriptAttacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
@@ -7330,6 +7341,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
@@ -7438,6 +7450,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)
@@ -7992,10 +8005,12 @@ namespace Server.MirObjects
         public void DamageItem(UserItem item, int amount, bool isChanged = false)
         {
             if (item == null || item.CurrentDura == 0 || item.Info.Type == ItemType.Amulet) return;
-            if ((item.WeddingRing == Info.Married) && (Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID)) return;
+            if ((item.WeddingRing == Info.Married) && (Info.Equipment[(int)EquipmentSlot.RingL]?.UniqueID == item.UniqueID)) return;
             if (item.GetTotal(Stat.Strong) > 0) amount = Math.Max(1, amount - item.GetTotal(Stat.Strong));
             item.CurrentDura = (ushort)Math.Max(ushort.MinValue, item.CurrentDura - amount);
             item.DuraChanged = true;
+            if (item.CurrentDura == 0)
+                ScriptTriggers.PersonItemEvent(this, "ItemDamage", item, Array.IndexOf(Info.Equipment, item), "装备");
 
             if (item.CurrentDura > 0 && isChanged != true) return;
             Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
@@ -8773,6 +8788,7 @@ namespace Server.MirObjects
 
             Broadcast(GetMountInfo());
             Enqueue(GetMountInfo());
+            ScriptTriggers.PersonMount(this);
         }
         public void IncreaseMountLoyalty(int amount)
         {

@@ -249,6 +249,7 @@ namespace Server.MirEnvir
         /// <summary>Envir.Process 每帧调用一次。</summary>
         public static void Process()
         {
+            GomTextFiles.EnsureConfig();
             if (_queue.Count == 0) return;
 
             //交换队列：执行过程中新产生的触发留到下一帧

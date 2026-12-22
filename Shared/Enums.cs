@@ -1921,6 +1921,13 @@ public enum ClientPacketIds : short
     MainButtonClick,     //主界面常驻按钮：点了一个按钮（claude/main-buttons）
     GomPanelButtonClick = 302,
     GomMessagesReady = 303,
+    ScriptWindowShown = 304,
+}
+
+public enum ScriptWindowKind : byte
+{
+    BigMap = 1,
+    GameShop = 2
 }
 
 public enum ConquestType : byte

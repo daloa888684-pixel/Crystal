@@ -497,6 +497,7 @@ namespace Server.MirObjects
 
             base.Process();
 
+            ScriptTriggers.CheckPersonCombat(this);
             if (Settings.RestedPeriod > 0 && Envir.Time > RestedTime)
             {
                 _restedCounter = InSafeZone ? _restedCounter + 1 : _restedCounter;
@@ -624,6 +625,7 @@ namespace Server.MirObjects
 
                     if (item == null) continue;
                     if (!(item.Info.Unique.HasFlag(SpecialItemMode.Revival)) || item.CurrentDura < 1000) continue;
+                    ScriptTriggers.BeforePersonRevive(this, "复活戒指");
                     SetHP(Stats[Stat.HP]);
                     item.CurrentDura = (ushort)(item.CurrentDura - 1000);
                     Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
@@ -645,9 +647,11 @@ namespace Server.MirObjects
                 {
                     UserItem weapon = hitter.Info.Equipment[(byte)EquipmentSlot.Weapon];
 
+                    int previousPk = hitter.PKPoints;
                     hitter.PKPoints = (int)Math.Min(int.MaxValue, (long)LastHitter.PKPoints + PKRules.KillAddPoints); //红名PK规则：[PK] KillAddPoints
                     if (HeroLastHitter?.Owner == hitter)
                         HeroLastHitter.PKPoints = (int)Math.Min(int.MaxValue, (long)HeroLastHitter.PKPoints + PKRules.KillAddPoints);
+                    ScriptTriggers.PersonPkChanged(hitter, this, previousPk);
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
@@ -681,7 +685,7 @@ namespace Server.MirObjects
             {
                 //管人：脚本 KILL 1 / KILL 3，这次死亡不掉东西（claude/gom-admin-rates）
             }
-            else if (willDrop && !ScriptTriggers.BeforeDieDrop(this, LastHitter, redDrop))
+            else if (willDrop && !ScriptTriggers.BeforePersonDieDrop(this, LastHitter, redDrop))
             {
                 //脚本拦截：不掉
             }
@@ -1461,6 +1465,7 @@ namespace Server.MirObjects
         {
             if (!Dead) return;
 
+            ScriptTriggers.BeforePersonRevive(this, "原地复活");
             base.Revive(hp, effect);
 
             GetObjects();
@@ -1489,6 +1494,10 @@ namespace Server.MirObjects
 
             if (temp == null || !temp.ValidPoint(bindLocation)) return;
 
+            ScriptTriggers.BeforePersonRevive(this, "回城复活");
+            Map previous = CurrentMap;
+            Point previousLocation = CurrentLocation;
+
             Dead = false;
             SetHP(Stats[Stat.HP]);
             SetMP(Stats[Stat.MP]);
@@ -1499,6 +1508,7 @@ namespace Server.MirObjects
 
             CurrentMap = temp;
             CurrentLocation = bindLocation;
+            ScriptTriggers.PersonLeftMap(this, previous, previousLocation);
 
             CurrentMap.AddObject(this);
 
@@ -1549,6 +1559,7 @@ namespace Server.MirObjects
             }
 
             if (!base.Teleport(temp, location, effects)) return false;
+            ScriptTriggers.PersonLeftMap(this, oldMap, oldLocation);
 
             if (!temp.Info.RequiredGroup)
             {
@@ -4732,6 +4743,7 @@ namespace Server.MirObjects
 
             CurrentMap.AddObject(this);
 
+            ScriptTriggers.PersonLeftMap(this, checkmap, checklocation);
             MovementTime = Envir.Time + MovementDelay;
 
             Enqueue(new S.MapChanged
@@ -6103,6 +6115,12 @@ namespace Server.MirObjects
             }
 
             if (Dead && !(item.Info.Type == ItemType.Scroll && item.Info.Shape == 6))
+            {
+                Enqueue(p);
+                return;
+            }
+
+            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item)
             {
                 Enqueue(p);
                 return;
@@ -14500,6 +14518,7 @@ namespace Server.MirObjects
             }
 
             Report.ItemGSBought(Product, Quantity, CreditCost, GoldCost);
+            ScriptTriggers.PersonBought(this, Product, Quantity, CreditCost, GoldCost);
             ReceiveChat("商城购买已放入背包。", ChatType.Hint);
         }
 

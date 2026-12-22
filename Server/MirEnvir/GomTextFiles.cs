@@ -27,6 +27,8 @@ namespace Server.MirEnvir
         //触发开关（写了页面才会跑，关掉 = 写了页面也不跑）
         public static bool StartupOn = true, KillPlayOn = true, GetExpOn = true, RevivalOn = true,
             PlayReconnectionOn = true, PlayOffLineOn = true, DropItemBeforeOn = true;
+        internal static bool PersonStatsOn, PersonCombatOn;
+        internal static int PersonCombatSeconds = 10;
 
         public static int MaxFileKB = 10240;
         public static HashSet<string> AllowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".txt", ".ini", ".lst", ".csv", ".log", ".cfg" };
@@ -60,6 +62,9 @@ namespace Server.MirEnvir
                 PlayReconnectionOn = ReadOnOff(reader, "PlayReconnection");
                 PlayOffLineOn = ReadOnOff(reader, "PlayOffLine");
                 DropItemBeforeOn = ReadOnOff(reader, "DropItemBefore");
+                PersonStatsOn = ReadOnOff(reader, "StatsChanged", defaultValue: false);
+                PersonCombatOn = ReadOnOff(reader, "CombatState", defaultValue: false);
+                PersonCombatSeconds = Math.Clamp(reader.ReadInt32("Triggers", "CombatSeconds", 10, false), 1, 120);
 
                 MaxFileKB = Math.Max(1, reader.ReadInt32("Files", "MaxFileKB", 10240, false));
                 string ext = reader.ReadString("Files", "AllowedExtensions", ".txt,.ini,.lst,.csv,.log,.cfg", false);
@@ -86,14 +91,15 @@ namespace Server.MirEnvir
         }
 
         /// <summary>1/0、True/False、开/关 都认（InIReader.ReadBoolean 只认 True/False，读不懂还会改写文件）。</summary>
-        private static bool ReadOnOff(InIReader reader, string key)
+        private static bool ReadOnOff(InIReader reader, string key, bool defaultValue = true)
         {
             string v = (reader.ReadString("Triggers", key, null, false) ?? string.Empty).Trim().ToLowerInvariant();
             switch (v)
             {
                 case "0": case "false": case "关": case "off": case "no": return false;
+                case "1": case "true": case "开": case "on": case "yes": return true;
             }
-            return true;
+            return defaultValue;
         }
 
         private static void WriteDefaultConfig()
@@ -120,6 +126,10 @@ namespace Server.MirEnvir
                 "PlayOffLine=1",
                 "; [@_DropItemBefore] / [@HumDropBagItem]：往地上丢背包物品前（能阻止）；英雄是 [@_HeroDropItemBefore] / [@HeroDropBagItem]",
                 "DropItemBefore=1",
+                "; 高频人物属性和战斗通知，默认关闭。",
+                "StatsChanged=0",
+                "CombatState=0",
+                "CombatSeconds=10",
                 "",
                 "[Files]",
                 "; 脚本读写文本只能在服务端 Envir 目录里面，不能写绝对路径。",

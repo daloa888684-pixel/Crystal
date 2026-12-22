@@ -172,6 +172,7 @@ namespace Client.MirScenes
                     Network.Disconnect();
                     break;
                 case 1:
+                    Network.SupportsScriptWindowEvents = p.SupportsScriptWindowEvents;
                     Network.Connected = true;
                     _connectBox?.Dispose();
                     _connectBox = null;

@@ -570,7 +570,8 @@ namespace Server.MirObjects
 
         public virtual Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
-            if (!HasBuff(type, out Buff buff))
+            bool existed = HasBuff(type, out Buff buff);
+            if (!existed)
             {
                 buff = new Buff(type)
                 {
@@ -667,6 +668,7 @@ namespace Server.MirObjects
                     break;
             }
 
+            if (!updateOnly || !existed) ScriptTriggers.PersonBuff(this, existed ? "RefreshBuff" : "AddBuff", buff);
             return buff;
         }
 

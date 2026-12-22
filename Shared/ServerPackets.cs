@@ -52,15 +52,18 @@ namespace ServerPackets
          * 0: Wrong Version
          * 1: Correct Version
          */
+        public bool SupportsScriptWindowEvents;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Result = reader.ReadByte();
+            SupportsScriptWindowEvents = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Result);
+            writer.Write(SupportsScriptWindowEvents);
         }
     }
     public sealed class Disconnect : Packet
