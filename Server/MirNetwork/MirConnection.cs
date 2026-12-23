@@ -353,6 +353,10 @@ namespace Server.MirNetwork
                 case (short)ClientPacketIds.ItemBoxPut: //物品框：放入 / 取回 / 关闭（claude/item-attr）
                     if (Stage == GameStage.Game && Player != null) ItemBoxSystem.Put(Player, ((C.ItemBoxPut)p).UniqueID, ((C.ItemBoxPut)p).Close);
                     break;
+                case (short)ClientPacketIds.ScriptUiSubmit:
+                    if (Stage == GameStage.Game && Player != null && ScriptUiVersion >= 3)
+                        ScriptUiRuntime.Submit(Player,(C.ScriptUiSubmit)p);
+                    break;
                 case (short)ClientPacketIds.ScriptUiClick:
                     if (Stage == GameStage.Game && Player != null && ScriptUiVersion != 0)
                         ScriptUiRuntime.Click(Player, (C.ScriptUiClick)p);

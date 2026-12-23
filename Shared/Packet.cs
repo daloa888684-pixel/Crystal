@@ -135,6 +135,8 @@ public abstract class Packet
                 return new C.ItemBoxSlotPut();
             case (short)ClientPacketIds.ScriptUiClick:
                 return new C.ScriptUiClick();
+            case (short)ClientPacketIds.ScriptUiSubmit:
+                return new C.ScriptUiSubmit();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
             case (short)ClientPacketIds.GomPanelButtonClick:

@@ -1429,6 +1429,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ScriptUiRuntime.ReplaceFormValues(player,param);
             param = NPCScript.ReplaceFlowTokens(player, param);
             param = GomScriptValues.ReplaceTokens(player, param);
             param = player == null ? param : player.ReplaceNpcFormValues(param);
