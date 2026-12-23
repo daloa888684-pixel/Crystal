@@ -1760,6 +1760,7 @@ public enum ServerPacketIds : short
     ScriptRunTrail = 320,
     ScriptBodyScale = 321,
     ScriptSpellRangeFrame = 322,
+    ScriptEquipmentSlotText = 323,
 }
 
 public enum ClientPacketIds : short

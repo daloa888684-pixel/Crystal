@@ -52,6 +52,7 @@ namespace Server.MirObjects
             ["SETNEXTDAMAGE"] = (2, 2),
             ["CHANGEBODYSIZE"] = (3, 4),
             ["STARTFRAMERECT"] = (6, 6),
+            ["SETUSEITEMETEXT"] = (6, 6),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -319,6 +320,44 @@ namespace Server.MirObjects
                             Range = frameMode == 0 ? (ushort)0 : (ushort)frameRange,
                             ColorIndex = (byte)frameColour,
                             Width = (ushort)frameWidth
+                        });
+                    return;
+                case "SETUSEITEMETEXT":
+                    if (!SLInt(player, p[1], out long gomSlot) ||
+                        !SLInt(player, p[3], out long slotTextColor) || slotTextColor is < 0 or > byte.MaxValue ||
+                        !SLInt(player, p[4], out long slotTextX) || slotTextX is < short.MinValue or > short.MaxValue ||
+                        !SLInt(player, p[5], out long slotTextY) || slotTextY is < short.MinValue or > short.MaxValue)
+                        break;
+
+                    EquipmentSlot? targetSlot = gomSlot switch
+                    {
+                        0 => EquipmentSlot.Armour,
+                        1 => EquipmentSlot.Weapon,
+                        2 => EquipmentSlot.Torch,
+                        3 => EquipmentSlot.Necklace,
+                        4 => EquipmentSlot.Helmet,
+                        5 => EquipmentSlot.BraceletR,
+                        6 => EquipmentSlot.BraceletL,
+                        7 => EquipmentSlot.RingR,
+                        8 => EquipmentSlot.RingL,
+                        9 => EquipmentSlot.Amulet,
+                        10 => EquipmentSlot.Belt,
+                        11 => EquipmentSlot.Boots,
+                        12 => EquipmentSlot.Stone,
+                        _ => null
+                    };
+                    string slotText = SLValue(player, p[2]);
+                    if (targetSlot == null || slotText.Length > 40 || new StringInfo(slotText).LengthInTextElements > 10)
+                        break;
+
+                    if (player.Connection?.SupportsScriptEquipmentSlotText == true)
+                        player.Enqueue(new S.ScriptEquipmentSlotText
+                        {
+                            Slot = targetSlot.Value,
+                            Text = slotText,
+                            ColorIndex = (byte)slotTextColor,
+                            X = (short)slotTextX,
+                            Y = (short)slotTextY
                         });
                     return;
                 case "SETNEXTDAMAGE":
