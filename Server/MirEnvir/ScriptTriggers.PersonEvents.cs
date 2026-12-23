@@ -16,8 +16,12 @@ namespace Server.MirEnvir
             "SendAbility",
             "AddBag",
             "OpenShop",
-            "BuyShopItem"
+            "BuyShopItem",
+            "BeforeEatItem",
+            "ItemThrowFromBagBefore"
         };
+
+        internal const string BeforeEatItemMark = "#BeforeEatItem";
 
         private static readonly Stat[] PersonStats = Enum.GetValues<Stat>();
 
@@ -90,7 +94,17 @@ namespace Server.MirEnvir
         internal static bool BeforePersonUseItem(PlayerObject player, UserItem item, int slot)
         {
             string[] keys = PersonKeys("UseItemBefore", item.Info.Name, item.Info.FriendlyName);
-            return keys == null || RunIntercept(player, keys, PersonItemArgs(item, slot, "背包"));
+            if (keys != null) return RunIntercept(player, keys, PersonItemArgs(item, slot, "背包"));
+
+            keys = PersonKeys("BeforeEatItem", item.Info.Name, item.Info.FriendlyName);
+            if (keys == null) return true;
+
+            var args = PersonItemArgs(item, slot, "背包");
+            args[BeforeEatItemMark] = "1";
+            args["PARAM1"] = item.Info.Index.ToString(CultureInfo.InvariantCulture);
+            args["PARAM2"] = item.UniqueID.ToString(CultureInfo.InvariantCulture);
+            args["PARAM3"] = item.Count.ToString(CultureInfo.InvariantCulture);
+            return RunIntercept(player, keys, args);
         }
 
         internal static void PersonItemEvent(HumanObject actor, string name, UserItem item, int slot, string location, int count = 0)
