@@ -171,13 +171,7 @@ namespace Server
                     Number("拦截时长（秒）", "Enforce", "SuspectBlockSeconds", 60, 5, 3600),
                 }));
 
-            IniPage("装备信息显示", "ExtraEquip.ini", Reload,
-                ("扩展装备界面", new[]
-                {
-                    Flag("启用装备扩展栏", "ExtraEquip", "Enabled", true),
-                    TextValue("入口按钮文字", "ExtraEquip", "ButtonText", "扩展装备"),
-                    TextValue("面板标题", "ExtraEquip", "Title", "扩展装备"),
-                }));
+            AddExtraEquipmentPage();
 
             IniPage("内挂药品设置", "AutoPlay.ini", Restart,
                 ("自动喝药与保护", new[]
@@ -235,6 +229,41 @@ namespace Server
                     Number("破防百分比上限", "破防", "MaxPercent", 100, 0, 100),
                 }));
         }
+
+        private void AddExtraEquipmentPage()
+        {
+            const string file = "ExtraEquip.ini";
+            var groups = new List<(string Group, Field[] Fields)>
+            {
+                ("扩展装备界面", new[]
+                {
+                    Flag("启用装备扩展栏", "ExtraEquip", "Enabled", true),
+                    TextValue("入口按钮文字", "ExtraEquip", "ButtonText", "扩展装备"),
+                    TextValue("面板标题", "ExtraEquip", "Title", "扩展装备"),
+                }),
+            };
+
+            var ini = IniDocument(file);
+            var defaults = new ExtraEquipTable();
+            for (int index = 0; index < ExtraEquipTable.MaxSlots; index++)
+            {
+                string section = $"Slot{index + 1}";
+                if (!ini.HasSection(section)) continue;
+                groups.Add(($"扩展装备位 {index + 1}", new[]
+                {
+                    Flag("启用该装备位", section, "Enabled", true),
+                    TextValue("装备位名称", section, "Name", defaults.Slots[index].Name),
+                    TextValue("允许类型（空白停用）", section, "Types", isValid: ValidateExtraEquipTypes),
+                    Flag("参与死亡掉落规则", section, "DeathDrop", false),
+                }));
+            }
+
+            IniPage("装备信息显示", file, Reload, groups.ToArray());
+        }
+
+        private static bool ValidateExtraEquipTypes(string value) => value
+            .Split(new[] { ',', '，', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .All(type => ExtraEquipTable.TryParseType(type, out _));
 
         private void AddClientDisplayPage()
         {
