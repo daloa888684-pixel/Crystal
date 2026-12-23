@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta charset="utf-8">
+<title>全文搜索</title>
+<style>
+body { font: 16px "Microsoft YaHei UI", sans-serif; margin: 24px; line-height: 1.6; color: #20242a; }
+input { font: inherit; width: 24em; max-width: 75%; padding: 6px; }
+button { font: inherit; padding: 6px 12px; }
+li { margin: 0 0 12px; }
+li p { margin: 2px 0 0; color: #46505e; }
+</style>
+</head>
+<body>
+<h1>全文搜索</h1>
+<form id="search-form">
+<label for="query">命令名或关键字</label>
+<input id="query" type="search" autocomplete="off" maxlength="128">
+<button id="submit-query" type="submit">搜索</button>
+</form>
+<p id="search-status" aria-live="polite"></p>
+<ol id="search-results"></ol>
+<noscript>需要允许帮助查看器执行手册内置的搜索脚本。</noscript>
+<script src="search-index.js"></script>
+<script src="search.js"></script>
+</body>
+</html>

@@ -26,15 +26,30 @@ $projectEncoding = [Text.Encoding]::GetEncoding(936)
 $htmlEncoding = [Text.UTF8Encoding]::new($false)
 New-Item -ItemType Directory -Path $workPath | Out-Null
 $contents = [Collections.Generic.List[string]]::new()
+$contents.Add('<LI><OBJECT type="text/sitemap"><param name="Name" value="全文搜索"><param name="Local" value="search.htm"></OBJECT>')
+$searchTopics = [Collections.Generic.List[object]]::new()
+$postings = @{}
 $topics = for ($index = 0; $index -lt $files.Count; $index++) {
     $file = $files[$index]
     $markdown = Get-Content -LiteralPath $file.FullName -Raw -Encoding utf8
     $heading = [regex]::Match($markdown, '(?m)^#\s+(.+?)\s*$')
     $title = if ($heading.Success) { $heading.Groups[1].Value } else { $file.BaseName }
     if ($BaseManual -and $index -eq 0) { $title += '（基础手册）' }
+    $searchTitle = $title
     $title = [Net.WebUtility]::HtmlEncode($title)
     $body = ($markdown | ConvertFrom-Markdown).Html
     $name = 'topic-{0:000}.htm' -f $index
+    $text = [Net.WebUtility]::HtmlDecode([regex]::Replace($body, '<[^>]+>', ' '))
+    $text = [regex]::Replace($text, '\s+', ' ').Trim()
+    $searchTopics.Add([ordered]@{ title = $searchTitle; file = $name; text = $text })
+    $terms = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($match in [regex]::Matches($text.ToLowerInvariant(), '[a-z0-9_]|[\u3400-\u9fff]')) {
+        if (!$terms.Add($match.Value)) { continue }
+        if (!$postings.ContainsKey($match.Value)) {
+            $postings[$match.Value] = [Collections.Generic.List[int]]::new()
+        }
+        $postings[$match.Value].Add($index)
+    }
     $html = @"
 <!doctype html>
 <html lang="zh-CN">
@@ -58,6 +73,12 @@ $body
     $name
 }
 
+$searchFiles = @('search.htm', 'search.js', 'search-index.js')
+[IO.File]::Copy((Join-Path $PSScriptRoot 'FullTextSearch.htm'), (Join-Path $workPath 'search.htm'))
+[IO.File]::Copy((Join-Path $PSScriptRoot 'Search.js'), (Join-Path $workPath 'search.js'))
+$data = [ordered]@{ topics = $searchTopics; postings = $postings } | ConvertTo-Json -Depth 5 -Compress -EscapeHandling EscapeNonAscii
+[IO.File]::WriteAllText((Join-Path $workPath 'search-index.js'), ('window.crystalHelpSearch = ' + $data + ';'), $htmlEncoding)
+
 $toc = @"
 <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
 <HTML><HEAD><META http-equiv="Content-Type" content="text/html; charset=gb2312"></HEAD>
@@ -70,14 +91,14 @@ $project = @"
 Compatibility=1.1 or later
 Compiled file=manual.chm
 Contents file=contents.hhc
-Default topic=$($topics[0])
+Default topic=search.htm
 Display compile progress=No
 Full-text search=No
 Language=0x804 Chinese (PRC)
 Title=雄哥引擎帮助文档
 
 [FILES]
-$($topics -join [Environment]::NewLine)
+$((@($topics) + $searchFiles) -join [Environment]::NewLine)
 "@
 [IO.File]::WriteAllText((Join-Path $workPath 'contents.hhc'), $toc, $projectEncoding)
 [IO.File]::WriteAllText((Join-Path $workPath 'manual.hhp'), $project, $projectEncoding)
@@ -111,7 +132,7 @@ $extracted = Join-Path $workPath 'verified'
 New-Item -ItemType Directory -Path $extracted | Out-Null
 $reader = Start-Process -FilePath (Join-Path $env:WINDIR 'hh.exe') -WorkingDirectory $workPath -ArgumentList '-decompile verified manual.chm' -WindowStyle Hidden -PassThru
 if (!$reader.WaitForExit(12000)) { throw "Windows HTML Help did not finish decompiling $compiled" }
-foreach ($name in @('contents.hhc') + @($topics)) {
+foreach ($name in @('contents.hhc') + @($topics) + $searchFiles) {
     $source = Join-Path $workPath $name
     $unpacked = Join-Path $extracted $name
     if (!(Test-Path -LiteralPath $unpacked) -or
@@ -120,8 +141,9 @@ foreach ($name in @('contents.hhc') + @($topics)) {
     }
 }
 if ($missingIndexer) {
-    Write-Warning 'HTML Help reported HHC6003. The table of contents and all topics passed exact verification. Full-text search is disabled.'
+    Write-Warning 'HTML Help reported HHC6003. The native indexer is unavailable. The embedded full-text search page and data passed file verification.'
 }
 "Verified $($topics.Count) CHM topics and the table of contents."
+"Verified the embedded bilingual full-text search files."
 [IO.File]::Copy($compiled, $output, $false)
 Get-FileHash -LiteralPath $output -Algorithm SHA256
