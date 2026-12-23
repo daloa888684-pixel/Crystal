@@ -5,20 +5,6 @@
     var status = document.getElementById("search-status");
     var results = document.getElementById("search-results");
 
-    function candidates(keywords) {
-        var terms = keywords.join(" ").match(/[a-z0-9_]|[\u3400-\u9fff]/g) || [];
-        var shortest = null;
-        terms.forEach(function (term) {
-            var hits = index.postings[term];
-            if (hits instanceof Array && (shortest === null || hits.length < shortest.length)) {
-                shortest = hits;
-            }
-        });
-        return shortest === null ? index.topics : shortest.map(function (id) {
-            return index.topics[id];
-        });
-    }
-
     function addResult(topic, position) {
         var item = document.createElement("li");
         var link = document.createElement("a");
@@ -47,9 +33,12 @@
 
         var keywords = input.split(/\s+/);
         var count = 0;
-        candidates(keywords).forEach(function (topic) {
+        index.topics.forEach(function (topic) {
             var text = topic.text.toLowerCase();
-            if (keywords.every(function (word) { return text.indexOf(word) !== -1; })) {
+            var title = topic.title.toLowerCase();
+            if (keywords.every(function (word) {
+                return text.indexOf(word) !== -1 || title.indexOf(word) !== -1;
+            })) {
                 addResult(topic, text.indexOf(keywords[0]));
                 count++;
             }
