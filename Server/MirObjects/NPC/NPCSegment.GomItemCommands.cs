@@ -27,6 +27,7 @@ public partial class NPCSegment
         ["TAKEONITEM"] = (1, 2, 0),
         ["GETBAGITEMINFO"] = (3, 3, 3),
         ["GETEQUIPITEMINFO"] = (3, 3, 3),
+        ["REDEEMGIFTCODE"] = (2, 2, 2),
         ["UPGRADEITEMEX"] = (4, 5, 5),
     };
 
@@ -67,6 +68,12 @@ public partial class NPCSegment
             if (!ScriptVars.Enabled)
             {
                 GomParseError($"{command} 需要启用脚本变量");
+                return true;
+            }
+            if (command == "REDEEMGIFTCODE")
+            {
+                string code = ReplaceValue(player, SLValue(player, args[1]));
+                SLSet(player, args[2], (int)GiftCodeRewards.TryRedeem(player, code));
                 return true;
             }
             object result = ReadGomItemCommand(player, command, args);

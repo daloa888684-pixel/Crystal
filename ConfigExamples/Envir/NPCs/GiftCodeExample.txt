@@ -1,0 +1,14 @@
+[@MAIN]
+#ACT
+UIWINDOW 1 445 200 CENTER 0 0 "活动礼包兑换"
+UITEXT 1 3 20 43 405 26 "请输入活动发放给你的兑换码"
+UIINPUT 1 1 20 75 260 26 64 " "
+UIBUTTON 1 2 295 75 125 28 "兑换" @GiftCodeApply
+UITEXT 1 4 20 119 405 53 "奖励直接发到背包。请为奖励留出空位。"
+UISHOW 1
+
+[@GiftCodeApply]
+#ACT
+REDEEMGIFTCODE <$UIFIELD(1)> U261
+UISETTEXT 1 4 "兑换结果：<$STR(U261)>。0 无效，1 成功，2 已使用，3 背包满，4 奖励配置有误。"
+LOCALMESSAGE "礼包兑换结果：<$STR(U261)>" System
