@@ -572,6 +572,12 @@ namespace Server.MirObjects
             MapParameters.Process(this, ref _nextMapParameterCheck, ref _lastMapRadius);
         }
 
+        public override void OnSafeZoneChanged()
+        {
+            base.OnSafeZoneChanged();
+            if (!InSafeZone) SafeZoneRewards.Reset(this);
+        }
+
         private long _nextMapParameterCheck;
         private int _lastMapRadius = -1;
         private bool _mapNamesHidden;
