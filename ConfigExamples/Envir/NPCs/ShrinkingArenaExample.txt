@@ -1,0 +1,19 @@
+[@MAIN]
+#SAY
+进入缩圈乱斗后，系统会提示安全圈坐标和半径。
+圈外持续扣血，停留时间到后返回出口。
+<从北侧入场/@RingArenaNorth>
+<从东侧入场/@RingArenaEast>
+<离场返回/@RingArenaExit>
+
+[@RingArenaNorth]
+#ACT
+MOVE RingArena 60 48
+
+[@RingArenaEast]
+#ACT
+MOVE RingArena 78 60
+
+[@RingArenaExit]
+#ACT
+MOVE RingHome 330 270
