@@ -1687,6 +1687,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ScriptUiFrame:
                     ReceiveScriptUi((S.ScriptUiFrame)p);
                     break;
+                case (short)ServerPacketIds.ScriptUiPatch:
+                    PatchScriptUi((S.ScriptUiPatch)p);
+                    break;
                 case (short)ServerPacketIds.ScriptEquipmentSlotText:
                     CharacterDialog?.SetScriptEquipmentText((S.ScriptEquipmentSlotText)p);
                     break;

@@ -59,6 +59,9 @@ namespace Server.MirObjects
             ["UIBUTTON"] = (9, 9),
             ["UISHOW"] = (2, 2),
             ["UICLOSE"] = (2, 2),
+            ["UISETTEXT"] = (4, 4),
+            ["UISETIMAGE"] = (4, 4),
+            ["UIREFRESH"] = (3, 3),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -188,7 +191,7 @@ namespace Server.MirObjects
             return matches.Count > 0;
         }
 
-        private void RunGomPlayerAct(PlayerObject player, List<string> p)
+        private void RunGomPlayerAct(PlayerObject player, List<string> p, IReadOnlyList<string> original)
         {
             string cmd = p[0].ToUpperInvariant();
             switch (cmd)
@@ -377,7 +380,11 @@ namespace Server.MirObjects
                 case "UIBUTTON":
                 case "UISHOW":
                 case "UICLOSE":
-                    if (ScriptUiRuntime.Apply(player, p)) return;
+                case "UISETTEXT":
+                case "UISETIMAGE":
+                case "UIREFRESH":
+                    if (ScriptUiRuntime.Apply(player, p, original,
+                        value => ReplaceValue(player, ScriptVars.ResolveValue(player,value)))) return;
                     break;
                 case "SETNEXTDAMAGE":
                     if (TryPlayerAmount(player, p[1], out int nextDamage))
