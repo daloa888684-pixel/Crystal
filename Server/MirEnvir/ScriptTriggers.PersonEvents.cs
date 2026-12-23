@@ -15,7 +15,8 @@ namespace Server.MirEnvir
             "EnterMap",
             "SendAbility",
             "AddBag",
-            "OpenShop"
+            "OpenShop",
+            "BuyShopItem"
         };
 
         private static readonly Stat[] PersonStats = Enum.GetValues<Stat>();
@@ -235,14 +236,31 @@ namespace Server.MirEnvir
 
         internal static void PersonBought(PlayerObject player, GameShopItem product, int quantity, uint credit, uint gold)
         {
-            PersonEvent(player, "GameShopBought", () => new()
+            if (player?.Node == null) return;
+
+            var keys = PersonKeys("GameShopBought");
+            if (keys != null)
             {
-                ["ITEMNAME"] = product.Info.FriendlyName,
-                ["ITEMCODE"] = product.Info.Name,
-                ["ITEMCOUNT"] = ((long)quantity * product.Count).ToString(CultureInfo.InvariantCulture),
-                ["CREDITCOST"] = credit.ToString(CultureInfo.InvariantCulture),
-                ["GOLDCOST"] = gold.ToString(CultureInfo.InvariantCulture),
-            });
+                Enqueue(player, keys, new()
+                {
+                    ["ITEMNAME"] = product.Info.FriendlyName,
+                    ["ITEMCODE"] = product.Info.Name,
+                    ["ITEMCOUNT"] = ((long)quantity * product.Count).ToString(CultureInfo.InvariantCulture),
+                    ["CREDITCOST"] = credit.ToString(CultureInfo.InvariantCulture),
+                    ["GOLDCOST"] = gold.ToString(CultureInfo.InvariantCulture),
+                });
+                return;
+            }
+
+            keys = PersonKeys("BuyShopItem");
+            if (keys != null)
+            {
+                Enqueue(player, keys, new()
+                {
+                    ["S0"] = product.Info.FriendlyName,
+                    ["M0"] = (credit != 0 ? credit : gold).ToString(CultureInfo.InvariantCulture),
+                });
+            }
         }
     }
 }

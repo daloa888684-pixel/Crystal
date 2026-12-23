@@ -371,9 +371,10 @@ namespace Server.MirEnvir
                 switch (name)
                 {
                     case "STR":
-                        if (string.Equals(arg, "S0", StringComparison.OrdinalIgnoreCase) &&
-                            ScriptTriggers.TryGetArg(player, "S0", out string groupMember))
-                            return groupMember;
+                        if ((string.Equals(arg, "S0", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(arg, "M0", StringComparison.OrdinalIgnoreCase)) &&
+                            ScriptTriggers.TryGetArg(player, arg.ToUpperInvariant(), out string triggerValue))
+                            return triggerValue;
                         if (arg != null && TryParseVar(arg, out VarRef var)) return GetString(player, var);
                         if (player != null && arg != null && VarRegex.IsMatch(arg))
                         {
