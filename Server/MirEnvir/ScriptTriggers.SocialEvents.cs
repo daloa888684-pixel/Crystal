@@ -13,7 +13,8 @@ namespace Server.MirEnvir
             "KillOtherSlave", "SlaveDied", "SlaveLevelUp", "GetSlave",
             "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
-            "LookHumInfo"
+            "LookHumInfo",
+            "GroupCreate"
         };
 
         private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
@@ -28,6 +29,12 @@ namespace Server.MirEnvir
             if (player?.Node == null) return;
             var keys = GomKeys(name, name);
             if (keys != null) Enqueue(player, keys, SocialArgs(values));
+            else if (name == "CreateGroup" && GomKeys("GroupCreate", "GroupCreate") is { } legacyKeys)
+            {
+                var args = SocialArgs(values);
+                args["S0"] = args.GetValueOrDefault("MEMBERNAME", string.Empty);
+                Enqueue(player, legacyKeys, args);
+            }
         }
 
         internal static void OtherPlayerInspected(PlayerObject viewer, string targetName)
