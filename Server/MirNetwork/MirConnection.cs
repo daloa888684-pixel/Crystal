@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -164,6 +164,8 @@ namespace Server.MirNetwork
                 return;
             }
 
+            Interlocked.Add(ref receivedBytes, dataRead);
+
             if (_dataCounterReset < Envir.Now)
             {
                 _dataCounterReset = Envir.Now.AddSeconds(5);
@@ -238,7 +240,7 @@ namespace Server.MirNetwork
         {
             try
             {
-                _client.Client.EndSend(result);
+                Interlocked.Add(ref sentBytes, _client.Client.EndSend(result));
             }
             catch
             { }
