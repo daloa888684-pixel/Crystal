@@ -19,7 +19,7 @@ namespace Server.MirEnvir
             "GroupAddMember", "GroupDelMember",
             "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember",
             "StartGroup",
-            "SlaveDie"
+            "SlaveDie", "KillSlave"
         };
 
         internal const string GroupCreationMark = "__GROUPCREATION";
@@ -179,15 +179,32 @@ namespace Server.MirEnvir
             }));
         }
 
-        internal static void PetDied(MonsterObject pet)
+        internal static void PetDied(MonsterObject pet, MapObject deathAttacker)
         {
             if (pet.Master == null || pet.Race != ObjectType.Monster) return;
             PetSocialEvent("SlaveDied", pet.Master, pet);
-            if (!HasGomTrigger("KillOtherSlave", "KillOtherSlave")) return;
+
             var victim = PetOwner(pet.Master);
-            var killer = PetOwner(pet.EXPOwner);
-            if (killer == null || killer == victim) return;
-            SocialEvent(killer, "KillOtherSlave", ("SLAVENAME", pet.Info.GameName), ("OWNERNAME", victim?.Name));
+            var keys = GomKeys("KillOtherSlave", "KillOtherSlave");
+            if (keys != null)
+            {
+                var existingKiller = PetOwner(pet.EXPOwner);
+                if (existingKiller?.Node != null && existingKiller != victim)
+                    Enqueue(existingKiller, keys, SocialArgs(new[] { ("SLAVENAME", pet.Info.GameName), ("OWNERNAME", victim?.Name) }));
+                return;
+            }
+
+            keys = GomKeys("KillSlave", "KillSlave");
+            var killer = PetOwner(deathAttacker);
+            if (keys == null || killer?.Node == null || victim == null || killer == victim) return;
+
+            Enqueue(killer, keys, SocialArgs(new[]
+            {
+                ("SLAVENAME", pet.Info.GameName),
+                ("CURRRSLAVENAME", pet.Info.GameName),
+                ("KILLSLAVECODE", pet.Info.Name),
+                ("OWNERNAME", victim.Name)
+            }));
         }
 
         internal static void CastleEvent(ConquestObject castle, string name)
