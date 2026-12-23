@@ -15,6 +15,9 @@ namespace Server
         public GameShop()
         {
             InitializeComponent();
+            AddShopFilters();
+            ShopItemsView.SizeChanged += (_, _) => SizeShopColumns();
+            SizeShopColumns();
             UiLocalizer.Apply(this);
 
             DatabaseEditorText.Format<string>(ItemComboBox, DatabaseEditorText.Item);
@@ -22,6 +25,38 @@ namespace Server
                 DatabaseEditorText.Format<string>(combo, UiLocalizer.T);
             DatabaseEditorText.Format<string>(CategoryFilter_lb, CategoryLabel);
             LoadGameShopItems();
+        }
+
+        private void AddShopFilters()
+        {
+            var filters = new TableLayoutPanel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                ColumnCount = 5,
+                RowCount = 1,
+                Location = new Point(ShopItemsView.Left, GameShopSearchBox.Top),
+                Size = new Size(ShopItemsView.Width, 29)
+            };
+            filters.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            foreach (int width in new[] { 115, 115, 115, 75 })
+                filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, width));
+
+            Control[] fields = [GameShopSearchBox, ClassFilter_lb, SectionFilter_lb, CategoryFilter_lb, ResetFilter_button];
+            for (int i = 0; i < fields.Length; i++)
+            {
+                fields[i].Dock = DockStyle.Fill;
+                fields[i].Margin = new Padding(0, 0, i == fields.Length - 1 ? 0 : 6, 0);
+                filters.Controls.Add(fields[i], i, 0);
+            }
+            Controls.Add(filters);
+        }
+
+        private void SizeShopColumns()
+        {
+            int reserved = ShopItemsView.Columns.Cast<ColumnHeader>().Skip(1).Sum(column => column.Width);
+            ShopItemsView.Columns[0].Width = Math.Max(145,
+                ShopItemsView.ClientSize.Width - reserved - SystemInformation.VerticalScrollBarWidth);
         }
 
         private void GameShop_Load(object sender, EventArgs e)
@@ -553,7 +588,6 @@ namespace Server
             selectedGameShopItem.ItemIndex = newItemInfo.Index;
             selectedGameShopItem.Info = newItemInfo;
 
-            // Refresh the GameShopListBox to reflect changes
             RefreshSelectedRows();
         }
 

@@ -84,10 +84,10 @@ namespace Server
             ShopItemsView.UseCompatibleStateImageBehavior = false;
             ShopItemsView.View = View.Details;
             ShopItemsView.Columns.Add("物品名称", 270);
-            ShopItemsView.Columns.Add("分类", 106);
-            ShopItemsView.Columns.Add("金币价格", 97, HorizontalAlignment.Right);
-            ShopItemsView.Columns.Add("元宝价格", 97, HorizontalAlignment.Right);
-            ShopItemsView.Columns.Add("库存", 84, HorizontalAlignment.Right);
+            ShopItemsView.Columns.Add("分类", 88);
+            ShopItemsView.Columns.Add("金币价格", 85, HorizontalAlignment.Right);
+            ShopItemsView.Columns.Add("元宝价格", 85, HorizontalAlignment.Right);
+            ShopItemsView.Columns.Add("库存", 72, HorizontalAlignment.Right);
             ShopItemsView.SelectedIndexChanged += ShopItemsView_SelectedIndexChanged;
             // 
             // label14
@@ -491,7 +491,7 @@ namespace Server
             GameShopSearchBox.Location = new Point(14, 17);
             GameShopSearchBox.Name = "GameShopSearchBox";
             GameShopSearchBox.AccessibleName = "搜索商城商品";
-            GameShopSearchBox.PlaceholderText = "搜索物品（中文或英文）";
+            GameShopSearchBox.PlaceholderText = "搜索物品";
             GameShopSearchBox.Size = new Size(238, 23);
             GameShopSearchBox.TabIndex = 114;
             GameShopSearchBox.TextChanged += GameShopSearchBox_TextChanged;
@@ -512,15 +512,10 @@ namespace Server
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1030, 524);
-            MinimumSize = new Size(1046, 563);
+            MinimumSize = new Size(920, 563);
             Controls.Add(ExportButton);
-            Controls.Add(GameShopSearchBox);
             Controls.Add(Add_Button);
             Controls.Add(ServerLog_button);
-            Controls.Add(ResetFilter_button);
-            Controls.Add(CategoryFilter_lb);
-            Controls.Add(SectionFilter_lb);
-            Controls.Add(ClassFilter_lb);
             Controls.Add(Remove_button);
             Controls.Add(groupBox3);
             Controls.Add(ItemDetails_gb);
