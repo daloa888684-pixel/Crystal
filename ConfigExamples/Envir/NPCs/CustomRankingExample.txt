@@ -1,0 +1,16 @@
+﻿[@main]
+#SAY
+<查看活动积分榜/@_CustomRankingShow> <关闭/@exit>
+
+[@_CustomRankingShow]
+#ACT
+VAR Integer HUMAN ArenaRankScore
+SORTVAR HUMAN ArenaRankScore 2 T820 U820 DESC U824
+GETRANK U825 HUMAN ArenaRankScore DESC
+#SAY
+活动积分榜\
+第一名 <$STR(T820)> / <$STR(U820)> 分\
+第二名 <$STR(T821)> / <$STR(U821)> 分\
+本页名额 <$STR(U824)> 人\
+我的名次 <$STR(U825)>，0 表示未上榜。\
+<关闭/@exit>
