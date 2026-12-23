@@ -12,7 +12,8 @@ namespace Server.MirEnvir
             "TradeBefore", "TradeComplete", "StoreItem", "TakeBackItem",
             "KillOtherSlave", "SlaveDied", "SlaveLevelUp", "GetSlave",
             "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
-            "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken"
+            "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
+            "LookHumInfo"
         };
 
         private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
@@ -27,6 +28,12 @@ namespace Server.MirEnvir
             if (player?.Node == null) return;
             var keys = GomKeys(name, name);
             if (keys != null) Enqueue(player, keys, SocialArgs(values));
+        }
+
+        internal static void OtherPlayerInspected(PlayerObject viewer, string targetName)
+        {
+            if (viewer?.Node == null || HasGomTrigger("QueryUserState", "QueryUserState")) return;
+            SocialEvent(viewer, "LookHumInfo", ("LOOKHUMNAME", targetName), ("TARGETNAME", targetName));
         }
 
         internal static bool BeforeSocialEvent(PlayerObject player, string name, params (string Key, string Value)[] values)
