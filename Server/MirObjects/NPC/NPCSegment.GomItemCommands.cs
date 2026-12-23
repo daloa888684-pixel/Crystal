@@ -29,6 +29,7 @@ public partial class NPCSegment
         ["GETEQUIPITEMINFO"] = (3, 3, 3),
         ["REDEEMGIFTCODE"] = (2, 2, 2),
         ["UPGRADEITEMEX"] = (4, 5, 5),
+        ["GIFTCREDIT"] = (3, 3, 3),
     };
 
     private bool ParseGomItemAct(List<NPCActions> actions, string command, string line)
@@ -74,6 +75,11 @@ public partial class NPCSegment
             {
                 string code = ReplaceValue(player, SLValue(player, args[1]));
                 SLSet(player, args[2], (int)GiftCodeRewards.TryRedeem(player, code));
+                return true;
+            }
+            if (command == "GIFTCREDIT")
+            {
+                RunCreditGift(player, args);
                 return true;
             }
             object result = ReadGomItemCommand(player, command, args);
