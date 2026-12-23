@@ -3378,7 +3378,7 @@ namespace Server.MirEnvir
 
         public enum ConfigurationReload
         {
-            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons
+            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons, BossNotice, BossTimer
         }
 
         private readonly ConcurrentQueue<ConfigurationReload> _configurationReloads = new();
@@ -3400,6 +3400,8 @@ namespace Server.MirEnvir
                         case ConfigurationReload.NewStats: NewStatSystem.Reload(); break;
                         case ConfigurationReload.Strengthening: StrengthenSystem.Load(); break;
                         case ConfigurationReload.Dungeons: DungeonSystem.Load(); break;
+                        case ConfigurationReload.BossNotice: BossNotice.LoadConfig(); break;
+                        case ConfigurationReload.BossTimer: BossTimer.LoadConfig(); break;
                     }
                 }
                 catch (Exception ex)

@@ -158,6 +158,8 @@ namespace Server
             balanceToolStripMenuItem.Text = "物品装备与属性";
             systemToolStripMenuItem.Text = "功能设置";
             monsterTunerToolStripMenuItem.Text = "怪物调整";
+            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("BOSS 刷新与公告",
+                () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Boss)));
             configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
             configToolStripMenuItem1.DropDownItems.Insert(1, OptionsMenu("参数设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Game)));
             configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("游戏命令", () => new M2GameCommandsForm()));

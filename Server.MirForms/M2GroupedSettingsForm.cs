@@ -11,7 +11,7 @@ namespace Server
         private readonly Dictionary<TabPage, (Action Save, string Hint)> _pages = new();
         private readonly Dictionary<string, M2FeatureIni> _documents = new(StringComparer.OrdinalIgnoreCase);
 
-        internal enum Section { Game, Client, Performance, Buttons, Strengthening, Dungeons }
+        internal enum Section { Game, Client, Performance, Buttons, Strengthening, Dungeons, Boss }
 
         public M2GroupedSettingsForm(Section section)
         {
@@ -45,6 +45,10 @@ namespace Server
                 case Section.Dungeons:
                     Text = "副本设置";
                     AddDungeonPages();
+                    break;
+                case Section.Boss:
+                    Text = "BOSS 刷新与公告";
+                    AddBossSettingsPages();
                     break;
             }
 
@@ -152,6 +156,8 @@ namespace Server
                     "NewStats.ini" => Envir.ConfigurationReload.NewStats,
                     "Strengthen.ini" => Envir.ConfigurationReload.Strengthening,
                     "Dungeon.ini" => Envir.ConfigurationReload.Dungeons,
+                    "BossNotice.ini" => Envir.ConfigurationReload.BossNotice,
+                    "BossTimer.ini" => Envir.ConfigurationReload.BossTimer,
                     _ => (Envir.ConfigurationReload?)null,
                 };
                 if (reload.HasValue) Envir.Main.ReloadConfiguration(reload.Value);
@@ -168,7 +174,7 @@ namespace Server
         {
             if (!_documents.TryGetValue(filename, out var ini))
             {
-                bool exactKeys = filename is "AutoPlay.ini" or "PickupSystem.ini" or "ScriptLang.ini";
+                bool exactKeys = filename is "AutoPlay.ini" or "PickupSystem.ini" or "ScriptLang.ini" or "BossTimer.ini" or "BossNotice.ini";
                 _documents[filename] = ini = new M2FeatureIni(Path.Combine(Settings.ConfigPath, filename), exactKeys,
                     semicolonComments: filename == "NewStats.ini", spaceSemicolonComments: filename == "Dungeon.ini");
             }
