@@ -248,7 +248,7 @@ namespace Client.MirScenes.Dialogs
             {
                 new ShortcutInfo(KeybindOptions.ChangePetmode, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.TogglePetAttackPet)),
                 new ShortcutInfo(KeybindOptions.RemoveHoveredGroupMember, "移出鼠标下的队员"),
-                //Shortcuts.Add(new ShortcutInfo("Ctrl + F", "Change the font in the chat box"));
+                new ShortcutInfo(KeybindOptions.CycleChatFont, "切换聊天字体"),
                 new ShortcutInfo(KeybindOptions.ChangeAttackmode, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.TogglePlayerAttackMode)),
                 new ShortcutInfo(KeybindOptions.AttackmodePeace, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PeaceModeAttackMonstersOnly)),
                 new ShortcutInfo(KeybindOptions.AttackmodeGroup, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GroupModeAttackExceptMembers)),

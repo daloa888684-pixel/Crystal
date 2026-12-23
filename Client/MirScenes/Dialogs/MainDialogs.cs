@@ -563,6 +563,8 @@ namespace Client.MirScenes.Dialogs
     public sealed class ChatDialog : MirImageControl
     {
         public List<ChatHistory> FullHistory = new List<ChatHistory>();
+        private readonly List<ChatHistory> _chatMessages = new();
+        private List<string> _chatFontChoices;
         public List<ChatHistory> History = new List<ChatHistory>();
         public List<MirLabel> ChatLines = new List<MirLabel>();
 
@@ -875,14 +877,62 @@ namespace Client.MirScenes.Dialogs
             AppendChat(text, type, foreColour, backColour);
         }
 
+        internal bool IsFontShortcut(KeyEventArgs input)
+        {
+            return CMain.InputKeys.Keylist.Any(binding =>
+                binding.function == KeybindOptions.CycleChatFont && binding.Matches(input, CMain.Tilde));
+        }
+
+        internal void CycleFont()
+        {
+            if (_chatFontChoices == null)
+            {
+                _chatFontChoices = new List<string> { ChatFont.Name };
+                foreach (string name in new[] { "Microsoft YaHei UI", "SimSun", "Segoe UI", "Tahoma" })
+                {
+                    if (_chatFontChoices.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                    using var candidate = new Font(name, ChatFont.Size);
+                    if (string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
+                        _chatFontChoices.Add(candidate.Name);
+                }
+            }
+
+            if (_chatFontChoices.Count < 2) return;
+
+            int next = (_chatFontChoices.IndexOf(ChatFont.Name) + 1) % _chatFontChoices.Count;
+            var oldFont = ChatFont;
+            var oldInputFont = ChatTextBox.Font;
+            ChatFont = new Font(_chatFontChoices[next], oldFont.Size);
+            ChatTextBox.Font = (Font)ChatFont.Clone();
+            ChatTextBox.TextureValid = false;
+            ChatTextBox.Redraw();
+            oldFont.Dispose();
+            oldInputFont.Dispose();
+
+            bool keepNewest = StartIndex >= Math.Max(0, History.Count - LineCount);
+            FullHistory.Clear();
+            foreach (ChatHistory message in _chatMessages)
+                FullHistory.AddRange(WrapChat(message));
+            Update(keepNewest);
+        }
+
         private void AppendChat(string text, ChatType type, Color foreColour, Color backColour)
         {
-            if (NpcRichNotice.Applies(type, text))
+            var message = new ChatHistory { Text = text, BackColour = backColour, ForeColour = foreColour, Type = type };
+            _chatMessages.Add(message);
+            List<ChatHistory> lines = WrapChat(message).ToList();
+            if (StartIndex == History.Count - LineCount) StartIndex += lines.Count;
+            FullHistory.AddRange(lines);
+            Update();
+        }
+
+        private IEnumerable<ChatHistory> WrapChat(ChatHistory message)
+        {
+            string text = message.Text;
+            if (NpcRichNotice.Applies(message.Type, text))
             {
-                if (StartIndex == History.Count - LineCount) StartIndex++;
-                FullHistory.Add(new ChatHistory { Text = text, BackColour = backColour, ForeColour = foreColour, Type = type });
-                Update();
-                return;
+                yield return message;
+                yield break;
             }
 
             List<string> chat = new List<string>();
@@ -912,6 +962,7 @@ namespace Client.MirScenes.Dialogs
                         }
                     }
 
+                    if (newIndex <= index) continue;
                     chat.Add(text.Substring(index, offset - 1));
                     index = newIndex;
                 }
@@ -919,16 +970,13 @@ namespace Client.MirScenes.Dialogs
 
             chat.Add(text.Substring(index, text.Length - index));
 
-            if (StartIndex == History.Count - LineCount)
-                StartIndex += chat.Count;
-
-            for (int i = 0; i < chat.Count; i++)
-                FullHistory.Add(new ChatHistory { Text = chat[i], BackColour = backColour, ForeColour = foreColour, Type = type });
-
-            Update();
+            foreach (string line in chat)
+                yield return new ChatHistory { Text = line, BackColour = message.BackColour, ForeColour = message.ForeColour, Type = message.Type };
         }
 
-        public void Update()
+        public void Update() => Update(false);
+
+        private void Update(bool keepNewest)
         {
             History = new List<ChatHistory>();
 
@@ -963,6 +1011,8 @@ namespace Client.MirScenes.Dialogs
 
                 History.Add(FullHistory[i]);
             }
+
+            if (keepNewest) StartIndex = Math.Max(0, History.Count - LineCount);
 
             for (int i = 0; i < ChatLines.Count; i++)
                 ChatLines[i].Dispose();
@@ -1221,6 +1271,12 @@ namespace Client.MirScenes.Dialogs
             CMain.Shift = e.Shift;
             CMain.Alt = e.Alt;
             CMain.Ctrl = e.Control;
+
+            if ((e.Control || e.Alt) && IsFontShortcut(e))
+            {
+                CMain.CMain_KeyDown(sender, e);
+                return;
+            }
 
             switch (e.KeyCode)
             {
