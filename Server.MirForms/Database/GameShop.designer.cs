@@ -1,4 +1,4 @@
-﻿namespace Server
+namespace Server
 {
     partial class GameShop
     {
@@ -28,7 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
-            GameShopListBox = new ListBox();
+            ShopItemsView = new ListView();
             label14 = new Label();
             GoldPrice_textbox = new TextBox();
             label21 = new Label();
@@ -69,18 +69,26 @@
             groupBox3.SuspendLayout();
             SuspendLayout();
             // 
-            // GameShopListBox
-            // 
-            GameShopListBox.FormattingEnabled = true;
-            GameShopListBox.ItemHeight = 15;
-            GameShopListBox.Location = new Point(14, 119);
-            GameShopListBox.Margin = new Padding(4, 3, 4, 3);
-            GameShopListBox.Name = "GameShopListBox";
-            GameShopListBox.ScrollAlwaysVisible = true;
-            GameShopListBox.SelectionMode = SelectionMode.MultiExtended;
-            GameShopListBox.Size = new Size(234, 349);
-            GameShopListBox.TabIndex = 11;
-            GameShopListBox.SelectedIndexChanged += GameShopListBox_SelectedIndexChanged;
+            // ShopItemsView
+            //
+            ShopItemsView.AccessibleName = "商城商品";
+            ShopItemsView.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            ShopItemsView.FullRowSelect = true;
+            ShopItemsView.GridLines = true;
+            ShopItemsView.HideSelection = false;
+            ShopItemsView.Location = new Point(14, 52);
+            ShopItemsView.Name = "ShopItemsView";
+            ShopItemsView.ShowItemToolTips = true;
+            ShopItemsView.Size = new Size(676, 418);
+            ShopItemsView.TabIndex = 9;
+            ShopItemsView.UseCompatibleStateImageBehavior = false;
+            ShopItemsView.View = View.Details;
+            ShopItemsView.Columns.Add("物品名称", 270);
+            ShopItemsView.Columns.Add("分类", 106);
+            ShopItemsView.Columns.Add("金币价格", 97, HorizontalAlignment.Right);
+            ShopItemsView.Columns.Add("元宝价格", 97, HorizontalAlignment.Right);
+            ShopItemsView.Columns.Add("库存", 84, HorizontalAlignment.Right);
+            ShopItemsView.SelectedIndexChanged += ShopItemsView_SelectedIndexChanged;
             // 
             // label14
             // 
@@ -158,7 +166,8 @@
             ItemDetails_gb.Controls.Add(label4);
             ItemDetails_gb.Controls.Add(label29);
             ItemDetails_gb.Controls.Add(Class_combo);
-            ItemDetails_gb.Location = new Point(255, 91);
+            ItemDetails_gb.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            ItemDetails_gb.Location = new Point(704, 96);
             ItemDetails_gb.Margin = new Padding(4, 3, 4, 3);
             ItemDetails_gb.Name = "ItemDetails_gb";
             ItemDetails_gb.Padding = new Padding(4, 3, 4, 3);
@@ -366,7 +375,8 @@
             groupBox3.BackColor = Color.White;
             groupBox3.Controls.Add(label2);
             groupBox3.Controls.Add(CredxGold_textbox);
-            groupBox3.Location = new Point(255, 6);
+            groupBox3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            groupBox3.Location = new Point(704, 10);
             groupBox3.Margin = new Padding(4, 3, 4, 3);
             groupBox3.Name = "groupBox3";
             groupBox3.Padding = new Padding(4, 3, 4, 3);
@@ -397,10 +407,11 @@
             // 
             // ServerLog_button
             // 
-            ServerLog_button.Location = new Point(310, 470);
+            ServerLog_button.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            ServerLog_button.Location = new Point(759, 483);
             ServerLog_button.Margin = new Padding(4, 3, 4, 3);
             ServerLog_button.Name = "ServerLog_button";
-            ServerLog_button.Size = new Size(257, 27);
+            ServerLog_button.Size = new Size(257, 29);
             ServerLog_button.TabIndex = 112;
             ServerLog_button.Text = "Reset Purchase Logs (Stock Levels will reset)";
             ServerLog_button.UseVisualStyleBackColor = true;
@@ -408,10 +419,11 @@
             // 
             // Remove_button
             // 
-            Remove_button.Location = new Point(120, 470);
+            Remove_button.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            Remove_button.Location = new Point(120, 483);
             Remove_button.Margin = new Padding(4, 3, 4, 3);
             Remove_button.Name = "Remove_button";
-            Remove_button.Size = new Size(105, 27);
+            Remove_button.Size = new Size(105, 29);
             Remove_button.TabIndex = 106;
             Remove_button.Text = "Remove Selected";
             Remove_button.UseVisualStyleBackColor = true;
@@ -421,10 +433,10 @@
             // 
             ClassFilter_lb.DropDownStyle = ComboBoxStyle.DropDownList;
             ClassFilter_lb.FormattingEnabled = true;
-            ClassFilter_lb.Location = new Point(14, 6);
+            ClassFilter_lb.Location = new Point(261, 17);
             ClassFilter_lb.Margin = new Padding(4, 3, 4, 3);
             ClassFilter_lb.Name = "ClassFilter_lb";
-            ClassFilter_lb.Size = new Size(170, 23);
+            ClassFilter_lb.Size = new Size(110, 23);
             ClassFilter_lb.TabIndex = 107;
             ClassFilter_lb.SelectedIndexChanged += ClassFilter_lb_SelectedIndexChanged;
             // 
@@ -433,10 +445,10 @@
             SectionFilter_lb.DropDownStyle = ComboBoxStyle.DropDownList;
             SectionFilter_lb.FormattingEnabled = true;
             SectionFilter_lb.Items.AddRange(new object[] { "All Items", "Top Items", "Sale Items", "New Items" });
-            SectionFilter_lb.Location = new Point(14, 32);
+            SectionFilter_lb.Location = new Point(379, 17);
             SectionFilter_lb.Margin = new Padding(4, 3, 4, 3);
             SectionFilter_lb.Name = "SectionFilter_lb";
-            SectionFilter_lb.Size = new Size(170, 23);
+            SectionFilter_lb.Size = new Size(112, 23);
             SectionFilter_lb.TabIndex = 108;
             SectionFilter_lb.SelectedIndexChanged += SectionFilter_lb_SelectedIndexChanged;
             // 
@@ -444,19 +456,19 @@
             // 
             CategoryFilter_lb.DropDownStyle = ComboBoxStyle.DropDownList;
             CategoryFilter_lb.FormattingEnabled = true;
-            CategoryFilter_lb.Location = new Point(14, 59);
+            CategoryFilter_lb.Location = new Point(499, 17);
             CategoryFilter_lb.Margin = new Padding(4, 3, 4, 3);
             CategoryFilter_lb.Name = "CategoryFilter_lb";
-            CategoryFilter_lb.Size = new Size(170, 23);
+            CategoryFilter_lb.Size = new Size(109, 23);
             CategoryFilter_lb.TabIndex = 109;
             CategoryFilter_lb.SelectedIndexChanged += CategoryFilter_lb_SelectedIndexChanged;
             // 
             // ResetFilter_button
             // 
-            ResetFilter_button.Location = new Point(191, 5);
+            ResetFilter_button.Location = new Point(616, 16);
             ResetFilter_button.Margin = new Padding(4, 3, 4, 3);
             ResetFilter_button.Name = "ResetFilter_button";
-            ResetFilter_button.Size = new Size(57, 80);
+            ResetFilter_button.Size = new Size(74, 25);
             ResetFilter_button.TabIndex = 110;
             ResetFilter_button.Text = "Reset Filter";
             ResetFilter_button.UseVisualStyleBackColor = true;
@@ -464,10 +476,11 @@
             // 
             // Add_Button
             // 
-            Add_Button.Location = new Point(14, 470);
+            Add_Button.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            Add_Button.Location = new Point(14, 483);
             Add_Button.Margin = new Padding(4, 3, 4, 3);
             Add_Button.Name = "Add_Button";
-            Add_Button.Size = new Size(98, 27);
+            Add_Button.Size = new Size(98, 29);
             Add_Button.TabIndex = 113;
             Add_Button.Text = "Add Item";
             Add_Button.UseVisualStyleBackColor = true;
@@ -475,18 +488,20 @@
             // 
             // GameShopSearchBox
             // 
-            GameShopSearchBox.Location = new Point(14, 88);
+            GameShopSearchBox.Location = new Point(14, 17);
             GameShopSearchBox.Name = "GameShopSearchBox";
-            GameShopSearchBox.PlaceholderText = "Search...";
-            GameShopSearchBox.Size = new Size(234, 23);
+            GameShopSearchBox.AccessibleName = "搜索商城商品";
+            GameShopSearchBox.PlaceholderText = "搜索物品（中文或英文）";
+            GameShopSearchBox.Size = new Size(238, 23);
             GameShopSearchBox.TabIndex = 114;
             GameShopSearchBox.TextChanged += GameShopSearchBox_TextChanged;
             // 
             // ExportButton
             // 
-            ExportButton.Location = new Point(232, 470);
+            ExportButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            ExportButton.Location = new Point(232, 483);
             ExportButton.Name = "ExportButton";
-            ExportButton.Size = new Size(75, 27);
+            ExportButton.Size = new Size(75, 29);
             ExportButton.TabIndex = 115;
             ExportButton.Text = "Export";
             ExportButton.UseVisualStyleBackColor = true;
@@ -496,7 +511,8 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(581, 503);
+            ClientSize = new Size(1030, 524);
+            MinimumSize = new Size(1046, 563);
             Controls.Add(ExportButton);
             Controls.Add(GameShopSearchBox);
             Controls.Add(Add_Button);
@@ -508,7 +524,7 @@
             Controls.Add(Remove_button);
             Controls.Add(groupBox3);
             Controls.Add(ItemDetails_gb);
-            Controls.Add(GameShopListBox);
+            Controls.Add(ShopItemsView);
             Margin = new Padding(4, 3, 4, 3);
             Name = "GameShop";
             Text = "GameShop";
@@ -524,7 +540,7 @@
 
         #endregion
 
-        private System.Windows.Forms.ListBox GameShopListBox;
+        private System.Windows.Forms.ListView ShopItemsView;
         private System.Windows.Forms.Label label14;
         private System.Windows.Forms.TextBox GoldPrice_textbox;
         private System.Windows.Forms.Label label21;
