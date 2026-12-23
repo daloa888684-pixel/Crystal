@@ -50,6 +50,7 @@ namespace Server.MirObjects
             ["CHANGEMODE"] = (3, 3),
             ["CHANGEDAMAGE"] = (3, 3),
             ["SETNEXTDAMAGE"] = (2, 2),
+            ["CHANGEBODYSIZE"] = (3, 4),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -282,6 +283,25 @@ namespace Server.MirObjects
                 case "CHANGEDAMAGE":
                     if (TryPlayerAmount(player, p[2], out int rate) && rate <= 10000 && player.GomSetDamageRate(SLValue(player, p[1]), rate)) return;
                     break;
+                case "CHANGEBODYSIZE":
+                    if (!SLInt(player, p[1], out long bodyPercent) || bodyPercent is < 1 or > 255 ||
+                        !SLInt(player, p[2], out long durationSeconds) || durationSeconds is < 0 or > int.MaxValue)
+                        break;
+
+                    if (p.Count == 3)
+                    {
+                        player.SetScriptBodyScale((byte)bodyPercent, (int)durationSeconds);
+                        return;
+                    }
+
+                    string pet = SLValue(player, p[3]);
+                    foreach (var owned in player.Pets)
+                    {
+                        if (owned.Master == player && owned.Node != null && !owned.Dead && owned.Race == ObjectType.Monster &&
+                            (pet == "*" || MonsterMatches(owned.Info, pet)))
+                            owned.SetScriptBodyScale((byte)bodyPercent, (int)durationSeconds);
+                    }
+                    return;
                 case "SETNEXTDAMAGE":
                     if (TryPlayerAmount(player, p[1], out int nextDamage))
                     {
