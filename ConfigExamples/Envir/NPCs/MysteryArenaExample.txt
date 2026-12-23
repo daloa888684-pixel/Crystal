@@ -1,0 +1,12 @@
+﻿[@main]
+#SAY
+进入后同图玩家头顶使用匿名名称，原地图的安全区仍然有效。
+<进入神秘人地图/@_MysteryEnter> <返回城内/@_MysteryExit> <关闭/@exit>
+
+[@_MysteryEnter]
+#ACT
+MOVE MysteryArena 15 16
+
+[@_MysteryExit]
+#ACT
+MOVE HomeMap 16 16
