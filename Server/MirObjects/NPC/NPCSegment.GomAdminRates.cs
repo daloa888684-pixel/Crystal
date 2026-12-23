@@ -17,6 +17,14 @@ namespace Server.MirObjects
             if (ParseScriptPlayerVisualAct(acts, cmd, line)) return true;
             switch (cmd)
             {
+                case "GIVEHUMITEM":
+                case "MOVEHUMTO":
+                    string[] arguments = ParseArguments(ScriptLangTokens(line).ToArray());
+                    if (cmd == "GIVEHUMITEM" ? arguments.Length < 3 : arguments.Length != 5)
+                        return BadGomAdminAct(line);
+                    arguments[0] = cmd;
+                    acts.Add(new NPCActions(ActionType.GomAdmin, arguments));
+                    return true;
                 case "KICK":
                     acts.Add(new NPCActions(ActionType.GomAdmin, "KICK", parts.Length >= 2 ? parts[1] : string.Empty));
                     return true;
@@ -91,6 +99,10 @@ namespace Server.MirObjects
             if (RunScriptPlayerVisualAct(player, p)) return;
             switch (p[0])
             {
+                case "GIVEHUMITEM":
+                case "MOVEHUMTO":
+                    RunNamedPlayerAction(p);
+                    return;
                 case "KICK":
                     {
                         string name = p.Count >= 2 ? p[1].Trim() : string.Empty;
