@@ -1943,6 +1943,7 @@ public enum ClientPacketIds : short
     SetFashionVisibility = 314,
     ItemBoxSlotPut = 317,
     ScriptUiClick = 318,
+    ScriptUiSubmit = 319,
 }
 
 public enum ScriptWindowKind : byte

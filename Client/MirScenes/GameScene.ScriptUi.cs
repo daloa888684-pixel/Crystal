@@ -45,7 +45,7 @@ public sealed partial class GameScene
             window.Patch(patch.Control,patch.Value);
     }
 
-    private sealed class ScriptUiWindow : MirControl
+    private sealed partial class ScriptUiWindow : MirControl
     {
         internal readonly S.ScriptUiFrame Frame;
         private readonly Dictionary<ushort, MirControl> widgets = new();
@@ -73,7 +73,6 @@ public sealed partial class GameScene
                 if (widget != null) widgets.Add(definition.Id,widget);
             }
             Arrange();
-            BeforeDraw += (_,_) => Arrange();
         }
 
         private MirControl CreateWidget(ScriptUiWidget definition)
@@ -86,7 +85,7 @@ public sealed partial class GameScene
                     var image = new ScriptUiImage { Parent = this, NotControl = true };
                     image.SetAsset(definition.Text);
                     return image;
-                default: return null;
+                default: return CreateFormWidget(definition);
             }
         }
 
@@ -99,7 +98,8 @@ public sealed partial class GameScene
         internal void Patch(ushort id, string value)
         {
             if (!widgets.TryGetValue(id,out var widget)) return;
-            if (widget is ScriptUiImage image) image.SetAsset(value);
+            if (widget is ProgressWidget progress) progress.SetProgress(value);
+            else if (widget is ScriptUiImage image) image.SetAsset(value);
             else if (widget is MirLabel text) text.Text = value;
             else if (widget.Controls?.OfType<MirLabel>().FirstOrDefault() is MirLabel caption) caption.Text = value;
         }
@@ -126,11 +126,21 @@ public sealed partial class GameScene
             return target;
         }
 
-        private void SendClick(ushort id) =>
-            Network.Enqueue(new C.ScriptUiClick
-            {
-                Window = Frame.Window, Instance = Frame.Instance, Control = id, Sequence = ++sequence
-            });
+        private void SendClick(ushort id)
+        {
+            var values = id == 0 ? null : ReadFormFields();
+            if (values?.Count > 0)
+                Network.Enqueue(new C.ScriptUiSubmit
+                {
+                    Window = Frame.Window, Instance = Frame.Instance, Control = id, Sequence = ++sequence,
+                    Fields = values
+                });
+            else
+                Network.Enqueue(new C.ScriptUiClick
+                {
+                    Window = Frame.Window, Instance = Frame.Instance, Control = id, Sequence = ++sequence
+                });
+        }
 
         private void Arrange()
         {

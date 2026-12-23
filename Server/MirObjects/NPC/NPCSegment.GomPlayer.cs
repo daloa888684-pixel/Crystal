@@ -62,6 +62,12 @@ namespace Server.MirObjects
             ["UISETTEXT"] = (4, 4),
             ["UISETIMAGE"] = (4, 4),
             ["UIREFRESH"] = (3, 3),
+            ["UIITEM"] = (8, 8),
+            ["UIPROGRESS"] = (9, 9),
+            ["UIINPUT"] = (9, 9),
+            ["UICHECK"] = (9, 9),
+            ["UILIST"] = (8, 8),
+            ["UISETPROGRESS"] = (5, 5),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -383,6 +389,12 @@ namespace Server.MirObjects
                 case "UISETTEXT":
                 case "UISETIMAGE":
                 case "UIREFRESH":
+                case "UIITEM":
+                case "UIPROGRESS":
+                case "UIINPUT":
+                case "UICHECK":
+                case "UILIST":
+                case "UISETPROGRESS":
                     if (ScriptUiRuntime.Apply(player, p, original,
                         value => ReplaceValue(player, ScriptVars.ResolveValue(player,value)))) return;
                     break;

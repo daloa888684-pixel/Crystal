@@ -13,6 +13,7 @@ internal static partial class ScriptUiRuntime
         internal readonly Dictionary<ushort, Window> Drafts = new();
         internal readonly Dictionary<ushort, Window> Active = new();
         internal long NextClick;
+        internal IReadOnlyDictionary<ushort,string> Submitted;
     }
 
     private sealed class Window
@@ -22,7 +23,9 @@ internal static partial class ScriptUiRuntime
         internal S.ScriptUiFrame Frame;
         internal readonly Dictionary<ushort, string> Pages = new();
         internal readonly Dictionary<ushort, string> Templates = new();
+        internal readonly Dictionary<ushort,int> Fields = new();
         internal uint Sequence;
+        internal byte RequiredVersion = 1;
     }
 
     private const int MaxWindows = 4;
@@ -74,6 +77,7 @@ internal static partial class ScriptUiRuntime
                     (!state.Active.ContainsKey(id) && state.Active.Count >= MaxWindows))
                     return false;
                 state.Drafts.Remove(id);
+                if (player.Connection.ScriptUiVersion < draft.RequiredVersion) return true;
                 draft.Frame.Instance = Guid.NewGuid();
                 state.Active[id] = draft;
                 player.Enqueue(draft.Frame);
@@ -85,16 +89,17 @@ internal static partial class ScriptUiRuntime
             case "UISETTEXT":
             case "UISETIMAGE":
             case "UIREFRESH":
+            case "UISETPROGRESS":
                 if (player.Connection.ScriptUiVersion < 2) return true;
                 return state.Active.TryGetValue(id,out var current) && current.Script == script &&
                     HasAccess(player,current) && RefreshWidget(player,current,args,original,render);
             default:
                 if (!state.Drafts.TryGetValue(id,out var form) || form.Script != script) return false;
-                return AddWidget(player,form,args,original[7],render);
+                return AddWidget(player,form,args,original,render);
         }
     }
 
-    private static bool AddWidget(PlayerObject player, Window form, List<string> args, string template, Func<string,string> render)
+    private static bool AddWidget(PlayerObject player, Window form, List<string> args, IReadOnlyList<string> original, Func<string,string> render)
     {
         if (!Number(player,args[2],1,ushort.MaxValue,out int rawId) ||
             !Number(player,args[3],0,form.Frame.Width - 1,out int x) ||
@@ -110,9 +115,21 @@ internal static partial class ScriptUiRuntime
         {
             "UIIMAGE" => ScriptUiKind.Image,
             "UIBUTTON" => ScriptUiKind.Button,
+            "UIITEM" => ScriptUiForm.Item,
+            "UIPROGRESS" => ScriptUiForm.Progress,
+            "UIINPUT" => ScriptUiForm.Input,
+            "UICHECK" => ScriptUiForm.Check,
+            "UILIST" => ScriptUiForm.List,
             _ => ScriptUiKind.Text
         };
+        string template = original[7];
         string text = render(template);
+        if ((byte)kind >= (byte)ScriptUiForm.Item)
+        {
+            form.RequiredVersion = 3;
+            if (player.Connection.ScriptUiVersion < 3) return true;
+            if (!CreateFormValue(player,form,id,kind,args,original,render,out text)) return false;
+        }
         if (text.Length > S.ScriptUiFrame.MaxText) return false;
         if (kind == ScriptUiKind.Image && !Image(text)) return false;
         if (kind == ScriptUiKind.Button)
@@ -121,7 +138,8 @@ internal static partial class ScriptUiRuntime
             if (page == null || !form.Script.HasScriptUiPage(page)) return false;
             form.Pages[id] = page;
         }
-        form.Templates[id] = template;
+        if (kind is ScriptUiKind.Text or ScriptUiKind.Button or ScriptUiKind.Image)
+            form.Templates[id] = template;
         form.Frame.Widgets.Add(new ScriptUiWidget(id,kind,(short)x,(short)y,(ushort)w,(ushort)h,text));
         return true;
     }
@@ -131,8 +149,16 @@ internal static partial class ScriptUiRuntime
     {
         if (!Number(player,args[2],1,ushort.MaxValue,out int rawId)) return false;
         ushort id = (ushort)rawId;
+        var widget = window.Frame.Widgets.FirstOrDefault(control => control.Id == id);
+        if (widget == null) return false;
+        if (args[0].Equals("UISETPROGRESS",StringComparison.OrdinalIgnoreCase))
+        {
+            if (player.Connection.ScriptUiVersion < 3 || widget.Kind != ScriptUiForm.Progress ||
+                !ReadProgress(player,args[3],args[4],out string progress)) return false;
+            SendPatch(player,window,id,progress);
+            return true;
+        }
         if (!window.Templates.TryGetValue(id,out string template)) return false;
-        var widget = window.Frame.Widgets.First(control => control.Id == id);
         switch (args[0].ToUpperInvariant())
         {
             case "UISETTEXT":
@@ -148,12 +174,15 @@ internal static partial class ScriptUiRuntime
         if (text.Length > S.ScriptUiFrame.MaxText ||
             (widget.Kind == ScriptUiKind.Image && !Image(text))) return false;
         window.Templates[id] = template;
-        player.Enqueue(new S.ScriptUiPatch
-        {
-            Window = window.Frame.Window, Instance = window.Frame.Instance, Control = id, Value = text
-        });
+        SendPatch(player,window,id,text);
         return true;
     }
+
+    private static void SendPatch(PlayerObject player, Window window, ushort id, string value) =>
+        player.Enqueue(new S.ScriptUiPatch
+        {
+            Window = window.Frame.Window, Instance = window.Frame.Instance, Control = id, Value = value
+        });
 
     internal static string ButtonPage(string label)
     {
@@ -188,28 +217,38 @@ internal static partial class ScriptUiRuntime
             Functions.InRange(npc.CurrentLocation,player.CurrentLocation,Globals.DataRange);
     }
 
-    internal static void Click(PlayerObject player, C.ScriptUiClick packet)
+    internal static void Click(PlayerObject player,C.ScriptUiClick packet) =>
+        Dispatch(player,packet.Window,packet.Instance,packet.Control,packet.Sequence,null);
+
+    internal static void Submit(PlayerObject player,C.ScriptUiSubmit packet) =>
+        Dispatch(player,packet.Window,packet.Instance,packet.Control,packet.Sequence,packet.Fields);
+
+    private static void Dispatch(PlayerObject player, ushort id, Guid instance, ushort control,
+        uint sequence, IReadOnlyDictionary<ushort,string> values)
     {
         if (!enabled || !Sessions.TryGetValue(player,out var session) ||
-            !session.Active.TryGetValue(packet.Window,out var window) ||
-            window.Frame.Instance != packet.Instance || packet.Sequence <= window.Sequence)
+            !session.Active.TryGetValue(id,out var window) ||
+            window.Frame.Instance != instance || sequence <= window.Sequence)
             return;
         if (!HasAccess(player,window))
         {
             Close(player,session,window);
             return;
         }
-        if (packet.Control == 0)
+        if (control == 0)
         {
             Close(player,session,window);
             return;
         }
-        if (!window.Pages.TryGetValue(packet.Control,out string page)) return;
-        window.Sequence = packet.Sequence;
+        if (!window.Pages.TryGetValue(control,out string page) || !ValidateForm(window,values)) return;
+        window.Sequence = sequence;
         long now = Envir.Main.Time;
         if (now < session.NextClick) return;
         session.NextClick = now + clickCooldown;
-        window.Script.CallTrigger(player,page);
+        var previous = session.Submitted;
+        session.Submitted = values;
+        try { window.Script.CallTrigger(player,page); }
+        finally { session.Submitted = previous; }
     }
 
     internal static void Prune(PlayerObject player)
