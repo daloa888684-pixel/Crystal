@@ -103,6 +103,8 @@ namespace Server.MirObjects
                     player.NPCData.TryGetValue(FlowFrameKey, out object data) && data is Stack<FlowFrame> frames &&
                     frames.TryPeek(out FlowFrame frame) && index <= frame.Args.Length)
                     return frame.Args[index - 1];
+                if (m.Groups[1].Success && ScriptTriggers.TryGetArg(player, "PARAM" + m.Groups[1].Value, out string param))
+                    return param;
                 return string.Empty;
             });
         }

@@ -11580,6 +11580,7 @@ namespace Server.MirObjects
             //swap items
             if (CanTrade)
             {
+                var received = new (ulong LastId, ulong Count)[TradePair.Length];
                 for (int p = 0; p < 2; p++)
                 {
                     int o = p == 0 ? 1 : 0;
@@ -11590,6 +11591,7 @@ namespace Server.MirObjects
 
                         if (u == null) continue;
 
+                        received[o] = (u.UniqueID, received[o].Count + u.Count);
                         TradePair[o].GainItem(u);
                         TradePair[p].Info.Trade[i] = null;
 
@@ -11624,8 +11626,8 @@ namespace Server.MirObjects
                     trader.TradeLocked = false;
                     trader.TradePartner = null;
                 }
-                ScriptTriggers.SocialEvent(TradePair[0], "TradeComplete", ("TARGETNAME", TradePair[1].Name));
-                ScriptTriggers.SocialEvent(TradePair[1], "TradeComplete", ("TARGETNAME", TradePair[0].Name));
+                for (int p = 0; p < TradePair.Length; p++)
+                    ScriptTriggers.PlayerTradeCompleted(TradePair[p], TradePair[1 - p].Name, received[p].LastId, received[p].Count);
             }
         }
         public void TradeCancel()
