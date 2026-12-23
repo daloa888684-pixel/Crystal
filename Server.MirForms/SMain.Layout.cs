@@ -151,6 +151,7 @@ namespace Server
 
             view.DropDownItems.Add(OptionsMenu("数据库与存档", () => new M2DatabaseStatusForm()));
             view.DropDownItems.Add(OptionsMenu("登录服务", () => new M2LoginStatusForm(() => accountsToolStripMenuItem1.PerformClick())));
+            view.DropDownItems.Add(OptionsMenu("连接诊断", () => new M2GatewayDiagnosticsForm()));
 
             configToolStripMenuItem1.Text = "选项";
             serverToolStripMenuItem.Text = "基本设置";
