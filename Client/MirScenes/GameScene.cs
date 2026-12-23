@@ -548,6 +548,15 @@ namespace Client.MirScenes
                 return;
             }
 
+            if (CMain.InputKeys.Keylist.Any(binding =>
+                binding.function == KeybindOptions.RemoveHoveredGroupMember && binding.Matches(e, CMain.Tilde)))
+            {
+                if (MapObject.MouseObject is { Race: ObjectType.Player } member)
+                    GroupDialog.RemoveMember(member.Name);
+                e.SuppressKeyPress = true;
+                return;
+            }
+
             foreach (KeyBind KeyCheck in CMain.InputKeys.Keylist)
             {
                 if (!KeyCheck.Matches(e, CMain.Tilde))
