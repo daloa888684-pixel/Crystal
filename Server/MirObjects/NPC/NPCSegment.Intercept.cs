@@ -28,6 +28,9 @@ namespace Server.MirObjects
                 case "CANCELTRIGGER": case "拦截": case "取消触发":
                     p = new[] { "CANCEL" };
                     break;
+                case "CREATEGROUPFAIL":
+                    p = new[] { "GROUPCREATEFAIL" };
+                    break;
                 case "CONFIRMGUILDADDMEMBER":
                     if (parts.Length != 2) return BadIntercept(parts);
                     p = new[] { "GUILDADMISSION", parts[1] };
@@ -94,6 +97,13 @@ namespace Server.MirObjects
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
                     return;
+            }
+
+            if (param[0] == "GROUPCREATEFAIL")
+            {
+                if (args.ContainsKey(ScriptTriggers.GroupCreationMark))
+                    args[ScriptTriggers.CancelMark] = "1";
+                return;
             }
 
             if (param[0] == "GUILDADMISSION")
