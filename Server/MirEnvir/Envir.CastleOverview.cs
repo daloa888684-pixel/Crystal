@@ -39,7 +39,8 @@ public partial class Envir
             request.SetResult(Conquests.Select(castle =>
             {
                 var guild = castle.GuildInfo;
-                string owner = guild.Owner == 0 ? "无归属" : castle.Guild?.Name ?? $"行会编号 {guild.Owner}";
+                string owner = castle.Guild?.Guildindex == guild.Owner ? castle.Guild.Name
+                    : guild.Owner > 0 ? GetGuild(guild.Owner)?.Name ?? $"行会编号 {guild.Owner}" : "无归属";
                 var defenses = new List<CastleDefenseStatus>();
                 foreach (var guard in castle.ArcherList)
                     if (guard.Info != null) defenses.Add(DefenseStatus("弓箭手", guard.Info.Name, guard.Info.Location, guard.ArcherMonster));
@@ -48,7 +49,7 @@ public partial class Envir
                 foreach (var wall in castle.WallList)
                     if (wall.Info != null) defenses.Add(DefenseStatus("城墙", wall.Info.Name, wall.Info.Location, wall.Wall));
                 return new CastleOverview(castle.Info.Index, castle.Info.Name, owner, guild.GoldStorage, guild.NPCRate,
-                    castle.WarIsOn, castle.WarIsOn && castle.WarEndTime != default ? castle.WarEndTime : null, defenses.ToArray());
+                    castle.WarIsOn, castle.ActiveWarEndTime, defenses.ToArray());
             }).ToArray());
         }
         catch (Exception ex)

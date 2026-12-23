@@ -513,13 +513,16 @@ namespace Server.MirObjects
             ScheduleTimer = Envir.Time + Settings.Minute;
         }
 
+        internal DateTime? ActiveWarEndTime => !WarIsOn ? null :
+            _scriptWarActive || StartType == ConquestType.Forced ? WarEndTime :
+            Envir.Now.Date.AddHours(Info.StartHour).AddMinutes(Info.WarLength);
+
         public void Process()
         {
             if (!ProcessScriptWar() && ScheduleTimer < Envir.Time) AutoSchedule();
             if (WarIsOn && !_reportedNearEnd)
             {
-                DateTime end = _scriptWarActive || StartType == ConquestType.Forced ? WarEndTime :
-                    Envir.Now.Date.AddHours(Info.StartHour).AddMinutes(Info.WarLength);
+                DateTime end = ActiveWarEndTime.GetValueOrDefault();
                 if (end > Envir.Now && end - Envir.Now <= TimeSpan.FromMinutes(5))
                 {
                     _reportedNearEnd = true;
