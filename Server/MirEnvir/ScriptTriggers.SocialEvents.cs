@@ -17,9 +17,11 @@ namespace Server.MirEnvir
             "GroupCreate",
             "DealBefore", "DealEnd",
             "GroupAddMember", "GroupDelMember",
-            "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember"
+            "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember",
+            "StartGroup"
         };
 
+        internal const string GroupCreationMark = "__GROUPCREATION";
         internal const string GuildAdmissionMark = "__GUILDADMISSION";
         internal const string GuildAdmissionBlocked = "__GUILDADMISSIONBLOCKED";
 
@@ -43,6 +45,17 @@ namespace Server.MirEnvir
                 args["S0"] = args.GetValueOrDefault("MEMBERNAME", string.Empty);
                 Enqueue(player, legacyKeys, args);
             }
+        }
+
+        internal static bool BeforeGroupCreation(PlayerObject leader, PlayerObject firstMember)
+        {
+            var keys = GomKeys("StartGroup", "StartGroup");
+            return keys == null || RunIntercept(leader, keys, new Dictionary<string, string>
+            {
+                [GroupCreationMark] = "1",
+                ["LEADERNAME"] = leader.Name,
+                ["MEMBERNAME"] = firstMember.Name
+            });
         }
 
         internal static void GroupLeaderMemberEvent(PlayerObject leader, string memberName, bool added)

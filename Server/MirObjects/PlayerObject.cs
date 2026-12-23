@@ -10100,6 +10100,16 @@ namespace Server.MirObjects
             bool newParty = GroupInvitation.GroupMembers == null;
             if (newParty)
             {
+                PlayerObject inviter = GroupInvitation;
+                bool allowed = ScriptTriggers.BeforeGroupCreation(inviter, this);
+                if (GroupInvitation != inviter) return;
+                if (!allowed || GroupMembers != null || inviter.GroupMembers != null ||
+                    inviter.Node == null || !inviter.AllowGroup || inviter.CurrentMap?.Info.NoGroup == true)
+                {
+                    GroupInvitation = null;
+                    return;
+                }
+
                 GroupInvitation.GroupMembers = new List<PlayerObject> { GroupInvitation };
                 GroupInvitation.Enqueue(new S.AddMember { Name = GroupInvitation.Name });
                 GroupInvitation.Enqueue(new S.GroupMembersMap { PlayerName = GroupInvitation.Name, PlayerMap = GroupInvitation.CurrentMap.Info.GameTitle });
