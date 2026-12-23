@@ -279,6 +279,7 @@ namespace Server.MirObjects
             ScriptTriggers.OnStopGameGom(this, reason); //小退 [@PlayReconnection]、大退 [@PlayOffLine]（claude/gom-file-triggers）
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
             GomAdminRates.OnLogout(this); //倍率：下线暂停计时（claude/gom-admin-rates）
+            ScriptUiRuntime.Reset(this);
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
@@ -499,6 +500,7 @@ namespace Server.MirObjects
             base.Process();
 
             ScriptTriggers.CheckPersonCombat(this);
+            ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
             if (Settings.RestedPeriod > 0 && Envir.Time > RestedTime)
             {

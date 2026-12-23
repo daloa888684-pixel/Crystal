@@ -1,5 +1,6 @@
 using Client.MirControls;
 using Client.MirGraphics;
+using Client.MirNetwork;
 using C = ClientPackets;
 using S = ServerPackets;
 

@@ -169,6 +169,15 @@ internal static partial class ScriptUiRuntime
         window.Script.CallTrigger(player,page);
     }
 
+    internal static void Prune(PlayerObject player)
+    {
+        if (!Sessions.TryGetValue(player,out var session)) return;
+        foreach (var window in session.Active.Values)
+            if (!HasAccess(player,window)) Close(player,session,window);
+    }
+
+    internal static void Reset(PlayerObject player) => Sessions.Remove(player);
+
     private static void Close(PlayerObject player, Session session, Window window)
     {
         session.Active.Remove(window.Frame.Window);
