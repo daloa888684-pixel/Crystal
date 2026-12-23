@@ -5329,6 +5329,9 @@ namespace Server.MirEnvir
 
             //战斗力（claude/combat-power）：对方在线才有实时属性
             CombatPowerSystem.SendInspect(con, Players.FirstOrDefault(x => x.Info != null && x.Info.Index == player.Index));
+
+            if (con.Player?.Info != player)
+                ScriptTriggers.OtherPlayerInspected(con.Player, player.Name);
         }
 
         public void InspectHero(MirConnection con, int id)
