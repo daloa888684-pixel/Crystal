@@ -16,8 +16,12 @@ namespace Server.MirEnvir
             "LookHumInfo",
             "GroupCreate",
             "DealBefore", "DealEnd",
-            "GroupAddMember", "GroupDelMember"
+            "GroupAddMember", "GroupDelMember",
+            "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember"
         };
+
+        internal const string GuildAdmissionMark = "__GUILDADMISSION";
+        internal const string GuildAdmissionBlocked = "__GUILDADMISSIONBLOCKED";
 
         private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
         {
@@ -31,6 +35,8 @@ namespace Server.MirEnvir
             if (player?.Node == null) return;
             var keys = GomKeys(name, name);
             if (keys != null) Enqueue(player, keys, SocialArgs(values));
+            else if (name == "LeaveGuild" && GomKeys("GuildDelMember", "GuildDelMember") is { } guildKeys)
+                Enqueue(player, guildKeys, SocialArgs(values));
             else if (name == "CreateGroup" && GomKeys("GroupCreate", "GroupCreate") is { } legacyKeys)
             {
                 var args = SocialArgs(values);
@@ -69,6 +75,42 @@ namespace Server.MirEnvir
             if (keys == null && name == "TradeBefore")
                 keys = GomKeys("DealBefore", "DealBefore");
             return keys == null || RunIntercept(player, keys, SocialArgs(values));
+        }
+
+        internal static bool BeforeGuildAdmission(PlayerObject player, GuildObject guild)
+        {
+            if (player?.Node == null) return true;
+
+            var keys = GomKeys("JoinGuildBefore", "JoinGuildBefore");
+            if (keys != null)
+                return RunIntercept(player, keys, SocialArgs(new[] { ("GUILDNAME", guild.Name) }));
+
+            keys = GomKeys("ConfirmGuildAddMember", "ConfirmGuildAddMember");
+            if (keys == null) return true;
+
+            var args = new Dictionary<string, string>
+            {
+                [GuildAdmissionMark] = "1",
+                ["GUILDNAME"] = guild.Name,
+                ["CURRRTARGETNAME"] = player.Name,
+                ["PARAM1"] = guild.Name,
+                ["PARAM2"] = guild.Info.Membercount.ToString(CultureInfo.InvariantCulture)
+            };
+            return RunIntercept(player, keys, args) && !args.ContainsKey(GuildAdmissionBlocked);
+        }
+
+        internal static void PlayerJoinedGuild(PlayerObject player, GuildObject guild)
+        {
+            if (player?.Node == null) return;
+            var keys = GomKeys("JoinGuild", "JoinGuild");
+            if (keys != null)
+                Enqueue(player, keys, SocialArgs(new[] { ("GUILDNAME", guild.Name) }));
+            else if (GomKeys("GuildAddMember", "GuildAddMember") is { } aliasKeys)
+                Enqueue(player, aliasKeys, new Dictionary<string, string>
+                {
+                    ["GUILDNAME"] = guild.Name,
+                    ["GUILDMEMBERCNT"] = guild.Info.Membercount.ToString(CultureInfo.InvariantCulture)
+                });
         }
 
         internal static void PlayerTradeCompleted(PlayerObject player, string targetName, ulong lastItemId, ulong itemCount)

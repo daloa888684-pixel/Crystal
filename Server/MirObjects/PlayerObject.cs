@@ -10674,7 +10674,7 @@ namespace Server.MirObjects
                 return;
             }
             var guild = PendingGuildInvite;
-            if (!ScriptTriggers.BeforeSocialEvent(this, "JoinGuildBefore", ("GUILDNAME", guild.Name)))
+            if (!ScriptTriggers.BeforeGuildAdmission(this, guild))
             {
                 if (PendingGuildInvite == guild) PendingGuildInvite = null;
                 return;
@@ -10696,7 +10696,7 @@ namespace Server.MirObjects
             RefreshStats();
             if (MyGuild.BuffList.Count > 0)
                 Enqueue(new S.GuildBuffList() { ActiveBuffs = MyGuild.BuffList });
-            ScriptTriggers.SocialEvent(this, "JoinGuild", ("GUILDNAME", MyGuild.Name));
+            ScriptTriggers.PlayerJoinedGuild(this, MyGuild);
         }
         public void RequestGuildInfo(byte Type)
         {
