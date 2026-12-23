@@ -11,7 +11,7 @@ namespace Server
         private readonly Dictionary<TabPage, (Action Save, string Hint)> _pages = new();
         private readonly Dictionary<string, M2FeatureIni> _documents = new(StringComparer.OrdinalIgnoreCase);
 
-        internal enum Section { Game, Client, Performance, Buttons }
+        internal enum Section { Game, Client, Performance, Buttons, Strengthening }
 
         public M2GroupedSettingsForm(Section section)
         {
@@ -37,6 +37,10 @@ namespace Server
                 case Section.Buttons:
                     Text = "主界面常驻按钮";
                     AddButtonsPage();
+                    break;
+                case Section.Strengthening:
+                    Text = "装备强化";
+                    AddStrengtheningPages();
                     break;
             }
 
@@ -112,7 +116,10 @@ namespace Server
             {
                 var rows = group.Fields.Select(field =>
                 {
-                    (Control control, Func<string> read) = field.Input(ini.Read(field.Section, field.Key, field.Default));
+                    string value = ini.Read(field.Section, field.Key, field.Default);
+                    if (filename == "Strengthen.ini" && field.Kind == typeof(bool))
+                        value = value switch { "是" or "开" => "True", "否" or "关" => "False", _ => value };
+                    (Control control, Func<string> read) = field.Input(value);
                     inputs.Add((field, read, read()));
                     return (field.Kind == typeof(bool) ? null : field.Label, control);
                 }).ToArray();
@@ -137,6 +144,7 @@ namespace Server
                     "MainButtons.ini" => Envir.ConfigurationReload.MainButtons,
                     "ExtraEquip.ini" => Envir.ConfigurationReload.ExtraEquipment,
                     "NewStats.ini" => Envir.ConfigurationReload.NewStats,
+                    "Strengthen.ini" => Envir.ConfigurationReload.Strengthening,
                     _ => (Envir.ConfigurationReload?)null,
                 };
                 if (reload.HasValue) Envir.Main.ReloadConfiguration(reload.Value);
