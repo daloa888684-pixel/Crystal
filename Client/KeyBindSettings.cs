@@ -131,10 +131,11 @@
 
         public KeyBindSettings()
         {
-            New(Keylist);
+            bool existingProfile = File.Exists(@".\KeyBinds.ini");
+            New(Keylist, useLegacyDefaults: existingProfile);
             New(DefaultKeylist);
 
-            if (!File.Exists(@".\KeyBinds.ini"))
+            if (!existingProfile)
             {
                 Save(DefaultKeylist);
                 return;
@@ -147,11 +148,11 @@
         {
             foreach (KeyBind Inputkey in Keylist)
             {
-                Inputkey.RequireAlt = Reader.ReadByte(Inputkey.function.ToString(), "RequireAlt", Inputkey.RequireAlt);
-                Inputkey.RequireShift = Reader.ReadByte(Inputkey.function.ToString(), "RequireShift", Inputkey.RequireShift);
-                Inputkey.RequireTilde = Reader.ReadByte(Inputkey.function.ToString(), "RequireTilde", Inputkey.RequireTilde);
-                Inputkey.RequireCtrl = Reader.ReadByte(Inputkey.function.ToString(), "RequireCtrl", Inputkey.RequireCtrl);
-                string Input = Reader.ReadString(Inputkey.function.ToString(), "RequireKey", Inputkey.Key.ToString());
+                Inputkey.RequireAlt = Reader.ReadByte(Inputkey.function.ToString(), "RequireAlt", Inputkey.RequireAlt, writeWhenNull: false);
+                Inputkey.RequireShift = Reader.ReadByte(Inputkey.function.ToString(), "RequireShift", Inputkey.RequireShift, writeWhenNull: false);
+                Inputkey.RequireTilde = Reader.ReadByte(Inputkey.function.ToString(), "RequireTilde", Inputkey.RequireTilde, writeWhenNull: false);
+                Inputkey.RequireCtrl = Reader.ReadByte(Inputkey.function.ToString(), "RequireCtrl", Inputkey.RequireCtrl, writeWhenNull: false);
+                string Input = Reader.ReadString(Inputkey.function.ToString(), "RequireKey", Inputkey.Key.ToString(), writeWhenNull: false);
                 Enum.TryParse(Input, out Inputkey.Key);
                 
             }
@@ -181,7 +182,7 @@
             }
         }
 
-        public void New(List<KeyBind> list)
+        public void New(List<KeyBind> list, bool useLegacyDefaults = false)
         {
             KeyBind InputKey;
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.InventoryOpenClose), function = KeybindOptions.Inventory, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.F9 };
@@ -224,7 +225,7 @@
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.QuestDiaryOpenClose), function = KeybindOptions.Quests, RequireAlt = 0, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Q };
             list.Add(InputKey);
-            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OptionsOpenClose), function = KeybindOptions.Options, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.F12 };
+            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OptionsOpenClose), function = KeybindOptions.Options, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = useLegacyDefaults ? Keys.F12 : Keys.Home };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OptionsOpenCloseAlt), function = KeybindOptions.Options2, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.O };
             list.Add(InputKey);
@@ -232,7 +233,7 @@
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BeltOpenClose), function = KeybindOptions.Belt, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 0, Key = Keys.Z };
             list.Add(InputKey);
-            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MinimapOpenClose), function = KeybindOptions.Minimap, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.V };
+            InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MinimapOpenClose), function = KeybindOptions.Minimap, RequireAlt = useLegacyDefaults ? (byte)2 : (byte)0, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = useLegacyDefaults ? Keys.V : Keys.M };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Dialogs", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BigmapOpenClose), function = KeybindOptions.Bigmap, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.B };
             list.Add(InputKey);
@@ -333,11 +334,11 @@
             InputKey = new KeyBind { Group = "Belt", Description = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.BeltSlotAlt),8), function = KeybindOptions.Belt8Alt, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.NumPad8 };
             list.Add(InputKey);
 
-            InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Logout), function = KeybindOptions.Logout, RequireAlt = 1, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.X };
+            InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Logout), function = KeybindOptions.Logout, RequireAlt = 1, RequireShift = 2, RequireTilde = 2, RequireCtrl = useLegacyDefaults ? (byte)2 : (byte)0, Key = Keys.X };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Exit), function = KeybindOptions.Exit, RequireAlt = 1, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Q };
             list.Add(InputKey);
-            InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MountDismount), function = KeybindOptions.Mount, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.M };
+            InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MountDismount), function = KeybindOptions.Mount, RequireAlt = useLegacyDefaults ? (byte)2 : (byte)1, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.M };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "General", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PickupFloorItem), function = KeybindOptions.Pickup, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Tab };
             list.Add(InputKey);
@@ -386,9 +387,9 @@
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Toggle", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ToggleItemBeam), function = KeybindOptions.ItemBeam, RequireAlt = 1, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.W };
             list.Add(InputKey);
-            InputKey = new KeyBind { Group = "Toggle", Description = "内挂设置窗口", function = KeybindOptions.AutoPlayWindow, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.Home };
+            InputKey = new KeyBind { Group = "Toggle", Description = "内挂设置窗口", function = KeybindOptions.AutoPlayWindow, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = useLegacyDefaults ? Keys.Home : Keys.F12 };
             list.Add(InputKey);
-            InputKey = new KeyBind { Group = "Toggle", Description = "开始/停止挂机", function = KeybindOptions.AutoPlayToggle, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.End };
+            InputKey = new KeyBind { Group = "Toggle", Description = "开始/停止挂机", function = KeybindOptions.AutoPlayToggle, RequireAlt = useLegacyDefaults ? (byte)2 : (byte)1, RequireShift = useLegacyDefaults ? (byte)2 : (byte)0, RequireTilde = 2, RequireCtrl = useLegacyDefaults ? (byte)2 : (byte)1, Key = useLegacyDefaults ? Keys.End : Keys.X };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Combat", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HoldEnableTargetSpellLockOn), function = KeybindOptions.TargetSpellLockOn, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.None };
             list.Add(InputKey);
