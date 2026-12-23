@@ -6,29 +6,57 @@ namespace Server
     public partial class GameShop : Form
     {
 
-        private List<GameShopItem> SelectedItems;
+        private List<GameShopItem> SelectedItems = new();
+        private bool refreshingSelection;
+        private bool refreshingFilters;
 
         public Envir Envir => SMain.EditEnvir;
 
         public GameShop()
         {
             InitializeComponent();
+            AddShopFilters();
+            ShopItemsView.SizeChanged += (_, _) => SizeShopColumns();
+            SizeShopColumns();
             UiLocalizer.Apply(this);
 
-            DatabaseEditorText.Format<GameShopItem>(GameShopListBox, item => DatabaseEditorText.Item(item.Info));
             DatabaseEditorText.Format<string>(ItemComboBox, DatabaseEditorText.Item);
             foreach (var combo in new[] { ClassFilter_lb, SectionFilter_lb, Class_combo })
                 DatabaseEditorText.Format<string>(combo, UiLocalizer.T);
-            DatabaseEditorText.Format<string>(CategoryFilter_lb, category =>
-            {
-                string key = "ShopCategory." + category;
-                string translated = UiLocalizer.T(key);
-                return translated == key ? UiLocalizer.T(category) : translated;
-            });
-
+            DatabaseEditorText.Format<string>(CategoryFilter_lb, CategoryLabel);
             LoadGameShopItems();
+        }
 
-            GameShopSearchBox_TextChanged(this, EventArgs.Empty);
+        private void AddShopFilters()
+        {
+            var filters = new TableLayoutPanel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                ColumnCount = 5,
+                RowCount = 1,
+                Location = new Point(ShopItemsView.Left, GameShopSearchBox.Top),
+                Size = new Size(ShopItemsView.Width, 29)
+            };
+            filters.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            foreach (int width in new[] { 115, 115, 115, 75 })
+                filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, width));
+
+            Control[] fields = [GameShopSearchBox, ClassFilter_lb, SectionFilter_lb, CategoryFilter_lb, ResetFilter_button];
+            for (int i = 0; i < fields.Length; i++)
+            {
+                fields[i].Dock = DockStyle.Fill;
+                fields[i].Margin = new Padding(0, 0, i == fields.Length - 1 ? 0 : 6, 0);
+                filters.Controls.Add(fields[i], i, 0);
+            }
+            Controls.Add(filters);
+        }
+
+        private void SizeShopColumns()
+        {
+            int reserved = ShopItemsView.Columns.Cast<ColumnHeader>().Skip(1).Sum(column => column.Width);
+            ShopItemsView.Columns[0].Width = Math.Max(145,
+                ShopItemsView.ClientSize.Width - reserved - SystemInformation.VerticalScrollBarWidth);
         }
 
         private void GameShop_Load(object sender, EventArgs e)
@@ -54,41 +82,56 @@ namespace Server
             }
         }
 
-        private void LoadGameShopItems()
+        private static string CategoryLabel(string category)
         {
-
-
-            ClassFilter_lb.Items.Clear();
-            CategoryFilter_lb.Items.Clear();
-            GameShopListBox.Items.Clear();
-
-            ClassFilter_lb.Items.Add("All Classes");
-            CategoryFilter_lb.Items.Add("All Categories");
-
-            for (int i = 0; i < SMain.EditEnvir.GameShopList.Count; i++)
-            {
-                if (!ClassFilter_lb.Items.Contains(SMain.EditEnvir.GameShopList[i].Class)) ClassFilter_lb.Items.Add(SMain.EditEnvir.GameShopList[i].Class);
-                if (!CategoryFilter_lb.Items.Contains(SMain.EditEnvir.GameShopList[i].Category)) CategoryFilter_lb.Items.Add(SMain.EditEnvir.GameShopList[i].Category);
-
-                GameShopListBox.Items.Add(SMain.EditEnvir.GameShopList[i]);
-            }
-
-            ClassFilter_lb.SelectedItem = "All Classes";
-            CategoryFilter_lb.SelectedItem = "All Categories";
-            SectionFilter_lb.SelectedItem = "All Items";
+            string key = "ShopCategory." + category;
+            string translated = UiLocalizer.T(key);
+            return translated == key ? UiLocalizer.T(category) : translated;
         }
 
-        private void UpdateGameShopList()
+        private void LoadGameShopItems(GameShopItem focus = null)
         {
+            refreshingFilters = true;
+            try
+            {
+                ClassFilter_lb.Items.Clear();
+                CategoryFilter_lb.Items.Clear();
+                ClassFilter_lb.Items.Add("All Classes");
+                CategoryFilter_lb.Items.Add("All Categories");
+                foreach (var item in Envir.GameShopList)
+                {
+                    if (!string.IsNullOrEmpty(item.Class) && !ClassFilter_lb.Items.Contains(item.Class))
+                        ClassFilter_lb.Items.Add(item.Class);
+                    if (!string.IsNullOrEmpty(item.Category) && !CategoryFilter_lb.Items.Contains(item.Category))
+                        CategoryFilter_lb.Items.Add(item.Category);
+                }
+
+                ClassFilter_lb.SelectedItem = "All Classes";
+                CategoryFilter_lb.SelectedItem = "All Categories";
+                SectionFilter_lb.SelectedItem = "All Items";
+                if (focus != null) GameShopSearchBox.Clear();
+            }
+            finally
+            {
+                refreshingFilters = false;
+            }
+            UpdateGameShopList(focus);
+        }
+
+        private void UpdateGameShopList(GameShopItem focus = null)
+        {
+            if (refreshingFilters) return;
             string classFilter = ClassFilter_lb.SelectedItem as string ?? "All Classes";
             string categoryFilter = CategoryFilter_lb.SelectedItem as string ?? "All Categories";
             string section = SectionFilter_lb.SelectedItem as string ?? "All Items";
             string search = GameShopSearchBox.Text.Trim();
+            var selected = focus == null ? SelectedItems.ToHashSet() : new HashSet<GameShopItem> { focus };
 
-            GameShopListBox.BeginUpdate();
+            refreshingSelection = true;
+            ShopItemsView.BeginUpdate();
             try
             {
-                GameShopListBox.Items.Clear();
+                ShopItemsView.Items.Clear();
                 foreach (var item in Envir.GameShopList)
                 {
                     if (classFilter != "All Classes" && item.Class != classFilter) continue;
@@ -96,25 +139,72 @@ namespace Server
                     if (section == "Top Items" && !item.TopItem ||
                         section == "Sale Items" && !item.Deal ||
                         section == "New Items" && item.Date <= Envir.Now.AddDays(-7)) continue;
-                    if (DatabaseEditorText.Matches(DatabaseEditorText.Item(item.Info), search))
-                        GameShopListBox.Items.Add(item);
+
+                    string name = ItemLabel(item);
+                    if (!DatabaseEditorText.Matches(name, search)) continue;
+
+                    var row = new ListViewItem(name) { Tag = item, ToolTipText = name };
+                    row.SubItems.AddRange(new[] { "", "", "", "" });
+                    FillShopRow(row, item, name);
+                    ShopItemsView.Items.Add(row);
+                    row.Selected = selected.Contains(item);
                 }
             }
             finally
             {
-                GameShopListBox.EndUpdate();
+                ShopItemsView.EndUpdate();
+                refreshingSelection = false;
+            }
+            UpdateInterface();
+            if (focus != null && ShopItemsView.SelectedItems.Count == 1)
+                ShopItemsView.SelectedItems[0].EnsureVisible();
+        }
+
+        private static string ItemLabel(GameShopItem item)
+        {
+            string name = DatabaseEditorText.Item(item.Info);
+            return name.Length == 0 ? $"物品编号 {item.ItemIndex}" : name;
+        }
+
+        private static void FillShopRow(ListViewItem row, GameShopItem item, string name)
+        {
+            row.Text = row.ToolTipText = name;
+            row.SubItems[1].Text = string.IsNullOrWhiteSpace(item.Category) ? "未分类" : CategoryLabel(item.Category);
+            row.SubItems[2].Text = item.GoldPrice.ToString("N0");
+            row.SubItems[3].Text = item.CreditPrice.ToString("N0");
+            row.SubItems[4].Text = item.Stock == 0 ? "不限" : item.Stock.ToString("N0");
+        }
+
+        private void RefreshSelectedRows()
+        {
+            foreach (ListViewItem row in ShopItemsView.SelectedItems)
+            {
+                var item = (GameShopItem)row.Tag;
+                FillShopRow(row, item, ItemLabel(item));
             }
         }
 
-        private void GameShopListBox_SelectedIndexChanged(object sender, EventArgs e)
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            UpdateInterface();
+            if (keyData != (Keys.Control | Keys.F)) return base.ProcessCmdKey(ref msg, keyData);
+            GameShopSearchBox.Focus();
+            GameShopSearchBox.SelectAll();
+            return true;
         }
 
-        public void UpdateInterface(bool refreshList = false)
-        {
-            SelectedItems = GameShopListBox.SelectedItems.Cast<GameShopItem>().ToList();
+        private void ShopItemsView_SelectedIndexChanged(object sender, EventArgs e) => UpdateInterface();
 
+        public void UpdateInterface()
+        {
+            if (refreshingSelection) return;
+            SelectedItems = ShopItemsView.SelectedItems.Cast<ListViewItem>().Select(row => (GameShopItem)row.Tag).ToList();
+            refreshingSelection = true;
+            try { LoadSelection(); }
+            finally { refreshingSelection = false; }
+        }
+
+        private void LoadSelection()
+        {
             if (SelectedItems.Count == 0)
             {
                 GoldPrice_textbox.Text = String.Empty;
@@ -202,7 +292,7 @@ namespace Server
 
         private void GoldPrice_textbox_TextChanged(object sender, EventArgs e)
         {
-
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             uint temp;
 
             if (!uint.TryParse(GoldPrice_textbox.Text, out temp))
@@ -215,11 +305,12 @@ namespace Server
 
             for (int i = 0; i < SelectedItems.Count; i++)
                 SelectedItems[i].GoldPrice = temp;
+            RefreshSelectedRows();
         }
 
         private void GPPrice_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (refreshingSelection || !GPPrice_textbox.Focused || SelectedItems.Count == 0) return;
 
             uint temp;
 
@@ -234,20 +325,19 @@ namespace Server
             for (int i = 0; i < SelectedItems.Count; i++)
                 SelectedItems[i].CreditPrice = temp;
 
-            if (ActiveControl.Text != "") GoldPrice_textbox.Text = (temp * Settings.CredxGold).ToString();
+            GoldPrice_textbox.Text = (temp * Settings.CredxGold).ToString();
+            RefreshSelectedRows();
         }
 
         private void Class_combo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
-            string temp = ActiveControl.Text;
-
-            for (int i = 0; i < SelectedItems.Count; i++)
-                SelectedItems[i].Class = temp;
+            if (refreshingSelection || !Class_combo.Focused || Class_combo.SelectedItem is not string value) return;
+            foreach (var item in SelectedItems) item.Class = value;
         }
 
         private void TopItem_checkbox_CheckedChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender) return;
 
             for (int i = 0; i < SelectedItems.Count; i++)
@@ -268,6 +358,7 @@ namespace Server
 
         private void DealofDay_checkbox_CheckedChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender) return;
 
             for (int i = 0; i < SelectedItems.Count; i++)
@@ -276,15 +367,14 @@ namespace Server
 
         private void Category_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
-            string temp = ActiveControl.Text;
-
-            for (int i = 0; i < SelectedItems.Count; i++)
-                SelectedItems[i].Category = temp;
+            if (refreshingSelection || !Category_textbox.Focused) return;
+            foreach (var item in SelectedItems) item.Category = Category_textbox.Text;
+            RefreshSelectedRows();
         }
 
         private void Stock_textbox_TextChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -300,11 +390,13 @@ namespace Server
             for (int i = 0; i < SelectedItems.Count; i++)
                 SelectedItems[i].Stock = temp;
 
-            GetStats();
+            RefreshSelectedRows();
+            if (SelectedItems.Count > 0) GetStats();
         }
 
         private void Individual_checkbox_CheckedChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender) return;
 
             for (int i = 0; i < SelectedItems.Count; i++)
@@ -330,6 +422,7 @@ namespace Server
 
         private void Count_textbox_TextChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender) return;
 
             ushort temp;
@@ -394,6 +487,7 @@ namespace Server
         }
         private void GoldOnlyBox_CheckedChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender)
                 return;
 
@@ -403,6 +497,7 @@ namespace Server
 
         private void CreditOnly_CheckedChanged(object sender, EventArgs e)
         {
+            if (refreshingSelection || SelectedItems.Count == 0) return;
             if (ActiveControl != sender)
                 return;
 
@@ -464,11 +559,7 @@ namespace Server
             // Add to GameShopList (main data source)
             SMain.EditEnvir.GameShopList.Add(newItem);
 
-            // Add to GameShopListBox for UI display
-            GameShopListBox.Items.Add(newItem);
-
-            // Set ComboBox to the first item's name
-            ItemComboBox.SelectedItem = $"{defaultItem.Name}";
+            LoadGameShopItems(newItem);
 
             // Save the database
             Envir.SaveDB();
@@ -477,7 +568,7 @@ namespace Server
         private void ItemComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             // Ensure we have a selected GameShopItem
-            if (SelectedItems == null || SelectedItems.Count == 0)
+            if (refreshingSelection || SelectedItems.Count == 0)
                 return;
 
             // Get the selected item name
@@ -497,9 +588,7 @@ namespace Server
             selectedGameShopItem.ItemIndex = newItemInfo.Index;
             selectedGameShopItem.Info = newItemInfo;
 
-            // Refresh the GameShopListBox to reflect changes
-            int selectedIndex = GameShopListBox.SelectedIndex;
-            GameShopListBox.Items[selectedIndex] = selectedGameShopItem;
+            RefreshSelectedRows();
         }
 
         #region Search Box
@@ -512,7 +601,7 @@ namespace Server
 
         private void ExportButton_Click(object sender, EventArgs e)
         {
-            if (GameShopListBox.Items.Count == 0)
+            if (ShopItemsView.Items.Count == 0)
             {
                 MessageBox.Show(UiLocalizer.T("No items to export."), UiLocalizer.T("Export Failed"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -524,8 +613,8 @@ namespace Server
 
             SaveFileDialog saveDialog = new SaveFileDialog
             {
-                Title = "GameShop Info",
-                Filter = "Text Files (*.txt)|*.txt",
+                Title = "导出商城商品",
+                Filter = "文本文件 (*.txt)|*.txt",
                 FileName = "GameShop_Export.txt",
                 InitialDirectory = exportDir
             };
@@ -539,9 +628,9 @@ namespace Server
                 ""
             };
 
-            foreach (var obj in GameShopListBox.Items)
+            foreach (ListViewItem row in ShopItemsView.Items)
             {
-                if (obj is GameShopItem item && item.Info != null)
+                if (row.Tag is GameShopItem item && item.Info != null)
                 {
                     string name = item.Info.Name;
                     uint gp = item.CreditPrice;
