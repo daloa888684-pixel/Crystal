@@ -36,6 +36,8 @@ namespace Server
             return match.Success ? match.Groups["value"].Value.Trim() : fallback;
         }
 
+        public bool HasSection(string section) => SectionBody(_contents, section).Start >= 0;
+
         public string Text => _contents;
 
         public void Save(IEnumerable<(string Section, string Key, string Value)> edits)
