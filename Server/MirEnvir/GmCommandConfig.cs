@@ -120,72 +120,153 @@ namespace Server.MirEnvir
             .SelectMany(command => command.Defaults.Select(name => (name, command)))
             .ToDictionary(entry => entry.name, entry => entry.command, IgnoreCase);
         private static readonly Dictionary<string, Command> KnownKeys = Commands.ToDictionary(command => command.Key, IgnoreCase);
+        private static readonly object ConfigurationLock = new();
         private static Snapshot _current = MakeSnapshot(new(IgnoreCase), new(IgnoreCase), Array.Empty<string>());
+
+        private static string ConfigFile => Path.Combine(Settings.ConfigPath, "Command.ini");
 
         internal static bool Load(IEnumerable<string> customNames, out string message)
         {
-            string path = Path.Combine(Settings.ConfigPath, "Command.ini");
-            try
+            lock (ConfigurationLock)
             {
-                if (!File.Exists(path))
+                try
+                {
+                    EnsureConfigFile();
+                    _current = ReadSnapshot(File.ReadLines(ConfigFile), customNames);
+                    message = $"已重载 Configs\\Command.ini（{Commands.Length} 条命令）。";
+                    return true;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
+                {
+                    message = $"读取 Configs\\Command.ini 失败，继续使用当前配置。{error.Message}";
+                    return false;
+                }
+            }
+        }
+
+        internal static IReadOnlyList<ManagedGameCommand> GetConfigured(IEnumerable<string> customNames)
+        {
+            lock (ConfigurationLock)
+            {
+                var snapshot = File.Exists(ConfigFile) ? ReadSnapshot(File.ReadLines(ConfigFile), customNames) : _current;
+                return Commands.Select(command =>
+                {
+                    var binding = snapshot.ByKey[command.Key];
+                    string[] names = snapshot.Active.Where(entry => entry.Value.Command == command)
+                        .Select(entry => entry.Key).ToArray();
+                    return new ManagedGameCommand(command.Key, binding.Name, binding.Level,
+                        command.PreserveLegacyAccess && binding.Level == command.Level, names);
+                }).ToArray();
+            }
+        }
+
+        internal static void Update(string key, string name, int level, IEnumerable<string> customNames)
+        {
+            lock (ConfigurationLock)
+            {
+                if (!KnownKeys.TryGetValue(key, out var command))
+                    throw new FormatException($"找不到命令 {key}。");
+                if (!IsCommandName(command, name) || level < (command.Key == "LOGIN" ? 0 : 1) || level > 10)
+                    throw new FormatException("命令名或最低管理员等级无效。");
+
+                string path = ConfigFile;
+                bool exists = File.Exists(path);
+                var original = exists ? File.ReadAllLines(path) : DefaultConfigLines().ToArray();
+                var lines = original.ToList();
+                int start = lines.FindIndex(line => IgnoreCase.Equals(line.Trim(), "[Commands]"));
+                if (start < 0)
+                {
+                    lines.Add("");
+                    lines.Add("[Commands]");
+                    start = lines.Count - 1;
+                }
+                int end = lines.FindIndex(start + 1, line => line.TrimStart().StartsWith('['));
+                if (end < 0) end = lines.Count;
+                int index = lines.FindIndex(start + 1, end - start - 1, line =>
+                {
+                    string text = line.TrimStart();
+                    return !text.StartsWith(';') && !text.StartsWith('#') &&
+                        IgnoreCase.Equals(text.Split('=', 2)[0].Trim(), key);
+                });
+                string value = $"{command.Key}={name},{level.ToString(CultureInfo.InvariantCulture)}";
+                if (index < 0) lines.Insert(end, value);
+                else lines[index] = value;
+
+                var validated = ReadSnapshot(lines, customNames);
+                string pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
                 {
                     Directory.CreateDirectory(Settings.ConfigPath);
-                    using var writer = new StreamWriter(path);
-                    writer.WriteLine("; 指令内部名=聊天命令名,最低 GM 等级。其他已有别名保留，改名后原别名停用。");
-                    writer.WriteLine("[Commands]");
-                    foreach (var command in Commands)
-                        writer.WriteLine($"{command.Key}={command.Defaults[0]},{command.Level}");
-                    writer.WriteLine();
-                    writer.WriteLine("[AccountLevels]");
-                    writer.WriteLine("; GM 账号名=1..10。原有 GM 默认 10。这里的等级不会授予 GM 身份。");
+                    File.WriteAllLines(pending, lines);
+                    if (exists && !File.ReadLines(path).SequenceEqual(original))
+                        throw new IOException("命令配置已被其他程序修改，请刷新列表后再保存。");
+                    File.Move(pending, path, overwrite: exists);
+                    _current = validated;
                 }
-
-                var commands = new Dictionary<string, (string Name, int Level)>(IgnoreCase);
-                var accounts = new Dictionary<string, int>(IgnoreCase);
-                string section = string.Empty;
-                int lineNumber = 0;
-                foreach (string raw in File.ReadLines(path))
+                finally
                 {
-                    lineNumber++;
-                    string line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#')) continue;
-                    if (line.StartsWith('[') && line.EndsWith(']'))
-                    {
-                        section = line[1..^1].Trim().ToUpperInvariant();
-                        if (section is not ("COMMANDS" or "ACCOUNTLEVELS"))
-                            throw new FormatException($"第 {lineNumber} 行：未知分组 {section}");
-                        continue;
-                    }
+                    if (File.Exists(pending)) File.Delete(pending);
+                }
+            }
+        }
 
-                    var pair = line.Split('=', 2, StringSplitOptions.TrimEntries);
-                    if (pair.Length != 2 || pair[0].Length == 0)
-                        throw new FormatException($"第 {lineNumber} 行：缺少键或值");
+        private static void EnsureConfigFile()
+        {
+            if (File.Exists(ConfigFile)) return;
+            Directory.CreateDirectory(Settings.ConfigPath);
+            File.WriteAllLines(ConfigFile, DefaultConfigLines());
+        }
 
-                    if (section == "COMMANDS" && KnownKeys.TryGetValue(pair[0], out var command))
-                    {
-                        var values = pair[1].Split(',', 2, StringSplitOptions.TrimEntries);
-                        if (values.Length == 2 && IsCommandName(command, values[0]) &&
-                            int.TryParse(values[1], NumberStyles.None, CultureInfo.InvariantCulture, out int level) &&
-                            level >= (command.Key == "LOGIN" ? 0 : 1) && level <= 10 &&
-                            commands.TryAdd(pair[0], (values[0], level))) continue;
-                    }
+        private static IEnumerable<string> DefaultConfigLines()
+        {
+            yield return "; 指令内部名=聊天命令名,最低 GM 等级。其他已有别名保留，改名后原别名停用。";
+            yield return "[Commands]";
+            foreach (var command in Commands)
+                yield return $"{command.Key}={command.Defaults[0]},{command.Level}";
+            yield return string.Empty;
+            yield return "[AccountLevels]";
+            yield return "; GM 账号名=1..10。原有 GM 默认 10。这里的等级不会授予 GM 身份。";
+        }
 
-                    if (section == "ACCOUNTLEVELS" && int.TryParse(pair[1], NumberStyles.None,
-                            CultureInfo.InvariantCulture, out int accountLevel) && accountLevel is >= 1 and <= 10 &&
-                            accounts.TryAdd(pair[0], accountLevel)) continue;
-
-                    throw new FormatException($"第 {lineNumber} 行：无效或重复的设置 {pair[0]}");
+        private static Snapshot ReadSnapshot(IEnumerable<string> lines, IEnumerable<string> customNames)
+        {
+            var commands = new Dictionary<string, (string Name, int Level)>(IgnoreCase);
+            var accounts = new Dictionary<string, int>(IgnoreCase);
+            string section = string.Empty;
+            int lineNumber = 0;
+            foreach (string raw in lines)
+            {
+                lineNumber++;
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#')) continue;
+                if (line.StartsWith('[') && line.EndsWith(']'))
+                {
+                    section = line[1..^1].Trim().ToUpperInvariant();
+                    if (section is not ("COMMANDS" or "ACCOUNTLEVELS"))
+                        throw new FormatException($"第 {lineNumber} 行：未知分组 {section}");
+                    continue;
                 }
 
-                _current = MakeSnapshot(commands, accounts, customNames);
-                message = $"已重载 Configs\\Command.ini（{Commands.Length} 条命令）。";
-                return true;
+                var pair = line.Split('=', 2, StringSplitOptions.TrimEntries);
+                if (pair.Length != 2 || pair[0].Length == 0)
+                    throw new FormatException($"第 {lineNumber} 行：缺少键或值");
+
+                if (section == "COMMANDS" && KnownKeys.TryGetValue(pair[0], out var command))
+                {
+                    var values = pair[1].Split(',', 2, StringSplitOptions.TrimEntries);
+                    if (values.Length == 2 && IsCommandName(command, values[0]) &&
+                        int.TryParse(values[1], NumberStyles.None, CultureInfo.InvariantCulture, out int level) &&
+                        level >= (command.Key == "LOGIN" ? 0 : 1) && level <= 10 &&
+                        commands.TryAdd(pair[0], (values[0], level))) continue;
+                }
+
+                if (section == "ACCOUNTLEVELS" && int.TryParse(pair[1], NumberStyles.None,
+                        CultureInfo.InvariantCulture, out int accountLevel) && accountLevel is >= 1 and <= 10 &&
+                        accounts.TryAdd(pair[0], accountLevel)) continue;
+
+                throw new FormatException($"第 {lineNumber} 行：无效或重复的设置 {pair[0]}");
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
-            {
-                message = $"读取 Configs\\Command.ini 失败，继续使用当前配置。{error.Message}";
-                return false;
-            }
+            return MakeSnapshot(commands, accounts, customNames);
         }
 
         private static Snapshot MakeSnapshot(Dictionary<string, (string Name, int Level)> overrides,

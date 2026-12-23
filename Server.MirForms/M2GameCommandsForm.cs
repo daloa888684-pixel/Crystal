@@ -1,6 +1,6 @@
 namespace Server
 {
-    internal sealed class M2GameCommandsForm : Form
+    internal sealed partial class M2GameCommandsForm : Form
     {
         private readonly TabControl _tabs = new();
 
@@ -36,7 +36,8 @@ namespace Server
                 ("@RELOADDROPS", "重新加载怪物爆率"),
                 ("@RELOADNPCS", "重新加载 NPC 脚本"),
             });
-            M2OptionLayout.ArrangeWindow(this, _tabs, new Size(800, 440), new Size(610, 320));
+            AddManagedPage();
+            M2OptionLayout.ArrangeWindow(this, _tabs, new Size(880, 505), new Size(680, 400));
         }
 
         private void AddPage(string name, (string Command, string Description)[] commands)
