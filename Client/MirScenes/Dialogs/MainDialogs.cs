@@ -1112,6 +1112,10 @@ namespace Client.MirScenes.Dialogs
                     StartIndex--;
                     break;
                 case Keys.Home:
+                    if (!IsMouseOver(CMain.MPoint) && CMain.InputKeys.Keylist.Any(binding =>
+                            (binding.function is KeybindOptions.Options or KeybindOptions.Options2 or KeybindOptions.AutoPlayWindow)
+                            && binding.Matches(e, CMain.Tilde)))
+                        return;
                     if (StartIndex == 0) return;
                     StartIndex = 0;
                     break;

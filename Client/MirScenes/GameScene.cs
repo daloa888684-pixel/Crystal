@@ -539,22 +539,7 @@ namespace Client.MirScenes
 
             foreach (KeyBind KeyCheck in CMain.InputKeys.Keylist)
             {
-                if (KeyCheck.Key == Keys.None)
-                    continue;
-                if (KeyCheck.Key != e.KeyCode)
-                    continue;
-                if (KeyCheck.Key == Keys.Insert && e.KeyCode == Keys.Insert && e.Modifiers == Keys.Control)
-                {
-                    //When Ctrl is held down, KeyData=Insert | Control, the system may mistakenly recognize it as Keys.Insert, requiring special judgment to be added.
-                    continue;
-                }
-                if ((KeyCheck.RequireAlt != 2) && (KeyCheck.RequireAlt != (CMain.Alt ? 1 : 0)))
-                    continue;
-                if ((KeyCheck.RequireShift != 2) && (KeyCheck.RequireShift != (CMain.Shift ? 1 : 0)))
-                    continue;
-                if ((KeyCheck.RequireCtrl != 2) && (KeyCheck.RequireCtrl != (CMain.Ctrl ? 1 : 0)))
-                    continue;
-                if ((KeyCheck.RequireTilde != 2) && (KeyCheck.RequireTilde != (CMain.Tilde ? 1 : 0)))
+                if (!KeyCheck.Matches(e, CMain.Tilde))
                     continue;
                 //now run the real code
                 switch (KeyCheck.function)

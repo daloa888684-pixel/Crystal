@@ -120,6 +120,16 @@
         public byte RequireShift = 0;
         public byte RequireAlt = 0;
         public byte RequireTilde = 0;
+
+        internal bool Matches(KeyEventArgs input, bool tilde)
+        {
+            return Key != Keys.None && Key == input.KeyCode &&
+                   (Key != Keys.Insert || input.Modifiers != Keys.Control) &&
+                   (RequireAlt == 2 || RequireAlt == (input.Alt ? 1 : 0)) &&
+                   (RequireShift == 2 || RequireShift == (input.Shift ? 1 : 0)) &&
+                   (RequireCtrl == 2 || RequireCtrl == (input.Control ? 1 : 0)) &&
+                   (RequireTilde == 2 || RequireTilde == (tilde ? 1 : 0));
+        }
     }
 
 
