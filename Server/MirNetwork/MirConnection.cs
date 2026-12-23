@@ -46,6 +46,7 @@ namespace Server.MirNetwork
         public bool SupportsScriptBodyScale { get; private set; }
         public bool SupportsScriptSpellRangeFrame { get; private set; }
         public bool SupportsScriptEquipmentSlotText { get; private set; }
+        public byte ScriptUiVersion { get; private set; }
         public bool SupportsScriptPlayerState { get; private set; }
 
         private TcpClient _client;
@@ -351,6 +352,10 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.ItemBoxPut: //物品框：放入 / 取回 / 关闭（claude/item-attr）
                     if (Stage == GameStage.Game && Player != null) ItemBoxSystem.Put(Player, ((C.ItemBoxPut)p).UniqueID, ((C.ItemBoxPut)p).Close);
+                    break;
+                case (short)ClientPacketIds.ScriptUiClick:
+                    if (Stage == GameStage.Game && Player != null && ScriptUiVersion != 0)
+                        ScriptUiRuntime.Click(Player, (C.ScriptUiClick)p);
                     break;
                 case (short)ClientPacketIds.ItemBoxSlotPut:
                     if (Stage == GameStage.Game && Player != null && SupportsMultiItemBox)
@@ -961,6 +966,7 @@ namespace Server.MirNetwork
             SupportsScriptBodyScale = p.SupportsScriptBodyScale;
             SupportsScriptSpellRangeFrame = p.SupportsScriptSpellRangeFrame;
             SupportsScriptEquipmentSlotText = p.SupportsScriptEquipmentSlotText;
+            ScriptUiVersion = p.ScriptUiVersion;
             SupportsScriptPlayerState = p.SupportsScriptPlayerState;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });

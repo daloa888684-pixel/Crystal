@@ -133,6 +133,8 @@ public abstract class Packet
                 return new C.ItemBoxPut();
             case (short)ClientPacketIds.ItemBoxSlotPut:
                 return new C.ItemBoxSlotPut();
+            case (short)ClientPacketIds.ScriptUiClick:
+                return new C.ScriptUiClick();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
                 return new C.MainButtonClick();
             case (short)ClientPacketIds.GomPanelButtonClick:
@@ -1060,6 +1062,8 @@ public abstract class Packet
                 return new S.ScriptSpellRangeFrame();
             case (short)ServerPacketIds.ScriptEquipmentSlotText:
                 return new S.ScriptEquipmentSlotText();
+            case (short)ServerPacketIds.ScriptUiFrame:
+                return new S.ScriptUiFrame();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:

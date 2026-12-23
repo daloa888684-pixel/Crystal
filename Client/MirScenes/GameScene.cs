@@ -1684,6 +1684,9 @@ namespace Client.MirScenes
                     if (MapControl.Objects.TryGetValue(trail.ObjectId, out var runner) && runner is PlayerObject playerTrail)
                         playerTrail.ApplyRunTrail(trail.Enabled, trail.RemainingMilliseconds);
                     break;
+                case (short)ServerPacketIds.ScriptUiFrame:
+                    ReceiveScriptUi((S.ScriptUiFrame)p);
+                    break;
                 case (short)ServerPacketIds.ScriptEquipmentSlotText:
                     CharacterDialog?.SetScriptEquipmentText((S.ScriptEquipmentSlotText)p);
                     break;

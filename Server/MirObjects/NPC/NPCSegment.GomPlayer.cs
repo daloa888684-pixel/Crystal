@@ -53,6 +53,12 @@ namespace Server.MirObjects
             ["CHANGEBODYSIZE"] = (3, 4),
             ["STARTFRAMERECT"] = (6, 6),
             ["SETUSEITEMETEXT"] = (6, 6),
+            ["UIWINDOW"] = (8, 8),
+            ["UITEXT"] = (8, 8),
+            ["UIIMAGE"] = (8, 8),
+            ["UIBUTTON"] = (9, 9),
+            ["UISHOW"] = (2, 2),
+            ["UICLOSE"] = (2, 2),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -360,6 +366,14 @@ namespace Server.MirObjects
                             Y = (short)slotTextY
                         });
                     return;
+                case "UIWINDOW":
+                case "UITEXT":
+                case "UIIMAGE":
+                case "UIBUTTON":
+                case "UISHOW":
+                case "UICLOSE":
+                    if (ScriptUiRuntime.Apply(player, p)) return;
+                    break;
                 case "SETNEXTDAMAGE":
                     if (TryPlayerAmount(player, p[1], out int nextDamage))
                     {
