@@ -36,6 +36,16 @@ namespace Server
                 });
 
             ArrangeRandomStats();
+            var strengthening = new TabPage("装备强化");
+            var openStrengthening = new Button { Text = "强化参数与逐级条件", Name = "OpenStrengtheningSettings", AutoSize = true };
+            openStrengthening.Click += (_, _) =>
+            {
+                using var form = new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Strengthening);
+                form.ShowDialog(this);
+            };
+            M2OptionLayout.ArrangePage(strengthening,
+                [M2OptionLayout.Group("强化设置", (null, openStrengthening))]);
+            tabControl1.TabPages.Add(strengthening);
             var close = new Button { Text = "关闭并保存" };
             close.Click += (_, _) => Close();
             M2OptionLayout.AddFooter(this, tabControl1, close);
