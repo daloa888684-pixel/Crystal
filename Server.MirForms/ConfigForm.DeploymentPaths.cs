@@ -1,3 +1,5 @@
+#nullable enable
+
 using System.Diagnostics;
 using System.Reflection;
 using log4net;
@@ -23,36 +25,54 @@ public partial class ConfigForm
                 ("世界数据库（需重启）", Envir.DatabasePath, true),
                 ("账号库（需重启）", Envir.AccountPath, true),
                 ("行会目录", Settings.GuildPath, false),
-                ("攻城目录", Settings.ConquestsPath, false)),
-             PathGroup("服务日志",
+                ("攻城目录", Settings.ConquestsPath, false))],
+            [PathGroup("服务日志",
                 ("服务端日志", ActiveServerLogDirectory(), false))]);
         return page;
     }
 
     private GroupBox PathGroup(string title, params (string Caption, string Path, bool IsFile)[] entries)
     {
-        return M2OptionLayout.Group(title, entries.Select(entry =>
+        var group = new GroupBox
         {
+            Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8)
+        };
+        var table = new TableLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
+            ColumnCount = 3, RowCount = entries.Length
+        };
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 63));
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i];
             string absolute = Path.GetFullPath(entry.Path);
             string folder = entry.IsFile ? Path.GetDirectoryName(absolute)! : absolute;
-            var display = new TextBox { ReadOnly = true, Text = absolute, Dock = DockStyle.Fill, AccessibleName = entry.Caption };
+            var label = new Label { Text = entry.Caption, Anchor = AnchorStyles.Left, AutoSize = true };
+            var display = new TextBox
+            {
+                ReadOnly = true, Text = absolute, Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                AccessibleName = entry.Caption
+            };
             var open = new Button
             {
                 Text = "打开",
                 AccessibleName = "打开" + entry.Caption + "所在目录",
-                AutoSize = true,
                 Enabled = Directory.Exists(folder),
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                Margin = new Padding(3, 2, 3, 2)
             };
             open.Click += (_, _) => OpenDeploymentDirectory(folder);
-
-            var row = new TableLayoutPanel { ColumnCount = 2, AutoSize = true };
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            row.Controls.Add(display, 0, 0);
-            row.Controls.Add(open, 1, 0);
-            return (entry.Caption, (Control)row);
-        }).ToArray());
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, Math.Max(30, Font.Height + 12)));
+            table.Controls.Add(label, 0, i);
+            table.Controls.Add(display, 1, i);
+            table.Controls.Add(open, 2, i);
+        }
+        group.Controls.Add(table);
+        return group;
     }
 
     private static string ActiveServerLogDirectory()
