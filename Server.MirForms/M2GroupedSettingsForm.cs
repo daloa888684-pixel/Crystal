@@ -125,7 +125,7 @@ namespace Server
                 var rows = group.Fields.Select(field =>
                 {
                     string value = ini.Read(field.Section, field.Key, field.Default);
-                    if (field.Kind == typeof(bool) && (filename == "Strengthen.ini" || filename == "Dungeon.ini"))
+                    if (field.Kind == typeof(bool) && (filename is "Strengthen.ini" or "Dungeon.ini" or "MainButtons.ini"))
                         value = value switch { "是" or "开" => "True", "否" or "关" => "False", _ => value };
                     if (field.Kind == typeof(bool) && filename == "Dungeon.ini")
                         value = value.ToLowerInvariant() switch { "yes" => "True", "no" => "False", _ => value };
