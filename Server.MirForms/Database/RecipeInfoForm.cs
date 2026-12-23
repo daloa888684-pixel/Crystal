@@ -9,6 +9,9 @@ namespace Server.Database
     {
         private readonly TextBox _recipeSearch;
         private string currentFilePath;
+        private RecipeDocument document;
+        private string[] recipeNames = Array.Empty<string>();
+        private bool refreshingRecipeList;
         private bool isModified = false;
         private bool _ignoreItemSelectionEvent = false;
 
@@ -40,8 +43,14 @@ namespace Server.Database
 
             _recipeSearch = DatabaseEditorText.AddSearchBox(RecipeList);
             _recipeSearch.TextChanged += (_, _) => FindRecipe();
-            this.Load += RecipeInfoForm_Load;
-            SaveButton.Click += SaveButton_Click;
+            _recipeSearch.AccessibleName = "配方搜索";
+            _recipeSearch.PlaceholderText = "搜索配方";
+            _recipeSearch.KeyDown += (_, args) =>
+            {
+                if (args.KeyCode != Keys.Enter || RecipeList.Items.Count == 0) return;
+                RecipeList.SelectedIndex = 0;
+                args.SuppressKeyPress = true;
+            };
         }
 
         #region Form Load
@@ -60,21 +69,28 @@ namespace Server.Database
 
         private void RefreshRecipes()
         {
-            RecipeList.Items.Clear();
-            RecipeList.Items.AddRange(Directory.EnumerateFiles(Settings.RecipePath, "*.txt")
-                .Select(Path.GetFileNameWithoutExtension).ToArray());
+            recipeNames = Directory.EnumerateFiles(Settings.RecipePath, "*.txt")
+                .Select(Path.GetFileNameWithoutExtension).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            FindRecipe();
         }
 
         private void FindRecipe()
         {
-            string search = _recipeSearch.Text.Trim();
-            if (search.Length == 0) return;
-
-            for (int i = 0; i < RecipeList.Items.Count; i++)
+            refreshingRecipeList = true;
+            RecipeList.BeginUpdate();
+            try
             {
-                if (!DatabaseEditorText.Matches(DatabaseEditorText.Item((string)RecipeList.Items[i]), search)) continue;
-                RecipeList.SelectedIndex = i;
-                break;
+                string selected = Path.GetFileNameWithoutExtension(currentFilePath);
+                string search = _recipeSearch.Text.Trim();
+                RecipeList.Items.Clear();
+                var matches = recipeNames.Where(name => DatabaseEditorText.Matches(DatabaseEditorText.Item(name), search));
+                RecipeList.Items.AddRange(matches.Cast<object>().ToArray());
+                if (selected != null && RecipeList.Items.Contains(selected)) RecipeList.SelectedItem = selected;
+            }
+            finally
+            {
+                RecipeList.EndUpdate();
+                refreshingRecipeList = false;
             }
         }
         #endregion
@@ -82,584 +98,199 @@ namespace Server.Database
         #region Recipe Count
         private void UpdateRecipeCount()
         {
-            // Define the directory path where the recipes are stored
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
-
-            int recipeCount = 0;
-
-            // Check if the directory exists
-            if (Directory.Exists(directoryPath))
-            {
-                // Count all recipe files with a .txt extension
-                string[] recipeFiles = Directory.GetFiles(directoryPath, "*.txt");
-                recipeCount = recipeFiles.Length;
-            }
-
-            // Update the RecipeCountLabel with the total count
-            RecipeCountLabel.Text = UiLocalizer.F("Recipe Count: {0}", recipeCount);
+            RecipeCountLabel.Text = UiLocalizer.F("Recipe Count: {0}", recipeNames.Length);
         }
         #endregion
 
         #region Recipe List Index Changed
         private void RecipeList_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (RecipeList.SelectedIndex == -1)
-                return;
-
-            // Get the selected recipe file name
-            string selectedRecipeName = RecipeList.SelectedItem.ToString();
-            LoadRecipe(selectedRecipeName);
-        }
-        #endregion
-
-        #region Clear Recipe 
-        private void ClearRecipeForm()
-        {
-            // Clear Craft Amount, Chance, and Gold fields
-            CraftAmountTextBox.Text = string.Empty;
-            ChanceTextBox.Text = string.Empty;
-            GoldTextBox.Text = string.Empty;
-
-            // Clear Ingredient Name ComboBoxes
-            IngredientName1ComboBox.SelectedIndex = -1;
-            IngredientName2ComboBox.SelectedIndex = -1;
-            IngredientName3ComboBox.SelectedIndex = -1;
-            IngredientName4ComboBox.SelectedIndex = -1;
-            IngredientName5ComboBox.SelectedIndex = -1;
-            IngredientName6ComboBox.SelectedIndex = -1;
-
-            // Clear Ingredient Amount and Durability TextBoxes
-            IngredientAmount1TextBox.Text = string.Empty;
-            IngredientAmount2TextBox.Text = string.Empty;
-            IngredientAmount3TextBox.Text = string.Empty;
-            IngredientAmount4TextBox.Text = string.Empty;
-            IngredientAmount5TextBox.Text = string.Empty;
-            IngredientAmount6TextBox.Text = string.Empty;
-
-            IngredientDura1TextBox.Text = string.Empty;
-            IngredientDura2TextBox.Text = string.Empty;
-            IngredientDura3TextBox.Text = string.Empty;
-            IngredientDura4TextBox.Text = string.Empty;
-            IngredientDura5TextBox.Text = string.Empty;
-            IngredientDura6TextBox.Text = string.Empty;
+            if (refreshingRecipeList || RecipeList.SelectedItem is not string choice ||
+                choice == Path.GetFileNameWithoutExtension(currentFilePath)) return;
+            if (!SavePendingRecipe() || !LoadRecipe(choice)) FindRecipe();
         }
         #endregion
 
         #region Load Recipes
-        private void LoadRecipe(string recipeName)
+        private bool LoadRecipe(string recipeName)
         {
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
-            string filePath = Path.Combine(directoryPath, recipeName + ".txt");
-
-            // Check if the file exists
-            if (File.Exists(filePath))
+            string file = Path.GetFullPath(Path.Combine(Settings.RecipePath, recipeName + ".txt"));
+            try
             {
-                // Read the lines from the recipe file and parse as needed
-                string[] fileLines = File.ReadAllLines(filePath);
+                var loaded = new RecipeDocument(file);
+                var tools = loaded.ReadEntries("Tools", 3);
+                var ingredients = loaded.ReadEntries("Ingredients", 6);
+                string amount = loaded.ReadSetting("Amount");
+                string chance = loaded.ReadSetting("Chance");
+                string gold = loaded.ReadSetting("Gold");
+
                 _ignoreItemSelectionEvent = true;
                 try
                 {
-                    ParseAndDisplayRecipe(fileLines);
-                    SetItemComboBoxSelection(recipeName);
+                    CraftAmountTextBox.Text = amount;
+                    ChanceTextBox.Text = chance;
+                    GoldTextBox.Text = gold;
+                    var toolFields = ToolFields();
+                    for (int i = 0; i < toolFields.Length; i++)
+                        SelectStoredItem(toolFields[i], i < tools.Length ? tools[i] : null, true);
+                    var ingredientFields = IngredientFields();
+                    for (int i = 0; i < ingredientFields.Length; i++)
+                    {
+                        var (name, count, durability) = ingredientFields[i];
+                        string[] parts = i < ingredients.Length
+                            ? ingredients[i].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+                        SelectStoredItem(name, parts.FirstOrDefault(), true);
+                        count.Text = parts.Length >= 2 ? parts[1] : "";
+                        durability.Text = parts.Length >= 3 ? parts[2] : "";
+                    }
+                    SelectStoredItem(ItemComboBox, recipeName, false);
                 }
                 finally
                 {
                     _ignoreItemSelectionEvent = false;
                 }
-
+                currentFilePath = file;
+                document = loaded;
                 isModified = false;
-                currentFilePath = filePath; // Store the current file path for later rename operations
+                Text = $"配方信息 · {DatabaseEditorText.Item(recipeName)}";
+                return true;
             }
-            else
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
             {
-                MessageBox.Show(UiLocalizer.T("The selected recipe file does not exist."), UiLocalizer.T("File Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, ex.Message, "读取配方失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
         }
-        #endregion
 
-        #region Item Combo Box
-        private void SetItemComboBoxSelection(string recipeName)
+        private static void SelectStoredItem(ComboBox field, string name, bool optional)
         {
-            // Look for an item name matching the recipe
-            foreach (var item in SMain.EditEnvir.ItemInfoList)
+            if (string.IsNullOrEmpty(name))
             {
-                if (item.Name.Equals(recipeName, StringComparison.OrdinalIgnoreCase))
-                {
-                    // Programmatically set the ComboBox
-                    ItemComboBox.SelectedItem = item.Name;
-                    break;
-                }
+                field.SelectedItem = optional ? "None" : null;
+                return;
             }
+            if (!field.Items.Contains(name)) field.Items.Add(name);
+            field.SelectedItem = name;
         }
         #endregion
 
-        #region Parse Recipe
-        private void ParseAndDisplayRecipe(string[] fileLines)
-        {
-            // Initialise default values
-            string amount = "";
-            string chance = "";
-            string gold = "";
+        private ComboBox[] ToolFields() => [Tool1ComboBox, Tool2ComboBox, Tool3ComboBox];
 
-            // Tool data
-            string[] tools = new string[3];
-
-            // Ingredient data
-            string[] ingredientNames = new string[6];
-            string[] ingredientAmounts = new string[6];
-            string[] ingredientDurabilities = new string[6];
-
-            // Flags to track current section
-            bool inToolsSection = false;
-            bool inIngredientsSection = false;
-
-            int toolIndex = 0;
-            int ingredientIndex = 0;
-
-            foreach (string line in fileLines)
-            {
-                // Skip empty lines
-                if (string.IsNullOrWhiteSpace(line)) continue;
-
-                // Detect [Recipe] section (skip header)
-                if (line.StartsWith("[Recipe]"))
-                {
-                    inToolsSection = false;
-                    inIngredientsSection = false;
-                    continue;
-                }
-
-                // Parse key-value pairs for [Recipe] section
-                if (line.StartsWith("Amount ") || line.StartsWith("Chance ") || line.StartsWith("Gold "))
-                {
-                    string[] parts = line.Split(new[] { ' ' }, 2);
-                    if (parts.Length == 2)
-                    {
-                        string key = parts[0].Trim();
-                        string value = parts[1].Trim();
-
-                        if (key == "Amount") amount = value;
-                        else if (key == "Chance") chance = value;
-                        else if (key == "Gold") gold = value;
-                    }
-                    continue;
-                }
-
-                // Detect [Tools] section
-                if (line.StartsWith("[Tools]"))
-                {
-                    inToolsSection = true;
-                    inIngredientsSection = false;
-                    continue;
-                }
-
-                // Detect [Ingredients] section
-                if (line.StartsWith("[Ingredients]"))
-                {
-                    inToolsSection = false;
-                    inIngredientsSection = true;
-                    continue;
-                }
-
-                // Parse tools (only in [Tools] section)
-                if (inToolsSection && toolIndex < 3)
-                {
-                    tools[toolIndex++] = line.Trim();
-                    continue;
-                }
-
-                // Parse ingredients (only in [Ingredients] section)
-                if (inIngredientsSection && ingredientIndex < 6)
-                {
-                    string[] ingredientParts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
-                    if (ingredientParts.Length >= 1)
-                    {
-                        ingredientNames[ingredientIndex] = ingredientParts[0].Trim();
-
-                        if (ingredientParts.Length >= 2)
-                            ingredientAmounts[ingredientIndex] = ingredientParts[1].Trim();
-
-                        if (ingredientParts.Length == 3)
-                            ingredientDurabilities[ingredientIndex] = ingredientParts[2].Trim();
-
-                        ingredientIndex++;
-                    }
-                }
-            }
-
-            // Update text boxes with parsed values
-            CraftAmountTextBox.Text = amount;
-            ChanceTextBox.Text = chance;
-            GoldTextBox.Text = gold;
-
-            // Populate tool ComboBoxes
-            PopulateToolComboBox(Tool1ComboBox, tools[0]);
-            PopulateToolComboBox(Tool2ComboBox, tools[1]);
-            PopulateToolComboBox(Tool3ComboBox, tools[2]);
-
-            // Populate ingredient ComboBoxes
-            PopulateIngredientComboBox(IngredientName1ComboBox, ingredientNames[0]);
-            PopulateIngredientComboBox(IngredientName2ComboBox, ingredientNames[1]);
-            PopulateIngredientComboBox(IngredientName3ComboBox, ingredientNames[2]);
-            PopulateIngredientComboBox(IngredientName4ComboBox, ingredientNames[3]);
-            PopulateIngredientComboBox(IngredientName5ComboBox, ingredientNames[4]);
-            PopulateIngredientComboBox(IngredientName6ComboBox, ingredientNames[5]);
-
-            // Populate ingredient amount and durability text boxes
-            IngredientAmount1TextBox.Text = ingredientAmounts[0];
-            IngredientAmount2TextBox.Text = ingredientAmounts[1];
-            IngredientAmount3TextBox.Text = ingredientAmounts[2];
-            IngredientAmount4TextBox.Text = ingredientAmounts[3];
-            IngredientAmount5TextBox.Text = ingredientAmounts[4];
-            IngredientAmount6TextBox.Text = ingredientAmounts[5];
-
-            IngredientDura1TextBox.Text = ingredientDurabilities[0];
-            IngredientDura2TextBox.Text = ingredientDurabilities[1];
-            IngredientDura3TextBox.Text = ingredientDurabilities[2];
-            IngredientDura4TextBox.Text = ingredientDurabilities[3];
-            IngredientDura5TextBox.Text = ingredientDurabilities[4];
-            IngredientDura6TextBox.Text = ingredientDurabilities[5];
-        }
-        #endregion
-
-        #region Populate Tools
-        private void PopulateToolComboBox(ComboBox toolComboBox, string toolName)
-        {
-            // Clear the ComboBox before adding new items
-            toolComboBox.Items.Clear();
-
-            // Add "None" as the first item
-            toolComboBox.Items.Add("None");
-
-            // Add items from the item database
-            foreach (var item in SMain.EditEnvir.ItemInfoList)
-            {
-                if (!string.IsNullOrEmpty(item.Name))
-                {
-                    toolComboBox.Items.Add(item.Name);
-                }
-            }
-
-            // Set the selected item if the tool name is valid
-            if (!string.IsNullOrEmpty(toolName))
-            {
-                toolComboBox.SelectedItem = toolName;
-            }
-            else
-            {
-                toolComboBox.SelectedIndex = 0; // Default to "None"
-            }
-        }
-        #endregion
-
-        #region Populate Ingredients
-        private void PopulateIngredientComboBox(ComboBox comboBox, string ingredientName)
-        {
-            comboBox.Items.Clear(); // Clear the ComboBox first
-
-            // Add "None" as the first item
-            comboBox.Items.Add("None");
-
-            // Ensure ItemInfoList is populated
-            if (SMain.EditEnvir.ItemInfoList != null && SMain.EditEnvir.ItemInfoList.Count > 0)
-            {
-                // Add item names to the ComboBox
-                foreach (var item in SMain.EditEnvir.ItemInfoList)
-                {
-                    if (!string.IsNullOrEmpty(item.Name))
-                    {
-                        comboBox.Items.Add(item.Name);
-                    }
-                }
-
-                // Set the selected item to the ingredient name (if it exists in the list)
-                if (!string.IsNullOrEmpty(ingredientName) && comboBox.Items.Contains(ingredientName))
-                {
-                    comboBox.SelectedItem = ingredientName;
-                }
-                else
-                {
-                    comboBox.SelectedIndex = 0; // Default to "None"
-                }
-            }
-            else
-            {
-                MessageBox.Show(UiLocalizer.T("No items found in the ItemInfoList."), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-        #endregion
+        private (ComboBox Name, TextBox Amount, TextBox Durability)[] IngredientFields() =>
+        [
+            (IngredientName1ComboBox, IngredientAmount1TextBox, IngredientDura1TextBox),
+            (IngredientName2ComboBox, IngredientAmount2TextBox, IngredientDura2TextBox),
+            (IngredientName3ComboBox, IngredientAmount3TextBox, IngredientDura3TextBox),
+            (IngredientName4ComboBox, IngredientAmount4TextBox, IngredientDura4TextBox),
+            (IngredientName5ComboBox, IngredientAmount5TextBox, IngredientDura5TextBox),
+            (IngredientName6ComboBox, IngredientAmount6TextBox, IngredientDura6TextBox)
+        ];
 
         #region Load Items
         private void LoadItemsIntoComboBox()
         {
-            // Ensure ItemInfoList is populated
-            if (SMain.EditEnvir.ItemInfoList != null && SMain.EditEnvir.ItemInfoList.Count > 0)
+            var names = SMain.EditEnvir.ItemInfoList.Select(item => item.Name)
+                .Where(name => !string.IsNullOrEmpty(name)).Cast<object>().ToArray();
+            foreach (var field in ToolFields().Concat(IngredientFields().Select(ingredient => ingredient.Name)))
             {
-                ItemComboBox.Items.Clear();
-
-                // Loop through ItemInfoList and add item names to the combo box
-                foreach (var item in SMain.EditEnvir.ItemInfoList)
-                {
-                    if (!string.IsNullOrEmpty(item.Name))
-                    {
-                        ItemComboBox.Items.Add(item.Name);
-                    }
-                }
-
-                // Optionally set the first item as selected if the ComboBox is not empty
-                if (ItemComboBox.Items.Count > 0)
-                {
-                    ItemComboBox.SelectedIndex = -1;  // No item selected initially
-                }
+                field.Items.Add("None");
+                field.Items.AddRange(names);
             }
-            else
-            {
-                MessageBox.Show(UiLocalizer.T("No items found in the ItemInfoList."), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            ItemComboBox.Items.AddRange(names);
         }
         #endregion
 
-        #region Save Recipe
-        private void SaveRecipe()
-        {
-            if (string.IsNullOrEmpty(currentFilePath)) return;
+        private bool SavePendingRecipe() => document == null || !isModified || SaveRecipe(false);
 
+        private bool SaveRecipe(bool showSuccess)
+        {
+            if (document == null) return !isModified;
             try
             {
-                using (StreamWriter writer = new StreamWriter(currentFilePath))
-                {
-                    // Write [Recipe] section
-                    writer.WriteLine("[Recipe]");
-                    writer.WriteLine($"Amount {CraftAmountTextBox.Text}");
-                    writer.WriteLine($"Chance {ChanceTextBox.Text}");
-                    writer.WriteLine($"Gold {GoldTextBox.Text}");
-
-                    writer.WriteLine();
-                    writer.WriteLine("[Tools]");
-
-                    // Write tools, skipping None
-                    if (Tool1ComboBox.SelectedItem.ToString() != "None")
-                        writer.WriteLine(Tool1ComboBox.SelectedItem.ToString());
-                    if (Tool2ComboBox.SelectedItem.ToString() != "None")
-                        writer.WriteLine(Tool2ComboBox.SelectedItem.ToString());
-                    if (Tool3ComboBox.SelectedItem.ToString() != "None")
-                        writer.WriteLine(Tool3ComboBox.SelectedItem.ToString());
-
-                    writer.WriteLine();
-                    writer.WriteLine("[Ingredients]");
-
-                    // Write ingredients, skipping None
-                    WriteIngredient(writer, IngredientName1ComboBox, IngredientAmount1TextBox, IngredientDura1TextBox);
-                    WriteIngredient(writer, IngredientName2ComboBox, IngredientAmount2TextBox, IngredientDura2TextBox);
-                    WriteIngredient(writer, IngredientName3ComboBox, IngredientAmount3TextBox, IngredientDura3TextBox);
-                    WriteIngredient(writer, IngredientName4ComboBox, IngredientAmount4TextBox, IngredientDura4TextBox);
-                    WriteIngredient(writer, IngredientName5ComboBox, IngredientAmount5TextBox, IngredientDura5TextBox);
-                    WriteIngredient(writer, IngredientName6ComboBox, IngredientAmount6TextBox, IngredientDura6TextBox);
-                }
-
-                MessageBox.Show(UiLocalizer.T("Recipe saved successfully."), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                var tools = ToolFields().Select(SelectedName).Where(name => name != null).ToArray();
+                var materials = IngredientFields().Where(field => SelectedName(field.Name) != null)
+                    .Select(field => $"{SelectedName(field.Name)} {field.Amount.Text.Trim()} {field.Durability.Text.Trim()}".Trim()).ToArray();
+                document.Save(currentFilePath,
+                    [("Amount", CraftAmountTextBox.Text.Trim()), ("Chance", ChanceTextBox.Text.Trim()), ("Gold", GoldTextBox.Text.Trim())],
+                    tools, materials);
                 isModified = false;
+                if (showSuccess) MessageBox.Show(this, "配方已保存。", "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.EncoderFallbackException)
             {
-                MessageBox.Show(UiLocalizer.F("Error saving recipe: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, ex.Message, "保存配方失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
         }
-        private void WriteIngredient(StreamWriter writer, ComboBox nameComboBox, TextBox amountTextBox, TextBox duraTextBox)
-        {
-            if (nameComboBox.SelectedItem.ToString() == "None") return; // Skip if None is selected
 
-            string name = nameComboBox.SelectedItem.ToString();
-            string amount = string.IsNullOrWhiteSpace(amountTextBox.Text) ? "" : amountTextBox.Text;
-            string dura = string.IsNullOrWhiteSpace(duraTextBox.Text) ? "" : duraTextBox.Text;
+        private static string SelectedName(ComboBox field) =>
+            field.SelectedItem is string name && name != "None" ? name : null;
 
-            // Write ingredient line with optional amount and durability
-            writer.WriteLine($"{name} {amount} {dura}".Trim());
-        }
-        #endregion
-
-        #region Form Close
         private void RecipeInfoForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            // Prompt to save only if isModified is true
-            if (isModified)
-            {
-                // You could prompt before auto-saving, but here we'll just save
-                SaveRecipe();
-            }
+            if (SavePendingRecipe()) return;
+            e.Cancel = MessageBox.Show(this, "配方无法保存。是否放弃未保存的修改并关闭？", "关闭配方信息",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes;
         }
-        #endregion
 
         #region New Recipe Button
         private void NewRecipeButton_Click(object sender, EventArgs e)
         {
-            // Define the directory path where the recipes are stored
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
+            if (!SavePendingRecipe()) return;
+            string directory = Settings.RecipePath;
+            if (!Directory.Exists(directory)) return;
 
-            // Ensure the directory exists
-            if (!Directory.Exists(directoryPath))
+            int index = 0;
+            string name, path;
+            do
             {
-                MessageBox.Show(UiLocalizer.T("The recipe directory does not exist."), UiLocalizer.T("Directory Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
+                name = index == 0 ? "NewRecipe" : $"NewRecipe{index}";
+                path = Path.Combine(directory, name + ".txt");
+                index++;
+            } while (File.Exists(path));
 
-            // Generate a unique file name for the new recipe
-            string newRecipeName = "NewRecipe";
-            string newRecipePath = Path.Combine(directoryPath, $"{newRecipeName}.txt");
-            int counter = 1;
-
-            // Avoid overwriting existing files by appending a number to the name if needed
-            while (File.Exists(newRecipePath))
-            {
-                newRecipeName = $"NewRecipe{counter}";
-                newRecipePath = Path.Combine(directoryPath, $"{newRecipeName}.txt");
-                counter++;
-            }
-
-            // Create a blank recipe file with the specified layout
             try
             {
-                using (StreamWriter writer = new StreamWriter(newRecipePath))
-                {
-                    writer.WriteLine("[Recipe]");
-                    writer.WriteLine("Amount ");
-                    writer.WriteLine("Chance ");
-                    writer.WriteLine("Gold ");
-                    writer.WriteLine();
-                    writer.WriteLine("[Tools]");
-                    writer.WriteLine();
-                    writer.WriteLine("[Ingredients]");
-                }
+                using (var stream = new FileStream(path, FileMode.CreateNew))
+                using (var writer = new StreamWriter(stream))
+                    writer.WriteLine("[Recipe]\r\n\r\n[Tools]\r\n\r\n[Ingredients]");
+                _recipeSearch.Clear();
+                if (LoadRecipe(name)) RefreshRecipes();
+                UpdateRecipeCount();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(UiLocalizer.F("Failed to create the new recipe file. Error: {0}", ex.Message), UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                MessageBox.Show(this, ex.Message, "新建配方失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-
-            // Update the form to display the new recipe
-            _recipeSearch.Clear();
-            if (!RecipeList.Items.Contains(newRecipeName)) RecipeList.Items.Add(newRecipeName);
-            RecipeList.SelectedItem = newRecipeName; // Automatically select the new recipe
-
-            // Reset all combo boxes and text boxes to their default values
-            ItemComboBox.SelectedIndex = 0; // "None"
-            CraftAmountTextBox.Text = string.Empty;
-            ChanceTextBox.Text = string.Empty;
-            GoldTextBox.Text = string.Empty;
-
-            Tool1ComboBox.SelectedIndex = 0; // "None"
-            Tool2ComboBox.SelectedIndex = 0; // "None"
-            Tool3ComboBox.SelectedIndex = 0; // "None"
-
-            IngredientName1ComboBox.SelectedIndex = 0; // "None"
-            IngredientName2ComboBox.SelectedIndex = 0; // "None"
-            IngredientName3ComboBox.SelectedIndex = 0; // "None"
-            IngredientName4ComboBox.SelectedIndex = 0; // "None"
-            IngredientName5ComboBox.SelectedIndex = 0; // "None"
-            IngredientName6ComboBox.SelectedIndex = 0; // "None"
-
-            IngredientAmount1TextBox.Text = string.Empty;
-            IngredientAmount2TextBox.Text = string.Empty;
-            IngredientAmount3TextBox.Text = string.Empty;
-            IngredientAmount4TextBox.Text = string.Empty;
-            IngredientAmount5TextBox.Text = string.Empty;
-            IngredientAmount6TextBox.Text = string.Empty;
-
-            IngredientDura1TextBox.Text = string.Empty;
-            IngredientDura2TextBox.Text = string.Empty;
-            IngredientDura3TextBox.Text = string.Empty;
-            IngredientDura4TextBox.Text = string.Empty;
-            IngredientDura5TextBox.Text = string.Empty;
-            IngredientDura6TextBox.Text = string.Empty;
-
-            // Update the current file path and set the modified flag
-            currentFilePath = newRecipePath;
-            isModified = true;
-
-            MessageBox.Show(UiLocalizer.F("New recipe created: {0}.txt", newRecipeName), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-            UpdateRecipeCount();
         }
         #endregion
 
-        #region Item Combo Box Index Change Event
         private void ItemComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            // If we're currently ignoring this event (because we're loading), do nothing
-            if (_ignoreItemSelectionEvent) return;
+            if (_ignoreItemSelectionEvent || currentFilePath == null || ItemComboBox.SelectedItem is not string newName) return;
+            string oldName = Path.GetFileNameWithoutExtension(currentFilePath);
+            if (oldName.Equals(newName, StringComparison.OrdinalIgnoreCase)) return;
 
-            // If there's no file loaded, do nothing
-            if (string.IsNullOrEmpty(currentFilePath)) return;
-
-            string selectedItemName = ItemComboBox.SelectedItem?.ToString();
-            if (string.IsNullOrEmpty(selectedItemName)) return;
-
-            // Compare old vs new
-            string oldRecipeName = Path.GetFileNameWithoutExtension(currentFilePath);
-            string oldTrimmed = oldRecipeName.Trim();
-            string newTrimmed = selectedItemName.Trim();
-
-            // If the name is effectively the same, skip
-            if (oldTrimmed.Equals(newTrimmed, StringComparison.OrdinalIgnoreCase))
+            try
             {
-                return;
+                if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new IOException("成品内部名含有文件名不支持的字符。");
+                string destination = Path.GetFullPath(Path.Combine(Settings.RecipePath, newName + ".txt"));
+                File.Move(currentFilePath, destination);
+                currentFilePath = destination;
+                Text = $"配方信息 · {DatabaseEditorText.Item(newName)}";
+                _recipeSearch.Clear();
+                RefreshRecipes();
             }
-
-            // Otherwise rename
-            UpdateRecipeFileName(selectedItemName);
-
-            // Update the list item if something was actually renamed
-            if (RecipeList.SelectedIndex >= 0)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                RecipeList.Items[RecipeList.SelectedIndex] = selectedItemName;
-            }
-
-            isModified = true;
-        }
-        #endregion
-
-        #region Update Recipe File Name
-        private void UpdateRecipeFileName(string newItemName)
-        {
-            string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Envir", "Recipe");
-            string newFilePath = Path.Combine(directoryPath, newItemName + ".txt");
-
-            // If both paths match (ignoring case), skip the rename
-            if (currentFilePath.Equals(newFilePath, StringComparison.OrdinalIgnoreCase))
-                return;
-
-            // If a different file with that new name already exists, warn and skip
-            if (File.Exists(newFilePath))
-            {
-                MessageBox.Show(
-                    UiLocalizer.F("A recipe named '{0}' already exists. Cannot rename.", newItemName),
-                    UiLocalizer.T("Rename Error"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning
-                );
-                return;
-            }
-
-            // Rename the existing file
-            if (File.Exists(currentFilePath))
-            {
-                try
-                {
-                    File.Move(currentFilePath, newFilePath);
-                    currentFilePath = newFilePath;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(UiLocalizer.F("Error renaming recipe file: {0}", ex.Message),
-                        UiLocalizer.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                _ignoreItemSelectionEvent = true;
+                try { SelectStoredItem(ItemComboBox, oldName, false); }
+                finally { _ignoreItemSelectionEvent = false; }
+                MessageBox.Show(this, ex.Message, "配方改名失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
-        #endregion
 
         #region Open Recipe Button
         private void OpenRecipeButton_Click(object sender, EventArgs e)
@@ -673,8 +304,7 @@ namespace Server.Database
 
             // Get the selected recipe file name
             string selectedRecipeName = RecipeList.SelectedItem.ToString();
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
+            string directoryPath = Settings.RecipePath;
             string filePath = Path.Combine(directoryPath, selectedRecipeName + ".txt");
 
             // Check if the recipe file exists
@@ -704,7 +334,7 @@ namespace Server.Database
         #region Save Button
         private void SaveButton_Click(object sender, EventArgs e)
         {
-            SaveRecipe();
+            SaveRecipe(true);
         }
         #endregion
 
@@ -720,8 +350,7 @@ namespace Server.Database
 
             // Get the selected recipe name
             string selectedRecipeName = RecipeList.SelectedItem.ToString();
-            string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string directoryPath = Path.Combine(currentDirectory, "Envir", "Recipe");
+            string directoryPath = Settings.RecipePath;
             string filePath = Path.Combine(directoryPath, $"{selectedRecipeName}.txt");
 
             // Confirm deletion
@@ -739,11 +368,14 @@ namespace Server.Database
                 if (File.Exists(filePath))
                 {
                     File.Delete(filePath);
-                    RecipeList.Items.Remove(selectedRecipeName); // Remove from the list
-                    MessageBox.Show(UiLocalizer.F("Recipe deleted: {0}.txt", selectedRecipeName), UiLocalizer.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                    // Clear the form and reset controls
-                    ClearForm();
+                    currentFilePath = null;
+                    document = null;
+                    _ignoreItemSelectionEvent = true;
+                    try { ClearForm(); }
+                    finally { _ignoreItemSelectionEvent = false; }
+                    isModified = false;
+                    Text = "配方信息";
+                    RefreshRecipes();
                 }
                 else
                 {
@@ -759,41 +391,22 @@ namespace Server.Database
             UpdateRecipeCount();
         }
 
-        // Clears the form fields
         private void ClearForm()
         {
-            RecipeList.SelectedIndex = -1; // No recipe selected
-            ItemComboBox.SelectedIndex = 0; // Reset to "None"
-            CraftAmountTextBox.Text = string.Empty;
-            ChanceTextBox.Text = string.Empty;
-            GoldTextBox.Text = string.Empty;
-
-            Tool1ComboBox.SelectedIndex = 0; // Reset to "None"
-            Tool2ComboBox.SelectedIndex = 0;
-            Tool3ComboBox.SelectedIndex = 0;
-
-            IngredientName1ComboBox.SelectedIndex = 0; // Reset to "None"
-            IngredientName2ComboBox.SelectedIndex = 0;
-            IngredientName3ComboBox.SelectedIndex = 0;
-            IngredientName4ComboBox.SelectedIndex = 0;
-            IngredientName5ComboBox.SelectedIndex = 0;
-            IngredientName6ComboBox.SelectedIndex = 0;
-
-            IngredientAmount1TextBox.Text = string.Empty;
-            IngredientAmount2TextBox.Text = string.Empty;
-            IngredientAmount3TextBox.Text = string.Empty;
-            IngredientAmount4TextBox.Text = string.Empty;
-            IngredientAmount5TextBox.Text = string.Empty;
-            IngredientAmount6TextBox.Text = string.Empty;
-
-            IngredientDura1TextBox.Text = string.Empty;
-            IngredientDura2TextBox.Text = string.Empty;
-            IngredientDura3TextBox.Text = string.Empty;
-            IngredientDura4TextBox.Text = string.Empty;
-            IngredientDura5TextBox.Text = string.Empty;
-            IngredientDura6TextBox.Text = string.Empty;
+            RecipeList.SelectedIndex = -1;
+            ItemComboBox.SelectedIndex = -1;
+            CraftAmountTextBox.Clear();
+            ChanceTextBox.Clear();
+            GoldTextBox.Clear();
+            foreach (var tool in ToolFields()) SelectStoredItem(tool, null, true);
+            foreach (var (name, amount, durability) in IngredientFields())
+            {
+                SelectStoredItem(name, null, true);
+                amount.Clear();
+                durability.Clear();
+            }
         }
 
-#endregion
+        #endregion
     }
 }
