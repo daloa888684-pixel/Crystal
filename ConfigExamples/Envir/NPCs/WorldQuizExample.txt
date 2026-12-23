@@ -1,0 +1,98 @@
+[@MAIN]
+#SAY
+世界答题
+<参加答题/@QuizEntry>
+<主持选项/@QuizHost>
+
+[@QuizHost]
+#IF
+ISADMIN
+#SAY
+<开新一轮/@QuizStart>
+<关闭答题/@QuizClose>
+<返回活动首页/@MAIN>
+#ELSESAY
+只有管理员可以主持答题。
+<返回活动首页/@MAIN>
+
+[@QuizStart]
+#IF
+ISADMIN
+#ACT
+VAR Integer GLOBAL WorldQuizRound 0
+VAR Integer GLOBAL WorldQuizOpen 0
+CALCVAR GLOBAL WorldQuizRound + 1
+CALCVAR GLOBAL WorldQuizOpen = 1
+GUILDNOTICEMSG 253 0 "世界答题第 <$GLOBAL(WorldQuizRound)> 轮已开题，请到答题 NPC 参加。"
+#SAY
+<查看本轮题目/@QuizEntry>
+<返回主持选项/@QuizHost>
+#ELSEACT
+LOCALMESSAGE "只有管理员可以开题。" System
+
+[@QuizClose]
+#IF
+ISADMIN
+#ACT
+CALCVAR GLOBAL WorldQuizOpen = 0
+GUILDNOTICEMSG 253 0 "本轮世界答题已关闭。"
+#SAY
+<返回活动首页/@MAIN>
+#ELSEACT
+LOCALMESSAGE "只有管理员可以关闭答题。" System
+
+[@QuizEntry]
+#IF
+CHKVAR GLOBAL WorldQuizOpen = 1
+#ACT
+VAR Integer HUMAN WorldQuizPresented 0
+VAR Integer HUMAN WorldQuizAnswered 0
+VAR Integer HUMAN WorldQuizScore 0
+CALCVAR HUMAN WorldQuizPresented = <$GLOBAL(WorldQuizRound)>
+#SAY
+第 <$GLOBAL(WorldQuizRound)> 轮。请选择一种能直接送角色回城的道具。本轮每个角色只能提交一次。
+<回城卷/@QuizChoiceA>
+<随机传送卷/@QuizChoiceB>
+<火把/@QuizChoiceC>
+#ELSESAY
+当前没有开放的答题轮次。
+<返回活动首页/@MAIN>
+
+[@QuizChoiceA]
+#IF
+CHKVAR GLOBAL WorldQuizOpen = 1
+CHKVAR HUMAN WorldQuizPresented = <$GLOBAL(WorldQuizRound)>
+CHKVAR HUMAN WorldQuizAnswered != <$GLOBAL(WorldQuizRound)>
+#ACT
+CALCVAR HUMAN WorldQuizAnswered = <$GLOBAL(WorldQuizRound)>
+CALCVAR HUMAN WorldQuizScore + 1
+LOCALMESSAGE "答对了，答题积分：<$HUMAN(WorldQuizScore)>。" System
+#SAY
+<返回题目/@QuizEntry>
+<返回活动首页/@MAIN>
+#ELSEACT
+LOCALMESSAGE "本轮已答、已关闭，或需要重新打开题目。" System
+#ELSESAY
+<返回题目/@QuizEntry>
+<返回活动首页/@MAIN>
+
+[@QuizChoiceB]
+#IF
+CHKVAR GLOBAL WorldQuizOpen = 1
+CHKVAR HUMAN WorldQuizPresented = <$GLOBAL(WorldQuizRound)>
+CHKVAR HUMAN WorldQuizAnswered != <$GLOBAL(WorldQuizRound)>
+#ACT
+CALCVAR HUMAN WorldQuizAnswered = <$GLOBAL(WorldQuizRound)>
+LOCALMESSAGE "答错了，答题积分：<$HUMAN(WorldQuizScore)>。" System
+#SAY
+<返回题目/@QuizEntry>
+<返回活动首页/@MAIN>
+#ELSEACT
+LOCALMESSAGE "本轮已答、已关闭，或需要重新打开题目。" System
+#ELSESAY
+<返回题目/@QuizEntry>
+<返回活动首页/@MAIN>
+
+[@QuizChoiceC]
+#ACT
+GOTO @QuizChoiceB
