@@ -557,6 +557,13 @@ namespace Client.MirScenes
                 return;
             }
 
+            if (ChatDialog.IsFontShortcut(e))
+            {
+                ChatDialog.CycleFont();
+                e.SuppressKeyPress = true;
+                return;
+            }
+
             foreach (KeyBind KeyCheck in CMain.InputKeys.Keylist)
             {
                 if (!KeyCheck.Matches(e, CMain.Tilde))

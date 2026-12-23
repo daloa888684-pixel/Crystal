@@ -107,6 +107,7 @@
         Recycle,
         CopyHoveredPlayerName,
         RemoveHoveredGroupMember,
+        CycleChatFont,
     }
 
     public class KeyBind
@@ -408,6 +409,8 @@
             InputKey = new KeyBind { Group = "General", Description = "取鼠标下角色名到聊天框", function = KeybindOptions.CopyHoveredPlayerName, RequireAlt = 0, RequireShift = 0, RequireTilde = 0, RequireCtrl = 0, Key = Keys.Tab };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "General", Description = "移出鼠标下的队员", function = KeybindOptions.RemoveHoveredGroupMember, RequireAlt = 1, RequireShift = 0, RequireTilde = 0, RequireCtrl = 0, Key = Keys.G };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "General", Description = "切换聊天字体", function = KeybindOptions.CycleChatFont, RequireAlt = 0, RequireShift = 0, RequireTilde = 0, RequireCtrl = 1, Key = Keys.F };
             list.Add(InputKey);
         }
 
