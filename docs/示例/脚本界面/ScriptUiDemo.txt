@@ -1,0 +1,16 @@
+[@MAIN]
+#ACT
+UIWINDOW 1 360 220 CENTER 0 0 "自定义界面演示"
+UIIMAGE 1 1 16 40 44 44 Prguse2/361
+UITEXT 1 2 75 43 260 45 "欢迎来到雄哥引擎"
+UIBUTTON 1 3 75 108 200 30 "点击脚本回调" @UiClicked
+UIBUTTON 1 4 75 150 200 30 "关闭窗口" @UiClosed
+UISHOW 1
+
+[@UiClicked]
+#ACT
+LOCALMESSAGE "收到界面按钮回调" System
+
+[@UiClosed]
+#ACT
+UICLOSE 1

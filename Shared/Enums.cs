@@ -1761,6 +1761,7 @@ public enum ServerPacketIds : short
     ScriptBodyScale = 321,
     ScriptSpellRangeFrame = 322,
     ScriptEquipmentSlotText = 323,
+    ScriptUiFrame = 324,
 }
 
 public enum ClientPacketIds : short
@@ -1940,6 +1941,7 @@ public enum ClientPacketIds : short
     RequestCustomItemTooltip = 311,
     SetFashionVisibility = 314,
     ItemBoxSlotPut = 317,
+    ScriptUiClick = 318,
 }
 
 public enum ScriptWindowKind : byte

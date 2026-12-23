@@ -1,0 +1,130 @@
+using Client.MirControls;
+using Client.MirGraphics;
+using Client.MirNetwork;
+using C = ClientPackets;
+using S = ServerPackets;
+
+namespace Client.MirScenes;
+
+public sealed partial class GameScene
+{
+    private readonly Dictionary<ushort, ScriptUiWindow> _scriptUiWindows = new();
+
+    private void ReceiveScriptUi(S.ScriptUiFrame frame)
+    {
+        if (_scriptUiWindows.TryGetValue(frame.Window,out var previous))
+        {
+            if (!frame.Open && previous.Frame.Instance != frame.Instance) return;
+            _scriptUiWindows.Remove(frame.Window);
+            previous.Dispose();
+        }
+        if (!frame.Open || frame.Width is < 120 or > 1280 || frame.Height is < 96 or > 960 ||
+            !Enum.IsDefined(frame.Anchor) || _scriptUiWindows.Count >= 4) return;
+        _scriptUiWindows[frame.Window] = new ScriptUiWindow(this,frame);
+    }
+
+    private sealed class ScriptUiWindow : MirControl
+    {
+        internal readonly S.ScriptUiFrame Frame;
+        private readonly Dictionary<ushort, MirControl> widgets = new();
+        private readonly MirLabel title;
+        private readonly MirControl close;
+        private uint sequence;
+        private Size viewport;
+
+        internal ScriptUiWindow(GameScene scene, S.ScriptUiFrame frame)
+        {
+            Frame = frame;
+            Parent = scene;
+            BackColour = Color.FromArgb(245,31,28,34);
+            Border = true;
+            BorderColour = Color.FromArgb(195,164,109);
+            DrawControlTexture = true;
+            Sort = true;
+            title = Text(this,frame.Title,true);
+            title.ForeColour = Color.FromArgb(250,222,163);
+            close = Button("×",0);
+            foreach (var definition in frame.Widgets)
+            {
+                if (definition.Id == 0 || widgets.ContainsKey(definition.Id)) continue;
+                var widget = CreateWidget(definition);
+                if (widget != null) widgets.Add(definition.Id,widget);
+            }
+            Arrange();
+            BeforeDraw += (_,_) => Arrange();
+        }
+
+        private MirControl CreateWidget(ScriptUiWidget definition)
+        {
+            switch (definition.Kind)
+            {
+                case ScriptUiKind.Text: return Text(this,definition.Text,false);
+                case ScriptUiKind.Button: return Button(definition.Text,definition.Id);
+                case ScriptUiKind.Image:
+                    var image = new MirControl { Parent = this, NotControl = true };
+                    string[] parts = definition.Text.Split('/');
+                    if (parts.Length == 2 && int.TryParse(parts[1],out int index) && index >= 0)
+                    {
+                        var library = NpcLayoutAssets.GetLibrary(parts[0]);
+                        image.AfterDraw += (_,_) => library?.Draw(index,image.DisplayLocation,image.Size,Color.White);
+                    }
+                    return image;
+                default: return null;
+            }
+        }
+
+        private static MirLabel Text(MirControl parent, string content, bool centered) => new()
+        {
+            Parent = parent, Text = content, NotControl = true, ForeColour = Color.Gainsboro,
+            DrawFormat = TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak |
+                (centered ? TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter : 0)
+        };
+
+        private MirControl Button(string content, ushort id)
+        {
+            var target = new MirControl
+            {
+                Parent = this, DrawControlTexture = true, Border = true,
+                BorderColour = Color.FromArgb(186,150,96), BackColour = Color.FromArgb(255,65,49,37)
+            };
+            MirLabel caption = Text(target,content,true);
+            target.SizeChanged += (_,_) => caption.Size = target.Size;
+            target.MouseEnter += (_,_) => target.BackColour = Color.FromArgb(255,102,72,50);
+            target.MouseLeave += (_,_) => target.BackColour = Color.FromArgb(255,65,49,37);
+            target.Click += (_,_) => SendClick(id);
+            return target;
+        }
+
+        private void SendClick(ushort id) =>
+            Network.Enqueue(new C.ScriptUiClick
+            {
+                Window = Frame.Window, Instance = Frame.Instance, Control = id, Sequence = ++sequence
+            });
+
+        private void Arrange()
+        {
+            Size screen = new(Settings.ScreenWidth,Settings.ScreenHeight);
+            if (screen == viewport || screen.Width <= 12 || screen.Height <= 12) return;
+            viewport = screen;
+
+            float scale = Math.Min(1F,Math.Min((screen.Width - 12F) / Frame.Width,(screen.Height - 12F) / Frame.Height));
+            int Px(int units) => (int)Math.Round(units * scale);
+            Size = new Size(Px(Frame.Width),Px(Frame.Height));
+            int col = (int)Frame.Anchor % 3, row = (int)Frame.Anchor / 3;
+            Location = new Point(
+                Math.Clamp((screen.Width-Size.Width)*col/2 + Px(Frame.X),0,screen.Width-Size.Width),
+                Math.Clamp((screen.Height-Size.Height)*row/2 + Px(Frame.Y),0,screen.Height-Size.Height));
+
+            title.Location = new Point(Px(20),Px(4));
+            title.Size = new Size(Px(Frame.Width-56),Math.Max(1,Px(24)));
+            close.Location = new Point(Px(Frame.Width-28),Px(4));
+            close.Size = new Size(Math.Max(1,Px(22)),Math.Max(1,Px(22)));
+            foreach (var definition in Frame.Widgets)
+            {
+                if (!widgets.TryGetValue(definition.Id,out var widget)) continue;
+                widget.Location = new Point(Px(definition.X),Px(definition.Y));
+                widget.Size = new Size(Math.Max(1,Px(definition.Width)),Math.Max(1,Px(definition.Height)));
+            }
+        }
+    }
+}

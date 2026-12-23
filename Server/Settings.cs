@@ -678,6 +678,7 @@ namespace Server
             LoadNotice();
             LoadWorldMap();
             LoadHeroSettings();
+            Server.MirEnvir.ScriptUiRuntime.Load();
 
             string languageDirectory = @".\Localization\";
             if (!Directory.Exists(languageDirectory))
