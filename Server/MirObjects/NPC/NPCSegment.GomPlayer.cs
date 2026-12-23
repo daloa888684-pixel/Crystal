@@ -27,6 +27,7 @@ namespace Server.MirObjects
             ["CHECKFIRSTBLOOD"] = (2, 2),
             ["CHECKSUCKDAMAGE"] = (3, 4),
             ["CHECKBAGITEM"] = (3, 4),
+            ["CHECKKILLSLAVENAME"] = (2, 2),
         };
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
@@ -126,6 +127,13 @@ namespace Server.MirObjects
                     ScriptTriggers.TryGetArg(player, "TARGETCODE", out string code);
                     ScriptTriggers.TryGetArg(player, "TARGETNAME", out string display);
                     return name.Equals(code, StringComparison.OrdinalIgnoreCase) || name.Equals(display, StringComparison.OrdinalIgnoreCase);
+                case "CHECKKILLSLAVENAME":
+                    string petName = SLValue(player, p[1]);
+                    return !string.IsNullOrEmpty(petName) &&
+                        ScriptTriggers.TryGetArg(player, "KILLSLAVECODE", out string petCode) &&
+                        (string.Equals(petName, petCode, StringComparison.OrdinalIgnoreCase) ||
+                         ScriptTriggers.TryGetArg(player, "SLAVENAME", out string petDisplay) &&
+                         string.Equals(petName, petDisplay, StringComparison.OrdinalIgnoreCase));
                 case "CHECKFIRSTBLOOD":
                     return SLInt(player, p[1], out long window) && window >= 1 && window <= PlayerObject.GomHitHistorySeconds &&
                         player.GomIsFirstHit((int)window);
