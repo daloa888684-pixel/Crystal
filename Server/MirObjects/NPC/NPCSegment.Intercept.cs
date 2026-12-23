@@ -28,6 +28,10 @@ namespace Server.MirObjects
                 case "CANCELTRIGGER": case "拦截": case "取消触发":
                     p = new[] { "CANCEL" };
                     break;
+                case "CONFIRMGUILDADDMEMBER":
+                    if (parts.Length != 2) return BadIntercept(parts);
+                    p = new[] { "GUILDADMISSION", parts[1] };
+                    break;
                 case "SETDAMAGE": case "设置伤害":
                     if (parts.Length < 2) return BadIntercept(parts);
                     p = new[] { "SET", parts[1] };
@@ -90,6 +94,16 @@ namespace Server.MirObjects
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
                     return;
+            }
+
+            if (param[0] == "GUILDADMISSION")
+            {
+                if (args.ContainsKey(ScriptTriggers.GuildAdmissionMark))
+                {
+                    if (param[1] == "1") args[ScriptTriggers.GuildAdmissionBlocked] = "1";
+                    else if (param[1] == "0") args.Remove(ScriptTriggers.GuildAdmissionBlocked);
+                }
+                return;
             }
 
             if (!args.ContainsKey("DAMAGE"))
