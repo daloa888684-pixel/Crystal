@@ -2409,6 +2409,7 @@ namespace Server.MirEnvir
             if (Time >= timerTime)
             {
                 timerTime = Time + Settings.Second;
+                SafeZoneRewards.Process(this);
 
                 string[] keys = Timers.Keys.ToArray();
 
@@ -3371,6 +3372,7 @@ namespace Server.MirEnvir
             ScriptVisuals.Load();
             DropVisibility.Load();
             MapParameters.Load();
+            SafeZoneRewards.Load();
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };
