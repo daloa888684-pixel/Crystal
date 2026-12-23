@@ -537,6 +537,17 @@ namespace Client.MirScenes
                 return;
             }
 
+            if (MapObject.MouseObject is { Race: ObjectType.Player } player &&
+                CMain.InputKeys.Keylist.Any(binding => binding.function == KeybindOptions.CopyHoveredPlayerName && binding.Matches(e, CMain.Tilde)) &&
+                (e.KeyCode != Keys.Tab || !CMain.InputKeys.Keylist.Any(binding =>
+                    binding.function is not (KeybindOptions.CopyHoveredPlayerName or KeybindOptions.Pickup or KeybindOptions.DropView) &&
+                    binding.Matches(e, CMain.Tilde))))
+            {
+                ChatDialog.InsertPlayerName(player.Name);
+                e.SuppressKeyPress = true;
+                return;
+            }
+
             foreach (KeyBind KeyCheck in CMain.InputKeys.Keylist)
             {
                 if (!KeyCheck.Matches(e, CMain.Tilde))

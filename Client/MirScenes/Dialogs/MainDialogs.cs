@@ -721,6 +721,17 @@ namespace Client.MirScenes.Dialogs
             ChatTextBox.TextBox.SelectionStart = ChatTextBox.Text.Length;
         }
 
+        public void InsertPlayerName(string name)
+        {
+            var input = ChatTextBox.TextBox;
+            if (!ChatTextBox.Visible) input.SelectionStart = input.TextLength;
+            if (input.TextLength - input.SelectionLength + name.Length > Globals.MaxChatLength) return;
+
+            input.SelectedText = name;
+            ChatTextBox.Visible = true;
+            ChatTextBox.SetFocus();
+        }
+
         private void ChatTextBox_KeyPress(object sender, KeyPressEventArgs e)
         {
             switch (e.KeyChar)

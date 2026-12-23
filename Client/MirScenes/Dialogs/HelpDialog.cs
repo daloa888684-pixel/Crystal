@@ -233,7 +233,8 @@ namespace Client.MirScenes.Dialogs
                 new ShortcutInfo(KeybindOptions.Options, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.OptionWindowOpenClose)),
                 new ShortcutInfo(KeybindOptions.Help, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HelpWindowOpenClose)),
                 new ShortcutInfo(KeybindOptions.Mount, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MountDismountRide)),
-                new ShortcutInfo(KeybindOptions.AutoPlayWindow, "内挂设置窗口")
+                new ShortcutInfo(KeybindOptions.AutoPlayWindow, "内挂设置窗口"),
+                new ShortcutInfo(KeybindOptions.CopyHoveredPlayerName, "取鼠标下角色名到聊天框")
             };
 
             LoadKeyBinds();
