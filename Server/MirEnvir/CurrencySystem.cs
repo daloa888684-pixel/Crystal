@@ -194,6 +194,10 @@ namespace Server.MirEnvir
 
         private static bool TryNamedSlot(string name, out int slot)
         {
+            if (name.Equals("GAMEGOLDEX", StringComparison.OrdinalIgnoreCase) && TryGameGoldExSlot(out slot))
+                return true;
+
+
             if (name.StartsWith("CURRENCY(", StringComparison.OrdinalIgnoreCase) && name.EndsWith(")", StringComparison.Ordinal))
                 return TryFixedSlot(name[9..^1], out slot);
 
