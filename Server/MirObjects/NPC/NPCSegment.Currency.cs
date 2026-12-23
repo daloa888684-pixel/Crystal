@@ -5,6 +5,8 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
+        private const string GameGoldExCheck = "$CHECKGAMEGOLDEX";
+
         private bool ParseCurrencyCheck(string[] parts, string line)
         {
             string cmd = parts[0].ToUpperInvariant();
@@ -15,6 +17,11 @@ namespace Server.MirObjects
                 if (parts.Length < 3) return InvalidCurrency(line);
                 currency = parts[1];
                 first = 2;
+            }
+            else if (cmd == "CHECKGAMEGOLDEX")
+            {
+                currency = GameGoldExCheck;
+                first = 1;
             }
             else if (cmd.StartsWith("CHECK", StringComparison.Ordinal) && CurrencySystem.IsLegacyCode(cmd[5..]))
             {
@@ -66,9 +73,14 @@ namespace Server.MirObjects
 
         private static bool CompareCurrency(PlayerObject player, IList<string> parameters)
         {
-            if (parameters.Count < 3 || !CurrencySystem.TrySlot(parameters[0], out int slot) ||
+            if (parameters.Count < 3 ||
                 !long.TryParse(parameters[2], NumberStyles.None, CultureInfo.InvariantCulture, out long amount))
                 return false;
+
+            bool found = parameters[0] == GameGoldExCheck
+                ? CurrencySystem.TryGameGoldExSlot(out int slot)
+                : CurrencySystem.TrySlot(parameters[0], out slot);
+            if (!found) return false;
 
             long balance = CurrencySystem.Balance(player, slot);
             return parameters[1].ToUpperInvariant() switch
