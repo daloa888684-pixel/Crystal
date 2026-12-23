@@ -73,6 +73,22 @@ $body
     $name
 }
 
+$pictures = @(
+    $images = Join-Path $documentationPath 'images'
+    if (Test-Path -LiteralPath $images -PathType Container) {
+        foreach ($picture in Get-ChildItem -LiteralPath $images -Filter 'script-ui-*.png' -File) {
+            if ($picture.Name -notmatch '^script-ui-[a-z0-9-]+\.png$' -or
+                ($picture.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Invalid manual image name: $($picture.Name)"
+            }
+            $relative = 'images/' + $picture.Name
+            $staged = Join-Path $workPath $relative
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $staged))
+            [IO.File]::Copy($picture.FullName, $staged)
+            $relative
+        }
+    }
+)
 $searchFiles = @('search.htm', 'search.js', 'search-index.js')
 [IO.File]::Copy((Join-Path $PSScriptRoot 'FullTextSearch.htm'), (Join-Path $workPath 'search.htm'))
 [IO.File]::Copy((Join-Path $PSScriptRoot 'Search.js'), (Join-Path $workPath 'search.js'))
@@ -98,7 +114,7 @@ Language=0x804 Chinese (PRC)
 Title=雄哥引擎帮助文档
 
 [FILES]
-$((@($topics) + $searchFiles) -join [Environment]::NewLine)
+$((@($topics) + $searchFiles + $pictures) -join [Environment]::NewLine)
 "@
 [IO.File]::WriteAllText((Join-Path $workPath 'contents.hhc'), $toc, $projectEncoding)
 [IO.File]::WriteAllText((Join-Path $workPath 'manual.hhp'), $project, $projectEncoding)
@@ -132,7 +148,7 @@ $extracted = Join-Path $workPath 'verified'
 New-Item -ItemType Directory -Path $extracted | Out-Null
 $reader = Start-Process -FilePath (Join-Path $env:WINDIR 'hh.exe') -WorkingDirectory $workPath -ArgumentList '-decompile verified manual.chm' -WindowStyle Hidden -PassThru
 if (!$reader.WaitForExit(12000)) { throw "Windows HTML Help did not finish decompiling $compiled" }
-foreach ($name in @('contents.hhc') + @($topics) + $searchFiles) {
+foreach ($name in @('contents.hhc') + @($topics) + $searchFiles + $pictures) {
     $source = Join-Path $workPath $name
     $unpacked = Join-Path $extracted $name
     if (!(Test-Path -LiteralPath $unpacked) -or

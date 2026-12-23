@@ -83,7 +83,12 @@ namespace Server.MirObjects
             if (tokens.Length < arity.Min || tokens.Length > arity.Max)
                 GomParseError($"{command} 参数数量不正确（{line}）");
             else
+            {
+                if (command.Equals("UIBUTTON", StringComparison.OrdinalIgnoreCase) &&
+                    ScriptUiRuntime.ButtonPage(tokens[8]) is string page)
+                    Page.ExternalCallbacks.Add(page);
                 actions.Add(new NPCActions(ActionType.GomPlayer, tokens));
+            }
             return true;
         }
 

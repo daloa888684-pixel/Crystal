@@ -109,15 +109,20 @@ internal static partial class ScriptUiRuntime
         if (kind == ScriptUiKind.Image && !Image(text)) return false;
         if (kind == ScriptUiKind.Button)
         {
-            string label = args[8].Trim();
-            if (!label.StartsWith('@') || label.Length < 2 || label.Length > 48 ||
-                !label[1..].All(c => char.IsLetterOrDigit(c) || c == '_')) return false;
-            string page = "[" + label + "]";
-            if (!form.Script.HasScriptUiPage(page)) return false;
+            string page = ButtonPage(args[8]);
+            if (page == null || !form.Script.HasScriptUiPage(page)) return false;
             form.Pages[id] = page;
         }
         form.Frame.Widgets.Add(new ScriptUiWidget(id,kind,(short)x,(short)y,(ushort)w,(ushort)h,text));
         return true;
+    }
+
+    internal static string ButtonPage(string label)
+    {
+        label = label.Trim();
+        if (!label.StartsWith('@') || label.Length is < 2 or > 48 ||
+            !label[1..].All(c => char.IsLetterOrDigit(c) || c == '_')) return null;
+        return "[" + label + "]";
     }
 
     private static bool Number(PlayerObject player, string raw, int min, int max, out int value) =>
