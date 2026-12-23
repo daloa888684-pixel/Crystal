@@ -233,9 +233,10 @@ namespace Server.MirEnvir
 
             string trigger = heroItem ? "HeroDropItemBefore" : "DropItemBefore";
             string gom = heroItem ? "HeroDropBagItem" : "HumDropBagItem";
-            if (!HasGomTrigger(trigger, gom)) return true;
-
-            string[] keys = GomKeys(trigger, gom, item.Info.Name, item.Info.FriendlyName);
+            const string throwAlias = "ItemThrowFromBagBefore";
+            string[] keys = HasGomTrigger(trigger, gom) ? GomKeys(trigger, gom, item.Info.Name, item.Info.FriendlyName) : null;
+            bool legacyThrow = keys == null && !heroItem && HasGomTrigger(throwAlias, throwAlias);
+            if (legacyThrow) keys = GomKeys(throwAlias, throwAlias, item.Info.Name, item.Info.FriendlyName);
             if (keys == null) return true;
 
             var args = ItemArgs(item, -1);
@@ -245,6 +246,14 @@ namespace Server.MirEnvir
             args["G_CURITEMNAME"] = item.Info.FriendlyName;   //GOM：当前物品显示名
             args["CURITEMMAKEINDEX"] = item.UniqueID.ToString(); //GOM：物品唯一序列号
             args["DROPFROM"] = heroItem ? "英雄" : "人物";
+            if (legacyThrow)
+            {
+                args["CURRTEMNAME"] = item.Info.Name;
+                args["G_CURRTEMNAME"] = item.Info.FriendlyName;
+                args["CURRTEMINDEX"] = item.Info.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args["CURRTEMDURA"] = item.CurrentDura.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args["CURRTEMDURAMAX"] = item.MaxDura.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
             return RunIntercept(player, keys, args);
         }
 

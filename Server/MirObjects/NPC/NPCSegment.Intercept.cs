@@ -28,6 +28,9 @@ namespace Server.MirObjects
                 case "CANCELTRIGGER": case "拦截": case "取消触发":
                     p = new[] { "CANCEL" };
                     break;
+                case "STOP":
+                    p = new[] { "BEFOREEATSTOP" };
+                    break;
                 case "CREATEGROUPFAIL":
                     p = new[] { "GROUPCREATEFAIL" };
                     break;
@@ -96,6 +99,10 @@ namespace Server.MirObjects
             {
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
+                    return;
+                case "BEFOREEATSTOP":
+                    if (args.ContainsKey(ScriptTriggers.BeforeEatItemMark))
+                        args[ScriptTriggers.CancelMark] = "1";
                     return;
             }
 
