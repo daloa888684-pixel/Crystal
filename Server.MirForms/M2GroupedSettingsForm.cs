@@ -32,6 +32,7 @@ namespace Server
                 case Section.Performance:
                     Text = "性能参数";
                     AddPerformancePage();
+                    AddPerformanceMonitorPage();
                     break;
                 case Section.Buttons:
                     Text = "主界面常驻按钮";
