@@ -1,0 +1,15 @@
+﻿[@_副本结算(天关一层)]
+#IF
+CHECKDUNGEONRESULT 通关
+#ACT
+VAR Integer HUMAN TowerExampleFirstCleared 0
+CALCVAR HUMAN TowerExampleFirstCleared = 1
+LOCALMESSAGE "天关一层已通关，二层入口已解锁。" System
+
+[@_副本结算(天关二层)]
+#IF
+CHECKDUNGEONRESULT 通关
+#ACT
+VAR Integer HUMAN TowerExampleSecondCleared 0
+CALCVAR HUMAN TowerExampleSecondCleared = 1
+LOCALMESSAGE "天关二层已通关。" System

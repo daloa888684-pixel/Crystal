@@ -1,0 +1,17 @@
+﻿[@main]
+#ACT
+VAR Integer HUMAN TowerExampleFirstCleared 0
+#SAY
+<挑战天关一层/@_TowerExampleFirst> <挑战天关二层/@_TowerExampleSecond> <关闭/@exit>
+
+[@_TowerExampleFirst]
+#ACT
+ENTERDUNGEON 天关一层
+
+[@_TowerExampleSecond]
+#IF
+CHKVAR HUMAN TowerExampleFirstCleared = 1
+#ACT
+ENTERDUNGEON 天关二层
+#ELSEACT
+LOCALMESSAGE "请先通关天关一层。" System
