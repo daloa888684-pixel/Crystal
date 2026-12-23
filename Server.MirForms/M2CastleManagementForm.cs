@@ -1,0 +1,146 @@
+using Server.MirEnvir;
+
+namespace Server;
+
+internal sealed class M2CastleManagementForm : Form
+{
+    private readonly ComboBox castles = new()
+    {
+        Name = "CastleRuntimeSelection", Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
+        DisplayMember = nameof(CastleOverview.Name)
+    };
+    private readonly Label ownership = Value("CastleRuntimeOwner");
+    private readonly Label treasury = Value("CastleRuntimeTreasury");
+    private readonly Label tax = Value("CastleRuntimeTax");
+    private readonly Label war = Value("CastleRuntimeWar");
+    private readonly Label time = Value("CastleRuntimeWarEnd");
+    private readonly Label status = Value("CastleRuntimeStatus");
+    private readonly Button refresh = new() { Text = "刷新", Name = "CastleRuntimeRefresh", AutoSize = true };
+    private readonly ListView guards = new()
+    {
+        Name = "CastleDefenseTable", Dock = DockStyle.Fill, View = View.Details,
+        FullRowSelect = true, GridLines = true
+    };
+
+    public M2CastleManagementForm()
+    {
+        Text = "城堡管理";
+        StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new Size(760, 395);
+        MinimumSize = new Size(660, 365);
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 1, RowCount = 3
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var selector = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Dock = DockStyle.Fill };
+        selector.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        selector.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        selector.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        selector.Controls.Add(new Label { Text = "城堡", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        selector.Controls.Add(castles, 1, 0);
+        selector.Controls.Add(refresh, 2, 0);
+        layout.Controls.Add(selector, 0, 0);
+
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var overview = new TabPage("运行概况");
+        M2OptionLayout.ArrangePage(overview,
+            [M2OptionLayout.Group("城堡运行数据", ("所属行会", ownership), ("金库余额", treasury), ("商人税率", tax),
+                ("攻城状态", war), ("预计结束", time))]);
+        tabs.TabPages.Add(overview);
+
+        var defense = new TabPage("城防状态") { Padding = new Padding(8) };
+        foreach (var (title, width) in new[] { ("类别", 84), ("名称", 170), ("坐标", 106), ("生命值", 104), ("状态", 100) })
+            guards.Columns.Add(title, width);
+        defense.Controls.Add(guards);
+        tabs.TabPages.Add(defense);
+        layout.Controls.Add(tabs, 0, 1);
+
+        var actions = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.Controls.Add(status, 0, 0);
+        var configuration = new Button { Text = "攻城配置", Name = "CastleRuntimeSettings", AutoSize = true };
+        configuration.Click += (_, _) =>
+        {
+            using var editor = new ConquestInfoForm();
+            editor.ShowDialog(this);
+        };
+        actions.Controls.Add(configuration, 1, 0);
+        layout.Controls.Add(actions, 0, 2);
+        Controls.Add(layout);
+
+        castles.SelectedIndexChanged += (_, _) => ShowSelection();
+        refresh.Click += async (_, _) => await RefreshOverviewAsync();
+        Shown += async (_, _) => await RefreshOverviewAsync();
+        ShowSelection();
+    }
+
+    private async Task RefreshOverviewAsync()
+    {
+        refresh.Enabled = false;
+        try
+        {
+            var items = await Envir.Main.ReadCastleOverviewAsync().WaitAsync(TimeSpan.FromSeconds(3));
+            if (IsDisposed) return;
+            int? selected = (castles.SelectedItem as CastleOverview)?.Index;
+            castles.BeginUpdate();
+            try
+            {
+                castles.Items.Clear();
+                castles.Items.AddRange(items.Cast<object>().ToArray());
+                if (items.Length != 0)
+                    castles.SelectedIndex = Math.Max(0, Array.FindIndex(items, item => item.Index == selected));
+            }
+            finally
+            {
+                castles.EndUpdate();
+            }
+            status.Text = Envir.Main.NetworkListening
+                ? $"当前运行数据 · {items.Length} 座城堡"
+                : "服务端未运行，启动后可查询城堡状态。";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (!IsDisposed) status.Text = $"刷新未完成 · {ex.Message}";
+        }
+        finally
+        {
+            if (!IsDisposed) refresh.Enabled = true;
+        }
+    }
+
+    private void ShowSelection()
+    {
+        guards.Items.Clear();
+        if (castles.SelectedItem is not CastleOverview selected)
+        {
+            ownership.Text = treasury.Text = tax.Text = war.Text = time.Text = "—";
+            return;
+        }
+
+        ownership.Text = selected.Owner;
+        treasury.Text = $"{selected.Gold:N0} 金币";
+        tax.Text = $"{selected.TaxRate}%";
+        war.Text = selected.AtWar ? "攻城中" : "未开战";
+        time.Text = selected.WarEnds?.ToString("yyyy-MM-dd HH:mm") ?? "—";
+        guards.BeginUpdate();
+        try
+        {
+            foreach (var guard in selected.Defenses)
+                guards.Items.Add(new ListViewItem([guard.Kind, guard.Name, $"{guard.Location.X}, {guard.Location.Y}",
+                    guard.Health?.ToString("N0") ?? "—", guard.State]));
+        }
+        finally
+        {
+            guards.EndUpdate();
+        }
+    }
+
+    private static Label Value(string name) => new() { Name = name, AutoSize = true, Anchor = AnchorStyles.Left };
+}
