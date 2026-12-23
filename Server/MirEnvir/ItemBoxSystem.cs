@@ -444,6 +444,27 @@ namespace Server.MirEnvir
             return true;
         }
 
+        internal static bool TransferAddedStat(PlayerObject player, int fromSlot, int toSlot, Stat stat)
+        {
+            if (fromSlot == toSlot) return false;
+            UserItem source = GetBoxItem(player, fromSlot);
+            UserItem target = GetBoxItem(player, toSlot);
+            if (source?.Info == null || target?.Info == null || source.UniqueID == target.UniqueID ||
+                source.Info.Type != target.Info.Type || !IsEquipment(source.Info.Type))
+                return false;
+
+            int value = source.AddedStats[stat];
+            if (value <= 0 || target.AddedStats[stat] != 0 || Clamp(value) != value) return false;
+
+            source.AddedStats[stat] = 0;
+            target.AddedStats[stat] = value;
+            Changed(player, source, equipped: false);
+            Changed(player, target, equipped: false);
+            if (Log)
+                MessageQueue.Enqueue($"[附加属性] {player.Name} 将 {FormatStat(stat, value)} 从实例 {source.UniqueID} 转入 {target.UniqueID}。");
+            return true;
+        }
+
         private static int Clamp(long value)
         {
             if (MaxValue > 0 && value > MaxValue) value = MaxValue;
