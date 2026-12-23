@@ -5,7 +5,7 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
-        private const string GameGoldExCheck = "$CHECKGAMEGOLDEX";
+        private const string GameGoldExScriptKey = "$GAMEGOLDEX";
 
         private bool ParseCurrencyCheck(string[] parts, string line)
         {
@@ -20,7 +20,7 @@ namespace Server.MirObjects
             }
             else if (cmd == "CHECKGAMEGOLDEX")
             {
-                currency = GameGoldExCheck;
+                currency = GameGoldExScriptKey;
                 first = 1;
             }
             else if (cmd.StartsWith("CHECK", StringComparison.Ordinal) && CurrencySystem.IsLegacyCode(cmd[5..]))
@@ -55,6 +55,11 @@ namespace Server.MirObjects
                 if (parts.Length != 3) return InvalidCurrency(line);
                 acts.Add(new NPCActions(ActionType.CustomCurrency, parts[1], op, parts[2]));
             }
+            else if (cmd == "GAMEGOLDEX")
+            {
+                if (parts.Length != 3 || parts[1] is not ("+" or "-" or "=")) return InvalidCurrency(line);
+                acts.Add(new NPCActions(ActionType.CustomCurrency, GameGoldExScriptKey, parts[1], parts[2]));
+            }
             else if (CurrencySystem.IsLegacyCode(cmd))
             {
                 if (parts.Length != 3 || parts[1] is not ("+" or "-" or "=")) return InvalidCurrency(line);
@@ -77,10 +82,7 @@ namespace Server.MirObjects
                 !long.TryParse(parameters[2], NumberStyles.None, CultureInfo.InvariantCulture, out long amount))
                 return false;
 
-            bool found = parameters[0] == GameGoldExCheck
-                ? CurrencySystem.TryGameGoldExSlot(out int slot)
-                : CurrencySystem.TrySlot(parameters[0], out slot);
-            if (!found) return false;
+            if (!TryScriptCurrencySlot(parameters[0], out int slot)) return false;
 
             long balance = CurrencySystem.Balance(player, slot);
             return parameters[1].ToUpperInvariant() switch
@@ -95,9 +97,12 @@ namespace Server.MirObjects
             };
         }
 
+        private static bool TryScriptCurrencySlot(string name, out int slot) =>
+            name == GameGoldExScriptKey ? CurrencySystem.TryGameGoldExSlot(out slot) : CurrencySystem.TrySlot(name, out slot);
+
         private void RunCurrencyAct(PlayerObject player, IList<string> parameters)
         {
-            if (parameters.Count < 3 || !CurrencySystem.TrySlot(parameters[0], out int slot) ||
+            if (parameters.Count < 3 || !TryScriptCurrencySlot(parameters[0], out int slot) ||
                 !long.TryParse(parameters[2], NumberStyles.None, CultureInfo.InvariantCulture, out long amount))
             {
                 MessageQueue.Enqueue($"货币脚本的名称或金额无效，页面 {Key}。");
