@@ -41,7 +41,8 @@ internal static partial class ScriptUiRuntime
                 if (!Number(player,args[7],check ? 0 : 1,check ? 1 : ScriptUiForm.MaxFieldLength,out int limit))
                     return false;
                 string caption = render(original[8]);
-                if (caption.Length > (check ? 80 : limit) || (!check && !ValidText(caption))) return false;
+                if (!check) caption = ScriptUiForm.CleanInput(caption);
+                if (caption.Length > (check ? 80 : limit)) return false;
                 window.Fields[id] = check ? 0 : limit;
                 value = limit.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + caption;
                 return true;
@@ -58,18 +59,29 @@ internal static partial class ScriptUiRuntime
         return true;
     }
 
-    private static bool ValidText(string text) => !text.Any(c => char.IsControl(c) || c is '<' or '>');
-
-    private static bool ValidateForm(Window window,IReadOnlyDictionary<ushort,string> values)
+    private static bool TryCleanForm(Window window, IReadOnlyDictionary<ushort,string> values,
+        out IReadOnlyDictionary<ushort,string> cleaned)
     {
+        cleaned = null;
         if (window.Fields.Count == 0) return values == null || values.Count == 0;
         if (values == null || values.Count != window.Fields.Count) return false;
+
+        var result = new Dictionary<ushort,string>(window.Fields.Count);
         foreach (var field in window.Fields)
         {
-            if (!values.TryGetValue(field.Key,out string text)) return false;
-            if (field.Value == 0 ? text is not ("0" or "1") : text.Length > field.Value || !ValidText(text))
-                return false;
+            if (!values.TryGetValue(field.Key, out string text) || text == null) return false;
+            if (field.Value == 0)
+            {
+                if (text is not ("0" or "1")) return false;
+            }
+            else
+            {
+                text = ScriptUiForm.CleanInput(text);
+                if (text.Length > field.Value) return false;
+            }
+            result.Add(field.Key, text);
         }
+        cleaned = result;
         return true;
     }
 }

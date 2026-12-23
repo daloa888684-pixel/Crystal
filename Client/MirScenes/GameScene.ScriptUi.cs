@@ -9,19 +9,44 @@ namespace Client.MirScenes;
 public sealed partial class GameScene
 {
     private readonly Dictionary<ushort, ScriptUiWindow> _scriptUiWindows = new();
+    private S.ScriptUiFrame _scriptUiAwaitingStyle;
 
     private void ReceiveScriptUi(S.ScriptUiFrame frame)
     {
-        if (_scriptUiWindows.TryGetValue(frame.Window,out var previous))
+        if (!frame.Open)
         {
-            if (!frame.Open && previous.Frame.Instance != frame.Instance) return;
-            _scriptUiWindows.Remove(frame.Window);
-            previous.Dispose();
+            if (_scriptUiAwaitingStyle?.Window == frame.Window && _scriptUiAwaitingStyle.Instance == frame.Instance)
+                _scriptUiAwaitingStyle = null;
+            if (_scriptUiWindows.TryGetValue(frame.Window, out var closing) && closing.Frame.Instance == frame.Instance)
+                RemoveScriptUi(closing);
+            return;
         }
-        if (!frame.Open || frame.Width is < 32 or > 1280 || frame.Height is < 24 or > 960 ||
-            !Enum.IsDefined(frame.Anchor) || _scriptUiWindows.Count >= 4) return;
-        _scriptUiWindows[frame.Window] = new ScriptUiWindow(this,frame);
+
+        _scriptUiAwaitingStyle = null;
+        if (frame.Width is < 32 or > 1280 || frame.Height is < 24 or > 960 ||
+            !Enum.IsDefined(frame.Anchor)) return;
+
+        if (_scriptUiWindows.TryGetValue(frame.Window, out var previous)) RemoveScriptUi(previous);
+        if (HasScriptUiSpace(frame.Window, hud: false)) OpenScriptUi(frame, null);
+        // In protocol v4 the style following this frame declares whether it is a HUD.
+        else _scriptUiAwaitingStyle = frame;
+    }
+
+    private bool HasScriptUiSpace(ushort id, bool hud) =>
+        _scriptUiWindows.Count(pair => pair.Key != id && pair.Value.Hud == hud) < ScriptUiHud.MaxWindowsPerKind;
+
+    private void OpenScriptUi(S.ScriptUiFrame frame, S.ScriptUiStyle style)
+    {
+        var window = new ScriptUiWindow(this, frame);
+        if (style != null) window.ApplyStyle(style);
+        _scriptUiWindows[frame.Window] = window;
         ArrangeScriptUiLayers();
+    }
+
+    private void RemoveScriptUi(ScriptUiWindow window)
+    {
+        _scriptUiWindows.Remove(window.Frame.Window);
+        window.Dispose();
     }
 
     private sealed class ScriptUiImage : MirControl

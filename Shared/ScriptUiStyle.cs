@@ -1,6 +1,7 @@
 public static class ScriptUiHud
 {
     public const ScriptUiKind Icon = (ScriptUiKind)8;
+    public const int MaxWindowsPerKind = 4;
 }
 
 namespace ServerPackets

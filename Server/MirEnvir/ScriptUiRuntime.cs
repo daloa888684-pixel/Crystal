@@ -30,7 +30,6 @@ internal static partial class ScriptUiRuntime
         internal sbyte Layer;
     }
 
-    private const int MaxWindows = 4;
     private static readonly ConditionalWeakTable<PlayerObject, Session> Sessions = new();
     private static bool enabled = true;
     private static int clickCooldown = 450;
@@ -57,8 +56,8 @@ internal static partial class ScriptUiRuntime
         switch (args[0].ToUpperInvariant())
         {
             case "UIHUD":
-                if (!ReferenceEquals(script,Envir.Main.DefaultNPC) ||
-                    (!state.Drafts.ContainsKey(id) && state.Drafts.Count >= MaxWindows)) return false;
+                if (!ReferenceEquals(script,Envir.Main.DefaultNPC)) return false;
+                if (!HasSpace(state.Drafts, id, hud: true)) return ReportWindowLimit(script, hud: true);
                 if (!CreateHud(player,script,id,args,out var hud)) return false;
                 state.Drafts[id] = hud;
                 return true;
@@ -67,7 +66,7 @@ internal static partial class ScriptUiRuntime
                 return state.Drafts.TryGetValue(id,out var styled) && styled.Script == script &&
                     SetStyle(player,styled,args);
             case "UIWINDOW":
-                if (!state.Drafts.ContainsKey(id) && state.Drafts.Count >= MaxWindows) return false;
+                if (!HasSpace(state.Drafts, id, hud: false)) return ReportWindowLimit(script, hud: false);
                 if (!Number(player,args[2],120,1280,out int width) || !Number(player,args[3],96,960,out int height) ||
                     !Enum.TryParse(ScriptVars.ResolveValue(player,args[4]),true,out ScriptUiAnchor anchor) ||
                     !Enum.IsDefined(anchor) || !Number(player,args[5],-4096,4096,out int x) ||
@@ -85,9 +84,10 @@ internal static partial class ScriptUiRuntime
                 };
                 return true;
             case "UISHOW":
-                if (!state.Drafts.TryGetValue(id,out var draft) || draft.Script != script || !HasAccess(player,draft) ||
-                    (!state.Active.ContainsKey(id) && state.Active.Count >= MaxWindows))
+                if (!state.Drafts.TryGetValue(id,out var draft) || draft.Script != script || !HasAccess(player,draft))
                     return false;
+                if (!HasSpace(state.Active, id, draft.Hud))
+                    return ReportWindowLimit(script, draft.Hud);
                 state.Drafts.Remove(id);
                 if (player.Connection.ScriptUiVersion < draft.RequiredVersion) return true;
                 draft.Frame.Instance = Guid.NewGuid();
@@ -115,6 +115,16 @@ internal static partial class ScriptUiRuntime
                 if (!state.Drafts.TryGetValue(id,out var form) || form.Script != script) return false;
                 return AddWidget(player,form,args,original,render);
         }
+    }
+
+    private static bool HasSpace(Dictionary<ushort,Window> windows, ushort id, bool hud) =>
+        windows.Count(pair => pair.Key != id && pair.Value.Hud == hud) < ScriptUiHud.MaxWindowsPerKind;
+
+    private static bool ReportWindowLimit(NPCScript script, bool hud)
+    {
+        string kind = hud ? "常驻" : "普通";
+        MessageQueue.Instance.Enqueue($"脚本界面窗口数已满（{kind}） [{script.FileName}]");
+        return true;
     }
 
     private static bool AddWidget(PlayerObject player, Window form, List<string> args, IReadOnlyList<string> original, Func<string,string> render)
@@ -265,13 +275,14 @@ internal static partial class ScriptUiRuntime
             Close(player,session,window);
             return;
         }
-        if (player.Dead || !window.Pages.TryGetValue(control,out string page) || !ValidateForm(window,values)) return;
+        if (player.Dead || !window.Pages.TryGetValue(control,out string page) ||
+            !TryCleanForm(window, values, out var cleaned)) return;
         window.Sequence = sequence;
         long now = Envir.Main.Time;
         if (now < session.NextClick) return;
         session.NextClick = now + clickCooldown;
         var previous = session.Submitted;
-        session.Submitted = values;
+        session.Submitted = cleaned;
         try { window.Script.CallScriptUiCallback(player,page); }
         finally { session.Submitted = previous; }
     }

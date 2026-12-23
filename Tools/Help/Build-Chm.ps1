@@ -29,6 +29,12 @@ $contents = [Collections.Generic.List[string]]::new()
 $contents.Add('<LI><OBJECT type="text/sitemap"><param name="Name" value="全文搜索"><param name="Local" value="search.htm"></OBJECT>')
 $searchTopics = [Collections.Generic.List[object]]::new()
 $postings = @{}
+$topicByFile = @{}
+for ($index = 0; $index -lt $files.Count; $index++) {
+    if ($files[$index].DirectoryName -eq $documentationPath) {
+        $topicByFile[$files[$index].Name] = 'topic-{0:000}.htm' -f $index
+    }
+}
 $topics = for ($index = 0; $index -lt $files.Count; $index++) {
     $file = $files[$index]
     $markdown = Get-Content -LiteralPath $file.FullName -Raw -Encoding utf8
@@ -38,6 +44,15 @@ $topics = for ($index = 0; $index -lt $files.Count; $index++) {
     $searchTitle = $title
     $title = [Net.WebUtility]::HtmlEncode($title)
     $body = ($markdown | ConvertFrom-Markdown).Html
+    if ($file.DirectoryName -eq $documentationPath) {
+        $body = [regex]::Replace($body, '(?i)(<a\b[^>]*?\shref=")([^"#]+)(#[^"]*)?(")', {
+            param($link)
+            $relative = [Uri]::UnescapeDataString([Net.WebUtility]::HtmlDecode($link.Groups[2].Value))
+            if ($relative.StartsWith('./')) { $relative = $relative.Substring(2) }
+            if (!$topicByFile.ContainsKey($relative)) { return $link.Value }
+            return $link.Groups[1].Value + $topicByFile[$relative] + $link.Groups[3].Value + $link.Groups[4].Value
+        })
+    }
     $name = 'topic-{0:000}.htm' -f $index
     $text = [Net.WebUtility]::HtmlDecode([regex]::Replace($body, '<[^>]+>', ' '))
     $text = [regex]::Replace($text, '\s+', ' ').Trim()
