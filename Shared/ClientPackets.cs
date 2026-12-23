@@ -24,6 +24,7 @@ namespace ClientPackets
         public bool SupportsScriptExperience;
         public bool SupportsScriptRunTrail;
         public bool SupportsScriptBodyScale;
+        public bool SupportsScriptSpellRangeFrame;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -43,6 +44,7 @@ namespace ClientPackets
             SupportsScriptExperience = ReadCapability(reader);
             SupportsScriptRunTrail = ReadCapability(reader);
             SupportsScriptBodyScale = ReadCapability(reader);
+            SupportsScriptSpellRangeFrame = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -123,6 +125,12 @@ namespace ClientPackets
             if (SupportsScriptBodyScale)
             {
                 while (writer.BaseStream.Position < bodyScaleCapabilityOffset) writer.Write(false);
+                writer.Write(true);
+            }
+
+            if (SupportsScriptSpellRangeFrame)
+            {
+                while (writer.BaseStream.Position < bodyScaleCapabilityOffset + 1) writer.Write(false);
                 writer.Write(true);
             }
         }
