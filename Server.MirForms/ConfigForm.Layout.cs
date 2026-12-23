@@ -1,4 +1,4 @@
-﻿namespace Server
+namespace Server
 {
     public partial class ConfigForm
     {
@@ -36,7 +36,10 @@
             var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
 
             configTabs.TabPages.Clear();
-            configTabs.TabPages.AddRange(new[] { tabPage2, tabPage3, tabPage1, maintenancePage, tabPage6, tabPage5, clientPage });
+            configTabs.TabPages.AddRange(new[]
+            {
+                tabPage2, tabPage3, tabPage1, CreateDeploymentPathsPage(), maintenancePage, tabPage6, tabPage5, clientPage,
+            });
 
             StartHTTPCheckBox.Text = "启用 HTTP 服务（需重启）";
             VersionCheckBox.Text = "启用客户端版本校验";
