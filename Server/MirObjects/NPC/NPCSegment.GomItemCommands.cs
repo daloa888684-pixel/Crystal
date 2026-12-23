@@ -29,6 +29,7 @@ public partial class NPCSegment
         ["GETEQUIPITEMINFO"] = (3, 3, 3),
         ["REDEEMGIFTCODE"] = (2, 2, 2),
         ["UPGRADEITEMEX"] = (4, 5, 5),
+        ["TRANSFERITEMADDVALUE"] = (4, 4, 4),
         ["GIFTCREDIT"] = (3, 3, 3),
     };
 
@@ -80,6 +81,15 @@ public partial class NPCSegment
             if (command == "GIFTCREDIT")
             {
                 RunCreditGift(player, args);
+                return true;
+            }
+            if (command == "TRANSFERITEMADDVALUE")
+            {
+                bool moved = ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[1]), out int fromSlot) &&
+                    ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[2]), out int toSlot) &&
+                    NewStatInfo.TryParse(SLValue(player, args[3]), out Stat stat) &&
+                    ItemBoxSystem.TransferAddedStat(player, fromSlot, toSlot, stat);
+                SLSet(player, args[4], moved ? 1 : 0);
                 return true;
             }
             object result = ReadGomItemCommand(player, command, args);

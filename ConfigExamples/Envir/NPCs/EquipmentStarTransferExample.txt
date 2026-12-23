@@ -1,0 +1,85 @@
+[@MAIN]
+#SAY
+装备升星与极品属性转移
+<打开装备操作框/@GearOpen>
+
+[@GearOpen]
+#SAY
+第一格放要升星或转出属性的装备。第二格放接收属性的同类装备。
+<升一星/@GearStar>
+<转移附加攻击上限/@GearTransfer>
+<取回装备/@GearReturn>
+#ACT
+OPENMULTIITEMBOX 2 "装备升星与转移" "第一格为源装备，第二格为接收装备。"
+
+[@GearStar]
+#IF
+CHECKOKITEMTYPE 装备
+#ACT
+GOTO @GearApplyStar
+#ELSEACT
+LOCALMESSAGE "请在第一格放入装备。" System
+#ELSESAY
+<返回装备操作/@GearOpen>
+
+[@GearApplyStar]
+#IF
+CHECKITEMFLAG BOX1 16 1
+#ACT
+LOCALMESSAGE "这件装备已达到三星。" System
+#IF
+CHECKITEMFLAG BOX1 16 0
+CHECKITEMFLAG BOX1 15 1
+#ACT
+CHANGEITEMADDVALUE BOX1 Accuracy + 1
+SETITEMFLAG BOX1 16 1
+LOCALMESSAGE "升星成功，当前三星。" System
+#IF
+CHECKITEMFLAG BOX1 16 0
+CHECKITEMFLAG BOX1 15 0
+CHECKITEMFLAG BOX1 14 1
+#ACT
+CHANGEITEMADDVALUE BOX1 Accuracy + 1
+SETITEMFLAG BOX1 15 1
+LOCALMESSAGE "升星成功，当前二星。" System
+#IF
+CHECKITEMFLAG BOX1 16 0
+CHECKITEMFLAG BOX1 15 0
+CHECKITEMFLAG BOX1 14 0
+#ACT
+CHANGEITEMADDVALUE BOX1 Accuracy + 1
+SETITEMFLAG BOX1 14 1
+LOCALMESSAGE "升星成功，当前一星。" System
+#IF
+CHECKOKITEMTYPE 装备
+#SAY
+<继续升星/@GearStar>
+<转移附加攻击上限/@GearTransfer>
+<取回装备/@GearReturn>
+
+[@GearTransfer]
+#ACT
+TRANSFERITEMADDVALUE BOX1 BOX2 MaxDC U272
+GOTO @GearTransferResult
+
+[@GearTransferResult]
+#IF
+CHKVAR U272 = 1
+#ACT
+LOCALMESSAGE "转移成功。源装备附加攻击上限：<$ITEMADDVALUE(BOX1,MaxDC)>，接收装备：<$ITEMADDVALUE(BOX2,MaxDC)>。" System
+#SAY
+<继续操作/@GearOpen>
+<取回装备/@GearReturn>
+#ELSEACT
+LOCALMESSAGE "转移失败。请检查两件装备同类、源装备有正附加值、接收装备没有该附加值。" System
+#ELSESAY
+<继续操作/@GearOpen>
+<取回装备/@GearReturn>
+
+[@GearReturn]
+#ACT
+RETURNOKITEM BOX1
+RETURNOKITEM BOX2
+CLOSEITEMBOX
+#SAY
+<返回装备操作/@MAIN>
