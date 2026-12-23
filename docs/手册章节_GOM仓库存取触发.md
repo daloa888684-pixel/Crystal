@@ -11,6 +11,8 @@
 | `FROMSLOT`、`TOSLOT` | 来源与目标格号，从 0 开始。 |
 | `ITEMTYPE`、`ITEMCOLORARGB` | 雄哥物品库类型编号、实例颜色的 ARGB 整数。 |
 
+动态创建的仓库 NPC 首次出现时同步玩家的可见记录，避免点击后重复下发同一个 NPC。客户端缺少该外形图库时仍能处理对话；补齐对应 NPC 图库后恢复外观。
+
 原 GOM 的 StdMode、AniCount 和调色板数值采用旧数据库定义。迁移使用 `CURRTEMSTDMODE`、`CURRTEMANICOUNT` 或 `CURRTEMCOLOR` 作判断的脚本前，需要对应字段对照。
 
 ~~~text

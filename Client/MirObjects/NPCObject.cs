@@ -1,4 +1,4 @@
-﻿using Client.MirControls;
+using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirScenes;
 using S = ServerPackets;
@@ -64,7 +64,7 @@ namespace Client.MirObjects
 
             LoadLibrary();
 
-            Frames = BodyLibrary.Frames ?? FrameSet.DefaultNPC;
+            Frames = BodyLibrary?.Frames ?? FrameSet.DefaultNPC;
 
             Light = 10;
             BaseIndex = 0;
