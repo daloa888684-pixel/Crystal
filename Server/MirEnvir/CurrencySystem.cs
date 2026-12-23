@@ -17,6 +17,7 @@ namespace Server.MirEnvir
         private static readonly Regex Tokens = new(@"<\$([^<>]+)>", RegexOptions.Compiled);
         private static readonly ConditionalWeakTable<PlayerObject, SentRules> Sent = new();
         private static CurrencyRule[] _rules = Defaults();
+        private static int _gameGoldExSlot = -1;
 
         private sealed class SentRules
         {
@@ -35,6 +36,7 @@ namespace Server.MirEnvir
 
         public static void Load()
         {
+            Volatile.Write(ref _gameGoldExSlot, LoadGameGoldExSlot());
             try
             {
                 if (!File.Exists(ConfigPath))
@@ -70,6 +72,35 @@ namespace Server.MirEnvir
             {
                 MessageQueue.Instance.Enqueue($"自定义货币配置读取失败：{ex.Message}");
             }
+        }
+
+        internal static bool TryGameGoldExSlot(out int slot)
+        {
+            slot = Volatile.Read(ref _gameGoldExSlot);
+            return slot >= 0;
+        }
+
+        private static int LoadGameGoldExSlot()
+        {
+            string path = Path.Combine(Settings.ConfigPath, "GomCurrencyAliases.ini");
+            try
+            {
+                if (!File.Exists(path)) return -1;
+
+                var reader = new InIReader(path);
+                string value = reader.ReadString("Currency", "GameGoldExSlot", "0", false).Trim();
+                if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int slot) &&
+                    slot >= 0 && slot <= Count)
+                    return slot - 1;
+
+                MessageQueue.Instance.Enqueue($"GomCurrencyAliases.ini 的 GameGoldExSlot 应填 0 到 {Count}，已停用 CHECKGAMEGOLDEX。");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageQueue.Instance.Enqueue($"GomCurrencyAliases.ini 读取失败：{error.Message}");
+            }
+
+            return -1;
         }
 
         public static void Save(IEnumerable<CurrencyRule> rules)
