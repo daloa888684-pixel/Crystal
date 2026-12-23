@@ -68,11 +68,17 @@ namespace Server.MirEnvir
 
         [Category("缩圈"), DisplayName("圈外每秒扣血")]
         public int OutsideDamage { get; set; }
+
+        [Category("进入条件"), DisplayName("属性门槛"), Description("填属性中文名称或英文编号名。留空并将最小值设为 0 可以关闭。")]
+        public string EntryStat { get; set; } = string.Empty;
+
+        [Category("进入条件"), DisplayName("属性最小值"), Description("填写大于 0 的属性原始数值。")]
+        public int EntryStatMinimum { get; set; }
     }
 
     public static class MapParameters
     {
-        private sealed record Rule(MapParameterRule Values, HashSet<Spell> BlockedSpells, HashSet<string> BlockedItems);
+        private sealed record Rule(MapParameterRule Values, HashSet<Spell> BlockedSpells, HashSet<string> BlockedItems, Stat? EntryStat);
         private sealed record Visit(int MapIndex, long DeadlineUtc);
         private sealed class Ring
         {
@@ -182,6 +188,18 @@ namespace Server.MirEnvir
                         r.ShrinkStep <= 0 || r.ShrinkSeconds is < 1 or > 86400)))
                     throw new InvalidDataException($"地图 {row.Key} 有超出范围或缺失的参数。");
 
+                Stat? entryStat = null;
+                if (!string.IsNullOrWhiteSpace(r.EntryStat))
+                {
+                    if (r.EntryStatMinimum < 1 || !NewStatInfo.TryParse(r.EntryStat, out Stat stat))
+                        throw new InvalidDataException($"地图 {row.Key} 的属性门槛需要有效属性和正数最小值。");
+                    entryStat = stat;
+                }
+                else if (r.EntryStatMinimum != 0)
+                {
+                    throw new InvalidDataException($"地图 {row.Key} 设置了属性最小值，但未指定属性。");
+                }
+
                 var spells = new HashSet<Spell>();
                 foreach (string value in SplitNames(r.BlockedSpells))
                 {
@@ -190,7 +208,7 @@ namespace Server.MirEnvir
                     spells.Add(spell);
                 }
                 rules.Add(row.Key.Trim(), new Rule(r, spells,
-                    new HashSet<string>(SplitNames(r.BlockedItems), StringComparer.OrdinalIgnoreCase)));
+                    new HashSet<string>(SplitNames(r.BlockedItems), StringComparer.OrdinalIgnoreCase), entryStat));
             }
             return rules;
         }
@@ -212,11 +230,15 @@ namespace Server.MirEnvir
 
         internal static bool CanEnter(PlayerObject player, Map destination, bool returning = false, bool hint = true)
         {
-            MapParameterRule r = ForMap(destination)?.Values;
-            if (r == null || player.IsGM) return true;
+            Rule rule = ForMap(destination);
+            if (rule == null || player.IsGM) return true;
+            MapParameterRule r = rule.Values;
 
             string denial = player.Level < r.MinLevel ? $"进入地图需要达到 {r.MinLevel} 级。" :
                 player.RebirthLevel < r.MinRebirth ? $"进入地图需要转生 {r.MinRebirth} 次。" : null;
+
+            if (denial == null && rule.EntryStat is Stat requirement && player.Stats[requirement] < r.EntryStatMinimum)
+                denial = $"进入地图需要{PlayerAttrSystem.StatName(requirement)}达到 {r.EntryStatMinimum}。";
 
             bool resume = returning && Visits.TryGetValue(player.Info.Index, out Visit visit) &&
                 visit.MapIndex == destination.Info.Index;
