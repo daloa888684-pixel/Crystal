@@ -1016,34 +1016,7 @@ namespace Server.MirEnvir
                 foreach (PlayerObject p in map.Players.ToList())
                     if (p.Node != null) SendToExit(p, run.Info);
 
-                foreach (Cell cell in map.Cells)
-                {
-                    if (cell == null || cell.Objects == null) continue;
-
-                    foreach (MapObject ob in cell.Objects.ToList())
-                    {
-                        switch (ob)
-                        {
-                            case MonsterObject mob:
-                                if (mob.Dead) break;
-                                mob.EXPOwner = null;
-                                mob.LastHitter = null;
-                                mob.Die();
-                                break;
-                            case ItemObject:
-                            case SpellObject:
-                                if (ob.Node == null) break;
-                                map.RemoveObject(ob);
-                                ob.Despawn();
-                                break;
-                            case NPCObject npc:
-                                map.RemoveObject(npc);
-                                if (npc.Node != null) npc.Despawn();
-                                Envir.NPCs.Remove(npc);
-                                break;
-                        }
-                    }
-                }
+                ClearTransientMapObjects(map);
             }
             catch (Exception ex)
             {
@@ -1051,6 +1024,38 @@ namespace Server.MirEnvir
             }
 
             Envir.MapList.Remove(map);
+        }
+
+        internal static void ClearTransientMapObjects(Map map)
+        {
+            foreach (Cell cell in map.Cells)
+            {
+                if (cell == null || cell.Objects == null) continue;
+
+                foreach (MapObject ob in cell.Objects.ToList())
+                {
+                    switch (ob)
+                    {
+                        case MonsterObject mob:
+                            if (mob.Dead) break;
+                            mob.EXPOwner = null;
+                            mob.LastHitter = null;
+                            mob.Die();
+                            break;
+                        case ItemObject:
+                        case SpellObject:
+                            if (ob.Node == null) break;
+                            map.RemoveObject(ob);
+                            ob.Despawn();
+                            break;
+                        case NPCObject npc:
+                            map.RemoveObject(npc);
+                            if (npc.Node != null) npc.Despawn();
+                            Envir.NPCs.Remove(npc);
+                            break;
+                    }
+                }
+            }
         }
 
         /// <summary>PlayerObject.StopGame 调用（玩家已经从地图上移除）：下线时在副本里，存档位置改成出口。</summary>

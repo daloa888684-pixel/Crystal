@@ -2340,6 +2340,7 @@ namespace Server.MirEnvir
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
             DungeonSystem.Process(); //副本计时结算（feature-dungeon）
+            GomMirrorMaps.Process();
             GomAdminRates.ProcessPending(); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
 
             if (Now.Day != dailyTime)
@@ -3470,6 +3471,7 @@ namespace Server.MirEnvir
 
         private void StartEnvir()
         {
+            GomMirrorMaps.Reset();
             Players.Clear();
             StartPoints.Clear();
             StartItems.Clear();
@@ -4806,8 +4808,10 @@ namespace Server.MirEnvir
             if (instanceValue < 0) instanceValue = 0;
             if (instanceValue > 0) instanceValue--;
 
-            var instanceMapList = MapList.Where(t => string.Equals(t.Info.FileName, name, StringComparison.CurrentCultureIgnoreCase)).ToList();
-            return instanceValue < instanceMapList.Count() ? instanceMapList[instanceValue] : null;
+            var instanceMapList = MapList.Where(t => t.Info.ScriptMirrorAlias == null &&
+                string.Equals(t.Info.FileName, name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            if (instanceValue < instanceMapList.Count) return instanceMapList[instanceValue];
+            return instanceValue == 0 ? GomMirrorMaps.Find(name) : null;
         }
 
         public MapObject GetObject(uint objectID)

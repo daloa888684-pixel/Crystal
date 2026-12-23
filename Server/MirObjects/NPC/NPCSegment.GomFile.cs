@@ -50,6 +50,7 @@ namespace Server.MirObjects
                     case "CHECKTEXTLIST": case "CHECKCONTAINSTEXTLIST": case "CHECKCONTAINSTEXTLISTEX": case "GETSTRINGPOSEX":
                     case "CHECKIPLIST": case "CHECKACCOUNTLIST": case "CHECKNAMEIPLIST": case "CHECKACCOUNTIPLIST":
                     case "GOMHASHTABLECONTAINSKEY":
+                    case "CHECKMIRRORMAP":
                         return true;
                 }
                 return false;
@@ -130,6 +131,11 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "CHECKMIRRORMAP":
+                    if (t.Length != 2) { err = "写法是 CHECKMIRRORMAP 镜像编号"; break; }
+                    CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
+                    return true;
+
                 case "GOMHASHTABLECONTAINSKEY":
                     if (t.Length != 2) { err = "写法是 GOMHashTableContainsKey 键"; break; }
                     CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
@@ -179,6 +185,7 @@ namespace Server.MirObjects
         private bool ParseGomFileAct(List<NPCActions> acts, string[] parts, string line)
         {
             string cmd = parts[0].ToUpperInvariant();
+            if (ParseMirrorAction(acts, parts, line)) return true;
             if (!IsGomFileCommand(cmd, false)) return false;
 
             string[] t = GomFileTokens(line);
@@ -399,6 +406,7 @@ namespace Server.MirObjects
             if (cmd == "FAIL") return false;
             if (cmd == "GOMHASHTABLECONTAINSKEY")
                 return GomScriptHashTable.Contains(SLValue(player, p[1]));
+            if (cmd == "CHECKMIRRORMAP") return GomMirrorMaps.Find(SLValue(player, p[1])) != null;
             if (p.Count < 2 || !GomPath(player, p[1], out string full)) return false;
 
             var lines = GomTextFiles.PeekLines(full, out string error);
@@ -477,6 +485,12 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "ADDMIRRORMAP":
+                case "DELMIRRORMAP":
+                case "MIRRORMAPTIME":
+                    RunMirrorAction(player, p);
+                    return;
+
                 case "SORTVARTOLIST":
                     if (!GomPath(player, p[2], out string source) || !GomPath(player, p[3], out string destination)) return;
                     string order = SLValue(player, p[4]);

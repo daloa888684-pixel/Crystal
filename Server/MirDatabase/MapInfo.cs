@@ -19,7 +19,24 @@ namespace Server.MirDatabase
         public string FileName = string.Empty, Title = string.Empty;
 
         /// <summary>玩家看到的地图名（开启汉化时为中文）。</summary>
-        public string GameTitle => Server.MirEnvir.GomMovePet.MapTitleOverride(this) ?? DisplayNames.Map(FileName, Title); //ChangeMapDesc 改过的名字优先（claude/gom-move-magic-pet）
+        public string GameTitle => ScriptMirrorAlias != null
+            ? Title : GomMovePet.MapTitleOverride(this) ?? DisplayNames.Map(FileName, Title);
+
+        internal string ScriptMirrorAlias { get; private set; }
+
+        internal MapInfo CopyForScriptMirror(int index, string alias, string title, ushort miniMap)
+        {
+            var copy = (MapInfo)MemberwiseClone();
+            copy.Index = index;
+            copy.ScriptMirrorAlias = alias;
+            copy.Title = title;
+            if (miniMap != 0) copy.MiniMap = miniMap;
+            copy.Movements = new();
+            copy.Respawns = new();
+            copy.NPCs = new();
+            copy.ActiveCoords = new();
+            return copy;
+        }
         public ushort MiniMap, BigMap, Music;
         public LightSetting Light;
         public byte MapDarkLight = 0, MineIndex = 0, GTIndex = 0;

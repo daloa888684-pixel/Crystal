@@ -416,6 +416,7 @@ namespace Server.MirObjects
             Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
 
             DungeonSystem.OnStopGame(this); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
+            GomMirrorMaps.SaveExitOnLogout(this);
 
             Despawn();
             LeaveGroup();
