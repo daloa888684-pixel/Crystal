@@ -12,6 +12,7 @@ namespace Server.MirEnvir
             "PkPointChanged", "DieDropBefore", "RevivalBefore", "UseItemBefore", "ItemIntoBag", "ItemExpired",
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
             "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
+            "EnterMap",
             "SendAbility",
             "AddBag",
             "OpenShop"
@@ -106,13 +107,16 @@ namespace Server.MirEnvir
         internal static void PersonLeftMap(PlayerObject player, Map previous, System.Drawing.Point before)
         {
             if (previous == null || previous == player.CurrentMap || player.CurrentMap == null) return;
-            PersonEvent(player, "LeaveMap", () => new()
+            Dictionary<string, string> MapArguments() => new()
             {
                 ["OLDMAP"] = previous.Info.FileName,
                 ["NEWMAP"] = player.CurrentMap.Info.FileName,
                 ["OLDX"] = before.X.ToString(CultureInfo.InvariantCulture),
                 ["OLDY"] = before.Y.ToString(CultureInfo.InvariantCulture),
-            });
+            };
+
+            PersonEvent(player, "LeaveMap", MapArguments);
+            PersonEvent(player, "EnterMap", MapArguments);
         }
 
         internal static void PersonCritical(HumanObject actor, MapObject target, int damage)
