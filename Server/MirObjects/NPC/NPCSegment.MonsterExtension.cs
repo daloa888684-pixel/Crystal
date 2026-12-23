@@ -22,6 +22,7 @@ namespace Server.MirObjects
                 case "KILLMON":
                 case "MONITEMS":
                 case "SETMONBURSTITEMS":
+                case "SETMONSTERLOOTTOBAG":
                 case "SCATTERBAGITEMS":
                     actions.Add(new NPCActions(ActionType.MonsterExtension, parts));
                     return true;
@@ -78,6 +79,10 @@ namespace Server.MirObjects
                     return;
                 case "MOBFIREBURN":
                     if (args.Count >= 7) AddMonsterFire(player, current, args);
+                    return;
+                case "SETMONSTERLOOTTOBAG":
+                    if (player != null && !targetCurrent && args.Count == 2 && args[1] is "0" or "1")
+                        player.MonsterLootToBag = args[1] == "1";
                     return;
                 case "SCATTERBAGITEMS":
                     int rate = 100;

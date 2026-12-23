@@ -1246,7 +1246,15 @@ namespace Server.MirObjects
             if (CurrentMap.Info.NoDropMonster)
                 return false;
 
-            if (!_scriptLootTemplate) ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
+            if (!_scriptLootTemplate)
+            {
+                ItemInstanceStore.RecordDrop(item, this, _itemDropKiller ?? LastHitter ?? EXPOwner);
+                if (EXPOwner is PlayerObject owner && owner.TryReceiveMonsterLoot(item, CurrentMap))
+                {
+                    DropVisibility.RareMonsterDrop(this, item);
+                    return true;
+                }
+            }
 
             ItemObject ob = new ItemObject(this, item)
             {
