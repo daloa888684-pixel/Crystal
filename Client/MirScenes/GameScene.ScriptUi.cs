@@ -18,9 +18,10 @@ public sealed partial class GameScene
             _scriptUiWindows.Remove(frame.Window);
             previous.Dispose();
         }
-        if (!frame.Open || frame.Width is < 120 or > 1280 || frame.Height is < 96 or > 960 ||
+        if (!frame.Open || frame.Width is < 32 or > 1280 || frame.Height is < 24 or > 960 ||
             !Enum.IsDefined(frame.Anchor) || _scriptUiWindows.Count >= 4) return;
         _scriptUiWindows[frame.Window] = new ScriptUiWindow(this,frame);
+        ArrangeScriptUiLayers();
     }
 
     private sealed class ScriptUiImage : MirControl
@@ -62,7 +63,7 @@ public sealed partial class GameScene
             Border = true;
             BorderColour = Color.FromArgb(195,164,109);
             DrawControlTexture = true;
-            Sort = true;
+            Sort = false;
             title = Text(this,frame.Title,true);
             title.ForeColour = Color.FromArgb(250,222,163);
             close = Button("×",0);
@@ -82,8 +83,11 @@ public sealed partial class GameScene
                 case ScriptUiKind.Text: return Text(this,definition.Text,false);
                 case ScriptUiKind.Button: return Button(definition.Text,definition.Id);
                 case ScriptUiKind.Image:
-                    var image = new ScriptUiImage { Parent = this, NotControl = true };
+                case ScriptUiHud.Icon:
+                    bool button = definition.Kind == ScriptUiHud.Icon;
+                    var image = new ScriptUiImage { Parent = this, NotControl = !button };
                     image.SetAsset(definition.Text);
+                    if (button) image.Click += (_,_) => SendClick(definition.Id);
                     return image;
                 default: return CreateFormWidget(definition);
             }
@@ -152,9 +156,11 @@ public sealed partial class GameScene
             int Px(int units) => (int)Math.Round(units * scale);
             Size = new Size(Px(Frame.Width),Px(Frame.Height));
             int col = (int)Frame.Anchor % 3, row = (int)Frame.Anchor / 3;
-            Location = new Point(
-                Math.Clamp((screen.Width-Size.Width)*col/2 + Px(Frame.X),0,screen.Width-Size.Width),
-                Math.Clamp((screen.Height-Size.Height)*row/2 + Px(Frame.Y),0,screen.Height-Size.Height));
+            Point target = manualPosition ? Location : new Point(
+                (screen.Width-Size.Width)*col/2 + Px(Frame.X),
+                (screen.Height-Size.Height)*row/2 + Px(Frame.Y));
+            Location = new Point(Math.Clamp(target.X,0,screen.Width-Size.Width),
+                Math.Clamp(target.Y,0,screen.Height-Size.Height));
 
             title.Location = new Point(Px(20),Px(4));
             title.Size = new Size(Px(Frame.Width-56),Math.Max(1,Px(24)));
