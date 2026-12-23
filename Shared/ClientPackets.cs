@@ -23,6 +23,7 @@ namespace ClientPackets
         public bool SupportsScriptMapWeather;
         public bool SupportsScriptExperience;
         public bool SupportsScriptRunTrail;
+        public bool SupportsScriptBodyScale;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -41,6 +42,7 @@ namespace ClientPackets
             SupportsScriptMapWeather = ReadCapability(reader);
             SupportsScriptExperience = ReadCapability(reader);
             SupportsScriptRunTrail = ReadCapability(reader);
+            SupportsScriptBodyScale = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -48,6 +50,7 @@ namespace ClientPackets
             writer.Write(VersionHash.Length);
             writer.Write(VersionHash);
             writer.Write(SupportsCurrencyDisplay);
+            long bodyScaleCapabilityOffset = writer.BaseStream.Position + 12;
 
             // Leave gaps as false and omit the trailing unset slots for legacy clients.
             ReadOnlySpan<bool> capabilities = stackalloc bool[] { SupportsLineNotice, SupportsScriptNotices, SupportsItemInstanceDetails, SupportsNpcAdvancedLayout, SupportsScriptVisuals, SupportsCustomItemTooltip, SupportsClientConvenience };
@@ -114,6 +117,12 @@ namespace ClientPackets
                     }
                     writer.Write(false);
                 }
+                writer.Write(true);
+            }
+
+            if (SupportsScriptBodyScale)
+            {
+                while (writer.BaseStream.Position < bodyScaleCapabilityOffset) writer.Write(false);
                 writer.Write(true);
             }
         }

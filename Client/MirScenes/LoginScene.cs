@@ -148,6 +148,7 @@ namespace Client.MirScenes
                 label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SendingClientVersion);
 
             C.ClientVersion p = new C.ClientVersion { SupportsCurrencyDisplay = true, SupportsItemInstanceDetails = true, SupportsLineNotice = true, SupportsScriptNotices = true, SupportsNpcAdvancedLayout = true, SupportsScriptVisuals = true, SupportsCustomItemTooltip = true, SupportsClientConvenience = true, SupportsScriptPlayerState = true, SupportsMultiItemBox = true, SupportsScriptMapWeather = true, SupportsScriptExperience = true, SupportsScriptRunTrail = true };
+            p.SupportsScriptBodyScale = true;
             try
             {
                 byte[] sum;

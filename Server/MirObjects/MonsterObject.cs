@@ -971,7 +971,29 @@ namespace Server.MirObjects
         //use this so you can have mobs take no/reduced poison damage
         public virtual void PoisonDamage(int amount, MapObject Attacker)
         {
-            ChangeHP(amount);
+            ApplyCombatHealthChange(amount, GetAttacker(Attacker));
+        }
+
+        private MapObject _petDeathAttacker;
+
+        private void ApplyCombatHealthChange(int amount, MapObject attacker)
+        {
+            if (Master == null || Dead || amount >= 0 || (long)HP + amount > 0)
+            {
+                ChangeHP(amount);
+                return;
+            }
+
+            var previous = _petDeathAttacker;
+            _petDeathAttacker = attacker;
+            try
+            {
+                ChangeHP(amount);
+            }
+            finally
+            {
+                _petDeathAttacker = previous;
+            }
         }
 
 
@@ -1041,7 +1063,7 @@ namespace Server.MirObjects
             BossTimer.OnDied(this); //BOSS 刷新倒计时：记死亡时间和击杀者（claude/boss-timer）
 
             ScriptTriggers.OnMonsterKilled(this); //脚本触发（feature-script-vars）
-            ScriptTriggers.PetDied(this);
+            ScriptTriggers.PetDied(this, _petDeathAttacker);
             DungeonSystem.OnMonsterDied(this); //副本计时结算（feature-dungeon）
 
             if (Master == null && EXPOwner != null)
@@ -2806,7 +2828,7 @@ namespace Server.MirObjects
 
             if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             bool wasAlive = !Dead;
-            ChangeHP(armour - damage);
+            ApplyCombatHealthChange(armour - damage, GetAttacker(attacker));
             if (wasAlive && Dead && GetAttacker(attacker) is PlayerObject finisher) finisher.GomLastKilledMonster = Info;
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour);
@@ -2883,7 +2905,7 @@ namespace Server.MirObjects
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
-            ChangeHP(armour - damage);
+            ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;

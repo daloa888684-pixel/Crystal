@@ -60,7 +60,7 @@
             {
                 if (!CellObjects[i].Dead)
                 {
-                    CellObjects[i].Draw();
+                    CellObjects[i].DrawWithBodyScale();
                     continue;
                 }
 
@@ -75,7 +75,7 @@
                         case Monster.SSabukWall2:
                         case Monster.SSabukWall3:
                         case Monster.HellLord:
-                            CellObjects[i].Draw();
+                            CellObjects[i].DrawWithBodyScale();
                             break;
                         default:
                             continue;
@@ -106,7 +106,7 @@
                     }
                 }
 
-                CellObjects[i].Draw();
+                CellObjects[i].DrawWithBodyScale();
             }
         }
 

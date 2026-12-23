@@ -179,6 +179,69 @@ namespace Client.MirObjects
             GameScene.Scene.NPCDialog.Hide();
         }
 
+        private byte _scriptBodyScale = 100;
+        private long _scriptBodyScaleEnd;
+
+        internal byte ScriptBodyScalePercent =>
+            _scriptBodyScaleEnd != 0 && CMain.Time >= _scriptBodyScaleEnd ? (byte)100 : _scriptBodyScale;
+
+        internal void ApplyScriptBodyScale(byte percent, long milliseconds)
+        {
+            _scriptBodyScale = Math.Max((byte)1, percent);
+            _scriptBodyScaleEnd = milliseconds > 0 ? CMain.Time + milliseconds : 0;
+        }
+
+        private Point ScriptBodyScaleAnchor =>
+            new Point(DrawLocation.X + MapControl.CellWidth / 2, DrawLocation.Y + MapControl.CellHeight);
+
+        internal Point UnscaleMousePoint(Point point)
+        {
+            int percent = ScriptBodyScalePercent;
+            if (percent == 100) return point;
+
+            var anchor = ScriptBodyScaleAnchor;
+            return new Point(
+                anchor.X + (int)Math.Round((point.X - anchor.X) * 100.0 / percent),
+                anchor.Y + (int)Math.Round((point.Y - anchor.Y) * 100.0 / percent));
+        }
+
+        internal BodyScaleDrawing BeginBodyScaleDrawing()
+        {
+            int percent = ScriptBodyScalePercent;
+            if (percent == 100) return default;
+
+            var anchor = ScriptBodyScaleAnchor;
+            return new BodyScaleDrawing(new Vector2(anchor.X, anchor.Y), percent / 100f);
+        }
+
+        internal void DrawWithBodyScale()
+        {
+            using var scale = BeginBodyScaleDrawing();
+            Draw();
+        }
+
+        internal readonly struct BodyScaleDrawing : IDisposable
+        {
+            private readonly bool _changed;
+            private readonly Matrix _previous;
+
+            internal BodyScaleDrawing(Vector2 anchor, float factor)
+            {
+                DXManager.Sprite.Flush();
+                _previous = DXManager.Sprite.Transform;
+                _changed = true;
+                DXManager.Sprite.Transform = Matrix.Transformation2D(
+                    anchor, 0f, new Vector2(factor, factor), new Vector2(), 0f, new Vector2()) * _previous;
+            }
+
+            public void Dispose()
+            {
+                if (!_changed) return;
+                DXManager.Sprite.Flush();
+                DXManager.Sprite.Transform = _previous;
+            }
+        }
+
         public abstract void Process();
         public abstract void Draw();
         public abstract bool MouseOver(Point p);
