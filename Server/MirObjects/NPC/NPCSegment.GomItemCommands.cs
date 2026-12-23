@@ -25,6 +25,8 @@ public partial class NPCSegment
         ["EATITEM"] = (1, 2, 0),
         ["AUTOTAKEONITEM"] = (0, 1, 0),
         ["TAKEONITEM"] = (1, 2, 0),
+        ["GETBAGITEMINFO"] = (3, 3, 3),
+        ["GETEQUIPITEMINFO"] = (3, 3, 3),
         ["UPGRADEITEMEX"] = (4, 5, 5),
     };
 
@@ -206,6 +208,13 @@ public partial class NPCSegment
                 return player.Info.Equipment.Select((item, index) => (item, index))
                     .Where(entry => !BagSlotTable.IsBagIndex(entry.index) && entry.item != null)
                     .Sum(entry => ReadGomItemField(entry.item.Info, value) switch { long numeric => numeric, _ => 0L });
+            case "GETBAGITEMINFO":
+                var inventory = player.Info.Inventory;
+                return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int bagIndex) &&
+                    bagIndex < inventory.Length ? ReadGomStoredItem(inventory[bagIndex], SLValue(player, args[2])) : null;
+            case "GETEQUIPITEMINFO":
+                return TryGomEquipmentSlot(player, value, out int equipmentSlot)
+                    ? ReadGomStoredItem(player.Info.Equipment[equipmentSlot], SLValue(player, args[2])) : null;
             case "GETSTORAGEITEMCOUNT":
                 return player.GomStorageItems().Where(entry => VFItemMatch(entry.Item, value)).Sum(entry => (long)entry.Item.Count);
             case "GETSTORAGEITEMINFO":
