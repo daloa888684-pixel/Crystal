@@ -1684,6 +1684,9 @@ namespace Client.MirScenes
                     if (MapControl.Objects.TryGetValue(trail.ObjectId, out var runner) && runner is PlayerObject playerTrail)
                         playerTrail.ApplyRunTrail(trail.Enabled, trail.RemainingMilliseconds);
                     break;
+                case (short)ServerPacketIds.ScriptSpellRangeFrame:
+                    ReceiveScriptSpellRangeFrame((S.ScriptSpellRangeFrame)p);
+                    break;
                 case (short)ServerPacketIds.ScriptBodyScale:
                     var scale = (S.ScriptBodyScale)p;
                     if (MapControl.Objects.TryGetValue(scale.ObjectId, out var scaledActor))
@@ -10957,6 +10960,7 @@ namespace Client.MirScenes
 
             if (MapObject.User.Dead) DXManager.SetGrayscale(false);
 
+            GameScene.Scene.DrawScriptSpellRangeFrames(shake);
             CleanTime = CMain.Time + Settings.CleanDelay;
         }
 

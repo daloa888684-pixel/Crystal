@@ -44,6 +44,7 @@ namespace Server.MirNetwork
         public bool SupportsScriptExperience { get; private set; }
         public bool SupportsScriptRunTrail { get; private set; }
         public bool SupportsScriptBodyScale { get; private set; }
+        public bool SupportsScriptSpellRangeFrame { get; private set; }
         public bool SupportsScriptPlayerState { get; private set; }
 
         private TcpClient _client;
@@ -957,6 +958,7 @@ namespace Server.MirNetwork
             SupportsScriptExperience = p.SupportsScriptExperience;
             SupportsScriptRunTrail = p.SupportsScriptRunTrail;
             SupportsScriptBodyScale = p.SupportsScriptBodyScale;
+            SupportsScriptSpellRangeFrame = p.SupportsScriptSpellRangeFrame;
             SupportsScriptPlayerState = p.SupportsScriptPlayerState;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClientVersionMatched), SessionID, IPAddress));
             Enqueue(new S.ClientVersion { Result = 1, SupportsScriptWindowEvents = true, SupportsCustomItemTooltip = SupportsCustomItemTooltip });

@@ -51,6 +51,7 @@ namespace Server.MirObjects
             ["CHANGEDAMAGE"] = (3, 3),
             ["SETNEXTDAMAGE"] = (2, 2),
             ["CHANGEBODYSIZE"] = (3, 4),
+            ["STARTFRAMERECT"] = (6, 6),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -301,6 +302,24 @@ namespace Server.MirObjects
                             (pet == "*" || MonsterMatches(owned.Info, pet)))
                             owned.SetScriptBodyScale((byte)bodyPercent, (int)durationSeconds);
                     }
+                    return;
+                case "STARTFRAMERECT":
+                    if (!SLInt(player, p[1], out long frameMode) || frameMode is < 0 or > 1 ||
+                        !SLInt(player, p[2], out long frameSlot) || frameSlot is < 0 or > 1 ||
+                        !SLInt(player, p[3], out long frameRange) || frameRange is < 0 or > ushort.MaxValue ||
+                        !SLInt(player, p[4], out long frameColour) || frameColour is < 0 or > byte.MaxValue ||
+                        !SLInt(player, p[5], out long frameWidth) || frameWidth is < 0 or > ushort.MaxValue ||
+                        (frameMode == 1 && (frameRange == 0 || frameWidth == 0)))
+                        break;
+
+                    if (player.Connection?.SupportsScriptSpellRangeFrame == true)
+                        player.Enqueue(new S.ScriptSpellRangeFrame
+                        {
+                            Slot = (byte)frameSlot,
+                            Range = frameMode == 0 ? (ushort)0 : (ushort)frameRange,
+                            ColorIndex = (byte)frameColour,
+                            Width = (ushort)frameWidth
+                        });
                     return;
                 case "SETNEXTDAMAGE":
                     if (TryPlayerAmount(player, p[1], out int nextDamage))
