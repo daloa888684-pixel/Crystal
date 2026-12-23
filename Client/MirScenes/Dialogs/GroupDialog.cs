@@ -204,14 +204,24 @@ namespace Client.MirScenes.Dialogs
             };
             inputBox.Show();
         }
+        private bool CanRemoveMember()
+        {
+            if (GroupList.Count == 0 || GroupList[0] == MapObject.User.Name) return true;
+
+            GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YouAreNotGroupLeader), ChatType.System);
+            return false;
+        }
+
+        public void RemoveMember(string name)
+        {
+            if (name == MapObject.User.Name || !GroupList.Contains(name) || !CanRemoveMember()) return;
+
+            Network.Enqueue(new C.DelMember { Name = name });
+        }
+
         private void DelMember()
         {
-            if (GroupList.Count > 0 && GroupList[0] != MapObject.User.Name)
-            {
-
-                GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YouAreNotGroupLeader), ChatType.System);
-                return;
-            }
+            if (!CanRemoveMember()) return;
 
             MirInputBox inputBox = new MirInputBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.GroupRemoveEnterName));
 
