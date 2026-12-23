@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 ﻿using Server.MirDatabase;
 using Server.MirEnvir;
 using System.Globalization;
@@ -605,6 +605,8 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.PkToJail));
                     break;
 
+                case "MAP":
+                case "MAPMOVE":
                 case "MOVE":
                     if (parts.Length < 2) return;
 
@@ -1667,7 +1669,7 @@ namespace Server.MirObjects
                     newValue = player.Class.ToString();
                     break;
                 case "MAP":
-                    newValue = player.CurrentMap.Info.FileName;
+                    newValue = player.CurrentMap.Info.ScriptMirrorAlias ?? player.CurrentMap.Info.FileName;
                     break;
                 case "X_COORD":
                     newValue = player.CurrentLocation.X.ToString();
@@ -1874,7 +1876,7 @@ namespace Server.MirObjects
                     newValue = Monster.Level.ToString(CultureInfo.InvariantCulture);
                     break;
                 case "MAP":
-                    newValue = Monster.CurrentMap.Info.FileName;
+                    newValue = Monster.CurrentMap.Info.ScriptMirrorAlias ?? Monster.CurrentMap.Info.FileName;
                     break;
                 case "X_COORD":
                     newValue = Monster.CurrentLocation.X.ToString();

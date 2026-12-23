@@ -419,9 +419,13 @@ namespace Server.MirDatabase
             writer.Write(Deleted);
             writer.Write(DeleteDate.ToBinary());
 
-            writer.Write(CurrentMapIndex);
-            writer.Write(CurrentLocation.X);
-            writer.Write(CurrentLocation.Y);
+            int savedMap = CurrentMapIndex;
+            Point savedLocation = CurrentLocation;
+            if (GomMirrorMaps.TryGetExit(savedMap, out var mirrorExit))
+                (savedMap, savedLocation) = mirrorExit;
+            writer.Write(savedMap);
+            writer.Write(savedLocation.X);
+            writer.Write(savedLocation.Y);
             writer.Write((byte)Direction);
             writer.Write(BindMapIndex);
             writer.Write(BindLocation.X);
