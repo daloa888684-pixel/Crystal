@@ -13,7 +13,8 @@ namespace Server.MirEnvir
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
             "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
             "SendAbility",
-            "AddBag"
+            "AddBag",
+            "OpenShop"
         };
 
         private static readonly Stat[] PersonStats = Enum.GetValues<Stat>();
@@ -218,6 +219,8 @@ namespace Server.MirEnvir
             };
             if (name == null) return;
             string[] keys = PersonKeys(name);
+            if (keys == null && kind == ScriptWindowKind.GameShop)
+                keys = PersonKeys("OpenShop");
             if (keys == null) return;
             var state = PersonState.GetOrCreateValue(player);
             ref long nextAllowed = ref (kind == ScriptWindowKind.BigMap ? ref state.NextMapEvent : ref state.NextShopEvent);
