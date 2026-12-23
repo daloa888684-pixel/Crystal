@@ -14,7 +14,8 @@ namespace Server.MirEnvir
             "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
             "LookHumInfo",
-            "GroupCreate"
+            "GroupCreate",
+            "DealBefore", "DealEnd"
         };
 
         private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
@@ -47,7 +48,28 @@ namespace Server.MirEnvir
         {
             if (player?.Node == null) return true;
             var keys = GomKeys(name, name);
+            if (keys == null && name == "TradeBefore")
+                keys = GomKeys("DealBefore", "DealBefore");
             return keys == null || RunIntercept(player, keys, SocialArgs(values));
+        }
+
+        internal static void PlayerTradeCompleted(PlayerObject player, string targetName, ulong lastItemId, ulong itemCount)
+        {
+            if (player?.Node == null) return;
+            var keys = GomKeys("TradeComplete", "TradeComplete");
+            if (keys != null)
+                Enqueue(player, keys, SocialArgs(new[] { ("TARGETNAME", targetName) }));
+            else if (GomKeys("DealEnd", "DealEnd") is { } dealKeys)
+            {
+                var args = SocialArgs(new[]
+                {
+                    ("TARGETNAME", targetName),
+                    ("PARAM1", lastItemId.ToString(CultureInfo.InvariantCulture)),
+                    ("PARAM2", itemCount.ToString(CultureInfo.InvariantCulture)),
+                    ("PARAM3", targetName)
+                });
+                Enqueue(player, dealKeys, args);
+            }
         }
 
         internal static bool BeforePlayerChat(PlayerObject player, string message)
