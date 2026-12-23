@@ -262,25 +262,40 @@ namespace Server.MirObjects
             }
 
             if ((MemberRank.Index >= self.MyGuildRank.Index) && (self.MyGuildRank.Index != 0))return false;
-            if (MemberRank.Index == 0)
+            if (!CanMoveGuildLeader(self, MemberRank, Member)) return false;
+
+            var nextRank = Ranks[rankIndex];
+            if (MemberRank != nextRank)
             {
-                if (MemberRank.Members.Count <= 2)
-                {
-                    self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNeedsTwoLeaders), ChatType.System);
+                var actingRank = self.MyGuildRank;
+                if (!ScriptTriggers.BeforeSocialEvent(self, "GuildRankChangeBefore",
+                        ("GUILDNAME", Name), ("TARGETNAME", Member.Name),
+                        ("OLDRANK", MemberRank.Index.ToString()), ("OLDRANKNAME", MemberRank.Name),
+                        ("NEWRANK", nextRank.Index.ToString()), ("NEWRANKNAME", nextRank.Name)))
                     return false;
-                }
-                for (int i = 0; i < MemberRank.Members.Count; i++)
-                {
-                    if ((MemberRank.Members[i].Player != null) && (MemberRank.Members[i] != Member))
-                        goto AllOk;
-                }
-                self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NeedOneLeaderOnline), ChatType.System);
+                if (self.MyGuild != this || self.MyGuildRank != actingRank ||
+                    !actingRank.Options.HasFlag(GuildRankOptions.CanChangeRank) ||
+                    !MemberRank.Members.Contains(Member) || rankIndex >= Ranks.Count || Ranks[rankIndex] != nextRank ||
+                    !CanMoveGuildLeader(self, MemberRank, Member))
+                    return false;
+            }
+
+            MoveGuildMember(Member, MemberRank, nextRank, self.Info.Name);
+            return true;
+        }
+
+        private static bool CanMoveGuildLeader(PlayerObject actor, GuildRank rank, GuildMember member)
+        {
+            if (rank.Index != 0) return true;
+            if (rank.Members.Count <= 2)
+            {
+                actor.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNeedsTwoLeaders), ChatType.System);
                 return false;
             }
 
-            AllOk:
-            MoveGuildMember(Member, MemberRank, Ranks[rankIndex], self.Info.Name);
-            return true;
+            if (rank.Members.Any(other => other != member && other.Player != null)) return true;
+            actor.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NeedOneLeaderOnline), ChatType.System);
+            return false;
         }
 
         internal bool SetScriptLeader(string name, bool promote)

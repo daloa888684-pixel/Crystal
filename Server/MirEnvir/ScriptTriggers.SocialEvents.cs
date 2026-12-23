@@ -20,7 +20,8 @@ namespace Server.MirEnvir
             "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember",
             "StartGroup",
             "SlaveDie", "KillSlave",
-            "SaveStorageItem", "TakeStorageItem"
+            "SaveStorageItem", "TakeStorageItem",
+            "GuildRankChangeBefore"
         };
 
         internal const string GroupCreationMark = "__GROUPCREATION";
