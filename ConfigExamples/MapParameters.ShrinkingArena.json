@@ -1,0 +1,16 @@
+{
+  "RingArena": {
+    "HideNames": true,
+    "MaxSeconds": 180,
+    "ExitMap": "RingHome",
+    "ExitX": 330,
+    "ExitY": 270,
+    "CenterX": 60,
+    "CenterY": 60,
+    "StartRadius": 24,
+    "FinalRadius": 6,
+    "ShrinkStep": 6,
+    "ShrinkSeconds": 30,
+    "OutsideDamage": 5
+  }
+}
