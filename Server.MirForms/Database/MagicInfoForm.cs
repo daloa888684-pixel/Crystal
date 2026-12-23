@@ -10,15 +10,71 @@ namespace Server
         public Envir Envir => SMain.EditEnvir;
 
         private MagicInfo _selectedMagicInfo;
+        private ComboBox _skillBookFilter;
+        private Dictionary<short, RequiredClass> _bookClasses;
+
+        private sealed record SkillBookFilter(string Name, RequiredClass? Class = null, bool WithoutBook = false);
 
         public MagicInfoForm()
         {
             InitializeComponent();
+            AddSkillBrowser();
             UiLocalizer.Apply(this);
 
             DatabaseEditorText.Format<MagicInfo>(MagiclistBox, info => DatabaseEditorText.Magic(info.Name));
-            MagicSearchBox_TextChanged(this, EventArgs.Empty);
-            UpdateMagicForm();
+            _bookClasses = Envir.ItemInfoList.Where(item => item.Type == ItemType.Book)
+                .GroupBy(item => item.Shape).ToDictionary(group => group.Key,
+                    group => group.Aggregate((RequiredClass)0, (classes, book) => classes | book.RequiredClass));
+            _skillBookFilter.SelectedIndex = 0;
+        }
+
+        private void AddSkillBrowser()
+        {
+            _skillBookFilter = new ComboBox
+            {
+                AccessibleName = "按技能书职业筛选",
+                DisplayMember = nameof(SkillBookFilter.Name),
+                Dock = DockStyle.Fill,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Name = "SkillBookClassFilter",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            _skillBookFilter.Items.AddRange(new SkillBookFilter[]
+            {
+                new("所有技能"), new("战士技能书", RequiredClass.Warrior), new("法师技能书", RequiredClass.Wizard),
+                new("道士技能书", RequiredClass.Taoist), new("刺客技能书", RequiredClass.Assassin),
+                new("弓箭手技能书", RequiredClass.Archer), new("未配置技能书", WithoutBook: true)
+            });
+            _skillBookFilter.SelectedIndexChanged += (_, _) => RefreshMagicList();
+
+            MagicSearchBox.Dock = DockStyle.Fill;
+            MagicSearchBox.Margin = new Padding(0, 0, 0, 8);
+            MagiclistBox.Dock = DockStyle.Fill;
+            MagiclistBox.Margin = Padding.Empty;
+            var browser = new TableLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                Width = 258,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(10)
+            };
+            browser.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            browser.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            browser.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            browser.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            browser.Controls.Add(MagicSearchBox, 0, 0);
+            browser.Controls.Add(_skillBookFilter, 0, 1);
+            browser.Controls.Add(MagiclistBox, 0, 2);
+            Controls.Add(browser);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData != (Keys.Control | Keys.F)) return base.ProcessCmdKey(ref msg, keyData);
+            MagicSearchBox.Focus();
+            MagicSearchBox.SelectAll();
+            return true;
         }
 
         private void UpdateMagicForm(byte field = 0)
@@ -32,6 +88,8 @@ namespace Server
                 tabControl1.Enabled = false;
                 lblBookValid.Text = UiLocalizer.T("Searching");
                 lblSelected.Text = UiLocalizer.T("Selected Skill: none");
+                toolTip1.SetToolTip(lblSelected, null);
+                toolTip1.SetToolTip(lblBookValid, null);
                 lblDamageExample.Text = "";
                 lblDamageExplained.Text = "";
                 txtSkillIcon.Text = "0";
@@ -54,6 +112,7 @@ namespace Server
             {
                 tabControl1.Enabled = true;
                 lblSelected.Text = UiLocalizer.T("Selected Skill: ") + DatabaseEditorText.Magic(_selectedMagicInfo.Name);
+                toolTip1.SetToolTip(lblSelected, lblSelected.Text);
                 lblDamageExample.Text = UiLocalizer.F(
                     "Skill damage at levels 0–3: {0:000}–{1:000} / {2:000}–{3:000} / {4:000}–{5:000} / {6:000}–{7:000}",
                     GetMinPower(0), GetMaxPower(0), GetMinPower(1), GetMaxPower(1),
@@ -93,6 +152,7 @@ namespace Server
                     lblBookValid.Text = UiLocalizer.T("No book found");
                     lblBookValid.BackColor = Color.Red;
                 }
+                toolTip1.SetToolTip(lblBookValid, lblBookValid.Text);
                 textBoxName.Text = _selectedMagicInfo.Name;
             }
         }
@@ -198,6 +258,7 @@ namespace Server
             // 
             // tabPage1
             // 
+            tabPage1.AutoScroll = true;
             tabPage1.Controls.Add(label24);
             tabPage1.Controls.Add(label23);
             tabPage1.Controls.Add(textBoxName);
@@ -231,7 +292,7 @@ namespace Server
             // label23
             // 
             label23.AutoSize = true;
-            label23.Location = new Point(181, 3);
+            label23.Location = new Point(322, 3);
             label23.Name = "label23";
             label23.Size = new Size(37, 15);
             label23.TabIndex = 11;
@@ -265,10 +326,10 @@ namespace Server
             // 
             // lblSelected
             // 
-            lblSelected.AutoSize = true;
+            lblSelected.AutoEllipsis = true;
             lblSelected.Location = new Point(20, 3);
             lblSelected.Name = "lblSelected";
-            lblSelected.Size = new Size(80, 15);
+            lblSelected.Size = new Size(290, 18);
             lblSelected.TabIndex = 8;
             lblSelected.Text = "Selected skill: ";
             // 
@@ -680,7 +741,7 @@ namespace Server
             // 
             // txtSkillIcon
             // 
-            txtSkillIcon.Location = new Point(311, 20);
+            txtSkillIcon.Location = new Point(336, 20);
             txtSkillIcon.Name = "txtSkillIcon";
             txtSkillIcon.Size = new Size(41, 23);
             txtSkillIcon.TabIndex = 2;
@@ -697,10 +758,10 @@ namespace Server
             // 
             // lblBookValid
             // 
-            lblBookValid.AutoSize = true;
-            lblBookValid.Location = new Point(222, 3);
+            lblBookValid.AutoEllipsis = true;
+            lblBookValid.Location = new Point(381, 3);
             lblBookValid.Name = "lblBookValid";
-            lblBookValid.Size = new Size(112, 15);
+            lblBookValid.Size = new Size(200, 18);
             lblBookValid.TabIndex = 0;
             lblBookValid.Text = "Searching for books";
             // 
@@ -708,7 +769,8 @@ namespace Server
             // 
             MagicSearchBox.Location = new Point(276, 0);
             MagicSearchBox.Name = "MagicSearchBox";
-            MagicSearchBox.PlaceholderText = "Search...";
+            MagicSearchBox.AccessibleName = "搜索技能名称或内部名";
+            MagicSearchBox.PlaceholderText = "搜索技能（中文或英文）";
             MagicSearchBox.Size = new Size(201, 23);
             MagicSearchBox.TabIndex = 2;
             MagicSearchBox.TextChanged += MagicSearchBox_TextChanged;
@@ -716,9 +778,8 @@ namespace Server
             // MagicInfoForm
             // 
             ClientSize = new Size(927, 542);
-            Controls.Add(MagicSearchBox);
+            MinimumSize = new Size(880, 545);
             Controls.Add(tabControl1);
-            Controls.Add(MagiclistBox);
             Name = "MagicInfoForm";
             Text = "Magic Settings";
             FormClosed += MagicInfoForm_FormClosed;
@@ -1001,29 +1062,36 @@ namespace Server
         #region Search Box
         private void MagicSearchBox_TextChanged(object sender, EventArgs e)
         {
-            // Show all items when the search box is cleared or placeholder is active
-            if (string.IsNullOrWhiteSpace(MagicSearchBox.Text))
+            RefreshMagicList();
+        }
+
+        private void RefreshMagicList()
+        {
+            if (_skillBookFilter?.SelectedItem is not SkillBookFilter filter) return;
+            string search = MagicSearchBox.Text.Trim();
+            var selection = MagiclistBox.SelectedItem;
+            MagiclistBox.BeginUpdate();
+            MagiclistBox.SelectedIndexChanged -= MagiclistBox_SelectedIndexChanged;
+            try
             {
                 MagiclistBox.Items.Clear();
                 foreach (var magic in Envir.MagicInfoList)
                 {
-                    MagiclistBox.Items.Add(magic);
+                    bool hasBook = _bookClasses.TryGetValue((short)magic.Spell, out var classes);
+                    if (filter.WithoutBook && hasBook) continue;
+                    if (filter.Class is RequiredClass requestedClass && (!hasBook || (classes & requestedClass) == 0)) continue;
+                    if (DatabaseEditorText.Matches(DatabaseEditorText.Magic(magic.Name), search) ||
+                        DatabaseEditorText.Matches(magic.Spell.ToString(), search))
+                        MagiclistBox.Items.Add(magic);
                 }
-                return;
+                if (selection != null && MagiclistBox.Items.Contains(selection)) MagiclistBox.SelectedItem = selection;
             }
-
-            string searchText = MagicSearchBox.Text.Trim();
-            MagiclistBox.Items.Clear();
-
-            // Add filtered items to the list
-            foreach (var magic in Envir.MagicInfoList)
+            finally
             {
-                if (DatabaseEditorText.Matches(DatabaseEditorText.Magic(magic.Name), searchText) ||
-                    DatabaseEditorText.Matches(magic.Spell.ToString(), searchText))
-                {
-                    MagiclistBox.Items.Add(magic);
-                }
+                MagiclistBox.SelectedIndexChanged += MagiclistBox_SelectedIndexChanged;
+                MagiclistBox.EndUpdate();
             }
+            UpdateMagicForm();
         }
         #endregion
     }
