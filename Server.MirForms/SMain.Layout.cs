@@ -195,6 +195,8 @@ namespace Server
             respawnsToolStripMenuItem.Text = "刷怪计时";
             heroesToolStripMenuItem.Text = "英雄";
             systemToolStripMenuItem.DropDownItems.Remove(guildsToolStripMenuItem);
+            systemToolStripMenuItem.DropDownItems.Add(OptionsMenu("副本设置",
+                () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Dungeons)));
             systemToolStripMenuItem.DropDownItems.Add(new ToolStripMenuItem("自定义货币", null, (_, _) =>
             {
                 using var form = new CurrencyConfigForm();

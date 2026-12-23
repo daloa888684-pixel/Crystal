@@ -3378,7 +3378,7 @@ namespace Server.MirEnvir
 
         public enum ConfigurationReload
         {
-            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening
+            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons
         }
 
         private readonly ConcurrentQueue<ConfigurationReload> _configurationReloads = new();
@@ -3399,6 +3399,7 @@ namespace Server.MirEnvir
                         case ConfigurationReload.ExtraEquipment: ExtraEquipConfig.Load(); break;
                         case ConfigurationReload.NewStats: NewStatSystem.Reload(); break;
                         case ConfigurationReload.Strengthening: StrengthenSystem.Load(); break;
+                        case ConfigurationReload.Dungeons: DungeonSystem.Load(); break;
                     }
                 }
                 catch (Exception ex)

@@ -67,10 +67,8 @@ namespace Server.MirEnvir
                 ClearNotice = Str(set, "通关公告", string.Empty);
 
                 Dungeons.Clear();
-                foreach (string name in order)
+                foreach (var (name, info, error) in Definitions(ini, order))
                 {
-                    if (string.Equals(name, "设置", StringComparison.OrdinalIgnoreCase)) continue;
-                    DungeonInfo info = DungeonInfo.Parse(name, ini[name], out string error);
                     if (info == null)
                     {
                         MessageQueue.Enqueue(string.Format("副本配置 [{0}] 没有加载：{1}", name, error));
@@ -88,6 +86,24 @@ namespace Server.MirEnvir
             catch (Exception ex)
             {
                 MessageQueue.Enqueue("副本配置读取失败（Configs\\Dungeon.ini）：" + ex.Message);
+            }
+        }
+
+        public static IReadOnlyList<(string Name, DungeonInfo Info, string Issue)> ReadConfiguredDungeons()
+        {
+            if (!File.Exists(IniPath)) return Array.Empty<(string, DungeonInfo, string)>();
+            var data = ReadIni(IniPath, out var names);
+            return Definitions(data, names).ToArray();
+        }
+
+        private static IEnumerable<(string Name, DungeonInfo Info, string Issue)> Definitions(
+            Dictionary<string, Dictionary<string, string>> data, IEnumerable<string> names)
+        {
+            foreach (string name in names)
+            {
+                if (string.Equals(name, "设置", StringComparison.OrdinalIgnoreCase)) continue;
+                DungeonInfo info = DungeonInfo.Parse(name, data[name], out string error);
+                yield return (name, info, error);
             }
         }
 

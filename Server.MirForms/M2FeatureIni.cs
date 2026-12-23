@@ -12,13 +12,15 @@ namespace Server
         private string _contents;
         private readonly bool _hasBom;
         private readonly bool _semicolonComments;
+        private readonly bool _spaceSemicolonComments;
         private readonly StringComparison _comparison;
         private readonly RegexOptions _keyOptions;
 
-        public M2FeatureIni(string path, bool exactKeys, bool semicolonComments = false)
+        public M2FeatureIni(string path, bool exactKeys, bool semicolonComments = false, bool spaceSemicolonComments = false)
         {
             _path = path;
             _semicolonComments = semicolonComments;
+            _spaceSemicolonComments = spaceSemicolonComments;
             _comparison = exactKeys ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             _keyOptions = exactKeys ? RegexOptions.Multiline : RegexOptions.Multiline | RegexOptions.IgnoreCase;
             _original = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
@@ -57,7 +59,7 @@ namespace Server
                 if (match.Success)
                 {
                     Group previous = match.Groups["value"];
-                    int length = _semicolonComments ? previous.Value.TrimEnd().Length : previous.Length;
+                    int length = _semicolonComments || _spaceSemicolonComments ? previous.Value.TrimEnd().Length : previous.Length;
                     revised = revised.Remove(start + previous.Index, length).Insert(start + previous.Index, value);
                 }
                 else
@@ -111,6 +113,8 @@ namespace Server
                 ? "^" + Regex.Escape(key) + "=(?<value>[^\\r\\n]*)"
                 : @"^[ \t]*" + Regex.Escape(key) + @"[ \t]*=[ \t]*(?<value>[^\r\n]*)";
             if (_semicolonComments) pattern = pattern.Replace(@"[^\r\n]*", @"[^;\r\n]*", StringComparison.Ordinal);
+            if (_spaceSemicolonComments)
+                pattern = pattern.Replace(@"[^\r\n]*", @"[^\r\n]*?(?= ;|\r?$)", StringComparison.Ordinal);
             MatchCollection matches = Regex.Matches(body, pattern, _keyOptions);
             if (matches.Count > 1) throw new IOException($"配置键 {key} 重复，请先整理配置文件。");
             return matches.Count == 1 ? matches[0] : Match.Empty;

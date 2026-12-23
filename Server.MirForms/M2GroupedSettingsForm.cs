@@ -11,7 +11,7 @@ namespace Server
         private readonly Dictionary<TabPage, (Action Save, string Hint)> _pages = new();
         private readonly Dictionary<string, M2FeatureIni> _documents = new(StringComparer.OrdinalIgnoreCase);
 
-        internal enum Section { Game, Client, Performance, Buttons, Strengthening }
+        internal enum Section { Game, Client, Performance, Buttons, Strengthening, Dungeons }
 
         public M2GroupedSettingsForm(Section section)
         {
@@ -41,6 +41,10 @@ namespace Server
                 case Section.Strengthening:
                     Text = "装备强化";
                     AddStrengtheningPages();
+                    break;
+                case Section.Dungeons:
+                    Text = "副本设置";
+                    AddDungeonPages();
                     break;
             }
 
@@ -117,8 +121,10 @@ namespace Server
                 var rows = group.Fields.Select(field =>
                 {
                     string value = ini.Read(field.Section, field.Key, field.Default);
-                    if (filename == "Strengthen.ini" && field.Kind == typeof(bool))
+                    if (field.Kind == typeof(bool) && (filename == "Strengthen.ini" || filename == "Dungeon.ini"))
                         value = value switch { "是" or "开" => "True", "否" or "关" => "False", _ => value };
+                    if (field.Kind == typeof(bool) && filename == "Dungeon.ini")
+                        value = value.ToLowerInvariant() switch { "yes" => "True", "no" => "False", _ => value };
                     (Control control, Func<string> read) = field.Input(value);
                     inputs.Add((field, read, read()));
                     return (field.Kind == typeof(bool) ? null : field.Label, control);
@@ -145,6 +151,7 @@ namespace Server
                     "ExtraEquip.ini" => Envir.ConfigurationReload.ExtraEquipment,
                     "NewStats.ini" => Envir.ConfigurationReload.NewStats,
                     "Strengthen.ini" => Envir.ConfigurationReload.Strengthening,
+                    "Dungeon.ini" => Envir.ConfigurationReload.Dungeons,
                     _ => (Envir.ConfigurationReload?)null,
                 };
                 if (reload.HasValue) Envir.Main.ReloadConfiguration(reload.Value);
@@ -163,7 +170,7 @@ namespace Server
             {
                 bool exactKeys = filename is "AutoPlay.ini" or "PickupSystem.ini" or "ScriptLang.ini";
                 _documents[filename] = ini = new M2FeatureIni(Path.Combine(Settings.ConfigPath, filename), exactKeys,
-                    semicolonComments: filename == "NewStats.ini");
+                    semicolonComments: filename == "NewStats.ini", spaceSemicolonComments: filename == "Dungeon.ini");
             }
             return ini;
         }

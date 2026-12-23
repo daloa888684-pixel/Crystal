@@ -80,7 +80,7 @@ namespace Server
                 M2OptionLayout.Group("怪物与副本",
                     (null, Config("BOSS 倒计时", "BossTimer.ini")),
                     (null, Config("BOSS 公告", "BossNotice.ini")),
-                    (null, Config("副本规则", "Dungeon.ini"))),
+                    (null, Open("副本规则", () => new M2GroupedSettingsForm(Section.Dungeons)))),
                 M2OptionLayout.Group("人物与装备",
                     (null, Config("战斗力权重", "CombatPower.ini")),
                     (null, Config("物品附加属性框", "ItemBox.ini")),
