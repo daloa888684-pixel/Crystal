@@ -333,7 +333,7 @@ namespace Server.MirEnvir
         }
 
         /// <summary>整个文件写回去（保持原来的编码，换行用 \r\n）。目录没有会自动建。</summary>
-        public static bool WriteLines(string full, List<string> lines, out string error)
+        public static bool WriteLines(string full, List<string> lines, out string error, bool atomic = false)
         {
             error = null;
             lock (_lock)
@@ -362,10 +362,19 @@ namespace Server.MirEnvir
                     string dir = Path.GetDirectoryName(full);
                     if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-                    using (var fs = new FileStream(full, FileMode.Create, FileAccess.Write, FileShare.Read))
+                    string writePath = atomic ? $"{full}.{Guid.NewGuid():N}.tmp" : full;
+                    try
                     {
-                        if (bom) fs.Write(new byte[] { 0xEF, 0xBB, 0xBF }, 0, 3);
-                        fs.Write(body, 0, body.Length);
+                        using (var fs = new FileStream(writePath, atomic ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.Read))
+                        {
+                            if (bom) fs.Write(new byte[] { 0xEF, 0xBB, 0xBF }, 0, 3);
+                            fs.Write(body, 0, body.Length);
+                        }
+                        if (atomic) File.Move(writePath, full, true);
+                    }
+                    finally
+                    {
+                        if (atomic && File.Exists(writePath)) File.Delete(writePath);
                     }
 
                     var info = new FileInfo(full);
