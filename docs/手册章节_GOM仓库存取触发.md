@@ -1,0 +1,20 @@
+# GOM 仓库存取物品触发
+
+将 `[@SaveStorageItem]`、`[@TakeStorageItem]` 写入 `Envir/NPCs/00Default.txt`，也可以在页面名中加下划线。通过仓库 NPC 成功存入或取回物品后，通知操作本人。仓位占用、物品禁止存仓、未打开可操作的仓库等失败情形不产生回调。已有 `StoreItem`、`TakeBackItem` 对应阶段优先。
+
+| 参数 | 当前仓库中的含义 |
+| --- | --- |
+| `CURRTEMNAME`、`G_CURRTEMNAME` | 物品库内部名、实例的改名。没有改名时后者为当前显示名。 |
+| `CURRTEMMAKEINDEX`、`CURRTEMINDEX` | 物品实例编号、物品库编号。 |
+| `CURRTEMSHAPE`、`CURRTEMLOOKS` | 雄哥物品库的外形编号和图标编号。 |
+| `CURRTEMDURA`、`CURRTEMDURAMAX` | 当前及最大持久，沿用雄哥引擎存档中的计量。 |
+| `FROMSLOT`、`TOSLOT` | 来源与目标格号，从 0 开始。 |
+| `ITEMTYPE`、`ITEMCOLORARGB` | 雄哥物品库类型编号、实例颜色的 ARGB 整数。 |
+
+原 GOM 的 StdMode、AniCount 和调色板数值采用旧数据库定义。迁移使用 `CURRTEMSTDMODE`、`CURRTEMANICOUNT` 或 `CURRTEMCOLOR` 作判断的脚本前，需要对应字段对照。
+
+~~~text
+[@SaveStorageItem]
+#ACT
+LOCALMESSAGE "已存入 <$G_CURRTEMNAME>，实例 <$CURRTEMMAKEINDEX>" System
+~~~
