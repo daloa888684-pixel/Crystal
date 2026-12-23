@@ -2335,6 +2335,7 @@ namespace Server.MirEnvir
             DynamicNpcRoutes.Process();
             ScriptExternalData.Process(this);
             ProcessDatabaseReload();
+            ProcessCastleOverview();
             GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
@@ -3601,6 +3602,7 @@ namespace Server.MirEnvir
             DynamicNpcRoutes.Stop();
             ScriptExternalData.Stop();
             CancelDatabaseReload();
+            CancelCastleOverview();
             SaveGoods(true);
 
             MapList.Clear();

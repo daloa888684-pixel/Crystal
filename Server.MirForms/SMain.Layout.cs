@@ -227,7 +227,8 @@ namespace Server
             manage.DropDownItems.AddRange(new ToolStripItem[]
             {
                 accountToolStripMenuItem, CharacterToolStripMenuItem, guildsToolStripMenuItem,
-                toolStripMenuItem1, databaseFormsToolStripMenuItem
+                toolStripMenuItem1, databaseFormsToolStripMenuItem,
+                OptionsMenu("城堡管理", () => new M2CastleManagementForm())
             });
 
             var tools = new ToolStripMenuItem("工具");
