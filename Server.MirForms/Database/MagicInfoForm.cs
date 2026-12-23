@@ -88,6 +88,8 @@ namespace Server
                 tabControl1.Enabled = false;
                 lblBookValid.Text = UiLocalizer.T("Searching");
                 lblSelected.Text = UiLocalizer.T("Selected Skill: none");
+                toolTip1.SetToolTip(lblSelected, null);
+                toolTip1.SetToolTip(lblBookValid, null);
                 lblDamageExample.Text = "";
                 lblDamageExplained.Text = "";
                 txtSkillIcon.Text = "0";
@@ -110,6 +112,7 @@ namespace Server
             {
                 tabControl1.Enabled = true;
                 lblSelected.Text = UiLocalizer.T("Selected Skill: ") + DatabaseEditorText.Magic(_selectedMagicInfo.Name);
+                toolTip1.SetToolTip(lblSelected, lblSelected.Text);
                 lblDamageExample.Text = UiLocalizer.F(
                     "Skill damage at levels 0–3: {0:000}–{1:000} / {2:000}–{3:000} / {4:000}–{5:000} / {6:000}–{7:000}",
                     GetMinPower(0), GetMaxPower(0), GetMinPower(1), GetMaxPower(1),
@@ -149,6 +152,7 @@ namespace Server
                     lblBookValid.Text = UiLocalizer.T("No book found");
                     lblBookValid.BackColor = Color.Red;
                 }
+                toolTip1.SetToolTip(lblBookValid, lblBookValid.Text);
                 textBoxName.Text = _selectedMagicInfo.Name;
             }
         }
@@ -288,7 +292,7 @@ namespace Server
             // label23
             // 
             label23.AutoSize = true;
-            label23.Location = new Point(181, 3);
+            label23.Location = new Point(322, 3);
             label23.Name = "label23";
             label23.Size = new Size(37, 15);
             label23.TabIndex = 11;
@@ -322,10 +326,10 @@ namespace Server
             // 
             // lblSelected
             // 
-            lblSelected.AutoSize = true;
+            lblSelected.AutoEllipsis = true;
             lblSelected.Location = new Point(20, 3);
             lblSelected.Name = "lblSelected";
-            lblSelected.Size = new Size(80, 15);
+            lblSelected.Size = new Size(290, 18);
             lblSelected.TabIndex = 8;
             lblSelected.Text = "Selected skill: ";
             // 
@@ -737,7 +741,7 @@ namespace Server
             // 
             // txtSkillIcon
             // 
-            txtSkillIcon.Location = new Point(311, 20);
+            txtSkillIcon.Location = new Point(336, 20);
             txtSkillIcon.Name = "txtSkillIcon";
             txtSkillIcon.Size = new Size(41, 23);
             txtSkillIcon.TabIndex = 2;
@@ -754,10 +758,10 @@ namespace Server
             // 
             // lblBookValid
             // 
-            lblBookValid.AutoSize = true;
-            lblBookValid.Location = new Point(222, 3);
+            lblBookValid.AutoEllipsis = true;
+            lblBookValid.Location = new Point(381, 3);
             lblBookValid.Name = "lblBookValid";
-            lblBookValid.Size = new Size(112, 15);
+            lblBookValid.Size = new Size(200, 18);
             lblBookValid.TabIndex = 0;
             lblBookValid.Text = "Searching for books";
             // 
