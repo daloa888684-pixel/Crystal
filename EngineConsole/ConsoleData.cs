@@ -8,7 +8,11 @@ internal sealed class ConsoleData(string root)
 {
     private const string ManifestName = "SHA256.json";
     private const string BackupFolder = "控制台备份";
-    private static readonly string[] LogDirectories = ["Server", "Chat", "Spawn", "Player", "Debug"];
+    private const string QuarantinePrefix = "清理暂存-";
+    internal static readonly IReadOnlyList<(string Directory, string Caption)> LogCategories =
+    [
+        ("Server", "服务端"), ("Chat", "聊天"), ("Spawn", "刷怪"), ("Player", "玩家"), ("Debug", "调试")
+    ];
     private static readonly string[] RuntimeFiles =
     [
         "Server.MirExtra.json", "Server.MirGomRates.json", "Server.MirPlayerAttr.json",
@@ -128,43 +132,99 @@ internal sealed class ConsoleData(string root)
         }
     }
 
-    public IReadOnlyList<string> ListOldLogs(int days)
+    public IReadOnlyList<string> ListOldLogs(int days, IReadOnlyCollection<string>? categories = null)
     {
         DateTime cutoff = DateTime.Today.AddDays(-days);
-        return LogDirectories.SelectMany(directory => RegularFiles("Logs/" + directory, "*.log"))
+        return LogCategories.Where(group => categories == null || categories.Contains(group.Directory))
+            .SelectMany(group => RegularFiles($"Logs/{group.Directory}", "*.log"))
             .Where(file => File.GetLastWriteTime(LocalPath(file)) < cutoff)
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public IReadOnlyList<string> ListQuarantineBatches()
+    {
+        if (!Directory.Exists(ArchiveDirectory)) return [];
+        return Directory.EnumerateDirectories(ArchiveDirectory, QuarantinePrefix + "*")
+            .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            .Select(Path.GetFileName).OfType<string>()
+            .Where(batch => ListQuarantinedLogs(batch).Count > 0)
+            .OrderDescending(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public IReadOnlyList<string> ListQuarantinedLogs(string batch)
+    {
+        string root = QuarantinePath(batch);
+        return LogCategories.SelectMany(group => RegularFiles($"{root}/Logs/{group.Directory}", "*.log"))
+            .Select(path => path[(root.Length + 1)..]).Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public string QuarantineLogs(IReadOnlyList<string> files)
     {
         if (files.Count == 0) return string.Empty;
-        string relative = "控制台备份/清理暂存-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
-        var moved = new List<(string Source, string Target)>();
+        string batch = QuarantinePrefix + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
+        string relative = QuarantinePath(batch);
+        MoveLogs(files.Select(file => (LogPath(file), LocalPath(relative + "/" + file))));
+        return LocalPath(relative);
+    }
+
+    public int RestoreLogs(string batch)
+    {
+        string root = QuarantinePath(batch);
+        var files = ListQuarantinedLogs(batch);
+        MoveLogs(files.Select(file => (LocalPath(root + "/" + file), LogPath(file))));
+        return files.Count;
+    }
+
+    private static string QuarantinePath(string batch)
+    {
+        if (!batch.StartsWith(QuarantinePrefix, StringComparison.Ordinal) ||
+            batch.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new IOException("无效的日志暂存批次。");
+        return BackupFolder + "/" + batch;
+    }
+
+    private string LogPath(string relative)
+    {
+        string[] parts = relative.Split('/');
+        if (parts.Length != 3 || parts[0] != "Logs" ||
+            !LogCategories.Any(group => group.Directory == parts[1]) ||
+            !parts[2].EndsWith(".log", StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"无效的日志路径：{relative}");
+        return LocalPath(relative);
+    }
+
+    private static void MoveLogs(IEnumerable<(string Source, string Target)> paths)
+    {
+        var moves = paths.ToArray();
+        foreach (var (source, target) in moves)
+        {
+            if (!File.Exists(source)) throw new IOException($"找不到日志：{source}");
+            if (File.Exists(target) || Directory.Exists(target)) throw new IOException($"目标已存在，未覆盖：{target}");
+        }
+
+        var completed = new List<(string Source, string Target)>();
         try
         {
-            foreach (string file in files)
+            foreach (var (source, target) in moves)
             {
-                string source = LocalPath(file);
-                string target = LocalPath(relative + "/" + file);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Move(source, target);
-                moved.Add((source, target));
+                completed.Add((source, target));
             }
         }
         catch (Exception error)
         {
             try
             {
-                foreach (var file in moved.AsEnumerable().Reverse()) File.Move(file.Target, file.Source);
+                foreach (var (source, target) in completed.AsEnumerable().Reverse())
+                    File.Move(target, source);
             }
             catch (Exception rollbackError)
             {
-                throw new IOException($"暂存中断，回移遇到错误。暂存目录：{LocalPath(relative)}", new AggregateException(error, rollbackError));
+                throw new IOException("移动日志中断，自动回移失败。", new AggregateException(error, rollbackError));
             }
-            throw new IOException("暂存中断，已移回本次移动的文件。", error);
+            throw new IOException("移动日志中断，已回移本次移动的文件。", error);
         }
-        return LocalPath(relative);
     }
 
     private string? CreateRollback(IReadOnlyList<string> files) => files.Count == 0 ? null : CreateArchive(files);

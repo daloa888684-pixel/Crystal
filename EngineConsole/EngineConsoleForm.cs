@@ -36,7 +36,12 @@ internal sealed class EngineConsoleForm : Form
     private readonly CheckBox accounts = new() { Text = "账号与角色", AutoSize = true, Checked = true };
     private readonly CheckBox world = new() { Text = "底板数据库", AutoSize = true, Checked = true };
     private readonly CheckBox runtime = new() { Text = "常用运行数据", AutoSize = true };
-    private readonly ListBox cleanFiles = new() { Dock = DockStyle.Fill };
+    private readonly ListBox cleanFiles = new() { Name = "CleanupPreview", Dock = DockStyle.Fill, HorizontalScrollbar = true };
+    private readonly List<CheckBox> cleanupCategories = [];
+    private readonly ComboBox quarantineBatches = new()
+    {
+        Name = "CleanupBatches", Width = 400, DropDownStyle = ComboBoxStyle.DropDownList
+    };
     private readonly Label backupResult = new() { AutoSize = true, MaximumSize = new Size(740, 0) };
     private readonly List<Button> offlineButtons = [];
     private Button start = null!;
@@ -199,16 +204,37 @@ internal sealed class EngineConsoleForm : Form
     {
         TabPage page = Page("数据清理");
         var options = Rows(DockStyle.Top);
-        options.Controls.Add(Heading("过期日志"));
-        options.Controls.Add(new Label { Text = "将旧日志移到控制台备份的清理暂存目录，方便恢复。", AutoSize = true });
+        options.Controls.Add(Heading("过期日志清理"));
+        options.Controls.Add(new Label { Text = "停服后选择日志分类和保留天数。暂存批次可还原。", AutoSize = true });
+        foreach (var (directory, caption) in ConsoleData.LogCategories)
+        {
+            cleanupCategories.Add(new CheckBox
+            {
+                Name = "Cleanup" + directory, Text = caption, Tag = directory, Checked = true, AutoSize = true
+            });
+        }
+        options.Controls.Add(Row(cleanupCategories.ToArray()));
+
         var preview = Button("预览清理范围", () => Run(() => PreviewCleanup()));
+        preview.Name = "PreviewCleanup";
         var commit = Button("暂存清理…", () => Run(() =>
         {
             var files = PreviewCleanup();
             if (ConfirmCleanup(files, "清理过期日志")) Quarantine(files);
         }));
-        offlineButtons.AddRange([preview, commit]);
+        commit.Name = "QuarantineCleanup";
+        var refresh = Button("刷新暂存批次", () => Run(RefreshQuarantineBatches));
+        refresh.Name = "RefreshCleanupBatches";
+        var restore = Button("还原所选批次…", () => Run(RestoreCleanupBatch));
+        restore.Name = "RestoreCleanupBatch";
+        offlineButtons.AddRange([preview, commit, refresh, restore]);
         options.Controls.Add(Row(new Label { Text = "保留天数", AutoSize = true }, retention, preview, commit));
+        options.Controls.Add(Row(new Label { Text = "暂存批次", AutoSize = true }, quarantineBatches, refresh, restore));
+        tabs.SelectedIndexChanged += (_, _) =>
+        {
+            if (tabs.SelectedTab == page && !World.Running)
+                Run(RefreshQuarantineBatches);
+        };
         page.Controls.Add(cleanFiles);
         page.Controls.Add(options);
     }
@@ -348,7 +374,9 @@ internal sealed class EngineConsoleForm : Form
     private IReadOnlyList<string> PreviewCleanup()
     {
         EnsureOffline();
-        var files = data.ListOldLogs((int)retention.Value);
+        var selected = cleanupCategories.Where(category => category.Checked)
+            .Select(category => (string)category.Tag!).ToArray();
+        var files = data.ListOldLogs((int)retention.Value, selected);
         cleanFiles.Items.Clear();
         cleanFiles.Items.AddRange(files.Cast<object>().ToArray());
         if (files.Count == 0) cleanFiles.Items.Add("没有符合条件的过期日志。");
@@ -373,6 +401,45 @@ internal sealed class EngineConsoleForm : Form
         cleanFiles.Items.Clear();
         cleanFiles.Items.Add($"已暂存 {files.Count} 个文件至 {location}");
         Write($"已暂存 {files.Count} 个过期日志  {location}", Color.Khaki);
+        RefreshQuarantineBatches();
+    }
+
+    private void RefreshQuarantineBatches()
+    {
+        string? previous = quarantineBatches.SelectedItem as string;
+        var batches = data.ListQuarantineBatches();
+        quarantineBatches.BeginUpdate();
+        try
+        {
+            quarantineBatches.Items.Clear();
+            quarantineBatches.Items.AddRange(batches.Cast<object>().ToArray());
+            if (batches.Count > 0)
+                quarantineBatches.SelectedItem = previous != null && batches.Contains(previous) ? previous : batches[0];
+        }
+        finally { quarantineBatches.EndUpdate(); }
+    }
+
+    private void RestoreCleanupBatch()
+    {
+        EnsureOffline();
+        if (quarantineBatches.SelectedItem is not string batch)
+        {
+            cleanFiles.Items.Clear();
+            cleanFiles.Items.Add("先选择一个暂存批次。");
+            return;
+        }
+
+        var files = data.ListQuarantinedLogs(batch);
+        if (files.Count == 0 || MessageBox.Show(this,
+            $"将还原 {files.Count} 个日志文件。现有同名日志会阻止还原。",
+            "还原日志", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        int count = data.RestoreLogs(batch);
+        cleanFiles.Items.Clear();
+        cleanFiles.Items.Add($"已还原 {count} 个日志文件。");
+        Write($"已从 {batch} 还原 {count} 个日志文件。", Color.LightGreen);
+        RefreshQuarantineBatches();
     }
 
     private void SaveCleanupSettings()
