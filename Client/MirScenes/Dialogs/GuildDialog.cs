@@ -1411,6 +1411,9 @@ namespace Client.MirScenes.Dialogs
 
         private void NoticePanel_KeyDown(object sender, KeyEventArgs e)
         {
+            if (!NoticePage.Visible || (e.KeyCode == Keys.Home && !NoticePage.IsMouseOver(CMain.MPoint)))
+                return;
+
             switch (e.KeyCode)
             {
                 case Keys.Up:
@@ -1707,6 +1710,9 @@ namespace Client.MirScenes.Dialogs
 
         private void MembersPanel_KeyDown(object sender, KeyEventArgs e)
         {
+            if (!MembersPage.Visible || (e.KeyCode == Keys.Home && !MembersPage.IsMouseOver(CMain.MPoint)))
+                return;
+
             switch (e.KeyCode)
             {
                 case Keys.Up:
