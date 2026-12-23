@@ -1762,6 +1762,7 @@ public enum ServerPacketIds : short
     ScriptSpellRangeFrame = 322,
     ScriptEquipmentSlotText = 323,
     ScriptUiFrame = 324,
+    ScriptUiPatch = 325,
 }
 
 public enum ClientPacketIds : short

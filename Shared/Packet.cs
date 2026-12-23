@@ -1064,6 +1064,8 @@ public abstract class Packet
                 return new S.ScriptEquipmentSlotText();
             case (short)ServerPacketIds.ScriptUiFrame:
                 return new S.ScriptUiFrame();
+            case (short)ServerPacketIds.ScriptUiPatch:
+                return new S.ScriptUiPatch();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:

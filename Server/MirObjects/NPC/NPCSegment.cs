@@ -3688,7 +3688,7 @@ namespace Server.MirObjects
                         RunGomFlowAct(player, acts, ref i, param, ref gomWhileCount);
                         break;
                     case ActionType.GomPlayer:
-                        RunGomPlayerAct(player, param);
+                        RunGomPlayerAct(player, param, act.Params);
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);

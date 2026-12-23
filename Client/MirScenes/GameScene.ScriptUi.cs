@@ -23,6 +23,28 @@ public sealed partial class GameScene
         _scriptUiWindows[frame.Window] = new ScriptUiWindow(this,frame);
     }
 
+    private sealed class ScriptUiImage : MirControl
+    {
+        private MLibrary library;
+        private int index;
+
+        internal void SetAsset(string reference)
+        {
+            string[] parts = reference.Split('/');
+            library = parts.Length == 2 && int.TryParse(parts[1],out index) && index >= 0
+                ? NpcLayoutAssets.GetLibrary(parts[0]) : null;
+        }
+
+        protected internal override void DrawControl() =>
+            library?.Draw(index,DisplayLocation,Size,Color.White);
+    }
+
+    private void PatchScriptUi(S.ScriptUiPatch patch)
+    {
+        if (_scriptUiWindows.TryGetValue(patch.Window,out var window) && window.Frame.Instance == patch.Instance)
+            window.Patch(patch.Control,patch.Value);
+    }
+
     private sealed class ScriptUiWindow : MirControl
     {
         internal readonly S.ScriptUiFrame Frame;
@@ -61,16 +83,25 @@ public sealed partial class GameScene
                 case ScriptUiKind.Text: return Text(this,definition.Text,false);
                 case ScriptUiKind.Button: return Button(definition.Text,definition.Id);
                 case ScriptUiKind.Image:
-                    var image = new MirControl { Parent = this, NotControl = true };
-                    string[] parts = definition.Text.Split('/');
-                    if (parts.Length == 2 && int.TryParse(parts[1],out int index) && index >= 0)
-                    {
-                        var library = NpcLayoutAssets.GetLibrary(parts[0]);
-                        image.AfterDraw += (_,_) => library?.Draw(index,image.DisplayLocation,image.Size,Color.White);
-                    }
+                    var image = new ScriptUiImage { Parent = this, NotControl = true };
+                    image.SetAsset(definition.Text);
                     return image;
                 default: return null;
             }
+        }
+
+        public override void Draw()
+        {
+            Arrange();
+            base.Draw();
+        }
+
+        internal void Patch(ushort id, string value)
+        {
+            if (!widgets.TryGetValue(id,out var widget)) return;
+            if (widget is ScriptUiImage image) image.SetAsset(value);
+            else if (widget is MirLabel text) text.Text = value;
+            else if (widget.Controls?.OfType<MirLabel>().FirstOrDefault() is MirLabel caption) caption.Text = value;
         }
 
         private static MirLabel Text(MirControl parent, string content, bool centered) => new()

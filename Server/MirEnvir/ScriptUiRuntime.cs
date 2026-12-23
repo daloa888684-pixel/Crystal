@@ -21,6 +21,7 @@ internal static partial class ScriptUiRuntime
         internal Map Map;
         internal S.ScriptUiFrame Frame;
         internal readonly Dictionary<ushort, string> Pages = new();
+        internal readonly Dictionary<ushort, string> Templates = new();
         internal uint Sequence;
     }
 
@@ -38,7 +39,8 @@ internal static partial class ScriptUiRuntime
         clickCooldown = Math.Clamp(reader.ReadInt32("ScriptUi", "ClickCooldownMs", 450), 250, 4000);
     }
 
-    internal static bool Apply(PlayerObject player, List<string> args)
+    internal static bool Apply(PlayerObject player, List<string> args,
+        IReadOnlyList<string> original, Func<string,string> render)
     {
         if (!enabled || player.Connection?.ScriptUiVersion is null or 0) return true;
         if (!ushort.TryParse(ScriptVars.ResolveValue(player, args[1]), out ushort id) || id == 0 ||
@@ -80,13 +82,19 @@ internal static partial class ScriptUiRuntime
                 if (state.Drafts.TryGetValue(id,out var pending) && pending.Script == script) state.Drafts.Remove(id);
                 if (state.Active.TryGetValue(id,out var open) && open.Script == script) Close(player,state,open);
                 return true;
+            case "UISETTEXT":
+            case "UISETIMAGE":
+            case "UIREFRESH":
+                if (player.Connection.ScriptUiVersion < 2) return true;
+                return state.Active.TryGetValue(id,out var current) && current.Script == script &&
+                    HasAccess(player,current) && RefreshWidget(player,current,args,original,render);
             default:
                 if (!state.Drafts.TryGetValue(id,out var form) || form.Script != script) return false;
-                return AddWidget(player,form,args);
+                return AddWidget(player,form,args,original[7],render);
         }
     }
 
-    private static bool AddWidget(PlayerObject player, Window form, List<string> args)
+    private static bool AddWidget(PlayerObject player, Window form, List<string> args, string template, Func<string,string> render)
     {
         if (!Number(player,args[2],1,ushort.MaxValue,out int rawId) ||
             !Number(player,args[3],0,form.Frame.Width - 1,out int x) ||
@@ -104,7 +112,7 @@ internal static partial class ScriptUiRuntime
             "UIBUTTON" => ScriptUiKind.Button,
             _ => ScriptUiKind.Text
         };
-        string text = ScriptVars.ResolveValue(player,args[7]);
+        string text = render(template);
         if (text.Length > S.ScriptUiFrame.MaxText) return false;
         if (kind == ScriptUiKind.Image && !Image(text)) return false;
         if (kind == ScriptUiKind.Button)
@@ -113,7 +121,37 @@ internal static partial class ScriptUiRuntime
             if (page == null || !form.Script.HasScriptUiPage(page)) return false;
             form.Pages[id] = page;
         }
+        form.Templates[id] = template;
         form.Frame.Widgets.Add(new ScriptUiWidget(id,kind,(short)x,(short)y,(ushort)w,(ushort)h,text));
+        return true;
+    }
+
+    private static bool RefreshWidget(PlayerObject player, Window window, List<string> args,
+        IReadOnlyList<string> original, Func<string,string> render)
+    {
+        if (!Number(player,args[2],1,ushort.MaxValue,out int rawId)) return false;
+        ushort id = (ushort)rawId;
+        if (!window.Templates.TryGetValue(id,out string template)) return false;
+        var widget = window.Frame.Widgets.First(control => control.Id == id);
+        switch (args[0].ToUpperInvariant())
+        {
+            case "UISETTEXT":
+                if (widget.Kind == ScriptUiKind.Image) return false;
+                template = original[3];
+                break;
+            case "UISETIMAGE":
+                if (widget.Kind != ScriptUiKind.Image) return false;
+                template = original[3];
+                break;
+        }
+        string text = render(template);
+        if (text.Length > S.ScriptUiFrame.MaxText ||
+            (widget.Kind == ScriptUiKind.Image && !Image(text))) return false;
+        window.Templates[id] = template;
+        player.Enqueue(new S.ScriptUiPatch
+        {
+            Window = window.Frame.Window, Instance = window.Frame.Instance, Control = id, Value = text
+        });
         return true;
     }
 
@@ -179,6 +217,8 @@ internal static partial class ScriptUiRuntime
         if (!Sessions.TryGetValue(player,out var session)) return;
         foreach (var window in session.Active.Values)
             if (!HasAccess(player,window)) Close(player,session,window);
+        foreach (var pair in session.Drafts)
+            if (!HasAccess(player,pair.Value)) session.Drafts.Remove(pair.Key);
     }
 
     internal static void Reset(PlayerObject player) => Sessions.Remove(player);

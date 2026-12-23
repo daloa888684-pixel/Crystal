@@ -151,7 +151,7 @@ namespace Client.MirScenes
             p.SupportsScriptBodyScale = true;
             p.SupportsScriptSpellRangeFrame = true;
             p.SupportsScriptEquipmentSlotText = true;
-            p.ScriptUiVersion = 1;
+            p.ScriptUiVersion = 2;
             try
             {
                 byte[] sum;

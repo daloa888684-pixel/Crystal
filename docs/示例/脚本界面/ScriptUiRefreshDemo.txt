@@ -1,0 +1,21 @@
+[@MAIN]
+#ACT
+MOV S0 初始值
+UIWINDOW 1 400 240 CENTER 0 0 "变量和局部刷新"
+UIIMAGE 1 1 16 41 36 36 Prguse2/361
+UITEXT 1 2 70 43 315 45 "玩家 <$USERNAME>：<$STR(S0)>"
+UIBUTTON 1 3 70 110 220 32 "刷新变量" @Refresh
+UIBUTTON 1 4 70 155 220 32 "替换文字和图片" @Replace
+UISHOW 1
+
+[@Refresh]
+#ACT
+MOV S0 已刷新
+UIREFRESH 1 2
+LOCALMESSAGE "刷新来自原窗口" System
+
+[@Replace]
+#ACT
+UISETTEXT 1 2 "更新完成：<$USERNAME>"
+UISETTEXT 1 4 "文字已替换"
+UISETIMAGE 1 1 Prguse2/360
