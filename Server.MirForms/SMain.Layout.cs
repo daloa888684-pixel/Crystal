@@ -149,6 +149,8 @@ namespace Server
                 view.DropDownItems.Add(item);
             }
 
+            view.DropDownItems.Add(OptionsMenu("数据库与存档", () => new M2DatabaseStatusForm()));
+
             configToolStripMenuItem1.Text = "选项";
             serverToolStripMenuItem.Text = "基本设置";
             balanceToolStripMenuItem.Text = "物品装备与属性";
