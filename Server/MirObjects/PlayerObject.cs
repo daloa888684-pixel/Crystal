@@ -10037,6 +10037,8 @@ namespace Server.MirObjects
             if (player != this)
                 ScriptTriggers.SocialEvent(player, "KickGroupMember", ("LEADERNAME", Name));
             player.LeaveGroup(); // will enforce RG for self & others
+            if (player != this)
+                ScriptTriggers.GroupLeaderMemberEvent(this, player.Name, added: false);
         }
 
         public void GroupInvite(bool accept)
@@ -10140,7 +10142,7 @@ namespace Server.MirObjects
             var leader = GroupMembers[0];
             if (newParty) ScriptTriggers.SocialEvent(leader, "CreateGroup", ("MEMBERNAME", Name));
             ScriptTriggers.SocialEvent(this, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
-            ScriptTriggers.SocialEvent(leader, "AddGroupMember", ("LEADERNAME", leader.Name), ("MEMBERNAME", Name));
+            ScriptTriggers.GroupLeaderMemberEvent(leader, Name, added: true);
 
             for (int j = 0; j < Pets.Count; j++)
                 Pets[j].BroadcastHealthChange();
