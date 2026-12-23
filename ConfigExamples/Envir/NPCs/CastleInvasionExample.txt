@@ -1,0 +1,25 @@
+﻿[@_CastleInvasionVanguard]
+#IF
+NOT FINDMONPOINT CastleMap CastleVanguard U830 U831
+CHECKMAPMOVE CastleMap 18 18
+#ACT
+MONGENEX CastleMap 18 18 CastleVanguard 0 1 27 Gold
+RALLYMONSTERS CastleMap CastleVanguard 20 18 20
+#ELSEACT
+LOCALMESSAGE "先遣怪物已在场，或刷怪点暂不可用。" System
+
+[@_CastleInvasionReinforcement]
+#IF
+NOT FINDMONPOINT CastleMap CastleVanguard U830 U831
+NOT FINDMONPOINT CastleMap CastleReinforcement U830 U831
+CHECKMAPMOVE CastleMap 18 19
+#ACT
+MONGENEX CastleMap 18 19 CastleReinforcement 0 1 28 Red
+RALLYMONSTERS CastleMap CastleReinforcement 20 19 20
+#ELSEACT
+LOCALMESSAGE "先遣怪物未清完、后援已在场或刷怪点暂不可用。" System
+
+[@_CastleInvasionStop]
+#ACT
+RANDOMKILLMON CastleMap CastleVanguard 255 0
+RANDOMKILLMON CastleMap CastleReinforcement 255 0
