@@ -28,6 +28,36 @@ namespace Client.MirScenes.Dialogs
 
         public int StartIndex;
         private UserObject Actor;
+        private readonly MirLabel[] _scriptEquipmentLabels = new MirLabel[(int)EquipmentSlot.Stone + 1];
+
+        internal void SetScriptEquipmentText(ServerPackets.ScriptEquipmentSlotText packet)
+        {
+            int slot = (int)packet.Slot;
+            if (slot >= _scriptEquipmentLabels.Length || Grid[slot] == null || packet.Text.Length > 40) return;
+
+            var label = _scriptEquipmentLabels[slot];
+            if (string.IsNullOrEmpty(packet.Text))
+            {
+                if (label != null)
+                {
+                    label.Text = string.Empty;
+                    label.Visible = false;
+                }
+                return;
+            }
+
+            label ??= _scriptEquipmentLabels[slot] = new MirLabel
+            {
+                Parent = Grid[slot],
+                AutoSize = true,
+                NotControl = true,
+                DrawFormat = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix
+            };
+            label.Location = new Point(packet.X, packet.Y);
+            label.ForeColour = Color.FromArgb(NpcLayout.Palette[packet.ColorIndex]);
+            label.Text = packet.Text;
+            label.Visible = true;
+        }
 
         public CharacterDialog(MirGridType gridType, UserObject actor)
         {

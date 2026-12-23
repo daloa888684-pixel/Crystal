@@ -1058,6 +1058,8 @@ public abstract class Packet
                 return new S.ScriptBodyScale();
             case (short)ServerPacketIds.ScriptSpellRangeFrame:
                 return new S.ScriptSpellRangeFrame();
+            case (short)ServerPacketIds.ScriptEquipmentSlotText:
+                return new S.ScriptEquipmentSlotText();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:
