@@ -405,6 +405,17 @@ namespace Server.MirObjects
             return false;
         }
 
+        public override void BroadcastInfo()
+        {
+            if (CurrentMap == null) return;
+
+            foreach (PlayerObject player in CurrentMap.Players)
+            {
+                if (Functions.InRange(CurrentLocation, player.CurrentLocation, Globals.DataRange))
+                    CheckVisible(player, true);
+            }
+        }
+
         public override Packet GetInfo()
         {
             return new S.ObjectNPC

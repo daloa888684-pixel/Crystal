@@ -19,7 +19,8 @@ namespace Server.MirEnvir
             "GroupAddMember", "GroupDelMember",
             "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember",
             "StartGroup",
-            "SlaveDie", "KillSlave"
+            "SlaveDie", "KillSlave",
+            "SaveStorageItem", "TakeStorageItem"
         };
 
         internal const string GroupCreationMark = "__GROUPCREATION";
@@ -154,10 +155,40 @@ namespace Server.MirEnvir
 
         internal static void StorageEvent(PlayerObject player, string name, UserItem item, int from, int to)
         {
-            if (!HasGomTrigger(name, name)) return;
-            SocialEvent(player, name, ("ITEMCODE", item.Info.Name), ("ITEMNAME", item.Info.FriendlyName),
-                ("CURITEMMAKEINDEX", item.UniqueID.ToString(CultureInfo.InvariantCulture)),
-                ("FROMSLOT", from.ToString(CultureInfo.InvariantCulture)), ("TOSLOT", to.ToString(CultureInfo.InvariantCulture)));
+            if (player?.Node == null || item?.Info == null) return;
+            var keys = GomKeys(name, name);
+            bool legacy = keys == null;
+            if (legacy)
+            {
+                string alias = name == "StoreItem" ? "SaveStorageItem" : "TakeStorageItem";
+                keys = GomKeys(alias, alias);
+                if (keys == null) return;
+            }
+
+            var args = new Dictionary<string, string>
+            {
+                ["ITEMCODE"] = item.Info.Name,
+                ["ITEMNAME"] = item.Info.FriendlyName,
+                ["CURITEMMAKEINDEX"] = item.UniqueID.ToString(CultureInfo.InvariantCulture),
+                ["FROMSLOT"] = from.ToString(CultureInfo.InvariantCulture),
+                ["TOSLOT"] = to.ToString(CultureInfo.InvariantCulture),
+            };
+
+            if (legacy)
+            {
+                var details = ItemInstanceStore.Read(item);
+                args["CURITEMNAME"] = item.Info.Name;
+                args["G_CURRTEMNAME"] = string.IsNullOrEmpty(details.Name) ? item.Info.FriendlyName : details.Name;
+                args["CURRTEMINDEX"] = item.Info.Index.ToString(CultureInfo.InvariantCulture);
+                args["CURRTEMSHAPE"] = item.Info.Shape.ToString(CultureInfo.InvariantCulture);
+                args["CURRTEMLOOKS"] = item.Info.Image.ToString(CultureInfo.InvariantCulture);
+                args["CURITEMDURA"] = item.CurrentDura.ToString(CultureInfo.InvariantCulture);
+                args["CURRTEMDURAMAX"] = item.MaxDura.ToString(CultureInfo.InvariantCulture);
+                args["ITEMTYPE"] = ((byte)item.Info.Type).ToString(CultureInfo.InvariantCulture);
+                args["ITEMCOLORARGB"] = details.Color.ToString(CultureInfo.InvariantCulture);
+            }
+
+            Enqueue(player, keys, args);
         }
 
         private static PlayerObject PetOwner(MapObject actor) => actor as PlayerObject ?? (actor as HeroObject)?.Owner;
