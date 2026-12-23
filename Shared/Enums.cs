@@ -1758,6 +1758,7 @@ public enum ServerPacketIds : short
     ScriptMapWeather = 318,
     ScriptExperience = 319,
     ScriptRunTrail = 320,
+    ScriptBodyScale = 321,
 }
 
 public enum ClientPacketIds : short

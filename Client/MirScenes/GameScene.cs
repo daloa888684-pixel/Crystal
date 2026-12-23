@@ -1684,6 +1684,14 @@ namespace Client.MirScenes
                     if (MapControl.Objects.TryGetValue(trail.ObjectId, out var runner) && runner is PlayerObject playerTrail)
                         playerTrail.ApplyRunTrail(trail.Enabled, trail.RemainingMilliseconds);
                     break;
+                case (short)ServerPacketIds.ScriptBodyScale:
+                    var scale = (S.ScriptBodyScale)p;
+                    if (MapControl.Objects.TryGetValue(scale.ObjectId, out var scaledActor))
+                        scaledActor.ApplyScriptBodyScale(scale.Percent, scale.RemainingMilliseconds);
+                    else if (User?.ObjectID == scale.ObjectId)
+                        User.ApplyScriptBodyScale(scale.Percent, scale.RemainingMilliseconds);
+                    MapControl.TextureValid = false;
+                    break;
                 case (short)ServerPacketIds.ScriptExperience:
                     User.Experience = ((S.ScriptExperience)p).Experience;
                     break;
@@ -10788,7 +10796,7 @@ namespace Client.MirScenes
                     for (int i = cell.CellObjects.Count - 1; i >= 0; i--)
                     {
                         MapObject ob = cell.CellObjects[i];
-                        if (ob == MapObject.User || !ob.MouseOver(CMain.MPoint)) continue;
+                        if (ob == MapObject.User || !ob.MouseOver(ob.UnscaleMousePoint(CMain.MPoint))) continue;
                         if (ob.Dead && !Settings.TargetDead && GameScene.TargetDeadTime <= CMain.Time) continue;
 
                         if (MapObject.MouseObject != ob)
@@ -10892,7 +10900,7 @@ namespace Client.MirScenes
             {
                 foreach (var ob in Objects.Values.OfType<ItemObject>())
                 {
-                    if (!ob.MouseOver(MouseLocation))
+                    if (!ob.MouseOver(ob.UnscaleMousePoint(MouseLocation)))
                         ob.DrawName();
                 }
             }
@@ -10906,21 +10914,21 @@ namespace Client.MirScenes
             {
                 foreach (var ob in Objects.Values.OfType<MonsterObject>())
                 {
-                    if (ob.MouseOver(MouseLocation))
+                    if (ob.MouseOver(ob.UnscaleMousePoint(MouseLocation)))
                         ob.DrawName();
                 }
             }
 
             foreach (var ob in Objects.Values.OfType<ItemObject>())
             {
-                if (ob.MouseOver(MouseLocation))
+                if (ob.MouseOver(ob.UnscaleMousePoint(MouseLocation)))
                 {
                     ob.DrawName(offSet);
                     offSet -= ob.NameLabel.Size.Height + (ob.NameLabel.Border ? 1 : 0);
                 }
             }
 
-            if (MapObject.User.MouseOver(MouseLocation))
+            if (MapObject.User.MouseOver(MapObject.User.UnscaleMousePoint(MouseLocation)))
                 MapObject.User.DrawName();
 
             DXManager.SetSurface(oldSurface);
@@ -11248,21 +11256,24 @@ namespace Client.MirScenes
 
             //MapObject.User.DrawMount();
 
-            MapObject.User.DrawBody();
+            using (MapObject.User.BeginBodyScaleDrawing())
+            {
+                MapObject.User.DrawBody();
 
-            if ((MapObject.User.Direction == MirDirection.Up) ||
-                (MapObject.User.Direction == MirDirection.UpLeft) ||
-                (MapObject.User.Direction == MirDirection.UpRight) ||
-                (MapObject.User.Direction == MirDirection.Right) ||
-                (MapObject.User.Direction == MirDirection.Left))
-            {
-                MapObject.User.DrawHead();
-                MapObject.User.DrawWings();
-            }
-            else
-            {
-                MapObject.User.DrawWings();
-                MapObject.User.DrawHead();
+                if ((MapObject.User.Direction == MirDirection.Up) ||
+                    (MapObject.User.Direction == MirDirection.UpLeft) ||
+                    (MapObject.User.Direction == MirDirection.UpRight) ||
+                    (MapObject.User.Direction == MirDirection.Right) ||
+                    (MapObject.User.Direction == MirDirection.Left))
+                {
+                    MapObject.User.DrawHead();
+                    MapObject.User.DrawWings();
+                }
+                else
+                {
+                    MapObject.User.DrawWings();
+                    MapObject.User.DrawHead();
+                }
             }
 
             DXManager.SetOpacity(oldOpacity);
@@ -11270,10 +11281,10 @@ namespace Client.MirScenes
             if (Settings.HighlightTarget)
             {
                 if (MapObject.MouseObject != null && !MapObject.MouseObject.Dead && MapObject.MouseObject != MapObject.TargetObject && MapObject.MouseObject.Blend)
-                    MapObject.MouseObject.DrawBlend();
+                    using (MapObject.MouseObject.BeginBodyScaleDrawing()) MapObject.MouseObject.DrawBlend();
 
                 if (MapObject.TargetObject != null)
-                    MapObject.TargetObject.DrawBlend();
+                    using (MapObject.TargetObject.BeginBodyScaleDrawing()) MapObject.TargetObject.DrawBlend();
             }
 
             if (Settings.Effect)
@@ -11287,7 +11298,7 @@ namespace Client.MirScenes
 
             foreach (var ob in Objects.Values)
             {
-                ob.DrawEffects(Settings.Effect);
+                using (ob.BeginBodyScaleDrawing()) ob.DrawEffects(Settings.Effect);
 
                 if (Settings.NameView && !(ob is ItemObject) && !ob.Dead)
                     ob.DrawName();

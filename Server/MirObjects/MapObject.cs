@@ -203,8 +203,41 @@ namespace Server.MirObjects
 
         }
 
+
+        private byte _scriptBodyScale = 100;
+        private long _scriptBodyScaleEnd;
+
+        internal void SetScriptBodyScale(byte percent, int seconds)
+        {
+            _scriptBodyScale = percent;
+            _scriptBodyScaleEnd = percent == 100 || seconds == 0 ? 0 : Envir.Time + seconds * 1000L;
+
+            if (CurrentMap == null) return;
+
+            foreach (var viewer in CurrentMap.Players)
+            {
+                if (Functions.InRange(CurrentLocation, viewer.CurrentLocation, Globals.DataRange))
+                    SendScriptBodyScale(viewer);
+            }
+        }
+
+        private void SendScriptBodyScale(PlayerObject viewer)
+        {
+            if (viewer.Connection?.SupportsScriptBodyScale != true) return;
+
+            var remaining = _scriptBodyScaleEnd == 0 ? 0 : _scriptBodyScaleEnd - Envir.Time;
+            viewer.Enqueue(new S.ScriptBodyScale
+            {
+                ObjectId = ObjectID,
+                Percent = remaining < 0 ? (byte)100 : _scriptBodyScale,
+                RemainingMilliseconds = Math.Max(0, remaining)
+            });
+        }
+
         public virtual void Process()
         {
+            if (_scriptBodyScaleEnd != 0 && Envir.Time >= _scriptBodyScaleEnd) SetScriptBodyScale(100, 0);
+
             if (Master != null && Master.Node == null) Master = null;
             if (LastHitter != null && LastHitter.Node == null) LastHitter = null;
             if (EXPOwner != null && EXPOwner.Node == null) EXPOwner = null;
@@ -298,6 +331,7 @@ namespace Server.MirObjects
             }
 
             player.Enqueue(GetInfo());
+            if (_scriptBodyScale != 100 && player is PlayerObject viewer) SendScriptBodyScale(viewer);
 
             //if (Race == ObjectType.Player)
             //{
