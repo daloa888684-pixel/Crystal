@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+using Server.Database;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 namespace Server
@@ -30,6 +31,8 @@ namespace Server
             WarType_combo.Items.AddRange(Enum.GetValues(typeof(ConquestType)).Cast<object>().ToArray());
             WarMode_combo.Items.AddRange(Enum.GetValues(typeof(ConquestGame)).Cast<object>().ToArray());
             WarType_combo.Items.Remove(ConquestType.Forced);
+            DatabaseEditorText.Format<ConquestType>(WarType_combo, WarTypeTitle);
+            DatabaseEditorText.Format<ConquestGame>(WarMode_combo, WarModeTitle);
 
             for (int i = 0; i < Envir.MonsterInfoList.Count; i++)
             {
@@ -50,6 +53,24 @@ namespace Server
         }
 
 
+
+        internal static string WarTypeTitle(ConquestType type) => type switch
+        {
+            ConquestType.Request => "申请开战",
+            ConquestType.Auto => "自动开战",
+            ConquestType.Forced => "强制开战",
+            _ => type.ToString(),
+        };
+
+        internal static string WarModeTitle(ConquestGame mode) => mode switch
+        {
+            ConquestGame.CapturePalace => "占领皇宫",
+            ConquestGame.KingOfHill => "占领区域",
+            ConquestGame.Random => "随机模式",
+            ConquestGame.Classic => "经典攻城",
+            ConquestGame.ControlPoints => "争夺控制点",
+            _ => mode.ToString(),
+        };
 
         private void ConquestInfoForm_Load(object sender, EventArgs e)
         {
