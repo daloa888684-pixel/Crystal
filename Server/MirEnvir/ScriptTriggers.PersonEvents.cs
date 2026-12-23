@@ -12,7 +12,8 @@ namespace Server.MirEnvir
             "PkPointChanged", "DieDropBefore", "RevivalBefore", "UseItemBefore", "ItemIntoBag", "ItemExpired",
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
             "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
-            "SendAbility"
+            "SendAbility",
+            "AddBag"
         };
 
         private static readonly Stat[] PersonStats = Enum.GetValues<Stat>();
@@ -93,6 +94,8 @@ namespace Server.MirEnvir
         {
             if (actor is not PlayerObject player || player.Node == null || item?.Info == null) return;
             string[] keys = PersonKeys(name, item.Info.Name, item.Info.FriendlyName);
+            if (keys == null && name == "ItemIntoBag")
+                keys = PersonKeys("AddBag", item.Info.Name, item.Info.FriendlyName);
             if (keys == null) return;
             var args = PersonItemArgs(item, slot, location);
             if (count > 0) args["ITEMCOUNT"] = count.ToString(CultureInfo.InvariantCulture);
