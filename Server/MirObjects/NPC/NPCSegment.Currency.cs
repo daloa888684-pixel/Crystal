@@ -25,7 +25,7 @@ namespace Server.MirObjects
             }
             else if (cmd.StartsWith("CHECK", StringComparison.Ordinal) && CurrencySystem.IsLegacyCode(cmd[5..]))
             {
-                currency = cmd[5..];
+                currency = CurrencySystem.CanonicalLegacyCode(cmd[5..]);
                 first = 1;
             }
             else
@@ -63,7 +63,7 @@ namespace Server.MirObjects
             else if (CurrencySystem.IsLegacyCode(cmd))
             {
                 if (parts.Length != 3 || parts[1] is not ("+" or "-" or "=")) return InvalidCurrency(line);
-                acts.Add(new NPCActions(ActionType.CustomCurrency, cmd, parts[1], parts[2]));
+                acts.Add(new NPCActions(ActionType.CustomCurrency, CurrencySystem.CanonicalLegacyCode(cmd), parts[1], parts[2]));
             }
             else
                 return false;
