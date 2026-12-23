@@ -28,7 +28,6 @@ New-Item -ItemType Directory -Path $workPath | Out-Null
 $contents = [Collections.Generic.List[string]]::new()
 $contents.Add('<LI><OBJECT type="text/sitemap"><param name="Name" value="全文搜索"><param name="Local" value="search.htm"></OBJECT>')
 $searchTopics = [Collections.Generic.List[object]]::new()
-$postings = @{}
 $topicByFile = @{}
 for ($index = 0; $index -lt $files.Count; $index++) {
     if ($files[$index].DirectoryName -eq $documentationPath) {
@@ -54,17 +53,12 @@ $topics = for ($index = 0; $index -lt $files.Count; $index++) {
         })
     }
     $name = 'topic-{0:000}.htm' -f $index
-    $text = [Net.WebUtility]::HtmlDecode([regex]::Replace($body, '<[^>]+>', ' '))
+    # Keep block boundaries, but do not split identifiers across inline formatting.
+    $blockTags = '(?i)</?(?:address|article|aside|blockquote|br|caption|dd|div|dl|dt|figcaption|figure|h[1-6]|header|hr|li|main|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>'
+    $text = [regex]::Replace($body, $blockTags, ' ')
+    $text = [Net.WebUtility]::HtmlDecode([regex]::Replace($text, '(?s)<!--.*?-->|<[^>]+>', ''))
     $text = [regex]::Replace($text, '\s+', ' ').Trim()
     $searchTopics.Add([ordered]@{ title = $searchTitle; file = $name; text = $text })
-    $terms = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($match in [regex]::Matches($text.ToLowerInvariant(), '[a-z0-9_]|[\u3400-\u9fff]')) {
-        if (!$terms.Add($match.Value)) { continue }
-        if (!$postings.ContainsKey($match.Value)) {
-            $postings[$match.Value] = [Collections.Generic.List[int]]::new()
-        }
-        $postings[$match.Value].Add($index)
-    }
     $html = @"
 <!doctype html>
 <html lang="zh-CN">
@@ -107,7 +101,7 @@ $pictures = @(
 $searchFiles = @('search.htm', 'search.js', 'search-index.js')
 [IO.File]::Copy((Join-Path $PSScriptRoot 'FullTextSearch.htm'), (Join-Path $workPath 'search.htm'))
 [IO.File]::Copy((Join-Path $PSScriptRoot 'Search.js'), (Join-Path $workPath 'search.js'))
-$data = [ordered]@{ topics = $searchTopics; postings = $postings } | ConvertTo-Json -Depth 5 -Compress -EscapeHandling EscapeNonAscii
+$data = [ordered]@{ topics = $searchTopics } | ConvertTo-Json -Depth 5 -Compress -EscapeHandling EscapeNonAscii
 [IO.File]::WriteAllText((Join-Path $workPath 'search-index.js'), ('window.crystalHelpSearch = ' + $data + ';'), $htmlEncoding)
 
 $toc = @"
