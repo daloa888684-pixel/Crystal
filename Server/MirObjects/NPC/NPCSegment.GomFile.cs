@@ -59,6 +59,7 @@ namespace Server.MirObjects
             {
                 case "ADDTEXTLIST": case "DELTEXTLIST": case "ADDTEXTLISTEX": case "DELTEXT":
                 case "GETLISTSTRING": case "GETTEXTLINECOUNT": case "GETSTRINGPOS":
+                case "SORTVARTOLIST":
                 case "WRITECONFIGFILEITEM": case "READCONFIGFILEITEM": case "DELCONFIGFILEITEM": case "DELCONFIGFILESECTION":
                 case "ADDIPLIST": case "DELIPLIST": case "ADDACCOUNTLIST": case "DELACCOUNTLIST":
                 case "CHANGEGETEXP": case "STOPITEMDROP": case "H.STOPITEMDROP":
@@ -191,6 +192,12 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "SORTVARTOLIST":
+                    if (t.Length != 6) { usage = "SORTVARTOLIST 变量名 来源文件 输出文件 排序模式 输出格式"; break; }
+                    GomCheckPathAtLoad(t[2], line);
+                    GomCheckPathAtLoad(t[3], line);
+                    acts.Add(new NPCActions(ActionType.GomFile, cmd, t[1], t[2], t[3], t[4], t[5]));
+                    return true;
                 case "STOPITEMDROP":
                 case "H.STOPITEMDROP":
                     acts.Add(new NPCActions(ActionType.GomFile, "STOPITEMDROP"));
@@ -470,6 +477,19 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "SORTVARTOLIST":
+                    if (!GomPath(player, p[2], out string source) || !GomPath(player, p[3], out string destination)) return;
+                    string order = SLValue(player, p[4]);
+                    string format = SLValue(player, p[5]);
+                    if (order is not ("0" or "1") || format is not ("0" or "1"))
+                    {
+                        GomWarn("SORTVARTOLIST 的排序模式及输出格式应为 0 或 1。");
+                        return;
+                    }
+                    if (!GomVariableRanking.Export(p[1], source, destination, order == "1", format == "1", out string rankError))
+                        GomWarn(rankError);
+                    return;
+
                 case "STOPITEMDROP":
                     if (ScriptTriggers.TryGetInterceptArgs(player, out var dropArgs) && dropArgs.ContainsKey("CURITEMMAKEINDEX"))
                         dropArgs[ScriptTriggers.CancelMark] = "1";
