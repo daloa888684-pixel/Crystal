@@ -1,0 +1,25 @@
+; 将以下页面追加到 00Default.txt，再用 QFunction、登录触发或主界面按钮执行 @_ScriptUiHud。
+[@_ScriptUiHud]
+#ACT
+UIHUD 10 52 48 TR -15 55
+UIICON 10 1 4 4 40 40 Prguse2/361 @_UiHudIcon
+UISHOW 10
+UIHUD 11 160 36 TC 0 14
+UIBUTTON 11 1 2 2 156 32 "顶部活动入口" @_UiHudTop
+UISHOW 11
+UIWINDOW 12 360 210 CENTER -55 25 "可拖动窗口"
+UIOPTIONS 12 1 1 1
+UITEXT 12 1 20 55 300 30 "拖动标题栏，按 Esc 关闭"
+UISHOW 12
+UIWINDOW 13 320 180 CENTER 35 -25 "高层窗口"
+UIOPTIONS 13 5 0 1
+UITEXT 13 1 20 55 280 30 "此窗口在拖动窗上方"
+UISHOW 13
+
+[@_UiHudIcon]
+#ACT
+LOCALMESSAGE "右上角图标收到点击" System
+
+[@_UiHudTop]
+#ACT
+LOCALMESSAGE "顶部活动入口收到点击" System

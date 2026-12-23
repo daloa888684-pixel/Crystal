@@ -531,6 +531,12 @@ namespace Client.MirScenes
                 return;
             }
 
+            if (e.KeyCode == Keys.Escape && CloseScriptUiOnEscape())
+            {
+                e.Handled = true;
+                return;
+            }
+
             foreach (KeyBind KeyCheck in CMain.InputKeys.Keylist)
             {
                 if (KeyCheck.Key == Keys.None)
@@ -1689,6 +1695,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ScriptUiPatch:
                     PatchScriptUi((S.ScriptUiPatch)p);
+                    break;
+                case (short)ServerPacketIds.ScriptUiStyle:
+                    StyleScriptUi((S.ScriptUiStyle)p);
                     break;
                 case (short)ServerPacketIds.ScriptEquipmentSlotText:
                     CharacterDialog?.SetScriptEquipmentText((S.ScriptEquipmentSlotText)p);

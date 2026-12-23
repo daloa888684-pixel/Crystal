@@ -1763,6 +1763,7 @@ public enum ServerPacketIds : short
     ScriptEquipmentSlotText = 323,
     ScriptUiFrame = 324,
     ScriptUiPatch = 325,
+    ScriptUiStyle = 326,
 }
 
 public enum ClientPacketIds : short

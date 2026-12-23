@@ -26,6 +26,8 @@ internal static partial class ScriptUiRuntime
         internal readonly Dictionary<ushort,int> Fields = new();
         internal uint Sequence;
         internal byte RequiredVersion = 1;
+        internal bool Persistent, Hud, Drag, Escape;
+        internal sbyte Layer;
     }
 
     private const int MaxWindows = 4;
@@ -54,6 +56,16 @@ internal static partial class ScriptUiRuntime
         var state = Sessions.GetOrCreateValue(player);
         switch (args[0].ToUpperInvariant())
         {
+            case "UIHUD":
+                if (!ReferenceEquals(script,Envir.Main.DefaultNPC) ||
+                    (!state.Drafts.ContainsKey(id) && state.Drafts.Count >= MaxWindows)) return false;
+                if (!CreateHud(player,script,id,args,out var hud)) return false;
+                state.Drafts[id] = hud;
+                return true;
+            case "UIOPTIONS":
+            case "UIPERSIST":
+                return state.Drafts.TryGetValue(id,out var styled) && styled.Script == script &&
+                    SetStyle(player,styled,args);
             case "UIWINDOW":
                 if (!state.Drafts.ContainsKey(id) && state.Drafts.Count >= MaxWindows) return false;
                 if (!Number(player,args[2],120,1280,out int width) || !Number(player,args[3],96,960,out int height) ||
@@ -81,6 +93,12 @@ internal static partial class ScriptUiRuntime
                 draft.Frame.Instance = Guid.NewGuid();
                 state.Active[id] = draft;
                 player.Enqueue(draft.Frame);
+                if (player.Connection.ScriptUiVersion >= 4)
+                    player.Enqueue(new S.ScriptUiStyle
+                    {
+                        Window=id, Instance=draft.Frame.Instance, Hud=draft.Hud,
+                        Layer=draft.Layer, Drag=draft.Drag, Escape=draft.Escape
+                    });
                 return true;
             case "UICLOSE":
                 if (state.Drafts.TryGetValue(id,out var pending) && pending.Script == script) state.Drafts.Remove(id);
@@ -103,7 +121,7 @@ internal static partial class ScriptUiRuntime
     {
         if (!Number(player,args[2],1,ushort.MaxValue,out int rawId) ||
             !Number(player,args[3],0,form.Frame.Width - 1,out int x) ||
-            !Number(player,args[4],30,form.Frame.Height - 1,out int y) ||
+            !Number(player,args[4],form.Hud ? 0 : 30,form.Frame.Height - 1,out int y) ||
             !Number(player,args[5],1,form.Frame.Width - x,out int w) ||
             !Number(player,args[6],1,form.Frame.Height - y,out int h) ||
             form.Frame.Widgets.Count >= S.ScriptUiFrame.MaxWidgets)
@@ -115,6 +133,7 @@ internal static partial class ScriptUiRuntime
         {
             "UIIMAGE" => ScriptUiKind.Image,
             "UIBUTTON" => ScriptUiKind.Button,
+            "UIICON" => ScriptUiHud.Icon,
             "UIITEM" => ScriptUiForm.Item,
             "UIPROGRESS" => ScriptUiForm.Progress,
             "UIINPUT" => ScriptUiForm.Input,
@@ -124,21 +143,26 @@ internal static partial class ScriptUiRuntime
         };
         string template = original[7];
         string text = render(template);
-        if ((byte)kind >= (byte)ScriptUiForm.Item)
+        if (kind == ScriptUiHud.Icon)
         {
-            form.RequiredVersion = 3;
+            form.RequiredVersion = 4;
+            if (player.Connection.ScriptUiVersion < 4) return true;
+        }
+        else if ((byte)kind >= (byte)ScriptUiForm.Item)
+        {
+            form.RequiredVersion = Math.Max(form.RequiredVersion,(byte)3);
             if (player.Connection.ScriptUiVersion < 3) return true;
             if (!CreateFormValue(player,form,id,kind,args,original,render,out text)) return false;
         }
         if (text.Length > S.ScriptUiFrame.MaxText) return false;
-        if (kind == ScriptUiKind.Image && !Image(text)) return false;
-        if (kind == ScriptUiKind.Button)
+        if ((kind is ScriptUiKind.Image or ScriptUiHud.Icon) && !Image(text)) return false;
+        if (kind is ScriptUiKind.Button or ScriptUiHud.Icon)
         {
             string page = ButtonPage(args[8]);
             if (page == null || !form.Script.HasScriptUiPage(page)) return false;
             form.Pages[id] = page;
         }
-        if (kind is ScriptUiKind.Text or ScriptUiKind.Button or ScriptUiKind.Image)
+        if (kind is ScriptUiKind.Text or ScriptUiKind.Button or ScriptUiKind.Image or ScriptUiHud.Icon)
             form.Templates[id] = template;
         form.Frame.Widgets.Add(new ScriptUiWidget(id,kind,(short)x,(short)y,(ushort)w,(ushort)h,text));
         return true;
@@ -162,17 +186,17 @@ internal static partial class ScriptUiRuntime
         switch (args[0].ToUpperInvariant())
         {
             case "UISETTEXT":
-                if (widget.Kind == ScriptUiKind.Image) return false;
+                if (widget.Kind is not (ScriptUiKind.Text or ScriptUiKind.Button)) return false;
                 template = original[3];
                 break;
             case "UISETIMAGE":
-                if (widget.Kind != ScriptUiKind.Image) return false;
+                if (widget.Kind is not (ScriptUiKind.Image or ScriptUiHud.Icon)) return false;
                 template = original[3];
                 break;
         }
         string text = render(template);
         if (text.Length > S.ScriptUiFrame.MaxText ||
-            (widget.Kind == ScriptUiKind.Image && !Image(text))) return false;
+            ((widget.Kind is ScriptUiKind.Image or ScriptUiHud.Icon) && !Image(text))) return false;
         window.Templates[id] = template;
         SendPatch(player,window,id,text);
         return true;
@@ -208,7 +232,8 @@ internal static partial class ScriptUiRuntime
     private static bool HasAccess(PlayerObject player, Window window)
     {
         var envir = Envir.Main;
-        if (player.Dead || player.CurrentMap == null || player.CurrentMap != window.Map ||
+        if (player.CurrentMap == null ||
+            (!window.Persistent && (player.Dead || player.CurrentMap != window.Map)) ||
             !envir.Scripts.TryGetValue(window.Script.ScriptID,out var script) || script != window.Script)
             return false;
         if (script == envir.DefaultNPC) return true;
@@ -240,14 +265,14 @@ internal static partial class ScriptUiRuntime
             Close(player,session,window);
             return;
         }
-        if (!window.Pages.TryGetValue(control,out string page) || !ValidateForm(window,values)) return;
+        if (player.Dead || !window.Pages.TryGetValue(control,out string page) || !ValidateForm(window,values)) return;
         window.Sequence = sequence;
         long now = Envir.Main.Time;
         if (now < session.NextClick) return;
         session.NextClick = now + clickCooldown;
         var previous = session.Submitted;
         session.Submitted = values;
-        try { window.Script.CallTrigger(player,page); }
+        try { window.Script.CallScriptUiCallback(player,page); }
         finally { session.Submitted = previous; }
     }
 

@@ -68,6 +68,10 @@ namespace Server.MirObjects
             ["UICHECK"] = (9, 9),
             ["UILIST"] = (8, 8),
             ["UISETPROGRESS"] = (5, 5),
+            ["UIHUD"] = (7, 7),
+            ["UIICON"] = (9, 9),
+            ["UIOPTIONS"] = (5, 5),
+            ["UIPERSIST"] = (3, 3),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -93,7 +97,8 @@ namespace Server.MirObjects
                 GomParseError($"{command} 参数数量不正确（{line}）");
             else
             {
-                if (command.Equals("UIBUTTON", StringComparison.OrdinalIgnoreCase) &&
+                if ((command.Equals("UIBUTTON", StringComparison.OrdinalIgnoreCase) ||
+                     command.Equals("UIICON", StringComparison.OrdinalIgnoreCase)) &&
                     ScriptUiRuntime.ButtonPage(tokens[8]) is string page)
                     Page.ExternalCallbacks.Add(page);
                 actions.Add(new NPCActions(ActionType.GomPlayer, tokens));
@@ -395,6 +400,10 @@ namespace Server.MirObjects
                 case "UICHECK":
                 case "UILIST":
                 case "UISETPROGRESS":
+                case "UIHUD":
+                case "UIICON":
+                case "UIPERSIST":
+                case "UIOPTIONS":
                     if (ScriptUiRuntime.Apply(player, p, original,
                         value => ReplaceValue(player, ScriptVars.ResolveValue(player,value)))) return;
                     break;
