@@ -46,7 +46,7 @@ namespace Client.MirScenes.Dialogs
                 return;
             }
 
-            label ??= _scriptEquipmentLabels[slot] = new MirLabel
+            label ??= _scriptEquipmentLabels[slot] = new EquipmentTextLabel
             {
                 Parent = Grid[slot],
                 AutoSize = true,
@@ -57,6 +57,20 @@ namespace Client.MirScenes.Dialogs
             label.ForeColour = Color.FromArgb(NpcLayout.Palette[packet.ColorIndex]);
             label.Text = packet.Text;
             label.Visible = true;
+        }
+
+        private sealed class EquipmentTextLabel : MirLabel
+        {
+            public override Point DisplayLocation
+            {
+                get
+                {
+                    Point anchor = base.DisplayLocation;
+                    int maxX = Math.Max(0, Settings.ScreenWidth - Size.Width);
+                    int maxY = Math.Max(0, Settings.ScreenHeight - Size.Height);
+                    return new Point(Math.Clamp(anchor.X, 0, maxX), Math.Clamp(anchor.Y, 0, maxY));
+                }
+            }
         }
 
         public CharacterDialog(MirGridType gridType, UserObject actor)
