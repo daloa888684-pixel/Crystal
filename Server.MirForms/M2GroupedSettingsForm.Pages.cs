@@ -50,6 +50,7 @@ namespace Server
                     Flag("红名登录时送监狱", "Jail", "JailOnLogin", false),
                 }));
 
+            AddCastlePage();
             AddTimeAndFeePage();
             IniPage("脚本环境", "ScriptLang.ini", Restart,
                 ("脚本时间", new[] { TextValue("UTC 偏移小时（默认 8，Local 用系统时区）", "Time", "UtcOffset",
