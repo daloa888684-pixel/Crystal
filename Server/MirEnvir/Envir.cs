@@ -2713,6 +2713,7 @@ namespace Server.MirEnvir
                     var Save = new RespawnSave { RespawnIndex = Spawn.Info.RespawnIndex, NextSpawnTick = Spawn.NextSpawnTick, Spawned = Spawn.Count >= Spawn.Info.Count * SpawnMultiplier };
                     Save.Save(writer);
                 }
+                GiftCodeRewards.WriteClaims(writer);
             }
         }
 
@@ -3073,6 +3074,7 @@ namespace Server.MirEnvir
 
             lock (LoadLock)
             {
+                GiftCodeRewards.ClearClaims();
                 if (!File.Exists(AccountPath))
                 {
                     SaveAccounts();
@@ -3196,6 +3198,7 @@ namespace Server.MirEnvir
                             }
                         }
                     }
+                    GiftCodeRewards.ReadClaims(reader);
                 }
             }
         }
@@ -3373,6 +3376,7 @@ namespace Server.MirEnvir
             DropVisibility.Load();
             MapParameters.Load();
             SafeZoneRewards.Load();
+            GiftCodeRewards.Load();
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };
