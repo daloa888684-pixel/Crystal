@@ -105,6 +105,7 @@
         AutoPlayWindow,
         AutoPlayToggle,
         Recycle,
+        CopyHoveredPlayerName,
     }
 
     public class KeyBind
@@ -402,6 +403,8 @@
             InputKey = new KeyBind { Group = "Toggle", Description = "开始/停止挂机", function = KeybindOptions.AutoPlayToggle, RequireAlt = useLegacyDefaults ? (byte)2 : (byte)1, RequireShift = useLegacyDefaults ? (byte)2 : (byte)0, RequireTilde = 2, RequireCtrl = useLegacyDefaults ? (byte)2 : (byte)1, Key = useLegacyDefaults ? Keys.End : Keys.X };
             list.Add(InputKey);
             InputKey = new KeyBind { Group = "Combat", Description = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.HoldEnableTargetSpellLockOn), function = KeybindOptions.TargetSpellLockOn, RequireAlt = 2, RequireShift = 2, RequireTilde = 2, RequireCtrl = 2, Key = Keys.None };
+            list.Add(InputKey);
+            InputKey = new KeyBind { Group = "General", Description = "取鼠标下角色名到聊天框", function = KeybindOptions.CopyHoveredPlayerName, RequireAlt = 0, RequireShift = 0, RequireTilde = 0, RequireCtrl = 0, Key = Keys.Tab };
             list.Add(InputKey);
         }
 

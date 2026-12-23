@@ -628,6 +628,18 @@ namespace Client
             return true;
         }
 
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (keyData == Keys.Tab && MirScene.ActiveScene is GameScene scene &&
+                (ActiveControl is not TextBox { Visible: true } || ActiveControl == scene.ChatDialog.ChatTextBox.TextBox))
+            {
+                CMain_KeyDown(this, new KeyEventArgs(keyData));
+                return true;
+            }
+
+            return base.ProcessDialogKey(keyData);
+        }
+
         private void RequestFullScreenToggle()
         {
             try
