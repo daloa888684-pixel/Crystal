@@ -6,7 +6,7 @@ using Client.MirSounds;
 namespace Client.MirScenes.Dialogs
 {
     /// <summary>
-    /// 内挂设置窗口（默认 Home 键打开，End 键开始/停止挂机）。改动立即保存到 Data\UserData\AutoPlay.ini。
+    /// 内挂设置窗口。按键提示取自玩家当前键位。改动立即保存到 Data\UserData\AutoPlay.ini。
     /// </summary>
     public sealed class AutoPlayDialog : MirControl
     {
@@ -102,14 +102,21 @@ namespace Client.MirScenes.Dialogs
             _startButton = MakeButton(this, "开始挂机", new Point(DialogWidth - 120, DialogHeight - 50), new Size(108, 26));
             _startButton.Click += (o, e) => AutoPlay.Toggle();
 
-            new MirLabel
+            var shortcutHint = new MirLabel
             {
                 Parent = this,
-                Text = "Home 打开本窗口，End 开始/停止",
                 Location = new Point(10, DialogHeight - 22),
                 AutoSize = true,
                 ForeColour = Color.DarkGray,
                 NotControl = true
+            };
+            VisibleChanged += (_, _) =>
+            {
+                if (!Visible) return;
+                string windowKey = CMain.InputKeys.GetKey(KeybindOptions.AutoPlayWindow);
+                string toggleKey = CMain.InputKeys.GetKey(KeybindOptions.AutoPlayToggle);
+                shortcutHint.Text = (windowKey.Length == 0 ? "打开未绑定" : windowKey + " 打开") +
+                    "，" + (toggleKey.Length == 0 ? "启停未绑定" : toggleKey + " 启停");
             };
 
             AutoPlay.StateChanged += RefreshState;
