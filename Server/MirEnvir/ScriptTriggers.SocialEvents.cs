@@ -18,7 +18,8 @@ namespace Server.MirEnvir
             "DealBefore", "DealEnd",
             "GroupAddMember", "GroupDelMember",
             "ConfirmGuildAddMember", "GuildAddMember", "GuildDelMember",
-            "StartGroup"
+            "StartGroup",
+            "SlaveDie"
         };
 
         internal const string GroupCreationMark = "__GROUPCREATION";
@@ -163,9 +164,19 @@ namespace Server.MirEnvir
 
         internal static void PetSocialEvent(string name, MapObject master, MonsterObject pet)
         {
-            if (pet.Race != ObjectType.Monster || !HasGomTrigger(name, name)) return;
-            SocialEvent(PetOwner(master), name, ("SLAVENAME", pet.Info.GameName), ("SLAVECODE", pet.Info.Name),
-                ("SLAVELEVEL", pet.PetLevel.ToString(CultureInfo.InvariantCulture)));
+            if (pet.Race != ObjectType.Monster || PetOwner(master) is not { Node: not null } owner) return;
+
+            var keys = GomKeys(name, name);
+            if (keys == null && name == "SlaveDied") keys = GomKeys("SlaveDie", "SlaveDie");
+            if (keys == null) return;
+
+            Enqueue(owner, keys, SocialArgs(new[]
+            {
+                ("SLAVENAME", pet.Info.GameName),
+                ("SLAVECODE", pet.Info.Name),
+                ("SLAVELEVEL", pet.PetLevel.ToString(CultureInfo.InvariantCulture)),
+                ("CURRRSLAVENAME", pet.Info.GameName)
+            }));
         }
 
         internal static void PetDied(MonsterObject pet)
