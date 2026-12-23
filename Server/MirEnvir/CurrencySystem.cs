@@ -170,8 +170,11 @@ namespace Server.MirEnvir
             return slot >= 0;
         }
 
+        internal static string CanonicalLegacyCode(string code) =>
+            string.Equals(code, "GAMEGIRD", StringComparison.OrdinalIgnoreCase) ? "GAMETOKEN" : code;
+
         public static bool IsLegacyCode(string code) =>
-            Codes.Contains(code, StringComparer.OrdinalIgnoreCase);
+            Codes.Contains(CanonicalLegacyCode(code), StringComparer.OrdinalIgnoreCase);
 
         public static bool TrySlot(string name, out int slot)
         {
@@ -202,7 +205,8 @@ namespace Server.MirEnvir
                 return TryFixedSlot(name[9..^1], out slot);
 
             slot = -1;
-            return !int.TryParse(name, out _) && TrySlot(name, out slot);
+            return !int.TryParse(name, out _) && (TrySlot(name, out slot) ||
+                (string.Equals(name, "GAMEGIRD", StringComparison.OrdinalIgnoreCase) && TrySlot("GAMETOKEN", out slot)));
         }
 
         public static long Balance(PlayerObject player, int slot) => player.Info.CurrencyBalances[slot];
