@@ -15,7 +15,8 @@ namespace Server.MirEnvir
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
             "LookHumInfo",
             "GroupCreate",
-            "DealBefore", "DealEnd"
+            "DealBefore", "DealEnd",
+            "GroupAddMember", "GroupDelMember"
         };
 
         private static Dictionary<string, string> SocialArgs(IEnumerable<(string Key, string Value)> values)
@@ -36,6 +37,23 @@ namespace Server.MirEnvir
                 args["S0"] = args.GetValueOrDefault("MEMBERNAME", string.Empty);
                 Enqueue(player, legacyKeys, args);
             }
+        }
+
+        internal static void GroupLeaderMemberEvent(PlayerObject leader, string memberName, bool added)
+        {
+            if (leader?.Node == null) return;
+            if (added && GomKeys("AddGroupMember", "AddGroupMember") is { } nativeKeys)
+            {
+                Enqueue(leader, nativeKeys, SocialArgs(new[] { ("LEADERNAME", leader.Name), ("MEMBERNAME", memberName) }));
+                return;
+            }
+
+            string alias = added ? "GroupAddMember" : "GroupDelMember";
+            if (GomKeys(alias, alias) is { } keys)
+                Enqueue(leader, keys, SocialArgs(new[]
+                {
+                    ("LEADERNAME", leader.Name), ("MEMBERNAME", memberName), ("S0", memberName)
+                }));
         }
 
         internal static void OtherPlayerInspected(PlayerObject viewer, string targetName)
