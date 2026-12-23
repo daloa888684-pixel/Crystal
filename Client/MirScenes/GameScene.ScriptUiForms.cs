@@ -26,9 +26,19 @@ public sealed partial class GameScene
                     {
                         Parent = this, Border = true, BorderColour = Color.FromArgb(173,146,105),
                         ForeColour = Color.White, BackColour = Color.FromArgb(26,23,25),
-                        Text = parts[1], CanLoseFocus = true
+                        Text = ScriptUiForm.CleanInput(parts[1]), CanLoseFocus = true
                     };
-                    input.TextBox.MaxLength = limit;
+                    var native = input.TextBox;
+                    native.MaxLength = limit;
+                    native.TextChanged += (_,_) =>
+                    {
+                        string cleaned = ScriptUiForm.CleanInput(native.Text);
+                        if (cleaned == native.Text) return;
+                        int selectionStart = native.SelectionStart;
+                        int selectionLength = native.SelectionLength;
+                        native.Text = cleaned;
+                        native.Select(selectionStart, selectionLength);
+                    };
                     return input;
                 case ScriptUiForm.Check:
                     if (parts.Length != 2 || parts[0] is not ("0" or "1")) return null;

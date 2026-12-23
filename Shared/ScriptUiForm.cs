@@ -3,6 +3,13 @@ public static class ScriptUiForm
     public const ScriptUiKind Item = (ScriptUiKind)3, Progress = (ScriptUiKind)4,
         Input = (ScriptUiKind)5, Check = (ScriptUiKind)6, List = (ScriptUiKind)7;
     public const int MaxFields = 12, MaxFieldLength = 80;
+
+    public static string CleanInput(string value) => new(value.Select(character => character switch
+    {
+        '<' => '＜', '>' => '＞', '|' => '｜', '\\' => '＼', '{' => '｛', '}' => '｝',
+        _ when char.IsControl(character) => ' ',
+        _ => character
+    }).ToArray());
 }
 
 namespace ClientPackets
