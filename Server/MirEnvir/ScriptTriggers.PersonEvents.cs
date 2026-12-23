@@ -11,7 +11,8 @@ namespace Server.MirEnvir
         {
             "PkPointChanged", "DieDropBefore", "RevivalBefore", "UseItemBefore", "ItemIntoBag", "ItemExpired",
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
-            "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought"
+            "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
+            "SendAbility"
         };
 
         private static readonly Stat[] PersonStats = Enum.GetValues<Stat>();
@@ -136,6 +137,7 @@ namespace Server.MirEnvir
         {
             if (!GomTextFiles.PersonStatsOn || actor is not PlayerObject player || player.Node == null) return;
             string[] keys = PersonKeys("StatsChanged");
+            keys ??= PersonKeys("SendAbility");
             if (keys == null) return;
             var state = PersonState.GetOrCreateValue(player);
             if (state.LastStats == null)
