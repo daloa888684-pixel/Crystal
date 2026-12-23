@@ -1353,13 +1353,16 @@ namespace Server.MirObjects
 
         internal void ReleaseTame(bool clearTarget = true)
         {
-            if (Master == null) return;
-            Master.Pets.Remove(this);
+            var oldMaster = Master;
+            if (oldMaster == null) return;
+            oldMaster.Pets.Remove(this);
             Master = null;
             TameTime = 0;
             if (clearTarget) Target = null;
             GomSlaveRest.Clear(this);
             Broadcast(new S.ObjectName { ObjectID = ObjectID, Name = Name });
+            if (!Dead && oldMaster is PlayerObject)
+                ScriptTriggers.PetSocialEvent("MobTreachery", oldMaster, this);
         }
 
         public override void SetOperateTime()

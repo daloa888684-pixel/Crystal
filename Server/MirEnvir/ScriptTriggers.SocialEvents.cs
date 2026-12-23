@@ -21,7 +21,8 @@ namespace Server.MirEnvir
             "StartGroup",
             "SlaveDie", "KillSlave",
             "SaveStorageItem", "TakeStorageItem",
-            "GuildRankChangeBefore"
+            "GuildRankChangeBefore",
+            "MobTreachery"
         };
 
         internal const string GroupCreationMark = "__GROUPCREATION";
@@ -202,13 +203,19 @@ namespace Server.MirEnvir
             if (keys == null && name == "SlaveDied") keys = GomKeys("SlaveDie", "SlaveDie");
             if (keys == null) return;
 
-            Enqueue(owner, keys, SocialArgs(new[]
+            var args = SocialArgs(new[]
             {
                 ("SLAVENAME", pet.Info.GameName),
                 ("SLAVECODE", pet.Info.Name),
                 ("SLAVELEVEL", pet.PetLevel.ToString(CultureInfo.InvariantCulture)),
                 ("CURRRSLAVENAME", pet.Info.GameName)
-            }));
+            });
+            if (name == "MobTreachery")
+            {
+                args["MOBTREACHERYNAME"] = pet.Info.GameName;
+                args["OWNERNAME"] = owner.Name;
+            }
+            Enqueue(owner, keys, args);
         }
 
         internal static void PetDied(MonsterObject pet, MapObject deathAttacker)
