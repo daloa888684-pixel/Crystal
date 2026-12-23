@@ -51,8 +51,6 @@ namespace Server.Database
                 RecipeList.SelectedIndex = 0;
                 args.SuppressKeyPress = true;
             };
-            this.Load += RecipeInfoForm_Load;
-            SaveButton.Click += SaveButton_Click;
         }
 
         #region Form Load
