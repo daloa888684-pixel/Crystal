@@ -330,15 +330,19 @@ namespace Server
 
             var ini = IniDocument(file);
             var groups = new List<(string Group, Field[] Fields)>();
+            var appearance = new List<(string Group, Field[] Fields)>();
             for (int slot = 1; slot <= MainButtons.MaxButtons; slot++)
             {
                 string section = $"Button{slot}";
                 string name = ini.Read(section, "Name", "");
                 if (name.Length == 0) continue;
-                groups.Add(($"按钮 {slot} · {name}", new[]
+                string title = $"按钮 {slot} · {name}";
+                appearance.Add((title, MainButtonAppearance(section)));
+                groups.Add((title, new[]
                 {
                     Flag("启用按钮", section, "Enabled", true),
                     Flag("默认显示按钮", section, "Show", true),
+                    Flag("死亡时允许点击", section, "AllowDead", false),
                     TextValue("显示文字", section, "Text"),
                     TextValue("悬浮说明", section, "Hint"),
                     TextValue("NPC 页面", section, "Page"),
@@ -348,6 +352,30 @@ namespace Server
                 }));
             }
             if (groups.Count > 0) IniPage("现有按钮", file, reload, groups.ToArray());
+            if (appearance.Count > 0) IniPage("按钮外观与位置", file, reload, appearance.ToArray());
+        }
+
+        private static Field[] MainButtonAppearance(string section)
+        {
+            var libraries = new[] { "Prguse", "Prguse2", "Prguse3", "UI_32bit", "BuffIcon", "Help", "Title", "MagIcon", "MagIcon2", "Items", "StateItems" };
+            static bool Coordinate(string value) => string.IsNullOrWhiteSpace(value)
+                || int.TryParse(value, out int position) && position is >= -4000 and <= 4000;
+            static bool ButtonColour(string value) => string.IsNullOrWhiteSpace(value)
+                || MainButtons.ParseColour(value, 0) != 0 || MainButtons.ParseColour(value, 1) != 1;
+
+            return new[]
+            {
+                Choose("图库", section, "Library", "Prguse", libraries.Select(library => (library, library)).ToArray()),
+                Number("普通图（-1 为文字）", section, "Image", -1, -1, int.MaxValue),
+                Number("悬停图（-1 沿用普通图）", section, "HoverImage", -1, -1, int.MaxValue),
+                Number("按下图（-1 沿用普通图）", section, "PressImage", -1, -1, int.MaxValue),
+                Number("宽度（0 为默认）", section, "Width", 0, 0, 400),
+                Number("高度（0 为默认）", section, "Height", 0, 0, 400),
+                TextValue("固定 X（空白自动）", section, "X", isValid: Coordinate),
+                TextValue("固定 Y（空白自动）", section, "Y", isValid: Coordinate),
+                TextValue("文字颜色", section, "TextColor", isValid: ButtonColour),
+                TextValue("背景颜色", section, "BackColor", isValid: ButtonColour),
+            };
         }
 
         private void AddPerformancePage()
