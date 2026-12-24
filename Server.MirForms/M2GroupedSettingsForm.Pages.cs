@@ -11,7 +11,7 @@ namespace Server
         private void AddGamePages()
         {
             AddRatePage();
-            IniPage("PK 控制", "PKRules.ini", Reload,
+            IniPage("PK 控制", "PKRules.ini", Reload, PkReferences(),
                 ("PK 点数", new[]
                 {
                     Number("击杀增加点数", "PK", "KillAddPoints", 100, 0, 1000000),
@@ -32,7 +32,7 @@ namespace Server
                     Flag("允许使用监狱地图里的 NPC", "Restrict", "RedNPCOnJailMap", true),
                 }));
 
-            IniPage("人物死亡与坐标", "PKRules.ini", Reload,
+            IniPage("人物死亡与坐标", "PKRules.ini", Reload, DeathReferences(),
                 ("红名死亡掉落", new[]
                 {
                     Number("装备掉落几率分母", "RedDeathDrop", "EquipDropRate", 10, 0, 1000000),
@@ -63,6 +63,7 @@ namespace Server
                     Number("单行权重选项上限", "Random", "MaxWeightItems", 100, 2, 1000),
                 }));
             AddFeatureFilesPage();
+            AddGameReferencePages();
         }
 
         private void AddFeatureFilesPage()
@@ -107,6 +108,10 @@ namespace Server
                     (null, Open("打开经验和爆率参数", () => new ConfigForm(ConfigForm.Section.Game)))),
                 M2OptionLayout.Group("公告、职业爆率和免助跑",
                     (null, Open("打开游戏功能参数", () => new ConfigForm(ConfigForm.Section.Features)))),
+            }, new Control[]
+            {
+                UnavailableGroup("升级限制", "连续升级次数", "高等级杀怪经验保持不变",
+                    "高等级组队经验保持不变", "限制 ChangeExp"),
             });
             IniPage("个人与地图倍率", "GomAdminRates.ini", Reload,
                 ("倍率", new[]
@@ -140,6 +145,10 @@ namespace Server
                     ("普通掉落留地（分钟）", itemDelay),
                     ("人物死亡掉落留地（分钟）", deathDelay)),
                 M2OptionLayout.Group("价格费用", ("传送到 NPC（金币）", npcFee)),
+            }, new Control[]
+            {
+                UnavailableGroup("其他时间控制", "攻城结束提示时间", "禁止占领时长", "人物退出释放时长"),
+                UnavailableGroup("修理物品费用", "特修价格倍数", "普修掉持久"),
             });
         }
 

@@ -1,0 +1,87 @@
+namespace Server;
+
+internal sealed partial class M2GroupedSettingsForm
+{
+    private GroupBox[] PkReferences() =>
+    [
+        UnavailableGroup("人物等级与经验联动",
+            "杀人增加等级", "被杀减少等级", "被杀减少经验", "杀人增加经验",
+            "增加等级数", "减少等级数", "增加经验数", "减少经验数"),
+        UnavailableGroup("等级保护",
+            "PK 等级", "普通 PK 保护", "PK 保护等级", "红名 PK 保护等级",
+            "红名保护等级差规则", "红名保护相差等级")
+    ];
+
+    private GroupBox[] DeathReferences() =>
+    [
+        UnavailableGroup("按装备位置控制爆率",
+            "衣服", "武器", "勋章", "项链", "头盔", "左手", "右手", "斗笠", "宝石",
+            "左戒", "右戒", "毒符", "腰带", "靴子", "军鼓", "马牌", "盾牌"),
+        UnavailableGroup("死亡掉物品规则", "死亡掉金币", "保护背包物品", "死亡最多掉落")
+    ];
+
+    private void AddGameReferencePages()
+    {
+        ReferencePage("环境设置",
+            UnavailableGroup("广播在线人数", "启用广播在线人数", "广播倍率", "广播间隔"),
+            UnavailableGroup("控制台显示信息", "GM 操作信息", "速度异常信息", "非法登录信息", "异常错误信息"),
+            UnavailableGroup("物品数据库倍率", "物品一", "物品二"));
+
+        ReferencePage("信息控制",
+            UnavailableGroup("私聊信息", "显示私聊等级", "私聊等级后缀"),
+            UnavailableGroup("聊天等级限制", "国家消息等级", "喊话等级"));
+
+        ReferencePage("文字颜色", new[]
+        {
+            "组队聊天", "传音筒", "国家聊天", "喊话", "红色提示", "蓝色提示", "普通聊天",
+            "绿色提示", "千里传音", "私聊", "物品掉落提示", "行会聊天", "祝福语", "GM 私聊"
+        }.Select(channel => (Control)UnavailableGroup(channel, "文字颜色", "背景颜色")).ToArray());
+
+        ReferencePage("游戏速度",
+            UnavailableGroup("操作包数量", "包数量限制", "超速掉线", "过滤值", "限制魔法包", "限制攻击包", "启用包数量控制"),
+            UnavailableGroup("操作延时上限", "攻击延时上限", "魔法延时上限", "跑步延时上限",
+                "走路延时上限", "转向延时上限", "挖肉延时上限"),
+            UnavailableGroup("操作间隔（毫秒）", "转向间隔", "挖肉间隔", "手动用药间隔", "跑位攻击间隔",
+                "跑位魔法间隔", "点击 NPC 间隔"),
+            UnavailableGroup("单类操作包数量", "攻击", "魔法", "跑步", "走路", "转向", "挖肉"),
+            UnavailableGroup("特殊速度处理", "停顿操作处理", "反弹卡刀处理", "自动调整攻击帧速"),
+            UnavailableGroup("动作加速检测", "启用动作加速检测"),
+            ActionLimits("攻击"), ActionLimits("魔法"), ActionLimits("走路"), ActionLimits("跑步"));
+
+        ReferencePage("游戏选项（1）",
+            UnavailableGroup("测试模式", "开始等级", "开始金币"),
+            UnavailableGroup("试玩与计费", "试玩模式金币限制", "试玩等级", "试玩模式使用仓库", "免费模式"));
+
+        ReferencePage("游戏选项（4）",
+            UnavailableGroup("用药与中毒", "吃药恢复基数", "红毒减防和持久比例", "绿毒掉血间隔"),
+            UnavailableGroup("交易和丢弃", "交易禁止取回物品", "物品丢弃价格限制", "金币丢弃限制"),
+            UnavailableGroup("魔法恢复", "人物恢复速度", "怪物恢复速度", "怪物恢复基数"),
+            UnavailableGroup("体力恢复", "人物恢复速度", "怪物恢复速度", "怪物恢复基数"),
+            UnavailableGroup("挑战规则", "挑战间隔", "确认挑战", "挑战禁止取回物品", "禁止挑战"));
+
+        ReferencePage("状态控制",
+            UnavailableGroup("麻痹操作", "麻痹时允许跑动", "麻痹时允许走动", "麻痹时允许攻击", "麻痹时允许魔法"),
+            UnavailableGroup("攻击模式", "全服攻击模式控制"));
+
+        var coordinates = Page("坐标范围", "安全区与出生点逐地图管理，监狱坐标沿用 PK 规则。");
+        var jail = new Button { Text = "打开监狱坐标设置", AutoSize = true };
+        jail.Click += (_, _) => _tabs.SelectedTab = _tabs.TabPages.Cast<TabPage>().Single(tab => tab.Text == "人物死亡与坐标");
+        M2OptionLayout.ArrangePage(coordinates,
+            [M2OptionLayout.Group("地图坐标",
+                (null, Open("打开地图信息", () => new MapInfoForm())), (null, jail))],
+            [UnavailableGroup("全服坐标范围", "默认安全区半径", "默认新人出生半径"),
+             UnavailableGroup("全服应急回城点", "地图", "X 坐标", "Y 坐标")]);
+
+        GroupBox ActionLimits(string action) =>
+            action == "走路"
+                ? UnavailableGroup(action + "加速检测", "允许次数", "连续超速次数", "调试显示")
+                : UnavailableGroup(action + "加速检测", "允许次数", "判定严格度", "连续超速次数", "调试显示");
+    }
+
+    private void ReferencePage(string caption, params Control[] groups)
+    {
+        var page = Page(caption, "灰色项目暂未实现。");
+        M2OptionLayout.ArrangePage(page, groups.Chunk(2).ToArray());
+    }
+}
+
