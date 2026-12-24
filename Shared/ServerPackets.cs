@@ -3300,14 +3300,27 @@ namespace ServerPackets
     {
         public override short Index { get { return (short)ServerPacketIds.NPCSRepair; } }
 
+        public const int DefaultMultiplier = 3;
+        public const int MaximumMultiplier = 100;
         public float Rate;
+        public int Multiplier = DefaultMultiplier;
+
+        public static int ClampMultiplier(int value) => Math.Clamp(value, 1, MaximumMultiplier);
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Rate = reader.ReadSingle();
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(int) + sizeof(float))
+            {
+                Multiplier = ClampMultiplier(reader.ReadInt32());
+                Rate = reader.ReadSingle();
+            }
         }
         protected override void WritePacket(BinaryWriter writer)
         {
+            // 旧客户端把首个倍率固定乘 3。
+            writer.Write(Rate * (Multiplier / (float)DefaultMultiplier));
+            writer.Write(Multiplier);
             writer.Write(Rate);
         }
     }

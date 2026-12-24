@@ -4495,6 +4495,7 @@ namespace Client.MirScenes
             NPCRate = p.Rate;
             if (!NPCDialog.Visible) return;
             NPCDropDialog.PType = PanelType.SpecialRepair;
+            NPCDropDialog.SpecialRepairMultiplier = p.Multiplier;
             NPCDropDialog.Show();
         }
 

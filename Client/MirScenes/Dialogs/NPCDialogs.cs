@@ -1445,6 +1445,7 @@ namespace Client.MirScenes.Dialogs
         public MirItemCell OldCell;
         public readonly MirLabel InfoLabel;
         public PanelType PType;
+        public int SpecialRepairMultiplier = S.NPCSRepair.DefaultMultiplier;
 
         public static UserItem TargetItem;
         public bool Hold;
@@ -1563,7 +1564,7 @@ namespace Client.MirScenes.Dialogs
                         GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotRepairItem), ChatType.System);
                         return;
                     }
-                    if (GameScene.Gold >= (TargetItem.RepairPrice() * 3) * GameScene.NPCRate)
+                    if (GameScene.Gold >= TargetItem.SpecialRepairPrice(GameScene.NPCRate, SpecialRepairMultiplier))
                     {
                         Network.Enqueue(new C.SRepairItem { UniqueID = TargetItem.UniqueID });
                         TargetItem = null;
@@ -1828,7 +1829,7 @@ namespace Client.MirScenes.Dialogs
                         text += (TargetItem.RepairPrice() * GameScene.NPCRate).ToString();
                         break;
                     case PanelType.SpecialRepair:
-                        text += ((TargetItem.RepairPrice() * 3) * GameScene.NPCRate).ToString();
+                        text += TargetItem.SpecialRepairPrice(GameScene.NPCRate, SpecialRepairMultiplier).ToString();
                         break;
                     case PanelType.Disassemble:
                         text += TargetItem.DisassemblePrice().ToString();

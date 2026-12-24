@@ -593,6 +593,9 @@ public class UserItem
         return cost * 2;
     }
 
+    public uint SpecialRepairPrice(float rate, int multiplier) =>
+        (uint)Math.Clamp((double)((long)RepairPrice() * multiplier * rate), 0, uint.MaxValue);
+
     public uint Quality()
     {
         uint q = (uint)(AddedStats.Count + Awake.GetAwakeLevel() + 1);
