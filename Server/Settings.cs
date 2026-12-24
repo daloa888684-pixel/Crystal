@@ -46,6 +46,8 @@ namespace Server
         public static bool Multithreaded = true;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
+        public static ushort TestStartLevel = 1;
+        public static uint TestStartGold;
         public static bool EnforceDBChecks = true;
 
         public static bool MonsterProcessWhenAlone = false;
@@ -412,6 +414,8 @@ namespace Server
             Multithreaded = Reader.ReadBoolean("General", "Multithreaded", Multithreaded);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
+            TestStartLevel = Math.Max((ushort)1, Reader.ReadUInt16("General", "TestStartLevel", 1, false));
+            TestStartGold = Reader.ReadUInt32("General", "TestStartGold", 0, false);
             EnforceDBChecks = Reader.ReadBoolean("General", "EnforceDBChecks", EnforceDBChecks);
             MonsterProcessWhenAlone = Reader.ReadBoolean("General", "MonsterProcessWhenAlone", MonsterProcessWhenAlone);
             Language=Reader.ReadString("General", "Language", Language);
@@ -762,6 +766,8 @@ namespace Server
             Reader.Write("General", "Multithreaded", Multithreaded);
             Reader.Write("General", "ThreadLimit", ThreadLimit);
             Reader.Write("General", "TestServer", TestServer);
+            Reader.Write("General", "TestStartLevel", TestStartLevel);
+            Reader.Write("General", "TestStartGold", TestStartGold);
             Reader.Write("General", "EnforceDBChecks", EnforceDBChecks);
             Reader.Write("General", "MonsterProcessWhenAlone", MonsterProcessWhenAlone);
             Reader.Write("General", "Language", Language);

@@ -122,6 +122,8 @@ namespace Server
 
             if (ushort.TryParse(MaxUserTextBox.Text, out tempshort))
                 Settings.MaxUser = tempshort;
+            Settings.TestStartLevel = (ushort)_testStartLevel.Value;
+            Settings.TestStartGold = (uint)_testStartGold.Value;
 
             if (ushort.TryParse(RelogDelayTextBox.Text, out tempshort))
                 Settings.RelogDelay = tempshort;

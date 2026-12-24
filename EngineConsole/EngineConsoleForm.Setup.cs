@@ -29,9 +29,10 @@ internal sealed partial class EngineConsoleForm
         AddGatewayStep("日志服务器", "网络端口", "启动日志服务器", "启动成功后最小化", "传输协议");
         AddStep("主服务器",
             SetupSection("服务端设置", 2, SetupButton("版本校验", ConfigForm.SetupPage.Version),
-                SetupButton("服务维护", ConfigForm.SetupPage.Maintenance)),
-            MissingSection("独立进程与新人设置", "窗口坐标 X", "窗口坐标 Y", "连接端口",
-                "通讯端口", "启动成功后最小化", "开始等级", "开始金币"));
+                SetupButton("服务维护", ConfigForm.SetupPage.Maintenance),
+                SetupButton("测试服新人设置", ConfigForm.SetupPage.Permissions)),
+            MissingSection("独立进程设置", "窗口坐标 X", "窗口坐标 Y", "连接端口",
+                "通讯端口", "启动成功后最小化"));
         AddStep("保存配置",
             SetupSection("现有设置窗口", 1, new Label
             {

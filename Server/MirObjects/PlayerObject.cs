@@ -490,6 +490,10 @@ namespace Server.MirObjects
             SetBind();
 
             base.NewCharacter();
+            if (!Settings.TestServer) return;
+
+            Level = Settings.TestStartLevel;
+            Account.Gold = (uint)Math.Min((ulong)Account.Gold + Settings.TestStartGold, uint.MaxValue);
         }
         public override void Process()
         {
