@@ -73,7 +73,8 @@ internal sealed partial class M2GroupedSettingsForm
                 M2OptionLayout.Group("开战安排", ("开始时间和时长", hours), ("开战类型 / 模式", mode)),
                 M2OptionLayout.Group("城防维护", ("城门修复", gateCost), ("城墙修复", wallCost), ("卫兵修复", archerCost))
             ],
-            [M2OptionLayout.Group("配置入口", (null, conquestSettings), (null, guildSettings))]);
+            [M2OptionLayout.Group("配置入口", (null, conquestSettings), (null, guildSettings)),
+             UnavailableGroup("金币上限", "城内资金上限", "一日收入上限")]);
         castle.SelectedIndexChanged += (_, _) => ShowCastle();
         page.Enter += (_, _) => RefreshCastles();
     }
