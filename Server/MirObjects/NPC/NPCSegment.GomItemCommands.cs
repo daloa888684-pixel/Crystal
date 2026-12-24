@@ -31,6 +31,7 @@ public partial class NPCSegment
         ["UPGRADEITEMEX"] = (4, 5, 5),
         ["TRANSFERITEMADDVALUE"] = (4, 4, 4),
         ["GIFTCREDIT"] = (3, 3, 3),
+        ["GIFTCREDITTOCHAR"] = (3, 3, 3),
         ["DUELINVITE"] = (2, 2, 2),
         ["DUELREPLY"] = (3, 3, 3),
         ["DUELEND"] = (1, 1, 1),
@@ -81,7 +82,7 @@ public partial class NPCSegment
                 SLSet(player, args[2], (int)GiftCodeRewards.TryRedeem(player, code));
                 return true;
             }
-            if (command == "GIFTCREDIT")
+            if (command is "GIFTCREDIT" or "GIFTCREDITTOCHAR")
             {
                 RunCreditGift(player, args);
                 return true;
