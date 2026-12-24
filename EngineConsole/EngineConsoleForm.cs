@@ -196,10 +196,7 @@ internal sealed partial class EngineConsoleForm : Form
         {
             await OfflineOperation(async () =>
             {
-                var files = data.SelectBackupFiles(basic.Checked, features.Checked, accounts.Checked, world.Checked, runtime.Checked);
-                string archive = await Task.Run(() => data.CreateArchive(files));
-                backupResult.Text = $"已备份 {files.Count} 个文件\n{archive}";
-                Write("备份已写入  " + archive, Color.LightGreen);
+                await CreateBackup(ReadBackupSelection());
             });
         });
         var restore = Button("还原备份…", async () =>
@@ -226,9 +223,7 @@ internal sealed partial class EngineConsoleForm : Form
         var content = DataBlocks(DockStyle.Top,
             DataGroup("备份范围", 3, basic, features, accounts, world, runtime),
             DataGroup("保存位置", 1, new TextBox { ReadOnly = true, Text = data.ArchiveDirectory, Dock = DockStyle.Fill }),
-            DataGroup("定时备份", 3,
-                UnavailableData("每日备份"), UnavailableData("时"), UnavailableData("分"),
-                UnavailableData("间隔备份"), UnavailableData("间隔小时"), UnavailableData("间隔分钟")),
+            BuildBackupSchedule(),
             Row(create, restore));
         var scroller = new Panel { AutoScroll = true, Dock = DockStyle.Fill };
         backupResult.Padding = new Padding(8);
@@ -426,7 +421,9 @@ internal sealed partial class EngineConsoleForm : Form
             Write($"服务端正在监听  {World.GetActiveEndpoints().Game}", Color.LightGreen);
             readyReported = true;
         }
-        if (!busy && scheduled is DateTime due && DateTime.Now >= due)
+        var now = DateTime.Now;
+        RunScheduledBackup(now);
+        if (!busy && scheduled is DateTime due && now >= due)
         {
             scheduled = null;
             var cleanup = pendingStartupCleanup;
@@ -444,6 +441,7 @@ internal sealed partial class EngineConsoleForm : Form
         manage.Enabled = !busy && World.NetworkListening;
         foreach (Button button in setupButtons) button.Enabled = !busy && (!running || World.NetworkListening);
         foreach (var button in offlineButtons) button.Enabled = !busy && !running;
+        saveBackupSchedule.Enabled = !busy;
         endpoint.Text = World.NetworkListening
             ? $"游戏服务  {World.GetActiveEndpoints().Game}"
             : $"游戏服务配置  {Settings.IPAddress}:{Settings.Port}";
