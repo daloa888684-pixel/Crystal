@@ -110,7 +110,7 @@ internal sealed partial class M2GameCommandsForm
         }
 
         search.TextChanged += (_, _) => Fill();
-        grid.SelectionChanged += (_, _) => { if (!filling) ShowSelection(); };
+        grid.CurrentCellChanged += (_, _) => { if (!filling) ShowSelection(); };
         refresh.Click += (_, _) => RefreshRows();
         page.Enter += (_, _) => RefreshRows();
         save.Click += (_, _) =>
