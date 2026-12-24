@@ -1,4 +1,4 @@
-﻿// ReSharper disable InconsistentNaming
+// ReSharper disable InconsistentNaming
 
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -1189,6 +1189,14 @@ public enum ClientTextKeys
     ImageLibraryVersionMismatch,
     HudHealthValue,
     HudManaValue,
+    BindingShotSkillDescription,
+    MentalStateSkillDescription,
+    LegacyPortalSkillDescription,
+    PortalSkillDescription,
+    BattleCrySkillDescription,
+    FireBounceSkillDescription,
+    MeteorShowerSkillDescription,
+    CatTongueSkillDescription,
 }
 
 public enum ServerTextKeys
@@ -4295,6 +4303,14 @@ public static class GameLanguage
             { nameof(ClientTextKeys.ImageLibraryVersionMismatch), "Wrong library version: expected {0}, found {1}." },
             { nameof(ClientTextKeys.HudHealthValue), "HP {0}/{1}" },
             { nameof(ClientTextKeys.HudManaValue), "MP {0}/{1}" },
+            { nameof(ClientTextKeys.BindingShotSkillDescription), "Binding Shot\n\nBinds the target monster and nearby monsters within the skill level limit.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.MentalStateSkillDescription), "Mental State\n\nCycles through attack, trick shot, and group modes.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.LegacyPortalSkillDescription), "Portal (legacy entry)\n\nLegacy skill record. The castable Portal skill uses ID 152.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.PortalSkillDescription), "Portal\n\nCreates a portal at a reachable location. Two portals form a passage.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.BattleCrySkillDescription), "Battle Cry\n\nIssues a battle cry with a chance to draw nearby monsters to you.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.FireBounceSkillDescription), "Fire Bounce\n\nHits an enemy with fire that can bounce to nearby enemies. Higher levels allow more hits.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.MeteorShowerSkillDescription), "Meteor Shower\n\nCalls down meteors on the target and can deal partial damage to nearby monsters.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
+            { nameof(ClientTextKeys.CatTongueSkillDescription), "Cat Tongue\n\nStrikes the target and may stun or slow it. Player targets may freeze where PvP freezing is enabled.\n\nCurrent Skill Level {0}\nNext Level {1}\nMana Cost {2}" },
         },
         Enum = new Dictionary<string, string>
         {
