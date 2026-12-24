@@ -117,6 +117,24 @@ namespace Server.MirEnvir
             });
         }
 
+        internal static void OnMonsterItemDropped(MonsterObject monster, UserItem item)
+        {
+            if (!KillMob || monster.Master != null || !HasTrigger("MonsterDrop")) return;
+
+            MapObject owner = monster.EXPOwner;
+            if (owner is HeroObject hero) owner = hero.Owner;
+            if (owner is not PlayerObject player || player.Node == null) return;
+
+            string[] keys = FindKeys("MonsterDrop", item.Info.Name, item.Info.FriendlyName);
+            if (keys == null) return;
+
+            var args = ItemArgs(item, -1);
+            args["MONNAME"] = monster.Info.GameName;
+            args["MONCODE"] = monster.Info.Name;
+            args["MONMAP"] = monster.CurrentMap?.Info?.FileName ?? string.Empty;
+            Enqueue(player, keys, args);
+        }
+
         public static void OnPickUp(PlayerObject player, UserItem item)
         {
             if (!PickUp || player == null || item?.Info == null) return;

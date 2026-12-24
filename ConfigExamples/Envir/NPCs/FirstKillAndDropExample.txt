@@ -1,0 +1,25 @@
+[@_KillMob(半兽人)]
+#IF
+NOT CHECKTEXTLIST QuestDiary/FirstKillExample.txt Oma
+#ACT
+ADDTEXTLIST QuestDiary/FirstKillExample.txt Oma
+GOTO @FirstKillExampleAnnounce
+
+[@FirstKillExampleAnnounce]
+#IF
+CHECKTEXTLIST QuestDiary/FirstKillExample.txt Oma
+#ACT
+GUILDNOTICEMSG 253 0 "首杀示例：<$USERNAME> 首次击杀半兽人。"
+
+[@_MonsterDrop(木剑)]
+#IF
+NOT CHECKTEXTLIST QuestDiary/FirstMonsterDropExample.txt WoodenSword
+#ACT
+ADDTEXTLIST QuestDiary/FirstMonsterDropExample.txt WoodenSword
+GOTO @FirstMonsterDropExampleAnnounce
+
+[@FirstMonsterDropExampleAnnounce]
+#IF
+CHECKTEXTLIST QuestDiary/FirstMonsterDropExample.txt WoodenSword
+#ACT
+GUILDNOTICEMSG 253 0 "首爆示例：<$USERNAME> 首次从怪物处爆出木剑。"
