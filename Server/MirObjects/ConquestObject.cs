@@ -519,7 +519,7 @@ namespace Server.MirObjects
 
         public void Process()
         {
-            if (!ProcessScriptWar() && ScheduleTimer < Envir.Time) AutoSchedule();
+            if (!CrossSiegeWar.Manages(this) && !ProcessScriptWar() && ScheduleTimer < Envir.Time) AutoSchedule();
             if (WarIsOn && !_reportedNearEnd)
             {
                 DateTime end = ActiveWarEndTime.GetValueOrDefault();

@@ -1175,6 +1175,8 @@ namespace Server.MirNetwork
                 ClientPacketIds.GomMessagesReady or ClientPacketIds.CrossSiegePassport => true,
             ClientPacketIds.StartGame or ClientPacketIds.LogOut or ClientPacketIds.Turn or ClientPacketIds.Walk or
                 ClientPacketIds.Run or ClientPacketIds.Chat or ClientPacketIds.ScriptViewport => CrossSiegeSession != null,
+            ClientPacketIds.Attack or ClientPacketIds.RangeAttack or ClientPacketIds.Magic or ClientPacketIds.MagicKey =>
+                CrossSiegeWar.CanFight(Player),
             _ => false
         };
 
@@ -1333,6 +1335,7 @@ namespace Server.MirNetwork
 
             ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
+            if (CrossSiegeSession != null) CrossSiegeWar.Register(Player, CrossSiegeSession.Visit);
             Player.StartGame();
             if (Stage == GameStage.Game) crossSiegeSelectedCharacter = 0;
         }
