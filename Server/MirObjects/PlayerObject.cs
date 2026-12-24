@@ -2242,9 +2242,12 @@ namespace Server.MirObjects
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotShoutForSeconds), Math.Ceiling((ShoutTime - Envir.Time) / 1000D)), ChatType.System);
                     return;
                 }
-                if (Level < 8 && (!HasMapShout && !HasServerShout))
+                if (Level < Settings.MinimumShoutLevel && !HasMapShout && !HasServerShout)
                 {
-                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequiredLevel8ForShout), ChatType.System);
+                    string requirement = Settings.MinimumShoutLevel == 8
+                        ? GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequiredLevel8ForShout)
+                        : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequiredLevelForShout, Settings.MinimumShoutLevel);
+                    ReceiveChat(requirement, ChatType.System);
                     return;
                 }
 

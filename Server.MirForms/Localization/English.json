@@ -75,6 +75,7 @@
     "TargetIsNotOnline": "{0} isn't online.",
     "CannotShoutForSeconds": "You cannot shout for another {0} seconds.",
     "RequiredLevel8ForShout": "You need to be level 8 before you can shout.",
+    "RequiredLevelForShout": "You need to be level {0} before you can shout.",
     "EnterGmPassword": "Please type the GM Password",
     "KilledByGM": "{0} was totally killed by GM: {1}",
     "PlayerChangedTo": "Player {0} has been changed to {1}",

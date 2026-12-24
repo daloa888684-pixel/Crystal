@@ -98,6 +98,7 @@ namespace Server
                            GatherOrbsPerLevel = true,
                            ExpMobLevelDifference = true;
         public static int LineMessageTimer = 10;
+        public static int MinimumShoutLevel = 8;
 
         //Database
         public static int SaveDelay = 5;
@@ -453,6 +454,7 @@ namespace Server
             ExpMobLevelDifference = Reader.ReadBoolean("Optional", "ExpMobLevelDifference", ExpMobLevelDifference);
             GameMasterEffect = Reader.ReadBoolean("Optional", "GameMasterEffect", GameMasterEffect);
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
+            MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
 
             //Database
             SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
@@ -800,6 +802,7 @@ namespace Server
             Reader.Write("Optional", "ExpMobLevelDifference", ExpMobLevelDifference);
             Reader.Write("Optional", "GameMasterEffect", GameMasterEffect);
             Reader.Write("Optional", "LineMessageTimer", LineMessageTimer);
+            Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
 
             //Database
             Reader.Write("Database", "SaveDelay", SaveDelay);

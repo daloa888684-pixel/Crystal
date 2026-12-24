@@ -1,3 +1,5 @@
+using Server.MirEnvir;
+
 namespace Server;
 
 internal sealed partial class M2GroupedSettingsForm
@@ -27,9 +29,13 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("控制台显示信息", "GM 操作信息", "速度异常信息", "非法登录信息", "异常错误信息"),
             UnavailableGroup("物品数据库倍率", "物品一", "物品二"));
 
-        ReferencePage("信息控制",
-            UnavailableGroup("私聊信息", "显示私聊等级", "私聊等级后缀"),
-            UnavailableGroup("聊天等级限制", "国家消息等级", "喊话等级"));
+        var shoutLevel = Spin("MinimumShoutLevel", Settings.MinimumShoutLevel, 1, ushort.MaxValue);
+        var messages = Page("信息控制", "保存后应用于普通喊话。", () => Settings.ApplySetup(() =>
+            Settings.MinimumShoutLevel = (int)shoutLevel.Value));
+        M2OptionLayout.ArrangePage(messages,
+            [M2OptionLayout.Group("聊天等级限制", ("普通喊话最低等级", shoutLevel)),
+             UnavailableGroup("其他频道", "国家消息等级")],
+            [UnavailableGroup("私聊信息", "显示私聊等级", "私聊等级后缀")]);
 
         ReferencePage("文字颜色", new[]
         {
