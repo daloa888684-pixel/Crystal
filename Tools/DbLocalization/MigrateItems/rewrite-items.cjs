@@ -6,7 +6,11 @@ const knownNames = JSON.parse(fs.readFileSync(process.argv[4], 'utf8').replace(/
 const reportPath = process.argv[5];
 const key = name => name.replaceAll(' ', '').toLowerCase();
 const names = new Set(knownNames.map(key));
-const rename = new Map(plan.map(item => [key(item.OriginalName), item.CurrentName]));
+const rename = new Map();
+for (const item of plan) {
+  const original = key(item.OriginalName);
+  if (!rename.has(original)) rename.set(original, item.CurrentName);
+}
 const after = new Set(plan.map(item => key(item.CurrentName)));
 for (const name of names) if (!rename.has(name)) after.add(name);
 

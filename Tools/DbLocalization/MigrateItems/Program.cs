@@ -37,14 +37,19 @@ JsonObject aliases = File.Exists(aliasesPath)
     : new JsonObject();
 var itemAliases = aliases["Items"]?.Deserialize<ItemRename[]>()?.ToList() ?? [];
 var aliasKeys = itemAliases.ToDictionary(alias => Key(alias.OriginalName), StringComparer.OrdinalIgnoreCase);
+var firstIndexByName = database.ItemInfoList.GroupBy(item => Key(item.Name), StringComparer.OrdinalIgnoreCase)
+    .ToDictionary(group => group.Key, group => group.First().Index, StringComparer.OrdinalIgnoreCase);
 
 foreach (var item in database.ItemInfoList)
 {
     if (!lookup.TryGetValue(item.Index, out ItemRename change)) continue;
     string name = Key(change.OriginalName);
-    if (aliasKeys.TryGetValue(name, out ItemRename existing) && existing.Index != change.Index)
-        throw new InvalidDataException($"Original item name {change.OriginalName} already points to another item.");
-    aliasKeys[name] = change;
+    if (firstIndexByName[name] == change.Index)
+    {
+        if (aliasKeys.TryGetValue(name, out ItemRename existing) && existing.Index != change.Index)
+            throw new InvalidDataException($"Original item name {change.OriginalName} already points to another item.");
+        aliasKeys[name] = change;
+    }
     item.Name = change.CurrentName;
 }
 
