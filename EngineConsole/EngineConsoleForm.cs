@@ -79,6 +79,7 @@ internal sealed partial class EngineConsoleForm : Form
         BuildAccounts();
         BuildConfiguration();
         BuildBackup();
+        BuildLegacyConversion();
         BuildCleanup();
         BuildAbout();
         SyncControls();
@@ -324,12 +325,26 @@ internal sealed partial class EngineConsoleForm : Form
     private void BuildAbout()
     {
         TabPage page = Page("相关信息");
-        var content = Rows(DockStyle.Fill);
-        content.Controls.Add(Heading("雄哥引擎控制台"));
-        content.Controls.Add(new Label { AutoSize = true, Text = $"程序版本  {Application.ProductVersion}" });
-        content.Controls.Add(new Label { AutoSize = true, Text = $"服务端位置  {root}" });
-        content.Controls.Add(new Label { AutoSize = true, Text = "运行平台  Windows · .NET 8" });
-        page.Controls.Add(content);
+        page.Controls.Add(DataBlocks(DockStyle.Top,
+            DataGroup("版本信息", 1,
+                new Label { AutoSize = true, Text = "程序名称  雄哥引擎控制台" },
+                new Label { AutoSize = true, Text = $"程序版本  {Application.ProductVersion}" },
+                UnavailableData("更新时间")),
+            DataGroup("本机部署", 1,
+                new TextBox { ReadOnly = true, Text = root, Dock = DockStyle.Fill, AccessibleName = "服务端目录" },
+                new Label { AutoSize = true, Text = "运行平台  Windows · .NET 8" })));
+    }
+
+    private void BuildLegacyConversion()
+    {
+        var page = Page("旧版转换");
+        page.Controls.Add(DataBlocks(DockStyle.Top,
+            DataGroup("HeroM2 数据来源", 2, UnavailableData("Envir 目录"), UnavailableData("数据库名称")),
+            DataGroup("数据库转换", 2,
+                UnavailableData("转换衣服和武器数据库"), UnavailableData("捆绑物品数据库转换")),
+            DataGroup("地图与装备", 2,
+                UnavailableData("MapEvent 地图触发文件转换"), UnavailableData("修复无法脱下的装备"),
+                UnavailableData("物品名称颜色调整为白色"))));
     }
 
     private void SetSchedule()
