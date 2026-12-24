@@ -14499,6 +14499,16 @@ namespace Server.MirObjects
 
         public void GameshopBuy(int GIndex, byte Quantity, int PType)
         {
+            if (Settings.GameShopBuyIntervalSeconds > 0 && Info.LastGameShopPurchase is long lastPurchase)
+            {
+                long remaining = Settings.GameShopBuyIntervalSeconds * Settings.Second - (Envir.Time - lastPurchase);
+                if (remaining > 0)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameShopPurchaseInterval,
+                        (remaining + Settings.Second - 1) / Settings.Second), ChatType.System);
+                    return;
+                }
+            }
             if (Quantity < 1 || Quantity > 99) return;
 
             List<GameShopItem> shopList = Envir.GameShopList;
@@ -14602,6 +14612,7 @@ namespace Server.MirObjects
 
                 var items = Envir.CreateFreshItemStacks(itemInfo, Quantity * Product.Count);
                 if (!ReceiveDelivery(items)) return;
+                Info.LastGameShopPurchase = Envir.Time;
 
                 MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerBuyItemEnoughCurrency), Info.Name, Product.Info.FriendlyName, Quantity, PType));
                 if (PType == 0)

@@ -104,6 +104,7 @@ namespace Server
                            ExpMobLevelDifference = true;
         public static int LineMessageTimer = 10;
         public static int MinimumShoutLevel = 8;
+        public static int GameShopBuyIntervalSeconds;
 
         //Database
         public static int SaveDelay = 5;
@@ -463,6 +464,7 @@ namespace Server
             GameMasterEffect = Reader.ReadBoolean("Optional", "GameMasterEffect", GameMasterEffect);
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
+            GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
 
             //Database
             SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
@@ -814,6 +816,7 @@ namespace Server
             Reader.Write("Optional", "GameMasterEffect", GameMasterEffect);
             Reader.Write("Optional", "LineMessageTimer", LineMessageTimer);
             Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
+            Reader.Write("Optional", "GameShopBuyIntervalSeconds", GameShopBuyIntervalSeconds);
 
             //Database
             Reader.Write("Database", "SaveDelay", SaveDelay);

@@ -76,6 +76,7 @@
     "CannotShoutForSeconds": "你还需要等待 {0} 秒才能喊话。",
     "RequiredLevel8ForShout": "你的等级需要达到 8 级才能使用喊话。",
     "RequiredLevelForShout": "你的等级需要达到 {0} 级才能使用喊话。",
+    "GameShopPurchaseInterval": "购买间隔尚未结束，请等待 {0} 秒。",
     "EnterGmPassword": "请输入管理员（GM）密码。",
     "KilledByGM": "{0} 被管理员（GM）彻底击杀：{1}。",
     "PlayerChangedTo": "玩家 {0} 已被更改为 {1}。",
