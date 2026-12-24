@@ -1,0 +1,180 @@
+[@Main]
+#SAY
+比较运算符验收
+#IF
+CHECKCALC 7 = 7
+#SAY
+CMP-eq_alias_true-true
+#ELSESAY
+CMP-eq_alias_true-false
+#IF
+CHECKCALC 7 = 8
+#SAY
+CMP-eq_alias_false-true
+#ELSESAY
+CMP-eq_alias_false-false
+#IF
+CHECKCALC 7 == 7
+#SAY
+CMP-eq_legacy_true-true
+#ELSESAY
+CMP-eq_legacy_true-false
+#IF
+CHECKCALC 7 == 8
+#SAY
+CMP-eq_legacy_false-true
+#ELSESAY
+CMP-eq_legacy_false-false
+#IF
+CHECKCALC 7 != 8
+#SAY
+CMP-ne_true-true
+#ELSESAY
+CMP-ne_true-false
+#IF
+CHECKCALC 7 != 7
+#SAY
+CMP-ne_false-true
+#ELSESAY
+CMP-ne_false-false
+#IF
+CHECKCALC 7 <> 8
+#SAY
+CMP-ne_alias_true-true
+#ELSESAY
+CMP-ne_alias_true-false
+#IF
+CHECKCALC 7 <> 7
+#SAY
+CMP-ne_alias_false-true
+#ELSESAY
+CMP-ne_alias_false-false
+#IF
+CHECKCALC 7 > 6
+#SAY
+CMP-gt_true-true
+#ELSESAY
+CMP-gt_true-false
+#IF
+CHECKCALC 7 > 7
+#SAY
+CMP-gt_false-true
+#ELSESAY
+CMP-gt_false-false
+#IF
+CHECKCALC 7 < 8
+#SAY
+CMP-lt_true-true
+#ELSESAY
+CMP-lt_true-false
+#IF
+CHECKCALC 7 < 7
+#SAY
+CMP-lt_false-true
+#ELSESAY
+CMP-lt_false-false
+#IF
+CHECKCALC 7 >= 7
+#SAY
+CMP-ge_true-true
+#ELSESAY
+CMP-ge_true-false
+#IF
+CHECKCALC 7 >= 8
+#SAY
+CMP-ge_false-true
+#ELSESAY
+CMP-ge_false-false
+#IF
+CHECKCALC 7 <= 7
+#SAY
+CMP-le_true-true
+#ELSESAY
+CMP-le_true-false
+#IF
+CHECKCALC 7 <= 6
+#SAY
+CMP-le_false-true
+#ELSESAY
+CMP-le_false-false
+#IF
+LEVEL = 1
+#SAY
+CMP-level_eq_true-true
+#ELSESAY
+CMP-level_eq_true-false
+#IF
+LEVEL = 2
+#SAY
+CMP-level_eq_false-true
+#ELSESAY
+CMP-level_eq_false-false
+#IF
+LEVEL == 1
+#SAY
+CMP-level_legacy-true
+#ELSESAY
+CMP-level_legacy-false
+#IF
+LEVEL <> 2
+#SAY
+CMP-level_ne_true-true
+#ELSESAY
+CMP-level_ne_true-false
+#IF
+LEVEL <> 1
+#SAY
+CMP-level_ne_false-true
+#ELSESAY
+CMP-level_ne_false-false
+#IF
+CHECKGOLD = 0
+#SAY
+CMP-gold_eq_true-true
+#ELSESAY
+CMP-gold_eq_true-false
+#IF
+CHECKGOLD = 1
+#SAY
+CMP-gold_eq_false-true
+#ELSESAY
+CMP-gold_eq_false-false
+#IF
+CHECKGOLD <= 0
+#SAY
+CMP-gold_legacy-true
+#ELSESAY
+CMP-gold_legacy-false
+#IF
+CHECKCALC Test == Test
+#SAY
+CMP-string_exact-true
+#ELSESAY
+CMP-string_exact-false
+#IF
+CHECKCALC Test == test
+#SAY
+CMP-string_case-true
+#ELSESAY
+CMP-string_case-false
+#IF
+CHECKCALC Test <> test
+#SAY
+CMP-string_alias-true
+#ELSESAY
+CMP-string_alias-false
+#IF
+CHECKCALC -7 < -6
+#SAY
+CMP-signed-true
+#ELSESAY
+CMP-signed-false
+#IF
+NOT CHECKCALC 7 > 7
+#SAY
+CMP-negated-true
+#ELSESAY
+CMP-negated-false
+#IF
+#SAY
+CMP-DONE

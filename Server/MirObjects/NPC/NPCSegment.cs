@@ -5732,9 +5732,11 @@ namespace Server.MirObjects
                 case ">": return left.CompareTo(right) > 0;
                 case "<=": return left.CompareTo(right) <= 0;
                 case ">=": return left.CompareTo(right) >= 0;
+                case "=":
                 case "==": return left.Equals(right);
+                case "<>":
                 case "!=": return !left.Equals(right);
-                default: throw new ArgumentException("Invalid comparison operator: {0}", op);
+                default: throw new ArgumentException($"Invalid comparison operator: {op}", nameof(op));
             }
         }
 
