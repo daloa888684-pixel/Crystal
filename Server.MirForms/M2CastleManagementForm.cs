@@ -26,9 +26,11 @@ internal sealed class M2CastleManagementForm : Form
     {
         Text = "城堡管理";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 395);
-        MinimumSize = new Size(660, 365);
+        ClientSize = new Size(810, 460);
+        MinimumSize = new Size(675, 380);
         MinimizeBox = false;
+        var referenceTips = new ToolTip { ShowAlways = true };
+        Disposed += (_, _) => referenceTips.Dispose();
 
         var layout = new TableLayoutPanel
         {
@@ -51,7 +53,8 @@ internal sealed class M2CastleManagementForm : Form
         var overview = new TabPage("运行概况");
         M2OptionLayout.ArrangePage(overview,
             [M2OptionLayout.Group("城堡运行数据", ("所属行会", ownership), ("金库余额", treasury), ("商人税率", tax),
-                ("攻城状态", war), ("预计结束", time))]);
+                ("攻城状态", war), ("预计结束", time)),
+             M2OptionLayout.UnavailableGroup(referenceTips, "其他城堡数据", "当日收入", "城堡等级", "能源")]);
         tabs.TabPages.Add(overview);
 
         var defense = new TabPage("城防状态") { Padding = new Padding(8) };
@@ -59,20 +62,28 @@ internal sealed class M2CastleManagementForm : Form
             guards.Columns.Add(title, width);
         defense.Controls.Add(guards);
         tabs.TabPages.Add(defense);
-        layout.Controls.Add(tabs, 0, 1);
 
-        var actions = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
-        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        actions.Controls.Add(status, 0, 0);
         var configuration = new Button { Text = "攻城配置", Name = "CastleRuntimeSettings", AutoSize = true };
         configuration.Click += (_, _) =>
         {
             using var editor = new ConquestInfoForm();
             editor.ShowDialog(this);
         };
-        actions.Controls.Add(configuration, 1, 0);
-        layout.Controls.Add(actions, 0, 2);
+
+        var settings = new TabPage("设置");
+        M2OptionLayout.ArrangePage(settings,
+            [M2OptionLayout.Group("城堡名称、地图与攻城规则", (null, configuration)),
+             M2OptionLayout.UnavailableGroup(referenceTips, "专用地图与坐标", "城堡回城地图", "城堡回城 X 坐标",
+                 "城堡回城 Y 坐标", "独立密道地图")]);
+        tabs.TabPages.Add(settings);
+
+        var request = new TabPage("攻城申请");
+        M2OptionLayout.ArrangePage(request,
+            [M2OptionLayout.Group("申请入口", (null, new Label { Text = "行会通过原有攻城 NPC 提交申请。", AutoSize = true })),
+             M2OptionLayout.UnavailableGroup(referenceTips, "后台申请", "指定行会报名", "所有行会报名")]);
+        tabs.TabPages.Add(request);
+        layout.Controls.Add(tabs, 0, 1);
+        layout.Controls.Add(status, 0, 2);
         Controls.Add(layout);
 
         castles.SelectedIndexChanged += (_, _) => ShowSelection();
