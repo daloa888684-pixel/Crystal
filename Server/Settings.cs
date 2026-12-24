@@ -690,6 +690,7 @@ namespace Server
 
             // 底板汉化：Localization\{语言}\ 目录下的对照表（物品/怪物/地图/技能/NPC/任务/对话）
             Server.MirEnvir.DisplayNames.Load(Path.Combine(languageDirectory, Language));
+            Server.MirEnvir.GmDatabaseNameAliases.Load(ConfigPath);
 
         }
 

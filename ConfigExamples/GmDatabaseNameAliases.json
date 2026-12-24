@@ -1,0 +1,16 @@
+{
+  "Items": [
+    {
+      "Index": 221,
+      "OriginalName": "WoodenSword",
+      "CurrentName": "木剑"
+    }
+  ],
+  "Monsters": [
+    {
+      "Index": 48,
+      "OriginalName": "Oma",
+      "CurrentName": "半兽人"
+    }
+  ]
+}

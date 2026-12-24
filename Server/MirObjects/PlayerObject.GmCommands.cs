@@ -59,6 +59,9 @@ namespace Server.MirObjects
             ItemInfo info = int.TryParse(name, out int index) ? Envir.GetItemInfo(index) : Envir.GetItemInfo(name);
             if (info != null) return info;
 
+            info = GmDatabaseNameAliases.Item(Envir, name);
+            if (info != null) return info;
+
             info = FindCommandAlias(Envir.ItemInfoList, name, item => DisplayNames.Item(item.Name, item.BaseName), out int matches);
             if (matches > 1) AmbiguousCommandName("物品", name, matches);
             else if (info == null) CommandFeedback($"物品不存在：{name}。");
@@ -68,6 +71,9 @@ namespace Server.MirObjects
         private MonsterInfo FindCommandMonster(string name)
         {
             MonsterInfo info = int.TryParse(name, out int index) ? Envir.GetMonsterInfo(index, false) : Envir.GetMonsterInfo(name);
+            if (info != null) return info;
+
+            info = GmDatabaseNameAliases.Monster(Envir, name);
             if (info != null) return info;
 
             info = FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
