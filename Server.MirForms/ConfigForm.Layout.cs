@@ -9,6 +9,7 @@ namespace Server
         private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
         private readonly NumericUpDown _testStartLevel = new() { Name = "TestStartLevel", Minimum = 1, Maximum = ushort.MaxValue };
         private readonly NumericUpDown _testStartGold = new() { Name = "TestStartGold", Maximum = uint.MaxValue };
+        private readonly NumericUpDown _testMaxConnections = new() { Name = "TestMaxConnections", Maximum = ushort.MaxValue };
 
         private readonly CheckBox _globalFastRun = new()
         {
@@ -36,6 +37,7 @@ namespace Server
             tabPage5.Text = "游戏功能";
             _testStartLevel.Value = Settings.TestStartLevel;
             _testStartGold.Value = Settings.TestStartGold;
+            _testMaxConnections.Value = Settings.TestMaxConnections;
             var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
             var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
             var consolePage = new TabPage("操作界面") { Name = "ConsoleAppearancePage" };
@@ -131,7 +133,7 @@ namespace Server
                         ("测试模式（配置文件）", ReadOnlyValue(Settings.TestServer ? "开启" : "关闭")),
                         ("测试服新角色等级", _testStartLevel),
                         ("测试服新角色金币", _testStartGold),
-                        ("测试人数", Unavailable(unavailable, "测试人数上限")))
+                        ("测试服连接上限（0 沿用普通上限）", _testMaxConnections))
                 },
                 new Control[]
                 {

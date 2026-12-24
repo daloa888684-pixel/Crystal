@@ -3748,6 +3748,11 @@ namespace Server.MirEnvir
             try
             {
                 var tempTcpClient = _listener.EndAcceptTcpClient(result);
+                if (Settings.TestServer && Settings.TestMaxConnections != 0 && Connections.Count >= Settings.EffectiveMaxConnections)
+                {
+                    tempTcpClient.Close();
+                    return;
+                }
 
                 bool connected = false;
                 var ipAddress = tempTcpClient.Client.RemoteEndPoint.ToString().Split(':')[0];
@@ -3793,7 +3798,7 @@ namespace Server.MirEnvir
             }
             finally
             {
-                while (Connections.Count >= Settings.MaxUser)
+                while (Running && Connections.Count >= Settings.EffectiveMaxConnections)
                     Thread.Sleep(1);
 
                 if (Running && _listener.Server.IsBound)
