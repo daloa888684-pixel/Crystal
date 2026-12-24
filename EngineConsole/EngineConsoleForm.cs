@@ -321,11 +321,15 @@ internal sealed partial class EngineConsoleForm : Form
     private void BuildAbout()
     {
         TabPage page = Page("相关信息");
+        string? executable = Environment.ProcessPath;
+        string updated = executable is not null && File.Exists(executable)
+            ? File.GetLastWriteTime(executable).ToString("yyyy-MM-dd HH:mm:ss")
+            : "无法读取";
         page.Controls.Add(DataBlocks(DockStyle.Top,
             DataGroup("版本信息", 1,
                 new Label { AutoSize = true, Text = "程序名称  雄哥引擎控制台" },
                 new Label { AutoSize = true, Text = $"程序版本  {Application.ProductVersion}" },
-                UnavailableData("更新时间")),
+                new Label { Name = "ConsoleFileUpdated", AutoSize = true, Text = "程序文件更新时间  " + updated }),
             DataGroup("本机部署", 1,
                 new TextBox { ReadOnly = true, Text = root, Dock = DockStyle.Fill, AccessibleName = "服务端目录" },
                 new Label { AutoSize = true, Text = "运行平台  Windows · .NET 8" })));
