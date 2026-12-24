@@ -55,7 +55,7 @@ internal sealed partial class M2GroupedSettingsForm
             ActionLimits("攻击"), ActionLimits("魔法"), ActionLimits("走路"), ActionLimits("跑步"));
 
         ReferencePage("游戏选项（1）",
-            UnavailableGroup("测试模式", "开始等级", "开始金币"),
+            M2OptionLayout.Group("测试服新人设置", (null, Open("打开测试服新人设置", () => new ConfigForm(ConfigForm.SetupPage.Permissions)))),
             UnavailableGroup("试玩与计费", "试玩模式金币限制", "试玩等级", "试玩模式使用仓库", "免费模式"));
 
         ReferencePage("游戏选项（4）",

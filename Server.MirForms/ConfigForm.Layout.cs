@@ -7,6 +7,8 @@ namespace Server
         private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
         private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
         private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
+        private readonly NumericUpDown _testStartLevel = new() { Name = "TestStartLevel", Minimum = 1, Maximum = ushort.MaxValue };
+        private readonly NumericUpDown _testStartGold = new() { Name = "TestStartGold", Maximum = uint.MaxValue };
 
         private readonly CheckBox _globalFastRun = new()
         {
@@ -32,6 +34,8 @@ namespace Server
             tabPage3.Text = "游戏设置";
             tabPage6.Text = "游戏倍率";
             tabPage5.Text = "游戏功能";
+            _testStartLevel.Value = Settings.TestStartLevel;
+            _testStartGold.Value = Settings.TestStartGold;
             var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
             var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
             var consolePage = new TabPage("操作界面") { Name = "ConsoleAppearancePage" };
@@ -125,8 +129,8 @@ namespace Server
                     M2OptionLayout.Group("人数与测试",
                         ("最大在线人数", MaxUserTextBox),
                         ("测试模式（配置文件）", ReadOnlyValue(Settings.TestServer ? "开启" : "关闭")),
-                        ("开始等级", Unavailable(unavailable, "测试模式开始等级")),
-                        ("开始金币", Unavailable(unavailable, "测试模式开始金币")),
+                        ("测试服新角色等级", _testStartLevel),
+                        ("测试服新角色金币", _testStartGold),
                         ("测试人数", Unavailable(unavailable, "测试人数上限")))
                 },
                 new Control[]
