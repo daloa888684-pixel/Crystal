@@ -201,27 +201,29 @@ namespace Server.MirObjects
                 {
                     using (BinaryReader reader = new BinaryReader(stream))
                     {
-                        int version = reader.ReadInt32();
-                        int count = version;
-                        int customversion = Envir.LoadCustomVersion;
-                        if (version == 9999)//the only real way to tell if the file was made before or after version code got added: assuming nobody had a config option to save more then 10000 sold items
-                        {
-                            version = reader.ReadInt32();
-                            customversion = reader.ReadInt32();
-                            count = reader.ReadInt32();
-                        }
-                        else
-                            version = Envir.LoadVersion;
+                        var (version, customVersion, count) =
+                            ReadUsedGoodsHeader(reader, Envir.LoadVersion, Envir.LoadCustomVersion);
 
                         for (int k = 0; k < count; k++)
                         {
-                            UserItem item = new UserItem(reader, version, customversion);
+                            UserItem item = new UserItem(reader, version, customVersion);
                             if (Envir.BindItem(item))
                                 loadedNPC.UsedGoods.Add(item);
                         }
                     }
                 }
             }
+        }
+
+        internal static (int Version, int CustomVersion, int Count) ReadUsedGoodsHeader(
+            BinaryReader reader, int defaultVersion, int defaultCustomVersion)
+        {
+            int markerOrCount = reader.ReadInt32();
+            if (markerOrCount == 9999)
+                return (reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+
+            // Headerless inventories use the same item format as the zone's save.
+            return (defaultVersion, defaultCustomVersion, markerOrCount);
         }
 
         private void ParseDefault(List<string> lines)
