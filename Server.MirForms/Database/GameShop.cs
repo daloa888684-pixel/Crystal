@@ -15,7 +15,7 @@ namespace Server
         public GameShop()
         {
             InitializeComponent();
-            AddShopFilters();
+            ArrangeShopPages(CreateShopFilters());
             ShopItemsView.SizeChanged += (_, _) => SizeShopColumns();
             SizeShopColumns();
             UiLocalizer.Apply(this);
@@ -27,15 +27,14 @@ namespace Server
             LoadGameShopItems();
         }
 
-        private void AddShopFilters()
+        private TableLayoutPanel CreateShopFilters()
         {
             var filters = new TableLayoutPanel
             {
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
                 ColumnCount = 5,
                 RowCount = 1,
-                Location = new Point(ShopItemsView.Left, GameShopSearchBox.Top),
-                Size = new Size(ShopItemsView.Width, 29)
             };
             filters.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -49,7 +48,7 @@ namespace Server
                 fields[i].Margin = new Padding(0, 0, i == fields.Length - 1 ? 0 : 6, 0);
                 filters.Controls.Add(fields[i], i, 0);
             }
-            Controls.Add(filters);
+            return filters;
         }
 
         private void SizeShopColumns()
