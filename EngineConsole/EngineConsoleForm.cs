@@ -219,10 +219,6 @@ internal sealed class EngineConsoleForm : Form
     private void BuildBackup()
     {
         TabPage page = Page("数据备份");
-        var content = Rows(DockStyle.Fill);
-        content.Controls.Add(Heading("选择要写入备份的文件"));
-        content.Controls.Add(Row(basic, features, accounts, world, runtime));
-        content.Controls.Add(new Label { Text = $"保存目录  {data.ArchiveDirectory}", AutoSize = true });
         var create = Button("立即备份", async () =>
         {
             await OfflineOperation(async () =>
@@ -254,17 +250,24 @@ internal sealed class EngineConsoleForm : Form
             });
         });
         offlineButtons.AddRange([create, restore]);
-        content.Controls.Add(Row(create, restore));
-        content.Controls.Add(backupResult);
-        page.Controls.Add(content);
+        var content = DataBlocks(DockStyle.Top,
+            DataGroup("备份范围", 3, basic, features, accounts, world, runtime),
+            DataGroup("保存位置", 1, new TextBox { ReadOnly = true, Text = data.ArchiveDirectory, Dock = DockStyle.Fill }),
+            DataGroup("定时备份", 3,
+                UnavailableData("每日备份"), UnavailableData("时"), UnavailableData("分"),
+                UnavailableData("间隔备份"), UnavailableData("间隔小时"), UnavailableData("间隔分钟")),
+            Row(create, restore));
+        var scroller = new Panel { AutoScroll = true, Dock = DockStyle.Fill };
+        backupResult.Padding = new Padding(8);
+        backupResult.Dock = DockStyle.Top;
+        scroller.Controls.Add(backupResult);
+        scroller.Controls.Add(content);
+        page.Controls.Add(scroller);
     }
 
     private void BuildCleanup()
     {
         TabPage page = Page("数据清理");
-        var options = Rows(DockStyle.Top);
-        options.Controls.Add(Heading("过期日志清理"));
-        options.Controls.Add(new Label { Text = "停服后选择日志分类和保留天数。暂存批次可还原。", AutoSize = true });
         foreach (var (directory, caption) in ConsoleData.LogCategories)
         {
             cleanupCategories.Add(new CheckBox
@@ -272,8 +275,6 @@ internal sealed class EngineConsoleForm : Form
                 Name = "Cleanup" + directory, Text = caption, Tag = directory, Checked = true, AutoSize = true
             });
         }
-        options.Controls.Add(Row(cleanupCategories.ToArray()));
-
         var preview = Button("预览清理范围", () => Run(() => PreviewCleanup()));
         preview.Name = "PreviewCleanup";
         var commit = Button("暂存清理…", () => Run(() =>
@@ -287,8 +288,15 @@ internal sealed class EngineConsoleForm : Form
         var restore = Button("还原所选批次…", () => Run(RestoreCleanupBatch));
         restore.Name = "RestoreCleanupBatch";
         offlineButtons.AddRange([preview, commit, refresh, restore]);
-        options.Controls.Add(Row(new Label { Text = "保留天数", AutoSize = true }, retention, preview, commit));
-        options.Controls.Add(Row(new Label { Text = "暂存批次", AutoSize = true }, quarantineBatches, refresh, restore));
+        var options = DataBlocks(DockStyle.Top,
+            DataGroup("过期日志", 5, cleanupCategories.ToArray()),
+            DataGroup("其他清理选项", 4,
+                UnavailableData("账号数据"), UnavailableData("角色数据"), UnavailableData("个人商店"),
+                UnavailableData("武器升级"), UnavailableData("商店缓存"), UnavailableData("行会数据"),
+                UnavailableData("沙城数据"), UnavailableData("物品日志"), UnavailableData("全局变量"),
+                UnavailableData("摆摊数据"), UnavailableData("清除人物时跳过确认")),
+            Row(new Label { Text = "保留天数", AutoSize = true }, retention, preview, commit),
+            Row(new Label { Text = "暂存批次", AutoSize = true }, quarantineBatches, refresh, restore));
         tabs.SelectedIndexChanged += (_, _) =>
         {
             if (tabs.SelectedTab == page && !World.Running)
@@ -296,6 +304,49 @@ internal sealed class EngineConsoleForm : Form
         };
         page.Controls.Add(cleanFiles);
         page.Controls.Add(options);
+    }
+
+    private Control UnavailableData(string caption)
+    {
+        const string hint = "暂未实现";
+        var host = new Panel { AccessibleName = caption, AccessibleDescription = hint, Dock = DockStyle.Fill };
+        host.Controls.Add(new Label
+        {
+            Text = caption, Enabled = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft
+        });
+        serviceTips.SetToolTip(host, hint);
+        return host;
+    }
+
+    private static TableLayoutPanel DataBlocks(DockStyle dock, params Control[] blocks)
+    {
+        var stack = new TableLayoutPanel { ColumnCount = 1, RowCount = blocks.Length, Dock = dock, AutoSize = true };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int row = 0; row < blocks.Length; row++)
+        {
+            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            blocks[row].Anchor = AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Left;
+            stack.Controls.Add(blocks[row], 0, row);
+        }
+        return stack;
+    }
+
+    private static GroupBox DataGroup(string caption, int columns, params Control[] fields)
+    {
+        int rows = (fields.Length + columns - 1) / columns;
+        var group = new GroupBox
+        {
+            Text = caption, Padding = new Padding(9, 4, 9, 5), Height = 26 + rows * 26
+        };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = columns, RowCount = rows };
+        for (int column = 0; column < columns; column++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
+        for (int row = 0; row < rows; row++)
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        for (int i = 0; i < fields.Length; i++)
+            grid.Controls.Add(fields[i], i % columns, i / columns);
+        group.Controls.Add(grid);
+        return group;
     }
 
     private void BuildAbout()
