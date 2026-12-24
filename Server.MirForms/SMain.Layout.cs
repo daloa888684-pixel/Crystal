@@ -154,9 +154,13 @@ namespace Server
                 MissingMenu("沙巴克参数设置")
             });
             reload.DropDown.ShowItemToolTips = true;
+            var clearLog = new ToolStripMenuItem("清空当前日志");
+            clearLog.Click += (_, _) => CurrentLogView()?.Clear();
+            MainTabs.SelectedIndexChanged += (_, _) => clearLog.Enabled = CurrentLogView() != null;
+            clearLog.Enabled = CurrentLogView() != null;
             controlToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
             {
-                MissingMenu("清除日志"), reload, MissingMenu("游戏网关"), MissingMenu("加载脱机人物"),
+                clearLog, reload, MissingMenu("游戏网关"), MissingMenu("加载脱机人物"),
                 new ToolStripSeparator(),
                 startServerToolStripMenuItem, stopServerToolStripMenuItem, rebootServerToolStripMenuItem,
                 toolStripSeparator1, closeServerToolStripMenuItem,
@@ -326,6 +330,14 @@ namespace Server
             MainMenu.Items.AddRange(menus);
             MainMenuStrip = MainMenu;
         }
+
+        private RichTextBox CurrentLogView() => MainTabs.SelectedTab switch
+        {
+            var page when page == tabPage1 => LogTextBox,
+            var page when page == tabPage2 => DebugLogTextBox,
+            var page when page == tabPage3 => ChatLogTextBox,
+            _ => null
+        };
 
         private ToolStripMenuItem ViewPage(string caption, TabPage page) =>
             new(caption, null, (_, _) => MainTabs.SelectedTab = page);
