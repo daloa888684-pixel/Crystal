@@ -8,8 +8,10 @@ public sealed partial class MiniMapDialog
 {
     private void MiniMapPathClick(object sender, EventArgs args)
     {
+        var scene = GameScene.Scene;
         if (args is not MouseEventArgs { Button: MouseButtons.Left } input || Index != 2090 ||
-            GameScene.Scene?.MapControl is not { MiniMap: > 0 } map || MapObject.User == null)
+            scene?.DisplayOptions.AllowMiniMapPath != true ||
+            scene.MapControl is not { MiniMap: > 0 } map || MapObject.User == null)
             return;
         Point local = input.Location - (Size)DisplayLocation;
         if (!new Rectangle(3, 22, 120, 108).Contains(local) || map.Width <= 0 || map.Height <= 0) return;
@@ -22,7 +24,7 @@ public sealed partial class MiniMapDialog
         int offsetY = Math.Clamp((int)(player.Y * scaleY) - 54, 0, Math.Max(0, dimensions.Height - 108));
         int x = (int)((offsetX + local.X - 3) / scaleX);
         int y = (int)((offsetY + local.Y - 22) / scaleY);
-        GameScene.Scene.TryConveniencePath(new Point(x, y));
+        scene.TryConveniencePath(new Point(x, y));
     }
 
     private static void DrawConvenienceRoute(MapControl map, Rectangle view, Point origin, float scaleX, float scaleY)

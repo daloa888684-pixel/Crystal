@@ -462,7 +462,8 @@ namespace Server
                 Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory),
                 Reader.ReadBoolean("Client", "CycleRebirthNameColour", panelDefaults.CycleRebirthNameColour),
                 ServerPackets.ClientDisplayOptions.ClampRebirthNameColourInterval(
-                    Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)));
+                    Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)),
+                ClientDisplay.AllowMiniMapPath);
 
             //Optional
             SafeZoneBorder = Reader.ReadBoolean("Optional", "SafeZoneBorder", SafeZoneBorder);
@@ -1714,6 +1715,8 @@ namespace Server
         public static void LoadPickup()
         {
             InIReader reader = new InIReader(Path.Combine(ConfigPath, "PickupSystem.ini"));
+
+            ClientDisplay = ClientDisplay with { AllowMiniMapPath = reader.ReadBoolean("Map", "AllowMiniMapPath", true, false) };
 
             RangePickupEnabled = reader.ReadBoolean("General", "Enabled", RangePickupEnabled);
             RangePickupRange = Math.Max(0, Math.Min(Globals.DataRange, reader.ReadInt32("General", "Range", RangePickupRange)));
