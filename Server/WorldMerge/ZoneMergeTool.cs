@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Server.MirDatabase;
 using Server.MirEnvir;
 
 namespace Server.WorldMerge;
@@ -213,22 +214,27 @@ public static class ZoneMergeTool
 
     private sealed class ReadContext : IDisposable
     {
-        private readonly List<MirDatabase.HeroInfo> heroes;
+        private readonly List<HeroInfo> heroes;
+        private readonly List<BuffInfo> buffs;
         private readonly int version, custom;
 
         internal ReadContext()
         {
             if (Envir.Main.Running) throw new InvalidOperationException("合区须使用独立进程。");
+            var builtInBuffs = BuffInfo.Load();
             Monitor.Enter(Envir.LoadLock);
             heroes = Envir.Main.HeroList;
+            buffs = Envir.Main.BuffInfoList;
             version = Envir.LoadVersion;
             custom = Envir.LoadCustomVersion;
+            Envir.Main.BuffInfoList = builtInBuffs;
             Envir.ReadingMergeData = true;
         }
 
         public void Dispose()
         {
             Envir.Main.HeroList = heroes;
+            Envir.Main.BuffInfoList = buffs;
             Envir.LoadVersion = version;
             Envir.LoadCustomVersion = custom;
             Envir.ReadingMergeData = false;

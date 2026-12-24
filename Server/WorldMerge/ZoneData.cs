@@ -1,5 +1,6 @@
 using Server.MirDatabase;
 using Server.MirEnvir;
+using Server.MirObjects;
 
 namespace Server.WorldMerge;
 
@@ -24,9 +25,14 @@ internal sealed class ZoneData
     private static int Count(BinaryReader reader)
     {
         int count = reader.ReadInt32();
+        ValidateCount(reader, count);
+        return count;
+    }
+
+    private static void ValidateCount(BinaryReader reader, int count)
+    {
         if (count < 0 || count > reader.BaseStream.Length - reader.BaseStream.Position)
             throw new InvalidDataException("存档条目数量无效。");
-        return count;
     }
 
     private static void CurrentVersion(BinaryReader reader)
@@ -92,12 +98,15 @@ internal sealed class ZoneData
         foreach (string path in Files(root, "Envir/Goods", "*.msd"))
         {
             using BinaryReader reader = Open(root, path);
-            if (reader.ReadInt32() != 9999) throw new InvalidDataException($"NPC 二手货为旧格式 {path}。");
-            CurrentVersion(reader);
+            var (version, customVersion, count) =
+                NPCScript.ReadUsedGoodsHeader(reader, Envir.LoadVersion, Envir.LoadCustomVersion);
+            if (version < Envir.MinVersion || version > Envir.Version || customVersion < 0 || customVersion > Envir.CustomVersion)
+                throw new InvalidDataException($"NPC 二手货的存档版本不受支持 {path}。");
+            ValidateCount(reader, count);
             var items = new List<UserItem>();
-            for (int i = 0, count = Count(reader); i < count; i++)
+            for (int i = 0; i < count; i++)
             {
-                var item = new UserItem(reader, Envir.Version, Envir.CustomVersion);
+                var item = new UserItem(reader, version, customVersion);
                 Envir.Main.BindItem(item);
                 items.Add(item);
             }
