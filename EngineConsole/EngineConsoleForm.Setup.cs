@@ -14,8 +14,9 @@ internal sealed partial class EngineConsoleForm
                 new TextBox { ReadOnly = true, Text = root, AccessibleName = "服务端目录" },
                 SetupButton("网络连接", ConfigForm.SetupPage.Network),
                 SetupButton("登录与权限", ConfigForm.SetupPage.Permissions)),
+            BuildAutomaticStartSection(),
             MissingSection("其他部署选项", "Access 数据库路径", "使用 Access 数据库", "游戏服务器名称",
-                "双 IP 一区模式", "动态 IP 模式", "自动启动服务端", "启动延时", "启动后自动备份"));
+                "双 IP 一区模式", "动态 IP 模式", "启动后自动备份"));
 
         AddGatewayStep("登录网关", "登录网关端口", "启动登录网关", "启动成功后最小化");
         AddGatewayStep("角色网关", "角色网关一端口", "角色网关二端口", "启动角色网关一", "启动角色网关二", "启动成功后最小化");

@@ -87,6 +87,7 @@ internal sealed partial class EngineConsoleForm : Form
         timer.Tick += Tick;
         timer.Start();
         FormClosing += OnClosing;
+        Shown += (_, _) => ScheduleAutomaticStart();
     }
 
     protected override void Dispose(bool disposing)
