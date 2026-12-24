@@ -459,7 +459,10 @@ namespace Server
                 Reader.ReadBoolean("Client", "ShowCombatPower", panelDefaults.ShowCombatPower),
                 Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
                 Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
-                Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory));
+                Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory),
+                Reader.ReadBoolean("Client", "CycleRebirthNameColour", panelDefaults.CycleRebirthNameColour),
+                ServerPackets.ClientDisplayOptions.ClampRebirthNameColourInterval(
+                    Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)));
 
             //Optional
             SafeZoneBorder = Reader.ReadBoolean("Optional", "SafeZoneBorder", SafeZoneBorder);
@@ -818,6 +821,8 @@ namespace Server
             Reader.Write("Client", "ExtraEquipButtonX", panel.ExtraButtonX);
             Reader.Write("Client", "ExtraEquipButtonY", panel.ExtraButtonY);
             Reader.Write("Client", "SinglePageInventory", panel.SinglePageInventory);
+            Reader.Write("Client", "CycleRebirthNameColour", panel.CycleRebirthNameColour);
+            Reader.Write("Client", "RebirthNameColourInterval", panel.RebirthNameColourInterval);
 
             //Optional
             Reader.Write("Optional", "SafeZoneBorder", SafeZoneBorder);

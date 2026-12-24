@@ -1,5 +1,6 @@
 ﻿using Client.MirControls;
 using Client.MirGraphics;
+using Client.MirScenes;
 
 namespace Client.MirObjects
 {
@@ -26,6 +27,18 @@ namespace Client.MirObjects
         public byte FashionWing;
 
         private static readonly Color RebirthTagColour = Color.FromArgb(255, 200, 60);
+        private static readonly Color[] RebirthNameColours =
+            { Color.LightSkyBlue, Color.Plum, Color.PaleGreen, Color.LightPink };
+
+        private Color GetRebirthNameColour()
+        {
+            var display = GameScene.Scene?.DisplayOptions;
+            if (display?.CycleRebirthNameColour != true || RebirthLevel == 0 ||
+                Race != ObjectType.Player || this is UserHeroObject || NameColour.ToArgb() != Color.White.ToArgb())
+                return NameColour;
+
+            return RebirthNameColours[(int)(CMain.Time / display.RebirthNameColourInterval % RebirthNameColours.Length)];
+        }
 
         public void ApplyExtraUpdate(byte rebirth, short titleIndex, string titleName, Color titleColour)
         {
