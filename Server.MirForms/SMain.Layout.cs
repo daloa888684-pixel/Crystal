@@ -223,6 +223,19 @@ namespace Server
             respawnsToolStripMenuItem.Text = "刷怪计时";
             heroesToolStripMenuItem.Text = "英雄";
             systemToolStripMenuItem.DropDownItems.Remove(guildsToolStripMenuItem);
+            systemToolStripMenuItem.DropDownItems.Insert(0, OptionsMenu("功能设置对照", () =>
+                new M2FeatureCatalogForm(new Dictionary<string, Action>
+                {
+                    ["基本功能"] = () =>
+                    {
+                        using var form = new ConfigForm(ConfigForm.Section.Features);
+                        form.ShowDialog(this);
+                    },
+                    ["师徒系统"] = mentorToolStripMenuItem.PerformClick,
+                    ["技能魔法"] = magicInfoToolStripMenuItem.PerformClick,
+                    ["升级武器"] = refiningToolStripMenuItem.PerformClick,
+                    ["挖矿控制"] = miningToolStripMenuItem.PerformClick,
+                })));
             systemToolStripMenuItem.DropDownItems.Add(OptionsMenu("副本设置",
                 () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Dungeons)));
             systemToolStripMenuItem.DropDownItems.Add(new ToolStripMenuItem("自定义货币", null, (_, _) =>
