@@ -10,9 +10,9 @@ namespace Server;
 
 public partial class ConfigForm
 {
-    private TabPage CreateDeploymentPathsPage()
+    private TabPage CreateDeploymentPathsPage(ToolTip unavailable)
     {
-        var page = new TabPage("部署目录") { Name = "DeploymentPathsPage" };
+        var page = new TabPage("目录设置") { Name = "DeploymentPathsPage" };
         M2OptionLayout.ArrangePage(page,
             [PathGroup("配置与脚本",
                 ("部署根目录", ".", false),
@@ -27,7 +27,10 @@ public partial class ConfigForm
                 ("行会目录", Settings.GuildPath, false),
                 ("攻城目录", Settings.ConquestsPath, false))],
             [PathGroup("服务日志",
-                ("服务端日志", ActiveServerLogDirectory(), false))]);
+                ("服务端日志", ActiveServerLogDirectory(), false)),
+             M2OptionLayout.Group("其他目录",
+                 ("功能插件", Unavailable(unavailable, "功能插件目录")),
+                 ("Venture", Unavailable(unavailable, "Venture 数据目录")))]);
         return page;
     }
 
