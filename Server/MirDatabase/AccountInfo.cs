@@ -95,7 +95,7 @@ namespace Server.MirDatabase
             BirthDate = p.BirthDate;
             CreationDate = Envir.Now;
         }
-        public AccountInfo(BinaryReader reader)
+        public AccountInfo(BinaryReader reader, bool keepArchived = false)
         {
             Index = reader.ReadInt32();
 
@@ -140,21 +140,21 @@ namespace Server.MirDatabase
             {
                 var info = new CharacterInfo(reader, Envir.LoadVersion, Envir.LoadCustomVersion) { AccountInfo = this };
 
-                if (info.Deleted && info.DeleteDate.AddMonths(Settings.ArchiveDeletedCharacterAfterMonths) <= Envir.Now)
+                if (!keepArchived && !Envir.ReadingMergeData && info.Deleted && info.DeleteDate.AddMonths(Settings.ArchiveDeletedCharacterAfterMonths) <= Envir.Now)
                 {
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterDeletionMonths), info.Name, Settings.ArchiveDeletedCharacterAfterMonths));
                     Envir.SaveArchivedCharacter(info);
                     continue;
                 }
 
-                if (info.LastLoginDate == DateTime.MinValue && info.CreationDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
+                if (!keepArchived && !Envir.ReadingMergeData && info.LastLoginDate == DateTime.MinValue && info.CreationDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
                 {
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterNoLoginMonths), info.Name, Settings.ArchiveInactiveCharacterAfterMonths));
                     Envir.SaveArchivedCharacter(info);
                     continue;
                 }
                 
-                if (info.LastLoginDate > DateTime.MinValue && info.LastLoginDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
+                if (!keepArchived && !Envir.ReadingMergeData && info.LastLoginDate > DateTime.MinValue && info.LastLoginDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
                 {
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterInactivityMonths), info.Name, Settings.ArchiveInactiveCharacterAfterMonths));
                     Envir.SaveArchivedCharacter(info);
@@ -186,7 +186,7 @@ namespace Server.MirDatabase
             }
 
             if (Envir.LoadVersion >= 10) AdminAccount = reader.ReadBoolean();
-            if (!AdminAccount)
+            if (!Envir.ReadingMergeData && !AdminAccount)
             {
                 for (int i = 0; i < Characters.Count; i++)
                 {

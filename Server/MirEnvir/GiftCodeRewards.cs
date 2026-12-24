@@ -92,16 +92,20 @@ internal static class GiftCodeRewards
 
     internal static void ClearClaims() => Claims.Clear();
 
-    internal static void WriteClaims(BinaryWriter writer)
+    internal static void WriteClaims(BinaryWriter writer) => WriteClaims(writer, Claims);
+
+    internal static void WriteClaims(BinaryWriter writer, IReadOnlyCollection<string> claims)
     {
-        if (Claims.Count == 0) return;
+        if (claims.Count == 0) return;
         writer.Write(ClaimMarker);
-        writer.Write(Claims.Count);
-        foreach (string digest in Claims)
+        writer.Write(claims.Count);
+        foreach (string digest in claims)
             writer.Write(Convert.FromHexString(digest));
     }
 
-    internal static void ReadClaims(BinaryReader reader)
+    internal static void ReadClaims(BinaryReader reader) => ReadClaims(reader, Claims);
+
+    internal static void ReadClaims(BinaryReader reader, HashSet<string> claims)
     {
         Stream stream = reader.BaseStream;
         long start = stream.Position;
@@ -118,7 +122,7 @@ internal static class GiftCodeRewards
 
         for (int i = 0; i < count; i++)
         {
-            if (!Claims.Add(Convert.ToHexString(reader.ReadBytes(DigestSize))))
+            if (!claims.Add(Convert.ToHexString(reader.ReadBytes(DigestSize))))
                 throw new InvalidDataException("账号数据库中的礼包码兑换记录重复。");
         }
     }

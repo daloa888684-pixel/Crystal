@@ -1,6 +1,7 @@
 using System.Drawing;
 using C = ClientPackets;
 using Server.MirDatabase;
+using Server.WorldMerge;
 using Server.MirEnvir;
 using Server.MirNetwork;
 using S = ServerPackets;
@@ -1302,6 +1303,7 @@ namespace Server.MirObjects
 
             Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution, RequestScriptViewport = true });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
+            MergeNames.Notice(this);
 
             if (Settings.TestServer)
             {
@@ -2348,6 +2350,15 @@ namespace Server.MirObjects
                 if (parts.Length == 0) return;
                 string requestedCommand = parts[0];
                 if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0])) return;
+
+                if (parts[0] is "MERGERENAME" or "MERGEGUILDRENAME")
+                {
+                    if (parts.Length == 3)
+                        MergeNames.Rename(this, parts[0] == "MERGEGUILDRENAME", parts[2], parts[1]);
+                    else
+                        ReceiveChat($"用法：@{parts[0]} 原名 新名", ChatType.System);
+                    return;
+                }
 
                 //转生 / 称号 / 时装 / 翅膀 命令（见 PlayerObject.RebirthTitle.cs）
                 if (ProcessExtraCommand(parts)) return;
