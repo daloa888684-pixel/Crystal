@@ -25,20 +25,24 @@ namespace Server
         private void ArrangeM2Settings(Section section)
         {
             SuspendLayout();
-            Text = "服务器设置";
+            Text = "基本设置";
 
-            tabPage2.Text = "网络连接";
+            tabPage2.Text = "网络设置";
             tabPage1.Text = "版本校验";
-            tabPage3.Text = "登录与权限";
+            tabPage3.Text = "游戏设置";
             tabPage6.Text = "游戏倍率";
             tabPage5.Text = "游戏功能";
             var clientPage = new TabPage("客户端设置") { Name = "ClientSettingsPage" };
             var maintenancePage = new TabPage("服务维护") { Name = "MaintenanceSettingsPage" };
+            var consolePage = new TabPage("操作界面") { Name = "ConsoleAppearancePage" };
+            components ??= new System.ComponentModel.Container();
+            var unavailable = new ToolTip(components) { ShowAlways = true };
 
             configTabs.TabPages.Clear();
             configTabs.TabPages.AddRange(new[]
             {
-                tabPage2, tabPage3, tabPage1, CreateDeploymentPathsPage(), maintenancePage, tabPage6, tabPage5, clientPage,
+                tabPage2, tabPage3, CreateDeploymentPathsPage(unavailable), consolePage,
+                tabPage1, maintenancePage, tabPage6, tabPage5, clientPage,
             });
 
             StartHTTPCheckBox.Text = "启用 HTTP 服务（需重启）";
@@ -62,6 +66,9 @@ namespace Server
             ReaddSinDrops.Text = "恢复刺客职业爆率";
             ReaddArcDrops.Text = "恢复弓手职业爆率";
 
+            // The online limit belongs to the game page. Detach it before rebuilding the network page.
+            MaxUserTextBox.Parent.Controls.Remove(MaxUserTextBox);
+
             M2OptionLayout.ArrangePage(maintenancePage,
                 new Control[]
                 {
@@ -75,10 +82,20 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage2,
                 new Control[]
                 {
-                    M2OptionLayout.Group("游戏监听", ("监听地址（需重启）", IPAddressTextBox), ("游戏端口（需重启）", PortTextBox)),
+                    M2OptionLayout.Group("网络接口", ("绑定地址（需重启）", IPAddressTextBox), ("游戏端口（需重启）", PortTextBox)),
                     M2OptionLayout.Group("连接限制",
-                        ("超时（毫秒）", TimeOutTextBox), ("最大在线人数", MaxUserTextBox),
-                        ("每 IP 连接上限", maxConnectionsPerIP), ("重登预留（毫秒）", RelogDelayTextBox))
+                        ("超时（毫秒）", TimeOutTextBox), ("每 IP 连接上限", maxConnectionsPerIP),
+                        ("重登预留（毫秒）", RelogDelayTextBox))
+                },
+                new Control[]
+                {
+                    ServiceReferenceGroup(unavailable, "数据库服务器"),
+                    ServiceReferenceGroup(unavailable, "登录服务器")
+                },
+                new Control[]
+                {
+                    ServiceReferenceGroup(unavailable, "日志服务器"),
+                    ServiceReferenceGroup(unavailable, "游戏主服务器")
                 },
                 new Control[]
                 {
@@ -100,6 +117,27 @@ namespace Server
             M2OptionLayout.ArrangePage(tabPage3,
                 new Control[]
                 {
+                    M2OptionLayout.Group("基本参数",
+                        ("游戏名称（语言文件）", ReadOnlyValue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName))),
+                        ("服务器号", Unavailable(unavailable, "服务器号")),
+                        ("服务器数", Unavailable(unavailable, "服务器数")),
+                        (null, Unavailable(unavailable, "免费模式", checkBox: true))),
+                    M2OptionLayout.Group("人数与测试",
+                        ("最大在线人数", MaxUserTextBox),
+                        ("测试模式（配置文件）", ReadOnlyValue(Settings.TestServer ? "开启" : "关闭")),
+                        ("开始等级", Unavailable(unavailable, "测试模式开始等级")),
+                        ("开始金币", Unavailable(unavailable, "测试模式开始金币")),
+                        ("测试人数", Unavailable(unavailable, "测试人数上限")))
+                },
+                new Control[]
+                {
+                    M2OptionLayout.Group("游戏数据源", ("数据库名", Unavailable(unavailable, "数据库名"))),
+                    M2OptionLayout.Group("MDB 数据库设置",
+                        (null, Unavailable(unavailable, "启用 MDB 数据库", checkBox: true)),
+                        ("MDB 数据库路径", Unavailable(unavailable, "MDB 数据库路径")))
+                },
+                new Control[]
+                {
                     M2OptionLayout.Group("账号与进服", (null, AccountCheckBox), (null, PasswordCheckBox),
                         (null, LoginCheckBox), (null, StartGameCheckBox)),
                     M2OptionLayout.Group("角色创建与删除", (null, NCharacterCheckBox), (null, DCharacterCheckBox),
@@ -109,6 +147,13 @@ namespace Server
                 {
                     M2OptionLayout.Group("账号保护与观战", (null, WarehousePasswordCheckBox), (null, ObserveCheckBox)),
                     M2OptionLayout.Group("安全区", (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
+                });
+
+            M2OptionLayout.ArrangePage(consolePage,
+                new Control[]
+                {
+                    M2OptionLayout.Group("弹出说明颜色",
+                        ("弹出说明文本框颜色", Unavailable(unavailable, "弹出说明文本框颜色")))
                 });
 
             M2OptionLayout.ArrangePage(tabPage6,
@@ -149,7 +194,18 @@ namespace Server
 
             SaveButton.Text = "保存并关闭";
             M2OptionLayout.AddFooter(this, configTabs, SaveButton, "运行参数保存后生效。标有「需重启」的项目在下次启动时应用。");
-            M2OptionLayout.ArrangeWindow(this, configTabs, new Size(790, 550), new Size(690, 440));
+            var heading = new Label
+            {
+                Text = "雄哥引擎  /  基本设置",
+                Dock = DockStyle.Top,
+                Height = 36,
+                Padding = new Padding(12, 0, 0, 0),
+                TextAlign = ContentAlignment.MiddleLeft,
+                ForeColor = Color.White,
+                BackColor = Color.FromArgb(36, 62, 82)
+            };
+            Controls.Add(heading);
+            M2OptionLayout.ArrangeWindow(this, configTabs, new Size(890, 710), new Size(750, 500));
 
             configTabs.SelectedTab = section switch
             {
@@ -159,6 +215,36 @@ namespace Server
                 _ => tabPage2
             };
             ResumeLayout(true);
+        }
+
+        private static TextBox ReadOnlyValue(string value) => new() { Text = value, ReadOnly = true };
+
+        private static GroupBox ServiceReferenceGroup(ToolTip toolTip, string service) =>
+            M2OptionLayout.Group(service,
+                ("服务器端口", Unavailable(toolTip, service + "端口")),
+                ("服务器地址", Unavailable(toolTip, service + "地址")));
+
+        private static Control Unavailable(ToolTip toolTip, string caption, bool checkBox = false)
+        {
+            const string hint = "暂未实现";
+            Control display = checkBox
+                ? new CheckBox { Text = caption }
+                : new TextBox { Text = hint };
+            display.Dock = DockStyle.Fill;
+            display.Enabled = false;
+            display.TabStop = false;
+
+            var host = new Panel
+            {
+                AccessibleName = caption,
+                AccessibleDescription = hint,
+                Height = 26,
+                Padding = new Padding(1),
+                TabStop = false
+            };
+            host.Controls.Add(display);
+            toolTip.SetToolTip(host, hint);
+            return host;
         }
     }
 }
