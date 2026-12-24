@@ -15,6 +15,7 @@ internal sealed class EngineConsoleForm : Form
     private readonly string root;
     private readonly ConsoleData data;
     private readonly InIReader consoleSettings = new(@"Configs\Console.ini");
+    private readonly ToolTip serviceTips = new() { ShowAlways = true };
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 250 };
     private readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel status = new();
@@ -89,18 +90,75 @@ internal sealed class EngineConsoleForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) timer.Dispose();
+        if (disposing)
+        {
+            timer.Dispose();
+            serviceTips.Dispose();
+        }
         base.Dispose(disposing);
     }
 
     private void BuildControl()
     {
         TabPage page = Page("服务端控制");
-        page.Controls.Add(log);
-        var options = Rows(DockStyle.Top);
-        options.Controls.Add(Row(endpoint,
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var components = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 5
+        };
+        for (int column = 0; column < components.ColumnCount; column++)
+            components.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+        for (int row = 0; row < components.RowCount; row++)
+            components.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+
+        components.Controls.Add(new Label
+        {
+            Text = "游戏主程序（M2Server）", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Accent
+        }, 0, 0);
+        string[] optionalServices =
+        [
+            "游戏数据库（DBServer）", "登录服务器（LoginSrv）", "日志服务器（LogServer）",
+            "登录网关（LoginGate）", "角色网关一（SelGate）", "角色网关二（SelGate）",
+            .. Enumerable.Range(1, 8).Select(index => $"游戏网关 {index}（RunGate）")
+        ];
+        for (int i = 0; i < optionalServices.Length; i++)
+        {
+            const string hint = "暂未实现";
+            var host = new Panel
+            {
+                Dock = DockStyle.Fill, AccessibleName = optionalServices[i], AccessibleDescription = hint
+            };
+            host.Controls.Add(new Label
+            {
+                Text = optionalServices[i], Enabled = false, Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft
+            });
+            serviceTips.SetToolTip(host, hint);
+            int cell = i + 1;
+            components.Controls.Add(host, cell % components.ColumnCount, cell / components.ColumnCount);
+        }
+        var serviceGroup = new GroupBox
+        {
+            Text = "运行组件", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(10, 6, 10, 8),
+            Margin = new Padding(0, 0, 0, 8)
+        };
+        serviceGroup.Controls.Add(components);
+        layout.Controls.Add(serviceGroup, 0, 0);
+        log.Margin = new Padding(0);
+        layout.Controls.Add(log, 0, 1);
+
+        var options = Rows(DockStyle.Fill);
+        options.AutoScroll = false;
+        options.AutoSize = true;
+        options.Controls.Add(Row(
             start = Button("启动服务端", () => Run(StartServer)),
-            stop = Button("停止并保存", async () => await StopServer())));
+            stop = Button("停止并保存", async () => await StopServer()), endpoint));
         options.Controls.Add(Row(new Label { Text = "定时启动", AutoSize = true }, scheduledTime,
             Button("设置定时", () => Run(SetSchedule)),
             Button("取消定时", () =>
@@ -111,7 +169,8 @@ internal sealed class EngineConsoleForm : Form
                 Write("定时启动已取消。", Color.LightSkyBlue);
             }), scheduleStatus));
         options.Controls.Add(Row(cleanOnStart));
-        page.Controls.Add(options);
+        layout.Controls.Add(options, 0, 2);
+        page.Controls.Add(layout);
     }
 
     private void BuildAccounts()
