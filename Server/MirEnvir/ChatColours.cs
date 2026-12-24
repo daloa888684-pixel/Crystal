@@ -16,6 +16,7 @@ public static class ChatColours
         new("普通聊天", "Normal", [(ChatType.Normal, Color.Black, Color.White)]),
         new("私聊", "Whisper", [(ChatType.WhisperIn, Color.DarkBlue, Color.White),
             (ChatType.WhisperOut, Color.CornflowerBlue, Color.White)]),
+        new("组队聊天", "Group", [(ChatType.Group, Color.Brown, Color.White)]),
     ];
 
     private const string Section = "ChatColours";
