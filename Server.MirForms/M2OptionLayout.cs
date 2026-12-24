@@ -57,6 +57,24 @@ namespace Server
             page.Controls.Add(content);
         }
 
+        public static GroupBox UnavailableGroup(ToolTip hints, string title, params string[] labels)
+        {
+            return Group(title, labels.Select(label =>
+            {
+                const string explanation = "暂未实现";
+                var host = new Panel
+                {
+                    AccessibleName = label, AccessibleDescription = explanation, Height = 24, TabStop = false
+                };
+                host.Controls.Add(new TextBox
+                {
+                    Text = explanation, Dock = DockStyle.Fill, Enabled = false, TabStop = false
+                });
+                hints.SetToolTip(host, explanation);
+                return (label, (Control)host);
+            }).ToArray());
+        }
+
         public static GroupBox Group(string title, params (string Caption, Control Field)[] fields)
         {
             var group = new GroupBox
