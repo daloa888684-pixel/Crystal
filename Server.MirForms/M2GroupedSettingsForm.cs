@@ -125,20 +125,7 @@ namespace Server
                 _referenceTips = new ToolTip { ShowAlways = true };
                 Disposed += (_, _) => _referenceTips.Dispose();
             }
-            return M2OptionLayout.Group(title, labels.Select(label =>
-            {
-                const string explanation = "暂未实现";
-                var host = new Panel
-                {
-                    AccessibleName = label, AccessibleDescription = explanation, Height = 24, TabStop = false
-                };
-                host.Controls.Add(new TextBox
-                {
-                    Text = explanation, Dock = DockStyle.Fill, Enabled = false, TabStop = false
-                });
-                _referenceTips.SetToolTip(host, explanation);
-                return (label, (Control)host);
-            }).ToArray());
+            return M2OptionLayout.UnavailableGroup(_referenceTips, title, labels);
         }
 
         private void IniPage(string name, string filename, string takesEffect, params (string Group, Field[] Fields)[] groups) =>

@@ -19,8 +19,10 @@ namespace Server.MirForms.Systems
 
             var basics = new TabPage("基础与行动");
             var battle = new TabPage("攻防属性");
-            var tabs = new TabControl();
+            var tabs = new TabControl { Multiline = true };
             tabs.TabPages.AddRange(new[] { basics, battle });
+            components ??= new System.ComponentModel.Container();
+            var hints = new ToolTip(components) { ShowAlways = true };
             M2OptionLayout.ArrangePage(basics,
                 new WinControl[]
                 {
@@ -28,6 +30,10 @@ namespace Server.MirForms.Systems
                         ("效果编号", EffectTextBox)),
                     M2OptionLayout.Group("感知与速度", ("视野范围", ViewRangeTextBox), ("识破隐身", CoolEyeTextBox),
                         ("攻击间隔（毫秒）", ASpeedTextBox), ("移动间隔（毫秒）", MSpeedTextBox))
+                },
+                new WinControl[]
+                {
+                    M2OptionLayout.UnavailableGroup(hints, "怪物等级显示", "显示怪物等级", "等级显示格式")
                 });
             M2OptionLayout.ArrangePage(battle,
                 new WinControl[]
@@ -39,6 +45,7 @@ namespace Server.MirForms.Systems
                         ("魔法防御下限", MinMACTextBox), ("魔法防御上限", MaxMACTextBox),
                         ("准确", AccuracyTextBox), ("敏捷", AgilityTextBox))
                 });
+            AddMonsterReferencePages(tabs, hints);
 
             var actions = new FlowLayoutPanel
             {
@@ -59,7 +66,7 @@ namespace Server.MirForms.Systems
             Controls.Add(tabs);
             Controls.Add(target);
             M2OptionLayout.AddFooter(this, tabs, actions, "修改数值后先应用，再写入数据库。");
-            M2OptionLayout.ArrangeWindow(this, tabs, new Size(750, 530), new Size(660, 430));
+            M2OptionLayout.ArrangeWindow(this, tabs, new Size(925, 645), new Size(735, 440));
             ResumeLayout(true);
         }
     }
