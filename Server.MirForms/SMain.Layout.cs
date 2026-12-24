@@ -135,18 +135,37 @@ namespace Server
             stopServerToolStripMenuItem.Text = "停止服务端";
             rebootServerToolStripMenuItem.Text = "重启服务端";
             closeServerToolStripMenuItem.Text = "退出服务端";
+            var reload = new ToolStripMenuItem("重新加载");
+            reload.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                CreateDatabaseReloadMenu(), MissingMenu("怪物说话设置"), MissingMenu("数据列表"),
+                MissingMenu("地图安全区"), MissingMenu("参数设置"), MissingMenu("QManage 登录脚本"),
+                MissingMenu("QFunction 功能脚本"), MissingMenu("QMission 任务脚本"), MissingMenu("Robot 机器人脚本"),
+                MenuShortcut("所有 NPC", nPCsToolStripMenuItem), MissingMenu("地图事件触发"),
+                MenuShortcut("怪物爆率", dropsToolStripMenuItem), MissingMenu("假人列表"),
+                MissingMenu("沙巴克参数设置")
+            });
+            reload.DropDown.ShowItemToolTips = true;
             controlToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
             {
+                MissingMenu("清除日志"), reload, MissingMenu("游戏网关"), MissingMenu("加载脱机人物"),
+                new ToolStripSeparator(),
                 startServerToolStripMenuItem, stopServerToolStripMenuItem, rebootServerToolStripMenuItem,
-                toolStripSeparator1, closeServerToolStripMenuItem
+                toolStripSeparator1, closeServerToolStripMenuItem,
             });
 
             var view = new ToolStripMenuItem("查看");
+            view.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                ViewPage("在线人物", tabPage4), ViewPage("全局会话", connectionPage),
+                MenuShortcut("等级属性", balanceToolStripMenuItem),
+                MissingMenu("列表信息一"), MissingMenu("列表信息二"), MissingMenu("内核数据"),
+                new ToolStripSeparator()
+            });
             foreach (TabPage page in MainTabs.TabPages)
             {
-                var item = new ToolStripMenuItem(page.Text);
-                item.Click += (_, _) => MainTabs.SelectedTab = page;
-                view.DropDownItems.Add(item);
+                if (page != tabPage4 && page != connectionPage)
+                    view.DropDownItems.Add(ViewPage(page.Text, page));
             }
 
             view.DropDownItems.Add(OptionsMenu("数据库与存档", () => new M2DatabaseStatusForm()));
@@ -158,20 +177,27 @@ namespace Server
             balanceToolStripMenuItem.Text = "物品装备与属性";
             systemToolStripMenuItem.Text = "功能设置";
             monsterTunerToolStripMenuItem.Text = "怪物调整";
-            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("BOSS 刷新与公告",
-                () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Boss)));
-            configToolStripMenuItem1.DropDownItems.Remove(dropBuilderToolStripMenuItem);
-            configToolStripMenuItem1.DropDownItems.Insert(1, OptionsMenu("参数设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Game)));
-            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("游戏命令", () => new M2GameCommandsForm()));
-            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("性能参数", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Performance)));
-            configToolStripMenuItem1.DropDownItems.Add(OptionsMenu("客户端设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Client)));
-            configToolStripMenuItem1.DropDownItems.Add(CreateDatabaseReloadMenu());
-            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("爆率倍率与极品概率", null, (_, _) =>
+            var optionMenus = configToolStripMenuItem1.DropDownItems;
+            optionMenus.Clear();
+            optionMenus.AddRange(new ToolStripItem[]
+            {
+                serverToolStripMenuItem,
+                OptionsMenu("参数设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Game)),
+                balanceToolStripMenuItem, systemToolStripMenuItem,
+                OptionsMenu("游戏命令", () => new M2GameCommandsForm()),
+                monsterTunerToolStripMenuItem,
+                OptionsMenu("性能参数", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Performance)),
+                OptionsMenu("客户端设置", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Client)),
+                new ToolStripSeparator(),
+                OptionsMenu("BOSS 刷新与公告", () => new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Boss)),
+                CreateDatabaseReloadMenu()
+            });
+            optionMenus.Add(new ToolStripMenuItem("爆率倍率与极品概率", null, (_, _) =>
             {
                 using var form = new EquipmentQualityForm();
                 form.ShowDialog(this);
             }));
-            configToolStripMenuItem1.DropDownItems.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
+            optionMenus.Add(new ToolStripMenuItem("地图参数", null, (_, _) =>
             {
                 try
                 {
@@ -228,11 +254,24 @@ namespace Server
             magicInfoToolStripMenuItem.Text = "技能设置";
             gameshopToolStripMenuItem.Text = "游戏商城";
             recipeToolStripMenuItem.Text = "配方信息";
+            var files = new ToolStripMenuItem("文件管理");
+            files.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                MissingMenu("清除禁言列表"), MissingMenu("清除全局 G 变量"), MissingMenu("清除全局 A 变量")
+            });
+            files.DropDown.ShowItemToolTips = true;
             manage.DropDownItems.AddRange(new ToolStripItem[]
             {
+                new ToolStripMenuItem("在线消息", null, (_, _) =>
+                {
+                    MainTabs.SelectedTab = tabPage3;
+                    GlobalMessageTextBox.Focus();
+                }),
+                MissingMenu("功能插件"), MissingMenu("客户端插件"), MissingMenu("客户端模块白名单"),
+                OptionsMenu("城堡管理", () => new M2CastleManagementForm()), files, MissingMenu("全局变量"),
+                new ToolStripSeparator(),
                 accountToolStripMenuItem, CharacterToolStripMenuItem, guildsToolStripMenuItem,
-                toolStripMenuItem1, databaseFormsToolStripMenuItem,
-                OptionsMenu("城堡管理", () => new M2CastleManagementForm())
+                toolStripMenuItem1, databaseFormsToolStripMenuItem
             });
 
             var tools = new ToolStripMenuItem("工具");
@@ -244,18 +283,41 @@ namespace Server
             dropBuilderToolStripMenuItem.Text = "爆率编辑器";
             tools.DropDownItems.AddRange(new ToolStripItem[]
             {
+                MissingMenu("交易 NPC 配置"), MenuShortcut("管理 NPC 配置", nPCInfoToolStripMenuItem),
+                MissingMenu("任务 NPC 配置"), MenuShortcut("刷怪配置（地图）", mapInfoToolStripMenuItem),
+                MissingMenu("地区查询"), new ToolStripSeparator(),
                 reloadToolStripMenuItem, clearBlockedIPsToolStripMenuItem, dropBuilderToolStripMenuItem
             });
 
             var help = new ToolStripMenuItem("帮助");
             help.DropDownItems.Add(new ToolStripMenuItem("关于雄哥引擎", null, ShowAbout));
 
-            MainMenu.Items.AddRange(new ToolStripItem[]
+            ToolStripMenuItem[] menus =
             {
-                controlToolStripMenuItem, view, configToolStripMenuItem1, manage, tools, help
-            });
+                controlToolStripMenuItem, view, configToolStripMenuItem1, manage, tools, MissingMenu("SDM2 功能插件"), help
+            };
+            foreach (ToolStripMenuItem menu in menus)
+            {
+                if (menu.HasDropDownItems)
+                    menu.DropDown.ShowItemToolTips = true;
+            }
+            MainMenu.ShowItemToolTips = true;
+            MainMenu.Items.AddRange(menus);
             MainMenuStrip = MainMenu;
         }
+
+        private ToolStripMenuItem ViewPage(string caption, TabPage page) =>
+            new(caption, null, (_, _) => MainTabs.SelectedTab = page);
+
+        private static ToolStripMenuItem MenuShortcut(string caption, ToolStripMenuItem source) =>
+            new(caption, null, (_, _) => source.PerformClick());
+
+        private static ToolStripMenuItem MissingMenu(string caption) => new(caption)
+        {
+            Enabled = false,
+            ToolTipText = "暂未实现",
+            AccessibleDescription = "暂未实现"
+        };
 
         private ToolStripMenuItem OptionsMenu(string caption, Func<Form> factory)
         {
