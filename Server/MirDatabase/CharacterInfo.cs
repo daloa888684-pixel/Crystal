@@ -269,6 +269,7 @@ namespace Server.MirDatabase
 
                 if (quest == null || quest.Info == null || quest.IsOrphan)
                 {
+                    if (Envir.ReadingMergeData) throw new InvalidDataException($"角色 {Name} 的任务 {quest?.Index} 缺少有效定义。");
                     Console.WriteLine($"[Load] Skipped orphan QuestProgress (Index={quest?.Index}) for character: {Name}");
                     continue;
                 }
@@ -296,7 +297,11 @@ namespace Server.MirDatabase
             for (int i = 0; i < count; i++)
             {
                 UserIntelligentCreature creature = new UserIntelligentCreature(reader, version, customVersion);
-                if (creature.Info == null) continue;
+                if (creature.Info == null)
+                {
+                    if (Envir.ReadingMergeData) throw new InvalidDataException($"角色 {Name} 的宠物缺少有效定义。");
+                    continue;
+                }
                 IntelligentCreatures.Add(creature);
             }
 
@@ -544,12 +549,9 @@ namespace Server.MirDatabase
 
             writer.Write(RefineTimeRemaining);
 
-            writer.Write(Friends.Count);
-            for (int i = 0; i < Friends.Count; i++)
-            {
-                if (Friends[i].Info == null) continue;
-                Friends[i].Save(writer);
-            }
+            var savedFriends = Envir.ReadingMergeData ? Friends : Friends.Where(friend => friend.Info != null).ToList();
+            writer.Write(savedFriends.Count);
+            foreach (FriendInfo friend in savedFriends) friend.Save(writer);
 
             writer.Write(RentedItems.Count);
             foreach (var rentedItemInformation in RentedItems)

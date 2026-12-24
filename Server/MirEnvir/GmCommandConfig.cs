@@ -73,6 +73,8 @@ namespace Server.MirEnvir
             new("DELETESKILL", new[] { "DELETESKILL" }, 1),
             new("SETLIGHT", new[] { "SETLIGHT" }, 1),
             new("SETREBIRTH", new[] { "SETREBIRTH", "设转生" }, 1),
+            new("MERGERENAME", new[] { "MERGERENAME", "合区人物改名" }, 1),
+            new("MERGEGUILDRENAME", new[] { "MERGEGUILDRENAME", "合区行会改名" }, 1),
             new("GIVETITLE", new[] { "GIVETITLE", "给称号" }, 1),
             new("GIVEFASHION", new[] { "GIVEFASHION", "给时装" }, 1),
             new("GIVEWING", new[] { "GIVEWING", "给翅膀" }, 1),

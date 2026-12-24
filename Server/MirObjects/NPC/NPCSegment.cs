@@ -579,6 +579,11 @@ namespace Server.MirObjects
                     if (parts.Length < 2) return;
                     acts.Add(new NPCActions(ActionType.SetRebirth, parts[1]));
                     break;
+                case "MERGERENAME":
+                case "MERGEGUILDRENAME":
+                    if (parts.Length < 2) return;
+                    acts.Add(new NPCActions(ActionType.MergeRename, parts[1], parts[0].ToUpperInvariant()));
+                    break;
                 case "GIVETITLE": case "GIVEFASHION": case "GIVEWING":
                 case "TAKETITLE": case "TAKEFASHION": case "TAKEWING":
                 case "WEARTITLE": case "WEARFASHION": case "WEARWING":
@@ -3745,6 +3750,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.SetRebirth:
                         if (int.TryParse(param[0], out int setReb)) player.SetRebirth(setReb);
+                        break;
+                    case ActionType.MergeRename:
+                        Server.WorldMerge.MergeNames.Rename(player, param[1] == "MERGEGUILDRENAME", param[0]);
                         break;
                     case ActionType.RenewLevel:
                         if (int.TryParse(param[0], out int renew) && ushort.TryParse(param[1], out ushort renewLevel))

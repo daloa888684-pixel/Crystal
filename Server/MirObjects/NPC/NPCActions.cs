@@ -159,5 +159,6 @@ namespace Server.MirObjects
         ClientConvenience,
         ScriptCombat,
         GomPlayer,
+        MergeRename,
     }
 }

@@ -2,6 +2,7 @@ using ClientPackets;
 using Server.Library.MirDatabase;
 using Server.Library.Utils;
 using Server.MirDatabase;
+using Server.WorldMerge;
 using Server.MirNetwork;
 using Server.MirObjects;
 using Server.MirObjects.Monsters;
@@ -2925,16 +2926,22 @@ namespace Server.MirEnvir
             Saving = false;
         }
 
-        public bool LoadDB()
+        public bool LoadDB() => LoadDatabase(DatabasePath, true);
+
+        internal bool LoadMergeDatabase(string path) => LoadDatabase(path, false);
+
+        internal static bool ReadingMergeData { get; set; }
+
+        private bool LoadDatabase(string path, bool allowCreate)
         {
             lock (LoadLock)
             {
-                if (!File.Exists(DatabasePath))
+                if (allowCreate && !File.Exists(path))
                 {
                     SaveDB();
                 }
 
-                using (var stream = File.OpenRead(DatabasePath))
+                using (var stream = File.OpenRead(path))
                 using (var reader = new BinaryReader(stream))
                 {
                     LoadVersion = reader.ReadInt32();
@@ -3112,10 +3119,11 @@ namespace Server.MirEnvir
                     CharacterList.Clear();
 
                     int TrueAccount = 0;
+                    bool merged = MergeNames.IsMergedWorld;
                     for (var i = 0; i < count; i++)
                     {
-                        AccountInfo NextAccount = new AccountInfo(reader);
-                        if (i > 0 && NextAccount.Characters.Count == 0)
+                        AccountInfo NextAccount = new AccountInfo(reader, merged);
+                        if (!merged && i > 0 && NextAccount.Characters.Count == 0)
                             continue;
                         AccountList.Add(NextAccount);
                         CharacterList.AddRange(AccountList[TrueAccount].Characters);
@@ -3592,6 +3600,7 @@ namespace Server.MirEnvir
             ItemInstanceStore.Load(NextUserItemID);
 
             LoadGuilds();
+            MergeNames.Load(this);
 
             LoadConquests();
             LoadGTInfo();
@@ -4755,6 +4764,7 @@ namespace Server.MirEnvir
 
                 return BindSlotItems(item);
             }
+            if (ReadingMergeData) throw new InvalidDataException($"物品实例 {item.UniqueID} 引用了不存在的模板 {item.ItemIndex}。");
             return false;
         }
 
