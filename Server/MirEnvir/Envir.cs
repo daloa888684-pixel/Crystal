@@ -2645,7 +2645,9 @@ namespace Server.MirEnvir
             info.Save(writer);
         }
 
-        public void SaveAccounts()
+        public void SaveAccounts() => TrySaveAccounts();
+
+        internal bool TrySaveAccounts()
         {
             while (Saving)
                 Thread.Sleep(1);
@@ -2659,10 +2661,12 @@ namespace Server.MirEnvir
                 File.Move(AccountPath + "n", AccountPath);
                 if (File.Exists(AccountPath + "o"))
                     File.Delete(AccountPath + "o");
+                return true;
             }
             catch (Exception ex)
             {
                 MessageQueue.Enqueue(ex);
+                return false;
             }
         }
 
@@ -3498,6 +3502,7 @@ namespace Server.MirEnvir
             MonsterCount = 0;
 
             LoadDB();
+            CrossSiege.Load();
 
             BuffInfoList.Clear();
             foreach (var buff in BuffInfo.Load())

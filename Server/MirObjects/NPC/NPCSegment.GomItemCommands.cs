@@ -35,6 +35,8 @@ public partial class NPCSegment
         ["DUELINVITE"] = (2, 2, 2),
         ["DUELREPLY"] = (3, 3, 3),
         ["DUELEND"] = (1, 1, 1),
+        ["ENTERCROSSSIEGE"] = (0, 0, 0),
+        ["LEAVECROSSSIEGE"] = (0, 0, 0),
     };
 
     private bool ParseGomItemAct(List<NPCActions> actions, string command, string line)
@@ -68,6 +70,9 @@ public partial class NPCSegment
         string command = args[0].ToUpperInvariant();
         if (!GomItemSyntax.TryGetValue(command, out var syntax)) return false;
         if (player == null) return true;
+
+        if (command is "ENTERCROSSSIEGE" or "LEAVECROSSSIEGE")
+            return CrossSiege.HandleCommand(player, "@" + command);
 
         if (syntax.Result > 0 && command != "UPGRADEITEMEX")
         {

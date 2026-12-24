@@ -465,6 +465,9 @@ namespace Client.MirScenes
                 case 3:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.NoActiveMapOrStartPointFound));
                     break;
+                case 6:
+                    MirMessageBox.Show("角色仍在跨服中心服，回区后可重新进入。");
+                    break;
                 case 4:
 
                     if (p.Resolution < Settings.Resolution || Settings.Resolution == 0) Settings.Resolution = p.Resolution;
