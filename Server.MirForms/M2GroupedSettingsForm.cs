@@ -14,7 +14,9 @@ namespace Server
 
         internal enum Section { Game, Client, Performance, Buttons, Strengthening, Dungeons, Boss }
 
-        public M2GroupedSettingsForm(Section section)
+        public M2GroupedSettingsForm(Section section) : this(section, null) { }
+
+        internal M2GroupedSettingsForm(Section section, string initialPage)
         {
             Controls.Add(_tabs);
             _save.Click += (_, _) => SavePage();
@@ -63,6 +65,8 @@ namespace Server
             Controls.Add(footer);
             M2OptionLayout.ArrangeWindow(this, _tabs,
                 section == Section.Performance ? new Size(925, 685) : new Size(925, 560), new Size(780, 420));
+            if (initialPage != null)
+                _tabs.SelectedTab = _tabs.TabPages.Cast<TabPage>().FirstOrDefault(page => page.Text == initialPage) ?? _tabs.SelectedTab;
             RefreshFooter();
         }
 

@@ -46,6 +46,8 @@ namespace Server
             M2OptionLayout.ArrangePage(strengthening,
                 [M2OptionLayout.Group("强化设置", (null, openStrengthening))]);
             tabControl1.TabPages.Add(strengthening);
+            AddEquipmentReferencePages();
+            tabControl1.Multiline = true;
             var close = new Button { Text = "关闭并保存" };
             close.Click += (_, _) => Close();
             M2OptionLayout.AddFooter(this, tabControl1, close);
