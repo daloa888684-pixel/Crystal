@@ -13,6 +13,7 @@ public static class ChatColours
     public static IReadOnlyList<Channel> Channels { get; } =
     [
         new("喊话", "Shout", [(ChatType.Shout, Color.Black, Color.Yellow)]),
+        new("普通聊天", "Normal", [(ChatType.Normal, Color.Black, Color.White)]),
     ];
 
     private const string Section = "ChatColours";
