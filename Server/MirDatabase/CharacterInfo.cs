@@ -95,6 +95,7 @@ namespace Server.MirDatabase
         public bool[] Flags = new bool[Globals.FlagIndexCount];
 
         public AccountInfo AccountInfo;
+        public long? LastGameShopPurchase;
         public PlayerObject Player;
         public MountInfo Mount;
 

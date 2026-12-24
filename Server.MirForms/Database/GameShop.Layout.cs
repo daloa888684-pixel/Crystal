@@ -45,12 +45,33 @@ namespace Server
             var reference = new TabPage("外观与购买");
             M2OptionLayout.ArrangePage(reference,
                 [M2OptionLayout.UnavailableGroup(tips, "商城专用外观", "特效起始编号", "特效图片数量"),
-                 M2OptionLayout.UnavailableGroup(tips, "商城专用说明与规则", "商品功能说明", "商品专属描述", "单独设置购买速度")],
-                [M2OptionLayout.Group("通用物品说明", (null, new Label { Text = "物品通用说明在物品信息中维护。", AutoSize = true }))]);
+                 M2OptionLayout.UnavailableGroup(tips, "商城专用说明", "商品功能说明", "商品专属描述")],
+                [BuildPurchaseInterval(), M2OptionLayout.Group("通用物品说明",
+                    (null, new Label { Text = "物品通用说明在物品信息中维护。", AutoSize = true }))]);
             tabs.TabPages.Add(reference);
 
             Controls.Add(tabs);
             M2OptionLayout.ArrangeWindow(this, tabs, new Size(1120, 600), new Size(990, 515));
+        }
+
+        private Control BuildPurchaseInterval()
+        {
+            var seconds = new NumericUpDown { Name = "GameShopBuyIntervalSeconds", Maximum = 300, Value = Settings.GameShopBuyIntervalSeconds };
+            var save = new Button { Name = "SavePurchaseInterval", Text = "保存购买间隔", AutoSize = true };
+            var status = new Label { AutoSize = true };
+            save.Click += (_, _) =>
+            {
+                try
+                {
+                    Settings.ApplySetup(() => Settings.GameShopBuyIntervalSeconds = (int)seconds.Value);
+                    status.Text = "购买间隔已生效。";
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    status.Text = "保存失败：" + error.Message;
+                }
+            };
+            return M2OptionLayout.Group("购买间隔", ("秒（0 无额外限制）", seconds), (null, save), (null, status));
         }
     }
 }
