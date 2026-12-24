@@ -159,7 +159,7 @@ internal sealed partial class EngineConsoleForm : Form
         options.AutoScroll = false;
         options.AutoSize = true;
         options.Controls.Add(Row(
-            start = Button("启动服务端", () => Run(StartServer)),
+            start = Button("启动服务端", async () => await StartServer()),
             stop = Button("停止并保存", async () => await StopServer()), endpoint));
         options.Controls.Add(Row(new Label { Text = "定时启动", AutoSize = true }, scheduledTime,
             Button("设置定时", () => Run(SetSchedule)),
@@ -354,33 +354,58 @@ internal sealed partial class EngineConsoleForm : Form
         SyncControls();
     }
 
-    private void StartServer()
+    private async Task StartServer()
     {
-        EnsureOffline();
-        scheduled = null;
-        pendingStartupCleanup = [];
-        StartServer(ConfirmStartupCleanup());
+        if (busy) return;
+        try
+        {
+            EnsureOffline();
+            scheduled = null;
+            pendingStartupCleanup = [];
+            await StartServer(ConfirmStartupCleanup(), true);
+        }
+        catch (Exception error) { Report(error); }
     }
 
-    private void StartServer(IReadOnlyList<string> cleanup)
+    private async Task StartServer(IReadOnlyList<string> cleanup, bool showMessage)
     {
-        EnsureOffline();
-        Settings.Load();
-        Program.CheckLocalConfiguration();
-        var address = IPAddress.Parse(Settings.IPAddress);
-        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener =>
-                listener.Address.Equals(address) && (listener.Port == Settings.Port || listener.Port == 3000)))
-            throw new InvalidOperationException("回环端口已被占用，请先关闭对应的本机服务。");
-
-        if (cleanup.Count > 0)
-        {
-            var expired = data.ListOldLogs((int)retention.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            Quarantine(cleanup.Where(expired.Contains).ToArray());
-        }
-        readyReported = false;
-        World.Start();
-        Write($"正在启动  {Settings.IPAddress}:{Settings.Port}", Color.LightSkyBlue);
+        if (busy) return;
+        busy = true;
         SyncControls();
+        try
+        {
+            EnsureOffline();
+            Settings.Load();
+            Program.CheckLocalConfiguration();
+            var address = IPAddress.Parse(Settings.IPAddress);
+            if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener =>
+                    listener.Address.Equals(address) && (listener.Port == Settings.Port || listener.Port == 3000)))
+                throw new InvalidOperationException("回环端口已被占用，请先关闭对应的本机服务。");
+
+            if (savedStartupBackup)
+            {
+                try { await CreateBackup(backupPlan.Scope); }
+                catch (Exception error) { throw new InvalidOperationException("开服前备份失败：" + error.Message, error); }
+            }
+            if (cleanup.Count > 0)
+            {
+                var expired = data.ListOldLogs((int)retention.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Quarantine(cleanup.Where(expired.Contains).ToArray());
+            }
+            readyReported = false;
+            World.Start();
+            Write($"正在启动  {Settings.IPAddress}:{Settings.Port}", Color.LightSkyBlue);
+        }
+        catch (Exception error)
+        {
+            if (showMessage) Report(error);
+            else Write(error.Message, Color.LightSalmon);
+        }
+        finally
+        {
+            busy = false;
+            SyncControls();
+        }
     }
 
     private async Task StopServer()
@@ -429,7 +454,7 @@ internal sealed partial class EngineConsoleForm : Form
             scheduled = null;
             var cleanup = pendingStartupCleanup;
             pendingStartupCleanup = [];
-            Run(() => StartServer(cleanup), showMessage: false);
+            _ = StartServer(cleanup, false);
         }
         SyncControls();
     }
