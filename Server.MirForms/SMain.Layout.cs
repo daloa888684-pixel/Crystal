@@ -92,29 +92,12 @@ namespace Server
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            const string unavailable = "暂未实现";
-            var presetLabel = new Label { Text = "在线消息预设", AutoSize = true, Anchor = AnchorStyles.Left };
-            var preset = new Panel
-            {
-                Name = "OnlineMessagePreset", AccessibleDescription = unavailable, Dock = DockStyle.Fill,
-                Height = GlobalMessageTextBox.PreferredHeight, TabStop = false
-            };
-            preset.Controls.Add(new TextBox { Text = unavailable, Dock = DockStyle.Fill, Enabled = false, TabStop = false });
-            var tip = new ToolTip(components) { ShowAlways = true };
-            tip.SetToolTip(preset, unavailable);
-            tip.SetToolTip(presetLabel, unavailable);
-            var presets = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            presets.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            presets.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            presets.Controls.Add(presetLabel, 0, 0);
-            presets.Controls.Add(preset, 1, 0);
-
             var composer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
             composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             composer.Controls.Add(GlobalMessageTextBox, 0, 0);
             composer.Controls.Add(GlobalMessageButton, 1, 0);
-            layout.Controls.Add(presets, 0, 0);
+            layout.Controls.Add(CreateAnnouncementPresetRow(), 0, 0);
             layout.Controls.Add(composer, 0, 1);
             groupBox1.Controls.Add(layout);
             tabPage3.Controls.SetChildIndex(ChatLogTextBox, 0);
