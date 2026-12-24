@@ -6,7 +6,7 @@ using Server.MirEnvir;
 
 namespace EngineConsole;
 
-internal sealed class EngineConsoleForm : Form
+internal sealed partial class EngineConsoleForm : Form
 {
     private static readonly Color Accent = Color.FromArgb(31, 105, 112);
     private static readonly Color Surface = Color.FromArgb(247, 249, 250);
@@ -186,34 +186,6 @@ internal sealed class EngineConsoleForm : Form
         });
         content.Controls.Add(manage);
         page.Controls.Add(content);
-    }
-
-    private void BuildConfiguration()
-    {
-        TabPage page = Page("配置向导");
-        var content = Rows(DockStyle.Fill);
-        content.Controls.Add(Heading("本机测试服配置"));
-        content.Controls.Add(new Label { Text = "按顺序检查下列设置。标有「需重启」的项目在下次启动时应用。", AutoSize = true });
-
-        AddSetupRow("网络连接", "核对游戏监听地址、端口和连接限制。", ConfigForm.SetupPage.Network);
-        AddSetupRow("登录与权限", "核对账号注册、角色创建及进入游戏的权限。", ConfigForm.SetupPage.Permissions);
-        AddSetupRow("版本校验", "核对客户端文件和版本校验开关。", ConfigForm.SetupPage.Version);
-        AddSetupRow("服务维护", "核对存档周期、数据库文件路径及地图目录。", ConfigForm.SetupPage.Maintenance);
-        page.Controls.Add(content);
-
-        void AddSetupRow(string caption, string hint, ConfigForm.SetupPage target)
-        {
-            var open = Button(caption, async () => await OfflineOperation(() =>
-            {
-                using var form = new ConfigForm(target);
-                form.ShowDialog(this);
-                return Task.CompletedTask;
-            }, allowRunning: true));
-            open.Name = "Setup" + target;
-            open.MinimumSize = new Size(124, 0);
-            setupButtons.Add(open);
-            content.Controls.Add(Row(open, new Label { Text = hint, AutoSize = true, Margin = new Padding(6, 10, 0, 0) }));
-        }
     }
 
     private void BuildBackup()
