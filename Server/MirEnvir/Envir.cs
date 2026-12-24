@@ -65,6 +65,7 @@ namespace Server.MirEnvir
         public static readonly string ArchivePath = Path.Combine(".", "Archive");
         public bool ResetGS = false;
         public bool GuildRefreshNeeded;
+        private int guildSavesInProgress;
 
         private static readonly Regex AccountIDReg, PasswordReg, EMailReg, CharacterReg;
 
@@ -2376,6 +2377,7 @@ namespace Server.MirEnvir
             {
                 conquestTime = Time + Settings.Second * 10;
                 CrossSiegeWar.Tick();
+                CrossSiegeRewards.Tick();
                 for (var i = 0; i < Conquests.Count; i++)
                 {
                     Conquests[i].Process();
@@ -2656,12 +2658,11 @@ namespace Server.MirEnvir
             try
             {
                 using (var stream = File.Create(AccountPath + "n"))
+                {
                     SaveAccounts(stream);
-                if (File.Exists(AccountPath))
-                    File.Move(AccountPath, AccountPath + "o");
-                File.Move(AccountPath + "n", AccountPath);
-                if (File.Exists(AccountPath + "o"))
-                    File.Delete(AccountPath + "o");
+                    stream.Flush(flushToDisk: true);
+                }
+                File.Move(AccountPath + "n", AccountPath, overwrite: true);
                 return true;
             }
             catch (Exception ex)
@@ -2681,7 +2682,7 @@ namespace Server.MirEnvir
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
 
-            using (var writer = new BinaryWriter(stream))
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
             {
                 writer.Write(Version);
                 writer.Write(CustomVersion);
@@ -2725,6 +2726,9 @@ namespace Server.MirEnvir
 
         private void SaveGuilds(bool forced = false)
         {
+            if (forced)
+                while (Volatile.Read(ref guildSavesInProgress) != 0) Thread.Sleep(1);
+            if (Volatile.Read(ref guildSavesInProgress) != 0) return;
             if (!Directory.Exists(Settings.GuildPath)) Directory.CreateDirectory(Settings.GuildPath);
 
             if (GuildRefreshNeeded == true) //deletes guild files and resaves with new indexing if a guild is deleted.
@@ -2755,7 +2759,18 @@ namespace Server.MirEnvir
 					GuildList[i].Save(writer);
                     var fStream = new FileStream(Path.Combine(Settings.GuildPath, i + ".mgdn"), FileMode.Create);
                     var data = mStream.ToArray();
-                    fStream.BeginWrite(data, 0, data.Length, EndSaveGuildsAsync, fStream);
+                    Interlocked.Increment(ref guildSavesInProgress);
+                    try
+                    {
+                        fStream.BeginWrite(data, 0, data.Length, EndSaveGuildsAsync, fStream);
+                    }
+                    catch
+                    {
+                        fStream.Dispose();
+                        Interlocked.Decrement(ref guildSavesInProgress);
+                        GuildList[i].NeedSave = true;
+                        throw;
+                    }
                 }
             }
         }
@@ -2767,16 +2782,47 @@ namespace Server.MirEnvir
                 if (fStream == null) return;
                 var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
                 var newfilename = fStream.Name;
-                fStream.EndWrite(result);
-                fStream.Dispose();
-                if (File.Exists(oldfilename))
-                    File.Move(oldfilename, oldfilename + "o");
-                File.Move(newfilename, oldfilename);
-                if (File.Exists(oldfilename + "o"))
-                    File.Delete(oldfilename + "o");
+                using (fStream)
+                {
+                    fStream.EndWrite(result);
+                    fStream.Flush(flushToDisk: true);
+                }
+                File.Move(newfilename, oldfilename, overwrite: true);
             }
             catch (Exception)
             {
+            }
+            finally
+            {
+                Interlocked.Decrement(ref guildSavesInProgress);
+            }
+        }
+
+        internal bool TrySaveCrossSiegeGuild(GuildInfo guild)
+        {
+            if (GuildRefreshNeeded || Volatile.Read(ref guildSavesInProgress) != 0) return false;
+            int index = GuildList.IndexOf(guild);
+            if (index < 0) return false;
+            string path = Path.Combine(Settings.GuildPath, index + ".mgd");
+            string pending = path + "n";
+            try
+            {
+                Directory.CreateDirectory(Settings.GuildPath);
+                using (var stream = File.Create(pending))
+                using (var writer = new BinaryWriter(stream))
+                {
+                    guild.Save(writer);
+                    writer.Flush();
+                    stream.Flush(flushToDisk: true);
+                }
+                File.Move(pending, path, overwrite: true);
+                guild.NeedSave = false;
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageQueue.Enqueue(error);
+                return false;
             }
         }
 
@@ -2895,7 +2941,7 @@ namespace Server.MirEnvir
                     var fileName =
                         $"Accounts {Now.Year:0000}-{Now.Month:00}-{Now.Day:00} {Now.Hour:00}-{Now.Minute:00}-{Now.Second:00}.bak";
                     if (File.Exists(Path.Combine(AccountsBackUpPath, fileName))) File.Delete(Path.Combine(AccountsBackUpPath, fileName));
-                    File.Move(AccountPath, Path.Combine(AccountsBackUpPath, fileName));
+                    File.Copy(AccountPath, Path.Combine(AccountsBackUpPath, fileName));
                 }
 
                 SaveAccounts(mStream);
@@ -2915,13 +2961,12 @@ namespace Server.MirEnvir
                 {
                     var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
                     var newfilename = fStream.Name;
-                    fStream.EndWrite(result);
-                    fStream.Dispose();
-                    if (File.Exists(oldfilename))
-                        File.Move(oldfilename, oldfilename + "o");
-                    File.Move(newfilename, oldfilename);
-                    if (File.Exists(oldfilename + "o"))
-                        File.Delete(oldfilename + "o");
+                    using (fStream)
+                    {
+                        fStream.EndWrite(result);
+                        fStream.Flush(flushToDisk: true);
+                    }
+                    File.Move(newfilename, oldfilename, overwrite: true);
                 }
             }
             catch (Exception)

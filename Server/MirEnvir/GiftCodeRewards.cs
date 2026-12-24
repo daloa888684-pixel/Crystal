@@ -92,6 +92,11 @@ internal static class GiftCodeRewards
 
     internal static void ClearClaims() => Claims.Clear();
 
+    // External receipts use a namespace that is outside the accepted gift-code alphabet.
+    internal static bool ReserveExternalClaim(string key) => Claims.Add(Digest(key));
+
+    internal static void ReleaseExternalClaim(string key) => Claims.Remove(Digest(key));
+
     internal static void WriteClaims(BinaryWriter writer) => WriteClaims(writer, Claims);
 
     internal static void WriteClaims(BinaryWriter writer, IReadOnlyCollection<string> claims)

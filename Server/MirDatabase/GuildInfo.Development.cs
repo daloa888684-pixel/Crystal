@@ -32,9 +32,13 @@
         private void ReadDevelopment(BinaryReader reader)
         {
             var stream = reader.BaseStream;
-            if (stream.Length - stream.Position < sizeof(uint) + sizeof(int) * _development.Length ||
-                reader.ReadUInt32() != DevelopmentMarker)
+            if (stream.Length - stream.Position < sizeof(uint) + sizeof(int) * _development.Length) return;
+            long start = stream.Position;
+            if (reader.ReadUInt32() != DevelopmentMarker)
+            {
+                stream.Position = start;
                 return;
+            }
             for (int i = 0; i < _development.Length; i++)
                 _development[i] = Math.Max(0, reader.ReadInt32());
         }

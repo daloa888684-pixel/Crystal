@@ -451,6 +451,8 @@ namespace Server.MirEnvir
     {
         public int Rebirth { get; set; }
         public List<short> Titles { get; set; } = new List<short>();
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public HashSet<string> CrossSiegeTitleClaims { get; set; }
         public short Title { get; set; }
         public List<short> Fashions { get; set; } = new List<short>();
         public short Fashion { get; set; }
@@ -534,13 +536,16 @@ namespace Server.MirEnvir
             }
         }
 
-        public static void Save()
+        public static void Save() => TrySave();
+
+        internal static bool TrySave()
         {
             string json;
             lock (Lock)
             {
                 var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
-                                            (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0)
+                                            (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
+                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0)
                                 .ToDictionary(x => x.Key, x => x.Value);
                 json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
             }
@@ -548,13 +553,21 @@ namespace Server.MirEnvir
             try
             {
                 string tmp = FilePath + "n";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                using (var stream = File.Create(tmp))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.Write(json);
+                    writer.Flush();
+                    stream.Flush(flushToDisk: true);
+                }
                 if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
                 File.Move(tmp, FilePath, true);
+                return true;
             }
             catch (Exception ex)
             {
                 MessageQueue.Instance.Enqueue("保存 Server.MirExtra.json 失败：" + ex.Message);
+                return false;
             }
         }
     }
