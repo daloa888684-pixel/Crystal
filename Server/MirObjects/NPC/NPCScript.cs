@@ -1084,7 +1084,8 @@ namespace Server.MirObjects
                     player.Enqueue(new S.NPCRepair { Rate = PriceRate(player) });
                     break;
                 case SRepairKey:
-                    player.Enqueue(new S.NPCSRepair { Rate = PriceRate(player) });
+                    player.SpecialRepairQuoteMultiplier = Settings.SpecialRepairPriceMultiplier;
+                    player.Enqueue(new S.NPCSRepair { Rate = PriceRate(player), Multiplier = player.SpecialRepairQuoteMultiplier });
                     break;
                 case CraftKey:
                     for (int i = 0; i < CraftGoods.Count; i++)

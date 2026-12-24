@@ -105,6 +105,7 @@ namespace Server
         public static int LineMessageTimer = 10;
         public static int MinimumShoutLevel = 8;
         public static bool NormalRepairLosesDurability = true;
+        public static int SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.DefaultMultiplier;
         public static int GameShopBuyIntervalSeconds;
 
         //Database
@@ -466,6 +467,8 @@ namespace Server
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
             NormalRepairLosesDurability = Reader.ReadBoolean("Optional", "NormalRepairLosesDurability", true, false);
+            SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.ClampMultiplier(Reader.ReadInt32("Optional",
+                "SpecialRepairPriceMultiplier", ServerPackets.NPCSRepair.DefaultMultiplier, false));
             GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
 
             //Database
@@ -819,6 +822,7 @@ namespace Server
             Reader.Write("Optional", "LineMessageTimer", LineMessageTimer);
             Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
             Reader.Write("Optional", "NormalRepairLosesDurability", NormalRepairLosesDurability);
+            Reader.Write("Optional", "SpecialRepairPriceMultiplier", SpecialRepairPriceMultiplier);
             Reader.Write("Optional", "GameShopBuyIntervalSeconds", GameShopBuyIntervalSeconds);
 
             //Database

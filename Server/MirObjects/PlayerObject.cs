@@ -124,6 +124,7 @@ namespace Server.MirObjects
         public uint NPCObjectID;
         public int NPCScriptID;
         public NPCPage NPCPage;
+        internal int SpecialRepairQuoteMultiplier = S.NPCSRepair.DefaultMultiplier;
         public Dictionary<NPCSegment, bool> NPCSuccess = new Dictionary<NPCSegment, bool>();
         public bool NPCDelayed;
         public List<string> NPCSpeech = new List<string>();
@@ -8803,8 +8804,9 @@ namespace Server.MirObjects
                 }
                 else
                 {
-                    cost = (uint)(temp.RepairPrice() * 3 * script.PriceRate(this));
-                    baseCost = (uint)(temp.RepairPrice() * 3 * script.PriceRate(this, true));
+                    int multiplier = SpecialRepairQuoteMultiplier;
+                    cost = temp.SpecialRepairPrice(script.PriceRate(this), multiplier);
+                    baseCost = temp.SpecialRepairPrice(script.PriceRate(this, true), multiplier);
                 }
 
                 if (cost > Account.Gold) return;
