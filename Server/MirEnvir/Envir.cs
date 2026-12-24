@@ -4899,7 +4899,7 @@ namespace Server.MirEnvir
                     return info;
                 }
             }
-            return null;
+            return Strict ? null : GmDatabaseNameAliases.Monster(this, name);
         }
         public PlayerObject GetPlayer(string name)
         {
