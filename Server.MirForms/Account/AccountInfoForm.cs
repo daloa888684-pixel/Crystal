@@ -32,6 +32,7 @@ namespace Server
 
         private void Setup()
         {
+            ArrangeAccountLayout();
             RefreshInterface();
             AutoResize();
 
