@@ -43,6 +43,10 @@ namespace Server.MirNetwork
         public bool SupportsScriptMapWeather { get; private set; }
         public bool SupportsScriptExperience { get; private set; }
         public bool SupportsScriptRunTrail { get; private set; }
+        internal bool SupportsCrossSiege { get; private set; }
+        internal CrossSiegeSession CrossSiegeSession { get; private set; }
+        private int crossSiegeSelectedCharacter;
+        private bool leavingForCrossSiege;
         public bool SupportsScriptBodyScale { get; private set; }
         public bool SupportsScriptSpellRangeFrame { get; private set; }
         public bool SupportsScriptEquipmentSlotText { get; private set; }
@@ -311,6 +315,8 @@ namespace Server.MirNetwork
         private void ProcessPacket(Packet p)
         {
             if (p == null || Disconnecting) return;
+            if (leavingForCrossSiege && (ClientPacketIds)p.Index is not (ClientPacketIds.Disconnect or ClientPacketIds.KeepAlive)) return;
+            if (CrossSiege.IsCenter && !AllowCenterPacket((ClientPacketIds)p.Index)) return;
 
             switch (p.Index)
             {
@@ -388,6 +394,10 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.Login:
                     Login((C.Login) p);
+                    break;
+                case (short)ClientPacketIds.CrossSiegePassport:
+                    if (Stage == GameStage.Login && !CrossSiege.Authenticate(this, ((C.CrossSiegePassport)p).Ticket))
+                        Enqueue(new S.Login { Result = 0 });
                     break;
                 case (short)ClientPacketIds.NewCharacter:
                     NewCharacter((C.NewCharacter) p);
@@ -862,6 +872,7 @@ namespace Server.MirNetwork
             }
 
             Account = null;
+            ReleaseCrossSiegeSession();
         }
         public void Disconnect(byte reason)
         {
@@ -887,6 +898,7 @@ namespace Server.MirNetwork
                 Observing.Observers.Remove(this);            
 
             Account = null;
+            ReleaseCrossSiegeSession();
 
             _sendList = null;
             _receiveList = null;
@@ -967,6 +979,7 @@ namespace Server.MirNetwork
             SupportsScriptMapWeather = p.SupportsScriptMapWeather;
             SupportsScriptExperience = p.SupportsScriptExperience;
             SupportsScriptRunTrail = p.SupportsScriptRunTrail;
+            SupportsCrossSiege = p.SupportsCrossSiege;
             SupportsScriptBodyScale = p.SupportsScriptBodyScale;
             SupportsScriptSpellRangeFrame = p.SupportsScriptSpellRangeFrame;
             SupportsScriptEquipmentSlotText = p.SupportsScriptEquipmentSlotText;
@@ -1146,9 +1159,75 @@ namespace Server.MirNetwork
         private void Login(C.Login p)
         {
             if (Stage != GameStage.Login) return;
+            if (CrossSiege.IsCenter)
+            {
+                Enqueue(new S.Login { Result = 0 });
+                return;
+            }
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UserLoggingIn), SessionID, IPAddress));
             Envir.Login(p, this);
+        }
+
+        private bool AllowCenterPacket(ClientPacketIds packet) => packet switch
+        {
+            ClientPacketIds.ClientVersion or ClientPacketIds.KeepAlive or ClientPacketIds.Disconnect or ClientPacketIds.Login or
+                ClientPacketIds.GomMessagesReady or ClientPacketIds.CrossSiegePassport => true,
+            ClientPacketIds.StartGame or ClientPacketIds.LogOut or ClientPacketIds.Turn or ClientPacketIds.Walk or
+                ClientPacketIds.Run or ClientPacketIds.Chat or ClientPacketIds.ScriptViewport => CrossSiegeSession != null,
+            _ => false
+        };
+
+        internal void AcceptCrossSiegeCharacter(CharacterInfo info, CrossSiegeSession session)
+        {
+            Account = info.AccountInfo;
+            Account.Connection = this;
+            CrossSiegeSession = session;
+            crossSiegeSelectedCharacter = info.Index;
+            Stage = GameStage.Select;
+            Enqueue(new S.LoginSuccess { Characters = new List<SelectInfo> { info.ToSelectInfo() } });
+        }
+
+        internal void DetachForCrossSiege()
+        {
+            leavingForCrossSiege = true;
+            Player?.StopGame(23);
+            Player = null;
+            Stage = GameStage.Select;
+        }
+
+        internal void CancelCrossSiegeDetach()
+        {
+            leavingForCrossSiege = false;
+            Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo() });
+        }
+
+        internal bool ReturnFromCrossSiege()
+        {
+            if (CrossSiegeSession == null) return false;
+
+            string ticket = string.Empty;
+            try
+            {
+                DetachForCrossSiege();
+                ticket = CrossSiegeSession.PrepareReturn();
+            }
+            catch (IOException error)
+            {
+                MessageQueue.Enqueue($"跨服回区票据写入失败：{error.Message}");
+            }
+            finally
+            {
+                ReleaseCrossSiegeSession();
+            }
+            Enqueue(new S.CrossSiegeTravel { Returning = true, Ticket = ticket });
+            return true;
+        }
+
+        private void ReleaseCrossSiegeSession()
+        {
+            CrossSiegeSession?.Dispose();
+            CrossSiegeSession = null;
         }
         private void NewCharacter(C.NewCharacter p)
         {
@@ -1182,6 +1261,11 @@ namespace Server.MirNetwork
                 Enqueue(new S.DeleteCharacter { Result = 1 });
                 return;
             }
+            if (!CrossSiege.OriginCanPlay(temp))
+            {
+                Enqueue(new S.DeleteCharacter { Result = 0 });
+                return;
+            }
 
             temp.Deleted = true;
             temp.DeleteDate = Envir.Now;
@@ -1191,6 +1275,7 @@ namespace Server.MirNetwork
         private void StartGame(C.StartGame p)
         {
             if (Stage != GameStage.Select) return;
+            if (crossSiegeSelectedCharacter != 0 && p.CharacterIndex != crossSiegeSelectedCharacter) return;
 
             if (!Settings.AllowStartGame && (Account == null || (Account != null && !Account.AdminAccount)))
             {
@@ -1219,6 +1304,11 @@ namespace Server.MirNetwork
                 Enqueue(new S.StartGame { Result = 2 });
                 return;
             }
+            if (!CrossSiege.IsCenter && !CrossSiege.OriginCanPlay(info))
+            {
+                Enqueue(new S.StartGame { Result = 6 });
+                return;
+            }
 
             if (info.Banned)
             {
@@ -1244,10 +1334,12 @@ namespace Server.MirNetwork
             ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
             Player.StartGame();
+            if (Stage == GameStage.Game) crossSiegeSelectedCharacter = 0;
         }
 
         public void LogOut()
         {
+            if (ReturnFromCrossSiege()) return;
             if (Stage == GameStage.Game)
             {
                 if (Envir.Time < Player.LogTime)

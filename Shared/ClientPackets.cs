@@ -27,6 +27,7 @@ namespace ClientPackets
         public bool SupportsScriptSpellRangeFrame;
         public bool SupportsScriptEquipmentSlotText;
         public byte ScriptUiVersion;
+        public bool SupportsCrossSiege;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -49,6 +50,7 @@ namespace ClientPackets
             SupportsScriptSpellRangeFrame = ReadCapability(reader);
             SupportsScriptEquipmentSlotText = ReadCapability(reader);
             if (reader.BaseStream.Position < reader.BaseStream.Length) ScriptUiVersion = reader.ReadByte();
+            SupportsCrossSiege = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -144,11 +146,12 @@ namespace ClientPackets
                 writer.Write(true);
             }
 
-            if (ScriptUiVersion != 0)
+            if (ScriptUiVersion != 0 || SupportsCrossSiege)
             {
                 while (writer.BaseStream.Position < bodyScaleCapabilityOffset + 3) writer.Write(false);
                 writer.Write(ScriptUiVersion);
             }
+            if (SupportsCrossSiege) writer.Write(true);
         }
 
         private static bool ReadCapability(BinaryReader reader) =>

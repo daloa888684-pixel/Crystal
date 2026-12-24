@@ -1533,6 +1533,9 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ReturnToLogin:
                     ReturnToLogin((S.ReturnToLogin)p);
                     break;
+                case (short)ServerPacketIds.CrossSiegeTravel:
+                    Network.Travel((S.CrossSiegeTravel)p);
+                    break;
                 case (short)ServerPacketIds.TimeOfDay:
                     TimeOfDay((S.TimeOfDay)p);
                     break;

@@ -1,6 +1,8 @@
 using System.Net.Sockets;
 using Client.MirControls;
+using Client.MirScenes;
 using C = ClientPackets;
+using S = ServerPackets;
 
 namespace Client.MirNetwork
 {
@@ -23,6 +25,10 @@ namespace Client.MirNetwork
         private static long _retryTime;
         private static long _handshakeDeadline;
         private static long _keepAliveTime;
+        private static string _crossAddress;
+        private static ushort _crossPort;
+        private static long _crossConnectDeadline;
+        internal static string CrossPassport { get; private set; } = string.Empty;
 
         public static int ConnectAttempt { get; private set; }
         public static bool ConnectionFailed { get; set; }
@@ -93,7 +99,8 @@ namespace Client.MirNetwork
             ConnectAttempt++;
             _retryTime = CMain.Time + RetryInterval;
             _client = new TcpClient { NoDelay = true };
-            _connecting = _client.ConnectAsync(Settings.IPAddress, Settings.Port);
+            _connecting = _client.ConnectAsync(_crossAddress ?? Settings.IPAddress,
+                _crossAddress == null ? Settings.Port : _crossPort);
         }
 
         public static void Process()
@@ -198,6 +205,18 @@ namespace Client.MirNetwork
 
         private static void TransportClosed()
         {
+            if (_crossAddress != null)
+            {
+                if (CrossPassport.Length != 0 && CMain.Time < _crossConnectDeadline)
+                {
+                    Connected = false;
+                    ConnectionFailed = true;
+                    CloseTransport();
+                    return;
+                }
+                ReturnToOrigin("与跨服中心服的连接中断，已返回原区登录。");
+                return;
+            }
             if (Connected)
             {
                 Disconnect();
@@ -207,6 +226,45 @@ namespace Client.MirNetwork
 
             ConnectionFailed = true;
             CloseTransport();
+        }
+
+        internal static void Travel(S.CrossSiegeTravel request)
+        {
+            if (request.Returning)
+            {
+                if (_crossAddress == null) return;
+                _crossAddress = null;
+            }
+            else
+            {
+                if (!System.Net.IPAddress.TryParse(request.Address, out _) || request.Port == 0 || request.Ticket.Length == 0)
+                    return;
+                _crossAddress = request.Address;
+                _crossPort = request.Port;
+                _crossConnectDeadline = CMain.Time + 22000;
+            }
+            CrossPassport = request.Ticket;
+            RestartLogin();
+        }
+
+        internal static void ClearCrossPassport() => CrossPassport = string.Empty;
+
+        internal static void ReturnToOrigin(string message)
+        {
+            _crossAddress = null;
+            ClearCrossPassport();
+            RestartLogin();
+            MirMessageBox.Show(message);
+        }
+
+        private static void RestartLogin()
+        {
+            Disconnect();
+            var previous = MirScene.ActiveScene;
+            GameScene.User = null;
+            if (Settings.Resolution != 1024) CMain.SetResolution(1024, 768);
+            MirScene.ActiveScene = new LoginScene();
+            previous?.Dispose();
         }
 
         public static void Enqueue(Packet packet)

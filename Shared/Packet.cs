@@ -151,6 +151,8 @@ public abstract class Packet
                 return new C.RequestCustomItemTooltip();
             case (short)ClientPacketIds.SetFashionVisibility:
                 return new C.SetFashionVisibility();
+            case (short)ClientPacketIds.CrossSiegePassport:
+                return new C.CrossSiegePassport();
             case (short)ClientPacketIds.Login:
                 return new C.Login();
             case (short)ClientPacketIds.NewCharacter:
@@ -1058,6 +1060,8 @@ public abstract class Packet
                 return new S.ScriptExperience();
             case (short)ServerPacketIds.ScriptRunTrail:
                 return new S.ScriptRunTrail();
+            case (short)ServerPacketIds.CrossSiegeTravel:
+                return new S.CrossSiegeTravel();
             case (short)ServerPacketIds.ScriptBodyScale:
                 return new S.ScriptBodyScale();
             case (short)ServerPacketIds.ScriptSpellRangeFrame:

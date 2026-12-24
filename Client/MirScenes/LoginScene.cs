@@ -152,6 +152,7 @@ namespace Client.MirScenes
             p.SupportsScriptSpellRangeFrame = true;
             p.SupportsScriptEquipmentSlotText = true;
             p.ScriptUiVersion = 4;
+            p.SupportsCrossSiege = true;
             try
             {
                 byte[] sum;
@@ -182,7 +183,10 @@ namespace Client.MirScenes
                     Network.Connected = true;
                     _connectBox?.Dispose();
                     _connectBox = null;
-                    _login?.Show();
+                    if (Network.CrossPassport.Length != 0)
+                        Network.Enqueue(new C.CrossSiegePassport { Ticket = Network.CrossPassport });
+                    else
+                        _login?.Show();
                     break;
             }
         }
@@ -287,6 +291,11 @@ namespace Client.MirScenes
         }
         private void Login(S.Login p)
         {
+            if (Network.CrossPassport.Length != 0)
+            {
+                Network.ReturnToOrigin("跨服行程未获确认，请在原区重新登录。");
+                return;
+            }
             _login.OKButton.Enabled = true;
             switch (p.Result)
             {
@@ -328,6 +337,15 @@ namespace Client.MirScenes
         }
         private void Login(S.LoginSuccess p)
         {
+            if (Network.CrossPassport.Length != 0 && p.Characters.Count == 1)
+            {
+                Network.ClearCrossPassport();
+                var scene = new SelectScene(p.Characters);
+                scene.Shown += (_, _) => scene.StartGame();
+                ActiveScene = scene;
+                Dispose();
+                return;
+            }
             Enabled = false;
             _login.Dispose();
             if(_ViewKey != null && !_ViewKey.IsDisposed) _ViewKey.Dispose();

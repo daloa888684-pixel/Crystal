@@ -1289,10 +1289,10 @@ namespace Server.MirObjects
             }
 
             //Call Login NPC
-            CallDefaultNPC(DefaultNPCType.Login);
+            if (!CrossSiege.IsCenter) CallDefaultNPC(DefaultNPCType.Login);
 
             //Call Daily NPC
-            if (Info.NewDay)
+            if (Info.NewDay && !CrossSiege.IsCenter)
             {
                 CallDefaultNPC(DefaultNPCType.Daily);
             }
@@ -1305,7 +1305,7 @@ namespace Server.MirObjects
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
             MergeNames.Notice(this);
 
-            if (Settings.TestServer)
+            if (Settings.TestServer && !CrossSiege.IsCenter)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameIsTestMode), ChatType.Hint);
                 Chat("@GAMEMASTER");
@@ -2084,6 +2084,8 @@ namespace Server.MirObjects
         public void Chat(string message, List<ChatItem> linkedItems = null)
         {
             if (string.IsNullOrEmpty(message)) return;
+            if (CrossSiege.HandleCommand(this, message)) return;
+            if (CrossSiege.IsCenter) return;
 
             if (GMLogin)
             {
