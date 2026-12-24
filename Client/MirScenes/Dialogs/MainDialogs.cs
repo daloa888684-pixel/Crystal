@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
@@ -3908,8 +3908,33 @@ namespace Client.MirScenes.Dialogs
                     break;
 
 
-                default:
+                case Spell.BindingShot:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BindingShotSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.MentalState:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MentalStateSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case (Spell)150:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LegacyPortalSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.Portal:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PortalSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.BattleCry:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BattleCrySkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.FireBounce:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FireBounceSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.MeteorShower:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.MeteorShowerSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
+                case Spell.CatTongue:
+                    SkillButton.Hint = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CatTongueSkillDescription, Magic.Level, Magic.Level == 0 ? Magic.Level1 : Magic.Level == 1 ? Magic.Level2 : Magic.Level == 2 ? Magic.Level3 : 0, Magic.BaseCost);
+                    break;
 
+                default:
+                    SkillButton.Hint = string.Empty;
                     break;
             }
 
