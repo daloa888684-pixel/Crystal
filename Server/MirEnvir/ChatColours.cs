@@ -1,0 +1,83 @@
+using System.Drawing;
+using System.Globalization;
+using Server.MirObjects;
+using S = ServerPackets;
+
+namespace Server.MirEnvir;
+
+public static class ChatColours
+{
+    public sealed record Channel(string Caption, string Key, (ChatType Type, Color Text, Color Background)[] Defaults);
+    public readonly record struct Pair(string Text, string Background);
+
+    public static IReadOnlyList<Channel> Channels { get; } =
+    [
+        new("喊话", "Shout", [(ChatType.Shout, Color.Black, Color.Yellow)]),
+    ];
+
+    private const string Section = "ChatColours";
+    private static volatile IReadOnlyDictionary<string, Pair> current = new Dictionary<string, Pair>();
+
+    public static Pair Get(Channel channel) => current.TryGetValue(channel.Key, out Pair pair)
+        ? pair : new Pair(string.Empty, string.Empty);
+
+    internal static void Load(InIReader reader)
+    {
+        current = Channels.ToDictionary(channel => channel.Key, channel => new Pair(
+            ReadColour(reader, channel.Key + "Text"), ReadColour(reader, channel.Key + "Background")));
+    }
+
+    internal static void Save(InIReader reader)
+    {
+        foreach (Channel channel in Channels)
+        {
+            Pair pair = Get(channel);
+            reader.Write(Section, channel.Key + "Text", pair.Text);
+            reader.Write(Section, channel.Key + "Background", pair.Background);
+        }
+    }
+
+    public static void Update(IEnumerable<(Channel Channel, string Text, string Background)> edits)
+    {
+        var updated = new Dictionary<string, Pair>(current);
+        foreach (var edit in edits)
+        {
+            string text = edit.Text.Trim(), back = edit.Background.Trim();
+            if (!Valid(text) || !Valid(back))
+                throw new InvalidOperationException($"{edit.Channel.Caption}的颜色请填 #RRGGBB，或留空使用原色。");
+            updated[edit.Channel.Key] = new Pair(text.ToUpperInvariant(), back.ToUpperInvariant());
+        }
+        Settings.ApplySetup(() => current = updated);
+    }
+
+    internal static void Send(PlayerObject player)
+    {
+        if (!player.Connection.SupportsGomMessages) return;
+        foreach (Channel channel in Channels)
+        {
+            Pair pair = Get(channel);
+            if (pair.Text.Length == 0 && pair.Background.Length == 0) continue;
+            foreach (var defaults in channel.Defaults)
+                player.Enqueue(new S.GomClientAction
+                {
+                    Kind = GomClientActionKind.ChatColour,
+                    ChatType = defaults.Type,
+                    Foreground = ToArgb(pair.Text, defaults.Text),
+                    Background = ToArgb(pair.Background, defaults.Background),
+                });
+        }
+    }
+
+    private static string ReadColour(InIReader reader, string key)
+    {
+        string text = reader.ReadString(Section, key, "", false).Trim();
+        return Valid(text) ? text.ToUpperInvariant() : string.Empty;
+    }
+
+    private static bool Valid(string text) =>
+        text.Length == 0 || (text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit));
+
+    private static int ToArgb(string text, Color fallback) => text.Length == 0
+        ? fallback.ToArgb()
+        : int.Parse(text.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture) | unchecked((int)0xFF000000);
+}

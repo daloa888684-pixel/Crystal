@@ -51,11 +51,7 @@ internal sealed partial class M2GroupedSettingsForm
              UnavailableGroup("其他频道", "国家消息等级")],
             [M2OptionLayout.Group("私聊信息", (null, whisperLevel), ("等级后缀", whisperSuffix))]);
 
-        ReferencePage("文字颜色", new[]
-        {
-            "组队聊天", "传音筒", "国家聊天", "喊话", "红色提示", "蓝色提示", "普通聊天",
-            "绿色提示", "千里传音", "私聊", "物品掉落提示", "行会聊天", "祝福语", "GM 私聊"
-        }.Select(channel => (Control)UnavailableGroup(channel, "文字颜色", "背景颜色")).ToArray());
+        AddChatColourPage();
 
         ReferencePage("游戏速度",
             UnavailableGroup("操作包数量", "包数量限制", "超速掉线", "过滤值", "限制魔法包", "限制攻击包", "启用包数量控制"),
@@ -104,6 +100,27 @@ internal sealed partial class M2GroupedSettingsForm
             action == "走路"
                 ? UnavailableGroup(action + "加速检测", "允许次数", "连续超速次数", "调试显示")
                 : UnavailableGroup(action + "加速检测", "允许次数", "判定严格度", "连续超速次数", "调试显示");
+    }
+
+    private void AddChatColourPage()
+    {
+        var input = new List<(ChatColours.Channel Channel, TextBox Text, TextBox Background)>();
+        string[] order = ["组队聊天", "传音筒", "国家聊天", "喊话", "红色提示", "蓝色提示", "普通聊天",
+            "绿色提示", "千里传音", "私聊", "物品掉落提示", "行会聊天", "祝福语", "GM 私聊"];
+        var channels = ChatColours.Channels.ToDictionary(channel => channel.Caption);
+        Control[] groups = order.Select(caption =>
+        {
+            if (!channels.TryGetValue(caption, out var channel))
+                return UnavailableGroup(caption, "文字颜色", "背景颜色");
+            var pair = ChatColours.Get(channel);
+            var text = new TextBox { Name = channel.Key + "Text", Text = pair.Text, MaxLength = 7, Width = 105 };
+            var back = new TextBox { Name = channel.Key + "Background", Text = pair.Background, MaxLength = 7, Width = 105 };
+            input.Add((channel, text, back));
+            return M2OptionLayout.Group(caption, ("文字颜色", text), ("背景颜色", back));
+        }).ToArray();
+        var page = Page("文字颜色", "填写 #RRGGBB 或留空使用原色。角色重新登录后生效。",
+            () => ChatColours.Update(input.Select(item => (item.Channel, item.Text.Text, item.Background.Text))));
+        M2OptionLayout.ArrangePage(page, groups.Chunk(2).ToArray());
     }
 
     private void ReferencePage(string caption, params Control[] groups)
