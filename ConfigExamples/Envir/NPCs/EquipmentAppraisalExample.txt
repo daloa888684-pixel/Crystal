@@ -1,0 +1,60 @@
+[@MAIN]
+#SAY
+装备鉴定与洗练
+<放入武器/@AppraisalOpen>
+
+[@AppraisalOpen]
+#SAY
+将一件武器放入右侧物品框。
+<查看操作/@AppraisalPreview>
+#ACT
+OPENITEMBOX @AppraisalPreview "鉴定与洗练" "从背包放入一件武器，再选择操作。"
+
+[@AppraisalPreview]
+#SAY
+当前物品：<$OKITEMNAME>
+鉴定添加 1 至 3 点附加攻击上限，洗练重抽为 4 至 6 点。
+<确认鉴定/@AppraisalIdentify>
+<确认洗练/@AppraisalReroll>
+<取回武器/@AppraisalReturn>
+
+[@AppraisalIdentify]
+#IF
+CHECKOKITEMTYPE 武器
+CHECKITEMADDVALUE BOX1 MaxDC = 0
+#ACT
+CHANGEITEMADDVALUE BOX1 MaxDC = 1~3
+SETITEMIDENTIFY BOX1 1
+LOCALMESSAGE "鉴定完成。附加攻击上限：<$ITEMADDVALUE(BOX1,MaxDC)>" System
+#SAY
+<返回选项/@AppraisalPreview>
+<继续洗练/@AppraisalReroll>
+<取回武器/@AppraisalReturn>
+#ELSEACT
+LOCALMESSAGE "请放入一件未加附加攻击上限的武器。" System
+#ELSESAY
+<返回选项/@AppraisalPreview>
+<取回物品/@AppraisalReturn>
+
+[@AppraisalReroll]
+#IF
+CHECKOKITEMTYPE 武器
+CHECKITEMADDVALUE BOX1 MaxDC > 0
+#ACT
+CHANGEITEMADDVALUE BOX1 MaxDC = 4~6
+LOCALMESSAGE "洗练完成。附加攻击上限：<$ITEMADDVALUE(BOX1,MaxDC)>" System
+#SAY
+<再次洗练/@AppraisalReroll>
+<取回武器/@AppraisalReturn>
+#ELSEACT
+LOCALMESSAGE "请放入一件已有附加攻击上限的武器。" System
+#ELSESAY
+<返回选项/@AppraisalPreview>
+<取回物品/@AppraisalReturn>
+
+[@AppraisalReturn]
+#ACT
+RETURNOKITEM BOX1
+CLOSEITEMBOX
+#SAY
+<继续操作/@AppraisalOpen>
