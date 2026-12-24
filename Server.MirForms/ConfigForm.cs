@@ -149,9 +149,13 @@ namespace Server
             Settings.SafeZoneBorder = SafeZoneBorderCheckBox.Checked;
             Settings.SafeZoneHealing = SafeZoneHealingCheckBox.Checked;
             Settings.GlobalFastRun = _globalFastRun.Checked;
-            Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(
-                _showCombatPower.Checked, (int)_extraEquipButtonX.Value, (int)_extraEquipButtonY.Value,
-                _inventoryLayout.SelectedIndex == 1);
+            Settings.ClientDisplay = Settings.ClientDisplay with
+            {
+                ShowCombatPower = _showCombatPower.Checked,
+                ExtraButtonX = (int)_extraEquipButtonX.Value,
+                ExtraButtonY = (int)_extraEquipButtonY.Value,
+                SinglePageInventory = _inventoryLayout.SelectedIndex == 1
+            };
             Settings.GameMasterEffect = gameMasterEffect_CheckBox.Checked;
             if (int.TryParse(lineMessageTimeTextBox.Text, out tempint))
                 Settings.LineMessageTimer = tempint;

@@ -287,6 +287,14 @@ namespace Server
             var current = Settings.ClientDisplay;
             var combatPower = new CheckBox { Name = "ShowCombatPower", Text = "显示战斗力", AutoSize = true, Checked = current.ShowCombatPower };
             var gmEffect = new CheckBox { Name = "GameMasterEffect", Text = "显示管理员效果", AutoSize = true, Checked = Settings.GameMasterEffect };
+            var cycleNameColour = new CheckBox
+            {
+                Name = "CycleRebirthNameColour", Text = "自动切换转生角色的名称颜色", AutoSize = true,
+                Checked = current.CycleRebirthNameColour
+            };
+            var nameColourInterval = Spin("RebirthNameColourInterval", current.RebirthNameColourInterval,
+                ServerPackets.ClientDisplayOptions.MinimumRebirthNameColourInterval,
+                ServerPackets.ClientDisplayOptions.MaximumRebirthNameColourInterval);
             var x = Spin("ExtraEquipButtonX", current.ExtraButtonX, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
             var y = Spin("ExtraEquipButtonY", current.ExtraButtonY, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
             var resolution = Spin("MaxResolution", Settings.AllowedResolution, 0, int.MaxValue);
@@ -297,7 +305,8 @@ namespace Server
             var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () => Settings.ApplySetup(() =>
             {
                 Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(combatPower.Checked,
-                    (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1);
+                    (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1,
+                    cycleNameColour.Checked, (int)nameColourInterval.Value);
                 Settings.AllowedResolution = (int)resolution.Value;
                 Settings.GameMasterEffect = gmEffect.Checked;
             }));
@@ -308,6 +317,8 @@ namespace Server
                     (null, combatPower), ("扩展装备按钮 X", x), ("扩展装备按钮 Y", y)),
                 M2OptionLayout.Group("客户端显示",
                     ("最大分辨率宽度", resolution), (null, gmEffect), ("背包页布局", inventory)),
+                M2OptionLayout.Group("转生名称变色", (null, cycleNameColour),
+                    ("切换间隔（毫秒）", nameColourInterval)),
             }, new Control[]
             {
                 M2OptionLayout.Group("主界面按钮",

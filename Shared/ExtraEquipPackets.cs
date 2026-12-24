@@ -2,9 +2,15 @@
 
 namespace ServerPackets
 {
-    public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32, bool SinglePageInventory = false)
+    public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32,
+        bool SinglePageInventory = false, bool CycleRebirthNameColour = false, int RebirthNameColourInterval = 1000)
     {
         public const int MaximumCoordinate = 1024;
+        public const int MinimumRebirthNameColourInterval = 100;
+        public const int MaximumRebirthNameColourInterval = 10000;
+
+        public static int ClampRebirthNameColourInterval(int value) =>
+            Math.Clamp(value, MinimumRebirthNameColourInterval, MaximumRebirthNameColourInterval);
     }
 
     /// <summary>扩展装备位配置。登录后和 GM 重载配置后发。</summary>
@@ -27,6 +33,14 @@ namespace ServerPackets
                 int buttonX = reader.ReadInt32(), buttonY = reader.ReadInt32();
                 bool singlePage = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
                 Display = new ClientDisplayOptions(showCombatPower, buttonX, buttonY, singlePage);
+                if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(bool) + sizeof(int))
+                {
+                    Display = Display with
+                    {
+                        CycleRebirthNameColour = reader.ReadBoolean(),
+                        RebirthNameColourInterval = ClientDisplayOptions.ClampRebirthNameColourInterval(reader.ReadInt32())
+                    };
+                }
             }
         }
 
@@ -37,6 +51,8 @@ namespace ServerPackets
             writer.Write(Display.ExtraButtonX);
             writer.Write(Display.ExtraButtonY);
             writer.Write(Display.SinglePageInventory);
+            writer.Write(Display.CycleRebirthNameColour);
+            writer.Write(Display.RebirthNameColourInterval);
         }
     }
 }

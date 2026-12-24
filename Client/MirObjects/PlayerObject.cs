@@ -5204,7 +5204,7 @@ namespace Client.MirObjects
 
         private void CreateNameLabel()
         {
-            NameLabel = GetOrCreateLabel(Name, NameColour, Color.Transparent, false, true);
+            NameLabel = GetOrCreateLabel(Name, GetRebirthNameColour(), Color.Transparent, false, true);
         }
 
         private void CreateGuildLabel()
