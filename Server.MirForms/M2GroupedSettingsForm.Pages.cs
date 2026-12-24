@@ -204,6 +204,10 @@ namespace Server
             AddWeatherPage();
 
             IniPage("内挂控制二", "PickupSystem.ini", Restart, PickupDisplayReferences(),
+                ("地图操作", new[]
+                {
+                    Flag("小地图自动寻路开关", "Map", "AllowMiniMapPath", true),
+                }),
                 ("拾取范围", new[]
                 {
                     Flag("启用范围拾取", "General", "Enabled", true),
@@ -306,7 +310,7 @@ namespace Server
             {
                 Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(combatPower.Checked,
                     (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1,
-                    cycleNameColour.Checked, (int)nameColourInterval.Value);
+                    cycleNameColour.Checked, (int)nameColourInterval.Value, Settings.ClientDisplay.AllowMiniMapPath);
                 Settings.AllowedResolution = (int)resolution.Value;
                 Settings.GameMasterEffect = gmEffect.Checked;
             }));

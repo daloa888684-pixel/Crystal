@@ -3,7 +3,8 @@
 namespace ServerPackets
 {
     public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32,
-        bool SinglePageInventory = false, bool CycleRebirthNameColour = false, int RebirthNameColourInterval = 1000)
+        bool SinglePageInventory = false, bool CycleRebirthNameColour = false, int RebirthNameColourInterval = 1000,
+        bool AllowMiniMapPath = true)
     {
         public const int MaximumCoordinate = 1024;
         public const int MinimumRebirthNameColourInterval = 100;
@@ -38,7 +39,8 @@ namespace ServerPackets
                     Display = Display with
                     {
                         CycleRebirthNameColour = reader.ReadBoolean(),
-                        RebirthNameColourInterval = ClientDisplayOptions.ClampRebirthNameColourInterval(reader.ReadInt32())
+                        RebirthNameColourInterval = ClientDisplayOptions.ClampRebirthNameColourInterval(reader.ReadInt32()),
+                        AllowMiniMapPath = reader.BaseStream.Position >= reader.BaseStream.Length || reader.ReadBoolean()
                     };
                 }
             }
@@ -53,6 +55,7 @@ namespace ServerPackets
             writer.Write(Display.SinglePageInventory);
             writer.Write(Display.CycleRebirthNameColour);
             writer.Write(Display.RebirthNameColourInterval);
+            writer.Write(Display.AllowMiniMapPath);
         }
     }
 }
