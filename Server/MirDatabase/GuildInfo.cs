@@ -12,6 +12,8 @@ namespace Server.MirDatabase
         public byte SparePoints = 0;
         public long Experience = 0;
         public uint Gold = 0;
+        internal readonly HashSet<string> CrossSiegeTaxClaims = new(StringComparer.Ordinal);
+        private const uint CrossSiegeTaxMarker = 0x31545343;
 
         public Int32 Votes = 0;
         public DateTime LastVoteAttempt;
@@ -186,6 +188,7 @@ namespace Server.MirDatabase
             }
 
             ReadDevelopment(reader);
+            ReadCrossSiegeTaxes(reader);
         }
 
         public void Save(BinaryWriter writer)
@@ -255,6 +258,25 @@ namespace Server.MirDatabase
             writer.Write(GTPrice);
             writer.Write(GTBegin.ToBinary());
             WriteDevelopment(writer);
+            if (CrossSiegeTaxClaims.Count > 0)
+            {
+                writer.Write(CrossSiegeTaxMarker);
+                writer.Write(CrossSiegeTaxClaims.Count);
+                foreach (string claim in CrossSiegeTaxClaims) writer.Write(claim);
+            }
+        }
+
+        private void ReadCrossSiegeTaxes(BinaryReader reader)
+        {
+            Stream stream = reader.BaseStream;
+            if (stream.Length - stream.Position < sizeof(uint) + sizeof(int) ||
+                reader.ReadUInt32() != CrossSiegeTaxMarker) return;
+            int count = reader.ReadInt32();
+            if (count < 0 || count > stream.Length - stream.Position)
+                throw new InvalidDataException("行会库的跨服税收凭据不完整。");
+            for (int i = 0; i < count; i++)
+                if (!CrossSiegeTaxClaims.Add(reader.ReadString()))
+                    throw new InvalidDataException("行会库的跨服税收凭据重复。");
         }
     }
 }

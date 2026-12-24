@@ -29,6 +29,7 @@ internal static class CrossSiege
     internal static void Load()
     {
         CrossSiegeWar.Unload();
+        CrossSiegeRewards.Unload();
         store = null;
         nodeLease?.Dispose();
         nodeLease = null;
@@ -67,6 +68,7 @@ internal static class CrossSiege
                 FileAccess.ReadWrite, FileShare.None);
             store = new CrossSiegeStore(directory);
             CrossSiegeWar.Load(ini, directory, zone, IsCenter);
+            if (mode == Role.Origin) CrossSiegeRewards.Load(ini, directory, zone);
             Log.Enqueue($"跨服沙城：{zone} {mode} 已就绪。");
         }
         catch (Exception error) when (IsStorageError(error))
