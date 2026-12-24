@@ -182,6 +182,7 @@ namespace Server.MirEnvir
             foreach (var rule in monsters ? MonsterRules : Enumerable.Empty<KeyValuePair<string, Stats>>())
             {
                 List<MonsterInfo> found = Envir.MonsterInfoList.Where(x => NameMatches(rule.Key, x.Index, x.Name, x.GameName)).ToList();
+                if (found.Count == 0 && GmDatabaseNameAliases.Monster(Envir, rule.Key) is { } alias) found.Add(alias);
                 if (found.Count == 0)
                 {
                     MessageQueue.Enqueue("新属性配置 [怪物属性]：找不到怪物 " + rule.Key);
@@ -334,6 +335,23 @@ namespace Server.MirEnvir
             }
 
             return (int)(Math.Max(0, armour) + net);
+        }
+
+        internal static bool TryGetSpecialMonsterHitDamage(MapObject attacker, MonsterObject target, int damage, int armour,
+            DefenceType type, out int finalDamage)
+        {
+            armour = AdjustArmour(attacker, armour);
+            int cut = GetCut(attacker, target, type);
+            finalDamage = 0;
+            if (Blocked(damage, armour, cut)) return false;
+
+            finalDamage = ApplyDamage(attacker, target, damage, armour, cut, type) - armour;
+            return finalDamage > 0;
+        }
+
+        internal static bool AllowsFixedMonsterHit(MapObject attacker, MonsterObject target, int damage, int armour, DefenceType type)
+        {
+            return !Blocked(damage, AdjustArmour(attacker, armour), GetCut(attacker, target, type));
         }
 
         /// <summary>扣血后调用：目标有反伤时，把最终伤害的一部分直接扣到攻击者身上（不再触发攻击者的反伤，不会来回弹）。</summary>
@@ -544,15 +562,17 @@ namespace Server.MirEnvir
         {
             var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, string> current = null;
+            bool isObjectSection = false;
 
             foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
             {
                 string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("#") || line.StartsWith("//")) continue;
+                if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("//")) continue;
 
                 if (line.StartsWith("[") && line.EndsWith("]"))
                 {
                     string name = line.Substring(1, line.Length - 2).Trim();
+                    isObjectSection = name is "物品属性" or "怪物属性";
                     if (!result.TryGetValue(name, out current))
                     {
                         current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -563,11 +583,14 @@ namespace Server.MirEnvir
 
                 int eq = line.IndexOf('=');
                 if (eq <= 0 || current == null) continue;
+                string key = line.Substring(0, eq).Trim();
+                if (key.StartsWith("#") && (!isObjectSection ||
+                    !int.TryParse(key.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _))) continue;
 
                 string value = line.Substring(eq + 1);
                 int comment = value.IndexOf(';');
                 if (comment >= 0) value = value.Substring(0, comment);
-                current[line.Substring(0, eq).Trim()] = value.Trim();
+                current[key] = value.Trim();
             }
 
             return result;

@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+using Server.MirDatabase;
+using Server.MirEnvir;
 
 namespace Server.MirObjects.Monsters
 {
@@ -80,13 +81,13 @@ namespace Server.MirObjects.Monsters
                     armour = GetAttackPower(Stats[Stat.MinMAC], Stats[Stat.MaxMAC]);
                     break;
             }
-            if (armour >= damage)
+            if (!NewStatSystem.TryGetSpecialMonsterHitDamage(attacker, this, damage, armour, type, out int hitDamage))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
 
-            damage -= armour;
+            damage = hitDamage;
 
             attacker.GatherElement();
 
@@ -127,12 +128,12 @@ namespace Server.MirObjects.Monsters
                     armour = GetAttackPower(Stats[Stat.MinMAC], Stats[Stat.MaxMAC]);
                     break;
             }
-            if (armour >= damage)
+            if (!NewStatSystem.TryGetSpecialMonsterHitDamage(attacker, this, damage, armour, type, out int hitDamage))
             {
                 BroadcastDamageIndicator(DamageType.Miss);
                 return 0;
             }
-            damage -= armour;
+            damage = hitDamage;
 
             if (_currentAttacker == null)
                 _StartTime = Envir.Time;
