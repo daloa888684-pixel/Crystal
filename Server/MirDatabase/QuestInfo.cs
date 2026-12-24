@@ -1,4 +1,4 @@
-﻿using Server.MirObjects;
+using Server.MirObjects;
 using System.Text.RegularExpressions;
 using Server.MirEnvir;
 
@@ -137,7 +137,8 @@ namespace Server.MirDatabase
 
             if (File.Exists(fileName))
             {
-                List<string> lines = File.ReadAllLines(fileName).ToList();
+                List<string> lines = File.ReadLines(fileName)
+                    .Where(line => !line.StartsWith("; 失效引用｜", StringComparison.Ordinal)).ToList();
 
                 ParseFile(lines);
             }
