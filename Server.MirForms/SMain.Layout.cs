@@ -75,25 +75,22 @@ namespace Server
             GlobalMessageButton.Text = "发送";
             GlobalMessageButton.AutoSize = true;
             GlobalMessageButton.MinimumSize = new Size(82, 0);
-            GlobalMessageButton.Dock = DockStyle.Fill;
+            GlobalMessageButton.Anchor = AnchorStyles.Right;
             GlobalMessageTextBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             GlobalMessageTextBox.TabIndex = 0;
             GlobalMessageButton.TabIndex = 1;
 
-            var composer = new TableLayoutPanel
+            var layout = new TableLayoutPanel
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Dock = DockStyle.Fill,
-                ColumnCount = 3,
+                ColumnCount = 1,
                 RowCount = 2,
                 Padding = new Padding(4, 0, 4, 4)
             };
-            composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            composer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            composer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             const string unavailable = "暂未实现";
             var presetLabel = new Label { Text = "在线消息预设", AutoSize = true, Anchor = AnchorStyles.Left };
@@ -106,13 +103,20 @@ namespace Server
             var tip = new ToolTip(components) { ShowAlways = true };
             tip.SetToolTip(preset, unavailable);
             tip.SetToolTip(presetLabel, unavailable);
-            composer.Controls.Add(presetLabel, 0, 0);
-            composer.Controls.Add(preset, 1, 0);
-            composer.SetColumnSpan(preset, 2);
-            composer.Controls.Add(GlobalMessageTextBox, 0, 1);
-            composer.SetColumnSpan(GlobalMessageTextBox, 2);
-            composer.Controls.Add(GlobalMessageButton, 2, 1);
-            groupBox1.Controls.Add(composer);
+            var presets = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+            presets.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            presets.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            presets.Controls.Add(presetLabel, 0, 0);
+            presets.Controls.Add(preset, 1, 0);
+
+            var composer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+            composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            composer.Controls.Add(GlobalMessageTextBox, 0, 0);
+            composer.Controls.Add(GlobalMessageButton, 1, 0);
+            layout.Controls.Add(presets, 0, 0);
+            layout.Controls.Add(composer, 0, 1);
+            groupBox1.Controls.Add(layout);
             tabPage3.Controls.SetChildIndex(ChatLogTextBox, 0);
         }
 
