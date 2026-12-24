@@ -15,12 +15,14 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeCharacterDetails();
         }
 
         public PlayerInfoForm(uint playerId)
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ArrangeCharacterDetails();
 
             PlayerObject player = SMain.Envir.GetPlayer(playerId);
 
@@ -38,6 +40,7 @@ namespace Server
         #region PlayerInfo
         private void UpdatePlayerInfo()
         {
+            Text = $"{Character.Name} · 在线角色详情";
             IndexTextBox.Text = Character.Index.ToString();
             NameTextBox.Text = Character.Name;
             LevelTextBox.Text = Character.Level.ToString();
@@ -68,7 +71,9 @@ namespace Server
             }
 
             CurrentIPLabel.Text = Character.AccountInfo.LastIP;
-            OnlineTimeLabel.Text = Character.LastLoginDate > Character.LastLogoutDate ? (SMain.Envir.Now - Character.LastLoginDate).TotalMinutes.ToString("##") + " minutes" : "Offline";
+            OnlineTimeLabel.Text = Character.LastLoginDate > Character.LastLogoutDate
+                ? $"{(SMain.Envir.Now - Character.LastLoginDate).TotalMinutes:0} 分钟"
+                : UiLocalizer.T("OFFLINE");
 
             ChatBanExpiryTextBox.Text = Character.ChatBanExpiryDate.ToString();
         }
@@ -178,6 +183,9 @@ namespace Server
         private void UpdatePlayerItems()
         {
             PlayerItemInfoListViewNF.Items.Clear();
+            _bagItems.Items.Clear();
+            _storedItems.Items.Clear();
+            _equippedItems.Items.Clear();
 
             if (Character == null) return;
 
@@ -191,15 +199,15 @@ namespace Server
 
                 if (i < 6)
                 {
-                    inventoryItemListItem.SubItems.Add($"Belt | Slot: [{i + 1}]");
+                    inventoryItemListItem.SubItems.Add($"快捷栏 · {i + 1}");
                 }
                 else if (i >= 6 && i < 46)
                 {
-                    inventoryItemListItem.SubItems.Add($"Inventory Bag I | Slot: [{i - 5}]");
+                    inventoryItemListItem.SubItems.Add($"背包一 · {i - 5}");
                 }
                 else
                 {
-                    inventoryItemListItem.SubItems.Add($"Inventory Bag II | Slot: [{i - 45}]");
+                    inventoryItemListItem.SubItems.Add($"背包二 · {i - 45}");
                 }
 
                 inventoryItemListItem.SubItems.Add($"{inventoryItem.FriendlyName}");
@@ -207,6 +215,7 @@ namespace Server
                 inventoryItemListItem.SubItems.Add($"{inventoryItem.CurrentDura}/{inventoryItem.MaxDura}");
 
                 PlayerItemInfoListViewNF.Items.Add(inventoryItemListItem);
+                _bagItems.Items.Add((ListViewItem)inventoryItemListItem.Clone());
             }
 
 
@@ -217,13 +226,14 @@ namespace Server
                 if (questItem == null) continue;
 
                 ListViewItem questItemListItem = new ListViewItem($"{questItem.UniqueID}");
-                questItemListItem.SubItems.Add($"Quest Bag | Slot: [{i + 1}]");
+                questItemListItem.SubItems.Add($"任务背包 · {i + 1}");
 
                 questItemListItem.SubItems.Add($"{questItem.FriendlyName}");
                 questItemListItem.SubItems.Add($"{questItem.Count}/{questItem.Info.StackSize}");
                 questItemListItem.SubItems.Add($"{questItem.CurrentDura}/{questItem.MaxDura}");
 
                 PlayerItemInfoListViewNF.Items.Add(questItemListItem);
+                _bagItems.Items.Add((ListViewItem)questItemListItem.Clone());
             }
 
             for (int i = 0; i < Character.AccountInfo.Storage.Length; i++)
@@ -236,11 +246,11 @@ namespace Server
 
                 if (i < 80)
                 {
-                    storeItemListItem.SubItems.Add($"Storage I | Slot: [{i + 1}]");
+                    storeItemListItem.SubItems.Add($"仓库一 · {i + 1}");
                 }
                 else
                 {
-                    storeItemListItem.SubItems.Add($"Storage II | Slot: [{i - 79}]");
+                    storeItemListItem.SubItems.Add($"仓库二 · {i - 79}");
                 }
 
                 storeItemListItem.SubItems.Add($"{storeItem.FriendlyName}");
@@ -248,6 +258,7 @@ namespace Server
                 storeItemListItem.SubItems.Add($"{storeItem.CurrentDura}/{storeItem.MaxDura}");
 
                 PlayerItemInfoListViewNF.Items.Add(storeItemListItem);
+                _storedItems.Items.Add((ListViewItem)storeItemListItem.Clone());
             }
 
             for (int i = 0; i < Character.Equipment.Length; i++)
@@ -258,13 +269,14 @@ namespace Server
 
                 ListViewItem equipItemListItem = new ListViewItem($"{equipItem.UniqueID}");
 
-                equipItemListItem.SubItems.Add($"Equipment | Slot: [{i + 1}]");
+                equipItemListItem.SubItems.Add($"身上装备 · {i + 1}");
 
                 equipItemListItem.SubItems.Add($"{equipItem.FriendlyName}");
                 equipItemListItem.SubItems.Add($"{equipItem.Count}/{equipItem.Info.StackSize}");
                 equipItemListItem.SubItems.Add($"{equipItem.CurrentDura}/{equipItem.MaxDura}");
 
                 PlayerItemInfoListViewNF.Items.Add(equipItemListItem);
+                _equippedItems.Items.Add((ListViewItem)equipItemListItem.Clone());
             }
         }
         #endregion
@@ -571,34 +583,7 @@ namespace Server
         }
         #endregion
 
-        #region Tab Resize
-        private void tabControl1_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            switch (tabControl1.SelectedIndex)
-            {
-                case 0: //Player
-                    Size = new Size(703, 510);
-                    break;
-                case 1: //Quest
-                    Size = new Size(423, 510);
-                    break;
-                case 2: //Item
-                    Size = new Size(597, 510);
-                    break;
-                case 3: //Magic
-                    Size = new Size(458, 510);
-                    break;
-                case 4: //Pet
-                    Size = new Size(533, 510);
-                    break;
-                case 5: //Hero
-                    Size = new Size(802, 510);
-                    break;
-            }
-
-            UpdateTabs();
-        }
-        #endregion
+        private void tabControl1_SelectedIndexChanged(object sender, EventArgs e) => UpdateTabs();
 
         #region Hero List
         private void UpdateHeroInfo()
