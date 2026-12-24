@@ -28,6 +28,7 @@ internal static class CrossSiege
 
     internal static void Load()
     {
+        CrossSiegeWar.Unload();
         store = null;
         nodeLease?.Dispose();
         nodeLease = null;
@@ -65,6 +66,7 @@ internal static class CrossSiege
             nodeLease = new FileStream(Path.Combine(directory, $"{zone}.node"), FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None);
             store = new CrossSiegeStore(directory);
+            CrossSiegeWar.Load(ini, directory, zone, IsCenter);
             Log.Enqueue($"跨服沙城：{zone} {mode} 已就绪。");
         }
         catch (Exception error) when (IsStorageError(error))
@@ -172,7 +174,8 @@ internal static class CrossSiege
             }
             if (!IsCenter) return false;
             Map map = Envir.Main.GetMapByNameAndInstance(centerMap);
-            if (map == null || !map.ValidPoint(entry) || map.Info.NoReconnect || map.Info.Movements.Count != 0)
+            if (map == null || !map.ValidPoint(entry) || map.Info.NoReconnect ||
+                map.Info.Movements.Any(move => !CrossSiegeWar.IsBattleMap(move.MapIndex)))
                 return false;
 
             session = store.Claim(passport, catalog, connection.IPAddress, allowedZones);

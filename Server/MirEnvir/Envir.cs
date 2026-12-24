@@ -2375,6 +2375,7 @@ namespace Server.MirEnvir
             if (Time >= conquestTime)
             {
                 conquestTime = Time + Settings.Second * 10;
+                CrossSiegeWar.Tick();
                 for (var i = 0; i < Conquests.Count; i++)
                 {
                     Conquests[i].Process();
