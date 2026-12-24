@@ -107,6 +107,8 @@ namespace Server
         public static bool NormalRepairLosesDurability = true;
         public static int SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.DefaultMultiplier;
         public static uint ManualDropGoldLimit;
+        public static bool ShowWhisperLevel;
+        public static string WhisperLevelSuffix = "级";
         public static int GameShopBuyIntervalSeconds;
 
         //Database
@@ -471,6 +473,8 @@ namespace Server
             SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.ClampMultiplier(Reader.ReadInt32("Optional",
                 "SpecialRepairPriceMultiplier", ServerPackets.NPCSRepair.DefaultMultiplier, false));
             ManualDropGoldLimit = Reader.ReadUInt32("Optional", "ManualDropGoldLimit", 0, false);
+            ShowWhisperLevel = Reader.ReadBoolean("Optional", "ShowWhisperLevel", false, false);
+            WhisperLevelSuffix = Reader.ReadString("Optional", "WhisperLevelSuffix", "级", false);
             GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
 
             //Database
@@ -826,6 +830,8 @@ namespace Server
             Reader.Write("Optional", "NormalRepairLosesDurability", NormalRepairLosesDurability);
             Reader.Write("Optional", "SpecialRepairPriceMultiplier", SpecialRepairPriceMultiplier);
             Reader.Write("Optional", "ManualDropGoldLimit", ManualDropGoldLimit);
+            Reader.Write("Optional", "ShowWhisperLevel", ShowWhisperLevel);
+            Reader.Write("Optional", "WhisperLevelSuffix", WhisperLevelSuffix);
             Reader.Write("Optional", "GameShopBuyIntervalSeconds", GameShopBuyIntervalSeconds);
 
             //Database
