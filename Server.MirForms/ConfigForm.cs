@@ -124,6 +124,7 @@ namespace Server
                 Settings.MaxUser = tempshort;
             Settings.TestStartLevel = (ushort)_testStartLevel.Value;
             Settings.TestStartGold = (uint)_testStartGold.Value;
+            Settings.TestMaxConnections = (ushort)_testMaxConnections.Value;
 
             if (ushort.TryParse(RelogDelayTextBox.Text, out tempshort))
                 Settings.RelogDelay = tempshort;
