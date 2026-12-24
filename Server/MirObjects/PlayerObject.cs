@@ -275,6 +275,7 @@ namespace Server.MirObjects
         {
             if (Node == null) return;
 
+            DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
             ScriptTriggers.OnStopGameGom(this, reason); //小退 [@PlayReconnection]、大退 [@PlayOffLine]（claude/gom-file-triggers）
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
@@ -735,6 +736,7 @@ namespace Server.MirObjects
 
             HP = 0;
             Dead = true;
+            DuelArena.End(this);
             HeroLastHitter = null;
             GomRememberDeath(LastHitTime >= Envir.Time ? LastHitter : null);
 
@@ -4939,6 +4941,7 @@ namespace Server.MirObjects
             if (attacker.Race == ObjectType.Hero) attacker = ((HeroObject)attacker).Owner;
             if (Dead || InSafeZone || attacker.InSafeZone || attacker == this || GMGameMaster) return false;
             if (CurrentMap.Info.NoFight) return false;
+            if (DuelArena.IsArena(CurrentMap)) return DuelArena.CanFight(attacker, this);
             if (MapParameters.FreeForAll(CurrentMap)) return true;
 
             switch (attacker.AMode)
@@ -4967,6 +4970,7 @@ namespace Server.MirObjects
             if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
             if (InSafeZone || attacker.InSafeZone || attacker.Master.InSafeZone) return false;
+            if (DuelArena.IsArena(CurrentMap)) return DuelArena.CanFight(attacker.Master, this);
 
             if (LastHitter != attacker.Master && attacker.Master.LastHitter != this)
             {

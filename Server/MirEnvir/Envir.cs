@@ -3377,6 +3377,7 @@ namespace Server.MirEnvir
             MapParameters.Load();
             SafeZoneRewards.Load();
             GiftCodeRewards.Load();
+            DuelArena.Load();
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };

@@ -31,6 +31,9 @@ public partial class NPCSegment
         ["UPGRADEITEMEX"] = (4, 5, 5),
         ["TRANSFERITEMADDVALUE"] = (4, 4, 4),
         ["GIFTCREDIT"] = (3, 3, 3),
+        ["DUELINVITE"] = (2, 2, 2),
+        ["DUELREPLY"] = (3, 3, 3),
+        ["DUELEND"] = (1, 1, 1),
     };
 
     private bool ParseGomItemAct(List<NPCActions> actions, string command, string line)
@@ -90,6 +93,11 @@ public partial class NPCSegment
                     NewStatInfo.TryParse(SLValue(player, args[3]), out Stat stat) &&
                     ItemBoxSystem.TransferAddedStat(player, fromSlot, toSlot, stat);
                 SLSet(player, args[4], moved ? 1 : 0);
+                return true;
+            }
+            if (command is "DUELINVITE" or "DUELREPLY" or "DUELEND")
+            {
+                RunDuelAction(player, args);
                 return true;
             }
             object result = ReadGomItemCommand(player, command, args);

@@ -122,6 +122,7 @@ namespace Server.MirEnvir
         internal static void PersonLeftMap(PlayerObject player, Map previous, System.Drawing.Point before)
         {
             if (previous == null || previous == player.CurrentMap || player.CurrentMap == null) return;
+            DuelArena.End(player);
             Dictionary<string, string> MapArguments() => new()
             {
                 ["OLDMAP"] = previous.Info.FileName,
