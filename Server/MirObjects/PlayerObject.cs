@@ -8813,7 +8813,8 @@ namespace Server.MirObjects
                 Enqueue(new S.LoseGold { Gold = cost });
                 if (ob.Conq != null) ob.Conq.GuildInfo.GoldStorage += (cost - baseCost);
 
-                if (!special) temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - (temp.MaxDura - temp.CurrentDura) / 30);
+                if (!special && Settings.NormalRepairLosesDurability)
+                    temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - (temp.MaxDura - temp.CurrentDura) / 30);
 
                 temp.CurrentDura = temp.MaxDura;
                 temp.DuraChanged = false;

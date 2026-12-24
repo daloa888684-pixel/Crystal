@@ -104,6 +104,7 @@ namespace Server
                            ExpMobLevelDifference = true;
         public static int LineMessageTimer = 10;
         public static int MinimumShoutLevel = 8;
+        public static bool NormalRepairLosesDurability = true;
         public static int GameShopBuyIntervalSeconds;
 
         //Database
@@ -464,6 +465,7 @@ namespace Server
             GameMasterEffect = Reader.ReadBoolean("Optional", "GameMasterEffect", GameMasterEffect);
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
+            NormalRepairLosesDurability = Reader.ReadBoolean("Optional", "NormalRepairLosesDurability", true, false);
             GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
 
             //Database
@@ -816,6 +818,7 @@ namespace Server
             Reader.Write("Optional", "GameMasterEffect", GameMasterEffect);
             Reader.Write("Optional", "LineMessageTimer", LineMessageTimer);
             Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
+            Reader.Write("Optional", "NormalRepairLosesDurability", NormalRepairLosesDurability);
             Reader.Write("Optional", "GameShopBuyIntervalSeconds", GameShopBuyIntervalSeconds);
 
             //Database

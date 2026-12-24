@@ -131,12 +131,15 @@ namespace Server
             var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
             var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
             var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);
+            var normalRepair = new CheckBox { Name = "NormalRepairLosesDurability", Text = "普通修理扣最大持久", AutoSize = true,
+                Checked = Settings.NormalRepairLosesDurability };
             var tab = Page("时间与费用", "Setup.ini · 新的存档周期、掉落和传送使用已保存的值。", () => Settings.ApplySetup(() =>
             {
                 Settings.SaveDelay = (int)saveDelay.Value;
                 Settings.ItemTimeOut = (int)itemDelay.Value;
                 Settings.PlayerDiedItemTimeOut = (int)deathDelay.Value;
                 Settings.TeleportToNPCCost = (int)npcFee.Value;
+                Settings.NormalRepairLosesDurability = normalRepair.Checked;
             }));
             M2OptionLayout.ArrangePage(tab, new Control[]
             {
@@ -148,7 +151,8 @@ namespace Server
             }, new Control[]
             {
                 UnavailableGroup("其他时间控制", "攻城结束提示时间", "禁止占领时长", "人物退出释放时长"),
-                UnavailableGroup("修理物品费用", "特修价格倍数", "普修掉持久"),
+                M2OptionLayout.Group("修理物品", (null, normalRepair)),
+                UnavailableGroup("修理物品费用", "特修价格倍数"),
             });
         }
 
