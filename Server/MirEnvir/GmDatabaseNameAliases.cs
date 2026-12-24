@@ -27,7 +27,7 @@ internal static class GmDatabaseNameAliases
             FileContents config = JsonSerializer.Deserialize<FileContents>(File.ReadAllText(path))
                 ?? throw new InvalidDataException("别名配置需要包含 Items 或 Monsters 列表。");
 
-            _lookups = new Lookups(IndexAliases(config.Items), IndexAliases(config.Monsters));
+            _lookups = new Lookups(IndexAliases(config.Items, stripSpaces: true), IndexAliases(config.Monsters));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
@@ -35,7 +35,7 @@ internal static class GmDatabaseNameAliases
         }
     }
 
-    private static Dictionary<string, Alias> IndexAliases(Alias[] aliases)
+    private static Dictionary<string, Alias> IndexAliases(Alias[] aliases, bool stripSpaces = false)
     {
         var lookup = NewLookup();
         foreach (Alias alias in aliases ?? [])
@@ -44,7 +44,7 @@ internal static class GmDatabaseNameAliases
                 string.IsNullOrWhiteSpace(alias.OriginalName) || string.IsNullOrWhiteSpace(alias.CurrentName))
                 throw new InvalidDataException("每条原名记录需要有效的 Index、OriginalName 和 CurrentName。");
 
-            if (!lookup.TryAdd(alias.OriginalName, alias))
+            if (!lookup.TryAdd(stripSpaces ? ItemKey(alias.OriginalName) : alias.OriginalName, alias))
                 throw new InvalidDataException($"原名「{alias.OriginalName}」重复。");
         }
 
@@ -53,7 +53,7 @@ internal static class GmDatabaseNameAliases
 
     internal static ItemInfo Item(Envir envir, string name)
     {
-        if (!_lookups.Items.TryGetValue(name, out Alias alias)) return null;
+        if (!_lookups.Items.TryGetValue(ItemKey(name), out Alias alias)) return null;
         ItemInfo item = envir.GetItemInfo(alias.Index);
         return MatchesCurrentName(item?.Name, alias) ? item : null;
     }
@@ -64,6 +64,8 @@ internal static class GmDatabaseNameAliases
         MonsterInfo monster = envir.GetMonsterInfo(alias.Index, false);
         return MatchesCurrentName(monster?.Name, alias) ? monster : null;
     }
+
+    private static string ItemKey(string name) => name.Replace(" ", string.Empty);
 
     private static bool MatchesCurrentName(string current, Alias alias) =>
         string.Equals(current, alias.CurrentName, StringComparison.OrdinalIgnoreCase) ||

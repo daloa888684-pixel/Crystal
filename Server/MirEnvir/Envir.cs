@@ -4958,7 +4958,7 @@ namespace Server.MirEnvir
                 if (string.Compare(info.Name.Replace(" ", ""), name, StringComparison.OrdinalIgnoreCase) != 0) continue;
                 return info;
             }
-            return null;
+            return GmDatabaseNameAliases.Item(this, name);
         }
 
         public QuestInfo GetQuestInfo(int index)
