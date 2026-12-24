@@ -147,7 +147,7 @@ namespace Server
         {
             AddClientDisplayPage();
 
-            IniPage("内挂控制", "AutoPlay.ini", Restart,
+            IniPage("内挂控制", "AutoPlay.ini", Restart, AutoPlayReferences(),
                 ("内挂权限", new[]
                 {
                     Flag("允许使用内挂", "General", "Enabled", true),
@@ -174,6 +174,7 @@ namespace Server
             AddExtraEquipmentPage();
 
             IniPage("内挂药品设置", "AutoPlay.ini", Restart,
+                [UnavailableGroup("全服药品列表", "预设药品名称")],
                 ("自动喝药与保护", new[]
                 {
                     Flag("允许自动用药和低血保护", "General", "AllowPotion", true),
@@ -187,7 +188,7 @@ namespace Server
 
             AddWeatherPage();
 
-            IniPage("内挂控制二", "PickupSystem.ini", Restart,
+            IniPage("内挂控制二", "PickupSystem.ini", Restart, PickupDisplayReferences(),
                 ("拾取范围", new[]
                 {
                     Flag("启用范围拾取", "General", "Enabled", true),
@@ -211,6 +212,7 @@ namespace Server
                 }));
 
             IniPage("自定义属性", "NewStats.ini", Reload,
+                [UnavailableGroup("客户端属性名称", "全服自定义显示名称列表")],
                 ("计算规则", new[]
                 {
                     Flag("启用扩展属性", "总开关", "Enabled", true),
@@ -258,7 +260,7 @@ namespace Server
                 }));
             }
 
-            IniPage("装备信息显示", file, Reload, groups.ToArray());
+            IniPage("装备信息显示", file, Reload, EquipmentDisplayReferences(), groups.ToArray());
         }
 
         private static bool ValidateExtraEquipTypes(string value) => value
@@ -284,6 +286,7 @@ namespace Server
                 Settings.AllowedResolution = (int)resolution.Value;
                 Settings.GameMasterEffect = gmEffect.Checked;
             }));
+            var references = ClientDisplayReferences();
             M2OptionLayout.ArrangePage(view, new Control[]
             {
                 M2OptionLayout.Group("人物面板",
@@ -294,7 +297,7 @@ namespace Server
             {
                 M2OptionLayout.Group("主界面按钮",
                     (null, Open("编辑常驻按钮布局和文字", () => new M2GroupedSettingsForm(Section.Buttons)))),
-            });
+            }, references[..2], references[2..]);
         }
 
         private void AddWeatherPage()
@@ -331,6 +334,9 @@ namespace Server
                 M2OptionLayout.Group("地图与照明", ("地图", maps), ("照明", lights),
                     (null, Open("打开完整地图信息", () => new MapInfoForm()))),
                 M2OptionLayout.Group("天气粒子", (null, particles)),
+            }, new Control[]
+            {
+                UnavailableGroup("全服昼夜控制", "全服禁止免蜡", "每日亮度时段表"),
             });
         }
 

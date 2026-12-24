@@ -141,7 +141,11 @@ namespace Server
             }).ToArray());
         }
 
-        private void IniPage(string name, string filename, string takesEffect, params (string Group, Field[] Fields)[] groups)
+        private void IniPage(string name, string filename, string takesEffect, params (string Group, Field[] Fields)[] groups) =>
+            IniPage(name, filename, takesEffect, Array.Empty<Control>(), groups);
+
+        private void IniPage(string name, string filename, string takesEffect, Control[] referenceGroups,
+            params (string Group, Field[] Fields)[] groups)
         {
             var ini = IniDocument(filename);
             var inputs = new List<(Field Field, Func<string> Read, string Original)>();
@@ -159,7 +163,7 @@ namespace Server
                     return (field.Kind == typeof(bool) ? null : field.Label, control);
                 }).ToArray();
                 return (Control)M2OptionLayout.Group(group.Group, rows);
-            }).ToArray();
+            }).Concat(referenceGroups).ToArray();
 
             var tab = Page(name, $"{filename} · {takesEffect}", () =>
             {
