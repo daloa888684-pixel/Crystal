@@ -58,12 +58,20 @@ internal sealed partial class M2GroupedSettingsForm
             M2OptionLayout.Group("测试服新人设置", (null, Open("打开测试服新人设置", () => new ConfigForm(ConfigForm.SetupPage.Permissions)))),
             UnavailableGroup("试玩与计费", "试玩模式金币限制", "试玩等级", "试玩模式使用仓库", "免费模式"));
 
-        ReferencePage("游戏选项（4）",
+        var dropGoldLimit = new NumericUpDown
+        {
+            Name = "ManualDropGoldLimit", Maximum = uint.MaxValue, Value = Settings.ManualDropGoldLimit
+        };
+        var restrictions = Page("游戏选项（4）", "保存后应用于手动丢弃金币。", () => Settings.ApplySetup(() =>
+            Settings.ManualDropGoldLimit = (uint)dropGoldLimit.Value));
+        Control[] groups = [
             UnavailableGroup("用药与中毒", "吃药恢复基数", "红毒减防和持久比例", "绿毒掉血间隔"),
-            UnavailableGroup("交易和丢弃", "交易禁止取回物品", "物品丢弃价格限制", "金币丢弃限制"),
+            UnavailableGroup("交易和丢弃", "交易禁止取回物品", "物品丢弃价格限制"),
+            M2OptionLayout.Group("手动丢弃金币", ("每次上限（0 无额外限制）", dropGoldLimit)),
             UnavailableGroup("魔法恢复", "人物恢复速度", "怪物恢复速度", "怪物恢复基数"),
             UnavailableGroup("体力恢复", "人物恢复速度", "怪物恢复速度", "怪物恢复基数"),
-            UnavailableGroup("挑战规则", "挑战间隔", "确认挑战", "挑战禁止取回物品", "禁止挑战"));
+            UnavailableGroup("挑战规则", "挑战间隔", "确认挑战", "挑战禁止取回物品", "禁止挑战")];
+        M2OptionLayout.ArrangePage(restrictions, groups.Chunk(2).ToArray());
 
         ReferencePage("状态控制",
             UnavailableGroup("麻痹操作", "麻痹时允许跑动", "麻痹时允许走动", "麻痹时允许攻击", "麻痹时允许魔法"),
