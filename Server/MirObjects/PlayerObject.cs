@@ -7943,6 +7943,11 @@ namespace Server.MirObjects
         }
         public void DropGold(uint gold)
         {
+            if (Settings.ManualDropGoldLimit != 0 && gold > Settings.ManualDropGoldLimit)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ManualDropGoldLimited, Settings.ManualDropGoldLimit), ChatType.System);
+                return;
+            }
             if (Account.Gold < gold) return;
 
             ItemObject ob = new ItemObject(this, gold);

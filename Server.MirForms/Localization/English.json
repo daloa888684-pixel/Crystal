@@ -77,6 +77,7 @@
     "RequiredLevel8ForShout": "You need to be level 8 before you can shout.",
     "RequiredLevelForShout": "You need to be level {0} before you can shout.",
     "GameShopPurchaseInterval": "Please wait {0} seconds before buying again.",
+    "ManualDropGoldLimited": "You may drop at most {0} gold at a time.",
     "EnterGmPassword": "Please type the GM Password",
     "KilledByGM": "{0} was totally killed by GM: {1}",
     "PlayerChangedTo": "Player {0} has been changed to {1}",
