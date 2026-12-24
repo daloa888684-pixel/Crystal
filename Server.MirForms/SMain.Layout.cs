@@ -70,7 +70,8 @@ namespace Server
         private void ArrangeAnnouncement()
         {
             groupBox1.Text = "全服公告";
-            groupBox1.Height = 61;
+            groupBox1.AutoSize = true;
+            groupBox1.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             GlobalMessageButton.Text = "发送";
             GlobalMessageButton.AutoSize = true;
             GlobalMessageButton.MinimumSize = new Size(82, 0);
@@ -81,16 +82,36 @@ namespace Server
 
             var composer = new TableLayoutPanel
             {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
+                ColumnCount = 3,
+                RowCount = 2,
                 Padding = new Padding(4, 0, 4, 4)
             };
+            composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             composer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            composer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            composer.Controls.Add(GlobalMessageTextBox, 0, 0);
-            composer.Controls.Add(GlobalMessageButton, 1, 0);
+            composer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            composer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            const string unavailable = "暂未实现";
+            var presetLabel = new Label { Text = "在线消息预设", AutoSize = true, Anchor = AnchorStyles.Left };
+            var preset = new Panel
+            {
+                Name = "OnlineMessagePreset", AccessibleDescription = unavailable, Dock = DockStyle.Fill,
+                Height = GlobalMessageTextBox.PreferredHeight, TabStop = false
+            };
+            preset.Controls.Add(new TextBox { Text = unavailable, Dock = DockStyle.Fill, Enabled = false, TabStop = false });
+            var tip = new ToolTip(components) { ShowAlways = true };
+            tip.SetToolTip(preset, unavailable);
+            tip.SetToolTip(presetLabel, unavailable);
+            composer.Controls.Add(presetLabel, 0, 0);
+            composer.Controls.Add(preset, 1, 0);
+            composer.SetColumnSpan(preset, 2);
+            composer.Controls.Add(GlobalMessageTextBox, 0, 1);
+            composer.SetColumnSpan(GlobalMessageTextBox, 2);
+            composer.Controls.Add(GlobalMessageButton, 2, 1);
             groupBox1.Controls.Add(composer);
             tabPage3.Controls.SetChildIndex(ChatLogTextBox, 0);
         }
