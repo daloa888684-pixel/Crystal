@@ -78,7 +78,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn || attacker.MyGuild != null && Conquest.GuildInfo.Owner == attacker.MyGuild.Guildindex) damage = 0;
+            if (!Conquest.WarIsOn || attacker.MyGuild != null && Conquest.GuildInfo.Owner == attacker.MyGuild.Guildindex) return 0;
              
             return base.Attacked(attacker, damage, type, damageWeapon);
         }
@@ -87,7 +87,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn) damage = 0;
+            if (!Conquest.WarIsOn) return 0;
 
             return base.Attacked(attacker, damage, type);
         }

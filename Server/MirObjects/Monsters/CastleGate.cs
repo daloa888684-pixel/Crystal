@@ -56,7 +56,7 @@ namespace Server.MirObjects.Monsters
                 AutoRev = false
             };
 
-            bInfo.Stats[Stat.HP] = this.Stats[Stat.HP];
+            bInfo.Stats = new Stats(Stats);
 
             foreach (var block in BlockArray)
             {

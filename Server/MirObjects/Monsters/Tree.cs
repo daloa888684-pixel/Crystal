@@ -1,4 +1,5 @@
-﻿using Server.MirDatabase;
+using Server.MirDatabase;
+using Server.MirEnvir;
 using S = ServerPackets;
 
 namespace Server.MirObjects.Monsters
@@ -67,7 +68,7 @@ namespace Server.MirObjects.Monsters
                 armour = GetAttackPower(Stats[Stat.MinAC], Stats[Stat.MaxAC]);
             }
 
-            if (armour >= damage) return 0;
+            if (!NewStatSystem.AllowsFixedMonsterHit(attacker, this, damage, armour, type)) return 0;
             
             ShockTime = 0;
 
@@ -90,6 +91,7 @@ namespace Server.MirObjects.Monsters
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
             ChangeHP(-1);
+            NewStatSystem.AfterHit(this, attacker, 1);
             return 1;
         
         }
@@ -134,7 +136,7 @@ namespace Server.MirObjects.Monsters
                 armour = GetAttackPower(Stats[Stat.MinAC], Stats[Stat.MaxAC]);
             }
 
-            if (armour >= damage) return 0;
+            if (!NewStatSystem.AllowsFixedMonsterHit(attacker, this, damage, armour, type)) return 0;
 
             if (damageWeapon)
                 attacker.DamageWeapon();
@@ -154,6 +156,7 @@ namespace Server.MirObjects.Monsters
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
             attacker.GatherElement();
             ChangeHP(-1);
+            NewStatSystem.AfterHit(this, attacker, 1);
 
             return 1;
         }
