@@ -149,6 +149,10 @@ namespace Server.MirObjects
                 lines = ParseInclude(lines);
                 // Board notes must not change positional shop item IDs or the layout of script segments.
                 lines.RemoveAll(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    if (lines[i].StartsWith("; 失效引用｜", StringComparison.Ordinal)) lines[i] = string.Empty;
+                }
                 GomFlowFiles.ExpandDefinitions(lines);
 
                 switch (Type)
