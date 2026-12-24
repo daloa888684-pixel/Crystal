@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <PackageReference Include="log4net" Version="3.3.0" />
+    <EmbeddedResource Include="M2FeatureCatalog.tsv" LogicalName="Server.M2FeatureCatalog.tsv" />
   </ItemGroup>
 
   <ItemGroup>
