@@ -8,6 +8,7 @@ namespace Server
         private readonly TabControl _tabs = new();
         private readonly Button _save = new() { Text = "保存本页" };
         private readonly Label _status = new() { AutoSize = true };
+        private ToolTip _referenceTips;
         private readonly Dictionary<TabPage, (Action Save, string Hint)> _pages = new();
         private readonly Dictionary<string, M2FeatureIni> _documents = new(StringComparer.OrdinalIgnoreCase);
 
@@ -60,7 +61,8 @@ namespace Server
             footer.Controls.Add(_status, 0, 0);
             footer.Controls.Add(_save, 1, 0);
             Controls.Add(footer);
-            M2OptionLayout.ArrangeWindow(this, _tabs, new Size(925, 560), new Size(780, 420));
+            M2OptionLayout.ArrangeWindow(this, _tabs,
+                section == Section.Performance ? new Size(925, 685) : new Size(925, 560), new Size(780, 420));
             RefreshFooter();
         }
 
@@ -114,6 +116,29 @@ namespace Server
                 }
             };
             return button;
+        }
+
+        private GroupBox UnavailableGroup(string title, params string[] labels)
+        {
+            if (_referenceTips == null)
+            {
+                _referenceTips = new ToolTip { ShowAlways = true };
+                Disposed += (_, _) => _referenceTips.Dispose();
+            }
+            return M2OptionLayout.Group(title, labels.Select(label =>
+            {
+                const string explanation = "暂未实现";
+                var host = new Panel
+                {
+                    AccessibleName = label, AccessibleDescription = explanation, Height = 24, TabStop = false
+                };
+                host.Controls.Add(new TextBox
+                {
+                    Text = explanation, Dock = DockStyle.Fill, Enabled = false, TabStop = false
+                });
+                _referenceTips.SetToolTip(host, explanation);
+                return (label, (Control)host);
+            }).ToArray());
         }
 
         private void IniPage(string name, string filename, string takesEffect, params (string Group, Field[] Fields)[] groups)

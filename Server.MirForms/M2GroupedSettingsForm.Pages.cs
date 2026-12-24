@@ -424,8 +424,17 @@ namespace Server
             });
             M2OptionLayout.ArrangePage(tab, new Control[]
             {
-                M2OptionLayout.Group("怪物处理", (null, alone)),
-                M2OptionLayout.Group("线程", (null, multi), ("怪物处理线程上限", threads)),
+                UnavailableGroup("处理时间分配（毫秒）", "人物处理", "怪物处理", "怪物刷新", "数据传输", "NPC 处理", "保留处理"),
+                UnavailableGroup("怪物处理控制", "刷怪倍数", "处理间隔", "刷怪间隔", "怪物运行"),
+            }, new Control[]
+            {
+                UnavailableGroup("网关数据传输", "负载测试", "保留数据块", "自检数据块", "数据块大小",
+                    "数据压缩后发送到网关", "使用多线程发送数据", "优化发送到网关的数据"),
+                UnavailableGroup("日志显示", "显示游戏速度异常信息", "显示非法登录信息"),
+            }, new Control[]
+            {
+                M2OptionLayout.Group("雄哥怪物处理与线程",
+                    (null, alone), (null, multi), ("怪物处理线程上限", threads)),
             });
         }
 
