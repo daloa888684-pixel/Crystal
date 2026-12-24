@@ -1252,9 +1252,11 @@ namespace Server.MirObjects
                         }
 
                         if (drop.QuestRequired) continue;
-                        if (DropVisibility.TryMonsterDrop(item, () => DropItem(item)
-                            ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed) == DropVisibility.DropResult.Failed)
-                            return;
+                        var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
+                            ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
+                        if (result == DropVisibility.DropResult.Failed) return;
+                        if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate)
+                            ScriptTriggers.OnMonsterItemDropped(this, item);
                     }
                 }
             }
