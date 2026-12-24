@@ -30,12 +30,26 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("物品数据库倍率", "物品一", "物品二"));
 
         var shoutLevel = Spin("MinimumShoutLevel", Settings.MinimumShoutLevel, 1, ushort.MaxValue);
-        var messages = Page("信息控制", "保存后应用于普通喊话。", () => Settings.ApplySetup(() =>
-            Settings.MinimumShoutLevel = (int)shoutLevel.Value));
+        var whisperLevel = new CheckBox { Name = "ShowWhisperLevel", Text = "显示私聊发送者等级", AutoSize = true, Checked = Settings.ShowWhisperLevel };
+        var whisperSuffix = new TextBox { Name = "WhisperLevelSuffix", MaxLength = 12, Text = Settings.WhisperLevelSuffix };
+        var messages = Page("信息控制", "保存后应用于普通喊话和玩家之间的私聊。", () =>
+        {
+            string suffix = whisperSuffix.Text.Trim();
+            if (suffix.Length == 0) suffix = "级";
+            if (suffix.Length > 12 || suffix.Contains('=') || suffix.Any(char.IsControl))
+                throw new InvalidOperationException("私聊等级后缀最多 12 字，请勿输入等号或控制字符。");
+            Settings.ApplySetup(() =>
+            {
+                Settings.MinimumShoutLevel = (int)shoutLevel.Value;
+                Settings.ShowWhisperLevel = whisperLevel.Checked;
+                Settings.WhisperLevelSuffix = suffix;
+            });
+            whisperSuffix.Text = suffix;
+        });
         M2OptionLayout.ArrangePage(messages,
             [M2OptionLayout.Group("聊天等级限制", ("普通喊话最低等级", shoutLevel)),
              UnavailableGroup("其他频道", "国家消息等级")],
-            [UnavailableGroup("私聊信息", "显示私聊等级", "私聊等级后缀")]);
+            [M2OptionLayout.Group("私聊信息", (null, whisperLevel), ("等级后缀", whisperSuffix))]);
 
         ReferencePage("文字颜色", new[]
         {

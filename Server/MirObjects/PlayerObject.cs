@@ -2187,7 +2187,8 @@ namespace Server.MirObjects
                 message = ProcessChatItems(message, new List<PlayerObject> { player }, linkedItems);
 
                 ReceiveChat(string.Format("/{0}", message), ChatType.WhisperOut);
-                player.ReceiveChat(string.Format("{0}=>{1}", Name, message.Remove(0, parts[0].Length)), ChatType.WhisperIn);
+                var level = Settings.ShowWhisperLevel ? $" [{Level}{Settings.WhisperLevelSuffix}]" : "";
+                player.ReceiveChat($"{Name}=>{level}{message.Remove(0, parts[0].Length)}", ChatType.WhisperIn);
                 ForwardGmWhisper(player, message.Substring(parts[0].Length).TrimStart());
             }
             else if (message.StartsWith("!!"))
