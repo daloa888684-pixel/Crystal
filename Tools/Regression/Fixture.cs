@@ -460,6 +460,14 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "et-player-vars")
+        {
+            File.Copy(Path.Combine(fixtures, "EtHumanVars.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            string directory = Path.Combine(Settings.EnvirPath, "QuestDiary");
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "EtRankingInput.ini"),
+                "[QaRole001]\n累计积分=17\n[QaRole002]\n累计积分=-4\n[QaHistory]\n累计积分=42\n");
+        }
         if (profile == "et-give-origin")
         {
             File.Copy(Path.Combine(fixtures, "EtGiveGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
