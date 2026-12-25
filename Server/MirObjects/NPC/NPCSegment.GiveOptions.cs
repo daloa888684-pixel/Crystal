@@ -5,11 +5,12 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
-        private void GiveScriptItems(PlayerObject player, List<string> parameters, ItemInstanceStore.Origin origin)
+        private void GiveScriptItems(PlayerObject player, List<string> parameters, ItemInstanceStore.Origin origin,
+            ushort currentDurability = 0, ItemInfo resolvedInfo = null)
         {
             if (parameters.Count == 0) return;
 
-            var info = Envir.GetItemInfo(parameters[0]);
+            var info = resolvedInfo ?? Envir.GetItemInfo(parameters[0]);
             if (info == null)
             {
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
@@ -78,6 +79,7 @@ namespace Server.MirObjects
             foreach (UserItem item in items)
             {
                 item.SoulBoundId = bound;
+                if (currentDurability > 0) item.CurrentDura = Math.Min(currentDurability, item.MaxDura);
                 if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
                 item.AddedStats.Add(stats);
                 if (origin != null)
@@ -88,6 +90,9 @@ namespace Server.MirObjects
             if (!received && origin != null)
                 foreach (UserItem item in items)
                     ItemInstanceStore.RemoveLostDrop(item);
+
+            if (received)
+                foreach (UserItem item in items) ScriptTriggers.OnEtItemGiven(player, item);
 
             if (received && seconds > 0)
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);

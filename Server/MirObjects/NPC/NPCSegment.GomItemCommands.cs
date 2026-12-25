@@ -79,7 +79,7 @@ public partial class NPCSegment
 
         if (command == "LINKPICKUPITEM")
         {
-            ScriptTriggers.LinkPickedItem(player);
+            ScriptTriggers.LinkItemEvent(player);
             return true;
         }
 
@@ -252,7 +252,7 @@ public partial class NPCSegment
             case "GETUSERITEMNAME":
                 return TryGomEquipmentSlot(player, value, out int slot) ? player.Info.Equipment[slot]?.Info?.Name : null;
             case "GETITEMNAMEBYMAKEINDEX":
-                if (value == "-1") return ScriptTriggers.GetLinkedPickedItem(player)?.Info?.Name;
+                if (value == "-1") return ScriptTriggers.GetLinkedItem(player)?.Info?.Name;
                 return ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id > 0
                     ? player.GomFindItemById(id)?.Info?.Name : null;
             case "GETDBITEMFIELDVALUE":
