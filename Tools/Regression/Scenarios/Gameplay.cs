@@ -171,7 +171,8 @@ internal static partial class Scenarios
         System.Text.Json.JsonSerializer.Deserialize<SavedAccount[]>(File.ReadAllText(lab.AccountSnapshot(port))) ??
         throw new InvalidDataException("没有读到隔离服的账户快照");
 
-    private sealed record SavedAccount(string AccountID, uint Gold, uint Credit, SavedCharacter[] Characters);
-    private sealed record SavedCharacter(string Name, SavedItem[] Items);
+    private sealed record SavedAccount(string AccountID, uint Gold, uint Credit, SavedCharacter[] Characters, SavedItem[] Storage);
+    private sealed record SavedCharacter(string Name, SavedItem[] Items, SavedMail[] Mail);
+    private sealed record SavedMail(string Message, bool Collected, uint Gold, SavedItem[] Items);
     private sealed record SavedItem(ulong UniqueID, int ItemIndex, int Count);
 }

@@ -285,6 +285,8 @@ internal sealed class Lab : IAsyncDisposable
                 Characters = account.Characters.Select(role => new
                 {
                     role.Name, role.Level, role.GuildIndex,
+                    Mail = role.Mail.Select(mail => new { mail.Message, mail.Collected, mail.Gold,
+                        Items = mail.Items.Select(item => new { item.UniqueID, item.ItemIndex, item.Count }) }),
                     Items = role.Inventory.Concat(role.Equipment).Where(item => item != null)
                         .Select(item => new { item.UniqueID, item.ItemIndex, item.Count })
                 })
