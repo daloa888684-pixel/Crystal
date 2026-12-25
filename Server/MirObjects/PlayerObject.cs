@@ -2391,7 +2391,8 @@ namespace Server.MirObjects
 
                 if (parts.Length == 0) return;
                 string requestedCommand = parts[0];
-                if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0])) return;
+                if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0]) ||
+                    !GmCommandConfig.ResolvePlayer(this, parts[0], out parts[0])) return;
 
                 if (parts[0] is "MERGERENAME" or "MERGEGUILDRENAME")
                 {
@@ -4491,6 +4492,7 @@ namespace Server.MirObjects
                         break;
                 }
 
+                if (GmCommandConfig.IsStandardPlayerCommand(parts[0])) return;
                 foreach (string command in Envir.CustomCommands)
                 {
                     if (string.Compare(parts[0], command, true) != 0) continue;

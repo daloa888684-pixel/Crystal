@@ -38,6 +38,8 @@ internal static class Fixture
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
+        if (profile == "player-commands")
+            File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };

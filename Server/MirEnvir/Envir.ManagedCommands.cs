@@ -9,4 +9,10 @@ public partial class Envir
 
     public void UpdateGameCommand(string key, string name, int minimumLevel) =>
         GmCommandConfig.Update(key, name, minimumLevel, CustomCommands.ToArray());
+
+    public IReadOnlyList<PlayerCommandSetting> GetPlayerCommandSettings() =>
+        GmCommandConfig.GetPlayerSettings(CustomCommands.ToArray());
+
+    public void UpdatePlayerCommand(string name, string alias, ushort level) =>
+        GmCommandConfig.UpdatePlayerSetting(name, alias, level, CustomCommands.ToArray());
 }

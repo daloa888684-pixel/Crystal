@@ -20,7 +20,7 @@ namespace Server
                 ("@回收", "打开物品回收界面"),
                 ("@一键回收", "按个人筛选条件执行一次回收"),
                 ("@ALLOWTRADE", "切换角色是否接受交易"),
-            }, M2OptionLayout.UnavailableGroup(_referenceTips, "内置玩家命令设置", "自定义命令名", "单条命令所需权限"));
+            }, BuildPlayerCommandSettings());
             var configure = new Button { Text = "打开管理命令设置", Name = "OpenManagedCommandSettings", AutoSize = true };
             configure.Click += (_, _) => _tabs.SelectedTab = _tabs.TabPages["ManagedCommandPage"];
             AddPage("管理命令", new[]
