@@ -66,6 +66,9 @@ internal static class Fixture
         if (profile == "et-safe-zone")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtSafeZone.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "et-map-triggers")
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtMapTriggers.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
         if (profile == "et-login")
         {
@@ -147,7 +150,7 @@ internal static class Fixture
             ConfigureCrossSiege(profile);
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
-        if (profile == "et-routes")
+        if (profile is "et-routes" or "et-map-triggers")
         {
             var destination = new MapInfo { Index = 2, FileName = "regression-route", Title = "验收连接目标", Fight = true };
             world.MapInfoList.Add(destination);

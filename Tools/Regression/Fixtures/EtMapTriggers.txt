@@ -1,0 +1,15 @@
+[@LeaveMap]
+#ACT
+LOCALMESSAGE "QA-MAP:legacy-out:<$OLDMAP>:<$NEWMAP>:<$OLDX>:<$OLDY>" System
+
+[@EnterMap]
+#ACT
+LOCALMESSAGE "QA-MAP:legacy-in:<$OLDMAP>:<$NEWMAP>:<$OLDX>:<$OLDY>" System
+
+[@ET离开地图]
+#ACT
+LOCALMESSAGE "QA-MAP:et-out:<$OLDMAP>:<$NEWMAP>:<$OLDX>:<$OLDY>" System
+
+[@ET地图变更]
+#ACT
+LOCALMESSAGE "QA-MAP:et-in:<$OLDMAP>:<$NEWMAP>:<$OLDX>:<$OLDY>" System

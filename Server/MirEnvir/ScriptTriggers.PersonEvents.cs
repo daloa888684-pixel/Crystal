@@ -12,7 +12,7 @@ namespace Server.MirEnvir
             "PkPointChanged", "DieDropBefore", "RevivalBefore", "UseItemBefore", "ItemIntoBag", "ItemExpired",
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
             "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
-            "EnterMap",
+            "EnterMap", "ET离开地图", "ET地图变更",
             "SendAbility",
             "AddBag",
             "OpenShop",
@@ -133,6 +133,8 @@ namespace Server.MirEnvir
 
             PersonEvent(player, "LeaveMap", MapArguments);
             PersonEvent(player, "EnterMap", MapArguments);
+            PersonEvent(player, "ET离开地图", MapArguments);
+            PersonEvent(player, "ET地图变更", MapArguments);
         }
 
         internal static void PersonCritical(HumanObject actor, MapObject target, int damage)
