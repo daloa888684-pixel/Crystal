@@ -75,7 +75,8 @@ namespace Server
                 ? $"{(SMain.Envir.Now - Character.LastLoginDate).TotalMinutes:0} 分钟"
                 : UiLocalizer.T("OFFLINE");
 
-            ChatBanExpiryTextBox.Text = Character.ChatBanExpiryDate.ToString();
+            DateTime expiry = ChatBanStore.GetExpiry(Character.Index);
+            ChatBanExpiryTextBox.Text = expiry == default ? "" : expiry.ToString("yyyy-MM-dd HH:mm:ss");
         }
         #endregion
 
@@ -350,13 +351,19 @@ namespace Server
             if (Character?.Player == null) return;
             if (Character.AccountInfo.AdminAccount) return;
 
-            Character.ChatBanned = true;
+            if (!DateTime.TryParse(ChatBanExpiryTextBox.Text, System.Globalization.CultureInfo.CurrentCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                out DateTime expiry))
+            {
+                MessageBox.Show(this, "请填写有效的 UTC 到期时间。", "禁言");
+                return;
+            }
 
-            DateTime date;
-
-            DateTime.TryParse(ChatBanExpiryTextBox.Text, out date);
-
-            Character.ChatBanExpiryDate = date;
+            try { ChatBanStore.Set(Character.Index, expiry); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                MessageBox.Show(this, error.Message, "禁言");
+            }
         }
 
         private void ChatBanExpiryTextBox_TextChanged(object sender, EventArgs e)

@@ -28,8 +28,6 @@ namespace Server.MirDatabase
         public string BanReason = string.Empty;
         public DateTime ExpiryDate;
 
-        public bool ChatBanned;
-        public DateTime ChatBanExpiryDate;
 
         public string LastIP = string.Empty;
         public DateTime LastLogoutDate;

@@ -53,7 +53,7 @@ namespace Server
                     ("登录 IP", CurrentIPLabel), ("在线时长", OnlineTimeLabel)),
                  M2OptionLayout.Group("账号与角色操作", (null, ActionRow(OpenAccountButton, SafeZoneButton, KickButton)),
                     (null, ActionRow(KillButton, KillPetsButton)), (null, AccountBanButton),
-                    ("禁言到期时间", ChatBanExpiryTextBox), (null, ChatBanButton))],
+                    ("禁言到期（UTC）", ChatBanExpiryTextBox), (null, ChatBanButton))],
                 [M2OptionLayout.Group("发送消息", ("消息内容", SendMessageTextBox), (null, SendMessageButton)),
                  M2OptionLayout.UnavailableGroup(tips, "离线挂机", "自动发言")]);
 

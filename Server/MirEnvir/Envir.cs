@@ -3128,6 +3128,7 @@ namespace Server.MirEnvir
 
             //转生/称号/时装/翅膀的角色数据（单独文件，见 RebirthTitle.cs）
             CharacterExtraStore.Load();
+            ChatBanStore.Load();
             ScriptVars.Load(); //脚本持久变量（feature-script-vars，单独文件 Server.MirScriptVars.json）
             PlayerAttrSystem.LoadData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.LoadData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）

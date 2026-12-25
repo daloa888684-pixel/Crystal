@@ -2187,11 +2187,13 @@ namespace Server.MirObjects
 
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
-            if (Info.ChatBanned)
+            DateTime banExpiry = ChatBanStore.GetExpiry(Info.Index);
+            if (banExpiry != default)
             {
-                if (Info.ChatBanExpiryDate > Envir.Now)
+                DateTime now = DateTime.UtcNow;
+                if (banExpiry > now)
                 {
-                    TimeSpan chatBanRemaining = Info.ChatBanExpiryDate - Envir.Now;
+                    TimeSpan chatBanRemaining = banExpiry - now;
 
                     if (chatBanRemaining.Days > 0)
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByDay), chatBanRemaining.Days, chatBanRemaining.Hours, chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
@@ -2204,7 +2206,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                Info.ChatBanned = false;
+                ChatBanStore.ForgetExpired(Info.Index, banExpiry);
             }
             else
             {
@@ -2212,8 +2214,7 @@ namespace Server.MirObjects
                 {
                     if (ChatTick >= 5 & !IsGM)
                     {
-                        Info.ChatBanned = true;
-                        Info.ChatBanExpiryDate = Envir.Now.AddMinutes(5);
+                        ChatBanStore.SetFloodBan(Info.Index);
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ChatBanDuration5Minutes), ChatType.System);
                         return;
                     }
