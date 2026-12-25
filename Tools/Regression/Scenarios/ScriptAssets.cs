@@ -19,7 +19,7 @@ internal static partial class Scenarios
 
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            foreach (string page in new[] { "@InvalidGold", "@InvalidCredit", "@InvalidTake", "@Empty" })
+            foreach (string page in new[] { "@InvalidGold", "@InvalidCredit", "@InvalidTake", "@Empty", "@InvalidItemQuantity", "@OverflowItemQuantity", "@InvalidNamedQuantity" })
             {
                 await ReadPage(first, page, "QA-ASSET-INVALID");
                 await first.Ping(token);
@@ -27,9 +27,15 @@ internal static partial class Scenarios
             await second.Ping(token);
             Check.That(first.Gold == Fixture.StartingGold + 7 && first.Credit == 3 &&
                 first.Bag.Values.Count(item => item.ItemIndex == Fixture.Potion) == 2 &&
-                second.Gold == Fixture.StartingGold && second.Credit == 0,
-                "拒绝脚本金额后角色资产发生变化");
+                second.Gold == Fixture.StartingGold && second.Credit == 0 &&
+                second.Bag.Values.Count(item => item.ItemIndex == Fixture.Potion) == 1,
+                "拒绝无效脚本参数后角色资产发生变化");
         }
+
+        await ReadPage(first, "@NamedValid", "QA-ASSET-NAMED");
+        await second.Until(() => second.Bag.Values.Count(item => item.ItemIndex == Fixture.Potion) == 2, token);
+        await ReadPage(second, "@TakePotion", "QA-ASSET-POTION");
+        await second.Until(() => second.Bag.Values.Count(item => item.ItemIndex == Fixture.Potion) == 1, token);
 
         await ReadPage(second, "@GuildNoMembership", "QA-ASSET-NO-GUILD");
         await ReadPage(first, "@GuildSeed", "QA-ASSET-GUILD-SEED");
@@ -51,11 +57,11 @@ internal static partial class Scenarios
         Check.That(items.All(item => item.UniqueID > 0) && items.Select(item => item.UniqueID).Distinct().Count() == items.Length &&
             items.Count(item => item.ItemIndex == Fixture.Sword) == 2 && items.Count(item => item.ItemIndex == Fixture.Potion) == 2,
             "脚本发放与收回道具后的存档数量或唯一编号不符");
-        return "脚本金币、元宝及道具正反用例通过；无行会角色安全返回，行会金库触顶饱和并能正确清空";
+        return "脚本金库和币额检查通过，省略数量按一件处理，显式非法数量不发放，指定角色获得唯一物品";
 
         async Task ReadPage(Bot bot, string page, string expected)
         {
-            await Task.Delay(250, token);
+            await Task.Delay(500, token);
             uint guide = await OpenGuide(bot, token, Fixture.AssetGuide);
             await ScriptMessage(bot, guide, page, expected, token);
         }

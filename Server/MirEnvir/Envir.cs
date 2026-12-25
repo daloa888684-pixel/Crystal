@@ -3079,7 +3079,7 @@ namespace Server.MirEnvir
                         for (var i = 0; i < count; i++)
                         {
                             var item = new GameShopItem(reader, LoadVersion, LoadCustomVersion);
-                            if (Main.BindGameShop(item))
+                            if (BindGameShop(item, editEnvir: false))
                             {
                                 GameShopList.Add(item);
                             }
@@ -4829,9 +4829,10 @@ namespace Server.MirEnvir
 
         public bool BindGameShop(GameShopItem item, bool editEnvir = true)
         {
-            for (var i = 0; i < Edit.ItemInfoList.Count; i++)
+            var items = editEnvir ? Edit.ItemInfoList : ItemInfoList;
+            for (var i = 0; i < items.Count; i++)
             {
-                var info = Edit.ItemInfoList[i];
+                var info = items[i];
                 if (info.Index != item.ItemIndex) continue;
                 item.Info = info;
 
