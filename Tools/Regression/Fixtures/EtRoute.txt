@@ -4,6 +4,8 @@ QA-ET-ROUTE
 <登记通路/@Link>
 <查询通路/@Read>
 <删除通路/@Delete>
+<建立临时 NPC/@SpawnEtNpc>
+<按地图删除/@DeleteEtNpc> <尝试删除其他地图/@DeleteEtNpcElsewhere>
 
 [@Link]
 #ACT
@@ -40,3 +42,21 @@ CHECKCALC %U41 = -1
 QA-ET-LINK-REMOVED
 #ELSESAY
 QA-ET-LINK-FAIL
+
+[@SpawnEtNpc]
+#ACT
+CREATENPC "验收 临时客" regression 15 16 8 EtRoute 1
+#SAY
+QA-ET-NPC-SPAWN
+
+[@DeleteEtNpcElsewhere]
+#ACT
+DELNPC "验收 临时客" regression-route
+#SAY
+QA-ET-NPC-OTHER
+
+[@DeleteEtNpc]
+#ACT
+DELNPC "验收 临时客" regression
+#SAY
+QA-ET-NPC-DELETE
