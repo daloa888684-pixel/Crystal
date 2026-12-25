@@ -277,8 +277,9 @@ internal static class Fixture
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
             StartItem = true, Durability = profile == "wearable-zero" ? (ushort)1 : (ushort)50000,
             Price = 30, NeedIdentify = profile != "wearable-zero" };
-        sword.Stats[Stat.MinDC] = 5;
-        sword.Stats[Stat.MaxDC] = 5;
+        sword.Stats[Stat.MinDC] = profile == "et-death" ? 25 : 5;
+        sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
+        if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
             StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
@@ -318,10 +319,12 @@ internal static class Fixture
         {
             monster.AI = 4;
             monster.ViewRange = 4;
+            monster.MoveSpeed = 600;
             monster.AttackSpeed = 500;
             monster.Stats[Stat.HP] = 300;
             monster.Stats[Stat.MinDC] = 150;
             monster.Stats[Stat.MaxDC] = 150;
+            monster.Stats[Stat.Accuracy] = 100;
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
