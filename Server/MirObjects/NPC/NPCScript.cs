@@ -194,6 +194,7 @@ namespace Server.MirObjects
                     case NPCScriptType.Normal:
                     default:
                         ParseScript(lines);
+                        ParseGomTriggerPages(lines);
                         break;
                     case NPCScriptType.AutoPlayer:
                     case NPCScriptType.AutoMonster:

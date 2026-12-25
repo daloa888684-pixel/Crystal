@@ -283,6 +283,7 @@ namespace Server.MirObjects
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
             GomAdminRates.OnLogout(this); //倍率：下线暂停计时（claude/gom-admin-rates）
             ScriptUiRuntime.Reset(this);
+            personalTimers.Clear();
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
             {
@@ -627,6 +628,9 @@ namespace Server.MirObjects
                     break;
                 case DelayedType.NPC:
                     CompleteNPC(action.Params);
+                    break;
+                case DelayedType.PersonalNpcTimer:
+                    CompletePersonalTimer(action);
                     break;
                 case DelayedType.ScriptNotice:
                     CompleteScriptNotice(action);

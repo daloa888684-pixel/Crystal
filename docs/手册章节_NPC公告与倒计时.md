@@ -32,3 +32,9 @@ SendCenterMsg、SendMoveCenterMsg 和 SendMultiLineMsg 的发送范围支持 0 �
 `DELAYCALL 5000 @结束 [参数] [内部识别标记]` 从当前 NPC 安排五秒后的调用，时间单位是毫秒。第三个参数以 `<$PARAM1>` 传给目标页，带空格时使用双引号。最后写 1 时仅运行目标页脚本，省略或写 0 时照常处理引擎识别的特殊页。
 
 `CLEARDELAYGOTO` 取消当前角色尚未执行的 DELAYGOTO 和 DELAYCALL。现有 `CLEARDELAYGOTO 1` 继续清除公告倒计时。角色退出后，待执行的页随该次会话结束。
+
+### 个人定时器
+
+- `SETONTIMER 2 30` 每 30 秒运行默认脚本的 `[@OnTimer2]`。编号 0 到 255，`SETOFFTIMER 2` 停止该项。
+- `ETSETONTIMER 2 500` 每 500 毫秒运行发起脚本的 `[@ETOnTimer2]`。尾部加 `QF` 时改用默认功能脚本的同名页。编号 0 到 30，`ETSETOFFTIMER 2` 停止该项。
+- 两套编号互相独立，同套同号以最后一次设置为准。回调只作用于当前角色，角色退出时清除。本机脚本页完整执行后才安排下一次，不补跑已过的间隔。

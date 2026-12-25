@@ -57,6 +57,10 @@ namespace Server.MirObjects
             ["ETDECODETIME"] = (3, 4),
             ["ETGETDATETIME"] = (3, 3),
             ["ETUNIXTOSTR"] = (4, 4),
+            ["SETONTIMER"] = (3, 3),
+            ["SETOFFTIMER"] = (2, 2),
+            ["ETSETONTIMER"] = (3, 4),
+            ["ETSETOFFTIMER"] = (2, 2),
             ["TEXTLENGTH"] = (3, 3),
             ["DELAYCALL"] = (3, 5),
             ["DEPRIVETITLE"] = (2, 2),
@@ -318,6 +322,28 @@ namespace Server.MirObjects
                 AddVariable(player, target, result);
         }
 
+        private void RunEtTimerCommand(PlayerObject player, List<string> args)
+        {
+            string command = args[0].ToUpperInvariant();
+            bool et = command.StartsWith("ET", StringComparison.Ordinal);
+            if (!SLInt(player, args[1], out long index) || index < 0 || index > (et ? 30 : 255)) return;
+
+            if (command.EndsWith("OFFTIMER", StringComparison.Ordinal))
+            {
+                player.ClearPersonalTimer(et, (int)index);
+                return;
+            }
+
+            if (!SLInt(player, args[2], out long delay) || delay <= 0 || (!et && delay > long.MaxValue / 1000))
+                return;
+            bool defaultScript = !et || args.Count == 4;
+            if (et && defaultScript && !SLValue(player, args[3]).Equals("QF", StringComparison.OrdinalIgnoreCase))
+                return;
+            var script = defaultScript ? Envir.DefaultNPC : Envir.Scripts.GetValueOrDefault(player.NPCScriptID);
+            string page = FormattableString.Invariant($"[@{(et ? "ETONTIMER" : "ONTIMER")}{index}]");
+            player.SetPersonalTimer(et, (int)index, et ? delay : delay * 1000, script, page);
+        }
+
         private void RunGomPlayerAct(PlayerObject player, List<string> p, IReadOnlyList<string> original)
         {
             string cmd = p[0].ToUpperInvariant();
@@ -407,6 +433,12 @@ namespace Server.MirObjects
                     var etCall = new NPCScript.EtDelay(p.Count >= 4 ? SLValue(player, p[3]) : null, scope == "1");
                     player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time + milliseconds,
                         player.NPCObjectID, player.NPCScriptID, "[" + page + "]", etCall));
+                    return;
+                case "SETONTIMER":
+                case "SETOFFTIMER":
+                case "ETSETONTIMER":
+                case "ETSETOFFTIMER":
+                    RunEtTimerCommand(player, p);
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));

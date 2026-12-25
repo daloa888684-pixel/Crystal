@@ -1,4 +1,4 @@
-﻿using Server.MirEnvir;
+using Server.MirEnvir;
 
 namespace Server.MirObjects
 {
@@ -9,9 +9,16 @@ namespace Server.MirObjects
         /// 这里再把 GOM 原名的触发页面也认进来，比如 [@KillPlay]、[@GetExp]、[@HumDropBagItem]（claude/gom-file-triggers）。
         /// 名单见 ScriptTriggers.GomTriggerPageNames。
         /// </summary>
+        private static bool IsPersonalTimerPage(string name, bool includeStandard)
+        {
+            bool et = name.StartsWith("ETOnTimer", StringComparison.OrdinalIgnoreCase);
+            if (!et && (!includeStandard || !name.StartsWith("OnTimer", StringComparison.OrdinalIgnoreCase))) return false;
+            return int.TryParse(name.AsSpan(et ? 9 : 7), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int index) && index <= (et ? 30 : 255);
+        }
         private void ParseGomTriggerPages(List<string> lines)
         {
-            if (Type != NPCScriptType.AutoPlayer && Type != NPCScriptType.Robot) return;
+            if (Type is not (NPCScriptType.AutoPlayer or NPCScriptType.Robot or NPCScriptType.Normal)) return;
 
             for (int i = 0; i < lines.Count; i++)
             {
@@ -22,7 +29,9 @@ namespace Server.MirObjects
                 bool moneyChange = name.Equals("MoneyChange", StringComparison.OrdinalIgnoreCase) ||
                     (name.StartsWith("MoneyChange(", StringComparison.OrdinalIgnoreCase) && name.EndsWith(")") &&
                      int.TryParse(name[12..^1], out int slot) && slot >= 1 && slot <= CurrencySystem.Count);
-                if (!moneyChange && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames)
+                bool timer = Type != NPCScriptType.Robot && IsPersonalTimerPage(name, Type == NPCScriptType.AutoPlayer);
+                if (Type == NPCScriptType.Normal && !timer) continue;
+                if (!timer && !moneyChange && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
                 if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;
