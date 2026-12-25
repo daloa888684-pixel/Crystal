@@ -281,6 +281,31 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "m2-extra-safe-zones-save" && profile == "m2-extra-safe-zones")
+                    {
+                        const string newZones = "regression|28|24|2\n";
+                        var map = world.GetMapByNameAndInstance("regression");
+                        var extra = new System.Drawing.Point(28, 24);
+                        Check.That(ExtraMapSafeZones.ReadText().StartsWith(';') && map.GetSafeZone(extra) == null,
+                            "空附加安全区不应产生保护");
+                        ExtraMapSafeZones.Save(newZones);
+                        Check.That(ExtraMapSafeZones.ReadText() == newZones && map.GetSafeZone(extra) == null,
+                            "保存未落盘或未重启就改变游戏中安全区");
+                        RejectZone("regression|28|24|51");
+                        RejectZone("bad-map|28|24|2");
+                        RejectZone("regression|5000|5000|0");
+                        Check.That(ExtraMapSafeZones.ReadText() == newZones, "验证失败的安全区配置覆盖了原文件");
+                        Console.WriteLine("QA-M2-EXTRA-SAFE-SAVED");
+                        continue;
+
+                        static void RejectZone(string text)
+                        {
+                            try { ExtraMapSafeZones.Save(text); }
+                            catch (FormatException) { return; }
+                            throw new InvalidOperationException("无效的附加安全区配置被保存");
+                        }
+                    }
+
                     if (action == "m2-monster-speech-save" && profile == "m2-monster-speech")
                     {
                         string saved = "QaSpeechSpider|Spawn|出现了\nQaSpeechSpider|Attack|开始攻击\nQaSpeechSpider|Death|倒下了\n";

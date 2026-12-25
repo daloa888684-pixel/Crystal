@@ -153,7 +153,7 @@ namespace Server
             reload.DropDownItems.AddRange(new ToolStripItem[]
             {
                 CreateDatabaseReloadMenu(), OptionsMenu("怪物说话设置", () => new M2MonsterSpeechForm()), MissingMenu("数据列表"),
-                MissingMenu("地图安全区"), MissingMenu("参数设置"), reloadLogin,
+                OptionsMenu("地图安全区", () => new M2ExtraSafeZonesForm()), MissingMenu("参数设置"), reloadLogin,
                 reloadFunction, MissingMenu("QMission 任务脚本"), MissingMenu("Robot 机器人脚本"),
                 MenuShortcut("所有 NPC", nPCsToolStripMenuItem), MissingMenu("地图事件触发"),
                 MenuShortcut("怪物爆率", dropsToolStripMenuItem), MissingMenu("假人列表"),

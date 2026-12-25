@@ -529,7 +529,7 @@ namespace Server.MirEnvir
             }
         }
 
-        private void CreateSafeZone(SafeZoneInfo info, int radius)
+        private void CreateSafeZone(SafeZoneInfo info, int radius, bool skipExistingCells = false)
         {
             if (Settings.SafeZoneBorder)
             {
@@ -541,7 +541,7 @@ namespace Server.MirEnvir
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
-                        if (!Cells[x, y].Valid) continue;
+                        if (!Cells[x, y].Valid || skipExistingCells && GetSafeZone(new Point(x, y)) != null) continue;
 
                         SpellObject spell = new SpellObject
                         {
@@ -570,7 +570,7 @@ namespace Server.MirEnvir
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
-                        if (!Cells[x, y].Valid) continue;
+                        if (!Cells[x, y].Valid || skipExistingCells && GetSafeZone(new Point(x, y)) != null) continue;
 
                         SpellObject spell = new SpellObject
                             {
@@ -2410,6 +2410,16 @@ namespace Server.MirEnvir
             return zone;
         }
 
+        private readonly List<SafeZoneInfo> _extraSafeZones = new();
+
+        internal void AddExtraSafeZone(Point location, ushort radius)
+        {
+            if (_extraSafeZones.Any(zone => zone.Location == location && zone.Size == radius)) return;
+            var zone = new SafeZoneInfo { Info = Info, Location = location, Size = radius, StartPoint = false };
+            CreateSafeZone(zone, radius, skipExistingCells: true);
+            _extraSafeZones.Add(zone);
+        }
+
         public SafeZoneInfo GetSafeZone(Point location)
         {
             foreach (SafeZoneInfo zone in _configuredStartZones)
@@ -2422,6 +2432,10 @@ namespace Server.MirEnvir
                 if (Functions.InRange(szi.Location, location, WorldCoordinateRules.SafeRadius(szi.Size)))
                     return szi;
             }
+
+            foreach (SafeZoneInfo zone in _extraSafeZones)
+                if (Functions.InRange(zone.Location, location, zone.Size))
+                    return zone;
             return null;
         }
 
