@@ -170,6 +170,8 @@ internal static class Fixture
         }
         if (castleFinance && profile == "castle-finance-capped")
             File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
+        if (profile == "et-equipment-sockets")
+            File.WriteAllText("Configs/RandomItemStats.ini", "[Item0]\nMaxDuraChance=0\nSlotMaxStat=3\n");
         Settings.Load();
         if (castleFinance)
         {
@@ -483,6 +485,28 @@ internal static class Fixture
             accessory = new ItemInfo { Index = 33, Name = "验收精炼项链", Type = ItemType.Necklace, Durability = 3000 };
             world.ItemInfoList.Add(accessory);
         }
+        if (profile == "et-equipment-sockets")
+        {
+            var socket = new ItemInfo { Index = 35, Name = "验收镶嵌青宝石", Type = ItemType.Socket, Shape = 1, Durability = 3000 };
+            socket.Stats[Stat.MaxDC] = 3;
+            world.ItemInfoList.Add(socket);
+            world.ItemIndex = Math.Max(world.ItemIndex, socket.Index);
+            for (int id = 1; id <= 2; id++)
+            {
+                var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                    Password = Lab.Password, Gold = StartingGold };
+                var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}", Class = MirClass.Warrior,
+                    CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow, Level = 10, Heroes = new HeroInfo[1], AccountInfo = account };
+                var weapon = world.CreateFreshItem(sword);
+                weapon.GemCount = 2;
+                weapon.AddedStats[Stat.MaxDC] = 7;
+                role.Equipment[(int)EquipmentSlot.Weapon] = weapon;
+                role.Inventory[0] = world.CreateFreshItem(socket);
+                account.Characters.Add(role);
+                world.AccountList.Add(account);
+            }
+            world.SaveAccounts();
+        }
         if (etTakeOn || etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "验收拦截布甲", Type = ItemType.Armour,
                 StartItem = true, Durability = 3000 });
@@ -632,6 +656,9 @@ internal static class Fixture
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "et-equipment-sockets")
+            File.Copy(Path.Combine(fixtures, "EtEquipmentSocketsGuide.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-castle-events")
         {
             File.Copy(Path.Combine(fixtures, "EtCastleEventsGuide.txt"),

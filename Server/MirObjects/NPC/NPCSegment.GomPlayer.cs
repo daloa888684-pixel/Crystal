@@ -53,6 +53,10 @@ namespace Server.MirObjects
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["ETGETITEMSTONECOUNT"] = (4, 4),
+            ["ETGETSTONECOUNT"] = (3, 3),
+            ["DRILLHOLE"] = (11, 11),
+            ["CLEARSTONEUPGRADE"] = (2, 2),
             ["ETNOTDROPITEMCOUNT"] = (2, 2),
             ["NOTDROPITEMCOUNT"] = (3, 3),
             ["ETHUMANDROPUSEITEM"] = (3, 3),
@@ -396,6 +400,12 @@ namespace Server.MirObjects
                     GmpSetVar(player, p[3], liveCount.ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[4], (located?.CurrentLocation.X ?? -1).ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[5], (located?.CurrentLocation.Y ?? -1).ToString(CultureInfo.InvariantCulture));
+                    return;
+                case "ETGETITEMSTONECOUNT":
+                case "ETGETSTONECOUNT":
+                case "DRILLHOLE":
+                case "CLEARSTONEUPGRADE":
+                    RunEtSockets(player, cmd, p);
                     return;
                 case "ETNOTDROPITEMCOUNT":
                     if (TryEtDropCount(player, p[1], out int remaining))
