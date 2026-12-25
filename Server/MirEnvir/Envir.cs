@@ -3434,6 +3434,7 @@ namespace Server.MirEnvir
 
             ScriptVisuals.Load();
             DropVisibility.Load();
+            EtSpawnControl.SetPaused(false, false);
             MapParameters.Load();
             SafeZoneRewards.Load();
             GiftCodeRewards.Load();

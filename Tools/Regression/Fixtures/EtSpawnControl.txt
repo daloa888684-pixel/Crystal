@@ -1,0 +1,71 @@
+[@Main]
+#SAY
+<自然暂停/@NaturalPause> <都暂停并清除低等级/@PauseBoth> <恢复自然/@ResumeNatural>
+<恢复全部/@ResumeBoth> <检查/@ReadPause> <生成脚本怪/@SpawnLow> <在另一点生成/@SpawnOther> <生成高等级和保护怪/@SpawnKeep>
+<清除本图/@ClearMap> <领取验收宝宝/@GiveFixturePet>
+
+[@GiveFixturePet]
+#ACT
+GIVEPET EtScriptHen 1 0
+LOCALMESSAGE "QA-SPAWN-PET" System
+
+[@NaturalPause]
+#ACT
+STOPM2MAKEMON 1 0 0
+LOCALMESSAGE "QA-SPAWN-NATURAL" System
+
+[@PauseBoth]
+#ACT
+STOPM2MAKEMON 1 1 1 5
+LOCALMESSAGE "QA-SPAWN-BOTH" System
+
+[@ResumeNatural]
+#ACT
+STOPM2MAKEMON 0 1 0
+LOCALMESSAGE "QA-SPAWN-RESUME-NATURAL" System
+
+[@ResumeBoth]
+#ACT
+STOPM2MAKEMON 0 0 0
+LOCALMESSAGE "QA-SPAWN-RESUME" System
+
+[@ReadPause]
+#IF
+CHECKSTOPM2MAKEMON 2
+#ACT
+LOCALMESSAGE "QA-SPAWN-STATE-BOTH" System
+#ELSEACT
+LOCALMESSAGE "QA-SPAWN-STATE-NOT-BOTH" System
+#IF
+CHECKSTOPM2MAKEMON 0
+#ACT
+LOCALMESSAGE "QA-SPAWN-STATE-NATURAL" System
+#ELSEACT
+LOCALMESSAGE "QA-SPAWN-STATE-NOT-NATURAL" System
+#IF
+CHECKSTOPM2MAKEMON 1
+#ACT
+LOCALMESSAGE "QA-SPAWN-STATE-SCRIPT" System
+#ELSEACT
+LOCALMESSAGE "QA-SPAWN-STATE-NOT-SCRIPT" System
+
+[@SpawnLow]
+#ACT
+MONGENEX regression 21 14 EtScriptHen 0 1
+LOCALMESSAGE "QA-SPAWN-REQUESTED" System
+
+[@SpawnOther]
+#ACT
+MONGENEX regression 23 20 EtScriptHen 2 1
+LOCALMESSAGE "QA-SPAWN-REQUESTED" System
+
+[@SpawnKeep]
+#ACT
+MONGENEX regression 21 16 EtProtectedHen 0 1
+MONGENEX regression 21 17 EtLargeHen 0 1
+LOCALMESSAGE "QA-SPAWN-KEEP" System
+
+[@ClearMap]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-SPAWN-CLEARED" System

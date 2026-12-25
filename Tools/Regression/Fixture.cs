@@ -170,6 +170,8 @@ internal static class Fixture
         }
         if (castleFinance && profile == "castle-finance-capped")
             File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
+        if (profile == "et-spawn-control")
+            File.WriteAllText("Configs/MonClearProtectList.txt", "EtProtectedHen\n");
         if (profile == "et-equipment-sockets")
             File.WriteAllText("Configs/RandomItemStats.ini", "[Item0]\nMaxDuraChance=0\nSlotMaxStat=3\n");
         Settings.Load();
@@ -370,9 +372,23 @@ internal static class Fixture
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
+        if (profile == "et-spawn-control")
+        {
+            world.MonsterInfoList.Add(new MonsterInfo { Index = 2, Name = "EtScriptHen", Image = Monster.Hen,
+                AI = 0, Level = 2, MoveSpeed = ushort.MaxValue });
+            world.MonsterInfoList.Add(new MonsterInfo { Index = 3, Name = "EtProtectedHen", Image = Monster.Hen,
+                AI = 0, Level = 2, MoveSpeed = ushort.MaxValue });
+            world.MonsterInfoList.Add(new MonsterInfo { Index = 4, Name = "EtLargeHen", Image = Monster.Hen,
+                AI = 0, Level = 20, MoveSpeed = ushort.MaxValue });
+            foreach (var added in world.MonsterInfoList.Skip(1))
+                added.Stats[Stat.HP] = 5;
+            world.MonsterIndex = 4;
+            world.RespawnTick.BaseSpawnRate = 1;
+            world.RespawnTick.Respawn[0].DelayLoss = 0.01;
+        }
         if (profile != "et-castle-events")
             map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
-                RespawnIndex = 1, Location = new Point(23, 15) });
+                RespawnIndex = 1, Location = new Point(23, 15), RespawnTicks = (ushort)(profile == "et-spawn-control" ? 1 : 0) });
         world.RespawnIndex = 1;
 
         if (profile == "duel")
@@ -656,6 +672,9 @@ internal static class Fixture
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "et-spawn-control")
+            File.Copy(Path.Combine(fixtures, "EtSpawnControl.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

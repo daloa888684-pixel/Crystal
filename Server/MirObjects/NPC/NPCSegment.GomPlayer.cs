@@ -11,6 +11,7 @@ namespace Server.MirObjects
     {
         private static readonly Dictionary<string, (int Min, int Max)> PlayerChecks = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["CHECKSTOPM2MAKEMON"] = (2, 2),
             ["CHECKNOTDROPITEMCOUNT"] = (3, 3),
             ["CHECKSHOPSTALLSTATUS"] = (1, 1),
             ["CHECKMYSHOP"] = (1, 1),
@@ -53,6 +54,8 @@ namespace Server.MirObjects
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["STOPM2MAKEMON"] = (4, 5),
+            ["CLEARMAPMON"] = (2, 2),
             ["ETGETITEMSTONECOUNT"] = (4, 4),
             ["ETGETSTONECOUNT"] = (3, 3),
             ["DRILLHOLE"] = (11, 11),
@@ -174,6 +177,14 @@ namespace Server.MirObjects
         {
             switch (p[0].ToUpperInvariant())
             {
+                case "CHECKSTOPM2MAKEMON":
+                    return EtHumanValue(player, p[1]) switch
+                    {
+                        "0" => EtSpawnControl.PauseNatural,
+                        "1" => EtSpawnControl.PauseScript,
+                        "2" => EtSpawnControl.PauseNatural && EtSpawnControl.PauseScript,
+                        _ => false
+                    };
                 case "CHECKNOTDROPITEMCOUNT":
                     return p[1] is ("=" or "<" or ">") && TryEtDropCount(player, p[2], out int count) &&
                         GomCompare(p[1], player.EtDeathEquipmentProtection, count);
@@ -377,6 +388,24 @@ namespace Server.MirObjects
             player.SetPersonalTimer(et, (int)index, et ? delay : delay * 1000, script, page);
         }
 
+        private static void SetEtSpawnControl(PlayerObject player, List<string> p)
+        {
+            string natural = EtHumanValue(player, p[1]);
+            string script = EtHumanValue(player, p[2]);
+            string clear = EtHumanValue(player, p[3]);
+            if (natural is not ("0" or "1") || script is not ("0" or "1") || clear is not ("0" or "1")) return;
+
+            string rawLevel = p.Count > 4 ? EtHumanValue(player, p[4]).Trim() : string.Empty;
+            ushort? protectLevel = null;
+            if (rawLevel.Length > 0)
+            {
+                if (!ushort.TryParse(rawLevel, NumberStyles.None, CultureInfo.InvariantCulture, out ushort level)) return;
+                protectLevel = level;
+            }
+            EtSpawnControl.SetPaused(natural == "1", script == "1");
+            if (clear == "1") EtSpawnControl.Clear(null, protectLevel);
+        }
+
         private void RunGomPlayerAct(PlayerObject player, List<string> p, IReadOnlyList<string> original)
         {
             string cmd = p[0].ToUpperInvariant();
@@ -400,6 +429,13 @@ namespace Server.MirObjects
                     GmpSetVar(player, p[3], liveCount.ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[4], (located?.CurrentLocation.X ?? -1).ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[5], (located?.CurrentLocation.Y ?? -1).ToString(CultureInfo.InvariantCulture));
+                    return;
+                case "STOPM2MAKEMON":
+                    SetEtSpawnControl(player, p);
+                    return;
+                case "CLEARMAPMON":
+                    if (VFMap(player, EtHumanValue(player, p[1])) is { } map)
+                        EtSpawnControl.Clear(map, null);
                     return;
                 case "ETGETITEMSTONECOUNT":
                 case "ETGETSTONECOUNT":
