@@ -357,8 +357,9 @@ public partial class NPCSegment
     {
         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out slot))
         {
-            if (!Enum.TryParse(value, true, out EquipmentSlot known) || !Enum.IsDefined(known)) return false;
-            slot = (int)known;
+            slot = Enum.TryParse(value, true, out EquipmentSlot known) && Enum.IsDefined(known)
+                ? (int)known
+                : StrengthenSystem.ParseSlot(value);
         }
         return slot >= 0 && slot < player.Info.Equipment.Length && !BagSlotTable.IsBagIndex(slot);
     }
