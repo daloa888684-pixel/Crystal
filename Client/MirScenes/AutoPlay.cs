@@ -221,6 +221,7 @@ namespace Client.MirScenes
 
         //服务端规则（S.AutoPlayRules）
         public static bool ServerAllowAttack = true, ServerAllowPotion = true;
+        private static string[] serverPotionPresets = [];
         public static int ServerMaxRadius = 15;
         public static string ServerMessage = string.Empty;
 
@@ -279,6 +280,7 @@ namespace Client.MirScenes
         {
             ServerAllowAttack = p.AllowAttack;
             ServerAllowPotion = p.AllowPotion;
+            serverPotionPresets = AutoPotionSelection.Presets(p.PotionPresets);
             ServerMaxRadius = p.MaxRadius;
             ServerMessage = p.Message ?? string.Empty;
 
@@ -598,27 +600,8 @@ namespace Client.MirScenes
         }
 
         /// <summary>shape 0 = 普通药（慢慢回），1 = 特效药（太阳水类，立即回）</summary>
-        private static UserItem FindPotion(Stat stat, int shape, string name)
-        {
-            UserItem best = null;
-            for (int i = 0; i < User.Inventory.Length; i++)
-            {
-                UserItem item = User.Inventory[i];
-                if (item?.Info == null || item.Info.Type != ItemType.Potion || item.Info.Shape != shape) continue;
-                if (item.Info.Stats[stat] <= 0) continue;
-                if (item.Info.RequiredType == RequiredType.Level && User.Level < item.Info.RequiredAmount) continue;
-
-                if (!string.IsNullOrWhiteSpace(name))
-                {
-                    if (item.Info.FriendlyName != name && item.Info.Name != name) continue;
-                    return item;
-                }
-
-                //没指定名字：先用背包里量少的药，省大药
-                if (best == null || item.Info.Stats[stat] < best.Info.Stats[stat]) best = item;
-            }
-            return best;
-        }
+        private static UserItem FindPotion(Stat stat, int shape, string name) =>
+            AutoPotionSelection.Find(User.Inventory, stat, shape, User.Level, name, serverPotionPresets);
 
         /// <summary>卷轴：0 地牢逃脱，1 回城，2 随机</summary>
         private static UserItem FindScroll(int shape)

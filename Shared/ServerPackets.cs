@@ -2268,6 +2268,7 @@ namespace ServerPackets
         public bool AllowPotion;      //允许自动喝药和保护
         public byte MaxRadius;        //范围挂机最大半径（格）
         public string Message = string.Empty; //禁止时给玩家的提示
+        public string PotionPresets = string.Empty;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -2275,6 +2276,7 @@ namespace ServerPackets
             AllowPotion = reader.ReadBoolean();
             MaxRadius = reader.ReadByte();
             Message = reader.ReadString();
+            if (reader.BaseStream.Position < reader.BaseStream.Length) PotionPresets = reader.ReadString();
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2283,6 +2285,7 @@ namespace ServerPackets
             writer.Write(AllowPotion);
             writer.Write(MaxRadius);
             writer.Write(Message ?? string.Empty);
+            if (!string.IsNullOrEmpty(PotionPresets)) writer.Write(PotionPresets);
         }
     }
     //一键回收：服务端下发玩家的回收选项（Open = true 时打开回收界面）

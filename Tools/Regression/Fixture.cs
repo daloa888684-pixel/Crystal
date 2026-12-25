@@ -290,6 +290,16 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "auto-potion-presets")
+        {
+            var large = new ItemInfo { Index = 34, Name = "PresetLargePotion", Type = ItemType.Potion, StartItem = true, Price = 6 };
+            large.Stats[Stat.HP] = 70;
+            var restricted = new ItemInfo { Index = 35, Name = "PresetLevelPotion", Type = ItemType.Potion, StartItem = true,
+                Price = 9, RequiredType = RequiredType.Level, RequiredAmount = 50 };
+            restricted.Stats[Stat.HP] = 90;
+            world.ItemInfoList.AddRange([large, restricted]);
+            world.ItemIndex = 35;
+        }
         if (profile == "et-item-fields")
         {
             sword.Image = 320;
@@ -515,6 +525,8 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Maps.txt", $"regression\t{Title}\n");
         File.WriteAllText("Localization/Chinese/NPCs.txt", $"RegressionGuide\t{Guide}\nRegressionAppraiser\t{Appraiser}\nRegressionCompare\t{Comparator}\n");
         File.WriteAllText("Localization/Chinese/Items.txt", "RegressionSword\t验收木剑\nRegressionPotion\t验收药水\n");
+        if (profile == "auto-potion-presets")
+            File.AppendAllText("Localization/Chinese/Items.txt", "PresetLargePotion\t验收大红药\nPresetLevelPotion\t验收高等级药\n");
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
         File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
