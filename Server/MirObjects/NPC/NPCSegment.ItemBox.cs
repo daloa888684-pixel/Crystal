@@ -140,6 +140,12 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.ItemBox, action, slot));
                     return true;
 
+                case "SETNEWITEMVALUEEX":
+                    if (parts.Length != 6 || parts[3] is not ("+" or "-" or "="))
+                        ItemBoxScriptError("SETNEWITEMVALUEEX 要写 装备位置 元素 +|-|= 数值 秒数", line);
+                    else acts.Add(new NPCActions(ActionType.ItemBox, ["SETNEWITEMVALUEEX", .. parts[1..]]));
+                    return true;
+
                 case "SETNEWITEMVALUE":
                     if (parts.Length != 5 || parts[3] is not ("+" or "-" or "="))
                         ItemBoxScriptError("SETNEWITEMVALUE 要写 位置 元素 +|-|= 数值", line);
@@ -308,6 +314,10 @@ namespace Server.MirObjects
                     if (!ItemBoxSystem.TryGetBoxSlot(p[1], out int takeSlot) ||
                         !ItemBoxSystem.TakeItem(player, Key, takeSlot))
                         MessageQueue.Enqueue(string.Format("物品框脚本：TAKEOKITEM 时框里没有物品，页面 {0}", Key));
+                    return;
+
+                case "SETNEWITEMVALUEEX":
+                    SetEtTimedItemElement(player, p);
                     return;
 
                 case "SETNEWITEMVALUE":

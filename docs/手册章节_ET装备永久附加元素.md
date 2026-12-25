@@ -15,3 +15,11 @@ CHECKNEWITEMVALUE 武器 7 > 0
 #SAY
 你的武器有永久生命加成。
 ```
+
+## 在线和限时加成
+
+- `ADDHUMNEWVALUE 7 = 10` 设置当前在线角色的生命百分比加成。可以用 `+` 或 `-` 只改这份加成。末尾可填正整数秒数，省略时有效到退出当前角色。
+- `CHANGEHUMNEWVALUE 7 11 30 0` 给角色添加 30 秒的生命百分比加成。当前支持 7 和 8，第四个威力参数按写法填写，相同来源和元素再次设置时更新数值和时间。
+- `SETNEWITEMVALUEEX 1 8 = 9 60` 给此时穿戴的武器添加 60 秒的魔力百分比加成。支持元素 7、8、20，时间必须是正整数秒。卸下、替换装备、到期或退出角色时清除这一份加成。
+
+限时加成可以和永久值叠加。`CHECKSTAT HPRatePercent`、`CHECKSTAT MPRatePercent` 或 `CHECKSTAT ItemDropRatePercent` 可比较人物当前合计。重新穿戴原件仍可读出其永久附加值。

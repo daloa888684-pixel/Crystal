@@ -514,6 +514,7 @@ namespace Server.MirObjects
             ScriptTriggers.CheckPersonCombat(this);
             ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
+            if (Envir.Time >= _nextEtElementExpiry) RefreshStats();
             if (_prayerSetRefreshAt > 0 && Envir.Time >= _prayerSetRefreshAt)
             {
                 _prayerSetRefreshAt = 0;

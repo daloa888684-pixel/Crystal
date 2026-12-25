@@ -294,7 +294,7 @@ internal static class Fixture
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
             StartItem = true, Durability = profile == "wearable-zero" ? (ushort)1 : (ushort)50000,
             Price = 30, NeedIdentify = profile != "wearable-zero" };
-        if (profile == "et-permanent-elements") sword.Stats[Stat.HPRatePercent] = 5;
+        if (profile is "et-permanent-elements" or "et-timed-elements") sword.Stats[Stat.HPRatePercent] = 5;
         sword.Stats[Stat.MinDC] = profile == "et-death" ? 25 : 5;
         sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
         if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
@@ -713,6 +713,8 @@ internal static class Fixture
         if (profile == "et-upgrade-count")
             File.Copy(Path.Combine(fixtures, "EtUpgradeCount.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-timed-elements")
+            File.Copy(Path.Combine(fixtures, "EtTimedItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-permanent-elements")
             File.Copy(Path.Combine(fixtures, "EtPermanentItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "script-character-conditions")
