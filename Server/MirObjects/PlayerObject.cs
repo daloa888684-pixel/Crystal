@@ -749,6 +749,7 @@ namespace Server.MirObjects
             bool redDrop = PKRules.IsRedForDrop(PKPoints);
             bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
             _deathInsuranceUsed = false;
+            _etDeathEquipmentProtected = false;
             if (!GomAdminRates.SkipDeathDrop(this) && willDrop && ScriptTriggers.BeforePersonDieDrop(this, LastHitter, redDrop))
             {
                 if (PKRules.IsRedForDrop(PKPoints))
