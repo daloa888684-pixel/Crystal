@@ -108,13 +108,14 @@ internal static class Fixture
             string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
-        bool death = profile is "death-protection" or "death-protection-default";
+        bool etDeathEquipment = profile == "et-death-equipment";
+        bool death = etDeathEquipment || profile is "death-protection" or "death-protection-default";
         if (death)
         {
             bool protection = profile == "death-protection";
             File.WriteAllText("Configs/PKRules.ini", $"""
                 [RedDeathDrop]
-                EquipDropRate={(protection ? 1 : 0)}
+                EquipDropRate={(protection || etDeathEquipment ? 1 : 0)}
                 BagDropRate=0
                 DropInSafeZone=1
                 """);
@@ -609,7 +610,11 @@ internal static class Fixture
         if (merchant || castleFinance)
             File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)
-            File.Copy(Path.Combine(fixtures, "DeathProtection.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, etDeathEquipment ? "EtDeathEquipment.txt" : "DeathProtection.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (etDeathEquipment)
+            File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (refine)
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");

@@ -1456,7 +1456,7 @@ namespace Server.MirObjects
 
         protected bool DropDeathEquipment(UserItem drop, UserItem equipped)
         {
-            Func<bool> prevent = this is PlayerObject player ? () => player.TryUseDeathInsurance(equipped) : null;
+            Func<bool> prevent = this is PlayerObject player ? () => player.TryKeepEtDeathEquipment() || player.TryUseDeathInsurance(equipped) : null;
             return DropItem(drop, Settings.DropRange, true, prevent);
         }
 

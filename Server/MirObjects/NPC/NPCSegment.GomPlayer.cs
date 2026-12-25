@@ -11,6 +11,7 @@ namespace Server.MirObjects
     {
         private static readonly Dictionary<string, (int Min, int Max)> PlayerChecks = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["CHECKNOTDROPITEMCOUNT"] = (3, 3),
             ["CHECKSHOPSTALLSTATUS"] = (1, 1),
             ["CHECKMYSHOP"] = (1, 1),
             ["CHECKSHOPNAME"] = (2, 2),
@@ -52,6 +53,9 @@ namespace Server.MirObjects
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["ETNOTDROPITEMCOUNT"] = (2, 2),
+            ["NOTDROPITEMCOUNT"] = (3, 3),
+            ["ETHUMANDROPUSEITEM"] = (3, 3),
             ["CREATEMYSHOP"] = (2, 2),
             ["SHOPSTALL"] = (1, 1),
             ["GETPOSENAME"] = (2, 3),
@@ -166,6 +170,9 @@ namespace Server.MirObjects
         {
             switch (p[0].ToUpperInvariant())
             {
+                case "CHECKNOTDROPITEMCOUNT":
+                    return p[1] is ("=" or "<" or ">") && TryEtDropCount(player, p[2], out int count) &&
+                        GomCompare(p[1], player.EtDeathEquipmentProtection, count);
                 case "CHECKSHOPSTALLSTATUS":
                     return player.PersonalStallIsOpen;
                 case "CHECKMYSHOP":
@@ -389,6 +396,16 @@ namespace Server.MirObjects
                     GmpSetVar(player, p[3], liveCount.ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[4], (located?.CurrentLocation.X ?? -1).ToString(CultureInfo.InvariantCulture));
                     GmpSetVar(player, p[5], (located?.CurrentLocation.Y ?? -1).ToString(CultureInfo.InvariantCulture));
+                    return;
+                case "ETNOTDROPITEMCOUNT":
+                    if (TryEtDropCount(player, p[1], out int remaining))
+                        player.EtDeathEquipmentProtection = remaining;
+                    return;
+                case "NOTDROPITEMCOUNT":
+                    AdjustEtDropCount(player, p[1], p[2]);
+                    return;
+                case "ETHUMANDROPUSEITEM":
+                    RunEtDropEquipped(player, p[1], original[2]);
                     return;
                 case "CREATEMYSHOP":
                     player.CreatePersonalStall(SLValue(player, p[1]));
