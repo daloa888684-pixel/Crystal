@@ -29,6 +29,9 @@ internal sealed class Lab : IAsyncDisposable
         root = Path.Combine(output, "共享隔离区");
         Check.That(!Directory.Exists(root), $"隔离区正在使用或存在未清理产物 {root}");
         Directory.CreateDirectory(root);
+        string? night = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_NIGHT");
+        if (Guid.TryParseExact(night, "N", out _))
+            File.WriteAllText(Path.Combine(root, ".nightly-owner"), night);
         File.WriteAllText(Path.Combine(root, ".regression-owner"), runId);
     }
 
