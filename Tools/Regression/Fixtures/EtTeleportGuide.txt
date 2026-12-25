@@ -1,0 +1,47 @@
+[@Main]
+#SAY
+<拦截戒指/@BlockRing> <拦截脚本/@BlockMap> <允许脚本/@AllowMap> <走地图/@Send> <走实例/@Instance> <不调用开关/@DefaultTag> <检查召回/@CheckRecall> <检查失踪/@CheckMissing>
+
+[@BlockRing]
+#ACT
+MOV U50 1
+LOCALMESSAGE "QA-TELEPORT-BLOCK-RING" System
+
+[@BlockMap]
+#ACT
+MOV U51 1
+LOCALMESSAGE "QA-TELEPORT-BLOCK-MAP" System
+
+[@AllowMap]
+#ACT
+MOV U51 0
+LOCALMESSAGE "QA-TELEPORT-ALLOW-MAP" System
+
+[@Send]
+#ACT
+MAPMOVE regression-route 20 20
+
+[@Instance]
+#ACT
+INSTANCEMOVE regression-route 1 21 20
+
+[@DefaultTag]
+#ACT
+MOV U51 2
+LOCALMESSAGE "QA-TELEPORT-DEFAULT-TAG" System
+
+[@CheckRecall]
+#IF
+CHECKRECALL QaRole002
+#ACT
+LOCALMESSAGE "QA-TELEPORT-RECALL-BLOCKED" System
+#ELSEACT
+LOCALMESSAGE "QA-TELEPORT-RECALL-ALLOWED" System
+
+[@CheckMissing]
+#IF
+CHECKRECALL MissingQA
+#ACT
+LOCALMESSAGE "QA-TELEPORT-RECALL-UNEXPECTED" System
+#ELSEACT
+LOCALMESSAGE "QA-TELEPORT-RECALL-MISSING" System
