@@ -7,10 +7,11 @@ namespace Server.MirEnvir;
 
 public static class ChatColours
 {
-    public sealed record Channel(string Caption, string Key, (ChatType Type, Color Text, Color Background)[] Defaults);
+    public sealed record Channel(string Caption, string Key,
+        (ChatType Type, Color Text, Color Background)[] Defaults, bool TuningPending = false);
     public readonly record struct Pair(string Text, string Background);
 
-    private static readonly Channel DropNotice = new("物品掉落提示", "DropNotice", []);
+    private static readonly Channel DropNotice = new("物品掉落提示", "DropNotice", [], TuningPending: true);
     public const string DefaultTuningLabel = "默认值待调";
 
     public static IReadOnlyList<Channel> Channels { get; } =
@@ -21,6 +22,11 @@ public static class ChatColours
             (ChatType.WhisperOut, Color.CornflowerBlue, Color.White)]),
         new("组队聊天", "Group", [(ChatType.Group, Color.Brown, Color.White)]),
         new("行会聊天", "Guild", [(ChatType.Guild, Color.Green, Color.White)]),
+        new("红色提示", "RedNotice", [(ChatType.System, Color.White, Color.Red),
+            (ChatType.System2, Color.White, Color.DarkRed)], TuningPending: true),
+        new("绿色提示", "GreenNotice", [(ChatType.Hint, Color.DarkGreen, Color.White)], TuningPending: true),
+        new("蓝色提示", "BlueNotice", [(ChatType.LineMessage, Color.White, Color.Blue),
+            (ChatType.Announcement, Color.White, Color.Blue)], TuningPending: true),
         DropNotice,
     ];
 
@@ -43,9 +49,9 @@ public static class ChatColours
             Pair pair = Get(channel);
             reader.Write(Section, channel.Key + "Text", pair.Text);
             reader.Write(Section, channel.Key + "Background", pair.Background);
+            if (channel.TuningPending)
+                reader.Write(Section, channel.Key + "Tuning", DefaultTuningLabel);
         }
-
-        reader.Write(Section, DropNotice.Key + "Tuning", DefaultTuningLabel);
     }
 
     public static void Update(IEnumerable<(Channel Channel, string Text, string Background)> edits)
