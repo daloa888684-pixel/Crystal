@@ -49,6 +49,7 @@ namespace Server.MirObjects
                 {
                     case "CHECKTEXTLIST": case "CHECKCONTAINSTEXTLIST": case "CHECKCONTAINSTEXTLISTEX": case "GETSTRINGPOSEX":
                     case "CHECKIPLIST": case "CHECKACCOUNTLIST": case "CHECKNAMEIPLIST": case "CHECKACCOUNTIPLIST":
+                    case "CHECKGUILDLIST": case "CHECKOFGUILD":
                     case "GOMHASHTABLECONTAINSKEY":
                     case "CHECKMIRRORMAP":
                         return true;
@@ -63,6 +64,7 @@ namespace Server.MirObjects
                 case "SORTVARTOLIST":
                 case "WRITECONFIGFILEITEM": case "READCONFIGFILEITEM": case "DELCONFIGFILEITEM": case "DELCONFIGFILESECTION":
                 case "ADDIPLIST": case "DELIPLIST": case "ADDACCOUNTLIST": case "DELACCOUNTLIST":
+                case "ADDGUILDLIST": case "DELGUILDLIST":
                 case "CHANGEGETEXP": case "STOPITEMDROP": case "H.STOPITEMDROP":
                 case "GOMHASHTABLECREATE": case "GOMHASHTABLEGET": case "GOMHASHTABLEREMOVE":
                 case "GOMHASHTABLECLEAR": case "GOMHASHTABLELOAD": case "GOMHASHTABLELOADEX":
@@ -138,6 +140,17 @@ namespace Server.MirObjects
 
                 case "GOMHASHTABLECONTAINSKEY":
                     if (t.Length != 2) { err = "写法是 GOMHashTableContainsKey 键"; break; }
+                    CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
+                    return true;
+
+                case "CHECKOFGUILD":
+                    if (t.Length != 2) { err = "写法是 CHECKOFGUILD 行会名"; break; }
+                    CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
+                    return true;
+
+                case "CHECKGUILDLIST":
+                    if (t.Length != 2) { err = "写法是 CHECKGUILDLIST 文件"; break; }
+                    GomCheckPathAtLoad(t[1], line);
                     CheckList.Add(new NPCChecks(CheckType.GomFile, cmd, t[1]));
                     return true;
 
@@ -336,6 +349,13 @@ namespace Server.MirObjects
                     GomCheckPathAtLoad(t[1], line);
                     acts.Add(new NPCActions(ActionType.GomFile, cmd, t[1]));
                     return true;
+
+                case "ADDGUILDLIST":
+                case "DELGUILDLIST":
+                    if (t.Length != 2) { usage = cmd + " 文件"; break; }
+                    GomCheckPathAtLoad(t[1], line);
+                    acts.Add(new NPCActions(ActionType.GomFile, cmd, t[1]));
+                    return true;
             }
 
             MessageQueue.Enqueue(string.Format("{0}：写法是 {1}（{2}，页面 {3}）", GomFileTag, usage, line, Key));
@@ -407,6 +427,8 @@ namespace Server.MirObjects
             if (cmd == "GOMHASHTABLECONTAINSKEY")
                 return GomScriptHashTable.Contains(SLValue(player, p[1]));
             if (cmd == "CHECKMIRRORMAP") return GomMirrorMaps.Find(SLValue(player, p[1])) != null;
+            if (cmd == "CHECKOFGUILD")
+                return player?.MyGuild is { } guild && GomTextFiles.SameLine(guild.Name, SLValue(player, p[1]));
             if (p.Count < 2 || !GomPath(player, p[1], out string full)) return false;
 
             var lines = GomTextFiles.PeekLines(full, out string error);
@@ -418,6 +440,9 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "CHECKGUILDLIST":
+                    return player?.MyGuild is { } memberGuild && GomTextFiles.ContainsLine(lines, memberGuild.Name, null);
+
                 case "TEXTLIST":
                     return GomTextFiles.ContainsLine(lines, SLValue(player, p[2]), p.Count >= 4 ? SLValue(player, p[3]) : null);
 
@@ -534,6 +559,15 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "ADDGUILDLIST":
+                case "DELGUILDLIST":
+                    string guild = player?.MyGuild?.Name;
+                    if (string.IsNullOrWhiteSpace(guild)) return;
+                    ok = cmd == "ADDGUILDLIST"
+                        ? GomTextFiles.AddLine(full, guild, out error, atomic: true)
+                        : GomTextFiles.DelLine(full, guild, out error, atomic: true);
+                    break;
+
                 case "ADDTEXTLIST":
                     ok = GomTextFiles.AddLine(full, GomJoin(player, p, 2), out error);
                     break;
