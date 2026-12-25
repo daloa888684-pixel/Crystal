@@ -1,0 +1,174 @@
+using System.Buffers.Binary;
+using System.Drawing;
+using Server;
+using Server.MirDatabase;
+using Server.MirEnvir;
+
+namespace Regression;
+
+internal static class Fixture
+{
+    public const int Sword = 1;
+    public const int Potion = 2;
+    public const string Guide = "验收向导";
+    public const string Appraiser = "鉴定验收";
+    public const string Comparator = "比较验收";
+    public const string Title = "自动验收地图";
+    public const uint StartingGold = 1000;
+
+    public static void Build(int port, string profile)
+    {
+        Directory.CreateDirectory("Configs");
+        bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
+        if (cross || profile == "merge") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
+        int startLevel = profile == "compare" ? 1 : 10;
+        uint startGold = profile == "compare" ? 0 : StartingGold;
+        File.WriteAllText("Configs/Setup.ini", $"""
+            [General]
+            CheckVersion=False
+            EnforceDBChecks=False
+            TestServer=True
+            TestStartLevel={startLevel}
+            TestStartGold={startGold}
+            Multithreaded=True
+            Language=Chinese
+            [Network]
+            IPAddress={Lab.Address(port)}
+            Port={port}
+            TimeOut=25000
+            MaxUser=65
+            MaxIP=65
+            StartHTTPService=False
+            [Permission]
+            AllowNewAccount=True
+            AllowNewCharacter=True
+            AllowStartGame=True
+            """);
+
+        File.WriteAllText("Configs/PickupSystem.ini", "[General]\nEnabled=False\nAutoPickup=False\n");
+        Settings.Load();
+        Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
+        var world = Envir.Main;
+        var map = new MapInfo { Index = 1, FileName = "regression", Title = "Regression", Fight = true };
+        map.SafeZones.Add(new SafeZoneInfo { Location = new Point(15, 15), Size = 1, StartPoint = true, Info = map });
+        world.NPCInfoList.Add(new NPCInfo { Index = 1, MapIndex = map.Index, FileName = "RegressionGuide",
+            Name = "RegressionGuide", Location = new Point(17, 15) });
+        world.MapInfoList.Add(map);
+        world.MapIndex = map.Index;
+        world.NPCInfoList.Add(new NPCInfo { Index = 2, MapIndex = map.Index, FileName = "EquipmentAppraisalExample",
+            Name = "RegressionAppraiser", Location = new Point(17, 17) });
+        world.NPCInfoList.Add(new NPCInfo { Index = 3, MapIndex = map.Index, FileName = "CompareOperatorsExample",
+            Name = "RegressionCompare", Location = new Point(15, 17) });
+        world.NPCIndex = 3;
+
+        var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
+            StartItem = true, Durability = 50000, Price = 30, NeedIdentify = true };
+        sword.Stats[Stat.MinDC] = 5;
+        sword.Stats[Stat.MaxDC] = 5;
+        var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
+            StartItem = true, StackSize = 1, Price = 2 };
+        potion.Stats[Stat.HP] = 20;
+        world.ItemInfoList.AddRange([sword, potion]);
+        world.ItemIndex = Potion;
+
+        var monster = new MonsterInfo { Index = 1, Name = "RegressionHen", Image = Monster.Hen,
+            Level = 1, ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
+        monster.Stats[Stat.HP] = 1;
+        world.MonsterInfoList.Add(monster);
+        world.MonsterIndex = 1;
+        map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
+            RespawnIndex = 1, Location = new Point(23, 15) });
+        world.RespawnIndex = 1;
+
+        if (profile == "duel")
+            File.WriteAllText("Configs/DuelArenas.json", """["regression"]""");
+
+        if (cross)
+        {
+            var palace = new MapInfo { Index = 2, FileName = "regression-palace", Title = "跨服验收皇宫", Fight = true };
+            world.MapInfoList.Add(palace);
+            world.MapIndex = palace.Index;
+            map.Movements.Add(new MovementInfo { MapIndex = palace.Index, Source = new Point(26, 25),
+                Destination = new Point(25, 25) });
+            world.ConquestInfoList.Add(new ConquestInfo { Index = 1, MapIndex = map.Index, PalaceIndex = palace.Index,
+                Name = "自动验收沙城", FullMap = true, Location = new Point(25, 25), Size = 8 });
+            world.ConquestIndex = 1;
+            ConfigureCrossSiege(profile);
+            WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
+        }
+        world.SaveDB();
+        if (profile.StartsWith("load-", StringComparison.Ordinal) &&
+            int.TryParse(profile.AsSpan(5), out int accounts) && accounts is >= 2 and <= 50)
+        {
+            for (int id = 1; id <= accounts; id++)
+            {
+                var owner = new AccountInfo { Index = ++world.NextAccountID,
+                    AccountID = $"QaAccount{id:D3}", Password = Lab.Password };
+                owner.Characters.Add(new CharacterInfo
+                {
+                    Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}", Class = MirClass.Warrior,
+                    CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow, Heroes = new HeroInfo[1],
+                    AccountInfo = owner
+                });
+                world.AccountList.Add(owner);
+            }
+            world.SaveAccounts();
+        }
+        WriteMap(Path.Combine(Settings.MapPath, "regression.map"));
+
+        Directory.CreateDirectory("Localization/Chinese");
+        File.WriteAllText("Localization/Chinese/Maps.txt", $"regression\t{Title}\n");
+        File.WriteAllText("Localization/Chinese/NPCs.txt", $"RegressionGuide\t{Guide}\nRegressionAppraiser\t{Appraiser}\nRegressionCompare\t{Comparator}\n");
+        File.WriteAllText("Localization/Chinese/Items.txt", "RegressionSword\t验收木剑\nRegressionPotion\t验收药水\n");
+        File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
+        File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
+        string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt" })
+            File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
+        DisplayNames.Load("Localization/Chinese");
+    }
+
+    private static void ConfigureCrossSiege(string profile)
+    {
+        bool center = profile == "cross-center";
+        string zone = profile == "cross-origin-b" ? "B" : "A";
+        var now = DateTime.Now;
+        var start = now.AddSeconds(-now.Second).AddMinutes(now.Second > 35 ? 2 : 1);
+        var shared = Path.GetFullPath(Path.Combine("..", "cross-ledger"));
+        Directory.CreateDirectory(shared);
+        File.WriteAllText("Configs/CrossSiege.ini", $"""
+            [CrossSiege]
+            Enabled=True
+            Mode={(center ? "Center" : "Origin")}
+            ZoneId={(center ? "C" : zone)}
+            AllowedZones=A,B
+            SharedDirectory={shared}
+            CenterAddress={Lab.Address(Lab.LastPort)}
+            CenterPort={Lab.LastPort}
+            Map=regression
+            EntryX=25
+            EntryY=25
+            [CrossSiegeWar]
+            Enabled=True
+            ConquestIndex=1
+            Day={start.DayOfWeek}
+            StartTime={start:HH:mm}
+            DurationMinutes=1
+            [CrossSiegeRewards]
+            Enabled=True
+            MemberGold=17
+            MemberCredit=3
+            """);
+    }
+
+    private static void WriteMap(string path)
+    {
+        // The engine's legacy uncompressed layout uses a 52-byte header and 12 bytes per tile.
+        const short dimension = 96;
+        var tiles = new byte[52 + dimension * dimension * 12];
+        BinaryPrimitives.WriteInt16LittleEndian(tiles.AsSpan(0, 2), dimension);
+        BinaryPrimitives.WriteInt16LittleEndian(tiles.AsSpan(2, 2), dimension);
+        File.WriteAllBytes(path, tiles);
+    }
+}
