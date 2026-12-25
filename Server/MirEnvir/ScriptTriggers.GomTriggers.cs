@@ -309,7 +309,7 @@ namespace Server.MirEnvir
             return RunIntercept(player, keys, args);
         }
 
-        private static readonly Regex GomArgRegex = new Regex(@"<\$(H\.)?(G_CURITEMNAME|G_CURRTEMNAME|CURITEMNAME|CURITEMMAKEINDEX)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex GomArgRegex = new Regex(@"<\$(H\.)?(G_CURITEMNAME|G_CURRTEMNAME|CURITEMNAME|CURITEMMAKEINDEX|DLGITEM\.NAME|DLGITEM\.STDMODE)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>
         /// GOM 写法的几个带下划线、带 H. 的参数（&lt;$G_CurItemName&gt; &lt;$H.CurItemName&gt; 等），

@@ -191,6 +191,11 @@ namespace Server.MirObjects
                     else { CheckList.Add(new NPCChecks(CheckType.GomCheck, cmd, p[1])); return true; }
                     break;
 
+                case "CHECKTAKEONITEM":
+                    if (p.Length != 2) err = "写法是 CHECKTAKEONITEM 物品名";
+                    else { CheckList.Add(new NPCChecks(CheckType.GomCheck, "CHECKITEMW", p[1], "1")); return true; }
+                    break;
+
                 case "CHECKITEMW":
                     if (p.Length < 2) err = "写法是 CHECKITEMW 物品名 [数量]";
                     else { CheckList.Add(new NPCChecks(CheckType.GomCheck, cmd, p[1], p.Length > 2 ? p[2] : "1")); return true; }
