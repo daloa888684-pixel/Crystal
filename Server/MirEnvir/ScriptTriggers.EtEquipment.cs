@@ -57,7 +57,7 @@ public static partial class ScriptTriggers
         return -1;
     }
 
-    private static int EtWearStdMode(ItemInfo item) => item.Type switch
+    internal static int EtWearStdMode(ItemInfo item) => item.Type switch
     {
         ItemType.Weapon => 5,
         ItemType.Armour => item.RequiredGender == RequiredGender.Female ? 11 : 10,

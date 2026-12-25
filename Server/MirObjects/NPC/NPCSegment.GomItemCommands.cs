@@ -12,6 +12,10 @@ public partial class NPCSegment
         ["GETITEMNAMEBYMAKEINDEX"] = (2, 2, 2),
         ["LINKPICKUPITEM"] = (0, 0, 0),
         ["GETDBITEMFIELDVALUE"] = (3, 3, 3),
+        ["ETGETDBITEMFIELDVALUE"] = (3, 3, 3),
+        ["ETGETDBIDXITEMFIELDVALUE"] = (3, 3, 3),
+        ["ETGETITEMFIELDVALUE"] = (3, 3, 3),
+        ["ETGETITEMFIELDVALUEA"] = (3, 3, 3),
         ["GETALLDBITEMFIELDVALUE"] = (2, 2, 2),
         ["GETDBMONSTERFIELDVALUE"] = (3, 3, 3),
         ["GETSTORAGEITEMCOUNT"] = (2, 2, 2),
@@ -52,7 +56,17 @@ public partial class NPCSegment
         if (resultIndex > 0 && resultIndex < tokens.Length)
         {
             int end = resultIndex;
-            string variable = ScriptLangTarget(tokens, ref end);
+            string variable;
+            if (IsEtItemQuery(command))
+            {
+                string legacy = tokens[end].Trim('"');
+                if (legacy.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && legacy.EndsWith(")>", StringComparison.Ordinal))
+                    tokens[end] = legacy[6..^2];
+            }
+            if (IsEtItemQuery(command) && IsEtTemporaryVar(tokens[end]))
+                variable = tokens[end++];
+            else
+                variable = ScriptLangTarget(tokens, ref end);
             if (variable == null || end != tokens.Length)
             {
                 GomParseError($"{command} 的最后一项需要有效的变量（{line}）");
@@ -119,7 +133,10 @@ public partial class NPCSegment
                 return true;
             }
             object result = ReadGomItemCommand(player, command, args);
-            SLSet(player, args[syntax.Result], Convert.ToString(result, CultureInfo.InvariantCulture) ?? string.Empty);
+            string target = args[syntax.Result];
+            string resultText = Convert.ToString(result, CultureInfo.InvariantCulture) ?? string.Empty;
+            if (IsEtItemQuery(command) && IsEtTemporaryVar(target)) SetEtHumanValue(player, target, resultText);
+            else SLSet(player, target, resultText);
             return true;
         }
 
@@ -246,7 +263,7 @@ public partial class NPCSegment
 
     private static object ReadGomItemCommand(PlayerObject player, string command, IList<string> args)
     {
-        string value = SLValue(player, args[1]).Trim();
+        string value = (IsEtItemQuery(command) ? EtHumanValue(player, args[1]) : SLValue(player, args[1])).Trim();
         switch (command)
         {
             case "GETUSERITEMNAME":
@@ -257,6 +274,11 @@ public partial class NPCSegment
                     ? player.GomFindItemById(id)?.Info?.Name : null;
             case "GETDBITEMFIELDVALUE":
                 return ReadGomItemField(FindGomItemInfo(value), SLValue(player, args[2]));
+            case "ETGETDBITEMFIELDVALUE":
+            case "ETGETDBIDXITEMFIELDVALUE":
+            case "ETGETITEMFIELDVALUE":
+            case "ETGETITEMFIELDVALUEA":
+                return ReadEtItemCommand(player, command, value, SLValue(player, args[2]));
             case "GETDBMONSTERFIELDVALUE":
                 return ReadGomMonsterField(FindGomMonsterInfo(value), SLValue(player, args[2]));
             case "GETALLDBITEMFIELDVALUE":
