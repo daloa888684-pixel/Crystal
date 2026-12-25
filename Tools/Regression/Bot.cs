@@ -113,6 +113,8 @@ internal sealed class Bot : IDisposable
         return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
+    public bool HasBuffered<T>(Func<T, bool> match) where T : Packet => inbox.OfType<T>().Any(match);
+
     public async Task<T> Expect<T>(CancellationToken token, Func<T, bool>? match = null, int seconds = 12)
         where T : Packet
     {

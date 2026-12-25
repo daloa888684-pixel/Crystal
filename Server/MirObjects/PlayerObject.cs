@@ -9009,6 +9009,7 @@ namespace Server.MirObjects
 
                 Enqueue(new S.LoseGold { Gold = cost });
                 RefreshBagWeight();
+                return;
             }
 
             Enqueue(p);

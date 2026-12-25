@@ -16,6 +16,7 @@ internal static class Fixture
     public const string AssetGuide = "资产验收";
     public const string Title = "自动验收地图";
     public const uint StartingGold = 1000;
+    public const uint MarketGold = 25000;
 
     public const string FunctionReference = "#INSERT \"QaEtFunction.txt\"";
     internal static string FunctionPage(string message) =>
@@ -31,7 +32,7 @@ internal static class Fixture
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
         if (cross || profile is "merge" or "asset-limits") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
-        uint startGold = profile == "compare" ? 0 : StartingGold;
+        uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
         File.WriteAllText("Configs/Setup.ini", $"""
             [General]
             CheckVersion=False
