@@ -34,6 +34,7 @@ internal static class Fixture
         bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped";
         bool etSetHooks = profile == "equipment-sets-et";
         bool etTakeOn = profile == "et-take-on";
+        bool etTakeOff = profile == "et-take-off";
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
@@ -385,8 +386,11 @@ internal static class Fixture
             accessory = new ItemInfo { Index = 33, Name = "验收精炼项链", Type = ItemType.Necklace, Durability = 3000 };
             world.ItemInfoList.Add(accessory);
         }
-        if (etTakeOn)
+        if (etTakeOn || etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "验收拦截布甲", Type = ItemType.Armour,
+                StartItem = true, Durability = 3000 });
+        if (etTakeOff)
+            world.ItemInfoList.Add(new ItemInfo { Index = 35, Name = "验收换装铁剑", Type = ItemType.Weapon,
                 StartItem = true, Durability = 3000 });
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
@@ -453,6 +457,9 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (etTakeOff)
+            File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (etSetHooks)
             File.Copy(Path.Combine(fixtures, "EtSetHooks.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);

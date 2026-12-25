@@ -191,6 +191,11 @@ namespace Server.MirObjects
                     else { CheckList.Add(new NPCChecks(CheckType.GomCheck, cmd, p[1])); return true; }
                     break;
 
+                case "CHECKTAKEOFFITEM":
+                    if (p.Length != 2) err = "写法是 CHECKTAKEOFFITEM 物品名";
+                    else { CheckList.Add(new NPCChecks(CheckType.GomCheck, cmd, p[1])); return true; }
+                    break;
+
                 case "CHECKTAKEONITEM":
                     if (p.Length != 2) err = "写法是 CHECKTAKEONITEM 物品名";
                     else { CheckList.Add(new NPCChecks(CheckType.GomCheck, "CHECKITEMW", p[1], "1")); return true; }
@@ -392,6 +397,13 @@ namespace Server.MirObjects
                         int slot = GomSlot(player, p[1]);
                         return slot >= 0 && player.Info.Equipment[slot] != null;
                     }
+
+                case "CHECKTAKEOFFITEM":
+                    if (!ScriptTriggers.TryGetArg(player, ScriptTriggers.EtTakeOffMark, out _)) return false;
+                    ScriptTriggers.TryGetArg(player, "ITEMCODE", out string takeOffCode);
+                    ScriptTriggers.TryGetArg(player, "ITEMNAME", out string takeOffName);
+                    return string.Equals(p[1], takeOffCode, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p[1], takeOffName, StringComparison.OrdinalIgnoreCase);
 
                 case "CHECKITEMW":
                     {

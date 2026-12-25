@@ -1,4 +1,5 @@
 using System.Globalization;
+using Server.MirDatabase;
 using Server.MirObjects;
 
 namespace Server.MirEnvir;
@@ -7,16 +8,46 @@ public static partial class ScriptTriggers
 {
     internal const string EtWearCheckMark = "ETWEARCHECK";
     internal const string EtWearBlockMark = "ETWEARBLOCK";
+    internal const string EtTakeOffMark = "ETTAKEOFFITEM";
 
-    internal static bool IsEtTakeOnPage(string name)
+    internal static bool IsEtWearPage(string name)
     {
         if (name.Equals("ET穿戴前触发", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("ET脱下前触发", StringComparison.OrdinalIgnoreCase) ||
             name.Equals("ETTAKEON", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("TakeOn", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("TakeOnALL", StringComparison.OrdinalIgnoreCase)) return true;
+            name.Equals("ETTAKEOFF", StringComparison.OrdinalIgnoreCase)) return true;
 
-        return name.StartsWith("TakeOn", StringComparison.OrdinalIgnoreCase) &&
-            byte.TryParse(name.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out byte slot) && slot <= 18;
+        int prefix = name.StartsWith("TakeOn", StringComparison.OrdinalIgnoreCase) ? 6 :
+            name.StartsWith("TakeOff", StringComparison.OrdinalIgnoreCase) ? 7 : 0;
+        if (prefix == 0) return false;
+
+        var suffix = name.AsSpan(prefix);
+        return suffix.IsEmpty || suffix.Equals("ALL", StringComparison.OrdinalIgnoreCase) ||
+            byte.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out byte slot) && slot <= 18;
+    }
+
+    private static void QueueEtWearAfter(PlayerObject player, UserItem item, int slot, bool takingOn)
+    {
+        string native = takingOn ? "Equip" : "Unequip";
+        string alias = takingOn ? "TakeOn" : "TakeOff";
+        var keys = FindKeys(native, item.Info.Name, item.Info.FriendlyName)?.ToList() ?? new List<string>();
+        int originalCount = keys.Count;
+        int etSlot = EtEquipmentPosition(player, slot);
+        foreach (string page in new[] { $"[@ET{alias}]", $"[@{alias}]", $"[@{alias}{etSlot}]", $"[@{alias}ALL]" })
+            if (HasPage(page)) keys.Add(page);
+        if (keys.Count == 0) return;
+
+        var args = ItemArgs(item, slot);
+        if (!takingOn) args[EtTakeOffMark] = "1";
+        if (keys.Count > originalCount)
+        {
+            string variable = takingOn ? "ETTAKEON" : "ETTAKEOFF";
+            args[variable + "NAME"] = item.Info.FriendlyName;
+            args[variable + "INDEX"] = etSlot.ToString(CultureInfo.InvariantCulture);
+            args["DLGITEM.NAME"] = item.Info.FriendlyName;
+            args["DLGITEM.STDMODE"] = EtWearStdMode(item.Info).ToString(CultureInfo.InvariantCulture);
+        }
+        Enqueue(player, keys.ToArray(), args);
     }
 
     private static int EtEquipmentPosition(PlayerObject player, int slot)

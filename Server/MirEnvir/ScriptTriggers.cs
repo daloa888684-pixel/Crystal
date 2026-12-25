@@ -149,32 +149,14 @@ namespace Server.MirEnvir
         {
             if (!Equip || player == null || item?.Info == null) return;
 
-            var keys = FindKeys("Equip", item.Info.Name, item.Info.FriendlyName)?.ToList() ?? new List<string>();
-            int etSlot = EtEquipmentPosition(player, slot);
-            int originalCount = keys.Count;
-            foreach (string page in new[] { "[@ETTAKEON]", "[@TakeOn]", $"[@TakeOn{etSlot}]", "[@TakeOnALL]" })
-                if (HasPage(page)) keys.Add(page);
-            if (keys.Count == 0) return;
-
-            var args = ItemArgs(item, slot);
-            if (keys.Count > originalCount)
-            {
-                args["ETTAKEONNAME"] = item.Info.FriendlyName;
-                args["ETTAKEONINDEX"] = etSlot.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                args["DLGITEM.NAME"] = item.Info.FriendlyName;
-                args["DLGITEM.STDMODE"] = EtWearStdMode(item.Info).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-            Enqueue(player, keys.ToArray(), args);
+            QueueEtWearAfter(player, item, slot, takingOn: true);
         }
 
         public static void OnUnequip(PlayerObject player, UserItem item, int slot)
         {
             if (!Unequip || player == null || item?.Info == null) return;
 
-            string[] keys = FindKeys("Unequip", item.Info.Name, item.Info.FriendlyName);
-            if (keys == null) return;
-
-            Enqueue(player, keys, ItemArgs(item, slot));
+            QueueEtWearAfter(player, item, slot, takingOn: false);
         }
 
         /// <summary>下线：立即执行（人马上就没了），页面里只适合改变量、记日志、给邮件之类。</summary>
