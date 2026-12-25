@@ -28,6 +28,7 @@ namespace Server.MirObjects
             ["CHECKFIRSTBLOOD"] = (2, 2),
             ["CHECKSUCKDAMAGE"] = (3, 4),
             ["CHECKBAGITEM"] = (3, 4),
+            ["CHECKFENGHAOCOUNT"] = (3, 3),
             ["CHECKBAGSIZE"] = (2, 2),
             ["CHECKHUMBAG"] = (4, 4),
             ["CHECKGROUPMEMBERCOUNT"] = (3, 3),
@@ -44,6 +45,8 @@ namespace Server.MirObjects
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
             ["GETPOSENAME"] = (2, 3),
+            ["ETGETMAPHUMCOUNT"] = (4, 4),
+            ["ETGETITEMSNUMBER"] = (3, 4),
             ["TEXTLENGTH"] = (3, 3),
             ["CHANGEATTATCKMODE"] = (2, 2),
             ["CHANGEATTACKMODE"] = (2, 2),
@@ -179,6 +182,10 @@ namespace Server.MirObjects
                         player.GomIsFirstHit((int)window);
                 case "CHECKBAGITEM":
                     return CheckBagItem(player, p);
+                case "CHECKFENGHAOCOUNT":
+                    return GomIsOp(p[1]) && SLInt(player, p[2], out long titleThreshold) && titleThreshold is >= 0 and <= 30 &&
+                        GomCompare(p[1], CharacterExtraStore.Get(player.Info).Owned(0)
+                            .Where(RebirthTitleConfig.Titles.ContainsKey).Distinct().Count(), titleThreshold);
                 case "CHECKBAGSIZE":
                     return SLInt(player, p[1], out long free) && free >= 0 &&
                         player.Info.Inventory.Count(item => item == null) >= free;
@@ -232,6 +239,15 @@ namespace Server.MirObjects
             _ => operation
         };
 
+        private void SetEtQueryNumber(PlayerObject player, string target, long value)
+        {
+            if (SLVarRef(player, target, out _))
+                SLSet(player, target, value);
+            else if (target.Length > 1 && char.ToUpperInvariant(target[0]) == 'N' &&
+                int.TryParse(target.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                AddVariable(player, target, value.ToString(CultureInfo.InvariantCulture));
+        }
+
         private bool CheckBagItem(PlayerObject player, List<string> parameters)
         {
             string mode = parameters.Count == 4 ? SLValue(player, parameters[3]).Trim() : "0";
@@ -262,14 +278,19 @@ namespace Server.MirObjects
             string cmd = p[0].ToUpperInvariant();
             switch (cmd)
             {
+                case "ETGETMAPHUMCOUNT":
+                    if (SLValue(player, p[2]) is "0" or "1")
+                        SetEtQueryNumber(player, p[3], VFMap(player, SLValue(player, p[1]))?.Players.Count ?? 0);
+                    return;
+                case "ETGETITEMSNUMBER":
+                    long requiredAmount = 0;
+                    if (p.Count == 4 && SLValue(player, p[3]).Length > 0 &&
+                        (!SLInt(player, p[3], out requiredAmount) || requiredAmount < 0)) return;
+                    long amount = VFItemCount(player, "0", SLValue(player, p[1]));
+                    SetEtQueryNumber(player, p[2], requiredAmount == 0 ? amount : Math.Max(0, requiredAmount - amount));
+                    return;
                 case "TEXTLENGTH":
-                    int length = EtTextWidth(SLValue(player, p[1]));
-                    string targetVariable = p[2];
-                    if (SLVarRef(player, targetVariable, out _))
-                        SLSet(player, targetVariable, length);
-                    else if (targetVariable.Length > 1 && char.ToUpperInvariant(targetVariable[0]) == 'N' &&
-                        int.TryParse(targetVariable.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _))
-                        AddVariable(player, targetVariable, length.ToString(CultureInfo.InvariantCulture));
+                    SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));
                     return;
                 case "GETPOSENAME":
                     string target = p.Count == 3 ? $"{p[1]} {p[2]}" : p[1];
