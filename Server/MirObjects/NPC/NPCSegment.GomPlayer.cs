@@ -48,6 +48,9 @@ namespace Server.MirObjects
             ["GETPOSENAME"] = (2, 3),
             ["ETGETMAPHUMCOUNT"] = (4, 4),
             ["ETGETITEMSNUMBER"] = (3, 4),
+            ["QUERYBAG"] = (1, 1),
+            ["GETBAGINFO"] = (3, 4),
+            ["GETBAGITEMFIELDVALUE"] = (5, 5),
             ["TEXTLENGTH"] = (3, 3),
             ["DEPRIVETITLE"] = (2, 2),
             ["ANSIREPLACETEXT"] = (4, 4),
@@ -338,6 +341,15 @@ namespace Server.MirObjects
                         short index = PlayerObject.ResolveLook(0, title);
                         if (index > 0) player.TakeLook(0, index);
                     }
+                    return;
+                case "QUERYBAG":
+                    player.SortInventory();
+                    return;
+                case "GETBAGINFO":
+                    EtGetBagInfo(player, p, original[2]);
+                    return;
+                case "GETBAGITEMFIELDVALUE":
+                    EtGetBagItemField(player, p, original[4]);
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));
