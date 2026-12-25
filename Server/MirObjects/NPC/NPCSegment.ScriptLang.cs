@@ -728,17 +728,17 @@ namespace Server.MirObjects
                     return n.ToString("#,0", CultureInfo.InvariantCulture);
             }
 
-            long abs = Math.Abs(n);
+            decimal abs = Math.Abs((decimal)n);
             string sign = n < 0 ? "-" : string.Empty;
-            if (abs >= 100000000L) return sign + SLTrimNumber(abs / 100000000.0) + "亿";
-            if (abs >= 10000L) return sign + SLTrimNumber(abs / 10000.0) + "万";
+            if (abs >= 100000000L) return sign + SLTrimNumber(abs / 100000000m) + "亿";
+            if (abs >= 10000L) return sign + SLTrimNumber(abs / 10000m) + "万";
             return n.ToString(CultureInfo.InvariantCulture);
         }
 
         //保留一位小数，往下取，去掉 .0：12345 → 1.2；120000 → 12
-        private static string SLTrimNumber(double v)
+        private static string SLTrimNumber(decimal v)
         {
-            double f = Math.Floor(v * 10) / 10;
+            decimal f = Math.Floor(v * 10) / 10;
             return f.ToString("0.#", CultureInfo.InvariantCulture);
         }
 
