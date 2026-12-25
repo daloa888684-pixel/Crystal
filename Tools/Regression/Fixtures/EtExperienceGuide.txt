@@ -1,0 +1,43 @@
+[@Main]
+#SAY
+<算式回归/@Formula> <原算式回归/@Legacy> <经验回归/@Gain> <禁止经验/@Block> <单独取值/@Personal> <命名变量回读/@ReadNamed>
+
+[@Formula]
+#ACT
+MOV N$输入值 252
+ETMOVEXP S$结果 <$STR(N$输入值)>*90%
+ETMOVEXP N11 5^2+sqrt(25)
+ETMOVEXP N12 11 MOD 4
+ETMOVEXP N13 -11\4
+ETMOVEXP S14 7 / 2
+ETMOVEXP N15 19 / 2 1
+ETMOVEXP S16 -7 / 2 2
+ETMOVEXP N17 1/0
+ETMOVEXP S18 sqrt(-1)
+LOCALMESSAGE "QA-ET-FORMULA:<$STR(S$结果)>:<$STR(N11)>:<$STR(N12)>:<$STR(N13)>:<$STR(S14)>:<$STR(N15)>:<$STR(S16)>:<$STR(N17)>:<$STR(S18)>" System
+
+[@Personal]
+#ACT
+MOV N$输入值 90
+ETMOVEXP S$结果 <$STR(N$输入值)>*90%
+LOCALMESSAGE "QA-ET-OWN-VARS" System
+
+[@ReadNamed]
+#ACT
+LOCALMESSAGE "QA-ET-NAMED:<$STR(N$输入值)>:<$STR(S$结果)>" System
+
+[@Legacy]
+#ACT
+FORMULATION 11%4 U66
+LOCALMESSAGE "QA-OLD-FORMULA:<$STR(U66)>" System
+
+[@Gain]
+#ACT
+GIVEEXP 7
+LOCALMESSAGE "QA-ET-EXP-GAIN-REQUEST" System
+
+[@Block]
+#ACT
+MOV U55 1
+GIVEEXP 7
+LOCALMESSAGE "QA-ET-EXP-BLOCK-REQUEST" System

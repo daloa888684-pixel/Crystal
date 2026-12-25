@@ -1040,7 +1040,9 @@ namespace Server.MirObjects
 
             if (Level != previousLevel)
             {
+                ushort newLevel = Level;
                 LevelUp();
+                ScriptTriggers.OnEtPlayerLevelUp(this, previousLevel, newLevel);
                 if (!IsGM) Envir.CheckRankUpdate(Info);
             }
             else if (Connection?.SupportsScriptExperience == true)
@@ -1115,6 +1117,7 @@ namespace Server.MirObjects
             if (Level >= ushort.MaxValue) return;
 
             //Calculate increased levels
+            ushort previousLevel = Level;
             var experience = Experience;
 
             while (experience >= MaxExperience)
@@ -1129,7 +1132,9 @@ namespace Server.MirObjects
 
             Experience = experience;
 
+            ushort newLevel = Level;
             LevelUp();
+            ScriptTriggers.OnEtPlayerLevelUp(this, previousLevel, newLevel);
 
             if (IsGM) return;
             if ((LastRankUpdate + 3600 * 1000) > Envir.Time)
