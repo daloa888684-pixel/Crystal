@@ -34,15 +34,19 @@ namespace Server.MirObjects
 
                 ran = page;
 
-                foreach (NPCSegment segment in page.SegmentList)
+                bool previousBreak = page.BreakFromSegments;
+                page.BreakFromSegments = false;
+                try
                 {
-                    if (page.BreakFromSegments)
+                    foreach (NPCSegment segment in page.SegmentList)
                     {
-                        page.BreakFromSegments = false;
-                        break;
+                        if (page.BreakFromSegments) break;
+                        ProcessSegment(player, page, segment, LoadedObjectID);
                     }
-
-                    ProcessSegment(player, page, segment, LoadedObjectID);
+                }
+                finally
+                {
+                    page.BreakFromSegments = previousBreak;
                 }
                 if (firstOnly) break;
             }

@@ -34,6 +34,10 @@ namespace Server.MirObjects
                 case "CREATEGROUPFAIL":
                     p = new[] { "GROUPCREATEFAIL" };
                     break;
+                case "SETUPGRADEFAIL":
+                    if (parts.Length != 1) return BadIntercept(parts);
+                    p = new[] { "SETUPGRADEFAIL" };
+                    break;
                 case "ETDIETAG":
                     if (parts.Length != 1) return BadIntercept(parts);
                     p = new[] { "ETDIETAG" };
@@ -77,6 +81,10 @@ namespace Server.MirObjects
                     if (parts.Length < 3) return BadIntercept(parts);
                     p = new[] { "DAMAGE", parts[1], parts[2] };
                     break;
+                case "CHECKUPGRADEITEMNAME":
+                    if (parts.Length != 3) return BadIntercept(parts);
+                    p = new[] { "CHECKUPGRADEITEMNAME", parts[1], parts[2] };
+                    break;
                 case "CHECKARG": case "检查参数":
                     if (parts.Length < 4) return BadIntercept(parts);
                     p = new[] { parts[1].Trim('<', '>', '$').ToUpperInvariant(), parts[2], parts[3] };
@@ -107,6 +115,10 @@ namespace Server.MirObjects
             {
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
+                    return;
+                case "SETUPGRADEFAIL":
+                    if (args.ContainsKey(ScriptTriggers.EtUpgradeCheckMark))
+                        args[ScriptTriggers.CancelMark] = "1";
                     return;
                 case "ETDIETAG":
                     if (args.ContainsKey(ScriptTriggers.EtDeathBeforeMark))
@@ -182,6 +194,15 @@ namespace Server.MirObjects
             string name = param[0];
             string op = param[1] == "=" ? "==" : param[1];
             string right = param[2] ?? string.Empty;
+
+            if (name == "CHECKUPGRADEITEMNAME")
+            {
+                if (!args.ContainsKey(ScriptTriggers.EtUpgradeCheckMark) || op is not ("0" or "1") ||
+                    string.IsNullOrWhiteSpace(right)) return false;
+                string field = op == "0" ? "ETUPGRADEITEM" : "ETUPGRADEMATERIAL";
+                return string.Equals(args[field], right, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(args[field + "CODE"], right, StringComparison.OrdinalIgnoreCase);
+            }
 
             if (name == "TRIGGERNAME")
             {
