@@ -248,6 +248,18 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "notice-colours" && profile == "chat-notice-style")
+                    {
+                        var channels = ChatColours.Channels.ToDictionary(channel => channel.Key);
+                        ChatColours.Update([
+                            (channels["RedNotice"], "#A13557", ""),
+                            (channels["GreenNotice"], "", "#203040"),
+                            (channels["BlueNotice"], "#113355", "#557799"),
+                        ]);
+                        Console.WriteLine("QA-NOTICE-COLOURS-SAVED");
+                        continue;
+                    }
+
                     var configuration = action switch
                     {
                         "qfunction" => Envir.ConfigurationReload.QFunction,

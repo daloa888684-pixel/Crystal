@@ -17,6 +17,7 @@ Welcome to regression.
 <登记行会/@EtGuildAdd> <移除行会/@EtGuildDel>
 <显示行囊按钮/@EtButtonsShow> <隐藏第三个按钮/@EtButtonsHide>
 <禁止拾取/@EtPickupBlock> <恢复拾取/@EtPickupAllow> <开启掉落直入背包/@EtPickupDirect>
+<发送各类提示/@QaNoticeColours>
 
 [@DuelInvite]
 #ACT
@@ -161,3 +162,11 @@ QA-PICKUP-ALLOWED
 SETMONSTERLOOTTOBAG 1
 #SAY
 QA-PICKUP-DIRECT
+
+[@QaNoticeColours]
+#ACT
+LOCALMESSAGE "QA-NOTICE-SYSTEM" System
+LOCALMESSAGE "QA-NOTICE-SYSTEM2" System2
+LOCALMESSAGE "QA-NOTICE-HINT" Hint
+LOCALMESSAGE "QA-NOTICE-LINE" LineMessage
+LOCALMESSAGE "QA-NOTICE-ANNOUNCE" Announcement

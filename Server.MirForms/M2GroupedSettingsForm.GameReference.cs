@@ -124,7 +124,7 @@ internal sealed partial class M2GroupedSettingsForm
             var text = new TextBox { Name = channel.Key + "Text", Text = pair.Text, MaxLength = 7, Width = 105 };
             var back = new TextBox { Name = channel.Key + "Background", Text = pair.Background, MaxLength = 7, Width = 105 };
             input.Add((channel, text, back));
-            string title = channel.Key == "DropNotice" ? $"{caption}（{ChatColours.DefaultTuningLabel}）" : caption;
+            string title = channel.TuningPending ? $"{caption}（{ChatColours.DefaultTuningLabel}）" : caption;
             return M2OptionLayout.Group(title, ("文字颜色", text), ("背景颜色", back));
         }).ToArray();
         var page = Page("文字颜色", "填写 #RRGGBB 或留空使用原色。聊天频道配色重新登录后生效，掉落提示保存后生效。",
