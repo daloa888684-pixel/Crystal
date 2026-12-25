@@ -59,6 +59,7 @@ namespace Server.MirEnvir
         private static VarFile _data = new VarFile();
         private static readonly object Lock = new object();
         private static readonly Regex VarRegex = new Regex(@"^([A-Za-z])(\d{1,6})$", RegexOptions.Compiled);
+        private static readonly Regex EtNamedVarRegex = new(@"^([NS])\$([\p{L}\p{N}_]{1,64})$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex TokenRegex = new Regex(@"<\$([A-Za-z]+)(?:\(([^()<>]*)\))?>", RegexOptions.Compiled);
 
         #region 配置
@@ -206,7 +207,16 @@ namespace Server.MirEnvir
             var = default;
             if (!Enabled || string.IsNullOrEmpty(token)) return false;
 
-            Match m = VarRegex.Match(token.Trim());
+            string name = token.Trim();
+            if (name.Length > 2 && name[1] == '$')
+            {
+                Match named = EtNamedVarRegex.Match(name);
+                if (!named.Success) return false;
+                var = Named(null, VarScope.Player, named.Groups[2].Value, char.ToUpperInvariant(name[0]) == 'S');
+                return true;
+            }
+
+            Match m = VarRegex.Match(name);
             if (!m.Success) return false;
 
             char letter = char.ToUpperInvariant(m.Groups[1].Value[0]);

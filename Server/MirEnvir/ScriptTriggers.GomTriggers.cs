@@ -31,7 +31,7 @@ namespace Server.MirEnvir
             "GroupKillMon", "ET进入安全区", "ET离开安全区", "ET购买商品物品", "ETGIVE",
             "ET死亡前触发", "ETPLAYDIE", "PLAYDIE",
             "ItemUpgrade", "ET装备升级成功", "ET装备升级失败", "ET装备升级破碎",
-            "BeginTeleport", "ET传送控制",
+            "BeginTeleport", "ET传送控制", "PlayLevelUp",
         };
 
         internal static bool IsEtSetEventPage(string name)
@@ -225,6 +225,18 @@ namespace Server.MirEnvir
         }
 
         #endregion
+
+        internal static void OnEtPlayerLevelUp(PlayerObject player, ushort previousLevel, ushort newLevel)
+        {
+            const string page = "[@PlayLevelUp]";
+            if (newLevel <= previousLevel || !HasPage(page)) return;
+            Enqueue(player, [page], new Dictionary<string, string>
+            {
+                ["OLDLEVEL"] = previousLevel.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["NEWLEVEL"] = newLevel.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["LEVELGAIN"] = (newLevel - previousLevel).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
+        }
 
         #region 复活 [@Revival]
 

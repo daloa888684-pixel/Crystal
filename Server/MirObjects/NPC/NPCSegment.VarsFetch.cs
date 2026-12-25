@@ -156,7 +156,7 @@ namespace Server.MirObjects
         private bool ParseVarsFetchAct(List<NPCActions> acts, string[] parts, string line)
         {
             string cmd = parts[0].ToUpper();
-            if (ParseGomItemAct(acts, cmd, line) || ParseEtHumanVarAct(acts, cmd, line)) return true;
+            if (ParseGomItemAct(acts, cmd, line) || ParseEtHumanVarAct(acts, cmd, line) || ParseEtFormulaAct(acts, cmd, line)) return true;
             if (!IsVarsFetchCommand(cmd, false)) return false;
 
             if (!ScriptVars.Enabled)
@@ -449,7 +449,7 @@ namespace Server.MirObjects
         {
             if (p.Count > 0 && RunGomItemAct(player, p)) return;
             if (p.Count < 2 || !ScriptVars.Enabled) return;
-            if (player != null && RunEtHumanVarAct(player, p)) return;
+            if (player != null && (RunEtHumanVarAct(player, p) || RunEtFormulaAct(player, p))) return;
 
             string cmd = p[0];
             string target = p[1];
@@ -855,9 +855,17 @@ namespace Server.MirObjects
     /// <summary>FORMULATION 用的小算式解析：+ - * / % ^ 括号，函数 trunc int round floor ceil abs sqrt mod min max power pow。</summary>
     public static class VFFormula
     {
-        public static double Evaluate(string text, Func<string, string> variable)
+        public static double Evaluate(string text, Func<string, string> variable) => Evaluate(text, variable, etSyntax: false);
+
+        internal static double EvaluateEt(string text, Func<string, string> variable)
         {
-            var parser = new Parser(Normalize(text), variable);
+            if (text.Length > 512) throw new FormatException("ET 算式超过 512 字");
+            return Evaluate(text, variable, etSyntax: true);
+        }
+
+        private static double Evaluate(string text, Func<string, string> variable, bool etSyntax)
+        {
+            var parser = new Parser(Normalize(text), variable, etSyntax);
             double v = parser.ParseExpression();
             parser.SkipSpace();
             if (!parser.End) throw new FormatException("第 " + (parser.Pos + 1) + " 个字附近多了东西");
@@ -885,12 +893,14 @@ namespace Server.MirObjects
         {
             private readonly string _s;
             private readonly Func<string, string> _var;
+            private readonly bool _etSyntax;
             public int Pos;
 
-            public Parser(string s, Func<string, string> variable)
+            public Parser(string s, Func<string, string> variable, bool etSyntax)
             {
                 _s = s;
                 _var = variable;
+                _etSyntax = etSyntax;
             }
 
             public bool End => Pos >= _s.Length;
@@ -905,6 +915,15 @@ namespace Server.MirObjects
                 SkipSpace();
                 if (Pos < _s.Length && _s[Pos] == c) { Pos++; return true; }
                 return false;
+            }
+
+            private bool EatEtModulo()
+            {
+                SkipSpace();
+                if (!_s.AsSpan(Pos).StartsWith("MOD", StringComparison.OrdinalIgnoreCase) ||
+                    (Pos + 3 < _s.Length && char.IsLetter(_s[Pos + 3]))) return false;
+                Pos += 3;
+                return true;
             }
 
             public double ParseExpression()
@@ -923,14 +942,20 @@ namespace Server.MirObjects
                 double v = ParseUnary();
                 while (true)
                 {
-                    if (Eat('*')) v *= ParseUnary();
+                    if (Eat('*')) v *= ParseUnary(allowPercent: _etSyntax);
                     else if (Eat('/'))
                     {
                         double d = ParseUnary();
                         if (d == 0) throw new DivideByZeroException();
                         v /= d;
                     }
-                    else if (Eat('%'))
+                    else if (_etSyntax && Eat('\\'))
+                    {
+                        double d = ParseUnary();
+                        if (d == 0) throw new DivideByZeroException();
+                        v = Math.Truncate(v / d);
+                    }
+                    else if (_etSyntax ? EatEtModulo() : Eat('%'))
                     {
                         double d = ParseUnary();
                         if (d == 0) throw new DivideByZeroException();
@@ -940,16 +965,16 @@ namespace Server.MirObjects
                 }
             }
 
-            private double ParseUnary()
+            private double ParseUnary(bool allowPercent = false)
             {
-                if (Eat('-')) return -ParseUnary();
-                if (Eat('+')) return ParseUnary();
-                double v = ParsePrimary();
+                if (Eat('-')) return -ParseUnary(allowPercent);
+                if (Eat('+')) return ParseUnary(allowPercent);
+                double v = ParsePrimary(allowPercent);
                 if (Eat('^')) v = Math.Pow(v, ParseUnary());
                 return v;
             }
 
-            private double ParsePrimary()
+            private double ParsePrimary(bool allowPercent)
             {
                 SkipSpace();
                 if (End) throw new FormatException("公式没写完");
@@ -968,7 +993,7 @@ namespace Server.MirObjects
                     while (Pos < _s.Length && (char.IsDigit(_s[Pos]) || _s[Pos] == '.')) Pos++;
                     if (!double.TryParse(_s.Substring(start, Pos - start), NumberStyles.Float, CultureInfo.InvariantCulture, out double n))
                         throw new FormatException("数字 " + _s.Substring(start, Pos - start) + " 不对");
-                    return n;
+                    return allowPercent && Eat('%') ? n / 100 : n;
                 }
 
                 if (char.IsLetter(c))
