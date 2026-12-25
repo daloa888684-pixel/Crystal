@@ -58,6 +58,7 @@ namespace Server.MirObjects
             ["ETGETDATETIME"] = (3, 3),
             ["ETUNIXTOSTR"] = (4, 4),
             ["TEXTLENGTH"] = (3, 3),
+            ["DELAYCALL"] = (3, 5),
             ["DEPRIVETITLE"] = (2, 2),
             ["ANSIREPLACETEXT"] = (4, 4),
             ["ETRPSUBTEXT"] = (4, 5),
@@ -396,6 +397,16 @@ namespace Server.MirObjects
                     return;
                 case "ETUNIXTOSTR":
                     EtUnixToString(player, p);
+                    return;
+                case "DELAYCALL":
+                    string page = SLValue(player, p[2]);
+                    string scope = p.Count == 5 ? SLValue(player, p[4]) : "0";
+                    if (scope is not ("0" or "1") || !SLInt(player, p[1], out long milliseconds) ||
+                        milliseconds < 0 || milliseconds > long.MaxValue - Envir.Time ||
+                        page.Length < 2 || page[0] != '@' || page.IndexOfAny(new[] { '[', ']', '(', ')' }) >= 0) return;
+                    var etCall = new NPCScript.EtDelay(p.Count >= 4 ? SLValue(player, p[3]) : null, scope == "1");
+                    player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time + milliseconds,
+                        player.NPCObjectID, player.NPCScriptID, "[" + page + "]", etCall));
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));

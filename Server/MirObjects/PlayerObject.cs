@@ -4705,7 +4705,10 @@ namespace Server.MirObjects
             if (page.Length > 0)
             {
                 var script = NPCScript.Get(scriptid);
-                script.Call(this, npcid, page);
+                if (data.Count == 4 && data[3] is NPCScript.EtDelay delay)
+                    script.CallEtDelay(this, npcid, page, delay);
+                else
+                    script.Call(this, npcid, page);
             }
         }
         private UserItem GetBait(int count)

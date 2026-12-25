@@ -27,7 +27,12 @@ namespace Server.MirObjects
             string kind = parts[0].ToUpperInvariant();
             if (kind == "CLEARDELAYGOTO")
             {
-                if (parts.Length < 2 || parts[1] != "1") return false;
+                if (parts.Length == 1)
+                {
+                    actions.Add(new NPCActions(ActionType.ScriptNotice, "CLEARDELAYGOTO"));
+                    return true;
+                }
+                if (parts[1] != "1") return false;
                 actions.Add(new NPCActions(ActionType.ScriptNotice, "CLEARSENDCENTERMSG"));
                 return true;
             }
@@ -47,6 +52,13 @@ namespace Server.MirObjects
             string command = parameters[0];
             try
             {
+                if (command == "CLEARDELAYGOTO")
+                {
+                    foreach (DelayedAction action in player.ActionList)
+                        if (action.Type == DelayedType.NPC && action.Params.Length == 4 && action.Params[3] is NPCScript.EtDelay)
+                            action.FlaggedToRemove = true;
+                    return;
+                }
                 if (command == "CLEARSENDCENTERMSG")
                 {
                     player.ClearScriptNotices(Number(parameters, 1, 0, 0, int.MaxValue));

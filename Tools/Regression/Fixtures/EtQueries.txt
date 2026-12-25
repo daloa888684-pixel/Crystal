@@ -9,6 +9,7 @@ ET-QUERY
 <背包信息/@EtBag>
 <怪物数量与坐标/@EtMobs>
 <时间查询/@EtTime>
+<延时回调/@EtDelay>
 #IF
 CHECKBAGSIZE 2
 #SAY
@@ -384,3 +385,31 @@ CHECKCALC %D2 = -90
 ET-TIME-NEGATIVE
 #ELSESAY
 ET-TIME-FAIL
+
+[@EtDelay]
+#ACT
+DELAYGOTO 1 @EtDelayCancelled
+DELAYCALL 1200 @EtDelayCancelled
+CLEARDELAYGOTO
+SENDCENTERMSG 251 0 "隔离测试倒计时" 0 1 @EtNoticeCancelled
+CLEARDELAYGOTO 1
+DELAYCALL 50 @EtDelayArgument "本次参数" 1
+DELAYCALL 1400 @EtDelayDone
+#SAY
+ET-DELAY-READY
+
+[@EtDelayCancelled]
+#ACT
+LOCALMESSAGE "ET-DELAY-CANCELLED-ERROR" System
+
+[@EtNoticeCancelled]
+#ACT
+LOCALMESSAGE "ET-NOTICE-CANCELLED-ERROR" System
+
+[@EtDelayArgument]
+#ACT
+LOCALMESSAGE "ET-DELAY-ARG:<$PARAM1>" System
+
+[@EtDelayDone]
+#ACT
+LOCALMESSAGE "ET-DELAY-DONE" System

@@ -93,6 +93,15 @@ internal static partial class Scenarios
         Check.That(times.Page.Contains("ET-TIME-FORMATS") && times.Page.Contains("ET-TIME-REVERSED") &&
             times.Page.Contains("ET-TIME-NEGATIVE") && !times.Page.Contains("ET-TIME-FAIL"),
             $"时间查询脚本回包不符 {string.Join(" / ", times.Page)}");
+        await first.Call(guide, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(guide, "@EtDelay", token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-DELAY-READY"));
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("ET-DELAY-ARG:本次参数", StringComparison.Ordinal));
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("ET-DELAY-DONE", StringComparison.Ordinal));
+        await first.Ping(token);
+        Check.That(!first.HasBuffered<S.Chat>(packet => packet.Message.Contains("CANCELLED-ERROR", StringComparison.Ordinal)),
+            "定时回调取消后仍执行");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
