@@ -710,6 +710,13 @@ internal static class Fixture
         if (profile == "et-upgrade-count")
             File.Copy(Path.Combine(fixtures, "EtUpgradeCount.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "script-text-files")
+        {
+            Directory.CreateDirectory(Settings.NameListPath);
+            File.WriteAllText(Path.Combine(Settings.NameListPath, "qa-script-names.txt"), string.Empty);
+            File.Copy(Path.Combine(fixtures, "ScriptTextFiles.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        }
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

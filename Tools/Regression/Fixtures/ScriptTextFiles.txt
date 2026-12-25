@@ -1,0 +1,94 @@
+[@Main]
+#SAY
+<写入/@Write> <文本校验/@TextCheck> <移除文本与配置/@Remove> <检查持久化/@Reopen>
+<登记本角色/@NameAdd> <查询本角色/@NameRead> <移出本角色/@NameDelete> <清名单/@NameClear>
+
+[@Write]
+#IF
+FILEEXISTS QuestDiary/qa-script-words.txt
+#ACT
+LOCALMESSAGE "QA-FILES-EXISTS-BEFORE" System
+#ELSEACT
+CREATEFILE QuestDiary/qa-script-words.txt
+ADDTEXTLIST QuestDiary/qa-script-words.txt "甲:10"
+ADDTEXTLIST QuestDiary/qa-script-words.txt "乙:20"
+ADDTEXTLIST QuestDiary/qa-script-words.txt "乙:20"
+ADDTEXTLISTEX QuestDiary/qa-script-words.txt "丙:30" 1
+ADDTEXTLIST QuestDiary/qa-script-words.txt "白鹤 红衣"
+ADDTEXTLIST QuestDiary/qa-script-words.txt "一块冰"
+COPYFILE QuestDiary/qa-script-words.txt QuestDiary/qa-script-copy.txt 1
+WRITECONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 奖品 "蓝宝石 2" FAST
+WRITECONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 备用 "原样"
+WRITECONFIGFILEITEM QuestDiary/qa-script-options.ini 保留 标签 "保留"
+LOCALMESSAGE "QA-FILES-WRITTEN" System
+
+[@TextCheck]
+#ACT
+GETTEXTLINECOUNT QuestDiary/qa-script-words.txt U40
+GETTEXTLINECOUNT QuestDiary/qa-script-copy.txt U41
+GETSTRINGPOS QuestDiary/qa-script-words.txt "丙:30" U42
+GETSTRINGPOS QuestDiary/qa-script-words.txt "找不到" U43
+GETLISTSTRING QuestDiary/qa-script-words.txt 0 T40 T41
+GETLISTSTRING QuestDiary/qa-script-words.txt -1 T41
+GETLISTSTRING QuestDiary/qa-script-words.txt 99999 T42
+READCONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 奖品 T43 FAST
+LOCALMESSAGE "QA-FILES-READ:<$STR(U40)>:<$STR(U41)>:<$STR(U42)>:<$STR(U43)>:<$STR(T40)>:<$STR(T41)>:<$STR(T42)>:<$STR(T43)>" System
+#IF
+FILEEXISTS QuestDiary/qa-script-words.txt
+FILEEXISTS QuestDiary/qa-script-copy.txt
+CHECKTEXTLIST QuestDiary/qa-script-words.txt "丙:30"
+CHECKTEXTLIST QuestDiary/qa-script-words.txt 白鹤 红衣
+CHECKCONTAINSTEXTLIST QuestDiary/qa-script-words.txt 红衣
+CHECKCONTAINSTEXTLISTEX QuestDiary/qa-script-words.txt "刚看见一块冰"
+GETSTRINGPOSEX QuestDiary/qa-script-words.txt 丙 U44 T44
+#ACT
+LOCALMESSAGE "QA-FILES-CHECK:<$STR(U44)>:<$STR(T44)>" System
+#ELSEACT
+LOCALMESSAGE "QA-FILES-CHECK-FAIL" System
+
+[@Remove]
+#ACT
+DELTEXT QuestDiary/qa-script-words.txt 0 1
+DELTEXTLIST QuestDiary/qa-script-words.txt "白鹤 红衣"
+DELTEXT QuestDiary/qa-script-words.txt 2 0
+DELCONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 奖品
+READCONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 奖品 T45
+READCONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 备用 T46
+LOCALMESSAGE "QA-FILES-KEY:<$STR(T45)>:<$STR(T46)>" System
+DELCONFIGFILESECTION QuestDiary/qa-script-options.ini 活动
+LOCALMESSAGE "QA-FILES-REMOVED" System
+
+[@Reopen]
+#ACT
+GETTEXTLINECOUNT QuestDiary/qa-script-words.txt U45
+GETTEXTLINECOUNT QuestDiary/qa-script-copy.txt U46
+GETLISTSTRING QuestDiary/qa-script-words.txt 0 T47
+GETLISTSTRING QuestDiary/qa-script-words.txt 1 T48
+GETLISTSTRING QuestDiary/qa-script-copy.txt 1 T51
+READCONFIGFILEITEM QuestDiary/qa-script-options.ini 活动 备用 T49
+READCONFIGFILEITEM QuestDiary/qa-script-options.ini 保留 标签 T50
+LOCALMESSAGE "QA-FILES-PERSIST:<$STR(U45)>:<$STR(U46)>:<$STR(T47)>:<$STR(T48)>:<$STR(T49)>:<$STR(T50)>:<$STR(T51)>" System
+
+[@NameAdd]
+#ACT
+ADDNAMELIST qa-script-names.txt
+ADDNAMELIST qa-script-names.txt
+LOCALMESSAGE "QA-FILES-NAME-ADDED" System
+
+[@NameRead]
+#IF
+CHECKNAMELIST qa-script-names.txt
+#ACT
+LOCALMESSAGE "QA-FILES-NAME-FOUND" System
+#ELSEACT
+LOCALMESSAGE "QA-FILES-NAME-MISSING" System
+
+[@NameDelete]
+#ACT
+DELNAMELIST qa-script-names.txt
+LOCALMESSAGE "QA-FILES-NAME-DELETED" System
+
+[@NameClear]
+#ACT
+CLEARNAMELIST qa-script-names.txt
+LOCALMESSAGE "QA-FILES-NAME-CLEARED" System
