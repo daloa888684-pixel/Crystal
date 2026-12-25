@@ -63,6 +63,9 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), FunctionReference);
             File.WriteAllText(Path.Combine(Settings.EnvirPath, "QaEtFunction.txt"), FunctionPage("QA-FUNCTION-OLD"));
         }
+        if (profile == "et-safe-zone")
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtSafeZone.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
         if (profile == "et-login")
         {
