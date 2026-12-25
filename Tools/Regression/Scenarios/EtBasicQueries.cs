@@ -63,6 +63,21 @@ internal static partial class Scenarios
         var titles = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-TITLE-DEPRIVE"));
         Check.That(titles.Page.Contains("ET-TITLE-BY-NAME") && titles.Page.Contains("ET-TITLE-ALL") &&
             !titles.Page.Contains("ET-TITLE-DEPRIVE-FAIL"), "按名删除、无效名称、清空或重复清空的称号结果不符");
+        foreach (var placement in new[] { (Item: Fixture.Potion, Slot: 18), (Item: Fixture.Sword, Slot: 24) })
+        {
+            int from = Array.FindIndex(first.InitialInventory, item => item?.ItemIndex == placement.Item);
+            Check.That(from >= 0 && from != placement.Slot, "起始背包位与验收前置不符");
+            await first.Send(new C.MoveItem { Grid = MirGridType.Inventory, From = from, To = placement.Slot }, token);
+            await first.Expect<S.MoveItem>(token, packet => packet.Success && packet.From == from && packet.To == placement.Slot);
+        }
+        await first.Call(guide, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(guide, "@EtBag", token);
+        var bag = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-BAG-INFO"));
+        Check.That(bag.Page.Contains("ET-BAG-INFO-PASS") && !bag.Page.Contains("ET-BAG-INFO-FAIL"),
+            $"背包格数、列表或字段回包不符 {string.Join(" / ", bag.Page)}");
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("背包已整理。", StringComparison.Ordinal));
+        await first.Expect<S.MoveItem>(token, packet => packet.Success && packet.From is 18 or 24 && packet.To < 18);
         first.Dispose();
         second.Dispose();
         await lab.Stop();

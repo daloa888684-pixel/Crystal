@@ -5662,7 +5662,7 @@ namespace Server.MirObjects
 
             Enqueue(p);
         }
-        private void SortInventory()
+        internal void SortInventory()
         {
             if (TradePartner != null)
             {
