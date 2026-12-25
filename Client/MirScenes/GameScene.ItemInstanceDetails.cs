@@ -13,7 +13,7 @@ namespace Client.MirScenes
             short oldShape = _itemInstanceDetails.TryGetValue(details.ItemId, out var previous) ? previous.ShapeOverride : (short)0;
             if (details.DisplayName.Length == 0 && details.NameColor == 0 && details.BoundTo.Length == 0 &&
                 details.Restrictions == S.InstanceItemRestrictions.None && details.DropSource.Length == 0 &&
-                details.LooksOverride == 0 && details.ShapeOverride == 0)
+                details.LooksOverride == 0 && details.ShapeOverride == 0 && !details.EtUpgradeCount.HasValue)
                 _itemInstanceDetails.Remove(details.ItemId);
             else
                 _itemInstanceDetails[details.ItemId] = details;
@@ -60,6 +60,7 @@ namespace Client.MirScenes
             if ((details.Restrictions & S.InstanceItemRestrictions.Recycle) != 0) restrictions.Add("回收");
             if (restrictions.Count > 0) lines.Add($"禁止：{string.Join("、", restrictions)}");
             if (details.DropSource.Length > 0) lines.Add($"来源：{details.DropSource}");
+            if (details.EtUpgradeCount is byte stars) lines.Add($"脚本升级星数：{stars}");
             if (lines.Count == 0) return null;
 
             var label = new MirLabel

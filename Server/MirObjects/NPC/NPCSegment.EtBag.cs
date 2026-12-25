@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Server.MirEnvir;
 
 namespace Server.MirObjects
 {
@@ -83,7 +84,7 @@ namespace Server.MirObjects
                 "NAME" => item?.Info.FriendlyName,
                 "IDX" => item?.ItemIndex.ToString(CultureInfo.InvariantCulture),
                 "MAKEINDEX" => item?.UniqueID.ToString(CultureInfo.InvariantCulture),
-                "UPGRADECOUNT" => item?.StrengthenLevel.ToString(CultureInfo.InvariantCulture),
+                "UPGRADECOUNT" => item == null ? null : ItemInstanceStore.UpgradeCount(item).ToString(CultureInfo.InvariantCulture),
                 "COUNT" => item?.Count.ToString(CultureInfo.InvariantCulture),
                 "DURA" => item?.CurrentDura.ToString(CultureInfo.InvariantCulture),
                 "MAXDURA" => item?.MaxDura.ToString(CultureInfo.InvariantCulture),
