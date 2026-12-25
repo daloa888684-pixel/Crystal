@@ -14,6 +14,10 @@ namespace Server.MirDatabase
         public uint Gold = 0;
         internal readonly HashSet<string> CrossSiegeTaxClaims = new(StringComparer.Ordinal);
         private const uint CrossSiegeTaxMarker = 0x31545343;
+        private const uint DailyCrossSiegeTaxMarker = 0x32545343;
+        internal int CrossSiegeTaxDay;
+        internal ulong CrossSiegeDailyTax;
+        public ulong TodayCrossSiegeTax => CrossSiegeTaxDay == CastleFinance.Today ? CrossSiegeDailyTax : 0;
 
         public Int32 Votes = 0;
         public DateTime LastVoteAttempt;
@@ -263,6 +267,12 @@ namespace Server.MirDatabase
                 writer.Write(CrossSiegeTaxMarker);
                 writer.Write(CrossSiegeTaxClaims.Count);
                 foreach (string claim in CrossSiegeTaxClaims) writer.Write(claim);
+                if (CrossSiegeTaxDay != 0)
+                {
+                    writer.Write(DailyCrossSiegeTaxMarker);
+                    writer.Write(CrossSiegeTaxDay);
+                    writer.Write(CrossSiegeDailyTax);
+                }
             }
         }
 
@@ -277,6 +287,12 @@ namespace Server.MirDatabase
             for (int i = 0; i < count; i++)
                 if (!CrossSiegeTaxClaims.Add(reader.ReadString()))
                     throw new InvalidDataException("行会库的跨服税收凭据重复。");
+
+            if (stream.Length - stream.Position >= 16 && reader.ReadUInt32() == DailyCrossSiegeTaxMarker)
+            {
+                CrossSiegeTaxDay = reader.ReadInt32();
+                CrossSiegeDailyTax = reader.ReadUInt64();
+            }
         }
     }
 }

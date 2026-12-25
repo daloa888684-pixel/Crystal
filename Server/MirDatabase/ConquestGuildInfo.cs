@@ -16,6 +16,16 @@ namespace Server.MirDatabase
 
         public int Owner = 0;
         public uint GoldStorage;
+        private int _incomeDay;
+        private ulong _dailyIncome;
+        private int _energyDay;
+        private uint _energyUsed;
+        private const uint FinanceMarker = 0x31464358;
+
+        public ulong TodayIncome => _incomeDay == CastleFinance.Today ? _dailyIncome : 0;
+        public uint TodayEnergy => CastleFinance.DailyEnergy -
+            Math.Min(CastleFinance.DailyEnergy, _energyDay == CastleFinance.Today ? _energyUsed : 0);
+
         public int AttackerID;
         public byte NPCRate = 0;
 
@@ -56,6 +66,48 @@ namespace Server.MirDatabase
             GoldStorage = reader.ReadUInt32();
             NPCRate = reader.ReadByte();
             AttackerID = reader.ReadInt32();
+
+            if (reader.BaseStream.Length - reader.BaseStream.Position >= 24 && reader.ReadUInt32() == FinanceMarker)
+            {
+                _incomeDay = reader.ReadInt32();
+                _dailyIncome = reader.ReadUInt64();
+                _energyDay = reader.ReadInt32();
+                _energyUsed = reader.ReadUInt32();
+            }
+        }
+
+        internal uint AcceptableTax(uint quotedTax)
+        {
+            uint maximum = CastleFinance.TreasuryLimit == 0 ? uint.MaxValue : CastleFinance.TreasuryLimit;
+            uint space = maximum - Math.Min(GoldStorage, maximum);
+            uint dailySpace = CastleFinance.DailyTaxLimit == 0 ? uint.MaxValue :
+                CastleFinance.DailyTaxLimit - (uint)Math.Min(TodayIncome, CastleFinance.DailyTaxLimit);
+            return Math.Min(quotedTax, Math.Min(space, dailySpace));
+        }
+
+        internal void CreditTax(uint tax)
+        {
+            if (tax == 0) return;
+
+            _dailyIncome = Math.Min(TodayIncome, ulong.MaxValue - tax) + tax;
+            _incomeDay = CastleFinance.Today;
+            GoldStorage += tax;
+            NeedSave = true;
+        }
+
+        internal bool CanUseRepairEnergy(int guild) => CastleFinance.DailyEnergy == 0 ||
+            guild == Owner && TodayEnergy >= CastleFinance.EnergyPerRepair;
+
+        public bool TryUseRepairEnergy(int guild)
+        {
+            if (CastleFinance.DailyEnergy == 0) return true;
+            if (!CanUseRepairEnergy(guild)) return false;
+
+            uint used = CastleFinance.DailyEnergy - TodayEnergy;
+            _energyDay = CastleFinance.Today;
+            _energyUsed = used + CastleFinance.EnergyPerRepair;
+            NeedSave = true;
+            return true;
         }
 
         public void Save(BinaryWriter writer)
@@ -88,6 +140,14 @@ namespace Server.MirDatabase
             writer.Write(GoldStorage);
             writer.Write(NPCRate);
             writer.Write(AttackerID);
+            if (_incomeDay != 0 || _energyDay != 0)
+            {
+                writer.Write(FinanceMarker);
+                writer.Write(_incomeDay);
+                writer.Write(_dailyIncome);
+                writer.Write(_energyDay);
+                writer.Write(_energyUsed);
+            }
         }
     }
 

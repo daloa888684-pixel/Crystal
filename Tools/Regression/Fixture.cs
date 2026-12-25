@@ -31,6 +31,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
+        bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped";
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked";
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
@@ -122,7 +123,23 @@ internal static class Fixture
                 WhiteGold=1
                 """);
         }
+        if (castleFinance && profile == "castle-finance-capped")
+            File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
         Settings.Load();
+        if (castleFinance)
+        {
+            var energy = new ConquestGuildInfo { Owner = 1 };
+            if (profile == "castle-finance-capped")
+            {
+                Check.That(!energy.TryUseRepairEnergy(2) && energy.TodayEnergy == 2, "非归属行会扣除了能源");
+                Check.That(energy.TryUseRepairEnergy(1) && energy.TryUseRepairEnergy(1) &&
+                    !energy.TryUseRepairEnergy(1) && energy.TodayEnergy == 0, "能源未按次扣减或超额使用");
+            }
+            else
+            {
+                Check.That(CastleFinance.DailyEnergy == 0 && energy.TryUseRepairEnergy(1), "旧配置意外启用能源");
+            }
+        }
         if (currency)
         {
             CurrencySystem.Save(CurrencySystem.Rules);
@@ -188,7 +205,15 @@ internal static class Fixture
         var map = new MapInfo { Index = 1, FileName = "regression", Title = "Regression", Fight = true };
         map.SafeZones.Add(new SafeZoneInfo { Location = new Point(15, 15), Size = 1, StartPoint = true, Info = map });
         world.NPCInfoList.Add(new NPCInfo { Index = 1, MapIndex = map.Index, FileName = "RegressionGuide",
-            Name = "RegressionGuide", Location = new Point(17, 15) });
+            Name = "RegressionGuide", Location = new Point(17, 15), Conquest = castleFinance ? 1 : 0 });
+        if (castleFinance)
+        {
+            world.ConquestInfoList.Add(new ConquestInfo { Index = 1, Name = "验收城堡", MapIndex = map.Index,
+                PalaceIndex = map.Index, FullMap = true, Type = ConquestType.Request });
+            Directory.CreateDirectory(Settings.ConquestsPath);
+            using var writer = new BinaryWriter(File.Create(Path.Combine(Settings.ConquestsPath, "1.mcd")));
+            new ConquestGuildInfo { Owner = 1, GoldStorage = 1, NPCRate = 50, AttackerID = -1 }.Save(writer);
+        }
         world.MapInfoList.Add(map);
         world.MapIndex = map.Index;
         world.NPCInfoList.Add(new NPCInfo { Index = 2, MapIndex = map.Index, FileName = "EquipmentAppraisalExample",
@@ -401,7 +426,7 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"),
                 "[@ET购买商品物品]\n#ACT\nLOCALMESSAGE \"QA-SHOP-<$STR(S$ET购买商品名称)>\" System\n");
         }
-        if (merchant)
+        if (merchant || castleFinance)
             File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)
             File.Copy(Path.Combine(fixtures, "DeathProtection.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
