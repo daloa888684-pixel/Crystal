@@ -647,6 +647,16 @@ namespace Server.MirEnvir
             return TryParseVar(spec, out var);
         }
 
+        internal static bool TryReadNamedPlayerInt(int charIndex, string name, out long number)
+        {
+            lock (Lock)
+            {
+                number = 0;
+                VarBag bag = BagByIndex(charIndex, false);
+                return bag != null && bag.Int.TryGetValue("@" + name, out number);
+            }
+        }
+
         public static string GetStringByIndex(int charIndex, VarRef var)
         {
             lock (Lock)

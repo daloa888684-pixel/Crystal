@@ -1,0 +1,29 @@
+[@Main]
+#SAY
+<准备数据/@Prepare> <远端变量/@Remote> <核对/@Confirm> <写出排行/@Ranks>
+
+[@Prepare]
+#ACT
+VAR Integer HUMAN 累计积分 17
+LOCALMESSAGE "QA-ET-VAR-PREPARED" System
+
+[@Remote]
+#ACT
+ETSETHUMVAR QaRole001 S11 QaRole002
+ETSETHUMVAR S11 S12 发给另一角色
+ETSETHUMVAR S11 "HUMAN 累计积分" -4
+ETGETHUMVAR S11 <$LEVEL> S13
+ETGETHUMVAR S11 "HUMAN 累计积分" N14
+ETGETHUMVAR QaNoSuchActor <$LEVEL> S15
+LOCALMESSAGE "QA-ET-VAR-<$STR(S13)>-<$STR(N14)>-<$STR(S15)>" System
+
+[@Confirm]
+#ACT
+LOCALMESSAGE "QA-ET-VAR-RECEIVED-<$STR(S12)>-<$HUMAN(累计积分)>" System
+
+[@Ranks]
+#ACT
+SORTHUMVARTOLIST 累计积分 ..\QuestDiary\EtRankingLive.txt 0 ..\QuestDiary\EtRankingNames.txt
+SORTHUMVARTOLISTEX 累计积分 ..\QuestDiary\EtRankingInput.ini 1 ..\QuestDiary\EtRankingHistory.txt 0
+SORTHUMVARTOLISTEX 累计积分 ..\QuestDiary\EtRankingLive.txt 1 ..\QuestDiary\EtRankingFromList.txt 1
+LOCALMESSAGE "QA-ET-RANKS" System
