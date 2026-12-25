@@ -13800,9 +13800,10 @@ namespace Server.MirObjects
                     item.AddedStats[Stat.MaxSC] = (int)Math.Min(int.MaxValue, (long)item.AddedStats[Stat.MaxSC] + increase);
                     break;
                 default:
-                    if (Settings.RefineFailureBreakWeapon && item.Info.Type == ItemType.Weapon)
+                    bool weapon = item.Info.Type == ItemType.Weapon;
+                    if (!weapon || Settings.RefineFailureBreakWeapon)
                     {
-                        if (!StrengthenSystem.TryConsumeMaterials(this, Settings.RefineProtectionItem, Settings.RefineProtectionCount, item))
+                        if (!weapon || !StrengthenSystem.TryConsumeMaterials(this, Settings.RefineProtectionItem, Settings.RefineProtectionCount, item))
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
                             Enqueue(new S.RefineItem { UniqueID = uniqueID });
