@@ -10,6 +10,9 @@ public static class ChatColours
     public sealed record Channel(string Caption, string Key, (ChatType Type, Color Text, Color Background)[] Defaults);
     public readonly record struct Pair(string Text, string Background);
 
+    private static readonly Channel DropNotice = new("物品掉落提示", "DropNotice", []);
+    public const string DefaultTuningLabel = "默认值待调";
+
     public static IReadOnlyList<Channel> Channels { get; } =
     [
         new("喊话", "Shout", [(ChatType.Shout, Color.Black, Color.Yellow)]),
@@ -18,6 +21,7 @@ public static class ChatColours
             (ChatType.WhisperOut, Color.CornflowerBlue, Color.White)]),
         new("组队聊天", "Group", [(ChatType.Group, Color.Brown, Color.White)]),
         new("行会聊天", "Guild", [(ChatType.Guild, Color.Green, Color.White)]),
+        DropNotice,
     ];
 
     private const string Section = "ChatColours";
@@ -40,6 +44,8 @@ public static class ChatColours
             reader.Write(Section, channel.Key + "Text", pair.Text);
             reader.Write(Section, channel.Key + "Background", pair.Background);
         }
+
+        reader.Write(Section, DropNotice.Key + "Tuning", DefaultTuningLabel);
     }
 
     public static void Update(IEnumerable<(Channel Channel, string Text, string Background)> edits)
@@ -71,6 +77,18 @@ public static class ChatColours
                     Background = ToArgb(pair.Background, defaults.Background),
                 });
         }
+    }
+
+    internal static void SendDropNotice(PlayerObject player, string text, ChatType type)
+    {
+        Pair pair = Get(DropNotice);
+        player.Enqueue(new S.Chat
+        {
+            Message = text,
+            Type = type,
+            ForegroundArgb = pair.Text.Length == 0 ? null : ToArgb(pair.Text, Color.Empty),
+            BackgroundArgb = pair.Background.Length == 0 ? null : ToArgb(pair.Background, Color.Empty),
+        });
     }
 
     private static string ReadColour(InIReader reader, string key)

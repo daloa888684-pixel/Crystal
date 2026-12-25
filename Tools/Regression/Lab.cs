@@ -239,6 +239,15 @@ internal sealed class Lab : IAsyncDisposable
                 {
                     string? action = await control;
                     if (action is null or "stop") break;
+                    control = Task.Run(Console.ReadLine);
+                    if (action == "drop-hint-colour" && profile == "drop-chat-style")
+                    {
+                        var channel = ChatColours.Channels.Single(item => item.Key == "DropNotice");
+                        ChatColours.Update([(channel, "#A13557", "#203040")]);
+                        Console.WriteLine("QA-DROP-COLOUR-SAVED");
+                        continue;
+                    }
+
                     var configuration = action switch
                     {
                         "qfunction" => Envir.ConfigurationReload.QFunction,
@@ -246,7 +255,6 @@ internal sealed class Lab : IAsyncDisposable
                         _ => throw new InvalidOperationException("隔离服不认可该控制指令")
                     };
                     world.ReloadConfiguration(configuration);
-                    control = Task.Run(Console.ReadLine);
                 }
                 var messages = MessageQueue.Instance.MessageLog;
                 while (messages.TryDequeue(out var message)) Console.Write(message);

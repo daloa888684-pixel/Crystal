@@ -142,8 +142,15 @@ namespace ClientPackets
     public sealed class GomMessagesReady : Packet
     {
         public override short Index => (short)ClientPacketIds.GomMessagesReady;
-        protected override void ReadPacket(BinaryReader reader) { }
-        protected override void WritePacket(BinaryWriter writer) { }
+        public bool SupportsStyledChat;
+
+        protected override void ReadPacket(BinaryReader reader) =>
+            SupportsStyledChat = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+
+        protected override void WritePacket(BinaryWriter writer)
+        {
+            if (SupportsStyledChat) writer.Write(true);
+        }
     }
 
     public sealed class GomPanelButtonClick : Packet

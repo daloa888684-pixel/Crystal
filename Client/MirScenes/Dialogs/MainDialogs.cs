@@ -799,7 +799,7 @@ namespace Client.MirScenes.Dialogs
             PositionBar.Location = new Point(x, y);
         }
 
-        public void ReceiveChat(string text, ChatType type)
+        public void ReceiveChat(string text, ChatType type, int? foregroundArgb = null, int? backgroundArgb = null)
         {
             Color foreColour, backColour;
 
@@ -874,6 +874,8 @@ namespace Client.MirScenes.Dialogs
 
             if (_gomColours.TryGetValue(type, out var custom))
                 (foreColour, backColour) = custom;
+            if (foregroundArgb.HasValue) foreColour = Color.FromArgb(foregroundArgb.Value);
+            if (backgroundArgb.HasValue) backColour = Color.FromArgb(backgroundArgb.Value);
             AppendChat(text, type, foreColour, backColour);
         }
 

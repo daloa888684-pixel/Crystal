@@ -12,16 +12,7 @@ internal static partial class Scenarios
         await using var lab = new Lab(root, Path.Combine(evidence, "战斗物品"));
         await lab.Start(Lab.FirstPort, token);
         using var bot = await Join(1, Lab.FirstPort, true, token);
-        await Place(bot, 21, 15, token);
-        await Step(bot, MirDirection.Right, new Point(22, 15), token);
-        await bot.Until(() => bot.Monsters.Values.Any(mob => mob.Name == "验收鸡" && !mob.Dead), token);
-        var chicken = bot.Monsters.Values.Single(mob => mob.Name == "验收鸡" && !mob.Dead);
-        var target = chicken.Location;
-        if (Math.Max(Math.Abs(bot.Location.X - target.X), Math.Abs(bot.Location.Y - target.Y)) != 1)
-            await Place(bot, target.X - 1, target.Y, token);
-        await Task.Delay(650, token);
-        await Swing(bot, Functions.DirectionFromPoint(bot.Location, target), token);
-        await bot.Expect<S.ObjectDied>(token, packet => packet.ObjectID == chicken.ObjectID);
+        await DefeatFixtureChicken(bot, token);
         await bot.Until(() => bot.Drops.Values.Any(drop => drop.Name == "验收药水"), token);
         var drop = bot.Drops.Values.Single(item => item.Name == "验收药水");
         if (Math.Max(Math.Abs(bot.Location.X - drop.Location.X), Math.Abs(bot.Location.Y - drop.Location.Y)) > 1)
@@ -34,6 +25,20 @@ internal static partial class Scenarios
         await bot.Expect<S.UseItem>(token, packet => packet.UniqueID == collected.Item.UniqueID && packet.Success);
         Check.That(!bot.Bag.ContainsKey(collected.Item.UniqueID), "用物后背包仍有同一编号药水");
         return "真实移动坐标、怪物死亡、中文掉落、拾取和单次消耗均已回读";
+    }
+
+    private static async Task DefeatFixtureChicken(Bot bot, CancellationToken token)
+    {
+        await Place(bot, 21, 15, token);
+        await Step(bot, MirDirection.Right, new Point(22, 15), token);
+        await bot.Until(() => bot.Monsters.Values.Any(mob => mob.Name == "验收鸡" && !mob.Dead), token);
+        var chicken = bot.Monsters.Values.Single(mob => mob.Name == "验收鸡" && !mob.Dead);
+        var target = chicken.Location;
+        if (Math.Max(Math.Abs(bot.Location.X - target.X), Math.Abs(bot.Location.Y - target.Y)) != 1)
+            await Place(bot, target.X - 1, target.Y, token);
+        await Task.Delay(650, token);
+        await Swing(bot, Functions.DirectionFromPoint(bot.Location, target), token);
+        await bot.Expect<S.ObjectDied>(token, packet => packet.ObjectID == chicken.ObjectID);
     }
 
     [Scenario(30, "组队与面对面交易")]
