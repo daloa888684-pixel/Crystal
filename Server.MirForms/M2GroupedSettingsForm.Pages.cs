@@ -40,6 +40,13 @@ namespace Server
                     Flag("被玩家击杀时掉装备", "RedDeathDrop", "EquipDropWhenKilledByPlayer", false),
                     Flag("安全区死亡也按红名规则掉落", "RedDeathDrop", "DropInSafeZone", true),
                 }),
+                ("死亡投保和金币（默认值待调）", new[]
+                {
+                    TextValue("保险物品名（留空停用）", "DeathProtection", "InsuranceItem"),
+                    Number("每次死亡保护上限", "DeathProtection", "InsuranceLimit", 1, 0, 1),
+                    TextValue("额外掉落金币", "DeathProtection", "ExtraGold", "0", value =>
+                        uint.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _)),
+                }),
                 ("监狱坐标", new[]
                 {
                     TextValue("地图文件名（空沿用旧设置）", "Jail", "Map"),

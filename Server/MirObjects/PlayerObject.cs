@@ -733,21 +733,22 @@ namespace Server.MirObjects
             GomScriptValues.RememberDeath(this);
             bool redDrop = PKRules.IsRedForDrop(PKPoints);
             bool willDrop = redDrop ? (PKRules.RedDropInSafeZone || !InSafeZone) : (!InSafeZone && !CurrentMap.Info.NoDropPlayer);
-            if (GomAdminRates.SkipDeathDrop(this))
+            _deathInsuranceUsed = false;
+            if (!GomAdminRates.SkipDeathDrop(this) && willDrop && ScriptTriggers.BeforePersonDieDrop(this, LastHitter, redDrop))
             {
-                //管人：脚本 KILL 1 / KILL 3，这次死亡不掉东西（claude/gom-admin-rates）
+                if (PKRules.IsRedForDrop(PKPoints))
+                {
+                    if (PKRules.RedDropInSafeZone || !InSafeZone)
+                        RedDeathDrop(LastHitter);
+                }
+                else if (!InSafeZone)
+                {
+                    DeathDrop(LastHitter);
+                }
+
+                if (!CurrentMap.Info.NoDropPlayer && (!InSafeZone || redDrop && PKRules.RedDropInSafeZone))
+                    DropDeathGold();
             }
-            else if (willDrop && !ScriptTriggers.BeforePersonDieDrop(this, LastHitter, redDrop))
-            {
-                //脚本拦截：不掉
-            }
-            else if (PKRules.IsRedForDrop(PKPoints)) //红名PK规则：[RedDeathDrop]
-            {
-                if (PKRules.RedDropInSafeZone || !InSafeZone)
-                    RedDeathDrop(LastHitter);
-            }
-            else if (!InSafeZone)
-                DeathDrop(LastHitter);
 
             HP = 0;
             Dead = true;
@@ -780,9 +781,32 @@ namespace Server.MirObjects
 
             Report.Died(CurrentMap.Info.FileName);
         }
+        private bool _deathInsuranceUsed;
+
+        internal bool TryUseDeathInsurance(UserItem equipped)
+        {
+            if (_deathInsuranceUsed || PKRules.DeathInsuranceLimit == 0 ||
+                !StrengthenSystem.TryConsumeMaterials(this, PKRules.DeathInsuranceItem, 1, equipped))
+                return false;
+
+            _deathInsuranceUsed = true;
+            ReceiveChat($"死亡投保已生效，保留装备 {equipped.FriendlyName}。", ChatType.System);
+            return true;
+        }
+
+        private void DropDeathGold()
+        {
+            uint amount = Math.Min(Account.Gold, PKRules.ExtraDeathGold);
+            if (amount == 0 || !new ItemObject(this, amount).Drop(Settings.DropRange))
+                return;
+
+            Account.Gold -= amount;
+            Enqueue(new S.LoseGold { Gold = amount });
+        }
+
         private void RedDeathDrop(MapObject killer)
         {
-            if (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer) //红名PK规则：EquipDropWhenKilledByPlayer
+            if (PKRules.RedEquipDropRate > 0 && (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer)) //红名PK规则：EquipDropWhenKilledByPlayer
             {
                 for (var i = 0; i < Info.Equipment.Length; i++)
                 {
@@ -828,7 +852,7 @@ namespace Server.MirObjects
                         var temp2 = Envir.CreateFreshItem(item.Info);
                         temp2.Count = count;
 
-                        if (!DropItem(temp2, Settings.DropRange, true))
+                        if (!DropDeathEquipment(temp2, item))
                             continue;
 
                         DropVisibility.EquipmentLost(this, temp2);
@@ -855,7 +879,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
-                        if (!DropItem(item, Settings.DropRange, true))
+                        if (!DropDeathEquipment(item, item))
                             continue;
 
                         DropVisibility.EquipmentLost(this, item);

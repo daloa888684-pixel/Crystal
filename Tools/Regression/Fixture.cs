@@ -73,6 +73,27 @@ internal static class Fixture
             string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233{protection}\n");
         }
+        bool death = profile is "death-protection" or "death-protection-default";
+        if (death)
+        {
+            bool protection = profile == "death-protection";
+            File.WriteAllText("Configs/PKRules.ini", $"""
+                [RedDeathDrop]
+                EquipDropRate={(protection ? 1 : 0)}
+                BagDropRate=0
+                DropInSafeZone=1
+                """);
+            if (protection)
+            {
+                var ini = new InIReader("Configs/PKRules.ini");
+                ini.WriteBatch(() =>
+                {
+                    ini.Write("DeathProtection", "InsuranceItem", "RegressionPotion");
+                    ini.Write("DeathProtection", "InsuranceLimit", 1);
+                    ini.Write("DeathProtection", "ExtraGold", 17);
+                });
+            }
+        }
         Settings.Load();
         if (refine)
         {
@@ -205,6 +226,29 @@ internal static class Fixture
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtTimerDefault.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (death)
+        {
+            var necklace = new ItemInfo { Index = 31, Name = "验收项链", Type = ItemType.Necklace, Durability = 3000 };
+            var bracelet = new ItemInfo { Index = 32, Name = "验收绑定手镯", Type = ItemType.Bracelet, Durability = 3000,
+                Bind = BindMode.DontDeathdrop };
+            world.ItemInfoList.AddRange([necklace, bracelet]);
+            for (int id = 1; id <= 2; id++)
+            {
+                var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                    Password = Lab.Password, Gold = 100 };
+                var character = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}",
+                    Class = MirClass.Warrior, CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow,
+                    Level = 10, Heroes = new HeroInfo[1], AccountInfo = account, PKPoints = 300 };
+                character.Equipment[(int)EquipmentSlot.Weapon] = world.CreateFreshItem(sword);
+                character.Equipment[(int)EquipmentSlot.Necklace] = world.CreateFreshItem(necklace);
+                character.Equipment[(int)EquipmentSlot.BraceletL] = world.CreateFreshItem(bracelet);
+                character.Inventory[0] = world.CreateFreshItem(potion);
+                character.Inventory[1] = world.CreateFreshItem(potion);
+                account.Characters.Add(character);
+                world.AccountList.Add(account);
+            }
+            world.SaveAccounts();
+        }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (refine)
@@ -260,6 +304,8 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (death)
+            File.Copy(Path.Combine(fixtures, "DeathProtection.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (refine)
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");
