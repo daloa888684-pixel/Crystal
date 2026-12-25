@@ -79,12 +79,26 @@ namespace Server
                         ("每千金币邮费", MailCostPer1kTextBox), ("物品保险费率（%）", MailInsurancePercentageTextBox)),
                     M2OptionLayout.Group("自动邮寄", (null, MailAutoSendItemsCheckbox), (null, MailAutoSendGoldCheckbox))
                 });
+            var buyPercent = new NumericUpDown { Minimum = 1, Maximum = 1000, Value = Settings.GoodsBuyPercent };
+            var sellPercent = new NumericUpDown { Minimum = 1, Maximum = 1000, Value = Settings.GoodsSellPercent };
+            buyPercent.ValueChanged += (_, _) =>
+            {
+                Settings.GoodsBuyPercent = (uint)buyPercent.Value;
+                GoodsChanged = true;
+            };
+            sellPercent.ValueChanged += (_, _) =>
+            {
+                Settings.GoodsSellPercent = (uint)sellPercent.Value;
+                GoodsChanged = true;
+            };
             M2OptionLayout.ArrangePage(tabPage3,
                 new Control[]
                 {
                     M2OptionLayout.Group("转卖", (null, GoodsOnCheckBox), ("最多保留商品数", GoodsMaxStoredTextBox)),
                     M2OptionLayout.Group("回购", ("回购时限（分钟）", GoodsBuyBackTimeTextBox),
-                        ("最多保留回购物品数", GoodsBuyBackMaxStoredTextBox))
+                        ("最多保留回购物品数", GoodsBuyBackMaxStoredTextBox)),
+                    M2OptionLayout.Group("NPC 金币价格（默认值待调）", ("玩家买入倍率（%）", buyPercent),
+                        ("玩家卖出倍率（%）", sellPercent))
                 });
             var breakWeapon = new CheckBox { AutoSize = true, Text = "失败碎武器", Checked = Settings.RefineFailureBreakWeapon };
             var protectItem = new TextBox { Text = Settings.RefineProtectionItem };

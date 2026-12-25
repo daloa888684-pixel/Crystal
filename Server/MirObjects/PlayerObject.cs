@@ -8760,13 +8760,15 @@ namespace Server.MirObjects
                     return;
                 }
 
+                uint payout;
                 if (temp.Info.StackSize > 1 && count != temp.Count)
                 {
                     UserItem item = temp.Clone();
                     item.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
                     item.Count = count;
+                    payout = item.ShopSellPrice(Settings.GoodsSellPercent);
 
-                    if (!CanGainGold(item.Price() / 2))
+                    if (!CanGainGold(payout))
                     {
                         Enqueue(p);
                         return;
@@ -8777,7 +8779,8 @@ namespace Server.MirObjects
                 }
                 else
                 {
-                    if (!CanGainGold(temp.Price() / 2))
+                    payout = temp.ShopSellPrice(Settings.GoodsSellPercent);
+                    if (!CanGainGold(payout))
                     {
                         Enqueue(p);
                         return;
@@ -8805,7 +8808,7 @@ namespace Server.MirObjects
 
                 p.Success = true;
                 Enqueue(p);
-                GainGold(temp.Price() / 2);
+                GainGold(payout);
                 RefreshBagWeight();
 
                 return;

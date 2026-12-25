@@ -1,0 +1,10 @@
+[@Main]
+#SAY
+<交易/@BUYSELL>
+
+[@BUYSELL]
+#SAY
+验收商店
+
+[TRADE]
+RegressionPotion 1

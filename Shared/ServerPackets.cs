@@ -3291,11 +3291,17 @@ namespace ServerPackets
     {
         public override short Index { get { return (short)ServerPacketIds.NPCSell; } }
 
+        public uint PricePercent = 100;
+
         protected override void ReadPacket(BinaryReader reader)
         {
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+                PricePercent = reader.ReadUInt32();
         }
         protected override void WritePacket(BinaryWriter writer)
         {
+            if (PricePercent != 100)
+                writer.Write(PricePercent);
         }
     }
     public sealed class NPCRepair : Packet

@@ -571,6 +571,9 @@ public class UserItem
 
         return (uint)Math.Clamp(p * Count, 0, uint.MaxValue);
     }
+    public uint ShopSellPrice(uint percent) =>
+        (uint)Math.Min(uint.MaxValue, (Price() / 2UL) * percent / 100UL);
+
     public uint RepairPrice()
     {
         if (Info == null || Info.Durability == 0)
