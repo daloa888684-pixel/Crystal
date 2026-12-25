@@ -108,6 +108,37 @@ namespace Server.MirObjects
             LoadGoods();
         }
 
+        internal void ReloadFunctionPages()
+        {
+            string path = Path.Combine(Settings.NPCPath, FileName + ".txt");
+            if (!File.Exists(path)) throw new FileNotFoundException("找不到当前默认功能脚本。", path);
+
+            List<NPCPage> previousPages = NPCPages;
+            string[] previousCommands = Envir.CustomCommands.ToArray();
+            var previousCoords = Envir.MapInfoList.Select(info => (Info: info, Points: info.ActiveCoords.ToArray())).ToArray();
+            try
+            {
+                List<string> lines = ReadScriptLines(path, requireReferences: true);
+                NPCPages = new List<NPCPage>();
+                Envir.CustomCommands.Clear();
+                foreach (var saved in previousCoords) saved.Info.ActiveCoords.Clear();
+                ParseDefault(lines);
+                ParseGomTriggerPages(lines);
+            }
+            catch
+            {
+                NPCPages = previousPages;
+                Envir.CustomCommands.Clear();
+                Envir.CustomCommands.AddRange(previousCommands);
+                foreach (var saved in previousCoords)
+                {
+                    saved.Info.ActiveCoords.Clear();
+                    saved.Info.ActiveCoords.AddRange(saved.Points);
+                }
+                throw;
+            }
+        }
+
         public float PriceRate(PlayerObject player, bool baseRate = false)
         {
             var callingNPC = Envir.NPCs.SingleOrDefault(x => x.ObjectID == player.NPCObjectID);
@@ -143,17 +174,7 @@ namespace Server.MirObjects
 
             if (File.Exists(fileName))
             {
-                List<string> lines = File.ReadAllLines(fileName).ToList();
-
-                lines = ParseInsert(lines);
-                lines = ParseInclude(lines);
-                // Board notes must not change positional shop item IDs or the layout of script segments.
-                lines.RemoveAll(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    if (lines[i].StartsWith("; 失效引用｜", StringComparison.Ordinal)) lines[i] = string.Empty;
-                }
-                GomFlowFiles.ExpandDefinitions(lines);
+                List<string> lines = ReadScriptLines(fileName);
 
                 switch (Type)
                 {
@@ -171,6 +192,17 @@ namespace Server.MirObjects
             }
             else
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ScriptNotFound), FileName));
+        }
+
+        private List<string> ReadScriptLines(string path, bool requireReferences = false)
+        {
+            List<string> lines = ParseInclude(ParseInsert(File.ReadAllLines(path).ToList(), requireReferences), requireReferences);
+            // Board notes must not change positional shop item IDs or the layout of script segments.
+            lines.RemoveAll(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i].StartsWith("; 失效引用｜", StringComparison.Ordinal)) lines[i] = string.Empty;
+            GomFlowFiles.ExpandDefinitions(lines);
+            return lines;
         }
         public void ClearInfo()
         {
@@ -310,7 +342,7 @@ namespace Server.MirObjects
             ParseSpeech(lines);
         }
 
-        private List<string> ParseInsert(List<string> lines)
+        private List<string> ParseInsert(List<string> lines, bool requireReferences)
         {
             List<string> newLines = new List<string>();
 
@@ -325,7 +357,10 @@ namespace Server.MirObjects
                 string path = Path.Combine(Settings.EnvirPath, split[1].Substring(1, split[1].Length - 2));
 
                 if (!File.Exists(path))
+                {
+                    if (requireReferences) throw new FileNotFoundException("找不到 #INSERT 引用。", path);
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InsertScriptNotFound), path));
+                }
                 else
                     newLines = File.ReadAllLines(path).ToList();
 
@@ -337,7 +372,7 @@ namespace Server.MirObjects
             return lines;
         }
 
-        private List<string> ParseInclude(List<string> lines)
+        private List<string> ParseInclude(List<string> lines, bool requireReferences)
         {
             for (int i = 0; i < lines.Count; i++)
             {
@@ -354,6 +389,7 @@ namespace Server.MirObjects
 
                 if (!File.Exists(path))
                 {
+                    if (requireReferences) throw new FileNotFoundException("找不到 #INCLUDE 引用。", path);
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncludeScriptNotFound), path));
                     return parsedLines;
                 }
@@ -387,6 +423,8 @@ namespace Server.MirObjects
                     lines.InsertRange(i + 1, parsedLines);
                     parsedLines.Clear();
                 }
+                else if (requireReferences)
+                    throw new InvalidDataException($"#INCLUDE 引用的脚本页不完整：{path} {page}");
             }
 
             lines.RemoveAll(str => str.ToUpper().StartsWith("#INCLUDE"));

@@ -3444,7 +3444,7 @@ namespace Server.MirEnvir
 
         public enum ConfigurationReload
         {
-            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons, BossNotice, BossTimer
+            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons, BossNotice, BossTimer, QFunction
         }
 
         private readonly ConcurrentQueue<ConfigurationReload> _configurationReloads = new();
@@ -3468,6 +3468,10 @@ namespace Server.MirEnvir
                         case ConfigurationReload.Dungeons: DungeonSystem.Load(); break;
                         case ConfigurationReload.BossNotice: BossNotice.LoadConfig(); break;
                         case ConfigurationReload.BossTimer: BossTimer.LoadConfig(); break;
+                        case ConfigurationReload.QFunction:
+                            DefaultNPC.ReloadFunctionPages();
+                            MessageQueue.Enqueue("QFunction 功能脚本已重读。");
+                            break;
                     }
                 }
                 catch (Exception ex)
