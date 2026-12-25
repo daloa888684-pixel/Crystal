@@ -1,8 +1,10 @@
-param(
+﻿param(
     [string]$OutputDirectory = 'D:\雄哥引擎\work\自动测试',
-    [string]$Git = 'git'
+    [string]$Git,
+    [ValidateRange(10, 3600)][int]$LoadSeconds = 3600
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if ($output.StartsWith('D:\', [StringComparison]::OrdinalIgnoreCase)) {
@@ -20,10 +22,32 @@ try {
 $statePath = Join-Path $output '夜间进度.json'
 
 function Get-Revision {
-    $head = & $Git -c ('safe.directory=' + $root) -C $root rev-parse HEAD
-    if ($LASTEXITCODE) { throw '读取待验提交失败' }
-    $changes = & $Git -c ('safe.directory=' + $root) -C $root status --porcelain --untracked-files=all
-    if ($LASTEXITCODE -or $changes -or $head -notmatch '^[0-9a-f]{40}$') { throw '夜间回归要求干净的源码目录' }
+    if ($Git) {
+        $head = & $Git -c ('safe.directory=' + $root) -C $root rev-parse HEAD
+        if ($LASTEXITCODE) { throw '读取待验提交失败' }
+        $changes = & $Git -c ('safe.directory=' + $root) -C $root status --porcelain --untracked-files=all
+        if ($LASTEXITCODE -or $changes) { throw '夜间回归要求干净的源码目录' }
+    } else {
+        $metadata = Join-Path $root '.git'
+        if (Test-Path -LiteralPath (Join-Path $metadata 'index.lock')) { throw '源码版本正在更新' }
+        $head = [IO.File]::ReadAllText((Join-Path $metadata 'HEAD')).Trim()
+        if ($head -match '^ref: (refs/heads/[A-Za-z0-9_./-]+)$') {
+            $ref = $Matches[1]
+            $refPath = [IO.Path]::GetFullPath((Join-Path $metadata $ref))
+            $heads = (Join-Path $metadata 'refs\heads') + [IO.Path]::DirectorySeparatorChar
+            if (!$refPath.StartsWith($heads, [StringComparison]::OrdinalIgnoreCase)) { throw '源码分支指针无效' }
+            if (Test-Path -LiteralPath $refPath -PathType Leaf) {
+                $head = [IO.File]::ReadAllText($refPath).Trim()
+            } else {
+                $escaped = [regex]::Escape($ref)
+                $line = @(Get-Content -LiteralPath (Join-Path $metadata 'packed-refs') -Encoding UTF8 |
+                    Where-Object { $_ -match "^[0-9a-f]{40} $escaped$" })
+                if ($line.Count -ne 1) { throw '无法从本地源码分支确认提交' }
+                $head = $line[0].Substring(0, 40)
+            }
+        }
+    }
+    if ($head -notmatch '^[0-9a-f]{40}$') { throw '读取待验提交失败' }
     return [string]$head
 }
 
@@ -37,7 +61,13 @@ function Save-Atomic([string]$Path, [string]$Text) {
     } finally {
         $stream.Dispose()
     }
-    [IO.File]::Move($temp, $Path, $true)
+    if ([IO.File]::Exists($Path)) {
+        $prior = "$Path.previous"
+        [IO.File]::Replace($temp, $Path, $prior)
+        [IO.File]::Delete($prior)
+    } else {
+        [IO.File]::Move($temp, $Path)
+    }
 }
 
 function Save-State {
@@ -49,7 +79,7 @@ function Save-State {
         ''
     )
     foreach ($name in 'All','Load') {
-        $label = if ($name -eq 'All') {'全部固定场景'} else {'50 机器人连续压测 1 小时'}
+        $label = if ($name -eq 'All') {'全部固定场景'} else {"50 机器人连续压测 $($state.Seconds) 秒"}
         $phase = $state.Results[$name]
         if ($phase) {
             $result = if ($phase.Passed) {'通过'} else {'失败'}
@@ -69,20 +99,27 @@ function Start-Phase([string]$Name) {
     $started = [datetime]::UtcNow
     $runnerArguments = @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Run.ps1'),'-Mode',$Name,
         '-OutputDirectory',$output,'-NightRunId',$state.Id)
-    if ($Name -eq 'Load') { $runnerArguments += @('-LoadSeconds','3600') }
-    & $hostExecutable @runnerArguments *> $phaseLog
-    $code = $LASTEXITCODE
+    if ($Name -eq 'Load') { $runnerArguments += @('-LoadSeconds',[string]$state.Seconds) }
+    $previousErrorPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $hostExecutable @runnerArguments *> $phaseLog
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorPreference
+    }
     $paths = @(Get-Content -LiteralPath $phaseLog | ForEach-Object {$_.Trim()} |
-        Where-Object {$_ -match '报告_\d{8}_\d{6}\.md$' -and [IO.Path]::IsPathFullyQualified($_)})
+        Where-Object {$_ -match '报告_\d{8}_\d{6}\.md$' -and ([IO.Path]::IsPathRooted($_))})
     if ($paths.Count -ne 1 -or $code -notin 0,1) { throw "$Name 未完成，日志 $phaseLog" }
     $report = Get-Item -LiteralPath $paths[0]
     if ($report.DirectoryName -ne $output -or $report.LastWriteTimeUtc -lt $started) { throw "$Name 没有本次运行报告" }
     $date = $report.BaseName.Substring('报告_'.Length)
-    $rows = @(Get-Content -LiteralPath (Join-Path $output "证据_$date/结果.json") -Raw | ConvertFrom-Json)
+    $decoded = Get-Content -LiteralPath (Join-Path $output "证据_$date/结果.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $rows = @($decoded)
     if (!$rows.Count -or ($rows | Where-Object { !$_.Name -or $_.Passed -isnot [bool] })) {
         throw "$Name 没有完整结果"
     }
-    if ($Name -eq 'Load' -and ($rows.Count -ne 1 -or $rows[0].Name -ne '50 机器人 3600 秒压测')) {
+    if ($Name -eq 'Load' -and ($rows.Count -ne 1 -or $rows[0].Name -ne "50 机器人 $($state.Seconds) 秒压测")) {
         throw '压测报告没有匹配的样本规模和连续时长'
     }
     if ((Get-Revision) -ne $state.Head) { throw '待验提交在运行期间变化，续跑时将重跑固定场景' }
@@ -92,7 +129,17 @@ function Start-Phase([string]$Name) {
 try {
     $now = Get-Date
     $date = $now.ToString('yyyyMMdd')
-    $state = if (Test-Path -LiteralPath $statePath) { Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -AsHashtable }
+    if (Test-Path -LiteralPath $statePath) {
+        $saved = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $results = @{}
+        foreach ($phase in 'All','Load') {
+            if ($saved.Results.$phase) { $results[$phase] = $saved.Results.$phase }
+        }
+        $seconds = if ($saved.Seconds) { [int]$saved.Seconds } else { 3600 }
+        $state = @{ Id = [string]$saved.Id; Date = [string]$saved.Date; Head = [string]$saved.Head
+            Phase = [string]$saved.Phase; Restarts = [int]$saved.Restarts; Results = $results
+            Note = [string]$saved.Note; Seconds = $seconds }
+    }
     if ($state -and ($state.Id -notmatch '^[0-9a-f]{32}$' -or $state.Date -notmatch '^\d{8}$' -or
         $state.Phase -notin 'All','Load','Finished')) { throw '夜间进度文件无法验证' }
     if ($state -and $state.Phase -eq 'Finished') {
@@ -103,15 +150,16 @@ try {
     $head = Get-Revision
     if (!$state) {
         $state = @{ Id = [guid]::NewGuid().ToString('N'); Date = $date; Head = $head
-            Phase = 'All'; Restarts = 0; Results = @{}; Note = '' }
+            Phase = 'All'; Restarts = 0; Results = @{}; Note = ''; Seconds = $LoadSeconds }
     } else {
         $state.Restarts++
-        $state.Note = '检测到未完成批次，已从上一个阶段检查点续跑。中断的压测重新采满连续一小时。'
-        if ($state.Head -ne $head) {
+        $state.Note = "检测到未完成批次，已从上一个阶段检查点续跑。中断的压测重新采满连续 $($state.Seconds) 秒。"
+        if ($state.Head -ne $head -or $state.Seconds -ne $LoadSeconds) {
             $state.Head = $head
+            $state.Seconds = $LoadSeconds
             $state.Phase = 'All'
             $state.Results = @{}
-            $state.Note = '提交有变化，已从固定场景重新运行。'
+            $state.Note = '提交或压测时长有变化，已从固定场景重新运行。'
         }
     }
     Save-State

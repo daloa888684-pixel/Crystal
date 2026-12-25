@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet('All','Night','Load')]
     [string]$Mode = 'All',
     [string]$OutputDirectory,
@@ -6,6 +6,7 @@ param(
     [ValidatePattern('^[0-9a-f]{32}$')][string]$NightRunId
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (!$OutputDirectory) {
     $local = 'D:\雄哥引擎\work\自动测试'
@@ -78,8 +79,14 @@ try {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     $arguments = @((Join-Path $publish 'Regression.dll'), ('--' + $Mode.ToLowerInvariant()), $destination)
     if ($Mode -eq 'Load') { $arguments += @('--seconds', [string]$LoadSeconds) }
-    & $dotnet @arguments
-    exit $LASTEXITCODE
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $dotnet @arguments
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = 'Stop'
+    }
+    exit $code
 } finally {
     $launchLease.Dispose()
 }

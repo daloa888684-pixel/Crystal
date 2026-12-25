@@ -28,11 +28,25 @@ internal sealed class Lab : IAsyncDisposable
         Directory.CreateDirectory(report);
         root = Path.Combine(output, "共享隔离区");
         Check.That(!Directory.Exists(root), $"隔离区正在使用或存在未清理产物 {root}");
-        Directory.CreateDirectory(root);
         string? night = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_NIGHT");
         if (Guid.TryParseExact(night, "N", out _))
-            File.WriteAllText(Path.Combine(root, ".nightly-owner"), night);
-        File.WriteAllText(Path.Combine(root, ".regression-owner"), runId);
+        {
+            string stage = Path.Combine(output, $".regression-init-{night}");
+            Directory.CreateDirectory(stage);
+            Check.That(!File.GetAttributes(stage).HasFlag(FileAttributes.ReparsePoint) &&
+                Directory.EnumerateFileSystemEntries(stage).All(path =>
+                    (Path.GetFileName(path) is ".nightly-owner" or ".regression-owner") &&
+                    (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0),
+                "隔离区启动标记目录不属于本轮");
+            File.WriteAllText(Path.Combine(stage, ".nightly-owner"), night);
+            File.WriteAllText(Path.Combine(stage, ".regression-owner"), runId);
+            Directory.Move(stage, root);
+        }
+        else
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, ".regression-owner"), runId);
+        }
     }
 
     public string NodeDirectory(int port) => Path.Combine(root, $"node-{port}");
