@@ -27,6 +27,8 @@ public partial class NPCSegment
         ["TAKE"] = (1, 3, 0),
         ["TAKEITEM"] = (1, 3, 0),
         ["DELITEMBYMAKEINDEX"] = (1, 1, 0),
+        ["ETDELUSERITEM"] = (4, 4, 0),
+        ["TAKEDLGITEM"] = (0, 0, 0),
         ["LOOPBAGITEMS"] = (4, 4, 0),
         ["TAKEEX"] = (1, 1, 0),
         ["CHANGEITEMDURA"] = (4, 4, 0),
@@ -177,6 +179,16 @@ public partial class NPCSegment
                 DeleteBagItemsById(player, selector);
                 return true;
 
+            case "ETDELUSERITEM":
+                DeleteEtUserItems(player, selector, args);
+                return true;
+
+            case "TAKEDLGITEM":
+                if (ItemBoxSystem.GetBoxItem(player) is { } submitted && PlayerObject.CanDeleteEtItem(submitted) &&
+                    ItemBoxSystem.TakeItem(player, Key))
+                    ItemInstanceStore.RemoveLostDrop(submitted);
+                return true;
+
             case "LOOPBAGITEMS":
                 LoopBagItems(player, selector, args);
                 return true;
@@ -224,6 +236,17 @@ public partial class NPCSegment
         var targets = player.Info.Inventory.Where(item => item?.Info != null && item.Count > 0 && ids.Contains(item.UniqueID)).ToArray();
         foreach (UserItem item in targets)
             player.GomTakeItems(candidate => ReferenceEquals(candidate, item), item.Count, false);
+    }
+
+    private static void DeleteEtUserItems(PlayerObject player, string name, IList<string> args)
+    {
+        if (name.Length == 0 ||
+            !ulong.TryParse(SLValue(player, args[2]), NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) ||
+            !GomItemNumber(player, args[3], 0, 1, out int fuzzy) ||
+            !GomItemNumber(player, args[4], 0, 2, out int scope)) return;
+
+        player.DeleteEtUserItems(item => (id == 0 || item.UniqueID == id) && GomItemMatches(item, name, fuzzy == 1),
+            bag: scope != 2, equipped: scope != 1);
     }
 
     private const string BagLoopActive = "GomLoopBagItemsActive";

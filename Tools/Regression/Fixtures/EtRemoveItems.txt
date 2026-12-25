@@ -1,0 +1,40 @@
+[@Main]
+#SAY
+<补一把剑/@Spare> <校验范围/@Scope> <校验名称/@Name> <背包前缀删除/@Bag> <删除原剑/@Equipped> <物品框/@Open> <收走/@Take>
+
+[@Spare]
+#ACT
+GIVE RegressionSword 1
+LOCALMESSAGE "QA-ET-REMOVE-SPARE" System
+
+[@Scope]
+#ACT
+GETEQUIPITEMINFO Weapon MAKEINDEX T40
+ETDELUSERITEM RegressionSword T40 0 1
+GETEQUIPITEMINFO Weapon MAKEINDEX T41
+LOCALMESSAGE "QA-ET-REMOVE-SCOPE:<$STR(T40)>:<$STR(T41)>" System
+
+[@Name]
+#ACT
+ETDELUSERITEM RegressionPotion T40 0 0
+GETEQUIPITEMINFO Weapon MAKEINDEX T41
+LOCALMESSAGE "QA-ET-REMOVE-NAME:<$STR(T41)>" System
+
+[@Bag]
+#ACT
+ETDELUSERITEM RegressionS* 0 1 1
+LOCALMESSAGE "QA-ET-REMOVE-BAG" System
+
+[@Equipped]
+#ACT
+ETDELUSERITEM 验收木剑 T40 0 2
+LOCALMESSAGE "QA-ET-REMOVE-EQUIPPED" System
+
+[@Open]
+#ACT
+OPENITEMBOX @Take 收取验收 放入背包中的木剑
+
+[@Take]
+#ACT
+TAKEDLGITEM
+LOCALMESSAGE "QA-ET-REMOVE-BOX" System
