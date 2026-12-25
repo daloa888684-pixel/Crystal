@@ -14786,6 +14786,8 @@ namespace Server.MirObjects
                 var quoted = goldPrice != item.GoldPrice || creditPrice != item.CreditPrice
                     ? item.WithQuote(goldPrice, creditPrice)
                     : item;
+                string description = Connection?.ScriptUiVersion >= C.ClientVersion.ShopDescriptionUiVersion
+                    ? GameShopDescriptions.Get(item) : "";
 
                 if (item.Stock != 0)
                 {
@@ -14802,12 +14804,12 @@ namespace Server.MirObjects
                     {
                         stockLevel = item.Stock - purchased;
                         if (stockLevel > 0 || !refreshing)
-                            Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = stockLevel });
+                            Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = stockLevel, Description = description });
                     }
                 }
                 else
                 {
-                    Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = item.Stock });
+                    Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = item.Stock, Description = description });
                 }
             }
         }

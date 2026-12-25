@@ -45,7 +45,7 @@ namespace Server
             var reference = new TabPage("外观与购买");
             M2OptionLayout.ArrangePage(reference,
                 [M2OptionLayout.UnavailableGroup(tips, "商城专用外观", "特效起始编号", "特效图片数量"),
-                 M2OptionLayout.UnavailableGroup(tips, "商城专用说明", "商品功能说明", "商品专属描述")],
+                 BuildDescriptionSettings(reference)],
                 [BuildPurchaseSettings(), M2OptionLayout.Group("通用物品说明",
                     (null, new Label { Text = "物品通用说明在物品信息中维护。", AutoSize = true }))]);
             tabs.TabPages.Add(reference);

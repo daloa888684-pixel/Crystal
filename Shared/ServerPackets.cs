@@ -5556,17 +5556,20 @@ namespace ServerPackets
 
         public GameShopItem Item;
         public int StockLevel;
+        public string Description = "";
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Item = new GameShopItem(reader, true);
             StockLevel = reader.ReadInt32();
+            if (reader.BaseStream.Position < reader.BaseStream.Length) Description = reader.ReadString();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             Item.Save(writer, true);
             writer.Write(StockLevel);
+            if (Description.Length > 0) writer.Write(Description);
         }
     }
 

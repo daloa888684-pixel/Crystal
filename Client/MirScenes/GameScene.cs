@@ -6933,6 +6933,7 @@ namespace Client.MirScenes
         private void GameShopUpdate(S.GameShopInfo p)
         {
             p.Item.Stock = p.StockLevel;
+            p.Item.ShopDescription = p.Description;
             int index = GameShopInfoList.FindIndex(item => item.GIndex == p.Item.GIndex);
             if (index < 0)
                 GameShopInfoList.Add(p.Item);
@@ -10124,7 +10125,8 @@ namespace Client.MirScenes
             }
         }
 
-        public void CreateItemLabel(UserItem item, bool inspect = false, bool hideDura = false, bool hideAdded = false)
+        public void CreateItemLabel(UserItem item, bool inspect = false, bool hideDura = false, bool hideAdded = false,
+            string shopDescription = "")
         {
             CMain.DebugText = CMain.Random.Next(1, 100).ToString();
 
@@ -10146,7 +10148,7 @@ namespace Client.MirScenes
             ItemInfo realItem = Functions.GetRealItem(item.Info, level, job, ItemInfoList);
 
             CustomItemTooltip tooltip = hideAdded || item.Info.NeedIdentify && !item.Identified ? null : GetCustomTooltip(item);
-            _tooltipFlags = (inspect, hideDura, hideAdded);
+            _tooltipFlags = (inspect, hideDura, hideAdded, shopDescription);
             _comparedTooltipItem = null;
             ItemLabel = new CustomTooltipPanel
             {
@@ -10187,6 +10189,10 @@ namespace Client.MirScenes
             outlines[11] = InstanceItemLabel(item);
 
             AppendCustomTooltip(item, tooltip, inspect, hideAdded);
+            if (!string.IsNullOrEmpty(shopDescription))
+                foreach (string line in shopDescription.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    AddTooltipLine(line, Color.PaleGoldenrod);
+
             foreach (var outline in outlines)
             {
                 if (outline != null)
