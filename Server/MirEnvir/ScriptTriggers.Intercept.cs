@@ -458,14 +458,22 @@ namespace Server.MirEnvir
         /// <summary>穿装备前（已通过职业、等级等检查）。返回 false = 不让穿。</summary>
         public static bool BeforeTakeOn(PlayerObject player, UserItem item, int slot)
         {
-            if (!TakeOnBeforeOn || player == null || item?.Info == null || !HasTrigger("TakeOnBefore")) return true;
+            if (!TakeOnBeforeOn || player == null || item?.Info == null) return true;
 
             string[] keys = FindKeys("TakeOnBefore", item.Info.Name, item.Info.FriendlyName);
-            if (keys == null) return true;
+            const string etPage = "[@ET穿戴前触发]";
+            bool hasEtPage = HasPage(etPage);
+            if (keys == null && !hasEtPage) return true;
+            if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
-            return RunIntercept(player, keys, args);
+            if (hasEtPage)
+            {
+                args[EtWearCheckMark] = "1";
+                args["ETITEMNAME"] = item.Info.FriendlyName;
+            }
+            return RunIntercept(player, keys, args) && !args.ContainsKey(EtWearBlockMark);
         }
 
         private static string[] TakeOffNames(ItemInfo item)

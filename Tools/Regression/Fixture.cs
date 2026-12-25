@@ -33,6 +33,7 @@ internal static class Fixture
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
         bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped";
         bool etSetHooks = profile == "equipment-sets-et";
+        bool etTakeOn = profile == "et-take-on";
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
@@ -384,6 +385,9 @@ internal static class Fixture
             accessory = new ItemInfo { Index = 33, Name = "验收精炼项链", Type = ItemType.Necklace, Durability = 3000 };
             world.ItemInfoList.Add(accessory);
         }
+        if (etTakeOn)
+            world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "验收拦截布甲", Type = ItemType.Armour,
+                StartItem = true, Durability = 3000 });
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (refine)
@@ -443,6 +447,12 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (etTakeOn)
+        {
+            File.Copy(Path.Combine(fixtures, "EtTakeOnGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (etSetHooks)
             File.Copy(Path.Combine(fixtures, "EtSetHooks.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);

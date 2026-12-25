@@ -149,10 +149,22 @@ namespace Server.MirEnvir
         {
             if (!Equip || player == null || item?.Info == null) return;
 
-            string[] keys = FindKeys("Equip", item.Info.Name, item.Info.FriendlyName);
-            if (keys == null) return;
+            var keys = FindKeys("Equip", item.Info.Name, item.Info.FriendlyName)?.ToList() ?? new List<string>();
+            int etSlot = EtEquipmentPosition(player, slot);
+            int originalCount = keys.Count;
+            foreach (string page in new[] { "[@ETTAKEON]", "[@TakeOn]", $"[@TakeOn{etSlot}]", "[@TakeOnALL]" })
+                if (HasPage(page)) keys.Add(page);
+            if (keys.Count == 0) return;
 
-            Enqueue(player, keys, ItemArgs(item, slot));
+            var args = ItemArgs(item, slot);
+            if (keys.Count > originalCount)
+            {
+                args["ETTAKEONNAME"] = item.Info.FriendlyName;
+                args["ETTAKEONINDEX"] = etSlot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args["DLGITEM.NAME"] = item.Info.FriendlyName;
+                args["DLGITEM.STDMODE"] = EtWearStdMode(item.Info).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            Enqueue(player, keys.ToArray(), args);
         }
 
         public static void OnUnequip(PlayerObject player, UserItem item, int slot)
