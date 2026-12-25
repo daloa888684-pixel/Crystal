@@ -9,28 +9,24 @@ public partial class PlayerObject
     internal bool ProcessPersonalStall(string[] parts)
     {
         if (!parts[0].Equals("PERSONALSTALL", StringComparison.OrdinalIgnoreCase) && parts[0] != "摆摊") return false;
-        if (CrossSiege.IsCenter)
-        {
-            StallNotice("请返回原区操作个人摊位。");
-            return true;
-        }
-        if (Dead)
-        {
-            StallNotice("死亡状态不能操作摊位。");
-            return true;
-        }
+        if (!CanOperatePersonalStall()) return true;
 
         switch (parts.Length > 1 ? parts[1].ToUpperInvariant() : string.Empty)
         {
             case "OPEN":
             case "开张":
-                Extra.PersonalStallOpen = true;
-                StallNotice("摊位已开张。");
+                SetPersonalStallOpen(true);
                 break;
             case "CLOSE":
             case "收摊":
-                Extra.PersonalStallOpen = false;
-                StallNotice("已收摊，未售物品可下架取回。");
+                SetPersonalStallOpen(false);
+                break;
+            case "TOGGLE":
+            case "切换":
+                if (!ScriptTriggers.OnEtStallEvent(this, "ShopStall")) TogglePersonalStall();
+                break;
+            case "CREATE" or "建店" when parts.Length > 2:
+                CreatePersonalStall(string.Join(" ", parts.Skip(2)));
                 break;
             case "BAG":
             case "背包":
@@ -52,10 +48,66 @@ public partial class PlayerObject
                 BuyPersonalStallItem(buy);
                 break;
             default:
-                StallNotice("@摆摊 开张 / 收摊 / 背包 [页] / 查看 [店主] [页] / 上架 物品编号 金币 / 下架 挂单号 / 购买 挂单号");
+                StallNotice("@摆摊 开张 / 收摊 / 切换 / 建店 店名 / 背包 [页] / 查看 [店主] [页] / 上架 物品编号 金币 / 下架 挂单号 / 购买 挂单号");
                 break;
         }
         return true;
+    }
+
+    internal bool HasPersonalStall =>
+        Extra.PersonalStallName != null || Extra.PersonalStallOpen ||
+        Account.Auctions.Any(item => IsStallItem(item) && item.SellerIndex == Info.Index);
+
+    internal bool PersonalStallIsOpen => Extra.PersonalStallOpen;
+
+    internal void CreatePersonalStall(string title)
+    {
+        if (!CanOperatePersonalStall()) return;
+
+        title = title.Trim();
+        string failure = title.Length is < 1 or > 24 ||
+            title.Any(ch => !char.IsLetterOrDigit(ch) && ch is not (' ' or '-' or '_'))
+            ? "店名需为 1–24 个字符，可用文字、数字、空格、连字符和下划线。"
+            : CharacterExtraStore.TrySetStallName(Info, title);
+        if (failure != null)
+        {
+            StallNotice(failure);
+            ScriptTriggers.OnEtStallEvent(this, "CreateMyShopFail", title);
+            return;
+        }
+
+        StallNotice($"个人商店「{title}」已创建。");
+        ScriptTriggers.OnEtStallEvent(this, "CreateMyShopOK", title);
+    }
+
+    internal void TogglePersonalStall()
+    {
+        if (!CanOperatePersonalStall()) return;
+        if (!HasPersonalStall)
+        {
+            StallNotice("请先创建个人商店。");
+            return;
+        }
+        SetPersonalStallOpen(!PersonalStallIsOpen);
+    }
+
+    private bool CanOperatePersonalStall()
+    {
+        if (CrossSiege.IsCenter)
+        {
+            StallNotice("请返回原区操作个人摊位。");
+            return false;
+        }
+        if (!Dead) return true;
+        StallNotice("死亡状态不能操作摊位。");
+        return false;
+    }
+
+    private void SetPersonalStallOpen(bool open)
+    {
+        if (open || HasPersonalStall) Extra.PersonalStallName ??= string.Empty;
+        Extra.PersonalStallOpen = open;
+        StallNotice(open ? "摊位已开张。" : "已收摊，未售物品可下架取回。");
     }
 
     private static int StallPage(string[] words, int index) =>
@@ -86,6 +138,9 @@ public partial class PlayerObject
             StallNotice("摊位未开放。");
             return;
         }
+
+        if (owner == Info && !HasPersonalStall)
+            ScriptTriggers.OnEtStallEvent(this, "QueryMyShopFail");
 
         var listings = owner.AccountInfo.Auctions.Where(item => IsStallItem(item) && item.SellerIndex == owner.Index)
             .Skip((page - 1) * 10).Take(10).ToArray();

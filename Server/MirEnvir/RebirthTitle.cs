@@ -462,6 +462,8 @@ namespace Server.MirEnvir
         public DateTime? PrayerExpiresUtc { get; set; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public bool PersonalStallOpen { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string PersonalStallName { get; set; }
 
         public List<short> Owned(byte kind)
         {
@@ -503,6 +505,29 @@ namespace Server.MirEnvir
         public static readonly string FilePath = Path.Combine(".", "Server.MirExtra.json");
         private static Dictionary<int, CharacterExtra> _data = new Dictionary<int, CharacterExtra>();
         private static readonly object Lock = new object();
+
+        internal static bool IsStallNameTaken(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return false;
+            lock (Lock)
+            {
+                return _data.Any(pair =>
+                    string.Equals(pair.Value.PersonalStallName, title, StringComparison.OrdinalIgnoreCase) &&
+                    Envir.Main.GetCharacterInfo(pair.Key) is { Deleted: false });
+            }
+        }
+
+        internal static string TrySetStallName(CharacterInfo info, string title)
+        {
+            lock (Lock)
+            {
+                var extra = Get(info);
+                if (!string.IsNullOrEmpty(extra.PersonalStallName)) return "你已经有个人商店。";
+                if (IsStallNameTaken(title)) return "已有其他个人商店使用这个店名。";
+                extra.PersonalStallName = title;
+                return null;
+            }
+        }
 
         public static CharacterExtra Get(CharacterInfo info)
         {
@@ -549,7 +574,8 @@ namespace Server.MirEnvir
             {
                 var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
                                             (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
-                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue || x.Value.PersonalStallOpen)
+                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue ||
+                                            x.Value.PersonalStallOpen || x.Value.PersonalStallName != null)
                                 .ToDictionary(x => x.Key, x => x.Value);
                 json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
             }
