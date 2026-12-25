@@ -3,6 +3,7 @@ using S = ServerPackets;
 
 public abstract class Packet
 {
+    private const int HeaderSize = 4;
     public static bool IsServer;
     public virtual bool Observable => true;
     public virtual bool Compressed => false;
@@ -14,12 +15,13 @@ public abstract class Packet
 
         Packet p;
 
-        if (rawBytes.Length < 4) return null; //| 2Bytes: Packet Size | 2Bytes: Packet ID |
+        if (rawBytes.Length < HeaderSize) return null; //| 2Bytes: Packet Size | 2Bytes: Packet ID |
 
         var length = BitConverter.ToUInt16(rawBytes, 0);
         var id = BitConverter.ToInt16(rawBytes, 2);
 
-        if (length > rawBytes.Length || length < 2) return null;
+        if (length < HeaderSize) throw new InvalidDataException("Packet length is shorter than its header.");
+        if (length > rawBytes.Length) return null;
 
         try
         {
@@ -33,15 +35,15 @@ public abstract class Packet
             }
 
             using var ms = p.Compressed ?
-                new MemoryStream(p.DecompressPacket(rawBytes[4..(length - 4)])) :
-                new MemoryStream(rawBytes, 4, length - 4);
+                new MemoryStream(p.DecompressPacket(rawBytes[HeaderSize..length])) :
+                new MemoryStream(rawBytes, HeaderSize, length - HeaderSize);
             using var reader = new BinaryReader(ms);
 
             p.ReadPacket(reader);
         }
-        catch (Exception e)
+        catch (Exception error)
         {
-            throw new InvalidDataException();
+            throw new InvalidDataException("Packet payload is invalid.", error);
         }
 
         extra = new byte[rawBytes.Length - length];
@@ -77,6 +79,9 @@ public abstract class Packet
 
             mem = Compressed ? CompressPacket(ms.ToArray()) : ms.ToArray();
         }
+
+        if (mem.Length > ushort.MaxValue - HeaderSize)
+            throw new InvalidDataException("Packet exceeds the maximum frame length.");
 
         using (var ms = new MemoryStream())
         {
