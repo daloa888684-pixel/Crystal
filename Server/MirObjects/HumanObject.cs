@@ -1862,8 +1862,8 @@ namespace Server.MirObjects
 
             //Add any rate percent changes
 
-            Stats[Stat.HP] += (Stats[Stat.HP] * Stats[Stat.HPRatePercent]) / 100;
-            Stats[Stat.MP] += (Stats[Stat.MP] * Stats[Stat.MPRatePercent]) / 100;
+            ApplyResourceRate(Stat.HP, Stat.HPRatePercent);
+            ApplyResourceRate(Stat.MP, Stat.MPRatePercent);
             Stats[Stat.MaxAC] += (Stats[Stat.MaxAC] * Stats[Stat.MaxACRatePercent]) / 100;
             Stats[Stat.MaxMAC] += (Stats[Stat.MaxMAC] * Stats[Stat.MaxMACRatePercent]) / 100;
 
@@ -1884,6 +1884,12 @@ namespace Server.MirObjects
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
             ScriptTriggers.PersonStatsRefreshed(this);
             SendCustomEquipmentStats();
+        }
+
+        private void ApplyResourceRate(Stat resource, Stat rate)
+        {
+            long value = Stats[resource];
+            Stats[resource] = (int)Math.Clamp(value + value * Stats[rate] / 100, 0, int.MaxValue);
         }
 
         private static readonly Stats EmptyCustomEquipmentStats = new();

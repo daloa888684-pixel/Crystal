@@ -748,7 +748,8 @@ internal static class Fixture
         if (refine)
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");
-        File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
+        File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"),
+            profile == "et-timed-elements" ? "1/100000000 RegressionPotion\n" : "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
     }
 

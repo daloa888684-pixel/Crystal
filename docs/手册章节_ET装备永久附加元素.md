@@ -22,4 +22,4 @@ CHECKNEWITEMVALUE 武器 7 > 0
 - `CHANGEHUMNEWVALUE 7 11 30 0` 给角色添加 30 秒的生命百分比加成。当前支持 7 和 8，第四个威力参数按写法填写，相同来源和元素再次设置时更新数值和时间。
 - `SETNEWITEMVALUEEX 1 8 = 9 60` 给此时穿戴的武器添加 60 秒的魔力百分比加成。支持元素 7、8、20，时间必须是正整数秒。卸下、替换装备、到期或退出角色时清除这一份加成。
 
-限时加成可以和永久值叠加。`CHECKSTAT HPRatePercent`、`CHECKSTAT MPRatePercent` 或 `CHECKSTAT ItemDropRatePercent` 可比较人物当前合计。重新穿戴原件仍可读出其永久附加值。
+限时加成可以和永久值叠加。`CHECKSTAT HPRatePercent`、`CHECKSTAT MPRatePercent` 或 `CHECKSTAT ItemDropRatePercent` 可比较人物当前合计。重新穿戴原件仍可读出其永久附加值。生命和魔力先按完整整数精度计算，再应用职业上限。怪物物品爆率加成达到 100% 时，本次概率判定按必掉处理，仍需满足原掉落表的条件。

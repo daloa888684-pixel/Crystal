@@ -47,7 +47,13 @@ internal static partial class Scenarios
         await Page(returning, "@OnlineTimed", "ONLINE-STARTED");
         await WaitForExpiry();
         await Page(returning, "@AfterLogin", "RELOGGED");
-        return "双账号实测有限时长、永久与在线元素叠加、临时装备值、卸装与原件再穿、非法时间和小退清除";
+        await Page(returning, "@HighHealth", "HIGH-HEALTH");
+        await Page(second, "@Initial", "INITIAL");
+        await Page(returning, "@ClearHighHealth", "CLEAR-HEALTH");
+        await Page(returning, "@GuaranteedDrop", "DROP-RATE");
+        await DefeatFixtureChicken(returning, token);
+        await returning.Until(() => returning.Drops.Values.Any(drop => drop.Name == "验收药水"), token);
+        return "双账号实测限时、永久值叠加、原装备卸下再穿、非法时间、小退清除、高生命比例及实际掉落";
 
         Task WaitForExpiry() => Task.Delay(TimeSpan.FromMilliseconds(2250), token);
 
