@@ -53,6 +53,25 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.ItemBox, "OKTYPE", parts[1]));
                     return true;
 
+                case "CHECKNEWITEMVALUE":
+                    if (parts.Length != 5 || !CheckNewStatOp(parts[3], line))
+                    {
+                        ItemBoxScriptError("CHECKNEWITEMVALUE 要写 位置 元素 比较符 数值", line);
+                        CheckList.Add(new NPCChecks(CheckType.ItemBox, "FAIL"));
+                    }
+                    else CheckList.Add(new NPCChecks(CheckType.ItemBox, "CHECKNEWITEMVALUE", parts[1], parts[2], parts[3], parts[4]));
+                    return true;
+
+                case "CHECKITEMADDVALUEEX":
+                    if (parts.Length is < 4 or > 5 || !CheckNewStatOp(parts[2], line))
+                    {
+                        ItemBoxScriptError("CHECKITEMADDVALUEEX 要写 位置 比较符 数值 [0或1]", line);
+                        CheckList.Add(new NPCChecks(CheckType.ItemBox, "FAIL"));
+                    }
+                    else CheckList.Add(new NPCChecks(CheckType.ItemBox, "CHECKITEMADDVALUEEX", parts[1], parts[2], parts[3],
+                        parts.Length == 5 ? parts[4] : "0"));
+                    return true;
+
                 case "CHECKITEMADDVALUE":
                     if (parts.Length < 5 || !CheckNewStatName(parts[2], line) || !CheckNewStatOp(parts[3], line))
                     {
@@ -119,6 +138,12 @@ namespace Server.MirObjects
                     }
                     string action = parts[0].Equals("RETURNOKITEM", StringComparison.OrdinalIgnoreCase) ? "RETURN" : "TAKE";
                     acts.Add(new NPCActions(ActionType.ItemBox, action, slot));
+                    return true;
+
+                case "SETNEWITEMVALUE":
+                    if (parts.Length != 5 || parts[3] is not ("+" or "-" or "="))
+                        ItemBoxScriptError("SETNEWITEMVALUE 要写 位置 元素 +|-|= 数值", line);
+                    else acts.Add(new NPCActions(ActionType.ItemBox, "SETNEWITEMVALUE", parts[1], parts[2], parts[3], parts[4]));
                     return true;
 
                 case "CHANGEITEMADDVALUE":
@@ -233,6 +258,12 @@ namespace Server.MirObjects
                         return item != null && p.Count >= 2 && ItemBoxSystem.TypeMatches(item.Info, p[1]);
                     }
 
+                case "CHECKNEWITEMVALUE":
+                    return CheckEtItemElement(player, p);
+
+                case "CHECKITEMADDVALUEEX":
+                    return CheckEtItemElementSum(player, p);
+
                 case "ADDVALUE":
                     {
                         if (p.Count < 5 || !NewStatInfo.TryParse(p[2], out Stat stat) || !TryNewStatInt(player, p[4], out int right)) return false;
@@ -277,6 +308,10 @@ namespace Server.MirObjects
                     if (!ItemBoxSystem.TryGetBoxSlot(p[1], out int takeSlot) ||
                         !ItemBoxSystem.TakeItem(player, Key, takeSlot))
                         MessageQueue.Enqueue(string.Format("物品框脚本：TAKEOKITEM 时框里没有物品，页面 {0}", Key));
+                    return;
+
+                case "SETNEWITEMVALUE":
+                    ChangeEtItemElement(player, p);
                     return;
 
                 case "CHANGE":
