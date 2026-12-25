@@ -497,6 +497,7 @@ namespace Server
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
             Server.MirEnvir.ChatColours.Load(Reader);
             Server.MirEnvir.WorldCoordinateRules.Load(Reader);
+            Server.MirEnvir.StatusControlRules.Load(Reader);
             NormalRepairLosesDurability = Reader.ReadBoolean("Optional", "NormalRepairLosesDurability", true, false);
             SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.ClampMultiplier(Reader.ReadInt32("Optional",
                 "SpecialRepairPriceMultiplier", ServerPackets.NPCSRepair.DefaultMultiplier, false));
@@ -864,6 +865,7 @@ namespace Server
             Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
             Server.MirEnvir.ChatColours.Save(Reader);
             Server.MirEnvir.WorldCoordinateRules.Save(Reader);
+            Server.MirEnvir.StatusControlRules.Save(Reader);
             Reader.Write("Optional", "NormalRepairLosesDurability", NormalRepairLosesDurability);
             Reader.Write("Optional", "SpecialRepairPriceMultiplier", SpecialRepairPriceMultiplier);
             Reader.Write("Optional", "ManualDropGoldLimit", ManualDropGoldLimit);

@@ -7,6 +7,18 @@ public enum ConvenienceAction : byte
     Fashion,
     ProgressStart,
     ProgressStop,
+    ParalysisControls,
+}
+
+[Flags]
+public enum ParalysisActions : byte
+{
+    None = 0,
+    Walk = 1,
+    Run = 2,
+    Attack = 4,
+    Cast = 8,
+    All = Walk | Run | Attack | Cast,
 }
 
 namespace ServerPackets

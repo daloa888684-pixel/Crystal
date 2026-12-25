@@ -1663,7 +1663,7 @@ namespace Server.MirNetwork
         {
             if (Stage != GameStage.Game) return;
 
-            Player.AMode = p.Mode;
+            if (!StatusControlRules.Active.ForcedAttackMode.HasValue) Player.AMode = p.Mode;
 
             Enqueue(new S.ChangeAMode {Mode = Player.AMode});
         }

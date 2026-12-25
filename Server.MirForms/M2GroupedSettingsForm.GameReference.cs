@@ -91,9 +91,7 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("挑战规则", "挑战间隔", "确认挑战", "挑战禁止取回物品", "禁止挑战")];
         M2OptionLayout.ArrangePage(restrictions, groups.Chunk(2).ToArray());
 
-        ReferencePage("状态控制",
-            UnavailableGroup("麻痹操作", "麻痹时允许跑动", "麻痹时允许走动", "麻痹时允许攻击", "麻痹时允许魔法"),
-            UnavailableGroup("攻击模式", "全服攻击模式控制"));
+        AddStatusControlPage();
 
         var rules = WorldCoordinateRules.Saved;
         var safeRadius = Spin("SafeRadius", rules.SafeRadius, 0, WorldCoordinateRules.MaxRadius);
@@ -118,6 +116,36 @@ internal sealed partial class M2GroupedSettingsForm
             action == "走路"
                 ? UnavailableGroup(action + "加速检测", "允许次数", "连续超速次数", "调试显示")
                 : UnavailableGroup(action + "加速检测", "允许次数", "判定严格度", "连续超速次数", "调试显示");
+    }
+
+    private void AddStatusControlPage()
+    {
+        var rules = StatusControlRules.Saved;
+        var walk = Action("AllowParalysedWalk", "麻痹时允许走动", ParalysisActions.Walk);
+        var run = Action("AllowParalysedRun", "麻痹时允许跑动", ParalysisActions.Run);
+        var attack = Action("AllowParalysedAttack", "麻痹时允许攻击", ParalysisActions.Attack);
+        var cast = Action("AllowParalysedCast", "麻痹时允许魔法", ParalysisActions.Cast);
+        var mode = new ComboBox { Name = "ForcedAttackMode", DropDownStyle = ComboBoxStyle.DropDownList };
+        mode.Items.AddRange(["沿用角色设置", "和平", "组队", "行会", "敌对行会", "红褐名", "全体"]);
+        mode.SelectedIndex = rules.ForcedAttackMode.HasValue ? (int)rules.ForcedAttackMode.Value + 1 : 0;
+
+        var page = Page("状态控制", "修改后重启服务端生效。麻痹操作只处理人物的普通麻痹。", () =>
+        {
+            ParalysisActions allowed = ParalysisActions.None;
+            if (walk.Checked) allowed |= ParalysisActions.Walk;
+            if (run.Checked) allowed |= ParalysisActions.Run;
+            if (attack.Checked) allowed |= ParalysisActions.Attack;
+            if (cast.Checked) allowed |= ParalysisActions.Cast;
+            AttackMode? selected = mode.SelectedIndex == 0 ? null : (AttackMode)(mode.SelectedIndex - 1);
+            StatusControlRules.Update(new StatusControlRules.Options(allowed, selected));
+        });
+        M2OptionLayout.ArrangePage(page,
+            [M2OptionLayout.Group($"麻痹操作（{StatusControlRules.DefaultTuningLabel}）",
+                 (null, walk), (null, run), (null, attack), (null, cast)),
+             M2OptionLayout.Group($"攻击模式（{StatusControlRules.DefaultTuningLabel}）", ("全服攻击模式", mode))]);
+
+        CheckBox Action(string name, string text, ParalysisActions value) =>
+            new() { Name = name, Text = text, Checked = rules.Allowed.HasFlag(value), AutoSize = true };
     }
 
     private void AddChatColourPage()
