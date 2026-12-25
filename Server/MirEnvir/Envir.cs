@@ -2030,6 +2030,7 @@ namespace Server.MirEnvir
                 MessageQueue.Enqueue(commandConfigMessage);
                 GameShopDescriptions.Load();
                 SmallGameConfigs.Start(this);
+                ExtraMapSafeZones.Apply(this);
                 var canstartserver = CanStartEnvir();
                 if (canstartserver != "true")
                 {

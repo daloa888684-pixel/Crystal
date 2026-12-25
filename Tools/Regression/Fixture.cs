@@ -237,7 +237,7 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), FunctionReference);
             File.WriteAllText(Path.Combine(Settings.EnvirPath, "QaEtFunction.txt"), FunctionPage("QA-FUNCTION-OLD"));
         }
-        if (profile is "et-safe-zone" or "world-coordinates")
+        if (profile is "et-safe-zone" or "world-coordinates" or "m2-extra-safe-zones")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtSafeZone.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (profile is "et-map-triggers" or "et-bag-buttons")
