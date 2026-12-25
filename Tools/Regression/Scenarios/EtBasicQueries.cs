@@ -50,6 +50,12 @@ internal static partial class Scenarios
             Check.That(amounts.Page.Contains(label), $"数值场景未通过 {label}");
         }
         Check.That(!amounts.Page.Any(line => line.Contains("-FAIL", StringComparison.Ordinal)), "数值场景进入错误分支");
+        await first.Call(first.Npcs.Values.Single(npc => npc.Name == "ET 查询验收").ObjectID, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(first.Npcs.Values.Single(npc => npc.Name == "ET 查询验收").ObjectID, "@EtText", token);
+        var text = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-TEXT"));
+        Check.That(new[] { "ET-TEXT-POSITIVE", "ET-TEXT-CASE", "ET-TEXT-DIFFERENT", "ET-TEXT-EMPTY" }
+            .All(text.Page.Contains) && !text.Page.Contains("ET-TEXT-FAIL"), $"ET 文本包含或替换回包不符 {string.Join(" / ", text.Page)}");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
