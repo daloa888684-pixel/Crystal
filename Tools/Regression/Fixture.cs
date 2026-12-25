@@ -31,7 +31,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
-        if (cross || profile is "merge" or "asset-limits") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
+        if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
         File.WriteAllText("Configs/Setup.ini", $"""

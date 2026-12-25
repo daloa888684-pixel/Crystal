@@ -405,23 +405,29 @@ namespace Server.MirEnvir
         public static string[] Words(string line) => (line ?? string.Empty).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>AddTextList：没有这一行才加到末尾。返回 false = 出错。</summary>
-        public static bool AddLine(string full, string text, out string error)
+        public static bool AddLine(string full, string text, out string error, bool atomic = false)
         {
-            var lines = ReadLines(full, out error);
-            if (lines == null) return false;
-            if (lines.Any(l => SameLine(l, text))) return true;
-            lines.Add(text);
-            return WriteLines(full, lines, out error);
+            lock (_lock)
+            {
+                var lines = ReadLines(full, out error);
+                if (lines == null) return false;
+                if (lines.Any(l => SameLine(l, text))) return true;
+                lines.Add(text);
+                return WriteLines(full, lines, out error, atomic);
+            }
         }
 
         /// <summary>DelTextList：删掉所有相同的行。</summary>
-        public static bool DelLine(string full, string text, out string error)
+        public static bool DelLine(string full, string text, out string error, bool atomic = false)
         {
-            var lines = ReadLines(full, out error);
-            if (lines == null) return false;
-            int removed = lines.RemoveAll(l => SameLine(l, text));
-            if (removed == 0) return true;
-            return WriteLines(full, lines, out error);
+            lock (_lock)
+            {
+                var lines = ReadLines(full, out error);
+                if (lines == null) return false;
+                int removed = lines.RemoveAll(l => SameLine(l, text));
+                if (removed == 0) return true;
+                return WriteLines(full, lines, out error, atomic);
+            }
         }
 
         /// <summary>AddTextListEx：写到第 row 行（从 0 数），那行原来有字就盖掉；行数不够先补空行。</summary>

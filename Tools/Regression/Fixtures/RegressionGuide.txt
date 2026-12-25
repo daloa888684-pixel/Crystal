@@ -13,6 +13,8 @@ Welcome to regression.
 <寄售与拍卖/@Market>
 <填满背包/@FillPack> <腾出一格/@ReleasePack>
 <邮件草稿/@PostFixture> <未读检查/@UnreadBefore> <已读检查/@UnreadAfter>
+<判断行会/@EtGuildName> <检查名单/@EtGuildLookup>
+<登记行会/@EtGuildAdd> <移除行会/@EtGuildDel>
 
 [@DuelInvite]
 #ACT
@@ -94,3 +96,31 @@ GETUNREADMAILCOUNT U9
 LOCALMESSAGE "QA-UNREAD:<$STR(U9)>" System
 #ELSEACT
 LOCALMESSAGE "QA-UNREAD-MISMATCH" System
+
+[@EtGuildName]
+#IF
+CHECKOFGUILD qaguildred
+#SAY
+QA-GUILD-RED
+#ELSESAY
+QA-GUILD-NOT-RED
+
+[@EtGuildLookup]
+#IF
+CHECKGUILDLIST "QuestDiary/QA Guild List.txt"
+#SAY
+QA-GUILD-FOUND
+#ELSESAY
+QA-GUILD-ABSENT
+
+[@EtGuildAdd]
+#ACT
+ADDGUILDLIST "QuestDiary/QA Guild List.txt"
+#SAY
+QA-GUILD-ADD-RAN
+
+[@EtGuildDel]
+#ACT
+DELGUILDLIST "QuestDiary/QA Guild List.txt"
+#SAY
+QA-GUILD-DEL-RAN
