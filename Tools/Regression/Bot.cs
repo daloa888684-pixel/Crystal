@@ -21,6 +21,7 @@ internal sealed class Bot : IDisposable
     public uint Gold { get; private set; }
     public uint Credit { get; private set; }
     public int Health { get; private set; }
+    public int LowestHealth { get; private set; }
     public UserItem?[] InitialInventory { get; private set; } = [];
     public Dictionary<ulong, UserItem> Bag { get; } = [];
     public Dictionary<int, ItemInfo> Items { get; } = [];
@@ -189,14 +190,17 @@ internal sealed class Bot : IDisposable
                 Location = user.Location;
                 Gold = user.Gold;
                 Credit = user.Credit;
-                Health = user.HP;
+                Health = LowestHealth = user.HP;
                 Guild = user.GuildName;
                 InitialInventory = user.Inventory;
                 Bag.Clear();
                 foreach (var item in user.Inventory.Where(item => item != null)) Bag[item.UniqueID] = item;
                 break;
             case S.UserLocation place: Location = place.Location; break;
-            case S.HealthChanged health: Health = health.HP; break;
+            case S.HealthChanged health:
+                Health = health.HP;
+                LowestHealth = Math.Min(LowestHealth, Health);
+                break;
             case S.ObjectWalk actor when actor.ObjectID == ObjectId: Location = actor.Location; break;
             case S.ObjectRun actor when actor.ObjectID == ObjectId: Location = actor.Location; break;
             case S.ObjectWalk actor when Monsters.TryGetValue(actor.ObjectID, out var monster):
