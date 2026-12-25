@@ -105,3 +105,37 @@ CHECKCALC %N9 = 5
 ET-TextLengthResult-OK
 #ELSESAY
 ET-TextLengthResult-FAIL
+
+#IF
+ISONMAP regression
+ISONMAP 自动验收地图
+ISONMAP Regression
+#SAY
+ET-MapAlias-OK
+#ELSESAY
+ET-MapAlias-FAIL
+#IF
+ISONMAP qa-missing
+#SAY
+ET-MapAliasMissing-FAIL
+#ELSESAY
+ET-MapAliasMissing-OK
+#IF
+COMPARETEXT "A b" "a B"
+COMPARETEXT "" ""
+#SAY
+ET-ExactText-OK
+#ELSESAY
+ET-ExactText-FAIL
+#IF
+COMPARETEXT "A b" "ab"
+#SAY
+ET-ExactTextDifferent-FAIL
+#ELSESAY
+ET-ExactTextDifferent-OK
+#IF
+ISGROUPMASTER
+#SAY
+ET-GROUP-LEADER
+#ELSESAY
+ET-GROUP-MEMBER
