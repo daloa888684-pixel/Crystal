@@ -4817,12 +4817,8 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (player.MyGuild == null || player.MyGuild.Gold < conquestArcher.GetRepairCost()) return;
-
-                                player.MyGuild.Gold -= conquestArcher.GetRepairCost();
-                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = conquestArcher.GetRepairCost() });
-
-                                conquestArcher.Spawn(true);
+                                if (!TryPayCastleRepair(player, conquest, conquestArcher.GetRepairCost(),
+                                    conquestArcher.ArcherMonster == null || conquestArcher.ArcherMonster.Dead, () => conquestArcher.Spawn(true))) return;
                             }
                         }
                         break;
@@ -4842,12 +4838,8 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (player.MyGuild == null || player.MyGuild.Gold < conquestGate.GetRepairCost()) return;
-
-                                player.MyGuild.Gold -= (uint)conquestGate.GetRepairCost();
-                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = (uint)conquestGate.GetRepairCost() });
-
-                                conquestGate.Repair();
+                                if (!TryPayCastleRepair(player, conquest, conquestGate.GetRepairCost(),
+                                    conquestGate.Gate == null || conquestGate.Gate.Dead || conquestGate.Gate.HP < conquestGate.Gate.Stats[Stat.HP], conquestGate.Repair)) return;
                             }
                         }
                         break;
@@ -4868,12 +4860,8 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (player.MyGuild == null || player.MyGuild.Gold < conquestWall.GetRepairCost()) return;
-
-                                player.MyGuild.Gold -= (uint)conquestWall.GetRepairCost();
-                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = (uint)conquestWall.GetRepairCost() });
-
-                                conquestWall.Repair();
+                                if (!TryPayCastleRepair(player, conquest, conquestWall.GetRepairCost(),
+                                    conquestWall.Wall == null || conquestWall.Wall.Dead || conquestWall.Wall.HP < conquestWall.Wall.Stats[Stat.HP], conquestWall.Repair)) return;
                             }
                         }
                         break;
@@ -4898,12 +4886,8 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (player.MyGuild == null || player.MyGuild.Gold < conquestSiege.GetRepairCost()) return;
-
-                                player.MyGuild.Gold -= (uint)conquestSiege.GetRepairCost();
-                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = (uint)conquestSiege.GetRepairCost() });
-
-                                conquestSiege.Repair();
+                                if (!TryPayCastleRepair(player, conquest, conquestSiege.GetRepairCost(),
+                                    true, conquestSiege.Repair)) return;
                             }
                         }
                         break;
@@ -4915,9 +4899,14 @@ namespace Server.MirObjects
 
                             if (player.MyGuild != null && player.MyGuild.Guildindex == conquest.GuildInfo.Owner)
                             {
-                                player.MyGuild.Gold += conquest.GuildInfo.GoldStorage;
-                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 3, Amount = conquest.GuildInfo.GoldStorage });
-                                conquest.GuildInfo.GoldStorage = 0;
+                                uint withdraw = Math.Min(conquest.GuildInfo.GoldStorage, uint.MaxValue - player.MyGuild.Gold);
+                                if (withdraw == 0) return;
+
+                                player.MyGuild.Gold += withdraw;
+                                conquest.GuildInfo.GoldStorage -= withdraw;
+                                player.MyGuild.NeedSave = true;
+                                conquest.GuildInfo.NeedSave = true;
+                                player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange { Type = 3, Amount = withdraw });
                             }
                         }
                         break;

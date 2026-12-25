@@ -723,6 +723,7 @@ namespace Server
             Server.MirEnvir.BagSlotConfig.Load(); //背包侧边专属格（claude/bag-side-slots）
             LoadRefine();
             MirEnvir.EquipmentSetRules.Load();
+            MirEnvir.CastleFinance.Load();
             LoadMarriage();
             LoadMentor();
             LoadGoods();

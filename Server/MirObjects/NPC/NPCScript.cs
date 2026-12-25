@@ -1380,6 +1380,10 @@ namespace Server.MirObjects
             if (totalCost < 0 || totalCost > uint.MaxValue || double.IsNaN(totalCost)) return;
             uint cost = (uint)totalCost;
             uint baseCost = (uint)Math.Clamp(pricedItem.Price() * (double)GoldShopRate(player, true), 0, uint.MaxValue);
+            var treasury = pearl ? null : callingNPC?.Conq?.GuildInfo;
+            uint tax = treasury != null && cost > baseCost ? treasury.AcceptableTax(cost - baseCost) : 0;
+            if (treasury != null)
+                cost = Math.Min(cost, baseCost) + tax;
 
             if (pearl)
             {
@@ -1403,10 +1407,7 @@ namespace Server.MirObjects
                 player.Account.Gold -= cost;
                 player.Enqueue(new S.LoseGold { Gold = cost });
 
-                if (callingNPC != null && callingNPC.Conq != null)
-                {
-                    callingNPC.Conq.GuildInfo.GoldStorage += (cost - baseCost);
-                }
+                treasury?.CreditTax(tax);
             }
 
             player.GainItem(item);

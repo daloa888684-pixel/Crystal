@@ -214,10 +214,16 @@ internal static class CrossSiegeRewards
             Warn(result.Id, "胜方行会不存在或金库已满，保留未发税收。");
             return false;
         }
+        int previousDay = guild.CrossSiegeTaxDay;
+        ulong previousDailyTax = guild.CrossSiegeDailyTax;
         guild.CrossSiegeTaxClaims.Add(result.Id);
         guild.Gold += rules.GuildTax;
+        guild.CrossSiegeDailyTax = Math.Min(guild.TodayCrossSiegeTax, ulong.MaxValue - rules.GuildTax) + rules.GuildTax;
+        guild.CrossSiegeTaxDay = CastleFinance.Today;
         if (Envir.Main.TrySaveCrossSiegeGuild(guild)) return true;
         guild.Gold -= rules.GuildTax;
+        guild.CrossSiegeTaxDay = previousDay;
+        guild.CrossSiegeDailyTax = previousDailyTax;
         guild.CrossSiegeTaxClaims.Remove(result.Id);
         return false;
     }
