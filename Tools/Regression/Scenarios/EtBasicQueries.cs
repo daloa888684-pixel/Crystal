@@ -78,6 +78,14 @@ internal static partial class Scenarios
             $"背包格数、列表或字段回包不符 {string.Join(" / ", bag.Page)}");
         await first.Expect<S.Chat>(token, packet => packet.Message.Contains("背包已整理。", StringComparison.Ordinal));
         await first.Expect<S.MoveItem>(token, packet => packet.Success && packet.From is 18 or 24 && packet.To < 18);
+        await first.Until(() => first.Monsters.Values.Any(monster => monster.Name == "验收鸡"), token);
+        await first.Call(guide, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(guide, "@EtMobs", token);
+        var mobs = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-MONSTER-LOCATION"));
+        Check.That(mobs.Page.Contains("ET-MONSTER-FOUND") && mobs.Page.Contains("ET-MONSTER-THRESHOLD") &&
+            mobs.Page.Contains("ET-MONSTER-MISSING") && !mobs.Page.Contains("ET-MONSTER-FAIL"),
+            $"地图怪物数量或坐标回包不符 {string.Join(" / ", mobs.Page)}");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
