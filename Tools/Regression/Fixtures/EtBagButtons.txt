@@ -1,0 +1,19 @@
+[@ItemBagButtonClick1]
+#ACT
+LOCALMESSAGE "QA-BUTTON-CLICK:1:<$USERNAME>" System
+
+[@ItemBagButtonClick2]
+#ACT
+LOCALMESSAGE "QA-BUTTON-CLICK:2:<$USERNAME>" System
+
+[@ItemBagButtonClick3]
+#ACT
+LOCALMESSAGE "QA-BUTTON-CLICK:3:<$USERNAME>" System
+
+[@ItemBagButtonClick4]
+#ACT
+LOCALMESSAGE "QA-BUTTON-CLICK:4:<$USERNAME>" System
+
+[@ItemBagButtonClick5]
+#ACT
+LOCALMESSAGE "QA-BUTTON-CLICK:5:<$USERNAME>" System
