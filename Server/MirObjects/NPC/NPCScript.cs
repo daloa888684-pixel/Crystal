@@ -139,6 +139,19 @@ namespace Server.MirObjects
             }
         }
 
+        internal void ReloadLoginPage()
+        {
+            const string key = "[@_LOGIN]";
+            string path = Path.Combine(Settings.NPCPath, FileName + ".txt");
+            List<string> lines = ReadScriptLines(path, requireReferences: true);
+            if (!lines.Any(line => line.Equals(key, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("默认脚本及其引用中没有 [@_Login] 页面。");
+
+            List<NPCPage> pages = ParsePages(lines, key);
+            HashSet<string> replaced = pages.Select(page => page.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            NPCPages = NPCPages.Where(page => !replaced.Contains(page.Key)).Concat(pages).ToList();
+        }
+
         public float PriceRate(PlayerObject player, bool baseRate = false)
         {
             var callingNPC = Envir.NPCs.SingleOrDefault(x => x.ObjectID == player.NPCObjectID);

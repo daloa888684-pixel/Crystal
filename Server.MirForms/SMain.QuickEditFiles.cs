@@ -41,7 +41,7 @@ namespace Server
                     "; 在此写登录触发前，确认 NPCs 的默认脚本包含这个文件。",
                     "; [@_Login]",
                     "; #ACT",
-                    "; SENDMSG 5 欢迎进入游戏",
+                    "; LOCALMESSAGE \"欢迎进入游戏\" Hint",
                 });
             }
 

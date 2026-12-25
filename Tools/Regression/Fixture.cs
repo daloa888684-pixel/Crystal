@@ -21,6 +21,10 @@ internal static class Fixture
     internal static string FunctionPage(string message) =>
         $"[@_CustomCommand(QaEtEcho)]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
 
+    public const string LoginReference = "#INSERT [SystemScripts\\00Default\\Login.txt] @Main";
+    internal static string LoginPage(string message) =>
+        $"[@_Login]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
+
     public static void Build(int port, string profile)
     {
         Directory.CreateDirectory("Configs");
@@ -58,6 +62,14 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.EnvirPath, "QaEtFunction.txt"), FunctionPage("QA-FUNCTION-OLD"));
         }
         Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
+        if (profile == "et-login")
+        {
+            string login = Path.Combine(Settings.EnvirPath, "SystemScripts", Settings.DefaultNPCFilename, "Login.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(login)!);
+            File.WriteAllText(login, LoginPage("QA-LOGIN-OLD"));
+            File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"),
+                FunctionPage("QA-FUNCTION-KEEP") + LoginReference);
+        }
         var world = Envir.Main;
         var map = new MapInfo { Index = 1, FileName = "regression", Title = "Regression", Fight = true };
         map.SafeZones.Add(new SafeZoneInfo { Location = new Point(15, 15), Size = 1, StartPoint = true, Info = map });

@@ -147,10 +147,13 @@ namespace Server
             var reloadFunction = new ToolStripMenuItem("QFunction 功能脚本");
             reloadFunction.Click += (_, _) => Envir.ReloadConfiguration(GameEnvironment.ConfigurationReload.QFunction);
             reload.DropDownOpening += (_, _) => reloadFunction.Enabled = Envir.NetworkListening;
+            var reloadLogin = new ToolStripMenuItem("QManage 登录脚本");
+            reloadLogin.Click += (_, _) => Envir.ReloadConfiguration(GameEnvironment.ConfigurationReload.QManage);
+            reload.DropDownOpening += (_, _) => reloadLogin.Enabled = Envir.NetworkListening;
             reload.DropDownItems.AddRange(new ToolStripItem[]
             {
                 CreateDatabaseReloadMenu(), MissingMenu("怪物说话设置"), MissingMenu("数据列表"),
-                MissingMenu("地图安全区"), MissingMenu("参数设置"), MissingMenu("QManage 登录脚本"),
+                MissingMenu("地图安全区"), MissingMenu("参数设置"), reloadLogin,
                 reloadFunction, MissingMenu("QMission 任务脚本"), MissingMenu("Robot 机器人脚本"),
                 MenuShortcut("所有 NPC", nPCsToolStripMenuItem), MissingMenu("地图事件触发"),
                 MenuShortcut("怪物爆率", dropsToolStripMenuItem), MissingMenu("假人列表"),

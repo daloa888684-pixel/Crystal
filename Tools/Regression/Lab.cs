@@ -225,8 +225,13 @@ internal sealed class Lab : IAsyncDisposable
                 {
                     string? action = await control;
                     if (action is null or "stop") break;
-                    if (action != "qfunction") throw new InvalidOperationException("隔离服不认可该控制指令");
-                    world.ReloadConfiguration(Envir.ConfigurationReload.QFunction);
+                    var configuration = action switch
+                    {
+                        "qfunction" => Envir.ConfigurationReload.QFunction,
+                        "qmanage" => Envir.ConfigurationReload.QManage,
+                        _ => throw new InvalidOperationException("隔离服不认可该控制指令")
+                    };
+                    world.ReloadConfiguration(configuration);
                     control = Task.Run(Console.ReadLine);
                 }
                 var messages = MessageQueue.Instance.MessageLog;
