@@ -13736,53 +13736,53 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Envir.Random.Next(1, 100) > Info.Inventory[index].RefineSuccessChance)
-            {
-                Info.Inventory[index].RefinedValue = RefinedValue.None;
-            }
-
+            UserItem item = Info.Inventory[index];
+            RefinedValue result = Envir.Random.Next(1, 100) <= item.RefineSuccessChance
+                ? item.RefinedValue
+                : RefinedValue.None;
+            int increase = item.RefineAdded;
             if (Envir.Random.Next(1, 100) < Settings.RefineCritChance)
+                increase = Math.Min(byte.MaxValue, increase * Settings.RefineCritIncrease);
+
+            item.RefineAdded = 0;
+            item.RefinedValue = RefinedValue.None;
+            item.RefineSuccessChance = 0;
+
+            switch (result)
             {
-                Info.Inventory[index].RefineAdded = (byte)(Info.Inventory[index].RefineAdded * Settings.RefineCritIncrease);
+                case RefinedValue.DC when increase > 0:
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CongratulationsExtraDC, item.FriendlyName, increase), ChatType.System);
+                    item.AddedStats[Stat.MaxDC] = (int)Math.Min(int.MaxValue, (long)item.AddedStats[Stat.MaxDC] + increase);
+                    break;
+                case RefinedValue.MC when increase > 0:
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CongratulationsExtraMC, item.FriendlyName, increase), ChatType.System);
+                    item.AddedStats[Stat.MaxMC] = (int)Math.Min(int.MaxValue, (long)item.AddedStats[Stat.MaxMC] + increase);
+                    break;
+                case RefinedValue.SC when increase > 0:
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CongratulationsExtraSC, item.FriendlyName, increase), ChatType.System);
+                    item.AddedStats[Stat.MaxSC] = (int)Math.Min(int.MaxValue, (long)item.AddedStats[Stat.MaxSC] + increase);
+                    break;
+                default:
+                    if (Settings.RefineFailureBreakWeapon && item.Info.Type == ItemType.Weapon)
+                    {
+                        if (!StrengthenSystem.TryConsumeMaterials(this, Settings.RefineProtectionItem, Settings.RefineProtectionCount, item))
+                        {
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
+                            Enqueue(new S.RefineItem { UniqueID = uniqueID });
+                            Info.Inventory[index] = null;
+                            return;
+                        }
+
+                        ReceiveChat("精炼失败，保护物已消耗，武器保留。", ChatType.System);
+                    }
+                    else
+                    {
+                        ReceiveChat("精炼失败，装备和原属性保留。", ChatType.System);
+                    }
+                    break;
             }
 
-            if ((Info.Inventory[index].RefinedValue == RefinedValue.DC) && (Info.Inventory[index].RefineAdded > 0))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CongratulationsExtraDC), Info.Inventory[index].FriendlyName, Info.Inventory[index].RefineAdded), ChatType.System);
-                Info.Inventory[index].AddedStats[Stat.MaxDC] = (int)Math.Min(int.MaxValue, Info.Inventory[index].AddedStats[Stat.MaxDC] + Info.Inventory[index].RefineAdded);
-                Info.Inventory[index].RefineAdded = 0;
-                Info.Inventory[index].RefinedValue = RefinedValue.None;
-                Info.Inventory[index].RefineSuccessChance = 0;
-
-            }
-            else if ((Info.Inventory[index].RefinedValue == RefinedValue.MC) && (Info.Inventory[index].RefineAdded > 0))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CongratulationsExtraMC), Info.Inventory[index].FriendlyName, Info.Inventory[index].RefineAdded), ChatType.System);
-                Info.Inventory[index].AddedStats[Stat.MaxMC] = (int)Math.Min(int.MaxValue, Info.Inventory[index].AddedStats[Stat.MaxMC] + Info.Inventory[index].RefineAdded);
-                Info.Inventory[index].RefineAdded = 0;
-                Info.Inventory[index].RefinedValue = RefinedValue.None;
-                Info.Inventory[index].RefineSuccessChance = 0;
-
-            }
-            else if ((Info.Inventory[index].RefinedValue == RefinedValue.SC) && (Info.Inventory[index].RefineAdded > 0))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CongratulationsExtraSC), Info.Inventory[index].FriendlyName, Info.Inventory[index].RefineAdded), ChatType.System);
-                Info.Inventory[index].AddedStats[Stat.MaxSC] = (int)Math.Min(int.MaxValue, Info.Inventory[index].AddedStats[Stat.MaxSC] + Info.Inventory[index].RefineAdded);
-                Info.Inventory[index].RefineAdded = 0;
-                Info.Inventory[index].RefinedValue = RefinedValue.None;
-                Info.Inventory[index].RefineSuccessChance = 0;
-            }
-            else if ((Info.Inventory[index].RefinedValue == RefinedValue.None) && (Info.Inventory[index].RefineAdded > 0))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemSmashedOnTest), Info.Inventory[index].FriendlyName), ChatType.System);
-                Enqueue(new S.RefineItem { UniqueID = Info.Inventory[index].UniqueID });
-                Info.Inventory[index].RefineSuccessChance = 0;
-                Info.Inventory[index] = null;
-                return;
-            }
-
-            Enqueue(new S.ItemUpgraded { Item = Info.Inventory[index] });
-            return;
+            Enqueue(new S.ItemUpgraded { Item = item });
         }
 
         #endregion

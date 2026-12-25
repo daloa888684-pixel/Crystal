@@ -67,7 +67,28 @@ internal static class Fixture
                 DropItemHint = "QA-DROP-TEMPLATE %Item|%DBItem|%ShowItem|%ShowDBItem|%Name|%Map|%X,%Y",
                 LinkRareAnnouncements = profile == "drop-chat-template",
             }));
+        bool refine = profile is "refine-keep" or "refine-break";
+        if (refine)
+        {
+            string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
+            File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233{protection}\n");
+        }
         Settings.Load();
+        if (refine)
+        {
+            Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == (profile == "refine-break"),
+                "旧费用或碎武器开关读回不符");
+            Settings.SaveRefine();
+            Settings.RefineFailureBreakWeapon = !Settings.RefineFailureBreakWeapon;
+            Settings.RefineCost = 0;
+            Settings.RefineProtectionItem = "overwrite";
+            Settings.RefineProtectionCount = 3;
+            Settings.LoadRefine();
+            Check.That(Settings.RefineCost == 233 && (profile == "refine-break"
+                ? Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem == "RegressionPotion" && Settings.RefineProtectionCount == 2
+                : !Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem.Length == 0 && Settings.RefineProtectionCount == 1),
+                "精炼页保存后重读不符");
+        }
         if (noticeTemplate)
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "DropNoticeTemplate.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
@@ -186,6 +207,31 @@ internal static class Fixture
         }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
+        if (refine)
+        {
+            for (int id = 1; id <= 2; id++)
+            {
+                var owner = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                    Password = Lab.Password, Gold = 767 };
+                var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}",
+                    Class = MirClass.Warrior, CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow,
+                    Level = 10, Heroes = new HeroInfo[1], AccountInfo = owner };
+                var weapon = world.CreateFreshItem(sword);
+                weapon.AddedStats[Stat.MaxDC] = 3;
+                weapon.RefinedValue = RefinedValue.DC;
+                weapon.RefineSuccessChance = 0;
+                weapon.RefineAdded = 1;
+                role.Inventory[0] = weapon;
+                if (id == 1)
+                {
+                    role.Inventory[1] = world.CreateFreshItem(potion);
+                    role.Inventory[2] = world.CreateFreshItem(potion);
+                }
+                owner.Characters.Add(role);
+                world.AccountList.Add(owner);
+            }
+            world.SaveAccounts();
+        }
         if (profile.StartsWith("load-", StringComparison.Ordinal) &&
             int.TryParse(profile.AsSpan(5), out int accounts) && accounts is >= 2 and <= 50)
         {
@@ -214,6 +260,9 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (refine)
+            File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
+                "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
     }

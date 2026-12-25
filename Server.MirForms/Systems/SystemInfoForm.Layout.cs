@@ -86,15 +86,36 @@ namespace Server
                     M2OptionLayout.Group("回购", ("回购时限（分钟）", GoodsBuyBackTimeTextBox),
                         ("最多保留回购物品数", GoodsBuyBackMaxStoredTextBox))
                 });
+            var breakWeapon = new CheckBox { AutoSize = true, Text = "失败碎武器", Checked = Settings.RefineFailureBreakWeapon };
+            var protectItem = new TextBox { Text = Settings.RefineProtectionItem };
+            var protectCount = new NumericUpDown { Minimum = 1, Maximum = ushort.MaxValue, Value = Settings.RefineProtectionCount };
+            breakWeapon.CheckedChanged += (_, _) =>
+            {
+                Settings.RefineFailureBreakWeapon = breakWeapon.Checked;
+                RefineChanged = true;
+            };
+            protectItem.TextChanged += (_, _) =>
+            {
+                Settings.RefineProtectionItem = protectItem.Text.Trim();
+                RefineChanged = true;
+            };
+            protectCount.ValueChanged += (_, _) =>
+            {
+                Settings.RefineProtectionCount = (int)protectCount.Value;
+                RefineChanged = true;
+            };
+
             M2OptionLayout.ArrangePage(tabPage4,
                 new Control[]
                 {
-                    M2OptionLayout.Group("条件与费用", (null, WeaponOnly_checkbox),
+                    M2OptionLayout.Group("条件与费用（默认值待调）", (null, WeaponOnly_checkbox),
                         ("精炼时间（分钟）", RefineTime_textbox), ("所需矿石内部名", OreName_textbox), ("精炼费用", RefineCost_textbox)),
-                    M2OptionLayout.Group("结果与属性", ("基础成功率（%）", BaseChance_textbox),
+                    M2OptionLayout.Group("结果与属性（默认值待调）", ("基础成功率（%）", BaseChance_textbox),
                         ("普通属性增量", NormalStat_textbox), ("暴击概率（%）", CritChance_textbox),
                         ("暴击增量倍率", CritMultiplier_textbox), ("武器衰减系数", WepDimReturn_textbox),
-                        ("其他装备衰减系数", ItemDimReturn_textbox))
+                        ("其他装备衰减系数", ItemDimReturn_textbox)),
+                    M2OptionLayout.Group("失败保护（默认值待调）", (null, breakWeapon),
+                        ("保护物品名（留空停用）", protectItem), ("每次保护消耗数量", protectCount))
                 });
             M2OptionLayout.ArrangePage(tabPage5,
                 new Control[]
