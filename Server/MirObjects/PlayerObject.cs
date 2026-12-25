@@ -232,7 +232,8 @@ namespace Server.MirObjects
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.NowGM), Name));
             }
 
-            if (Level == 0) NewCharacter();
+            bool newCharacter = Level == 0;
+            if (newCharacter) NewCharacter();
 
             if (Info.GuildIndex != -1)
             {
@@ -249,7 +250,8 @@ namespace Server.MirObjects
                 SetHP(Stats[Stat.HP]);
                 SetMP(Stats[Stat.MP]);
 
-                CurrentLocation = BindLocation;
+                CurrentLocation = newCharacter
+                    ? WorldCoordinateRules.NewRoleLocation(Envir.GetMap(BindMapIndex), BindLocation) : BindLocation;
                 CurrentMapIndex = BindMapIndex;
 
                 if (PKRules.IsRed(Info.PKPoints) && PKRules.ReviveToJail) //红名PK规则：[Jail] ReviveToJail
@@ -1291,20 +1293,22 @@ namespace Server.MirObjects
             if (temp == null || !temp.ValidPoint(CurrentLocation))
             {
                 temp = Envir.GetMap(BindMapIndex);
-
-                if (temp == null || !temp.ValidPoint(BindLocation))
+                if (temp != null && temp.ValidPoint(BindLocation))
+                    CurrentLocation = BindLocation;
+                else if (WorldCoordinateRules.TryEmergency(this, out temp, out Point fallback))
+                    CurrentLocation = fallback;
+                else
                 {
                     SetBind();
                     temp = Envir.GetMap(BindMapIndex);
-
                     if (temp == null || !temp.ValidPoint(BindLocation))
                     {
                         StartGameFailed();
                         return;
                     }
+                    CurrentLocation = BindLocation;
                 }
-                CurrentMapIndex = BindMapIndex;
-                CurrentLocation = BindLocation;
+                CurrentMapIndex = temp.Info.Index;
             }
             if (!MapParameters.CanEnter(this, temp, returning: true, hint: false) || MapParameters.Expired(this, temp))
             {
@@ -1631,7 +1635,8 @@ namespace Server.MirObjects
                 }
             }
 
-            if (temp == null || !temp.ValidPoint(bindLocation)) return;
+            bool emergency = temp == null || !temp.ValidPoint(bindLocation);
+            if (emergency && !WorldCoordinateRules.TryEmergency(this, out temp, out bindLocation)) return;
             bool mapChanged = CurrentMap != temp;
             if (mapChanged && !MapParameters.CanEnter(this, temp)) return;
 
@@ -1673,7 +1678,7 @@ namespace Server.MirObjects
             Enqueue(new S.Revived());
             Broadcast(new S.ObjectRevived { ObjectID = ObjectID, Effect = true });
 
-            InSafeZone = true;
+            InSafeZone = !emergency || CurrentMap.GetSafeZone(CurrentLocation) != null;
             Fishing = false;
             Enqueue(GetFishInfo());
             GroupMemberMapNameChanged();
@@ -6399,8 +6404,15 @@ namespace Server.MirObjects
                             break;
                         case 1: //TT
                             var home = Envir.GetMap(BindMapIndex);
+                            var homeLocation = BindLocation;
+                            if ((home == null || !home.ValidPoint(homeLocation)) &&
+                                WorldCoordinateRules.TryEmergency(this, out Map emergencyMap, out Point emergencyLocation))
+                            {
+                                home = emergencyMap;
+                                homeLocation = emergencyLocation;
+                            }
                             if (home == null || !ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", home.Info.FileName), ("MOVETYPE", "回城卷")) ||
-                                !Teleport(home, BindLocation))
+                                !Teleport(home, homeLocation))
                             {
                                 Enqueue(p);
                                 return;

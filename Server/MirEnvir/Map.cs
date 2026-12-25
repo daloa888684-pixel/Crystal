@@ -499,7 +499,7 @@ namespace Server.MirEnvir
                     }
 
                     for (int i = 0; i < Info.SafeZones.Count; i++)
-                        CreateSafeZone(Info.SafeZones[i]);
+                        CreateSafeZone(Info.SafeZones[i], WorldCoordinateRules.SafeRadius(Info.SafeZones[i].Size));
 
                     CreateMine();
 
@@ -529,15 +529,15 @@ namespace Server.MirEnvir
             }
         }
 
-        private void CreateSafeZone(SafeZoneInfo info)
+        private void CreateSafeZone(SafeZoneInfo info, int radius)
         {
             if (Settings.SafeZoneBorder)
             {
-                for (int y = info.Location.Y - info.Size; y <= info.Location.Y + info.Size; y++)
+                for (int y = info.Location.Y - radius; y <= info.Location.Y + radius; y++)
                 {
                     if (y < 0) continue;
                     if (y >= Height) break;
-                    for (int x = info.Location.X - info.Size; x <= info.Location.X + info.Size; x += Math.Abs(y - info.Location.Y) == info.Size ? 1 : info.Size * 2)
+                    for (int x = info.Location.X - radius; x <= info.Location.X + radius; x += Math.Abs(y - info.Location.Y) == radius ? 1 : radius * 2)
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
@@ -562,11 +562,11 @@ namespace Server.MirEnvir
 
             if (Settings.SafeZoneHealing)
             {
-                for (int y = info.Location.Y - info.Size; y <= info.Location.Y + info.Size; y++)
+                for (int y = info.Location.Y - radius; y <= info.Location.Y + radius; y++)
                 {
                     if (y < 0) continue;
                     if (y >= Height) break;
-                    for (int x = info.Location.X - info.Size; x <= info.Location.X + info.Size; x++)
+                    for (int x = info.Location.X - radius; x <= info.Location.X + radius; x++)
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
@@ -2403,8 +2403,8 @@ namespace Server.MirEnvir
         {
             var zone = new SafeZoneInfo { Info = Info, Location = location, Size = radius, StartPoint = true };
             _configuredStartZones.Add(zone);
-            if (!Info.SafeZones.Any(original => original.Location == location && original.Size == radius))
-                CreateSafeZone(zone);
+            if (!Info.SafeZones.Any(original => original.Location == location && WorldCoordinateRules.SafeRadius(original.Size) == radius))
+                CreateSafeZone(zone, radius);
             return zone;
         }
 
@@ -2417,7 +2417,7 @@ namespace Server.MirEnvir
             for (int i = 0; i < Info.SafeZones.Count; i++)
             {
                 SafeZoneInfo szi = Info.SafeZones[i];
-                if (Functions.InRange(szi.Location, location, szi.Size))
+                if (Functions.InRange(szi.Location, location, WorldCoordinateRules.SafeRadius(szi.Size)))
                     return szi;
             }
             return null;

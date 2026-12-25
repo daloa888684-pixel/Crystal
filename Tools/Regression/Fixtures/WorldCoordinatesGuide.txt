@@ -1,0 +1,7 @@
+[@Main]
+#SAY
+<验收应急复活/@Die>
+
+[@Die]
+#ACT
+HUMANHP = 0

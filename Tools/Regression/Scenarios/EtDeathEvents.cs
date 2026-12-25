@@ -52,8 +52,12 @@ internal static partial class Scenarios
             uint npc = await OpenGuide(target, token);
             await ScriptMessage(target, npc, "@Weak", "QA-ET-DEATH-WEAK", token);
             await target.Expect<S.HealthChanged>(token, packet => packet.HP == 1);
-            await Place(target, 22, 15, token);
-            await target.Expect<S.Death>(token);
+            await target.Until(() => target.Monsters.Values.Any(monster => monster.Name == "验收鸡"), token);
+            await target.Ping(token);
+            var spider = target.Monsters.Values.Single(monster => monster.Name == "验收鸡");
+            await Place(target, spider.Location.X - 1, spider.Location.Y, token);
+            await target.Expect<S.Struck>(token, packet => packet.AttackerID == spider.ObjectID, 18);
+            await target.Expect<S.Death>(token, seconds: 18);
             await Chat(target, "QA-ET-NOT-PLAYER");
             await Chat(target, "QA-ET-MONSTER-验收鸡");
             await Chat(target, "QA-ET-DEAD-2-RegressionHen-验收鸡");

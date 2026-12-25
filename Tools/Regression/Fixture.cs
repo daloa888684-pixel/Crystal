@@ -222,7 +222,7 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), FunctionReference);
             File.WriteAllText(Path.Combine(Settings.EnvirPath, "QaEtFunction.txt"), FunctionPage("QA-FUNCTION-OLD"));
         }
-        if (profile == "et-safe-zone")
+        if (profile is "et-safe-zone" or "world-coordinates")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtSafeZone.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (profile is "et-map-triggers" or "et-bag-buttons")
@@ -277,14 +277,21 @@ internal static class Fixture
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
             StartItem = true, Durability = profile == "wearable-zero" ? (ushort)1 : (ushort)50000,
             Price = 30, NeedIdentify = profile != "wearable-zero" };
-        sword.Stats[Stat.MinDC] = 5;
-        sword.Stats[Stat.MaxDC] = 5;
+        sword.Stats[Stat.MinDC] = profile == "et-death" ? 25 : 5;
+        sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
+        if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
             StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "world-coordinates")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "CoordinateTestScroll", Type = ItemType.Scroll,
+                StartItem = true, Shape = 1, Durability = 1, StackSize = 1 });
+            world.ItemIndex = 33;
+        }
         if (profile is "shop-assets" or "shop-description" || etShop)
         {
             world.GameShopList.Add(new GameShopItem
@@ -312,10 +319,12 @@ internal static class Fixture
         {
             monster.AI = 4;
             monster.ViewRange = 4;
+            monster.MoveSpeed = 600;
             monster.AttackSpeed = 500;
             monster.Stats[Stat.HP] = 300;
             monster.Stats[Stat.MinDC] = 150;
             monster.Stats[Stat.MaxDC] = 150;
+            monster.Stats[Stat.Accuracy] = 100;
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
@@ -483,6 +492,8 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (profile == "world-coordinates")
+            File.Copy(Path.Combine(fixtures, "WorldCoordinatesGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etTakeOn)
         {
             File.Copy(Path.Combine(fixtures, "EtTakeOnGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
