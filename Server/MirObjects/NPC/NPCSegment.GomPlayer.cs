@@ -12,6 +12,7 @@ namespace Server.MirObjects
         private static readonly Dictionary<string, (int Min, int Max)> PlayerChecks = new(StringComparer.OrdinalIgnoreCase)
         {
             ["CHECKSTOPM2MAKEMON"] = (2, 2),
+            ["CHECKITEMUPGRADECOUNT"] = (5, 5),
             ["CHECKNOTDROPITEMCOUNT"] = (3, 3),
             ["CHECKSHOPSTALLSTATUS"] = (1, 1),
             ["CHECKMYSHOP"] = (1, 1),
@@ -60,6 +61,8 @@ namespace Server.MirObjects
             ["SENDRECYCLE"] = (1, 1),
             ["CLEARMAPMON"] = (2, 2),
             ["ETGETITEMSTONECOUNT"] = (4, 4),
+            ["ETGETUPGRADECOUNT"] = (3, 3),
+            ["CHANGEITEMUPGRADECOUNT"] = (4, 4),
             ["ETGETSTONECOUNT"] = (3, 3),
             ["DRILLHOLE"] = (11, 11),
             ["CLEARSTONEUPGRADE"] = (2, 2),
@@ -180,6 +183,8 @@ namespace Server.MirObjects
         {
             switch (p[0].ToUpperInvariant())
             {
+                case "CHECKITEMUPGRADECOUNT":
+                    return CheckEtUpgradeCount(player, p);
                 case "CHECKSTOPM2MAKEMON":
                     return EtHumanValue(player, p[1]) switch
                     {
@@ -451,6 +456,10 @@ namespace Server.MirObjects
                 case "CLEARMAPMON":
                     if (VFMap(player, EtHumanValue(player, p[1])) is { } map)
                         EtSpawnControl.Clear(map, null);
+                    return;
+                case "ETGETUPGRADECOUNT":
+                case "CHANGEITEMUPGRADECOUNT":
+                    RunEtUpgradeCount(player, cmd, p);
                     return;
                 case "ETGETITEMSTONECOUNT":
                 case "ETGETSTONECOUNT":

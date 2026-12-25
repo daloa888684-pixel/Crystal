@@ -52,6 +52,9 @@ namespace Server.MirEnvir
 
             [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
             public short ShapeOverride { get; init; }
+
+            [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+            public byte? EtUpgradeCount { get; init; }
         }
 
         private static readonly Details Empty = new();
@@ -100,6 +103,8 @@ namespace Server.MirEnvir
             if (item == null || item.UniqueID == 0) return Empty;
             lock (Gate) return _details.GetValueOrDefault(item.UniqueID, Empty);
         }
+
+        internal static int UpgradeCount(UserItem item) => item == null ? 0 : Read(item).EtUpgradeCount ?? item.StrengthenLevel;
 
         internal static void Set(UserItem item, Details value)
         {
@@ -164,6 +169,7 @@ namespace Server.MirEnvir
                 DropSource = details.DropOrigin?.ToString() ?? "",
                 LooksOverride = details.LooksOverride,
                 ShapeOverride = details.ShapeOverride,
+                EtUpgradeCount = details.EtUpgradeCount,
             };
         }
 
@@ -172,7 +178,7 @@ namespace Server.MirEnvir
             Details details = Read(item);
             return details.BoundCharacter != -1 || details.Restrictions != Restriction.None ||
                 details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
-                details.LooksOverride != 0 || details.ShapeOverride != 0;
+                details.LooksOverride != 0 || details.ShapeOverride != 0 || details.EtUpgradeCount.HasValue;
         }
     }
 }

@@ -17,6 +17,7 @@ namespace ServerPackets
         public string DropSource = string.Empty;
         public ushort LooksOverride;
         public short ShapeOverride;
+        public byte? EtUpgradeCount;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -30,6 +31,8 @@ namespace ServerPackets
             {
                 LooksOverride = reader.ReadUInt16();
                 ShapeOverride = reader.ReadInt16();
+                if (reader.BaseStream.Position < reader.BaseStream.Length)
+                    EtUpgradeCount = reader.ReadByte();
             }
         }
 
@@ -41,10 +44,11 @@ namespace ServerPackets
             writer.Write(BoundTo);
             writer.Write((byte)Restrictions);
             writer.Write(DropSource);
-            if (LooksOverride != 0 || ShapeOverride != 0)
+            if (LooksOverride != 0 || ShapeOverride != 0 || EtUpgradeCount.HasValue)
             {
                 writer.Write(LooksOverride);
                 writer.Write(ShapeOverride);
+                if (EtUpgradeCount.HasValue) writer.Write(EtUpgradeCount.Value);
             }
         }
     }
