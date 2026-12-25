@@ -13,6 +13,7 @@ namespace Server.MirEnvir
             "KillOtherSlave", "SlaveDied", "SlaveLevelUp", "GetSlave",
             "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
+            "BeginCastle", "BattleCastle", "EndCastleHint", "EndCastle",
             "LookHumInfo",
             "GroupCreate",
             "DealBefore", "DealEnd",

@@ -14,7 +14,8 @@ namespace Server.MirObjects
             string command = parts[0].ToUpperInvariant();
             int count = command switch
             {
-                "CHECKUNDERWAR" or "CHECKCASTLEWARAREA" => -1,
+                "CHECKUNDERWAR" or "CHECKCASTLEWARAREA" or "CHECKINWARAREA" => -1,
+                "CHECKCASTLEWAR" => -2,
                 "MAPHUMISSAMEGUILD" => -2,
                 "CHECKWARGUILD" or "CHECKALLYGUILD" or "CHECKCASTLEDOOR" => -2,
                 "CASTLEWARAY" or "CASTLECHANGEDAY" => -3,
@@ -69,6 +70,11 @@ namespace Server.MirObjects
                     GuildObject right = ScriptGuild(player, Get(p.Count - 1));
                     return left != null && right != null && left != right &&
                         (p[0] == "CHECKWARGUILD" ? left.IsEnemy(right) : left.AllyGuilds.Contains(right));
+                case "CHECKCASTLEWAR":
+                    return p.Count == 2 && TryGuildNumber(Get(1), 0, Envir.Conquests.Count - 1, out int castleIndex) &&
+                        Envir.Conquests[castleIndex].WarIsOn;
+                case "CHECKINWARAREA":
+                    return p.Count == 1 && player != null && Envir.Conquests.Any(conquest => conquest.ContainsScriptWarArea(player));
                 case "CHECKUNDERWAR":
                     return ScriptCastle(player, Get(1))?.WarIsOn == true;
                 case "CHECKCASTLEWARAREA":
