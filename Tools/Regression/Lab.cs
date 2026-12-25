@@ -281,6 +281,14 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "potion-presets-save" && profile == "auto-potion-presets")
+                    {
+                        var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));
+                        ini.Write("Potion", "PresetNames", "PresetLevelPotion，验收大红药");
+                        Console.WriteLine("QA-POTION-PRESETS-SAVED");
+                        continue;
+                    }
+
                     if ((action == "monster-level-enable" && profile == "monster-level-display") ||
                         (action == "monster-level-disable" && profile == "resume-node"))
                     {

@@ -231,7 +231,10 @@ namespace Server
             AddExtraEquipmentPage();
 
             IniPage("内挂药品设置", "AutoPlay.ini", Restart,
-                [UnavailableGroup("全服药品列表", "预设药品名称")],
+                ("全服药品列表（默认值待调）", new[]
+                {
+                    TextValue("预设药品名称（按顺序优先、逗号分隔）", "Potion", "PresetNames", isValid: AutoPotionSelection.IsValidList),
+                }),
                 ("自动喝药与保护", new[]
                 {
                     Flag("允许自动用药和低血保护", "General", "AllowPotion", true),

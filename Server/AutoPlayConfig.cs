@@ -22,6 +22,8 @@ namespace Server
         public static byte MaxRadius = 15;            //范围挂机最大半径（格）
         public static string DisabledMaps = string.Empty;      //禁止自动打怪的地图，逗号分隔（地图文件名或地图名）
         public static string NoPotionMaps = string.Empty;      //连自动喝药也禁止的地图，逗号分隔
+        private static string[] potionPresets = [];
+        private static string clientPotionPresets;
         public static string DisabledMessage = "本地图禁止挂机";
 
         //服务端校验 [Enforce]
@@ -66,6 +68,8 @@ namespace Server
                         "DisabledMaps=",
                         "NoPotionMaps=",
                         "DisabledMessage=本地图禁止挂机",
+                        "[Potion]",
+                        "PresetNames=",
                         "; 服务端校验：ServerCheck=True 时，客户端报上来的挂机状态在禁挂地图或超出 MaxRadius+RadiusSlack 格会被拒绝并强制停挂；",
                         "; 自动喝药 / 自动卷轴在禁药地图直接被服务端拦下。手动操作不受影响。",
                         "; 行为检测（SuspectCheck）防改过的客户端不报状态：禁挂地图连续打怪 SuspectMinutes 分钟、",
@@ -99,6 +103,11 @@ namespace Server
             DisabledMaps = reader.ReadString("Maps", "DisabledMaps", DisabledMaps) ?? string.Empty;
             NoPotionMaps = reader.ReadString("Maps", "NoPotionMaps", NoPotionMaps) ?? string.Empty;
             DisabledMessage = reader.ReadString("Maps", "DisabledMessage", DisabledMessage) ?? string.Empty;
+            string presetText = reader.ReadString("Potion", "PresetNames", string.Empty, false);
+            if (!AutoPotionSelection.IsValidList(presetText))
+                MessageQueue.Enqueue("AutoPlay.ini 的预设药品名称格式无效，沿用原自动选药。");
+            potionPresets = AutoPotionSelection.Presets(presetText);
+            clientPotionPresets = null;
 
             ServerCheck = reader.ReadBoolean("Enforce", "ServerCheck", ServerCheck);
             RadiusSlack = (byte)Math.Max(0, Math.Min(10, reader.ReadInt32("Enforce", "RadiusSlack", RadiusSlack)));
@@ -151,6 +160,14 @@ namespace Server
             get { return Enabled && AllowAttack ? DisabledMessage : "服务器已关闭内挂"; }
         }
 
+        private static string PresetClientName(string name)
+        {
+            var info = Envir.Main.GetItemInfo(name) ?? Envir.Main.ItemInfoList.FirstOrDefault(item =>
+                string.Equals(item.FriendlyName, name, StringComparison.OrdinalIgnoreCase));
+            return info?.Type == ItemType.Potion
+                ? ItemInfo.ClientNameResolver?.Invoke(info) ?? info.FriendlyName : name;
+        }
+
         public static S.AutoPlayRules CreateRules(Map map)
         {
             bool attack = AttackAllowed(map);
@@ -164,7 +181,8 @@ namespace Server
                 AllowAttack = attack,
                 AllowPotion = potion,
                 MaxRadius = MaxRadius,
-                Message = message
+                Message = message,
+                PotionPresets = clientPotionPresets ??= string.Join(',', potionPresets.Select(PresetClientName))
             };
         }
     }
