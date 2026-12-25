@@ -2435,7 +2435,8 @@ namespace Server.MirEnvir
             {
                 AuctionInfo info = current.Value;
 
-                if (!info.Expired && !info.Sold && Now >= info.ConsignmentDate.AddDays(Globals.ConsignmentLength))
+                if (info.ItemType != MarketItemType.PersonalStall && !info.Expired && !info.Sold &&
+                    Now >= info.ConsignmentDate.AddDays(Globals.ConsignmentLength))
                 {
                     if (info.ItemType == MarketItemType.Auction && info.CurrentBid > info.Price)
                     {

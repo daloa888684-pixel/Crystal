@@ -36,6 +36,7 @@ public partial class NPCSegment
         ["DUELREPLY"] = (3, 3, 3),
         ["DUELEND"] = (1, 1, 1),
         ["SETSHOPITEMPRICERATE"] = (1, 1, 0),
+        ["PERSONALSTALL"] = (1, 3, 0),
         ["ENTERCROSSSIEGE"] = (0, 0, 0),
         ["LEAVECROSSSIEGE"] = (0, 0, 0),
     };
@@ -71,6 +72,9 @@ public partial class NPCSegment
         string command = args[0].ToUpperInvariant();
         if (!GomItemSyntax.TryGetValue(command, out var syntax)) return false;
         if (player == null) return true;
+
+        if (command == "PERSONALSTALL")
+            return player.ProcessPersonalStall(args.ToArray());
 
         if (command is "ENTERCROSSSIEGE" or "LEAVECROSSSIEGE")
             return CrossSiege.HandleCommand(player, "@" + command);

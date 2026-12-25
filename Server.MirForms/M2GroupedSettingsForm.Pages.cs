@@ -12,6 +12,12 @@ namespace Server
         {
             AddRatePage();
             AddEquipmentSetsPage();
+            IniPage("个人摊位", PersonalStallRules.Filename, Restart,
+                ("金币结算（默认值待调）", new[]
+                {
+                    Number("卖家成交手续费率（%）", "Gold", "SellerCommissionPercent", PersonalStallRules.DefaultCommission, 0, 100),
+                    Number("每账号最多挂单", "Stall", "MaximumListings", PersonalStallRules.DefaultMaximumListings, 1, 200),
+                }));
             IniPage("PK 控制", "PKRules.ini", Reload, PkReferences(),
                 ("PK 点数", new[]
                 {
