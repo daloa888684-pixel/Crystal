@@ -49,6 +49,7 @@ namespace Server.MirObjects
             ["ETGETMAPHUMCOUNT"] = (4, 4),
             ["ETGETITEMSNUMBER"] = (3, 4),
             ["TEXTLENGTH"] = (3, 3),
+            ["DEPRIVETITLE"] = (2, 2),
             ["ANSIREPLACETEXT"] = (4, 4),
             ["ETRPSUBTEXT"] = (4, 5),
             ["CHANGEATTATCKMODE"] = (2, 2),
@@ -324,6 +325,19 @@ namespace Server.MirObjects
                 case "ETRPSUBTEXT":
                     SetEtReplacement(player, original[3], SLValue(player, p[1]), SLValue(player, p[2]),
                         p.Count == 5 ? SLValue(player, p[4]) : string.Empty);
+                    return;
+                case "DEPRIVETITLE":
+                    string title = SLValue(player, p[1]);
+                    if (title.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (short index in CharacterExtraStore.Get(player.Info).Owned(0).ToArray())
+                            player.TakeLook(0, index);
+                    }
+                    else
+                    {
+                        short index = PlayerObject.ResolveLook(0, title);
+                        if (index > 0) player.TakeLook(0, index);
+                    }
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));
