@@ -14,8 +14,15 @@ internal static class Sidecars
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static readonly Encoding Text = new UTF8Encoding(false, true);
     internal const string NameClaims = "Server.MirMergeNames.json";
+    private static readonly string RecycleProfiles = Path.Combine("Envir", "RecyclePlayers");
 
-    internal static bool IsManaged(string path) => Paths.Equals(path, NameClaims) ||
+    internal static bool IsRecycleProfile(string path) =>
+        Paths.Equals(Path.GetDirectoryName(path), RecycleProfiles) &&
+        Paths.Equals(Path.GetExtension(path), ".ini") &&
+        int.TryParse(Path.GetFileNameWithoutExtension(path), NumberStyles.None, CultureInfo.InvariantCulture, out int id) &&
+        id > 0;
+
+    internal static bool IsManaged(string path) => Paths.Equals(path, NameClaims) || IsRecycleProfile(path) ||
         DirectRoleFiles.Concat(DirectItemFiles).Concat(WrappedRoleFiles).Contains(path, Paths) ||
         path.StartsWith(Path.Combine("Envir", "NameLists") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".script-war.json", StringComparison.OrdinalIgnoreCase);
@@ -49,6 +56,7 @@ internal static class Sidecars
             Write(output, file, a);
         }
 
+        MergeRecycleProfiles(rootA, rootB, output, merge);
         MergeLists(rootA, rootB, output, merge);
         foreach (string file in ZoneData.Files(rootA, "Conquests", "*.script-war.json"))
         {
@@ -80,6 +88,39 @@ internal static class Sidecars
             }
         }
         if (output != null) File.WriteAllText(Path.Combine(output, NameClaims), JsonSerializer.Serialize(claims, ZoneMergeTool.Json));
+    }
+
+    private static void MergeRecycleProfiles(string main, string secondary, string output, ZoneMerge merge)
+    {
+        var written = new HashSet<int>();
+        int mainCount = AddProfiles(main, merge.Main, "主区");
+        int secondaryCount = AddProfiles(secondary, merge.Secondary, "副区");
+        if (mainCount + secondaryCount != 0)
+            merge.Report.Counts.Add(new MergeCount("角色回收设置", mainCount, secondaryCount, written.Count));
+
+        int AddProfiles(string source, ZoneMap zone, string side)
+        {
+            int count = 0;
+            foreach (string relative in ZoneData.Files(source, RecycleProfiles, "*.ini").Where(IsRecycleProfile))
+            {
+                int previousId = int.Parse(Path.GetFileNameWithoutExtension(relative), CultureInfo.InvariantCulture);
+                if (!zone.Roles.TryGetValue(previousId, out int id))
+                {
+                    merge.Report.Decisions.Add($"{side} {relative} 找不到角色 {previousId}，原设置保存在完整备份。");
+                    continue;
+                }
+
+                if (!written.Add(id)) throw new InvalidDataException($"同一合区角色存在多份回收设置：{side} {relative}。");
+                count++;
+                if (output == null) continue;
+                string target = Path.Combine(output, RecycleProfiles, id.ToString(CultureInfo.InvariantCulture) + ".ini");
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(Path.Combine(source, relative), target, overwrite: false);
+                File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
+            }
+
+            return count;
+        }
     }
 
     private static void ImportNames(string root, ZoneMap map, MergeNamesDocument output)

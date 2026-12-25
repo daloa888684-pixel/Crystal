@@ -113,7 +113,7 @@ public static class ZoneMergeTool
 
     private static bool IsRewritten(string path)
     {
-        if (Paths.Equals(path, AccountFile)) return true;
+        if (Paths.Equals(path, AccountFile) || Sidecars.IsRecycleProfile(path)) return true;
         string ext = Path.GetExtension(path);
         string directory = Path.GetDirectoryName(path);
         return Paths.Equals(ext, ".mgd") && Paths.Equals(directory, "Guilds") ||
