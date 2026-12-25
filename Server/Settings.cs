@@ -724,6 +724,7 @@ namespace Server
             LoadRefine();
             MirEnvir.EquipmentSetRules.Load();
             MirEnvir.CastleFinance.Load();
+            MirEnvir.PersonalStallRules.Load();
             LoadMarriage();
             LoadMentor();
             LoadGoods();

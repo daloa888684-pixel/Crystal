@@ -47,7 +47,8 @@ public enum MarketItemType : byte
 {
     Consign,
     Auction,
-    GameShop
+    GameShop,
+    PersonalStall
 }
 
 public enum MarketPanelType : byte

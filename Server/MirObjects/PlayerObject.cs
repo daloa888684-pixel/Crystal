@@ -2418,6 +2418,7 @@ namespace Server.MirObjects
                 //装备栏扩展命令：GM @重载装备栏（见 ExtraEquipConfig.cs）
                 if (ExtraEquipConfig.ProcessCommand(this, parts)) return;
                 if (ProcessCurrencyCommand(parts)) return;
+                if (ProcessPersonalStall(parts)) return;
                 //背包专属格命令：GM @重载专属栏（见 BagSlotConfig.cs，claude/bag-side-slots）
                 if (BagSlotConfig.ProcessCommand(this, parts)) return;
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
@@ -9027,11 +9028,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
-                    temp.Info.Bind.HasFlag(BindMode.DontSell) || temp.Info.Bind.HasFlag(BindMode.DontTrade) ||
-                    (temp.RentalInformation != null &&
-                     (temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontSell) ||
-                      temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade))))
+                if (!CanListMarketItem(temp))
                 {
                     Enqueue(p);
                     return;
@@ -9062,9 +9059,15 @@ namespace Server.MirObjects
             Enqueue(p);
         }
 
+        private static bool CanListMarketItem(UserItem item) =>
+            item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
+            (item.Info.Bind & (BindMode.DontSell | BindMode.DontTrade)) == 0 &&
+            (item.RentalInformation == null ||
+             (item.RentalInformation.BindingFlags & (BindMode.DontSell | BindMode.DontTrade)) == 0);
+
         private bool Match(AuctionInfo info)
         {
-            return (UserMatch || !info.Expired && !info.Sold)
+            return info.ItemType != MarketItemType.PersonalStall && (UserMatch || !info.Expired && !info.Sold)
                 && (!UserMatch || ((MarketPanelType == MarketPanelType.Auction && info.ItemType == MarketItemType.Auction) || (MarketPanelType != MarketPanelType.Auction && info.ItemType == MarketItemType.Consign)))
                 && ((MatchType == ItemType.Nothing || info.Item.Info.Type == MatchType)
                 && (info.Item.Info.Shape >= MinShapes && info.Item.Info.Shape <= MaxShapes)
@@ -9426,6 +9429,8 @@ namespace Server.MirObjects
 
             bool TakeAuction(AuctionInfo auction)
             {
+                if (auction.ItemType == MarketItemType.PersonalStall) return false;
+
                 if (auction.Sold && auction.Expired)
                 {
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AuctionSoldExpired), Account.AccountID));
