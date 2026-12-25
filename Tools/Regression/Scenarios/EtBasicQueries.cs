@@ -86,12 +86,19 @@ internal static partial class Scenarios
         Check.That(mobs.Page.Contains("ET-MONSTER-FOUND") && mobs.Page.Contains("ET-MONSTER-THRESHOLD") &&
             mobs.Page.Contains("ET-MONSTER-MISSING") && !mobs.Page.Contains("ET-MONSTER-FAIL"),
             $"地图怪物数量或坐标回包不符 {string.Join(" / ", mobs.Page)}");
+        await first.Call(guide, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(guide, "@EtTime", token);
+        var times = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-TIME"));
+        Check.That(times.Page.Contains("ET-TIME-FORMATS") && times.Page.Contains("ET-TIME-REVERSED") &&
+            times.Page.Contains("ET-TIME-NEGATIVE") && !times.Page.Contains("ET-TIME-FAIL"),
+            $"时间查询脚本回包不符 {string.Join(" / ", times.Page)}");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
         var saved = ReadAccounts(lab).Single(account => account.AccountID == "QaAccount001");
         var potions = saved.Characters.Single().Items.Where(item => item.ItemIndex == Fixture.Potion).ToArray();
         Check.That(potions is [{ Count: 3 }], "三瓶药水未按一格堆叠写入存档");
-        return "两角色覆盖普通背包与实际堆叠、队伍及组长、地图与离线边界、文本比较、称号发放佩戴移除";
+        return "两角色核对普通背包与堆叠、队伍、地图和怪物坐标、文本替换、称号移除、跨日和时间戳";
     }
 }
