@@ -290,6 +290,12 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "et-item-fields")
+        {
+            sword.Image = 320;
+            sword.Shape = 4;
+            sword.Weight = 9;
+        }
         if (profile == "et-teleport")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "RegressionTeleportRing", Type = ItemType.Ring,
@@ -526,6 +532,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTeleportGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTeleport.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "et-item-fields")
+            File.Copy(Path.Combine(fixtures, "EtItemFieldsGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-stall")
         {
             File.Copy(Path.Combine(fixtures, "EtStallGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
