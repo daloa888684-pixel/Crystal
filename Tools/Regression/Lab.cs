@@ -20,7 +20,7 @@ internal sealed class Lab : IAsyncDisposable
     private readonly string root;
     private readonly string report;
     private readonly string runId = Guid.NewGuid().ToString("N");
-    private readonly List<(int Port, Process Process, Task Output, Task Error)> hosts = [];
+    private readonly List<(int Port, Process Process, string Log, Task Output, Task Error)> hosts = [];
 
     public Lab(string output, string reportDirectory)
     {
@@ -86,7 +86,8 @@ internal sealed class Lab : IAsyncDisposable
         start.Environment["ENGINE_REGRESSION_RUN"] = runId;
         var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
         string suffix = profile == "resume-node" ? "-reopen" : "";
-        hosts.Add((port, process, Drain(process.StandardOutput, Path.Combine(report, $"server-{port}{suffix}.log")),
+        string outputLog = Path.Combine(report, $"server-{port}{suffix}.log");
+        hosts.Add((port, process, outputLog, Drain(process.StandardOutput, outputLog),
             Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log"))));
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -113,8 +114,7 @@ internal sealed class Lab : IAsyncDisposable
     public async Task RequestConfiguration(int port, string command, string marker, CancellationToken token)
     {
         var host = hosts.Last(entry => entry.Port == port && !entry.Process.HasExited);
-        string file = Path.Combine(report, $"server-{port}.log");
-        await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        await using var input = new FileStream(host.Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         input.Seek(0, SeekOrigin.End);
         using var stream = new StreamReader(input);
         await host.Process.StandardInput.WriteLineAsync(command);
@@ -257,6 +257,27 @@ internal sealed class Lab : IAsyncDisposable
                             (channels["BlueNotice"], "#113355", "#557799"),
                         ]);
                         Console.WriteLine("QA-NOTICE-COLOURS-SAVED");
+                        continue;
+                    }
+
+                    if ((action is "player-commands-save" or "player-commands-check") &&
+                        (profile == "player-commands" || profile == "resume-node"))
+                    {
+                        if (action == "player-commands-save")
+                        {
+                            foreach (var row in world.GetPlayerCommandSettings())
+                                world.UpdatePlayerCommand(row.Name, "验收" + row.Name, row.Name == "ALLOWTRADE" ? (ushort)11 : (ushort)0);
+                            try
+                            {
+                                world.UpdatePlayerCommand("ALLOWTRADE", "MAKE", 0);
+                                throw new InvalidOperationException("普通别名覆盖了管理命令");
+                            }
+                            catch (FormatException) { }
+                        }
+                        Check.That(world.GetPlayerCommandSettings().All(row =>
+                            row.Alias == "验收" + row.Name && row.MinimumRoleLevel == (row.Name == "ALLOWTRADE" ? 11 : 0)),
+                            "玩家命令整页保存读回不一致");
+                        Console.WriteLine("QA-PLAYER-COMMANDS-SAVED");
                         continue;
                     }
 

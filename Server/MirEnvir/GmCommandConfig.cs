@@ -3,14 +3,16 @@ using Server.MirObjects;
 
 namespace Server.MirEnvir
 {
-    internal static class GmCommandConfig
+    internal static partial class GmCommandConfig
     {
         private sealed record Command(string Key, string[] Defaults, int Level, bool PreserveLegacyAccess = false);
         private sealed record Binding(string Name, int Level, Command Command);
         private sealed record Snapshot(
             Dictionary<string, Binding> Active,
             Dictionary<string, Binding> ByKey,
-            Dictionary<string, int> AccountLevels);
+            Dictionary<string, int> AccountLevels,
+            Dictionary<string, PlayerCommandSetting> PlayerCommands,
+            Dictionary<string, PlayerCommandSetting> PlayerAliases);
 
         private static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
         private static readonly Command[] Commands =
@@ -123,6 +125,9 @@ namespace Server.MirEnvir
             .ToDictionary(entry => entry.name, entry => entry.command, IgnoreCase);
         private static readonly Dictionary<string, Command> KnownKeys = Commands.ToDictionary(command => command.Key, IgnoreCase);
         private static readonly object ConfigurationLock = new();
+        private static readonly Dictionary<string, PlayerCommandSetting> PlayerDefinitions =
+            new[] { "BOSS", "战力", "新属性", "PK值", "倍率", "回收", "一键回收", "ALLOWTRADE" }
+                .ToDictionary(name => name, name => new PlayerCommandSetting(name, "", 0), IgnoreCase);
         private static Snapshot _current = MakeSnapshot(new(IgnoreCase), new(IgnoreCase), Array.Empty<string>());
 
         private static string ConfigFile => Path.Combine(Settings.ConfigPath, "Command.ini");
@@ -171,44 +176,50 @@ namespace Server.MirEnvir
                 if (!IsCommandName(command, name) || level < (command.Key == "LOGIN" ? 0 : 1) || level > 10)
                     throw new FormatException("命令名或最低管理员等级无效。");
 
-                string path = ConfigFile;
-                bool exists = File.Exists(path);
-                var original = exists ? File.ReadAllLines(path) : DefaultConfigLines().ToArray();
-                var lines = original.ToList();
-                int start = lines.FindIndex(line => IgnoreCase.Equals(line.Trim(), "[Commands]"));
-                if (start < 0)
-                {
-                    lines.Add("");
-                    lines.Add("[Commands]");
-                    start = lines.Count - 1;
-                }
-                int end = lines.FindIndex(start + 1, line => line.TrimStart().StartsWith('['));
-                if (end < 0) end = lines.Count;
-                int index = lines.FindIndex(start + 1, end - start - 1, line =>
-                {
-                    string text = line.TrimStart();
-                    return !text.StartsWith(';') && !text.StartsWith('#') &&
-                        IgnoreCase.Equals(text.Split('=', 2)[0].Trim(), key);
-                });
-                string value = $"{command.Key}={name},{level.ToString(CultureInfo.InvariantCulture)}";
-                if (index < 0) lines.Insert(end, value);
-                else lines[index] = value;
+                SaveSetting("Commands", command.Key, $"{name},{level.ToString(CultureInfo.InvariantCulture)}", customNames);
+            }
+        }
 
-                var validated = ReadSnapshot(lines, customNames);
-                string pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    Directory.CreateDirectory(Settings.ConfigPath);
-                    File.WriteAllLines(pending, lines);
-                    if (exists && !File.ReadLines(path).SequenceEqual(original))
-                        throw new IOException("命令配置已被其他程序修改，请刷新列表后再保存。");
-                    File.Move(pending, path, overwrite: exists);
-                    _current = validated;
-                }
-                finally
-                {
-                    if (File.Exists(pending)) File.Delete(pending);
-                }
+        private static void SaveSetting(string section, string key, string setting, IEnumerable<string> customNames)
+        {
+            string path = ConfigFile;
+            bool exists = File.Exists(path);
+            var original = exists ? File.ReadAllLines(path) : DefaultConfigLines().ToArray();
+            var lines = original.ToList();
+            string heading = $"[{section}]";
+            int start = lines.FindIndex(line => IgnoreCase.Equals(line.Trim(), heading));
+            if (start < 0)
+            {
+                lines.Add("");
+                lines.Add(heading);
+                start = lines.Count - 1;
+            }
+            int end = lines.FindIndex(start + 1, line => line.TrimStart().StartsWith('['));
+            if (end < 0) end = lines.Count;
+            int index = lines.FindIndex(start + 1, end - start - 1, line =>
+            {
+                string text = line.TrimStart();
+                return !text.StartsWith(';') && !text.StartsWith('#') &&
+                    IgnoreCase.Equals(text.Split('=', 2)[0].Trim(), key);
+            });
+            string value = $"{key}={setting}";
+            if (index < 0) lines.Insert(end, value);
+            else lines[index] = value;
+
+            var validated = ReadSnapshot(lines, customNames);
+            string pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Settings.ConfigPath);
+                File.WriteAllLines(pending, lines);
+                if (exists && !File.ReadLines(path).SequenceEqual(original))
+                    throw new IOException("命令配置已被其他程序修改，请刷新列表后再保存。");
+                File.Move(pending, path, overwrite: exists);
+                _current = validated;
+            }
+            finally
+            {
+                if (File.Exists(pending)) File.Delete(pending);
             }
         }
 
@@ -228,12 +239,16 @@ namespace Server.MirEnvir
             yield return string.Empty;
             yield return "[AccountLevels]";
             yield return "; GM 账号名=1..10。原有 GM 默认 10。这里的等级不会授予 GM 身份。";
+            yield return string.Empty;
+            yield return "[PlayerCommands]";
+            yield return "; 原玩家命令=追加别名,最低人物等级。留空别名或设 0 沿用原规则。";
         }
 
         private static Snapshot ReadSnapshot(IEnumerable<string> lines, IEnumerable<string> customNames)
         {
             var commands = new Dictionary<string, (string Name, int Level)>(IgnoreCase);
             var accounts = new Dictionary<string, int>(IgnoreCase);
+            var players = new Dictionary<string, PlayerCommandSetting>(IgnoreCase);
             string section = string.Empty;
             int lineNumber = 0;
             foreach (string raw in lines)
@@ -244,7 +259,7 @@ namespace Server.MirEnvir
                 if (line.StartsWith('[') && line.EndsWith(']'))
                 {
                     section = line[1..^1].Trim().ToUpperInvariant();
-                    if (section is not ("COMMANDS" or "ACCOUNTLEVELS"))
+                    if (section is not ("COMMANDS" or "ACCOUNTLEVELS" or "PLAYERCOMMANDS"))
                         throw new FormatException($"第 {lineNumber} 行：未知分组 {section}");
                     continue;
                 }
@@ -262,17 +277,25 @@ namespace Server.MirEnvir
                         commands.TryAdd(pair[0], (values[0], level))) continue;
                 }
 
+                if (section == "PLAYERCOMMANDS" && PlayerDefinitions.TryGetValue(pair[0], out var definition))
+                {
+                    var fields = pair[1].Split(',', 2, StringSplitOptions.TrimEntries);
+                    if (fields.Length == 2 && IsPlayerAlias(fields[0]) &&
+                        ushort.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out ushort level) &&
+                        players.TryAdd(definition.Name, definition with { Alias = fields[0], MinimumRoleLevel = level })) continue;
+                }
+
                 if (section == "ACCOUNTLEVELS" && int.TryParse(pair[1], NumberStyles.None,
                         CultureInfo.InvariantCulture, out int accountLevel) && accountLevel is >= 1 and <= 10 &&
                         accounts.TryAdd(pair[0], accountLevel)) continue;
 
                 throw new FormatException($"第 {lineNumber} 行：无效或重复的设置 {pair[0]}");
             }
-            return MakeSnapshot(commands, accounts, customNames);
+            return MakeSnapshot(commands, accounts, customNames, players);
         }
 
         private static Snapshot MakeSnapshot(Dictionary<string, (string Name, int Level)> overrides,
-            Dictionary<string, int> accounts, IEnumerable<string> customNames)
+            Dictionary<string, int> accounts, IEnumerable<string> customNames, Dictionary<string, PlayerCommandSetting> players = null)
         {
             var custom = new HashSet<string>(customNames, IgnoreCase);
             var active = new Dictionary<string, Binding>(IgnoreCase);
@@ -293,7 +316,19 @@ namespace Server.MirEnvir
                     !active.TryAdd(binding.Name, binding))
                     throw new FormatException($"命令名 {binding.Name} 已被使用");
             }
-            return new Snapshot(active, byKey, accounts);
+            var configuredPlayers = new Dictionary<string, PlayerCommandSetting>(PlayerDefinitions, IgnoreCase);
+            var playerAliases = new Dictionary<string, PlayerCommandSetting>(IgnoreCase);
+            if (players != null)
+            {
+                foreach (var row in players.Values)
+                {
+                    if (row.Alias.Length > 0 && (IsReservedPlayerAlias(row.Alias) || active.ContainsKey(row.Alias) ||
+                        custom.Contains(row.Alias) || !playerAliases.TryAdd(row.Alias, row)))
+                        throw new FormatException($"玩家命令名 {row.Alias} 已被使用");
+                    configuredPlayers[row.Name] = row;
+                }
+            }
+            return new Snapshot(active, byKey, accounts, configuredPlayers, playerAliases);
         }
 
         private static bool IsCommandName(Command command, string name) =>
