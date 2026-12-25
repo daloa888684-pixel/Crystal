@@ -296,6 +296,9 @@ namespace Server
         public static byte RefineWepStatReduce = 6;
         public static byte RefineItemStatReduce = 15;
         public static int RefineCost = 125;
+        public static bool RefineFailureBreakWeapon;
+        public static string RefineProtectionItem = string.Empty;
+        public static int RefineProtectionCount = 1;
 
         public static string RefineOreName = "BlackIronOre";
 
@@ -1816,6 +1819,10 @@ namespace Server
 
         public static void LoadRefine()
         {
+            RefineFailureBreakWeapon = false;
+            RefineProtectionItem = string.Empty;
+            RefineProtectionCount = 1;
+
             if (!File.Exists(Path.Combine(ConfigPath, "RefineSystem.ini")))
             {
                 SaveRefine();
@@ -1832,24 +1839,31 @@ namespace Server
             RefineWepStatReduce = reader.ReadByte("Config", "WepStatReducedChance", RefineWepStatReduce);
             RefineItemStatReduce = reader.ReadByte("Config", "ItemStatReducedChance", RefineItemStatReduce);
             RefineCost = reader.ReadInt32("Config", "RefineCost", RefineCost);
+            RefineFailureBreakWeapon = reader.ReadBoolean("Config", "FailureBreakWeapon", false);
+            RefineProtectionItem = reader.ReadString("Config", "ProtectionItem", string.Empty);
+            RefineProtectionCount = Math.Clamp(reader.ReadInt32("Config", "ProtectionCount", 1), 1, ushort.MaxValue);
 
             RefineOreName = reader.ReadString("Ore", "OreName", RefineOreName);
         }
         public static void SaveRefine()
         {
-            File.Delete(Path.Combine(ConfigPath, "RefineSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini"));
-            reader.Write("Config", "OnlyRefineWeapon", OnlyRefineWeapon);
-            reader.Write("Config", "BaseChance", RefineBaseChance);
-            reader.Write("Config", "Time", RefineTime);
-            reader.Write("Config", "StatIncrease", RefineIncrease);
-            reader.Write("Config", "CritChance", RefineCritChance);
-            reader.Write("Config", "CritIncrease", RefineCritIncrease);
-            reader.Write("Config", "WepStatReducedChance", RefineWepStatReduce);
-            reader.Write("Config", "ItemStatReducedChance", RefineItemStatReduce);
-            reader.Write("Config", "RefineCost", RefineCost);
-
-            reader.Write("Ore", "OreName", RefineOreName);
+            var reader = new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini"));
+            reader.WriteBatch(() =>
+            {
+                reader.Write("Config", "OnlyRefineWeapon", OnlyRefineWeapon);
+                reader.Write("Config", "BaseChance", RefineBaseChance);
+                reader.Write("Config", "Time", RefineTime);
+                reader.Write("Config", "StatIncrease", RefineIncrease);
+                reader.Write("Config", "CritChance", RefineCritChance);
+                reader.Write("Config", "CritIncrease", RefineCritIncrease);
+                reader.Write("Config", "WepStatReducedChance", RefineWepStatReduce);
+                reader.Write("Config", "ItemStatReducedChance", RefineItemStatReduce);
+                reader.Write("Config", "RefineCost", RefineCost);
+                reader.Write("Config", "FailureBreakWeapon", RefineFailureBreakWeapon);
+                reader.Write("Config", "ProtectionItem", RefineProtectionItem);
+                reader.Write("Config", "ProtectionCount", RefineProtectionCount);
+                reader.Write("Ore", "OreName", RefineOreName);
+            });
 
         }
 

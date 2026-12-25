@@ -332,6 +332,15 @@ namespace Server.MirEnvir
             return count;
         }
 
+        internal static bool TryConsumeMaterials(PlayerObject player, string name, int count, UserItem except)
+        {
+            if (string.IsNullOrWhiteSpace(name) || CountItems(player, name, except) < count)
+                return false;
+
+            TakeItems(player, name, count, except);
+            return true;
+        }
+
         private static void TakeItems(PlayerObject player, string name, int count, UserItem except)
         {
             UserItem[] inv = player.Info.Inventory;
