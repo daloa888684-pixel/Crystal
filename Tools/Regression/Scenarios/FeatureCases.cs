@@ -152,15 +152,41 @@ internal static partial class Scenarios
                 await member.Chat("@CREATEGUILD QAAlliance", token);
                 await member.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QAAlliance");
             }
+
+            await SaveRecycle(main, 4);
+            await SaveRecycle(secondary, 7);
         }
         await lab.Stop();
+        string profileFolderA = Path.Combine(lab.NodeDirectory(Lab.FirstPort), "Envir", "RecyclePlayers");
+        string profileFolderB = Path.Combine(lab.NodeDirectory(Lab.FirstPort + 1), "Envir", "RecyclePlayers");
+        string profileA = Directory.GetFiles(profileFolderA, "*.ini").Single();
+        string profileB = Directory.GetFiles(profileFolderB, "*.ini").Single();
+        Check.That(Path.GetFileName(profileA) == Path.GetFileName(profileB), "测试需要源区角色编号相同");
+        File.AppendAllLines(profileA, ["[EtRecycle]", "Allowed=True", "Presets=0"]);
+        File.AppendAllLines(profileB, ["[EtRecycle]", "Allowed=False", "Presets=99"]);
+        File.WriteAllText(Path.Combine(profileFolderA, "2147483647.ini"), "[Recycle]\nAuto=False\n");
+
+        byte[] originalProfileA = File.ReadAllBytes(profileA);
+        byte[] originalProfileB = File.ReadAllBytes(profileB);
+
         var request = new MergeRequest(lab.NodeDirectory(Lab.FirstPort), lab.NodeDirectory(Lab.FirstPort + 1),
             lab.NodeDirectory(Lab.LastPort), "QA");
         MergePreview preview = ZoneMergeTool.Preflight(request);
         Check.That(preview.Report.Names.Any(name => name.Before == "QaAccount001") &&
                         preview.Report.Names.Any(name => name.Before == "QaRole001") &&
             preview.Report.Names.Any(name => name.Before == "QAAlliance"), "预检没有发现重名账号、角色和行会");
+        Check.That(preview.Report.Counts.Contains(new MergeCount("角色回收设置", 1, 1, 2)) &&
+            preview.Report.Decisions.Any(decision => decision.Contains("2147483647", StringComparison.Ordinal)),
+            "预检未正确统计归属存在的回收设置和无归属配置");
         MergeReport result = ZoneMergeTool.Merge(preview);
+        string[] mergedProfiles = Directory.GetFiles(Path.Combine(request.Output, "Envir", "RecyclePlayers"), "*.ini");
+        Check.That(mergedProfiles.Length == 2 && mergedProfiles.Any(path => File.ReadAllBytes(path).SequenceEqual(originalProfileA)) &&
+            mergedProfiles.Any(path => File.ReadAllBytes(path).SequenceEqual(originalProfileB)) &&
+            File.ReadAllBytes(profileA).SequenceEqual(originalProfileA) && File.ReadAllBytes(profileB).SequenceEqual(originalProfileB),
+            "合区后两个角色的回收选项和预设未原样保留");
+        var next = ZoneMergeTool.Preflight(request with { Main = request.Output, Output = lab.WorkspacePath("再次合区预检") });
+        Check.That(next.Report.Counts.Contains(new MergeCount("角色回收设置", 2, 1, 3)),
+            "已合区存档不能再次识别两名角色的回收设置");
         await File.WriteAllTextAsync(Path.Combine(report, "合区报告回读.json"),
             JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }), token);
         Check.That(result.LostRecords == 0 && result.Counts.All(count => count.Output == count.Main + count.Secondary),
@@ -177,7 +203,21 @@ internal static partial class Scenarios
         Check.That(hostRole.Guild == "QAAlliance" && guestRole.Guild == renamedGuild &&
             hostRole.Gold == Fixture.StartingGold && guestRole.Gold == Fixture.StartingGold &&
             !hostRole.Bag.Keys.Intersect(guestRole.Bag.Keys).Any(), "合区结果实际登录的行会、金币或装备编号错误");
-        return $"重名 {result.Names.Count} 条，双账号真实登录新库，{result.Counts.Count} 类数量与资产编号核对通过";
+        await hostRole.Chat("@RECYCLE", token);
+        await guestRole.Chat("@RECYCLE", token);
+        var mainRecycle = await hostRole.Expect<S.RecycleInfo>(token, packet => packet.Open);
+        var guestRecycle = await guestRole.Expect<S.RecycleInfo>(token, packet => packet.Open);
+        Check.That(mainRecycle.Options.MinLevel == 4 && mainRecycle.AutoAllowed && mainRecycle.Options.Auto &&
+            guestRecycle.Options.MinLevel == 7 && !guestRecycle.AutoAllowed && !guestRecycle.Options.Auto,
+            "合区后角色读到了对方的回收条件或资格");
+
+        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、装备编号和各自的回收资格与预设通过";
+
+        async Task SaveRecycle(Bot client, ushort minimumLevel)
+        {
+            await client.Send(new C.Recycle { Options = new RecycleOptions { Auto = true, MinLevel = minimumLevel } }, token);
+            await client.Expect<S.RecycleInfo>(token, packet => packet.Options.MinLevel == minimumLevel && packet.Options.Auto);
+        }
     }
 
     [Scenario(90, "跨服入场、攻城归属、奖励回写与返回")]
