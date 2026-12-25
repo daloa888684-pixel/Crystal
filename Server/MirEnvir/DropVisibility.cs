@@ -1,5 +1,7 @@
+using System.Drawing;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Server.MirDatabase;
 using Server.MirObjects;
 using S = ServerPackets;
@@ -18,12 +20,16 @@ namespace Server.MirEnvir
         private static DateTime _today;
         private static bool _quotaUnavailable;
         private static DropDisplaySettings _settings = new();
+        private static readonly Regex MonsterNoticeTokens = new(
+            @"%(ShowDBItem|ShowItem|DBItem|Item|Name|Map|X|Y)(?![A-Za-z0-9_])",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private sealed class DropDisplaySettings
         {
             public bool PreviewEnabled { get; init; }
             public bool EquipmentDeathHint { get; init; } = true;
             public bool LinkRareAnnouncements { get; init; } = true;
+            public string DropItemHint { get; init; } = string.Empty;
             public string[] HiddenItems { get; init; } = Array.Empty<string>();
             public string[] AllowedMonsters { get; init; } = Array.Empty<string>();
         }
@@ -196,32 +202,79 @@ namespace Server.MirEnvir
                 ChatColours.SendDropNotice(player, $"{who}掉落了 {item.FriendlyName}。", ChatType.System2);
         }
 
-        public static void RareMonsterDrop(MapObject source, UserItem item)
+        public static void RareMonsterDrop(MapObject source, UserItem item, Point? ground = null)
         {
             if (!item.Info.GlobalDropNotify) return;
 
-            UserItem snapshot = _settings.LinkRareAnnouncements ? item.Clone() : null;
+            bool linked = _settings.LinkRareAnnouncements;
+            string template = _settings.DropItemHint;
+            bool sendItem = linked;
+            string message;
+            if (ground is Point location && !string.IsNullOrWhiteSpace(template) && template.Length <= 512)
+                (message, sendItem) = FormatMonsterNotice(template, source, item, location, linked);
+            else if (linked)
+                message = $"极品掉落：{source.Name} 掉落了 {ItemLink(item, item.FriendlyName)}。";
+            else
+                message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PlayerHasDroppedItem,
+                    source.Name, item.FriendlyName);
+
+            var snapshot = sendItem ? item.Clone() : null;
+            var type = linked ? ChatType.Announcement : ChatType.System2;
             for (int i = Envir.Main.Players.Count - 1; i >= 0; i--)
             {
                 if (i >= Envir.Main.Players.Count) continue;
                 PlayerObject player = Envir.Main.Players[i];
                 if (player?.Connection == null || player.Node == null) continue;
-                if (snapshot != null)
-                    SendLink(player, snapshot, link => $"极品掉落：{source.Name} 掉落了 {link}。", ChatType.Announcement);
-                else
-                    ChatColours.SendDropNotice(player, GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PlayerHasDroppedItem,
-                        source.Name, item.FriendlyName), ChatType.System2);
+                if (snapshot != null) QueueLinkItem(player, snapshot);
+                ChatColours.SendDropNotice(player, message, type);
             }
+        }
+
+        private static (string Message, bool SendItem) FormatMonsterNotice(string template, MapObject source,
+            UserItem item, Point location, bool linked)
+        {
+            bool sendItem = false;
+            string Show(string name)
+            {
+                if (!linked) return name;
+                sendItem = true;
+                return ItemLink(item, name);
+            }
+
+            string message = MonsterNoticeTokens.Replace(template.Replace(@"\[", "[").Replace(@"\]", "]"), token =>
+                token.Value.ToUpperInvariant() switch
+                {
+                    "%SHOWDBITEM" => Show(item.Info.Name),
+                    "%SHOWITEM" => Show(item.FriendlyName),
+                    "%DBITEM" => item.Info.Name,
+                    "%ITEM" => item.FriendlyName,
+                    "%NAME" => source.Name,
+                    "%MAP" => source.CurrentMap?.Info?.GameTitle ?? string.Empty,
+                    "%X" => location.X.ToString(CultureInfo.InvariantCulture),
+                    "%Y" => location.Y.ToString(CultureInfo.InvariantCulture),
+                    _ => token.Value,
+                });
+            return (message, sendItem);
+        }
+
+        private static string ItemLink(UserItem item, string name)
+        {
+            string title = name.Replace('<', '（').Replace('>', '）').Replace('/', '／')
+                .Replace('\r', ' ').Replace('\n', ' ');
+            if (title.Length > 28) title = title[..28];
+            return $"<{title}/{item.UniqueID}>";
+        }
+
+        private static void QueueLinkItem(PlayerObject player, UserItem item)
+        {
+            player.CheckItem(item);
+            player.Enqueue(new S.NewChatItem { Item = item });
         }
 
         private static void SendLink(PlayerObject player, UserItem item, Func<string, string> message, ChatType type)
         {
-            string title = item.FriendlyName.Replace('<', '（').Replace('>', '）').Replace('/', '／')
-                .Replace('\r', ' ').Replace('\n', ' ');
-            if (title.Length > 28) title = title[..28];
-            player.CheckItem(item);
-            player.Enqueue(new S.NewChatItem { Item = item });
-            ChatColours.SendDropNotice(player, message($"<{title}/{item.UniqueID}>"), type);
+            QueueLinkItem(player, item);
+            ChatColours.SendDropNotice(player, message(ItemLink(item, item.FriendlyName)), type);
         }
 
         public static bool ProcessCommand(PlayerObject player, string[] parts)

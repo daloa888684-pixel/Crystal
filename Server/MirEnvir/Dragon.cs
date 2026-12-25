@@ -192,7 +192,8 @@ namespace Server.MirEnvir
 
             var outcome = DropVisibility.TryMonsterDrop(item, () => ob.DragonDrop(DropArea.Width / 2)
                 ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
-            if (outcome == DropVisibility.DropResult.Dropped) DropVisibility.RareMonsterDrop(LinkedMonster, item);
+            if (outcome == DropVisibility.DropResult.Dropped)
+                DropVisibility.RareMonsterDrop(LinkedMonster, item, ob.CurrentLocation);
             return outcome != DropVisibility.DropResult.Failed;
         }
 

@@ -60,7 +60,17 @@ internal static class Fixture
             ? "[General]\nEnabled=True\nAutoPickup=True\nRange=12\n[Speed]\nStartDelay=0\nInterval=100\n"
             : "[General]\nEnabled=False\nAutoPickup=False\n";
         File.WriteAllText("Configs/PickupSystem.ini", pickupSettings);
+        bool noticeTemplate = profile is "drop-chat-template" or "drop-chat-template-plain";
+        if (noticeTemplate)
+            File.WriteAllText("Configs/DropVisibility.json", System.Text.Json.JsonSerializer.Serialize(new
+            {
+                DropItemHint = "QA-DROP-TEMPLATE %Item|%DBItem|%ShowItem|%ShowDBItem|%Name|%Map|%X,%Y",
+                LinkRareAnnouncements = profile == "drop-chat-template",
+            }));
         Settings.Load();
+        if (noticeTemplate)
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "DropNoticeTemplate.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (profile == "et-function")
         {
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), FunctionReference);
@@ -117,7 +127,7 @@ internal static class Fixture
         sword.Stats[Stat.MaxDC] = 5;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
             StartItem = true, StackSize = profile == "et-queries" ? (ushort)10 : (ushort)1, Price = 2 };
-        potion.GlobalDropNotify = profile == "drop-chat-style";
+        potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
