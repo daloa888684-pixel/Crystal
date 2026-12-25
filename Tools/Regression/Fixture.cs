@@ -174,6 +174,11 @@ internal static class Fixture
             File.WriteAllText("Configs/MonClearProtectList.txt", "EtProtectedHen\n");
         if (profile == "et-equipment-sockets")
             File.WriteAllText("Configs/RandomItemStats.ini", "[Item0]\nMaxDuraChance=0\nSlotMaxStat=3\n");
+        if (profile == "et-recycle-presets")
+        {
+            File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
+            File.WriteAllText("Configs/RecycleList.txt", "RegressionSword=11,2,0\nQaRecycleHelm=17,3,0\n");
+        }
         Settings.Load();
         if (castleFinance)
         {
@@ -296,6 +301,11 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "et-recycle-presets")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 36, Name = "QaRecycleHelm", Type = ItemType.Helmet, Price = 1 });
+            world.ItemIndex = 36;
+        }
         if (profile == "auto-potion-presets")
         {
             var large = new ItemInfo { Index = 34, Name = "PresetLargePotion", Type = ItemType.Potion, StartItem = true, Price = 6 };
@@ -693,6 +703,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-remove-items")
             File.Copy(Path.Combine(fixtures, "EtRemoveItems.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-recycle-presets")
+            File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),

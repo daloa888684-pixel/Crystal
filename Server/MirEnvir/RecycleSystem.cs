@@ -12,7 +12,7 @@ namespace Server.MirEnvir
     /// 玩家选项：Envir\RecyclePlayers\{角色编号}.ini
     /// 回收日志：Logs\Recycle\yyyy-MM-dd.log
     /// </summary>
-    public static class RecycleSystem
+    public static partial class RecycleSystem
     {
         private static Envir Envir => Envir.Main;
         private static MessageQueue MessageQueue => MessageQueue.Instance;
@@ -100,6 +100,7 @@ namespace Server.MirEnvir
             }
 
             LoadItemList();
+            LoadEtPresets();
 
             MessageQueue.Enqueue($"一键回收：{(Enabled ? "开启" : "关闭")}，单独定价 {ItemRewards.Count} 件，禁止回收 {ItemBlocked.Count} 件。");
         }
@@ -224,21 +225,24 @@ namespace Server.MirEnvir
                 options.MaxLevel = reader.ReadUInt16("Recycle", "MaxLevel", options.MaxLevel, false);
                 options.IncludeAdded = reader.ReadBoolean("Recycle", "IncludeAdded", options.IncludeAdded, false);
                 options.Auto = reader.ReadBoolean("Recycle", "Auto", options.Auto, false);
+                ReadEtProfile(reader, key);
             }
 
             PlayerOptions[key] = options;
             return options;
         }
 
-        private static void SaveOptions(PlayerObject player, RecycleOptions options)
+        private static bool SaveOptions(PlayerObject player, RecycleOptions options, EtProfile profile = null)
         {
-            PlayerOptions[player.Info.Index] = options;
+            int key = player.Info.Index;
+            profile ??= EtProfiles.GetValueOrDefault(key);
+            string path = Path.Combine(PlayerFolder, key + ".ini");
+            string pending = path + ".tmp";
 
             try
             {
                 Directory.CreateDirectory(PlayerFolder);
-                string file = Path.Combine(PlayerFolder, player.Info.Index + ".ini");
-                File.WriteAllLines(file, new[]
+                var lines = new List<string>
                 {
                     "; " + player.Name,
                     "[Recycle]",
@@ -247,12 +251,23 @@ namespace Server.MirEnvir
                     "MinLevel=" + options.MinLevel,
                     "MaxLevel=" + options.MaxLevel,
                     "IncludeAdded=" + options.IncludeAdded,
-                    "Auto=" + options.Auto,
-                });
+                    "Auto=" + options.Auto
+                };
+                if (profile != null)
+                    lines.AddRange(["[EtRecycle]", "Allowed=" + profile.Allowed, "Presets=" + string.Join(",", profile.Presets)]);
+                File.WriteAllLines(pending, lines);
+                File.Move(pending, path, overwrite: true);
+
+                PlayerOptions[key] = options;
+                if (profile != null) EtProfiles[key] = profile;
+                return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 MessageQueue.Enqueue(ex);
+                try { File.Delete(pending); }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { MessageQueue.Enqueue(cleanup); }
+                return false;
             }
         }
 
@@ -271,15 +286,17 @@ namespace Server.MirEnvir
 
         public static void SendInfo(PlayerObject player, bool open)
         {
-            RecycleOptions options = GetOptions(player);
+            RecycleOptions options = GetOptions(player).Clone();
+            bool autoAllowed = CanAutoRecycle(player);
+            options.Auto &= autoAllowed;
             player.Enqueue(new S.RecycleInfo
             {
                 Open = open,
                 Enabled = Enabled,
-                AutoAllowed = AutoAllowed,
+                AutoAllowed = autoAllowed,
                 AllowedGradeMask = AllowedGradeMask(),
                 AllowedTypeMask = AllowedTypeMask(),
-                Options = options.Clone(),
+                Options = options,
             });
         }
         #endregion
@@ -307,14 +324,14 @@ namespace Server.MirEnvir
         {
             RecycleOptions options = GetOptions(player).Clone();
 
-            if (!options.Auto && (!Enabled || !AutoAllowed))
+            if (!options.Auto && !CanAutoRecycle(player))
             {
                 player.ReceiveChat(Text(ServerTextKeys.AutoRecycleNotAllowed), ChatType.System);
                 return;
             }
 
             options.Auto = !options.Auto;
-            SaveOptions(player, options);
+            if (!SaveOptions(player, options)) return;
             player.ReceiveChat(Text(options.Auto ? ServerTextKeys.AutoRecycleOn : ServerTextKeys.AutoRecycleOff), ChatType.Hint);
             SendInfo(player, false);
         }
@@ -336,9 +353,10 @@ namespace Server.MirEnvir
             clean.TypeMask &= AllowedTypeMask();
             if (clean.MaxLevel != 0 && clean.MaxLevel < clean.MinLevel) clean.MaxLevel = clean.MinLevel;
             if (!AutoAllowed) clean.Auto = false;
+            else if (!CanAutoRecycle(player)) clean.Auto = old.Auto;
             if (!AllowAdded) clean.IncludeAdded = false;
 
-            SaveOptions(player, clean);
+            if (!SaveOptions(player, clean)) return;
 
             if (clean.Auto != old.Auto)
                 player.ReceiveChat(Text(clean.Auto ? ServerTextKeys.AutoRecycleOn : ServerTextKeys.AutoRecycleOff), ChatType.Hint);
@@ -358,7 +376,7 @@ namespace Server.MirEnvir
             if (!AllowedTypes.Contains(item.Info.Type)) return;
 
             RecycleOptions options = GetOptions(player);
-            if (!options.Auto) return;
+            if (!options.Auto || !CanAutoRecycle(player)) return;
 
             if (!AutoPending.ContainsKey(player.Info.Index))
                 AutoPending[player.Info.Index] = Envir.Time + AutoDelay;
@@ -373,9 +391,9 @@ namespace Server.MirEnvir
             AutoPending.Remove(player.Info.Index);
 
             RecycleOptions options = GetOptions(player);
-            if (!options.Auto || player.Dead) return;
+            if (!options.Auto || player.Dead || !CanAutoRecycle(player)) return;
 
-            RecycleInventory(player, options, null, true);
+            ApplyAutoPresets(player, options);
         }
 
         #endregion
@@ -445,7 +463,11 @@ namespace Server.MirEnvir
             }
         }
 
-        public static void RecycleInventory(PlayerObject player, RecycleOptions options, ulong? onlyUniqueId, bool auto)
+        public static void RecycleInventory(PlayerObject player, RecycleOptions options, ulong? onlyUniqueId, bool auto) =>
+            RecycleInventory(player, options, onlyUniqueId, auto, null);
+
+        private static void RecycleInventory(PlayerObject player, RecycleOptions options, ulong? onlyUniqueId,
+            bool auto, HashSet<string> presetItems)
         {
             if (!Enabled)
             {
@@ -464,8 +486,9 @@ namespace Server.MirEnvir
             foreach (var (items, slot) in RecycleSlots(player, auto))
             {
                 UserItem item = items[slot];
-                if (item == null) continue;
+                if (item?.Info == null) continue;
                 if (onlyUniqueId.HasValue && item.UniqueID != onlyUniqueId.Value) continue;
+                if (presetItems != null && !presetItems.Contains(item.Info.Name) && !presetItems.Contains(item.Info.FriendlyName)) continue;
                 if (!CanRecycle(player, item, options)) continue;
 
                 Reward reward = GetReward(item, out uint itemGold);

@@ -55,6 +55,9 @@ namespace Server.MirObjects
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
             ["STOPM2MAKEMON"] = (4, 5),
+            ["BACKPACKRECOVERY"] = (2, 2),
+            ["SETNUMBER"] = (3, 3),
+            ["SENDRECYCLE"] = (1, 1),
             ["CLEARMAPMON"] = (2, 2),
             ["ETGETITEMSTONECOUNT"] = (4, 4),
             ["ETGETSTONECOUNT"] = (3, 3),
@@ -432,6 +435,18 @@ namespace Server.MirObjects
                     return;
                 case "STOPM2MAKEMON":
                     SetEtSpawnControl(player, p);
+                    return;
+                case "BACKPACKRECOVERY":
+                    if (TryScriptInt(player, p[1], 0, 1, out int allowRecycle))
+                        RecycleSystem.AllowEtRecycle(player, allowRecycle == 1);
+                    return;
+                case "SETNUMBER":
+                    if (TryScriptInt(player, p[1], 0, 99, out int preset) &&
+                        TryScriptInt(player, p[2], 0, 1, out int activePreset))
+                        RecycleSystem.SetEtRecyclePreset(player, preset, activePreset == 1);
+                    return;
+                case "SENDRECYCLE":
+                    RecycleSystem.RunEtRecycle(player);
                     return;
                 case "CLEARMAPMON":
                     if (VFMap(player, EtHumanValue(player, p[1])) is { } map)
