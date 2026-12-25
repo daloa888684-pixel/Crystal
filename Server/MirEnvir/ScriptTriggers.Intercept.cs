@@ -507,14 +507,23 @@ namespace Server.MirEnvir
         /// <summary>脱装备前（包括换装时被换下来的那件）。返回 false = 不让脱。</summary>
         public static bool BeforeTakeOff(PlayerObject player, UserItem item, int slot)
         {
-            if (!TakeOffBeforeOn || player == null || item?.Info == null || !HasTrigger("TakeOffBefore")) return true;
+            if (!TakeOffBeforeOn || player == null || item?.Info == null) return true;
 
             string[] keys = FindKeys("TakeOffBefore", TakeOffNames(item.Info));
-            if (keys == null) return true;
+            const string etPage = "[@ET脱下前触发]";
+            bool hasEtPage = HasPage(etPage);
+            if (keys == null && !hasEtPage) return true;
+            if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
-            return RunIntercept(player, keys, args);
+            args[EtTakeOffMark] = "1";
+            if (hasEtPage)
+            {
+                args[EtWearCheckMark] = "1";
+                args["ETITEMNAME"] = item.Info.FriendlyName;
+            }
+            return RunIntercept(player, keys, args) && !args.ContainsKey(EtWearBlockMark);
         }
 
         #endregion
