@@ -32,6 +32,9 @@ namespace Server.MirObjects
             ["CHECKHUMBAG"] = (4, 4),
             ["CHECKGROUPMEMBERCOUNT"] = (3, 3),
             ["CHECKMAPNAME"] = (2, 2),
+            ["ISONMAP"] = (2, 2),
+            ["ISGROUPMASTER"] = (1, 1),
+            ["COMPARETEXT"] = (3, 3),
             ["CHECKMAPHUMANCOUNT"] = (4, 4),
             ["CHECKSTRINGLENGTH"] = (4, 4),
             ["ETCHECKTEXTLENGTH"] = (4, 4),
@@ -187,6 +190,16 @@ namespace Server.MirObjects
                 case "CHECKMAPNAME":
                     return string.Equals(player.CurrentMap?.Info?.FileName, SLValue(player, p[1]),
                         StringComparison.OrdinalIgnoreCase);
+                case "ISGROUPMASTER":
+                    return player.GroupMembers is { Count: > 0 } && player.GroupMembers[0] == player;
+                case "ISONMAP":
+                    string mapName = SLValue(player, p[1]);
+                    return !string.IsNullOrWhiteSpace(mapName) && player.CurrentMap?.Info is { } current &&
+                        (string.Equals(current.FileName, mapName, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(current.Title, mapName, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(current.GameTitle, mapName, StringComparison.OrdinalIgnoreCase));
+                case "COMPARETEXT":
+                    return string.Equals(SLValue(player, p[1]), SLValue(player, p[2]), StringComparison.OrdinalIgnoreCase);
                 case "CHECKMAPHUMANCOUNT":
                     return Envir.GetMapByNameAndInstance(SLValue(player, p[1])) is { } map &&
                         ComparePlayerValue(player, p, map.Players.Count, 2);
