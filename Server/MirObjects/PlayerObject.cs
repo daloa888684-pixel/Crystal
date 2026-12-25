@@ -1408,6 +1408,7 @@ namespace Server.MirObjects
             GetMapInfo(Connection);
             GetUserInfo(Connection);
             ChatColours.Send(this);
+            StatusControlRules.Send(this);
             SendUserExtraInfo(false); //转生/称号/时装/翅膀
             PlayerAttrSystem.OnLogin(this); //人物属性和自定义BUFF（claude/player-attr-buff）
             GomAdminRates.OnLogin(this); //倍率：接着计时（claude/gom-admin-rates）

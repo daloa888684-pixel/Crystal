@@ -1,0 +1,11 @@
+[@Main]
+#SAY
+<普通麻痹/@Paralyse> <冰冻/@Freeze>
+
+[@Paralyse]
+#ACT
+CASTSTATUS PETRIFY SELF 60
+
+[@Freeze]
+#ACT
+CASTSTATUS FREEZE SELF 60

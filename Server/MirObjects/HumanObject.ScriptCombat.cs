@@ -11,7 +11,8 @@ public partial class HumanObject
     internal ScriptCombatState GetScriptCombat() => ScriptCombat ??= new ScriptCombatState();
 
     private bool CanScriptCastIgnoringAction => !Dead && Mount.CanAttack &&
-        (CurrentPoison & (PoisonType.Stun | PoisonType.Dazed | PoisonType.Paralysis | PoisonType.Frozen)) == 0;
+        (CurrentPoison & (PoisonType.Stun | PoisonType.Dazed | PoisonType.Frozen)) == 0 &&
+        AllowedByNormalParalysis(ParalysisActions.Cast);
 
     internal bool CastFromScript(Spell spell, byte level, MapObject target, Point location,
         bool silent = false, bool bypassAction = false)

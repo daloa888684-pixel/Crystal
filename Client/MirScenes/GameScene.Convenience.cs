@@ -15,6 +15,7 @@ public sealed partial class GameScene
 
     internal bool ConvenienceAvailable { get; private set; }
     internal bool ConvenienceFashion { get; private set; } = true;
+    internal ParalysisActions AllowedParalysisActions { get; private set; }
 
     internal void ToggleConvenienceFashion()
     {
@@ -43,6 +44,9 @@ public sealed partial class GameScene
                 break;
             case ConvenienceAction.ProgressStop:
                 if (convenienceProgress != null) convenienceProgress.Visible = false;
+                break;
+            case ConvenienceAction.ParalysisControls:
+                AllowedParalysisActions = (ParalysisActions)packet.Value & ParalysisActions.All;
                 break;
         }
     }

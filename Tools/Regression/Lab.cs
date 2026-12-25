@@ -281,6 +281,18 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if ((action == "status-controls-enable" && profile == "status-controls") ||
+                        (action == "status-controls-run-only" && profile == "resume-node"))
+                    {
+                        var rules = action == "status-controls-enable"
+                            ? new StatusControlRules.Options(ParalysisActions.All, AttackMode.Peace)
+                            : new StatusControlRules.Options(ParalysisActions.Run, null);
+                        StatusControlRules.Update(rules);
+                        Check.That(StatusControlRules.Saved == rules, "状态控制整页保存值不一致");
+                        Console.WriteLine("QA-STATUS-CONTROLS-SAVED");
+                        continue;
+                    }
+
                     if (action == "coordinate-rules-save" && profile == "world-coordinates")
                     {
                         var offline = world.GetCharacterInfo("QaRole001");

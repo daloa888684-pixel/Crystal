@@ -24,13 +24,13 @@ internal static partial class Scenarios
         return "两端新建账号和角色，验证世界地图、NPC 对话和物品显示名";
     }
 
-    public static async Task<Bot> Join(int index, int port, bool create, CancellationToken token, byte uiVersion = 0, bool customTooltip = false)
+    public static async Task<Bot> Join(int index, int port, bool create, CancellationToken token, byte uiVersion = 0, bool customTooltip = false, MirClass roleClass = MirClass.Warrior)
     {
         var bot = new Bot();
         try
         {
             await bot.Open(port, token, uiVersion, customTooltip);
-            await bot.Enter($"QaAccount{index:D3}", Lab.Password, $"QaRole{index:D3}", create, token);
+            await bot.Enter($"QaAccount{index:D3}", Lab.Password, $"QaRole{index:D3}", create, token, roleClass);
             return bot;
         }
         catch { bot.Dispose(); throw; }

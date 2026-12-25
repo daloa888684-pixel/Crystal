@@ -69,7 +69,7 @@ namespace Server.MirObjects
         }
         public override AttackMode AMode
         {
-            get { return Info.AMode; }
+            get { return this is PlayerObject ? StatusControlRules.Active.ForcedAttackMode ?? Info.AMode : Info.AMode; }
             set { Info.AMode = value; }
         }
         public override PetMode PMode
@@ -115,6 +115,21 @@ namespace Server.MirObjects
         }        
 
         public Reporting Report;
+        private bool AllowedByNormalParalysis(ParalysisActions action) =>
+            !CurrentPoison.HasFlag(PoisonType.Paralysis) ||
+            (this is PlayerObject && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && StatusControlRules.Allows(action));
+
+        private bool CanMoveWithRules(ParalysisActions action) =>
+            !Dead && Envir.Time >= ActionTime && AllowedByNormalParalysis(action) &&
+            !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen);
+
+        private bool CanWalkWithRules(ParalysisActions action) =>
+            CanMoveWithRules(action) && !ScriptRooted && !InTrapRock;
+
+        private bool CanRunWithRules(ParalysisActions action) =>
+            CanMoveWithRules(action) && (_stepCounter > 0 || FastRun || this is PlayerObject { GlobalFastRun: true }) &&
+            (!Sneaking || ActiveSwiftFeet) && CurrentBagWeight <= Stats[Stat.BagWeight];
+
         public virtual bool CanMove
         {
             get
@@ -140,7 +155,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return !Dead && Envir.Time >= ActionTime && Envir.Time >= AttackTime && !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen) && !CurrentPoison.HasFlag(PoisonType.Dazed) && Mount.CanAttack;
+                return !Dead && Envir.Time >= ActionTime && Envir.Time >= AttackTime && AllowedByNormalParalysis(ParalysisActions.Attack) && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && !CurrentPoison.HasFlag(PoisonType.Frozen) && !CurrentPoison.HasFlag(PoisonType.Dazed) && Mount.CanAttack;
             }
         }
         public bool CanRegen
@@ -155,7 +170,7 @@ namespace Server.MirObjects
             get
             {
                 return !Dead && Envir.Time >= ActionTime && Envir.Time >= SpellTime && !CurrentPoison.HasFlag(PoisonType.Stun) && !CurrentPoison.HasFlag(PoisonType.Dazed) &&
-                    !CurrentPoison.HasFlag(PoisonType.Paralysis) && !CurrentPoison.HasFlag(PoisonType.Frozen) && Mount.CanAttack;
+                    AllowedByNormalParalysis(ParalysisActions.Cast) && !CurrentPoison.HasFlag(PoisonType.Frozen) && Mount.CanAttack;
             }
         }
 
@@ -2593,7 +2608,10 @@ namespace Server.MirObjects
         }
         public bool Walk(MirDirection dir)
         {
-            if (!CanMove || !CanWalk)
+            bool canWalk = this is PlayerObject player && CurrentPoison.HasFlag(PoisonType.Paralysis) &&
+                StatusControlRules.Allows(ParalysisActions.Walk)
+                ? !player.Fishing && CanWalkWithRules(ParalysisActions.Walk) : CanMove && CanWalk;
+            if (!canWalk)
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -2717,7 +2735,11 @@ namespace Server.MirObjects
 
             var steps = RidingMount || ActiveSwiftFeet && !Sneaking ? 3 : 2;
 
-            if (!CanMove || !CanWalk || !CanRun)
+            bool canRun = this is PlayerObject player && CurrentPoison.HasFlag(PoisonType.Paralysis) &&
+                StatusControlRules.Allows(ParalysisActions.Run)
+                ? !player.Fishing && CanWalkWithRules(ParalysisActions.Run) && CanRunWithRules(ParalysisActions.Run)
+                : CanMove && CanWalk && CanRun;
+            if (!canRun)
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -3499,6 +3521,7 @@ namespace Server.MirObjects
         Mining:
             if (Mined)
             {
+                if (this is PlayerObject && CurrentPoison.HasFlag(PoisonType.Paralysis)) return;
                 if (Info.Equipment[(int)EquipmentSlot.Weapon] == null) return;
                 if (!Info.Equipment[(int)EquipmentSlot.Weapon].Info.CanMine) return;
                 if (Info.Equipment[(int)EquipmentSlot.Weapon].CurrentDura <= 0)//Stop dura 0 working. use below if you wish to break the item.

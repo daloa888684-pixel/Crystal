@@ -4176,7 +4176,9 @@ namespace Client.MirScenes
             var previousPoisons = User.Poison;
 
             User.Poison = p.Poison;
-            if (p.Poison.HasFlag(PoisonType.Stun) || p.Poison.HasFlag(PoisonType.Dazed) || p.Poison.HasFlag(PoisonType.Frozen) || p.Poison.HasFlag(PoisonType.Paralysis) || p.Poison.HasFlag(PoisonType.LRParalysis))
+            if (p.Poison.HasFlag(PoisonType.Stun) || p.Poison.HasFlag(PoisonType.Dazed) || p.Poison.HasFlag(PoisonType.Frozen) ||
+                p.Poison.HasFlag(PoisonType.LRParalysis) || (p.Poison.HasFlag(PoisonType.Paralysis) &&
+                !AllowedParalysisActions.HasFlag(ParalysisActions.Cast)))
             {
                 User.ClearMagic();
             }
@@ -11819,6 +11821,9 @@ namespace Client.MirScenes
                 MapObject.TargetObjectID = 0;
         }
 
+        private bool AvailableInParalysis(ParalysisActions action) =>
+            !User.Poison.HasFlag(PoisonType.Paralysis) || GameScene.Scene.AllowedParalysisActions.HasFlag(action);
+
         private void CheckInput()
         {
             if (AwakeningAction == true) return;
@@ -11826,9 +11831,11 @@ namespace Client.MirScenes
             if ((MouseControl == this) && (MapButtons != MouseButtons.None)) AutoHit = false;//mouse actions stop mining even when frozen!
             if (!CanRideAttack()) AutoHit = false;
 
-            if (CMain.Time < InputDelay || User.Poison.HasFlag(PoisonType.Paralysis) || User.Poison.HasFlag(PoisonType.LRParalysis) || User.Poison.HasFlag(PoisonType.Frozen) || User.Fishing) return;
+            if (CMain.Time < InputDelay || User.Poison.HasFlag(PoisonType.LRParalysis) || User.Poison.HasFlag(PoisonType.Frozen) ||
+                (User.Poison.HasFlag(PoisonType.Paralysis) && GameScene.Scene.AllowedParalysisActions == ParalysisActions.None) ||
+                User.Fishing) return;
 
-            if (User.NextMagic != null && !User.RidingMount)
+            if (User.NextMagic != null && !User.RidingMount && AvailableInParalysis(ParalysisActions.Cast))
             {
                 UseMagic(User.NextMagic, User);
                 return;
@@ -11836,7 +11843,7 @@ namespace Client.MirScenes
 
             if (CMain.Time < User.BlizzardStopTime || CMain.Time < User.ReincarnationStopTime) return;
 
-            if (MapObject.TargetObject != null && !MapObject.TargetObject.Dead)
+            if (AvailableInParalysis(ParalysisActions.Attack) && MapObject.TargetObject != null && !MapObject.TargetObject.Dead)
             {
                 if (((MapObject.TargetObject.Name.EndsWith(")") || MapObject.TargetObject is PlayerObject) && CMain.Shift) ||
                     (!MapObject.TargetObject.Name.EndsWith(")") && MapObject.TargetObject is MonsterObject))
@@ -11877,7 +11884,7 @@ namespace Client.MirScenes
                     }
                 }
             }
-            if (AutoHit && !User.RidingMount)
+            if (AutoHit && !User.RidingMount && !User.Poison.HasFlag(PoisonType.Paralysis))
             {
                 if (CMain.Time > GameScene.AttackTime)
                 {
@@ -11927,7 +11934,7 @@ namespace Client.MirScenes
                         if (MapObject.MouseObject is NPCObject || (MapObject.MouseObject is PlayerObject && MapObject.MouseObject != User)) break;
                         if (MapObject.MouseObject is MonsterObject && MapObject.MouseObject.AI == 70) break;
 
-                        if (CMain.Alt && !User.RidingMount)
+                        if (CMain.Alt && !User.RidingMount && !User.Poison.HasFlag(PoisonType.Paralysis))
                         {
                             User.QueuedAction = new QueuedAction { Action = MirAction.Harvest, Direction = direction, Location = User.CurrentLocation };
                             return;
@@ -11935,7 +11942,7 @@ namespace Client.MirScenes
 
                         if (CMain.Shift)
                         {
-                            if (CMain.Time > GameScene.AttackTime && CanRideAttack()) //ArcherTest - shift click
+                            if (CMain.Time > GameScene.AttackTime && CanRideAttack() && AvailableInParalysis(ParalysisActions.Attack)) //ArcherTest - shift click
                             {
                                 MapObject target = null;
                                 if (MapObject.MouseObject is MonsterObject || MapObject.MouseObject is PlayerObject) target = MapObject.MouseObject;
@@ -11970,7 +11977,7 @@ namespace Client.MirScenes
                             return;
                         }
 
-                        if (MapObject.MouseObject is MonsterObject && User.Class == MirClass.Archer && MapObject.TargetObject != null && !MapObject.TargetObject.Dead && User.HasClassWeapon && !User.RidingMount) //ArcherTest - range attack
+                        if (AvailableInParalysis(ParalysisActions.Attack) && MapObject.MouseObject is MonsterObject && User.Class == MirClass.Archer && MapObject.TargetObject != null && !MapObject.TargetObject.Dead && User.HasClassWeapon && !User.RidingMount) //ArcherTest - range attack
                         {
                             if (Functions.InRange(MapObject.MouseObject.CurrentLocation, User.CurrentLocation, Globals.MaxAttackRange))
                             {
@@ -11994,7 +12001,7 @@ namespace Client.MirScenes
 
                         if (MapLocation == User.CurrentLocation)
                         {
-                            if (CMain.Time > GameScene.PickUpTime)
+                            if (!User.Poison.HasFlag(PoisonType.Paralysis) && CMain.Time > GameScene.PickUpTime)
                             {
                                 GameScene.PickUpTime = CMain.Time + 200;
                                 Network.Enqueue(new C.PickUp());
@@ -12003,7 +12010,7 @@ namespace Client.MirScenes
                         }
 
                         //mine
-                        if (!ValidPoint(Functions.PointMove(User.CurrentLocation, direction, 1)))
+                        if (!User.Poison.HasFlag(PoisonType.Paralysis) && !ValidPoint(Functions.PointMove(User.CurrentLocation, direction, 1)))
                         {
                             if ((MapObject.User.Equipment[(int)EquipmentSlot.Weapon] != null) && (MapObject.User.Equipment[(int)EquipmentSlot.Weapon].Info.CanMine))
                             {
@@ -12028,7 +12035,7 @@ namespace Client.MirScenes
                             return;
                         }
 
-                        if (CanFish(direction))
+                        if (!User.Poison.HasFlag(PoisonType.Paralysis) && CanFish(direction))
                         {
                             User.FishingTime = CMain.Time;
                             Network.Enqueue(new C.FishingCast { CastOut = true });
@@ -12143,7 +12150,8 @@ namespace Client.MirScenes
 
         public void UseMagic(ClientMagic magic, UserObject actor)
         {
-            if (CMain.Time < GameScene.SpellTime || actor.Poison.HasFlag(PoisonType.Stun))
+            if (CMain.Time < GameScene.SpellTime || actor.Poison.HasFlag(PoisonType.Stun) ||
+                (actor == User && !AvailableInParalysis(ParalysisActions.Cast)))
             {
                 actor.ClearMagic();
                 return;
@@ -12457,13 +12465,13 @@ namespace Client.MirScenes
 
         private bool CanWalk(MirDirection dir)
         {
-            return EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 1)) && !User.InTrapRock;
+            return AvailableInParalysis(ParalysisActions.Walk) && !User.InTrapRock && EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 1));
         }
 
         private bool CanWalk(MirDirection dir, out MirDirection outDir)
         {
             outDir = dir;
-            if (User.InTrapRock) return false;
+            if (User.InTrapRock || !AvailableInParalysis(ParalysisActions.Walk)) return false;
 
             if (EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 1)))
                 return true;
@@ -12518,10 +12526,10 @@ namespace Client.MirScenes
 
         private bool CanRun(MirDirection dir)
         {
-            if (User.InTrapRock) return false;
+            if (User.InTrapRock || !AvailableInParalysis(ParalysisActions.Run)) return false;
             if (User.CurrentBagWeight > User.Stats[Stat.BagWeight]) return false;
             if (User.CurrentWearWeight > User.Stats[Stat.BagWeight]) return false;
-            if (CanWalk(dir) && EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 2)))
+            if (EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 1)) && EmptyCell(Functions.PointMove(User.CurrentLocation, dir, 2)))
             {
                 if (User.RidingMount || User.Sprint && !User.Sneaking)
                 {

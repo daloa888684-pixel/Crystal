@@ -48,7 +48,7 @@ internal sealed class Bot : IDisposable
         Check.That(response.Result == 1, "客户端协商被拒绝");
     }
 
-    public async Task Enter(string account, string password, string name, bool create, CancellationToken token)
+    public async Task Enter(string account, string password, string name, bool create, CancellationToken token, MirClass roleClass = MirClass.Warrior)
     {
         if (create)
         {
@@ -64,7 +64,7 @@ internal sealed class Bot : IDisposable
         var character = login.Characters.SingleOrDefault(entry => entry.Name == name);
         if (character == null && create)
         {
-            await Send(new C.NewCharacter { Name = name, Class = MirClass.Warrior }, token);
+            await Send(new C.NewCharacter { Name = name, Class = roleClass }, token);
             character = (await Expect<S.NewCharacterSuccess>(token)).CharInfo;
         }
         if (character == null)

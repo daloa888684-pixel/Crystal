@@ -296,6 +296,14 @@ internal static class Fixture
                 StartItem = true, Durability = 5000, Unique = SpecialItemMode.Teleport });
             world.ItemIndex = 33;
         }
+        if (profile == "status-controls")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "StatusTestFireBall", Type = ItemType.Book,
+                StartItem = true, Shape = (byte)Spell.FireBall, Durability = 1 });
+            world.ItemIndex = 33;
+            world.MagicInfoList.Add(new MagicInfo { Name = "FireBall", Spell = Spell.FireBall, Level1 = 1,
+                BaseCost = 1, PowerBase = 20, MPowerBase = 5, Range = 9 });
+        }
         if (profile == "world-coordinates")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "CoordinateTestScroll", Type = ItemType.Scroll,
@@ -517,6 +525,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTeleportGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTeleport.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "status-controls")
+            File.Copy(Path.Combine(fixtures, "StatusControlsGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "world-coordinates")
             File.Copy(Path.Combine(fixtures, "WorldCoordinatesGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etTakeOn)
