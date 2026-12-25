@@ -1,0 +1,23 @@
+[@BeginCastle]
+#ACT
+LOCALMESSAGE "QA-CASTLE-BEGIN:<$STR(S0)>:<$STR(S1)>:<$STR(S2)>:<$STR(N0)>" System
+
+[@EndCastleHint]
+#ACT
+LOCALMESSAGE "QA-CASTLE-HINT:<$STR(S0)>:<$STR(N0)>" System
+
+[@BattleCastle]
+#ACT
+LOCALMESSAGE "QA-CASTLE-TAKEN:<$STR(S0)>:<$STR(S1)>:<$STR(S2)>:<$STR(N0)>" System
+
+[@EndCastle]
+#ACT
+LOCALMESSAGE "QA-CASTLE-END:<$STR(S0)>:<$STR(S1)>:<$STR(S2)>:<$STR(N0)>" System
+
+[@GetCastle0]
+#ACT
+LOCALMESSAGE "QA-CASTLE-GET0:<$STR(S0)>:<$STR(S2)>" System
+
+[@CastleWarStart]
+#ACT
+LOCALMESSAGE "QA-CASTLE-OLD:<$CASTLENAME>" System

@@ -217,17 +217,20 @@ namespace Server.MirObjects
             {
                 return AtWar;
             }
-            set
-            {
-                bool changed = AtWar != value;
-                AtWar = value;
-                AtWarChanged();
-                if (changed)
-                {
-                    _reportedNearEnd = false;
-                    ScriptTriggers.CastleEvent(this, value ? "CastleWarStart" : "CastleWarEnd");
-                }
-            }
+            set => UpdateWarState(value);
+        }
+
+        private void UpdateWarState(bool value, bool announceEt = true)
+        {
+            bool changed = AtWar != value;
+            AtWar = value;
+            AtWarChanged();
+            if (!changed) return;
+
+            _reportedNearEnd = false;
+            ScriptTriggers.CastleEvent(this, value ? "CastleWarStart" : "CastleWarEnd");
+            if (announceEt)
+                ScriptTriggers.EtCastleEvent(this, value ? "BeginCastle" : "EndCastle");
         }
 
         public void LoadArchers()
@@ -527,6 +530,7 @@ namespace Server.MirObjects
                 {
                     _reportedNearEnd = true;
                     ScriptTriggers.CastleEvent(this, "CastleWarSoonEnd");
+                    ScriptTriggers.EtCastleEvent(this, "EndCastleHint", (int)Math.Ceiling((end - Envir.Now).TotalMinutes));
                 }
             }
             if (WarIsOn && (GameType == ConquestGame.KingOfHill || GameType == ConquestGame.Classic || GameType == ConquestGame.ControlPoints)) ScorePoints();
@@ -649,7 +653,11 @@ namespace Server.MirObjects
                 (tmpPrevious == null || Guild != tmpPrevious))
             {
                 if (GuildInfo.Owner != previousOwnerId) RecordScriptOwner();
-                if (GuildInfo.Owner != previousOwner) ScriptTriggers.CastleEvent(this, "CastleTaken");
+                if (GuildInfo.Owner != previousOwner)
+                {
+                    ScriptTriggers.CastleEvent(this, "CastleTaken");
+                    ScriptTriggers.EtCastleEvent(this, "BattleCastle");
+                }
                 UpdatePlayers(Guild);
                 if (tmpPrevious != null)
                 {
@@ -944,7 +952,8 @@ namespace Server.MirObjects
 
         public void EndWar(ConquestGame type)
         {
-            WarIsOn = false;
+            bool wasActive = WarIsOn;
+            UpdateWarState(false, announceEt: false);
 
             switch(type)
             {
@@ -993,6 +1002,7 @@ namespace Server.MirObjects
             }
 
             CompleteScriptWar();
+            if (wasActive) ScriptTriggers.EtCastleEvent(this, "EndCastle");
             foreach (var pl in Envir.Players)
                 pl.BroadcastInfo();
         }

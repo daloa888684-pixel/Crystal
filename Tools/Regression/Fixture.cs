@@ -40,7 +40,8 @@ internal static class Fixture
         bool etShop = profile == "et-shop-price";
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
-        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
+        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events")
+            File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
         if (profile == "et-flow")
             File.WriteAllText("Configs/GomScript.ini", "[Script]\nWhileLimit=5\n");
@@ -367,13 +368,29 @@ internal static class Fixture
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
-        map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
-            RespawnIndex = 1, Location = new Point(23, 15) });
+        if (profile != "et-castle-events")
+            map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
+                RespawnIndex = 1, Location = new Point(23, 15) });
         world.RespawnIndex = 1;
 
         if (profile == "duel")
             File.WriteAllText("Configs/DuelArenas.json", """["regression"]""");
 
+        if (profile == "et-castle-events")
+        {
+            var palace = new MapInfo { Index = 2, FileName = "regression-palace", Title = "验收皇宫", Fight = true };
+            world.MapInfoList.Add(palace);
+            world.MapIndex = palace.Index;
+            map.Movements.Add(new MovementInfo { MapIndex = palace.Index, Source = new Point(24, 15),
+                Destination = new Point(15, 15) });
+            world.ConquestInfoList.Add(new ConquestInfo { Index = 3, Name = "ET验收沙城", MapIndex = map.Index,
+                PalaceIndex = palace.Index, Location = new Point(15, 15), Size = 3, WarLength = 5, Game = ConquestGame.CapturePalace });
+            world.ConquestIndex = 3;
+            WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
+            world.NPCInfoList.Add(new NPCInfo { Index = 4, MapIndex = palace.Index, FileName = "RegressionGuide",
+                Name = "RegressionGuide", Location = new Point(16, 15) });
+            world.NPCIndex = 4;
+        }
         if (cross)
         {
             var palace = new MapInfo { Index = 2, FileName = "regression-palace", Title = "跨服验收皇宫", Fight = true };
@@ -615,6 +632,13 @@ internal static class Fixture
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "et-castle-events")
+        {
+            File.Copy(Path.Combine(fixtures, "EtCastleEventsGuide.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtCastleEventsHooks.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (profile == "script-instance-box")
             File.Copy(Path.Combine(fixtures, "ScriptItemInstanceBox.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
