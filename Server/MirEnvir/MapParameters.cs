@@ -337,10 +337,13 @@ namespace Server.MirEnvir
             return false;
         }
 
-        private static bool SafeExit(PlayerObject player, Map source, Map exit, Point location)
+        private static bool SafeExit(PlayerObject player, Map source, Map exit, Point location) =>
+            exit != source && CanUseSafeReturn(player, exit, location);
+
+        internal static bool CanUseSafeReturn(PlayerObject player, Map exit, Point location)
         {
             MapParameterRule rule = ForMap(exit)?.Values;
-            return exit != null && exit != source && exit.ValidPoint(location) && !exit.Info.RequiredGroup &&
+            return exit != null && exit.ValidPoint(location) && !exit.Info.RequiredGroup &&
                 (rule == null || (rule.MaxSeconds == 0 && (rule.CurrencyAmount == 0 || !rule.SpendCurrency))) &&
                 CanEnter(player, exit, hint: false);
         }

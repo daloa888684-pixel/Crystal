@@ -95,14 +95,24 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("麻痹操作", "麻痹时允许跑动", "麻痹时允许走动", "麻痹时允许攻击", "麻痹时允许魔法"),
             UnavailableGroup("攻击模式", "全服攻击模式控制"));
 
-        var coordinates = Page("坐标范围", "安全区与出生点逐地图管理，监狱坐标沿用 PK 规则。");
+        var rules = WorldCoordinateRules.Saved;
+        var safeRadius = Spin("SafeRadius", rules.SafeRadius, 0, WorldCoordinateRules.MaxRadius);
+        var newRoleRadius = Spin("NewRoleRadius", rules.NewRoleRadius, 0, WorldCoordinateRules.MaxRadius);
+        var emergencyMap = new TextBox { Name = "EmergencyMap", MaxLength = 128, Text = rules.EmergencyMap };
+        var emergencyX = Spin("EmergencyX", rules.EmergencyX, 0, ushort.MaxValue);
+        var emergencyY = Spin("EmergencyY", rules.EmergencyY, 0, ushort.MaxValue);
+        var coordinates = Page("坐标范围", "半径为 0 时沿用底板，地图留空时关闭应急回城。保存后重启服务端生效。", () =>
+            WorldCoordinateRules.Update(new WorldCoordinateRules.Options((int)safeRadius.Value, (int)newRoleRadius.Value,
+                emergencyMap.Text, (int)emergencyX.Value, (int)emergencyY.Value)));
         var jail = new Button { Text = "打开监狱坐标设置", AutoSize = true };
         jail.Click += (_, _) => _tabs.SelectedTab = _tabs.TabPages.Cast<TabPage>().Single(tab => tab.Text == "人物死亡与坐标");
         M2OptionLayout.ArrangePage(coordinates,
             [M2OptionLayout.Group("地图坐标",
                 (null, Open("打开地图信息", () => new MapInfoForm())), (null, jail))],
-            [UnavailableGroup("全服坐标范围", "默认安全区半径", "默认新人出生半径"),
-             UnavailableGroup("全服应急回城点", "地图", "X 坐标", "Y 坐标")]);
+            [M2OptionLayout.Group($"全服坐标范围（{WorldCoordinateRules.DefaultTuningLabel}）",
+                ("默认安全区半径（格）", safeRadius), ("默认新人出生半径（格）", newRoleRadius)),
+             M2OptionLayout.Group($"全服应急回城点（{WorldCoordinateRules.DefaultTuningLabel}）",
+                 ("地图资源键", emergencyMap), ("X 坐标", emergencyX), ("Y 坐标", emergencyY))]);
 
         GroupBox ActionLimits(string action) =>
             action == "走路"

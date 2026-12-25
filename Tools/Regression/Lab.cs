@@ -281,6 +281,17 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "coordinate-rules-save" && profile == "world-coordinates")
+                    {
+                        var offline = world.GetCharacterInfo("QaRole001");
+                        Check.That(offline != null && offline.Player?.Node == null, "失效坐标用例必须使用离线验收角色");
+                        offline!.CurrentMapIndex = -1;
+                        offline.BindMapIndex = -1;
+                        WorldCoordinateRules.Update(new WorldCoordinateRules.Options(3, 2, "regression", 21, 21));
+                        Console.WriteLine("QA-COORDINATES-SAVED");
+                        continue;
+                    }
+
                     if (action == "shop-description-save" && profile == "shop-description")
                     {
                         var first = world.GameShopList.Single(item => item.GIndex == 1);
