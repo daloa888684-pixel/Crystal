@@ -66,9 +66,12 @@ internal static class Fixture
         if (profile == "et-safe-zone")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtSafeZone.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
-        if (profile == "et-map-triggers")
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtMapTriggers.txt"),
+        if (profile is "et-map-triggers" or "et-bag-buttons")
+        {
+            string functionScript = profile == "et-map-triggers" ? "EtMapTriggers.txt" : "EtBagButtons.txt";
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", functionScript),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
         if (profile == "et-login")
         {
