@@ -459,6 +459,9 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "et-pickup-hooks")
+            File.Copy(Path.Combine(fixtures, "EtPickupHooks.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (etTakeOff)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);

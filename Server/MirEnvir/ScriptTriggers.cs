@@ -135,14 +135,25 @@ namespace Server.MirEnvir
             Enqueue(player, keys, args);
         }
 
-        public static void OnPickUp(PlayerObject player, UserItem item)
+        public static void OnPickUp(PlayerObject player, UserItem item, System.Drawing.Point? location = null, bool scripted = false)
         {
             if (!PickUp || player == null || item?.Info == null) return;
 
-            string[] keys = FindKeys("PickUp", item.Info.Name, item.Info.FriendlyName);
-            if (keys == null) return;
+            var keys = FindKeys("PickUp", item.Info.Name, item.Info.FriendlyName)?.ToList() ?? new List<string>();
+            int nativeCount = keys.Count;
+            if (location.HasValue)
+            {
+                string itemPage = $"[@PickUpItem{item.Info.Index}]";
+                foreach (string page in new[] { "[@PickUpItem0]", "[@PickUpItemEx]", itemPage })
+                    if (!keys.Contains(page, StringComparer.OrdinalIgnoreCase) && HasPage(page)) keys.Add(page);
+                if (scripted && HasPage("[@AutoPickUpItem]")) keys.Add("[@AutoPickUpItem]");
+            }
+            if (keys.Count == 0) return;
 
-            Enqueue(player, keys, ItemArgs(item, -1));
+            var args = ItemArgs(item, -1);
+            if (keys.Count > nativeCount)
+                AddEtPickupArgs(args, item, location.Value);
+            Enqueue(player, keys.ToArray(), args);
         }
 
         public static void OnEquip(PlayerObject player, UserItem item, int slot)

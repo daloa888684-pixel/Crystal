@@ -33,7 +33,8 @@ namespace Server.MirObjects
                 if (Type == NPCScriptType.Normal && !timer) continue;
                 bool setEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtSetEventPage(name);
                 bool wearEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtWearPage(name);
-                if (!timer && !moneyChange && !setEvent && !wearEvent && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames)
+                bool pickupEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtPickupPage(name);
+                if (!timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
                 if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;

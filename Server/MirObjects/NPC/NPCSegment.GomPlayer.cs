@@ -57,6 +57,7 @@ namespace Server.MirObjects
             ["ETDECODETIME"] = (3, 4),
             ["ETGETDATETIME"] = (3, 3),
             ["ETSETPICKSTATE"] = (2, 2),
+            ["PICKUPITEMS"] = (4, 4),
             ["ETUNIXTOSTR"] = (4, 4),
             ["SETONTIMER"] = (3, 3),
             ["SETOFFTIMER"] = (2, 2),
@@ -424,6 +425,12 @@ namespace Server.MirObjects
                     return;
                 case "ETUNIXTOSTR":
                     EtUnixToString(player, p);
+                    return;
+                case "PICKUPITEMS":
+                    if (GomItemNumber(player, p[1], 0, int.MaxValue, out int centerX) &&
+                        GomItemNumber(player, p[2], 0, int.MaxValue, out int centerY) &&
+                        GomItemNumber(player, p[3], 0, Globals.DataRange, out int pickupRadius))
+                        player.PickUpFromScript(new Point(centerX, centerY), pickupRadius);
                     return;
                 case "ETSETPICKSTATE":
                     string pickupState = SLValue(player, p[1]);

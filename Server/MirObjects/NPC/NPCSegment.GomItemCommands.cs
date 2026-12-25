@@ -10,6 +10,7 @@ public partial class NPCSegment
     {
         ["GETUSERITEMNAME"] = (2, 2, 2),
         ["GETITEMNAMEBYMAKEINDEX"] = (2, 2, 2),
+        ["LINKPICKUPITEM"] = (0, 0, 0),
         ["GETDBITEMFIELDVALUE"] = (3, 3, 3),
         ["GETALLDBITEMFIELDVALUE"] = (2, 2, 2),
         ["GETDBMONSTERFIELDVALUE"] = (3, 3, 3),
@@ -75,6 +76,12 @@ public partial class NPCSegment
 
         if (command == "PERSONALSTALL")
             return player.ProcessPersonalStall(args.ToArray());
+
+        if (command == "LINKPICKUPITEM")
+        {
+            ScriptTriggers.LinkPickedItem(player);
+            return true;
+        }
 
         if (command is "ENTERCROSSSIEGE" or "LEAVECROSSSIEGE")
             return CrossSiege.HandleCommand(player, "@" + command);
@@ -245,6 +252,7 @@ public partial class NPCSegment
             case "GETUSERITEMNAME":
                 return TryGomEquipmentSlot(player, value, out int slot) ? player.Info.Equipment[slot]?.Info?.Name : null;
             case "GETITEMNAMEBYMAKEINDEX":
+                if (value == "-1") return ScriptTriggers.GetLinkedPickedItem(player)?.Info?.Name;
                 return ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id > 0
                     ? player.GomFindItemById(id)?.Info?.Name : null;
             case "GETDBITEMFIELDVALUE":
