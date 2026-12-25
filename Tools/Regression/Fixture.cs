@@ -78,6 +78,26 @@ internal static class Fixture
                 DropItemHint = "QA-DROP-TEMPLATE %Item|%DBItem|%ShowItem|%ShowDBItem|%Name|%Map|%X,%Y",
                 LinkRareAnnouncements = profile == "drop-chat-template",
             }));
+        if (profile is "et-upgrade-reset" or "et-upgrade-break")
+        {
+            File.WriteAllText("Configs/Strengthen.ini", $"""
+                [Strengthen]
+                Enabled=True
+                MaxLevel=2
+                AnnounceFrom=0
+                [Level1]
+                Rate=100
+                Gold=7
+                Item=RegressionPotion
+                ItemCount=1
+                [Level2]
+                Rate=0
+                Gold=11
+                Item=
+                ItemCount=0
+                Fail={(profile == "et-upgrade-break" ? 3 : 2)}
+                """);
+        }
         bool refine = profile is "refine-keep" or "refine-break";
         if (refine)
         {
@@ -468,6 +488,11 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOnGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
+        if (profile is "et-upgrade-reset" or "et-upgrade-break")
+        {
+            File.Copy(Path.Combine(fixtures, "EtUpgradeGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtUpgrade.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
         if (profile is "et-death" or "et-death-monster")
         {

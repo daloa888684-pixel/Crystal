@@ -447,6 +447,35 @@ namespace Server.MirEnvir
             StrengthenLevelRule rule = t.GetRule(next);
             if (rule == null) return;
 
+            int EtSlot() => worn ? index : category switch
+            {
+                StrengthenCategory.Weapon => (int)EquipmentSlot.Weapon,
+                StrengthenCategory.Armour => (int)EquipmentSlot.Armour,
+                StrengthenCategory.Helmet => (int)EquipmentSlot.Helmet,
+                StrengthenCategory.Necklace => (int)EquipmentSlot.Necklace,
+                StrengthenCategory.Bracelet => (int)EquipmentSlot.BraceletL,
+                StrengthenCategory.Ring => (int)EquipmentSlot.RingL,
+                StrengthenCategory.Belt => (int)EquipmentSlot.Belt,
+                StrengthenCategory.Boots => (int)EquipmentSlot.Boots,
+                _ => -1,
+            };
+
+            if (owner == player)
+            {
+                string material = rule.ItemCount == 0 ? string.Empty : rule.ItemName;
+                if (!ScriptTriggers.BeforeEtUpgrade(player, item, EtSlot(), material) ||
+                    player.Dead || items[index] != item || item.StrengthenLevel + 1 != next)
+                {
+                    Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, "本次强化已取消。", ChatType.System);
+                    return;
+                }
+            }
+
+            void NotifyEt(int previous, StrengthenResultType result)
+            {
+                if (owner == player) ScriptTriggers.OnEtUpgrade(player, item, EtSlot(), previous, result);
+            }
+
             //检查消耗
             if (player.Account.Gold < rule.Gold)
             {
@@ -507,6 +536,7 @@ namespace Server.MirEnvir
                 }
 
                 MessageQueue.Enqueue(string.Format("[强化] {0} {1}({2}) +{3} → +{4} 成功", player.Name, item.Info.Name, item.UniqueID, oldLevel, next));
+                NotifyEt(oldLevel, StrengthenResultType.Success);
                 return;
             }
 
@@ -522,6 +552,7 @@ namespace Server.MirEnvir
                 Result(player, uniqueID, StrengthenResultType.Protected, oldLevel,
                     string.Format("强化失败，{0} 保住了 {1}（本来会{2}）。", ItemLabel(t.ProtectItemName), oldName, StrengthenTable.FailName(rule.Fail, rule.FailDrop)));
                 MessageQueue.Enqueue(string.Format("[强化] {0} {1}({2}) +{3} 失败，保护符抵消", player.Name, item.Info.Name, item.UniqueID, oldLevel));
+                NotifyEt(oldLevel, StrengthenResultType.Protected);
                 return;
             }
 
@@ -551,6 +582,13 @@ namespace Server.MirEnvir
             }
 
             MessageQueue.Enqueue(string.Format("[强化] {0} {1}({2}) +{3} 失败：{4}", player.Name, item.Info.Name, item.UniqueID, oldLevel, StrengthenTable.FailName(fail, rule.FailDrop)));
+            NotifyEt(oldLevel, fail switch
+            {
+                StrengthenFail.Drop => StrengthenResultType.FailDrop,
+                StrengthenFail.Reset => StrengthenResultType.FailReset,
+                StrengthenFail.Break => StrengthenResultType.FailBreak,
+                _ => StrengthenResultType.FailKeep,
+            });
         }
 
         #endregion

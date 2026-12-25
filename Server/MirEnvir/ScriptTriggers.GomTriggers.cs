@@ -30,6 +30,7 @@ namespace Server.MirEnvir
             "ItemEquipButtonClick1", "ItemEquipButtonClick2", "ItemEquipButtonClick3", "ItemEquipButtonClick4", "ItemEquipButtonClick5",
             "GroupKillMon", "ET进入安全区", "ET离开安全区", "ET购买商品物品", "ETGIVE",
             "ET死亡前触发", "ETPLAYDIE", "PLAYDIE",
+            "ItemUpgrade", "ET装备升级成功", "ET装备升级失败", "ET装备升级破碎",
         };
 
         internal static bool IsEtSetEventPage(string name)
