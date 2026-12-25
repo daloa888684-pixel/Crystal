@@ -17,7 +17,7 @@ namespace Server.MirEnvir
 
         private static readonly ConditionalWeakTable<PlayerObject, RecentCombat> Combat = new();
         private static readonly Regex Tokens = new(@"<\$([A-Z_]+)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static string _serverName = "雄哥引擎";
+        private static string _serverName = ScriptZoneName.DefaultName;
         private static long _nextSettingsRead;
         private static long _nextRankUpdate;
         private static string _highestLevel = string.Empty, _highestPk = string.Empty;
@@ -42,16 +42,9 @@ namespace Server.MirEnvir
             long now = Environment.TickCount64;
             if (_nextSettingsRead > now) return _serverName;
             _nextSettingsRead = now + 5000;
-            string path = Path.Combine(Settings.ConfigPath, "ScriptVariableValues.ini");
             try
             {
-                if (!File.Exists(path))
-                {
-                    Directory.CreateDirectory(Settings.ConfigPath);
-                    File.WriteAllText(path, "[Script]\r\nServerName=雄哥引擎\r\n");
-                }
-                string display = new InIReader(path).ReadString("Script", "ServerName", "雄哥引擎", false).Trim();
-                _serverName = display.Length == 0 ? "雄哥引擎" : display;
+                _serverName = ScriptZoneName.ReadSaved(createIfMissing: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

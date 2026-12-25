@@ -281,6 +281,13 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "script-zone-name-save" && profile == "resume-node")
+                    {
+                        ScriptZoneName.Save("新区 · 六合");
+                        Console.WriteLine("QA-SCRIPT-ZONE-NAME-SAVED");
+                        continue;
+                    }
+
                     if (action == "potion-presets-save" && profile == "auto-potion-presets")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));
