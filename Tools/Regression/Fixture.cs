@@ -691,6 +691,9 @@ internal static class Fixture
         if (profile == "m2-monster-speech")
             File.Copy(Path.Combine(fixtures, "M2MonsterSpeech.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-remove-items")
+            File.Copy(Path.Combine(fixtures, "EtRemoveItems.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

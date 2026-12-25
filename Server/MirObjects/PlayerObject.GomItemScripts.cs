@@ -48,6 +48,43 @@ public partial class PlayerObject
         return true;
     }
 
+    internal static bool CanDeleteEtItem(UserItem item) =>
+        item?.Info != null && item.Count != 0 && item.RentalInformation == null &&
+        item.SealedInfo == null && item.WeddingRing == -1;
+
+    internal void DeleteEtUserItems(Func<UserItem, bool> matches, bool bag, bool equipped)
+    {
+        bool inventoryChanged = bag && RemoveSelected(Info.Inventory, _ => true);
+        bool equipmentChanged = RemoveSelected(Info.Equipment, slot =>
+            BagSlotTable.IsBagIndex(slot) ? bag : equipped && !RidingMount && !Info.Equipment[slot].Cursed);
+        if (equipmentChanged)
+        {
+            RefreshStats();
+            Enqueue(GetUpdateInfo());
+            Broadcast(GetUpdateInfo());
+        }
+        else if (inventoryChanged)
+        {
+            RefreshBagWeight();
+        }
+
+        bool RemoveSelected(UserItem[] items, Func<int, bool> includesSlot)
+        {
+            bool changed = false;
+            for (int slot = 0; slot < items.Length; slot++)
+            {
+                UserItem item = items[slot];
+                if (!CanDeleteEtItem(item) || !includesSlot(slot) || !matches(item)) continue;
+                items[slot] = null;
+                ItemInstanceStore.RemoveLostDrop(item);
+                Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
+                Report?.ItemDeleted(item, item.Count, "ETDELUSERITEM");
+                changed = true;
+            }
+            return changed;
+        }
+    }
+
     internal bool GomUnequip(int slot)
     {
         if (Dead || Info.Equipment[slot] is not UserItem item) return false;
