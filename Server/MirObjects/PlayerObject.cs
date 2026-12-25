@@ -1685,6 +1685,19 @@ namespace Server.MirObjects
             GetPlayerLocation();
             ScriptTriggers.OnRevival(this, "回城复活"); //复活触发 [@Revival]（claude/gom-file-triggers）
         }
+        internal bool RequestEtTeleport(Map destination, Point? location, string source, bool ring = false,
+            Func<bool> stillEligible = null)
+        {
+            if (destination == null) return false;
+            if (!location.HasValue)
+            {
+                if (destination.Cells == null || destination.WalkableCells.Count == 0) return false;
+                location = destination.WalkableCells[Envir.Random.Next(destination.WalkableCells.Count)];
+            }
+            return ScriptTriggers.BeforeEtTeleport(this, destination, location.Value, source, ring) &&
+                (stillEligible == null || stillEligible()) && Teleport(destination, location.Value);
+        }
+
         public override bool Teleport(Map temp, Point location, bool effects = true, byte effectnumber = 0)
         {
             if (temp == null) return false;
@@ -3155,16 +3168,11 @@ namespace Server.MirObjects
 
                         int x, y;
 
-                        if (parts.Length <= 2 || !int.TryParse(parts[1], out x) || !int.TryParse(parts[2], out y))
-                        {
-                            if (!IsGM)
-                                LastTeleportTime = Envir.Time + 10000;
-                            TeleportRandom(200, 0);
-                            return;
-                        }
-                        if (!IsGM)
-                            LastTeleportTime = Envir.Time + 10000;
-                        Teleport(CurrentMap, new Point(x, y));
+                        Point? chosen = parts.Length > 2 && int.TryParse(parts[1], out x) && int.TryParse(parts[2], out y)
+                            ? new Point(x, y) : null;
+                        bool ringTeleport = SpecialMode.HasFlag(SpecialItemMode.Teleport);
+                        if (!IsGM) LastTeleportTime = Envir.Time + 10000;
+                        RequestEtTeleport(CurrentMap, chosen, ringTeleport ? "传送戒指" : "坐标", ringTeleport);
                         break;
 
                     case "MAPMOVE":
@@ -6412,7 +6420,7 @@ namespace Server.MirObjects
                                 homeLocation = emergencyLocation;
                             }
                             if (home == null || !ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", home.Info.FileName), ("MOVETYPE", "回城卷")) ||
-                                !Teleport(home, homeLocation))
+                                !RequestEtTeleport(home, homeLocation, "回城卷", stillEligible: () => !Dead && Info.Inventory[index] == item))
                             {
                                 Enqueue(p);
                                 return;
@@ -6424,7 +6432,7 @@ namespace Server.MirObjects
                             break;
                         case 2: //RT
                             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName), ("MOVETYPE", "随机卷")) ||
-                                !TeleportRandom(200, item.Info.Durability))
+                                !RequestEtTeleport(CurrentMap, null, "随机卷", stillEligible: () => !Dead && Info.Inventory[index] == item))
                             {
                                 Enqueue(p);
                                 return;
@@ -8320,9 +8328,12 @@ namespace Server.MirObjects
                 {
                     if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName),
                         ("MOVETYPE", "NPC"), ("NPCNAME", ob.Name))) return;
+                    Map destination = CurrentMap;
+                    if (!ScriptTriggers.BeforeEtTeleport(this, destination, p, "NPC") ||
+                        CurrentMap != destination || Dead || Account.Gold < cost) return;
                     Account.Gold -= cost;
                     Enqueue(new S.LoseGold { Gold = cost });
-                    Teleport(CurrentMap, p);
+                    Teleport(destination, p);
                 }
 
                 break;

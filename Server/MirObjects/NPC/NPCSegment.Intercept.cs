@@ -34,6 +34,14 @@ namespace Server.MirObjects
                 case "CREATEGROUPFAIL":
                     p = new[] { "GROUPCREATEFAIL" };
                     break;
+                case "STOPTELEPORT":
+                    if (parts.Length != 1) return BadIntercept(parts);
+                    p = new[] { "STOPTELEPORT" };
+                    break;
+                case "ETALLOWTAG":
+                    if (parts.Length != 2) return BadIntercept(parts);
+                    p = new[] { "ETALLOWTAG", parts[1] };
+                    break;
                 case "SETUPGRADEFAIL":
                     if (parts.Length != 1) return BadIntercept(parts);
                     p = new[] { "SETUPGRADEFAIL" };
@@ -115,6 +123,17 @@ namespace Server.MirObjects
             {
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
+                    return;
+                case "STOPTELEPORT":
+                    if (args.ContainsKey(ScriptTriggers.EtTeleportRingMark))
+                        args[ScriptTriggers.CancelMark] = "1";
+                    return;
+                case "ETALLOWTAG":
+                    if (args.ContainsKey(ScriptTriggers.EtTeleportMark) && !args.ContainsKey(ScriptTriggers.EtTeleportRingMark))
+                    {
+                        if (param[1] == "0") args[ScriptTriggers.EtTeleportBlocked] = "1";
+                        if (param[1] == "1") args.Remove(ScriptTriggers.EtTeleportBlocked);
+                    }
                     return;
                 case "SETUPGRADEFAIL":
                     if (args.ContainsKey(ScriptTriggers.EtUpgradeCheckMark))

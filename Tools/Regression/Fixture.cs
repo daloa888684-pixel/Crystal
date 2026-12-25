@@ -286,6 +286,12 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "et-teleport")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "RegressionTeleportRing", Type = ItemType.Ring,
+                StartItem = true, Durability = 5000, Unique = SpecialItemMode.Teleport });
+            world.ItemIndex = 33;
+        }
         if (profile == "world-coordinates")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "CoordinateTestScroll", Type = ItemType.Scroll,
@@ -348,9 +354,9 @@ internal static class Fixture
             ConfigureCrossSiege(profile);
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
-        if (profile is "et-routes" or "et-map-triggers")
+        if (profile is "et-routes" or "et-map-triggers" or "et-teleport")
         {
-            var destination = new MapInfo { Index = 2, FileName = "regression-route", Title = "验收连接目标", Fight = true };
+            var destination = new MapInfo { Index = 2, FileName = "regression-route", Title = "验收连接目标", Fight = true, NoRecall = profile == "et-teleport" };
             world.MapInfoList.Add(destination);
             world.MapIndex = destination.Index;
             world.NPCInfoList.Add(new NPCInfo { Index = 4, FileName = "EtRoute", MapIndex = map.Index,
@@ -492,6 +498,11 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (profile == "et-teleport")
+        {
+            File.Copy(Path.Combine(fixtures, "EtTeleportGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtTeleport.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (profile == "world-coordinates")
             File.Copy(Path.Combine(fixtures, "WorldCoordinatesGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etTakeOn)

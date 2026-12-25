@@ -23,6 +23,7 @@ namespace Server.MirObjects
             ["CHECKSTATEVALUE"] = (4, 4),
             ["KILLBYHUM"] = (1, 1),
             ["CHECKCURRTARGETRACE"] = (3, 3),
+            ["CHECKRECALL"] = (2, 2),
             ["PLAYDIE"] = (1, 2),
             ["CHECKKILLMONNAME"] = (2, 2),
             ["HITMON"] = (2, 2),
@@ -183,6 +184,8 @@ namespace Server.MirObjects
                 case "CHECKSTATEVALUE":
                     return TryPoison(SLValue(player, p[1]), out PoisonType poison) &&
                         ComparePlayerValue(player, p, player.GomPoisonRemainingSeconds(poison), 2);
+                case "CHECKRECALL":
+                    return Envir.GetPlayer(SLValue(player, p[1]))?.CurrentMap?.Info?.NoRecall == true;
                 case "CHECKCURRTARGETRACE":
                     return GomIsOp(p[1]) &&
                            ScriptTriggers.TryGetArg(player, "ETKILLERRACE", out string race) &&
