@@ -31,6 +31,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
+        bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked";
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
@@ -108,6 +109,19 @@ internal static class Fixture
             File.WriteAllText("Configs/Currencies.ini", profile == "currency-issue-closed"
                 ? "[Currency3]\nMaximum=8\nScriptCredit=False\n[Currency4]\nMaximum=11\n"
                 : "[Currency3]\nMaximum=8\n[Currency4]\nMaximum=11\n");
+        if (sets)
+        {
+            bool highest = profile == "equipment-sets-highest";
+            File.WriteAllText("Configs/EquipmentSets.ini", $"""
+                [General]
+                HighestBonusOnly={highest}
+                PrayerSeconds={(highest ? 5 : 0)}
+                [Thresholds]
+                Spirit=1
+                TaoProtect=1
+                WhiteGold=1
+                """);
+        }
         Settings.Load();
         if (currency)
         {
@@ -268,6 +282,38 @@ internal static class Fixture
             world.NPCIndex = 4;
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtTimerDefault.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
+        if (sets)
+        {
+            var equipped = new[]
+            {
+                (EquipmentSlot.Weapon, ItemType.Weapon, ItemSet.Spirit),
+                (EquipmentSlot.Armour, ItemType.Armour, ItemSet.Mundane),
+                (EquipmentSlot.Helmet, ItemType.Helmet, ItemSet.Mundane),
+                (EquipmentSlot.Necklace, ItemType.Necklace, ItemSet.TaoProtect),
+                (EquipmentSlot.RingL, ItemType.Ring, ItemSet.WhiteGold),
+            };
+            for (int id = 1; id <= 2; id++)
+            {
+                var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                    Password = Lab.Password, Gold = 100 };
+                var character = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}",
+                    Class = MirClass.Warrior, CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow,
+                    Level = 10, Heroes = new HeroInfo[1], AccountInfo = account };
+                if (id == 1)
+                {
+                    for (int i = 0; i < equipped.Length; i++)
+                    {
+                        var (slot, type, set) = equipped[i];
+                        var piece = new ItemInfo { Index = 40 + i, Name = $"QaSet{i}", Type = type, Set = set, Durability = 3000 };
+                        world.ItemInfoList.Add(piece);
+                        character.Equipment[(int)slot] = world.CreateFreshItem(piece);
+                    }
+                }
+                account.Characters.Add(character);
+                world.AccountList.Add(account);
+            }
+            world.SaveAccounts();
         }
         if (death)
         {

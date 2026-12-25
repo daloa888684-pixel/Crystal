@@ -30,7 +30,7 @@ internal sealed class Bot : IDisposable
     public Dictionary<uint, S.ObjectItem> Drops { get; } = [];
     private long ping;
 
-    public async Task Open(int port, CancellationToken token, byte uiVersion = 0)
+    public async Task Open(int port, CancellationToken token, byte uiVersion = 0, bool customTooltip = false)
     {
         if (port is < Lab.FirstPort or > Lab.LastPort)
             throw new InvalidOperationException("仅连接本轮启动的隔离服端口。");
@@ -40,7 +40,8 @@ internal sealed class Bot : IDisposable
         await Send(new C.ClientVersion
         {
             VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true,
-            SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion
+            SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion,
+            SupportsCustomItemTooltip = customTooltip
         }, token);
         var response = await Expect<S.ClientVersion>(token);
         Check.That(response.Result == 1, "客户端协商被拒绝");

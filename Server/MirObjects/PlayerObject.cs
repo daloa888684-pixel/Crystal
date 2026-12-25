@@ -511,6 +511,11 @@ namespace Server.MirObjects
             ScriptTriggers.CheckPersonCombat(this);
             ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
+            if (_prayerSetRefreshAt > 0 && Envir.Time >= _prayerSetRefreshAt)
+            {
+                _prayerSetRefreshAt = 0;
+                RefreshStats();
+            }
             if (Settings.RestedPeriod > 0 && Envir.Time > RestedTime)
             {
                 _restedCounter = InSafeZone ? _restedCounter + 1 : _restedCounter;
@@ -2780,7 +2785,7 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        if (ItemSets.Any(set => set.Set == ItemSet.Recall && set.SetComplete))
+                        if (HasCompleteSet(ItemSet.Recall))
                         {
                             LastRecallTime = Envir.Time + 180000;
                             for (var i = 1; i < GroupMembers.Count(); i++)
@@ -2817,7 +2822,7 @@ namespace Server.MirObjects
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), (LastRecallTime - Envir.Time) / 1000), ChatType.System);
                             return;
                         }
-                        if (ItemSets.Any(set => set.Set == ItemSet.Recall && set.SetComplete))
+                        if (HasCompleteSet(ItemSet.Recall))
                         {
                             if (parts.Length < 2) return;
                             player = Envir.GetPlayer(parts[1]);
