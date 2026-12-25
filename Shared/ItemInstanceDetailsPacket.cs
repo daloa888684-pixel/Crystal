@@ -15,6 +15,8 @@ namespace ServerPackets
         public string BoundTo = string.Empty;
         public InstanceItemRestrictions Restrictions;
         public string DropSource = string.Empty;
+        public ushort LooksOverride;
+        public short ShapeOverride;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -24,6 +26,11 @@ namespace ServerPackets
             BoundTo = reader.ReadString();
             Restrictions = (InstanceItemRestrictions)reader.ReadByte();
             DropSource = reader.ReadString();
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+            {
+                LooksOverride = reader.ReadUInt16();
+                ShapeOverride = reader.ReadInt16();
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -34,6 +41,11 @@ namespace ServerPackets
             writer.Write(BoundTo);
             writer.Write((byte)Restrictions);
             writer.Write(DropSource);
+            if (LooksOverride != 0 || ShapeOverride != 0)
+            {
+                writer.Write(LooksOverride);
+                writer.Write(ShapeOverride);
+            }
         }
     }
 }

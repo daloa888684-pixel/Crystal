@@ -2085,7 +2085,8 @@ namespace Server.MirObjects
 
             ApplyLookOverrides();
 
-            if ((OldLooks_Armour != Looks_Armour) || (OldLooks_Weapon != Looks_Weapon) || (OldLooks_WeaponEffect != Looks_WeaponEffect) || (OldLooks_Wings != Looks_Wings) || (OldLight != Light))
+            bool visualChanged = this is PlayerObject player && player.RefreshEtAppearanceCache();
+            if (visualChanged || (OldLooks_Armour != Looks_Armour) || (OldLooks_Weapon != Looks_Weapon) || (OldLooks_WeaponEffect != Looks_WeaponEffect) || (OldLooks_Wings != Looks_Wings) || (OldLight != Light))
             {
                 UpdateLooks(OldLooks_Weapon);                
             }
@@ -7313,12 +7314,13 @@ namespace Server.MirObjects
         }
         protected Packet GetUpdateInfo()
         {
+            PlayerObject player = this as PlayerObject;
             return new S.PlayerUpdate
             {
                 ObjectID = ObjectID,
-                Weapon = Looks_Weapon,
+                Weapon = player?.VisibleEquipmentShape(EquipmentSlot.Weapon, Looks_Weapon) ?? Looks_Weapon,
                 WeaponEffect = Looks_WeaponEffect,
-                Armour = Looks_Armour,
+                Armour = player?.VisibleEquipmentShape(EquipmentSlot.Armour, Looks_Armour) ?? Looks_Armour,
                 Light = Light,
                 WingEffect = Looks_Wings
             };

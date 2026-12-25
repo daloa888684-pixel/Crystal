@@ -11,6 +11,9 @@ public partial class NPCSegment
         ["GETUSERITEMNAME"] = (2, 2, 2),
         ["GETITEMNAMEBYMAKEINDEX"] = (2, 2, 2),
         ["LINKPICKUPITEM"] = (0, 0, 0),
+        ["CHANGEITEMLOOKS"] = (3, 3, 0),
+        ["CHANGEITEMSHAPE"] = (3, 3, 0),
+        ["ETSETITEMSHAPE"] = (2, 2, 0),
         ["GETDBITEMFIELDVALUE"] = (3, 3, 3),
         ["ETGETDBITEMFIELDVALUE"] = (3, 3, 3),
         ["ETGETDBIDXITEMFIELDVALUE"] = (3, 3, 3),
@@ -94,6 +97,12 @@ public partial class NPCSegment
         if (command == "LINKPICKUPITEM")
         {
             ScriptTriggers.LinkItemEvent(player);
+            return true;
+        }
+
+        if (command is "CHANGEITEMLOOKS" or "CHANGEITEMSHAPE" or "ETSETITEMSHAPE")
+        {
+            RunEtItemAppearance(player, command, args);
             return true;
         }
 

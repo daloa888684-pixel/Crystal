@@ -45,7 +45,14 @@ namespace Server.MirEnvir
             ushort Flags = 0,
             string Name = "",
             int Color = 0,
-            Origin DropOrigin = null);
+            Origin DropOrigin = null)
+        {
+            [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+            public ushort LooksOverride { get; init; }
+
+            [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+            public short ShapeOverride { get; init; }
+        }
 
         private static readonly Details Empty = new();
         private static readonly object Gate = new();
@@ -155,6 +162,8 @@ namespace Server.MirEnvir
                 DisplayName = details.Name,
                 NameColor = details.Color,
                 DropSource = details.DropOrigin?.ToString() ?? "",
+                LooksOverride = details.LooksOverride,
+                ShapeOverride = details.ShapeOverride,
             };
         }
 
@@ -162,7 +171,8 @@ namespace Server.MirEnvir
         {
             Details details = Read(item);
             return details.BoundCharacter != -1 || details.Restrictions != Restriction.None ||
-                details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null;
+                details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
+                details.LooksOverride != 0 || details.ShapeOverride != 0;
         }
     }
 }

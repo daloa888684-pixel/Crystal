@@ -295,6 +295,9 @@ internal static class Fixture
             sword.Image = 320;
             sword.Shape = 4;
             sword.Weight = 9;
+            world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "RegressionFieldArmour",
+                Type = ItemType.Armour, StartItem = true, Shape = 2, Image = 321, Durability = 25000 });
+            world.ItemIndex = 34;
         }
         if (profile == "et-teleport")
         {
