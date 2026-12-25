@@ -91,7 +91,8 @@ internal static class Fixture
         }
 
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
-            StartItem = true, Durability = 50000, Price = 30, NeedIdentify = true };
+            StartItem = true, Durability = profile == "wearable-zero" ? (ushort)1 : (ushort)50000,
+            Price = 30, NeedIdentify = profile != "wearable-zero" };
         sword.Stats[Stat.MinDC] = 5;
         sword.Stats[Stat.MaxDC] = 5;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
