@@ -90,6 +90,13 @@ internal static class Fixture
             world.NPCIndex = 4;
         }
 
+        if (profile == "et-queries")
+        {
+            world.NPCInfoList.Add(new NPCInfo { Index = 4, MapIndex = map.Index, FileName = "EtQueries",
+                Name = "ET 查询验收", Location = new Point(16, 13) });
+            world.NPCIndex = 4;
+        }
+
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
             StartItem = true, Durability = profile == "wearable-zero" ? (ushort)1 : (ushort)50000,
             Price = 30, NeedIdentify = profile != "wearable-zero" };
@@ -162,7 +169,7 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
         File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt" })
+        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
