@@ -143,10 +143,16 @@ internal static partial class Scenarios
         await using var lab = new Lab(root, report);
         await lab.Start(Lab.FirstPort, token, "merge");
         await lab.Start(Lab.FirstPort + 1, token, "merge");
+        ulong mainSword, guestSword, mainPotion, guestPotion;
         using (var main = await Join(1, Lab.FirstPort, true, token))
         using (var secondary = await Join(1, Lab.FirstPort + 1, true, token))
         {
             Check.That(main.Gold == secondary.Gold && main.Bag.Count == secondary.Bag.Count, "合区双方初值不一致");
+            mainSword = main.Bag.Values.Single(item => item.ItemIndex == Fixture.Sword).UniqueID;
+            guestSword = secondary.Bag.Values.Single(item => item.ItemIndex == Fixture.Sword).UniqueID;
+            mainPotion = main.Bag.Values.Single(item => item.ItemIndex == Fixture.Potion).UniqueID;
+            guestPotion = secondary.Bag.Values.Single(item => item.ItemIndex == Fixture.Potion).UniqueID;
+            Check.That(mainSword == guestSword, "测试需要源区物品编号相同");
             foreach (var member in new[] { main, secondary })
             {
                 await member.Chat("@CREATEGUILD QAAlliance", token);
@@ -168,6 +174,12 @@ internal static partial class Scenarios
 
         byte[] originalProfileA = File.ReadAllBytes(profileA);
         byte[] originalProfileB = File.ReadAllBytes(profileB);
+        int originalRoleId = RoleId(profileA);
+        const string detailsFile = "Server.MirItemDetails.json";
+        string guestDetails = Path.Combine(lab.NodeDirectory(Lab.FirstPort + 1), detailsFile);
+        WriteBoundItem(Path.Combine(lab.NodeDirectory(Lab.FirstPort), detailsFile), mainSword, mainPotion, originalRoleId, "主区绑定");
+        WriteBoundItem(guestDetails, guestSword, guestPotion, originalRoleId, "副区绑定");
+        string originalGuestDetails = File.ReadAllText(guestDetails);
 
         var request = new MergeRequest(lab.NodeDirectory(Lab.FirstPort), lab.NodeDirectory(Lab.FirstPort + 1),
             lab.NodeDirectory(Lab.LastPort), "QA");
@@ -184,9 +196,39 @@ internal static partial class Scenarios
             mergedProfiles.Any(path => File.ReadAllBytes(path).SequenceEqual(originalProfileB)) &&
             File.ReadAllBytes(profileA).SequenceEqual(originalProfileA) && File.ReadAllBytes(profileB).SequenceEqual(originalProfileB),
             "合区后两个角色的回收选项和预设未原样保留");
-        var next = ZoneMergeTool.Preflight(request with { Main = request.Output, Output = lab.WorkspacePath("再次合区预检") });
+        int mainOwner = RoleId(mergedProfiles.Single(path => File.ReadAllBytes(path).SequenceEqual(originalProfileA)));
+        int guestOwner = RoleId(mergedProfiles.Single(path => File.ReadAllBytes(path).SequenceEqual(originalProfileB)));
+        var firstBindings = ReadBindings(request.Output);
+        Check.That(firstBindings.Length == 4 && firstBindings.Count(binding => binding.Owner == -1 && binding.Name == "未绑定") == 2 &&
+            firstBindings.Single(binding => binding.Name == "主区绑定").Owner == mainOwner &&
+            firstBindings.Single(binding => binding.Name == "副区绑定").Owner == guestOwner,
+            $"合区后物品归属应为 {mainOwner}/{guestOwner}，实际为 {string.Join("/", firstBindings.Select(binding => binding.Owner))}");
+
+        var again = request with { Main = request.Output, Output = lab.WorkspacePath("再次合区") };
+        var next = ZoneMergeTool.Preflight(again);
         Check.That(next.Report.Counts.Contains(new MergeCount("角色回收设置", 2, 1, 3)),
             "已合区存档不能再次识别两名角色的回收设置");
+        ZoneMergeTool.Merge(next);
+        var secondBindings = ReadBindings(again.Output);
+        int[] repeatedRoles = Directory.GetFiles(Path.Combine(again.Output, "Envir", "RecyclePlayers"), "*.ini").Select(RoleId).Order().ToArray();
+        Check.That(secondBindings.Length == 6 && secondBindings.Count(entry => entry.Owner == -1) == 3 &&
+            secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Owner).Order().SequenceEqual(repeatedRoles),
+            "连续合区后绑定道具与三个角色编号未逐一对应");
+
+        var orphan = request with { Output = lab.WorkspacePath("无归属预检") };
+        try
+        {
+            WriteBoundItem(guestDetails, guestSword, guestPotion, int.MaxValue, "副区绑定");
+            try
+            {
+                ZoneMergeTool.Preflight(orphan);
+                throw new InvalidOperationException("预检接受了不存在的物品绑定角色");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains(int.MaxValue.ToString(), StringComparison.Ordinal)) { }
+        }
+        finally { File.WriteAllText(guestDetails, originalGuestDetails); }
+        Check.That(!Directory.Exists(orphan.Output), "不存在的绑定归属产生了输出目录");
+
         await File.WriteAllTextAsync(Path.Combine(report, "合区报告回读.json"),
             JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }), token);
         Check.That(result.LostRecords == 0 && result.Counts.All(count => count.Output == count.Main + count.Secondary),
@@ -211,7 +253,31 @@ internal static partial class Scenarios
             guestRecycle.Options.MinLevel == 7 && !guestRecycle.AutoAllowed && !guestRecycle.Options.Auto,
             "合区后角色读到了对方的回收条件或资格");
 
-        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、装备编号和各自的回收资格与预设通过";
+        foreach (var role in new[] { hostRole, guestRole })
+        {
+            ulong sword = role.Bag.Values.Single(item => item.ItemIndex == Fixture.Sword).UniqueID;
+            var binding = await role.Expect<S.ItemInstanceDetails>(token, packet => packet.ItemId == sword);
+            Check.That(binding.BoundTo == role.Name, $"客户端物品绑定显示为 {binding.BoundTo}，实际角色为 {role.Name}");
+            await role.Send(new C.EquipItem { Grid = MirGridType.Inventory, To = (int)EquipmentSlot.Weapon, UniqueID = sword }, token);
+            await role.Expect<S.EquipItem>(token, packet => packet.Success && packet.UniqueID == sword);
+        }
+
+        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、回收资格、绑定归属、原物装备及连续合区通过";
+
+        static int RoleId(string file) => int.Parse(Path.GetFileNameWithoutExtension(file));
+        static void WriteBoundItem(string path, ulong id, ulong unbound, int owner, string name) =>
+            File.WriteAllText(path, JsonSerializer.Serialize(new Dictionary<ulong, object>
+            {
+                [id] = new { BoundCharacter = owner, Name = name },
+                [unbound] = new { BoundCharacter = -1, Name = "未绑定" }
+            }));
+
+        static (int Owner, string Name)[] ReadBindings(string directory)
+        {
+            using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, detailsFile)));
+            return file.RootElement.EnumerateObject().Select(entry =>
+                (entry.Value.GetProperty("BoundCharacter").GetInt32(), entry.Value.GetProperty("Name").GetString() ?? "")).ToArray();
+        }
 
         async Task SaveRecycle(Bot client, ushort minimumLevel)
         {
