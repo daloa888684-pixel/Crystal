@@ -29,15 +29,18 @@ namespace ServerPackets
         }
 
         public bool SupportsGomMessages = true;
+        public bool SupportsStyledChat = true;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             SupportsGomMessages = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            SupportsStyledChat = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(SupportsGomMessages);
+            if (SupportsStyledChat) writer.Write(true);
         }
     }
     public sealed class ClientVersion : Packet
@@ -1197,17 +1200,30 @@ namespace ServerPackets
 
         public string Message = string.Empty;
         public ChatType Type;
+        public int? ForegroundArgb;
+        public int? BackgroundArgb;
+        public bool HasStyle => ForegroundArgb.HasValue || BackgroundArgb.HasValue;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Message = reader.ReadString();
             Type = (ChatType)reader.ReadByte();
+            if (reader.BaseStream.Position == reader.BaseStream.Length) return;
+
+            byte style = reader.ReadByte();
+            if ((style & 1) != 0) ForegroundArgb = reader.ReadInt32();
+            if ((style & 2) != 0) BackgroundArgb = reader.ReadInt32();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Message);
             writer.Write((byte)Type);
+            if (!HasStyle) return;
+
+            writer.Write((byte)((ForegroundArgb.HasValue ? 1 : 0) | (BackgroundArgb.HasValue ? 2 : 0)));
+            if (ForegroundArgb.HasValue) writer.Write(ForegroundArgb.Value);
+            if (BackgroundArgb.HasValue) writer.Write(BackgroundArgb.Value);
         }
     }
     public sealed class ObjectChat : Packet

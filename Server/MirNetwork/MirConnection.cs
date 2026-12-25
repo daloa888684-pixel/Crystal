@@ -31,6 +31,7 @@ namespace Server.MirNetwork
         public bool SupportsCurrencyDisplay { get; private set; }
         public bool SupportsItemInstanceDetails { get; private set; }
         public bool SupportsGomMessages { get; private set; }
+        private bool SupportsStyledChat { get; set; }
         internal int ScriptViewportWidth { get; private set; }
         internal int ScriptViewportHeight { get; private set; }
         public bool SupportsLineNotice { get; private set; }
@@ -258,8 +259,9 @@ namespace Server.MirNetwork
         {
             if (p == null) return;
             TrackTooltipItems(p);
-            if (_sendList != null && p != null)
-                _sendList.Enqueue(p);
+            _sendList?.Enqueue(p is S.Chat { HasStyle: true } chat && !SupportsStyledChat
+                ? new S.Chat { Message = chat.Message, Type = chat.Type }
+                : p);
 
             if (!p.Observable) return;
             foreach (MirConnection c in Observers)
@@ -325,6 +327,7 @@ namespace Server.MirNetwork
                     break;
                 case (short)ClientPacketIds.GomMessagesReady:
                     SupportsGomMessages = true;
+                    SupportsStyledChat = ((C.GomMessagesReady)p).SupportsStyledChat;
                     break;
                 case (short)ClientPacketIds.Disconnect:
                     Disconnect(22);

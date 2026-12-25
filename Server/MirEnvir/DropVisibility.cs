@@ -193,7 +193,7 @@ namespace Server.MirEnvir
             if (player.Connection != null && _settings.LinkRareAnnouncements)
                 SendLink(player, item.Clone(), link => $"{who}掉落了 {link}。", ChatType.System2);
             else
-                player.ReceiveChat($"{who}掉落了 {item.FriendlyName}。", ChatType.System2);
+                ChatColours.SendDropNotice(player, $"{who}掉落了 {item.FriendlyName}。", ChatType.System2);
         }
 
         public static void RareMonsterDrop(MapObject source, UserItem item)
@@ -209,7 +209,7 @@ namespace Server.MirEnvir
                 if (snapshot != null)
                     SendLink(player, snapshot, link => $"极品掉落：{source.Name} 掉落了 {link}。", ChatType.Announcement);
                 else
-                    player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PlayerHasDroppedItem,
+                    ChatColours.SendDropNotice(player, GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PlayerHasDroppedItem,
                         source.Name, item.FriendlyName), ChatType.System2);
             }
         }
@@ -221,7 +221,7 @@ namespace Server.MirEnvir
             if (title.Length > 28) title = title[..28];
             player.CheckItem(item);
             player.Enqueue(new S.NewChatItem { Item = item });
-            player.ReceiveChat(message($"<{title}/{item.UniqueID}>"), type);
+            ChatColours.SendDropNotice(player, message($"<{title}/{item.UniqueID}>"), type);
         }
 
         public static bool ProcessCommand(PlayerObject player, string[] parts)

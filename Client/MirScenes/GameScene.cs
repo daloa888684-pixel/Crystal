@@ -2481,7 +2481,7 @@ namespace Client.MirScenes
 
         private void ReceiveChat(S.Chat p)
         {
-            ChatDialog.ReceiveChat(p.Message, p.Type);
+            ChatDialog.ReceiveChat(p.Message, p.Type, p.ForegroundArgb, p.BackgroundArgb);
         }
         private void ObjectPlayer(S.ObjectPlayer p)
         {

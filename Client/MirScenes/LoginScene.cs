@@ -108,8 +108,8 @@ namespace Client.MirScenes
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
-                    if (((S.Connected)p).SupportsGomMessages)
-                        Network.Enqueue(new C.GomMessagesReady());
+                    if (p is S.Connected { SupportsGomMessages: true } greeting)
+                        Network.Enqueue(new C.GomMessagesReady { SupportsStyledChat = greeting.SupportsStyledChat });
                     if (!Network.Connected)
                         SendVersion();
                     break;
