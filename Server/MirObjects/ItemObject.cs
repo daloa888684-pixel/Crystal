@@ -361,16 +361,19 @@ namespace Server.MirObjects
         public override Packet GetInfo()
         {
             if (Item != null)
+            {
+                ushort icon = ItemInstanceStore.Read(Item).LooksOverride;
                 return new S.ObjectItem
-                    {
-                        ObjectID = ObjectID,
-                        Name = Item.Count > 1 ? string.Format("{0} ({1})", Name, Item.Count) : Name,
-                        NameColour = NameColour,
-                        Location = CurrentLocation,
-                        Image = Item.Image,
-                        grade = Item.Info.Grade,
-                        Beam = GetBeamColour(Item)
-                    };
+                {
+                    ObjectID = ObjectID,
+                    Name = Item.Count > 1 ? string.Format("{0} ({1})", Name, Item.Count) : Name,
+                    NameColour = NameColour,
+                    Location = CurrentLocation,
+                    Image = icon == 0 ? Item.Image : icon,
+                    grade = Item.Info.Grade,
+                    Beam = GetBeamColour(Item)
+                };
+            }
 
             return new S.ObjectGold
                 {

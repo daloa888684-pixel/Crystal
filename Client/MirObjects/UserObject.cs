@@ -252,12 +252,12 @@ namespace Client.MirObjects
 
                 if (realItem.Type == ItemType.Armour)
                 {
-                    Armour = realItem.Shape;
+                    Armour = EquipmentDisplayShape(temp, realItem.Shape);
                     WingEffect = realItem.Effect;
                 }
                 if (realItem.Type == ItemType.Weapon)
                 {
-                    Weapon = realItem.Shape;
+                    Weapon = EquipmentDisplayShape(temp, realItem.Shape);
                     WeaponEffect = realItem.Effect;
                 }
 
@@ -337,6 +337,9 @@ namespace Client.MirObjects
             if (FashionWing > 0) WingEffect = FashionWing;
         }
 
+
+        private short EquipmentDisplayShape(UserItem item, short original) =>
+            this is UserHeroObject ? original : GameScene.Scene?.DisplayInstanceShape(item, original) ?? original;
 
         private void RefreshSocketStats(UserItem equipItem)
         {

@@ -2572,7 +2572,7 @@ namespace Client.MirControls
 
                 if (Library != null)
                 {
-                    ushort image = Item.Image;
+                    ushort image = GameScene.Scene?.DisplayInstanceImage(Item) ?? Item.Image;
 
                     Size imgSize = Library.GetTrueSize(image);
 
@@ -2597,7 +2597,7 @@ namespace Client.MirControls
 
                 if (Library != null)
                 {
-                    ushort image = Item.Image;
+                    ushort image = GameScene.Scene?.DisplayInstanceImage(Item) ?? Item.Image;
 
                     Size imgSize = Library.GetTrueSize(image);
 
@@ -2612,7 +2612,7 @@ namespace Client.MirControls
 
                 if (Library != null)
                 {
-                    ushort image = ShadowItem.Info.Image;
+                    ushort image = GameScene.Scene?.DisplayInstanceImage(ShadowItem) ?? ShadowItem.Info.Image;
 
                     Size imgSize = Library.GetTrueSize(image);
 

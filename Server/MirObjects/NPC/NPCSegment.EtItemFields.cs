@@ -72,6 +72,8 @@ public partial class NPCSegment
         {
             "NEWNAME" or "DISPLAYNAME" => string.IsNullOrEmpty(details.Name) ? item.FriendlyName : details.Name,
             "COLOR" => details.Color,
+            "LOOKS" or "IMAGE" => details.LooksOverride != 0 ? details.LooksOverride : item.Image,
+            "SHAPE" => details.ShapeOverride != 0 ? details.ShapeOverride : item.Info.Shape,
             "DURA" or "CURRENTDURA" => item.CurrentDura,
             "DURAMAX" or "MAXDURA" => item.MaxDura,
             "COUNT" => item.Count,

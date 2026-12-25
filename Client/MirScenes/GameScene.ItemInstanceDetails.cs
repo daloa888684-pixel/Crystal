@@ -10,12 +10,26 @@ namespace Client.MirScenes
         private void ReceiveInstanceDetails(S.ItemInstanceDetails details)
         {
             if (details.ItemId == 0) return;
+            short oldShape = _itemInstanceDetails.TryGetValue(details.ItemId, out var previous) ? previous.ShapeOverride : (short)0;
             if (details.DisplayName.Length == 0 && details.NameColor == 0 && details.BoundTo.Length == 0 &&
-                details.Restrictions == S.InstanceItemRestrictions.None && details.DropSource.Length == 0)
+                details.Restrictions == S.InstanceItemRestrictions.None && details.DropSource.Length == 0 &&
+                details.LooksOverride == 0 && details.ShapeOverride == 0)
                 _itemInstanceDetails.Remove(details.ItemId);
             else
                 _itemInstanceDetails[details.ItemId] = details;
+
+            if (oldShape != details.ShapeOverride &&
+                User?.Equipment?.Any(item => item?.UniqueID == details.ItemId) == true)
+                User.RefreshStats();
         }
+
+        internal ushort DisplayInstanceImage(UserItem item) =>
+            _itemInstanceDetails.TryGetValue(item.UniqueID, out var details) && details.LooksOverride > 0
+                ? details.LooksOverride : item.Image;
+
+        internal short DisplayInstanceShape(UserItem item, short original) =>
+            _itemInstanceDetails.TryGetValue(item.UniqueID, out var details) && details.ShapeOverride > 0
+                ? details.ShapeOverride : original;
 
         private string DisplayInstanceName(UserItem item)
         {
