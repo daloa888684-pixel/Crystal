@@ -2485,6 +2485,8 @@ namespace ServerPackets
         public bool BindingShotCenter;
         public uint MasterObjectId;
         public MonsterType Rarity;
+        public ushort LabelLevel;
+        public string LevelLabelFormat = string.Empty;
 
         public List<BuffType> Buffs = new List<BuffType>();
 
@@ -2515,6 +2517,12 @@ namespace ServerPackets
             {
                 Buffs.Add((BuffType)reader.ReadByte());
             }
+
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+            {
+                LabelLevel = reader.ReadUInt16();
+                LevelLabelFormat = reader.ReadString();
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2544,6 +2552,12 @@ namespace ServerPackets
             for (int i = 0; i < Buffs.Count; i++)
             {
                 writer.Write((byte)Buffs[i]);
+            }
+
+            if (!string.IsNullOrEmpty(LevelLabelFormat))
+            {
+                writer.Write(LabelLevel);
+                writer.Write(LevelLabelFormat);
             }
         }
 

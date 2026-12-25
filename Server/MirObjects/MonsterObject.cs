@@ -3026,9 +3026,12 @@ namespace Server.MirObjects
 
         public override Packet GetInfo()
         {
+            string displayFormat = Master == null ? MonsterLevelDisplayRules.ActiveFormat : string.Empty;
             return new S.ObjectMonster
             {
                 ObjectID = ObjectID,
+                LevelLabelFormat = displayFormat,
+                LabelLevel = displayFormat.Length > 0 ? Level : (ushort)0,
                 Name = Name,
                 NameColour = NameColour,
                 Location = CurrentLocation,

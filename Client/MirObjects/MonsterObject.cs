@@ -67,11 +67,16 @@ namespace Client.MirObjects
 
         public MonsterType Rarity;
 
+        private ushort levelForLabel;
+        private string levelLabelFormat = string.Empty;
+
         public MonsterObject(uint objectID) : base(objectID) { }
 
         public void Load(S.ObjectMonster info, bool update = false)
         {
             Name = info.Name;
+            levelForLabel = info.LabelLevel;
+            levelLabelFormat = info.LevelLabelFormat;
             NameColour = info.NameColour;
             BaseImage = info.Image;
 
@@ -5594,6 +5599,18 @@ namespace Client.MirObjects
             } //END OF DRAW EFFECTS
         }
 
+        public override void CreateLabel()
+        {
+            NameLabel = GetOrCreateLabel(FormatLevelLabel(Name), NameColour, Color.Transparent, false, true);
+        }
+
+        private string FormatLevelLabel(string name)
+        {
+            if (string.IsNullOrEmpty(levelLabelFormat)) return name;
+            return levelLabelFormat.Replace("{level}", levelForLabel.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                StringComparison.Ordinal).Replace("{name}", name, StringComparison.Ordinal);
+        }
+
         public override void DrawName()
         {
             if (!Name.Contains("_"))
@@ -5631,7 +5648,7 @@ namespace Client.MirObjects
 
             for (int s = 0; s < splitName.Count(); s++)
             {
-                CreateMonsterLabel(splitName[s], s);
+                CreateMonsterLabel(s == 0 ? FormatLevelLabel(splitName[s]) : splitName[s], s);
 
                 //TempLabel.Text = splitName[s];//When CreateLabel() is called, the name is already determined, so there's no need to assign it every time in DrawName.
                 TempLabel.Location = new Point(DisplayRectangle.X + (48 - TempLabel.Size.Width) / 2, DisplayRectangle.Y - (32 - TempLabel.Size.Height / 2) + (Dead ? 35 : 8) - (((splitName.Count() - 1) * 10) / 2) + (s * 12) + yOffset);

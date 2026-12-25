@@ -1,11 +1,42 @@
 using Server.Database;
 using Server.MirDatabase;
+using Server.MirEnvir;
 using WinControl = System.Windows.Forms.Control;
 
 namespace Server.MirForms.Systems
 {
     public partial class MonsterTunerForm
     {
+        private static GroupBox CreateLevelDisplayGroup()
+        {
+            var settings = MonsterLevelDisplayRules.Saved;
+            var enabled = new CheckBox
+            {
+                Name = "ShowMonsterLevel", Text = "显示怪物等级", AutoSize = true, Checked = settings.Enabled
+            };
+            var format = new TextBox
+            {
+                Name = "MonsterLevelFormat", MaxLength = MonsterLevelDisplayRules.MaxFormatLength, Text = settings.Format
+            };
+            var save = new Button { Name = "SaveMonsterLevelDisplay", Text = "保存等级显示", AutoSize = true };
+            var status = new Label { Name = "MonsterLevelDisplayStatus", AutoSize = true, Text = "重启服务端生效。" };
+            save.Click += (_, _) =>
+            {
+                try
+                {
+                    MonsterLevelDisplayRules.Update(new MonsterLevelDisplayRules.Options(enabled.Checked, format.Text));
+                    format.Text = MonsterLevelDisplayRules.Saved.Format;
+                    status.Text = "已保存。重启服务端生效。";
+                }
+                catch (InvalidOperationException ex)
+                {
+                    status.Text = ex.Message;
+                }
+            };
+            return M2OptionLayout.Group($"怪物等级显示（{MonsterLevelDisplayRules.DefaultTuningLabel}）",
+                (null, enabled), ("等级显示格式", format), (null, save), (null, status));
+        }
+
         private void ArrangeM2MonsterSettings()
         {
             SuspendLayout();
@@ -33,7 +64,7 @@ namespace Server.MirForms.Systems
                 },
                 new WinControl[]
                 {
-                    M2OptionLayout.UnavailableGroup(hints, "怪物等级显示", "显示怪物等级", "等级显示格式")
+                    CreateLevelDisplayGroup()
                 });
             M2OptionLayout.ArrangePage(battle,
                 new WinControl[]

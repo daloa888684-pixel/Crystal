@@ -281,6 +281,16 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if ((action == "monster-level-enable" && profile == "monster-level-display") ||
+                        (action == "monster-level-disable" && profile == "resume-node"))
+                    {
+                        var display = new MonsterLevelDisplayRules.Options(action == "monster-level-enable", "{level}级 · {name}");
+                        MonsterLevelDisplayRules.Update(display);
+                        Check.That(MonsterLevelDisplayRules.Saved == display, "怪物等级显示保存值不一致");
+                        Console.WriteLine("QA-MONSTER-LEVEL-SAVED");
+                        continue;
+                    }
+
                     if ((action == "status-controls-enable" && profile == "status-controls") ||
                         (action == "status-controls-run-only" && profile == "resume-node"))
                     {
