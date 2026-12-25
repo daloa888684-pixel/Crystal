@@ -1,0 +1,44 @@
+using Server.MirEnvir;
+
+namespace Server.MirObjects;
+
+public partial class PlayerObject
+{
+    private sealed record PersonalTimer((bool Et, int Id) Key, long Interval, int ScriptId, string Page);
+    private readonly Dictionary<(bool Et, int Id), PersonalTimer> personalTimers = new();
+
+    internal void SetPersonalTimer(bool et, int id, long interval, NPCScript script, string page)
+    {
+        if (script == null || !script.HasFlowPage(page) || interval <= 0 || interval > long.MaxValue - Envir.Time) return;
+        ClearPersonalTimer(et, id);
+        var timer = new PersonalTimer((et, id), interval, script.ScriptID, page);
+        personalTimers.Add(timer.Key, timer);
+        ActionList.Add(new DelayedAction(DelayedType.PersonalNpcTimer, Envir.Time + interval, timer));
+    }
+
+    internal void ClearPersonalTimer(bool et, int id)
+    {
+        if (!personalTimers.Remove((et, id), out var current)) return;
+        foreach (var action in ActionList)
+            if (action.Type == DelayedType.PersonalNpcTimer && ReferenceEquals(action.Params[0], current))
+                action.FlaggedToRemove = true;
+    }
+
+    private void CompletePersonalTimer(DelayedAction action)
+    {
+        var timer = (PersonalTimer)action.Params[0];
+        if (Node == null || !personalTimers.TryGetValue(timer.Key, out var current) || !ReferenceEquals(timer, current))
+            return;
+
+        if (!Envir.Scripts.TryGetValue(timer.ScriptId, out var script) ||
+            !script.HasFlowPage(timer.Page) || timer.Interval > long.MaxValue - Envir.Time)
+        {
+            personalTimers.Remove(timer.Key);
+            return;
+        }
+
+        CompleteNPC(new object[] { script.LoadedObjectID, script.ScriptID, timer.Page });
+        if (Node != null && personalTimers.TryGetValue(timer.Key, out current) && ReferenceEquals(timer, current))
+            ActionList.Add(new DelayedAction(DelayedType.PersonalNpcTimer, Envir.Time + timer.Interval, timer));
+    }
+}

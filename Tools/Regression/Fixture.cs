@@ -153,6 +153,14 @@ internal static class Fixture
             world.NPCIndex = 4;
             WriteMap(Path.Combine(Settings.MapPath, $"{destination.FileName}.map"));
         }
+        if (profile == "et-timers")
+        {
+            world.NPCInfoList.Add(new NPCInfo { Index = 4, FileName = "EtTimer", MapIndex = map.Index,
+                Name = "验收个人定时器", Location = new Point(15, 13) });
+            world.NPCIndex = 4;
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EtTimerDefault.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (profile.StartsWith("load-", StringComparison.Ordinal) &&
@@ -181,7 +189,7 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
         File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt" })
+        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");

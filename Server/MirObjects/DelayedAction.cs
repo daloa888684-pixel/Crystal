@@ -1,4 +1,4 @@
-﻿using Server.MirEnvir;
+using Server.MirEnvir;
 
 namespace Server.MirObjects
 {
@@ -23,6 +23,7 @@ namespace Server.MirObjects
         // Sanjian
         SpellEffect,
         ScriptNotice,
+        PersonalNpcTimer,
     }
 
     public class DelayedAction
