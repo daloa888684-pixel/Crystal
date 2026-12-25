@@ -288,6 +288,15 @@ internal static class Fixture
         var monster = new MonsterInfo { Index = 1, Name = "RegressionHen", Image = Monster.Hen,
             Level = 1, ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
         monster.Stats[Stat.HP] = 1;
+        if (profile == "et-death-monster")
+        {
+            monster.AI = 4;
+            monster.ViewRange = 4;
+            monster.AttackSpeed = 500;
+            monster.Stats[Stat.HP] = 300;
+            monster.Stats[Stat.MinDC] = 150;
+            monster.Stats[Stat.MaxDC] = 150;
+        }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
         map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
@@ -459,6 +468,11 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOnGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
+        if (profile is "et-death" or "et-death-monster")
+        {
+            File.Copy(Path.Combine(fixtures, "EtDeathGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtDeath.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
         if (profile == "et-player-vars")
         {
