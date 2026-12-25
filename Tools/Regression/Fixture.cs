@@ -179,6 +179,8 @@ internal static class Fixture
             File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
             File.WriteAllText("Configs/RecycleList.txt", "RegressionSword=11,2,0\nQaRecycleHelm=17,3,0\n");
         }
+        if (profile == "script-character-conditions")
+            File.WriteAllText("Configs/PKRules.ini", "[PK]\nDecayAmount=0\n");
         Settings.Load();
         if (castleFinance)
         {
@@ -710,6 +712,8 @@ internal static class Fixture
         if (profile == "et-upgrade-count")
             File.Copy(Path.Combine(fixtures, "EtUpgradeCount.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "script-character-conditions")
+            File.Copy(Path.Combine(fixtures, "ScriptCharacterConditions.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "script-text-files")
         {
             Directory.CreateDirectory(Settings.NameListPath);
