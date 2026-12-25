@@ -446,6 +446,23 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "robot-schedules-save" && profile == "m2-robot-schedules")
+                    {
+                        string draft = File.ReadAllText(Path.Combine(Settings.EnvirPath, "QaRobotDraft.txt")).ReplaceLineEndings("\n");
+                        var settings = new RobotScheduleSettings(true, draft);
+                        settings.Save();
+                        Check.That(RobotScheduleSettings.Read() == settings, "Robot 整页保存后读回不一致");
+                        try
+                        {
+                            new RobotScheduleSettings(true, "#AutoRun NPC SEC 0 @公告\n[@公告]\n#ACT\nBREAK").Save();
+                            throw new InvalidOperationException("错误的 Robot 秒数没有拒绝");
+                        }
+                        catch (FormatException) { }
+                        Check.That(RobotScheduleSettings.Read() == settings, "Robot 校验错误覆盖了存档");
+                        Console.WriteLine("QA-ROBOT-SAVED");
+                        continue;
+                    }
+
                     if (action == "qmission-save" && profile == "et-login")
                     {
                         string draft = File.ReadAllText(Path.Combine(Settings.EnvirPath, "QaMissionDraft.txt"));
@@ -498,6 +515,7 @@ internal sealed class Lab : IAsyncDisposable
                         "qfunction" => Envir.ConfigurationReload.QFunction,
                         "qmanage" => Envir.ConfigurationReload.QManage,
                         "qmission" => Envir.ConfigurationReload.QuestMission,
+                        "robot-schedules" => Envir.ConfigurationReload.RobotSchedules,
                         _ => throw new InvalidOperationException("隔离服不认可该控制指令")
                     };
                     world.ReloadConfiguration(configuration);
