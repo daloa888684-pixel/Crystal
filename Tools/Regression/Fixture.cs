@@ -17,6 +17,7 @@ internal static class Fixture
     public const string Title = "自动验收地图";
     public const uint StartingGold = 1000;
     public const uint MarketGold = 25000;
+    public const uint ExpiryBid = 8000;
 
     public const string FunctionReference = "#INSERT \"QaEtFunction.txt\"";
     internal static string FunctionPage(string message) =>
@@ -143,6 +144,7 @@ internal static class Fixture
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
         world.SaveDB();
+        if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (profile.StartsWith("load-", StringComparison.Ordinal) &&
             int.TryParse(profile.AsSpan(5), out int accounts) && accounts is >= 2 and <= 50)
         {
@@ -173,6 +175,39 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
+    }
+
+    private static void SeedExpiredAuctions(Envir world, ItemInfo sword)
+    {
+        const uint price = 6000;
+        var seller = MakeRole(1, MarketGold - 2 * Globals.AuctionCost);
+        var buyer = MakeRole(2, MarketGold - ExpiryBid);
+        var expiredAt = DateTime.Now.AddDays(-Globals.ConsignmentLength).AddMinutes(-1);
+        var noBid = new AuctionInfo(seller, world.CreateFreshItem(sword), price, MarketItemType.Auction)
+        {
+            ConsignmentDate = expiredAt
+        };
+        var withBid = new AuctionInfo(seller, world.CreateFreshItem(sword), price, MarketItemType.Auction)
+        {
+            ConsignmentDate = expiredAt,
+            CurrentBuyerIndex = buyer.Index,
+            CurrentBid = ExpiryBid
+        };
+        world.Auctions.AddLast(noBid);
+        world.Auctions.AddLast(withBid);
+        world.SaveAccounts();
+
+        CharacterInfo MakeRole(int id, uint gold)
+        {
+            var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                Password = Lab.Password, Gold = gold };
+            var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}",
+                Class = MirClass.Warrior, CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow,
+                Level = 10, Heroes = new HeroInfo[1], AccountInfo = account };
+            account.Characters.Add(role);
+            world.AccountList.Add(account);
+            return role;
+        }
     }
 
     private static void ConfigureCrossSiege(string profile)

@@ -11,6 +11,8 @@ Welcome to regression.
 <转赠/@GiftSend>
 <仓库/@Storage>
 <寄售与拍卖/@Market>
+<填满背包/@FillPack> <腾出一格/@ReleasePack>
+<邮件草稿/@PostFixture> <未读检查/@UnreadBefore> <已读检查/@UnreadAfter>
 
 [@DuelInvite]
 #ACT
@@ -56,3 +58,39 @@ LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System
 [@Market]
 #SAY
 回归测试交易市场。
+
+[@FillPack]
+#ACT
+GIVE RegressionPotion 44
+LOCALMESSAGE "QA-BAG-FILLED" System
+
+[@ReleasePack]
+#ACT
+TAKE RegressionPotion 1
+LOCALMESSAGE "QA-BAG-SPACE" System
+
+[@PostFixture]
+#ACT
+COMPOSEMAIL "QA-SCRIPT-PARCEL" System
+ADDMAILITEM RegressionSword 1
+ADDMAILGOLD 100
+SENDMAIL QaRole002
+LOCALMESSAGE "QA-MAIL-SENT" System
+
+[@UnreadBefore]
+#IF
+CHECKUNREADMAIL = 1
+#ACT
+GETUNREADMAILCOUNT U9
+LOCALMESSAGE "QA-UNREAD:<$STR(U9)>" System
+#ELSEACT
+LOCALMESSAGE "QA-UNREAD-MISMATCH" System
+
+[@UnreadAfter]
+#IF
+CHECKEMAILNOTREADCOUNT = 0
+#ACT
+GETUNREADMAILCOUNT U9
+LOCALMESSAGE "QA-UNREAD:<$STR(U9)>" System
+#ELSEACT
+LOCALMESSAGE "QA-UNREAD-MISMATCH" System
