@@ -36,6 +36,7 @@ namespace Server.MirObjects
             ["ISONMAP"] = (2, 2),
             ["ISGROUPMASTER"] = (1, 1),
             ["COMPARETEXT"] = (3, 3),
+            ["CHECKCONTAINSTEXT"] = (3, 3),
             ["CHECKMAPHUMANCOUNT"] = (4, 4),
             ["CHECKSTRINGLENGTH"] = (4, 4),
             ["ETCHECKTEXTLENGTH"] = (4, 4),
@@ -48,6 +49,8 @@ namespace Server.MirObjects
             ["ETGETMAPHUMCOUNT"] = (4, 4),
             ["ETGETITEMSNUMBER"] = (3, 4),
             ["TEXTLENGTH"] = (3, 3),
+            ["ANSIREPLACETEXT"] = (4, 4),
+            ["ETRPSUBTEXT"] = (4, 5),
             ["CHANGEATTATCKMODE"] = (2, 2),
             ["CHANGEATTACKMODE"] = (2, 2),
             ["SETHUMATTACKMODE"] = (2, 3),
@@ -205,6 +208,9 @@ namespace Server.MirObjects
                         (string.Equals(current.FileName, mapName, StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(current.Title, mapName, StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(current.GameTitle, mapName, StringComparison.OrdinalIgnoreCase));
+                case "CHECKCONTAINSTEXT":
+                    string needle = SLValue(player, p[2]);
+                    return needle.Length > 0 && SLValue(player, p[1]).Contains(needle, StringComparison.Ordinal);
                 case "COMPARETEXT":
                     return string.Equals(SLValue(player, p[1]), SLValue(player, p[2]), StringComparison.OrdinalIgnoreCase);
                 case "CHECKMAPHUMANCOUNT":
@@ -273,6 +279,22 @@ namespace Server.MirObjects
             return matches.Count > 0;
         }
 
+        private void SetEtReplacement(PlayerObject player, string target, string text, string from, string to)
+        {
+            if (from.Length == 0) return;
+            string result = text.Replace(from, to, StringComparison.Ordinal);
+            target = target.Trim('"').TrimStart('%');
+            if (NPCScript.TryFlowVariable(player, target, out var reference))
+            {
+                if (reference.IsString) ScriptVars.SetString(player, reference, result);
+                return;
+            }
+
+            if (target.Length > 1 && char.ToUpperInvariant(target[0]) == 'S' &&
+                int.TryParse(target.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                AddVariable(player, target, result);
+        }
+
         private void RunGomPlayerAct(PlayerObject player, List<string> p, IReadOnlyList<string> original)
         {
             string cmd = p[0].ToUpperInvariant();
@@ -288,6 +310,20 @@ namespace Server.MirObjects
                         (!SLInt(player, p[3], out requiredAmount) || requiredAmount < 0)) return;
                     long amount = VFItemCount(player, "0", SLValue(player, p[1]));
                     SetEtQueryNumber(player, p[2], requiredAmount == 0 ? amount : Math.Max(0, requiredAmount - amount));
+                    return;
+                case "ANSIREPLACETEXT":
+                    string variable = original[1].Trim('"').TrimStart('%');
+                    if (variable.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) &&
+                        variable.EndsWith(")>", StringComparison.Ordinal))
+                        variable = variable[6..^2];
+                    if (NPCScript.TryFlowVariable(player, variable, out var textReference))
+                        SetEtReplacement(player, variable, ScriptVars.GetString(player, textReference), SLValue(player, p[2]), SLValue(player, p[3]));
+                    else if (player.NPCVar.FirstOrDefault(entry => entry.Key.Equals(variable, StringComparison.OrdinalIgnoreCase)).Value is string previous)
+                        SetEtReplacement(player, variable, previous, SLValue(player, p[2]), SLValue(player, p[3]));
+                    return;
+                case "ETRPSUBTEXT":
+                    SetEtReplacement(player, original[3], SLValue(player, p[1]), SLValue(player, p[2]),
+                        p.Count == 5 ? SLValue(player, p[4]) : string.Empty);
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));
