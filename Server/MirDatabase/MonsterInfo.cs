@@ -520,7 +520,7 @@ namespace Server.MirDatabase
 
             if (itemDropRatePercentOffset > 0)
             {
-                rate -= (rate * itemDropRatePercentOffset) / 100;
+                rate -= (int)((long)rate * Math.Min(itemDropRatePercentOffset, 100) / 100);
             }
 
             if (rate < 1) rate = 1;

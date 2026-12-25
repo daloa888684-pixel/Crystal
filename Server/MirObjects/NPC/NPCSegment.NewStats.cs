@@ -52,6 +52,18 @@ namespace Server.MirObjects
         {
             switch (parts[0].ToUpper())
             {
+                case "ADDHUMNEWVALUE":
+                    if (parts.Length is 4 or 5 && parts[2] is ("+" or "-" or "="))
+                        acts.Add(new NPCActions(ActionType.NewStat, ["ADDHUMNEWVALUE", .. parts[1..]]));
+                    else MessageQueue.Enqueue($"ADDHUMNEWVALUE 要写 元素 +|-|= 数值 [秒数]：{line}");
+                    return true;
+
+                case "CHANGEHUMNEWVALUE":
+                    if (parts.Length == 5)
+                        acts.Add(new NPCActions(ActionType.NewStat, ["CHANGEHUMNEWVALUE", .. parts[1..]]));
+                    else MessageQueue.Enqueue($"CHANGEHUMNEWVALUE 要写 元素 百分比 秒数 威力倍数：{line}");
+                    return true;
+
                 case "SETITEMSTAT":
                 case "ADDITEMSTAT":
                     if (parts.Length < 4 || !CheckNewStatName(parts[2], line)) return true;
@@ -160,6 +172,14 @@ namespace Server.MirObjects
 
             switch (p[0])
             {
+                case "ADDHUMNEWVALUE":
+                    AddEtPlayerElement(player, p);
+                    return;
+
+                case "CHANGEHUMNEWVALUE":
+                    ChangeEtLegacyPlayerElement(player, p);
+                    return;
+
                 case "SETITEM":
                 case "ADDITEM":
                     {
