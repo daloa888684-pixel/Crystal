@@ -675,6 +675,9 @@ internal static class Fixture
         if (profile == "et-spawn-control")
             File.Copy(Path.Combine(fixtures, "EtSpawnControl.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "script-value-commands")
+            File.Copy(Path.Combine(fixtures, "ScriptValueCommands.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
