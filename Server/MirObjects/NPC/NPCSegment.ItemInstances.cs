@@ -10,6 +10,12 @@ namespace Server.MirObjects
         private bool ParseInstanceItemAct(List<NPCActions> actions, string line, string[] parts)
         {
             string command = parts[0].ToUpperInvariant();
+            if (command is "GIVEEX" or "ETGIVEEX" or "ETGIVEEXA")
+            {
+                ParseEtGiveAction(actions, command, line);
+                return true;
+            }
+
             if (command is not ("SETITEMBIND" or "SETITEMSTATE" or "SETITEMFLAG" or
                 "CHANGEITEMNAME" or "CHANGEITEMNAMECOLOR" or "GETITEMCREATEINFO" or
                 "SETTHROWITEMLY" or "CHANGEMAKEITEMINFO")) return false;
@@ -31,6 +37,9 @@ namespace Server.MirObjects
 
         private static UserItem FindInstanceItem(PlayerObject player, string slot)
         {
+            if (slot == "-1" && ScriptTriggers.HasLinkedItemContext(player))
+                return ScriptTriggers.GetLinkedItem(player);
+
             const string bag = "BAG:";
             if (!slot.StartsWith(bag, StringComparison.OrdinalIgnoreCase))
                 return ItemBoxSystem.GetItem(player, slot, out _);

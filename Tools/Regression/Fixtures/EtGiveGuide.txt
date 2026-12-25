@@ -1,0 +1,23 @@
+[@Main]
+#SAY
+<来源木剑/@GiftSource> <来源药水/@GiftStack> <旧发放/@GiftPlain> <错误来源/@GiftInvalid>
+
+[@GiftSource]
+#ACT
+ETGIVEEX 验收木剑 4 比奇省 半兽人 QaHistory 2026-03-01 11:02:03
+ETGIVEEXA 验收木剑|2|比奇省|签到奖励|%s|%s|3000
+
+[@GiftStack]
+#ACT
+ETGIVEEXA 验收药水|2|比奇省|活动药水|||3
+GIVEEX 验收木剑 8 比奇省 青铜宝箱
+
+[@GiftPlain]
+#ACT
+GIVE RegressionSword 1
+
+[@GiftInvalid]
+#ACT
+ETGIVEEXA 验收木剑|4|比奇省|错误时间|%s|not-a-date|3000
+ETGIVEEXA 验收药水|2|比奇省|非法数量|%s|%s|-2
+LOCALMESSAGE "QA-ET-GIVE-INVALID" System

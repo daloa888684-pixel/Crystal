@@ -3658,6 +3658,11 @@ namespace Server.MirObjects
                             pendingItemOrigin = ParseItemOrigin(param);
                         else if (param[0] == "CHANGEMAKEITEMINFO")
                             ChangeItemOrigin(player, param, TakeItemOrigin(ref pendingItemOrigin));
+                        else if (param[0] is "GIVEEX" or "ETGIVEEX" or "ETGIVEEXA")
+                        {
+                            TakeItemOrigin(ref pendingItemOrigin);
+                            GiveEtItems(player, param);
+                        }
                         else
                             RunInstanceItemAction(player, param);
                         break;

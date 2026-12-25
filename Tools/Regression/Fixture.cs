@@ -260,7 +260,7 @@ internal static class Fixture
         sword.Stats[Stat.MinDC] = 5;
         sword.Stats[Stat.MaxDC] = 5;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = profile == "et-queries" ? (ushort)10 : (ushort)1, Price = 2 };
+            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
@@ -458,6 +458,12 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTakeOnGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTakeOn.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
+        if (profile == "et-give-origin")
+        {
+            File.Copy(Path.Combine(fixtures, "EtGiveGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"),
+                "[@ETGIVE]\n#ACT\nLINKPICKUPITEM\nCHANGEITEMNAME -1 验收来源木剑\nLOCALMESSAGE \"QA-ET-GIFT-<$CURRTEMNAME>\" System\n");
         }
         if (profile == "et-pickup-hooks")
             File.Copy(Path.Combine(fixtures, "EtPickupHooks.txt"),

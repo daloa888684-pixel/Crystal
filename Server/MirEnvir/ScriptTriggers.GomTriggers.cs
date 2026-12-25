@@ -28,7 +28,7 @@ namespace Server.MirEnvir
             "Startup", "KillPlay", "GetExp", "Revival", "PlayReconnection", "PlayOffLine", "HumDropBagItem", "HeroDropBagItem",
             "ItemBagButtonClick1", "ItemBagButtonClick2", "ItemBagButtonClick3", "ItemBagButtonClick4", "ItemBagButtonClick5",
             "ItemEquipButtonClick1", "ItemEquipButtonClick2", "ItemEquipButtonClick3", "ItemEquipButtonClick4", "ItemEquipButtonClick5",
-            "GroupKillMon", "ET进入安全区", "ET离开安全区", "ET购买商品物品",
+            "GroupKillMon", "ET进入安全区", "ET离开安全区", "ET购买商品物品", "ETGIVE",
         };
 
         internal static bool IsEtSetEventPage(string name)

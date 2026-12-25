@@ -7,7 +7,7 @@ namespace Server.MirEnvir;
 
 public static partial class ScriptTriggers
 {
-    private const string LinkedPickupId = "ETLINKEDPICKUPID";
+    private const string LinkedItemId = "ETLINKEDITEMID";
 
     internal static bool IsEtPickupPage(string name) =>
         name.Equals("PickUpItemEx", StringComparison.OrdinalIgnoreCase) ||
@@ -20,6 +20,12 @@ public static partial class ScriptTriggers
         args["PICKUPITEMNAME"] = item.Info.FriendlyName;
         args["PICKUPITEMX"] = location.X.ToString(CultureInfo.InvariantCulture);
         args["PICKUPITEMY"] = location.Y.ToString(CultureInfo.InvariantCulture);
+        AddEtItemArgs(args, item);
+    }
+
+    private static void AddEtItemArgs(Dictionary<string, string> args, UserItem item)
+    {
+        args["ITEMEVENTLINK"] = "1";
         args["G_CURRTEMNAME"] = item.Info.FriendlyName;
         args["CURRTEMINDEX"] = item.Info.Index.ToString(CultureInfo.InvariantCulture);
         args["CURRTEMSTDMODE"] = EtWearStdMode(item.Info).ToString(CultureInfo.InvariantCulture);
@@ -28,18 +34,32 @@ public static partial class ScriptTriggers
         args["CURRTEMDURAMAX"] = item.MaxDura.ToString(CultureInfo.InvariantCulture);
     }
 
-    internal static void LinkPickedItem(PlayerObject player)
+    internal static void OnEtItemGiven(PlayerObject player, UserItem item)
+    {
+        const string page = "[@ETGIVE]";
+        if (item.Info.StackSize != 1 || !HasPage(page) || TryGetArg(player, "ETGIVING", out _)) return;
+
+        var args = ItemArgs(item, -1);
+        args["ETGIVING"] = "1";
+        AddEtItemArgs(args, item);
+        Enqueue(player, [page], args);
+    }
+
+    internal static void LinkItemEvent(PlayerObject player)
     {
         if (!player.NPCData.TryGetValue(ArgKey, out object state) ||
-            state is not Dictionary<string, string> args || !args.ContainsKey("PICKUPITEMNAME")) return;
+            state is not Dictionary<string, string> args || !args.ContainsKey("ITEMEVENTLINK")) return;
+        args[LinkedItemId] = string.Empty;
         if (args.TryGetValue("CURITEMMAKEINDEX", out string value) &&
             ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) &&
             id > 0 && player.GomFindItemById(id) != null)
-            args[LinkedPickupId] = value;
+            args[LinkedItemId] = value;
     }
 
-    internal static UserItem GetLinkedPickedItem(PlayerObject player) =>
-        TryGetArg(player, LinkedPickupId, out string value) &&
+    internal static bool HasLinkedItemContext(PlayerObject player) => TryGetArg(player, LinkedItemId, out _);
+
+    internal static UserItem GetLinkedItem(PlayerObject player) =>
+        TryGetArg(player, LinkedItemId, out string value) &&
         ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id > 0
             ? player.GomFindItemById(id) : null;
 }
