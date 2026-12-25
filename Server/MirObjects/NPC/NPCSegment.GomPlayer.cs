@@ -38,6 +38,7 @@ namespace Server.MirObjects
             ["COMPARETEXT"] = (3, 3),
             ["CHECKCONTAINSTEXT"] = (3, 3),
             ["CHECKMAPHUMANCOUNT"] = (4, 4),
+            ["CHECKMONMAP"] = (3, 3),
             ["CHECKSTRINGLENGTH"] = (4, 4),
             ["ETCHECKTEXTLENGTH"] = (4, 4),
             ["CHECKKILLSLAVENAME"] = (2, 2),
@@ -47,6 +48,7 @@ namespace Server.MirObjects
         {
             ["GETPOSENAME"] = (2, 3),
             ["ETGETMAPHUMCOUNT"] = (4, 4),
+            ["GETMAPMONSTERNUMXY"] = (6, 6),
             ["ETGETITEMSNUMBER"] = (3, 4),
             ["QUERYBAG"] = (1, 1),
             ["GETBAGINFO"] = (3, 4),
@@ -217,6 +219,10 @@ namespace Server.MirObjects
                     return needle.Length > 0 && SLValue(player, p[1]).Contains(needle, StringComparison.Ordinal);
                 case "COMPARETEXT":
                     return string.Equals(SLValue(player, p[1]), SLValue(player, p[2]), StringComparison.OrdinalIgnoreCase);
+                case "CHECKMONMAP":
+                    return SLInt(player, p[2], out long populationThreshold) && populationThreshold >= 0 &&
+                        VFMap(player, SLValue(player, p[1])) is { } populationMap &&
+                        VFCountMapMonsters(populationMap, true, null, false) > populationThreshold;
                 case "CHECKMAPHUMANCOUNT":
                     return Envir.GetMapByNameAndInstance(SLValue(player, p[1])) is { } map &&
                         ComparePlayerValue(player, p, map.Players.Count, 2);
@@ -304,6 +310,25 @@ namespace Server.MirObjects
             string cmd = p[0].ToUpperInvariant();
             switch (cmd)
             {
+                case "GETMAPMONSTERNUMXY":
+                    var locationMap = VFMap(player, SLValue(player, p[1]));
+                    string monsterName = SLValue(player, p[2]);
+                    MapObject located = null;
+                    long liveCount = 0;
+                    if (locationMap != null && monsterName.Length > 0)
+                    {
+                        foreach (var actor in Envir.Objects)
+                        {
+                            if (actor.CurrentMap != locationMap || actor.Race != ObjectType.Monster ||
+                                actor.Dead || actor.Master != null || !VFMonsterMatch(actor, monsterName, false)) continue;
+                            liveCount++;
+                            if (located == null || actor.ObjectID < located.ObjectID) located = actor;
+                        }
+                    }
+                    GmpSetVar(player, p[3], liveCount.ToString(CultureInfo.InvariantCulture));
+                    GmpSetVar(player, p[4], (located?.CurrentLocation.X ?? -1).ToString(CultureInfo.InvariantCulture));
+                    GmpSetVar(player, p[5], (located?.CurrentLocation.Y ?? -1).ToString(CultureInfo.InvariantCulture));
+                    return;
                 case "ETGETMAPHUMCOUNT":
                     if (SLValue(player, p[2]) is "0" or "1")
                         SetEtQueryNumber(player, p[3], VFMap(player, SLValue(player, p[1]))?.Players.Count ?? 0);
