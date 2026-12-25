@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Globalization;
+using System.Text;
 using Server.MirDatabase;
 using Server.MirEnvir;
 using S = ServerPackets;
@@ -27,12 +28,20 @@ namespace Server.MirObjects
             ["CHECKFIRSTBLOOD"] = (2, 2),
             ["CHECKSUCKDAMAGE"] = (3, 4),
             ["CHECKBAGITEM"] = (3, 4),
+            ["CHECKBAGSIZE"] = (2, 2),
+            ["CHECKHUMBAG"] = (4, 4),
+            ["CHECKGROUPMEMBERCOUNT"] = (3, 3),
+            ["CHECKMAPNAME"] = (2, 2),
+            ["CHECKMAPHUMANCOUNT"] = (4, 4),
+            ["CHECKSTRINGLENGTH"] = (4, 4),
+            ["ETCHECKTEXTLENGTH"] = (4, 4),
             ["CHECKKILLSLAVENAME"] = (2, 2),
         };
 
         private static readonly Dictionary<string, (int Min, int Max)> PlayerActions = new(StringComparer.OrdinalIgnoreCase)
         {
             ["GETPOSENAME"] = (2, 3),
+            ["TEXTLENGTH"] = (3, 3),
             ["CHANGEATTATCKMODE"] = (2, 2),
             ["CHANGEATTACKMODE"] = (2, 2),
             ["SETHUMATTACKMODE"] = (2, 3),
@@ -167,6 +176,26 @@ namespace Server.MirObjects
                         player.GomIsFirstHit((int)window);
                 case "CHECKBAGITEM":
                     return CheckBagItem(player, p);
+                case "CHECKBAGSIZE":
+                    return SLInt(player, p[1], out long free) && free >= 0 &&
+                        player.Info.Inventory.Count(item => item == null) >= free;
+                case "CHECKHUMBAG":
+                    return Envir.GetPlayer(SLValue(player, p[1])) is { Connection.Connected: true } role &&
+                        ComparePlayerValue(player, p, role.Info.Inventory.Count(item => item == null), 2);
+                case "CHECKGROUPMEMBERCOUNT":
+                    return ComparePlayerValue(player, p, player.GroupMembers?.Count ?? 0, 1);
+                case "CHECKMAPNAME":
+                    return string.Equals(player.CurrentMap?.Info?.FileName, SLValue(player, p[1]),
+                        StringComparison.OrdinalIgnoreCase);
+                case "CHECKMAPHUMANCOUNT":
+                    return Envir.GetMapByNameAndInstance(SLValue(player, p[1])) is { } map &&
+                        ComparePlayerValue(player, p, map.Players.Count, 2);
+                case "CHECKSTRINGLENGTH":
+                case "ETCHECKTEXTLENGTH":
+                    string operation = p[0].Equals("ETCHECKTEXTLENGTH", StringComparison.OrdinalIgnoreCase)
+                        ? EtTextComparison(p[2]) : p[2];
+                    return GomIsOp(operation) && SLInt(player, p[3], out long width) && width >= 0 &&
+                        GomCompare(operation, EtTextWidth(SLValue(player, p[1])), width);
                 case "CHECKSUCKDAMAGE":
                     return p.Count == 3
                         ? ComparePlayerValue(player, p, player.GomDamageAbsorb, 1)
@@ -176,6 +205,19 @@ namespace Server.MirObjects
                     return false;
             }
         }
+
+        private static readonly Lazy<Encoding> EtTextEncoding = new(() =>
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(936);
+        });
+
+        private static int EtTextWidth(string text) => EtTextEncoding.Value.GetByteCount(text);
+        private static string EtTextComparison(string operation) => operation switch
+        {
+            "1" => "=", "2" => ">", "3" => ">=", "4" => "<", "5" => "<=", "6" => "!=",
+            _ => operation
+        };
 
         private bool CheckBagItem(PlayerObject player, List<string> parameters)
         {
@@ -207,6 +249,15 @@ namespace Server.MirObjects
             string cmd = p[0].ToUpperInvariant();
             switch (cmd)
             {
+                case "TEXTLENGTH":
+                    int length = EtTextWidth(SLValue(player, p[1]));
+                    string targetVariable = p[2];
+                    if (SLVarRef(player, targetVariable, out _))
+                        SLSet(player, targetVariable, length);
+                    else if (targetVariable.Length > 1 && char.ToUpperInvariant(targetVariable[0]) == 'N' &&
+                        int.TryParse(targetVariable.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                        AddVariable(player, targetVariable, length.ToString(CultureInfo.InvariantCulture));
+                    return;
                 case "GETPOSENAME":
                     string target = p.Count == 3 ? $"{p[1]} {p[2]}" : p[1];
                     SLSet(player, target, FacingPlayer(player)?.Name ?? "");
