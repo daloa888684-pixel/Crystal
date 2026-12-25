@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 ﻿using Server.MirDatabase;
 using Server.MirEnvir;
 using Server.MirNetwork;
@@ -8089,7 +8089,21 @@ namespace Server.MirObjects
             item.CurrentDura = (ushort)Math.Max(ushort.MinValue, item.CurrentDura - amount);
             item.DuraChanged = true;
             if (item.CurrentDura == 0)
-                ScriptTriggers.PersonItemEvent(this, "ItemDamage", item, Array.IndexOf(Info.Equipment, item), "装备");
+            {
+                int slot = Array.IndexOf(Info.Equipment, item);
+                ScriptTriggers.PersonItemEvent(this, "ItemDamage", item, slot, "装备");
+                if (this is PlayerObject && Settings.DeleteItemDuraZero && slot >= 0 &&
+                    slot != (int)EquipmentSlot.Torch && ReferenceEquals(Info.Equipment[slot], item))
+                {
+                    short oldWeapon = Looks_Weapon;
+                    Info.Equipment[slot] = null;
+                    ItemInstanceStore.RemoveLostDrop(item);
+                    Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
+                    RefreshStats();
+                    UpdateLooks(oldWeapon);
+                    return;
+                }
+            }
 
             if (item.CurrentDura > 0 && isChanged != true) return;
             Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });

@@ -64,9 +64,17 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("动作加速检测", "启用动作加速检测"),
             ActionLimits("攻击"), ActionLimits("魔法"), ActionLimits("走路"), ActionLimits("跑步"));
 
-        ReferencePage("游戏选项（1）",
-            M2OptionLayout.Group("测试服新人设置", (null, Open("打开测试服新人设置", () => new ConfigForm(ConfigForm.SetupPage.Permissions)))),
-            UnavailableGroup("试玩与计费", "试玩模式金币限制", "试玩等级", "试玩模式使用仓库", "免费模式"));
+        var breakWearable = new CheckBox
+        {
+            Name = "DeleteItemDuraZero", AutoSize = true, Checked = Settings.DeleteItemDuraZero,
+            Text = "装备持久为 0 时移除"
+        };
+        var gameRules = Page("游戏选项（1）", "保存后应用于人物的穿戴装备。", () => Settings.ApplySetup(() =>
+            Settings.DeleteItemDuraZero = breakWearable.Checked));
+        M2OptionLayout.ArrangePage(gameRules,
+            [M2OptionLayout.Group("装备", (null, breakWearable)),
+             M2OptionLayout.Group("测试服新人设置", (null, Open("打开测试服新人设置", () => new ConfigForm(ConfigForm.SetupPage.Permissions))))],
+            [UnavailableGroup("试玩与计费", "试玩模式金币限制", "试玩等级", "试玩模式使用仓库", "免费模式")]);
 
         var dropGoldLimit = new NumericUpDown
         {
