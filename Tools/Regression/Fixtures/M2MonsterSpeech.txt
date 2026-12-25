@@ -1,0 +1,18 @@
+[@Main]
+#SAY
+<召出验收怪/@Spawn> <让验收怪死亡/@Kill> <直接移除/@Remove>
+
+[@Spawn]
+#ACT
+MONGENEX regression 21 15 QaSpeechSpider 1 1
+LOCALMESSAGE "QA-M2-SPEECH-SPAWN" System
+
+[@Kill]
+#ACT
+DELMONHP regression QaSpeechSpider 30
+LOCALMESSAGE "QA-M2-SPEECH-KILL" System
+
+[@Remove]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-M2-SPEECH-REMOVE" System

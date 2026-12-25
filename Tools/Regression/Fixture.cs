@@ -372,6 +372,16 @@ internal static class Fixture
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
+        if (profile == "m2-monster-speech")
+        {
+            var speaker = new MonsterInfo { Index = 2, Name = "QaSpeechSpider", Image = Monster.Hen,
+                Level = 4, AI = 4, ViewRange = 5, MoveSpeed = 1500, AttackSpeed = 700 };
+            speaker.Stats[Stat.HP] = 30;
+            speaker.Stats[Stat.MinDC] = 3;
+            speaker.Stats[Stat.MaxDC] = 3;
+            world.MonsterInfoList.Add(speaker);
+            world.MonsterIndex = 2;
+        }
         if (profile == "et-spawn-control")
         {
             world.MonsterInfoList.Add(new MonsterInfo { Index = 2, Name = "EtScriptHen", Image = Monster.Hen,
@@ -677,6 +687,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "script-value-commands")
             File.Copy(Path.Combine(fixtures, "ScriptValueCommands.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "m2-monster-speech")
+            File.Copy(Path.Combine(fixtures, "M2MonsterSpeech.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),

@@ -281,6 +281,32 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "m2-monster-speech-save" && profile == "m2-monster-speech")
+                    {
+                        string saved = "QaSpeechSpider|Spawn|出现了\nQaSpeechSpider|Attack|开始攻击\nQaSpeechSpider|Death|倒下了\n";
+                        Check.That(SmallGameConfigs.ReadMonsterSpeech().StartsWith(';') &&
+                            !SmallGameConfigs.TryUpdateMonsterSpeech("QaSpeechSpider|未知时机|错误", out _, out _),
+                            "默认配置或非法对白校验失败");
+                        Check.That(SmallGameConfigs.TryUpdateMonsterSpeech(saved, out string result, out _), result);
+                        Check.That(SmallGameConfigs.ReadMonsterSpeech() == saved &&
+                            !SmallGameConfigs.TryUpdateMonsterSpeech("QaSpeechSpider|Spawn|覆盖失败\n错误行", out _, out _) &&
+                            SmallGameConfigs.ReadMonsterSpeech() == saved, "非法批次改写了对白文件");
+                        Console.WriteLine("QA-M2-MONSTER-SPEECH-SAVED");
+                        continue;
+                    }
+
+                    if (action == "m2-monster-speech-reload" && profile == "m2-monster-speech")
+                    {
+                        string path = Path.Combine(Settings.EnvirPath, "MonsterSay.txt");
+                        string previous = SmallGameConfigs.ReadMonsterSpeech();
+                        File.WriteAllText(path, "QaSpeechSpider|错误|不应生效");
+                        Check.That(!SmallGameConfigs.TryUpdateMonsterSpeech(null, out _, out _), "外部错误文件被应用");
+                        File.WriteAllText(path, previous.Replace("出现了", "新一轮出现", StringComparison.Ordinal));
+                        Check.That(SmallGameConfigs.TryUpdateMonsterSpeech(null, out string result, out _), result);
+                        Console.WriteLine("QA-M2-MONSTER-SPEECH-RELOADED");
+                        continue;
+                    }
+
                     if (action == "m2-global-variables-save" && profile == "m2-global-variables")
                     {
                         var rows = ScriptVars.ReadM2GlobalVariables();
