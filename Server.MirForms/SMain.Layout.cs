@@ -299,7 +299,8 @@ namespace Server
                     GlobalMessageTextBox.Focus();
                 }),
                 MissingMenu("功能插件"), MissingMenu("客户端插件"), MissingMenu("客户端模块白名单"),
-                OptionsMenu("城堡管理", () => new M2CastleManagementForm()), files, MissingMenu("全局变量"),
+                OptionsMenu("城堡管理", () => new M2CastleManagementForm()), files,
+                OptionsMenu("全局变量", () => new M2GlobalVariablesForm()),
                 new ToolStripSeparator(),
                 accountToolStripMenuItem, CharacterToolStripMenuItem, guildsToolStripMenuItem,
                 toolStripMenuItem1, databaseFormsToolStripMenuItem

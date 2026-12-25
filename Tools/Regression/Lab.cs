@@ -281,6 +281,45 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "m2-global-variables-save" && profile == "m2-global-variables")
+                    {
+                        var rows = ScriptVars.ReadM2GlobalVariables();
+                        var number = rows.Single(row => row.Key == "G40");
+                        var label = rows.Single(row => row.Key == "A40");
+                        Check.That(!ScriptVars.M2GlobalEditing && number.Value == "7" && label.Value == "原值",
+                            "默认只读或全局变量快照不符");
+                        RequireRejected(() => ScriptVars.SaveM2GlobalVariables([new(number, "9")]),
+                            "默认只读时保存成功");
+
+                        ScriptVars.SaveM2GlobalEditing(true);
+                        var stale = number with { Value = "6" };
+                        RequireRejected(() => ScriptVars.SaveM2GlobalVariables([new(label, "错误保存"), new(stale, "9")]),
+                            "过期快照没有拒绝");
+                        RequireRejected(() => ScriptVars.SaveM2GlobalVariables([new(label, "错误保存"), new(number, "a9")]),
+                            "非法整数没有拒绝");
+                        Check.That(ScriptVars.ReadM2GlobalVariables().Single(row => row.Key == "A40").Value == "原值",
+                            "失败的批次改变了已验证的行");
+                        ScriptVars.SaveM2GlobalVariables([new(number, "9"), new(label, "新说明")]);
+                        Console.WriteLine("QA-M2-GLOBAL-SAVED");
+
+                        static void RequireRejected(Action action, string message)
+                        {
+                            try { action(); }
+                            catch (InvalidOperationException) { return; }
+                            throw new InvalidOperationException(message);
+                        }
+                        continue;
+                    }
+                    if (action == "m2-global-variables-read" && profile == "resume-node")
+                    {
+                        var rows = ScriptVars.ReadM2GlobalVariables();
+                        Check.That(ScriptVars.M2GlobalEditing && rows.Single(row => row.Key == "G40").Value == "9" &&
+                            rows.Single(row => row.Key == "A40").Value == "新说明", "全局变量和编辑开关重启读回失败");
+                        ScriptVars.SaveM2GlobalEditing(false);
+                        Console.WriteLine("QA-M2-GLOBAL-RESTARTED");
+                        continue;
+                    }
+
                     if (action == "m2-hint-background-save" && profile == "m2-hint-background")
                     {
                         Check.That(Settings.M2HintBackground.Length == 0 &&
