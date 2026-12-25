@@ -31,6 +31,45 @@ namespace Server.MirEnvir
             "GroupKillMon", "ET进入安全区", "ET离开安全区", "ET购买商品物品",
         };
 
+        internal static bool IsEtSetEventPage(string name)
+        {
+            if (name.Equals("GroupItem0", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("GroupItem1", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("GroupItem2", StringComparison.OrdinalIgnoreCase)) return true;
+            const string on = "GroupItemOn", off = "GroupItemOff";
+            int prefix = name.StartsWith(on, StringComparison.OrdinalIgnoreCase) ? on.Length :
+                name.StartsWith(off, StringComparison.OrdinalIgnoreCase) ? off.Length : 0;
+            return prefix > 0 && byte.TryParse(name.AsSpan(prefix), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out _);
+        }
+
+        internal static void OnEtSetChanged(PlayerObject player, ItemSet set, bool active)
+        {
+            int id = EquipmentSetRules.TriggerId(set);
+            var keys = new List<string>(2);
+            if (active)
+            {
+                var aliases = EquipmentSetRules.LegacyAliases;
+                for (int i = 0; i < aliases.Count; i++)
+                {
+                    string alias = $"[@GroupItem{i}]";
+                    if (aliases[i] == set && HasPage(alias))
+                        keys.Add(alias);
+                }
+            }
+
+            string key = $"[@GroupItem{(active ? "On" : "Off")}{id}]";
+            if (HasPage(key)) keys.Add(key);
+            if (keys.Count == 0) return;
+
+            Enqueue(player, keys.ToArray(), new Dictionary<string, string>
+            {
+                ["SETID"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["SETNAME"] = set.ToString(),
+                ["TRIGGERNAME"] = set.ToString(),
+            });
+        }
+
         internal static void OnEtSafeZoneChanged(PlayerObject player)
         {
             string key = player.InSafeZone ? "[@ET进入安全区]" : "[@ET离开安全区]";

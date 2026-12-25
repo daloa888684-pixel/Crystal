@@ -19,6 +19,19 @@ namespace Server.MirObjects
         public int RebirthLevel => Extra?.Rebirth ?? 0;
 
         private long _prayerSetRefreshAt;
+        private HashSet<ItemSet> _lastEquipmentSets;
+
+        internal void TrackEquipmentSetEvents(HashSet<ItemSet> active)
+        {
+            var previous = _lastEquipmentSets;
+            _lastEquipmentSets = active;
+            if (!safeZoneTriggersReady || previous == null) return;
+
+            foreach (var set in previous)
+                if (!active.Contains(set)) ScriptTriggers.OnEtSetChanged(this, set, false);
+            foreach (var set in active)
+                if (!previous.Contains(set)) ScriptTriggers.OnEtSetChanged(this, set, true);
+        }
 
         internal bool UpdatePrayerSet(bool qualified)
         {
