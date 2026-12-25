@@ -601,7 +601,7 @@ namespace Server.MirObjects
 
         public void PickUpItem(Point location)
         {
-            if (Dead || Master == null) return;
+            if (Dead || Master == null || Master is PlayerObject { PickupBlockedByScript: true }) return;
 
             if (!CurrentMap.ValidPoint(location)) return;
             Cell cell = CurrentMap.GetCell(location);

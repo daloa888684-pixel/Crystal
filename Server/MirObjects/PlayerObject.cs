@@ -7985,9 +7985,11 @@ namespace Server.MirObjects
             Account.Gold -= gold;
             Enqueue(new S.LoseGold { Gold = gold });
         }
+        internal bool PickupBlockedByScript { get; set; }
+
         public void PickUp()
         {
-            if (Dead)
+            if (Dead || PickupBlockedByScript)
             {
                 //Send Fail
                 return;
@@ -8063,7 +8065,7 @@ namespace Server.MirObjects
         //每帧调用：到点就从范围内挑一件最近的捡起来，物品一件件飞向人物
         private void ProcessRangePickup()
         {
-            if (!Settings.RangePickupEnabled || Settings.RangePickupRange <= 0) return;
+            if (PickupBlockedByScript || !Settings.RangePickupEnabled || Settings.RangePickupRange <= 0) return;
             if (Envir.Time < _rangePickupNextTime) return;
             if (!RangeAutoPickupActive && Envir.Time >= _rangePickupManualUntil) return;
 

@@ -16,6 +16,7 @@ Welcome to regression.
 <判断行会/@EtGuildName> <检查名单/@EtGuildLookup>
 <登记行会/@EtGuildAdd> <移除行会/@EtGuildDel>
 <显示行囊按钮/@EtButtonsShow> <隐藏第三个按钮/@EtButtonsHide>
+<禁止拾取/@EtPickupBlock> <恢复拾取/@EtPickupAllow> <开启掉落直入背包/@EtPickupDirect>
 
 [@DuelInvite]
 #ACT
@@ -141,3 +142,22 @@ QA-BUTTONS-SHOWN
 SETITEMBAGBUTTONINFO 3 0
 #SAY
 QA-BUTTON-HIDDEN
+
+[@EtPickupBlock]
+#ACT
+SETMONSTERLOOTTOBAG 1
+ETSETPICKSTATE 1
+#SAY
+QA-PICKUP-BLOCKED
+
+[@EtPickupAllow]
+#ACT
+ETSETPICKSTATE 0
+#SAY
+QA-PICKUP-ALLOWED
+
+[@EtPickupDirect]
+#ACT
+SETMONSTERLOOTTOBAG 1
+#SAY
+QA-PICKUP-DIRECT
