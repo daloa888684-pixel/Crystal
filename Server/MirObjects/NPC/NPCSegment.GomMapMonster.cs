@@ -173,6 +173,8 @@ namespace Server.MirObjects
 
         private static void SpawnScriptMonsters(PlayerObject player, List<string> p)
         {
+            if (EtSpawnControl.PauseScript) return;
+
             Map map = VFMap(player, SLValue(player, p[1]));
             var info = Envir.GetMonsterInfo(SLValue(player, p[4]));
             if (map == null || info == null || !TryPoint(player, p[2], p[3], out Point pos) ||

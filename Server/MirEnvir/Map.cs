@@ -748,6 +748,8 @@ namespace Server.MirEnvir
 
         private void ProcessRespawns()
         {
+            if (EtSpawnControl.PauseNatural) return;
+
             bool Success = true;
             for (int i = 0; i < Respawns.Count; i++)
             {
