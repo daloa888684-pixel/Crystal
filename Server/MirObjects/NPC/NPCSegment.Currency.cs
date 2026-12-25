@@ -108,8 +108,8 @@ namespace Server.MirObjects
                 MessageQueue.Enqueue($"货币脚本的名称或金额无效，页面 {Key}。");
                 return;
             }
-            if (!CurrencySystem.Change(player, slot, parameters[1], amount))
-                player.ReceiveChat($"{CurrencySystem.Rules[slot].Name}余额不足或金额超过上限。", ChatType.System);
+            if (!CurrencySystem.Change(player, slot, parameters[1], amount, scripted: true))
+                player.ReceiveChat($"{CurrencySystem.Rules[slot].Name}调整失败，请检查发放权限、余额和上限。", ChatType.System);
         }
     }
 }

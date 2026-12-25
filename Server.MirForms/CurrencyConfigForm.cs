@@ -20,8 +20,8 @@ namespace Server
         {
             Text = "自定义货币";
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(860, 306);
-            MinimumSize = new Size(740, 300);
+            ClientSize = new Size(960, 322);
+            MinimumSize = new Size(840, 312);
             AutoScaleMode = AutoScaleMode.Font;
 
             _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "编号", ReadOnly = true, FillWeight = 48 });
@@ -30,6 +30,7 @@ namespace Server
             _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "Maximum", HeaderText = "余额上限", FillWeight = 170 });
             _rows.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Trade", HeaderText = "允许交易", FillWeight = 85 });
             _rows.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Visible", HeaderText = "背包显示", FillWeight = 85 });
+            _rows.Columns.Add(new DataGridViewCheckBoxColumn { Name = "ScriptCredit", HeaderText = "脚本发放（默认值待调）", FillWeight = 115 });
             _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "PositionX", HeaderText = "X", FillWeight = 50 });
             _rows.Columns.Add(new DataGridViewTextBoxColumn { Name = "PositionY", HeaderText = "Y", FillWeight = 50 });
 
@@ -40,14 +41,16 @@ namespace Server
             for (int i = 0; i < rules.Count; i++)
             {
                 CurrencyRule rule = rules[i];
-                _rows.Rows.Add(i + 1, rule.Name, rule.Icon,
-                    rule.Maximum.ToString(CultureInfo.InvariantCulture), rule.Trade, rule.Visible, rule.Position.X, rule.Position.Y);
+                int row = _rows.Rows.Add(i + 1, rule.Name, rule.Icon,
+                    rule.Maximum.ToString(CultureInfo.InvariantCulture), rule.Trade, rule.Visible, rule.ScriptCredit,
+                    rule.Position.X, rule.Position.Y);
+                _rows.Rows[row].Cells["ScriptCredit"].ReadOnly = !CurrencySystem.SupportsScriptCreditSetting(i);
             }
 
             var note = new Label
             {
                 AutoSize = true,
-                Text = "X 和 Y 相对背包底部。图标使用 Prguse.Lib 的编号，填 -1 时只显示文字。保存后在线生效。",
+                Text = "灵符和金刚石各自发放，余额上限可单独设置。X/Y 相对背包底部，图标填 -1 时只显示文字。保存后在线生效。",
                 Margin = new Padding(6, 6, 6, 6)
             };
 
@@ -93,7 +96,8 @@ namespace Server
                 }
 
                 rules.Add(new CurrencyRule(Cell("CurrencyName"), icon, maximum, row.Cells["Trade"].Value is true,
-                    row.Cells["Visible"].Value is true, new Point(x, y)));
+                    row.Cells["Visible"].Value is true, new Point(x, y),
+                    !CurrencySystem.SupportsScriptCreditSetting(row.Index) || row.Cells["ScriptCredit"].Value is true));
             }
 
             try

@@ -1,0 +1,18 @@
+[@Main]
+#SAY
+<分别增加余额/@Grant>
+<消费金刚石/@Spend>
+<读取余额/@Balance>
+
+[@Grant]
+#ACT
+GAMEGIRD + 7
+GAMEDIAMOND + 5
+
+[@Spend]
+#ACT
+GAMEDIAMOND - 2
+
+[@Balance]
+#ACT
+LOCALMESSAGE "QA-CURRENCY-<$GAMETOKEN>-<$GAMEDIAMOND>" System
