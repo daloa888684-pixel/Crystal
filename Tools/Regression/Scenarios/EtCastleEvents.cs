@@ -28,8 +28,14 @@ internal static partial class Scenarios
         await Receive(first, "QA-CASTLE-HINT:ET验收沙城:5");
         await Reply(second, "@CheckWar", "QA-ET-CASTLE-ACTIVE");
         await Place(first, 23, 15, token);
-        await first.Walk(MirDirection.Right, token);
-        await first.Until(() => first.MapFile == "regression-palace", token);
+        for (int attempt = 0; attempt < 5 && first.MapFile != "regression-palace"; attempt++)
+        {
+            await first.Walk(MirDirection.Right, token);
+            await first.Ping(token);
+            if (first.MapFile == "regression-palace") break;
+            await Task.Delay(350, token);
+        }
+        Check.That(first.MapFile == "regression-palace", $"未实际进入皇宫，地图 {first.MapFile}，坐标 {first.Location}");
 
         string ownership = $"ET验收沙城:{first.Name}:QACastle:1";
         await Receive(first, "QA-CASTLE-TAKEN:" + ownership);

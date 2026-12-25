@@ -368,8 +368,9 @@ internal static class Fixture
         }
         world.MonsterInfoList.Add(monster);
         world.MonsterIndex = 1;
-        map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
-            RespawnIndex = 1, Location = new Point(23, 15) });
+        if (profile != "et-castle-events")
+            map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
+                RespawnIndex = 1, Location = new Point(23, 15) });
         world.RespawnIndex = 1;
 
         if (profile == "duel")
