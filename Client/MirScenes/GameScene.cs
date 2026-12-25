@@ -1582,6 +1582,7 @@ namespace Client.MirScenes
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
                     DisplayOptions = equipment.Display;
                     InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
+                    RefreshCreditOverlay();
                     CombatPowerUI.RefreshAppearance();
                     break;
                 case (short)ServerPacketIds.CurrencyDisplay:
@@ -2436,6 +2437,7 @@ namespace Client.MirScenes
             HeroBehaviourPanel.UpdateBehaviour(p.HeroBehaviour);
             Gold = p.Gold;
             Credit = p.Credit;
+            RefreshCreditOverlay();
 
             CharacterDialog = new CharacterDialog(MirGridType.Equipment, User) { Parent = this, Visible = false };
             CombatPowerUI.Attach(CharacterDialog.CharacterPage, CombatPowerUI.KindSelf); //战斗力（claude/combat-power）
@@ -3527,12 +3529,14 @@ namespace Client.MirScenes
             if (p.Credit == 0) return;
 
             Credit += p.Credit;
+            RefreshCreditOverlay();
             SoundManager.PlaySound(SoundList.Gold);
             OutputMessage(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.YouGainedGold), p.Credit, GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Credit)));
         }
         private void LoseCredit(S.LoseCredit p)
         {
             Credit -= p.Credit;
+            RefreshCreditOverlay();
             SoundManager.PlaySound(SoundList.Gold);
         }
         private void ObjectMonster(S.ObjectMonster p)
@@ -4051,7 +4055,10 @@ namespace Client.MirScenes
 
         private void GainExperience(S.GainExperience p)
         {
-            OutputMessage(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.ExperienceGained), p.Amount));
+            string message = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExperienceGained, p.Amount);
+            OutputMessage(message);
+            if (DisplayOptions.ExperienceInChat)
+                ChatDialog.ReceiveChat(message, ChatType.System);
             MapObject.User.Experience += p.Amount;
         }
 

@@ -474,15 +474,18 @@ namespace Server
             RequireStoragePassword = Reader.ReadBoolean("Permission", "RequireStoragePassword", RequireStoragePassword);
             AllowedResolution = Reader.ReadInt32("Permission", "MaxResolution", AllowedResolution);
             var panelDefaults = new ServerPackets.ClientDisplayOptions();
-            ClientDisplay = new ServerPackets.ClientDisplayOptions(
-                Reader.ReadBoolean("Client", "ShowCombatPower", panelDefaults.ShowCombatPower),
-                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
-                Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY), 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
-                Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory),
-                Reader.ReadBoolean("Client", "CycleRebirthNameColour", panelDefaults.CycleRebirthNameColour),
-                ServerPackets.ClientDisplayOptions.ClampRebirthNameColourInterval(
+            ClientDisplay = ClientDisplay with
+            {
+                ShowCombatPower = Reader.ReadBoolean("Client", "ShowCombatPower", panelDefaults.ShowCombatPower),
+                ExtraButtonX = Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX),
+                    0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
+                ExtraButtonY = Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY),
+                    0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
+                SinglePageInventory = Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory),
+                CycleRebirthNameColour = Reader.ReadBoolean("Client", "CycleRebirthNameColour", panelDefaults.CycleRebirthNameColour),
+                RebirthNameColourInterval = ServerPackets.ClientDisplayOptions.ClampRebirthNameColourInterval(
                     Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)),
-                ClientDisplay.AllowMiniMapPath);
+            };
 
             //Optional
             SafeZoneBorder = Reader.ReadBoolean("Optional", "SafeZoneBorder", SafeZoneBorder);
@@ -1740,7 +1743,17 @@ namespace Server
         {
             InIReader reader = new InIReader(Path.Combine(ConfigPath, "PickupSystem.ini"));
 
-            ClientDisplay = ClientDisplay with { AllowMiniMapPath = reader.ReadBoolean("Map", "AllowMiniMapPath", true, false) };
+            ClientDisplay = ClientDisplay with
+            {
+                AllowMiniMapPath = reader.ReadBoolean("Map", "AllowMiniMapPath", true, false),
+                ShowCreditOverlay = reader.ReadBoolean("Display", "ShowCreditOverlay", false, false),
+                CreditOverlayX = Math.Clamp(reader.ReadInt32("Display", "CreditOverlayX",
+                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayX, false), 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
+                CreditOverlayY = Math.Clamp(reader.ReadInt32("Display", "CreditOverlayY",
+                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayY, false), 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
+                ExperienceInChat = reader.ReadBoolean("Display", "ExperienceInChat", false, false),
+                LockVolumeControls = reader.ReadBoolean("Display", "LockVolumeControls", false, false),
+            };
 
             RangePickupEnabled = reader.ReadBoolean("General", "Enabled", RangePickupEnabled);
             RangePickupRange = Math.Max(0, Math.Min(Globals.DataRange, reader.ReadInt32("General", "Range", RangePickupRange)));

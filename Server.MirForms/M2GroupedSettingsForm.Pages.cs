@@ -232,6 +232,16 @@ namespace Server
             AddWeatherPage();
 
             IniPage("内挂控制二", "PickupSystem.ini", Restart, PickupDisplayReferences(),
+                ("包裹与提示（默认值待调）", new[]
+                {
+                    Flag("在游戏界面显示元宝余额", "Display", "ShowCreditOverlay", false),
+                    Number("元宝信息 X", "Display", "CreditOverlayX", ServerPackets.ClientDisplayOptions.DefaultCreditOverlayX,
+                        0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
+                    Number("元宝信息 Y", "Display", "CreditOverlayY", ServerPackets.ClientDisplayOptions.DefaultCreditOverlayY,
+                        0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
+                    Flag("经验信息显示在聊天框", "Display", "ExperienceInChat", false),
+                    Flag("锁定客户端音量控制", "Display", "LockVolumeControls", false),
+                }),
                 ("地图操作", new[]
                 {
                     Flag("小地图自动寻路开关", "Map", "AllowMiniMapPath", true),
@@ -336,9 +346,15 @@ namespace Server
 
             var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () => Settings.ApplySetup(() =>
             {
-                Settings.ClientDisplay = new ServerPackets.ClientDisplayOptions(combatPower.Checked,
-                    (int)x.Value, (int)y.Value, inventory.SelectedIndex == 1,
-                    cycleNameColour.Checked, (int)nameColourInterval.Value, Settings.ClientDisplay.AllowMiniMapPath);
+                Settings.ClientDisplay = Settings.ClientDisplay with
+                {
+                    ShowCombatPower = combatPower.Checked,
+                    ExtraButtonX = (int)x.Value,
+                    ExtraButtonY = (int)y.Value,
+                    SinglePageInventory = inventory.SelectedIndex == 1,
+                    CycleRebirthNameColour = cycleNameColour.Checked,
+                    RebirthNameColourInterval = (int)nameColourInterval.Value,
+                };
                 Settings.AllowedResolution = (int)resolution.Value;
                 Settings.GameMasterEffect = gmEffect.Checked;
             }));

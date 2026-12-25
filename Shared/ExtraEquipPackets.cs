@@ -4,9 +4,13 @@ namespace ServerPackets
 {
     public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32,
         bool SinglePageInventory = false, bool CycleRebirthNameColour = false, int RebirthNameColourInterval = 1000,
-        bool AllowMiniMapPath = true)
+        bool AllowMiniMapPath = true, bool ShowCreditOverlay = false, int CreditOverlayX = 12, int CreditOverlayY = 96,
+        bool ExperienceInChat = false, bool LockVolumeControls = false)
     {
         public const int MaximumCoordinate = 1024;
+        public const int DefaultCreditOverlayX = 12;
+        public const int DefaultCreditOverlayY = 96;
+        public const int MaximumOverlayCoordinate = 4096;
         public const int MinimumRebirthNameColourInterval = 100;
         public const int MaximumRebirthNameColourInterval = 10000;
 
@@ -43,6 +47,18 @@ namespace ServerPackets
                         AllowMiniMapPath = reader.BaseStream.Position >= reader.BaseStream.Length || reader.ReadBoolean()
                     };
                 }
+                if (reader.BaseStream.Length - reader.BaseStream.Position >= sizeof(byte) + 2 * sizeof(int))
+                {
+                    byte flags = reader.ReadByte();
+                    Display = Display with
+                    {
+                        ShowCreditOverlay = (flags & 1) != 0,
+                        ExperienceInChat = (flags & 2) != 0,
+                        LockVolumeControls = (flags & 4) != 0,
+                        CreditOverlayX = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
+                        CreditOverlayY = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
+                    };
+                }
             }
         }
 
@@ -56,6 +72,15 @@ namespace ServerPackets
             writer.Write(Display.CycleRebirthNameColour);
             writer.Write(Display.RebirthNameColourInterval);
             writer.Write(Display.AllowMiniMapPath);
+            byte flags = (byte)((Display.ShowCreditOverlay ? 1 : 0) |
+                (Display.ExperienceInChat ? 2 : 0) | (Display.LockVolumeControls ? 4 : 0));
+            if (flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
+                Display.CreditOverlayY != ClientDisplayOptions.DefaultCreditOverlayY)
+            {
+                writer.Write(flags);
+                writer.Write(Display.CreditOverlayX);
+                writer.Write(Display.CreditOverlayY);
+            }
         }
     }
 }

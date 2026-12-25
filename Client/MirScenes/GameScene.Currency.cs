@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Drawing;
+using Client.MirControls;
 using Client.MirScenes.Dialogs;
 using S = ServerPackets;
 
@@ -11,6 +13,23 @@ namespace Client.MirScenes
         private CurrencyBoard _currencyBoard;
         private S.CurrencyDisplayEntry[] _currencies = Array.Empty<S.CurrencyDisplayEntry>();
         private List<string> _currencySpeech;
+        private MirLabel _creditOverlay;
+
+        private void RefreshCreditOverlay()
+        {
+            if (!DisplayOptions.ShowCreditOverlay)
+            {
+                if (_creditOverlay != null) _creditOverlay.Visible = false;
+                return;
+            }
+
+            _creditOverlay ??= new MirLabel { Parent = this, AutoSize = true, ForeColour = Color.Gold, OutLine = true, NotControl = true };
+            _creditOverlay.Text = $"{GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Credit)}：{Credit:N0}";
+            _creditOverlay.Location = new Point(
+                Math.Min(DisplayOptions.CreditOverlayX, Math.Max(0, Settings.ScreenWidth - _creditOverlay.Size.Width)),
+                Math.Min(DisplayOptions.CreditOverlayY, Math.Max(0, Settings.ScreenHeight - _creditOverlay.Size.Height)));
+            _creditOverlay.Visible = true;
+        }
 
         private void ReceiveCurrencyDisplay(S.CurrencyDisplay packet)
         {

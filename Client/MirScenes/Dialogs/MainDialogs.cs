@@ -2997,7 +2997,8 @@ namespace Client.MirScenes.Dialogs
 
         private void SoundBar_MouseMove(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left || SoundBar != ActiveControl) return;
+            if (e.Button != MouseButtons.Left || SoundBar != ActiveControl ||
+                GameScene.Scene?.DisplayOptions.LockVolumeControls == true) return;
 
             Point p = e.Location.Subtract(SoundBar.DisplayLocation);
 
@@ -3061,7 +3062,8 @@ namespace Client.MirScenes.Dialogs
 
         private void MusicSoundBar_MouseMove(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left || MusicSoundBar != ActiveControl) return;
+            if (e.Button != MouseButtons.Left || MusicSoundBar != ActiveControl ||
+                GameScene.Scene?.DisplayOptions.LockVolumeControls == true) return;
 
             Point p = e.Location.Subtract(MusicSoundBar.DisplayLocation);
 

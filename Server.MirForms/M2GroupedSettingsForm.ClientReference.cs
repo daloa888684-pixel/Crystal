@@ -33,8 +33,7 @@ internal sealed partial class M2GroupedSettingsForm
         {
             UnavailableGroup("保护与伤害显示", "怪物受击数字显血", "人物受击数字显血",
                 "关闭自动卷轴保护", "关闭小退保护"),
-            UnavailableGroup("包裹与提示", "包裹右键模式", "元宝信息显示", "元宝信息 X", "元宝信息 Y",
-                "经验信息显示在聊天框", "音量控制开关")
+            UnavailableGroup("包裹操作", "包裹右键模式")
         };
         foreach (string target in new[] { "人物", "英雄" })
         {
