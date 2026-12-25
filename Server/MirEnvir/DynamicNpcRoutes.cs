@@ -109,6 +109,20 @@ internal sealed class DynamicNpcRoutes
         return false;
     }
 
+    public bool HasNpcKey(string key) => npcs.ContainsKey(key);
+
+    public bool DeleteNpcsByName(string name, string map)
+    {
+        string[] keys = npcs.Values.Where(npc =>
+            string.Equals(npc.Entry.Name, name, StringComparison.OrdinalIgnoreCase) &&
+            (map == null || string.Equals(npc.Entry.At.Map, map, StringComparison.OrdinalIgnoreCase)))
+            .Select(npc => npc.Entry.Key).ToArray();
+
+        bool success = keys.Length > 0;
+        foreach (string key in keys) success &= DeleteNpc(key);
+        return success;
+    }
+
     public bool DeleteNpc(string key)
     {
         if (!npcs.Remove(key, out var npc)) return false;
