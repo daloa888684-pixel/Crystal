@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Sockets;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -26,6 +27,7 @@ namespace Server.MirNetwork
 
         public readonly int SessionID;
         public readonly string IPAddress;
+        internal readonly string ItemBindingAddress;
 
         public GameStage Stage;
         public bool SupportsCurrencyDisplay { get; private set; }
@@ -104,6 +106,7 @@ namespace Server.MirNetwork
         {
             SessionID = sessionID;
             IPAddress = client.Client.RemoteEndPoint.ToString().Split(':')[0];
+            ItemBindingAddress = ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString());
 
             Envir.UpdateIPBlock(IPAddress, TimeSpan.FromSeconds(Settings.IPBlockSeconds));
 

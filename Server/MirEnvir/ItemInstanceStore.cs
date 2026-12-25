@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Text.Json.Serialization;
 using System.Text.Json;
 using Server.MirObjects;
 using S = ServerPackets;
@@ -55,6 +57,12 @@ namespace Server.MirEnvir
 
             [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
             public byte? EtUpgradeCount { get; init; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public int? BoundAccount { get; init; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string BoundAddress { get; init; }
         }
 
         private static readonly Details Empty = new();
@@ -134,13 +142,47 @@ namespace Server.MirEnvir
         internal static bool Blocks(UserItem item, Restriction action)
         {
             Details details = Read(item);
-            return details.BoundCharacter != -1 || (details.Restrictions & action) != 0;
+            return details.BoundCharacter != -1 ||
+                (action != Restriction.Store && (details.BoundAccount.HasValue || details.BoundAddress != null)) ||
+                (details.Restrictions & action) != 0;
         }
 
-        internal static bool BoundElsewhere(UserItem item, int character)
+        internal static bool IsBound(Details details) => details.BoundCharacter != -1 ||
+            details.BoundAccount.HasValue || details.BoundAddress != null;
+
+        internal static bool HasAccountOrAddressBinding(UserItem item)
         {
-            int bound = Read(item).BoundCharacter;
-            return bound != -1 && bound != character;
+            var details = Read(item);
+            return details.BoundAccount.HasValue || details.BoundAddress != null;
+        }
+
+        internal static bool BoundElsewhere(UserItem item, PlayerObject player)
+        {
+            Details details = Read(item);
+            return (details.BoundCharacter != -1 && details.BoundCharacter != player.Info.Index) ||
+                AdditionalBindingMismatch(details, player);
+        }
+
+        internal static bool AdditionalBindingMismatch(UserItem item, PlayerObject player) =>
+            AdditionalBindingMismatch(Read(item), player);
+
+        private static bool AdditionalBindingMismatch(Details details, PlayerObject player) =>
+            (details.BoundAccount.HasValue && details.BoundAccount != player.Account?.Index) ||
+            (details.BoundAddress != null && details.BoundAddress != player.Connection?.ItemBindingAddress);
+
+        internal static string NormalizeAddress(string address)
+        {
+            if (!IPAddress.TryParse(address, out var parsed)) return null;
+            return (parsed.IsIPv4MappedToIPv6 ? parsed.MapToIPv4() : parsed).ToString();
+        }
+
+        internal static string OwnerLabel(UserItem item, Envir world)
+        {
+            Details details = Read(item);
+            if (details.BoundCharacter != -1)
+                return world.GetCharacterInfo(details.BoundCharacter)?.Name ?? details.BoundCharacter.ToString(CultureInfo.InvariantCulture);
+            if (details.BoundAccount.HasValue) return "账号绑定";
+            return details.BoundAddress == null ? "" : "IP 绑定";
         }
 
         internal static bool CanStack(UserItem first, UserItem second) =>
@@ -157,12 +199,10 @@ namespace Server.MirEnvir
         internal static S.ItemInstanceDetails Packet(UserItem item, Envir world)
         {
             Details details = Read(item);
-            string owner = details.BoundCharacter == -1 ? "" :
-                world.GetCharacterInfo(details.BoundCharacter)?.Name ?? details.BoundCharacter.ToString(CultureInfo.InvariantCulture);
             return new S.ItemInstanceDetails
             {
                 ItemId = item.UniqueID,
-                BoundTo = owner,
+                BoundTo = OwnerLabel(item, world),
                 Restrictions = details.Restrictions,
                 DisplayName = details.Name,
                 NameColor = details.Color,
@@ -176,7 +216,7 @@ namespace Server.MirEnvir
         internal static bool HasPresentation(UserItem item)
         {
             Details details = Read(item);
-            return details.BoundCharacter != -1 || details.Restrictions != Restriction.None ||
+            return IsBound(details) || details.Restrictions != Restriction.None ||
                 details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
                 details.LooksOverride != 0 || details.ShapeOverride != 0 || details.EtUpgradeCount.HasValue;
         }

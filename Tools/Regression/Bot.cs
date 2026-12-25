@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Drawing;
+using System.Net;
 using System.Net.Sockets;
 using C = ClientPackets;
 using S = ServerPackets;
@@ -31,10 +32,16 @@ internal sealed class Bot : IDisposable
     public Dictionary<uint, S.ObjectItem> Drops { get; } = [];
     private long ping;
 
-    public async Task Open(int port, CancellationToken token, byte uiVersion = 0, bool customTooltip = false, bool multiItemBox = false)
+    public async Task Open(int port, CancellationToken token, byte uiVersion = 0, bool customTooltip = false,
+        bool multiItemBox = false, IPAddress? localAddress = null)
     {
         if (port is < Lab.FirstPort or > Lab.LastPort)
             throw new InvalidOperationException("仅连接本轮启动的隔离服端口。");
+        if (localAddress != null)
+        {
+            if (!IPAddress.IsLoopback(localAddress)) throw new InvalidOperationException("测试角色仅能绑定环回地址。");
+            socket.Client.Bind(new IPEndPoint(localAddress, 0));
+        }
         await socket.ConnectAsync(Lab.Address(port), port, token);
         socket.NoDelay = true;
         await Expect<S.Connected>(token);
@@ -48,7 +55,8 @@ internal sealed class Bot : IDisposable
         Check.That(response.Result == 1, "客户端协商被拒绝");
     }
 
-    public async Task Enter(string account, string password, string name, bool create, CancellationToken token, MirClass roleClass = MirClass.Warrior)
+    public async Task Enter(string account, string password, string name, bool create, CancellationToken token,
+        MirClass roleClass = MirClass.Warrior, bool createCharacter = false)
     {
         if (create)
         {
@@ -62,7 +70,7 @@ internal sealed class Bot : IDisposable
         await Send(new C.Login { AccountID = account, Password = password }, token);
         var login = await Expect<S.LoginSuccess>(token);
         var character = login.Characters.SingleOrDefault(entry => entry.Name == name);
-        if (character == null && create)
+        if (character == null && (create || createCharacter))
         {
             await Send(new C.NewCharacter { Name = name, Class = roleClass }, token);
             character = (await Expect<S.NewCharacterSuccess>(token)).CharInfo;

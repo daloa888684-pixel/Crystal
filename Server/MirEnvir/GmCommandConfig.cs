@@ -41,6 +41,8 @@ namespace Server.MirEnvir
             new("GOTO", new[] { "GOTO" }, 1),
             new("MOB", new[] { "MOB" }, 1, true),
             new("RECALLMOB", new[] { "RECALLMOB" }, 1, true),
+            new("BINDUSEITEM", new[] { "BINDUSEITEM" }, 1),
+            new("SHOWUSEITEMINFO", new[] { "SHOWUSEITEMINFO" }, 1),
             new("RELOADDROPS", new[] { "RELOADDROPS" }, 1),
             new("RELOADNPCS", new[] { "RELOADNPCS" }, 1),
             new("CLEARIPBLOCKS", new[] { "CLEARIPBLOCKS" }, 1),

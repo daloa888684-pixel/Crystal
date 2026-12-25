@@ -60,7 +60,7 @@ public partial class NPCSegment
         !item.Info.Bind.HasFlag(BindMode.DontUpgrade) &&
         item.RentalInformation?.BindingFlags.HasFlag(BindMode.DontUpgrade) != true &&
         (item.SoulBoundId == -1 || item.SoulBoundId == player.Info.Index) &&
-        !ItemInstanceStore.BoundElsewhere(item, player.Info.Index);
+        !ItemInstanceStore.BoundElsewhere(item, player);
 
     private static long EtSocketCount(UserItem item, string filter)
     {

@@ -61,7 +61,7 @@ public partial class NPCSegment
         if (item?.Info == null || item.Info.IsFishingRod || item.Info.Bind.HasFlag(BindMode.DontUpgrade) ||
             item.RentalInformation != null || item.SealedInfo != null ||
             (item.SoulBoundId != -1 && item.SoulBoundId != player.Info.Index) ||
-            ItemInstanceStore.BoundElsewhere(item, player.Info.Index)) return false;
+            ItemInstanceStore.BoundElsewhere(item, player)) return false;
 
         return (byte)item.Info.Type is >= 1 and <= (byte)ItemType.Torch ||
             item.Info.Type is ItemType.Mount or ItemType.Hat or ItemType.Veil or ItemType.Shield or
