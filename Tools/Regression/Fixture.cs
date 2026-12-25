@@ -32,7 +32,8 @@ internal static class Fixture
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
         bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped";
-        bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked";
+        bool etSetHooks = profile == "equipment-sets-et";
+        bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
@@ -122,6 +123,20 @@ internal static class Fixture
                 TaoProtect=1
                 WhiteGold=1
                 """);
+            if (etSetHooks)
+            {
+                File.AppendAllText("Configs/EquipmentSets.ini", """
+
+                    [TriggerIds]
+                    Mundane=101
+                    TaoProtect=102
+                    WhiteGold=103
+                    [ET]
+                    GroupItem0=Mundane
+                    GroupItem1=TaoProtect
+                    GroupItem2=WhiteGold
+                    """);
+            }
         }
         if (castleFinance && profile == "castle-finance-capped")
             File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
@@ -428,6 +443,9 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (etSetHooks)
+            File.Copy(Path.Combine(fixtures, "EtSetHooks.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (currency)
             File.Copy(Path.Combine(fixtures, "CurrencyIssuance.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etShop)

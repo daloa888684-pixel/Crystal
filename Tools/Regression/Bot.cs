@@ -23,6 +23,7 @@ internal sealed class Bot : IDisposable
     public int Health { get; private set; }
     public int LowestHealth { get; private set; }
     public UserItem?[] InitialInventory { get; private set; } = [];
+    public UserItem?[] InitialEquipment { get; private set; } = [];
     public Dictionary<ulong, UserItem> Bag { get; } = [];
     public Dictionary<int, ItemInfo> Items { get; } = [];
     public Dictionary<uint, S.ObjectNPC> Npcs { get; } = [];
@@ -196,6 +197,7 @@ internal sealed class Bot : IDisposable
                 Health = LowestHealth = user.HP;
                 Guild = user.GuildName;
                 InitialInventory = user.Inventory;
+                InitialEquipment = user.Equipment;
                 Bag.Clear();
                 foreach (var item in user.Inventory.Where(item => item != null)) Bag[item.UniqueID] = item;
                 break;

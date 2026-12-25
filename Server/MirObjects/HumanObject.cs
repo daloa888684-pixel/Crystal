@@ -2138,6 +2138,7 @@ namespace Server.MirObjects
             var result = new Stats();
             var strongest = new Stats();
             var player = this as PlayerObject;
+            var activeSets = player != null ? new HashSet<ItemSet>() : null;
             bool highestOnly = player != null && EquipmentSetRules.HighestBonusOnly;
             bool prayer = player == null || player.UpdatePrayerSet(HasCompleteSet(ItemSet.Spirit));
             var overrides = new HashSet<ItemSet>();
@@ -2181,7 +2182,8 @@ namespace Server.MirObjects
                     AddBonus(Stat.HP, 25);
                 }
 
-                if (required == 0 && !s.SetComplete) continue;
+                if (required == 0 && !s.SetComplete || s.Set == ItemSet.Spirit && !prayer) continue;
+                if (s.Set != ItemSet.Mir) activeSets?.Add(s.Set);
 
                 switch (s.Set)
                 {
@@ -2323,7 +2325,13 @@ namespace Server.MirObjects
                 }
             }
 
-            RefreshMirSetStats(AddBonus, player != null ? EquipmentSetRules.Threshold(ItemSet.Mir) : 0);
+            int mirThreshold = player != null ? EquipmentSetRules.Threshold(ItemSet.Mir) : 0;
+            RefreshMirSetStats(AddBonus, mirThreshold);
+            if (player != null)
+            {
+                if (mirThreshold > 0 ? MirSet.Count >= mirThreshold : MirSet.Count == 10) activeSets.Add(ItemSet.Mir);
+                player.TrackEquipmentSetEvents(activeSets);
+            }
             Stats.Add(strongest);
             result.Add(strongest);
             return result;

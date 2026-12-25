@@ -91,11 +91,19 @@ namespace Server
                         EquipmentSetRules.DefaultPrayerSeconds, 0, EquipmentSetRules.MaxPrayerSeconds),
                 }),
             };
+            groups.Add(("ET 旧版触发别名", Enumerable.Range(0, 3).Select(index =>
+                TextValue($"GroupItem{index} 套装内部名", "ET", $"GroupItem{index}", "None", input =>
+                    Enum.TryParse(input, true, out ItemSet set) &&
+                    (set == ItemSet.None || EquipmentSetRules.SupportedSets.Contains(set)))).ToArray()));
             foreach (var sets in EquipmentSetRules.SupportedSets.Chunk(6))
             {
-                groups.Add(("生效件数（0 沿用原组合）", sets.Select(set =>
-                    Number(Database.DatabaseEditorText.EnumName(set), "Thresholds", set.ToString(),
-                        0, 0, ExtraEquipTable.TotalSlots)).ToArray()));
+                groups.Add(("生效件数及 ET 编号", sets.SelectMany(set => new[]
+                {
+                    Number(Database.DatabaseEditorText.EnumName(set) + " 件数（0 沿用原组合）", "Thresholds", set.ToString(),
+                        0, 0, ExtraEquipTable.TotalSlots),
+                    Number(Database.DatabaseEditorText.EnumName(set) + " 编号（-1 沿用内部编号）", "TriggerIds", set.ToString(),
+                        -1, -1, byte.MaxValue)
+                }).ToArray()));
             }
             IniPage("装备套装", "EquipmentSets.ini", Restart, groups.ToArray());
         }
