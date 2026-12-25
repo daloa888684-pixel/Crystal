@@ -25,6 +25,7 @@ namespace Server.MirEnvir
         {
             public PlayerObject Player;
             public string[] Keys;
+            public NPCScript RouteScript;
             public Dictionary<string, string> Args;
         }
 
@@ -308,7 +309,7 @@ namespace Server.MirEnvir
             PlayerObject player = pending.Player;
             if (player == null || player.Node == null || player.Info == null) return; //已经下线
 
-            NPCScript script = Envir?.DefaultNPC;
+            NPCScript script = pending.RouteScript ?? Envir?.DefaultNPC;
             if (script == null) return;
 
             //触发参数放在玩家身上，<$MONNAME> 之类的写法从这里取；嵌套时保存旧的
@@ -320,7 +321,8 @@ namespace Server.MirEnvir
                 foreach (string key in pending.Keys)
                 {
                     if (player.Node == null) break;
-                    script.CallTrigger(player, key);
+                    if (pending.RouteScript == null) script.CallTrigger(player, key);
+                    else script.CallEtRoutedPage(player, key);
                 }
             }
             catch (Exception ex)

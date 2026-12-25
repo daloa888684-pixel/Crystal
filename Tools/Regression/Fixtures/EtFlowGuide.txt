@@ -1,0 +1,92 @@
+[@Main]
+#SAY
+<循环/@Loops> <队伍/@Team> <行会/@Guild> <地图/@Map> <范围/@Near> <组队 QF/@GroupQf> <行会 NPC/@GuildNpc> <指定人物/@Named> <寻路/@Route>
+
+[@Loops]
+#ACT
+MOV U70 0
+MOV U71 2
+ETLOOPGOTO @Accumulate
+ETLOOPGOTO @Accumulate U71
+MOV U72 0
+MOV U73 0
+MOV U75 0
+ETWHILE U72 < 4 1
+INC U73 1
+MOV U74 3
+ETWHILE U74 > 0 -1
+INC U75 1
+ETEXITWHILE U74 = 2
+ETENDWHILE
+ETEXITWHILE U72 = 2
+ETENDWHILE
+MOV U81 0
+WHILE U81 < 3
+INC U81 1
+ENDWHILE
+MOV U82 0
+ETWHILE U82 >= 0 0
+INC U82 1
+ETENDWHILE
+LOCALMESSAGE "QA-ET-LOOPS:<$STR(U70)>:<$STR(U72)>:<$STR(U73)>:<$STR(U74)>:<$STR(U75)>:<$STR(U81)>:<$STR(U82)>" System
+
+[@Accumulate]
+#ACT
+INC U70 1
+
+[@Team]
+#ACT
+GOTOLABEL 0 @TeamResult
+
+[@Guild]
+#ACT
+GOTOLABEL 1 @GuildResult
+
+[@Map]
+#ACT
+GOTOLABEL 2 @MapResult
+
+[@Near]
+#ACT
+GOTOLABEL 3 @NearResult 3
+
+[@GroupQf]
+#ACT
+GOTOLABELEX 0 15 15 3 0 @GroupQfResult
+
+[@GuildNpc]
+#ACT
+GOTOLABELEX 1 15 15 3 1 @GuildNpcResult
+
+[@Named]
+#ACT
+HCALL QaRole002 @NamedQfResult
+
+[@Route]
+#ACT
+GOTONOW 21 19
+
+[@TeamResult]
+#ACT
+LOCALMESSAGE "QA-ET-TEAM-<$ETLABELSENDER>" System
+HCALL QaRole001 @RecursiveResult
+
+[@GuildResult]
+#ACT
+LOCALMESSAGE "QA-ET-GUILD-<$ETLABELSENDER>" System
+
+[@MapResult]
+#ACT
+LOCALMESSAGE "QA-ET-MAP-<$ETLABELSENDER>" System
+
+[@NearResult]
+#ACT
+LOCALMESSAGE "QA-ET-NEAR-<$ETLABELSENDER>" System
+
+[@GuildNpcResult]
+#ACT
+LOCALMESSAGE "QA-ET-GUILDNPC-<$ETLABELSENDER>" System
+
+[@RecursiveResult]
+#ACT
+LOCALMESSAGE "QA-ET-UNEXPECTED-RECURSION" System

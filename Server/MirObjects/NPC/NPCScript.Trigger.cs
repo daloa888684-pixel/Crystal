@@ -13,7 +13,7 @@ namespace Server.MirObjects
 
         internal bool CallScriptUiCallback(PlayerObject player,string key) => CallTriggerCore(player,key,true);
 
-        private bool CallTriggerCore(PlayerObject player, string key, bool firstOnly)
+        private bool CallTriggerCore(PlayerObject player, string key, bool firstOnly, NPCPage routedPage = null)
         {
             key = key.ToUpper();
 
@@ -27,9 +27,10 @@ namespace Server.MirObjects
             player.NPCSpeech = new List<string>();
             player.NPCSuccess.Clear();
 
-            for (int i = 0; i < NPCPages.Count; i++)
+            IReadOnlyList<NPCPage> pages = routedPage == null ? NPCPages : [routedPage];
+            for (int i = 0; i < pages.Count; i++)
             {
-                NPCPage page = NPCPages[i];
+                NPCPage page = pages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
                 ran = page;
@@ -51,7 +52,7 @@ namespace Server.MirObjects
                 if (firstOnly) break;
             }
 
-            if (ran != null && player.NPCSpeech.Count > 0)
+            if (routedPage == null && ran != null && player.NPCSpeech.Count > 0)
             {
                 //有文字：当成一次正常的默认 NPC 对话
                 Response(player, ran);
