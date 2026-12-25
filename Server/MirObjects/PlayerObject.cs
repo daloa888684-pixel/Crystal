@@ -128,6 +128,7 @@ namespace Server.MirObjects
         internal int SpecialRepairQuoteMultiplier = S.NPCSRepair.DefaultMultiplier;
         public Dictionary<NPCSegment, bool> NPCSuccess = new Dictionary<NPCSegment, bool>();
         public bool NPCDelayed;
+        internal List<NPCPage> QuestMissionPages;
         public List<string> NPCSpeech = new List<string>();
         public Dictionary<string, object> NPCData = new Dictionary<string, object>();
 
@@ -1346,7 +1347,11 @@ namespace Server.MirObjects
             }
 
             //Call Login NPC
-            if (!CrossSiege.IsCenter) CallDefaultNPC(DefaultNPCType.Login);
+            if (!CrossSiege.IsCenter)
+            {
+                CallDefaultNPC(DefaultNPCType.Login);
+                Envir.QuestMissionNPC.ScheduleQuestMissionLogin(this);
+            }
 
             //Call Daily NPC
             if (Info.NewDay && !CrossSiege.IsCenter)
@@ -2424,6 +2429,8 @@ namespace Server.MirObjects
                 parts = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (parts.Length == 0) return;
+                if (!CrossSiege.IsCenter && Envir.QuestMissionNPC.TryOpenQuestMission(this, parts)) return;
+
                 string requestedCommand = parts[0];
                 if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0]) ||
                     !GmCommandConfig.ResolvePlayer(this, parts[0], out parts[0])) return;
@@ -4769,6 +4776,12 @@ namespace Server.MirObjects
                 Point coords = (Point)data[4];
 
                 Teleport(map, coords);
+            }
+
+            if (scriptid == Envir.QuestMissionNPC.ScriptID && page.Equals(QuestMissionSettings.LoginPage, StringComparison.OrdinalIgnoreCase))
+            {
+                Envir.QuestMissionNPC.RunQuestMissionLogin(this);
+                return;
             }
 
             NPCDelayed = true;

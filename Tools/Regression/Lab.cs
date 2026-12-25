@@ -446,10 +446,30 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "qmission-save" && profile == "et-login")
+                    {
+                        string draft = File.ReadAllText(Path.Combine(Settings.EnvirPath, "QaMissionDraft.txt"));
+                        var settings = new QuestMissionSettings(true, "主线任务", draft);
+                        settings.Save();
+                        var saved = QuestMissionSettings.Read();
+                        Check.That(saved.Enabled && saved.Pages == settings.Pages &&
+                            saved.Script.ReplaceLineEndings().TrimEnd() == draft.ReplaceLineEndings().TrimEnd(), "QMission 配置保存回读不一致");
+                        try
+                        {
+                            (settings with { Pages = "缺失任务页" }).Save();
+                            throw new InvalidOperationException("QMission 保存了缺失的任务页");
+                        }
+                        catch (FormatException) { }
+                        Check.That(QuestMissionSettings.Read() == saved, "QMission 无效保存改变了原文件");
+                        Console.WriteLine("QA-MISSION-SAVED");
+                        continue;
+                    }
+
                     var configuration = action switch
                     {
                         "qfunction" => Envir.ConfigurationReload.QFunction,
                         "qmanage" => Envir.ConfigurationReload.QManage,
+                        "qmission" => Envir.ConfigurationReload.QuestMission,
                         _ => throw new InvalidOperationException("隔离服不认可该控制指令")
                     };
                     world.ReloadConfiguration(configuration);
