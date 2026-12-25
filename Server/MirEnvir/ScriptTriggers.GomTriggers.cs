@@ -28,8 +28,21 @@ namespace Server.MirEnvir
             "Startup", "KillPlay", "GetExp", "Revival", "PlayReconnection", "PlayOffLine", "HumDropBagItem", "HeroDropBagItem",
             "ItemBagButtonClick1", "ItemBagButtonClick2", "ItemBagButtonClick3", "ItemBagButtonClick4", "ItemBagButtonClick5",
             "ItemEquipButtonClick1", "ItemEquipButtonClick2", "ItemEquipButtonClick3", "ItemEquipButtonClick4", "ItemEquipButtonClick5",
-            "GroupKillMon",
+            "GroupKillMon", "ET进入安全区", "ET离开安全区",
         };
+
+        internal static void OnEtSafeZoneChanged(PlayerObject player)
+        {
+            string key = player.InSafeZone ? "[@ET进入安全区]" : "[@ET离开安全区]";
+            if (!HasPage(key)) return;
+
+            Enqueue(player, [key], new Dictionary<string, string>
+            {
+                ["TRIGGERMAP"] = player.CurrentMap?.Info?.FileName ?? string.Empty,
+                ["TRIGGERX"] = player.CurrentLocation.X.ToString(),
+                ["TRIGGERY"] = player.CurrentLocation.Y.ToString(),
+            });
+        }
 
         private static readonly HashSet<int> _inGetExp = new HashSet<int>();
 

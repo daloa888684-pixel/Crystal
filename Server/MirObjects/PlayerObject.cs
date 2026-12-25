@@ -277,6 +277,7 @@ namespace Server.MirObjects
         {
             if (Node == null) return;
 
+            safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
             ScriptTriggers.OnStopGameGom(this, reason); //小退 [@PlayReconnection]、大退 [@PlayOffLine]（claude/gom-file-triggers）
@@ -580,10 +581,14 @@ namespace Server.MirObjects
             MapParameters.Process(this, ref _nextMapParameterCheck, ref _lastMapRadius);
         }
 
+        private bool safeZoneTriggersReady;
+
         public override void OnSafeZoneChanged()
         {
             base.OnSafeZoneChanged();
             if (!InSafeZone) SafeZoneRewards.Reset(this);
+            if (safeZoneTriggersReady && Node != null)
+                ScriptTriggers.OnEtSafeZoneChanged(this);
         }
 
         private long _nextMapParameterCheck;
@@ -1361,6 +1366,7 @@ namespace Server.MirObjects
             GomAdminRates.OnLogin(this); //倍率：接着计时（claude/gom-admin-rates）
 
             Spawned();
+            safeZoneTriggersReady = true;
 
             GetQuestInfo();
             GetRecipeInfo();
