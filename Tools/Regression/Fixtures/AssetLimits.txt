@@ -11,12 +11,17 @@ QA-ASSET
 <行会触顶/@GuildCeiling>
 <行会扣款/@GuildEmpty>
 <还原/@Take>
+<无效物品数量/@InvalidItemQuantity>
+<物品数量越界/@OverflowItemQuantity>
+<无效指定角色发放/@InvalidNamedQuantity>
+<指定角色发放/@NamedValid>
+<移除对照道具/@TakePotion>
 
 [@Controls]
 #ACT
 GIVEGOLD 7
 GIVECREDIT 3
-GIVE RegressionPotion 1
+GIVE RegressionPotion
 LOCALMESSAGE "QA-ASSET-CONTROL" System
 
 [@InvalidGold]
@@ -67,3 +72,27 @@ TAKECREDIT 3
 TAKE RegressionPotion 1
 LOCALMESSAGE "QA-ASSET-TAKE" System
 
+[@InvalidItemQuantity]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVE RegressionPotion -1
+
+[@OverflowItemQuantity]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVE RegressionPotion 70000
+
+[@InvalidNamedQuantity]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVEHUMITEM QaRole002 RegressionPotion -1
+
+[@NamedValid]
+#ACT
+GIVEHUMITEM QaRole002 RegressionPotion 1
+LOCALMESSAGE "QA-ASSET-NAMED" System
+
+[@TakePotion]
+#ACT
+TAKE RegressionPotion 1
+LOCALMESSAGE "QA-ASSET-POTION" System

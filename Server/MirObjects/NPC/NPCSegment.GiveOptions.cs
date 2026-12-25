@@ -26,15 +26,11 @@ namespace Server.MirObjects
 
             int firstOption = parameters.Count > 1 && !parameters[1].Contains('=') ? 2 : 1;
             ushort count = 1;
-            if (firstOption == 2 && !ushort.TryParse(parameters[1], NumberStyles.None, CultureInfo.InvariantCulture, out count))
+            if (firstOption == 2 &&
+                (!ushort.TryParse(parameters[1], NumberStyles.None, CultureInfo.InvariantCulture, out count) || count == 0))
             {
-                // The original command treated an omitted or invalid quantity as one.
-                if (parameters.Count <= firstOption) count = 1;
-                else
-                {
-                    LogGiveOption("数量必须是无符号整数");
-                    return;
-                }
+                LogGiveOption("数量必须是正整数，最大 65535");
+                return;
             }
 
             if (count > player.Info.Inventory.Length * (long)info.StackSize)

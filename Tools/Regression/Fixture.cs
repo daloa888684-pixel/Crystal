@@ -99,6 +99,15 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "shop-assets")
+        {
+            world.GameShopList.Add(new GameShopItem
+            {
+                GIndex = 1, ItemIndex = potion.Index, Info = potion, Count = 1, Stock = 2,
+                GoldPrice = 31, CreditPrice = 11, CanBuyGold = true, CanBuyCredit = true
+            });
+            world.GameshopIndex = 1;
+        }
 
         var monster = new MonsterInfo { Index = 1, Name = "RegressionHen", Image = Monster.Hen,
             Level = 1, ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
