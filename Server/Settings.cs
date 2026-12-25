@@ -498,6 +498,7 @@ namespace Server
             Server.MirEnvir.ChatColours.Load(Reader);
             Server.MirEnvir.WorldCoordinateRules.Load(Reader);
             Server.MirEnvir.StatusControlRules.Load(Reader);
+            Server.MirEnvir.MonsterLevelDisplayRules.Load(Reader);
             NormalRepairLosesDurability = Reader.ReadBoolean("Optional", "NormalRepairLosesDurability", true, false);
             SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.ClampMultiplier(Reader.ReadInt32("Optional",
                 "SpecialRepairPriceMultiplier", ServerPackets.NPCSRepair.DefaultMultiplier, false));
@@ -866,6 +867,7 @@ namespace Server
             Server.MirEnvir.ChatColours.Save(Reader);
             Server.MirEnvir.WorldCoordinateRules.Save(Reader);
             Server.MirEnvir.StatusControlRules.Save(Reader);
+            Server.MirEnvir.MonsterLevelDisplayRules.Save(Reader);
             Reader.Write("Optional", "NormalRepairLosesDurability", NormalRepairLosesDurability);
             Reader.Write("Optional", "SpecialRepairPriceMultiplier", SpecialRepairPriceMultiplier);
             Reader.Write("Optional", "ManualDropGoldLimit", ManualDropGoldLimit);

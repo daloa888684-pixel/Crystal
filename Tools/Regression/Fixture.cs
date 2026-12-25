@@ -331,7 +331,8 @@ internal static class Fixture
         }
 
         var monster = new MonsterInfo { Index = 1, Name = "RegressionHen", Image = Monster.Hen,
-            Level = 1, ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
+            Level = profile == "monster-level-display" ? (ushort)17 : (ushort)1,
+            ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
         monster.Stats[Stat.HP] = 1;
         if (profile == "et-death-monster")
         {
