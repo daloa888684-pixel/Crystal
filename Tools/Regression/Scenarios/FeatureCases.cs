@@ -43,14 +43,21 @@ internal static partial class Scenarios
         await second.Select(guestGuide, "@DuelAccept", token);
         await first.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗开始"));
         await second.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗已开始"));
-        for (int attempt = 0; attempt < 5 && second.Health >= initial; attempt++)
+        await second.Ping(token);
+        for (int attempt = 0; attempt < 8; attempt++)
         {
             await Swing(first, MirDirection.Right, token);
-            await second.Ping(token);
-            if (second.Health >= initial) await Task.Delay(600, token);
+            try
+            {
+                var damage = await second.Expect<S.HealthChanged>(token, packet => packet.HP < initial, 2);
+                return $"等待和拒绝时血量均为 {initial}，接受后降到 {damage.HP}";
+            }
+            catch (TimeoutException)
+            {
+                // Observe each attack's full health-update window before retrying.
+            }
         }
-        Check.That(second.Health < initial, "已接受决斗后没有收到实际扣血");
-        return $"等待和拒绝时血量均为 {initial}，接受后降到 {second.Health}";
+        throw new InvalidOperationException("已接受决斗后没有收到实际扣血");
 
         async Task NoDuelDamage()
         {
