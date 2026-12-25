@@ -59,6 +59,7 @@ namespace ServerPackets
         public CustomItemTooltip Tooltip;
         public bool ForHero;
         public Stats EquippedStats;
+        public Stats EquipmentSetStats;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -67,6 +68,8 @@ namespace ServerPackets
             {
                 ForHero = reader.ReadBoolean();
                 EquippedStats = new Stats(reader);
+                if (reader.BaseStream.Position < reader.BaseStream.Length)
+                    EquipmentSetStats = new Stats(reader);
                 return;
             }
             int itemIndex = reader.ReadInt32();
@@ -100,6 +103,7 @@ namespace ServerPackets
             {
                 writer.Write(ForHero);
                 EquippedStats.Save(writer);
+                EquipmentSetStats?.Save(writer);
                 return;
             }
             CustomItemTooltip data = Tooltip ?? CustomItemTooltip.Empty(0);

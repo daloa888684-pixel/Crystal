@@ -11,6 +11,7 @@ namespace Server
         private void AddGamePages()
         {
             AddRatePage();
+            AddEquipmentSetsPage();
             IniPage("PK 控制", "PKRules.ini", Reload, PkReferences(),
                 ("PK 点数", new[]
                 {
@@ -71,6 +72,26 @@ namespace Server
                 }));
             AddFeatureFilesPage();
             AddGameReferencePages();
+        }
+
+        private void AddEquipmentSetsPage()
+        {
+            var groups = new List<(string Group, Field[] Fields)>
+            {
+                ("套装和祈祷（默认值待调）", new[]
+                {
+                    Flag("相同属性取最高套装加成", "General", "HighestBonusOnly", true),
+                    Number("祈祷生效秒数（0 为穿戴期间生效）", "General", "PrayerSeconds",
+                        EquipmentSetRules.DefaultPrayerSeconds, 0, EquipmentSetRules.MaxPrayerSeconds),
+                }),
+            };
+            foreach (var sets in EquipmentSetRules.SupportedSets.Chunk(6))
+            {
+                groups.Add(("生效件数（0 沿用原组合）", sets.Select(set =>
+                    Number(Database.DatabaseEditorText.EnumName(set), "Thresholds", set.ToString(),
+                        0, 0, ExtraEquipTable.TotalSlots)).ToArray()));
+            }
+            IniPage("装备套装", "EquipmentSets.ini", Restart, groups.ToArray());
         }
 
         private void AddFeatureFilesPage()

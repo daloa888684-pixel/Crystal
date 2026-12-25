@@ -18,6 +18,28 @@ namespace Server.MirObjects
 
         public int RebirthLevel => Extra?.Rebirth ?? 0;
 
+        private long _prayerSetRefreshAt;
+
+        internal bool UpdatePrayerSet(bool qualified)
+        {
+            _prayerSetRefreshAt = 0;
+            var extra = Extra;
+            if (extra == null) return false;
+            if (!qualified || EquipmentSetRules.PrayerSeconds == 0)
+            {
+                extra.PrayerExpiresUtc = null;
+                return qualified;
+            }
+
+            DateTime now = DateTime.UtcNow;
+            extra.PrayerExpiresUtc ??= now.AddSeconds(EquipmentSetRules.PrayerSeconds);
+            TimeSpan remaining = extra.PrayerExpiresUtc.Value - now;
+            if (remaining <= TimeSpan.Zero) return false;
+
+            _prayerSetRefreshAt = Envir.Time + Math.Max(1L, (long)remaining.TotalMilliseconds);
+            return true;
+        }
+
         #region 属性 / 外观 / 光环
 
         public override void RefreshExtraStats()

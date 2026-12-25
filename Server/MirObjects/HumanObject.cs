@@ -1489,7 +1489,9 @@ namespace Server.MirObjects
                             Report?.ItemChanged(item, item.Count, 1);
                         }
                     }
-                    if (ItemSets.Any(set => set.Set == ItemSet.Spirit && !set.SetComplete))
+                    if (this is PlayerObject && EquipmentSetRules.Threshold(ItemSet.Spirit) > 0
+                        ? ItemSets.Any(set => set.Set == ItemSet.Spirit) && !HasCompleteSet(ItemSet.Spirit)
+                        : ItemSets.Any(set => set.Set == ItemSet.Spirit && !set.SetComplete))
                     {
                         if (item.Info.Set == ItemSet.Spirit)
                         {
@@ -1836,8 +1838,7 @@ namespace Server.MirObjects
             RefreshBagWeight();
             RefreshEquipmentStats();
             if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
-            RefreshItemSetStats();
-            RefreshMirSetStats();
+            _equipmentSetStats = RefreshItemSetStats();
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
@@ -1873,18 +1874,24 @@ namespace Server.MirObjects
         private static readonly Stats EmptyCustomEquipmentStats = new();
         private Stats _activeCustomEquipmentStats;
         private Stats _sentCustomEquipmentStats;
+        private Stats _equipmentSetStats;
+        private Stats _sentEquipmentSetStats;
 
         internal void SendCustomEquipmentStats(bool force = false)
         {
             PlayerObject viewer = this as PlayerObject ?? (this as HeroObject)?.Owner;
             if (viewer?.Connection?.SupportsCustomItemTooltip != true) return;
             Stats active = _activeCustomEquipmentStats ?? EmptyCustomEquipmentStats;
-            if (!force && (ReferenceEquals(_sentCustomEquipmentStats, active) ||
+            Stats sets = this is PlayerObject ? _equipmentSetStats ?? EmptyCustomEquipmentStats : null;
+            bool setStatsUnchanged = ReferenceEquals(_sentEquipmentSetStats, sets) ||
+                sets != null && _sentEquipmentSetStats?.Equals(sets) == true;
+            if (!force && setStatsUnchanged && (ReferenceEquals(_sentCustomEquipmentStats, active) ||
                 (_sentCustomEquipmentStats ?? EmptyCustomEquipmentStats).Equals(active)))
                 return;
 
             _sentCustomEquipmentStats = active;
-            viewer.Enqueue(new S.CustomItemTooltipInfo { ForHero = this is HeroObject, EquippedStats = active });
+            _sentEquipmentSetStats = sets;
+            viewer.Enqueue(new S.CustomItemTooltipInfo { ForHero = this is HeroObject, EquippedStats = active, EquipmentSetStats = sets });
         }
         public virtual void RefreshGuildBuffs() { }
         /// <summary>转生/称号/时装/翅膀加的属性（PlayerObject 重写）。</summary>
@@ -2119,19 +2126,34 @@ namespace Server.MirObjects
 
             //TODO - Add Socket bonuses
         }
-        private void RefreshItemSetStats()
+        protected bool HasCompleteSet(ItemSet set)
         {
+            int target = this is PlayerObject ? EquipmentSetRules.Threshold(set) : 0;
+            return target > 0 ? ItemSets.Where(group => group.Set == set).Sum(group => group.Count) >= target
+                : ItemSets.Any(group => group.Set == set && group.SetComplete);
+        }
+
+        private Stats RefreshItemSetStats()
+        {
+            var result = new Stats();
+            var strongest = new Stats();
+            var player = this as PlayerObject;
+            bool highestOnly = player != null && EquipmentSetRules.HighestBonusOnly;
+            bool prayer = player == null || player.UpdatePrayerSet(HasCompleteSet(ItemSet.Spirit));
+            var overrides = new HashSet<ItemSet>();
             bool hasSmashSetBonus = false;     // Flag for Smash set AttackSpeed bonus
             bool hasPuritySetBonus = false;    // Flag for Purity set Holy bonus
             bool hasHwanDevilSetBonus = false; // Flag for HwanDevil set Weight bonuses
 
             foreach (var s in ItemSets)
             {
+                int required = player != null ? EquipmentSetRules.Threshold(s.Set) : 0;
+                if (required > 0 && (!overrides.Add(s.Set) || !HasCompleteSet(s.Set))) continue;
                 if ((s.Set == ItemSet.Smash) && (s.Type.Contains(ItemType.Ring)) && (s.Type.Contains(ItemType.Bracelet)))
                 {
                     if (!hasSmashSetBonus)
                     {
-                        Stats[Stat.AttackSpeed] += 2;
+                        AddBonus(Stat.AttackSpeed, 2);
                         hasSmashSetBonus = true;
                     }
                 }
@@ -2140,7 +2162,7 @@ namespace Server.MirObjects
                 {
                     if (!hasPuritySetBonus)
                     {
-                        Stats[Stat.Holy] += 3;
+                        AddBonus(Stat.Holy, 3);
                         hasPuritySetBonus = true;
                     }
                 }
@@ -2149,220 +2171,241 @@ namespace Server.MirObjects
                 {
                     if (!hasHwanDevilSetBonus)
                     {
-                        Stats[Stat.WearWeight] += 5;
-                        Stats[Stat.BagWeight] += 20;
+                        AddBonus(Stat.WearWeight, 5);
+                        AddBonus(Stat.BagWeight, 20);
                         hasHwanDevilSetBonus = true;
                     }
                 }
                 if ((s.Set == ItemSet.DarkGhost) && (s.Type.Contains(ItemType.Necklace)) && (s.Type.Contains(ItemType.Bracelet)))
                 {
-                    Stats[Stat.HP] += 25;
+                    AddBonus(Stat.HP, 25);
                 }
 
-                if (!s.SetComplete) continue;
+                if (required == 0 && !s.SetComplete) continue;
 
                 switch (s.Set)
                 {
                     case ItemSet.Mundane:
-                        Stats[Stat.HP] += 50;
+                        AddBonus(Stat.HP, 50);
                         break;
                     case ItemSet.NokChi:
-                        Stats[Stat.MP] += 50;
+                        AddBonus(Stat.MP, 50);
                         break;
                     case ItemSet.TaoProtect:
-                        Stats[Stat.HP] += 30;
-                        Stats[Stat.MP] += 30;
+                        AddBonus(Stat.HP, 30);
+                        AddBonus(Stat.MP, 30);
                         break;
                     case ItemSet.RedOrchid:
-                        Stats[Stat.Accuracy] += 2;
+                        AddBonus(Stat.Accuracy, 2);
                         break;
                     case ItemSet.RedFlower:
-                        Stats[Stat.HP] += 50;
-                        Stats[Stat.MP] -= 50;
+                        AddBonus(Stat.HP, 50);
+                        AddBonus(Stat.MP, -50);
                         break;
                     case ItemSet.Smash:
-                        Stats[Stat.MinDC] += 1;
-                        Stats[Stat.MaxDC] += 3;
+                        AddBonus(Stat.MinDC, 1);
+                        AddBonus(Stat.MaxDC, 3);
                         break;
                     case ItemSet.HwanDevil:
-                        Stats[Stat.MinMC] += 1;
-                        Stats[Stat.MaxMC] += 2;
+                        AddBonus(Stat.MinMC, 1);
+                        AddBonus(Stat.MaxMC, 2);
                         break;
                     case ItemSet.Purity:
-                        Stats[Stat.MinSC] += 1;
-                        Stats[Stat.MaxSC] += 2;
+                        AddBonus(Stat.MinSC, 1);
+                        AddBonus(Stat.MaxSC, 2);
                         break;
                     case ItemSet.FiveString:
-                        Stats[Stat.HP] += (int)(((double)Stats[Stat.HP] / 100) * 30);
-                        Stats[Stat.MinAC] += 2;
-                        Stats[Stat.MaxAC] += 2;
+                        AddBonus(Stat.HP, (int)(((double)Stats[Stat.HP] / 100) * 30));
+                        AddBonus(Stat.MinAC, 2);
+                        AddBonus(Stat.MaxAC, 2);
                         break;
-                    case ItemSet.Spirit:
-                        Stats[Stat.MinDC] += 2;
-                        Stats[Stat.MaxDC] += 5;
-                        Stats[Stat.AttackSpeed] += 2;
+                    case ItemSet.Spirit when prayer:
+                        AddBonus(Stat.MinDC, 2);
+                        AddBonus(Stat.MaxDC, 5);
+                        AddBonus(Stat.AttackSpeed, 2);
                         break;
                     case ItemSet.Bone:
-                        Stats[Stat.MaxAC] += 2;
-                        Stats[Stat.MaxMC] += 1;
-                        Stats[Stat.MaxSC] += 1;
+                        AddBonus(Stat.MaxAC, 2);
+                        AddBonus(Stat.MaxMC, 1);
+                        AddBonus(Stat.MaxSC, 1);
                         break;
                     case ItemSet.Bug:
-                        Stats[Stat.MaxDC] += 1;
-                        Stats[Stat.MaxMC] += 1;
-                        Stats[Stat.MaxSC] += 1;
-                        Stats[Stat.MaxMAC] += 1;
-                        Stats[Stat.PoisonResist] += 1;
+                        AddBonus(Stat.MaxDC, 1);
+                        AddBonus(Stat.MaxMC, 1);
+                        AddBonus(Stat.MaxSC, 1);
+                        AddBonus(Stat.MaxMAC, 1);
+                        AddBonus(Stat.PoisonResist, 1);
                         break;
                     case ItemSet.WhiteGold:
-                        Stats[Stat.MaxDC] += 2;
-                        Stats[Stat.MaxAC] += 2;
+                        AddBonus(Stat.MaxDC, 2);
+                        AddBonus(Stat.MaxAC, 2);
                         break;
                     case ItemSet.WhiteGoldH:
-                        Stats[Stat.MaxDC] += 3;
-                        Stats[Stat.HP] += 30;
-                        Stats[Stat.AttackSpeed] += 2;
+                        AddBonus(Stat.MaxDC, 3);
+                        AddBonus(Stat.HP, 30);
+                        AddBonus(Stat.AttackSpeed, 2);
                         break;
                     case ItemSet.RedJade:
-                        Stats[Stat.MaxMC] += 2;
-                        Stats[Stat.MaxMAC] += 2;
+                        AddBonus(Stat.MaxMC, 2);
+                        AddBonus(Stat.MaxMAC, 2);
                         break;
                     case ItemSet.RedJadeH:
-                        Stats[Stat.MaxMC] += 2;
-                        Stats[Stat.MP] += 40;
-                        Stats[Stat.Agility] += 2;
+                        AddBonus(Stat.MaxMC, 2);
+                        AddBonus(Stat.MP, 40);
+                        AddBonus(Stat.Agility, 2);
                         break;
                     case ItemSet.Nephrite:
-                        Stats[Stat.MaxSC] += 2;
-                        Stats[Stat.MaxAC] += 1;
-                        Stats[Stat.MaxMAC] += 1;
+                        AddBonus(Stat.MaxSC, 2);
+                        AddBonus(Stat.MaxAC, 1);
+                        AddBonus(Stat.MaxMAC, 1);
                         break;
                     case ItemSet.NephriteH:
-                        Stats[Stat.MaxSC] += 2;
-                        Stats[Stat.HP] += 15;
-                        Stats[Stat.MP] += 20;
-                        Stats[Stat.Holy] += 1;
-                        Stats[Stat.Accuracy] += 1;
+                        AddBonus(Stat.MaxSC, 2);
+                        AddBonus(Stat.HP, 15);
+                        AddBonus(Stat.MP, 20);
+                        AddBonus(Stat.Holy, 1);
+                        AddBonus(Stat.Accuracy, 1);
                         break;
                     case ItemSet.Whisker1:
-                        Stats[Stat.MaxDC] += 1;
-                        Stats[Stat.BagWeight] += 25;
+                        AddBonus(Stat.MaxDC, 1);
+                        AddBonus(Stat.BagWeight, 25);
                         break;
                     case ItemSet.Whisker2:
-                        Stats[Stat.MaxMC] += 1;
-                        Stats[Stat.BagWeight] += 17;
+                        AddBonus(Stat.MaxMC, 1);
+                        AddBonus(Stat.BagWeight, 17);
                         break;
                     case ItemSet.Whisker3:
-                        Stats[Stat.MaxSC] += 1;
-                        Stats[Stat.BagWeight] += 17;
+                        AddBonus(Stat.MaxSC, 1);
+                        AddBonus(Stat.BagWeight, 17);
                         break;
                     case ItemSet.Whisker4:
-                        Stats[Stat.MaxDC] += 1;
-                        Stats[Stat.BagWeight] += 20;
+                        AddBonus(Stat.MaxDC, 1);
+                        AddBonus(Stat.BagWeight, 20);
                         break;
                     case ItemSet.Whisker5:
-                        Stats[Stat.MaxDC] += 1;
-                        Stats[Stat.BagWeight] += 17;
+                        AddBonus(Stat.MaxDC, 1);
+                        AddBonus(Stat.BagWeight, 17);
                         break;
                     case ItemSet.Hyeolryong:
-                        Stats[Stat.MaxSC] += 2;
-                        Stats[Stat.HP] += 15;
-                        Stats[Stat.MP] += 20;
-                        Stats[Stat.Holy] += 1;
-                        Stats[Stat.Accuracy] += 1;
+                        AddBonus(Stat.MaxSC, 2);
+                        AddBonus(Stat.HP, 15);
+                        AddBonus(Stat.MP, 20);
+                        AddBonus(Stat.Holy, 1);
+                        AddBonus(Stat.Accuracy, 1);
                         break;
                     case ItemSet.Monitor:
-                        Stats[Stat.MagicResist] += 1;
-                        Stats[Stat.PoisonResist] += 1;
+                        AddBonus(Stat.MagicResist, 1);
+                        AddBonus(Stat.PoisonResist, 1);
                         break;
                     case ItemSet.Oppressive:
-                        Stats[Stat.MaxAC] += 1;
-                        Stats[Stat.Agility] += 1;
+                        AddBonus(Stat.MaxAC, 1);
+                        AddBonus(Stat.Agility, 1);
                         break;
                     case ItemSet.BlueFrost:
-                        Stats[Stat.MinDC] += 1;
-                        Stats[Stat.MaxDC] += 1;
-                        Stats[Stat.MinMC] += 1;
-                        Stats[Stat.MaxMC] += 1;
-                        Stats[Stat.HandWeight] += 1;
-                        Stats[Stat.WearWeight] += 2;
+                        AddBonus(Stat.MinDC, 1);
+                        AddBonus(Stat.MaxDC, 1);
+                        AddBonus(Stat.MinMC, 1);
+                        AddBonus(Stat.MaxMC, 1);
+                        AddBonus(Stat.HandWeight, 1);
+                        AddBonus(Stat.WearWeight, 2);
                         break;
                     case ItemSet.BlueFrostH:
-                        Stats[Stat.MinDC] += 1;
-                        Stats[Stat.MaxDC] += 2;
-                        Stats[Stat.MaxMC] += 2;
-                        Stats[Stat.Accuracy] += 1;
-                        Stats[Stat.HP] += 50;
+                        AddBonus(Stat.MinDC, 1);
+                        AddBonus(Stat.MaxDC, 2);
+                        AddBonus(Stat.MaxMC, 2);
+                        AddBonus(Stat.Accuracy, 1);
+                        AddBonus(Stat.HP, 50);
                         break;
                     case ItemSet.DarkGhost:
-                        Stats[Stat.MP] += 25;
-                        Stats[Stat.AttackSpeed] += 2;
+                        AddBonus(Stat.MP, 25);
+                        AddBonus(Stat.AttackSpeed, 2);
                         break;
                 }
             }
-        }
-        private void RefreshMirSetStats()
-        {
-            if (MirSet.Count() == 10)
+
+            RefreshMirSetStats(AddBonus, player != null ? EquipmentSetRules.Threshold(ItemSet.Mir) : 0);
+            Stats.Add(strongest);
+            result.Add(strongest);
+            return result;
+
+            void AddBonus(Stat stat, int value)
             {
-                Stats[Stat.MaxAC] += 1;
-                Stats[Stat.MaxMAC] += 1;
-                Stats[Stat.BagWeight] += 70;
-                Stats[Stat.Luck] += 2;
-                Stats[Stat.AttackSpeed] += 2;
-                Stats[Stat.HP] += 70;
-                Stats[Stat.MP] += 80;
-                Stats[Stat.MagicResist] += 6;
-                Stats[Stat.PoisonResist] += 6;
+                if (highestOnly && value > 0)
+                {
+                    strongest[stat] = Math.Max(strongest[stat], value);
+                }
+                else
+                {
+                    Stats[stat] += value;
+                    result[stat] += value;
+                }
+            }
+        }
+
+        private void RefreshMirSetStats(Action<Stat, int> addBonus, int threshold)
+        {
+            if (threshold > 0 && MirSet.Count < threshold) return;
+
+            if (threshold > 0 || MirSet.Count == 10)
+            {
+                addBonus(Stat.MaxAC, 1);
+                addBonus(Stat.MaxMAC, 1);
+                addBonus(Stat.BagWeight, 70);
+                addBonus(Stat.Luck, 2);
+                addBonus(Stat.AttackSpeed, 2);
+                addBonus(Stat.HP, 70);
+                addBonus(Stat.MP, 80);
+                addBonus(Stat.MagicResist, 6);
+                addBonus(Stat.PoisonResist, 6);
             }
 
             if (MirSet.Contains(EquipmentSlot.RingL) && MirSet.Contains(EquipmentSlot.RingR))
             {
-                Stats[Stat.MaxMAC] += 1;
-                Stats[Stat.MaxAC] += 1;
+                addBonus(Stat.MaxMAC, 1);
+                addBonus(Stat.MaxAC, 1);
             }
             if (MirSet.Contains(EquipmentSlot.BraceletL) && MirSet.Contains(EquipmentSlot.BraceletR))
             {
-                Stats[Stat.MinAC] += 1;
-                Stats[Stat.MinMAC] += 1;
+                addBonus(Stat.MinAC, 1);
+                addBonus(Stat.MinMAC, 1);
             }
             if ((MirSet.Contains(EquipmentSlot.RingL) | MirSet.Contains(EquipmentSlot.RingR)) && (MirSet.Contains(EquipmentSlot.BraceletL) | MirSet.Contains(EquipmentSlot.BraceletR)) && MirSet.Contains(EquipmentSlot.Necklace))
             {
-                Stats[Stat.MaxMAC] += 1;
-                Stats[Stat.MaxAC] += 1;
-                Stats[Stat.BagWeight] += 30;
-                Stats[Stat.WearWeight] += 17;
+                addBonus(Stat.MaxMAC, 1);
+                addBonus(Stat.MaxAC, 1);
+                addBonus(Stat.BagWeight, 30);
+                addBonus(Stat.WearWeight, 17);
             }
             if (MirSet.Contains(EquipmentSlot.RingL) && MirSet.Contains(EquipmentSlot.RingR) && MirSet.Contains(EquipmentSlot.BraceletL) && MirSet.Contains(EquipmentSlot.BraceletR) && MirSet.Contains(EquipmentSlot.Necklace))
             {
-                Stats[Stat.MaxMAC] += 1;
-                Stats[Stat.MaxAC] += 1;
-                Stats[Stat.BagWeight] += 20;
-                Stats[Stat.WearWeight] += 10;
+                addBonus(Stat.MaxMAC, 1);
+                addBonus(Stat.MaxAC, 1);
+                addBonus(Stat.BagWeight, 20);
+                addBonus(Stat.WearWeight, 10);
             }
             if (MirSet.Contains(EquipmentSlot.Armour) && MirSet.Contains(EquipmentSlot.Helmet) && MirSet.Contains(EquipmentSlot.Weapon))
             {
-                Stats[Stat.MaxDC] += 2;
-                Stats[Stat.MaxMC] += 1;
-                Stats[Stat.MaxSC] += 1;
-                Stats[Stat.Agility] += 1;
+                addBonus(Stat.MaxDC, 2);
+                addBonus(Stat.MaxMC, 1);
+                addBonus(Stat.MaxSC, 1);
+                addBonus(Stat.Agility, 1);
             }
             if (MirSet.Contains(EquipmentSlot.Armour) && MirSet.Contains(EquipmentSlot.Boots) && MirSet.Contains(EquipmentSlot.Belt))
             {
-                Stats[Stat.MaxDC] += 1;
-                Stats[Stat.MaxMC] += 1;
-                Stats[Stat.MaxSC] += 1;
-                Stats[Stat.HandWeight] += 17;
+                addBonus(Stat.MaxDC, 1);
+                addBonus(Stat.MaxMC, 1);
+                addBonus(Stat.MaxSC, 1);
+                addBonus(Stat.HandWeight, 17);
             }
             if (MirSet.Contains(EquipmentSlot.Armour) && MirSet.Contains(EquipmentSlot.Boots) && MirSet.Contains(EquipmentSlot.Belt) && MirSet.Contains(EquipmentSlot.Helmet) && MirSet.Contains(EquipmentSlot.Weapon))
             {
-                Stats[Stat.MinDC] += 1;
-                Stats[Stat.MaxDC] += 1;
-                Stats[Stat.MinMC] += 1;
-                Stats[Stat.MaxMC] += 1;
-                Stats[Stat.MinSC] += 1;
-                Stats[Stat.MaxSC] += 1;
-                Stats[Stat.HandWeight] += 17;
+                addBonus(Stat.MinDC, 1);
+                addBonus(Stat.MaxDC, 1);
+                addBonus(Stat.MinMC, 1);
+                addBonus(Stat.MaxMC, 1);
+                addBonus(Stat.MinSC, 1);
+                addBonus(Stat.MaxSC, 1);
+                addBonus(Stat.HandWeight, 17);
             }
         }
         public void RefreshStatCaps()

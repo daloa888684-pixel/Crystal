@@ -145,6 +145,7 @@ namespace Client.MirObjects
         }
 
         public Stats CustomEquipmentStats = new();
+        public Stats EquipmentSetStats;
 
         public void RefreshStats()
         {
@@ -154,8 +155,15 @@ namespace Client.MirObjects
             RefreshBagWeight();
             RefreshEquipmentStats();
             Stats.Add(CustomEquipmentStats);
-            RefreshItemSetStats();
-            RefreshMirSetStats();
+            if (EquipmentSetStats == null)
+            {
+                RefreshItemSetStats();
+                RefreshMirSetStats();
+            }
+            else
+            {
+                Stats.Add(EquipmentSetStats);
+            }
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();

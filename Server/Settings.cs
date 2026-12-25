@@ -719,6 +719,7 @@ namespace Server
             Server.MirEnvir.MainButtons.Load(); //主界面常驻按钮（claude/main-buttons）
             Server.MirEnvir.BagSlotConfig.Load(); //背包侧边专属格（claude/bag-side-slots）
             LoadRefine();
+            MirEnvir.EquipmentSetRules.Load();
             LoadMarriage();
             LoadMentor();
             LoadGoods();

@@ -55,6 +55,7 @@ namespace Client.MirScenes
                 UserObject equipped = packet.ForHero ? Hero : User;
                 if (equipped == null) return;
                 equipped.CustomEquipmentStats = packet.EquippedStats;
+                equipped.EquipmentSetStats = packet.EquipmentSetStats;
                 equipped.RefreshStats();
                 return;
             }

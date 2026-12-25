@@ -458,6 +458,8 @@ namespace Server.MirEnvir
         public short Fashion { get; set; }
         public List<short> Wings { get; set; } = new List<short>();
         public short Wing { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? PrayerExpiresUtc { get; set; }
 
         public List<short> Owned(byte kind)
         {
@@ -545,7 +547,7 @@ namespace Server.MirEnvir
             {
                 var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
                                             (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
-                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0)
+                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue)
                                 .ToDictionary(x => x.Key, x => x.Value);
                 json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
             }
