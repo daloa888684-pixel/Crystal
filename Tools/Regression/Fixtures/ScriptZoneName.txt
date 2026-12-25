@@ -1,0 +1,7 @@
+[@Main]
+#SAY
+<读取脚本区服名/@QaZoneTitle>
+
+[@QaZoneTitle]
+#ACT
+LOCALMESSAGE "QA-ZONE-NAME:<$SERVERNAME>" System

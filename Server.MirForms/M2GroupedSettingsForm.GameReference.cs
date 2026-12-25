@@ -52,6 +52,7 @@ internal sealed partial class M2GroupedSettingsForm
             [M2OptionLayout.Group("私聊信息", (null, whisperLevel), ("等级后缀", whisperSuffix))]);
 
         AddChatColourPage();
+        AddScriptZoneNamePage();
 
         ReferencePage("游戏速度",
             UnavailableGroup("操作包数量", "包数量限制", "超速掉线", "过滤值", "限制魔法包", "限制攻击包", "启用包数量控制"),
@@ -116,6 +117,18 @@ internal sealed partial class M2GroupedSettingsForm
             action == "走路"
                 ? UnavailableGroup(action + "加速检测", "允许次数", "连续超速次数", "调试显示")
                 : UnavailableGroup(action + "加速检测", "允许次数", "判定严格度", "连续超速次数", "调试显示");
+    }
+
+    private void AddScriptZoneNamePage()
+    {
+        var name = new TextBox { Name = "ScriptZoneName", Text = ScriptZoneName.ReadSaved() };
+        var page = Page("区服名称配置", "脚本区服名供 <$SERVERNAME> 使用，通常在五秒内读回。登录器列表使用登录器自己的区服设置。", () =>
+        {
+            ScriptZoneName.Save(name.Text);
+            name.Text = ScriptZoneName.ReadSaved();
+        });
+        M2OptionLayout.ArrangePage(page,
+            [M2OptionLayout.Group("脚本使用的区服名（默认值待调）", ("区服名称", name))]);
     }
 
     private void AddStatusControlPage()
