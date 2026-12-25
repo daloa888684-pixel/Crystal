@@ -38,6 +38,11 @@ namespace Server.MirEnvir
         public static int RedBagDropRate = 1;              //红名死亡背包每件物品掉落几率 1/N；1 = 全掉，0 = 不掉
         public static bool RedDropInSafeZone = true;       //红名在安全区死亡也按红名规则掉落
 
+        //[DeathProtection]
+        public static string DeathInsuranceItem = string.Empty;
+        public static int DeathInsuranceLimit = 1;
+        public static uint ExtraDeathGold;
+
         //[Jail]
         public static string JailMap = string.Empty;  //空 = 沿用 Setup.ini 的 [PKTown]
         public static int JailX = -1, JailY = -1;
@@ -287,6 +292,10 @@ namespace Server.MirEnvir
                 RedEquipDropByPlayer = GetBool(ini, "RedDeathDrop", "EquipDropWhenKilledByPlayer", false);
                 RedBagDropRate = GetInt(ini, "RedDeathDrop", "BagDropRate", 1, 0, 1000000);
                 RedDropInSafeZone = GetBool(ini, "RedDeathDrop", "DropInSafeZone", true);
+                DeathInsuranceItem = Get(ini, "DeathProtection", "InsuranceItem") ?? string.Empty;
+                DeathInsuranceLimit = GetInt(ini, "DeathProtection", "InsuranceLimit", 1, 0, 1);
+                ExtraDeathGold = uint.TryParse(Get(ini, "DeathProtection", "ExtraGold"), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out uint extraGold) ? extraGold : 0;
 
                 JailMap = Get(ini, "Jail", "Map") ?? string.Empty;
                 JailX = GetInt(ini, "Jail", "X", -1, -1, 100000);
@@ -401,6 +410,13 @@ EquipDropWhenKilledByPlayer=0
 BagDropRate=1
 ; 红名在安全区里死亡也按上面掉落（原引擎是 1）。设 0 时红名在安全区死亡不掉
 DropInSafeZone=1
+
+[DeathProtection]
+; 保险物品名，留空时停用。单次死亡最多保护一件身上装备。
+InsuranceItem=
+InsuranceLimit=1
+; 额外掉在地上的金币数量，0 = 沿用旧规则。
+ExtraGold=0
 
 [Jail]
 ; 监狱（红名村）地图文件名和坐标，留空 = 沿用 Setup.ini 里的 [PKTown]（默认 3 号地图 848,677）

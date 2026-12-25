@@ -1,0 +1,12 @@
+[@Main]
+#SAY
+<死亡验证/@TestDeath>
+<不掉物验证/@TestNoDrop>
+
+[@TestDeath]
+#ACT
+KILL 0
+
+[@TestNoDrop]
+#ACT
+KILL 1

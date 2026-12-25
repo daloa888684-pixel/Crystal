@@ -190,7 +190,7 @@ namespace Server.MirObjects
         }
 
 
-        public bool Drop(int distance)
+        public bool Drop(int distance, Func<bool> preventSpawn = null)
         {
             if (CurrentMap == null) return false;
 
@@ -225,12 +225,7 @@ namespace Server.MirObjects
                         Cell cell = CurrentMap.GetCell(x, y);
 
                         if (cell.Objects == null)
-                        {
-                            CurrentLocation = new Point(x, y);
-                            CurrentMap.AddObject(this);
-                            Spawned();
-                            return true;
-                        }
+                            return TrySpawn(new Point(x, y));
 
                         int count = 0;
                         bool blocking = false;
@@ -250,12 +245,7 @@ namespace Server.MirObjects
                         if (blocking || count >= Settings.DropStackSize) continue;
 
                         if (count == 0)
-                        {
-                            CurrentLocation = new Point(x, y);
-                            CurrentMap.AddObject(this);
-                            Spawned();
-                            return true;
-                        }
+                            return TrySpawn(new Point(x, y));
 
                         if (best == null || count < bestCount)
                         {
@@ -267,14 +257,17 @@ namespace Server.MirObjects
                 }
             }
 
-            if (best == null)
+            return best != null && TrySpawn(bestLocation);
 
-                return false;
+            bool TrySpawn(Point location)
+            {
+                if (preventSpawn?.Invoke() == true) return false;
 
-            CurrentLocation = bestLocation;
-            CurrentMap.AddObject(this);
-            Spawned();
-            return true;
+                CurrentLocation = location;
+                CurrentMap.AddObject(this);
+                Spawned();
+                return true;
+            }
         }
 
         public bool DragonDrop(int distance)

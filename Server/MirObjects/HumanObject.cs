@@ -1412,12 +1412,12 @@ namespace Server.MirObjects
 
             //Item not found
         }
-        protected bool DropItem(UserItem item, int range = 1, bool DeathDrop = false)
+        protected bool DropItem(UserItem item, int range = 1, bool DeathDrop = false, Func<bool> preventSpawn = null)
         {
             ItemObject ob = new ItemObject(this, item, DeathDrop);
             if (!DeathDrop) ob.ManualDropper = this; //自己扔的东西不会被自己的全屏拾取吸回来
 
-            if (!ob.Drop(range)) return false;
+            if (!ob.Drop(range, preventSpawn)) return false;
 
             if (item.Info.Type == ItemType.Meat)
                 item.CurrentDura = (ushort)Math.Max(0, item.CurrentDura - 2000);
@@ -1437,6 +1437,12 @@ namespace Server.MirObjects
         protected bool ScriptKeepOnDeath(UserItem item, int slot, bool equipment, int count)
         {
             return this is PlayerObject player && !ScriptTriggers.BeforeDieDropItem(player, item, slot, equipment, count);
+        }
+
+        protected bool DropDeathEquipment(UserItem drop, UserItem equipped)
+        {
+            Func<bool> prevent = this is PlayerObject player ? () => player.TryUseDeathInsurance(equipped) : null;
+            return DropItem(drop, Settings.DropRange, true, prevent);
         }
 
         protected void DeathDrop(MapObject killer)
@@ -1507,7 +1513,7 @@ namespace Server.MirObjects
                         var temp2 = Envir.CreateFreshItem(item.Info);
                         temp2.Count = count;
 
-                        if (!DropItem(temp2, Settings.DropRange, true))
+                        if (!DropDeathEquipment(temp2, item))
                             continue;
 
                         DropVisibility.EquipmentLost(this, temp2);
@@ -1534,7 +1540,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
-                        if (!DropItem(item, Settings.DropRange, true))
+                        if (!DropDeathEquipment(item, item))
                         {
                             continue;
                         }
