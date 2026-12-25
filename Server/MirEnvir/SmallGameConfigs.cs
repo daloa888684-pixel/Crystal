@@ -17,7 +17,9 @@ namespace Server.MirEnvir
         private sealed record StartZone(string Map, int X, int Y, ushort Radius);
         private static volatile Notice[] _notices = Array.Empty<Notice>();
         private static volatile Dictionary<string, string[]> _speech = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly object MonsterSpeechLock = new();
         public static string NoticePath => Path.Combine(Settings.EnvirPath, "LineNotice.txt");
+        private static string MonsterSpeechPath => Path.Combine(Settings.EnvirPath, "MonsterSay.txt");
 
         internal static void Start(Envir world)
         {
@@ -125,23 +127,72 @@ namespace Server.MirEnvir
             return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
         }
 
+        public static string ReadMonsterSpeech() => File.Exists(MonsterSpeechPath) ? File.ReadAllText(MonsterSpeechPath) :
+            "; 怪物数据库原名|Spawn/Attack/Death|对白\n; Oma|Spawn|半兽人出现了。\n";
+
         private static void LoadSpeech()
         {
+            lock (MonsterSpeechLock)
+                _speech = ParseMonsterSpeech(ReadMonsterSpeech(), strict: false);
+        }
+
+        public static bool TryUpdateMonsterSpeech(string textToSave, out string result, out string appliedText)
+        {
+            appliedText = null;
+            lock (MonsterSpeechLock)
+            {
+                try
+                {
+                    string text = textToSave ?? ReadMonsterSpeech();
+                    var speech = ParseMonsterSpeech(text, strict: true);
+                    if (textToSave != null)
+                    {
+                        var path = MonsterSpeechPath;
+                        string pending = path + ".tmp";
+                        try
+                        {
+                            File.WriteAllText(pending, textToSave);
+                            File.Move(pending, path, overwrite: true);
+                        }
+                        finally
+                        {
+                            if (File.Exists(pending)) File.Delete(pending);
+                        }
+                    }
+
+                    _speech = speech;
+                    appliedText = text;
+                    result = $"已重载 {speech.Values.Sum(events => events.Count(text => text != null))} 条怪物对白。";
+                    return true;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
+                {
+                    result = error.Message;
+                    return false;
+                }
+            }
+        }
+
+        private static Dictionary<string, string[]> ParseMonsterSpeech(string text, bool strict)
+        {
             var speech = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (line, row) in Records(ReadOptional("MonsterSay.txt")))
+            foreach (var (line, row) in Records(text))
             {
                 string[] values = line.Split('|', 3, StringSplitOptions.TrimEntries);
                 if (values.Length != 3 || values[0].Length == 0 || values[2].Length is < 1 or > 160 ||
                     !Enum.TryParse(values[1], true, out SpeechEvent speechEvent) || !Enum.IsDefined(speechEvent))
                 {
-                    MessageQueue.Instance.Enqueue($"MonsterSay.txt 第 {row} 行应为 怪物英文名|Spawn/Attack/Death|喊话。");
+                    string error = $"MonsterSay.txt 第 {row} 行应为 怪物英文名|Spawn/Attack/Death|对白，内容 1–160 字。";
+                    if (strict) throw new FormatException(error);
+                    MessageQueue.Instance.Enqueue(error);
                     continue;
                 }
                 if (!speech.TryGetValue(values[0], out string[] events))
                     speech[values[0]] = events = new string[3];
                 events[(int)speechEvent] = values[2];
             }
-            _speech = speech;
+
+            return speech;
         }
 
         internal static bool GetSpeech(MonsterObject monster, SpeechEvent speechEvent, out string text)
