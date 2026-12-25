@@ -470,6 +470,9 @@ namespace Server.MirObjects
             for (int i = 0; i < buttons.Count; i++)
             {
                 string section = buttons[i];
+                if (TryEtInputPage(section, out string input, out _) &&
+                    lines.Contains(input, StringComparer.OrdinalIgnoreCase) &&
+                    !buttons.Contains(input, StringComparer.OrdinalIgnoreCase)) buttons.Add(input);
                 if (section.Contains(',') && !section.Contains('(') && TryFlowTarget(section, true, out var link))
                     section = link.Key;
 
@@ -713,6 +716,9 @@ namespace Server.MirObjects
                             case "TIMERECALLGROUP":
                                 if (parts.Length > 2)
                                     gotoButtons.Add(string.Format("[{0}]", parts[2].ToUpper()));
+                                break;
+                            case "ETOPENINPUTBOX":
+                                if (TryEtInputPage(parts[1], out string inputPage, out _)) gotoButtons.Add(inputPage);
                                 break;
                             case "SENDCENTERMSG":
                             case "SENDDELAYMSG":
@@ -1031,7 +1037,8 @@ namespace Server.MirObjects
 
             if (key.StartsWith("[@@") && !player.NPCData.TryGetValue("NPCInputStr", out object _npcInputStr))
             {
-                //send off packet to request input
+                player.CancelEtNpcInput();
+                if (!HasFlowPage(key) && RequestEtInput(player, objectID, player.NPCPage, key)) return;
                 player.Enqueue(new S.NPCRequestInput { NPCID = player.NPCObjectID, PageName = key });
                 return;
             }
@@ -1053,6 +1060,7 @@ namespace Server.MirObjects
 
                 void Render()
                 {
+                    player.CancelEtNpcInput();
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
                     foreach (NPCSegment segment in page.SegmentList)

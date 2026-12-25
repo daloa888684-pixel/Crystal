@@ -156,6 +156,7 @@ namespace Server.MirObjects
         DynamicNpcRoute,
         ScriptExternalData,
         ShowGameValidation,
+        EtNpcInput,
         ClientConvenience,
         ScriptCombat,
         GomPlayer,
