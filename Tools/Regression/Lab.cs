@@ -465,6 +465,34 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "chat-bans-seed" && profile == "m2-chat-ban-list")
+                    {
+                        File.WriteAllText("QaChatBanFixture", "true");
+                        var first = world.GetCharacterInfo("QaRole001");
+                        var second = world.GetCharacterInfo("QaRole002");
+                        Check.That(first != null && second != null, "禁言验收缺角色");
+                        ChatBanStore.Set(first!.Index, DateTime.UtcNow.AddMinutes(2));
+                        ChatBanStore.Set(second!.Index, DateTime.UtcNow.AddMinutes(2));
+                        var preview = ChatBanStore.Preview();
+                        Check.That(preview.Count == 2 && ChatBanStore.Preview().SequenceEqual(preview), "预检修改或遗漏了禁言");
+                        ChatBanStore.Set(second.Index, DateTime.UtcNow.AddMinutes(4));
+                        Check.That(ChatBanStore.Clear(preview) == 1 && ChatBanStore.Preview().Single().CharacterId == second.Index,
+                            "旧预检未精确清除，或清除了续期的禁言");
+                        Console.WriteLine("QA-CHAT-BANS-PREVIEW-CHECKED");
+                        continue;
+                    }
+
+                    if (action == "chat-bans-clear" && profile == "resume-node" && File.Exists("QaChatBanFixture"))
+                    {
+                        var preview = ChatBanStore.Preview();
+                        var second = world.GetCharacterInfo("QaRole002");
+                        Check.That(preview.Count == 1 && preview[0].CharacterId == second?.Index, "续期禁言停服之后未读回");
+                        Check.That(ChatBanStore.Clear(preview) == 1 && ChatBanStore.Preview().Count == 0,
+                            "确认后未清除预检中的禁言");
+                        Console.WriteLine("QA-CHAT-BANS-CLEARED");
+                        continue;
+                    }
+
                     var configuration = action switch
                     {
                         "qfunction" => Envir.ConfigurationReload.QFunction,

@@ -288,7 +288,7 @@ namespace Server
             var files = new ToolStripMenuItem("文件管理");
             files.DropDownItems.AddRange(new ToolStripItem[]
             {
-                MissingMenu("清除禁言列表"), MissingMenu("清除全局 G 变量"), MissingMenu("清除全局 A 变量")
+                OptionsMenu("清除禁言列表", () => new M2ChatBanListForm()), MissingMenu("清除全局 G 变量"), MissingMenu("清除全局 A 变量")
             });
             files.DropDown.ShowItemToolTips = true;
             manage.DropDownItems.AddRange(new ToolStripItem[]

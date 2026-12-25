@@ -9,7 +9,7 @@ namespace Server.WorldMerge;
 
 internal static class Sidecars
 {
-    private static readonly string[] DirectRoleFiles = { "Server.MirExtra.json", "Server.MirMapVisits.json", "Server.MirDungeon.json" };
+    private static readonly string[] DirectRoleFiles = { "Server.MirExtra.json", "Server.MirMapVisits.json", "Server.MirDungeon.json", ChatBanStore.FileName };
     private const string ItemDetailsFile = "Server.MirItemDetails.json";
     private static readonly string[] DirectItemFiles = { ItemDetailsFile, "Server.MirItemTooltip.json" };
     private static readonly string[] WrappedRoleFiles = { "Server.MirScriptVars.json", "Server.MirPlayerAttr.json", "Server.MirGomRates.json" };
