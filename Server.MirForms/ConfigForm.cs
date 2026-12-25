@@ -97,6 +97,10 @@ namespace Server
 
         public void Save()
         {
+            if (!Settings.TryNormalizeM2HintBackground(_m2HintBackground.Text, out string hintBackground))
+                throw new FormatException("弹出说明文本框颜色请填 #RRGGBB，或留空使用原色。");
+
+            Settings.M2HintBackground = hintBackground;
             Settings.VersionPath = VPathTextBox.Text;
             Settings.CheckVersion = VersionCheckBox.Checked;
 

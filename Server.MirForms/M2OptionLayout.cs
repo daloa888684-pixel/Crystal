@@ -59,6 +59,7 @@ namespace Server
 
         public static GroupBox UnavailableGroup(ToolTip hints, string title, params string[] labels)
         {
+            M2HintTheme.Apply(hints);
             return Group(title, labels.Select(label =>
             {
                 const string explanation = "暂未实现";

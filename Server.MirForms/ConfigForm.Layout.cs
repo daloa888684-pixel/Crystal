@@ -4,6 +4,10 @@ namespace Server
     {
         internal enum Section { Basic, Game, Client, Features }
 
+        private readonly TextBox _m2HintBackground = new()
+        {
+            Name = "M2HintBackground", MaxLength = 7, PlaceholderText = "留空使用原色"
+        };
         private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
         private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
         private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
@@ -43,6 +47,7 @@ namespace Server
             var consolePage = new TabPage("操作界面") { Name = "ConsoleAppearancePage" };
             components ??= new System.ComponentModel.Container();
             var unavailable = new ToolTip(components) { ShowAlways = true };
+            M2HintTheme.Apply(unavailable);
 
             configTabs.TabPages.Clear();
             configTabs.TabPages.AddRange(new[]
@@ -155,12 +160,11 @@ namespace Server
                     M2OptionLayout.Group("安全区", (null, SafeZoneBorderCheckBox), (null, SafeZoneHealingCheckBox))
                 });
 
+            _m2HintBackground.Text = Settings.M2HintBackground;
+            unavailable.SetToolTip(_m2HintBackground, "填写 #RRGGBB，例如 #285477。保存后重开窗口查看，留空使用原色。");
             M2OptionLayout.ArrangePage(consolePage,
-                new Control[]
-                {
-                    M2OptionLayout.Group("弹出说明颜色",
-                        ("弹出说明文本框颜色", Unavailable(unavailable, "弹出说明文本框颜色")))
-                });
+                [M2OptionLayout.Group("弹出说明颜色（默认值待调）",
+                    ("弹出说明文本框颜色", _m2HintBackground))]);
 
             M2OptionLayout.ArrangePage(tabPage6,
                 new Control[]
