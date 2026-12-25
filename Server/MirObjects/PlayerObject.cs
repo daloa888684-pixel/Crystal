@@ -14563,6 +14563,28 @@ namespace Server.MirObjects
 
         }
 
+        private int _gameShopPricePercent = 100;
+        private HashSet<int> _gameShopFixedPriceIds = new();
+        private bool _gameShopPriceListAvailable;
+
+        internal void SetGameShopPriceRate(int percent)
+        {
+            if (_gameShopPricePercent == percent) return;
+
+            _gameShopPricePercent = percent;
+            if (_gameShopPriceListAvailable && Connection?.ScriptUiVersion >= C.ClientVersion.ShopQuoteUiVersion)
+                GetGameShop();
+        }
+
+        private uint GameShopQuote(GameShopItem product, uint basePrice)
+        {
+            if (_gameShopPricePercent == 100 || _gameShopFixedPriceIds == null ||
+                _gameShopFixedPriceIds.Contains(product.GIndex) || Connection == null || Connection.ScriptUiVersion < C.ClientVersion.ShopQuoteUiVersion)
+                return basePrice;
+
+            return (uint)(((ulong)basePrice * (uint)_gameShopPricePercent + 99) / 100);
+        }
+
         public void GameshopBuy(int GIndex, byte Quantity, int PType)
         {
             if (Settings.GameShopBuyIntervalSeconds > 0 && Info.LastGameShopPurchase is long lastPurchase)
@@ -14639,7 +14661,7 @@ namespace Server.MirObjects
 
                 if (PType == 0)
                 {
-                    var cost = (ulong)Product.CreditPrice * Quantity;
+                    var cost = (ulong)GameShopQuote(Product, Product.CreditPrice) * Quantity;
                     if (Product.CanBuyCredit && cost <= Account.Credit)
                     {
                         canAfford = true;
@@ -14648,7 +14670,7 @@ namespace Server.MirObjects
                 }
                 else if (PType == 1)
                 {
-                    var goldcost = (ulong)Product.GoldPrice * Quantity;
+                    var goldcost = (ulong)GameShopQuote(Product, Product.GoldPrice) * Quantity;
                     if (Product.CanBuyGold && goldcost <= Account.Gold)
                     {
                         canAfford = true;
@@ -14732,12 +14754,24 @@ namespace Server.MirObjects
 
         public void GetGameShop()
         {
+            bool refreshing = _gameShopPriceListAvailable;
+            if (!refreshing)
+            {
+                _gameShopPriceListAvailable = true;
+                _gameShopFixedPriceIds = Settings.TryReadShopFixedPriceIds(Settings.GameShopFixedPriceIds, out var ids) ? ids : null;
+            }
+
             int purchased;
             int stockLevel;
 
             for (int i = 0; i < Envir.GameShopList.Count; i++)
             {
                 var item = Envir.GameShopList[i];
+                uint goldPrice = GameShopQuote(item, item.GoldPrice);
+                uint creditPrice = GameShopQuote(item, item.CreditPrice);
+                var quoted = goldPrice != item.GoldPrice || creditPrice != item.CreditPrice
+                    ? item.WithQuote(goldPrice, creditPrice)
+                    : item;
 
                 if (item.Stock != 0)
                 {
@@ -14753,12 +14787,13 @@ namespace Server.MirObjects
                     if (item.Stock - purchased >= 0)
                     {
                         stockLevel = item.Stock - purchased;
-                        Enqueue(new S.GameShopInfo { Item = item, StockLevel = stockLevel });
+                        if (stockLevel > 0 || !refreshing)
+                            Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = stockLevel });
                     }
                 }
                 else
                 {
-                    Enqueue(new S.GameShopInfo { Item = item, StockLevel = item.Stock });
+                    Enqueue(new S.GameShopInfo { Item = quoted, StockLevel = item.Stock });
                 }
             }
         }

@@ -31,6 +31,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
+        bool etShop = profile == "et-shop-price";
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
@@ -56,6 +57,8 @@ internal static class Fixture
             AllowStartGame=True
             """);
 
+        if (etShop)
+            File.AppendAllText("Configs/Setup.ini", "\n[Optional]\nGameShopFixedPriceIds=2\n");
         string pickupSettings = profile == "et-pickup-auto"
             ? "[General]\nEnabled=True\nAutoPickup=True\nRange=12\n[Speed]\nStartDelay=0\nInterval=100\n"
             : "[General]\nEnabled=False\nAutoPickup=False\n";
@@ -191,7 +194,7 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
-        if (profile == "shop-assets")
+        if (profile == "shop-assets" || etShop)
         {
             world.GameShopList.Add(new GameShopItem
             {
@@ -199,6 +202,15 @@ internal static class Fixture
                 GoldPrice = 31, CreditPrice = 11, CanBuyGold = true, CanBuyCredit = true
             });
             world.GameshopIndex = 1;
+            if (etShop)
+            {
+                world.GameShopList.Add(new GameShopItem
+                {
+                    GIndex = 2, ItemIndex = sword.Index, Info = sword, Count = 1,
+                    GoldPrice = 33, CreditPrice = 13, CanBuyGold = true, CanBuyCredit = true
+                });
+                world.GameshopIndex = 2;
+            }
         }
 
         var monster = new MonsterInfo { Index = 1, Name = "RegressionHen", Image = Monster.Hen,
@@ -322,6 +334,12 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (etShop)
+        {
+            File.Copy(Path.Combine(fixtures, "EtShopPrice.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"),
+                "[@ET购买商品物品]\n#ACT\nLOCALMESSAGE \"QA-SHOP-<$STR(S$ET购买商品名称)>\" System\n");
+        }
         if (merchant)
             File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)

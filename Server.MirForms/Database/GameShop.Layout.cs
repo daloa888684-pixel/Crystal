@@ -46,7 +46,7 @@ namespace Server
             M2OptionLayout.ArrangePage(reference,
                 [M2OptionLayout.UnavailableGroup(tips, "商城专用外观", "特效起始编号", "特效图片数量"),
                  M2OptionLayout.UnavailableGroup(tips, "商城专用说明", "商品功能说明", "商品专属描述")],
-                [BuildPurchaseInterval(), M2OptionLayout.Group("通用物品说明",
+                [BuildPurchaseSettings(), M2OptionLayout.Group("通用物品说明",
                     (null, new Label { Text = "物品通用说明在物品信息中维护。", AutoSize = true }))]);
             tabs.TabPages.Add(reference);
 
@@ -54,24 +54,36 @@ namespace Server
             M2OptionLayout.ArrangeWindow(this, tabs, new Size(1120, 600), new Size(990, 515));
         }
 
-        private Control BuildPurchaseInterval()
+        private Control BuildPurchaseSettings()
         {
             var seconds = new NumericUpDown { Name = "GameShopBuyIntervalSeconds", Maximum = 300, Value = Settings.GameShopBuyIntervalSeconds };
-            var save = new Button { Name = "SavePurchaseInterval", Text = "保存购买间隔", AutoSize = true };
+            var fixedPrices = new TextBox { Name = "GameShopFixedPriceIds", Text = Settings.GameShopFixedPriceIds };
+            var save = new Button { Name = "SavePurchaseInterval", Text = "保存购买设置", AutoSize = true };
             var status = new Label { AutoSize = true };
             save.Click += (_, _) =>
             {
                 try
                 {
-                    Settings.ApplySetup(() => Settings.GameShopBuyIntervalSeconds = (int)seconds.Value);
-                    status.Text = "购买间隔已生效。";
+                    if (!Settings.TryReadShopFixedPriceIds(fixedPrices.Text, out var ids))
+                    {
+                        status.Text = "商品编号只能填写正整数，用逗号分隔。";
+                        return;
+                    }
+
+                    Settings.ApplySetup(() =>
+                    {
+                        Settings.GameShopBuyIntervalSeconds = (int)seconds.Value;
+                        Settings.GameShopFixedPriceIds = string.Join(",", ids.Order());
+                    });
+                    status.Text = "设置已保存，固定价格改动在重新登录后应用到商城列表。";
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     status.Text = "保存失败：" + error.Message;
                 }
             };
-            return M2OptionLayout.Group("购买间隔", ("秒（0 无额外限制）", seconds), (null, save), (null, status));
+            return M2OptionLayout.Group("购买设置（默认值待调）", ("购买间隔秒数（0 无额外限制）", seconds),
+                ("固定价商品编号（逗号分隔）", fixedPrices), (null, save), (null, status));
         }
     }
 }

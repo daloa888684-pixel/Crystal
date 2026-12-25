@@ -35,6 +35,7 @@ public partial class NPCSegment
         ["DUELINVITE"] = (2, 2, 2),
         ["DUELREPLY"] = (3, 3, 3),
         ["DUELEND"] = (1, 1, 1),
+        ["SETSHOPITEMPRICERATE"] = (1, 1, 0),
         ["ENTERCROSSSIEGE"] = (0, 0, 0),
         ["LEAVECROSSSIEGE"] = (0, 0, 0),
     };
@@ -124,6 +125,11 @@ public partial class NPCSegment
                     (args.Count < 4 || GomItemNumber(player, args[3], 0, ushort.MaxValue / 1000, out durability)) &&
                     player.GomTakeItems(item => GomItemMatches(item, selector, !fromStorage) && item.CurrentDura >= durability * 1000,
                         count, fromStorage);
+                break;
+
+            case "SETSHOPITEMPRICERATE":
+                success = GomItemNumber(player, args[1], 1, 100, out int shopRate);
+                if (success) player.SetGameShopPriceRate(shopRate);
                 break;
 
             case "TAKEEX":

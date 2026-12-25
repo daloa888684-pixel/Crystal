@@ -255,6 +255,15 @@ namespace Server.MirEnvir
         {
             if (player?.Node == null) return;
 
+            const string etPage = "[@ET购买商品物品]";
+            if (HasPage(etPage))
+            {
+                Enqueue(player, [etPage], new()
+                {
+                    ["S$ET购买商品名称"] = product.Info.FriendlyName,
+                });
+            }
+
             var keys = PersonKeys("GameShopBought");
             if (keys != null)
             {

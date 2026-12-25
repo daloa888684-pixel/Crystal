@@ -4,6 +4,8 @@ namespace ClientPackets
 {
     public sealed class ClientVersion : Packet
     {
+        public const byte ShopQuoteUiVersion = 5;
+
         public override short Index
         {
             get { return (short)ClientPacketIds.ClientVersion; }

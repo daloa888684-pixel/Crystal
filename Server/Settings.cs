@@ -111,6 +111,19 @@ namespace Server
         public static bool ShowWhisperLevel;
         public static string WhisperLevelSuffix = "级";
         public static int GameShopBuyIntervalSeconds;
+        public static string GameShopFixedPriceIds = string.Empty;
+
+        public static bool TryReadShopFixedPriceIds(string text, out HashSet<int> ids)
+        {
+            ids = new HashSet<int>();
+            foreach (string token in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!int.TryParse(token, out int id) || id <= 0) return false;
+
+                ids.Add(id);
+            }
+            return true;
+        }
 
         //Database
         public static int SaveDelay = 5;
@@ -488,6 +501,7 @@ namespace Server
             ShowWhisperLevel = Reader.ReadBoolean("Optional", "ShowWhisperLevel", false, false);
             WhisperLevelSuffix = Reader.ReadString("Optional", "WhisperLevelSuffix", "级", false);
             GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
+            GameShopFixedPriceIds = Reader.ReadString("Optional", "GameShopFixedPriceIds", string.Empty, false);
 
             //Database
             SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
@@ -849,6 +863,7 @@ namespace Server
             Reader.Write("Optional", "ShowWhisperLevel", ShowWhisperLevel);
             Reader.Write("Optional", "WhisperLevelSuffix", WhisperLevelSuffix);
             Reader.Write("Optional", "GameShopBuyIntervalSeconds", GameShopBuyIntervalSeconds);
+            Reader.Write("Optional", "GameShopFixedPriceIds", GameShopFixedPriceIds);
 
             //Database
             Reader.Write("Database", "SaveDelay", SaveDelay);

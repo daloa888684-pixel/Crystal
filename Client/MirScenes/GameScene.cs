@@ -6926,7 +6926,12 @@ namespace Client.MirScenes
         private void GameShopUpdate(S.GameShopInfo p)
         {
             p.Item.Stock = p.StockLevel;
-            GameShopInfoList.Add(p.Item);
+            int index = GameShopInfoList.FindIndex(item => item.GIndex == p.Item.GIndex);
+            if (index < 0)
+                GameShopInfoList.Add(p.Item);
+            else
+                GameShopInfoList[index] = p.Item;
+            if (GameShopDialog.Visible) GameShopDialog.UpdateShop();
             if (p.Item.Date > CMain.Now.AddDays(-7)) GameShopDialog.New.Visible = true;
         }
 
