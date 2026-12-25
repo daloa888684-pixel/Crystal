@@ -2380,7 +2380,7 @@ namespace Server.MirNetwork
         private void NPCConfirmInput(C.NPCConfirmInput p)
         {
             if (Stage != GameStage.Game) return;
-            if (GameValidation.TryReply(Player, p)) return;
+            if (GameValidation.TryReply(Player, p) || Player.TryCompleteEtNpcInput(p)) return;
 
             Player.NPCData["NPCInputStr"] = p.Value;
 

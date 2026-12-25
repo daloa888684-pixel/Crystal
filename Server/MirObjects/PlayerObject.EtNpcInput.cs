@@ -1,0 +1,58 @@
+using Server.MirEnvir;
+using C = ClientPackets;
+using S = ServerPackets;
+
+namespace Server.MirObjects;
+
+public partial class PlayerObject
+{
+    private const string EtPromptPrefix = "[!ETINPUT:";
+    private const int EtInputLength = 128;
+    private static long _lastEtPrompt;
+    private sealed record EtNpcInput(uint Npc, int Script, NPCPage Origin, NPCPage Callback, string Variable, string Token, long Expires);
+    private EtNpcInput _etNpcInput;
+
+    internal void BeginEtNpcInput(uint npc, int script, NPCPage origin, NPCPage callback, string variable)
+    {
+        string token = $"{EtPromptPrefix}{Interlocked.Increment(ref _lastEtPrompt):X}]";
+        _etNpcInput = new(npc, script, origin, callback, variable, token, Envir.Time + Settings.Minute);
+        Enqueue(new S.NPCRequestInput { NPCID = npc, PageName = token });
+    }
+
+    internal void CancelEtNpcInput() => _etNpcInput = null;
+
+    internal bool TryCompleteEtNpcInput(C.NPCConfirmInput packet)
+    {
+        if (packet.PageName?.StartsWith(EtPromptPrefix, StringComparison.Ordinal) != true) return false;
+        var request = _etNpcInput;
+        if (request == null || packet.PageName != request.Token || packet.NPCID != request.Npc) return true;
+        _etNpcInput = null;
+
+        if (Dead || Envir.Time >= request.Expires || NPCObjectID != request.Npc ||
+            NPCScriptID != request.Script || !ReferenceEquals(NPCPage, request.Origin) ||
+            packet.Value == null || packet.Value.Length > EtInputLength ||
+            !Envir.Scripts.TryGetValue(request.Script, out NPCScript script) ||
+            !script.NPCPages.Contains(request.Callback)) return true;
+
+        bool isDefault = request.Npc == Envir.DefaultNPC.LoadedObjectID;
+        if (!isDefault && (NPCObject.Get(request.Npc) is not { } npc ||
+            npc.CurrentMap != CurrentMap || !Functions.InRange(npc.CurrentLocation, CurrentLocation, Globals.DataRange)))
+            return true;
+
+        string value = CleanInput(packet.Value);
+        ScriptExternalData.SetOutput(this, request.Variable, value);
+        NPCData["NPCInputStr"] = value;
+        NPCDelayed = true;
+        try
+        {
+            if (isDefault) CallDefaultNPC(request.Callback.Key);
+            else CallNPC(request.Npc, request.Callback.Key);
+        }
+        finally
+        {
+            NPCDelayed = false;
+            NPCData.Remove("NPCInputStr");
+        }
+        return true;
+    }
+}

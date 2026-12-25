@@ -512,6 +512,7 @@ namespace Server.MirObjects
 
             if (ParseInstanceItemAct(acts, line, parts)) return;
             if (ParseMailAction(acts, line, parts)) return;
+            if (ParseEtInputAct(acts, parts)) return;
             if (ParseNoticeAction(acts, line, parts)) return;
             if (ParseVisualAct(acts, parts)) return;
             if (ParseCustomTooltipAct(acts, parts)) return;
@@ -3665,6 +3666,9 @@ namespace Server.MirObjects
                         }
                         else
                             RunInstanceItemAction(player, param);
+                        break;
+                    case ActionType.EtNpcInput:
+                        NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
                         break;
                     case ActionType.ScriptMail:
                         RunMailAction(player, param, mailInfo);

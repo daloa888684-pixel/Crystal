@@ -1,0 +1,31 @@
+[@Main]
+#SAY
+<直接输入/@Prompt> <店铺名称/@@InputString1> <旧版输入/@@Manual> <普通页/@Another>
+<找不到回调/@Missing>
+
+[@Prompt]
+#ACT
+ETOPENINPUTBOX @@InputString22
+#SAY
+输入说明。
+
+[@Another]
+#SAY
+换到普通页。
+
+[@InputString22]
+#ACT
+LOCALMESSAGE "QA-ET-22:<$STR(S22)>|%INPUTSTR" System
+
+[@InputString1]
+#ACT
+LOCALMESSAGE "QA-ET-01:<$STR(S1)>" System
+
+[@@Manual]
+#ACT
+LOCALMESSAGE "QA-LEGACY:%INPUTSTR" System
+
+[@Missing]
+#ACT
+ETOPENINPUTBOX @@InputString99
+LOCALMESSAGE "QA-NO-PROMPT" System
