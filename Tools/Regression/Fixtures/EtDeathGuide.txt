@@ -1,0 +1,14 @@
+[@Main]
+#SAY
+<预设防护/@Guard> <设置少量血量/@Weak>
+
+[@Guard]
+#ACT
+MOV U43 1
+HUMANHP = 1
+LOCALMESSAGE "QA-ET-DEATH-GUARD" System
+
+[@Weak]
+#ACT
+HUMANHP = 1
+LOCALMESSAGE "QA-ET-DEATH-WEAK" System

@@ -34,6 +34,10 @@ namespace Server.MirObjects
                 case "CREATEGROUPFAIL":
                     p = new[] { "GROUPCREATEFAIL" };
                     break;
+                case "ETDIETAG":
+                    if (parts.Length != 1) return BadIntercept(parts);
+                    p = new[] { "ETDIETAG" };
+                    break;
                 case "ETTAKEALLOWTAG":
                     if (parts.Length != 2) return BadIntercept(parts);
                     p = new[] { "ETTAKEALLOWTAG", parts[1] };
@@ -103,6 +107,10 @@ namespace Server.MirObjects
             {
                 case "CANCEL":
                     args[ScriptTriggers.CancelMark] = "1";
+                    return;
+                case "ETDIETAG":
+                    if (args.ContainsKey(ScriptTriggers.EtDeathBeforeMark))
+                        args[ScriptTriggers.CancelMark] = "1";
                     return;
                 case "ETTAKEALLOWTAG":
                     if (args.ContainsKey(ScriptTriggers.EtWearCheckMark))

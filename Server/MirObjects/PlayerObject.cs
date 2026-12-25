@@ -671,6 +671,7 @@ namespace Server.MirObjects
         }
         public override void Die()
         {
+            if (ScriptTriggers.TryGetArg(this, ScriptTriggers.EtDeathBeforeMark, out _)) return;
             if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime)
             {
                 LastRevivalTime = Envir.Time + 300000;
@@ -689,6 +690,13 @@ namespace Server.MirObjects
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SecondChanceAtLife), ChatType.System);
                     return;
                 }
+            }
+
+            MapObject etKiller = LastHitTime >= Envir.Time ? (MapObject)HeroLastHitter ?? LastHitter : null;
+            if (!ScriptTriggers.BeforeEtDeath(this, etKiller))
+            {
+                SetHP(1);
+                return;
             }
 
             if (LastHitter != null && LastHitter.Race == ObjectType.Player)
@@ -783,6 +791,7 @@ namespace Server.MirObjects
 
             ScriptTriggers.OnKillPlayer(this, LastHitter); //杀人触发 [@KillPlay]，给杀人的一方跑（claude/gom-file-triggers）
             CallDefaultNPC(DefaultNPCType.Die);
+            ScriptTriggers.OnEtDeath(this, etKiller);
 
             Report.Died(CurrentMap.Info.FileName);
         }
