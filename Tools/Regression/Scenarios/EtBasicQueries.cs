@@ -56,6 +56,13 @@ internal static partial class Scenarios
         var text = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-TEXT"));
         Check.That(new[] { "ET-TEXT-POSITIVE", "ET-TEXT-CASE", "ET-TEXT-DIFFERENT", "ET-TEXT-EMPTY" }
             .All(text.Page.Contains) && !text.Page.Contains("ET-TEXT-FAIL"), $"ET 文本包含或替换回包不符 {string.Join(" / ", text.Page)}");
+        uint guide = first.Npcs.Values.Single(npc => npc.Name == "ET 查询验收").ObjectID;
+        await first.Call(guide, token);
+        await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-QUERY"));
+        await first.Select(guide, "@EtTitle", token);
+        var titles = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-TITLE-DEPRIVE"));
+        Check.That(titles.Page.Contains("ET-TITLE-BY-NAME") && titles.Page.Contains("ET-TITLE-ALL") &&
+            !titles.Page.Contains("ET-TITLE-DEPRIVE-FAIL"), "按名删除、无效名称、清空或重复清空的称号结果不符");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
