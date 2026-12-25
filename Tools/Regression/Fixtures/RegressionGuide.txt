@@ -1,0 +1,48 @@
+[@Main]
+#SAY
+Welcome to regression.
+<决斗邀请/@DuelInvite>
+<拒绝决斗/@DuelReject>
+<接受决斗/@DuelAccept>
+<发放用例元宝/@GiftSeed>
+<负数用例/@GiftNegative>
+<越界用例/@GiftLarge>
+<空值用例/@GiftEmpty>
+<转赠/@GiftSend>
+
+[@DuelInvite]
+#ACT
+DUELINVITE QaRole002 U10
+
+[@DuelReject]
+#ACT
+DUELREPLY QaRole001 0 U10
+
+[@DuelAccept]
+#ACT
+DUELREPLY QaRole001 1 U10
+
+[@GiftSeed]
+#ACT
+GIVECREDIT 40
+LOCALMESSAGE "QA-GIFT-SEED" System
+
+[@GiftNegative]
+#ACT
+GIFTCREDITTOCHAR QaRole002 -1 U10
+LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System
+
+[@GiftLarge]
+#ACT
+GIFTCREDITTOCHAR QaRole002 4294967296 U10
+LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System
+
+[@GiftEmpty]
+#ACT
+GIFTCREDITTOCHAR "" 1 U10
+LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System
+
+[@GiftSend]
+#ACT
+GIFTCREDITTOCHAR QaRole002 15 U10
+LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System

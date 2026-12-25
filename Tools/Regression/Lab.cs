@@ -1,0 +1,238 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text.Json;
+using log4net.Appender;
+using log4net.Config;
+using log4net.Core;
+using log4net.Layout;
+using Server;
+using Server.MirEnvir;
+
+namespace Regression;
+
+internal sealed class Lab : IAsyncDisposable
+{
+    public const int FirstPort = 17741;
+    public const int LastPort = 17743;
+    public const string Password = "QaFixture723";
+    private readonly string root;
+    private readonly string report;
+    private readonly string runId = Guid.NewGuid().ToString("N");
+    private readonly List<(Process Process, Task Output, Task Error)> hosts = [];
+
+    public Lab(string output, string reportDirectory)
+    {
+        report = reportDirectory;
+        Directory.CreateDirectory(report);
+        root = Path.Combine(output, "共享隔离区");
+        Check.That(!Directory.Exists(root), $"隔离区正在使用或存在未清理产物 {root}");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, ".regression-owner"), runId);
+    }
+
+    public string NodeDirectory(int port) => Path.Combine(root, $"node-{port}");
+    public string WorkspacePath(string name) => Path.Combine(root, name);
+    public string AccountSnapshot(int port) => Path.Combine(report, $"server-{port}-accounts.json");
+
+    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + port - FirstPort}");
+
+    public async Task Start(int port, CancellationToken token, string profile = "main")
+    {
+        Check.That(port is >= FirstPort and <= LastPort, "隔离端口不符");
+        var probe = new TcpListener(Address(port), port) { ExclusiveAddressUse = true };
+        try { probe.Start(); }
+        finally { probe.Stop(); }
+
+        string node = NodeDirectory(port);
+        if (profile != "merge-output")
+            Check.That(!Directory.Exists(node), "隔离节点已存在");
+        Directory.CreateDirectory(node);
+        string ready = Path.Combine(node, "ready.json");
+        var start = new ProcessStartInfo
+        {
+            FileName = Environment.ProcessPath!,
+            WorkingDirectory = node,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
+        foreach (string value in new[] { "--isolated-host", port.ToString(), profile, report })
+            start.ArgumentList.Add(value);
+        start.Environment["ENGINE_REGRESSION_RUN"] = runId;
+        var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
+        hosts.Add((process, Drain(process.StandardOutput, Path.Combine(report, $"server-{port}.log")),
+            Drain(process.StandardError, Path.Combine(report, $"server-{port}-stderr.log"))));
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(80));
+        try
+        {
+            while (true)
+            {
+                if (process.HasExited) throw new InvalidOperationException($"隔离服 {port} 退出 {process.ExitCode}");
+                if (File.Exists(ready))
+                {
+                    string text = await File.ReadAllTextAsync(ready, deadline.Token);
+                    if (text == $"{runId}:{process.Id}:{Address(port)}:{port}") return;
+                }
+                await Task.Delay(150, deadline.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"隔离服 {port} 未公布自己的监听端口");
+        }
+    }
+
+    private static async Task Drain(StreamReader source, string path)
+    {
+        await using var output = new StreamWriter(path) { AutoFlush = true };
+        while (await source.ReadLineAsync() is { } message) await output.WriteLineAsync(message);
+    }
+
+    public async Task Stop()
+    {
+        foreach (var host in hosts)
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+            if (!host.Process.HasExited)
+            {
+                try
+                {
+                    await host.Process.StandardInput.WriteLineAsync("stop");
+                    await host.Process.WaitForExitAsync(deadline.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    host.Process.Kill();
+                    await host.Process.WaitForExitAsync();
+                }
+            }
+            await Task.WhenAll(host.Output, host.Error);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Stop();
+        foreach (var host in hosts) host.Process.Dispose();
+        if (File.ReadAllText(Path.Combine(root, ".regression-owner")) != runId ||
+            File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint) ||
+            Directory.EnumerateFileSystemEntries(root, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint
+            }).Any(path => !Path.GetFullPath(path).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"保留未确认的隔离目录 {root}");
+        DeleteGeneratedTree(root);
+    }
+
+    private static void DeleteGeneratedTree(string directory)
+    {
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+        {
+            var flags = File.GetAttributes(path);
+            if (flags.HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidOperationException($"隔离目录内出现链接 {path}");
+            if (flags.HasFlag(FileAttributes.Directory)) DeleteGeneratedTree(path);
+            else File.Delete(path);
+        }
+        Directory.Delete(directory);
+    }
+
+    public static async Task RunHost(int port, string profile, string report)
+    {
+        string node = Directory.GetCurrentDirectory();
+        string runId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_RUN") ?? "";
+        bool openMerge = profile == "merge-output";
+        Check.That(port is >= FirstPort and <= LastPort && Guid.TryParseExact(runId, "N", out _) &&
+            Path.GetFileName(node) == $"node-{port}" &&
+            Directory.GetParent(node)?.Name == "共享隔离区" &&
+            File.ReadAllText(Path.Combine(node, "..", ".regression-owner")) == runId &&
+            (openMerge
+                ? File.Exists("合区报告.json") && File.Exists("Server.MirADB") && File.Exists("Server.MirDB")
+                : !Directory.EnumerateFileSystemEntries(node).Any()), "隔离宿主只接受本轮生成的验收目录");
+
+        var errorLog = new FileAppender
+        {
+            File = Path.Combine(report, $"server-{port}-errors.log"),
+            AppendToFile = false, ImmediateFlush = true, Threshold = Level.Error,
+            Layout = new PatternLayout("%date{ISO8601} %-5level %message%newline")
+        };
+        errorLog.ActivateOptions();
+        BasicConfigurator.Configure(errorLog);
+
+        Packet.IsServer = true;
+        if (openMerge)
+        {
+            Settings.Load();
+            Settings.IPAddress = Address(port).ToString();
+            Settings.Port = (ushort)port;
+            Settings.StartHTTPService = false;
+            Settings.IPBlockSeconds = 0;
+        }
+        else Fixture.Build(port, profile);
+        var world = Envir.Main;
+        world.Start();
+        using var process = Process.GetCurrentProcess();
+        using var measurement = new StreamWriter(Path.Combine(report, $"server-{port}-metrics.jsonl")) { AutoFlush = true };
+        var stop = Task.Run(Console.ReadLine);
+        bool ready = false;
+        int sample = 0;
+        try
+        {
+            while (!stop.IsCompleted)
+            {
+                var messages = MessageQueue.Instance.MessageLog;
+                while (messages.TryDequeue(out var message)) Console.Write(message);
+                while (MessageQueue.Instance.ChatLog.TryDequeue(out _)) { }
+                while (MessageQueue.Instance.DebugLog.TryDequeue(out _)) { }
+                if (!world.Running) throw new InvalidOperationException("隔离服内部循环停止");
+                if (!ready && world.NetworkListening)
+                {
+                    string endpoint = world.GetActiveEndpoints().Game;
+                    Check.That(endpoint == $"{Address(port)}:{port}", "实际启动的监听与隔离设置不同");
+                    File.WriteAllText("ready.json", $"{runId}:{Environment.ProcessId}:{endpoint}");
+                    ready = true;
+                }
+                if (sample++ % 10 == 0)
+                {
+                    process.Refresh();
+                    int connections;
+                    lock (world.Connections) connections = world.Connections.Count;
+                    await measurement.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        Utc = DateTimeOffset.UtcNow, process.PrivateMemorySize64, process.WorkingSet64,
+                        Connections = connections, Envir.LastRunTime, Envir.LastRealCount
+                    }));
+                }
+                await Task.WhenAny(stop, Task.Delay(500));
+            }
+        }
+        finally
+        {
+            world.Stop();
+            while (MessageQueue.Instance.MessageLog.TryDequeue(out var message)) Console.Write(message);
+            var accounts = world.AccountList.OrderBy(account => account.AccountID).Select(account => new
+            {
+                account.AccountID, account.Gold, account.Credit,
+                Storage = account.Storage.Where(item => item != null).Select(item => new { item.UniqueID, item.ItemIndex, item.Count }),
+                Characters = account.Characters.Select(role => new
+                {
+                    role.Name, role.Level, role.GuildIndex,
+                    Items = role.Inventory.Concat(role.Equipment).Where(item => item != null)
+                        .Select(item => new { item.UniqueID, item.ItemIndex, item.Count })
+                })
+            });
+            await File.WriteAllTextAsync(Path.Combine(report, $"server-{port}-accounts.json"), JsonSerializer.Serialize(accounts));
+            errorLog.Close();
+        }
+    }
+}

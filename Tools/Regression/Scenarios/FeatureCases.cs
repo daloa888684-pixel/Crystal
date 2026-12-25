@@ -1,0 +1,294 @@
+using System.Drawing;
+using System.Text.Json;
+using Server.WorldMerge;
+using C = ClientPackets;
+using S = ServerPackets;
+
+namespace Regression;
+
+internal static partial class Scenarios
+{
+    [Scenario(40, "决斗拒绝、等待与接受")]
+    public static async Task<string> Duel(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "决斗"));
+        await lab.Start(Lab.FirstPort, token, "duel");
+        using var first = await Join(1, Lab.FirstPort, true, token);
+        using var second = await Join(2, Lab.FirstPort, true, token);
+        // Test-server logins enable GM invulnerability. The duel must use ordinary combat rules.
+        foreach (var player in new[] { first, second })
+        {
+            await player.Chat("@GAMEMASTER", token);
+            await player.Expect<S.Chat>(token, chat => chat.Message == "Normal Mode." || chat.Message == "普通模式。");
+        }
+        await Place(first, 22, 17, token);
+        await Place(second, 23, 17, token);
+        await first.Send(new C.ChangeAMode { Mode = AttackMode.All }, token);
+        await first.Expect<S.ChangeAMode>(token, packet => packet.Mode == AttackMode.All);
+        uint guide = await OpenGuide(first, token);
+        uint guestGuide = await OpenGuide(second, token);
+        int initial = second.Health;
+
+        await ScriptMessage(first, guide, "@DuelInvite", "已向", token);
+        await second.Expect<S.Chat>(token, packet => packet.Message.Contains("邀请你决斗"));
+        await NoDuelDamage();
+        await second.Select(guestGuide, "@DuelReject", token);
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("邀请未成立"));
+        await NoDuelDamage();
+        await Task.Delay(TimeSpan.FromSeconds(3.2), token);
+        guide = await OpenGuide(first, token);
+        guestGuide = await OpenGuide(second, token);
+        await ScriptMessage(first, guide, "@DuelInvite", "已向", token);
+        await second.Expect<S.Chat>(token, packet => packet.Message.Contains("邀请你决斗"));
+        await second.Select(guestGuide, "@DuelAccept", token);
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗开始"));
+        await second.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗已开始"));
+        await second.Ping(token);
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            await Swing(first, MirDirection.Right, token);
+            try
+            {
+                var damage = await second.Expect<S.HealthChanged>(token, packet => packet.HP < initial, 2);
+                return $"等待和拒绝时血量均为 {initial}，接受后降到 {damage.HP}";
+            }
+            catch (TimeoutException)
+            {
+                // Observe each attack's full health-update window before retrying.
+            }
+        }
+        throw new InvalidOperationException("已接受决斗后没有收到实际扣血");
+
+        async Task NoDuelDamage()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                await Swing(first, MirDirection.Right, token);
+                await second.Expect<S.ObjectAttack>(token, packet => packet.ObjectID == first.ObjectId);
+                await Task.Delay(700, token);
+                await second.Ping(token);
+            }
+            Check.That(second.Health == initial, "决斗未接受时已扣血");
+        }
+    }
+
+    [Scenario(50, "离线元宝转赠与边界输入")]
+    public static async Task<string> OfflineGift(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "离线元宝转赠"));
+        await lab.Start(Lab.FirstPort, token);
+        using var first = await Join(1, Lab.FirstPort, true, token);
+        uint recipientId;
+        using (var second = await Join(2, Lab.FirstPort, true, token))
+        {
+            Check.That(second.Credit == 0, "收款角色的测试初值不是零");
+            recipientId = second.ObjectId;
+            await first.Expect<S.ObjectPlayer>(token, packet => packet.ObjectID == recipientId);
+        }
+        await first.Expect<S.ObjectRemove>(token, packet => packet.ObjectID == recipientId);
+
+        uint guide = await OpenGuide(first, token);
+        await ScriptMessage(first, guide, "@GiftSeed", "QA-GIFT-SEED", token);
+        await first.Until(() => first.Credit == 40, token);
+        foreach (var invalid in new[] { "@GiftNegative", "@GiftLarge", "@GiftEmpty", "@GiftNegative" })
+        {
+            guide = await OpenGuide(first, token);
+            await ScriptMessage(first, guide, invalid, "QA-GIFT:0", token);
+            Check.That(first.Credit == 40, "无效金额改变了发送者余额");
+        }
+        guide = await OpenGuide(first, token);
+        await ScriptMessage(first, guide, "@GiftSend", "QA-GIFT:1", token);
+        await first.Until(() => first.Credit == 25, token);
+        using var recipient = await Join(2, Lab.FirstPort, false, token);
+        Check.That(recipient.Credit == 15 && recipient.Credit + first.Credit == 40, "离线收款回读未守恒");
+        first.Dispose();
+        recipient.Dispose();
+        await lab.Stop();
+        var saved = ReadAccounts(lab);
+        Check.That(saved.Length == 2 && saved[0].Credit == 25 && saved[1].Credit == 15,
+            "离线转账后的停服存档余额不正确");
+        return "负数、越界、空收件人和重复无效请求余额不变；离线转赠 15 元宝后，发送方 25、接收方 15";
+    }
+
+    [Scenario(60, "装备鉴定、洗练与物品编号")]
+    public static async Task<string> Appraisal(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "鉴定洗练"));
+        await lab.Start(Lab.FirstPort, token);
+        using var first = await Join(1, Lab.FirstPort, true, token);
+        ulong sword = first.Bag.Values.Single(item => item.ItemIndex == Fixture.Sword).UniqueID;
+        uint npc = await OpenGuide(first, token, Fixture.Appraiser);
+        await first.Select(npc, "@AppraisalOpen", token);
+        await first.Expect<S.ItemBox>(token, box => box.Mode == 1);
+        await first.Send(new C.ItemBoxPut { UniqueID = sword }, token);
+        await first.Expect<S.ItemBox>(token, box => box.Mode == 2 && box.UniqueID == sword);
+        await first.Select(npc, "@AppraisalPreview", token);
+        await first.Expect<S.NPCResponse>(token, page => page.Page.Any(line => line.Contains("鉴定添加")));
+        await ScriptMessage(first, npc, "@AppraisalIdentify", "鉴定完成", token);
+        await first.Until(() => first.Bag[sword].Identified && first.Bag[sword].AddedStats[Stat.MaxDC] is >= 1 and <= 3, token);
+        var firstValue = first.Bag[sword].AddedStats[Stat.MaxDC];
+        await first.Select(npc, "@AppraisalPreview", token);
+        await first.Expect<S.NPCResponse>(token, page => page.Page.Any(line => line.Contains("鉴定添加")));
+        await ScriptMessage(first, npc, "@AppraisalIdentify", "请放入一件未加", token);
+        Check.That(first.Bag[sword].AddedStats[Stat.MaxDC] == firstValue, "重复鉴定改写了属性");
+        await first.Select(npc, "@AppraisalPreview", token);
+        await first.Expect<S.NPCResponse>(token, page => page.Page.Any(line => line.Contains("鉴定添加")));
+        await ScriptMessage(first, npc, "@AppraisalReroll", "洗练完成", token);
+        await first.Until(() => first.Bag[sword].AddedStats[Stat.MaxDC] is >= 4 and <= 6, token);
+        int improved = first.Bag[sword].AddedStats[Stat.MaxDC];
+        await first.Select(npc, "@AppraisalReturn", token);
+        await first.Expect<S.ItemBox>(token, box => box.Mode == 0);
+        Check.That(first.Bag.Values.Count(item => item.UniqueID == sword) == 1, "原装备的编号没有保留");
+        return $"已鉴定的附加上限 {firstValue}，重复鉴定保持原值，洗练后 {improved}，装备编号始终唯一";
+    }
+
+    [Scenario(70, "合区预检、改名与数量守恒")]
+    public static async Task<string> Merge(string root, string evidence, CancellationToken token)
+    {
+        string report = Path.Combine(evidence, "合区");
+        await using var lab = new Lab(root, report);
+        await lab.Start(Lab.FirstPort, token, "merge");
+        await lab.Start(Lab.FirstPort + 1, token, "merge");
+        using (var main = await Join(1, Lab.FirstPort, true, token))
+        using (var secondary = await Join(1, Lab.FirstPort + 1, true, token))
+        {
+            Check.That(main.Gold == secondary.Gold && main.Bag.Count == secondary.Bag.Count, "合区双方初值不一致");
+            foreach (var member in new[] { main, secondary })
+            {
+                await member.Chat("@CREATEGUILD QAAlliance", token);
+                await member.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QAAlliance");
+            }
+        }
+        await lab.Stop();
+        var request = new MergeRequest(lab.NodeDirectory(Lab.FirstPort), lab.NodeDirectory(Lab.FirstPort + 1),
+            lab.NodeDirectory(Lab.LastPort), "QA");
+        MergePreview preview = ZoneMergeTool.Preflight(request);
+        Check.That(preview.Report.Names.Any(name => name.Before == "QaAccount001") &&
+                        preview.Report.Names.Any(name => name.Before == "QaRole001") &&
+            preview.Report.Names.Any(name => name.Before == "QAAlliance"), "预检没有发现重名账号、角色和行会");
+        MergeReport result = ZoneMergeTool.Merge(preview);
+        await File.WriteAllTextAsync(Path.Combine(report, "合区报告回读.json"),
+            JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }), token);
+        Check.That(result.LostRecords == 0 && result.Counts.All(count => count.Output == count.Main + count.Secondary),
+            "合区前后记录数量未守恒");
+        Check.That(result.Names.All(name => name.After != name.Before), "冲突名称未改名");
+        string renamedAccount = result.Names.Single(name => name.Before == "QaAccount001").After;
+        string renamedRole = result.Names.Single(name => name.Before == "QaRole001").After;
+        string renamedGuild = result.Names.Single(name => name.Before == "QAAlliance").After;
+        await lab.Start(Lab.LastPort, token, "merge-output");
+        using var hostRole = await Join(1, Lab.LastPort, false, token);
+        using var guestRole = new Bot();
+        await guestRole.Open(Lab.LastPort, token);
+        await guestRole.Enter(renamedAccount, Lab.Password, renamedRole, false, token);
+        Check.That(hostRole.Guild == "QAAlliance" && guestRole.Guild == renamedGuild &&
+            hostRole.Gold == Fixture.StartingGold && guestRole.Gold == Fixture.StartingGold &&
+            !hostRole.Bag.Keys.Intersect(guestRole.Bag.Keys).Any(), "合区结果实际登录的行会、金币或装备编号错误");
+        return $"重名 {result.Names.Count} 条，双账号真实登录新库，{result.Counts.Count} 类数量与资产编号核对通过";
+    }
+
+    [Scenario(90, "跨服入场、攻城归属、奖励回写与返回")]
+    public static async Task<string> CrossSiege(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "跨服沙城"));
+        int home = Lab.FirstPort, other = Lab.FirstPort + 1, center = Lab.FirstPort + 2;
+        await lab.Start(center, token, "cross-center");
+        await lab.Start(home, token, "cross-origin");
+        await lab.Start(other, token, "cross-origin-b");
+        using var original = await Join(1, home, true, token);
+        using var watcher = await Join(2, other, true, token);
+        await original.Chat("@CREATEGUILD QAAlliance", token);
+        await original.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QAAlliance");
+        var originalIds = original.Bag.Keys.Order().ToArray();
+        var originalItems = original.Bag.Values.Select(item => item.ItemIndex).Order().ToArray();
+
+        string notices = Path.Combine(lab.WorkspacePath("cross-ledger"), "war-notice.json");
+        await WaitNotice("已开启");
+        await watcher.Expect<S.Chat>(token, packet => packet.Message.Contains("跨服沙城已开启"));
+        await original.Chat("@ENTERCROSSSIEGE", token);
+        var departure = await original.Expect<S.CrossSiegeTravel>(token, route => !route.Returning);
+        Check.That(departure.Port == center, "跨服下发的中心服与用例不符");
+        original.Dispose();
+        using var visiting = new Bot();
+        await visiting.Follow(departure, home, token);
+        Check.That(visiting.Name == "[A]QaRole001" && visiting.Guild == "[A]QAAlliance" &&
+            visiting.Location == new Point(25, 25) &&
+            visiting.Bag.Values.Select(item => item.ItemIndex).Order().SequenceEqual(originalItems), "中心服角色、行会区号、坐标或背包错误");
+
+        // The normal portal leads to the palace. Taking it during an active war selects the winning guild.
+        await visiting.Walk(MirDirection.Right, token);
+        await visiting.Until(() => visiting.MapFile == "regression-palace", token);
+        await watcher.Expect<S.Chat>(token, packet => packet.Message.Contains("归属 [A]QAAlliance"));
+        await visiting.Chat("@LEAVECROSSSIEGE", token);
+        var returning = await visiting.Expect<S.CrossSiegeTravel>(token, route => route.Returning);
+        visiting.Dispose();
+        using var returned = new Bot();
+        await returned.Follow(returning, home, token);
+        if (returned.Gold != Fixture.StartingGold + 17 || returned.Credit != 3)
+            await returned.Until(() => returned.Gold == Fixture.StartingGold + 17 && returned.Credit == 3, token);
+        Check.That(returned.Name == "QaRole001" && returned.Bag.Keys.Order().SequenceEqual(originalIds),
+            "返回后原角色或物品编号错误");
+        using var result = JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(lab.WorkspacePath("cross-ledger"), "war-latest.json"), token));
+        var winner = result.RootElement.GetProperty("Winner");
+        Check.That(winner.GetProperty("Zone").GetString() == "A" && winner.GetProperty("Name").GetString() == "QAAlliance" &&
+            result.RootElement.GetProperty("Participants").GetArrayLength() == 1 &&
+            watcher.Gold == Fixture.StartingGold && watcher.Credit == 0, "归属、参战人数或副区币余额错误");
+        returned.Dispose();
+        await Task.Delay(650, token);
+        using var rejoined = await Join(1, home, false, token);
+        Check.That(rejoined.Gold == Fixture.StartingGold + 17 && rejoined.Credit == 3, "结算重复发放或重登未保存");
+        rejoined.Dispose();
+        watcher.Dispose();
+        await lab.Stop();
+        Check.That(ReadAccounts(lab, center).Length == 0 &&
+            ReadAccounts(lab, home).Single().Characters.Length == 1, "跨服访客复制到了持久存档");
+        return "两源区收到攻城公告；A 区行会真正进入皇宫占领，金币 17、元宝 3 回写，B 区余额和原区装备编号保持原值";
+
+        async Task WaitNotice(string text)
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(100));
+            while (true)
+            {
+                if (File.Exists(notices))
+                {
+                    using var notice = JsonDocument.Parse(await File.ReadAllTextAsync(notices, deadline.Token));
+                    if (notice.RootElement.GetProperty("Message").GetString()?.Contains(text, StringComparison.Ordinal) == true)
+                        return;
+                }
+                await Task.WhenAll(original.Ping(deadline.Token), watcher.Ping(deadline.Token));
+                await Task.Delay(500, deadline.Token);
+            }
+        }
+    }
+
+    [Scenario(100, "六种脚本比较运算符与旧语义")]
+    public static async Task<string> CompareOperators(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "比较运算符"));
+        await lab.Start(Lab.FirstPort, token, "compare");
+        using var first = await Join(1, Lab.FirstPort, true, token);
+        using var second = await Join(2, Lab.FirstPort, true, token);
+        string[] expected = [
+            "eq_alias_true-true", "eq_alias_false-false", "eq_legacy_true-true", "eq_legacy_false-false",
+            "ne_true-true", "ne_false-false", "ne_alias_true-true", "ne_alias_false-false",
+            "gt_true-true", "gt_false-false", "lt_true-true", "lt_false-false",
+            "ge_true-true", "ge_false-false", "le_true-true", "le_false-false",
+            "level_eq_true-true", "level_eq_false-false", "level_legacy-true",
+            "level_ne_true-true", "level_ne_false-false", "gold_eq_true-true", "gold_eq_false-false",
+            "gold_legacy-true", "string_exact-true", "string_case-false", "string_alias-true",
+            "signed-true", "negated-true", "DONE"
+        ];
+        foreach (var bot in new[] { first, second })
+        {
+            await bot.Until(() => bot.Npcs.Values.Any(npc => npc.Name == Fixture.Comparator), token);
+            await bot.Call(bot.Npcs.Values.Single(npc => npc.Name == Fixture.Comparator).ObjectID, token);
+            var dialog = await bot.Expect<S.NPCResponse>(token);
+            var actual = System.Text.RegularExpressions.Regex.Matches(string.Join('\n', dialog.Page),
+                    "CMP-(DONE|[A-Za-z0-9_]+-(?:true|false))")
+                .Select(match => match.Groups[1].Value).ToArray();
+            Check.That(actual.SequenceEqual(expected), "对照页的正例、反例或旧规则有变化：" + string.Join(", ", actual));
+        }
+        return $"同一比较页两端各核对 {expected.Length - 1} 个条件和结束标记";
+    }
+}
