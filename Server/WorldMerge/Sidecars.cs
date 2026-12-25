@@ -3,13 +3,15 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Server.MirEnvir;
 
 namespace Server.WorldMerge;
 
 internal static class Sidecars
 {
     private static readonly string[] DirectRoleFiles = { "Server.MirExtra.json", "Server.MirMapVisits.json", "Server.MirDungeon.json" };
-    private static readonly string[] DirectItemFiles = { "Server.MirItemDetails.json", "Server.MirItemTooltip.json" };
+    private const string ItemDetailsFile = "Server.MirItemDetails.json";
+    private static readonly string[] DirectItemFiles = { ItemDetailsFile, "Server.MirItemTooltip.json" };
     private static readonly string[] WrappedRoleFiles = { "Server.MirScriptVars.json", "Server.MirPlayerAttr.json", "Server.MirGomRates.json" };
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static readonly Encoding Text = new UTF8Encoding(false, true);
@@ -38,8 +40,10 @@ internal static class Sidecars
             if (!File.Exists(Path.Combine(rootA, file)) && !File.Exists(Path.Combine(rootB, file))) continue;
             bool itemFile = DirectItemFiles.Contains(file);
             var combined = new JsonObject();
-            AddEntries(combined, Read(rootA, file), itemFile ? itemsA : rolesA, merge.Report, file, "主区");
-            AddEntries(combined, Read(rootB, file), itemFile ? itemsB : rolesB, merge.Report, file, "副区");
+            AddEntries(combined, Read(rootA, file), itemFile ? itemsA : rolesA, merge.Report, file, "主区",
+                file == ItemDetailsFile ? merge.Main.Roles : null);
+            AddEntries(combined, Read(rootB, file), itemFile ? itemsB : rolesB, merge.Report, file, "副区",
+                file == ItemDetailsFile ? merge.Secondary.Roles : null);
             Write(output, file, combined);
         }
         foreach (string file in WrappedRoleFiles)
@@ -156,13 +160,27 @@ internal static class Sidecars
     }
 
     private static void AddEntries(JsonObject result, JsonObject source, Dictionary<string, string> ids,
-        MergeReport report, string file, string side)
+        MergeReport report, string file, string side, Dictionary<int, int> boundOwners = null)
     {
         foreach (var (key, value) in source)
         {
             if (ids.TryGetValue(key, out string next))
             {
-                result.Add(next, value?.DeepClone());
+                JsonNode clone = value?.DeepClone();
+                if (boundOwners != null)
+                {
+                    if (clone is not JsonObject details)
+                        throw new InvalidDataException($"{side} {file} 的物品 {key} 资料结构无效。");
+                    const string field = nameof(ItemInstanceStore.Details.BoundCharacter);
+                    if (details.TryGetPropertyValue(field, out JsonNode binding))
+                    {
+                        if (binding is not JsonValue number || !number.TryGetValue(out int owner) || owner < -1 || owner == 0)
+                            throw new InvalidDataException($"{side} {file} 的物品 {key} 绑定角色编号无效。");
+                        if (owner > 0)
+                            details[field] = ZoneMap.Ref(boundOwners, owner, $"{side} {file} 的物品 {key} 绑定角色");
+                    }
+                }
+                result.Add(next, clone);
                 continue;
             }
             report.Decisions.Add($"{side} {file} 中找不到编号 {key} 的归属，原始记录保存在完整备份。");
