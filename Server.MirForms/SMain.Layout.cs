@@ -154,7 +154,7 @@ namespace Server
             {
                 CreateDatabaseReloadMenu(), OptionsMenu("怪物说话设置", () => new M2MonsterSpeechForm()), MissingMenu("数据列表"),
                 OptionsMenu("地图安全区", () => new M2ExtraSafeZonesForm()), MissingMenu("参数设置"), reloadLogin,
-                reloadFunction, MissingMenu("QMission 任务脚本"), MissingMenu("Robot 机器人脚本"),
+                reloadFunction, OptionsMenu("QMission 任务脚本", () => new M2QuestMissionForm()), MissingMenu("Robot 机器人脚本"),
                 MenuShortcut("所有 NPC", nPCsToolStripMenuItem), MissingMenu("地图事件触发"),
                 MenuShortcut("怪物爆率", dropsToolStripMenuItem), MissingMenu("假人列表"),
                 MissingMenu("沙巴克参数设置")

@@ -104,6 +104,7 @@ namespace Server.MirObjects
 
         public void Load()
         {
+            if (Type == NPCScriptType.QuestMission) return;
             LoadInfo();
             LoadGoods();
         }
@@ -986,7 +987,7 @@ namespace Server.MirObjects
 
         public void Call(PlayerObject player, uint objectID, string key) => Call(player, objectID, key, true);
 
-        private void Call(PlayerObject player, uint objectID, string key, bool invokeSpecial)
+        private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
             string rawKey = key;
             key = key.ToUpper();
@@ -1671,6 +1672,7 @@ namespace Server.MirObjects
         Called,
         AutoPlayer,
         AutoMonster,
-        Robot
+        Robot,
+        QuestMission
     }
 }

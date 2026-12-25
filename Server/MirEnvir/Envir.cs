@@ -166,6 +166,7 @@ namespace Server.MirEnvir
 
         public Dragon DragonSystem;
         public NPCScript DefaultNPC, MonsterNPC, RobotNPC;
+        internal NPCScript QuestMissionNPC;
 
         public List<DropInfo> FishingDrops = new List<DropInfo>();
         public List<DropInfo> AwakeningDrops = new List<DropInfo>();
@@ -3448,7 +3449,7 @@ namespace Server.MirEnvir
 
         public enum ConfigurationReload
         {
-            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons, BossNotice, BossTimer, QFunction, QManage
+            PkRules, Rates, MainButtons, ExtraEquipment, NewStats, Strengthening, Dungeons, BossNotice, BossTimer, QFunction, QManage, QuestMission
         }
 
         private readonly ConcurrentQueue<ConfigurationReload> _configurationReloads = new();
@@ -3479,6 +3480,10 @@ namespace Server.MirEnvir
                         case ConfigurationReload.QFunction:
                             DefaultNPC.ReloadFunctionPages();
                             MessageQueue.Enqueue("QFunction 功能脚本已重读。");
+                            break;
+                        case ConfigurationReload.QuestMission:
+                            QuestMissionNPC.ReloadQuestMission();
+                            MessageQueue.Enqueue("QMission 任务脚本已重读。");
                             break;
                     }
                 }
@@ -3646,6 +3651,11 @@ namespace Server.MirEnvir
             DefaultNPC = NPCScript.GetOrAdd((uint)Random.Next(1000000, 1999999), Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
             MonsterNPC = NPCScript.GetOrAdd((uint)Random.Next(2000000, 2999999), Settings.MonsterNPCFilename, NPCScriptType.AutoMonster);
             RobotNPC = NPCScript.GetOrAdd((uint)Random.Next(3000000, 3999999), Settings.RobotNPCFilename, NPCScriptType.Robot);
+            if (QuestMissionNPC != null) Scripts.Remove(QuestMissionNPC.ScriptID);
+            QuestMissionNPC = NPCScript.GetOrAdd(DefaultNPC.LoadedObjectID, "Market_Def/QMission-0", NPCScriptType.QuestMission);
+            try { QuestMissionNPC.ReloadQuestMission(); }
+            catch (Exception error) { MessageQueue.Enqueue($"读取 QMission 任务脚本失败：{error.Message}"); }
+
             DynamicNpcRoutes.Start();
             ScriptExternalData.Start();
             GameValidation.Load();
