@@ -327,6 +327,8 @@ namespace Server
         public static uint GoodsBuyBackTime = 60;
         public static uint GoodsBuyBackMaxStored = 20;
         public static bool GoodsHideAddedStats = true;
+        public static uint GoodsBuyPercent = 100;
+        public static uint GoodsSellPercent = 100;
 
         public static BaseStats[] ClassBaseStats = new BaseStats[5] { new BaseStats(MirClass.Warrior), new BaseStats(MirClass.Wizard), new BaseStats(MirClass.Taoist), new BaseStats(MirClass.Assassin), new BaseStats(MirClass.Archer) };
         public static BaseStats[] HeroBaseStats = new BaseStats[5] { new BaseStats(MirClass.Warrior), new BaseStats(MirClass.Wizard), new BaseStats(MirClass.Taoist), new BaseStats(MirClass.Assassin), new BaseStats(MirClass.Archer) };
@@ -1939,6 +1941,8 @@ namespace Server
 
         public static void LoadGoods()
         {
+            GoodsBuyPercent = 100;
+            GoodsSellPercent = 100;
             if (!File.Exists(Path.Combine(ConfigPath, "GoodsSystem.ini")))
             {
                 SaveGoods();
@@ -1951,16 +1955,22 @@ namespace Server
             GoodsBuyBackTime = reader.ReadUInt32("Goods", "BuyBackTime", GoodsBuyBackTime);
             GoodsBuyBackMaxStored = reader.ReadUInt32("Goods", "BuyBackMaxStored", GoodsBuyBackMaxStored);
             GoodsHideAddedStats = reader.ReadBoolean("Goods", "HideAddedStats", GoodsHideAddedStats);
+            GoodsBuyPercent = Math.Clamp(reader.ReadUInt32("Goods", "BuyPercent", 100), 1u, 1000u);
+            GoodsSellPercent = Math.Clamp(reader.ReadUInt32("Goods", "SellPercent", 100), 1u, 1000u);
         }
         public static void SaveGoods()
         {
-            File.Delete(Path.Combine(ConfigPath, "GoodsSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "GoodsSystem.ini"));
-            reader.Write("Goods", "On", GoodsOn);
-            reader.Write("Goods", "MaxStored", GoodsMaxStored);
-            reader.Write("Goods", "BuyBackTime", GoodsBuyBackTime);
-            reader.Write("Goods", "BuyBackMaxStored", GoodsBuyBackMaxStored);
-            reader.Write("Goods", "HideAddedStats", GoodsHideAddedStats);
+            var reader = new InIReader(Path.Combine(ConfigPath, "GoodsSystem.ini"));
+            reader.WriteBatch(() =>
+            {
+                reader.Write("Goods", "On", GoodsOn);
+                reader.Write("Goods", "MaxStored", GoodsMaxStored);
+                reader.Write("Goods", "BuyBackTime", GoodsBuyBackTime);
+                reader.Write("Goods", "BuyBackMaxStored", GoodsBuyBackMaxStored);
+                reader.Write("Goods", "HideAddedStats", GoodsHideAddedStats);
+                reader.Write("Goods", "BuyPercent", GoodsBuyPercent);
+                reader.Write("Goods", "SellPercent", GoodsSellPercent);
+            });
         }
 
         public static void LoadMonsterRarity()

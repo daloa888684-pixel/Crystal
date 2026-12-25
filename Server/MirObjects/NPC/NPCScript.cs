@@ -177,6 +177,9 @@ namespace Server.MirObjects
         }
 
 
+        private float GoldShopRate(PlayerObject player, bool baseRate = false) =>
+            PriceRate(player, baseRate) * (Settings.GoodsBuyPercent / 100F);
+
         public void LoadInfo()
         {
             ClearInfo();
@@ -1124,11 +1127,11 @@ namespace Server.MirObjects
                         sentGoods.AddRange(callingNPC.UsedGoods);
                     }
 
-                    player.SendNPCGoods(sentGoods, PriceRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
+                    player.SendNPCGoods(sentGoods, GoldShopRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
 
                     if (key == BuySellKey)
                     {
-                        player.Enqueue(new S.NPCSell());
+                        player.Enqueue(new S.NPCSell { PricePercent = Settings.GoodsSellPercent });
                     }
                     break;
                 case BuyNewKey:
@@ -1138,15 +1141,15 @@ namespace Server.MirObjects
                     for (int i = 0; i < Goods.Count; i++)
                         player.CheckItem(Goods[i]);
 
-                    player.SendNPCGoods(sentGoods, PriceRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
+                    player.SendNPCGoods(sentGoods, GoldShopRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
 
                     if (key == BuySellNewKey)
                     {
-                        player.Enqueue(new S.NPCSell());
+                        player.Enqueue(new S.NPCSell { PricePercent = Settings.GoodsSellPercent });
                     }
                     break;
                 case SellKey:
-                    player.Enqueue(new S.NPCSell());
+                    player.Enqueue(new S.NPCSell { PricePercent = Settings.GoodsSellPercent });
                     break;
                 case RepairKey:
                     player.Enqueue(new S.NPCRepair { Rate = PriceRate(player) });
@@ -1203,7 +1206,7 @@ namespace Server.MirObjects
                                     player.CheckItem(callingNPC.BuyBack[player.Name][i]);
                                 }
 
-                                player.SendNPCGoods(callingNPC.BuyBack[player.Name], PriceRate(player), PanelType.Buy);
+                                player.SendNPCGoods(callingNPC.BuyBack[player.Name], GoldShopRate(player), PanelType.Buy);
                             }
                         }
                     }
@@ -1219,7 +1222,7 @@ namespace Server.MirObjects
                                 for (int i = 0; i < callingNPC.UsedGoods.Count; i++)
                                     player.CheckItem(callingNPC.UsedGoods[i]);
 
-                                player.SendNPCGoods(callingNPC.UsedGoods, PriceRate(player), PanelType.BuySub, Settings.GoodsHideAddedStats);
+                                player.SendNPCGoods(callingNPC.UsedGoods, GoldShopRate(player), PanelType.BuySub, Settings.GoodsHideAddedStats);
                             }
                         }
                     }
@@ -1372,12 +1375,13 @@ namespace Server.MirObjects
             UserItem pricedItem = goods.Clone();
             pricedItem.Count = count;
 
-            double totalCost = pricedItem.Price() * (double)PriceRate(player);
+            bool pearl = player.NPCPage.Key.Equals(PearlBuyKey, StringComparison.OrdinalIgnoreCase);
+            double totalCost = pricedItem.Price() * (double)(pearl ? PriceRate(player) : GoldShopRate(player));
             if (totalCost < 0 || totalCost > uint.MaxValue || double.IsNaN(totalCost)) return;
             uint cost = (uint)totalCost;
-            uint baseCost = (uint)Math.Clamp(pricedItem.Price() * (double)PriceRate(player, true), 0, uint.MaxValue);
+            uint baseCost = (uint)Math.Clamp(pricedItem.Price() * (double)GoldShopRate(player, true), 0, uint.MaxValue);
 
-            if (player.NPCPage.Key.ToUpper() == PearlBuyKey)//pearl currency
+            if (pearl)
             {
                 if (cost > player.Info.PearlCount) return;
             }
@@ -1390,7 +1394,7 @@ namespace Server.MirObjects
 
             if (!player.CanGainItem(item)) return;
 
-            if (player.NPCPage.Key.ToUpper() == PearlBuyKey)
+            if (pearl)
             {
                 player.IntelligentCreatureLosePearls((int)cost);
             }
@@ -1418,14 +1422,14 @@ namespace Server.MirObjects
 
                 callingNPC.NeedSave = true;
 
-                player.SendNPCGoods(newGoodsList, PriceRate(player), player.NPCPage.Key.ToUpper() == BuyUsedKey ? PanelType.BuySub : PanelType.Buy, Settings.GoodsHideAddedStats);
+                player.SendNPCGoods(newGoodsList, GoldShopRate(player), player.NPCPage.Key.ToUpper() == BuyUsedKey ? PanelType.BuySub : PanelType.Buy, Settings.GoodsHideAddedStats);
             }
 
             if (isBuyBack)
             {
                 goods.Count -= count;
                 if (goods.Count == 0) callingNPC.BuyBack[player.Name].Remove(goods);
-                player.SendNPCGoods(callingNPC.BuyBack[player.Name], PriceRate(player), PanelType.Buy);
+                player.SendNPCGoods(callingNPC.BuyBack[player.Name], GoldShopRate(player), PanelType.Buy);
             }
         }
         public void Sell(PlayerObject player, UserItem item)

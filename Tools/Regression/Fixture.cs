@@ -94,7 +94,25 @@ internal static class Fixture
                 });
             }
         }
+        bool merchant = profile is "merchant-pricing" or "merchant-pricing-default";
+        if (merchant)
+        {
+            string rates = profile == "merchant-pricing" ? "BuyPercent=200\nSellPercent=200\n" : "";
+            File.WriteAllText("Configs/GoodsSystem.ini", $"[Goods]\nMaxStored=12\n{rates}");
+        }
         Settings.Load();
+        if (merchant)
+        {
+            uint expected = profile == "merchant-pricing" ? 200u : 100u;
+            Check.That(Settings.GoodsBuyPercent == expected && Settings.GoodsSellPercent == expected,
+                "商店买卖倍率读回不符");
+            Settings.SaveGoods();
+            Settings.GoodsBuyPercent = 101;
+            Settings.GoodsSellPercent = 101;
+            Settings.LoadGoods();
+            Check.That(Settings.GoodsBuyPercent == expected && Settings.GoodsSellPercent == expected &&
+                Settings.GoodsMaxStored == 12, "转卖页保存重读改变了原值");
+        }
         if (refine)
         {
             Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == (profile == "refine-break"),
@@ -304,6 +322,8 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (merchant)
+            File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)
             File.Copy(Path.Combine(fixtures, "DeathProtection.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (refine)

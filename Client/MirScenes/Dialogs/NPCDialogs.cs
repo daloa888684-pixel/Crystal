@@ -1536,7 +1536,7 @@ namespace Client.MirScenes.Dialogs
                         GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotSellItem), ChatType.System);
                         return;
                     }
-                    if (GameScene.Gold + TargetItem.Price() / 2 <= uint.MaxValue)
+                    if ((ulong)GameScene.Gold + TargetItem.ShopSellPrice(GameScene.NPCSellPercent) <= uint.MaxValue)
                     {
                         Network.Enqueue(new C.SellItem { UniqueID = TargetItem.UniqueID, Count = TargetItem.Count });
                         TargetItem = null;
@@ -1823,7 +1823,7 @@ namespace Client.MirScenes.Dialogs
                 switch (PType)
                 {
                     case PanelType.Sell:
-                        text += (TargetItem.Price() / 2).ToString();
+                        text += TargetItem.ShopSellPrice(GameScene.NPCSellPercent).ToString();
                         break;
                     case PanelType.Repair:
                         text += (TargetItem.RepairPrice() * GameScene.NPCRate).ToString();

@@ -272,6 +272,7 @@ namespace Client.MirScenes
         public static long NPCTime;
         public static uint NPCID;
         public static float NPCRate;
+        public static uint NPCSellPercent = 100;
         public static PanelType NPCPanelType;
         public static uint DefaultNPCID;
         public static bool HideAddedStoreStats;
@@ -1780,7 +1781,7 @@ namespace Client.MirScenes
                     NPCGoods((S.NPCGoods)p);
                     break;
                 case (short)ServerPacketIds.NPCSell:
-                    NPCSell();
+                    NPCSell((S.NPCSell)p);
                     break;
                 case (short)ServerPacketIds.NPCRepair:
                     NPCRepair((S.NPCRepair)p);
@@ -4455,9 +4456,10 @@ namespace Client.MirScenes
             NPCGoodsDialog.Show();
         }
 
-        private void NPCSell()
+        private void NPCSell(S.NPCSell p)
         {
             if (!NPCDialog.Visible) return;
+            NPCSellPercent = p.PricePercent;
             NPCDropDialog.PType = PanelType.Sell;
             NPCDropDialog.Show();
         }
@@ -9139,7 +9141,9 @@ namespace Client.MirScenes
                 string text;
                 var colour = Color.White;
 
-                text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SellingPriceGold), ((long)(item.Price() / 2)).ToString("###,###,##0"));
+                uint percent = NPCDropDialog.Visible && NPCDropDialog.PType == PanelType.Sell ? NPCSellPercent : 100u;
+                text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SellingPriceGold,
+                    item.ShopSellPrice(percent).ToString("###,###,##0"));
 
                 var costLabel = new MirLabel
                 {
