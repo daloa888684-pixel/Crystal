@@ -8059,7 +8059,7 @@ namespace Server.MirObjects
                         for (int j = 0; j < GroupMembers.Count; j++)
                             GroupMembers[j].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PickedUpItem), Name, item.Item.FriendlyName), ChatType.System);
 
-                    ScriptTriggers.OnPickUp(this, item.Item); //脚本触发（feature-script-vars）
+                    ScriptTriggers.OnPickUp(this, item.Item, item.CurrentLocation); //脚本触发（feature-script-vars）
                     GainItem(item.Item);
 
                     Report.ItemChanged(item.Item, item.Item.Count, 2);
@@ -8189,8 +8189,9 @@ namespace Server.MirObjects
             return true;
         }
 
-        private void RangePickupItem(ItemObject ob)
+        private void RangePickupItem(ItemObject ob, bool scripted = false)
         {
+            Point location = ob.CurrentLocation;
             if (Settings.RangePickupFlyEffect)
             {
                 S.ItemFly fly = new S.ItemFly
@@ -8217,7 +8218,7 @@ namespace Server.MirObjects
                 CurrentMap.RemoveObject(ob);
                 ob.Despawn();
 
-                ScriptTriggers.OnPickUp(this, userItem); //脚本触发（feature-script-vars）
+                ScriptTriggers.OnPickUp(this, userItem, location, scripted); //脚本触发（feature-script-vars）
                 GainItem(userItem);
                 Report.ItemChanged(userItem, userItem.Count, 2);
                 RecycleSystem.OnPickedUp(this, userItem);
