@@ -67,13 +67,23 @@ internal static partial class Scenarios
         await second.Expect<S.TradeConfirm>(token);
         await second.Until(() => second.Bag.ContainsKey(weapon.UniqueID) && second.Gold == Fixture.StartingGold + 20, token);
         Check.That(first.Gold == Fixture.StartingGold - 20, "交易双方金币未守恒");
+        for (int repeat = 0; repeat < 3; repeat++)
+        {
+            await first.Send(new C.TradeConfirm { Locked = true }, token);
+            await second.Send(new C.TradeConfirm { Locked = true }, token);
+        }
+        await first.Ping(token);
+        await second.Ping(token);
+        Check.That(first.Gold == Fixture.StartingGold - 20 && second.Gold == Fixture.StartingGold + 20 &&
+            first.Credit == 0 && second.Credit == 0 && second.Bag.ContainsKey(weapon.UniqueID),
+            "成交后重复确认改变了结算状态");
         first.Dispose();
         second.Dispose();
         await lab.Stop();
         var state = ReadAccounts(lab);
         Check.That(state.SelectMany(account => account.Characters).SelectMany(role => role.Items)
             .Count(item => item.UniqueID == weapon.UniqueID) == 1, "交易武器的唯一编号没有守恒");
-        return "组队邀请和队伍聊天收到回包，武器唯一编号与 20 金币成交后守恒";
+        return "组队与真实交易完成，重复确认后金币、元宝和转手武器编号保持原值";
     }
 
     [Scenario(80, "交易中断回滚")]

@@ -13,6 +13,7 @@ internal static class Fixture
     public const string Guide = "验收向导";
     public const string Appraiser = "鉴定验收";
     public const string Comparator = "比较验收";
+    public const string AssetGuide = "资产验收";
     public const string Title = "自动验收地图";
     public const uint StartingGold = 1000;
 
@@ -20,7 +21,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
-        if (cross || profile == "merge") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
+        if (cross || profile is "merge" or "asset-limits") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
         uint startGold = profile == "compare" ? 0 : StartingGold;
         File.WriteAllText("Configs/Setup.ini", $"""
@@ -60,6 +61,12 @@ internal static class Fixture
         world.NPCInfoList.Add(new NPCInfo { Index = 3, MapIndex = map.Index, FileName = "CompareOperatorsExample",
             Name = "RegressionCompare", Location = new Point(15, 17) });
         world.NPCIndex = 3;
+        if (profile == "asset-limits")
+        {
+            world.NPCInfoList.Add(new NPCInfo { Index = 4, MapIndex = map.Index, FileName = "AssetLimits",
+                Name = AssetGuide, Location = new Point(15, 13) });
+            world.NPCIndex = 4;
+        }
 
         var sword = new ItemInfo { Index = Sword, Name = "RegressionSword", Type = ItemType.Weapon,
             StartItem = true, Durability = 50000, Price = 30, NeedIdentify = true };
@@ -123,7 +130,7 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
         File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt" })
+        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");

@@ -1,0 +1,69 @@
+[@Main]
+#SAY
+QA-ASSET
+<正向/@Controls>
+<负数/@InvalidGold>
+<超界/@InvalidCredit>
+<拒绝扣款/@InvalidTake>
+<空值/@Empty>
+<无行会/@GuildNoMembership>
+<行会接近上限/@GuildSeed>
+<行会触顶/@GuildCeiling>
+<行会扣款/@GuildEmpty>
+<还原/@Take>
+
+[@Controls]
+#ACT
+GIVEGOLD 7
+GIVECREDIT 3
+GIVE RegressionPotion 1
+LOCALMESSAGE "QA-ASSET-CONTROL" System
+
+[@InvalidGold]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVEGOLD -1
+
+[@InvalidCredit]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVECREDIT 4294967296
+
+[@InvalidTake]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+TAKECREDIT -1
+
+[@Empty]
+#ACT
+LOCALMESSAGE "QA-ASSET-INVALID" System
+GIVECREDIT
+
+[@GuildNoMembership]
+#ACT
+GIVEGUILDGOLD 1
+TAKEGUILDGOLD 1
+LOCALMESSAGE "QA-ASSET-NO-GUILD" System
+
+[@GuildSeed]
+#ACT
+GIVEGUILDGOLD 4294967294
+LOCALMESSAGE "QA-ASSET-GUILD-SEED" System
+
+[@GuildCeiling]
+#ACT
+GIVEGUILDGOLD 10
+LOCALMESSAGE "QA-ASSET-GUILD-LIMIT" System
+
+[@GuildEmpty]
+#ACT
+TAKEGUILDGOLD 4294967295
+LOCALMESSAGE "QA-ASSET-GUILD-EMPTY" System
+
+[@Take]
+#ACT
+TAKEGOLD 7
+TAKECREDIT 3
+TAKE RegressionPotion 1
+LOCALMESSAGE "QA-ASSET-TAKE" System
+

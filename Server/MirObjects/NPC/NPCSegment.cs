@@ -3979,23 +3979,20 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GiveGuildGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold)) return;
+                            if (player.MyGuild is not { } guild || !uint.TryParse(param[0], out uint gold)) break;
 
-                            if (gold + player.MyGuild.Gold >= uint.MaxValue)
-                                gold = uint.MaxValue - player.MyGuild.Gold;
-
-                            player.MyGuild.Gold += gold;
-                            player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 3, Amount = gold });
+                            gold = Math.Min(gold, uint.MaxValue - guild.Gold);
+                            guild.Gold += gold;
+                            guild.SendServerPacket(new S.GuildStorageGoldChange { Type = 3, Amount = gold });
                         }
                         break;
                     case ActionType.TakeGuildGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold)) return;
+                            if (player.MyGuild is not { } guild || !uint.TryParse(param[0], out uint gold)) break;
 
-                            if (gold >= player.MyGuild.Gold) gold = player.MyGuild.Gold;
-
-                            player.MyGuild.Gold -= gold;
-                            player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = gold });
+                            gold = Math.Min(gold, guild.Gold);
+                            guild.Gold -= gold;
+                            guild.SendServerPacket(new S.GuildStorageGoldChange { Type = 2, Amount = gold });
                         }
                         break;
                     case ActionType.GiveCredit:

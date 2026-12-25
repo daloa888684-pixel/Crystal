@@ -11,15 +11,16 @@ if (args is ["--isolated-host", var port, var profile, var hostReport])
     catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 }
 
-if (args is not [("--all" or "--night" or "--load" or "--smoke"), var output, ..])
+if (args is not [("--all" or "--night" or "--load" or "--smoke" or "--scene"), var output, ..])
 {
-    Console.Error.WriteLine("用法：Regression [--all|--night|--load|--smoke] 报告目录 [--seconds 秒数]");
+    Console.Error.WriteLine("用法：Regression [--all|--night|--load|--smoke|--scene] 报告目录 [--seconds 秒数|场景名]");
     return 2;
 }
 
 string mode = args[0];
 int seconds = 7200;
-if (args.Length != 2)
+string? selected = mode == "--scene" && args.Length == 3 ? args[2] : null;
+if (selected == null && (mode == "--scene" || args.Length != 2))
 {
     if (args is not [("--load" or "--smoke"), _, "--seconds", var raw] ||
         !int.TryParse(raw, out seconds) || seconds is < 10 or > 7200)
@@ -80,9 +81,9 @@ void WriteReport()
 }
 
 WriteReport();
-if (mode is "--all" or "--night")
+if (mode is "--all" or "--night" or "--scene")
 {
-    var scenarios = ScenarioAttribute.All().ToArray();
+    var scenarios = ScenarioAttribute.All().Where(scene => mode != "--scene" || scene.Title == selected).ToArray();
     if (scenarios.Length == 0) throw new InvalidOperationException("没有找到已登记的验收场景");
     foreach (var scenario in scenarios)
         await Run(scenario.Title, () => scenario.Run(root, evidence, cancellation.Token));
