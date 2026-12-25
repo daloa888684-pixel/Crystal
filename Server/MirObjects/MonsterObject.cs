@@ -1287,7 +1287,7 @@ namespace Server.MirObjects
             };
 
             if (!ob.Drop(Settings.DropRange)) return false;
-            DropVisibility.RareMonsterDrop(this, item);
+            DropVisibility.RareMonsterDrop(this, item, ob.CurrentLocation);
             return true;
         }
 
