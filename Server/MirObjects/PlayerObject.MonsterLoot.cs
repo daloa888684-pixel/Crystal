@@ -8,7 +8,7 @@ namespace Server.MirObjects
 
         internal bool TryReceiveMonsterLoot(UserItem item, Map map)
         {
-            if (!MonsterLootToBag || Node == null || Dead || CurrentMap != map || !CanGainItem(item))
+            if (!MonsterLootToBag || PickupBlockedByScript || Node == null || Dead || CurrentMap != map || !CanGainItem(item))
                 return false;
 
             var count = item.Count;

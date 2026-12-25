@@ -56,6 +56,7 @@ namespace Server.MirObjects
             ["GETBAGITEMFIELDVALUE"] = (5, 5),
             ["ETDECODETIME"] = (3, 4),
             ["ETGETDATETIME"] = (3, 3),
+            ["ETSETPICKSTATE"] = (2, 2),
             ["ETUNIXTOSTR"] = (4, 4),
             ["SETONTIMER"] = (3, 3),
             ["SETOFFTIMER"] = (2, 2),
@@ -423,6 +424,11 @@ namespace Server.MirObjects
                     return;
                 case "ETUNIXTOSTR":
                     EtUnixToString(player, p);
+                    return;
+                case "ETSETPICKSTATE":
+                    string pickupState = SLValue(player, p[1]);
+                    if (pickupState is "0" or "1")
+                        player.PickupBlockedByScript = pickupState == "1";
                     return;
                 case "DELAYCALL":
                     string page = SLValue(player, p[2]);

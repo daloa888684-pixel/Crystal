@@ -56,7 +56,10 @@ internal static class Fixture
             AllowStartGame=True
             """);
 
-        File.WriteAllText("Configs/PickupSystem.ini", "[General]\nEnabled=False\nAutoPickup=False\n");
+        string pickupSettings = profile == "et-pickup-auto"
+            ? "[General]\nEnabled=True\nAutoPickup=True\nRange=12\n[Speed]\nStartDelay=0\nInterval=100\n"
+            : "[General]\nEnabled=False\nAutoPickup=False\n";
+        File.WriteAllText("Configs/PickupSystem.ini", pickupSettings);
         Settings.Load();
         if (profile == "et-function")
         {
