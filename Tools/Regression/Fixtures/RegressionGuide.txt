@@ -10,6 +10,7 @@ Welcome to regression.
 <空值用例/@GiftEmpty>
 <转赠/@GiftSend>
 <仓库/@Storage>
+<寄售与拍卖/@Market>
 
 [@DuelInvite]
 #ACT
@@ -51,3 +52,7 @@ LOCALMESSAGE "QA-GIFT:<$STR(U10)>" System
 [@Storage]
 #SAY
 回归测试仓库。
+
+[@Market]
+#SAY
+回归测试交易市场。
