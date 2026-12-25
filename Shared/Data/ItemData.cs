@@ -851,6 +851,7 @@ public class GameShopItem
     public DateTime Date;
     public bool CanBuyGold = false;
     public bool CanBuyCredit = false;
+    public string ShopDescription = "";
 
     public GameShopItem()
     {

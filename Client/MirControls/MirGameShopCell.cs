@@ -251,7 +251,7 @@ namespace Client.MirControls
             if (ShowItem == null && ItemDisplayArea.Contains(CMain.MPoint))
             {
                 ShowItem = new UserItem(Item.Info) { MaxDura = Item.Info.Durability, CurrentDura = Item.Info.Durability, Count = Item.Count };
-                GameScene.Scene.CreateItemLabel(ShowItem);
+                GameScene.Scene.CreateItemLabel(ShowItem, shopDescription: Item.ShopDescription);
             }
             else if (ShowItem != null && !ItemDisplayArea.Contains(CMain.MPoint))
             {

@@ -2028,6 +2028,7 @@ namespace Server.MirEnvir
                 StartEnvir();
                 GmCommandConfig.Load(CustomCommands, out string commandConfigMessage);
                 MessageQueue.Enqueue(commandConfigMessage);
+                GameShopDescriptions.Load();
                 SmallGameConfigs.Start(this);
                 var canstartserver = CanStartEnvir();
                 if (canstartserver != "true")

@@ -13,7 +13,7 @@ namespace Client.MirScenes
         private readonly Queue<ulong> _tooltipRequests = new();
         private long _nextTooltipRequest;
         private UserItem _comparedTooltipItem;
-        private (bool Inspect, bool HideDura, bool HideAdded) _tooltipFlags;
+        private (bool Inspect, bool HideDura, bool HideAdded, string ShopDescription) _tooltipFlags;
 
         private static readonly (Stat Stat, string Title)[] CompareStats =
         {
@@ -68,7 +68,7 @@ namespace Client.MirScenes
             UserItem current = HoverItem;
             var flags = _tooltipFlags;
             DisposeItemLabel();
-            CreateItemLabel(current, flags.Inspect, flags.HideDura, flags.HideAdded);
+            CreateItemLabel(current, flags.Inspect, flags.HideDura, flags.HideAdded, flags.ShopDescription);
         }
 
         private void AppendCustomTooltip(UserItem item, CustomItemTooltip custom, bool inspect, bool hideAdded)

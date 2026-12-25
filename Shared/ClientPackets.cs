@@ -5,6 +5,7 @@ namespace ClientPackets
     public sealed class ClientVersion : Packet
     {
         public const byte ShopQuoteUiVersion = 5;
+        public const byte ShopDescriptionUiVersion = 6;
 
         public override short Index
         {

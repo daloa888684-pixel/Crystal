@@ -265,7 +265,7 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
-        if (profile == "shop-assets" || etShop)
+        if (profile is "shop-assets" or "shop-description" || etShop)
         {
             world.GameShopList.Add(new GameShopItem
             {
@@ -273,11 +273,12 @@ internal static class Fixture
                 GoldPrice = 31, CreditPrice = 11, CanBuyGold = true, CanBuyCredit = true
             });
             world.GameshopIndex = 1;
-            if (etShop)
+            if (etShop || profile == "shop-description")
             {
+                var secondProduct = etShop ? sword : potion;
                 world.GameShopList.Add(new GameShopItem
                 {
-                    GIndex = 2, ItemIndex = sword.Index, Info = sword, Count = 1,
+                    GIndex = 2, ItemIndex = secondProduct.Index, Info = secondProduct, Count = 1,
                     GoldPrice = 33, CreditPrice = 13, CanBuyGold = true, CanBuyCredit = true
                 });
                 world.GameshopIndex = 2;

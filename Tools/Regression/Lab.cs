@@ -281,6 +281,16 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "shop-description-save" && profile == "shop-description")
+                    {
+                        var first = world.GameShopList.Single(item => item.GIndex == 1);
+                        var second = world.GameShopList.Single(item => item.GIndex == 2);
+                        GameShopDescriptions.Update(true, first, "甲组药水\n仅比奇活动使用");
+                        GameShopDescriptions.Update(true, second, "乙组药水说明");
+                        Console.WriteLine("QA-SHOP-DESCRIPTION-SAVED");
+                        continue;
+                    }
+
                     var configuration = action switch
                     {
                         "qfunction" => Envir.ConfigurationReload.QFunction,
