@@ -525,6 +525,12 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTeleportGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTeleport.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "et-stall")
+        {
+            File.Copy(Path.Combine(fixtures, "EtStallGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtStallQf.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (profile == "status-controls")
             File.Copy(Path.Combine(fixtures, "StatusControlsGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "world-coordinates")
