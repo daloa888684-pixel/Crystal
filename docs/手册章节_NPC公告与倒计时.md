@@ -26,3 +26,9 @@ SendCenterMsg、SendMoveCenterMsg 和 SendMultiLineMsg 的发送范围支持 0 �
     [@结束]
     #ACT
     LOCALMESSAGE "倒计时结束" Hint
+
+### 延时调用和取消
+
+`DELAYCALL 5000 @结束 [参数] [内部识别标记]` 从当前 NPC 安排五秒后的调用，时间单位是毫秒。第三个参数以 `<$PARAM1>` 传给目标页，带空格时使用双引号。最后写 1 时仅运行目标页脚本，省略或写 0 时照常处理引擎识别的特殊页。
+
+`CLEARDELAYGOTO` 取消当前角色尚未执行的 DELAYGOTO 和 DELAYCALL。现有 `CLEARDELAYGOTO 1` 继续清除公告倒计时。角色退出后，待执行的页随该次会话结束。

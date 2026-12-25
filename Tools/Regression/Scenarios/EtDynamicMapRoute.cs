@@ -59,6 +59,13 @@ internal static partial class Scenarios
 
             await CheckRoutePage(first, "@SpawnEtNpc", "QA-ET-NPC-SPAWN", token);
             await first.Until(() => first.Npcs.Values.Any(npc => npc.Name == name && npc.ObjectID != actor), token);
+            await CheckRoutePage(first, "@SpawnEtNpcRandom", "QA-ET-NPC-RANDOM", token);
+            await first.Until(() => first.Npcs.Values.Any(npc => npc.Name == "验收 随机客"), token);
+            var randomNpc = first.Npcs.Values.Single(npc => npc.Name == "验收 随机客");
+            Check.That(randomNpc.Location.Y == 15 && randomNpc.Location.X is >= 0 and < 30, "随机轴改动了固定轴");
+            await first.Call(randomNpc.ObjectID, token);
+            var suffixDialog = await first.Expect<S.NPCResponse>(token);
+            Check.That(suffixDialog.Page.Contains("QA-ET-NPC-SUFFIX"), "带地图后缀的 NPC 没读到生成脚本");
         }
 
         await lab.Stop();
@@ -66,7 +73,7 @@ internal static partial class Scenarios
         using var reopened = await Join(1, Lab.FirstPort, false, token);
         await OpenGuide(reopened, token, "验收连接点");
         await reopened.Ping(token);
-        Check.That(reopened.Npcs.Values.All(npc => npc.Name != name), "ET 临时 NPC 重启后仍存在");
+        Check.That(reopened.Npcs.Values.All(npc => npc.Name != name && npc.Name != "验收 随机客"), "ET 临时 NPC 重启后仍存在");
         return "两端读到动态 NPC 和中文对白，指定地图删除与临时对象重启清理均通过";
     }
     private static async Task CheckRoutePage(Bot bot, string page, string expected, CancellationToken token)

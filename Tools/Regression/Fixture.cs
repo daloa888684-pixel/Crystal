@@ -172,7 +172,7 @@ internal static class Fixture
             }
             world.SaveAccounts();
         }
-        WriteMap(Path.Combine(Settings.MapPath, "regression.map"));
+        WriteMap(Path.Combine(Settings.MapPath, "regression.map"), profile == "et-routes" ? (short)30 : (short)96);
 
         Directory.CreateDirectory("Localization/Chinese");
         File.WriteAllText("Localization/Chinese/Maps.txt", $"regression\t{Title}\n");
@@ -181,7 +181,7 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
         File.WriteAllText("Localization/Chinese/NPCDialog.txt", "Welcome to regression.\t欢迎来到自动验收区。\n");
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
-        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt" })
+        foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"), "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
@@ -253,10 +253,9 @@ internal static class Fixture
             """);
     }
 
-    private static void WriteMap(string path)
+    private static void WriteMap(string path, short dimension = 96)
     {
         // The engine's legacy uncompressed layout uses a 52-byte header and 12 bytes per tile.
-        const short dimension = 96;
         var tiles = new byte[52 + dimension * dimension * 12];
         BinaryPrimitives.WriteInt16LittleEndian(tiles.AsSpan(0, 2), dimension);
         BinaryPrimitives.WriteInt16LittleEndian(tiles.AsSpan(2, 2), dimension);

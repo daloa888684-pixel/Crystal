@@ -700,6 +700,7 @@ namespace Server.MirObjects
                                 break;
                             case "TIMERECALL":
                             case "DELAYGOTO":
+                            case "DELAYCALL":
                             case "TIMERECALLGROUP":
                                 if (parts.Length > 2)
                                     gotoButtons.Add(string.Format("[{0}]", parts[2].ToUpper()));
@@ -964,7 +965,20 @@ namespace Server.MirObjects
                 }
             }
         }
-        public void Call(PlayerObject player, uint objectID, string key)
+        internal sealed record EtDelay(string Argument, bool ScriptOnly);
+
+        internal void CallEtDelay(PlayerObject player, uint objectID, string key, EtDelay delay)
+        {
+            if (delay.Argument == null)
+                Call(player, objectID, key, !delay.ScriptOnly);
+            else
+                WithFlowFrame(player, new FlowFrame { Args = new[] { delay.Argument } },
+                    () => Call(player, objectID, key, !delay.ScriptOnly));
+        }
+
+        public void Call(PlayerObject player, uint objectID, string key) => Call(player, objectID, key, true);
+
+        private void Call(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
             string rawKey = key;
             key = key.ToUpper();
@@ -1041,7 +1055,7 @@ namespace Server.MirObjects
                         }
                         ProcessSegment(player, page, segment, objectID);
                     }
-                    Response(player, page);
+                    Response(player, page, invokeSpecial);
                 }
 
                 if (frame == null) Render();
@@ -1055,13 +1069,13 @@ namespace Server.MirObjects
             player.NPCData.Remove("NPCInputStr");
         }
 
-        private void Response(PlayerObject player, NPCPage page)
+        private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)
         {
             var response = new S.NPCResponse { Page = player.NPCSpeech };
             player.SendNpcFormPage(response);
             player.Enqueue(response);
 
-            ProcessSpecial(player, page);
+            if (invokeSpecial) ProcessSpecial(player, page);
         }
 
         private void ProcessSegment(PlayerObject player, NPCPage page, NPCSegment segment, uint objectID)

@@ -6,6 +6,7 @@ QA-ET-ROUTE
 <删除通路/@Delete>
 <建立临时 NPC/@SpawnEtNpc>
 <按地图删除/@DeleteEtNpc> <尝试删除其他地图/@DeleteEtNpcElsewhere>
+<随机临时 NPC/@SpawnEtNpcRandom>
 
 [@Link]
 #ACT
@@ -60,3 +61,9 @@ QA-ET-NPC-OTHER
 DELNPC "验收 临时客" regression
 #SAY
 QA-ET-NPC-DELETE
+
+[@SpawnEtNpcRandom]
+#ACT
+CREATENPC "验收 随机客" regression -1 15 8 EtRoute 0
+#SAY
+QA-ET-NPC-RANDOM
