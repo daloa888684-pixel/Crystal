@@ -26,6 +26,11 @@ internal static partial class Scenarios
                 uint npc = await OpenGuide(bot, token);
                 await bot.Select(npc, "@REFINECHECK", token);
                 await bot.Expect<S.NPCCheckRefine>(token);
+                var accessory = bot.Bag.Values.Single(item => item.ItemIndex == 33);
+                await bot.Send(new C.CheckRefine { UniqueID = accessory.UniqueID }, token);
+                await bot.Expect<S.RefineItem>(token, packet => packet.UniqueID == accessory.UniqueID);
+                await bot.Ping(token);
+                Check.That(protection.All(bot.Bag.ContainsKey), "非武器破碎时消耗了武器保护物");
                 await bot.Send(new C.CheckRefine { UniqueID = weapon.UniqueID }, token);
 
                 if (breakWeapon && !protectedRole)

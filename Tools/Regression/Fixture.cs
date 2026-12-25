@@ -77,7 +77,7 @@ internal static class Fixture
         if (refine)
         {
             string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
-            File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233{protection}\n");
+            File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
         bool death = profile is "death-protection" or "death-protection-default";
         if (death)
@@ -363,6 +363,12 @@ internal static class Fixture
             }
             world.SaveAccounts();
         }
+        ItemInfo accessory = null;
+        if (refine)
+        {
+            accessory = new ItemInfo { Index = 33, Name = "验收精炼项链", Type = ItemType.Necklace, Durability = 3000 };
+            world.ItemInfoList.Add(accessory);
+        }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (refine)
@@ -380,6 +386,10 @@ internal static class Fixture
                 weapon.RefineSuccessChance = 0;
                 weapon.RefineAdded = 1;
                 role.Inventory[0] = weapon;
+                var necklace = world.CreateFreshItem(accessory);
+                necklace.RefinedValue = RefinedValue.DC;
+                necklace.RefineAdded = 1;
+                role.Inventory[3] = necklace;
                 if (id == 1)
                 {
                     role.Inventory[1] = world.CreateFreshItem(potion);
