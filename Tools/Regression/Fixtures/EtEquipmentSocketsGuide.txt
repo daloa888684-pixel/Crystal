@@ -1,0 +1,66 @@
+[@Main]
+#SAY
+<宝石数量/@ReadStones> <开第一个孔/@OpenFirst> <开第二个孔/@OpenNext> <尝试跳孔/@SkipHole>
+<关闭第二孔/@CloseNext> <尝试关闭已镶孔/@CloseFirst> <清除旧升级属性/@ClearUpgrade>
+<打孔物品框/@OpenSocketBox> <给框内物品打孔/@DrillBox> <关闭框内空孔/@CloseBoxHole> <关闭物品框/@CloseSocketBox>
+
+[@OpenSocketBox]
+#ACT
+OPENITEMBOX @SocketBoxReady 打孔验收 放入武器
+
+[@SocketBoxReady]
+#ACT
+LOCALMESSAGE "QA-ET-GEMS-READY" System
+
+[@DrillBox]
+#ACT
+DRILLHOLE * * -1 * * 0 * 1 * *
+LOCALMESSAGE "QA-ET-GEMS-BOX-OPEN" System
+
+[@CloseBoxHole]
+#ACT
+DRILLHOLE * * -1 * * 0 * 0 * *
+LOCALMESSAGE "QA-ET-GEMS-BOX-CLOSE" System
+
+[@CloseSocketBox]
+#ACT
+CLOSEITEMBOX
+
+[@ReadStones]
+#ACT
+ETGETITEMSTONECOUNT 1 * N31
+ETGETITEMSTONECOUNT 武器 验收镶嵌青宝石 N32
+ETGETITEMSTONECOUNT 1 不存在的宝石 N33
+ETGETSTONECOUNT all N34
+ETGETSTONECOUNT 验收镶嵌青宝石 N35
+LOCALMESSAGE "QA-ET-GEMS:<$STR(N31)>:<$STR(N32)>:<$STR(N33)>:<$STR(N34)>:<$STR(N35)>" System
+
+[@OpenFirst]
+#ACT
+DRILLHOLE * * 1 * * 0 * 1 * *
+LOCALMESSAGE "QA-ET-GEMS-FIRST" System
+
+[@OpenNext]
+#ACT
+DRILLHOLE * * 武器 * * 1 * 1 * *
+LOCALMESSAGE "QA-ET-GEMS-NEXT" System
+
+[@SkipHole]
+#ACT
+DRILLHOLE * * 1 * * 2 * 1 * *
+LOCALMESSAGE "QA-ET-GEMS-SKIP" System
+
+[@CloseNext]
+#ACT
+DRILLHOLE * * 1 * * 1 * 0 * *
+LOCALMESSAGE "QA-ET-GEMS-CLOSE-ANY" System
+
+[@CloseFirst]
+#ACT
+DRILLHOLE * * 1 * * 0 * 0 * *
+LOCALMESSAGE "QA-ET-GEMS-CLOSE-FIRST" System
+
+[@ClearUpgrade]
+#ACT
+CLEARSTONEUPGRADE 1
+LOCALMESSAGE "QA-ET-GEMS-CLEARED" System
