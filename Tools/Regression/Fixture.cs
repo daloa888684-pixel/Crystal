@@ -656,6 +656,9 @@ internal static class Fixture
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "m2-global-variables")
+            File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-equipment-sockets")
             File.Copy(Path.Combine(fixtures, "EtEquipmentSocketsGuide.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

@@ -1,0 +1,19 @@
+[@Main]
+#SAY
+<写入初值/@Initial> <写入私有变量/@Private> <读取变量/@ReadValues>
+
+[@Initial]
+#ACT
+MOV G40 7
+MOV A40 原值
+MOV U40 11
+LOCALMESSAGE "QA-M2-VAR-INITIAL" System
+
+[@Private]
+#ACT
+MOV U40 22
+LOCALMESSAGE "QA-M2-VAR-PRIVATE" System
+
+[@ReadValues]
+#ACT
+LOCALMESSAGE "QA-M2-VAR:<$STR(G40)>:<$STR(A40)>:<$STR(U40)>" System

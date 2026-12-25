@@ -12,7 +12,7 @@ namespace Server.MirEnvir
     ///   另有命名变量：VAR / CALCVAR / CHKVAR HUMAN|GLOBAL 名字
     /// 数据存在服务端目录 Server.MirScriptVars.json，和账号库同一时机保存，不改 Server.MirADB 的格式（旧存档照常加载）。
     /// </summary>
-    public static class ScriptVars
+    public static partial class ScriptVars
     {
         private static MessageQueue MessageQueue => MessageQueue.Instance;
 
@@ -66,6 +66,7 @@ namespace Server.MirEnvir
 
         public static void LoadConfig()
         {
+            M2GlobalEditing = false;
             try
             {
                 if (!File.Exists(ConfigFile)) WriteDefaultConfig();
@@ -79,6 +80,7 @@ namespace Server.MirEnvir
                 MaxIndex = Math.Max(0, reader.ReadInt32("Vars", "MaxIndex", 9999));
 
                 ScriptTriggers.LoadConfig(reader);
+                M2GlobalEditing = reader.ReadBoolean("Vars", "M2GlobalEditing", false, false);
             }
             catch (Exception ex)
             {
@@ -113,6 +115,7 @@ namespace Server.MirEnvir
                 "PlayerStr=T",
                 "GlobalInt=G",
                 "GlobalStr=A",
+                "M2GlobalEditing=False",
                 "MaxIndex=9999",
                 "[Triggers]",
                 "KillMob=True",
@@ -158,30 +161,33 @@ namespace Server.MirEnvir
 
         public static void Save()
         {
-            string json;
-            lock (Lock)
-            {
-                var file = new VarFile
-                {
-                    Version = _data.Version,
-                    Global = _data.Global,
-                    Players = _data.Players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
-                };
-                //中文原样写出，方便直接打开文件查看
-                json = JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            }
-
             try
             {
-                string tmp = FilePath + "n";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
-                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
-                File.Move(tmp, FilePath, true);
+                lock (Lock) SaveSnapshot(_data.Global);
             }
             catch (Exception ex)
             {
                 MessageQueue.Enqueue("保存 Server.MirScriptVars.json 失败：" + ex.Message);
             }
+        }
+
+        private static void SaveSnapshot(VarBag global)
+        {
+            var file = new VarFile
+            {
+                Version = _data.Version,
+                Global = global,
+                Players = _data.Players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
+            };
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            };
+            string temporary = FilePath + "n";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(file, options), new UTF8Encoding(false));
+            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
+            File.Move(temporary, FilePath, true);
         }
 
         private static VarBag Bag(PlayerObject player, VarScope scope)
