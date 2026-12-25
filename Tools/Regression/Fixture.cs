@@ -104,7 +104,7 @@ internal static class Fixture
         sword.Stats[Stat.MinDC] = 5;
         sword.Stats[Stat.MaxDC] = 5;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = 1, Price = 2 };
+            StartItem = true, StackSize = profile == "et-queries" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;

@@ -42,6 +42,20 @@ internal static partial class Scenarios
         var memberReply = await second.Expect<S.NPCResponse>(token);
         Check.That(memberReply.Page.Contains("ET-GROUP-MEMBER") && !memberReply.Page.Contains("ET-GROUP-LEADER"),
             "普通队员错误通过组长检查");
-        return "两角色核对背包、队伍人数及组长、地图资源键与显示名、GBK 文本长度以及忽略大小写的完整文本比较";
+        await first.Select(first.Npcs.Values.Single(npc => npc.Name == "ET 查询验收").ObjectID, "@EtNumbers", token);
+        var amounts = await first.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("ET-NUMBER"));
+        foreach (string label in new[] { "ET-ITEM-COUNTS", "ET-MAP-COUNTS", "ET-EMPTY-TITLES",
+            "ET-TWO-TITLES", "ET-ONE-TITLE", "ET-TITLE-LIMIT" })
+        {
+            Check.That(amounts.Page.Contains(label), $"数值场景未通过 {label}");
+        }
+        Check.That(!amounts.Page.Any(line => line.Contains("-FAIL", StringComparison.Ordinal)), "数值场景进入错误分支");
+        first.Dispose();
+        second.Dispose();
+        await lab.Stop();
+        var saved = ReadAccounts(lab).Single(account => account.AccountID == "QaAccount001");
+        var potions = saved.Characters.Single().Items.Where(item => item.ItemIndex == Fixture.Potion).ToArray();
+        Check.That(potions is [{ Count: 3 }], "三瓶药水未按一格堆叠写入存档");
+        return "两角色覆盖普通背包与实际堆叠、队伍及组长、地图与离线边界、文本比较、称号发放佩戴移除";
     }
 }
