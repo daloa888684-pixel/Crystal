@@ -36,6 +36,7 @@ namespace Server.MirObjects
             ["ISONMAP"] = (2, 2),
             ["ISGROUPMASTER"] = (1, 1),
             ["COMPARETEXT"] = (3, 3),
+            ["CHECKTIME"] = (6, 6),
             ["CHECKCONTAINSTEXT"] = (3, 3),
             ["CHECKMAPHUMANCOUNT"] = (4, 4),
             ["CHECKMONMAP"] = (3, 3),
@@ -53,6 +54,9 @@ namespace Server.MirObjects
             ["QUERYBAG"] = (1, 1),
             ["GETBAGINFO"] = (3, 4),
             ["GETBAGITEMFIELDVALUE"] = (5, 5),
+            ["ETDECODETIME"] = (3, 4),
+            ["ETGETDATETIME"] = (3, 3),
+            ["ETUNIXTOSTR"] = (4, 4),
             ["TEXTLENGTH"] = (3, 3),
             ["DEPRIVETITLE"] = (2, 2),
             ["ANSIREPLACETEXT"] = (4, 4),
@@ -109,6 +113,12 @@ namespace Server.MirObjects
             }
             else if (command.Equals("CHECKFIRSTBLOOD", StringComparison.OrdinalIgnoreCase) || command.Equals("HITMON", StringComparison.OrdinalIgnoreCase))
                 PlayerObject.GomTrackHits = true;
+            if (tokens.Length == 6 && command.Equals("CHECKTIME", StringComparison.OrdinalIgnoreCase))
+            {
+                for (int i = 1; i <= 2; i++)
+                    if (tokens[i].Trim('"').Equals("<$TIME>", StringComparison.OrdinalIgnoreCase))
+                        tokens[i] = "<$TIME(yyyy-MM-dd-HH:mm:ss)>";
+            }
             CheckList.Add(new NPCChecks(CheckType.GomPlayer, tokens));
             return true;
         }
@@ -217,6 +227,8 @@ namespace Server.MirObjects
                 case "CHECKCONTAINSTEXT":
                     string needle = SLValue(player, p[2]);
                     return needle.Length > 0 && SLValue(player, p[1]).Contains(needle, StringComparison.Ordinal);
+                case "CHECKTIME":
+                    return EtCheckTime(player, p);
                 case "COMPARETEXT":
                     return string.Equals(SLValue(player, p[1]), SLValue(player, p[2]), StringComparison.OrdinalIgnoreCase);
                 case "CHECKMONMAP":
@@ -375,6 +387,15 @@ namespace Server.MirObjects
                     return;
                 case "GETBAGITEMFIELDVALUE":
                     EtGetBagItemField(player, p, original[4]);
+                    return;
+                case "ETDECODETIME":
+                    EtDecodeTime(player, p);
+                    return;
+                case "ETGETDATETIME":
+                    EtGetDateTime(player, p);
+                    return;
+                case "ETUNIXTOSTR":
+                    EtUnixToString(player, p);
                     return;
                 case "TEXTLENGTH":
                     SetEtQueryNumber(player, p[2], EtTextWidth(SLValue(player, p[1])));
