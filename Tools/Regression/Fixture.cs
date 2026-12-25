@@ -10,6 +10,7 @@ internal static class Fixture
 {
     public const int Sword = 1;
     public const int Potion = 2;
+    public const int EquipmentMedal = 3;
     public const string Guide = "验收向导";
     public const string Appraiser = "鉴定验收";
     public const string Comparator = "比较验收";
@@ -304,6 +305,16 @@ internal static class Fixture
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
         world.ItemIndex = Potion;
+        if (profile == "npc-equipment-slots")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = EquipmentMedal, Name = "QaEquipMedal", Type = ItemType.Medal,
+                StartItem = true, Durability = 30000 });
+            world.ItemIndex = EquipmentMedal;
+            File.WriteAllText(Path.Combine(Settings.ConfigPath, "ExtraEquip.ini"), "[ExtraEquip]\nEnabled=True\n[Slot1]\nName=勋章\nTypes=Medal\n");
+            File.WriteAllText(Path.Combine(Settings.ConfigPath, "BagSlots.ini"), "[BagSlots]\nEnabled=True\n[Slot1]\nName=药品槽\nItems=RegressionPotion\n");
+            ExtraEquipConfig.Load();
+            BagSlotConfig.Load();
+        }
         if (profile == "et-recycle-presets")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 36, Name = "QaRecycleHelm", Type = ItemType.Helmet, Price = 1 });
@@ -606,6 +617,8 @@ internal static class Fixture
         File.WriteAllText("Localization/Chinese/Maps.txt", $"regression\t{Title}\n");
         File.WriteAllText("Localization/Chinese/NPCs.txt", $"RegressionGuide\t{Guide}\nRegressionAppraiser\t{Appraiser}\nRegressionCompare\t{Comparator}\n");
         File.WriteAllText("Localization/Chinese/Items.txt", "RegressionSword\t验收木剑\nRegressionPotion\t验收药水\n");
+        if (profile == "npc-equipment-slots")
+            File.AppendAllText("Localization/Chinese/Items.txt", "QaEquipMedal\t验收勋章\n");
         if (profile == "auto-potion-presets")
             File.AppendAllText("Localization/Chinese/Items.txt", "PresetLargePotion\t验收大红药\nPresetLevelPotion\t验收高等级药\n");
         File.WriteAllText("Localization/Chinese/Monsters.txt", "RegressionHen\t验收鸡\n");
@@ -717,6 +730,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTimedItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-input-prompts")
             File.Copy(Path.Combine(fixtures, "EtNpcInputPrompts.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "npc-equipment-slots")
+            File.Copy(Path.Combine(fixtures, "NpcEquipmentSlots.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-permanent-elements")
             File.Copy(Path.Combine(fixtures, "EtPermanentItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "script-character-conditions")
