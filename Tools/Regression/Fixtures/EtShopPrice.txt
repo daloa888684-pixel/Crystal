@@ -1,0 +1,17 @@
+[@Main]
+#SAY
+<设置商城折扣/@Half>
+<无效折扣/@Invalid>
+<恢复报价/@Reset>
+
+[@Half]
+#ACT
+SETSHOPITEMPRICERATE 50
+
+[@Invalid]
+#ACT
+SETSHOPITEMPRICERATE 0
+
+[@Reset]
+#ACT
+SETSHOPITEMPRICERATE 100

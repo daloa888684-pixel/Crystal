@@ -97,6 +97,9 @@ namespace Server.MirObjects
                 if (m.Groups[2].Success && string.Equals(m.Groups[2].Value.Trim(), "S$0", StringComparison.OrdinalIgnoreCase) &&
                     ScriptTriggers.TryGetArg(player, "S0", out string groupMember))
                     return groupMember;
+                if (m.Groups[2].Success && string.Equals(m.Groups[2].Value.Trim(), "S$ET购买商品名称", StringComparison.OrdinalIgnoreCase) &&
+                    ScriptTriggers.TryGetArg(player, "S$ET购买商品名称", out string shopItem))
+                    return shopItem;
                 if (m.Groups[2].Success && TryFlowVariable(player, m.Groups[2].Value, out var reference))
                     return ScriptVars.GetString(player, reference);
                 if (m.Groups[1].Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&

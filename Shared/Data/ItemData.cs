@@ -856,6 +856,14 @@ public class GameShopItem
     {
     }
 
+    public GameShopItem WithQuote(uint goldPrice, uint creditPrice)
+    {
+        var quote = (GameShopItem)MemberwiseClone();
+        quote.GoldPrice = goldPrice;
+        quote.CreditPrice = creditPrice;
+        return quote;
+    }
+
     public GameShopItem(BinaryReader reader, int version = int.MaxValue, int Customversion = int.MaxValue)
     {
         ItemIndex = reader.ReadInt32();

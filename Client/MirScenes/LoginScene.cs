@@ -151,7 +151,7 @@ namespace Client.MirScenes
             p.SupportsScriptBodyScale = true;
             p.SupportsScriptSpellRangeFrame = true;
             p.SupportsScriptEquipmentSlotText = true;
-            p.ScriptUiVersion = 4;
+            p.ScriptUiVersion = C.ClientVersion.ShopQuoteUiVersion;
             p.SupportsCrossSiege = true;
             try
             {
