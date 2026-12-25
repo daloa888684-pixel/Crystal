@@ -281,6 +281,23 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "m2-hint-background-save" && profile == "m2-hint-background")
+                    {
+                        Check.That(Settings.M2HintBackground.Length == 0 &&
+                            Settings.TryNormalizeM2HintBackground(" #2854ab ", out _) &&
+                            !Settings.TryNormalizeM2HintBackground("#2854az", out _), "M2 弹出说明颜色默认值或验证失效");
+                        Settings.TryNormalizeM2HintBackground("#2854ab", out string color);
+                        Settings.ApplySetup(() => Settings.M2HintBackground = color);
+                        Console.WriteLine("QA-M2-HINT-SAVED");
+                        continue;
+                    }
+                    if (action == "m2-hint-background-read" && profile == "resume-node")
+                    {
+                        Check.That(Settings.M2HintBackground == "#2854AB", "M2 弹出说明颜色重启读回不一致");
+                        Console.WriteLine("QA-M2-HINT-RESTARTED");
+                        continue;
+                    }
+
                     if (action == "script-zone-name-save" && profile == "resume-node")
                     {
                         ScriptZoneName.Save("新区 · 六合");

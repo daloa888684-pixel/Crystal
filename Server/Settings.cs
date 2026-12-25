@@ -109,6 +109,17 @@ namespace Server
         public static uint ManualDropGoldLimit;
         public static bool DeleteItemDuraZero;
         public static bool ShowWhisperLevel;
+        public static string M2HintBackground = string.Empty;
+
+        public static bool TryNormalizeM2HintBackground(string value, out string normalized)
+        {
+            value = (value ?? string.Empty).Trim();
+            normalized = string.Empty;
+            if (value.Length == 0) return true;
+            if (value.Length != 7 || value[0] != '#' || !value.Skip(1).All(Uri.IsHexDigit)) return false;
+            normalized = value.ToUpperInvariant();
+            return true;
+        }
         public static string WhisperLevelSuffix = "级";
         public static int GameShopBuyIntervalSeconds;
         public static string GameShopFixedPriceIds = string.Empty;
@@ -487,6 +498,9 @@ namespace Server
                     Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)),
             };
 
+            TryNormalizeM2HintBackground(Reader.ReadString("M2Appearance", "HintBackground", string.Empty, false),
+                out M2HintBackground);
+
             //Optional
             SafeZoneBorder = Reader.ReadBoolean("Optional", "SafeZoneBorder", SafeZoneBorder);
             SafeZoneHealing = Reader.ReadBoolean("Optional", "SafeZoneHealing", SafeZoneHealing);
@@ -855,6 +869,8 @@ namespace Server
             Reader.Write("Client", "SinglePageInventory", panel.SinglePageInventory);
             Reader.Write("Client", "CycleRebirthNameColour", panel.CycleRebirthNameColour);
             Reader.Write("Client", "RebirthNameColourInterval", panel.RebirthNameColourInterval);
+
+            Reader.Write("M2Appearance", "HintBackground", M2HintBackground);
 
             //Optional
             Reader.Write("Optional", "SafeZoneBorder", SafeZoneBorder);

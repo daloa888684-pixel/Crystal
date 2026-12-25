@@ -77,12 +77,15 @@ namespace Server
         /// <summary>Translate a form or control and everything inside it.</summary>
         public static void Apply(Control root)
         {
-            if (root == null || !Enabled) return;
+            if (root == null) return;
+
+            bool localize = Enabled;
+            if (!localize && Settings.M2HintBackground.Length == 0) return;
 
             try
             {
-                ApplyControl(root);
-                ApplyComponents(root);
+                if (localize) ApplyControl(root);
+                ApplyComponents(root, localize);
             }
             catch
             {
@@ -146,7 +149,7 @@ namespace Server
         }
 
         // ToolTips and context menus that live in the form's fields rather than in Controls.
-        private static void ApplyComponents(Control root)
+        private static void ApplyComponents(Control root, bool localize)
         {
             var fields = root.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -159,6 +162,9 @@ namespace Server
 
                 if (value is ToolTip toolTip)
                 {
+                    M2HintTheme.Apply(toolTip);
+                    if (!localize) continue;
+
                     foreach (var control in allControls)
                     {
                         string tip = toolTip.GetToolTip(control);
@@ -170,7 +176,7 @@ namespace Server
                         }
                     }
                 }
-                else if (value is ContextMenuStrip menu)
+                else if (localize && value is ContextMenuStrip menu)
                 {
                     ApplyItems(menu.Items);
                 }
