@@ -235,9 +235,31 @@ namespace Server.MirObjects
         {
             string cmd = parts[0].ToUpperInvariant();
             string[] p = parts;
+            if (ParseEtRoutingAct(acts, cmd, parts)) return true;
 
             switch (cmd)
             {
+                case "ETWHILE":
+                    if (p.Length is < 4 or > 5 || !GomIsOp(p[2]))
+                    {
+                        GomParseError("写法是 ETWHILE 变量 比较符 数值 [步长]");
+                        acts.Add(new NPCActions(ActionType.GomFlow, "WHILE", "0", "<", "0", "0"));
+                    }
+                    else acts.Add(new NPCActions(ActionType.GomFlow, "WHILE", p[1], p[2], p[3], p.Length == 5 ? p[4] : "0"));
+                    return true;
+
+                case "ETEXITWHILE":
+                    if (p.Length != 4 || !GomIsOp(p[2]))
+                        GomParseError("写法是 ETEXITWHILE 变量 比较符 数值");
+                    else acts.Add(new NPCActions(ActionType.GomFlow, "ETEXITWHILE", p[1], p[2], p[3]));
+                    return true;
+
+                case "ETLOOPGOTO":
+                    if (p.Length is not (2 or 3) || !GameConvenience.IsLabel(p[1]))
+                        GomParseError("写法是 ETLOOPGOTO @页面 [次数]");
+                    else acts.Add(new NPCActions(ActionType.GomFlow, "ETLOOPGOTO", p[1], p.Length == 3 ? p[2] : "1"));
+                    return true;
+
                 case "WHILE":
                     if (p.Length < 4 || !GomIsOp(p[2]))
                     {
@@ -248,6 +270,7 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.GomFlow, "WHILE", p[1], p[2], p[3]));
                     return true;
 
+                case "ETENDWHILE":
                 case "ENDWHILE":
                     acts.Add(new NPCActions(ActionType.GomFlow, "ENDWHILE"));
                     return true;
@@ -567,8 +590,9 @@ namespace Server.MirObjects
                         whileCount.TryGetValue(i, out int turns);
 
                         bool ok = false;
-                        string left = ScriptVars.ResolveValue(player, p[1]).Trim();
-                        string right = ScriptVars.ResolveValue(player, p[3]).Trim();
+                        bool et = p.Count == 5;
+                        string left = et ? EtHumanValue(player, p[1]) : ScriptVars.ResolveValue(player, p[1]).Trim();
+                        string right = et ? EtHumanValue(player, p[3]) : ScriptVars.ResolveValue(player, p[3]).Trim();
                         if (!GomLong(left, out long l)) GomParseError("While 的变量 " + p[1] + " 的值 \"" + left + "\" 不是整数，循环不执行");
                         else if (!GomLong(right, out long r)) GomParseError("While 的数值 \"" + right + "\" 不是整数，循环不执行");
                         else if (turns >= _gomWhileLimit) GomParseError("While 转满 " + _gomWhileLimit + " 圈还没结束，强制跳出（上限在 Configs/GomScript.ini 的 WhileLimit）");
@@ -589,8 +613,37 @@ namespace Server.MirObjects
                 case "ENDWHILE":
                     {
                         int start = GomMatchWhile(acts, i);
-                        if (start >= 0) i = start - 1; //回到 While 那一行重新判断（for 循环会 +1）
+                        if (start < 0) break;
+                        var header = acts[start].Params;
+                        if (header.Count == 5 && !StepEtWhile(player, header))
+                        {
+                            whileCount?.Remove(start);
+                            break;
+                        }
+                        i = start - 1;
                     }
+                    break;
+
+                case "ETEXITWHILE":
+                    {
+                        int start = GomMatchWhile(acts, i);
+                        if (start < 0 || acts[start].Params.Count != 5 ||
+                            !GomLong(EtHumanValue(player, p[1]), out long left) ||
+                            !GomLong(EtHumanValue(player, p[3]), out long right) || !GomCompare(p[2], left, right)) break;
+                        whileCount?.Remove(start);
+                        int end = GomMatchEndWhile(acts, start);
+                        i = end >= 0 ? end : acts.Count;
+                    }
+                    break;
+
+                case "ETLOOPGOTO":
+                    GomLoopGoto(player, p[1], EtHumanValue(player, p[2]), et: true);
+                    break;
+
+                case "GOTOLABEL":
+                case "GOTOLABELEX":
+                case "HCALL":
+                    RouteEtLabel(player, p);
                     break;
 
                 case "LOOPGOTO":
@@ -635,6 +688,28 @@ namespace Server.MirObjects
             }
         }
 
+        private bool StepEtWhile(PlayerObject player, IReadOnlyList<string> header)
+        {
+            string name = header[1];
+            bool temporary = IsEtTemporaryVar(name) && char.ToUpperInvariant(name[0]) == 'N';
+            ScriptVars.VarRef variable = default;
+            if (!temporary && (!SLVarRef(player, name, out variable) || variable.IsString)) return true;
+            if (!GomLong(EtHumanValue(player, name), out long value) ||
+                !GomLong(EtHumanValue(player, header[4]), out long step)) return false;
+            try
+            {
+                long next = checked(value + step);
+                if (temporary) SetEtHumanValue(player, name, next.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                else ScriptVars.SetInt(player, variable, next);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                GomParseError("ETWHILE 的循环变量已超出整数范围");
+                return false;
+            }
+        }
+
         private static bool GomFlowIs(NPCActions act, string name)
         {
             return act.Type == ActionType.GomFlow && act.Params.Count > 0 && act.Params[0] == name;
@@ -671,7 +746,7 @@ namespace Server.MirObjects
         }
 
         /// <summary>Loopgoto @页面 次数：当场把这个页面（同一个 NPC 脚本里）连着跑若干次，跑完接着执行下一行。</summary>
-        private void GomLoopGoto(PlayerObject player, string pageName, string countText)
+        private void GomLoopGoto(PlayerObject player, string pageName, string countText, bool et = false)
         {
             GomEnsureConfig();
 
@@ -696,7 +771,7 @@ namespace Server.MirObjects
             NPCScript script;
             try { script = NPCScript.Get(player.NPCScriptID); }
             catch (KeyNotFoundException) { script = null; }
-            NPCPage page = script?.NPCPages.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+            NPCPage page = et ? script?.FindEtFlowPage(key) : script?.NPCPages.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
             if (page == null)
             {
                 GomParseError("Loopgoto 找不到页面 " + key + "（要和 Loopgoto 写在同一个 NPC 脚本里）");

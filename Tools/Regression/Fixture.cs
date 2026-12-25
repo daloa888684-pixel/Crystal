@@ -40,8 +40,10 @@ internal static class Fixture
         bool etShop = profile == "et-shop-price";
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
-        if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
+        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
+        if (profile == "et-flow")
+            File.WriteAllText("Configs/GomScript.ini", "[Script]\nWhileLimit=5\n");
         if (profile == "et-experience")
             File.WriteAllText("Configs/ExpList.ini", "[Exp]\nLevel1=200\nLevel2=400\n");
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
@@ -500,6 +502,11 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (profile == "et-flow")
+        {
+            File.Copy(Path.Combine(fixtures, "EtFlowGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtFlow.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (profile == "et-experience")
         {
             File.Copy(Path.Combine(fixtures, "EtExperienceGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

@@ -124,6 +124,7 @@ namespace Server.MirObjects
                 foreach (var saved in previousCoords) saved.Info.ActiveCoords.Clear();
                 ParseDefault(lines);
                 ParseGomTriggerPages(lines);
+                UpdateEtFlowPages(lines);
             }
             catch
             {
@@ -206,6 +207,7 @@ namespace Server.MirObjects
                         ParseGomTriggerPages(lines); //GOM 原名触发页面 [@KillPlay] [@GetExp] 等（claude/gom-file-triggers）
                         break;
                 }
+                UpdateEtFlowPages(lines);
             }
             else
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ScriptNotFound), FileName));
@@ -223,6 +225,8 @@ namespace Server.MirObjects
         }
         public void ClearInfo()
         {
+            etFlowLines = null;
+            etFlowPages.Clear();
             Goods = new List<UserItem>();
             Types = new List<ItemType>();
             UsedTypes = new List<ItemType>();
