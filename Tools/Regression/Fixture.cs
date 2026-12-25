@@ -31,6 +31,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
+        bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list") File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile == "compare" ? 1 : 10;
@@ -103,7 +104,19 @@ internal static class Fixture
             string rates = profile == "merchant-pricing" ? "BuyPercent=200\nSellPercent=200\n" : "";
             File.WriteAllText("Configs/GoodsSystem.ini", $"[Goods]\nMaxStored=12\n{rates}");
         }
+        if (currency)
+            File.WriteAllText("Configs/Currencies.ini", profile == "currency-issue-closed"
+                ? "[Currency3]\nMaximum=8\nScriptCredit=False\n[Currency4]\nMaximum=11\n"
+                : "[Currency3]\nMaximum=8\n[Currency4]\nMaximum=11\n");
         Settings.Load();
+        if (currency)
+        {
+            CurrencySystem.Save(CurrencySystem.Rules);
+            CurrencySystem.Load();
+            Check.That(CurrencySystem.Rules[2].Maximum == 8 && CurrencySystem.Rules[3].Maximum == 11 &&
+                CurrencySystem.Rules[2].ScriptCredit == (profile == "currency-issue-default") && CurrencySystem.Rules[3].ScriptCredit,
+                "灵符和金刚石配置保存读回不符");
+        }
         if (merchant)
         {
             uint expected = profile == "merchant-pricing" ? 200u : 100u;
@@ -334,6 +347,8 @@ internal static class Fixture
         string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (string script in new[] { "RegressionGuide.txt", "EquipmentAppraisalExample.txt", "CompareOperatorsExample.txt", "AssetLimits.txt", "EtQueries.txt", "EtRoute.txt", "EtRoute-regression.txt", "EtTimer.txt" })
             File.Copy(Path.Combine(fixtures, script), Path.Combine(Settings.NPCPath, script));
+        if (currency)
+            File.Copy(Path.Combine(fixtures, "CurrencyIssuance.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etShop)
         {
             File.Copy(Path.Combine(fixtures, "EtShopPrice.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

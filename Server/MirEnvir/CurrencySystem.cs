@@ -8,7 +8,8 @@ using S = ServerPackets;
 
 namespace Server.MirEnvir
 {
-    public sealed record CurrencyRule(string Name, int Icon, long Maximum, bool Trade, bool Visible, Point Position);
+    public sealed record CurrencyRule(string Name, int Icon, long Maximum, bool Trade, bool Visible, Point Position,
+        bool ScriptCredit = true);
 
     public static class CurrencySystem
     {
@@ -25,6 +26,7 @@ namespace Server.MirEnvir
         }
 
         public const int Count = S.CurrencyDisplay.Count;
+        public static bool SupportsScriptCreditSetting(int slot) => slot is 2 or 3;
         public static string ConfigPath => Path.Combine(Settings.ConfigPath, "Currencies.ini");
         public static IReadOnlyList<CurrencyRule> Rules => Array.AsReadOnly(Volatile.Read(ref _rules));
 
@@ -62,7 +64,8 @@ namespace Server.MirEnvir
                         reader.ReadBoolean(section, "Trade", fallback.Trade, false),
                         reader.ReadBoolean(section, "Visible", fallback.Visible, false),
                         new Point(reader.ReadInt32(section, "X", fallback.Position.X, false),
-                            reader.ReadInt32(section, "Y", fallback.Position.Y, false)));
+                            reader.ReadInt32(section, "Y", fallback.Position.Y, false)),
+                        !SupportsScriptCreditSetting(i) || reader.ReadBoolean(section, "ScriptCredit", true, false));
                 }
 
                 Validate(next);
@@ -120,6 +123,8 @@ namespace Server.MirEnvir
                 contents.AppendLine($"Visible={rule.Visible}");
                 contents.AppendLine($"X={rule.Position.X}");
                 contents.AppendLine($"Y={rule.Position.Y}");
+                if (SupportsScriptCreditSetting(i))
+                    contents.AppendLine($"ScriptCredit={rule.ScriptCredit}");
                 contents.AppendLine();
             }
 
@@ -211,12 +216,13 @@ namespace Server.MirEnvir
 
         public static long Balance(PlayerObject player, int slot) => player.Info.CurrencyBalances[slot];
 
-        public static bool Change(PlayerObject player, int slot, string op, long amount)
+        public static bool Change(PlayerObject player, int slot, string op, long amount, bool scripted = false)
         {
             if (amount < 0 || player?.Info == null) return false;
 
             long current = Balance(player, slot);
-            long limit = Volatile.Read(ref _rules)[slot].Maximum;
+            CurrencyRule rule = Volatile.Read(ref _rules)[slot];
+            long limit = rule.Maximum;
             long next;
             switch (op)
             {
@@ -234,6 +240,8 @@ namespace Server.MirEnvir
                 default:
                     return false;
             }
+
+            if (scripted && next > current && !rule.ScriptCredit) return false;
 
             SetBalance(player, slot, next);
             return true;
