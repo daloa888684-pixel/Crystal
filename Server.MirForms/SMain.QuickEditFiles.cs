@@ -62,9 +62,9 @@ namespace Server
             {
                 "; 默认 NPC 脚本。可在此定义 [@_CustomCommand] 等全局脚本页面。",
                 $"; 原版登录脚本引用示例：#INSERT [SystemScripts\\{Settings.DefaultNPCFilename}\\Login.txt] @Main",
-                "; [@_CustomCommand]",
+                "; [@_CustomCommand(TestFunction)]",
                 "; #ACT",
-                "; SENDMSG 5 已触发自定义命令",
+                "; LOCALMESSAGE \"已触发自定义命令\" System",
             });
             bar.Items.Add(function);
 

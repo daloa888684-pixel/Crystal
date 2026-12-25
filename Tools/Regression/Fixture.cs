@@ -17,6 +17,10 @@ internal static class Fixture
     public const string Title = "自动验收地图";
     public const uint StartingGold = 1000;
 
+    public const string FunctionReference = "#INSERT \"QaEtFunction.txt\"";
+    internal static string FunctionPage(string message) =>
+        $"[@_CustomCommand(QaEtEcho)]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
+
     public static void Build(int port, string profile)
     {
         Directory.CreateDirectory("Configs");
@@ -48,6 +52,11 @@ internal static class Fixture
 
         File.WriteAllText("Configs/PickupSystem.ini", "[General]\nEnabled=False\nAutoPickup=False\n");
         Settings.Load();
+        if (profile == "et-function")
+        {
+            File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), FunctionReference);
+            File.WriteAllText(Path.Combine(Settings.EnvirPath, "QaEtFunction.txt"), FunctionPage("QA-FUNCTION-OLD"));
+        }
         Settings.IPBlockSeconds = 0; // All simulated clients use the same loopback host.
         var world = Envir.Main;
         var map = new MapInfo { Index = 1, FileName = "regression", Title = "Regression", Fight = true };

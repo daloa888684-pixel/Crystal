@@ -20,7 +20,7 @@ internal sealed class Lab : IAsyncDisposable
     private readonly string root;
     private readonly string report;
     private readonly string runId = Guid.NewGuid().ToString("N");
-    private readonly List<(Process Process, Task Output, Task Error)> hosts = [];
+    private readonly List<(int Port, Process Process, Task Output, Task Error)> hosts = [];
 
     public Lab(string output, string reportDirectory)
     {
@@ -49,7 +49,7 @@ internal sealed class Lab : IAsyncDisposable
         finally { probe.Stop(); }
 
         string node = NodeDirectory(port);
-        if (profile != "merge-output")
+        if (profile is not ("merge-output" or "resume-node"))
             Check.That(!Directory.Exists(node), "隔离节点已存在");
         Directory.CreateDirectory(node);
         string ready = Path.Combine(node, "ready.json");
@@ -71,8 +71,9 @@ internal sealed class Lab : IAsyncDisposable
             start.ArgumentList.Add(value);
         start.Environment["ENGINE_REGRESSION_RUN"] = runId;
         var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
-        hosts.Add((process, Drain(process.StandardOutput, Path.Combine(report, $"server-{port}.log")),
-            Drain(process.StandardError, Path.Combine(report, $"server-{port}-stderr.log"))));
+        string suffix = profile == "resume-node" ? "-reopen" : "";
+        hosts.Add((port, process, Drain(process.StandardOutput, Path.Combine(report, $"server-{port}{suffix}.log")),
+            Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log"))));
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
@@ -92,6 +93,31 @@ internal sealed class Lab : IAsyncDisposable
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             throw new TimeoutException($"隔离服 {port} 未公布自己的监听端口");
+        }
+    }
+
+    public async Task RequestConfiguration(int port, string command, string marker, CancellationToken token)
+    {
+        var host = hosts.Last(entry => entry.Port == port && !entry.Process.HasExited);
+        string file = Path.Combine(report, $"server-{port}.log");
+        await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        input.Seek(0, SeekOrigin.End);
+        using var stream = new StreamReader(input);
+        await host.Process.StandardInput.WriteLineAsync(command);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        string seen = "";
+        try
+        {
+            while (!seen.Contains(marker, StringComparison.Ordinal))
+            {
+                seen += await stream.ReadToEndAsync(deadline.Token);
+                if (!seen.Contains(marker, StringComparison.Ordinal)) await Task.Delay(150, deadline.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"隔离服未确认配置动作 {marker}，回执 {seen}");
         }
     }
 
@@ -155,12 +181,14 @@ internal sealed class Lab : IAsyncDisposable
         string node = Directory.GetCurrentDirectory();
         string runId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_RUN") ?? "";
         bool openMerge = profile == "merge-output";
+        bool reopen = profile == "resume-node";
         Check.That(port is >= FirstPort and <= LastPort && Guid.TryParseExact(runId, "N", out _) &&
             Path.GetFileName(node) == $"node-{port}" &&
             Directory.GetParent(node)?.Name == "共享隔离区" &&
             File.ReadAllText(Path.Combine(node, "..", ".regression-owner")) == runId &&
-            (openMerge
-                ? File.Exists("合区报告.json") && File.Exists("Server.MirADB") && File.Exists("Server.MirDB")
+            (openMerge || reopen
+                ? (reopen || File.Exists("合区报告.json")) && File.Exists("Server.MirADB") && File.Exists("Server.MirDB") &&
+                  File.Exists("Configs/Setup.ini")
                 : !Directory.EnumerateFileSystemEntries(node).Any()), "隔离宿主只接受本轮生成的验收目录");
 
         var errorLog = new FileAppender
@@ -173,7 +201,7 @@ internal sealed class Lab : IAsyncDisposable
         BasicConfigurator.Configure(errorLog);
 
         Packet.IsServer = true;
-        if (openMerge)
+        if (openMerge || reopen)
         {
             Settings.Load();
             Settings.IPAddress = Address(port).ToString();
@@ -186,13 +214,21 @@ internal sealed class Lab : IAsyncDisposable
         world.Start();
         using var process = Process.GetCurrentProcess();
         using var measurement = new StreamWriter(Path.Combine(report, $"server-{port}-metrics.jsonl")) { AutoFlush = true };
-        var stop = Task.Run(Console.ReadLine);
+        var control = Task.Run(Console.ReadLine);
         bool ready = false;
         int sample = 0;
         try
         {
-            while (!stop.IsCompleted)
+            while (true)
             {
+                if (control.IsCompleted)
+                {
+                    string? action = await control;
+                    if (action is null or "stop") break;
+                    if (action != "qfunction") throw new InvalidOperationException("隔离服不认可该控制指令");
+                    world.ReloadConfiguration(Envir.ConfigurationReload.QFunction);
+                    control = Task.Run(Console.ReadLine);
+                }
                 var messages = MessageQueue.Instance.MessageLog;
                 while (messages.TryDequeue(out var message)) Console.Write(message);
                 while (MessageQueue.Instance.ChatLog.TryDequeue(out _)) { }
@@ -216,7 +252,7 @@ internal sealed class Lab : IAsyncDisposable
                         Connections = connections, Envir.LastRunTime, Envir.LastRealCount
                     }));
                 }
-                await Task.WhenAny(stop, Task.Delay(500));
+                await Task.WhenAny(control, Task.Delay(500));
             }
         }
         finally
