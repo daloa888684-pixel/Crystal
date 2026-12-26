@@ -39,7 +39,21 @@ namespace Server
                     Flag("允许使用监狱地图里的 NPC", "Restrict", "RedNPCOnJailMap", true),
                 }));
 
-            IniPage("人物死亡与坐标", "PKRules.ini", Reload, DeathReferences(),
+            bool oldGold = uint.TryParse(IniDocument("PKRules.ini").Read("DeathProtection", "ExtraGold", "0"),
+                NumberStyles.None, CultureInfo.InvariantCulture, out var amount) && amount > 0;
+            IniPage("人物死亡与坐标", "PKRules.ini", Reload,
+                ("死亡掉物品规则（默认值待调）", new[]
+                {
+                    Flag("保护背包物品", "DeathProtection", "ProtectBag", false),
+                    Flag("死亡掉金币", "DeathProtection", "DropGold", oldGold),
+                    Number("死亡最多掉落（堆，0 不限）", "DeathProtection", "MaxDropStacks", 0, 0, 1000),
+                    Flag("开启单独装备机率掉落", "DeathSlots", "Enabled", false),
+                    Number("红名倍率（除以 10）", "DeathSlots", "RedMultiplier", 10, 0, 1000)
+                }),
+                ("按装备位置控制爆率（%，留空沿用，默认值待调）", PKRules.SlotFields.Take(9)
+                    .Select(slot => TextValue(slot.Caption, "DeathSlots", slot.Key, "", ValidDeathPercent)).ToArray()),
+                ("按装备位置控制爆率（续，默认值待调）", PKRules.SlotFields.Skip(9)
+                    .Select(slot => TextValue(slot.Caption, "DeathSlots", slot.Key, "", ValidDeathPercent)).ToArray()),
                 ("红名死亡掉落", new[]
                 {
                     Number("装备掉落几率分母", "RedDeathDrop", "EquipDropRate", 10, 0, 1000000),

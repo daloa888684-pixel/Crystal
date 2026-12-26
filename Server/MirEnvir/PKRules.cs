@@ -42,6 +42,38 @@ namespace Server.MirEnvir
         public static string DeathInsuranceItem = string.Empty;
         public static int DeathInsuranceLimit = 1;
         public static uint ExtraDeathGold;
+        public static bool EnableDeathGold { get; private set; }
+        public static bool ProtectBag { get; private set; }
+        public static int MaxDropStacks { get; private set; }
+        public static bool UseSlotDropRates { get; private set; }
+        public static int RedSlotMultiplier { get; private set; } = 10;
+
+        public static readonly (string Key, string Caption)[] SlotFields =
+        [
+            ("Armour","衣服"), ("Weapon","武器"), ("Medal","勋章"), ("Necklace","项链"),
+            ("Helmet","头盔"), ("BraceletL","左手"), ("BraceletR","右手"), ("Hat","斗笠"),
+            ("Stone","宝石"), ("RingL","左戒"), ("RingR","右戒"), ("Amulet","毒符"),
+            ("Belt","腰带"), ("Boots","靴子"), ("Drum","军鼓"), ("Mount","马牌"),
+            ("Shield","盾牌"), ("Torch","照明")
+        ];
+        private static Dictionary<string, int> _slotRates = new();
+
+        public static int? SlotRate(int slot, ItemType type, bool red)
+        {
+            if (!UseSlotDropRates) return null;
+            string key;
+            if (slot >= 0 && slot < ExtraEquipTable.BaseSlots) key = ((EquipmentSlot)slot).ToString();
+            else if (ExtraEquipTable.IsExtraIndex(slot))
+            {
+                if (ExtraEquipTable.Current.GetSlot(slot)?.Name == "军鼓") key = "Drum";
+                else if (type is ItemType.Hat or ItemType.Shield or ItemType.Medal) key = type.ToString();
+                else return null;
+            }
+            else return null;
+            if (!_slotRates.TryGetValue(key, out int rate)) return null;
+            if (ExtraEquipTable.IsExtraIndex(slot) && !ExtraEquipConfig.CanDeathDrop(slot)) return 0;
+            return red ? Math.Min(100, rate * RedSlotMultiplier / 10) : rate;
+        }
 
         //[Jail]
         public static string JailMap = string.Empty;  //空 = 沿用 Setup.ini 的 [PKTown]
@@ -296,6 +328,20 @@ namespace Server.MirEnvir
                 DeathInsuranceLimit = GetInt(ini, "DeathProtection", "InsuranceLimit", 1, 0, 1);
                 ExtraDeathGold = uint.TryParse(Get(ini, "DeathProtection", "ExtraGold"), NumberStyles.None,
                     CultureInfo.InvariantCulture, out uint extraGold) ? extraGold : 0;
+                EnableDeathGold = GetBool(ini, "DeathProtection", "DropGold", ExtraDeathGold != 0);
+                ProtectBag = GetBool(ini, "DeathProtection", "ProtectBag", false);
+                MaxDropStacks = GetInt(ini, "DeathProtection", "MaxDropStacks", 0, 0, 1000);
+                RedSlotMultiplier = GetInt(ini, "DeathSlots", "RedMultiplier", 10, 0, 1000);
+                var slots = new Dictionary<string, int>();
+                foreach (var field in SlotFields)
+                {
+                    string raw = Get(ini, "DeathSlots", field.Key);
+                    if (!string.IsNullOrWhiteSpace(raw) && int.TryParse(raw.Trim(), NumberStyles.None,
+                            CultureInfo.InvariantCulture, out int rate) && rate is >= 0 and <= 100)
+                        slots[field.Key] = rate;
+                }
+                _slotRates = slots;
+                UseSlotDropRates = GetBool(ini, "DeathSlots", "Enabled", false);
 
                 JailMap = Get(ini, "Jail", "Map") ?? string.Empty;
                 JailX = GetInt(ini, "Jail", "X", -1, -1, 100000);

@@ -14,14 +14,9 @@ internal sealed partial class M2GroupedSettingsForm
             "红名保护等级差规则", "红名保护相差等级")
     ];
 
-    private GroupBox[] DeathReferences() =>
-    [
-        UnavailableGroup("按装备位置控制爆率",
-            "衣服", "武器", "勋章", "项链", "头盔", "左手", "右手", "斗笠", "宝石",
-            "左戒", "右戒", "毒符", "腰带", "靴子", "军鼓", "马牌", "盾牌"),
-        UnavailableGroup("死亡掉物品规则", "死亡掉金币", "保护背包物品", "死亡最多掉落")
-    ];
-
+    private static bool ValidDeathPercent(string text) =>
+        string.IsNullOrWhiteSpace(text) || int.TryParse(text.Trim(), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out int amount) && amount is >= 0 and <= 100;
     private void AddGameReferencePages()
     {
         IniPage("环境设置", "GoodsSystem.ini", "保存后生效。在线倍率同时显示真实人数和折算值。分类日志见主界面。",

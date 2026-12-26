@@ -174,7 +174,8 @@ internal static class Fixture
         bool etDeathEquipment = profile == "et-death-equipment";
         bool playerDrop = profile.StartsWith("player-drop-", StringComparison.Ordinal);
         bool ownProtection = profile == "et-own-protection" || playerDrop;
-        bool death = etDeathEquipment || ownProtection || profile is "death-protection" or "death-protection-default";
+        bool deathTable = profile.StartsWith("death-table-", StringComparison.Ordinal);
+        bool death = deathTable || etDeathEquipment || ownProtection || profile is "death-protection" or "death-protection-default";
         if (death)
         {
             bool protection = profile == "death-protection";
@@ -192,6 +193,28 @@ internal static class Fixture
                     EquipDropWhenKilledByPlayer={profile != "player-drop-bag"}
                     EquipDropRate={(blocked ? 0 : 1000000)}
                     BagDropRate={(blocked ? 0 : 1000000)}
+                    """);
+            }
+            if (deathTable)
+            {
+                File.WriteAllText("Configs/PKRules.ini", $"""
+                    [RedDeathDrop]
+                    EquipDropRate=1
+                    BagDropRate=1
+                    DropInSafeZone=1
+                    [DeathProtection]
+                    DropGold={profile == "death-table-white"}
+                    ExtraGold=13
+                    ProtectBag={profile == "death-table-red"}
+                    MaxDropStacks={(profile == "death-table-red" ? 0 : 1)}
+                    InsuranceItem={(profile == "death-table-insured" ? "RegressionPotion" : "")}
+                    InsuranceLimit=1
+                    [DeathSlots]
+                    Enabled=1
+                    RedMultiplier=20
+                    Weapon={(profile is "death-table-white" or "death-table-insured" ? 100 : 0)}
+                    Necklace={(profile == "death-table-stack" ? 0 : profile == "death-table-red" ? 50 : 100)}
+                    BraceletL=100
                     """);
             }
             if (protection)
@@ -384,7 +407,7 @@ internal static class Fixture
         if (playerDrop) sword.Stats[Stat.MinDC] = sword.Stats[Stat.MaxDC] = 50;
         if (profile == "et-custom-elements") sword.Stats[Stat.EtCustom11] = 4;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" ? (ushort)10 : (ushort)1, Price = 2 };
+            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" or "death-table-stack" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
@@ -702,6 +725,8 @@ internal static class Fixture
                 character.Equipment[(int)EquipmentSlot.BraceletL] = world.CreateFreshItem(bracelet);
                 character.Inventory[0] = world.CreateFreshItem(potion);
                 character.Inventory[1] = world.CreateFreshItem(potion);
+                if (profile == "death-table-white") character.PKPoints = 0;
+                if (profile == "death-table-stack") character.Inventory[0].Count = 5;
                 if (ownProtection) character.Inventory[0].AddedStats[Stat.EtItemProtection] = 100;
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
