@@ -22,10 +22,10 @@ namespace Server
             var values = new TabPage("普通数据");
             M2OptionLayout.ArrangePage(values,
                 [M2OptionLayout.Group("人物数据", ("编号", IndexTextBox), ("角色名", NameTextBox), ("等级", LevelTextBox),
-                    ("当前经验进度", ExpTextBox), ("PK 点数", PKPointsTextBox), ("金币", GoldTextBox),
-                    ("商城点券", GameGoldTextBox), (null, UpdateButton)),
-                 M2OptionLayout.UnavailableGroup(tips, "扩展数值", "内功等级", "内功经验", "内功升级经验",
-                    "泡点", "声望点", "灵符", "金刚石", "荣誉值")]);
+                    ("当前经验进度", ExpTextBox), ("PK 点数", PKPointsTextBox), ("账号金币", GoldTextBox),
+                    ("账号元宝", GameGoldTextBox), (null, UpdateButton)),
+                 BalanceEditor(values, tips)],
+                [M2OptionLayout.UnavailableGroup(tips, "内功数值", "内功等级", "内功经验", "内功升级经验")]);
 
             var attributes = new TabPage("属性点");
             M2OptionLayout.ArrangePage(attributes,

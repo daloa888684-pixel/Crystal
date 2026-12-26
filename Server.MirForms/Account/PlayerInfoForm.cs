@@ -285,25 +285,21 @@ namespace Server
         #region Buttons
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (MessageBox.Show("Are you sure you want to Update?", "Update.", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-
-            SaveChanges();
+            if (MessageBox.Show(this, "确认修改人物基础资料和账号金币、元宝？", "更新资料",
+                MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try { SaveChanges(); }
+            catch (InvalidOperationException error)
+            {
+                MessageBox.Show(this, error.Message, "资料未保存", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            UpdateTabs();
         }
 
         private void SaveChanges()
         {
-            CharacterInfo info = Character;
-
-            string tempGold = GoldTextBox.Text.Replace(",", "");
-            string tempCredit = GameGoldTextBox.Text.Replace(",", "");
-
-            info.Name = NameTextBox.Text;
-            info.Level = Convert.ToByte(LevelTextBox.Text);
-            info.PKPoints = Convert.ToInt32(PKPointsTextBox.Text);
-            info.AccountInfo.Gold = Convert.ToUInt32(tempGold);
-            info.AccountInfo.Credit = Convert.ToUInt32(tempCredit);
-
-            UpdateTabs();
+            M2BasicProfile.Apply(Character, NameTextBox.Text, LevelTextBox.Text, PKPointsTextBox.Text,
+                GoldTextBox.Text, GameGoldTextBox.Text);
         }
 
         private void SendMessageButton_Click(object sender, EventArgs e)

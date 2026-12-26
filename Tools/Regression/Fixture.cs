@@ -312,6 +312,11 @@ internal static class Fixture
             File.WriteAllText("Configs/Currencies.ini", "[Currency3]\nMaximum=15\n");
             File.WriteAllText("Configs/NewStats.ini", "[总开关]\nEnabled=true\n");
         }
+        if (profile == "m2-character-balances")
+        {
+            File.WriteAllText("Configs/Currencies.ini", "[Currency3]\nMaximum=8\n[Currency4]\nMaximum=11\n");
+            File.WriteAllText("Configs/CharacterPanel.ini", "[Other]\nKeep=原值\n");
+        }
         if (profile == "et-recycle-presets")
         {
             File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
@@ -1026,6 +1031,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-bag-reward")
             File.Copy(Path.Combine(fixtures, "EtBagReward.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "m2-character-balances")
+            File.Copy(Path.Combine(fixtures, "M2Balances.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-recycle-presets")
             File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),

@@ -77,7 +77,7 @@ public static partial class RecycleSystem
             if (bonuses[i] == 0) continue;
             log?.Add($"货币槽{i + 1} +{bonuses[i]}");
         }
-        CurrencySystem.CommitBagRewards(player, bonuses);
+        CurrencySystem.CommitBalanceDeltas(player, bonuses);
         if (log != null) WriteLog(player, false, log, gold, credit, (ulong)exp, count);
         if (exp != 0) player.GomChangeExperience("+", exp);
         return count;

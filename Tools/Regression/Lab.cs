@@ -400,6 +400,13 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-STR-REOPENED");
                         continue;
                     }
+                    if (action == "balance-edit" && profile == "m2-character-balances" ||
+                        action == "balance-restore" && profile == "resume-node")
+                    {
+                        await Scenarios.VerifyBalanceEditor(world, action == "balance-restore");
+                        Console.WriteLine(action == "balance-edit" ? "QA-BALANCE-EDITED" : "QA-BALANCE-REOPENED");
+                        continue;
+                    }
                     if (action == "m2-player-number-save" && profile == "m2-character-numbers")
                     {
                         Scenarios.CheckPlayerNumbers(world, afterRestart: false);

@@ -2346,6 +2346,7 @@ namespace Server.MirEnvir
             ScriptExternalData.Process(this);
             ProcessDatabaseReload();
             ProcessCastleOverview();
+            ProcessM2Balances();
             GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             Recharge.RechargeSystem.Process(this);
             ScriptTriggers.Process(); //脚本触发（feature-script-vars）
@@ -3713,6 +3714,7 @@ namespace Server.MirEnvir
             ScriptExternalData.Stop();
             CancelDatabaseReload();
             CancelCastleOverview();
+            CancelM2Balances();
             SaveGoods(true);
 
             MapList.Clear();
