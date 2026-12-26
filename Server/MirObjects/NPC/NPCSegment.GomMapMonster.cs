@@ -20,6 +20,7 @@ namespace Server.MirObjects
                 "CHECKMAPMOVE" => 4,
                 "CHECKMONADDBYTE" => 2,
                 "CHECKRANGEMONADDBYTE" or "SETRANGEMONADDBYTE" => 7,
+                "ETMONESC" => 9,
                 "MOVEMONSTERS" => 8,
                 "MONGENEX" or "MOVEMONTOPOS" or "DELMONHPEX" => 7,
                 "RANDOMKILLMON" or "SETWEATHEREFFECT" => 4,
@@ -29,7 +30,7 @@ namespace Server.MirObjects
             if (minimum == 0) return false;
 
             bool condition = actions == null;
-            if (parts.Length < minimum || (command == "MOVEMONSTERS" && parts.Length > 9) ||
+            if (parts.Length < minimum || ((command is "MOVEMONSTERS" or "ETMONESC") && parts.Length > 9) ||
                 (command == "SETWEATHEREFFECT" && parts.Length != 4) || (condition
                 ? command is not ("CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE" or "FINDMONPOINT")
                 : command is "CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE"))
@@ -76,6 +77,9 @@ namespace Server.MirObjects
                 case "FINDMONPOINT":
                 case "FINDMAPMONSTERHEALTH":
                     FindScriptMonster(player, p, health: p[0] == "FINDMAPMONSTERHEALTH");
+                    return;
+                case "ETMONESC":
+                    SpawnEscapingMonsters(player, p);
                     return;
                 case "MONGENEX":
                     SpawnScriptMonsters(player, p);
@@ -174,6 +178,67 @@ namespace Server.MirObjects
                     .Replace("%Y", monster.CurrentLocation.Y.ToString(CultureInfo.InvariantCulture));
                 player.ReceiveChat(message, ChatType.Hint);
             }
+        }
+
+        private static void SpawnEscapingMonsters(PlayerObject player, List<string> p)
+        {
+            if (EtSpawnControl.PauseScript || p.Count != 9) return;
+            var map = VFMap(player, SLValue(player, p[1]));
+            var info = Envir.GetMonsterInfo(SLValue(player, p[2]));
+            string alias = SLValue(player, p[3])?.Trim();
+            if (map == null || info == null || string.IsNullOrEmpty(alias) || alias.Length > 48 ||
+                alias == "*" || alias.Any(char.IsControl) ||
+                !TryScriptInt(player, p[4], 1, ScriptMonsterLimit, out int count) ||
+                !TryPoint(player, p[5], p[6], out var from) || !TryPoint(player, p[7], p[8], out var to) ||
+                from == to || !IsScriptWalkable(map, from) || !IsScriptWalkable(map, to)) return;
+
+            var route = FindEscapeRoute(map, from, to);
+            if (route == null) return;
+            for (int i = 0; i < count; i++)
+            {
+                var monster = MonsterObject.GetMonster(info);
+                if (monster is null or Monsters.Tree or Monsters.BlockingObject or Monsters.CargoBox or Monsters.CaveStatue ||
+                    !EtSpawnControl.CanWithdraw(monster)) return;
+                monster.StartEscape(map, alias, route);
+                if (!monster.Spawn(map, from)) return;
+            }
+        }
+
+        // Eight directions cost one walk each. Limit the search so an unreachable NPC destination
+        // cannot scan a whole large map. Wait for temporary blockers after the route is accepted.
+        private static Point[] FindEscapeRoute(Map map, Point from, Point to)
+        {
+            const int maxVisited = 8192;
+            var open = new PriorityQueue<Point, (int Total, int Remaining)>();
+            var via = new Dictionary<Point, (Point Previous, int Cost)> { [from] = (from, 0) };
+            var visited = new HashSet<Point>();
+            open.Enqueue(from, (0, 0));
+            while (visited.Count < maxVisited && open.TryDequeue(out Point point, out _))
+            {
+                if (!visited.Add(point)) continue;
+                if (point == to)
+                {
+                    var result = new Point[via[to].Cost];
+                    for (int i = result.Length - 1; i >= 0; i--)
+                    {
+                        result[i] = point;
+                        point = via[point].Previous;
+                    }
+                    return result;
+                }
+
+                int cost = via[point].Cost + 1;
+                for (int i = 0; i < 8; i++)
+                {
+                    var next = Functions.PointMove(point, (MirDirection)i, 1);
+                    if (visited.Contains(next) || (via.TryGetValue(next, out var seen) && seen.Cost <= cost) ||
+                        !IsScriptWalkable(map, next)) continue;
+                    int left = Functions.MaxDistance(next, to);
+                    via[next] = (point, cost);
+                    open.Enqueue(next, (cost + left, left));
+                }
+            }
+            return null;
         }
 
         private static void SpawnScriptMonsters(PlayerObject player, List<string> p)

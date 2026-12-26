@@ -332,6 +332,14 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "qa-escape-empty" && profile == "et-escape-monsters")
+                    {
+                        var area = world.GetCharacterInfo("QaRole001").Player.CurrentMap;
+                        Check.That(world.MonsterCount == 0 && area.MonsterCount == 0,
+                            $"撤场后残留计数，全服 {world.MonsterCount}，本图 {area.MonsterCount}");
+                        Console.WriteLine("QA-ESC-EMPTY");
+                        continue;
+                    }
                     if (action == "m2-player-text-save" && profile == "m2-character-strings")
                     {
                         Scenarios.CheckPlayerStrings(world, afterRestart: false);

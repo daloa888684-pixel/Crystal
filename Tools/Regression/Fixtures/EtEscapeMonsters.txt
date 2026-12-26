@@ -1,0 +1,85 @@
+[@Main]
+#SAY
+<清怪后原地/@Reuse> <无效/@Invalid> <暂停/@Pause> <队列/@Run>
+<核对终点/@Check> <击杀/@Intercept> <再次刷怪/@End> <结束/@Clear>
+
+[@Reuse]
+#ACT
+MONGENEX regression 23 20 QaFixed 0 1
+CLEARMAPMON regression
+#IF
+CHECKMAPMOVE regression 23 20
+#ACT
+LOCALMESSAGE "QA-ESC-FREE" System
+#ELSEACT
+LOCALMESSAGE "QA-ESC-OCCUPIED" System
+
+[@Invalid]
+#ACT
+ETMONESC regression QaFixed 不动怪 1 22 18 27 18
+ETMONESC regression MissingRunner 不存在 1 22 18 27 18
+ETMONESC 未知地图 QaRunner 不存在 1 22 18 27 18
+ETMONESC regression QaRunner 错误量 0 22 18 27 18
+ETMONESC regression QaRunner 错误量 -1 22 18 27 18
+ETMONESC regression QaRunner 错误量 256 22 18 27 18
+ETMONESC regression QaRunner 错误量 2147483648 22 18 27 18
+ETMONESC regression QaRunner 原地 1 22 18 22 18
+ETMONESC regression QaRunner 出生阻挡 1 24 18 27 18
+ETMONESC regression QaRunner 目标阻挡 1 22 18 24 18
+ETMONESC regression QaRunner 错误起点 1 -1 18 27 18
+ETMONESC regression QaRunner 错误终点 1 22 18 10000 18
+LOCALMESSAGE "QA-ESC-INVALID" System
+
+[@Pause]
+#ACT
+STOPM2MAKEMON 0 1 0
+ETMONESC regression QaRunner 暂停 1 22 18 27 18
+STOPM2MAKEMON 0 0 0
+LOCALMESSAGE "QA-ESC-PAUSED" System
+
+[@Run]
+#ACT
+MOV T40 "逃亡斥候"
+MOV U40 3
+ETMONESC regression QaRunner T40 U40 22 18 27 18
+FINDMONPOINT regression 逃亡斥候 U41 U42 U43
+FINDMONPOINT regression QaRunner U44 U45 U46
+LOCALMESSAGE "QA-ESC-RUN:<$STR(U41)>:<$STR(U42)>:<$STR(U43)>:<$STR(U46)>" System
+
+[@Check]
+#IF
+CHECKMAPMOVE regression 22 18
+CHECKMAPMOVE regression 27 18
+#ACT
+FINDMONPOINT regression 逃亡斥候 U41 U42 U43
+LOCALMESSAGE "QA-ESC-DONE:<$STR(U41)>:<$STR(U42)>:<$STR(U43)>" System
+#ELSEACT
+LOCALMESSAGE "QA-ESC-NOT-FREE" System
+
+[@Intercept]
+#ACT
+ETMONESC regression QaRunner 中途拦下 1 22 19 27 19
+CHANGEMONABILITY regression 中途拦下 1 = 160 0 ALL
+CHANGEMONABILITY regression 中途拦下 CURHP = -25 1 ALL
+RECALCMONABILITY regression 中途拦下 ALL
+FINDMAPMONSTERHEALTH regression 中途拦下 U51 U52
+CHANGEMONREVIVALCOUNT regression 中途拦下 = 1 0
+DELMONHP regression 中途拦下 120
+FINDMAPMONSTERHEALTH regression 中途拦下 U53 U54
+KILLMON regression 中途拦下
+FINDMONPOINT regression 中途拦下 U55 U56 U57
+LOCALMESSAGE "QA-ESC-DEAD:<$STR(U51)>:<$STR(U52)>:<$STR(U53)>:<$STR(U54)>:<$STR(U57)>" System
+
+[@End]
+#ACT
+MONGENEX regression 27 18 QaRunner 0 1
+FINDMONPOINT regression 逃亡斥候 U41 U42 U43
+FINDMONPOINT regression QaRunner U44 U45 U46
+FINDMAPMONSTERHEALTH regression QaRunner U47 U48
+RALLYMONSTERS regression QaRunner 27 20 15
+LOCALMESSAGE "QA-ESC-AGAIN:<$STR(U43)>:<$STR(U44)>:<$STR(U45)>:<$STR(U46)>:<$STR(U47)>:<$STR(U48)>" System
+
+[@Clear]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-ESC-CLEAR" System

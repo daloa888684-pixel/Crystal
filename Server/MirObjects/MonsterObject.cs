@@ -509,7 +509,7 @@ namespace Server.MirObjects
         {
             get
             {
-                return Master == null ? Info.GameName : string.Format("{0}({1})", Info.GameName, Master.Name);
+                return Master == null ? EscapeName ?? Info.GameName : string.Format("{0}({1})", Info.GameName, Master.Name);
             }
             set { throw new NotSupportedException(); }
         }
@@ -1346,7 +1346,8 @@ namespace Server.MirObjects
                 ReleaseTame(clearTarget: false);
             }
 
-            ProcessAI();
+            if (_escape == null || !ProcessEscape()) ProcessAI();
+            else if (Node == null) return;
 
             ProcessBuffs();
             ProcessRegen();

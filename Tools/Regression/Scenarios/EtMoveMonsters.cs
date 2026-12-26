@@ -64,9 +64,19 @@ internal static partial class Scenarios
         await Place(guest, 24, 18, token);
         await guest.Chat("@GAMEMASTER", token);
         await guest.Expect<S.Chat>(token, p => p.Message is "Normal Mode." or "普通模式。");
-        await Page("@Combat", "COMBAT");
+        // This test needs a fighting monster, not a race between random initial search and roam times.
+        // The adjacent non-GM character issues a real taunt. It must not move the monster.
+        await ScriptMessage(guest, await OpenGuide(guest, token), "@Combat", "QA-PULL-COMBAT", token);
+        await caster.Ping(token);
+        await guest.Ping(token);
         uint active = ObjectAt("QaPullActive", 25, 18);
-        await guest.Expect<S.ObjectAttack>(token, p => p.ObjectID == active);
+        foreach (var client in new[] { caster, guest })
+        {
+            var hit = await client.Expect<S.ObjectAttack>(token, p => p.ObjectID == active);
+            Check.That(hit.Location == new Point(25, 18) &&
+                hit.Direction == Functions.DirectionFromPoint(hit.Location, guest.Location),
+                "交战过滤前应从原格朝相邻玩家真实出手");
+        }
         await Page("@Idle", "IDLE");
         BothAt(active, 25, 18);
         await Page("@Force", "FORCE");

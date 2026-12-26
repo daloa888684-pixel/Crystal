@@ -109,6 +109,7 @@ LOCALMESSAGE "QA-PULL-SAFE" System
 [@Combat]
 #ACT
 MONGENEX regression 25 18 QaPullActive 0 1
+DOTAUNT 1 2|2 0 0 0
 LOCALMESSAGE "QA-PULL-COMBAT" System
 
 [@Idle]
