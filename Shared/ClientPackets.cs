@@ -6,6 +6,7 @@ namespace ClientPackets
     {
         public const byte ShopQuoteUiVersion = 5;
         public const byte ShopDescriptionUiVersion = 6;
+        public const byte EtNpcFieldsVersion = 7;
 
         public override short Index
         {

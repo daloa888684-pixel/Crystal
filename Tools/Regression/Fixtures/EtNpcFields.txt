@@ -1,0 +1,59 @@
+[@Main]
+#SAY
+<登记/@Entry> <无范围/@Free> <原表单/@Old> <重复编号/@Duplicate> <错误范围/@Backwards> <四十格/@AllFields>
+
+[@Entry]
+#SAY
+称呼 <INPUTTEXT:1:55:17:108:16:0:249:255:2:6:称呼为二至六字:输入称呼:160>
+年龄 <INPUTNUM:2:55:35:80:15:-1:-1:255:1:100:一至一百:输入年龄:160>
+偏移 <INPUTNUM:40:55:53:80:15:0:249:255:-4:0:非正数:偏移:160>
+<Img:130:1:0:4:*|249#全部登记/@Save> <text:查看称呼:10:6/@Name>
+
+[@Save]
+#ACT
+LOCALMESSAGE "QA-FORM:<$ETNPCINPUT(1)>|<$ETNPCINPUT(2)>|<$ETNPCINPUT(40)>" System
+
+[@Name]
+#ACT
+LOCALMESSAGE "QA-NAME:<$etnpcinput(1)>" System
+
+[@Free]
+#SAY
+<INPUTTEXT:20:25:46:160:17:-1:-1:255:0:0: : :160>
+<INPUTNUM:3:25:67:160:17:0:255:249:0:0:不限制:输入整数:160>
+<InputText:Note:25:100:160:8:初始:值>
+<Button|x=26|y=124|text=提交|submit=1|link=@FreeSave>
+
+[@FreeSave]
+#ACT
+LOCALMESSAGE "QA-FREE:<$ETNPCINPUT(20)>|<$ETNPCINPUT(3)>|<$INPUT_Note>" System
+
+[@Old]
+#SAY
+<InputText:First:25:100:160:8:原值>
+<Button|x=26|y=124|text=提交|submit=1|link=@OldSave>
+
+[@OldSave]
+#ACT
+LOCALMESSAGE "QA-OLD:<$INPUT_First>" System
+
+[@AllFields]
+#SAY
+<Panel|width=630|height=320>
+%FORTY_FIELDS%
+<Button|x=30|y=266|text=提交|submit=1|link=@AllSave>
+
+[@AllSave]
+#ACT
+LOCALMESSAGE "QA-ALL:<$ETNPCINPUT(1)>|<$ETNPCINPUT(40)>" System
+
+[@Duplicate]
+#SAY
+<INPUTTEXT:1:55:17:80:15:0:249:255:0:0: : :160>
+<INPUTNUM:1:55:36:80:15:0:249:255:0:0: : :160>
+<确认/@Save>
+
+[@Backwards]
+#SAY
+<INPUTNUM:2:55:36:80:15:0:249:255:4:1: : :160>
+<确认/@Save>

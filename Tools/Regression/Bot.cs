@@ -49,6 +49,7 @@ internal sealed class Bot : IDisposable
         {
             VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true,
             SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion,
+            SupportsNpcAdvancedLayout = uiVersion >= C.ClientVersion.EtNpcFieldsVersion,
             SupportsCustomItemTooltip = customTooltip, SupportsMultiItemBox = multiItemBox
         }, token);
         var response = await Expect<S.ClientVersion>(token);

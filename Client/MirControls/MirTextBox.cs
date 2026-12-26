@@ -142,6 +142,49 @@ namespace Client.MirControls
         public bool CanLoseFocus;
         public readonly TextBox TextBox;
         private Pen CaretPen;
+        private string _prompt;
+        private Color _promptColour;
+        private bool _transparentInput;
+
+        internal void SetInputStyle(string prompt, Color promptColour, bool transparent)
+        {
+            _prompt = prompt;
+            _promptColour = promptColour;
+            _transparentInput = transparent;
+            TextBox.AutoSize = false;
+            TextBox.Size = Size;
+            CaretPen.Color = ForeColour;
+            TextureValid = false;
+        }
+
+        // 占位文字只画在纹理上，不写入输入值。WinForms 的编辑框不接受透明背景色。
+        internal void DrawInput(Bitmap target)
+        {
+            using var surface = Graphics.FromImage(target);
+            surface.Clear(_transparentInput ? Color.Transparent : BackColour);
+            bool empty = TextBox.TextLength == 0;
+            if (empty && (TextBox.Focused || string.IsNullOrEmpty(_prompt))) return;
+
+            // 原生编辑框一直留在屏幕外，沿用它的光标位置和水平滚动，文字直接写到带透明通道的游戏纹理。
+            string value = empty ? _prompt : TextBox.Text;
+            using var brush = new SolidBrush(empty ? _promptColour : ForeColour);
+            using var style = new StringFormat(StringFormat.GenericTypographic)
+            {
+                FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces
+            };
+            bool active = !empty && TextBox.Focused;
+            Point origin = active ? TextBox.GetPositionFromCharIndex(0) : Point.Empty;
+            if (active && TextBox.SelectionLength > 0)
+            {
+                int start = TextBox.SelectionStart;
+                int end = start + TextBox.SelectionLength;
+                int left = TextBox.GetPositionFromCharIndex(start).X;
+                int right = end < value.Length ? TextBox.GetPositionFromCharIndex(end).X :
+                    origin.X + (int)Math.Ceiling(surface.MeasureString(value, TextBox.Font, int.MaxValue, style).Width);
+                if (right > left) surface.FillRectangle(SystemBrushes.Highlight, left, 0, right - left, Size.Height);
+            }
+            surface.DrawString(value, TextBox.Font, brush, origin, style);
+        }
 
         private static Point HiddenTextBoxLocation
         {
@@ -324,18 +367,26 @@ namespace Client.MirControls
             Point caret = GetCaretPosition();
 
             DataRectangle stream = ControlTexture.LockRectangle(0, LockFlags.Discard);
-            using (Bitmap bm = new Bitmap(Size.Width, Size.Height, Size.Width * 4, PixelFormat.Format32bppArgb, stream.Data.DataPointer))
+            try
             {
-                TextBox.DrawToBitmap(bm, new Rectangle(0, 0, Size.Width, Size.Height));
-                using (Graphics graphics = Graphics.FromImage(bm))
+                using var bm = new Bitmap(Size.Width, Size.Height, stream.Pitch, PixelFormat.Format32bppArgb, stream.Data.DataPointer);
+                if (_prompt == null)
                 {
-                    graphics.DrawImage(bm, Point.Empty);
-                    if (TextBox.Focused)
-                        graphics.DrawLine(CaretPen, new Point(caret.X, caret.Y), new Point(caret.X, caret.Y + TextBox.Font.Height));
+                    TextBox.DrawToBitmap(bm, new Rectangle(Point.Empty, Size));
+                    using var surface = Graphics.FromImage(bm);
+                    surface.DrawImage(bm, Point.Empty);
                 }
-
+                else DrawInput(bm);
+                if (TextBox.Focused)
+                {
+                    using var graphics = Graphics.FromImage(bm);
+                    graphics.DrawLine(CaretPen, new Point(caret.X, caret.Y), new Point(caret.X, caret.Y + TextBox.Font.Height));
+                }
             }
-            ControlTexture.UnlockRectangle(0);
+            finally
+            {
+                ControlTexture.UnlockRectangle(0);
+            }
             DXManager.Sprite.Flush();
             TextureValid = true;
         }
@@ -447,6 +498,7 @@ namespace Client.MirControls
 
             if (!disposing) return;
 
+            CaretPen?.Dispose();
             if (!TextBox.IsDisposed)
                 TextBox.Dispose();
         }

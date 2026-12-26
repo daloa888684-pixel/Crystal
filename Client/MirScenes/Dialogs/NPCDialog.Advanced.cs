@@ -8,12 +8,14 @@ namespace Client.MirScenes.Dialogs
     public sealed partial class NPCDialog
     {
         private readonly Dictionary<string, MirTextBox> _formInputs = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, EtNpcField> _etFields = new();
         private readonly Dictionary<string, FormItemCell> _formItems = new(StringComparer.OrdinalIgnoreCase);
         internal uint AdvancedVersion { private get; set; }
 
         private void ClearAdvancedControls()
         {
             _formInputs.Clear();
+            _etFields.Clear();
             _formItems.Clear();
         }
 
@@ -27,6 +29,14 @@ namespace Client.MirScenes.Dialogs
         {
             if (AdvancedVersion == 0 || link == null) return;
 
+            foreach (var field in _etFields.Values)
+            {
+                if (field.Accepts(_formInputs[field.Id].Text)) continue;
+                _formInputs[field.Id].SetFocus();
+                MirMessageBox.Show(field.Error);
+                return;
+            }
+
             Network.Enqueue(new C.NpcAdvancedSubmit
             {
                 FormVersion = AdvancedVersion,
@@ -35,6 +45,27 @@ namespace Client.MirScenes.Dialogs
                 Variables = _formInputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text),
                 Items = _formItems.ToDictionary(pair => pair.Key, pair => pair.Value.UniqueId)
             });
+        }
+
+        internal static MirTextBox CreateEtField(NpcLayoutTag tag, EtNpcField field, bool enabled)
+        {
+            Color color = NpcLayout.ParseColour(tag.Get("color")) ?? Color.White;
+            var box = new MirTextBox
+            {
+                Location = new Point(tag.GetInt("x"), tag.GetInt("y")),
+                Size = new Size(tag.GetInt("width"), tag.GetInt("height")),
+                ForeColour = color,
+                BackColour = NpcLayout.ParseColour(tag.Get("background")) ?? (color.GetBrightness() < .5f ? Color.White : Color.Black),
+                Border = tag.GetInt("border") != -1,
+                BorderColour = NpcLayout.ParseColour(tag.Get("border")) ?? Color.Black,
+                MaxLength = field.LengthLimit,
+                Enabled = enabled,
+                Hint = tag.Get("hint").Trim()
+            };
+            box.SetInputStyle(tag.Get("prompt").Trim(), NpcLayout.ParseColour(tag.Get("promptColor")) ?? Color.Gray,
+                tag.GetInt("background") == -1);
+            box.TextBox.TextChanged += (_, _) => box.Hint = box.Text.Length == 0 ? tag.Get("hint").Trim() : "";
+            return box;
         }
 
         private MirControl CreateAdvancedControl(NpcLayoutTag tag)
@@ -85,11 +116,21 @@ namespace Client.MirScenes.Dialogs
                         };
                         return label;
                     }
+                case "INPUTNUM":
+                case "INPUTTEXT" when EtNpcField.IsPositional(tag):
+                    {
+                        if (!EtNpcField.TryParse(tag, out var field) || _formInputs.ContainsKey(field.Id)) return null;
+                        var box = CreateEtField(tag, field, AdvancedVersion != 0);
+                        box.Parent = this;
+                        _etFields.Add(field.Id, field);
+                        _formInputs.Add(field.Id, box);
+                        return box;
+                    }
                 case "INPUTTEXT":
                     {
                         string id = tag.Get("id");
                         if (!NpcAdvancedLayout.ValidId(id) || _formInputs.ContainsKey(id) ||
-                            _formInputs.Count >= NpcAdvancedLayout.MaxFields) return null;
+                            _formInputs.Count - _etFields.Count >= NpcAdvancedLayout.MaxFields) return null;
                         var box = new MirTextBox
                         {
                             Parent = this, Location = point, Size = new Size(Math.Clamp(tag.GetInt("width", 130), 40, 360), 20),
