@@ -41,6 +41,44 @@ internal static class Fixture
         bool etShop = profile == "et-shop-price";
         if (profile == "et-mail-stack")
             File.WriteAllText("Configs/MailSystem.ini", "[General]\nMailCapacity=2\n");
+        if (profile == "dungeon-commands")
+            File.WriteAllText("Configs/Dungeon.ini", $"""
+                [设置]
+                开启=1
+                最大副本数=4
+                每日重置时间={(DateTime.Now.Hour + 12) % 24}
+                结算面板=1
+                下线回出口=1
+                [验收塔]
+                地图=regression
+                入口=21,15
+                出口地图=regression
+                出口=16,16
+                独立副本=1
+                复制NPC=1
+                组队=0
+                每日次数=2
+                时限=180
+                通关=脚本
+                评分方式=击杀
+                评分=S:1
+                保底评级=C
+                失败评级=F
+                通关停留=90
+                失败停留=90
+                [长塔]
+                地图=regression
+                入口=20,15
+                出口地图=regression
+                出口=16,16
+                独立副本=1
+                复制NPC=1
+                每日次数=0
+                时限=3000000
+                通关=脚本
+                失败停留=3000000
+                失败评级=F
+                """);
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding")
@@ -742,6 +780,11 @@ internal static class Fixture
         {
             File.Copy(Path.Combine(fixtures, "EtExperienceGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtExperience.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
+        if (profile == "dungeon-commands")
+        {
+            File.Copy(Path.Combine(fixtures, "DungeonGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "DungeonDefault.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
         if (profile == "et-teleport")
         {
