@@ -303,6 +303,7 @@ internal static class Fixture
         sword.Stats[Stat.MinDC] = profile == "et-death" ? 25 : 5;
         sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
         if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
+        if (profile == "et-custom-elements") sword.Stats[Stat.EtCustom11] = 4;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
             StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
@@ -808,6 +809,9 @@ internal static class Fixture
         }
         if (profile == "chat-extra-style")
             File.Copy(Path.Combine(fixtures, "ExtraChatColours.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-custom-elements")
+            File.Copy(Path.Combine(fixtures, "EtCustomElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

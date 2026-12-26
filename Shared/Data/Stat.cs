@@ -162,5 +162,16 @@ public enum Stat : byte
     PvEReducePercent,         //对怪减伤 X%（受到怪物的伤害）
     IgnoreDefencePercent,     //破防：无视目标 X% 防御
 
+    // ET 自定义元素仅供脚本读写。明确指定存档号，保留已有 Stat 的编号。
+    EtCustom11 = 141,
+    EtCustom12 = 142,
+    EtCustom13 = 143,
+    EtCustom14 = 144,
+    EtCustom15 = 145,
+    EtCustom16 = 146,
+    EtCustom17 = 147,
+    EtCustom18 = 148,
+    EtCustom19 = 149,
+
     Unknown = 255
 }
