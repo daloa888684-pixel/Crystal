@@ -143,19 +143,28 @@ namespace Server
 
         private void AddRatePage()
         {
-            var tab = Page("升级经验与倍率", "经验和爆率沿用服务器设置，个人与地图倍率由倍率配置控制。");
-            M2OptionLayout.ArrangePage(tab, new Control[]
+            IniPage("升级经验与倍率", "LevelLimits.ini", Restart, new Control[]
             {
                 M2OptionLayout.Group("全局倍率与休息经验",
                     (null, Open("打开经验和爆率参数", () => new ConfigForm(ConfigForm.Section.Game)))),
                 M2OptionLayout.Group("公告、职业爆率和免助跑",
                     (null, Open("打开游戏功能参数", () => new ConfigForm(ConfigForm.Section.Features)))),
-            }, new Control[]
-            {
-                UnavailableGroup("升级限制", "连续升级次数", "高等级杀怪经验保持不变",
-                    "高等级组队经验保持不变", "限制 ChangeExp"),
-            });
-            IniPage("个人与地图倍率", "GomAdminRates.ini", Reload,
+            },
+                ("杀怪经验（默认值待调）", new[]
+                {
+                    Flag("高等级杀怪经验保持不变", "Control", "FullSolo", false),
+                    Flag("高等级组队经验保持不变", "Control", "FullGroup", false)
+                }),
+                ("最高等级限制（默认值待调）", new[]
+                {
+                    Number("最高等级（0 沿用经验表）", "Control", "HighLevel", 0, 0, 500),
+                    Number("封顶后每次杀怪经验", "Control", "HighLevelGetExp", 1, 0, int.MaxValue),
+                    Flag("限制 ChangeExp", "Control", "LimitChangeExp", false)
+                }),
+                ("连续升级控制（默认值待调）", new[]
+                {
+                    Number("一次最多升级（0 不限）", "Control", "LevelsPerAward", 0, 0, 500)
+                }));            IniPage("个人与地图倍率", "GomAdminRates.ini", Reload,
                 ("倍率", new[]
                 {
                     Flag("启用个人和地图倍率", "GomAdminRates", "Enabled", true),

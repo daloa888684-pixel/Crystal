@@ -176,6 +176,8 @@ namespace Server
                     changes = changes.Append(("Console", "Tuning", "默认值待调")).ToArray();
                 if (filename == "NewStats.ini" && changes.Any(x => x.Section == "DisplayNames"))
                     changes = changes.Append(("DisplayNames", "Tuning", "默认值待调")).ToArray();
+                if (filename == "LevelLimits.ini")
+                    changes = changes.Append(("Control", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
                 if (filename == "GoodsSystem.ini" && name == "环境设置")
                 {
