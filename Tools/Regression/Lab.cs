@@ -240,6 +240,27 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (action == "nation-level-save" && profile == "chat-extra-style")
+                    {
+                        Check.That(Settings.MinimumNationLevel == 0, "无国家等级配置的老服默认值错误");
+                        Settings.ApplySetup(() =>
+                        {
+                            Settings.MinimumNationLevel = 11;
+                            Settings.MinimumShoutLevel = 12;
+                            Settings.ShowWhisperLevel = true;
+                            Settings.WhisperLevelSuffix = "段";
+                        });
+                        Console.WriteLine("QA-NATION-LEVEL-SAVED");
+                        continue;
+                    }
+                    if (action == "nation-level-edge" && profile == "resume-node")
+                    {
+                        Check.That(Settings.MinimumNationLevel == 11 && Settings.MinimumShoutLevel == 12 &&
+                            Settings.ShowWhisperLevel && Settings.WhisperLevelSuffix == "段", "信息控制整页重启回读不符");
+                        Settings.ApplySetup(() => Settings.MinimumNationLevel = 10);
+                        Console.WriteLine("QA-NATION-LEVEL-EDGE");
+                        continue;
+                    }
                     if (action == "chat-extra-save" && profile == "chat-extra-style")
                     {
                         var channels = ChatColours.Channels.ToDictionary(c => c.Key);

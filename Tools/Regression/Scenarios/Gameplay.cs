@@ -18,7 +18,7 @@ internal static partial class Scenarios
         if (Math.Max(Math.Abs(bot.Location.X - drop.Location.X), Math.Abs(bot.Location.Y - drop.Location.Y)) > 1)
             await Place(bot, drop.Location.X - 1, drop.Location.Y, token);
         if (bot.Location != drop.Location)
-            await Step(bot, Functions.DirectionFromPoint(bot.Location, drop.Location), drop.Location, token);
+            await Step(bot, () => drop.Location, token);
         await bot.PickUp(token);
         var collected = await bot.Expect<S.GainedItem>(token, packet => packet.Item.ItemIndex == Fixture.Potion);
         await bot.Use(collected.Item.UniqueID, token);
@@ -30,15 +30,61 @@ internal static partial class Scenarios
     private static async Task DefeatFixtureChicken(Bot bot, CancellationToken token)
     {
         await Place(bot, 21, 15, token);
-        await Step(bot, MirDirection.Right, new Point(22, 15), token);
         await bot.Until(() => bot.Monsters.Values.Any(mob => mob.Name == "验收鸡" && !mob.Dead), token);
-        var chicken = bot.Monsters.Values.Single(mob => mob.Name == "验收鸡" && !mob.Dead);
-        var target = chicken.Location;
-        if (Math.Max(Math.Abs(bot.Location.X - target.X), Math.Abs(bot.Location.Y - target.Y)) != 1)
-            await Place(bot, target.X - 1, target.Y, token);
-        await Task.Delay(650, token);
-        await Swing(bot, Functions.DirectionFromPoint(bot.Location, target), token);
-        await bot.Expect<S.ObjectDied>(token, packet => packet.ObjectID == chicken.ObjectID);
+        uint id = bot.Monsters.Values.Single(mob => mob.Name == "验收鸡" && !mob.Dead).ObjectID;
+        await WalkAndDefeat(bot, id, new Point(22, 15), token);
+    }
+
+    [Scenario(24, "验收怪占格时双端确认走位和击杀")]
+    public static async Task<string> OccupiedCombatCell(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "验收怪占格"));
+        await lab.Start(Lab.FirstPort, token);
+        using var actor = await Join(1, Lab.FirstPort, true, token);
+        using var witness = await Join(2, Lab.FirstPort, true, token);
+        await actor.Until(() => actor.Monsters.Values.Any(m => m.Name == "验收鸡" && !m.Dead), token);
+        var mob = actor.Monsters.Values.Single(m => m.Name == "验收鸡" && !m.Dead);
+        var occupied = mob.Location;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            await Place(actor, occupied.X - 1, occupied.Y, token);
+            await actor.Ping(token);
+            occupied = actor.Monsters[mob.ObjectID].Location;
+            if (actor.Location == new Point(occupied.X - 1, occupied.Y)) break;
+        }
+        Check.That(actor.Location == new Point(occupied.X - 1, occupied.Y), "未到达占格测试起点");
+        var walked = await WalkAndDefeat(actor, mob.ObjectID, occupied, token);
+        Check.That(walked != occupied, "机器人走到了已被占用的格子");
+        await witness.Expect<S.ObjectWalk>(token, p => p.ObjectID == actor.ObjectId && p.Location == walked);
+        await witness.Expect<S.ObjectDied>(token, p => p.ObjectID == mob.ObjectID);
+        var drop = await actor.Expect<S.ObjectItem>(token, p => p.Name == "验收药水");
+        await witness.Expect<S.ObjectItem>(token, p => p.ObjectID == drop.ObjectID && p.Location == drop.Location);
+        return $"原目标 {occupied} 被占用，走到 {walked}，双端确认同一怪物死亡和同一瓶药落地";
+    }
+
+    private static async Task<Point> WalkAndDefeat(Bot bot, uint id, Point intended, CancellationToken token)
+    {
+        // 验收鸡会漫游。仍须真实走一格，避开已被同一只鸡占用的落脚点。
+        Point Target() => bot.Monsters.TryGetValue(id, out var mob) && !mob.Dead
+            ? mob.Location : throw new InvalidDataException($"攻击前验收怪 {id} 已丢失");
+        Point walked = await Step(bot, () =>
+            Target() == intended ? new Point(intended.X, intended.Y - 1) : intended, token);
+
+        // 等待动作冷却时目标也可能移动。只向实时邻格挥刀一次，必须收到同编号死亡包。
+        for (int aim = 0; aim < 3; aim++)
+        {
+            var target = Target();
+            if (Functions.MaxDistance(bot.Location, target) != 1)
+                await Place(bot, target.X - 1, target.Y, token);
+            await Task.Delay(650, token);
+            await bot.Ping(token);
+            target = Target();
+            if (Functions.MaxDistance(bot.Location, target) != 1) continue;
+            await Swing(bot, Functions.DirectionFromPoint(bot.Location, target), token);
+            await bot.Expect<S.ObjectDied>(token, packet => packet.ObjectID == id);
+            return walked;
+        }
+        throw new InvalidDataException($"未到达验收怪 {id} 邻格，玩家 {bot.Location}，怪物 {Target()}");
     }
 
     [Scenario(30, "组队与面对面交易")]
@@ -139,16 +185,22 @@ internal static partial class Scenarios
         await bot.Until(() => bot.Location == new Point(x, y), token);
     }
 
-    private static async Task Step(Bot bot, MirDirection direction, Point destination, CancellationToken token)
+    private static async Task<Point> Step(Bot bot, Func<Point> resolveDestination, CancellationToken token)
     {
+        Point start = bot.Location;
         for (int attempt = 0; attempt < 5; attempt++)
         {
-            await bot.Walk(direction, token);
+            var destination = resolveDestination();
+            Check.That(Functions.MaxDistance(start, destination) == 1, $"行走距离错误 {start} -> {destination}");
+            await bot.Walk(Functions.DirectionFromPoint(start, destination), token);
             await bot.Ping(token);
-            if (bot.Location == destination) return;
+            if (bot.Location == destination) return destination;
+            Check.That(bot.Location == start, $"行走落点错误 {bot.Location}，应为 {destination}");
             await Task.Delay(350, token);
+            await bot.Ping(token);
+            if (bot.Location == destination) return destination;
         }
-        throw new InvalidOperationException($"行走未到达 {destination}，实际 {bot.Location}");
+        throw new InvalidOperationException($"行走未到达 {resolveDestination()}，实际 {bot.Location}");
     }
 
     private static async Task Swing(Bot bot, MirDirection direction, CancellationToken token)

@@ -30,9 +30,10 @@ internal sealed partial class M2GroupedSettingsForm
             UnavailableGroup("物品数据库倍率", "物品一", "物品二"));
 
         var shoutLevel = Spin("MinimumShoutLevel", Settings.MinimumShoutLevel, 1, ushort.MaxValue);
+        var nationLevel = Spin("MinimumNationLevel", Settings.MinimumNationLevel, 0, ushort.MaxValue);
         var whisperLevel = new CheckBox { Name = "ShowWhisperLevel", Text = "显示私聊发送者等级", AutoSize = true, Checked = Settings.ShowWhisperLevel };
         var whisperSuffix = new TextBox { Name = "WhisperLevelSuffix", MaxLength = 12, Text = Settings.WhisperLevelSuffix };
-        var messages = Page("信息控制", "保存后应用于普通喊话和玩家之间的私聊。", () =>
+        var messages = Page("信息控制", "普通喊话、国家消息和私聊等级立即生效。国家消息填 0 不加等级门槛。", () =>
         {
             string suffix = whisperSuffix.Text.Trim();
             if (suffix.Length == 0) suffix = "级";
@@ -41,6 +42,7 @@ internal sealed partial class M2GroupedSettingsForm
             Settings.ApplySetup(() =>
             {
                 Settings.MinimumShoutLevel = (int)shoutLevel.Value;
+                Settings.MinimumNationLevel = (int)nationLevel.Value;
                 Settings.ShowWhisperLevel = whisperLevel.Checked;
                 Settings.WhisperLevelSuffix = suffix;
             });
@@ -48,7 +50,7 @@ internal sealed partial class M2GroupedSettingsForm
         });
         M2OptionLayout.ArrangePage(messages,
             [M2OptionLayout.Group("聊天等级限制", ("普通喊话最低等级", shoutLevel)),
-             UnavailableGroup("其他频道", "国家消息等级")],
+             M2OptionLayout.Group("其他频道（默认值待调）", ("国家消息等级", nationLevel))],
             [M2OptionLayout.Group("私聊信息", (null, whisperLevel), ("等级后缀", whisperSuffix))]);
 
         AddChatColourPage();
