@@ -14,6 +14,9 @@ public static class Scanner
         lock (Gate) return Run(folder, progress ?? (_ => { }));
     }
 
+    /// <summary>别的也要用引擎全局状态的活，和扫描排队做。</summary>
+    internal static T Alone<T>(Func<T> work) { lock (Gate) return work(); }
+
     private static ScanResult Run(string folder, Action<string> progress)
     {
         progress("找版本文件…");

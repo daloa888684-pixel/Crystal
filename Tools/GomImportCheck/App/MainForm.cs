@@ -12,6 +12,8 @@ internal sealed class MainForm : Form
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true };
     private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 6, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 0 };
     private readonly Button _start = MakeButton("重新检查"), _openReport = MakeButton("看报告"), _openFolder = MakeButton("打开结果文件夹");
+    private readonly TabControl _pages = new() { Dock = DockStyle.Fill };
+    private readonly ImportPage _import = new() { Dock = DockStyle.Fill };
     private bool _busy;
     private string _report = "";
 
@@ -26,14 +28,22 @@ internal sealed class MainForm : Form
         AllowDrop = true;
         BuildLayout();
 
-        DragEnter += (_, e) => e.Effect = !_busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
-        DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths) await ScanAsync(paths[0]); };
+        // 拖到哪一页都行：第一页直接开始检查，第二页只填上版本位置
+        foreach (Control target in new Control[] { this, _import })
+        {
+            target.DragEnter += (_, e) => e.Effect = !_busy && !_import.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+            target.DragDrop += async (_, e) =>
+            {
+                if (e.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+                if (_pages.SelectedIndex == 1) _import.Version = paths[0]; else await ScanAsync(paths[0]);
+            };
+        }
         Shown += async (_, _) =>
         {
             Show("把版本文件夹拖进来就开始", "拖整个服务端文件夹最好（里面有 Mir200 和 Mud2），只拖 Mir200 或者 Envir 也行。原来的文件只读，不会改。");
             if (start != null) await ScanAsync(start);
         };
-        FormClosing += (_, e) => e.Cancel = _busy && MessageBox.Show(this, "还没检查完，要关掉吗？原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
+        FormClosing += (_, e) => e.Cancel = (_busy || _import.Busy) && MessageBox.Show(this, "还没做完，要关掉吗？正式服和原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
     }
 
     private static Label MakeLabel(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 6, 3) };
@@ -79,10 +89,15 @@ internal sealed class MainForm : Form
         bottom.Controls.Add(_progress);
         bottom.Controls.Add(buttons);
 
-        Padding = new Padding(10);
-        Controls.Add(_list);
-        Controls.Add(bottom);
-        Controls.Add(inputs);
+        var check = new TabPage("1 检查") { Padding = new Padding(10), UseVisualStyleBackColor = true };
+        check.Controls.Add(_list);
+        check.Controls.Add(bottom);
+        check.Controls.Add(inputs);
+        var move = new TabPage("2 搬进引擎") { UseVisualStyleBackColor = true };
+        move.Controls.Add(_import);
+        _pages.TabPages.AddRange([check, move]);
+        Padding = new Padding(6);
+        Controls.Add(_pages);
     }
 
     private void Show(string headline, string detail, Color? colour = null)
@@ -124,6 +139,7 @@ internal sealed class MainForm : Form
                 return (scanned, Report.Write(scanned, output));
             });
             _report = report;
+            _import.Version = source;
             ShowResult(result);
         }
         catch (UserException error) { Show("没有检查成", error.Message, Color.Firebrick); }

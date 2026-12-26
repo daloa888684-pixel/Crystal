@@ -127,7 +127,7 @@ public static class Report
     private static string E(string text) => WebUtility.HtmlEncode(text);
     private static string Short(string text, int length = 90) => text.Length <= length ? text : text[..length] + "…";
 
-    private const string Style = """
+    internal const string Style = """
         :root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--ink:#22211d;--mute:#6b675d;--line:#dedad0;--ok:#2f7d4f;--auto:#b7791f;--no:#b3392f}
         @media(prefers-color-scheme:dark){:root{--bg:#1b1a17;--card:#25241f;--ink:#ece8dd;--mute:#a49f92;--line:#3a3831;--ok:#63b883;--auto:#dba548;--no:#e2776d}}
         *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif}
@@ -198,7 +198,7 @@ public static class Report
             foreach (var s in r.Database.Sources) h.Append($"<tr><td>{E(s.File)}</td><td class=\"{(s.Good ? "green" : "red")}\">{E(s.Result)}</td></tr>");
             h.Append("</table></div>");
         }
-        h.Append("<p class=\"mute\">引擎现在没有一键导入 GOM 物品库、怪物库的功能，这里只读来核对名字。物品和怪物要先在服务端里建好，名字和这里一样，脚本和爆率才认得。</p>");
+        h.Append("<p class=\"mute\">这里只读来核对名字。要搬进引擎，用窗口的第二页“搬进引擎”。</p>");
 
         if (r.Missing.Count > 0)
         {
@@ -234,11 +234,10 @@ public static class Report
             h.Append($"<h2>能直接跑的</h2><details><summary>{fine.Count} 种，{ok:N0} 处</summary><p>").Append(string.Join("　", fine.Select(g => $"<code>{E(g.Name)}</code>×{g.Count}"))).Append("</p></details>");
 
         h.Append("<h2>怎么导入</h2><div class=\"card\"><ol>")
-            .Append("<li>先备份引擎服务端的 Envir 文件夹和数据库，服务端停掉。最好先在测试区做。</li>")
-            .Append("<li>在服务端里把物品、怪物建好，名字和版本里一样。怪物没建好就导刷怪，那些行会被悄悄丢掉。</li>")
-            .Append("<li>打开服务端的地图窗口，点“导入地图信息”选“改好的\\导入用\\MapInfo.txt”，再点“导入刷怪”选“MonGen.txt”。然后到 NPC 窗口点“导入”选“NPC.csv”。顺序不能反，NPC 要先有地图。地图文件（.map）要自己复制。</li>")
-            .Append("<li>把“改好的\\Envir”里的内容复制进引擎的 Envir。已经有同名文件的，先看是不是引擎自带的，要两边合起来，不要直接盖掉，特别是 NPCs\\00Default.txt。</li>")
-            .Append("<li>启动服务端，看日志有没有报错，再进游戏把主要 NPC 点一遍。</li></ol></div>");
+            .Append("<li>回到窗口，点第二页“搬进引擎”，选好雄哥引擎服务端的文件夹。</li>")
+            .Append("<li>点“试搬”，只出报告，什么都不写。</li>")
+            .Append("<li>没问题再点“正式搬”，会另外新建一个测试服，物品、怪物、地图、NPC、刷怪、脚本、爆率都放好。正式服不动。</li></ol>")
+            .Append("<p class=\"mute\">也可以自己手工导：先建好物品和怪物，再在服务端的地图窗口导入“改好的\\导入用”里的 MapInfo.txt 和 MonGen.txt，在 NPC 窗口导入 NPC.csv，最后合并“改好的\\Envir”。注意服务端的“导入地图信息”会清空所有地图原来的连接、矿区和安全区，不要对着正式服做。</p></div>");
 
         h.Append("<h2>这次扫了什么</h2><div class=\"card\">");
         h.Append($"脚本 {r.ScriptFiles:N0} 个。").Append(r.Encodings.Count == 0 ? "" : $"文字编码：{E(string.Join("，", r.Encodings.OrderByDescending(e => e.Value).Select(e => $"{e.Key} {e.Value} 个")))}。改好的副本统一是 UTF-8。");
