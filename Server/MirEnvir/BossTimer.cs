@@ -53,8 +53,13 @@ namespace Server.MirEnvir
 
                 Enabled = reader.ReadBoolean("General", "Enabled", true);
                 AtBossMode = reader.ReadString("Query", "AtBossMode", "Window").Trim();
-                MaxRows = Math.Clamp(reader.ReadInt32("Query", "MaxRows", 100), 1, 500);
-                RefreshCooldown = Math.Max(0, reader.ReadInt32("Query", "RefreshCooldown", 2));
+                if (AtBossMode.ToUpperInvariant() is not ("CHAT" or "WINDOW" or "BOTH"))
+                {
+                    reader.ReportInvalid("Query", "AtBossMode", "显示方式须为 Window、Chat 或 Both");
+                    AtBossMode = "Window";
+                }
+                MaxRows = reader.ReadBoundedInt("Query", "MaxRows", 100, 1, 500);
+                RefreshCooldown = reader.ReadBoundedInt("Query", "RefreshCooldown", 2, 0, int.MaxValue);
                 ShowKiller = reader.ReadBoolean("Query", "ShowKiller", true);
                 ShowKillTime = reader.ReadBoolean("Query", "ShowKillTime", true);
                 Title = reader.ReadString("Query", "Title", "BOSS 刷新时间");

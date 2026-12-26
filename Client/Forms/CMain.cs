@@ -695,7 +695,7 @@ namespace Client
         {
             try
             {
-                if (Settings.RemainingErrorLogs-- > 0)
+                if (ex?.StartsWith("配置报错｜", StringComparison.Ordinal) == true || Settings.RemainingErrorLogs-- > 0)
                 {
                     File.AppendAllText(@".\Error.txt",
                                        string.Format("[{0}] {1}{2}", Now, ex, Environment.NewLine));

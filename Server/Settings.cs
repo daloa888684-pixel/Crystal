@@ -445,7 +445,8 @@ namespace Server
         }
 
         private static void LoadSetup()
-        {            
+        {
+            InIReader.Diagnostic = MessageQueue.Enqueue;
             //General
             VersionPath = Reader.ReadString("General", "VersionPath", VersionPath);
             CheckVersion = Reader.ReadBoolean("General", "CheckVersion", CheckVersion);
@@ -454,7 +455,7 @@ namespace Server
             Multithreaded = Reader.ReadBoolean("General", "Multithreaded", Multithreaded);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
-            TestStartLevel = Math.Max((ushort)1, Reader.ReadUInt16("General", "TestStartLevel", 1, false));
+            TestStartLevel = Reader.ReadPositiveUInt16("General", "TestStartLevel", 1, false);
             TestStartGold = Reader.ReadUInt32("General", "TestStartGold", 0, false);
             TestMaxConnections = Reader.ReadUInt16("General", "TestMaxConnections", 0, false);
             EnforceDBChecks = Reader.ReadBoolean("General", "EnforceDBChecks", EnforceDBChecks);
@@ -489,14 +490,15 @@ namespace Server
             ClientDisplay = ClientDisplay with
             {
                 ShowCombatPower = Reader.ReadBoolean("Client", "ShowCombatPower", panelDefaults.ShowCombatPower),
-                ExtraButtonX = Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX),
+                ExtraButtonX = Reader.ReadBoundedInt("Client", "ExtraEquipButtonX", panelDefaults.ExtraButtonX,
                     0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
-                ExtraButtonY = Math.Clamp(Reader.ReadInt32("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY),
+                ExtraButtonY = Reader.ReadBoundedInt("Client", "ExtraEquipButtonY", panelDefaults.ExtraButtonY,
                     0, ServerPackets.ClientDisplayOptions.MaximumCoordinate),
                 SinglePageInventory = Reader.ReadBoolean("Client", "SinglePageInventory", panelDefaults.SinglePageInventory),
                 CycleRebirthNameColour = Reader.ReadBoolean("Client", "CycleRebirthNameColour", panelDefaults.CycleRebirthNameColour),
-                RebirthNameColourInterval = ServerPackets.ClientDisplayOptions.ClampRebirthNameColourInterval(
-                    Reader.ReadInt32("Client", "RebirthNameColourInterval", panelDefaults.RebirthNameColourInterval)),
+                RebirthNameColourInterval = Reader.ReadBoundedInt("Client", "RebirthNameColourInterval",
+                    panelDefaults.RebirthNameColourInterval, ServerPackets.ClientDisplayOptions.MinimumRebirthNameColourInterval,
+                    ServerPackets.ClientDisplayOptions.MaximumRebirthNameColourInterval),
             };
 
             TryNormalizeM2HintBackground(Reader.ReadString("M2Appearance", "HintBackground", string.Empty, false),
@@ -509,8 +511,8 @@ namespace Server
             ExpMobLevelDifference = Reader.ReadBoolean("Optional", "ExpMobLevelDifference", ExpMobLevelDifference);
             GameMasterEffect = Reader.ReadBoolean("Optional", "GameMasterEffect", GameMasterEffect);
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
-            MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
-            MinimumNationLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumNationLevel", 0, false), 0, ushort.MaxValue);
+            MinimumShoutLevel = Reader.ReadBoundedInt("Optional", "MinimumShoutLevel", 8, 1, ushort.MaxValue, false);
+            MinimumNationLevel = Reader.ReadBoundedInt("Optional", "MinimumNationLevel", 0, 0, ushort.MaxValue, false);
             Server.MirEnvir.ChatColours.Load(Reader);
             Server.MirEnvir.ScriptVars.LoadNationNames(Reader);
             Server.MirEnvir.WorldCoordinateRules.Load(Reader);
@@ -523,7 +525,7 @@ namespace Server
             DeleteItemDuraZero = Reader.ReadBoolean("Optional", "DeleteItemDuraZero", false, false);
             ShowWhisperLevel = Reader.ReadBoolean("Optional", "ShowWhisperLevel", false, false);
             WhisperLevelSuffix = Reader.ReadString("Optional", "WhisperLevelSuffix", "级", false);
-            GameShopBuyIntervalSeconds = Math.Clamp(Reader.ReadInt32("Optional", "GameShopBuyIntervalSeconds", 0, false), 0, 300);
+            GameShopBuyIntervalSeconds = Reader.ReadBoundedInt("Optional", "GameShopBuyIntervalSeconds", 0, 0, 300, false);
             GameShopFixedPriceIds = Reader.ReadString("Optional", "GameShopFixedPriceIds", string.Empty, false);
 
             //Database
@@ -537,7 +539,7 @@ namespace Server
             PlayerDiedItemTimeOut = Reader.ReadInt32("Game", "PlayerDiedItemTimeOut", PlayerDiedItemTimeOut);
             GlobalFastRun = Reader.ReadBoolean("Game", "GlobalFastRun", true);
             PetSave = Reader.ReadBoolean("Game", "PetSave", PetSave);
-            MaxBossTames = Math.Max(0, Reader.ReadInt32("Game", "MaxBossTames", MaxBossTames));
+            MaxBossTames = Reader.ReadBoundedInt("Game", "MaxBossTames", MaxBossTames, 0, int.MaxValue);
             PKDelay = Reader.ReadInt32("Game", "PKDelay", PKDelay);
             MonsterRecallEnabled = Reader.ReadBoolean("Game", "MonsterRecallEnabled", MonsterRecallEnabled);
             MonsterRecallRange = Reader.ReadInt32("Game", "MonsterRecallRange", MonsterRecallRange);
@@ -625,11 +627,11 @@ namespace Server
             MagicResistWeight = Reader.ReadByte("Items","MagicResistWeight",MagicResistWeight);
             PoisonResistWeight = Reader.ReadByte("Items","PoisonResistWeight",PoisonResistWeight);
             CriticalRateWeight = Reader.ReadByte("Items","CriticalRateWeight",CriticalRateWeight);
-            CriticalDamageWeight = Math.Max((byte)1, Reader.ReadByte("Items","CriticalDamageWeight",CriticalDamageWeight));
+            CriticalDamageWeight = Reader.ReadPositiveByte("Items","CriticalDamageWeight",CriticalDamageWeight);
             FreezingAttackWeight = Reader.ReadByte("Items","FreezingAttackWeight",FreezingAttackWeight);
             PoisonAttackWeight = Reader.ReadByte("Items","PoisonAttackWeight",PoisonAttackWeight);
-            HealthRegenWeight = Math.Max((byte)1, Reader.ReadByte("Items", "HealthRegenWeight", HealthRegenWeight));
-            ManaRegenWeight = Math.Max((byte)1, Reader.ReadByte("Items", "ManaRegenWeight", ManaRegenWeight));
+            HealthRegenWeight = Reader.ReadPositiveByte("Items", "HealthRegenWeight", HealthRegenWeight);
+            ManaRegenWeight = Reader.ReadPositiveByte("Items", "ManaRegenWeight", ManaRegenWeight);
             MaxLuck = Reader.ReadByte("Items", "MaxLuck", MaxLuck);
             ItemSealDelay = Reader.ReadUInt16("Items", "SealDelay", ItemSealDelay);
 
@@ -644,8 +646,8 @@ namespace Server
             AllowObserve = Reader.ReadBoolean("Observe", "AllowObserve", AllowObserve);
 
             //Archive
-            ArchiveInactiveCharacterAfterMonths = Math.Max(1, Reader.ReadInt32("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths));
-            ArchiveDeletedCharacterAfterMonths = Math.Max(1, Reader.ReadInt32("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths));
+            ArchiveInactiveCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths, 1, int.MaxValue);
+            ArchiveDeletedCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths, 1, int.MaxValue);
 
         }
 
@@ -1080,7 +1082,10 @@ namespace Server
             int c = 0;
             while (true)
             {
-                int imageIndex = reader.ReadInt32("Layout", $"Button{c}ImageIndex", -1, false);
+                // 旧版生成的空白模板用空的图片号表示按钮列表结束。
+                string key = $"Button{c}ImageIndex";
+                if (string.IsNullOrEmpty(reader.ReadString("Layout", key, null, false))) break;
+                int imageIndex = reader.ReadBoundedInt("Layout", key, -1, -1, int.MaxValue, false);
                 if (imageIndex == -1)
                     break;
 
@@ -1805,23 +1810,23 @@ namespace Server
             {
                 AllowMiniMapPath = reader.ReadBoolean("Map", "AllowMiniMapPath", true, false),
                 ShowCreditOverlay = reader.ReadBoolean("Display", "ShowCreditOverlay", false, false),
-                CreditOverlayX = Math.Clamp(reader.ReadInt32("Display", "CreditOverlayX",
-                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayX, false), 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
-                CreditOverlayY = Math.Clamp(reader.ReadInt32("Display", "CreditOverlayY",
-                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayY, false), 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
+                CreditOverlayX = reader.ReadBoundedInt("Display", "CreditOverlayX",
+                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayX, 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate, false),
+                CreditOverlayY = reader.ReadBoundedInt("Display", "CreditOverlayY",
+                    ServerPackets.ClientDisplayOptions.DefaultCreditOverlayY, 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate, false),
                 ExperienceInChat = reader.ReadBoolean("Display", "ExperienceInChat", false, false),
                 LockVolumeControls = reader.ReadBoolean("Display", "LockVolumeControls", false, false),
                 Pickup = ReadPickupPanel(reader),
             };
 
             RangePickupEnabled = reader.ReadBoolean("General", "Enabled", RangePickupEnabled);
-            RangePickupRange = Math.Max(0, Math.Min(Globals.DataRange, reader.ReadInt32("General", "Range", RangePickupRange)));
+            RangePickupRange = reader.ReadBoundedInt("General", "Range", RangePickupRange, 0, Globals.DataRange);
             RangePickupAuto = reader.ReadBoolean("General", "AutoPickup", RangePickupAuto);
-            RangePickupStartDelay = Math.Max(0, reader.ReadInt32("Speed", "StartDelay", RangePickupStartDelay));
-            RangePickupInterval = Math.Max(50, reader.ReadInt32("Speed", "Interval", RangePickupInterval));
-            RangePickupManualDuration = Math.Max(1000, reader.ReadInt32("Speed", "ManualDuration", RangePickupManualDuration));
+            RangePickupStartDelay = reader.ReadBoundedInt("Speed", "StartDelay", RangePickupStartDelay, 0, int.MaxValue);
+            RangePickupInterval = reader.ReadBoundedInt("Speed", "Interval", RangePickupInterval, 50, int.MaxValue);
+            RangePickupManualDuration = reader.ReadBoundedInt("Speed", "ManualDuration", RangePickupManualDuration, 1000, int.MaxValue);
             RangePickupFlyEffect = reader.ReadBoolean("Speed", "FlyEffect", RangePickupFlyEffect);
-            RangePickupFlyTime = Math.Max(100, Math.Min(3000, reader.ReadInt32("Speed", "FlyTime", RangePickupFlyTime)));
+            RangePickupFlyTime = reader.ReadBoundedInt("Speed", "FlyTime", RangePickupFlyTime, 100, 3000);
             RangePickupGold = reader.ReadBoolean("Filter", "Gold", RangePickupGold);
             RangePickupOwnOnly = reader.ReadBoolean("Filter", "OwnOnly", RangePickupOwnOnly);
             RangePickupCheckWeight = reader.ReadBoolean("Filter", "CheckWeight", RangePickupCheckWeight);
@@ -1931,7 +1936,7 @@ namespace Server
             RefineCost = reader.ReadInt32("Config", "RefineCost", RefineCost);
             RefineFailureBreakWeapon = reader.ReadBoolean("Config", "FailureBreakWeapon", false);
             RefineProtectionItem = reader.ReadString("Config", "ProtectionItem", string.Empty);
-            RefineProtectionCount = Math.Clamp(reader.ReadInt32("Config", "ProtectionCount", 1), 1, ushort.MaxValue);
+            RefineProtectionCount = reader.ReadBoundedInt("Config", "ProtectionCount", 1, 1, ushort.MaxValue);
 
             RefineOreName = reader.ReadString("Ore", "OreName", RefineOreName);
         }
@@ -2052,8 +2057,8 @@ namespace Server
 
         private static void ReadGoodsPrices(InIReader reader, bool writeDefaults)
         {
-            var buy = Math.Clamp(reader.ReadUInt32("Goods", "BuyPercent", 100, writeDefaults), 1u, 1000u);
-            var sell = Math.Clamp(reader.ReadUInt32("Goods", "SellPercent", 100, writeDefaults), 1u, 1000u);
+            var buy = reader.ReadBoundedUInt("Goods", "BuyPercent", 100, 1u, 1000u, writeDefaults);
+            var sell = reader.ReadBoundedUInt("Goods", "SellPercent", 100, 1u, 1000u, writeDefaults);
             GoodsBuyPercent = buy;
             GoodsSellPercent = sell;
         }

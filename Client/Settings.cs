@@ -215,6 +215,7 @@ namespace Client
 
         public static void Load()
         {
+            InIReader.Diagnostic = CMain.SaveError;
             WithConfigLock(LoadConfig);
         }
 
