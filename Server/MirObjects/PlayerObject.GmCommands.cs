@@ -38,28 +38,10 @@ namespace Server.MirObjects
         private void AmbiguousCommandName(string kind, string name, int matches) =>
             CommandFeedback($"{kind}中文名「{name}」匹配 {matches} 条，请使用英文内部名。");
 
-        private static T FindCommandAlias<T>(IEnumerable<T> entries, string name, Func<T, string> alias, out int matches)
-            where T : class
-        {
-            T result = null;
-            matches = 0;
-            foreach (T entry in entries)
-            {
-                if (!string.Equals(alias(entry), name, StringComparison.OrdinalIgnoreCase)) continue;
-
-                result = entry;
-                matches++;
-            }
-
-            return matches == 1 ? result : null;
-        }
-
         private ItemInfo FindCommandItem(string name)
         {
-            ItemInfo info = int.TryParse(name, out int index) ? Envir.GetItemInfo(index) : Envir.GetItemInfo(name);
-            if (info != null) return info;
-
-            info = FindCommandAlias(Envir.ItemInfoList, name, item => DisplayNames.Item(item.Name, item.BaseName), out int matches);
+            if (int.TryParse(name, out int index) && Envir.GetItemInfo(index) is { } byNumber) return byNumber;
+            var info = Envir.GetItemInfo(name, out int matches);
             if (matches > 1) AmbiguousCommandName("物品", name, matches);
             else if (info == null) CommandFeedback($"物品不存在：{name}。");
             return info;
@@ -70,7 +52,7 @@ namespace Server.MirObjects
             MonsterInfo info = int.TryParse(name, out int index) ? Envir.GetMonsterInfo(index, false) : Envir.GetMonsterInfo(name);
             if (info != null) return info;
 
-            info = FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
+            info = MirEnvir.Envir.FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
             if (matches > 1) AmbiguousCommandName("怪物", name, matches);
             else if (info == null) CommandFeedback($"怪物不存在：{name}。");
             return info;
@@ -85,7 +67,7 @@ namespace Server.MirObjects
             {
                 IEnumerable<MapInfo> maps = Envir.MapList.Select(entry => entry.Info)
                     .DistinctBy(entry => entry.FileName, StringComparer.CurrentCultureIgnoreCase);
-                MapInfo info = FindCommandAlias(maps, name, entry => DisplayNames.Map(entry.FileName, entry.Title), out int matches);
+                MapInfo info = MirEnvir.Envir.FindCommandAlias(maps, name, entry => DisplayNames.Map(entry.FileName, entry.Title), out int matches);
                 if (matches > 1)
                 {
                     AmbiguousCommandName("地图", name, matches);

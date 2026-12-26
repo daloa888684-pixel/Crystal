@@ -361,10 +361,11 @@ namespace Server.MirEnvir
             string map = param.Count >= 5 ? param[4] : null;
             long remain = RemainSeconds(param[1], string.IsNullOrEmpty(map) ? null : map);
 
+            if (!Enabled || !ScriptEnabled) return false;
+            if (remain < 0) return ScriptPoint.Reject($"首领名单或刷怪点找不到「{param[1]}」，地图「{map}」");
             if (param[0] == "ALIVE") return remain == 0;
-
-            if (param.Count < 4 || !long.TryParse(param[3], out long value)) return false;
-            if (remain < 0) return false; //名单里没有的 BOSS，什么比较都不成立
+            if (param.Count < 4 || !long.TryParse(param[3], out long value))
+                return ScriptPoint.Reject("秒数必须是有效的 64 位整数，当前数值非法或越界");
 
             switch (param[2])
             {
@@ -375,8 +376,7 @@ namespace Server.MirEnvir
                 case ">=": return remain >= value;
                 case "<=": return remain <= value;
                 default:
-                    MessageQueue.Enqueue($"NPC 脚本 CHKBOSSTIME：比较符 {param[2]} 不对，只能用 = != > < >= <=");
-                    return false;
+                    return ScriptPoint.Reject($"无效的比较符「{param[2]}」，允许 =、==、!=、<>、>、<、>=、<=");
             }
         }
 

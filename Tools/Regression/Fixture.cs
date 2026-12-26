@@ -39,6 +39,11 @@ internal static class Fixture
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
+        if (profile == "qa-boss-timer")
+        {
+            File.WriteAllText("Configs/BossList.txt", "RegressionHen=演示首领\n");
+            File.WriteAllText("Configs/BossTimer.ini", "[General]\nEnabled=True\n[Query]\nTitle=验收首领\nShowKiller=True\nShowKillTime=True\n[Script]\nEnabled=True\n");
+        }
         if (profile == "et-mail-stack")
             File.WriteAllText("Configs/MailSystem.ini", "[General]\nMailCapacity=2\n");
         if (profile == "dungeon-commands")
@@ -479,6 +484,12 @@ internal static class Fixture
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
+        if (profile == "qa-boss-timer")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaDuplicateA", Type = ItemType.Potion, Price = 1 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 51, Name = "QaDuplicateB", Type = ItemType.Potion, Price = 1 });
+            world.ItemIndex = 51;
+        }
         world.ItemIndex = Potion;
         if (profile == "npc-equipment-slots")
         {
@@ -1118,6 +1129,19 @@ internal static class Fixture
         if (profile == "weather-cycle")
             File.Copy(Path.Combine(fixtures, "WeatherAndLights.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "qa-boss-timer")
+        {
+            File.Copy(Path.Combine(fixtures, "BossTimer.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.WriteAllLines(Path.Combine(Settings.EnvirPath, "QaBossInsert.txt"),
+                ["; 底板说明｜开头占行", "", "[@External]", "#INCLUDE \"QaBossInclude.txt\" @Check", "", "#ELSEACT",
+                 "CALLEX QaBossRoutine.txt @Child", "OPENBOSSTIMER 不该有参数", "LOCALMESSAGE \"QA-BOSS:OUT\" System"]);
+            File.WriteAllLines(Path.Combine(Settings.EnvirPath,"QaBossInclude.txt"),
+                ["; 第一行", "[@Check]", "{", "#IF", "", "CHKBOSSTIME RegressionHen < abc", "#ACT",
+                 "LOCALMESSAGE \"QA-BOSS:WRONG\" System", "#ELSEACT", "LOCALMESSAGE \"QA-BOSS:IN\" System", "}"]);
+            File.WriteAllLines(Path.Combine(Settings.EnvirPath,"QaBossRoutine.txt"),
+                ["", "[@Child]", "; 注释", "#IF", "CHECKBOSSTIME 验收鸡 > abc", "#ACT", "RETURN 8", "#ELSEACT", "RETURN 2"]);
+            File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
+        }
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);

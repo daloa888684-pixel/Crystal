@@ -158,7 +158,7 @@ namespace Server.MirObjects
                 if (lines != null)
                 {
                     GomFlowFiles.ExpandDefinitions(lines);
-                    page = ParsePage(lines, target.Key, literalKey: true);
+                    page = ParsePage(new ScriptLines(external, lines), target.Key, literalKey: true);
                 }
                 if (error != null) MessageQueue.Enqueue($"CALLEX：{error}");
             }

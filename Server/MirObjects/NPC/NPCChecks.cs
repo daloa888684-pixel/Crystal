@@ -3,7 +3,9 @@ namespace Server.MirObjects
     public class NPCChecks
     {
         public CheckType Type;
+        internal readonly ScriptPoint Source = ScriptPoint.Current;
         public List<string> Params = new List<string>();
+        internal readonly bool Malformed = ScriptPoint.Rejected;
         public bool Not; //NOT 取反（claude/gom-check-flow）
 
         public NPCChecks(CheckType check, params string[] p)
