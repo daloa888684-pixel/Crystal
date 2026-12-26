@@ -1,0 +1,878 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Server;
+using Server.MirDatabase;
+using Server.MirEnvir;
+
+namespace GomImportCheck.Import;
+
+/// <summary>
+/// 把 GOM 版本搬进雄哥引擎数据库的一份副本。
+/// 正式服文件夹只读：Server.MirDB 复制到临时目录，用引擎自己的 LoadDB / SaveDB 读写，所以存档格式和引擎永远一致。
+/// </summary>
+public sealed class Importer
+{
+    private readonly ImportOptions _options;
+    private readonly Action<string> _progress;
+    private readonly ScanResult _scan;
+    private readonly ImportResult _result;
+    private ReferenceNames _names = null!;
+    private List<FieldRule> _rules = [];
+    private readonly Dictionary<(string, string), string> _choices = [];
+    private readonly Dictionary<string, string> _races = [];
+    private readonly Dictionary<string, int[]> _counts = [];
+
+    public string Tables => Path.Combine(_options.Output, "对照表");
+
+    private Importer(ImportOptions options, ScanResult scan, Action<string> progress)
+    {
+        (_options, _scan, _progress) = (options, scan, progress);
+        _result = new() { Options = options, Scan = scan };
+    }
+
+    public static ImportResult Run(ImportOptions options, Action<string>? progress = null)
+    {
+        progress ??= _ => { };
+        options = Checked(options);
+        var scan = Scanner.Scan(options.Version, progress);
+        if (scan.Database.ItemTables.Count + scan.Database.MonsterTables.Count == 0)
+            throw new UserException("没读到物品和怪物数据库，搬不了。" + (scan.Database.Sources.FirstOrDefault(s => !s.Good).Result is { Length: > 0 } why ? why : GomDatabase.HowToExport));
+        return Scanner.Alone(() => new Importer(options, scan, progress).Work());
+    }
+
+    // ---------- 先把路径查清楚，宁可不搬也不能写错地方 ----------
+
+    private static ImportOptions Checked(ImportOptions o)
+    {
+        string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim().Trim('"')));
+        if (o.Server.Trim().Length == 0) throw new UserException("还没选雄哥引擎服务端的文件夹（里面有 Server.MirDB 的那个）。");
+        string version = Full(o.Version), server = Full(o.Server), output = Full(o.Output);
+        if (!File.Exists(Path.Combine(server, "Server.MirDB")))
+            throw new UserException("这个文件夹里没有 Server.MirDB：" + server + "。选雄哥引擎服务端程序所在的文件夹；新装的服务端先启动一次，会自动生成。");
+        if (FolderTools.Inside(output, server) || FolderTools.Inside(server, output)) throw new UserException("结果不能放在正式服文件夹里面，换一个地方。");
+        if (FolderTools.Inside(output, version) || FolderTools.Inside(version, output)) throw new UserException("结果不能放在版本文件夹里面，换一个地方。");
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any() && !Directory.Exists(Path.Combine(output, "对照表")))
+            throw new UserException("结果文件夹里已经有别的东西了，换一个空的：" + output);
+        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseGom = o.UseGom };
+    }
+
+    private ImportResult Work()
+    {
+        // Engine 会切到临时目录，引擎读写 .\Server.MirDB 都落在那里，碰不到正式服
+        using var engine = new Engine();
+        _progress("读引擎现有的数据库…");
+        byte[] original = LoadCopy(engine.Sandbox);
+        _names = new(Localization(engine.Sandbox));
+        ReadTables();
+        _lastRespawn = Envir.Main.RespawnIndex;
+        var before = Snapshot();
+        (_oldMaps, _oldNpcs) = ([.. Envir.Main.MapInfoList], [.. Envir.Main.NPCInfoList]);
+        if (!_options.KeepWorld) ClearWorld();
+
+        _progress("搬物品…");
+        ImportItems();
+        _progress("搬怪物…");
+        ImportMonsters();
+        _progress("对技能…");
+        ImportMagics();
+        _progress("搬地图、NPC、刷怪…");
+        ImportWorld(engine.Sandbox);
+        FindMapFiles();
+        CheckWorld();
+
+        _progress("存盘，再用引擎读回来核对…");
+        Envir.Main.SaveDB();
+        Reload();
+        Compare(before);
+        WriteTables();
+
+        if (!_options.Trial)
+        {
+            _result.TestServer = FolderTools.Fresh(Path.Combine(_options.Output, "测试服"));
+            new ServerWriter(_result, _progress).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));
+            // 再看一眼正式服的数据库，一个字节都不能变
+            if (!File.ReadAllBytes(Path.Combine(_options.Server, "Server.MirDB")).AsSpan().SequenceEqual(original))
+                _result.Warnings.Add("搬的过程中，正式服的 Server.MirDB 被别的程序改过（多半是服务端开着在存盘）。这个工具没有写它，但搬入用的是改动之前的内容");
+        }
+        return _result;
+    }
+
+    // ---------- 数据库 ----------
+
+    private byte[] LoadCopy(string sandbox)
+    {
+        byte[] data;
+        try
+        {
+            using var stream = new FileStream(Path.Combine(_options.Server, "Server.MirDB"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            data = new byte[stream.Length];
+            stream.ReadExactly(data);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException("正式服的 Server.MirDB 打不开：" + error.Message); }
+        File.WriteAllBytes(Path.Combine(sandbox, "Server.MirDB"), data);
+        Reload();
+        // 这份工具编译时的引擎，要能原样写回去，才敢往里加东西
+        if (Envir.LoadVersion == Envir.Version && Envir.LoadCustomVersion == Envir.CustomVersion)
+        {
+            Envir.Main.SaveDB();
+            byte[] again = File.ReadAllBytes(Path.Combine(sandbox, "Server.MirDB"));
+            if (!again.AsSpan().SequenceEqual(data))
+                _result.Warnings.Add($"现有数据库读进来再原样存一遍，和原文件差 {Math.Abs(again.Length - data.Length):N0} 字节，一般是引擎自动补了缺的技能，或者去掉了没有物品的商城条目");
+        }
+        else _result.Warnings.Add($"现有数据库是 {Envir.LoadVersion} 版格式，存出来是 {Envir.Version} 版。测试服的服务端程序要用最新的");
+        return data;
+    }
+
+    private static void Reload()
+    {
+        // LoadDB 不会清技能列表，不清的话旧的会留着
+        Envir.Main.MagicInfoList.Clear();
+        MessageQueue.Instance.MessageLog.Clear();
+        bool loaded;
+        try { loaded = Envir.Main.LoadDB(); }
+        catch (Exception error) when (error is EndOfStreamException or IOException or ArgumentException or OutOfMemoryException) { throw new UserException("Server.MirDB 读不出来，文件可能坏了：" + error.Message); }
+        if (!loaded) throw new UserException("Server.MirDB 读不出来：" + string.Join(" ", MessageQueue.Instance.MessageLog).Trim() + " 服务端比这个工具新的话，双击 编译.cmd 重新编译工具。");
+    }
+
+    /// <summary>英文内部名对中文显示名的表：先用服务端自己的，没有就用工具里带的。</summary>
+    private string Localization(string sandbox)
+    {
+        string own = Path.Combine(_options.Server, "Localization", "Chinese");
+        if (File.Exists(Path.Combine(own, "Items.txt")) && File.Exists(Path.Combine(own, "Monsters.txt"))) return own;
+        string folder = Path.Combine(sandbox, "名字对照");
+        Directory.CreateDirectory(folder);
+        foreach (string name in new[] { "Items.txt", "Monsters.txt" }) File.WriteAllText(Path.Combine(folder, name), Engine.Source(name));
+        return folder;
+    }
+
+    private static void ClearWorld()
+    {
+        var world = Envir.Main;
+        world.MapInfoList = [];
+        world.NPCInfoList = [];
+        world.QuestInfoList = [];
+        world.ConquestInfoList = [];
+        world.DragonInfo.Enabled = false;
+    }
+
+    private sealed record State(Dictionary<int, string> Items, Dictionary<int, string> Monsters, Dictionary<string, string> Magics, Dictionary<int, string> Maps, Dictionary<int, string> Npcs, int Respawns);
+
+    private int _lastRespawn;
+
+    private State Snapshot()
+    {
+        static string Bytes(Action<BinaryWriter> save)
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true)) save(writer);
+            return System.Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
+        }
+        var w = Envir.Main;
+        return new(First(w.ItemInfoList, i => i.Index, i => Bytes(i.Save)), First(w.MonsterInfoList, i => i.Index, i => Bytes(i.Save)), First(w.MagicInfoList, i => i.Spell.ToString(), i => Bytes(i.Save)),
+            First(w.MapInfoList, i => i.Index, i => Bytes(writer => OldSpawnsOnly(i, writer))), First(w.NPCInfoList, i => i.Index, i => Bytes(i.Save)), w.MapInfoList.Sum(m => m.Respawns.Count));
+
+        // 往原有的地图里加了刷怪不算改动它，只比原来就有的那些
+        void OldSpawnsOnly(MapInfo map, BinaryWriter writer)
+        {
+            var all = map.Respawns;
+            map.Respawns = all.FindAll(r => r.RespawnIndex <= _lastRespawn);
+            try { map.Save(writer); }
+            finally { map.Respawns = all; }
+        }
+
+        static Dictionary<TKey, string> First<T, TKey>(IEnumerable<T> list, Func<T, TKey> key, Func<T, string> text) where TKey : notnull => list.GroupBy(key).ToDictionary(g => g.Key, g => text(g.First()));
+    }
+
+    /// <summary>存完再读回来的内容，和搬之前比：数量要对得上，原来就有、又没说要改的，一个字节都不能变。</summary>
+    private void Compare(State before)
+    {
+        var after = Snapshot();
+        void Kind<TKey>(string kind, Dictionary<TKey, string> old, Dictionary<TKey, string> now, int inVersion, string note = "", bool cleared = false) where TKey : notnull
+        {
+            int[] c = Count(kind);
+            int expected = (cleared ? 0 : old.Count) + c[0];
+            if (now.Count != expected) throw new UserException($"核对没通过：{kind}应该有 {expected} 个，存盘后读回来是 {now.Count} 个。没有写出任何东西，把这句话发给 Claude。");
+            int changed = cleared ? 0 : old.Count(o => now.GetValueOrDefault(o.Key) != o.Value);
+            if (changed > c[1]) throw new UserException($"核对没通过：引擎原有的{kind}有 {changed} 个变了，只应该变 {c[1]} 个。没有写出任何东西，把这句话发给 Claude。");
+            _result.Tallies.Add(new(kind, inVersion, c[0], c[1], c[2], c[3], old.Count, now.Count, note));
+        }
+        string replaced = _options.KeepWorld ? "" : "引擎原来的没有带进来，正式服里还在";
+        Kind("物品", before.Items, after.Items, _scan.Database.ItemTables.Sum(t => t.Rows.Count));
+        Kind("怪物", before.Monsters, after.Monsters, _scan.Database.MonsterTables.Sum(t => t.Rows.Count));
+        Kind("技能", before.Magics, after.Magics, _scan.Database.MagicTables.Sum(t => t.Rows.Count), "引擎的技能是写在程序里的，只能改等级和耗蓝，不能加新的");
+        Kind("地图", before.Maps, after.Maps, Sum("地图"), replaced, !_options.KeepWorld);
+        Kind("NPC", before.Npcs, after.Npcs, Sum("NPC"), replaced, !_options.KeepWorld);
+        int[] spawn = Count("刷怪");
+        int wanted = (_options.KeepWorld ? before.Respawns : 0) + spawn[0];
+        if (after.Respawns != wanted) throw new UserException($"核对没通过：刷怪应该有 {wanted} 处，存盘后读回来是 {after.Respawns} 处。没有写出任何东西，把这句话发给 Claude。");
+        _result.Tallies.Add(new("刷怪和守卫", Sum("刷怪"), spawn[0], 0, spawn[2], spawn[3], before.Respawns, after.Respawns, replaced));
+    }
+
+    private int Sum(string kind) => Count(kind).Sum();
+    /// <summary>新加、改用 GOM 数值、跳过、搬不了。</summary>
+    private int[] Count(string kind) => _counts.TryGetValue(kind, out int[]? c) ? c : _counts[kind] = new int[4];
+
+    // ---------- 对照表 ----------
+
+    private void ReadTables()
+    {
+        string fields = Path.Combine(Tables, Import.Tables.Fields), names = Path.Combine(Tables, Import.Tables.Names), races = Path.Combine(Tables, Import.Tables.Races);
+        _rules = File.Exists(fields) ? Import.Tables.ReadFields(fields, Targets.Known) : Import.Tables.DefaultFields();
+        if (File.Exists(names))
+            foreach (string[] row in Csv.Read(names))
+                if (row.Length > 5 && row[5].Length > 0)
+                    _choices[(row[0], row[1].ToUpperInvariant())] = row[5].Contains("跳") ? "跳过" : row[5].Contains("GOM", StringComparison.OrdinalIgnoreCase) ? "用GOM的" : throw new UserException($"{Import.Tables.Names}：{row[1]} 的“我的选择”看不懂，写 跳过 或者 用GOM的");
+        if (File.Exists(races))
+            foreach (string[] row in Csv.Read(races))
+                if (row.Length > 2 && row[2].Length > 0) _races[row[0]] = byte.TryParse(row[2], out _) ? row[2] : throw new UserException($"{Import.Tables.Races}：{row[0]} 填的“{row[2]}”不是引擎的行为编号（0 到 255）");
+        _result.Looks.ReadFilled(Path.Combine(Tables, Import.Tables.Looks));
+    }
+
+    private void WriteTables()
+    {
+        Directory.CreateDirectory(Tables);
+        Import.Tables.WriteFields(Path.Combine(Tables, Import.Tables.Fields), _rules);
+        _result.Looks.Write(Path.Combine(Tables, Import.Tables.Looks));
+        Csv.Write(Path.Combine(Tables, Import.Tables.Races), ["GOM 的 Race", "现在用的引擎行为编号", "我填的引擎行为编号", "依据", "说明", "用在几个上", "例子"],
+            _result.Behaviours.OrderBy(b => b.Basis == "拿不准" ? 0 : 1).ThenByDescending(b => b.Users.Count).Select(b => new object[] { b.Race, b.Engine, b.Filled, b.Basis, b.Detail, b.Users.Count, string.Join("、", b.Users.Take(4)) }));
+        Csv.Write(Path.Combine(Tables, Import.Tables.Names), ["种类", "名字", "引擎里的", "GOM 的不同在哪", "现在怎么处理", "我的选择（跳过 / 用GOM的）"],
+            _result.SameNames.Select(s => new object[] { s.Kind, s.Name, s.Engine, s.Difference, s.UseGom ? "用GOM的" : "跳过", s.Chosen }));
+    }
+
+    /// <summary>同名怎么办：用户在清单里选的优先，其次看界面上勾的，都没有就跳过。</summary>
+    private bool TakeGom(string kind, string name, string engine, string difference)
+    {
+        string chosen = _choices.GetValueOrDefault((kind, name.ToUpperInvariant()), "");
+        bool gom = chosen.Length > 0 ? chosen == "用GOM的" : _options.UseGom.Contains(kind);
+        _result.SameNames.Add(new(kind, name, engine, difference, gom, chosen));
+        return gom;
+    }
+
+    private void Note(string kind, string name, string text, bool skipped = false) => _result.Remarks.Add(new(kind, name, text, skipped));
+    private void Lose(string table, string field, string name, object value, string reason) => _result.Lost.Add(new(table, field, name, System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", reason));
+
+    /// <summary>一行数据，按列名取值。</summary>
+    private sealed class Row(Table table, string[] cells)
+    {
+        public Table Table => table;
+        public string Text(string column) => table.Column(column) is >= 0 and var i && i < cells.Length ? cells[i].Trim() : "";
+        public double Number(string column) => double.TryParse(Text(column), NumberStyles.Any, CultureInfo.InvariantCulture, out double value) && double.IsFinite(value) ? value : 0;
+        public bool Has(string column) => table.Column(column) >= 0;
+    }
+
+    /// <summary>按对照表把一行换成 引擎字段 → 数值；没有对应的、又不是空也不是 0 的，记进“没搬的字段”。</summary>
+    private Dictionary<string, double> Convert(string kind, Row row, string name, int mode, out HashSet<string> handled)
+    {
+        var values = new Dictionary<string, double>();
+        handled = [];
+        foreach (string column in row.Table.Columns)
+        {
+            string field = column.Trim(), text = row.Text(field);
+            bool any = _rules.Any(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase));
+            var rules = _rules.Where(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase) && r.Covers(mode)).ToList();
+            bool empty = text.Length == 0 || double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double number) && number == 0;
+            if (rules.Count == 0)
+            {
+                if (!empty) Lose(kind, field, name, text, any ? $"这个字段在 {mode} 类物品上没有对应的" : "引擎没有对应的字段");
+                continue;
+            }
+            foreach (var rule in rules)
+            {
+                if (rule.To == Import.Tables.Tell)
+                {
+                    // 换算完是 0 的，说明是平常值，不用提
+                    if (!empty && !(double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double usual) && rule.Apply(usual) == 0)) Lose(kind, field, name, text, rule.Note);
+                    continue;
+                }
+                if (rule.To.StartsWith('〔')) { handled.Add(rule.To); continue; }
+                if (empty) { values.TryAdd(rule.To, 0); continue; }
+                if (!double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value)) { Lose(kind, field, name, text, "不是数字"); continue; }
+                values[rule.To] = values.GetValueOrDefault(rule.To) + rule.Apply(value);
+            }
+        }
+        return values;
+    }
+
+    /// <summary>超出引擎能放的范围就放到边上，并且列出来。</summary>
+    private long Clamp(string kind, string name, string field, double value, long low, long high)
+    {
+        long whole = (long)Math.Clamp(Math.Round(value), long.MinValue / 2, long.MaxValue / 2);
+        if (whole >= low && whole <= high) return whole;
+        Lose(kind, field, name, whole, $"引擎这里只能放 {low} 到 {high}，放成了 {Math.Clamp(whole, low, high)}");
+        return Math.Clamp(whole, low, high);
+    }
+
+    // ---------- 物品 ----------
+
+    private static readonly Dictionary<int, SpecialItemMode> Specials = new()
+    {
+        [111] = SpecialItemMode.ClearRing, [112] = SpecialItemMode.Teleport, [113] = SpecialItemMode.Paralize, [114] = SpecialItemMode.Revival, [115] = SpecialItemMode.Flame,
+        [116] = SpecialItemMode.Healing, [118] = SpecialItemMode.Protection, [119] = SpecialItemMode.Muscle, [120] = SpecialItemMode.Skill, [121] = SpecialItemMode.Probe,
+    };
+
+    private Dictionary<string, Spell>? _spells;
+    /// <summary>技能中文名 → 引擎的技能。引擎内部名也认。</summary>
+    private Spell FindSpell(string name)
+    {
+        if (_spells == null)
+        {
+            _spells = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in Engine.Source("Magics.txt").Split('\n'))
+                if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var english, var chinese] && Enum.TryParse(english, true, out Spell spell)) _spells.TryAdd(chinese, spell);
+            foreach (var magic in Envir.Main.MagicInfoList) _spells.TryAdd(magic.Name, magic.Spell);
+        }
+        return _spells.GetValueOrDefault(name.Trim(), Spell.None);
+    }
+
+    private void ImportItems()
+    {
+        var rows = new List<(Row Row, string Name, int Mode, ItemType Type, ItemInfo? Reference)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var table in _scan.Database.ItemTables)
+            foreach (string[] cells in table.Rows)
+            {
+                var row = new Row(table, cells);
+                string name = FirstText(row, "Name", "ItemName", "名称", "物品名称", "名字");
+                if (name.Length == 0) { Count("物品")[3]++; continue; }
+                if (!seen.Add(name)) { Count("物品")[3]++; Note("物品", name, "版本里有重名的，只搬了第一个", true); continue; }
+                int mode = (int)row.Number("StdMode");
+                var type = TypeOf(mode);
+                if (mode == 30 && row.Number("Source") == 1 && type == ItemType.Torch) type = ItemType.Medal;
+                if (mode is 2 or 31 && row.Number("AniCount") > 0) type = ItemType.Script;
+                var reference = _names.Item(name, type);
+                rows.Add((row, name, mode, type, reference));
+                // 先把能按名字对上的外观全部记下来，再定没对上的
+                string looks = Whole(row.Number("Looks"));
+                _result.Looks.Use(LookBook.Icon, looks, name);
+                if (reference != null) _result.Looks.Learn(LookBook.Icon, looks, reference.Image, name);
+                if (WornLook(type) is { } kind)
+                {
+                    string shape = Whole(row.Number("Shape"));
+                    _result.Looks.Use(kind, shape, name);
+                    if (reference is { Shape: >= 0 }) _result.Looks.Learn(kind, shape, reference.Shape, name);
+                }
+            }
+        foreach (string kind in new[] { LookBook.Icon, LookBook.Armour, LookBook.Weapon, LookBook.Shield })
+            _result.Looks.Settle(kind, entry =>
+            {
+                // 没有依据：先借一件同类、已经对上的，再不行借引擎里随便一件同类的，保证看得见、好认
+                var type = rows.First(r => r.Name == entry.Users[0]).Type;
+                var borrowed = rows.FirstOrDefault(r => r.Type == type && r.Reference != null).Reference ?? _names.Items.FirstOrDefault(i => i.Type == type) ?? _names.Items.FirstOrDefault();
+                if (borrowed == null) return (0, "引擎里一个同类物品都没有，先放 0 号");
+                return (kind == LookBook.Icon ? borrowed.Image : Math.Max((short)0, borrowed.Shape), $"没有依据，先借“{borrowed.Name}”的");
+            });
+
+        var world = Envir.Main;
+        // 和引擎找物品的规则一样：不分大小写，不管空格
+        var own = world.ItemInfoList.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        int lastDigit = 0;
+        foreach (var (row, name, mode, type, reference) in rows)
+        {
+            var existing = own.GetValueOrDefault(name.Replace(" ", ""));
+            var item = BuildItem(row, name, mode, type, reference);
+            if (Regex.IsMatch(name, @"(\d|\[[^\]]*\])$")) lastDigit++;
+            if (existing != null)
+            {
+                if (!TakeGom("物品", name, $"{existing.Index} 号，{existing.Type}", Describe(existing, item))) { Count("物品")[2]++; continue; }
+                item.Index = existing.Index;
+                item.Name = existing.Name;
+                (item.StartItem, item.RandomStatsId, item.Grade, item.Set) = (existing.StartItem, existing.RandomStatsId, existing.Grade, item.Set == ItemSet.None ? existing.Set : item.Set);
+                world.ItemInfoList[world.ItemInfoList.IndexOf(existing)] = item;
+                Count("物品")[1]++;
+            }
+            else
+            {
+                item.Index = ++world.ItemIndex;
+                world.ItemInfoList.Add(item);
+                Count("物品")[0]++;
+            }
+            _result.Items.Add(item);
+        }
+        if (lastDigit > 0) _result.Warnings.Add($"有 {lastDigit} 件物品的名字结尾带数字或方括号，引擎显示时会把这一段去掉（只是显示，脚本和爆率不受影响）");
+    }
+
+    private static string FirstText(Row row, params string[] columns) => columns.Select(row.Text).FirstOrDefault(t => t.Length > 0) ?? "";
+    private static string Whole(double value) => ((long)Math.Clamp(value, -1e15, 1e15)).ToString(CultureInfo.InvariantCulture);
+    private static string? WornLook(ItemType type) => type switch { ItemType.Armour => LookBook.Armour, ItemType.Weapon => LookBook.Weapon, ItemType.Shield => LookBook.Shield, _ => null };
+
+    private ItemType TypeOf(int mode) =>
+        _rules.FirstOrDefault(r => r.Table == "分类" && r.Modes != "*" && r.Covers(mode)) is { } rule && Enum.TryParse(rule.To, true, out ItemType type) ? type : ItemType.Nothing;
+
+    private ItemInfo BuildItem(Row row, string name, int mode, ItemType type, ItemInfo? reference)
+    {
+        const string kind = "物品";
+        var item = new ItemInfo { Name = name, Type = type, ToolTip = "" };
+        var values = Convert(kind, row, name, mode, out var special);
+        if (type == ItemType.Nothing && mode is not (44 or 45 or 46 or 47)) Note(kind, name, $"{mode} 类在引擎里没有对应的物品类型，搬成了普通物品，只能放背包、交给脚本");
+        if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，要用脚本写");
+        if (type == ItemType.Medal) Note(kind, name, "当勋章搬的，要在引擎里打开扩展装备位才戴得上");
+        if (mode == 10) item.RequiredGender = RequiredGender.Male;
+        if (mode == 11) item.RequiredGender = RequiredGender.Female;
+
+        int shape = (int)Math.Clamp(row.Number("Shape"), int.MinValue, int.MaxValue), seconds = special.Contains(Import.Tables.Time) ? (int)Math.Clamp(row.Number("MAC2"), 0, int.MaxValue) : 0;
+        if (special.Contains(Import.Tables.Look)) item.Image = (ushort)Pick(LookBook.Icon, Whole(row.Number("Looks")), reference?.Image);
+        if (special.Contains(Import.Tables.Shape)) SetShape();
+        if (special.Contains(Import.Tables.Requirement)) SetRequirement();
+        if (special.Contains(Import.Tables.Stack)) SetStack();
+        if (special.Contains(Import.Tables.Count) && type == ItemType.Script) (item.Shape, item.Effect) = ((short)Clamp(kind, name, "AniCount", row.Number("AniCount"), 0, short.MaxValue), 1);
+        if (special.Contains(Import.Tables.Speed) && row.Number("MAC2") is not 0 and var speed) values["AttackSpeed"] = values.GetValueOrDefault("AttackSpeed") + (speed > 10 ? speed - 10 : -speed);
+        if (special.Contains(Import.Tables.Source) && row.Number("Source") is not 0 and var source)
+        {
+            if (source is >= 1 and <= 10) values["Strong"] = source;
+            else if (source is <= -1 and >= -50) values["Holy"] = -source;
+            else Lose(kind, "Source", name, source, "引擎没有对应的意思");
+        }
+        if (special.Contains(Import.Tables.Special) && row.Number("AniCount") is not 0 and var code) SetSpecial((int)code, "AniCount");
+        if (type == ItemType.Torch)
+        {
+            item.Light = reference?.Light ?? _names.Items.FirstOrDefault(i => i.Type == ItemType.Torch && i.Light > 0)?.Light ?? 3;
+            if (reference == null) Note(kind, name, $"亮度 GOM 里没有写，先照引擎的照明物给了 {item.Light}");
+        }
+
+        foreach (var (field, value) in values) Targets.SetItem(item, field, value, (f, v, low, high) => Clamp(kind, name, f, v, low, high));
+        if (item.StackSize == 0) item.StackSize = 1;
+        return item;
+
+        void SetShape()
+        {
+            switch (type)
+            {
+                case ItemType.Armour or ItemType.Weapon or ItemType.Shield:
+                    item.Shape = (short)Math.Min(short.MaxValue, Pick(WornLook(type)!, Whole(shape), reference?.Shape));
+                    break;
+                case ItemType.Potion:
+                    item.Shape = (short)(seconds > 0 ? 3 : shape switch { 1 => 1, 2 => 2, _ => 0 });
+                    if (seconds > 0) { item.Durability = (ushort)Math.Clamp((seconds + 59) / 60, 1, ushort.MaxValue); if (seconds % 60 != 0) Note(kind, name, $"药效 {seconds} 秒，引擎按分钟算，进成 {item.Durability} 分钟"); }
+                    else if (shape is not (0 or 1 or 2)) Note(kind, name, $"药品用途 {shape} 引擎没有，当作普通药慢慢回血");
+                    break;
+                case ItemType.Scroll:
+                    // 引擎：0 地牢逃脱 1 回城 2 随机 3 祝福油 4 修复油 5 战神油 11 行会回城 12 彩票
+                    int? use = reference?.Shape ?? shape switch { 1 => 0, 2 => 2, 3 => 1, 4 => 3, 5 => 11, 9 => 4, 10 => 5, 11 => 12, _ => null };
+                    if (use is { } known) item.Shape = (short)known;
+                    else { item.Type = ItemType.Nothing; Note(kind, name, $"卷轴用途 {shape} 引擎没有，搬成了普通物品，双击没反应"); }
+                    if (item.Type == ItemType.Scroll && reference != null) item.Effect = reference.Effect;
+                    break;
+                case ItemType.Book:
+                    var spell = FindSpell(name);
+                    if (spell == Spell.None) { item.Type = ItemType.Nothing; Note(kind, name, "引擎里没有这个技能，书搬成了普通物品，学不了"); }
+                    else item.Shape = (byte)spell;
+                    item.RequiredClass = shape switch { 0 => RequiredClass.Warrior, 1 => RequiredClass.Wizard, 2 => RequiredClass.Taoist, _ => RequiredClass.None };
+                    if (row.Number("DuraMax") is > 0 and <= 255 and var level) item.RequiredAmount = (byte)level;
+                    break;
+                case ItemType.Amulet:
+                    int? kindOf = reference?.Shape ?? shape switch { 5 => 0, 1 => 1, 2 => 2, _ => null };
+                    if (kindOf is { } amulet) item.Shape = (short)amulet;
+                    else { item.Shape = 99; Note(kind, name, $"25 类里的用途 {shape} 引擎没有，搬进来了，但施法用不上它"); }
+                    break;
+                case ItemType.Ring or ItemType.Bracelet or ItemType.Necklace or ItemType.Helmet or ItemType.Belt or ItemType.Boots or ItemType.Stone or ItemType.Hat:
+                    if (shape != 0) SetSpecial(shape, "Shape");
+                    break;
+                default:
+                    if (shape != 0 && type is not (ItemType.Nothing or ItemType.Script)) item.Shape = (short)Clamp(kind, name, "Shape", shape, short.MinValue, short.MaxValue);
+                    else if (shape != 0 && type == ItemType.Nothing) Lose(kind, "Shape", name, shape, "普通物品用不上");
+                    break;
+            }
+        }
+
+        void SetSpecial(int code, string field)
+        {
+            if (Specials.TryGetValue(code, out var mode)) item.Unique |= mode;
+            else if (code is >= 122 and <= 138 && reference is { Set: not ItemSet.None }) item.Set = reference.Set;
+            else Lose(kind, field, name, code, code is >= 122 and <= 138 ? "套装或神秘装备的功能，引擎里没有同名的可以照着设" : "引擎没有这个特殊功能");
+        }
+
+        void SetRequirement()
+        {
+            int need = (int)row.Number("Need");
+            long level = (long)Math.Clamp(row.Number("NeedLevel"), int.MinValue, uint.MaxValue);
+            if (type == ItemType.Book) return;
+            RequiredType? wanted = need switch { 0 or 14 => RequiredType.Level, 1 => RequiredType.MaxDC, 2 => RequiredType.MaxMC, 3 => RequiredType.MaxSC, 10 => RequiredType.Level, 11 => RequiredType.MaxDC, 12 => RequiredType.MaxMC, 13 => RequiredType.MaxSC, _ => null };
+            if (wanted == null) { Lose(kind, "Need", name, $"{need}（NeedLevel {level}）", "转生、声望、行会、会员这些条件引擎的物品没有，现在谁都能戴"); return; }
+            if (need is >= 10 and <= 13)
+            {
+                // 两个数拼成一个：低 16 位是职业，高 16 位是数值
+                long job = level & 0xFFFF;
+                if (job > 2) { Lose(kind, "NeedLevel", name, level, "职业看不出来，没有限制职业"); return; }
+                item.RequiredClass = (RequiredClass)(1 << (int)job);
+                level = level >> 16 & 0xFFFF;
+            }
+            if (need == 14) Note(kind, name, "GOM 里要正好这个等级才能戴，引擎只能写成到这个等级就能戴");
+            item.RequiredType = wanted.Value;
+            item.RequiredAmount = (byte)Clamp(kind, name, "NeedLevel", level, 0, 255);
+        }
+
+        void SetStack()
+        {
+            double dura = row.Number("DuraMax");
+            int overlap = (int)row.Number("OverLap");
+            if (overlap > 0 && dura > 1)
+            {
+                item.StackSize = (ushort)Clamp(kind, name, "DuraMax", dura, 1, ushort.MaxValue);
+                if (overlap == 1 && values.TryGetValue("Weight", out double weight)) values["Weight"] = Math.Ceiling(weight / 10);
+            }
+            else if (type == ItemType.Amulet && item.Shape is 0 or 1 or 2 && dura >= 100)
+            {
+                // GOM 一包符用一次扣 100 持久；引擎是一张一张叠着用
+                int count = (int)Math.Min(ushort.MaxValue, dura / 100);
+                item.StackSize = (ushort)count;
+                if (values.TryGetValue("Price", out double price) && price > 0) values["Price"] = Math.Max(1, Math.Round(price / count));
+                Note(kind, name, $"GOM 一包能用 {count} 次，引擎按张算：最多叠 {count} 张，价格按张折算。脚本和爆率里给 1 个就是 1 张，要改数量");
+            }
+            else if (type is ItemType.Potion or ItemType.Scroll or ItemType.Book or ItemType.Script or ItemType.Quest) { }
+            else item.Durability = (ushort)Clamp(kind, name, "DuraMax", dura, 0, ushort.MaxValue);
+        }
+    }
+
+    /// <summary>自己按名字对上了就用自己那件的；用户填了编号的，以用户填的为准。</summary>
+    private int Pick(string kind, string number, int? own)
+    {
+        var entry = _result.Looks[kind, number];
+        return entry.Basis != LookBasis.Filled && own is >= 0 ? own.Value : entry.Target;
+    }
+
+    private static string Describe(ItemInfo a, ItemInfo b)
+    {
+        var parts = new List<string>();
+        void Part(string what, object x, object y) { if (!x.Equals(y)) parts.Add($"{what} {x}→{y}"); }
+        Part("类型", a.Type, b.Type);
+        Part("要求", $"{a.RequiredType} {a.RequiredAmount}", $"{b.RequiredType} {b.RequiredAmount}");
+        foreach (var (what, low, high) in new[] { ("防御", Stat.MinAC, Stat.MaxAC), ("魔防", Stat.MinMAC, Stat.MaxMAC), ("攻击", Stat.MinDC, Stat.MaxDC), ("魔法", Stat.MinMC, Stat.MaxMC), ("道术", Stat.MinSC, Stat.MaxSC) })
+            Part(what, $"{a.Stats[low]}-{a.Stats[high]}", $"{b.Stats[low]}-{b.Stats[high]}");
+        foreach (var (what, stat) in new[] { ("血", Stat.HP), ("蓝", Stat.MP), ("幸运", Stat.Luck), ("准确", Stat.Accuracy), ("敏捷", Stat.Agility), ("攻速", Stat.AttackSpeed) }) Part(what, a.Stats[stat], b.Stats[stat]);
+        Part("价格", a.Price, b.Price);
+        Part("持久", a.Durability, b.Durability);
+        Part("重量", a.Weight, b.Weight);
+        return parts.Count == 0 ? "主要数值一样" : string.Join("；", parts);
+    }
+
+    // ---------- 怪物 ----------
+
+    /// <summary>GOM 资料里写明了打法、引擎也有同样打法的那几个。其他的不猜。</summary>
+    private static readonly Dictionary<string, (byte Ai, string Note)> KnownRaces = new()
+    {
+        ["11"] = (6, "守卫"), ["12"] = (6, "守卫"), ["82"] = (4, "两格喷毒"), ["95"] = (24, "从地下爬出来"), ["100"] = (23, "召唤的骷髅"), ["101"] = (15, "靠近才从石像活过来"),
+        ["107"] = (14, "全屏攻击加毒，不会动"), ["113"] = (18, "召唤的神兽"), ["114"] = (18, "召唤的神兽"), ["115"] = (13, "不会动，地刺攻击"), ["112"] = (57, "弓箭守卫"),
+    };
+
+    private void ImportMonsters()
+    {
+        var rows = new List<(Row Row, string Name, string Race, string Appr, MonsterInfo? Reference)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var table in _scan.Database.MonsterTables)
+            foreach (string[] cells in table.Rows)
+            {
+                var row = new Row(table, cells);
+                string name = FirstText(row, "Name", "MonName", "名称", "怪物名称", "名字");
+                if (name.Length == 0) { Count("怪物")[3]++; continue; }
+                if (!seen.Add(name)) { Count("怪物")[3]++; Note("怪物", name, "版本里有重名的，只搬了第一个", true); continue; }
+                string appr = Whole(row.Number("Appr")), race = Whole(row.Number("Race"));
+                var reference = _names.Monster(name);
+                rows.Add((row, name, race, appr, reference));
+                _result.Looks.Use(LookBook.Monster, appr, name);
+                if (reference != null) _result.Looks.Learn(LookBook.Monster, appr, (int)reference.Image, name);
+            }
+
+        // 打法：Race 相同的里面，按名字对上的如果全是同一种打法，就跟着用
+        var known = rows.Where(r => r.Reference != null).ToList();
+        var byRace = known.GroupBy(r => r.Race).ToDictionary(g => g.Key, g => g.Select(r => r.Reference!.AI).Distinct().ToList());
+        var byBoth = known.GroupBy(r => (r.Race, r.Appr)).ToDictionary(g => g.Key, g => g.First().Reference!);
+        var chosen = new Dictionary<string, (byte Ai, string Basis, string Detail)>();
+        foreach (var group in rows.GroupBy(r => r.Race))
+        {
+            var (ai, basis, detail) = _races.GetValueOrDefault(group.Key) is { } filled ? (byte.Parse(filled), "你填的", "")
+                : byRace.GetValueOrDefault(group.Key) is [var only] ? (only, "按名字对上", $"对上名字的“{known.First(r => r.Race == group.Key).Name}”在引擎里是这种打法")
+                : KnownRaces.TryGetValue(group.Key, out var fixedRace) ? (fixedRace.Ai, "资料写明", fixedRace.Note)
+                : ((byte)0, "拿不准", byRace.ContainsKey(group.Key) ? "对上名字的那些打法不一样，没对上的先当普通近身怪" : "没有依据，先当普通近身怪");
+            chosen[group.Key] = (ai, basis, detail);
+            _result.Behaviours.Add(new(group.Key, ai, _races.GetValueOrDefault(group.Key, ""), basis, detail, group.Select(r => r.Name).ToList()));
+        }
+
+        byte AiOf(string race, string appr, MonsterInfo? own) => _races.ContainsKey(race) ? chosen[race].Ai : own?.AI ?? byBoth.GetValueOrDefault((race, appr))?.AI ?? chosen[race].Ai;
+        _result.Looks.Settle(LookBook.Monster, entry =>
+        {
+            // 借一个打法一样的，动作才不会错
+            var user = rows.First(r => r.Name == entry.Users[0]);
+            byte ai = AiOf(user.Race, user.Appr, user.Reference);
+            var borrowed = known.FirstOrDefault(r => r.Reference!.AI == ai).Reference ?? _names.Monsters.FirstOrDefault(m => m.AI == ai) ?? _names.Monsters.FirstOrDefault();
+            return borrowed == null ? ((int)Monster.Deer, "引擎里一个怪物都没有，先用鹿") : ((int)borrowed.Image, $"没有依据，先借“{borrowed.Name}”的");
+        });
+
+        var world = Envir.Main;
+        var own = world.MonsterInfoList.GroupBy(m => m.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        foreach (var (row, name, race, appr, reference) in rows)
+        {
+            var existing = own.GetValueOrDefault(name.Replace(" ", ""));
+            var monster = new MonsterInfo { Name = name };
+            var values = Convert("怪物", row, name, 0, out var special);
+            if (special.Contains(Import.Tables.Behaviour))
+            {
+                monster.AI = AiOf(race, appr, reference);
+                var same = reference ?? byBoth.GetValueOrDefault((race, appr));
+                if (same != null && same.AI == monster.AI) (monster.Effect, monster.ViewRange) = (same.Effect, same.ViewRange);
+            }
+            if (special.Contains(Import.Tables.Look)) monster.Image = (Monster)Pick(LookBook.Monster, appr, reference == null ? null : (int)reference.Image);
+            foreach (var (low, high, column) in new[] { ("MinAC", "MaxAC", "AC2"), ("MinMAC", "MaxMAC", "MAC2"), ("MinMC", "MaxMC", "MCMAX"), ("MinSC", "MaxSC", "SCMAX"), ("MinDC", "MaxDC", "DCMAX") })
+                if (!row.Has(column) && values.TryGetValue(low, out double value)) values[high] = value;
+            foreach (var (field, value) in values) Targets.SetMonster(monster, field, value, (f, v, low, high) => Clamp("怪物", name, f, v, low, high));
+            if (monster.Stats[Stat.HP] == 0) Note("怪物", name, "血量是 0，引擎里一刷出来就是死的");
+            if (monster.MoveSpeed == 0) monster.MoveSpeed = 1800;
+            if (monster.AttackSpeed == 0) monster.AttackSpeed = 2500;
+            if (existing != null)
+            {
+                if (!TakeGom("怪物", name, $"{existing.Index} 号，{existing.Level} 级", Describe(existing, monster))) { Count("怪物")[2]++; continue; }
+                monster.Index = existing.Index;
+                monster.Name = existing.Name;
+                (monster.DropPath, monster.IsBoss, monster.CanRecall, monster.CanTame, monster.CanPush, monster.AutoRev, monster.Light) = (existing.DropPath, existing.IsBoss, existing.CanRecall, existing.CanTame, existing.CanPush, existing.AutoRev, existing.Light);
+                world.MonsterInfoList[world.MonsterInfoList.IndexOf(existing)] = monster;
+                Count("怪物")[1]++;
+            }
+            else
+            {
+                monster.Index = ++world.MonsterIndex;
+                world.MonsterInfoList.Add(monster);
+                Count("怪物")[0]++;
+            }
+            _result.Monsters.Add(monster);
+        }
+    }
+
+    private static string Describe(MonsterInfo a, MonsterInfo b)
+    {
+        var parts = new List<string>();
+        void Part(string what, object x, object y) { if (!x.Equals(y)) parts.Add($"{what} {x}→{y}"); }
+        Part("等级", a.Level, b.Level);
+        Part("血", a.Stats[Stat.HP], b.Stats[Stat.HP]);
+        Part("经验", a.Experience, b.Experience);
+        Part("防御", $"{a.Stats[Stat.MinAC]}-{a.Stats[Stat.MaxAC]}", $"{b.Stats[Stat.MinAC]}-{b.Stats[Stat.MaxAC]}");
+        Part("攻击", $"{a.Stats[Stat.MinDC]}-{a.Stats[Stat.MaxDC]}", $"{b.Stats[Stat.MinDC]}-{b.Stats[Stat.MaxDC]}");
+        Part("走路", a.MoveSpeed, b.MoveSpeed);
+        Part("攻速", a.AttackSpeed, b.AttackSpeed);
+        return parts.Count == 0 ? "主要数值一样" : string.Join("；", parts);
+    }
+
+    // ---------- 技能 ----------
+
+    private void ImportMagics()
+    {
+        var seen = new HashSet<Spell>();
+        foreach (var table in _scan.Database.MagicTables)
+            foreach (string[] cells in table.Rows)
+            {
+                var row = new Row(table, cells);
+                string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
+                if (name.Length == 0) { Count("技能")[3]++; continue; }
+                var spell = FindSpell(name);
+                int at = spell == Spell.None ? -1 : Envir.Main.MagicInfoList.FindIndex(m => m.Spell == spell);
+                if (at < 0) { Count("技能")[3]++; Note("技能", name, "引擎里没有这个技能，名字也对不上", true); continue; }
+                if (!seen.Add(spell)) { Count("技能")[3]++; Note("技能", name, "同一个技能写了两次（多半是英雄技能），只看第一个", true); continue; }
+                var old = Envir.Main.MagicInfoList[at];
+                var magic = Copy(old);
+                var values = Convert("技能", row, name, 0, out var special);
+                if (special.Contains(Import.Tables.Cost) && row.Has("Spell"))
+                {
+                    double each = row.Number("Spell") / 4;
+                    values["BaseCost"] = each + row.Number("DefSpell");
+                    values["LevelCost"] = each;
+                }
+                foreach (var (field, value) in values) Targets.SetMagic(magic, field, value, (f, v, low, high) => Clamp("技能", name, f, v, low, high));
+                string text = $"等级 {old.Level1}/{old.Level2}/{old.Level3}→{magic.Level1}/{magic.Level2}/{magic.Level3}；熟练度 {old.Need1}/{old.Need2}/{old.Need3}→{magic.Need1}/{magic.Need2}/{magic.Need3}；耗蓝 {old.BaseCost}+{old.LevelCost}×级→{magic.BaseCost}+{magic.LevelCost}×级";
+                if (!TakeGom("技能", name, old.Name, text)) { Count("技能")[2]++; continue; }
+                Envir.Main.MagicInfoList[at] = magic;
+                _result.Magics.Add(magic);
+                Count("技能")[1]++;
+            }
+    }
+
+    private static MagicInfo Copy(MagicInfo magic)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true)) magic.Save(writer);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        return new MagicInfo(reader);
+    }
+
+    // ---------- 地图、NPC、刷怪 ----------
+
+    private List<MapInfo> _oldMaps = [];
+    private List<NPCInfo> _oldNpcs = [];
+
+    private void ImportWorld(string sandbox)
+    {
+        var world = Envir.Main;
+        var staged = Stage(sandbox);
+        var numbers = new Dictionary<int, int>();
+        var fresh = new List<MapInfo>();
+        foreach (var map in staged)
+        {
+            var existing = world.MapInfoList.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase));
+            if (existing == null)
+            {
+                numbers[map.Index] = map.Index = ++world.MapIndex;
+                world.MapInfoList.Add(map);
+                fresh.Add(map);
+                Count("地图")[0]++;
+                continue;
+            }
+            numbers[map.Index] = existing.Index;
+            if (!TakeGom("地图", map.FileName, $"{existing.Index} 号，{existing.Title}", $"{existing.Title}→{map.Title}；连接 {existing.Movements.Count}→{map.Movements.Count}；安全区 {existing.SafeZones.Count}→{map.SafeZones.Count}")) { Count("地图")[2]++; continue; }
+            // 参数、连接、安全区换成 GOM 的，原来的刷怪和矿区留着
+            map.Index = existing.Index;
+            map.FileName = existing.FileName;
+            map.Respawns = existing.Respawns;
+            map.MineZones = existing.MineZones;
+            world.MapInfoList[world.MapInfoList.IndexOf(existing)] = map;
+            fresh.Add(map);
+            Count("地图")[1]++;
+        }
+        foreach (var map in fresh)
+            foreach (var link in map.Movements) link.MapIndex = numbers[link.MapIndex];
+        Spawns();
+        Npcs(numbers, staged);
+    }
+
+    /// <summary>用引擎自己的“导入地图信息”读，放在编辑用的那一份里，再搬过来。直接对着现有数据库导入的话，它会先清空所有地图的连接、矿区和安全区。</summary>
+    private List<MapInfo> Stage(string sandbox)
+    {
+        var edit = Envir.Edit;
+        edit.MapInfoList.Clear();
+        edit.NPCInfoList.Clear();
+        edit.MapIndex = edit.NPCIndex = 0;
+        string text = _scan.Output.GetValueOrDefault("导入用/MapInfo.txt", "");
+        if (text.Length == 0) { _result.Warnings.Add("版本里没有 MapInfo.txt，地图一张都没搬"); return []; }
+        string path = Path.Combine(sandbox, "MapInfo.txt");
+        File.WriteAllText(path, text, new UTF8Encoding(false));
+        Server.MirForms.ConvertMapInfo.Path = path;
+        Server.MirForms.ConvertMapInfo.Start(edit);
+        var lines = text.Split("\r\n").Where(l => l.StartsWith('[')).GroupBy(l => l[1..l.IndexOf(' ')], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last());
+        foreach (var map in edit.MapInfoList)
+        {
+            string line = lines.GetValueOrDefault(map.FileName, "");
+            var flags = line[(line.IndexOf(']') + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // 引擎的导入在这两处会读错：NOFIGHT 里含有 FIGHT，两个都会打开；NORECONNECT(N0) 会把开头的字母 N 也去掉
+            map.Fight = flags.Contains("FIGHT");
+            if (flags.FirstOrDefault(f => f.StartsWith("NORECONNECT(")) is { } back) map.NoReconnectMap = back["NORECONNECT(".Length..].TrimEnd(')');
+            MiniMap(map, flags);
+        }
+        return [.. edit.MapInfoList];
+    }
+
+    private void MiniMap(MapInfo map, string[] flags)
+    {
+        if (!flags.Any(f => f.StartsWith("MINIMAP("))) return;
+        string number = map.MiniMap.ToString(CultureInfo.InvariantCulture);
+        _miniMaps.Add((map, number));
+        _result.Looks.Use(LookBook.MiniMap, number, map.FileName);
+        if (_oldMaps.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase)) is { MiniMap: > 0 } old)
+        {
+            _result.Looks.Learn(LookBook.MiniMap, number, old.MiniMap, map.FileName);
+            if (map.BigMap == 0) map.BigMap = old.BigMap;
+        }
+    }
+    private readonly List<(MapInfo Map, string Number)> _miniMaps = [];
+
+    private void Spawns()
+    {
+        _result.Looks.Settle(LookBook.MiniMap, _ => (0, "没有依据，先不显示小地图"));
+        foreach (var (map, number) in _miniMaps)
+            map.MiniMap = (ushort)Pick(LookBook.MiniMap, number, _oldMaps.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase))?.MiniMap is > 0 and var own ? own : null);
+
+        var world = Envir.Main;
+        foreach (string line in _scan.Output.GetValueOrDefault("导入用/MonGen.txt", "").Split("\r\n", StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] c = line.Split(',');
+            var map = world.MapInfoList.Find(m => m.FileName.Equals(c[0], StringComparison.OrdinalIgnoreCase));
+            var monster = c.Length == 8 ? world.GetMonsterInfo(c[3]) : null;
+            if (map == null || monster == null)
+            {
+                Count("刷怪")[3]++;
+                Note("刷怪", line, map == null ? $"没有地图 {c[0]}" : c.Length != 8 ? "怪物名里有逗号" : $"数据库里没有怪物“{c[3]}”", true);
+                continue;
+            }
+            map.Respawns.Add(new RespawnInfo
+            {
+                MonsterIndex = monster.Index, Location = new(int.Parse(c[1]), int.Parse(c[2])), Spread = ushort.Parse(c[4]), Count = ushort.Parse(c[5]), Delay = ushort.Parse(c[6]), Direction = byte.Parse(c[7]), RespawnIndex = ++world.RespawnIndex,
+            });
+            Count("刷怪")[0]++;
+        }
+    }
+
+    private void Npcs(Dictionary<int, int> numbers, List<MapInfo> staged)
+    {
+        var world = Envir.Main;
+        var edit = Envir.Edit;
+        // 搬地图时编号已经改过，读 NPC 列表时按现在的编号找
+        edit.MapInfoList.Clear();
+        foreach (var map in staged) edit.MapInfoList.Add(world.MapInfoList.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase)) ?? map);
+        foreach (string line in _scan.Output.GetValueOrDefault("导入用/NPC.csv", "").Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        {
+            int count = edit.NPCInfoList.Count;
+            // 引擎按大小写完全一样找地图，版本里常常大小写混写
+            string[] cells = line.Split(',');
+            if (edit.MapInfoList.Find(m => m.FileName.Equals(cells[2], StringComparison.OrdinalIgnoreCase)) is { } map)
+            {
+                cells[2] = map.FileName;
+                NPCInfo.FromText(string.Join(',', cells));
+            }
+            if (edit.NPCInfoList.Count == count) { Count("NPC")[3]++; Note("NPC", line, "引擎没有收下这一行", true); }
+        }
+        foreach (var npc in edit.NPCInfoList) _result.Looks.Use(LookBook.Npc, npc.Image.ToString(CultureInfo.InvariantCulture), npc.Name);
+        _result.Looks.Settle(LookBook.Npc, entry =>
+        {
+            int number = int.Parse(entry.Number, CultureInfo.InvariantCulture);
+            return _oldNpcs.Exists(n => n.Image == number) ? (number, "没有依据，先照抄 GOM 的编号（引擎里有这个外观，但不一定是同一个人）")
+                : _oldNpcs.Count > 0 ? (_oldNpcs[0].Image, $"没有依据，引擎也没用过 {number} 号，先借“{_oldNpcs[0].Name}”的") : (number, "没有依据，先照抄 GOM 的编号");
+        });
+        foreach (var npc in edit.NPCInfoList)
+        {
+            if (_options.KeepWorld && world.NPCInfoList.Exists(n => n.MapIndex == npc.MapIndex && n.Location == npc.Location)) Note("NPC", npc.Name, "引擎里同一个位置已经有 NPC，两个会叠在一起");
+            npc.Image = (ushort)Pick(LookBook.Npc, npc.Image.ToString(CultureInfo.InvariantCulture), null);
+            npc.Index = ++world.NPCIndex;
+            world.NPCInfoList.Add(npc);
+            Count("NPC")[0]++;
+        }
+        edit.MapInfoList.Clear();
+        edit.NPCInfoList.Clear();
+    }
+
+    private void FindMapFiles()
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string folder in new[] { Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
+            if (Directory.Exists(folder))
+                foreach (string file in Directory.EnumerateFiles(folder, "*.map", new EnumerationOptions { IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true, MaxRecursionDepth = 3 }))
+                    files.TryAdd(Path.GetFileNameWithoutExtension(file), file);
+        // [K01|D001] 是 D001 的文件当 K01 用
+        var shared = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var bad in _scan.BadLines)
+            if (Regex.Match(bad.Text, @"^\[\s*([^\s\]|]+)\|([^\s\]|]+)") is { Success: true } m) shared[m.Groups[1].Value] = m.Groups[2].Value;
+        var wanted = _scan.Output.GetValueOrDefault("导入用/MapInfo.txt", "").Split("\r\n").Where(l => l.StartsWith('[')).Select(l => l[1..l.IndexOf(' ')]).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (string map in wanted)
+        {
+            if (files.TryGetValue(map, out string? file) || shared.TryGetValue(map, out string? other) && files.TryGetValue(other, out file)) _result.MapFiles[map] = file;
+            else if (!File.Exists(Path.Combine(_options.Server, "Maps", map + ".map"))) _result.MissingMaps.Add(map);
+        }
+        if (_result.MissingMaps.Count > 0)
+            _result.Warnings.Add($"有 {_result.MissingMaps.Count} 张地图没有 .map 文件（{string.Join("、", _result.MissingMaps.Take(8))}），版本的 Map 文件夹和引擎的 Maps 里都没有。服务端开得起来，但这些地图进不去");
+    }
+
+    /// <summary>没有出生点，新角色进不了游戏。GOM 会用 !Setup.txt 里的 HomeMap，这里也照着补。</summary>
+    private void CheckWorld()
+    {
+        var world = Envir.Main;
+        if (world.MapInfoList.Any(m => m.SafeZones.Any(z => z.StartPoint))) return;
+        string setup = Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "!Setup.txt");
+        if (File.Exists(setup) && TextFile.Read(setup, "!Setup.txt") is { State: FileState.Normal } file)
+        {
+            string Value(string key) => file.Lines.Select(l => l.Split('=', 2)).FirstOrDefault(p => p.Length == 2 && p[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))?[1].Trim() ?? "";
+            if (world.MapInfoList.Find(m => m.FileName.Equals(Value("HomeMap"), StringComparison.OrdinalIgnoreCase)) is { } map && int.TryParse(Value("HomeX"), out int x) && int.TryParse(Value("HomeY"), out int y))
+            {
+                map.SafeZones.Add(new SafeZoneInfo { Info = map, Location = new(x, y), Size = 10, StartPoint = true });
+                _result.Warnings.Add($"StartPoint.txt 里没有能用的出生点，按 !Setup.txt 的 HomeMap 在 {map.FileName} {x},{y} 补了一个");
+                return;
+            }
+        }
+        _result.Warnings.Add("没有出生点，新角色进不了游戏！在服务端的地图窗口里选一张地图，加一个安全区并勾上出生点");
+    }
+}

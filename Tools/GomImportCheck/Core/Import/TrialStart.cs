@@ -1,0 +1,111 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Server;
+using Server.MirEnvir;
+
+namespace GomImportCheck.Import;
+
+/// <summary>测试服不开窗口载入一次的结果。</summary>
+public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs, int Monsters, int ExpectedMonsters, int StartPoints, int Items, List<string> Problems)
+{
+    public const string Argument = "--试开服";
+
+    /// <summary>另开一个进程跑，因为引擎的全局状态一个进程只能有一份，而且它认当前目录。</summary>
+    /// <param name="command">自己这个程序，加上要传在前面的参数（用 dotnet 跑测试时是 dll 的位置）。</param>
+    public static TrialStart Run(string server, (string File, string[] Arguments) command, Action<string> progress, int limitSeconds = 600)
+    {
+        string report = Path.Combine(Path.GetTempPath(), $"GomImportStart_{Guid.NewGuid():N}.json");
+        var start = new ProcessStartInfo(command.File) { WorkingDirectory = server, UseShellExecute = false, CreateNoWindow = true };
+        foreach (string argument in command.Arguments.Concat([Argument, server, report])) start.ArgumentList.Add(argument);
+        try
+        {
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("没启动");
+            var watch = Stopwatch.StartNew();
+            while (!process.WaitForExit(1000))
+            {
+                progress($"用测试服试开一次… {watch.Elapsed.TotalSeconds:0} 秒");
+                if (watch.Elapsed.TotalSeconds < limitSeconds) continue;
+                process.Kill(true);
+                return Failed($"{limitSeconds} 秒还没开起来，停掉了");
+            }
+            return File.Exists(report) && JsonSerializer.Deserialize<TrialStart>(File.ReadAllText(report)) is { } result ? result : Failed($"服务端中途退出了（{process.ExitCode}）");
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or JsonException or InvalidOperationException) { return Failed("试开服没跑成：" + error.Message); }
+        finally { if (File.Exists(report)) File.Delete(report); }
+    }
+
+    private static TrialStart Failed(string why) => new(false, 0, 0, 0, 0, 0, 0, 0, [why]);
+
+    /// <summary>子进程里：在测试服文件夹里用引擎的无界面方式开服，数一数，然后退出，不存盘。</summary>
+    public static int Host(string server, string report)
+    {
+        Environment.CurrentDirectory = server;
+        TrialStart result;
+        try { result = Load(null, out _); }
+        catch (Exception error) { result = Failed("服务端报错：" + error.Message); }
+        File.WriteAllText(report, JsonSerializer.Serialize(result), new UTF8Encoding(false));
+        return result.Started ? 0 : 1;
+    }
+
+    /// <param name="port">空的话随便找一个空闲端口。</param>
+    public static TrialStart Load(int? port, out IPEndPoint address)
+    {
+        var watch = Stopwatch.StartNew();
+        Packet.IsServer = true;
+        Settings.Load();
+        // 只在本机一个单独的地址上听，不和正在开的正式服抢端口，外面也连不进来
+        var local = IPAddress.Parse("127.0.0.47");
+        if (port == null)
+        {
+            using var probe = new TcpListener(local, 0);
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
+        address = new(local, port.Value);
+        Settings.IPAddress = local.ToString();
+        Settings.Port = (ushort)port.Value;
+        Settings.StartHTTPService = false;
+        Settings.CheckVersion = false;
+        var problems = new List<string>();
+        var last = new Queue<string>();
+        var world = Envir.Main;
+        world.Start();
+        // 引擎的提示最多排 100 条，要一直取走
+        while (watch.Elapsed.TotalSeconds < 600)
+        {
+            Take();
+            if (world.NetworkListening) break;
+            if (!world.Running) { Thread.Sleep(300); Take(); break; }
+            Thread.Sleep(50);
+        }
+        bool started = world.NetworkListening;
+        // 没开起来的话，最后几句就是原因
+        if (!started) problems.InsertRange(0, last.Reverse());
+        int expected = world.MapList.Sum(m => m.Respawns.Sum(r => (int)r.Info.Count));
+        // 刷怪是开服后一点点刷的，等到数量不再涨
+        for (int previous = -1, same = 0, i = 0; started && i < 200 && same < 10; i++)
+        {
+            Thread.Sleep(100);
+            Take();
+            int now = world.MonsterCount;
+            same = now == previous && (now > 0 || i > 40) ? same + 1 : 0;
+            previous = now;
+        }
+        return new(started, watch.Elapsed.TotalSeconds, world.MapList.Count, world.MapList.Sum(m => m.NPCs.Count), world.MonsterCount, expected, world.StartPoints.Count, world.ItemInfoList.Count, problems.Distinct().ToList());
+
+        void Take()
+        {
+            while (MessageQueue.Instance.MessageLog.TryDequeue(out string? text))
+            {
+                text = Regex.Replace(text.Trim(), @"^\[[^\]]*\]:\s*", "");
+                last.Enqueue(text);
+                if (last.Count > 3) last.Dequeue();
+                if (Regex.IsMatch(text, "失败|错误|无法|找不到|不存在|缺少|无效|未找到|Error|Exception|Could not|Failed|not found", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, @"失败 0|错误 0") && problems.Count < 500) problems.Add(text);
+            }
+        }
+    }
+}
