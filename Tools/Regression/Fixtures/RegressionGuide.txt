@@ -4,6 +4,7 @@ Welcome to regression.
 <决斗邀请/@DuelInvite>
 <拒绝决斗/@DuelReject>
 <接受决斗/@DuelAccept>
+<结束决斗/@DuelEnd>
 <发放用例元宝/@GiftSeed>
 <负数用例/@GiftNegative>
 <越界用例/@GiftLarge>
@@ -30,6 +31,11 @@ DUELREPLY QaRole001 0 U10
 [@DuelAccept]
 #ACT
 DUELREPLY QaRole001 1 U10
+
+[@DuelEnd]
+#ACT
+DUELEND U10
+LOCALMESSAGE "QA-DUEL-END:<$STR(U10)>" System
 
 [@GiftSeed]
 #ACT

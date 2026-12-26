@@ -44,14 +44,54 @@ internal static partial class Scenarios
         await first.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗开始"));
         await second.Expect<S.Chat>(token, packet => packet.Message.Contains("决斗已开始"));
         await second.Ping(token);
-        var healthUpdate = second.Expect<S.HealthChanged>(token, packet => packet.HP < initial, 18);
-        for (int attempt = 0; attempt < 8 && !healthUpdate.IsCompleted; attempt++)
+        Check.That(second.Health == initial && second.LowestHealth == initial, "接受之前的攻击延迟扣血");
+        // A miss or an armour block cannot count as damage. Keep the actual attack cadence
+        // and wait for the recipient's HP packet, not just the attack animation.
+        var healthUpdate = second.Expect<S.HealthChanged>(token, packet => packet.HP < initial, 44);
+        int attacks = 0;
+        while (!healthUpdate.IsCompleted)
         {
+            attacks++;
             await Swing(first, MirDirection.Right, token);
             await Task.WhenAny(healthUpdate, Task.Delay(TimeSpan.FromSeconds(2), token));
         }
         var damage = await healthUpdate;
-        return $"等待和拒绝时血量均为 {initial}，接受后降到 {damage.HP}";
+        await second.Expect<S.Struck>(token, packet => packet.AttackerID == first.ObjectId);
+        await second.Expect<S.ObjectAttack>(token, packet => packet.ObjectID == first.ObjectId);
+
+        guide = await OpenGuide(first, token);
+        await ScriptMessage(first, guide, "@DuelEnd", "QA-DUEL-END:1", token);
+        await first.Expect<S.Chat>(token, packet => packet.Message == "本场决斗结束。");
+        await second.Expect<S.Chat>(token, packet => packet.Message == "本场决斗结束。");
+        guestGuide = await OpenGuide(second, token);
+        await ScriptMessage(second, guestGuide, "@DuelEnd", "QA-DUEL-END:0", token);
+
+        // Discard only attack animations from the accepted phase. Regeneration after
+        // the hit is legal, so reject any new hit or HP decrease from this point on.
+        await second.Ping(token);
+        while (second.HasBuffered<S.ObjectAttack>(packet => packet.ObjectID == first.ObjectId))
+            await second.Expect<S.ObjectAttack>(token, packet => packet.ObjectID == first.ObjectId);
+        await Task.Delay(TimeSpan.FromSeconds(2), token);
+        for (int i = 0; i < 2; i++)
+        {
+            int before = second.Health;
+            await Swing(first, MirDirection.Right, token);
+            await second.Expect<S.ObjectAttack>(token, packet => packet.ObjectID == first.ObjectId);
+            await Task.Delay(700, token);
+            await second.Ping(token);
+            Check.That(second.Health >= before && second.LowestHealth == damage.HP &&
+                !second.HasBuffered<S.Struck>(packet => packet.AttackerID == first.ObjectId),
+                "决斗结束后仍可攻击扣血");
+        }
+
+        guide = await OpenGuide(first, token);
+        await ScriptMessage(first, guide, "@DuelInvite", "已向", token);
+        await second.Expect<S.Chat>(token, packet => packet.Message.Contains("邀请你决斗"));
+        guide = await OpenGuide(first, token);
+        await ScriptMessage(first, guide, "@DuelEnd", "QA-DUEL-END:1", token);
+        await first.Expect<S.Chat>(token, packet => packet.Message == "决斗邀请已取消。");
+        await second.Expect<S.Chat>(token, packet => packet.Message == "决斗邀请已取消。");
+        return $"等待和拒绝时血量均为 {initial}，接受后第 {attacks} 次出手读到 {damage.HP}，结束、重复结束和取消均通过";
 
         async Task NoDuelDamage()
         {
@@ -63,6 +103,8 @@ internal static partial class Scenarios
                 await second.Ping(token);
             }
             Check.That(second.Health == initial && second.LowestHealth == initial, "决斗未接受时已扣血");
+            Check.That(!second.HasBuffered<S.Struck>(packet => packet.AttackerID == first.ObjectId),
+                "未接受决斗时收到了命中回包");
         }
     }
 
