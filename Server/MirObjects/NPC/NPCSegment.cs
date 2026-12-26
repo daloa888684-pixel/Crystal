@@ -1945,6 +1945,7 @@ namespace Server.MirObjects
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.ToList();
 
@@ -2122,7 +2123,8 @@ namespace Server.MirObjects
                         break;
                 }
 
-                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (check.Malformed || ScriptPoint.Rejected) failed = true;
+                else if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
                 if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
                 {
                     if (!failed && ++gomPassed >= CheckNeed)
@@ -2157,6 +2159,7 @@ namespace Server.MirObjects
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(monster, t)).ToList();
 
@@ -2384,7 +2387,8 @@ namespace Server.MirObjects
                         break;
                 }
 
-                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (check.Malformed || ScriptPoint.Rejected) failed = true;
+                else if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
                 if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
                 {
                     if (!failed && ++gomPassed >= CheckNeed)
@@ -2419,6 +2423,7 @@ namespace Server.MirObjects
             for (int i = 0; i < CheckList.Count; i++)
             {
                 NPCChecks check = CheckList[i];
+                using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(player, t)).ToList();
 
@@ -3435,7 +3440,8 @@ namespace Server.MirObjects
                         break;
                 }
 
-                if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
+                if (check.Malformed || ScriptPoint.Rejected) failed = true;
+                else if (check.Not) failed = !failed; //NOT 取反（claude/gom-check-flow）
                 if (CheckNeed > 0) //#OR / #IF(n)：满足够数就成立（claude/gom-check-flow）
                 {
                     if (!failed && ++gomPassed >= CheckNeed)
@@ -3476,6 +3482,7 @@ namespace Server.MirObjects
                 MonsterInfo monInfo;
 
                 NPCActions act = acts[i];
+                using var scriptLocation = act.Source.Enter();
                 List<string> param = act.Params.ToList();
                 if (act.Type == ActionType.ScriptVisual)
                 {
@@ -3624,6 +3631,7 @@ namespace Server.MirObjects
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
+                using var scriptLocation = act.Source.Enter();
                 if (act.Type == ActionType.GomGuildCastle && act.Params.Count > 0 && act.Params[0] == "GUILDSAVETOLIST")
                 {
                     RunGuildCastleAct(player, act.Params);
@@ -5458,6 +5466,7 @@ namespace Server.MirObjects
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
+                using var scriptLocation = act.Source.Enter();
                 List<string> param = act.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)

@@ -17,9 +17,10 @@ namespace Server.MirObjects
             {
                 case "CHKBOSSTIME":
                 case "CHECKBOSSTIME":
-                    if (parts.Length < 4)
+                    if (parts.Length < 4 || parts.Length > 5)
                     {
-                        MessageQueue.Enqueue("NPC 脚本 CHKBOSSTIME 写法是：CHKBOSSTIME 名字 比较符 秒数 [地图]");
+                        ScriptPoint.Reject("参数不完整或数量不符，应写 CHKBOSSTIME 名字 比较符 秒数 [地图]");
+                        CheckList.Add(new NPCChecks(CheckType.BossTimer, "INVALID"));
                         return true;
                     }
                     CheckList.Add(new NPCChecks(CheckType.BossTimer, "TIME", parts[1], parts[2], parts[3], parts.Length >= 5 ? parts[4] : string.Empty));
@@ -27,9 +28,10 @@ namespace Server.MirObjects
 
                 case "CHKBOSSALIVE":
                 case "CHECKBOSSALIVE":
-                    if (parts.Length < 2)
+                    if (parts.Length < 2 || parts.Length > 3)
                     {
-                        MessageQueue.Enqueue("NPC 脚本 CHKBOSSALIVE 写法是：CHKBOSSALIVE 名字 [地图]");
+                        ScriptPoint.Reject("参数不完整或数量不符，应写 CHKBOSSALIVE 名字 [地图]");
+                        CheckList.Add(new NPCChecks(CheckType.BossTimer, "INVALID"));
                         return true;
                     }
                     CheckList.Add(new NPCChecks(CheckType.BossTimer, "ALIVE", parts[1], "=", "0", parts.Length >= 3 ? parts[2] : string.Empty));
@@ -43,7 +45,8 @@ namespace Server.MirObjects
             switch (parts[0].ToUpper())
             {
                 case "OPENBOSSTIMER":
-                    acts.Add(new NPCActions(ActionType.OpenBossTimer));
+                    if (parts.Length != 1) ScriptPoint.Reject("打开首领刷新表不需要参数");
+                    else acts.Add(new NPCActions(ActionType.OpenBossTimer));
                     return true;
             }
             return false;

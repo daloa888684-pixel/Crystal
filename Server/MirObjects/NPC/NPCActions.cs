@@ -3,6 +3,7 @@ namespace Server.MirObjects
     public class NPCActions
     {
         public ActionType Type;
+        internal readonly ScriptPoint Source = ScriptPoint.Current;
         public List<string> Params = new List<string>();
 
         public NPCActions(ActionType action, params string[] p)

@@ -216,9 +216,9 @@ namespace Server.MirObjects
 
         private List<string> ReadScriptLines(string path, bool requireReferences = false)
         {
-            List<string> lines = ParseInclude(ParseInsert(File.ReadAllLines(path).ToList(), requireReferences), requireReferences);
+            var lines = ParseInclude(ParseInsert(new ScriptLines(path, File.ReadLines(path)), requireReferences), requireReferences);
             // Board notes must not change positional shop item IDs or the layout of script segments.
-            lines.RemoveAll(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
+            lines.Exclude(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
             for (int i = 0; i < lines.Count; i++)
                 if (lines[i].StartsWith("; 失效引用｜", StringComparison.Ordinal)) lines[i] = string.Empty;
             GomFlowFiles.ExpandDefinitions(lines);
@@ -364,59 +364,66 @@ namespace Server.MirObjects
             ParseSpeech(lines);
         }
 
-        private List<string> ParseInsert(List<string> lines, bool requireReferences)
+        private ScriptLines ParseInsert(ScriptLines lines, bool requireReferences)
         {
-            List<string> newLines = new List<string>();
-
             for (int i = 0; i < lines.Count; i++)
             {
                 if (!lines[i].ToUpper().StartsWith("#INSERT")) continue;
-
-                string[] split = lines[i].Split(' ');
-
-                if (split.Length < 2) continue;
-
+                using var location = lines.Origin(i).Enter(lines[i]);
+                string[] split = lines[i].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length < 2 || split[1].Length < 3)
+                {
+                    ScriptPoint.Reject("缺少有效的引用文件路径");
+                    if (requireReferences) throw new InvalidDataException("#INSERT 引用格式错误。");
+                    continue;
+                }
                 string path = Path.Combine(Settings.EnvirPath, split[1].Substring(1, split[1].Length - 2));
 
                 if (!File.Exists(path))
                 {
+                    ScriptPoint.Reject($"引用文件不存在：{path}");
                     if (requireReferences) throw new FileNotFoundException("找不到 #INSERT 引用。", path);
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InsertScriptNotFound), path));
+                    continue;
                 }
-                else
-                    newLines = File.ReadAllLines(path).ToList();
-
-                lines.AddRange(newLines);
+                var inserted = lines.Reference(i, path, requireReferences);
+                if (inserted != null) lines.InsertRows(lines.Count, inserted);
             }
 
-            lines.RemoveAll(str => str.ToUpper().StartsWith("#INSERT"));
+            lines.Exclude(str => str.ToUpper().StartsWith("#INSERT"));
 
             return lines;
         }
 
-        private List<string> ParseInclude(List<string> lines, bool requireReferences)
+        private ScriptLines ParseInclude(ScriptLines lines, bool requireReferences)
         {
             for (int i = 0; i < lines.Count; i++)
             {
                 if (!lines[i].ToUpper().StartsWith("#INCLUDE")) continue;
-
-                string[] split = lines[i].Split(' ');
+                using var location = lines.Origin(i).Enter(lines[i]);
+                string[] split = lines[i].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length < 3 || split[1].Length < 3)
+                {
+                    ScriptPoint.Reject("引用路径或页名不完整");
+                    if (requireReferences) throw new InvalidDataException("#INCLUDE 引用格式错误。");
+                    continue;
+                }
 
                 string path = Path.Combine(Settings.EnvirPath, split[1].Substring(1, split[1].Length - 2));
                 string page = ("[" + split[2] + "]").ToUpper();
 
                 bool start = false, finish = false;
 
-                var parsedLines = new List<string>();
+                var parsedLines = new ScriptLines();
 
                 if (!File.Exists(path))
                 {
+                    ScriptPoint.Reject($"引用文件不存在：{path}");
                     if (requireReferences) throw new FileNotFoundException("找不到 #INCLUDE 引用。", path);
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncludeScriptNotFound), path));
                     return parsedLines;
                 }
 
-                IList<string> extLines = File.ReadAllLines(path);
+                var extLines = lines.Reference(i, path, requireReferences);
+                if (extLines == null) continue;
 
                 for (int j = 0; j < extLines.Count; j++)
                 {
@@ -436,20 +443,22 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        parsedLines.Add(extLines[x]);
+                        parsedLines.Append(extLines[x], extLines.Origin(x));
                     }
                 }
 
                 if (start && finish)
                 {
-                    lines.InsertRange(i + 1, parsedLines);
-                    parsedLines.Clear();
+                    lines.InsertRows(i + 1, parsedLines);
                 }
-                else if (requireReferences)
-                    throw new InvalidDataException($"#INCLUDE 引用的脚本页不完整：{path} {page}");
+                else
+                {
+                    ScriptPoint.Reject($"引用的脚本页不完整：{path} {page}");
+                    if (requireReferences) throw new InvalidDataException($"#INCLUDE 引用的脚本页不完整：{path} {page}");
+                }
             }
 
-            lines.RemoveAll(str => str.ToUpper().StartsWith("#INCLUDE"));
+            lines.Exclude(str => str.ToUpper().StartsWith("#INCLUDE"));
 
             return lines;
         }
@@ -495,7 +504,7 @@ namespace Server.MirObjects
         {
             bool nextPage = false, nextSection = false;
 
-            List<string> lines = scriptLines.Where(x => !string.IsNullOrEmpty(x)).ToList();
+            var lines = ScriptLines.PageLines(scriptLines, Path.Combine(Settings.NPCPath, FileName + ".txt"));
 
             NPCPage Page = new NPCPage(sectionName);
 
@@ -511,7 +520,7 @@ namespace Server.MirObjects
 
                 if (!lines[i].ToUpper().StartsWith(tempSectionName.ToUpper())) continue;
 
-                List<string> segmentLines = new List<string>();
+                var segmentLines = new ScriptLines();
 
                 nextPage = false;
 
@@ -541,7 +550,7 @@ namespace Server.MirObjects
 
                     if (nextSection || nextPage)
                     {
-                    segmentLines.Add(lines[j]);
+                        segmentLines.Append(lines[j], lines.Origin(j));
 
                         //end of segment, so need to parse it and put into the segment list within the page
                         if (segmentLines.Count > 0)
@@ -555,7 +564,7 @@ namespace Server.MirObjects
 
                             Page.Buttons.AddRange(currentButtons);
                             Page.SegmentList.Add(segment);
-                            segmentLines.Clear();
+                            segmentLines.ClearRows();
 
                             nextSection = false;
                         }
@@ -565,7 +574,7 @@ namespace Server.MirObjects
                         continue;
                     }
 
-                    segmentLines.Add(lines[j]);
+                    segmentLines.Append(lines[j], lines.Origin(j));
                 }
 
                 //bottom of script reached, add all lines found to new segment
@@ -580,7 +589,6 @@ namespace Server.MirObjects
 
                     Page.Buttons.AddRange(currentButtons);
                     Page.SegmentList.Add(segment);
-                    segmentLines.Clear();
                 }                
 
                 return Page;
@@ -589,7 +597,7 @@ namespace Server.MirObjects
             return Page;
         }
 
-        private NPCSegment ParseSegment(NPCPage page, IEnumerable<string> scriptLines)
+        private NPCSegment ParseSegment(NPCPage page, ScriptLines lines)
         {
             List<string>
                 checks = new List<string>(),
@@ -601,7 +609,9 @@ namespace Server.MirObjects
                 elseButtons = new List<string>(),
                 gotoButtons = new List<string>();
 
-            List<string> lines = scriptLines.ToList();
+            var checkSources = new List<ScriptPoint>();
+            var actSources = new List<ScriptPoint>();
+            var elseSources = new List<ScriptPoint>();
             List<string> currentSay = say, currentButtons = buttons;
             int checkNeed = 0; //#OR = 1，#IF(n) = n（claude/gom-check-flow）
 
@@ -616,7 +626,9 @@ namespace Server.MirObjects
                 if (lines[i].StartsWith("#CALLEX ", StringComparison.OrdinalIgnoreCase))
                 {
                     string call = lines[i][1..];
-                    (currentSay == elseActs || currentSay == elseSay ? elseActs : acts).Add(call);
+                    bool alternate = currentSay == elseActs || currentSay == elseSay;
+                    (alternate ? elseActs : acts).Add(call);
+                    (alternate ? elseSources : actSources).Add(lines.Origin(i));
                     var callTokens = NPCSegment.FlowCallTokens(call);
                     if (callTokens.Count == 2 && TryFlowTarget(callTokens[1], false, out var calledPage))
                         gotoButtons.Add(calledPage.Key);
@@ -658,10 +670,17 @@ namespace Server.MirObjects
                             {
                                 currentSay = checks;
                                 currentButtons = null;
+                                if (need < 0)
+                                {
+                                    using var location = lines.Origin(i).Enter(lines[i]);
+                                    ScriptPoint.Reject("需要满足的条件数不能为负数");
+                                }
                                 checkNeed = Math.Max(0, need);
                                 continue;
                             }
-                            throw new NotImplementedException();
+                            using (lines.Origin(i).Enter(lines[i]))
+                                ScriptPoint.Reject("段落指令未知或参数格式错误");
+                            throw new InvalidDataException($"脚本段落错误：{lines.Origin(i).File} 第 {lines.Origin(i).Number} 行");
                     }
                 }
 
@@ -752,6 +771,9 @@ namespace Server.MirObjects
                         }
                 }
 
+                if (currentSay == checks) checkSources.Add(lines.Origin(i));
+                else if (currentSay == acts) actSources.Add(lines.Origin(i));
+                else if (currentSay == elseActs) elseSources.Add(lines.Origin(i));
                 currentSay.Add(currentSay == say || currentSay == elseSay ? DisplayNames.Text(lines[i].TrimEnd()) : lines[i].TrimEnd());
             }
 
@@ -759,13 +781,22 @@ namespace Server.MirObjects
             segment.CheckNeed = checkNeed; //#OR / #IF(n)（claude/gom-check-flow）
 
             for (int i = 0; i < checks.Count; i++)
+            {
+                using var location = checkSources[i].Enter(checks[i]);
                 segment.ParseCheck(checks[i]);
+            }
 
             for (int i = 0; i < acts.Count; i++)
+            {
+                using var location = actSources[i].Enter(acts[i]);
                 segment.ParseAct(segment.ActList, acts[i]);
+            }
 
             for (int i = 0; i < elseActs.Count; i++)
+            {
+                using var location = elseSources[i].Enter(elseActs[i]);
                 segment.ParseAct(segment.ElseActList, elseActs[i]);
+            }
 
             currentButtons = new List<string>();
             currentButtons.AddRange(buttons);
@@ -775,33 +806,50 @@ namespace Server.MirObjects
             return segment;
         }
 
+        private ScriptPoint EntrySource(IList<string> lines, int i, string key)
+        {
+            ScriptPoint origin = lines is ScriptLines rows ? rows.Origin(i) :
+                new ScriptPoint(Path.Combine(Settings.NPCPath, FileName + ".txt"), i + 1);
+            return origin with { Command = key };
+        }
+
+        private static bool SkipEntry(string raw)
+        {
+            string line = raw.TrimStart();
+            return line.Length == 0 || line.StartsWith(';') || line.StartsWith("//", StringComparison.Ordinal);
+        }
+
         private void ParseTypes(IList<string> lines)
         {
-            for (int i = 0; i < lines.Count; i++)
+            Parse(TypeKey, Types);
+            Parse(UsedTypeKey, UsedTypes);
+            void Parse(string key, List<ItemType> types)
             {
-                if (!lines[i].ToUpper().StartsWith(TypeKey)) continue;
-
-                while (++i < lines.Count)
+                bool active = false;
+                for (int i = 0; i < lines.Count; i++)
                 {
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    if (!int.TryParse(lines[i], out int index)) break;
-                    Types.Add((ItemType)index);
+                    if (lines[i].StartsWith('['))
+                    {
+                        active = lines[i].StartsWith(key, StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
+                    if (!active || SkipEntry(lines[i])) continue;
+                    if (!byte.TryParse(lines[i], out var index) || !Enum.IsDefined((ItemType)index))
+                    {
+                        EntrySource(lines, i, key).Report("物品类型编号非法或越界");
+                        continue;
+                    }
+                    types.Add((ItemType)index);
                 }
             }
+        }
 
-            for (int i = 0; i < lines.Count; i++)
-            {
-                if (!lines[i].ToUpper().StartsWith(UsedTypeKey)) continue;
-
-                while (++i < lines.Count)
-                {
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    if (!int.TryParse(lines[i], out int index)) break;
-                    UsedTypes.Add((ItemType)index);
-                }
-            }
+        private ItemInfo EntryItem(string name, ScriptPoint point)
+        {
+            ItemInfo info = Envir.GetItemInfo(name, out int matches);
+            if (info == null)
+                point.Report(matches > 1 ? $"物品「{name}」重名，共 {matches} 条，请改用唯一内部名" : $"找不到物品「{name}」");
+            return info;
         }
         private void ParseGoods(IList<string> lines)
         {
@@ -812,26 +860,23 @@ namespace Server.MirObjects
                 while (++i < lines.Count)
                 {
                     if (lines[i].StartsWith("[")) return;
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
-                    ItemInfo info = Envir.GetItemInfo(data[0]);
-                    if (info == null)
-                        continue;
-
-                    UserItem goods = Envir.CreateShopItem(info, (uint)i);
-
-                    if (goods == null || Goods.Contains(goods))
+                    if (SkipEntry(lines[i])) continue;
+                    var source = EntrySource(lines, i, TradeKey);
+                    var data = lines[i].Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                    var info = EntryItem(data[0], source);
+                    if (info == null) continue;
+                    ushort count = 1;
+                    if (data.Length > 1 && !SkipEntry(data[1]) && (!ushort.TryParse(data[1], out count) || count == 0))
                     {
-                        MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindItemFile), lines[i], FileName));
+                        source.Report($"商品「{data[0]}」数量非法或越界，允许 1 至 65535");
                         continue;
                     }
-
-                    ushort count = 1;
-                    if (data.Length == 2)
-                        ushort.TryParse(data[1], out count);
-
+                    UserItem goods = Envir.CreateShopItem(info, (uint)i);
+                    if (goods == null || Goods.Contains(goods))
+                    {
+                        source.Report($"商品「{data[0]}」创建失败或重复");
+                        continue;
+                    }
                     goods.Count = count;
 
                     Goods.Add(goods);
@@ -854,15 +899,19 @@ namespace Server.MirObjects
                 while (++i < lines.Count)
                 {
                     if (lines[i].StartsWith("[")) return;
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    int.TryParse(lines[i], out int index);
-
-                    if (index == 0) continue;
-
+                    if (SkipEntry(lines[i])) continue;
+                    var source = EntrySource(lines, i, QuestKey);
+                    if (!int.TryParse(lines[i], out int index) || index is 0 or int.MinValue)
+                    {
+                        source.Report("任务编号非法或越界，应写非零的有符号任务编号");
+                        continue;
+                    }
                     QuestInfo info = Envir.GetQuestInfo(Math.Abs(index));
-
-                    if (info == null) return;
+                    if (info == null)
+                    {
+                        source.Report($"找不到任务编号 {Math.Abs(index)}");
+                        continue;
+                    }
 
                     if (index > 0)
                         info.NpcIndex = LoadedObjectID;
@@ -892,11 +941,15 @@ namespace Server.MirObjects
 
                 while (++i < lines.Count)
                 {
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    var parts = lines[i].Split(' ');
-
-                    if (parts.Length < 2 || !int.TryParse(parts[0], out int weight)) return;
+                    if (lines[i].StartsWith('[')) return;
+                    if (SkipEntry(lines[i])) continue;
+                    var parts = lines[i].Split(' ', 2);
+                    if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]) ||
+                        !int.TryParse(parts[0], out int weight) || weight <= 0)
+                    {
+                        EntrySource(lines, i, SpeechKey).Report("发言权重应为正整数，后面要写发言文字");
+                        continue;
+                    }
 
                     loadedNPC.Speech.Add(new NPCSpeech { Weight = weight, Message = lines[i].Substring(parts[0].Length + 1) });
                 }
@@ -911,25 +964,21 @@ namespace Server.MirObjects
                 while (++i < lines.Count)
                 {
                     if (lines[i].StartsWith("[")) return;
-                    if (String.IsNullOrEmpty(lines[i])) continue;
-
-                    var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
-                    ItemInfo info = Envir.GetItemInfo(data[0]);
-                    if (info == null)
-                        continue;
-
-                    RecipeInfo recipe = Envir.RecipeInfoList.SingleOrDefault(x => x.MatchItem(info.Index));
-
-                    if (recipe == null)
+                    if (SkipEntry(lines[i])) continue;
+                    var source = EntrySource(lines, i, RecipeKey);
+                    var data = lines[i].Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                    ItemInfo info = EntryItem(data[0], source);
+                    if (info == null) continue;
+                    var matches = Envir.RecipeInfoList.Where(x => x.MatchItem(info.Index)).Take(2).ToArray();
+                    if (matches.Length != 1)
                     {
-                        MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindRecipe), lines[i], FileName));
+                        source.Report(matches.Length == 0 ? $"找不到「{data[0]}」的配方" : $"「{data[0]}」的配方重名");
                         continue;
                     }
-
+                    RecipeInfo recipe = matches[0];
                     if (recipe.Ingredients.Count == 0)
                     {
-                        MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindIngredients), lines[i], FileName));
+                        source.Report($"「{data[0]}」的配方没有材料");
                         continue;
                     }
 

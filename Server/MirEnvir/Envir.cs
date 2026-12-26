@@ -5066,15 +5066,46 @@ namespace Server.MirEnvir
             return null;
         }
 
-        public ItemInfo GetItemInfo(string name)
+        public ItemInfo GetItemInfo(string name) => GetItemInfo(name, out _, includeDisplay: false);
+
+        // 脚本和 GM 共用原库名、迁移前别名、显示名的优先级。兼容旧调用方的首次命中。
+        internal ItemInfo GetItemInfo(string name, out int matches, bool includeDisplay = true)
         {
+            matches = 0;
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            ItemInfo result = null;
             for (var i = 0; i < ItemInfoList.Count; i++)
             {
                 var info = ItemInfoList[i];
                 if (string.Compare(info.Name.Replace(" ", ""), name, StringComparison.OrdinalIgnoreCase) != 0) continue;
-                return info;
+                if (!includeDisplay) return info;
+                matches++;
+                result = info;
             }
-            return GmDatabaseNameAliases.Item(this, name);
+            if (matches != 0) return matches == 1 ? result : null;
+            result = GmDatabaseNameAliases.Item(this, name);
+            if (result != null || !includeDisplay)
+            {
+                if (result != null) matches = 1;
+                return result;
+            }
+            return FindCommandAlias(ItemInfoList, name, item => DisplayNames.Item(item.Name, item.BaseName), out matches);
+        }
+
+        internal static T FindCommandAlias<T>(IEnumerable<T> entries, string name, Func<T, string> alias, out int matches)
+            where T : class
+        {
+            T result = null;
+            matches = 0;
+            foreach (T entry in entries)
+            {
+                if (!string.Equals(alias(entry), name, StringComparison.OrdinalIgnoreCase)) continue;
+
+                result = entry;
+                matches++;
+            }
+
+            return matches == 1 ? result : null;
         }
 
         public QuestInfo GetQuestInfo(int index)

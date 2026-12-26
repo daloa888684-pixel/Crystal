@@ -1,0 +1,116 @@
+namespace Server.MirObjects;
+
+/// <summary>位置在读取文件时取得。不能从展开后的脚本行号倒推。</summary>
+internal readonly record struct ScriptPoint(string File, int Number, string Command = "", ScriptParent Parent = null)
+{
+    [ThreadStatic] private static ScriptPoint _current;
+    [ThreadStatic] private static bool _rejected;
+    public static ScriptPoint Current => _current;
+    public static bool Rejected => _rejected;
+
+    public Scope Enter(string text = null) => new(text == null ? this :
+        this with { Command = text.Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "" });
+
+    // 脚本按调用栈同步执行。子页返回、提前中断或异常时都恢复外层位置。
+    public readonly struct Scope : IDisposable
+    {
+        private readonly ScriptPoint _previous;
+        private readonly bool _previousRejected;
+        internal Scope(ScriptPoint point)
+        {
+            _previous = _current;
+            _previousRejected = _rejected;
+            _current = point;
+            _rejected = false;
+        }
+
+        public void Dispose()
+        {
+            _current = _previous;
+            _rejected = _previousRejected;
+        }
+    }
+
+    public static bool Reject(string reason)
+    {
+        if (!_rejected || _current.Number <= 0) _current.Report(reason);
+        _rejected = true;
+        return false;
+    }
+
+    public void Report(string reason)
+    {
+        string message = $"脚本报错｜{File}｜第 {Number} 行｜{Command}｜{reason}";
+        MessageQueue.Instance.Enqueue(message.ReplaceLineEndings(" "));
+    }
+}
+
+internal sealed record ScriptParent(string File, ScriptParent Parent);
+
+internal sealed class ScriptLines : List<string>
+{
+    private readonly List<ScriptPoint> _origins = new();
+    public ScriptPoint Origin(int index) => _origins[index];
+
+    public ScriptLines() { }
+
+    public ScriptLines(string path, IEnumerable<string> lines, ScriptParent parent = null)
+    {
+        string file = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(path));
+        foreach (string text in lines) Append(text, new ScriptPoint(file, Count + 1, Parent: parent));
+    }
+
+    public ScriptLines Reference(int index, string path, bool strict)
+    {
+        string relative = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(path));
+        var parent = new ScriptParent(Origin(index).File, Origin(index).Parent);
+        for (var item = parent; item != null; item = item.Parent)
+        {
+            if (!string.Equals(item.File, relative, StringComparison.OrdinalIgnoreCase)) continue;
+            ScriptPoint.Reject($"检测到循环引用「{relative}」");
+            if (strict) throw new InvalidDataException($"循环引用：{relative}");
+            return null;
+        }
+        return new ScriptLines(path, File.ReadLines(path), parent);
+    }
+
+    public void Append(string line, ScriptPoint source)
+    {
+        Add(line);
+        _origins.Add(source);
+    }
+
+    public void InsertRows(int index, ScriptLines other)
+    {
+        InsertRange(index, other);
+        _origins.InsertRange(index, other._origins);
+    }
+
+    public void Exclude(Predicate<string> remove)
+    {
+        int keep = 0;
+        for (int i = 0; i < Count; i++)
+        {
+            if (remove(this[i])) continue;
+            this[keep] = this[i];
+            _origins[keep++] = _origins[i];
+        }
+        _origins.RemoveRange(keep, Count - keep);
+        RemoveRange(keep, Count - keep);
+    }
+
+    public void ClearRows()
+    {
+        Clear();
+        _origins.Clear();
+    }
+
+    public static ScriptLines PageLines(IList<string> source, string path)
+    {
+        var located = source as ScriptLines ?? new ScriptLines(path, source);
+        var result = new ScriptLines();
+        for (int i = 0; i < located.Count; i++)
+            if (!string.IsNullOrEmpty(located[i])) result.Append(located[i], located.Origin(i));
+        return result;
+    }
+}
