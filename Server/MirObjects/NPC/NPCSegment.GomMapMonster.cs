@@ -20,6 +20,7 @@ namespace Server.MirObjects
                 "CHECKMAPMOVE" => 4,
                 "CHECKMONADDBYTE" => 2,
                 "CHECKRANGEMONADDBYTE" or "SETRANGEMONADDBYTE" => 7,
+                "MOVEMONSTERS" => 8,
                 "MONGENEX" or "MOVEMONTOPOS" or "DELMONHPEX" => 7,
                 "RANDOMKILLMON" or "SETWEATHEREFFECT" => 4,
                 "DELMONHP" => 2,
@@ -28,7 +29,8 @@ namespace Server.MirObjects
             if (minimum == 0) return false;
 
             bool condition = actions == null;
-            if (parts.Length < minimum || (command == "SETWEATHEREFFECT" && parts.Length != 4) || (condition
+            if (parts.Length < minimum || (command == "MOVEMONSTERS" && parts.Length > 9) ||
+                (command == "SETWEATHEREFFECT" && parts.Length != 4) || (condition
                 ? command is not ("CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE" or "FINDMONPOINT")
                 : command is "CHECKMAPMOVE" or "CHECKMONADDBYTE" or "CHECKRANGEMONADDBYTE"))
             {
@@ -80,6 +82,9 @@ namespace Server.MirObjects
                     return;
                 case "PROBEMON":
                     ProbeScriptMonsters(player, p);
+                    return;
+                case "MOVEMONSTERS":
+                    MoveEtTargets(player, p);
                     return;
                 case "MOVEMONTOPOS":
                     MoveScriptMonster(player, p);
