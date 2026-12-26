@@ -1467,6 +1467,16 @@ namespace Server.MirObjects
             return DropItem(drop, Settings.DropRange, true, prevent);
         }
 
+        // 只有原几率没有命中时才补一次。死亡物品后续的防爆、脚本拦截、保险照常处理。
+        protected bool ExtraPlayerDrop(MapObject killer, UserItem item)
+        {
+            if (this is not PlayerObject owner || killer is not PlayerObject actor || actor == owner ||
+                actor.Stats[Stat.EtPlayerDropChance] <= 0 || CurrentMap.Info.NoDropPlayer ||
+                item.SoulBoundId != -1 || ItemInstanceStore.IsBound(ItemInstanceStore.Read(item))) return false;
+            int chance = actor.Stats[Stat.EtPlayerDropChance];
+            return chance >= 100 || Envir.Random.Next(100) < chance;
+        }
+
         protected void DeathDrop(MapObject killer)
         {
             var pkbodydrop = true;
@@ -1553,7 +1563,7 @@ namespace Server.MirObjects
 
                         Report?.ItemChanged(item, count, 1);
                     }
-                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(30) == 0)
+                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(30) == 0 || ExtraPlayerDrop(killer, item))
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -1639,7 +1649,7 @@ namespace Server.MirObjects
 
                     Report?.ItemChanged(item, count, 1);
                 }
-                else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(10) == 0)
+                else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(10) == 0 || ExtraPlayerDrop(killer, item))
                 {
                     if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 

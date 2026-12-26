@@ -126,7 +126,8 @@ internal static class Fixture
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
         bool etDeathEquipment = profile == "et-death-equipment";
-        bool ownProtection = profile == "et-own-protection";
+        bool playerDrop = profile.StartsWith("player-drop-", StringComparison.Ordinal);
+        bool ownProtection = profile == "et-own-protection" || playerDrop;
         bool death = etDeathEquipment || ownProtection || profile is "death-protection" or "death-protection-default";
         if (death)
         {
@@ -137,6 +138,16 @@ internal static class Fixture
                 BagDropRate={(ownProtection ? 1 : 0)}
                 DropInSafeZone=1
                 """);
+            if (playerDrop)
+            {
+                bool blocked = profile == "player-drop-blocked";
+                File.WriteAllText("Configs/PKRules.ini", $"""
+                    [RedDeathDrop]
+                    EquipDropWhenKilledByPlayer={profile != "player-drop-bag"}
+                    EquipDropRate={(blocked ? 0 : 1000000)}
+                    BagDropRate={(blocked ? 0 : 1000000)}
+                    """);
+            }
             if (protection)
             {
                 var ini = new InIReader("Configs/PKRules.ini");
@@ -321,7 +332,8 @@ internal static class Fixture
         if (profile is "et-permanent-elements" or "et-timed-elements") sword.Stats[Stat.HPRatePercent] = 5;
         sword.Stats[Stat.MinDC] = profile == "et-death" ? 25 : 5;
         sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
-        if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
+        if (profile == "et-death" || playerDrop) sword.Stats[Stat.Accuracy] = 100;
+        if (playerDrop) sword.Stats[Stat.MinDC] = sword.Stats[Stat.MaxDC] = 50;
         if (profile == "et-custom-elements") sword.Stats[Stat.EtCustom11] = 4;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
             StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" ? (ushort)10 : (ushort)1, Price = 2 };
@@ -791,7 +803,7 @@ internal static class Fixture
         if (merchant || castleFinance)
             File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)
-            File.Copy(Path.Combine(fixtures, ownProtection ? "EtDropProtection.txt" : etDeathEquipment ? "EtDeathEquipment.txt" : "DeathProtection.txt"),
+            File.Copy(Path.Combine(fixtures, playerDrop ? "EtPlayerDrop.txt" : ownProtection ? "EtDropProtection.txt" : etDeathEquipment ? "EtDeathEquipment.txt" : "DeathProtection.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),

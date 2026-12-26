@@ -33,6 +33,7 @@ public static class NewStatInfo
         new Entry { Stat = Stat.EtIgnoreDefenceChance, Name = "忽视防御几率", Percent = true, Alias = new[] { "元素4", "VALUE5" } },
         new Entry { Stat = Stat.EtDamageResistance, Name = "攻击伤害抗性", Percent = true, Alias = new[] { "元素34", "VALUE35" } },
         new Entry { Stat = Stat.EtKillExpBonus, Name = "杀怪经验倍率", Percent = true, Alias = new[] { "元素35", "VALUE36" } },
+        new Entry { Stat = Stat.EtPlayerDropChance, Name = "人物爆率", Percent = true, Alias = new[] { "元素6", "VALUE7" } },
         new Entry { Stat = Stat.EtItemProtection, Name = "物品防爆", Percent = true, Alias = new[] { "防爆几率", "元素21", "VALUE22" } },
         new Entry { Stat = Stat.EtResistParalysis, Name = "防止麻痹", Percent = true, Alias = new[] { "元素22", "VALUE23" } },
         new Entry { Stat = Stat.EtResistToxins, Name = "防止全毒", Percent = true, Alias = new[] { "元素25", "VALUE26" } },

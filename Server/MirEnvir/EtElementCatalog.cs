@@ -9,6 +9,7 @@ internal static class EtElementCatalog
         2 => Stat.EtPhysicalAbsorb,
         3 => Stat.EtMagicAbsorb,
         4 => Stat.EtIgnoreDefenceChance,
+        6 => Stat.EtPlayerDropChance,
         7 => Stat.HPRatePercent,
         8 => Stat.MPRatePercent,
         >= 11 and <= 19 => (Stat)((int)Stat.EtCustom11 + id - 11),
