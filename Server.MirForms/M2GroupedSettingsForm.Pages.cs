@@ -350,7 +350,31 @@ namespace Server
                 }));
 
             IniPage("自定义属性", "NewStats.ini", Reload,
-                [UnavailableGroup("客户端属性名称", "全服自定义显示名称列表")],
+                ("绑定属性显示名（默认值待调）", new[]
+                {
+                    Choose("全服名称", "DisplayNames", "DisplayMode", "0",
+                        ("关闭", "0"), ("仅补空名", "1"), ("统一显示", "2")),
+                    TextValue("1 · 防御", "DisplayNames", "MaxAC", isValid: EquipmentCaptions.IsValid),
+                    TextValue("2 · 魔防", "DisplayNames", "MaxMAC", isValid: EquipmentCaptions.IsValid),
+                    TextValue("3 · 攻击", "DisplayNames", "MaxDC", isValid: EquipmentCaptions.IsValid),
+                    TextValue("4 · 魔法", "DisplayNames", "MaxMC", isValid: EquipmentCaptions.IsValid),
+                    TextValue("5 · 道术", "DisplayNames", "MaxSC", isValid: EquipmentCaptions.IsValid),
+                    TextValue("6 · 生命", "DisplayNames", "HP", isValid: EquipmentCaptions.IsValid),
+                    TextValue("7 · 魔力", "DisplayNames", "MP", isValid: EquipmentCaptions.IsValid),
+                }),
+                ("无绑定显示名（默认值待调）", new[]
+                {
+                    TextValue("8 · 无属性 1", "DisplayNames", "Free1", isValid: EquipmentCaptions.IsValid),
+                    TextValue("9 · 无属性 2", "DisplayNames", "Free2", isValid: EquipmentCaptions.IsValid),
+                    TextValue("10 · 无属性 3", "DisplayNames", "Free3", isValid: EquipmentCaptions.IsValid),
+                    TextValue("11 · 无属性 4", "DisplayNames", "Free4", isValid: EquipmentCaptions.IsValid),
+                    TextValue("12 · 无属性 5", "DisplayNames", "Free5", isValid: EquipmentCaptions.IsValid),
+                    TextValue("13 · 无属性 6", "DisplayNames", "Free6", isValid: EquipmentCaptions.IsValid),
+                    TextValue("14 · 无属性 7", "DisplayNames", "Free7", isValid: EquipmentCaptions.IsValid),
+                    TextValue("15 · 无属性 8", "DisplayNames", "Free8", isValid: EquipmentCaptions.IsValid),
+                    TextValue("16 · 无属性 9", "DisplayNames", "Free9", isValid: EquipmentCaptions.IsValid),
+                    TextValue("17 · 无属性 10", "DisplayNames", "Free10", isValid: EquipmentCaptions.IsValid),
+                }),
                 ("计算规则", new[]
                 {
                     Flag("启用扩展属性", "总开关", "Enabled", true),

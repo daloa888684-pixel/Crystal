@@ -1,5 +1,9 @@
 public sealed record CustomEquipmentLine(int Slot, string Name, int Value, int Colour, bool Percent, Stat? Binding)
 {
+    // 未绑定的 8 至 17 以前只记为 null。缺少旧编号时仍按行号显示，不改变属性。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public byte UnboundCode { get; init; }
+
     public Stat? EffectiveStat()
     {
         if (!Percent || Binding == null) return Binding;

@@ -104,6 +104,7 @@ namespace Server.MirEnvir
                 BossDamageMax = GetInt(ini, "增伤", "BossMaxPercent", 0, 0, 100000);
 
                 IgnoreDefenceMax = GetInt(ini, "破防", "MaxPercent", 100, 0, 100);
+                EquipmentCaptions.Load(key => Get(ini, "DisplayNames", key));
 
                 ItemRules.Clear();
                 MonsterRules.Clear();
@@ -220,6 +221,7 @@ namespace Server.MirEnvir
         /// <summary>@重载属性：重读配置、重新套用物品/怪物属性、在线玩家刷新。</summary>
         public static void Reload()
         {
+            var previousNames = EquipmentCaptions.Current;
             Load();
             List<ItemInfo> changed = ApplyDatabaseStats();
 
@@ -228,6 +230,7 @@ namespace Server.MirEnvir
                 if (player == null || player.Node == null) continue;
                 foreach (ItemInfo info in changed) player.Enqueue(new S.NewItemInfo { Info = info });
                 player.RefreshStats();
+                EquipmentCaptions.Current.Refresh(player, previousNames);
             }
         }
 
