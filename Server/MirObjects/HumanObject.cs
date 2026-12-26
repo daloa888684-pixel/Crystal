@@ -1448,6 +1448,7 @@ namespace Server.MirObjects
             if (item.Info.Type == ItemType.Meat)
                 item.CurrentDura = (ushort)Math.Max(0, item.CurrentDura - 2000);
 
+            if (this is PlayerObject dropper) ScriptTriggers.OnOldGomDrop(dropper, item, DeathDrop); //[@DropItem物品号] [@HumDropItem]（claude/gom-triggers-values）
             return true;
         }
         /// <summary>
@@ -1900,6 +1901,7 @@ namespace Server.MirObjects
             RefreshEquipmentStats();
             if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
             _equipmentSetStats = RefreshItemSetStats();
+            RefreshCustomSets(_equipmentSetStats); //自定义套装（claude/custom-equipment-sets）
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
@@ -1929,7 +1931,7 @@ namespace Server.MirObjects
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
             ScriptTriggers.PersonStatsRefreshed(this);
-            SendCustomEquipmentStats();
+            SendCustomEquipmentStats(TakeCustomSetTipsStale());
         }
 
         private void ApplyResourceRate(Stat resource, Stat rate)
@@ -3273,6 +3275,8 @@ namespace Server.MirObjects
                 }
             }
 
+            if (this is PlayerObject oldGomFighter) ScriptTriggers.OnOldGomAttack(oldGomFighter, spell); //剑法也走 [@MagMonFunc技能号]（claude/gom-triggers-values）
+
             if (!CurrentMap.ValidPoint(target))
             {
                 switch (spell)
@@ -3758,6 +3762,7 @@ namespace Server.MirObjects
             ChangeMP(-cost);
 
             if (this is PlayerObject magicPlayer) ScriptTriggers.OnMagic(magicPlayer, magic); //脚本触发（feature-script-vars）
+            if (this is PlayerObject oldGomCaster) ScriptTriggers.OnOldGomMagic(oldGomCaster, magic, targetID); //[@MagSelfFunc技能号] 等（claude/gom-triggers-values）
 
             if (spell == Spell.ShoulderDash && Race == ObjectType.Hero)
                 dir = Direction;

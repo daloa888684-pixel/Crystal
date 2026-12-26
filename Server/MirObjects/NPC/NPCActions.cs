@@ -163,5 +163,6 @@ namespace Server.MirObjects
         GomPlayer,
         MergeRename,
         NationOrBlessing,
+        OldGom, //老 GOM 命令（claude/gom-old-commands）
     }
 }

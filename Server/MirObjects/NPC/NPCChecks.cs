@@ -100,5 +100,6 @@ namespace Server.MirObjects
         ScriptMail,
         GomPlayer,
         Nation,
+        OldGom, //老 GOM 命令（claude/gom-old-commands）
     }
 }

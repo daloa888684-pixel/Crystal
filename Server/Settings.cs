@@ -762,6 +762,7 @@ namespace Server
             LoadWorldMap();
             LoadHeroSettings();
             Server.MirEnvir.ScriptUiRuntime.Load();
+            Server.MirEnvir.CustomEquipmentSets.Load(); //自定义套装 CustomSets.txt（claude/custom-equipment-sets）
 
             string languageDirectory = @".\Localization\";
             if (!Directory.Exists(languageDirectory))

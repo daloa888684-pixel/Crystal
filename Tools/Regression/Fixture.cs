@@ -404,6 +404,7 @@ internal static class Fixture
                 "[Script]", "Enabled=True"]);
             File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
         }
+        FixtureProfile.Find(profile)?.Config();
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
@@ -991,6 +992,7 @@ internal static class Fixture
             world.ItemInfoList.Add(new ItemInfo { Index = 49, Name = "RollRing", Type = ItemType.Ring, Durability = 18000 });
             world.ItemIndex = 49;
         }
+        FixtureProfile.Find(profile)?.World(world);
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page" or "equipment-names")
@@ -1394,6 +1396,7 @@ internal static class Fixture
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"),
             profile is "element-rolls" or "quality-tables" ? "1/1 RegressionSword\n" :
             profile == "et-timed-elements" ? "1/100000000 RegressionPotion\n" : "1/1 RegressionPotion\n");
+        FixtureProfile.Find(profile)?.Scripts();
         DisplayNames.Load("Localization/Chinese");
     }
 
