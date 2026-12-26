@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 直接用服务端自己的“导入地图信息”代码，不另外写一份。那个文件本来在窗口程序里，这里只补上它用到的两个窗口类的空壳 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Server.MirForms</RootNamespace>
+    <AssemblyName>GomImportCheck.EngineImport</AssemblyName>
+    <NoWarn>$(NoWarn);CS0649;CS0414</NoWarn>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\Server.MirForms\Database\MapForm.cs" Link="MapForm.cs" />
+    <Using Include="System.Drawing" />
+    <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+</Project>
