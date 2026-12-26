@@ -51,5 +51,6 @@ public partial class PlayerObject
         item.SealedInfo == null && item.RentalInformation == null &&
         !item.Info.Bind.HasFlag(BindMode.DontDrop) && !item.Info.Bind.HasFlag(BindMode.DontDeathdrop) &&
         !ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) &&
+        !ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath) &&
         !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Drop);
 }

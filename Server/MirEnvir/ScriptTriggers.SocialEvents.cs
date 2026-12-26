@@ -14,7 +14,7 @@ namespace Server.MirEnvir
             "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
             "BeginCastle", "BattleCastle", "EndCastleHint", "EndCastle",
-            "LookHumInfo",
+            "LookHumInfo", "ReadMail", "GetMailItem",
             "GroupCreate",
             "DealBefore", "DealEnd",
             "GroupAddMember", "GroupDelMember",

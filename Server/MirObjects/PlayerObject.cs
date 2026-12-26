@@ -834,7 +834,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                    if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                         continue;
 
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
@@ -858,7 +858,7 @@ namespace Server.MirObjects
 
                     if (PKRules.RedEquipDropRate <= 0) continue; //红名PK规则：EquipDropRate=0 身上不掉
 
-                    if (item.Count > 1)
+                    if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 4);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -869,10 +869,14 @@ namespace Server.MirObjects
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
                         var temp2 = Envir.CreateFreshItem(item.Info);
+                        ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
                         if (!DropDeathEquipment(temp2, item))
+                        {
+                            ItemInstanceStore.RemoveLostDrop(temp2);
                             continue;
+                        }
 
                         DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
@@ -883,7 +887,7 @@ namespace Server.MirObjects
 
                         Report.ItemChanged(item, count, 1, "RedDeathDrop");
                     }
-                    else if (Envir.Random.Next(PKRules.RedEquipDropRate) == 0) //红名PK规则：EquipDropRate
+                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(PKRules.RedEquipDropRate) == 0) //红名PK规则：EquipDropRate
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -924,7 +928,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -934,7 +938,7 @@ namespace Server.MirObjects
                     continue;
 
                 //红名PK规则：BagDropRate（1 = 全掉，0 = 不掉）
-                if (PKRules.RedBagDropRate <= 0 || (PKRules.RedBagDropRate > 1 && Envir.Random.Next(PKRules.RedBagDropRate) != 0))
+                if (PKRules.RedBagDropRate <= 0 || (!ItemInstanceStore.MustDropOnce(item) && PKRules.RedBagDropRate > 1 && Envir.Random.Next(PKRules.RedBagDropRate) != 0))
                     continue;
 
                 if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
@@ -6487,7 +6491,7 @@ namespace Server.MirObjects
                                 Enqueue(p);
                                 return;
                             }
-                            if (temp.Info.Bind.HasFlag(BindMode.DontRepair))
+                            if (temp.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Repair))
                             {
                                 Enqueue(p);
                                 return;
@@ -6507,7 +6511,7 @@ namespace Server.MirObjects
                                 Enqueue(p);
                                 return;
                             }
-                            if (temp.Info.Bind.HasFlag(BindMode.DontRepair) || (temp.Info.Bind.HasFlag(BindMode.NoSRepair)))
+                            if (temp.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Repair) || temp.Info.Bind.HasFlag(BindMode.NoSRepair))
                             {
                                 Enqueue(p);
                                 return;
@@ -7336,7 +7340,7 @@ namespace Server.MirObjects
                 case 5: //SpecialHammer
                 case 6: //SpecialSewingSupplies
 
-                    if (tempTo.Info.Bind.HasFlag(BindMode.DontRepair))
+                    if (tempTo.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(tempTo, EtMailRule.Repair))
                     {
                         Enqueue(p);
                         return;
@@ -8016,12 +8020,15 @@ namespace Server.MirObjects
 
             if (temp.Count == count)
             {
-                if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop))
+                if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop) && !ItemInstanceStore.HasMailRule(temp, EtMailRule.DestroyOnDrop))
+                {
                     if (!DropItem(temp))
                     {
                         Enqueue(p);
                         return;
                     }
+                }
+                else ItemInstanceStore.RemoveLostDrop(temp);
 
                 if (p.HeroItem)
                 {
@@ -8039,12 +8046,16 @@ namespace Server.MirObjects
                 temp2.UniqueID = Envir.CreateFreshItem(temp.Info).UniqueID;
                 ItemInstanceStore.Copy(temp, temp2);
                 temp2.Count = count;
-                if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop))
+                if (!temp.Info.Bind.HasFlag(BindMode.DestroyOnDrop) && !ItemInstanceStore.HasMailRule(temp, EtMailRule.DestroyOnDrop))
+                {
                     if (!DropItem(temp2))
                     {
+                        ItemInstanceStore.RemoveLostDrop(temp2);
                         Enqueue(p);
                         return;
                     }
+                }
+                else ItemInstanceStore.RemoveLostDrop(temp2);
                 temp.Count -= count;
             }
             p.Success = true;
@@ -8811,7 +8822,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (temp.Info.Bind.HasFlag(BindMode.DontSell))
+                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Sell))
                 {
                     Enqueue(p);
                     return;
@@ -8915,7 +8926,7 @@ namespace Server.MirObjects
 
                 if (temp == null || index == -1) return;
 
-                if ((temp.Info.Bind.HasFlag(BindMode.DontRepair)) || (temp.Info.Bind.HasFlag(BindMode.NoSRepair) && special))
+                if (temp.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Repair) || (temp.Info.Bind.HasFlag(BindMode.NoSRepair) && special))
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRepairItem), ChatType.System);
                     return;
@@ -9127,6 +9138,7 @@ namespace Server.MirObjects
 
         private static bool CanListMarketItem(UserItem item) =>
             item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
+            !ItemInstanceStore.HasMailRule(item, EtMailRule.Market | EtMailRule.Sell) &&
             (item.Info.Bind & (BindMode.DontSell | BindMode.DontTrade)) == 0 &&
             (item.RentalInformation == null ||
              (item.RentalInformation.BindingFlags & (BindMode.DontSell | BindMode.DontTrade)) == 0);
@@ -12778,15 +12790,28 @@ namespace Server.MirObjects
 
             if (mail == null) return;
 
+            bool first = !mail.Opened;
             mail.DateOpened = Envir.Now;
 
             GetMail();
+            if (first && mail.EtId.HasValue)
+                ScriptTriggers.SocialEvent(this, "ReadMail", ("LASTMAILOPTYPEID", mail.EtId.Value.ToString()));
         }
 
         public void CollectMail(ulong mailID)
         {
             MailInfo mail = Info.Mail.SingleOrDefault(e => e.MailID == mailID);
             if (mail == null || !mail.Parcel) return;
+            if (mail.Credit > 0 && Connection.ScriptUiVersion < C.ClientVersion.EtMailVersion)
+            {
+                ReceiveChat("请更新客户端后提取这封邮件的元宝。", ChatType.System);
+                return;
+            }
+            if (mail.Credit > uint.MaxValue - Account.Credit)
+            {
+                ReceiveChat("元宝余额会超过上限，附件已保留。", ChatType.System);
+                return;
+            }
 
             if (mail.Items.Any(item => ItemInstanceStore.AdditionalBindingMismatch(item, this)))
             {
@@ -12804,12 +12829,16 @@ namespace Server.MirObjects
 
             if (mail.Gold > 0) GainGold(mail.Gold);
 
+            if (mail.Credit > 0) GainCredit(mail.Credit);
             mail.Items.Clear();
             mail.Gold = 0;
+            mail.Credit = 0;
             mail.Collected = true;
 
             Enqueue(new S.ParcelCollected { Result = 1 });
             GetMail();
+            if (mail.EtId.HasValue)
+                ScriptTriggers.SocialEvent(this, "GetMailItem", ("LASTMAILOPTYPEID", mail.EtId.Value.ToString()));
         }
 
         public bool ReceiveDelivery(IReadOnlyList<UserItem> items)
@@ -12832,6 +12861,12 @@ namespace Server.MirObjects
 
             if (mail == null) return;
 
+            if (mail.EtId.HasValue && mail.Parcel)
+            {
+                ReceiveChat("请先提取奖励附件，再删除邮件。", ChatType.System);
+                GetMail();
+                return;
+            }
             if (mail.Items.Any(ItemInstanceStore.HasAccountOrAddressBinding))
             {
                 ReceiveChat("请先领回绑定装备，再删除邮件。", ChatType.System);
@@ -12901,7 +12936,7 @@ namespace Server.MirObjects
                     CheckItem(itm);
                 }
 
-                mail.Add(Info.Mail[i].CreateClientMail());
+                mail.Add(Info.Mail[i].CreateClientMail(Connection.ScriptUiVersion >= C.ClientVersion.EtMailVersion));
             }
 
             //foreach (MailInfo m in Info.Mail)

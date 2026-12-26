@@ -77,6 +77,7 @@ internal sealed class ZoneData
                 zone.Respawns.Add(spawn.RespawnIndex, spawn);
             }
             GiftCodeRewards.ReadClaims(reader, zone.Claims);
+            EtMailStorage.Read(reader, zone.Accounts);
             End(reader);
             string guildDir = Path.Combine(root, "Guilds");
             string[] guildFiles = Directory.Exists(guildDir) ? Directory.GetFiles(guildDir, "*.mgd") : Array.Empty<string>();
@@ -145,6 +146,7 @@ internal sealed class ZoneData
             writer.Write(Respawns.Count);
             foreach (RespawnSave spawn in Respawns.Values) spawn.Save(writer);
             GiftCodeRewards.WriteClaims(writer, Claims);
+            EtMailStorage.Write(writer, Accounts);
         }
         Directory.CreateDirectory(Path.Combine(root, "Guilds"));
         for (int i = 0; i < Guilds.Count; i++)

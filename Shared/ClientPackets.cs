@@ -8,6 +8,7 @@ namespace ClientPackets
         public const byte ShopDescriptionUiVersion = 6;
         public const byte EtNpcFieldsVersion = 7;
         public const byte EtDialogVersion = 8;
+        public const byte EtMailVersion = 9;
 
         public override short Index
         {

@@ -18,6 +18,8 @@ namespace Server.MirEnvir
 
         public string Message = string.Empty;
         public uint Gold = 0;
+        public uint Credit;
+        public int? EtId;
         public List<UserItem> Items = new List<UserItem>();
 
         public DateTime DateSent, DateOpened;
@@ -38,7 +40,7 @@ namespace Server.MirEnvir
 
         public bool Parcel //parcel if item contains gold or items.
         {
-            get { return Gold > 0 || Items.Count > 0; }
+            get { return Gold > 0 || Credit > 0 || Items.Count > 0; }
         }
 
         public bool CanReply;
@@ -132,6 +134,7 @@ namespace Server.MirEnvir
                 RecipientInfo = Envir.GetCharacterInfo(RecipientIndex);
             }
 
+            if (EtId.HasValue) Collected = !Parcel;
             RecipientInfo.Mail.Add(this); //add to players inbox
 
             if (RecipientInfo.Player != null)
@@ -142,19 +145,20 @@ namespace Server.MirEnvir
             DateSent = Envir.Now;
         }
 
-        public ClientMail CreateClientMail()
+        public ClientMail CreateClientMail(bool creditSupported = false)
         {
             return new ClientMail
             {
                 MailID = MailID,
                 SenderName = Sender,
-                Message = Message,
+                Message = !creditSupported && Credit > 0 ? "【请更新客户端后提取元宝】" + Message : Message,
+                Credit = creditSupported ? Credit : 0,
                 Locked = Locked,
                 CanReply = CanReply,
                 Gold = Gold,
                 Items = Items,
                 Opened = Opened,
-                Collected = Collected || Parcel,
+                Collected = EtId.HasValue ? Collected : Collected || Parcel,
                 DateSent = DateSent
             };
         }

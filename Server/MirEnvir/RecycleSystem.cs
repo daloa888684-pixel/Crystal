@@ -422,7 +422,7 @@ namespace Server.MirEnvir
             bool added = item.IsAdded || item.RefineAdded > 0 || item.AddedStats.Count > 0;
             if (added && (!AllowAdded || !options.IncludeAdded)) return false;
 
-            if (SkipBound && (item.SoulBoundId != -1 || info.Bind.HasFlag(BindMode.DontSell))) return false;
+            if (SkipBound && (item.SoulBoundId != -1 || info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(item, EtMailRule.Sell))) return false;
             if (item.RentalInformation != null) return false;
             if (item.SealedInfo != null) return false;
             if (item.WeddingRing != -1) return false;

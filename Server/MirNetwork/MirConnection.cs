@@ -2578,7 +2578,7 @@ namespace Server.MirNetwork
             if (!SupportsItemInstanceDetails || item == null || item.UniqueID == 0 ||
                 !force && !ItemInstanceStore.HasPresentation(item)) return;
 
-            Enqueue(ItemInstanceStore.Packet(item, Envir));
+            Enqueue(ItemInstanceStore.Packet(item, Envir, ScriptUiVersion >= C.ClientVersion.EtMailVersion));
         }
         private void CheckHeroInfo(UserItem item)
         {

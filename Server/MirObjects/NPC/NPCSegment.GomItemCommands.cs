@@ -438,7 +438,7 @@ public partial class NPCSegment
         int current = maximum ? item.MaxDura : item.CurrentDura;
         int adjusted = op switch { "=" => amount, "+" => current + amount, "-" => current - amount, _ => -1 };
         if (op is not ("=" or "+" or "-")) return false;
-        if (adjusted > current && item.Info.Bind.HasFlag(BindMode.DontRepair)) return false;
+        if (adjusted > current && (item.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(item, EtMailRule.Repair))) return false;
 
         if (maximum) item.MaxDura = (ushort)Math.Clamp(adjusted, 0, ushort.MaxValue);
         item.CurrentDura = (ushort)Math.Clamp(maximum ? item.CurrentDura : adjusted, 0, item.MaxDura);

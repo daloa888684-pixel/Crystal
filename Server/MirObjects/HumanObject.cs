@@ -1433,6 +1433,9 @@ namespace Server.MirObjects
             if (!DeathDrop) ob.ManualDropper = this; //自己扔的东西不会被自己的全屏拾取吸回来
 
             if (!ob.Drop(range, preventSpawn)) return false;
+            // 真正落地后才消费一次性规则。同时清掉原客户端对该编号的缓存，自己捡回也显示正确。
+            if (DeathDrop && ItemInstanceStore.ConsumeMailDrop(item) && this is PlayerObject owner)
+                owner.Connection?.SendItemInstanceDetails(item, force: true);
 
             if (item.Info.Type == ItemType.Meat)
                 item.CurrentDura = (ushort)Math.Max(0, item.CurrentDura - 2000);
@@ -1476,7 +1479,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                    if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                         continue;
 
                     //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini
@@ -1517,7 +1520,7 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (item.Count > 1)
+                    if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 8);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -1528,10 +1531,14 @@ namespace Server.MirObjects
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
                         var temp2 = Envir.CreateFreshItem(item.Info);
+                        ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
                         if (!DropDeathEquipment(temp2, item))
+                        {
+                            ItemInstanceStore.RemoveLostDrop(temp2);
                             continue;
+                        }
 
                         DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
@@ -1542,7 +1549,7 @@ namespace Server.MirObjects
 
                         Report?.ItemChanged(item, count, 1);
                     }
-                    else if (Envir.Random.Next(30) == 0)
+                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(30) == 0)
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -1587,7 +1594,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -1596,7 +1603,7 @@ namespace Server.MirObjects
                 if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
                     continue;
 
-                if (item.Count > 1)
+                if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
                 {
                     var percent = Envir.RandomomRange(10, 8);
 
@@ -1611,10 +1618,14 @@ namespace Server.MirObjects
                     if (ScriptKeepOnDeath(item, i, false, count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
                     var temp2 = Envir.CreateFreshItem(item.Info);
+                    ItemInstanceStore.Copy(item, temp2);
                     temp2.Count = count;
 
                     if (!DropItem(temp2, Settings.DropRange, true))
+                    {
+                        ItemInstanceStore.RemoveLostDrop(temp2);
                         continue;
+                    }
 
                     if (count == item.Count)
                         Info.Inventory[i] = null;
@@ -1624,7 +1635,7 @@ namespace Server.MirObjects
 
                     Report?.ItemChanged(item, count, 1);
                 }
-                else if (Envir.Random.Next(10) == 0)
+                else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(10) == 0)
                 {
                     if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -1685,6 +1696,9 @@ namespace Server.MirObjects
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
                         temp.Count += item.Count;
+                        // 仅实物合叠才回收消失编号的实例信息。满包预检传入副本，不能在预检阶段修改原件。
+                        if (ReferenceEquals(inventory, Info.Inventory) && temp.UniqueID != item.UniqueID)
+                            ItemInstanceStore.RemoveLostDrop(item);
                         return true;
                     }
                     item.Count -= (ushort)(temp.Info.StackSize - temp.Count);

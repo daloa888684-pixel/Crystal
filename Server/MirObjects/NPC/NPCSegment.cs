@@ -3608,6 +3608,7 @@ namespace Server.MirObjects
         {
             ItemInstanceStore.Origin pendingItemOrigin = null;
             MailInfo mailInfo = null;
+            EtMailDraft etMail = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
             for (var i = 0; i < acts.Count; i++)
@@ -3671,7 +3672,7 @@ namespace Server.MirObjects
                         NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
                         break;
                     case ActionType.ScriptMail:
-                        RunMailAction(player, param, mailInfo);
+                        RunMailAction(player, param, mailInfo, ref etMail);
                         break;
                     case ActionType.GomMessage:
                         GomMessageCommands.Run(player, param, Key);
@@ -4739,6 +4740,12 @@ namespace Server.MirObjects
 
                     case ActionType.SendMail:
                         {
+                            if (etMail != null)
+                            {
+                                etMail = null;
+                                SendEtMail(player, new(), null);
+                                break;
+                            }
                             if (mailInfo == null) return;
 
                             mailInfo.Send();
