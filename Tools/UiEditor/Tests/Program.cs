@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.Drawing;
+using System.Text;
+using PatchConverter;
+using UiEditor;
+
+// 用法：dotnet run -c Release                     跑全部测试
+//       dotnet run -c Release -- 脚本文件夹        另外把这个文件夹里的脚本都读一遍、核对一遍
+int passed = 0, failed = 0;
+string root = Path.Combine(Path.GetTempPath(), "ui-editor-tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+string? extra = args.Length > 0 ? Path.GetFullPath(args[0]) : null;
+string repository = AppContext.BaseDirectory;
+while (!File.Exists(Path.Combine(repository, "Legend of Mir.sln"))) repository = Path.GetDirectoryName(repository) ?? throw new Exception("要在仓库里跑");
+
+void Test(string name, Action body)
+{
+    try { body(); passed++; Console.WriteLine($"通过  {name}"); }
+    catch (Exception error) { failed++; Console.WriteLine($"失败  {name}\n      {error.Message}\n{error.StackTrace}"); }
+}
+static void Check(bool ok, string what) { if (!ok) throw new Exception("不对：" + what); }
+static void Same<T>(T expected, T actual, string what) => Check(Equals(expected, actual), $"{what}，应该是 {expected}，实际是 {actual}");
+static Analysis Read(ScriptDocument document, bool? defaultNpc = null) => Analyzer.Run(document.Lines, defaultNpc ?? Analyzer.GuessDefault(document.Lines, document.Path));
+static ScriptDocument Page(params string[] lines) => ScriptDocument.FromText("[@MAIN]\r\n#ACT\r\n" + string.Join("\r\n", lines) + "\r\n\r\n[@去]\r\n#ACT\r\nUICLOSE 1\r\n");
+static Analysis Window(params string[] lines) => Read(Page(["UIWINDOW 1 400 300 CENTER 0 0 \"测试\"", .. lines, "UISHOW 1"]));
+static void Says(Analysis analysis, params string[] words)
+{
+    string all = string.Join(" / ", analysis.Problems);
+    foreach (string word in words) Check(all.Contains(word), $"提示里没有「{word}」：{all}");
+}
+static void Clean(Analysis analysis) => Check(!analysis.Problems.Any(p => p.Level != Level.Info), "不该有提示：" + string.Join(" / ", analysis.Problems));
+
+// ---------------- 和引擎对得上 ----------------
+Test("命令表：和引擎登记的界面命令、段数一致", () =>
+{
+    var engine = EngineHost.Instance.UiCommands;
+    Same(string.Join(' ', engine.Keys.Order()), string.Join(' ', UiSchema.Commands.Keys.Order()), "命令");
+    foreach (var (command, parameters) in UiSchema.Commands) Same((parameters.Length + 1, parameters.Length + 1), engine[command], command + " 的段数");
+});
+
+Test("保底值：每条命令用保底值引擎都收", () =>
+{
+    var window = Window("UITEXT 1 1 10 40 50 20 \"a\"").Windows[0];
+    var hud = Read(Page("UIHUD 1 200 100 TR 0 0", "UISHOW 1"), true).Windows[0];
+    foreach (string command in UiSchema.Commands.Keys.Where(c => !UiSchema.IsUpdate(c)))
+    {
+        bool own = UiSchema.IsWindow(command);
+        var tokens = LimitFinder.Safe([command, .. new string[UiSchema.Commands[command].Length]], own ? null : window);
+        if (command is not ("UIBUTTON" or "UIICON")) Check(LimitFinder.Accepts(tokens, own ? null : window, true), command);
+        if (UiSchema.IsControl(command) && command is not ("UIBUTTON" or "UIICON")) Check(LimitFinder.Accepts(LimitFinder.Safe(tokens, hud), hud, true), "常驻 " + command);
+    }
+});
+
+Test("范围：问出来的上下限和引擎源码写的一样", () =>
+{
+    var analysis = Window("UITEXT 1 1 100 60 50 20 \"a\"");
+    var (window, control) = (analysis.Windows[0], analysis.Windows[0].Controls[0]);
+    Same((120, 1280), LimitFinder.Range(window.Tokens, 2, null, false), "窗口宽");
+    Same((96, 960), LimitFinder.Range(window.Tokens, 3, null, false), "窗口高");
+    Same((0, 350), LimitFinder.Range(control.Tokens, 3, window, false), "左");
+    Same((30, 280), LimitFinder.Range(control.Tokens, 4, window, false), "上");
+    Same((1, 300), LimitFinder.Range(control.Tokens, 5, window, false), "宽");
+    Same((1, 240), LimitFinder.Range(control.Tokens, 6, window, false), "高");
+    Same(256, LimitFinder.MaxText(control.Tokens, 7, window, false), "文字长度");
+    Same(80, LimitFinder.MaxText(window.Tokens, 7, null, false), "标题长度");
+});
+
+Test("图库名：从客户端源码读出来", () =>
+{
+    foreach (string name in new[] { "Title", "Prguse", "Prguse2", "Prguse3", "UI_32bit", "Items", "MiniMap", "MMap" }) Check(ImageStore.ClientNames.ContainsKey(name), name);
+    Same("MMap", ImageStore.ClientNames["MiniMap"], "MiniMap 的文件");
+});
+
+// ---------------- 读仓库里现成的脚本 ----------------
+foreach (string file in Directory.GetFiles(Path.Combine(repository, "docs", "示例", "脚本界面"), "*.txt")
+    .Concat(Directory.GetFiles(Path.Combine(repository, "ConfigExamples", "Envir", "NPCs"), "*.txt").Where(f => File.ReadAllText(f).Contains("UIWINDOW")))
+    .Concat(extra == null ? [] : Directory.GetFiles(extra, "*.txt", SearchOption.AllDirectories)))
+    Test("读回：" + Path.GetFileName(file), () =>
+    {
+        var document = ScriptDocument.Open(file);
+        Check(!document.IsDirty, "打开就算改过了");
+        var analysis = Read(document);
+        Check(!analysis.HasErrors, string.Join(" / ", analysis.Problems));
+        Check(extra != null && file.StartsWith(extra) || analysis.Windows.Count > 0, "没读到窗口");
+        Same(document.Lines.Count(l => ScriptDocument.Tokens(l).FirstOrDefault() is { } first && UiSchema.IsControl(first.ToUpperInvariant())), analysis.Windows.Sum(w => w.Controls.Count), "控件数量");
+        foreach (var control in analysis.Windows.SelectMany(w => w.Controls)) Check(control.Refused == null && control.Editable, $"第 {control.Line + 1} 行");
+
+        string copy = Path.Combine(root, Path.GetFileName(file));
+        document.Save(copy, Path.Combine(root, "备份"));
+        Check(File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(copy)), "没改东西，存出来却和原来不一样");
+
+        // 把每个能动的控件挪一格再挪回来，也要一个字不差
+        foreach (var control in analysis.Windows.SelectMany(w => w.Controls).Where(c => c.Movable))
+        {
+            var box = control.Bounds;
+            Workspace.SetBounds(document, control, new Rectangle(0, control.Window.Top, 1, 1));
+            Workspace.SetBounds(document, control, box);
+        }
+        document.Save(copy, Path.Combine(root, "备份"));
+        Check(File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(copy)), "挪开再挪回来，内容变了");
+    });
+
+foreach (string name in Workspace.TemplateNames)
+    Test("模板：" + name, () =>
+    {
+        var analysis = Read(ScriptDocument.FromText(Workspace.Template(name)));
+        Check(analysis.Windows.Count > 0, "没有窗口");
+        Clean(analysis);
+        Same(name.Contains("00Default"), analysis.DefaultNpc, "放在哪里");
+        foreach (var control in analysis.Windows.SelectMany(w => w.Controls)) Check(!control.Shown.Contains("<$"), "变量没有换成值：" + control.Shown);
+    });
+
+// ---------------- 引擎不收的，要说得清楚 ----------------
+Test("报错：位置和大小超出，说出能填多少", () =>
+{
+    Says(Window("UITEXT 1 1 380 60 50 20 \"a\""), "「宽」是 50，这里只能填 1 到 20", "出窗口右边");
+    Says(Window("UITEXT 1 1 10 10 50 20 \"a\""), "「上」是 10，这里只能填 30 到 299", "标题栏");
+    Says(Read(Page("UIWINDOW 1 90 300 CENTER 0 0 \"a\"", "UISHOW 1")), "「宽」是 90，这里只能填 120 到 1280");
+    Says(Read(Page("UIWINDOW 1 400 300 MIDDLE 0 0 \"a\"", "UISHOW 1")), "不认识 MIDDLE");
+});
+Test("报错：图片写法、页名、文字太长、段数不对", () =>
+{
+    Says(Window("UIIMAGE 1 1 10 40 50 20 Title5000"), "图片「Title5000」写法不对");
+    Says(Window("UIBUTTON 1 1 10 40 50 20 \"a\" 去"), "不能当页名");
+    Says(Window($"UITEXT 1 1 10 40 50 20 \"{new string('长', 300)}\""), "太长了，现在 300 个字，最多 256 个");
+    Says(Window("UITEXT 1 1 10 40 50 20 你好 世界"), "UITEXT 要写 8 段，这一行是 9 段");
+    Says(Window("UIINPUT 1 1 10 40 50 20 90 \"a\""), "只能填 1 到 80");
+});
+Test("报错：控件号重复、超过 48 个、表单超过 12 个", () =>
+{
+    Says(Window("UITEXT 1 1 10 40 50 20 \"a\"", "UITEXT 1 1 10 70 50 20 \"b\""), "控件号 1 重复了，前面第 4 行");
+    var many = Window(Enumerable.Range(1, 49).Select(i => $"UITEXT 1 {i} 10 40 50 20 \"a\"").ToArray());
+    Same(1, many.Windows[0].Controls.Count(c => c.Refused != null), "放不下的个数");
+    Says(many, "最多放 48 个控件");
+    Says(Window(Enumerable.Range(1, 13).Select(i => $"UICHECK 1 {i} 10 40 50 20 0 \"a\"").ToArray()), "加起来最多 12 个");
+});
+Test("报错：窗口开太多、常驻放错地方、忘了 UISHOW、写在后面", () =>
+{
+    Says(Read(Page(Enumerable.Range(1, 5).SelectMany(i => new[] { $"UIWINDOW {i} 200 100 CENTER 0 0 \"a\"", $"UISHOW {i}" }).ToArray())), "最多同时开 4 个普通窗口");
+    Says(Read(Page("UIHUD 1 200 100 TR 0 0", "UISHOW 1"), false), "只能写在 00Default 里");
+    Clean(Read(Page("UIHUD 1 200 100 TR 0 0", "UISHOW 1"), true));
+    Says(Read(Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"")), "没有 UISHOW");
+    Says(Read(Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UISHOW 1", "UITEXT 1 1 10 40 50 20 \"a\"")), "写在 UISHOW 后面");
+    Says(Read(ScriptDocument.FromText("[@MAIN]\n#SAY\nUIWINDOW 1 400 300 CENTER 0 0 \"a\"\n")), "没有写在 #ACT 下面");
+});
+Test("报错：同名的页、找不到的页、改不到的控件", () =>
+{
+    Says(Read(ScriptDocument.FromText("[@MAIN]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"a\"\nUISHOW 1\n\n[@MAIN]\n#ACT\nUICLOSE 1\n")), "写了两遍");
+    Says(Window("UIBUTTON 1 1 10 40 50 20 \"a\" @没有这页"), "@没有这页，这个文件里没有这一页");
+    var known = Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UIBUTTON 1 1 10 40 50 20 \"a\" @别处", "UISHOW 1");
+    Clean(Analyzer.Run(known.Lines, false, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "[@别处]" }));
+    static Analysis After(string line) => Read(Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UITEXT 1 1 10 40 50 20 \"a\"", "UISHOW 1", line));
+    Says(After("UISETTEXT 1 9 \"b\""), "窗口里没有这个号");
+    Says(After("UISETIMAGE 1 1 Title/1"), "改不了 1 号文字");
+    Says(After("UISHOW 1"), "已经 UISHOW 过");
+    Clean(After("UISETTEXT 1 1 \"b\""));
+});
+Test("条件：两个条件里用同一个控件号不算重复，各自核对", () =>
+{
+    var analysis = Read(ScriptDocument.FromText(string.Join('\n', "[@MAIN]", "#ACT", "UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "#IF", "LEVEL > 10", "#ACT", "UITEXT 1 5 10 40 50 20 \"高\"",
+        "#ELSEACT", "UITEXT 1 5 380 40 50 20 \"低\"", "#IF", "#ACT", "UISHOW 1")));
+    Same(2, analysis.Windows[0].Controls.Count(c => c.Conditional), "有条件的控件");
+    Same(1, analysis.Windows[0].Controls.Count(c => c.Refused != null), "引擎不收的");
+    Says(analysis, "第 9 行：「宽」是 50");
+});
+Test("变量：预览显示引擎算出来的值，写成变量的坐标不给拖", () =>
+{
+    var analysis = Read(Page("MOV N1 77", "UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UITEXT 1 1 <$STR(N1)> 40 50 20 \"<$USERNAME>有<$STR(N1)>\"", "UISHOW 1"));
+    Clean(analysis);
+    var control = analysis.Windows[0].Controls[0];
+    Same("玩家名字有77", control.Shown, "文字");
+    Same(77, control.Bounds.X, "左");
+    Check(!control.Movable, "写成变量的坐标不该能拖");
+    foreach (string token in new[] { "<$USERNAME>", "<$LEVEL>", "<$GAMEGOLD>", "<$TIME(HH:mm)>", "<$STR(N1)>", "<$STR(S1)>" })
+        Check(!Read(Page("MOV N1 77", "MOV S1 好", "UIWINDOW 1 400 300 CENTER 0 0 \"a\"", $"UITEXT 1 1 10 40 50 20 \"{token}\"", "UISHOW 1")).Windows[0].Controls[0].Shown.Contains("<$"), "「插入变量」里的 " + token);
+});
+
+// ---------------- 编辑 ----------------
+Test("编辑：只动那一段，空格、注释、别的行原样", () =>
+{
+    var document = ScriptDocument.FromText("; 开头\n[@MAIN]\n#ACT\nGIVEGOLD  5\n  UIWINDOW 1 400 300 CENTER 0 0 \"a\"\n\tUITEXT   1 1   10 40 50 20   \"有 空 格\"\nUISHOW 1");
+    var before = document.Text;
+    var control = Read(document).Windows[0].Controls;
+    // 引擎按空格取命令名，前面是制表符的行它不认
+    Same(0, control.Count, "制表符开头的行");
+    document = ScriptDocument.FromText(before.Replace("\tUITEXT", "  UITEXT"));
+    Workspace.SetBounds(document, Read(document).Windows[0].Controls[0], new Rectangle(33, 44, 55, 66));
+    Same(before.Replace("\tUITEXT   1 1   10 40 50 20", "  UITEXT   1 1   33 44 55 66"), document.Text, "改完的脚本");
+});
+Test("编辑：九种控件都放得进去，引擎全收", () =>
+{
+    var document = ScriptDocument.FromText(Workspace.Template(Workspace.TemplateNames[0]));
+    foreach (string command in UiSchema.Names.Keys)
+    {
+        string page = command is "UIBUTTON" or "UIICON" ? Workspace.AddPage(document, "按钮", "UICLOSE 1") : "";
+        int line = Workspace.AddControl(document, Read(document).Windows[0], command, new Point(9999, -50), page);
+        Same(command, ScriptDocument.Tokens(document.Lines[line])[0], "新行");
+    }
+    var analysis = Read(document);
+    Clean(analysis);
+    Same(9, analysis.Windows[0].Controls.Count, "控件数");
+    Same("1 2 3 4 5 6 7 8 9", string.Join(' ', analysis.Windows[0].Controls.Select(c => c.Id)), "编号");
+    Check(document.Lines.Contains("[@按钮2]"), "第二个按钮页要换名字");
+});
+Test("编辑：常驻窗口的控件可以贴顶，选项行会补上", () =>
+{
+    var document = ScriptDocument.FromText("[@A]\n#ACT\nUIHUD 3 100 50 TR 0 0\nUISHOW 3\n\n[@B]\n#ACT\nUIWINDOW 4 200 100 TL 0 0 \"b\"\nUISHOW 4\n");
+    Workspace.AddControl(document, Read(document).Windows[0], "UITEXT", new Point(0, 0), "");
+    Workspace.SetStyle(document, Read(document).Windows[1], "UIOPTIONS", 3, "1");
+    Workspace.SetStyle(document, Read(document).Windows[1], "UIPERSIST", 2, "1");
+    Workspace.SetStyle(document, Read(document).Windows[1], "UIOPTIONS", 2, "5");
+    Clean(Read(document));
+    Check(document.Lines.Contains("UIOPTIONS 4 5 1 0") && document.Lines.Contains("UIPERSIST 4 1") && document.Lines.Contains("UITEXT 3 1 0 0 100 20 \"文字\""), document.Text);
+});
+Test("编辑：复制、换前后层、删除、撤销", () =>
+{
+    var document = Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UITEXT 1 1 10 40 50 20 \"一\"", "UITEXT 1 2 10 70 50 20 \"二\"", "UITEXT 1 3 10 100 50 20 \"三\"", "UISHOW 1");
+    string before = document.Text;
+    document.Checkpoint();
+    var window = Read(document).Windows[0];
+    Same("5 6", string.Join(' ', Workspace.Duplicate(document, window, window.Controls.Take(2).Select(c => c.Tokens), new Point(390, 10)).Select(l => l - 0 - 1)), "复制出来的行");
+    window = Read(document).Windows[0];
+    Same("350,50 350,80", string.Join(' ', window.Controls.Skip(3).Select(c => $"{c.Bounds.X},{c.Bounds.Y}")), "复制出来的位置收在窗口里");
+    Same("4 5", string.Join(' ', window.Controls.Skip(3).Select(c => c.Id)), "复制出来的编号");
+    document.Checkpoint();
+    Workspace.Reorder(document, window.Controls[0], 1, true);
+    window = Read(document).Windows[0];
+    Same("2 3 4 5 1", string.Join(' ', window.Controls.Select(c => c.Id)), "放到最前面");
+    document.Checkpoint();
+    Workspace.Delete(document, window.Controls.Where(c => c.Id is "2" or "1").Select(c => c.Line));
+    Same("3 4 5", string.Join(' ', Read(document).Windows[0].Controls.Select(c => c.Id)), "删除以后");
+    document.Undo(); document.Undo(); document.Undo();
+    Same(before, document.Text, "撤销三次");
+    Check(!document.CanUndo && document.CanRedo, "撤销到底");
+    document.Redo(); document.Redo(); document.Redo();
+    Same("3 4 5", string.Join(' ', Read(document).Windows[0].Controls.Select(c => c.Id)), "重做三次");
+});
+Test("编辑：带条件的控件不会换出自己的条件", () =>
+{
+    var document = ScriptDocument.FromText("[@MAIN]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"a\"\nUITEXT 1 1 10 40 50 20 \"一\"\n#IF\nLEVEL > 10\n#ACT\nUITEXT 1 2 10 40 50 20 \"二\"\n#IF\n#ACT\nUISHOW 1\n");
+    string before = document.Text;
+    var window = Read(document).Windows[0];
+    Same(-1, Workspace.Reorder(document, window.Controls[1], -1, false), "往后一层");
+    Same(before, document.Text, "脚本");
+    Same(4, Workspace.AddControl(document, window, "UITEXT", new Point(10, 90), ""), "新控件写在条件外面");
+});
+Test("文字：引号和换行换成能写的，读回来一样", () =>
+{
+    Same("\"他说“好” 走\"", ScriptDocument.Quote("他说\"好\"\r\n走"), "带引号");
+    var document = Page("UIWINDOW 1 400 300 CENTER 0 0 \"a\"", "UITEXT 1 1 10 40 50 20 \"旧\"", "UISHOW 1");
+    foreach (string text in new[] { "带 空 格", "", " 前后空格 ", "50%", "[方括号]", "; 分号", "@页名", "a|b", "他说\"好\"", "＜＞" })
+    {
+        document.SetToken(3, 7, ScriptDocument.Quote(text));
+        var analysis = Read(document);
+        Clean(analysis);
+        Same(text == "他说\"好\"" ? "他说“好”" : text, analysis.Windows[0].Controls[0].Shown, "引擎收到的文字");
+    }
+});
+
+// ---------------- 文件 ----------------
+Test("文件：编码、换行、备份、被别人改过", () =>
+{
+    string body = "[@MAIN]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"中文\"\nUISHOW 1", path = Path.Combine(root, "编码.txt"), backups = Path.Combine(root, "备份2");
+    foreach (var encoding in new Encoding[] { new UTF8Encoding(false), new UTF8Encoding(true) })
+    {
+        File.WriteAllText(path, body, encoding);
+        byte[] bytes = File.ReadAllBytes(path);
+        var same = ScriptDocument.Open(path);
+        same.Save(path, backups);
+        Check(bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path)), "原样存回");
+    }
+    Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    File.WriteAllText(path, body, Encoding.GetEncoding(936));
+    var old = ScriptDocument.Open(path);
+    Check(old.WasGbk && old.IsDirty, "老编码要认出来");
+    Same("中文", Read(old).Windows[0].Title, "标题");
+    int count = Directory.GetFiles(backups).Length;
+    old.Save(path, backups);
+    Same(count + 1, Directory.GetFiles(backups).Length, "备份");
+    Same("中文", Read(ScriptDocument.FromText(string.Join('\n', File.ReadLines(path)))).Windows[0].Title, "转成 UTF-8 以后");
+    Check(!old.ChangedOnDisk && !old.IsDirty, "刚存完");
+    File.AppendAllText(path, "\n; 别人加的");
+    Check(old.ChangedOnDisk, "被别人改过");
+});
+Test("文件：按 00Default 的引用找别的文件里的页", () =>
+{
+    string npcs = Path.Combine(root, "Envir", "NPCs", "面板");
+    Directory.CreateDirectory(npcs);
+    File.WriteAllText(Path.Combine(npcs, "..", "00Default.txt"), "[@_Login]\n#ACT\n#INSERT [NPCs\\面板\\甲.txt]\n#INSERT [NPCs\\面板\\乙.txt]\n");
+    File.WriteAllText(Path.Combine(npcs, "甲.txt"), "[@甲]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"a\"\nUIBUTTON 1 1 10 40 50 20 \"a\" @乙\nUISHOW 1\n");
+    File.WriteAllText(Path.Combine(npcs, "乙.txt"), "[@乙]\n#ACT\nUICLOSE 1\n");
+    File.WriteAllText(Path.Combine(npcs, "丙.txt"), "[@丙]\n");
+    string first = Path.Combine(npcs, "甲.txt");
+    Check(Workspace.OtherPages(first).Contains("[@乙]"), "应该找到 @乙");
+    Clean(Analyzer.Run(ScriptDocument.Open(first).Lines, false, Workspace.OtherPages(first)));
+    Same(0, Workspace.OtherPages(Path.Combine(npcs, "丙.txt")).Count, "没被引用的文件不算");
+});
+Test("图：.Lib 和图片文件夹都能取，图片文件夹优先", () =>
+{
+    string data = Path.Combine(root, "客户端", "Data"), pictures = Path.Combine(root, "图");
+    Directory.CreateDirectory(data);
+    static Image32 Solid(int width, int height, byte value) => new() { Width = width, Height = height, Pixels = Enumerable.Repeat(value, width * height * 4).ToArray() };
+    using (var writer = new LibWriter(Path.Combine(data, "Title.Lib"), 3))
+    {
+        writer.Add(LibWriter.Pack(Solid(4, 3, 10), 0, 0));
+        writer.Add(LibWriter.EmptyEntry);
+        writer.Add(LibWriter.Pack(Solid(5, 6, 20), 0, 0));
+        writer.Finish(new byte[4]);
+    }
+    using var store = new ImageStore();
+    store.UseData(Path.Combine(root, "客户端"));
+    Same("0 2", string.Join(' ', store.Numbers("title")), "有图的编号");
+    Same((5, 6), (store.Get("Title/2")!.Width, store.Get("Title/2")!.Height), "大小");
+    Same(3, store.NextNumber("Title"), "下一个编号");
+    Same("图库 Title 里没有 1 号图", store.Missing("Title/1"), "空号");
+    Check(store.Missing("Title/2") == null && store.Missing("Prguse/5") == null, "找得到或没法查");
+    Check(store.Missing("没有的库/1")!.Contains("客户端没有叫"), "不认识的库");
+    string png = Path.Combine(repository, "Tools", "PatchConverter", "说明_界面.png");
+    Same("Title/2", store.AddPicture(png, pictures, "Title", 2), "放新图");
+    Check(store.Get("Title/2")!.Width > 100 && File.Exists(Path.Combine(pictures, "Title", "000002.png")), "图片文件夹优先");
+    try { store.AddPicture(png, pictures, "Title", 2); Check(false, "同一个编号不能盖掉"); } catch (IOException) { }
+});
+
+Test("分支：#ACT 和 #ELSEACT 各开一个同号窗口，名字和控件各归各", () =>
+{
+    var analysis = Read(ScriptDocument.FromText("""
+        [@MAIN]
+        #IF
+        LEVEL > 30
+        #ACT
+        UIWINDOW 1 400 300 CENTER 0 0 "够等级"
+        UITEXT 1 1 10 40 200 20 "你好 <$USERNAME>"
+        UISHOW 1
+        #ELSEACT
+        UIWINDOW 1 300 200 CENTER 0 0 "不够等级"
+        UITEXT 1 1 20 50 200 20 "升级再来"
+        UISHOW 1
+        """));
+    Clean(analysis);
+    Same("够等级", analysis.Windows[0].Title, "上半段标题");
+    Same("不够等级", analysis.Windows[1].Title, "下半段标题");
+    Same(400, analysis.Windows[0].Width, "上半段宽");
+    Same(20, analysis.Windows[1].Controls[0].Bounds.X, "下半段控件");
+});
+
+Test("分支：下半段的窗口不行，上半段照样读得全", () =>
+{
+    var analysis = Read(ScriptDocument.FromText("""
+        [@MAIN]
+        #IF
+        LEVEL > 30
+        #ACT
+        UIWINDOW 1 400 300 CENTER 0 0 "测试窗口"
+        UIBUTTON 1 3 10 100 90 24 "按钮" @MAIN
+        UISHOW 1
+        #ELSEACT
+        UIWINDOW 1 5000 300 CENTER 0 0 "太宽"
+        UISHOW 1
+        """));
+    Same("测试窗口", analysis.Windows[0].Title, "上半段标题");
+    Same(1, analysis.Problems.Count(p => p.Level == Level.Error), "错误个数");
+});
+
+Test("一行写错，后面的照样核对得准", () =>
+{
+    var analysis = Read(ScriptDocument.FromText("""
+        [@MAIN]
+        #ACT
+        UIWINDOW 1 400 300 CENTER 0 0 "标题在"
+        UITEXT 1 1 10 40 200 20 "第一个"
+        UIBUTTON 1 2 380 100 90 24 "出窗口" @MAIN
+        UITEXT 1 1 10 70 200 20 "号和第一个重了"
+        UITEXT 1 3 10 90 200 20 "好的"
+        UISHOW 1
+        """));
+    Same("标题在", analysis.Windows[0].Title, "标题");
+    Same("5,6", string.Join(",", analysis.Problems.Where(p => p.Level == Level.Error).Select(p => p.Line + 1)), "错的行");
+    Same("第一个", analysis.Windows[0].Controls[0].Shown, "第一个控件");
+});
+
+Test("速度：一万行的 00Default 里改一个控件，等得起", () =>
+{
+    var text = new StringBuilder();
+    for (int i = 0; i < 600; i++) text.Append($"[@_第{i}页]\n#IF\nLEVEL > {i}\n#ACT\nMOV N1 {i}\nLOCALMESSAGE \"你好 <$USERNAME>\" System\n#ELSEACT\nGOTO @_第{(i + 1) % 600}页\n").Append(string.Concat(Enumerable.Repeat("; 说明说明说明\n", 10)));
+    for (int i = 1; i <= 10; i++) text.Append($"[@窗口{i}]\n#ACT\nUIWINDOW {i} 500 400 CENTER 0 0 \"窗口\"\n").Append(string.Concat(Enumerable.Range(1, 48).Select(n => $"UIBUTTON {i} {n} 10 {30 + n} 90 20 \"按钮{n}\" @_第{n}页\n"))).Append($"UISHOW {i}\n");
+    var document = ScriptDocument.FromText(text.ToString());
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var analysis = Read(document, true);
+    long read = clock.ElapsedMilliseconds;
+    Clean(analysis);
+    clock.Restart();
+    var control = analysis.Windows[0].Controls[0];
+    for (int i = 3; i <= 6; i++) LimitFinder.Range(control.Tokens, i, control.Window, true);
+    Console.WriteLine($"      {document.Lines.Count} 行，读一遍 {read} 毫秒，问四个范围 {clock.ElapsedMilliseconds} 毫秒");
+    Check(read < 3000, "读得太慢");
+});
+
+try { Directory.Delete(root, true); } catch (IOException) { }
+Console.WriteLine($"\n通过 {passed}，失败 {failed}");
+return failed == 0 ? 0 : 1;

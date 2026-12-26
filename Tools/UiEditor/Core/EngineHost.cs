@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.Collections.Concurrent;
+using System.Collections;
+using System.Drawing;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Server;
+using Server.MirDatabase;
+using Server.MirEnvir;
+using Server.MirNetwork;
+using Server.MirObjects;
+using PatchConverter;
+
+namespace UiEditor;
+
+/// <summary>引擎读出来的一条动作。Line 是在文件里的行号，从 0 数。</summary>
+public sealed record EngineAction(int Line, string[] Tokens, bool Conditional, bool Else)
+{
+    /// <summary>同一段 #ACT（或 #ELSEACT）里的动作才可以互换先后。</summary>
+    public bool SameBlock(EngineAction other) => ReferenceEquals(Segment, other.Segment) && Else == other.Else;
+
+    internal NPCSegment Segment { get; init; } = null!;
+    internal NPCActions Source { get; init; } = null!;
+    internal bool IsVariable { get; init; }
+    public string Command => Tokens[0].ToUpperInvariant();
+}
+
+public sealed record EnginePage(int Line, string Key, List<EngineAction> Actions)
+{
+    internal NPCPage Source { get; init; } = null!;
+}
+
+/// <summary>
+/// 在工具里起一个没有地图、没有网络的服务端，用引擎自己的代码读脚本、跑界面命令。
+/// 这里不写任何界面规则；命令收不收、发给客户端什么，全部由引擎回答。
+/// 引擎内部成员改名时这里会直接报出缺了哪一个，跑一遍 Tests 就能发现。
+/// </summary>
+public sealed class EngineHost
+{
+    private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    private const uint NpcId = 900001;
+
+    private static readonly Lazy<EngineHost> Shared = new(() => new EngineHost());
+    public static EngineHost Instance => Shared.Value;
+
+    private readonly NPCScript _defaultScript, _npcScript;
+    private readonly PlayerObject _player;
+    private readonly ConcurrentQueue<Packet> _sent = new();
+    private readonly MethodInfo _parsePage, _act, _resetUi;
+    private readonly FieldInfo _source, _extraActions;
+    private readonly PropertyInfo _pointNumber;
+    private readonly Dictionary<string, (int Min, int Max)> _arity = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ItemInfo _placeholderItem = new() { Name = "工具占位物品" };
+    private readonly NPCPage _nullPage = new("[@工具]");
+    private readonly NPCSegment _segment;
+
+    /// <summary>引擎认识的 UI 命令，和每条命令要几段（连命令名在内）。</summary>
+    public IReadOnlyDictionary<string, (int Min, int Max)> UiCommands => _arity;
+
+    private EngineHost()
+    {
+        // 引擎用相对路径找 Envir、Configs。换到一个空文件夹，保证不会碰到用户的服务端。
+        string home = Path.Combine(Path.GetTempPath(), "雄哥界面编辑器", Environment.ProcessId.ToString());
+        Directory.CreateDirectory(Path.Combine(home, "Envir", "NPCs"));
+        Environment.CurrentDirectory = home;
+
+        var world = Envir.Main;
+        _parsePage = Member(typeof(NPCScript).GetMethod("ParsePage", Any, [typeof(IList<string>), typeof(string), typeof(bool)]), "NPCScript.ParsePage");
+        _act = Member(typeof(NPCSegment).GetMethod("Act", Any, [typeof(IList<NPCActions>), typeof(PlayerObject)]), "NPCSegment.Act");
+        _source = Member(typeof(NPCActions).GetField("Source", Any), "NPCActions.Source");
+        _pointNumber = Member(_source.FieldType.GetProperty("Number", Any), "ScriptPoint.Number");
+        _extraActions = Member(typeof(NPCSegment).GetField("PlayerActions", Any), "NPCSegment.PlayerActions");
+        var runtime = Member(typeof(Envir).Assembly.GetType("Server.MirEnvir.ScriptUiRuntime"), "ScriptUiRuntime");
+        _resetUi = Member(runtime.GetMethod("Reset", Any), "ScriptUiRuntime.Reset");
+
+        foreach (DictionaryEntry entry in (IDictionary)_extraActions.GetValue(null)!)
+            if (((string)entry.Key).StartsWith("UI", StringComparison.OrdinalIgnoreCase))
+                _arity.Add((string)entry.Key, ((int, int))entry.Value!);
+
+        world.ItemInfoList.Add(_placeholderItem);
+        _defaultScript = NPCScript.GetOrAdd(NpcId + 1, "工具默认脚本", NPCScriptType.AutoPlayer);
+        _npcScript = NPCScript.GetOrAdd(NpcId, "工具脚本", NPCScriptType.Normal);
+        world.DefaultNPC = _defaultScript;
+
+        var map = new Map(new MapInfo { FileName = "工具", Title = "工具" });
+        var npc = (NPCObject)RuntimeHelpers.GetUninitializedObject(typeof(NPCObject));
+        npc.Info = new NPCInfo { Name = "工具" };
+        npc.CurrentMap = map;
+        npc.Node = new LinkedListNode<MapObject>(npc);
+        Set(npc, "ObjectID", NpcId);
+        world.NPCs.Add(npc);
+
+        var connection = (MirConnection)RuntimeHelpers.GetUninitializedObject(typeof(MirConnection));
+        Set(connection, "_sendList", _sent);
+        Set(connection, "<ScriptUiVersion>k__BackingField", byte.MaxValue);
+        connection.Observers = [];
+        connection.Account = new AccountInfo();
+
+        _player = new PlayerObject();
+        Set(_player, "Info", new CharacterInfo { Name = "玩家名字", Level = 60 });
+        Set(_player, "Connection", connection);
+        Set(_player, "Account", connection.Account);
+        connection.Player = _player;
+        _player.CurrentMap = map;
+        _player.Stats = new Stats();
+        _segment = new NPCSegment(_nullPage, [], [], [], [], []);
+        Drain();
+    }
+
+    private static T Member<T>(T? found, string name) where T : class =>
+        found ?? throw new InvalidOperationException($"这一版引擎里找不到 {name}，工具要跟着引擎重新编译，请把这句话发给 Codex");
+
+    private static void Set(object target, string name, object value)
+    {
+        for (var type = target.GetType(); type != null; type = type.BaseType)
+        {
+            if (type.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) { field.SetValue(target, value); return; }
+            if (type.GetProperty(name, Any | BindingFlags.DeclaredOnly) is { CanWrite: true } property) { property.SetValue(target, value); return; }
+        }
+        Member<object>(null, $"{target.GetType().Name}.{name}");
+    }
+
+    private static List<string> Drain()
+    {
+        var result = new List<string>();
+        while (MessageQueue.Instance.MessageLog.TryDequeue(out var line)) result.Add(line.Trim());
+        return result;
+    }
+
+    // ---------------- 读脚本 ----------------
+
+    /// <summary>
+    /// 用引擎的 ParsePage 逐页读，只读 wanted 认可的页，别的页只登记名字。
+    /// lines 是整份文件，引用别的文件的行由调用方先换成空行。otherPages 是别的文件里有的页，按钮可以指过去。
+    /// </summary>
+    public List<EnginePage> Read(IReadOnlyList<string> lines, bool defaultNpc, Func<int, bool> wanted, IEnumerable<string> otherPages)
+    {
+        var script = defaultNpc ? _defaultScript : _npcScript;
+        var copy = lines.ToList();
+        var pages = new List<EnginePage>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < copy.Count; i++)
+        {
+            if (!copy[i].StartsWith("[@") || !copy[i].EndsWith(']') || !seen.Add(copy[i])) continue;
+            if (!wanted(i)) { pages.Add(new EnginePage(i, copy[i], []) { Source = Named(copy[i]) }); continue; }
+            var page = (NPCPage)Invoke(_parsePage, script, copy, copy[i], true)!;
+            var actions = new List<EngineAction>();
+            foreach (var segment in page.SegmentList)
+            {
+                Collect(segment, segment.ActList, segment.CheckList.Count > 0, false);
+                Collect(segment, segment.ElseActList, true, true);
+            }
+            actions.Sort((a, b) => a.Line.CompareTo(b.Line));
+            pages.Add(new EnginePage(i, copy[i], actions) { Source = page });
+
+            void Collect(NPCSegment segment, List<NPCActions> list, bool conditional, bool isElse)
+            {
+                foreach (var act in list)
+                {
+                    bool ui = act.Type == ActionType.GomPlayer && _arity.ContainsKey(act.Params[0]);
+                    bool variable = act.Type is ActionType.Mov or ActionType.Calc or ActionType.ScriptVar or ActionType.ScriptLang;
+                    if (!ui && !variable) continue;
+                    int number = (int)_pointNumber.GetValue(_source.GetValue(act))!;
+                    actions.Add(new EngineAction(number - 1, act.Params.ToArray(), conditional, isElse) { Segment = segment, Source = act, IsVariable = variable });
+                }
+            }
+        }
+        Drain();
+        script.NPCPages = pages.Select(p => p.Source).Concat(otherPages.Select(Named)).ToList();
+        return pages;
+    }
+
+    /// <summary>只有名字的页：引擎查按钮目标时要求这一页存在并且有内容。</summary>
+    private static NPCPage Named(string key)
+    {
+        var page = new NPCPage(key);
+        page.SegmentList.Add(new NPCSegment(page, [], [], [], [], []));
+        return page;
+    }
+
+    // ---------------- 跑命令 ----------------
+
+    /// <summary>开始一次新的界面会话，等于一个刚进游戏、什么窗口都没开的玩家。</summary>
+    public void Begin(bool defaultNpc)
+    {
+        var script = defaultNpc ? _defaultScript : _npcScript;
+        Invoke(_resetUi, null, _player);
+        _player.NPCScriptID = script.ScriptID;
+        _player.NPCObjectID = script.LoadedObjectID;
+        _sent.Clear();
+        Drain();
+    }
+
+    /// <summary>执行一条读出来的动作。返回引擎报的错，空的就是引擎收下了。</summary>
+    public string Run(EngineAction action) => Run(action.Segment, action.Source);
+
+    /// <summary>执行一条临时拼的命令。</summary>
+    public string Run(params string[] tokens) => Run(_segment, new NPCActions(ActionType.GomPlayer, tokens));
+
+    private string Run(NPCSegment segment, NPCActions action)
+    {
+        try
+        {
+            Invoke(_act, segment, new List<NPCActions> { action }, _player);
+        }
+        catch (Exception error)
+        {
+            Drain();
+            return "引擎执行这一行时出错：" + error.Message;
+        }
+        return string.Join("；", Drain());
+    }
+
+    /// <summary>取走引擎要发给客户端的界面封包。</summary>
+    public List<Packet> TakePackets()
+    {
+        var result = new List<Packet>();
+        while (_sent.TryDequeue(out var packet)) result.Add(packet);
+        return result;
+    }
+
+    // ---------------- 物品 ----------------
+
+    /// <summary>物品名要有服务端数据库才能查。没有数据库时用一个占位物品，让别的参数照样能核对。</summary>
+    public string PlaceholderItem => _placeholderItem.Name;
+    public bool HasItems { get; private set; }
+
+    /// <summary>只读打开服务端的 Server.MirDB，取出物品表。先抄一份到临时文件夹，不碰原文件。</summary>
+    public int LoadItems(string database)
+    {
+        var world = Envir.Main;
+        string copy = Path.Combine(Environment.CurrentDirectory, "物品库.MirDB");
+        File.Copy(database, copy, true);
+        try
+        {
+            bool loaded = (bool)Invoke(Member(typeof(Envir).GetMethod("LoadMergeDatabase", Any), "Envir.LoadMergeDatabase"), world, copy)!;
+            string why = string.Join("；", Drain());
+            if (!loaded) throw new UserException("这个数据库读不了：" + why);
+            HasItems = world.ItemInfoList.Count > 0;
+            return world.ItemInfoList.Count;
+        }
+        finally
+        {
+            if (!world.ItemInfoList.Contains(_placeholderItem)) world.ItemInfoList.Add(_placeholderItem);
+            File.Delete(copy);
+        }
+    }
+
+    /// <summary>按引擎的规则查物品。返回图片编号，查不到返回 null。</summary>
+    public int? FindItemImage(string name) => Envir.Main.GetItemInfo(name) is { } info && info != _placeholderItem ? info.Image : null;
+
+    public List<(string Name, string Shown, int Image)> Items() => Envir.Main.ItemInfoList
+        .Where(i => i != _placeholderItem).Select(i => (i.Name, i.FriendlyName, (int)i.Image)).ToList();
+
+    private static object? Invoke(MethodInfo method, object? target, params object?[] args)
+    {
+        try { return method.Invoke(target, args); }
+        catch (TargetInvocationException error) when (error.InnerException != null) { throw error.InnerException; }
+    }
+}

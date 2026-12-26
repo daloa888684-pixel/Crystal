@@ -1,0 +1,6 @@
+; 空白窗口：从左边挑控件放进来。
+[@MAIN]
+#ACT
+UIWINDOW 1 420 300 CENTER 0 0 "我的窗口"
+UIOPTIONS 1 0 1 1
+UISHOW 1

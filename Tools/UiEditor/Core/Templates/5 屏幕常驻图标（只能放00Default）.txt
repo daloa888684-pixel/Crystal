@@ -1,0 +1,20 @@
+; 右上角一排图标，一直在屏幕上。整段贴进 00Default.txt，在登录那一页加一行 CALLEX @我的图标。
+[@我的图标]
+#ACT
+UIHUD 10 164 52 TR -160 8
+UIICON 10 1 2 2 48 48 Prguse2/361 @图标1
+UIICON 10 2 56 2 48 48 Prguse2/361 @图标2
+UIICON 10 3 110 2 48 48 Prguse2/361 @图标3
+UISHOW 10
+
+[@图标1]
+#ACT
+LOCALMESSAGE "点了第一个图标" System
+
+[@图标2]
+#ACT
+LOCALMESSAGE "点了第二个图标" System
+
+[@图标3]
+#ACT
+LOCALMESSAGE "点了第三个图标" System
