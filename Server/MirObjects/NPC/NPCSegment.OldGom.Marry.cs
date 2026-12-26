@@ -1,0 +1,295 @@
+using Server.MirEnvir;
+
+namespace Server.MirObjects
+{
+    //老 GOM 命令：结婚、离婚、拜师、出师。仪式页面由脚本写，条件、冷却和结果都用引擎自己的结婚和师徒
+    public partial class NPCSegment
+    {
+        private const string MarryPages = "StartMarry WateMarry RevMarry EndMarry EndMarryFail MarryCheckDir MarryDirErr HumanTypeErr MarrySexErr";
+        private const string UnMarryPages = "StartUnMarry WateUnMarry RevUnMarry UnMarryEnd UnMarryCheckDir UnMarryTypeErr ExeMarryFail";
+        private const string MasterPages = "StartGetMaster StartMaster WateMaster RevMaster EndMaster EndMasterFail MasterCheckDir MasterDirErr HumanTypeErr";
+        private const string UnMasterPages = "StartUnMaster WateUnMaster RevUnMaster UnMasterEnd UnMasterCheckDir UnMasterTypeErr UnIsMaster UnMasterError ExeMasterFail";
+
+        #region 判断
+
+        private static bool IsPupil(PlayerObject player) => player.Info.Mentor != 0 && !player.Info.IsMentor;
+
+        [OldGomCommand("CHECKMARRY", 0, 0, "CHECKMARRY")]
+        private bool OldGomMarried(PlayerObject player, string[] p, string[] raw) => player.Info.Married != 0;
+
+        [OldGomCommand("CHECKPOSEMARRY", 0, 0, "CHECKPOSEMARRY")]
+        private bool OldGomPoseMarried(PlayerObject player, string[] p, string[] raw) => FrontPlayer(player, out _)?.Info.Married is > 0;
+
+        [OldGomCommand("CHECKMASTER", 0, 0, "CHECKMASTER")]
+        private bool OldGomHasMaster(PlayerObject player, string[] p, string[] raw) => IsPupil(player);
+
+        [OldGomCommand("CHECKISMASTER", 0, 0, "CHECKISMASTER")]
+        private bool OldGomIsMaster(PlayerObject player, string[] p, string[] raw) => player.Info.Mentor != 0 && player.Info.IsMentor;
+
+        [OldGomCommand("HAVEMASTER", 0, 0, "HAVEMASTER")]
+        private bool OldGomHaveMaster(PlayerObject player, string[] p, string[] raw) => player.Info.Mentor != 0;
+
+        [OldGomCommand("CHECKPOSEMASTER", 0, 0, "CHECKPOSEMASTER")]
+        private bool OldGomPoseHasMaster(PlayerObject player, string[] p, string[] raw) => FrontPlayer(player, out _) is { } other && IsPupil(other);
+
+        [OldGomCommand("CHECKPOSEDIR", 1, 1, "CHECKPOSEDIR 1 或 2（1 要同性别，2 要不同性别）", Shared = true)]
+        private bool OldGomPoseDir(PlayerObject player, string[] p, string[] raw)
+        {
+            if (p[1] is not ("1" or "2")) return ScriptPoint.Reject($"只能写 1（同性别）或 2（不同性别），现在是“{p[1]}”");
+            return FacingPlayer(player) is { } other && (other.Gender == player.Gender) == (p[1] == "1");
+        }
+
+        #endregion
+
+        #region 走仪式
+
+        /// <summary>正前方那一格的活人。blocked：那里站的不是人物。</summary>
+        private static PlayerObject FrontPlayer(PlayerObject player, out bool blocked)
+        {
+            blocked = false;
+            if (player.CurrentMap == null || !player.CurrentMap.ValidPoint(player.Front)) return null;
+            var objects = player.CurrentMap.GetCell(player.Front)?.Objects;
+            if (objects == null) return null;
+            foreach (MapObject ob in objects)
+            {
+                if (ob is PlayerObject other && other != player && !other.Dead) return other;
+                blocked |= ob.Blocking;
+            }
+            return null;
+        }
+
+        private static bool FacesBack(PlayerObject player, PlayerObject other) =>
+            Functions.FacingEachOther(player.Direction, player.CurrentLocation, other.Direction, other.CurrentLocation);
+
+        /// <summary>打开这个 NPC 脚本里的一页。脚本没写这一页就什么都不做，返回 false。</summary>
+        private static bool OpenPage(PlayerObject actor, PlayerObject target, string page)
+        {
+            string key = "[@" + page + "]";
+            if (NPCScript.Get(actor.NPCScriptID)?.NPCPages.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && p.SegmentList.Count > 0) != true) return false;
+            target.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, actor.NPCObjectID, actor.NPCScriptID, key));
+            return true;
+        }
+
+        private static void OpenBoth(PlayerObject player, PlayerObject other, string page)
+        {
+            OpenPage(player, player, page);
+            OpenPage(player, other, page);
+        }
+
+        /// <summary>找到对面站好的人。没站好就打开对应的提示页，返回 null。</summary>
+        private static PlayerObject Partner(PlayerObject player, string stand, string turn, string notHuman)
+        {
+            PlayerObject other = FrontPlayer(player, out bool blocked);
+            if (other == null) OpenPage(player, player, blocked ? notHuman : stand);
+            else if (FacesBack(player, other)) return other;
+            else if (!OpenPage(player, player, turn)) OpenPage(player, player, stand);
+            return null;
+        }
+
+        private static bool Online(PlayerObject other) => other?.Info != null && other.Node != null && Envir.GetPlayer(other.Name) == other;
+
+        /// <summary>脚本写了问对方的那一页，就由那一页来问；没写就用引擎自己的弹窗。</summary>
+        private static void Ask(PlayerObject player, string askPage, Action request)
+        {
+            string key = "[@" + askPage + "]";
+            player.ScriptAsks = NPCScript.Get(player.NPCScriptID)?.NPCPages.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && p.SegmentList.Count > 0) == true;
+            try { request(); }
+            finally { player.ScriptAsks = false; }
+        }
+
+        private static string Step(string[] p, int i) => p.Length > i ? p[i].ToUpperInvariant() : string.Empty;
+
+        #endregion
+
+        #region 结婚
+
+        [OldGomCommand("MARRY", 0, 2, "MARRY、MARRY REQUESTMARRY 或 MARRY RESPONSEMARRY OK", Pages = MarryPages)]
+        private void OldGomMarry(PlayerObject player, string[] p, string[] raw)
+        {
+            PlayerObject other;
+            switch (Step(p, 1))
+            {
+                case "":
+                    if ((other = Partner(player, "MarryCheckDir", "MarryDirErr", "HumanTypeErr")) == null) return;
+                    if (other.Gender == player.Gender && OpenPage(player, player, "MarrySexErr")) return; //脚本没写这一页就不管性别，和引擎一致
+                    if (OpenPage(player, player, "StartMarry")) OpenPage(player, other, "StartMarry");
+                    else RequestMarriage(player, other);
+                    return;
+                case "REQUESTMARRY":
+                    if ((other = Partner(player, "MarryCheckDir", "MarryDirErr", "HumanTypeErr")) != null) RequestMarriage(player, other);
+                    return;
+                case "RESPONSEMARRY":
+                    PlayerObject proposer = player.MarriageProposal;
+                    if (!Online(proposer))
+                    {
+                        player.MarriageProposal = null;
+                        ScriptPoint.Reject("没有人在向这个人求婚");
+                        return;
+                    }
+                    player.MarriageReply(Step(p, 2) == "OK");
+                    OpenBoth(player, proposer, player.Info.Married == proposer.Info.Index ? "EndMarry" : "EndMarryFail");
+                    return;
+                default:
+                    ScriptPoint.Reject($"不认识“{p[1]}”，应写 MARRY、MARRY REQUESTMARRY 或 MARRY RESPONSEMARRY OK");
+                    return;
+            }
+        }
+
+        private static void RequestMarriage(PlayerObject player, PlayerObject other)
+        {
+            if (!Online(other.MarriageProposal)) other.MarriageProposal = null; //求婚的人已经走了
+            Ask(player, "RevMarry", player.MarriageRequest); //等级、冷却、已婚这些条件由引擎判断并提示
+            if (other.MarriageProposal != player) return;
+            OpenPage(player, player, "WateMarry");
+            OpenPage(player, other, "RevMarry");
+        }
+
+        [OldGomCommand("UNMARRY", 0, 2, "UNMARRY、UNMARRY REQUESTUNMARRY [FORCE] 或 UNMARRY RESPONSEUNMARRY", Pages = UnMarryPages)]
+        private void OldGomUnMarry(PlayerObject player, string[] p, string[] raw)
+        {
+            string step = Step(p, 1);
+            if (step is not ("" or "REQUESTUNMARRY" or "RESPONSEUNMARRY"))
+            {
+                ScriptPoint.Reject($"不认识“{p[1]}”，应写 UNMARRY、UNMARRY REQUESTUNMARRY [FORCE] 或 UNMARRY RESPONSEUNMARRY");
+                return;
+            }
+            if (player.Info.Married == 0)
+            {
+                OpenPage(player, player, "ExeMarryFail");
+                return;
+            }
+            if (step == "REQUESTUNMARRY" && Step(p, 2) == "FORCE")
+            {
+                player.NPCDivorce(); //一个人也能离，和引擎原来的强制离婚一样
+                OpenPage(player, player, "UnMarryEnd");
+                return;
+            }
+
+            //对方已经提出来了：同意。说明书的脚本里，对方点的也是“发出请求”
+            PlayerObject asked = player.DivorceProposal;
+            if (step.Length > 0 && Online(asked) && asked.Info.Index == player.Info.Married)
+            {
+                player.DivorceReply(Step(p, 2) != "FAIL");
+                if (player.Info.Married == 0) OpenBoth(player, asked, "UnMarryEnd");
+                return;
+            }
+            if (step == "RESPONSEUNMARRY")
+            {
+                ScriptPoint.Reject("对方没有提出离婚");
+                return;
+            }
+
+            PlayerObject other = Partner(player, "UnMarryCheckDir", "UnMarryCheckDir", "UnMarryTypeErr");
+            if (other == null) return;
+            if (other.Info.Index != player.Info.Married) OpenPage(player, player, "UnMarryCheckDir");
+            else if (step.Length == 0 && OpenPage(player, player, "StartUnMarry")) OpenPage(player, other, "StartUnMarry");
+            else
+            {
+                Ask(player, "RevUnMarry", player.DivorceRequest);
+                if (other.DivorceProposal != player) return;
+                OpenPage(player, player, "WateUnMarry");
+                OpenPage(player, other, "RevUnMarry");
+            }
+        }
+
+        [OldGomCommand("DELMARRY", 0, 0, "DELMARRY")]
+        private void OldGomDelMarry(PlayerObject player, string[] p, string[] raw)
+        {
+            if (player.Info.Married != 0) player.NPCDivorce();
+        }
+
+        #endregion
+
+        #region 师徒
+
+        [OldGomCommand("MASTER", 0, 2, "MASTER、MASTER REQUESTMASTER 或 MASTER RESPONSEMASTER OK", Pages = MasterPages)]
+        private void OldGomMaster(PlayerObject player, string[] p, string[] raw)
+        {
+            PlayerObject other;
+            switch (Step(p, 1))
+            {
+                case "":
+                    if ((other = Partner(player, "MasterCheckDir", "MasterDirErr", "HumanTypeErr")) == null) return;
+                    if (OpenPage(player, player, "StartGetMaster")) OpenPage(player, other, "StartMaster");
+                    else RequestMaster(player, other);
+                    return;
+                case "REQUESTMASTER":
+                    if ((other = Partner(player, "MasterCheckDir", "MasterDirErr", "HumanTypeErr")) != null) RequestMaster(player, other);
+                    return;
+                case "RESPONSEMASTER":
+                    PlayerObject pupil = player.MentorRequest;
+                    if (!Online(pupil))
+                    {
+                        player.MentorRequest = null;
+                        ScriptPoint.Reject("没有人在向这个人拜师");
+                        return;
+                    }
+                    player.MentorReply(Step(p, 2) == "OK");
+                    OpenBoth(player, pupil, player.Info.Mentor == pupil.Info.Index ? "EndMaster" : "EndMasterFail");
+                    return;
+                default:
+                    ScriptPoint.Reject($"不认识“{p[1]}”，应写 MASTER、MASTER REQUESTMASTER 或 MASTER RESPONSEMASTER OK");
+                    return;
+            }
+        }
+
+        private static void RequestMaster(PlayerObject player, PlayerObject other)
+        {
+            Ask(player, "RevMaster", () => player.AddMentor(other.Name)); //职业、等级差、冷却由引擎判断并提示
+            if (other.MentorRequest != player) return;
+            OpenPage(player, player, "WateMaster");
+            OpenPage(player, other, "RevMaster");
+        }
+
+        [OldGomCommand("UNMASTER", 0, 2, "UNMASTER、UNMASTER REQUESTUNMASTER [FORCE] 或 UNMASTER RESPONSEUNMASTER", Pages = UnMasterPages)]
+        private void OldGomUnMaster(PlayerObject player, string[] p, string[] raw)
+        {
+            string step = Step(p, 1);
+            if (step is not ("" or "REQUESTUNMASTER" or "RESPONSEUNMASTER"))
+            {
+                ScriptPoint.Reject($"不认识“{p[1]}”，应写 UNMASTER、UNMASTER REQUESTUNMASTER [FORCE] 或 UNMASTER RESPONSEUNMASTER");
+                return;
+            }
+            if (player.Info.Mentor == 0)
+            {
+                OpenPage(player, player, "ExeMasterFail");
+                return;
+            }
+            if (step == "REQUESTUNMASTER" && Step(p, 2) == "FORCE")
+            {
+                player.MentorBreak(true); //强行解除，双方按引擎的规矩进入冷却
+                OpenPage(player, player, "UnMasterEnd");
+                return;
+            }
+
+            PlayerObject asked = player.LeaveMasterAsked;
+            if (step.Length > 0 && Online(asked) && asked.Info.Index == player.Info.Mentor)
+            {
+                player.LeaveMasterAsked = null;
+                if (Step(p, 2) == "FAIL") return;
+                player.MentorBreak();
+                OpenBoth(player, asked, "UnMasterEnd");
+                return;
+            }
+            if (step == "RESPONSEUNMASTER")
+            {
+                ScriptPoint.Reject("对方没有提出出师");
+                return;
+            }
+
+            if (player.Info.IsMentor && OpenPage(player, player, "UnIsMaster")) return; //要由徒弟提出
+            PlayerObject other = Partner(player, "UnMasterCheckDir", "UnMasterCheckDir", "UnMasterTypeErr");
+            if (other == null) return;
+            if (other.Info.Index != player.Info.Mentor) OpenPage(player, player, "UnMasterCheckDir");
+            else if (step.Length == 0 && OpenPage(player, player, "StartUnMaster")) OpenPage(player, other, "StartUnMaster");
+            else
+            {
+                other.LeaveMasterAsked = player;
+                OpenPage(player, player, "WateUnMaster");
+                OpenPage(player, other, "RevUnMaster");
+            }
+        }
+
+        #endregion
+    }
+}
