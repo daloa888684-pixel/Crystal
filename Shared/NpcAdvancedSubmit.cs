@@ -17,7 +17,7 @@ namespace ClientPackets
             NPCID = reader.ReadUInt32();
             Page = reader.ReadString();
             int fields = reader.ReadByte();
-            if (fields > NpcAdvancedLayout.MaxFields)
+            if (fields > NpcAdvancedLayout.MaxFields + NpcAdvancedLayout.MaxEtFields)
             {
                 Valid = false;
                 return;
@@ -26,7 +26,7 @@ namespace ClientPackets
             for (int i = 0; i < fields; i++)
             {
                 string id = reader.ReadString(), value = reader.ReadString();
-                Valid &= NpcAdvancedLayout.ValidId(id) && value.Length <= NpcAdvancedLayout.MaxInputLength &&
+                Valid &= (NpcAdvancedLayout.ValidId(id) || EtNpcField.IsId(id)) && value.Length <= NpcAdvancedLayout.MaxInputLength &&
                     Variables.TryAdd(id, value);
             }
 

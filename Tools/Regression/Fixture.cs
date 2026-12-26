@@ -781,6 +781,14 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-timed-elements")
             File.Copy(Path.Combine(fixtures, "EtTimedItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-npc-fields")
+        {
+            var fields = Enumerable.Range(1, 40).Select(i =>
+                $"<INPUTNUM:{i}:{25 + (i - 1) % 4 * 148}:{22 + (i - 1) / 4 * 22}:110:18:0:249:255:0:100:填写整数:数量:160>");
+            var script = File.ReadAllText(Path.Combine(fixtures, "EtNpcFields.txt"));
+            File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
+                script.Replace("%FORTY_FIELDS%", string.Join(Environment.NewLine, fields)));
+        }
         if (profile == "et-npc-input-prompts")
             File.Copy(Path.Combine(fixtures, "EtNpcInputPrompts.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "npc-equipment-slots")

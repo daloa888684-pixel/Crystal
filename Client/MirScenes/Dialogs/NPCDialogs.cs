@@ -287,13 +287,18 @@ namespace Client.MirScenes.Dialogs
 
         private void ButtonClicked(string action)
         {
-            if (action == "@Exit")
+            if (action == "@Exit" || _etFields.Count != 0 && action.Equals("@exit", StringComparison.OrdinalIgnoreCase))
             {
                 Hide();
                 return;
             }
 
             if (CMain.Time <= GameScene.NPCTime) return;
+            if (_etFields.Count != 0 && !action.Equals("@main", StringComparison.OrdinalIgnoreCase))
+            {
+                SubmitAdvanced(action);
+                return;
+            }
 
             GameScene.NPCTime = CMain.Time + 5000;
             Network.Enqueue(new C.CallNPC { ObjectID = GameScene.NPCID, Key = $"[{action}]" });

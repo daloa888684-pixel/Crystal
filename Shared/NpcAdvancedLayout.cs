@@ -2,8 +2,10 @@ using System.Text.RegularExpressions;
 
 public static class NpcAdvancedLayout
 {
+    private const string EtKeys = "id:x:y:width:height:background:border:color:min:max:hint:prompt:promptColor";
+    public const int MaxEtFields = 40;
     public const int MaxFields = 12, MaxItems = 12, MaxInputLength = 120;
-    private static readonly Regex Widget = new(@"<(?<type>ProgressBar|Countdown|InputText|UserItem|Monster|ItemBox):(?<body>(?:<\$[^<>]*>|[^<>])*)>",
+    private static readonly Regex Widget = new(@"<(?<type>ProgressBar|Countdown|InputText|InputNum|UserItem|Monster|ItemBox):(?<body>(?:<\$[^<>]*>|[^<>])*)>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Rich = new(@"\{(?<content>[^{}|]+)\|(?<style>[^{}|:]+:[^{}|:]+:[01]:[01](?::@[^{}|:\s]+)?)\}",
         RegexOptions.Compiled);
@@ -17,10 +19,13 @@ public static class NpcAdvancedLayout
     public static string ExtractWidgets(string line, List<NpcLayoutTag> tags) => Widget.Replace(line, match =>
     {
         var tag = new NpcLayoutTag { Type = match.Groups["type"].Value.ToUpperInvariant(), Raw = match.Value };
+        string body = match.Groups["body"].Value;
         string keys = tag.Type switch
         {
             "PROGRESSBAR" => "value:max:x:y:width:height:color",
             "COUNTDOWN" => "seconds:x:y:text:color",
+            "INPUTNUM" => EtKeys,
+            "INPUTTEXT" when !ValidId(body.Split(':', 2)[0]) => EtKeys,
             "INPUTTEXT" => "id:x:y:width:max:default",
             "USERITEM" => "slot:x:y",
             "MONSTER" => "image:x:y:frame",
@@ -28,7 +33,7 @@ public static class NpcAdvancedLayout
             _ => "",
         };
         string[] names = keys.Split(':');
-        string[] values = match.Groups["body"].Value.Split(':', names.Length);
+        string[] values = body.Split(':', names.Length);
         for (int i = 0; i < values.Length; i++) tag.Attr[names[i]] = values[i];
         tags.Add(tag);
         return "";
