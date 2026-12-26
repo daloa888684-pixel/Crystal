@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 namespace Server
 {
     /// <summary>背包排列选择：每种一张小示意图，点一下选中（claude/bag-layouts）。</summary>
-    internal sealed class BagLayoutPicker : FlowLayoutPanel
+    internal sealed class BagLayoutPicker : Panel
     {
         public const string PlayerChoiceCaption = "允许玩家在背包上自己换（玩家点背包顶上的「换」字，只影响他自己）";
 
@@ -13,9 +13,6 @@ namespace Server
 
         public BagLayoutPicker()
         {
-            AutoSize = true;
-            AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            WrapContents = true;
             for (int i = 0; i < _choices.Length; i++)
             {
                 var kind = (BagLayoutKind)i;
@@ -30,7 +27,6 @@ namespace Server
                     TextAlign = ContentAlignment.BottomCenter,
                     ImageAlign = ContentAlignment.TopCenter,
                     Image = Sketch(kind),
-                    Margin = new Padding(2, 3, 4, 6),
                 };
                 _choices[i].FlatAppearance.BorderColor = Color.Silver;
                 _choices[i].FlatAppearance.CheckedBackColor = Color.FromArgb(255, 236, 190);
@@ -39,6 +35,24 @@ namespace Server
             _hints.SetToolTip(_choices[(int)BagLayoutKind.Patch],
                 $"位置写在客户端「布局\\{BagLayouts.File}.txt」里，用「{BagLayouts.PatchState}/」开头的段。没有这个文件时玩家看到两页。");
             _choices[0].Checked = true;
+            Arrange();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            Arrange();
+        }
+
+        /// <summary>按宽度换行，高度跟着行数走，下面不留空白。</summary>
+        private void Arrange()
+        {
+            if (_choices[^1] == null) return;
+            int stepX = _choices[0].Width + 6, stepY = _choices[0].Height + 6;
+            int columns = Math.Max(1, (Width + 6) / stepX);
+            for (int i = 0; i < _choices.Length; i++)
+                _choices[i].Location = new Point(i % columns * stepX, i / columns * stepY);
+            Height = (_choices.Length + columns - 1) / columns * stepY;
         }
 
         public BagLayoutKind Selected

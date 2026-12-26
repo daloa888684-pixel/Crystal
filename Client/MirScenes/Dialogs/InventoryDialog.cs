@@ -616,10 +616,11 @@ namespace Client.MirScenes.Dialogs
             int openSlots = GameScene.User.Inventory.Length;
             for (int i = 0; i < Grid.Length; i++)
             {
-                Grid[i].Visible = Grid[i].ItemSlot < (_singlePage ? openSlots : 46);
+                // 不能用 Grid[i].Visible 判断：背包关着的时候它总是 False
+                bool locked = Grid[i].ItemSlot >= (_singlePage ? openSlots : 46);
+                Grid[i].Visible = !locked;
                 var frame = _slotFrames[i];
                 // 有底图时格子已经画在图上，只给没开放的格子盖一层
-                bool locked = !Grid[i].Visible;
                 frame.Visible = _singlePage && (DrawControlTexture || locked);
                 if (_singlePage)
                     frame.BackColour = !locked ? Color.FromArgb(255, 34, 28, 21)
