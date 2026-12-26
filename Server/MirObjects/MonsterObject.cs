@@ -1232,7 +1232,7 @@ namespace Server.MirObjects
 
                     foreach (var dropItem in reward.Items)
                     {
-                        UserItem item = Envir.CreateDropItem(dropItem);
+                        UserItem item = Envir.CreateDropItem(dropItem, EquipmentElementRules.Source.Monster);
 
                         if (item == null) continue;
 

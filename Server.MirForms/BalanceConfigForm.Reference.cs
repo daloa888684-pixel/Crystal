@@ -25,12 +25,7 @@ public partial class BalanceConfigForm
 
         var random = new Button { Text = "打开随机属性组", AutoSize = true };
         random.Click += (_, _) => tabControl1.SelectedTab = tabPage4;
-        ReferencePage("极品机率对照",
-            M2OptionLayout.Group("雄哥极品与随机属性", (null, random)),
-            Missing("神秘套装专用表", "戒指规则表", "手镯规则表", "头盔规则表"),
-            Missing("独立部位极品机率", "全服机率控制", "武器机率表", "衣服机率表", "项链机率表",
-                "头盔机率表", "手镯机率表", "戒指机率表", "鞋子与腰带机率表", "马牌机率表", "盾牌机率表"));
-
+        AddQualityPage(random);
         var stats = new Button { Text = "打开自定义属性", AutoSize = true };
         stats.Click += (_, _) =>
         {

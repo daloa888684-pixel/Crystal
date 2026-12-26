@@ -1,0 +1,32 @@
+[@Main]
+#SAY
+<旧区/@Old> <装备/@All> <指定值/@Exact>
+
+[@Old]
+#ACT
+GIVE RegressionSword
+LOCALMESSAGE "QA-TABLE:OLD" System
+
+[@All]
+#ACT
+GIVE QaTable51
+GIVE QaTable52
+GIVE QaTable53
+GIVE QaTable54
+GIVE QaTable55
+GIVE QaTable56
+GIVE QaTable57
+GIVE QaTable58
+GIVE QaTable59
+GIVE QaTable60
+GIVE QaTable61
+GIVE QaTable62
+GIVE QaTable63
+GIVE QaTable64
+GIVE QaTable65
+LOCALMESSAGE "QA-TABLE:ALL" System
+
+[@Exact]
+#ACT
+GIVE RegressionSword 1 MaxDC=18 AttackSpeed=0
+LOCALMESSAGE "QA-TABLE:EXACT" System

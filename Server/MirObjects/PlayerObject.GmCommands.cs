@@ -129,7 +129,7 @@ namespace Server.MirObjects
             while (created < count)
             {
                 ushort stack = (ushort)Math.Min(info.StackSize, count - created);
-                UserItem item = Envir.CreateDropItem(info);
+                UserItem item = Envir.CreateDropItem(info, EquipmentElementRules.Source.Command);
                 item.GMMade = true;
                 item.Count = stack;
                 EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Command);
