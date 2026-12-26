@@ -9,6 +9,7 @@ internal static class EtElementCatalog
         8 => Stat.MPRatePercent,
         >= 11 and <= 19 => (Stat)((int)Stat.EtCustom11 + id - 11),
         20 => Stat.ItemDropRatePercent,
+        21 => Stat.EtItemProtection,
         22 => Stat.EtResistParalysis,
         25 => Stat.EtResistToxins,
         28 => Stat.EtResistFreeze,

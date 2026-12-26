@@ -1451,10 +1451,14 @@ namespace Server.MirObjects
             return ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type);
         }
 
-        /// <summary>拦截触发点：死亡时这件东西要掉，问一下脚本（claude/script-triggers）。返回 true = 脚本不让掉。</summary>
+        /// <summary>单件物品通过死亡掉落条件后，依次检查自身防爆与死亡脚本拦截。</summary>
         protected bool ScriptKeepOnDeath(UserItem item, int slot, bool equipment, int count)
         {
-            return this is PlayerObject player && !ScriptTriggers.BeforeDieDropItem(player, item, slot, equipment, count);
+            if (this is not PlayerObject player) return false;
+            // 本次真正准备掉落的物品独立掷点。不要使用人物汇总，也不要扣掉保险或免掉次数。
+            long protection = (long)item.Info.Stats[Stat.EtItemProtection] + item.AddedStats[Stat.EtItemProtection];
+            if (protection >= 100 || (protection > 0 && Envir.Random.Next(100) < protection)) return true;
+            return !ScriptTriggers.BeforeDieDropItem(player, item, slot, equipment, count);
         }
 
         protected bool DropDeathEquipment(UserItem drop, UserItem equipped)

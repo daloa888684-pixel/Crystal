@@ -27,6 +27,7 @@ public static class NewStatInfo
         new Entry { Stat = Stat.PvPReducePercent,        Name = "对人减伤", Percent = true,  Alias = new[] { "人物减伤", "PK减伤" } },
         new Entry { Stat = Stat.PvEReducePercent,        Name = "对怪减伤", Percent = true,  Alias = new[] { "怪物减伤" } },
         new Entry { Stat = Stat.IgnoreDefencePercent,    Name = "破防",     Percent = true,  Alias = new[] { "无视防御" } },
+        new Entry { Stat = Stat.EtItemProtection, Name = "物品防爆", Percent = true, Alias = new[] { "防爆几率", "元素21", "VALUE22" } },
         new Entry { Stat = Stat.EtResistParalysis, Name = "防止麻痹", Percent = true, Alias = new[] { "元素22", "VALUE23" } },
         new Entry { Stat = Stat.EtResistToxins, Name = "防止全毒", Percent = true, Alias = new[] { "元素25", "VALUE26" } },
         new Entry { Stat = Stat.EtResistFreeze, Name = "防止冰冻", Percent = true, Alias = new[] { "元素28", "VALUE29" } },
