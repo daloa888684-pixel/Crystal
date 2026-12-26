@@ -24,7 +24,7 @@ internal static class Fixture
     internal static string FunctionPage(string message) =>
         $"[@_CustomCommand(QaEtEcho)]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
 
-    public const string LoginReference = "#INSERT [SystemScripts\\00Default\\Login.txt] @Main";
+    public static readonly string LoginReference = "#INSERT [" + Path.Combine("SystemScripts", "00Default", "Login.txt") + "] @Main";
     internal static string LoginPage(string message) =>
         $"[@_Login]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
 
@@ -404,6 +404,7 @@ internal static class Fixture
                 "[Script]", "Enabled=True"]);
             File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
         }
+        LinuxPaths.ShareLocalization();
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
