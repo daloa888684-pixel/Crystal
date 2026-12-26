@@ -7,7 +7,8 @@ using TrialStart;
 
 // 命令行：试开检查 <服务端目录> [--report 报告文件] [--seconds 开着观察多少秒]
 // 退出码：0 能开，1 能开但有要看的，2 开不起来，3 没有检查成。
-Console.OutputEncoding = new UTF8Encoding(false);
+try { Console.OutputEncoding = new UTF8Encoding(false); }
+catch (IOException) { } // 没有控制台窗口时保持系统编码，报告文件不受影响。
 
 if (args is ["--trial-child", var result, var watch])
     return TrialHost.Run(result, int.Parse(watch, CultureInfo.InvariantCulture));
@@ -68,7 +69,8 @@ try
     if (report != null) File.WriteAllText(report, TrialReport.Write(root, trial, int.MaxValue, out _), new UTF8Encoding(true));
     return code;
 }
-catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException or
+    JsonException or System.ComponentModel.Win32Exception)
 {
     Console.Error.WriteLine("没有检查成：" + error.Message);
     return 3;
