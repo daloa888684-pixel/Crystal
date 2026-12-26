@@ -49,7 +49,7 @@ namespace Server.MirEnvir
             var lines = GomTextFiles.PeekLines(path, out error);
             if (lines == null) return error;
             IEnumerable<string> fields = separator.Length == 0 ? lines :
-                string.Join("\n", lines).Split(separator, StringSplitOptions.None);
+                lines.SelectMany(line => line.Split(separator, StringSplitOptions.RemoveEmptyEntries));
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string field in fields)
             {
