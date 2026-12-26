@@ -1676,8 +1676,7 @@ namespace Server.MirObjects
                     newValue = player.RebirthLevel.ToString(CultureInfo.InvariantCulture);
                     break;
                 case "TITLE":
-                    newValue = player.ExtraTitleName;
-                    break;
+                    return player.ExtraTitleName ?? string.Empty;
                 case "LEVEL":
                     newValue = player.Level.ToString(CultureInfo.InvariantCulture);
                     break;
@@ -3795,7 +3794,10 @@ namespace Server.MirObjects
                                     MessageQueue.Enqueue(string.Format("NPC 脚本给的称号/时装/翅膀编号不存在：类型 {0} 编号 {1}，页面 {2}", lookKind, lookIndex, Key));
                             }
                             else if (act.Type == ActionType.TakeExtraLook) player.TakeLook(lookKind, lookIndex);
-                            else player.WearLook(lookKind, lookIndex);
+                            else if (lookIndex > 0 || param[1].Trim() == "0")
+                                player.WearLook(lookKind, lookIndex);
+                            else
+                                GomParseError($"佩戴称号、时装或翅膀的名称或编号无效。只有 0 表示卸下（{Key}）");
                         }
                         break;
                     case ActionType.OpenStrengthen:
