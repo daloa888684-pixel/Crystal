@@ -67,6 +67,7 @@ namespace Server.MirEnvir
         public static void LoadConfig()
         {
             M2GlobalEditing = false;
+            M2PlayerIntEditing = false;
             try
             {
                 if (!File.Exists(ConfigFile)) WriteDefaultConfig();
@@ -81,6 +82,7 @@ namespace Server.MirEnvir
 
                 ScriptTriggers.LoadConfig(reader);
                 M2GlobalEditing = reader.ReadBoolean("Vars", "M2GlobalEditing", false, false);
+                M2PlayerIntEditing = reader.ReadBoolean("Vars", "M2PlayerIntEditing", false, false);
             }
             catch (Exception ex)
             {
@@ -116,6 +118,7 @@ namespace Server.MirEnvir
                 "GlobalInt=G",
                 "GlobalStr=A",
                 "M2GlobalEditing=False",
+                "M2PlayerIntEditing=False",
                 "MaxIndex=9999",
                 "[Triggers]",
                 "KillMob=True",
@@ -171,13 +174,13 @@ namespace Server.MirEnvir
             }
         }
 
-        private static void SaveSnapshot(VarBag global)
+        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null)
         {
             var file = new VarFile
             {
                 Version = _data.Version,
                 Global = global,
-                Players = _data.Players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
+                Players = (players ?? _data.Players).Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
             };
             var options = new JsonSerializerOptions
             {
