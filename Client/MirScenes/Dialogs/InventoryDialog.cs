@@ -623,7 +623,7 @@ namespace Client.MirScenes.Dialogs
                 frame.Visible = _singlePage && (DrawControlTexture || locked);
                 if (_singlePage)
                     frame.BackColour = !locked ? Color.FromArgb(255, 34, 28, 21)
-                        DrawControlTexture ? Color.FromArgb(255, 51, 43, 37) : Color.FromArgb(255, 12, 10, 9);
+                        : DrawControlTexture ? Color.FromArgb(255, 51, 43, 37) : Color.FromArgb(255, 12, 10, 9);
             }
 
             if (_singlePage) AddButton.Visible = openSlots < 86;
