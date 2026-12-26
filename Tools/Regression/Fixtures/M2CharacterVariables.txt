@@ -1,6 +1,7 @@
 [@Main]
 #SAY
 <初始甲/@First> <初始乙/@Second> <查看/@Read>
+<文字甲/@TextInitA> <文字乙/@TextInitB> <读文字/@TextRead> <条件/@TextCheck>
 
 [@First]
 #ACT
@@ -20,3 +21,42 @@ LOCALMESSAGE "QA-CHAR-INIT-B" System
 [@Read]
 #ACT
 LOCALMESSAGE "QA-CHAR-NUM:<$STR(U0)>:<$STR(U40)>:<$STR(U49)>:<$STR(U9999)>:<$STR(T40)>:<$STR(G40)>" System
+
+
+[@TextInitA]
+#ACT
+MOV T0 "清空"
+MOV T1 "这段旧文字在调低限制前已经存在"
+MOV T40 "甲"
+MOV G40 7
+MOV U40 11
+VAR STRING HUMAN 别名 "小"
+CALCVAR HUMAN 别名 + "甲"
+SAVEVAR HUMAN 别名
+LOCALMESSAGE "QA-STR-A" System
+
+[@TextInitB]
+#ACT
+MOV T40 "乙"
+MOV U40 22
+VAR STRING HUMAN 别名 "小乙"
+LOCALMESSAGE "QA-STR-B" System
+
+[@TextRead]
+#ACT
+LOADVAR HUMAN 别名
+LOCALMESSAGE "QA-STR-读:<$STR(T0)>:<$STR(T40)>:<$STR(T9999)>:<$STR(U40)>:<$STR(G40)>:<$HUMAN(别名)>:<$STR(T1)>" System
+
+[@TextCheck]
+#IF
+CHKVAR T40 = "比奇 盟重"
+CHECKVAR HUMAN 别名 = "小甲"
+CHKSTRLEN T40 = 5
+CHKSTR T0 为空
+EQUAL U40 11
+LARGE U40 10
+SMALL U40 12
+#ACT
+LOCALMESSAGE "QA-STR-条件通过" System
+#ELSEACT
+LOCALMESSAGE "QA-STR-条件拒绝" System
