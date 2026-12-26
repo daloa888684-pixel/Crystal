@@ -76,16 +76,23 @@ public partial class NPCSegment
                 variable = ScriptLangTarget(tokens, ref end);
             if (variable == null || end != tokens.Length)
             {
-                GomParseError($"{command} 的最后一项需要有效的变量（{line}）");
+                ScriptPoint.Reject($"{command} 的最后一项需要有效的变量");
                 return true;
             }
             tokens = tokens.Take(resultIndex).Append(variable).ToArray();
         }
 
         if (tokens.Length - 1 < syntax.Min || tokens.Length - 1 > syntax.Max)
-            GomParseError($"{command} 参数数量不正确（{line}）");
+            ScriptPoint.Reject($"{command} 参数数量不正确");
         else
+        {
+            // 背包逐件回调无需出现在对话按钮中。只登记供脚本执行的页，不开放点击。
+            if (command.Equals("LOOPBAGITEMS", StringComparison.OrdinalIgnoreCase) &&
+                NPCScript.TryFlowTarget(tokens[1].Trim('"'), false, out var target) &&
+                target.Args.Length == 0 && target.Result.Length == 0)
+                Page.ExternalCallbacks.Add(target.Key);
             actions.Add(new NPCActions(ActionType.VarsFetch, tokens));
+        }
         return true;
     }
 
@@ -123,7 +130,7 @@ public partial class NPCSegment
         {
             if (!ScriptVars.Enabled)
             {
-                GomParseError($"{command} 需要启用脚本变量");
+                ScriptPoint.Reject($"{command} 需要启用脚本变量");
                 return true;
             }
             if (command == "REDEEMGIFTCODE")
@@ -139,10 +146,13 @@ public partial class NPCSegment
             }
             if (command == "TRANSFERITEMADDVALUE")
             {
-                bool moved = ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[1]), out int fromSlot) &&
-                    ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[2]), out int toSlot) &&
-                    NewStatInfo.TryParse(SLValue(player, args[3]), out Stat stat) &&
-                    ItemBoxSystem.TransferAddedStat(player, fromSlot, toSlot, stat);
+                bool moved = false;
+                if (!ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[1]), out int fromSlot) ||
+                    !ItemBoxSystem.TryGetBoxSlot(SLValue(player, args[2]), out int toSlot))
+                    ScriptPoint.Reject("来源或目标物品框格号无效");
+                else if (!NewStatInfo.TryParse(SLValue(player, args[3]), out Stat stat))
+                    ScriptPoint.Reject("指定的附加属性不存在");
+                else moved = ItemBoxSystem.TransferAddedStat(player, fromSlot, toSlot, stat);
                 SLSet(player, args[4], moved ? 1 : 0);
                 return true;
             }
@@ -170,7 +180,8 @@ public partial class NPCSegment
                 int count = 1, durability = 0;
                 success = (args.Count < 3 || GomItemNumber(player, args[2], 1, int.MaxValue, out count)) &&
                     (args.Count < 4 || GomItemNumber(player, args[3], 0, ushort.MaxValue / 1000, out durability)) &&
-                    player.GomTakeItems(item => GomItemMatches(item, selector, !fromStorage) && item.CurrentDura >= durability * 1000,
+                    TryGomItemFilter(selector, !fromStorage, out var filter) &&
+                    player.GomTakeItems(item => filter(item) && item.CurrentDura >= durability * 1000,
                         count, fromStorage);
                 break;
 
@@ -207,8 +218,16 @@ public partial class NPCSegment
 
             case "EATITEM":
                 int wanted = 1;
-                success = (args.Count < 3 || GomItemNumber(player, args[2], 1, 100, out wanted)) &&
-                    player.GomEatItems(item => VFItemMatch(item, selector), wanted) == wanted;
+                success = args.Count < 3 || GomItemNumber(player, args[2], 1, 100, out wanted);
+                if (!success) break;
+                var potion = FindGomItemInfo(selector);
+                if (potion == null) return true;
+                if (potion.Type != ItemType.Potion)
+                {
+                    ScriptPoint.Reject("指定物品不是可饮用的药水");
+                    return true;
+                }
+                success = player.GomEatItems(item => item.Info.Index == potion.Index, wanted) == wanted;
                 break;
 
             case "AUTOTAKEONITEM":
@@ -219,7 +238,7 @@ public partial class NPCSegment
             case "UPGRADEITEMEX":
                 if (args.Count == 6 && !ScriptVars.Enabled)
                 {
-                    GomParseError("UPGRADEITEMEX 写入结果需要启用脚本变量");
+                    ScriptPoint.Reject("UPGRADEITEMEX 写入结果需要启用脚本变量");
                     return true;
                 }
                 success = UpgradeGomItem(player, selector, args, out bool upgraded);
@@ -230,7 +249,8 @@ public partial class NPCSegment
                 return false;
         }
 
-        if (!success) GomParseError($"{command} 未完成（参数不正确、目标缺失或当前物品状态不允许）");
+        if (!success && !ScriptPoint.Rejected)
+            ScriptPoint.Current.Report("未完成，目标物品不足、未解锁或物品当前状态不允许");
         return true;
     }
 
@@ -240,6 +260,8 @@ public partial class NPCSegment
         foreach (string value in list.Split(',', StringSplitOptions.TrimEntries))
             if (ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id != 0)
                 ids.Add(id);
+            else
+                ScriptPoint.Reject("物品唯一编号须为正整数，已跳过无效编号");
 
         var targets = player.Info.Inventory.Where(item => item?.Info != null && item.Count > 0 && ids.Contains(item.UniqueID)).ToArray();
         foreach (UserItem item in targets)
@@ -248,12 +270,16 @@ public partial class NPCSegment
 
     private static void DeleteEtUserItems(PlayerObject player, string name, IList<string> args)
     {
-        if (name.Length == 0 ||
-            !ulong.TryParse(SLValue(player, args[2]), NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) ||
-            !GomItemNumber(player, args[3], 0, 1, out int fuzzy) ||
-            !GomItemNumber(player, args[4], 0, 2, out int scope)) return;
+        if (!ulong.TryParse(SLValue(player, args[2]), NumberStyles.None, CultureInfo.InvariantCulture, out ulong id))
+        {
+            ScriptPoint.Reject("物品唯一编号须为非负整数，0 表示不限编号");
+            return;
+        }
+        if (!GomItemNumber(player, args[3], 0, 1, out int fuzzy) ||
+            !GomItemNumber(player, args[4], 0, 2, out int scope) ||
+            !TryGomItemFilter(name, fuzzy == 1, out var filter)) return;
 
-        player.DeleteEtUserItems(item => (id == 0 || item.UniqueID == id) && GomItemMatches(item, name, fuzzy == 1),
+        player.DeleteEtUserItems(item => (id == 0 || item.UniqueID == id) && filter(item),
             bag: scope != 2, equipped: scope != 1);
     }
 
@@ -267,19 +293,19 @@ public partial class NPCSegment
             !NPCScript.TryFlowVariable(player, args[3], out var nameVariable) || !nameVariable.IsString ||
             !NPCScript.TryFlowVariable(player, args[4], out var countVariable))
         {
-            GomParseError("LOOPBAGITEMS 需要有效的回调标签和三个变量");
+            ScriptPoint.Reject("LOOPBAGITEMS 需要有效的回调标签和三个变量");
             return;
         }
 
         var script = NPCScript.Get(player.NPCScriptID);
         if (script == null || !script.HasFlowPage(target.Key))
         {
-            GomParseError($"LOOPBAGITEMS 找不到本 NPC 的回调 {callback}");
+            ScriptPoint.Reject($"LOOPBAGITEMS 找不到本 NPC 的回调 {callback}");
             return;
         }
         if (!player.NPCData.TryAdd(BagLoopActive, true))
         {
-            GomParseError("LOOPBAGITEMS 不能在自己的回调内再次启动");
+            ScriptPoint.Reject("LOOPBAGITEMS 不能在自己的回调内再次启动");
             return;
         }
 
@@ -311,7 +337,7 @@ public partial class NPCSegment
             case "GETITEMNAMEBYMAKEINDEX":
                 if (value == "-1") return ScriptTriggers.GetLinkedItem(player)?.Info?.Name;
                 return ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id > 0
-                    ? player.GomFindItemById(id)?.Info?.Name : null;
+                    ? player.GomFindItemById(id)?.Info?.Name : BadItemQuery("物品唯一编号须为正整数，-1 表示当前关联物品");
             case "GETDBITEMFIELDVALUE":
                 return ReadGomItemField(FindGomItemInfo(value), SLValue(player, args[2]));
             case "ETGETDBITEMFIELDVALUE":
@@ -324,42 +350,81 @@ public partial class NPCSegment
             case "GETALLDBITEMFIELDVALUE":
                 return player.Info.Equipment.Select((item, index) => (item, index))
                     .Where(entry => !BagSlotTable.IsBagIndex(entry.index) && entry.item != null)
-                    .Sum(entry => ReadGomItemField(entry.item.Info, value) switch { long numeric => numeric, _ => 0L });
+                    .Select(entry => entry.item.Info).DefaultIfEmpty()
+                    .Sum(item => ReadGomItemField(item, value) switch { long numeric => numeric, _ => 0L });
             case "GETBAGITEMINFO":
                 var inventory = player.Info.Inventory;
                 return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int bagIndex) &&
-                    bagIndex < inventory.Length ? ReadGomStoredItem(inventory[bagIndex], SLValue(player, args[2])) : null;
+                    bagIndex < inventory.Length ? ReadGomStoredItem(inventory[bagIndex], SLValue(player, args[2])) :
+                        BadItemQuery($"背包格号须为 0 至 {inventory.Length - 1} 的整数");
             case "GETEQUIPITEMINFO":
                 return TryGomEquipmentSlot(player, value, out int equipmentSlot)
                     ? ReadGomStoredItem(player.Info.Equipment[equipmentSlot], SLValue(player, args[2])) : null;
             case "GETSTORAGEITEMCOUNT":
-                return player.GomStorageItems().Where(entry => VFItemMatch(entry.Item, value)).Sum(entry => (long)entry.Item.Count);
+                var template = FindGomItemInfo(value);
+                if (template == null) return 0L;
+                return player.GomStorageItems().Where(entry => entry.Item.Info?.Index == template.Index).Sum(entry => (long)entry.Item.Count);
             case "GETSTORAGEITEMINFO":
-                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int storageIndex)) return null;
+                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int storageIndex) ||
+                    player.Account?.Storage == null || storageIndex >= player.Account.Storage.Length ||
+                    !player.Account.IsValidStorageIndex(storageIndex))
+                    return BadItemQuery("个人仓库格号无效或越界，从 0 起算");
                 return ReadGomStoredItem(player.GomStorageItems().FirstOrDefault(entry => entry.Slot == storageIndex).Item, SLValue(player, args[2]));
             default:
                 return null;
         }
     }
 
-    private static bool GomItemMatches(UserItem item, string selector, bool allowPrefix)
+    private static object BadItemQuery(string reason)
     {
-        if (!allowPrefix || !selector.EndsWith('*')) return VFItemMatch(item, selector);
-        string prefix = selector[..^1];
-        return prefix.Length > 0 && (item.Info.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
-            item.Info.FriendlyName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        ScriptPoint.Reject(reason);
+        return null;
     }
 
-    private static ItemInfo FindGomItemInfo(string name) => name.Length == 0 ? null :
-        Envir.ItemInfoList.FirstOrDefault(info => name.Equals(info.Name, StringComparison.OrdinalIgnoreCase)) ??
-        Envir.ItemInfoList.FirstOrDefault(info => name.Equals(info.FriendlyName, StringComparison.OrdinalIgnoreCase));
+    private static bool TryGomItemFilter(string selector, bool allowPrefix, out Func<UserItem, bool> filter)
+    {
+        filter = null;
+        if (!selector.EndsWith('*'))
+        {
+            var info = FindGomItemInfo(selector);
+            if (info == null) return false;
+            filter = item => item?.Info?.Index == info.Index;
+            return true;
+        }
+        if (!allowPrefix) return ScriptPoint.Reject("这里需要完整物品名，不能用通配符");
+        string prefix = selector[..^1];
+        if (string.IsNullOrWhiteSpace(prefix)) return ScriptPoint.Reject("物品名前缀不能为空");
+        filter = item => item?.Info != null && (item.Info.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            item.Info.FriendlyName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        return true;
+    }
 
-    private static MonsterInfo FindGomMonsterInfo(string name) => name.Length == 0 ? null :
-        Envir.MonsterInfoList.FirstOrDefault(info => name.Equals(info.Name, StringComparison.OrdinalIgnoreCase)) ??
-        Envir.MonsterInfoList.FirstOrDefault(info => name.Equals(info.GameName, StringComparison.OrdinalIgnoreCase));
+    private static ItemInfo FindGomItemInfo(string name)
+    {
+        var result = Envir.GetItemInfo(name?.Trim().Trim('"'), out int matches);
+        if (result == null)
+            ScriptPoint.Reject(matches > 1 ? $"物品「{name}」重名，共 {matches} 条，请改用唯一内部名" : $"找不到物品「{name}」");
+        return result;
+    }
+
+    private static MonsterInfo FindGomMonsterInfo(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ScriptPoint.Reject("怪物名称不能为空");
+            return null;
+        }
+        var result = Envir.GetMonsterInfo(name);
+        if (result != null) return result;
+        result = MirEnvir.Envir.FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
+        if (result == null)
+            ScriptPoint.Reject(matches > 1 ? $"怪物「{name}」重名，请改用唯一内部名" : $"找不到怪物「{name}」");
+        return result;
+    }
 
     private static bool GomItemNumber(PlayerObject player, string expression, int min, int max, out int result) =>
-        int.TryParse(SLValue(player, expression), NumberStyles.Integer, CultureInfo.InvariantCulture, out result) && result >= min && result <= max;
+        (int.TryParse(SLValue(player, expression), NumberStyles.Integer, CultureInfo.InvariantCulture, out result) &&
+            result >= min && result <= max) || ScriptPoint.Reject($"数值非法或越界，须为 {min} 至 {max} 的整数");
 
     private static bool TryGomEquipmentSlot(PlayerObject player, string value, out int slot)
     {
@@ -369,7 +434,8 @@ public partial class NPCSegment
                 ? (int)known
                 : StrengthenSystem.ParseSlot(value);
         }
-        return slot >= 0 && slot < player.Info.Equipment.Length && !BagSlotTable.IsBagIndex(slot);
+        return (slot >= 0 && slot < player.Info.Equipment.Length && !BagSlotTable.IsBagIndex(slot)) ||
+            ScriptPoint.Reject("装备格号或部位无效，不能指定背包格");
     }
 
     private static bool TryGomItemStat(string value, out Stat stat) =>
@@ -377,16 +443,15 @@ public partial class NPCSegment
 
     private static object ReadGomItemField(ItemInfo info, string field)
     {
-        if (info == null) return null;
         return field.Trim().ToUpperInvariant() switch
         {
-            "NAME" => info.Name, "DISPLAYNAME" => info.FriendlyName, "INDEX" => (long)info.Index,
-            "TYPE" => (long)info.Type, "GRADE" => (long)info.Grade, "SHAPE" => (long)info.Shape,
-            "DURABILITY" => (long)info.Durability, "WEIGHT" => (long)info.Weight, "LIGHT" => (long)info.Light,
-            "PRICE" => (long)info.Price, "STACKSIZE" => (long)info.StackSize, "IMAGE" => (long)info.Image,
-            "REQUIREDAMOUNT" or "REQUIREDLEVEL" => (long)info.RequiredAmount, "REQUIREDTYPE" => (long)info.RequiredType,
-            "REQUIREDCLASS" => (long)info.RequiredClass, "REQUIREDGENDER" => (long)info.RequiredGender,
-            _ => TryGomItemStat(field, out Stat stat) ? (long)info.Stats[stat] : null
+            "NAME" => info?.Name, "DISPLAYNAME" => info?.FriendlyName, "INDEX" => (long?)info?.Index,
+            "TYPE" => (long?)info?.Type, "GRADE" => (long?)info?.Grade, "SHAPE" => (long?)info?.Shape,
+            "DURABILITY" => (long?)info?.Durability, "WEIGHT" => (long?)info?.Weight, "LIGHT" => (long?)info?.Light,
+            "PRICE" => (long?)info?.Price, "STACKSIZE" => (long?)info?.StackSize, "IMAGE" => (long?)info?.Image,
+            "REQUIREDAMOUNT" or "REQUIREDLEVEL" => (long?)info?.RequiredAmount, "REQUIREDTYPE" => (long?)info?.RequiredType,
+            "REQUIREDCLASS" => (long?)info?.RequiredClass, "REQUIREDGENDER" => (long?)info?.RequiredGender,
+            _ => TryGomItemStat(field, out Stat stat) ? (long?)info?.Stats[stat] : BadItemQuery($"无法识别物品字段「{field}」")
         };
     }
 
@@ -399,18 +464,17 @@ public partial class NPCSegment
             "LEVEL" => (long)info.Level, "EXPERIENCE" or "EXP" => (long)info.Experience, "AI" => (long)info.AI,
             "VIEWRANGE" => (long)info.ViewRange, "ATTACKSPEED" => (long)info.AttackSpeed, "MOVESPEED" => (long)info.MoveSpeed,
             "ISBOSS" => info.IsBoss ? 1L : 0L,
-            _ => TryGomItemStat(field, out Stat stat) ? (long)info.Stats[stat] : null
+            _ => TryGomItemStat(field, out Stat stat) ? (long)info.Stats[stat] : BadItemQuery($"无法识别怪物字段「{field}」")
         };
     }
 
     private static object ReadGomStoredItem(UserItem item, string field)
     {
-        if (item?.Info == null) return null;
         return field.Trim().ToUpperInvariant() switch
         {
-            "COUNT" => (long)item.Count, "MAKEINDEX" or "UNIQUEID" => item.UniqueID,
-            "CURRENTDURA" => (long)item.CurrentDura, "MAXDURA" => (long)item.MaxDura,
-            _ => ReadGomItemField(item.Info, field)
+            "COUNT" => (long?)item?.Count, "MAKEINDEX" or "UNIQUEID" => item?.UniqueID,
+            "CURRENTDURA" => (long?)item?.CurrentDura, "MAXDURA" => (long?)item?.MaxDura,
+            _ => ReadGomItemField(item?.Info, field)
         };
     }
 
@@ -430,9 +494,18 @@ public partial class NPCSegment
             return equipped;
         }
 
-        UserItem candidate = ulong.TryParse(selector, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id)
-            ? player.Info.Inventory.FirstOrDefault(item => item?.UniqueID == id)
-            : player.Info.Inventory.FirstOrDefault(item => VFItemMatch(item, selector));
+        UserItem candidate;
+        if (ulong.TryParse(selector, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id))
+        {
+            if (id == 0) return ScriptPoint.Reject("穿戴物品的唯一编号不能为 0");
+            candidate = player.Info.Inventory.FirstOrDefault(item => item?.UniqueID == id);
+        }
+        else
+        {
+            var info = FindGomItemInfo(selector);
+            if (info == null) return false;
+            candidate = player.Info.Inventory.FirstOrDefault(item => item?.Info?.Index == info.Index);
+        }
         return player.GomEquip(candidate, requestedSlot);
     }
 
@@ -442,10 +515,10 @@ public partial class NPCSegment
             !GomItemNumber(player, value, 0, ushort.MaxValue, out int amount)) return false;
 
         bool maximum = field.Equals("MAX", StringComparison.OrdinalIgnoreCase);
-        if (!maximum && !field.Equals("CURRENT", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!maximum && !field.Equals("CURRENT", StringComparison.OrdinalIgnoreCase)) return ScriptPoint.Reject("持久字段须写 MAX 或 CURRENT");
         int current = maximum ? item.MaxDura : item.CurrentDura;
         int adjusted = op switch { "=" => amount, "+" => current + amount, "-" => current - amount, _ => -1 };
-        if (op is not ("=" or "+" or "-")) return false;
+        if (op is not ("=" or "+" or "-")) return ScriptPoint.Reject("调整持久的运算符须写 =、+ 或 -");
         if (adjusted > current && (item.Info.Bind.HasFlag(BindMode.DontRepair) || ItemInstanceStore.HasMailRule(item, EtMailRule.Repair))) return false;
 
         if (maximum) item.MaxDura = (ushort)Math.Clamp(adjusted, 0, ushort.MaxValue);
@@ -457,10 +530,12 @@ public partial class NPCSegment
     private static bool UpgradeGomItem(PlayerObject player, string selector, IList<string> args, out bool upgraded)
     {
         upgraded = false;
-        if (!TryGomEquipmentSlot(player, selector, out int slot) || player.Info.Equipment[slot] is not UserItem item ||
-            !TryGomItemStat(SLValue(player, args[2]), out Stat stat) || stat == Stat.Hero ||
-            !GomItemNumber(player, args[3], 1, short.MaxValue, out int increment) ||
-            !GomItemNumber(player, args[4], 0, 100, out int chance)) return false;
+        if (!TryGomEquipmentSlot(player, selector, out int slot)) return false;
+        if (!TryGomItemStat(SLValue(player, args[2]), out Stat stat) || stat == Stat.Hero)
+            return ScriptPoint.Reject("升级物品指定了无效的属性");
+        if (!GomItemNumber(player, args[3], 1, short.MaxValue, out int increment) ||
+            !GomItemNumber(player, args[4], 0, 100, out int chance) ||
+            player.Info.Equipment[slot] is not UserItem item) return false;
 
         if (Envir.Random.Next(100) >= chance) return true;
         int before = item.AddedStats[stat];

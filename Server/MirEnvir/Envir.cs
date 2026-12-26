@@ -5074,10 +5074,11 @@ namespace Server.MirEnvir
             matches = 0;
             if (string.IsNullOrWhiteSpace(name)) return null;
             ItemInfo result = null;
+            string compact = includeDisplay ? name.Replace(" ", "") : name;
             for (var i = 0; i < ItemInfoList.Count; i++)
             {
                 var info = ItemInfoList[i];
-                if (string.Compare(info.Name.Replace(" ", ""), name, StringComparison.OrdinalIgnoreCase) != 0) continue;
+                if (string.Compare(info.Name.Replace(" ", ""), compact, StringComparison.OrdinalIgnoreCase) != 0) continue;
                 if (!includeDisplay) return info;
                 matches++;
                 result = info;

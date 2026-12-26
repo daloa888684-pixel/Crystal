@@ -502,13 +502,13 @@ internal static class Fixture
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
-        if (profile == "qa-boss-timer")
+        if (profile is "qa-boss-timer" or "personal-store")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaDuplicateA", Type = ItemType.Potion, Price = 1 });
             world.ItemInfoList.Add(new ItemInfo { Index = 51, Name = "QaDuplicateB", Type = ItemType.Potion, Price = 1 });
             world.ItemIndex = 51;
         }
-        world.ItemIndex = Potion;
+        else world.ItemIndex = Potion;
         if (profile == "npc-equipment-slots")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = EquipmentMedal, Name = "QaEquipMedal", Type = ItemType.Medal,
@@ -1163,6 +1163,11 @@ internal static class Fixture
                 ["", "[@Child]", "; 注释", "#IF", "CHECKBOSSTIME 验收鸡 > abc", "#ACT", "RETURN 8", "#ELSEACT", "RETURN 2"]);
             File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
         }
+        if (profile == "personal-store")
+            File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
+        if (profile == "personal-store")
+            File.Copy(Path.Combine(fixtures, "PersonalStore.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
