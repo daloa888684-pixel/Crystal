@@ -175,6 +175,14 @@ internal static class ImportTests
         File.WriteAllBytes(Path.Combine(broken, "Server.MirDB"), [117, 0, 0, 0, 2, 0, 0, 0, 9, 9]);
         Check("坏数据库说清楚", Throws(() => Importer.Run(new() { Version = version, Server = broken, Output = Path.Combine(work, "搬入结果四") })).Contains("Server.MirDB 读不出来"));
 
+        string mapless = Path.Combine(work, "没地图的版本");
+        ImportSamples.Version(mapless);
+        Directory.Delete(Path.Combine(mapless, "Mir200", "Map"), true);
+        string mapless2 = Path.Combine(work, "没地图的服务端");
+        ImportSamples.Server(mapless2);
+        File.Delete(Path.Combine(mapless2, "Maps", "0.map"));
+        Check("没有地图文件，试搬就说", ImportReport.Conclusion(Importer.Run(new() { Version = mapless, Server = mapless2, Output = Path.Combine(work, "搬入结果五") })) is { Good: false } blind && blind.Text.Contains(".map"));
+
         Check("版本一个字没动", Prints(version) == versionBefore);
         Check("正式服一个字没动", Prints(server) == serverBefore);
 

@@ -252,6 +252,7 @@ public sealed class ScriptConverter
         }
     }
 
+    private const int LongestLine = 8000;
     private enum Section { Say, If, Or, Act, ElseAct, ElseSay }
 
     private List<string> Body(ScriptDoc doc, ScriptPage page)
@@ -275,6 +276,14 @@ public sealed class ScriptConverter
             if (line[0] == ';' || line.StartsWith("//") || line is "{" or "}")
             {
                 if (line is not ("{" or "}")) { FlushSay(); output.Add(line[0] == ';' ? line : ";" + line); }
+                continue;
+            }
+            if (line.Length > LongestLine)
+            {
+                // 引擎处理对话的时间按长度的平方涨，几十万字的一行会让服务端开服时卡死
+                FlushSay();
+                output.Add($"; [不支持] 这一行有 {line.Length:N0} 个字，太长了，没有搬");
+                Report("段落", "太长的行", Outcome.No, doc.Name, number, line[..60] + "…", "", $"一行有 {line.Length:N0} 个字，引擎载入会卡住。多半是文件坏了，或者忘了换行");
                 continue;
             }
             if (line[0] == '#')

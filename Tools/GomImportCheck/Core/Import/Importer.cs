@@ -770,6 +770,8 @@ public sealed partial class Importer
             if (flags.FirstOrDefault(f => f.StartsWith("NORECONNECT(")) is { } back) map.NoReconnectMap = back["NORECONNECT(".Length..].TrimEnd(')');
             MiniMap(map, flags);
         }
+        int wanted = text.Split("\r\n").Count(l => l.Contains(" -> ")), got = edit.MapInfoList.Sum(m => m.Movements.Count);
+        if (got != wanted) _result.Warnings.Add($"地图连接写了 {wanted:N0} 条，引擎只收了 {got:N0} 条，进游戏把主要的传送口走一遍");
         return [.. edit.MapInfoList];
     }
 
@@ -854,7 +856,7 @@ public sealed partial class Importer
     private void FindMapFiles()
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in new[] { Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
+        foreach (string folder in new[] { Outside("Map") ?? Path.Combine(Mir200, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
             if (Directory.Exists(folder))
                 foreach (string file in Directory.EnumerateFiles(folder, "*.map", new EnumerationOptions { IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true, MaxRecursionDepth = 3 }))
                     files.TryAdd(Path.GetFileNameWithoutExtension(file), file);

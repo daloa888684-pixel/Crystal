@@ -26,6 +26,13 @@ if (args is ["--扫描", var version, ..])
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
 if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
 var self = (Environment.ProcessPath!, Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet" ? new[] { typeof(Samples).Assembly.Location } : []);
+if (args is ["--压测", var bigRoot, var bigScripts, var bigMonsters, var bigDrops])
+{
+    int wrong = 0;
+    Stress.Run(Path.Combine(bigRoot, "压测版本"), int.Parse(bigScripts), int.Parse(bigMonsters), int.Parse(bigDrops), 600, (what, good, detail) => { if (!good) { wrong++; Console.WriteLine($"不对：{what}　{detail}"); } });
+    return wrong;
+}
+if (args is ["--扫", var only]) { var one = Scanner.Scan(only, t => Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} {t}")); Console.WriteLine($"{one.ScriptFiles} 个脚本，{one.Findings.Count} 处"); return 0; }
 if (args is ["--搬入样例", var sampleRoot]) { ImportSamples.Version(Path.Combine(sampleRoot, "样例版本")); ImportSamples.Server(Path.Combine(sampleRoot, "样例服务端")); return 0; }
 if (args is ["--搬入", var from, var server, var output, ..])
 {
@@ -56,6 +63,7 @@ try
     Databases();
     Whole();
     Folders();
+    Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
 }
 finally { Directory.Delete(work, true); }

@@ -21,8 +21,12 @@ public static class ImportReport
         string look = unsure > 0 ? $"有 {unsure:N0} 个外观编号拿不准，先用了占位图，在外观对照表里填。" : "";
         string lost = failed > 0 ? $"{failed:N0} 条搬不了，报告里有原因。" : "";
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
+        // 只有脚本没有地图文件，是最常见的缺法：开服一定失败，试搬时就要说
+        const string noMaps = "版本里一个 .map 地图文件都没有，这样开不了服。把这个版本的 Map 文件夹放进 Mir200 里再搬。";
+        bool blind = r.MissingMaps.Count > 0 && r.MapFiles.Count == 0 && !r.Options.KeepWorld;
+        if (blind) return (r.Options.Trial ? "试搬完了，缺地图文件" : "搬完了，但是缺地图文件，开不了服", noMaps, false);
         if (r.Options.Trial) return ("试搬完了，还没写数据", $"正式搬会搬进：{counts}。{lost}{look}", true);
-        if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault() ?? "看报告里的服务端提示", false);
+        if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault(p => !p.StartsWith("Envir Stop")) ?? "看报告里的服务端提示", false);
         return (r.Start == null ? "搬完了" : "搬完了，测试服试开成功", $"搬进：{counts}。{lost}{look}", true);
     }
 
