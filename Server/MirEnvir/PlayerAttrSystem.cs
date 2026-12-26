@@ -537,6 +537,7 @@ namespace Server.MirEnvir
                     if (rec != null) packet.AttrStats = Collect(rec, packet);
                 }
             }
+            packet.AttrStats.AddCapped(player.GomAbilityTotal()); //CHANGEHUMABILITY（claude/gom-old-commands）
             player.Enqueue(packet);
         }
 
@@ -611,6 +612,7 @@ namespace Server.MirEnvir
         /// <summary>PlayerObject.Process 每帧调用，自己限速到每秒一次。</summary>
         public static void Process(PlayerObject player)
         {
+            player?.ExpireGomAbilities(); //CHANGEHUMABILITY 到期（claude/gom-old-commands）
             if (!Enabled || player?.Info == null || Envir.Time < player.PlayerAttrNextCheck) return;
             player.PlayerAttrNextCheck = Envir.Time + Settings.Second;
 
