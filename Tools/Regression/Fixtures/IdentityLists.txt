@@ -1,0 +1,107 @@
+[@Main]
+#SAY
+<登记/@Register> <查询/@Inspect> <移除/@Unregister>
+<导入/@Seed> <读表/@Read> <删键/@Remove> <清表/@Reset> <错误输入/@Invalid>
+<导出排行/@Rank> <分行导入/@LoadRows>
+
+[@Register]
+#ACT
+ADDACCOUNTLIST QuestDiary/qa-accounts.txt
+ADDIPLIST QuestDiary/qa-addresses.txt
+LOCALMESSAGE "QA-LIST-ADDED" System
+
+[@Inspect]
+#IF
+CHECKACCOUNTLIST QuestDiary/qa-accounts.txt
+#ACT
+LOCALMESSAGE "QA-LIST-A1" System
+#ELSEACT
+LOCALMESSAGE "QA-LIST-A0" System
+#IF
+CHECKIPLIST QuestDiary/qa-addresses.txt
+#ACT
+LOCALMESSAGE "QA-LIST-I1" System
+#ELSEACT
+LOCALMESSAGE "QA-LIST-I0" System
+#IF
+CHECKNAMEIPLIST QuestDiary/qa-role-ip.txt
+#ACT
+LOCALMESSAGE "QA-LIST-R1" System
+#ELSEACT
+LOCALMESSAGE "QA-LIST-R0" System
+#IF
+CHECKACCOUNTIPLIST QuestDiary/qa-account-ip.txt
+#ACT
+LOCALMESSAGE "QA-LIST-P1" System
+#ELSEACT
+LOCALMESSAGE "QA-LIST-P0" System
+
+[@Unregister]
+#ACT
+DELACCOUNTLIST QuestDiary/qa-accounts.txt
+DELIPLIST QuestDiary/qa-addresses.txt
+LOCALMESSAGE "QA-LIST-REMOVED" System
+
+[@Seed]
+#ACT
+GOMHASHTABLECREATE QaMark 初值
+GOMHASHTABLECREATE qamark "复核 通过"
+GOMHASHTABLELOAD QuestDiary/qa-accounts.txt 入册
+GOMHASHTABLELOADEX QuestDiary/qa-swords.txt 首爆 武器 |
+LOCALMESSAGE "QA-LIST-SEEDED" System
+
+[@Read]
+#ACT
+GOMHASHTABLEGET QaMark T40
+GOMHASHTABLEGET QaAccount001 <$STR(T41)>
+GOMHASHTABLEGET QaAccount002 T42
+GOMHASHTABLEGET 首爆木剑 T43
+GOMHASHTABLEGET 首爆铁剑 T44
+GOMHASHTABLEGET 木剑 T45
+GOMHASHTABLEGET 不应写入 T46
+LOCALMESSAGE "QA-LIST-VALUES:<$STR(T40)>:<$STR(T41)>:<$STR(T42)>:<$STR(T43)>:<$STR(T44)>:<$STR(T45)>:<$STR(T46)>" System
+#IF
+GOMHASHTABLECONTAINSKEY QAMARK
+#ACT
+LOCALMESSAGE "QA-LIST-HAS" System
+#ELSEACT
+LOCALMESSAGE "QA-LIST-NONE" System
+
+[@Remove]
+#ACT
+GOMHASHTABLEREMOVE QAmark
+LOCALMESSAGE "QA-LIST-KEY-REMOVED" System
+
+[@Reset]
+#ACT
+GOMHASHTABLECLEAR
+LOCALMESSAGE "QA-LIST-RESET" System
+
+[@Rank]
+#ACT
+SORTVARTOLIST 积分 QuestDiary/qa-scores.txt QuestDiary/qa-ranked.txt 0 1
+SORTVARTOLIST 积分 QuestDiary/qa-players.txt QuestDiary/qa-names.txt 1 0
+LOCALMESSAGE "QA-LIST-RANKED" System
+
+[@Invalid]
+#ACT
+GOMHASHTABLELOAD QuestDiary/qa-invalid-key.txt 错误
+SORTVARTOLIST 积分 QuestDiary/qa-bad-scores.txt QuestDiary/qa-ranked.txt 0 1
+SORTVARTOLIST 积分 QuestDiary/qa-scores.txt QuestDiary/qa-names.txt -1 0
+SORTVARTOLIST 积分 QuestDiary/qa-scores.txt QuestDiary/qa-scores.txt 0 0
+LOCALMESSAGE "QA-LIST-INVALID" System
+
+[@LoadRows]
+#ACT
+GOMHASHTABLELOADEX QuestDiary/qa-rows.txt 首爆 武器 |
+GOMHASHTABLEGET 首爆木剑 T40
+GOMHASHTABLEGET 首爆青铜剑 T41
+GOMHASHTABLEGET 首爆铁剑 T42
+GOMHASHTABLEGET 首爆 T43
+LOCALMESSAGE "QA-LIST-ROWS:<$STR(T40)>:<$STR(T41)>:<$STR(T42)>:<$STR(T43)>" System
+GOMHASHTABLELOAD QuestDiary/qa-multi.txt 多列 ::
+GOMHASHTABLEGET 甲 T44
+GOMHASHTABLEGET 乙 T45
+GOMHASHTABLEGET 丙 T46
+GOMHASHTABLEGET 丁 T47
+LOCALMESSAGE "QA-LIST-MULTI:<$STR(T44)>:<$STR(T45)>:<$STR(T46)>:<$STR(T47)>" System

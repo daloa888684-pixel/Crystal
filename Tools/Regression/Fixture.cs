@@ -748,6 +748,23 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtPermanentItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "script-character-conditions")
             File.Copy(Path.Combine(fixtures, "ScriptCharacterConditions.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "script-identity-lists")
+        {
+            string diary = Path.Combine(Settings.EnvirPath, "QuestDiary");
+            Directory.CreateDirectory(diary);
+            void Seed(string file, string data) => File.WriteAllText(Path.Combine(diary, file), data);
+            Seed("qa-role-ip.txt", "; QaRole002 127.0.0.2\nqarole001 127.0.0.*\nQaRole002 127.0.0.1\n");
+            Seed("qa-account-ip.txt", "// QaAccount002 127.0.0.2\nqaaccount001\t127.0.0.1\nQaAccount002 127.0.0.3\n");
+            Seed("qa-swords.txt", "木剑||铁剑|木剑");
+            Seed("qa-rows.txt", "木剑|青铜剑\n铁剑||木剑");
+            Seed("qa-multi.txt", " 甲::乙\r\n丙::::丁:: ");
+            Seed("qa-invalid-key.txt", "不应写入\nQaMark\n" + new string('长', 257));
+            Seed("qa-scores.txt", "[Red]\n积分=888\n[积分]\nBlue=-8\nRed=42\nGreen=42\nGold=9223372036854775807\n");
+            Seed("qa-players.txt", "[Red]\n积分=42\n[Green]\n积分=42\n[Blue]\n积分=-8\n");
+            Seed("qa-bad-scores.txt", "[积分]\nBlue=81\nblue=82\n");
+            File.Copy(Path.Combine(fixtures, "IdentityLists.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        }
         if (profile == "script-text-files")
         {
             Directory.CreateDirectory(Settings.NameListPath);
