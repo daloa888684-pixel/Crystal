@@ -173,5 +173,9 @@ public enum Stat : byte
     EtCustom18 = 148,
     EtCustom19 = 149,
 
+    EtResistParalysis = 150,
+    EtResistToxins = 151,
+    EtResistFreeze = 152,
+
     Unknown = 255
 }
