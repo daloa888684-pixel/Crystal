@@ -113,14 +113,15 @@ internal static class Fixture
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
         bool etDeathEquipment = profile == "et-death-equipment";
-        bool death = etDeathEquipment || profile is "death-protection" or "death-protection-default";
+        bool ownProtection = profile == "et-own-protection";
+        bool death = etDeathEquipment || ownProtection || profile is "death-protection" or "death-protection-default";
         if (death)
         {
             bool protection = profile == "death-protection";
             File.WriteAllText("Configs/PKRules.ini", $"""
                 [RedDeathDrop]
-                EquipDropRate={(protection || etDeathEquipment ? 1 : 0)}
-                BagDropRate=0
+                EquipDropRate={(protection || etDeathEquipment || ownProtection ? 1 : 0)}
+                BagDropRate={(ownProtection ? 1 : 0)}
                 DropInSafeZone=1
                 """);
             if (protection)
@@ -568,6 +569,7 @@ internal static class Fixture
             var necklace = new ItemInfo { Index = 31, Name = "验收项链", Type = ItemType.Necklace, Durability = 3000 };
             var bracelet = new ItemInfo { Index = 32, Name = "验收绑定手镯", Type = ItemType.Bracelet, Durability = 3000,
                 Bind = BindMode.DontDeathdrop };
+            if (ownProtection) necklace.Stats[Stat.EtItemProtection] = 40;
             world.ItemInfoList.AddRange([necklace, bracelet]);
             for (int id = 1; id <= 2; id++)
             {
@@ -581,6 +583,7 @@ internal static class Fixture
                 character.Equipment[(int)EquipmentSlot.BraceletL] = world.CreateFreshItem(bracelet);
                 character.Inventory[0] = world.CreateFreshItem(potion);
                 character.Inventory[1] = world.CreateFreshItem(potion);
+                if (ownProtection) character.Inventory[0].AddedStats[Stat.EtItemProtection] = 100;
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
             }
@@ -772,7 +775,7 @@ internal static class Fixture
         if (merchant || castleFinance)
             File.Copy(Path.Combine(fixtures, "MerchantPricing.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (death)
-            File.Copy(Path.Combine(fixtures, etDeathEquipment ? "EtDeathEquipment.txt" : "DeathProtection.txt"),
+            File.Copy(Path.Combine(fixtures, ownProtection ? "EtDropProtection.txt" : etDeathEquipment ? "EtDeathEquipment.txt" : "DeathProtection.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),

@@ -184,5 +184,7 @@ public enum Stat : byte
     EtResistToxins = 151,
     EtResistFreeze = 152,
 
+    EtItemProtection = 153,
+
     Unknown = 255
 }
