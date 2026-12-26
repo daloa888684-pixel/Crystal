@@ -678,7 +678,8 @@ namespace Server.MirObjects
         internal void DieFromHit(MapObject hitSource)
         {
             if (ScriptTriggers.TryGetArg(this, ScriptTriggers.EtDeathBeforeMark, out _)) return;
-            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime &&
+            if (ScriptRevive(hitSource)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
+            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime && ScriptChance(10) &&
                 !(hitSource != null && EtElementCatalog.Roll(hitSource.Stats[Stat.EtPreventRevival])))
             {
                 LastRevivalTime = Envir.Time + 300000;
@@ -2243,6 +2244,7 @@ namespace Server.MirObjects
             if (string.IsNullOrEmpty(message)) return;
             if (CrossSiege.HandleCommand(this, message)) return;
             if (CrossSiege.IsCenter) return;
+            if (!GMLogin && message[0] != '@' && ScriptForbids(ScriptBan.Chat)) return;
 
             if (GMLogin)
             {
@@ -6386,7 +6388,7 @@ namespace Server.MirObjects
                 break;
             }
 
-            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item))
+            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item) || ScriptForbids(ScriptBan.UseItem))
             {
                 Enqueue(p);
                 return;
@@ -7984,7 +7986,7 @@ namespace Server.MirObjects
         public void DropItem(ulong id, ushort count, bool isHeroItem)
         {
             S.DropItem p = new S.DropItem { UniqueID = id, Count = count, HeroItem = isHeroItem, Success = false };
-            if (Dead)
+            if (Dead || ScriptForbids(ScriptBan.Drop))
             {
                 Enqueue(p);
                 return;
@@ -11541,7 +11543,7 @@ namespace Server.MirObjects
 
         public void TradeRequest()
         {
-            if (Envir.Time < NextTradeTime) return;
+            if (Envir.Time < NextTradeTime || ScriptForbids(ScriptBan.Trade)) return;
             NextTradeTime = Envir.Time + Settings.TradeDelay;
 
             if (TradePartner != null)

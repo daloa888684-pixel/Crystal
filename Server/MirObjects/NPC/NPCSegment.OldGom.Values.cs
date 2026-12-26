@@ -17,6 +17,7 @@ namespace Server.MirObjects
             ["ARMRING_R"] = player => WornName(player, EquipmentSlot.BraceletR),
 
             ["BW"] = player => Digits(player.CurrentBagWeight),
+            ["ADDMAXBW"] = player => Digits(player.ScriptBagWeight),
             ["MAXBW"] = player => Digits(player.Stats[Stat.BagWeight]),
             ["HW"] = player => Digits(player.CurrentHandWeight),
             ["MAXHW"] = player => Digits(player.Stats[Stat.HandWeight]),

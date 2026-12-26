@@ -546,7 +546,7 @@ namespace Server.MirObjects
 
         public virtual void ApplyNegativeEffects(HumanObject attacker, DefenceType type, ushort levelOffset)
         {
-            if (attacker.SpecialMode.HasFlag(SpecialItemMode.Paralize) && type != DefenceType.MAC && type != DefenceType.MACAgility && 1 == Envir.Random.Next(1, 15))
+            if (attacker.SpecialMode.HasFlag(SpecialItemMode.Paralize) && type != DefenceType.MAC && type != DefenceType.MACAgility && 1 == Envir.Random.Next(1, 15) && attacker.ScriptParalyzeRoll())
             {
                 ApplyPoison(new Poison { PType = PoisonType.Paralysis, Duration = 5, TickSpeed = 1000 }, attacker);
             }
@@ -726,7 +726,7 @@ namespace Server.MirObjects
                     case BuffType.DarkBody:
                         if (!HasAnyBuffs(b, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = this is PlayerObject { GomModeInvisible: true };
+                            Hidden = this is PlayerObject { GomModeInvisible: true } or PlayerObject { ScriptInvisible: true };
                         }
                         break;
                 }
