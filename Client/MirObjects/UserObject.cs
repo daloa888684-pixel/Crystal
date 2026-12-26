@@ -168,7 +168,13 @@ namespace Client.MirObjects
             RefreshBuffs();
             RefreshGuildBuffs();
             Stats.Add(ExtraStats); //转生/称号/时装/翅膀属性（服务端 UserExtraInfo 发来）
-            if (this is not UserHeroObject) Stats.Add(PlayerAttrClient.AttrStats); //脚本人物属性 + 不显示图标的自定义BUFF（claude/player-attr-buff）
+            if (this is not UserHeroObject)
+            {
+                var scriptStats = new Stats(PlayerAttrClient.AttrStats);
+                foreach (ClientBuff buff in GetBuffDialog.Buffs)
+                    if (buff.Type == BuffType.CustomBuff) scriptStats.AddCapped(buff.Stats);
+                Stats.AddCapped(scriptStats);
+            }
 
             SetLibraries();
             SetEffects();
@@ -664,6 +670,7 @@ namespace Client.MirObjects
             {
                 ClientBuff buff = dialog.Buffs[i];
 
+                if (buff.Type == BuffType.CustomBuff && this is not UserHeroObject) continue;
                 Stats.Add(buff.Stats);
 
                 switch (buff.Type)

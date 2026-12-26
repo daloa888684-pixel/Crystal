@@ -195,8 +195,13 @@ namespace Server.MirEnvir
                         MessageQueue.Enqueue(string.Format("{0}：{1} 不能写范围，只有 防御/魔御/攻击/魔法/道术 能写 下限-上限：{2}", where, name, item));
                         continue;
                     }
-                    stats[range.Min] += int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-                    stats[range.Max] += int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                    if (!TryParseRangeValue(value, out int low, out int high))
+                    {
+                        MessageQueue.Enqueue($"{where}：属性范围超出整数限制：{item}");
+                        continue;
+                    }
+                    stats[range.Min] = ClampStat((long)stats[range.Min] + low);
+                    stats[range.Max] = ClampStat((long)stats[range.Max] + high);
                     continue;
                 }
 
@@ -210,7 +215,7 @@ namespace Server.MirEnvir
                     MessageQueue.Enqueue(string.Format("{0}：属性数值不是整数：{1}", where, item));
                     continue;
                 }
-                stats[stat] += v;
+                stats[stat] = ClampStat((long)stats[stat] + v);
             }
             return stats;
         }
@@ -462,72 +467,74 @@ namespace Server.MirEnvir
             return Math.Max(0, (b.ExpireUtcTicks - now) / TimeSpan.TicksPerMillisecond);
         }
 
-        private static Stats BuffStats(BuffRec b, BuffDef def)
+        private static int ClampStat(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
+
+        private static Stats Combine(IEnumerable<Dictionary<string, int>> sources, Stats perLayer = null, int layers = 1)
         {
-            var stats = new Stats();
-            if (def != null)
-                for (int i = 0; i < Math.Max(1, b.Layers); i++) stats.Add(def.Stats);
-            foreach (var pair in b.Extra)
-                if (Enum.TryParse(pair.Key, true, out Stat stat)) stats[stat] += pair.Value;
-            return stats;
+            // 全部来源相加后再截到协议范围，避免正负来源的先后顺序改变结果。
+            var sums = new Dictionary<Stat, long>();
+            if (perLayer != null)
+                foreach (var pair in perLayer.Values)
+                    sums[pair.Key] = (long)pair.Value * Math.Max(1, layers);
+
+            foreach (var src in sources)
+                foreach (var pair in src)
+                    if (Enum.TryParse(pair.Key, true, out Stat stat))
+                        sums[stat] = sums.GetValueOrDefault(stat) + pair.Value;
+
+            var result = new Stats();
+            foreach (var pair in sums) result[pair.Key] = ClampStat(pair.Value);
+            return result;
         }
 
-        private static Stats SourceStats(Dictionary<string, int> src)
-        {
-            var stats = new Stats();
-            foreach (var pair in src)
-                if (Enum.TryParse(pair.Key, true, out Stat stat)) stats[stat] += pair.Value;
-            return stats;
-        }
+        private static Stats BuffStats(BuffRec b, BuffDef def) =>
+            Combine(new[] { b.Extra }, def?.Stats, b.Layers);
 
-        /// <summary>HumanObject.RefreshStats 调用：本功能给人物加的全部属性。</summary>
-        public static Stats GetTotalStats(PlayerObject player)
+        // 隐藏加成随人物属性发送，显式图标由各自的 BUFF 发送。两端按同一顺序相加。
+        private static Stats Collect(PlayerRec rec, S.PlayerAttrState packet)
         {
-            var total = new Stats();
-            if (!Enabled) return total;
-
-            lock (Lock)
+            Stats total = Combine(rec.Sources.Values);
+            long now = NowTicks;
+            foreach (BuffRec b in rec.Buffs)
             {
-                PlayerRec rec = Rec(player, false);
-                if (rec == null) return total;
-
-                foreach (var src in rec.Sources.Values) total.Add(SourceStats(src));
-                foreach (BuffRec b in rec.Buffs)
-                {
-                    if (!Defs.TryGetValue(b.Id, out BuffDef def)) continue; //配置里删掉的 BUFF 先保留但不生效
-                    total.Add(BuffStats(b, def));
-                }
+                if (!Defs.TryGetValue(b.Id, out BuffDef def)) continue;
+                if (!def.ShowIcon)
+                    total.AddCapped(BuffStats(b, def));
+                else if (packet != null)
+                    packet.Buffs.Add(new CustomBuffState
+                    {
+                        Id = b.Id, Layers = b.Layers, RemainMs = RemainMs(b, now), Stats = BuffStats(b, def)
+                    });
             }
+            if (packet == null)
+                foreach (BuffRec b in rec.Buffs)
+                    if (Defs.TryGetValue(b.Id, out BuffDef def) && def.ShowIcon)
+                        total.AddCapped(BuffStats(b, def));
             return total;
         }
 
-        /// <summary>把属性和 BUFF 状态发给客户端（客户端自己算面板，要知道加了多少）。</summary>
+        /// <summary>HumanObject.RefreshStats 调用，汇总人物来源与全部自定义 BUFF。</summary>
+        public static Stats GetTotalStats(PlayerObject player)
+        {
+            if (!Enabled) return new Stats();
+            lock (Lock)
+            {
+                PlayerRec rec = Rec(player, false);
+                return rec == null ? new Stats() : Collect(rec, null);
+            }
+        }
+
+        /// <summary>发给客户端，图标属性不重复计入 AttrStats。</summary>
         public static void SendState(PlayerObject player)
         {
             if (player?.Info == null) return;
-
             var packet = new S.PlayerAttrState();
             if (Enabled)
             {
-                long now = NowTicks;
                 lock (Lock)
                 {
                     PlayerRec rec = Rec(player, false);
-                    if (rec != null)
-                    {
-                        foreach (var src in rec.Sources.Values) packet.AttrStats.Add(SourceStats(src));
-                        foreach (BuffRec b in rec.Buffs)
-                        {
-                            if (!Defs.TryGetValue(b.Id, out BuffDef def)) continue;
-                            Stats stats = BuffStats(b, def);
-                            if (!def.ShowIcon)
-                            {
-                                packet.AttrStats.Add(stats);
-                                continue;
-                            }
-                            packet.Buffs.Add(new CustomBuffState { Id = b.Id, Layers = b.Layers, RemainMs = RemainMs(b, now), Stats = stats });
-                        }
-                    }
+                    if (rec != null) packet.AttrStats = Collect(rec, packet);
                 }
             }
             player.Enqueue(packet);
@@ -569,7 +576,7 @@ namespace Server.MirEnvir
                     {
                         if (!b.Paused) continue;
                         b.Paused = false;
-                        b.ExpireUtcTicks = now + Math.Max(0, b.PausedMs) * TimeSpan.TicksPerMillisecond;
+                        b.ExpireUtcTicks = ExpiryTicks(now, b.PausedMs);
                         b.PausedMs = 0;
                     }
                 }
@@ -701,8 +708,9 @@ namespace Server.MirEnvir
             BuffDef def = FindDef(idOrName);
             if (def == null) return "CustomBuffs.ini 里没有这个 BUFF：" + idOrName;
 
-            layers = Math.Max(1, layers);
-            bool infinite = seconds < 0 || (seconds == 0 && def.Seconds <= 0);
+            if (seconds < -1) return "时长只接受 -1、0 或正整数秒";
+            if (layers <= 0) return "层数必须是正整数";
+            bool infinite = seconds == -1 || (seconds == 0 && def.Seconds <= 0);
             long durationMs = infinite ? 0 : (long)(seconds > 0 ? seconds : def.Seconds) * 1000;
             long now = NowTicks;
             bool isNew;
@@ -734,7 +742,7 @@ namespace Server.MirEnvir
                             break;
 
                         case StackMode.Layer:
-                            b.Layers = Math.Min(def.MaxLayer, b.Layers + layers);
+                            b.Layers = (int)Math.Min(def.MaxLayer, (long)b.Layers + layers);
                             SetDuration(b, infinite, durationMs, now);
                             break;
 
@@ -752,12 +760,15 @@ namespace Server.MirEnvir
             return null;
         }
 
+        private static long ExpiryTicks(long now, long ms) =>
+            now + Math.Clamp(ms, 0, (DateTime.MaxValue.Ticks - now) / TimeSpan.TicksPerMillisecond) * TimeSpan.TicksPerMillisecond;
+
         private static void SetDuration(BuffRec b, bool infinite, long ms, long now)
         {
             b.Infinite = infinite;
             b.Paused = false;
             b.PausedMs = 0;
-            b.ExpireUtcTicks = infinite ? 0 : now + Math.Max(0, ms) * TimeSpan.TicksPerMillisecond;
+            b.ExpireUtcTicks = infinite ? 0 : ExpiryTicks(now, ms);
         }
 
         /// <summary>删 BUFF（"ALL"/"全部" = 全删）。返回删掉几个。</summary>
@@ -803,7 +814,8 @@ namespace Server.MirEnvir
                 BuffRec b = rec?.Buffs.FirstOrDefault(x => x.Id == def.Id);
                 if (b == null) return -1;
 
-                b.Layers -= Math.Max(1, count);
+                if (count <= 0) return b.Layers;
+                b.Layers -= count;
                 left = Math.Max(0, b.Layers);
                 if (b.Layers <= 0)
                 {
@@ -1050,8 +1062,13 @@ namespace Server.MirEnvir
                             player.ReceiveChat("用法：@加BUFF 编号或名称 [秒数(0=配置,-1=永久)] [层数]", ChatType.System);
                             return true;
                         }
-                        int sec = parts.Length >= 3 && int.TryParse(parts[2], out int s) ? s : 0;
-                        int layer = parts.Length >= 4 && int.TryParse(parts[3], out int l) ? l : 1;
+                        int sec = 0, layer = 1;
+                        if ((parts.Length >= 3 && !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out sec)) ||
+                            (parts.Length >= 4 && !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out layer)))
+                        {
+                            player.ReceiveChat("秒数和层数须为有效整数。", ChatType.System);
+                            return true;
+                        }
                         string err = AddBuff(player, parts[1], sec, layer);
                         player.ReceiveChat(err ?? string.Format("已加 BUFF {0}，剩余 {1} 秒，{2} 层。", parts[1], GetRemainSeconds(player, parts[1]), GetLayers(player, parts[1])), err == null ? ChatType.Hint : ChatType.System);
                         return true;
@@ -1100,7 +1117,7 @@ namespace Server.MirEnvir
                 if (rec == null) return lines;
 
                 foreach (var src in rec.Sources)
-                    lines.Add("来源 " + src.Key + "：" + StatsText(SourceStats(src.Value)));
+                    lines.Add("来源 " + src.Key + "：" + StatsText(Combine(new[] { src.Value })));
 
                 foreach (BuffRec b in rec.Buffs)
                 {

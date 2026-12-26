@@ -186,6 +186,9 @@ internal static class Fixture
             File.WriteAllText("Configs/PKRules.ini", "[PK]\nDecayAmount=0\n");
         if (profile == "chat-extra-style")
             File.AppendAllText("Configs/Setup.ini", "\n[Names]\nNationalNames1=青山\nNationalNames100=白水\n");
+        if (profile == "player-attr-buff")
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "PlayerAttrBuffConfig.txt"),
+                "Configs/CustomBuffs.ini", overwrite: true);
         Settings.Load();
         if (castleFinance)
         {
@@ -815,6 +818,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "player-attr-buff")
+            File.Copy(Path.Combine(fixtures, "PlayerAttrBuff.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
