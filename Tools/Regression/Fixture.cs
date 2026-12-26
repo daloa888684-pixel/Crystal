@@ -420,7 +420,23 @@ internal static class Fixture
             world.RespawnTick.BaseSpawnRate = 1;
             world.RespawnTick.Respawn[0].DelayLoss = 0.01;
         }
-        if (profile != "et-castle-events")
+        if (profile == "et-move-monsters")
+        {
+            // Tree AI cannot wander, regenerate or chase mid-assertion.
+            foreach (var (name, level, movable) in new[] { ("QaPullLow", 2, true), ("QaPullHigh", 20, true), ("QaPullFixed", 2, false), ("QaPullRow", 2, true) })
+            {
+                var target = new MonsterInfo { Index = ++world.MonsterIndex, Name = name,
+                    Image = Monster.Hen, AI = 3, Level = (ushort)level, CanPush = movable };
+                target.Stats[Stat.HP] = 100;
+                world.MonsterInfoList.Add(target);
+            }
+            var active = new MonsterInfo { Index = ++world.MonsterIndex, Name = "QaPullActive",
+                AI = 4, Image = Monster.Hen, Level = 2, ViewRange = 3, MoveSpeed = ushort.MaxValue, AttackSpeed = 700 };
+            active.Stats[Stat.HP] = 50;
+            active.Stats[Stat.MinDC] = active.Stats[Stat.MaxDC] = 1;
+            world.MonsterInfoList.Add(active);
+        }
+        if (profile is not ("et-castle-events" or "et-move-monsters"))
             map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
                 RespawnIndex = 1, Location = new Point(23, 15), RespawnTicks = (ushort)(profile == "et-spawn-control" ? 1 : 0) });
         world.RespawnIndex = 1;
@@ -720,6 +736,8 @@ internal static class Fixture
         if (etDeathEquipment)
             File.Copy(Path.Combine(fixtures, "EtTakeOff.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        if (profile == "et-move-monsters")
+            File.Copy(Path.Combine(fixtures, "EtMoveMonsters.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-spawn-control")
             File.Copy(Path.Combine(fixtures, "EtSpawnControl.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
