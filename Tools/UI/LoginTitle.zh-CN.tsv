@@ -1,0 +1,78 @@
+Index	X	Y	Width	Height	Style	Text	Original	Opaque
+20	0	0	187	20	heading	创建角色	NEW CHARACTER	True
+30	0	0	102	24	heading	登录	LOG IN	True
+40	0	0	84	19	heading	选择角色	SELECT	True
+31	0	0	32	20	id	账号	ID	False
+32	0	0	32	20	pass	密码	PASS	False
+107	7	5	76	15	normal	修改密码	CHANGE PASS	False
+108	7	5	76	15	hover	修改密码	CHANGE PASS	False
+109	7	5	76	15	pressed	修改密码	CHANGE PASS	False
+110	7	5	54	15	normal	取消	CANCEL	False
+111	7	5	54	15	hover	取消	CANCEL	False
+112	7	5	54	15	pressed	取消	CANCEL	False
+280	7	5	46	15	normal	关闭	CLOSE	False
+281	7	5	46	15	hover	关闭	CLOSE	False
+282	7	5	46	15	pressed	关闭	CLOSE	False
+320	7	9	34	27	normal	登录	OK	False
+321	7	9	34	27	hover	登录	OK	False
+322	7	9	34	27	pressed	登录	OK	False
+323	7	5	86	15	normal	注册账号	NEW	False
+324	7	5	86	15	hover	注册账号	NEW	False
+325	7	5	86	15	pressed	注册账号	NEW	False
+326	7	5	86	15	normal	修改密码	CHANGE PASS	False
+327	7	5	86	15	hover	修改密码	CHANGE PASS	False
+328	7	5	86	15	pressed	修改密码	CHANGE PASS	False
+329	7	5	86	15	normal	退出	CANCEL	False
+330	7	5	86	15	hover	退出	CANCEL	False
+331	7	5	86	15	pressed	退出	CANCEL	False
+332	7	5	86	15	normal	安全键盘	SAFE	False
+333	7	5	86	15	hover	安全键盘	SAFE	False
+334	7	5	86	15	pressed	安全键盘	SAFE	False
+340	7	5	86	15	normal	进入游戏	START	False
+341	7	5	86	15	hover	进入游戏	START	False
+342	7	5	86	15	pressed	进入游戏	START	False
+343	7	5	86	15	normal	创建角色	NEW CHAR	False
+344	7	5	86	15	hover	创建角色	NEW CHAR	False
+345	7	5	86	15	pressed	创建角色	NEW CHAR	False
+346	7	5	86	15	normal	删除角色	ERASE CHAR	False
+347	7	5	86	15	hover	删除角色	ERASE CHAR	False
+348	7	5	86	15	pressed	删除角色	ERASE CHAR	False
+349	7	5	86	15	normal	制作人员	CREDITS	False
+350	7	5	86	15	hover	制作人员	CREDITS	False
+351	7	5	86	15	pressed	制作人员	CREDITS	False
+352	7	5	86	15	normal	退出游戏	EXIT	False
+353	7	5	86	15	hover	退出游戏	EXIT	False
+354	7	5	86	15	pressed	退出游戏	EXIT	False
+360	7	5	46	15	normal	创建	CREATE	False
+361	7	5	46	15	hover	创建	CREATE	False
+362	7	5	46	15	pressed	创建	CREATE	False
+660	58	8	47	17	card	姓名	NAME	False
+660	58	27	47	17	card	等级	LEVEL	False
+660	143	27	32	17	card	职业	JOB	False
+661	58	8	47	17	card	姓名	NAME	False
+661	58	27	47	17	card	等级	LEVEL	False
+661	143	27	32	17	card	职业	JOB	False
+662	58	8	47	17	card	姓名	NAME	False
+662	58	27	47	17	card	等级	LEVEL	False
+662	143	27	32	17	card	职业	JOB	False
+663	58	8	47	17	card	姓名	NAME	False
+663	58	27	47	17	card	等级	LEVEL	False
+663	143	27	32	17	card	职业	JOB	False
+664	58	8	47	17	card	姓名	NAME	False
+664	58	27	47	17	card	等级	LEVEL	False
+664	143	27	32	17	card	职业	JOB	False
+665	58	8	47	17	card	姓名	NAME	False
+665	58	27	47	17	card	等级	LEVEL	False
+665	143	27	32	17	card	职业	JOB	False
+666	58	8	47	17	card	姓名	NAME	False
+666	58	27	47	17	card	等级	LEVEL	False
+666	143	27	32	17	card	职业	JOB	False
+667	58	8	47	17	card	姓名	NAME	False
+667	58	27	47	17	card	等级	LEVEL	False
+667	143	27	32	17	card	职业	JOB	False
+668	58	8	47	17	card	姓名	NAME	False
+668	58	27	47	17	card	等级	LEVEL	False
+668	143	27	32	17	card	职业	JOB	False
+669	58	8	47	17	card	姓名	NAME	False
+669	58	27	47	17	card	等级	LEVEL	False
+669	143	27	32	17	card	职业	JOB	False

@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory)] [string]$SourceLibrary,
     [Parameter(Mandatory)] [string]$OutputLibrary,
-    [string]$Captions
+    [string]$Captions,
+    [scriptblock]$Renderer,
+    [switch]$PassThruBytes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,7 +101,8 @@ function Update-LibrarySlot([byte[]]$slot, [object[]]$captionRows) {
             if ($locked.Stride -ne $width * 4) { throw 'Unexpected bitmap stride.' }
             [Runtime.InteropServices.Marshal]::Copy($raw, 0, $locked.Scan0, $raw.Length)
         } finally { $bitmap.UnlockBits($locked) }
-        Edit-CaptionBitmap $bitmap $captionRows
+        if ($Renderer) { & $Renderer $bitmap $captionRows }
+        else { Edit-CaptionBitmap $bitmap $captionRows }
         $locked = $bitmap.LockBits($area, [Drawing.Imaging.ImageLockMode]::ReadOnly, $bitmap.PixelFormat)
         try { [Runtime.InteropServices.Marshal]::Copy($locked.Scan0, $raw, 0, $raw.Length) }
         finally { $bitmap.UnlockBits($locked) }
@@ -188,7 +191,10 @@ try {
         $binary.Position = 8
         $writer.Write($frameTable)
     }
+    # v2 头部没有帧表指针，索引从第 8 字节开始。v3 从第 12 字节开始。
+    $binary.Position = $headerLength
     foreach ($offset in $newOffsets) { $writer.Write([int]$offset) }
+    if ($PassThruBytes) { return ,$binary.ToArray() }
     [IO.File]::WriteAllBytes($destination, $binary.ToArray())
 } finally { $writer.Dispose(); $binary.Dispose() }
 "Updated $($groups.Count) of $count images in $destination"
