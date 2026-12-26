@@ -28,6 +28,9 @@ namespace Server.MirObjects
     /// </summary>
     public partial class NPCSegment
     {
+        private static bool TryPlayerAttrInt(PlayerObject player, string text, out int value) =>
+            int.TryParse(ScriptVars.ResolveValue(player, text ?? string.Empty), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+
         private bool ParsePlayerAttrCheck(string[] parts, string line)
         {
             switch (parts[0].ToUpper())
@@ -142,7 +145,7 @@ namespace Server.MirObjects
 
                 case "HUMSTAT":
                     {
-                        if (p.Count < 5 || !NewStatInfo.TryParse(p[2], out Stat stat) || !TryNewStatInt(player, p[4], out int right)) return false;
+                        if (p.Count < 5 || !NewStatInfo.TryParse(p[2], out Stat stat) || !TryPlayerAttrInt(player, p[4], out int right)) return false;
                         return ScriptVars.Compare(p[3], PlayerAttrSystem.GetSource(player, p[1], stat), right);
                     }
             }
@@ -157,7 +160,7 @@ namespace Server.MirObjects
             {
                 case "ADD":
                     {
-                        if (!TryNewStatInt(player, p[2], out int seconds) || !TryNewStatInt(player, p[3], out int layers))
+                        if (!TryPlayerAttrInt(player, p[2], out int seconds) || !TryPlayerAttrInt(player, p[3], out int layers))
                         {
                             MessageQueue.Enqueue(string.Format("ADDCUSTOMBUFF：秒数或层数不是整数，页面 {0}", Key));
                             return;
@@ -173,14 +176,14 @@ namespace Server.MirObjects
 
                 case "DELLAYER":
                     {
-                        if (!TryNewStatInt(player, p[2], out int count)) count = 1;
+                        if (!TryPlayerAttrInt(player, p[2], out int count)) return;
                         PlayerAttrSystem.RemoveLayers(player, p[1], count);
                         return;
                     }
 
                 case "BUFFSTAT":
                     {
-                        if (p.Count < 4 || !NewStatInfo.TryParse(p[2], out Stat stat) || !TryNewStatInt(player, p[3], out int value)) return;
+                        if (p.Count < 4 || !NewStatInfo.TryParse(p[2], out Stat stat) || !TryPlayerAttrInt(player, p[3], out int value)) return;
                         PlayerAttrSystem.SetBuffExtra(player, p[1], stat, value);
                         return;
                     }
@@ -207,7 +210,7 @@ namespace Server.MirObjects
                             err = PlayerAttrSystem.ChangeSource(player, p[1], min, vMin, add)
                                ?? PlayerAttrSystem.ChangeSource(player, p[1], max, vMax, add);
                         }
-                        else if (NewStatInfo.TryParse(p[2], out Stat stat) && TryNewStatInt(player, value, out int v))
+                        else if (NewStatInfo.TryParse(p[2], out Stat stat) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v))
                         {
                             err = PlayerAttrSystem.ChangeSource(player, p[1], stat, v, add);
                         }

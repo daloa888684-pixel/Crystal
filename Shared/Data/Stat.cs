@@ -47,6 +47,13 @@
             this[pair.Key] += pair.Value;
     }
 
+    /// <summary>人物脚本来源和自定义 BUFF 使用，防止极端的正负属性相加后反号。</summary>
+    public void AddCapped(Stats stats)
+    {
+        foreach (var pair in stats.Values)
+            this[pair.Key] = (int)Math.Clamp((long)this[pair.Key] + pair.Value, int.MinValue, int.MaxValue);
+    }
+
     public void Save(BinaryWriter writer)
     {
         writer.Write(Values.Count);

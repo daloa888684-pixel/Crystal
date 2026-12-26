@@ -12,7 +12,7 @@ namespace Server.MirObjects
 
         public override void RefreshPlayerAttrStats()
         {
-            Stats.Add(PlayerAttrSystem.GetTotalStats(this));
+            Stats.AddCapped(PlayerAttrSystem.GetTotalStats(this));
             RefreshEtTimedElements();
         }
     }
