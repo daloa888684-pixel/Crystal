@@ -443,6 +443,17 @@ internal static class Fixture
             world.MagicInfoList.Add(new MagicInfo { Name = "FireBall", Spell = Spell.FireBall, Level1 = 1,
                 BaseCost = 1, PowerBase = 20, MPowerBase = (ushort)(profile == "et-hit-elements" ? 0 : 5), Range = 9 });
         }
+        if (profile == "skill-delay")
+        {
+            foreach (var (id, spell) in new[] { (57, Spell.FireBall), (58, Spell.Fencing) })
+            {
+                world.ItemInfoList.Add(new ItemInfo { Index = id, Name = "QaBook" + id, Type = ItemType.Book,
+                    StartItem = true, Shape = (byte)spell, Durability = 1 });
+                world.MagicInfoList.Add(new MagicInfo { Name = spell.ToString(), Spell = spell, Level1 = 1,
+                    BaseCost = 1, PowerBase = 20, Range = 9, DelayBase = 3300, DelayReduction = 1500 });
+            }
+            world.ItemIndex = 58;
+        }
         if (profile == "et-field-resists")
         {
             foreach (var (id, spell) in new[] { (53, Spell.FireWall), (54, Spell.ElectricShock), (55, Spell.FireBall) })
@@ -953,6 +964,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile is "level-config" or "level-ceiling" or "level-rates")
             File.Copy(Path.Combine(fixtures, "LevelRules.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "skill-delay")
+            File.Copy(Path.Combine(fixtures, "SkillDelay.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),

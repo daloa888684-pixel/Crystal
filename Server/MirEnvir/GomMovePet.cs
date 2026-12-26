@@ -474,6 +474,7 @@ namespace Server.MirEnvir
         /// <summary>MagicInfo.GetDelay 调用：减去 SetSkillDecCD 设的秒数，不低于 0。</summary>
         public static long ApplySkillDec(UserMagic magic, long delay)
         {
+            if (delay <= 0) return 0; // 先截断基础冷却，避免再减极大毫秒数时下溢。
             if (magic != null && SkillDecMs.TryGetValue(magic, out StrongBox<long> box) && box.Value != 0)
                 delay -= box.Value;
             return Math.Max(0, delay);
@@ -484,11 +485,23 @@ namespace Server.MirEnvir
             return magic != null && SkillDecMs.TryGetValue(magic, out StrongBox<long> box) ? box.Value / 1000 : 0;
         }
 
+        // 技能值用更宽的中间数计算，最后按各自的存储范围截断。
+        private static long SkillValue(string op, long current, long amount, long max)
+        {
+            Int128 result = op switch
+            {
+                "+" => (Int128)current + amount,
+                "-" => (Int128)current - amount,
+                _ => amount,
+            };
+            return (long)Int128.Clamp(result, 0, max);
+        }
+
         public static void SetSkillDec(PlayerObject player, UserMagic magic, string op, long seconds)
         {
             if (magic == null) return;
             StrongBox<long> box = SkillDecMs.GetValue(magic, _ => new StrongBox<long>(0));
-            long sec = Math.Max(0, ApplyOp(op, box.Value / 1000, seconds));
+            long sec = SkillValue(op, box.Value / 1000, seconds, long.MaxValue / 1000);
             box.Value = sec * 1000;
             SendDelay(player, magic);
         }
@@ -537,7 +550,7 @@ namespace Server.MirEnvir
         public static int SetSkillLevel(PlayerObject player, UserMagic magic, string op, long value)
         {
             if (player == null || magic == null) return -1;
-            int level = (int)Math.Clamp(ApplyOp(op, magic.Level, value), 0, 3);
+            int level = (int)SkillValue(op, magic.Level, value, 3);
             if (level != magic.Level)
             {
                 magic.Level = (byte)level;
@@ -553,7 +566,7 @@ namespace Server.MirEnvir
         public static int SetTrainPoint(PlayerObject player, UserMagic magic, string op, long value)
         {
             if (player == null || magic == null) return -1;
-            int exp = (int)Math.Clamp(ApplyOp(op, magic.Experience, value), 0, ushort.MaxValue);
+            int exp = (int)SkillValue(op, magic.Experience, value, ushort.MaxValue);
             magic.Experience = (ushort)exp;
             player.Enqueue(new S.MagicLeveled { ObjectID = player.ObjectID, Spell = magic.Spell, Level = magic.Level, Experience = magic.Experience });
             return exp;
