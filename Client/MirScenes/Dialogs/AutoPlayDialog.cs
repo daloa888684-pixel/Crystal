@@ -20,7 +20,8 @@ namespace Client.MirScenes.Dialogs
         private readonly MirControl[] _pages = new MirControl[4];
         private readonly List<Action> _refreshers = new List<Action>();
 
-        private readonly MirLabel _ruleLabel, _stateLabel;
+        private readonly MirLabel _ruleLabel, _stateLabel, _title;
+        private readonly MirButton _close;
         private readonly MirButton _startButton;
         private int _row;
 
@@ -38,7 +39,7 @@ namespace Client.MirScenes.Dialogs
             Sort = true;
             Location = new Point(Settings.ScreenWidth - DialogWidth - 30, 120);
 
-            new MirLabel
+            _title = new MirLabel
             {
                 Parent = this,
                 Text = "内挂设置",
@@ -48,7 +49,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
-            MirButton close = new MirButton
+            _close = new MirButton
             {
                 HoverIndex = 361,
                 Index = 360,
@@ -58,7 +59,7 @@ namespace Client.MirScenes.Dialogs
                 Parent = this,
                 Sound = SoundList.ButtonA,
             };
-            close.Click += (o, e) => Hide();
+            _close.Click += (o, e) => Hide();
 
             string[] tabs = { "保护", "挂机", "战法道", "弓刺" };
             for (int i = 0; i < tabs.Length; i++)
@@ -423,7 +424,7 @@ namespace Client.MirScenes.Dialogs
             box.InputTextBox.Text = current ?? string.Empty;
             box.OKButton.Click += (o, e) =>
             {
-                done(box.InputTextBox.Text ?? string.Empty);
+                if (!AutoPlay.Panel.LockSettings) done(box.InputTextBox.Text ?? string.Empty);
                 box.Dispose();
             };
             box.Show();
@@ -457,9 +458,49 @@ namespace Client.MirScenes.Dialogs
             }
         }
 
+        internal void RequestWindow(ServerPackets.AutoPlayWindowRequest request)
+        {
+            if (IsDisposed || !AutoPlay.Panel.AllowWindow) return;
+            switch (request)
+            {
+                case ServerPackets.AutoPlayWindowRequest.Show:
+                    Show();
+                    break;
+                case ServerPackets.AutoPlayWindowRequest.Hide:
+                    Hide();
+                    break;
+                case ServerPackets.AutoPlayWindowRequest.Hunt:
+                    SwitchTab(1);
+                    Show();
+                    break;
+            }
+        }
+
+        private void ApplyPanel()
+        {
+            var rules = AutoPlay.Panel;
+            bool classic = rules.ClassicStyle;
+            _title.Text = (classic ? "内挂设置 · 侧栏" : "内挂设置") + (rules.LockSettings ? "（只读）" : "");
+            for (int i = 0; i < _pages.Length; ++i)
+            {
+                _pages[i].Enabled = !rules.LockSettings;
+                _tabButtons[i].Location = classic ? new Point(8, 44 + i * 32) : new Point(10 + i * 72, 30);
+                _pages[i].Location = classic ? new Point(86, 42) : new Point(8, 58);
+            }
+            int width = classic ? DialogWidth + 78 : DialogWidth;
+            Size = new Size(width, DialogHeight);
+            BackColour = classic ? Color.FromArgb(255, 20, 36, 44) : PanelColour;
+            _close.Location = new Point(width - 26, 3);
+            _startButton.Location = new Point(width - 120, DialogHeight - 50);
+            _ruleLabel.Size = new Size(width - 20, 18);
+            Location = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - width)),
+                Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - DialogHeight)));
+        }
+
         public void RefreshState()
         {
             if (IsDisposed) return;
+            ApplyPanel();
 
             if (!AutoPlay.ServerAllowAttack)
             {

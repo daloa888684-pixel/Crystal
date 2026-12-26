@@ -825,18 +825,23 @@ namespace Client.MirObjects
             return freeSlots;
         }
 
+        private S.ClientActionTiming _actionTiming;
+
+        // 只检查本机即将提交的输入。过早的输入直接作废，不阻塞服务端下发的受击、击退或死亡。
+        private void QueueLocalAction()
+        {
+            if (QueuedAction == null || GameScene.Observing) return;
+            if (ActionFeed.Count > 0 && (ActionFeed.Count != 1 || NextAction.Action != MirAction.Stance)) return;
+            var action = QueuedAction;
+            QueuedAction = null;
+            if (User == this && !_actionTiming.TryStart(AutoPlay.Panel, action.Action, CMain.Time)) return;
+            ActionFeed.Clear();
+            ActionFeed.Add(action);
+        }
+
         public override void SetAction()
         {
-            if (QueuedAction != null && !GameScene.Observing)
-            {
-                if ((ActionFeed.Count == 0) || (ActionFeed.Count == 1 && NextAction.Action == MirAction.Stance))
-                {
-                    ActionFeed.Clear();
-                    ActionFeed.Add(QueuedAction);
-                    QueuedAction = null;
-                }
-            }
-
+            QueueLocalAction();
             base.SetAction();
         }
         public override void ProcessFrames()

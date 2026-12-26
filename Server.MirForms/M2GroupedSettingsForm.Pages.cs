@@ -204,7 +204,7 @@ namespace Server
         {
             AddClientDisplayPage();
 
-            IniPage("内挂控制", "AutoPlay.ini", Restart, AutoPlayReferences(),
+            IniPage("内挂控制", "AutoPlay.ini", Restart,
                 ("内挂权限", new[]
                 {
                     Flag("允许使用内挂", "General", "Enabled", true),
@@ -226,6 +226,24 @@ namespace Server
                     Number("计时重置间隔（秒）", "Enforce", "SuspectGapSeconds", 60, 5, 3600),
                     Choose("异常处理", "Enforce", "SuspectAction", "0", ("记录日志", "0"), ("记录并拦截", "1")),
                     Number("拦截时长（秒）", "Enforce", "SuspectBlockSeconds", 60, 5, 3600),
+                }),
+                ("内挂界面（默认值待调）", new[]
+                {
+                    Flag("允许呼出内挂界面（脚本）", "Panel", "AllowWindow", false),
+                    Flag("禁止修改客户端内挂", "Panel", "LockSettings", false),
+                    Choose("默认内挂样式", "Panel", "ClassicStyle", "0", ("默认内挂", "0"), ("仿及时雨内挂", "1")),
+                }),
+                ("动作时间（毫秒，默认值待调）", new[]
+                {
+                    Number("移动动作", "Panel", "MoveMs", 0, 0, ServerPackets.AutoPlayPanelOptions.MaxMs),
+                    Number("攻击动作", "Panel", "AttackMs", 0, 0, ServerPackets.AutoPlayPanelOptions.MaxMs),
+                    Number("魔法动作", "Panel", "MagicMs", 0, 0, ServerPackets.AutoPlayPanelOptions.MaxMs),
+                }),
+                ("额外显示与操作（默认值待调）", new[]
+                {
+                    Flag("Tab 获取角色名称", "Panel", "TabName", false),
+                    Flag("顶部绿字样式", "Panel", "TopGreen", false),
+                    Flag("仿盛大免 Shift", "Panel", "NoShift", false),
                 }));
 
             AddExtraEquipmentPage();

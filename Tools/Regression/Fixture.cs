@@ -831,6 +831,9 @@ internal static class Fixture
         if (profile == "et-kill-exp")
             File.Copy(Path.Combine(fixtures, "EtKillExperienceBonus.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "auto-panel")
+            File.Copy(Path.Combine(fixtures, "AutoPanel.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

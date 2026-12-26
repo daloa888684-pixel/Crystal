@@ -12,13 +12,6 @@ internal sealed partial class M2GroupedSettingsForm
         UnavailableGroup("NPC 坐标微调", "对话文字 X", "对话文字 Y", "物品框文字 X", "物品框文字 Y")
     ];
 
-    private GroupBox[] AutoPlayReferences() =>
-    [
-        UnavailableGroup("内挂界面", "允许呼出内挂界面", "禁止修改客户端内挂", "默认内挂样式", "仿及时雨内挂"),
-        UnavailableGroup("动作时间（毫秒）", "移动动作", "攻击动作", "魔法动作"),
-        UnavailableGroup("额外显示与操作", "Tab 获取角色名称", "顶部绿字样式", "仿盛大免 Shift")
-    ];
-
     private GroupBox[] EquipmentDisplayReferences() =>
     [
         UnavailableGroup("悬浮框外观", "快速设置", "显示样式", "显示边框", "背景颜色", "背景透明度",

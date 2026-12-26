@@ -24,6 +24,7 @@ namespace Server
         public static string NoPotionMaps = string.Empty;      //连自动喝药也禁止的地图，逗号分隔
         private static string[] potionPresets = [];
         private static string clientPotionPresets;
+        public static S.AutoPlayPanelOptions Panel { get; private set; }
         public static string DisabledMessage = "本地图禁止挂机";
 
         //服务端校验 [Enforce]
@@ -86,6 +87,18 @@ namespace Server
                         "SuspectPotionSpread=3",
                         "SuspectAction=0",
                         "SuspectBlockSeconds=60",
+                        "; 客户端设置 · 内挂控制（默认值待调）。不改变服务端的冷却、禁挂或禁药判定。",
+                        "[Panel]",
+                        "Tuning=默认值待调",
+                        "AllowWindow=False",
+                        "LockSettings=False",
+                        "ClassicStyle=0",
+                        "MoveMs=0",
+                        "AttackMs=0",
+                        "MagicMs=0",
+                        "TabName=False",
+                        "TopGreen=False",
+                        "NoShift=False",
                     }, System.Text.Encoding.UTF8);
                 }
                 catch (Exception ex)
@@ -108,6 +121,11 @@ namespace Server
                 MessageQueue.Enqueue("AutoPlay.ini 的预设药品名称格式无效，沿用原自动选药。");
             potionPresets = AutoPotionSelection.Presets(presetText);
             clientPotionPresets = null;
+            bool Flag(string key) => reader.ReadBoolean("Panel", key, false, false);
+            int Delay(string key) => S.AutoPlayPanelOptions.Interval(reader.ReadInt32("Panel", key, 0, false));
+            Panel = new S.AutoPlayPanelOptions(Flag("AllowWindow"), Flag("LockSettings"),
+                reader.ReadInt32("Panel", "ClassicStyle", 0, false) == 1, Delay("MoveMs"), Delay("AttackMs"),
+                Delay("MagicMs"), Flag("TabName"), Flag("TopGreen"), Flag("NoShift"));
 
             ServerCheck = reader.ReadBoolean("Enforce", "ServerCheck", ServerCheck);
             RadiusSlack = (byte)Math.Max(0, Math.Min(10, reader.ReadInt32("Enforce", "RadiusSlack", RadiusSlack)));
@@ -182,6 +200,7 @@ namespace Server
                 AllowPotion = potion,
                 MaxRadius = MaxRadius,
                 Message = message,
+                Panel = Panel,
                 PotionPresets = clientPotionPresets ??= string.Join(',', potionPresets.Select(PresetClientName))
             };
         }
