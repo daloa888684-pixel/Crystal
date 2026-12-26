@@ -1920,25 +1920,43 @@ namespace Server
 
             if (!File.Exists(Path.Combine(ConfigPath, "RefineSystem.ini")))
             {
+                MirEnvir.WeaponUpgradeRules.Use(MirEnvir.WeaponUpgradeRules.Default);
                 SaveRefine();
                 return;
             }
 
             InIReader reader = new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini"));
             OnlyRefineWeapon = reader.ReadBoolean("Config", "OnlyRefineWeapon", OnlyRefineWeapon);
-            RefineBaseChance = reader.ReadByte("Config", "BaseChance", RefineBaseChance);
-            RefineTime = reader.ReadInt32("Config", "Time", RefineTime);
+            byte Percent(string key, byte prior)
+            {
+                byte value = reader.ReadByte("Config", key, prior);
+                if (value <= 100) return value;
+                reader.ReportInvalid("Config", key, "百分比越界，允许范围为 0 至 100，沿用上一次有效值");
+                return prior;
+            }
+            RefineBaseChance = Percent("BaseChance", RefineBaseChance);
+            int NonNegative(string key, int prior, int maximum)
+            {
+                int value = reader.ReadInt32("Config", key, prior);
+                if (value >= 0 && value <= maximum) return value;
+                reader.ReportInvalid("Config", key, $"必须是非负整数，最大 {maximum}，沿用上一次有效值");
+                return prior;
+            }
+            RefineTime = NonNegative("Time", RefineTime, 1000);
             RefineIncrease = reader.ReadByte("Config", "StatIncrease", RefineIncrease);
-            RefineCritChance = reader.ReadByte("Config", "CritChance", RefineCritChance);
+            RefineCritChance = Percent("CritChance", RefineCritChance);
             RefineCritIncrease = reader.ReadByte("Config", "CritIncrease", RefineCritIncrease);
-            RefineWepStatReduce = reader.ReadByte("Config", "WepStatReducedChance", RefineWepStatReduce);
-            RefineItemStatReduce = reader.ReadByte("Config", "ItemStatReducedChance", RefineItemStatReduce);
-            RefineCost = reader.ReadInt32("Config", "RefineCost", RefineCost);
+            RefineWepStatReduce = Percent("WepStatReducedChance", RefineWepStatReduce);
+            RefineItemStatReduce = Percent("ItemStatReducedChance", RefineItemStatReduce);
+            RefineCost = NonNegative("RefineCost", RefineCost, 2000);
             RefineFailureBreakWeapon = reader.ReadBoolean("Config", "FailureBreakWeapon", false);
             RefineProtectionItem = reader.ReadString("Config", "ProtectionItem", string.Empty);
+            int beforeCount = reader.ErrorCount;
             RefineProtectionCount = reader.ReadBoundedInt("Config", "ProtectionCount", 1, 1, ushort.MaxValue);
+            bool protectionCountValid = beforeCount == reader.ErrorCount;
 
             RefineOreName = reader.ReadString("Ore", "OreName", RefineOreName);
+            MirEnvir.WeaponUpgradeRules.Load(reader, protectionCountValid);
         }
         public static void SaveRefine()
         {
@@ -1958,7 +1976,9 @@ namespace Server
                 reader.Write("Config", "ProtectionItem", RefineProtectionItem);
                 reader.Write("Config", "ProtectionCount", RefineProtectionCount);
                 reader.Write("Ore", "OreName", RefineOreName);
+                MirEnvir.WeaponUpgradeRules.Current.Write(reader);
             });
+            MirEnvir.WeaponUpgradeRules.Load(new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini")), true);
 
         }
 

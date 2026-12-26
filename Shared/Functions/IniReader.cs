@@ -38,6 +38,7 @@ public class InIReader
     public static Action<string> Diagnostic { get; set; }
     private readonly List<int> _lines = new();
     private readonly HashSet<int> _reported = new();
+    public int ErrorCount => _reported.Count;
 
     private void Report(int index, string section, string key, string reason)
     {

@@ -100,9 +100,34 @@ namespace Server
                     M2OptionLayout.Group("NPC 金币价格（默认值待调）", ("玩家买入倍率（%）", buyPercent),
                         ("玩家卖出倍率（%）", sellPercent))
                 });
-            var breakWeapon = new CheckBox { AutoSize = true, Text = "失败碎武器", Checked = Settings.RefineFailureBreakWeapon };
-            var protectItem = new TextBox { Text = Settings.RefineProtectionItem };
-            var protectCount = new NumericUpDown { Minimum = 1, Maximum = ushort.MaxValue, Value = Settings.RefineProtectionCount };
+            var baseUpgrade = WeaponUpgradeRules.Current;
+            var maximum = UpgradeNumber("MaxPoints", baseUpgrade.MaxPoints, 65535);
+            var days = UpgradeNumber("ExpireDays", baseUpgrade.ExpireDays, 3650);
+            var attack = UpgradeRate("攻击力升级", "DC", baseUpgrade.DC, out var readAttack);
+            var tao = UpgradeRate("道术升级", "SC", baseUpgrade.SC, out var readTao);
+            var magic = UpgradeRate("魔法升级", "MC", baseUpgrade.MC, out var readMagic);
+            FormClosing += (_, e) =>
+            {
+                if (e.Cancel) return;
+                var edits = new WeaponUpgradeRules((int)maximum.Value, (int)days.Value, readAttack(), readTao(), readMagic());
+                if (edits == baseUpgrade) return;
+                try
+                {
+                    if (baseUpgrade != WeaponUpgradeRules.Current)
+                        throw new ArgumentException("其他窗口已更改武器升级。请将本窗口新选项改回原值，关闭后重开。");
+                    WeaponUpgradeRules.Use(edits);
+                    RefineChanged = true;
+                }
+                catch (ArgumentException error)
+                {
+                    e.Cancel = true;
+                    tabControl1.SelectedTab = tabPage4;
+                    MessageBox.Show(this, error.Message, "武器升级未保存", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+            var breakWeapon = new CheckBox { Name = "BreakWeapon", AutoSize = true, Text = "失败碎武器", Checked = Settings.RefineFailureBreakWeapon };
+            var protectItem = new TextBox { Name = "ProtectionItem", Text = Settings.RefineProtectionItem };
+            var protectCount = new NumericUpDown { Name = "ProtectionCount", Minimum = 1, Maximum = ushort.MaxValue, Value = Settings.RefineProtectionCount };
             breakWeapon.CheckedChanged += (_, _) =>
             {
                 Settings.RefineFailureBreakWeapon = breakWeapon.Checked;
@@ -123,14 +148,15 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("条件与费用（默认值待调）", (null, WeaponOnly_checkbox),
-                        ("精炼时间（分钟）", RefineTime_textbox), ("所需矿石内部名", OreName_textbox), ("精炼费用", RefineCost_textbox)),
+                        ("精炼时间（分钟）", RefineTime_textbox), ("所需矿石内部名", OreName_textbox), ("费用系数（需求×10）", RefineCost_textbox),
+                        ("武器最高点数（0 不限）", maximum), ("取回过期天数（0 不限）", days)),
                     M2OptionLayout.Group("结果与属性（默认值待调）", ("基础成功率（%）", BaseChance_textbox),
                         ("普通属性增量", NormalStat_textbox), ("暴击概率（%）", CritChance_textbox),
                         ("暴击增量倍率", CritMultiplier_textbox), ("武器衰减系数", WepDimReturn_textbox),
                         ("其他装备衰减系数", ItemDimReturn_textbox)),
                     M2OptionLayout.Group("失败保护（默认值待调）", (null, breakWeapon),
                         ("保护物品名（留空停用）", protectItem), ("每次保护消耗数量", protectCount))
-                });
+                }, new Control[] { attack, tao, magic });
             M2OptionLayout.ArrangePage(tabPage5,
                 new Control[]
                 {
@@ -160,6 +186,21 @@ namespace Server
             M2OptionLayout.AddFooter(this, tabControl1, close);
             M2OptionLayout.ArrangeWindow(this, tabControl1, new Size(830, 570), new Size(710, 440));
             ResumeLayout(true);
+        }
+
+        private static NumericUpDown UpgradeNumber(string key, int value, int max = 100) =>
+            new() { Name = "Upgrade" + key, Minimum = 0, Maximum = max, Value = value };
+
+        private static GroupBox UpgradeRate(string title, string key, WeaponUpgradeRules.Rate value,
+            out Func<WeaponUpgradeRules.Rate> read)
+        {
+            var enabled = new CheckBox { Name = "Upgrade" + key + "Enabled", Text = "使用独立机率", AutoSize = true, Checked = value.Enabled };
+            var chance = UpgradeNumber(key + "Success", value.Success);
+            var two = UpgradeNumber(key + "Two", value.Two);
+            var three = UpgradeNumber(key + "Three", value.Three);
+            read = () => new WeaponUpgradeRules.Rate(enabled.Checked, (int)chance.Value, (int)two.Value, (int)three.Value);
+            return M2OptionLayout.Group(title + "（默认值待调）", (null, enabled), ("成功机率（%）", chance),
+                ("二点机率（%）", two), ("三点机率（%）", three));
         }
 
         private void ArrangeRespawnSettings()

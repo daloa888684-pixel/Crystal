@@ -59,6 +59,9 @@ namespace Server.MirEnvir
             public byte? EtUpgradeCount { get; init; }
 
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public WeaponUpgradeRules.Pending Upgrade { get; init; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public int? BoundAccount { get; init; }
 
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

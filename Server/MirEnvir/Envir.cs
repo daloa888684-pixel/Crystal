@@ -1961,6 +1961,8 @@ namespace Server.MirEnvir
         private string CanStartEnvir()
         {
             if (StartPoints.Count == 0) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotStartServerWithoutMapAndStartPoint);
+            if (!string.IsNullOrWhiteSpace(Settings.RefineProtectionItem))
+                WeaponUpgradeRules.Material(this, true);
 
             if (Settings.EnforceDBChecks)
             {
@@ -2016,7 +2018,7 @@ namespace Server.MirEnvir
                 if (GetMonsterInfo(Settings.ScrollMob3, true) == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotStartServerWithoutMob) + Settings.ScrollMob3;
                 if (GetMonsterInfo(Settings.ScrollMob4, true) == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotStartServerWithoutMob) + Settings.ScrollMob4;
 
-                if (GetItemInfo(Settings.RefineOreName) == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotStartServerWithoutItem) + Settings.RefineOreName;
+                if (WeaponUpgradeRules.Material(this, false) == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotStartServerWithoutItem) + Settings.RefineOreName;
             }
 
             WorldMapIcon wmi = ValidateWorldMap();
