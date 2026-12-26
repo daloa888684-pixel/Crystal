@@ -1059,6 +1059,7 @@ namespace Server.MirObjects
             set { owner = value; }
         }
         public PoisonType PType;
+        public bool IsSpiderWeb; // 只区分施加来源，生效后仍沿用原麻痹状态和时长。
         public int Value;
         public long Duration, Time, TickTime, TickSpeed;
 

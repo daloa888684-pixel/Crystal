@@ -3718,7 +3718,7 @@ namespace Server.MirObjects
 
 
         // MONSTER AI ATTACKS \\\
-        protected virtual void PoisonTarget(MapObject target, int chanceToPoison, long poisonDuration, PoisonType poison, long poisonTickSpeed = 1000, bool noResist = false, bool ignoreDefence = true)
+        protected virtual void PoisonTarget(MapObject target, int chanceToPoison, long poisonDuration, PoisonType poison, long poisonTickSpeed = 1000, bool noResist = false, bool ignoreDefence = true, bool spiderWeb = false)
         {
             int value = GetAttackPower(Stats[Stat.MinSC], Stats[Stat.MaxSC]);
 
@@ -3726,7 +3726,7 @@ namespace Server.MirObjects
             {
                 if (Envir.Random.Next(chanceToPoison) == 0)
                 {
-                    target.ApplyPoison(new Poison { Owner = this, Duration = poisonDuration, PType = poison, Value = value, TickSpeed = poisonTickSpeed }, this, noResist, ignoreDefence);
+                    target.ApplyPoison(new Poison { Owner = this, Duration = poisonDuration, PType = poison, Value = value, TickSpeed = poisonTickSpeed, IsSpiderWeb = spiderWeb }, this, noResist, ignoreDefence);
                 }
             }
         }

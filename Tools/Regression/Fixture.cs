@@ -433,6 +433,17 @@ internal static class Fixture
             world.MagicInfoList.Add(new MagicInfo { Name = "FireBall", Spell = Spell.FireBall, Level1 = 1,
                 BaseCost = 1, PowerBase = 20, MPowerBase = (ushort)(profile == "et-hit-elements" ? 0 : 5), Range = 9 });
         }
+        if (profile == "et-field-resists")
+        {
+            foreach (var (id, spell) in new[] { (53, Spell.FireWall), (54, Spell.ElectricShock), (55, Spell.FireBall) })
+            {
+                world.ItemInfoList.Add(new ItemInfo { Index = id, Name = "WardBook" + id, Type = ItemType.Book,
+                    StartItem = true, Shape = (byte)spell, Durability = 1 });
+                world.MagicInfoList.Add(new MagicInfo { Name = spell.ToString(), Spell = spell, Level1 = 1,
+                    BaseCost = 1, PowerBase = 20, Range = 9 });
+            }
+            world.ItemIndex = 55;
+        }
         if (profile == "chat-extra-style")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaMapHorn", Type = ItemType.Scroll,
@@ -524,6 +535,20 @@ internal static class Fixture
             active.Stats[Stat.HP] = 50;
             active.Stats[Stat.MinDC] = active.Stats[Stat.MaxDC] = 1;
             world.MonsterInfoList.Add(active);
+        }
+        if (profile == "et-field-resists")
+        {
+            var protectedTarget = new MonsterInfo { Index = ++world.MonsterIndex, Name = "WardTree", Image = Monster.Hen,
+                AI = 3, Level = 1, CanTame = true };
+            protectedTarget.Stats[Stat.HP] = 1500;
+            protectedTarget.Stats[Stat.EtResistTame] = 100;
+            world.MonsterInfoList.Add(protectedTarget);
+            var spider = new MonsterInfo { Index = ++world.MonsterIndex, Name = "WardSpider", Image = Monster.Hen,
+                AI = 85, Level = 3, ViewRange = 9, MoveSpeed = ushort.MaxValue, AttackSpeed = 600 };
+            spider.Stats[Stat.HP] = 1500;
+            spider.Stats[Stat.MinMC] = spider.Stats[Stat.MaxMC] = 15;
+            spider.Stats[Stat.Accuracy] = 180;
+            world.MonsterInfoList.Add(spider);
         }
         if (profile == "et-escape-monsters")
         {
@@ -929,6 +954,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "TooltipDisplay.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-pierce-rings")
             File.Copy(Path.Combine(fixtures, "EtPierceRings.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-field-resists")
+            File.Copy(Path.Combine(fixtures, "EtFieldResists.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

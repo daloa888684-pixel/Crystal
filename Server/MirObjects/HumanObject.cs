@@ -4318,6 +4318,7 @@ namespace Server.MirObjects
             }
             
             if (target == null || !target.IsAttackTarget(this)) return;
+            if (target.Master != this && EtElementCatalog.Resist(target, Stat.EtResistTame)) return;
 
             if (Envir.Random.Next(4 - magic.Level) > 0)
             {
@@ -5414,10 +5415,10 @@ namespace Server.MirObjects
                                 switch (ob.Spell)
                                 {
                                     case Spell.FireWall:
-                                        if (Attacked((PlayerObject)ob.Caster, ob.Value, DefenceType.MAC, false) > 0)
-                                        {
-                                        _blocking = true;
-                                        }
+                                        if (ob.Caster is HumanObject caster && !ob.ScriptVisualOnly &&
+                                            !EtElementCatalog.Resist(this, Stat.EtResistFireWall) &&
+                                            Attacked(caster, ob.Value, DefenceType.MAC, false) > 0)
+                                            _blocking = true;
                                         break;
                                 }
                             }
@@ -7726,7 +7727,7 @@ namespace Server.MirObjects
             {
                 int chance = p.PType switch
                 {
-                    PoisonType.Paralysis => Stats[Stat.EtResistParalysis],
+                    PoisonType.Paralysis when !p.IsSpiderWeb => Stats[Stat.EtResistParalysis],
                     PoisonType.Green or PoisonType.Red => Stats[Stat.EtResistToxins],
                     PoisonType.Frozen => Stats[Stat.EtResistFreeze],
                     _ => 0
