@@ -1,0 +1,178 @@
+using System.Globalization;
+using Server.MirEnvir;
+using S = ServerPackets;
+
+namespace Server.MirObjects;
+
+/// <summary>
+/// 老 GOM 的骰子、放装备窗口、一键特修、改伤害和属性点（claude/gom-cmd2-player）。
+/// #IF
+///   REPAIRALL                              一键特修身上的装备，扣钱；钱不够或有坏的但一件都修不了，不成立。写在最后一条判断
+///   CHECKBONUSPOINT [比较符] 数             还没用掉的属性点
+/// #ACT
+///   ACTREPAIRALL                           一键特修，不扣钱
+///   PLAYDICE 个数 @页面                     掷 1 到 10 个骰子，点数在 D0 到 D9，动画放完跳页
+///   OPENUPGRADEDLG 标题                     打开放装备窗口，放进去跑 [@UPGRADEDLGITEM]
+///   RECLAIMITEM                            把窗口里的装备退回去
+///   CHANGEDAMAGEVALUE 0|1 +|-|= 数          改这一次的伤害，0 = 点数 1 = 百分比；只能写在 [@_AttackDamage]、[@_StruckDamage]
+///   BONUSPOINT =|+|- 数                     给人物属性点
+///   USEBONUSPOINT 位置 +|-|= 数             把属性点加到 1 到 14 号属性上；先扣点，不够就一点也不加，这一段后面的动作也停下
+///   RESTBONUSPOINT                         加过的全部收回，点数退回来
+/// 文字：&lt;$DAMAGEVALUE&gt; &lt;$DLGITEM.NAME&gt; &lt;$DLGITEM.STDMODE&gt; &lt;$DLGITEM.DURA&gt; &lt;$DLGITEM.DURAMAX&gt; &lt;$BONUSPOINT&gt; &lt;$BONUSPOINT1&gt; 到 14
+/// </summary>
+public partial class NPCSegment
+{
+    private const string ClassicGomBoxPage = "@UPGRADEDLGITEM";
+
+    static partial void AddClassicGomPlayer(Dictionary<string, ClassicGomCommand> table)
+    {
+        table["PLAYDICE"] = new("PLAYDICE 1 @结果",
+            a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 1, 10, "骰子个数"),
+                a.Count == 2 && !a[1].StartsWith('@') ? $"跳转的页面「{a[1]}」要用 @ 开头" : null),
+            Act: PlayClassicGomDice, Page: a => a[1], Clicked: true);
+
+        table["OPENUPGRADEDLG"] = new("OPENUPGRADEDLG 请放入装备", a => null,
+            Act: call => ItemBoxSystem.Open(call.Player, ClassicGomBoxPage, call.TextFrom(0), string.Empty), Page: _ => ClassicGomBoxPage);
+        table["RECLAIMITEM"] = new("RECLAIMITEM", a => ClassicGomCount(a, 0, 0), Act: call => ItemBoxSystem.ReturnItem(call.Player));
+
+        table["REPAIRALL"] = new("REPAIRALL（写在 #IF 下面，会扣钱；不扣钱的是 #ACT 下面的 ACTREPAIRALL）",
+            a => ClassicGomCount(a, 0, 0), Check: call => RepairClassicGomEquipment(call.Player, charge: true));
+        table["ACTREPAIRALL"] = new("ACTREPAIRALL（写在 #ACT 下面，不扣钱）",
+            a => ClassicGomCount(a, 0, 0), Act: call => RepairClassicGomEquipment(call.Player, charge: false));
+
+        table["CHANGEDAMAGEVALUE"] = new("CHANGEDAMAGEVALUE 1 + 20（0 点数 1 百分比，符号 + - =，数）",
+            a => ClassicGomFirstError(ClassicGomNumberAt(a, 0, 0, 1, "类型"), ClassicGomSignAt(a, 1), ClassicGomNumberAt(a, 2, 0, int.MaxValue, "数值"), ClassicGomCount(a, 3, 3)),
+            Act: call =>
+            {
+                if (!call.Number(0, 0, 1, "类型", out long type) || !call.Number(2, 0, int.MaxValue, "数值", out long value)) return;
+                string sign = call.Text(1);
+                string[] change = type == 0
+                    ? sign == "=" ? ["SET", $"{value}"] : ["ADD", sign == "-" ? $"-{value}" : $"{value}"]
+                    : ["RATE", sign switch { "+" => $"{100 + value}", "-" => $"{Math.Max(0, 100 - value)}", _ => $"{value}" }];
+                call.Segment.RunInterceptAct(call.Player, [.. change]);
+            });
+
+        table["BONUSPOINT"] = new("BONUSPOINT + 5（符号 + - =）",
+            a => ClassicGomFirstError(ClassicGomSignAt(a, 0), ClassicGomNumberAt(a, 1, 0, BonusPoints.Most, "点数"), ClassicGomCount(a, 2, 2)),
+            Act: call =>
+            {
+                if (!call.Number(1, 0, BonusPoints.Most, "点数", out long value)) return;
+                long now = BonusPoints.Left(call.Player);
+                BonusPoints.SetLeft(call.Player, call.Text(0) switch { "+" => now + value, "-" => now - value, _ => value });
+            });
+        table["USEBONUSPOINT"] = new("USEBONUSPOINT 1 + 20（位置 1 到 14，符号 + - =，点数）",
+            a => ClassicGomFirstError(ClassicGomNumberAt(a, 0, 1, BonusPoints.Slots, "属性位置"), ClassicGomSignAt(a, 1),
+                ClassicGomNumberAt(a, 2, 0, BonusPoints.SlotMost, "点数"), ClassicGomCount(a, 3, 3)),
+            Act: call =>
+            {
+                if (!call.Number(0, 1, BonusPoints.Slots, "属性位置", out long slot) || !call.Number(2, 0, BonusPoints.SlotMost, "点数", out long value)) return;
+                long now = BonusPoints.Used(call.Player, (int)slot);
+                string error = BonusPoints.Use(call.Player, (int)slot, call.Text(1) switch { "+" => now + value, "-" => now - value, _ => value });
+                if (error == null) return;
+                call.Player.ReceiveChat(error, ChatType.System);
+                call.Fail($"{call.Player.Name} {error}{(BonusPoints.Left(call.Player) == 0 ? BonusPoints.FreeHint : string.Empty)}");
+            });
+        table["RESTBONUSPOINT"] = new("RESTBONUSPOINT", a => ClassicGomCount(a, 0, 0), Act: call => BonusPoints.Reset(call.Player));
+        table["CHECKBONUSPOINT"] = new("CHECKBONUSPOINT > 0",
+            a => ClassicGomFirstError(ClassicGomCompareAt(a, 0), ClassicGomNumberAt(a, 1, 0, BonusPoints.Most, "点数"), ClassicGomCount(a, 2, 2)),
+            Check: call => call.Number(1, 0, BonusPoints.Most, "点数", out long value) && call.Compare(0, BonusPoints.Left(call.Player), value));
+    }
+
+    static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table)
+    {
+        // 不在伤害页面、窗口里没东西时原样留着，交给触发自己的同名变量。
+        table["DAMAGEVALUE"] = (player, _) => ScriptTriggers.TryGetInterceptArgs(player, out var args) && args.TryGetValue("DAMAGE", out string damage) ? damage : null;
+        table["DLGITEM.NAME"] = (player, _) => ItemBoxSystem.GetBoxItem(player)?.Info.FriendlyName;
+        table["DLGITEM.STDMODE"] = (player, _) => ItemBoxSystem.GetBoxItem(player) is { } item ? $"{ScriptTriggers.EtWearStdMode(item.Info)}" : null;
+        table["DLGITEM.DURA"] = (player, _) => ItemBoxSystem.GetBoxItem(player)?.CurrentDura.ToString(CultureInfo.InvariantCulture);
+        table["DLGITEM.DURAMAX"] = (player, _) => ItemBoxSystem.GetBoxItem(player)?.MaxDura.ToString(CultureInfo.InvariantCulture);
+        table["BONUSPOINT"] = (player, slot) => slot > BonusPoints.Slots ? null :
+            (slot == 0 ? BonusPoints.Left(player) : BonusPoints.Used(player, slot)).ToString(CultureInfo.InvariantCulture);
+    }
+
+    #region 骰子
+
+    /// <summary>
+    /// GOM 只管把 D0 到 D9 里的点数演出来，点数由脚本先 MOVR 好。脚本里根本没写过这个变量时才由引擎掷，掷完写回去。
+    /// 客户端一次只能演一个骰子，掷几个时演第一个，每个的点数写在聊天栏。
+    /// </summary>
+    private static void PlayClassicGomDice(ClassicGomCall call)
+    {
+        if (!call.Number(0, 1, 10, "骰子个数", out long count)) return;
+        var player = call.Player;
+        var points = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            points[i] = (int)Math.Clamp(ScriptDice(call, i), 0, 6);
+            if (points[i] > 0) continue;
+            points[i] = Envir.Random.Next(1, 7);
+            SetClassicGomFixed(call, 'D', i, points[i]);
+        }
+        if (count > 1) player.ReceiveChat($"骰子点数：{string.Join("、", points)}，一共 {points.Sum()} 点。", ChatType.System);
+        player.NPCData["NPCRollResult"] = points.Sum();
+        player.Enqueue(new S.Roll { Type = 0, Page = call.Name(1), AutoRoll = true, Result = points[0] });
+    }
+
+    private static long ScriptDice(ClassicGomCall call, int index)
+    {
+        string plain = $"D{index}", imported = $"{ScriptVars.PlayerIntLetter}{ClassicGomImported['D'].Personal + index}";
+        var pages = NPCScript.Get(call.Player.NPCScriptID)?.NPCPages.AsEnumerable() ?? [];
+        var written = pages.Append(call.Segment.Page).SelectMany(page => page.SegmentList)
+            .SelectMany(segment => segment.ActList.Concat(segment.ElseActList))
+            .Select(act => act.Params.Find(word => ScriptVars.TryParseVar(word, out _) || ClassicGomTempVar.IsMatch(word))); // 第一个变量是被写的那个
+        foreach (string name in written)
+        {
+            bool isPlain = string.Equals(name, plain, StringComparison.OrdinalIgnoreCase);
+            if (!isPlain && !string.Equals(name, imported, StringComparison.OrdinalIgnoreCase)) continue;
+            if (ScriptVars.TryParseVar(name, out var lasting)) return ScriptVars.GetInt(call.Player, lasting);
+            return long.TryParse(call.Player.NPCVar.Find(pair => pair.Key.Equals(plain, StringComparison.OrdinalIgnoreCase)).Value, out long value) ? value : 0;
+        }
+        return 0;
+    }
+
+    #endregion
+
+    /// <summary>和特修一样算价、一样有修不了的东西，只是修的是穿在身上的。先扣钱再修。</summary>
+    private static bool RepairClassicGomEquipment(PlayerObject player, bool charge)
+    {
+        var worn = player.Info.Equipment.Where((item, slot) => item != null && !BagSlotTable.IsBagIndex(slot) && item.CurrentDura < item.MaxDura).ToList();
+        if (worn.Count == 0) return true;
+
+        var script = NPCScript.Get(player.NPCScriptID);
+        var items = worn.Where(item => !item.Info.Bind.HasFlag(BindMode.DontRepair) && !item.Info.Bind.HasFlag(BindMode.NoSRepair) &&
+            !ItemInstanceStore.HasMailRule(item, EtMailRule.Repair) &&
+            (script == null || script.Types.Count == 0 || script.Types.Contains(item.Info.Type))).ToList();
+        if (items.Count == 0)
+        {
+            player.ReceiveChat("身上坏的装备都不能在这里特修。", ChatType.System);
+            return false;
+        }
+
+        if (charge)
+        {
+            long Price(bool baseRate) => items.Sum(item => (long)item.SpecialRepairPrice(script?.PriceRate(player, baseRate) ?? 1F, Settings.SpecialRepairPriceMultiplier));
+            long cost = Price(false);
+            if (cost > player.Account.Gold)
+            {
+                player.ReceiveChat($"特修要 {cost:N0} 金币，钱不够。", ChatType.System);
+                return false;
+            }
+            if (cost > 0)
+            {
+                player.Account.Gold -= (uint)cost;
+                player.Enqueue(new S.LoseGold { Gold = (uint)cost });
+                var shop = player.CurrentMap?.NPCs.Find(npc => npc.ObjectID == player.NPCObjectID);
+                if (shop?.Conq != null) shop.Conq.GuildInfo.GoldStorage += (uint)Math.Max(0, cost - Price(true));
+            }
+        }
+
+        foreach (var item in items)
+        {
+            item.CurrentDura = item.MaxDura;
+            item.DuraChanged = false;
+            player.Enqueue(new S.ItemRepaired { UniqueID = item.UniqueID, MaxDura = item.MaxDura, CurrentDura = item.CurrentDura });
+        }
+        player.RefreshStats(); // 持久为 0 的装备修好后属性要回来
+        return true;
+    }
+}
