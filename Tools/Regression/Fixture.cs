@@ -325,6 +325,12 @@ internal static class Fixture
                 {"Text":{"NoWeapon":"无武器","NoArmour":"无护甲","NoHelmet":"无头盔","NoTorch":"无火把","NoNecklace":"无项链","NoBracelet":"无手镯","NoRing":"无戒指","NoAmulet":"无护符","NoBelt":"无腰带","NoBoots":"无靴子","NoStone":"无宝石","NoMount":"无骑乘"},"Enum":{}}
                 """);
         }
+        if (profile == "npc-cosmetics")
+        {
+            File.WriteAllText("Configs/Titles.txt", "11|边城卫士|Gold|生命:3\n12|守城校尉|White|生命:7\n");
+            File.WriteAllText("Configs/Fashion.txt", "21|青衣|3|4|生命:5\n22|紫衣|5|6|生命:11\n");
+            File.WriteAllText("Configs/Wings.txt", "31|羽灵|1|生命:9\n32|飞羽|2|生命:13\n");
+        }
         if (profile == "et-recycle-presets")
         {
             File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
@@ -1072,6 +1078,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "npc-role-tokens")
             File.Copy(Path.Combine(fixtures, "NpcRoleTokens.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "npc-cosmetics")
+            File.Copy(Path.Combine(fixtures, "NpcCosmetics.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-recycle-presets")
             File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),
