@@ -1769,6 +1769,29 @@ namespace Server
             reader.Write("General", "MailCapacity", MailCapacity);
         }
 
+        private static ServerPackets.PickupPanelOptions ReadPickupPanel(InIReader reader)
+        {
+            bool Flag(string key) => reader.ReadBoolean("Panel", key, false, false);
+            int Number(string section, string key, int fallback, int maximum) =>
+                Math.Clamp(reader.ReadInt32(section, key, fallback, false), 0, maximum);
+            ServerPackets.PickupNotice Notice(string section, int foreground, int background, int x, int y) =>
+                new(reader.ReadBoolean(section, "Enabled", false, false),
+                    (byte)Number(section, "Foreground", foreground, 255), (byte)Number(section, "Background", background, 255),
+                    Number(section, "X", x, 4096), Number(section, "Y", y, 4096),
+                    reader.ReadBoolean(section, "FromRight", false, false));
+            int mask = 0;
+            for (int i = 0; i < 9; ++i)
+                if (Flag("Element" + i)) mask |= 1 << i;
+            var panel = new ServerPackets.PickupPanelOptions(Flag("ShowPlayerHp"), Flag("ShowMonsterHp"),
+                Flag("DisableScroll"), Flag("DisableLogout"), mask,
+                Notice("NoticeItem", 250, 26, 850, 400),
+                Notice("NoticeExperience", 252, 155, 30, 300),
+                Notice("NoticeLevel", 2, 26, 30, 200));
+            if (mask == 0 && !panel.ShowPlayerHp && !panel.ShowMonsterHp && !panel.DisableScroll && !panel.DisableLogout &&
+                !panel.Item.Enabled && !panel.Experience.Enabled && !panel.Level.Enabled) return null;
+            return panel;
+        }
+
         public static void LoadPickup()
         {
             InIReader reader = new InIReader(Path.Combine(ConfigPath, "PickupSystem.ini"));
@@ -1783,6 +1806,7 @@ namespace Server
                     ServerPackets.ClientDisplayOptions.DefaultCreditOverlayY, false), 0, ServerPackets.ClientDisplayOptions.MaximumOverlayCoordinate),
                 ExperienceInChat = reader.ReadBoolean("Display", "ExperienceInChat", false, false),
                 LockVolumeControls = reader.ReadBoolean("Display", "LockVolumeControls", false, false),
+                Pickup = ReadPickupPanel(reader),
             };
 
             RangePickupEnabled = reader.ReadBoolean("General", "Enabled", RangePickupEnabled);

@@ -18,6 +18,49 @@ namespace Client.MirScenes.Dialogs
         public MirButton NextButton, BackButton;
 
         public MirItemCell[] Grid;
+        private MirLabel _elementSummary;
+        private static readonly (Stat Attribute, string Caption)[] PanelElements =
+        {
+            (Stat.EtCriticalChance, "暴击几率"),
+            (Stat.EtDamageBoost, "攻击伤害"),
+            (Stat.EtPhysicalAbsorb, "物理减伤"),
+            (Stat.EtMagicAbsorb, "魔法减伤"),
+            (Stat.EtIgnoreDefenceChance, "忽视防御"),
+            (Stat.EtReflectChance, "所有伤害反弹"),
+            (Stat.EtPlayerDropChance, "增加目标爆率"),
+            (Stat.HPRatePercent, "人物体力"),
+            (Stat.MPRatePercent, "人物魔力"),
+        };
+
+        private void RefreshPanelElements(Stats stats)
+        {
+            int mask = GameScene.Scene?.DisplayOptions.Pickup?.ElementMask ?? 0;
+            if (GridType != MirGridType.Equipment || mask == 0)
+            {
+                if (_elementSummary != null) _elementSummary.Visible = false;
+                return;
+            }
+            _elementSummary ??= new MirLabel
+            {
+                Parent = StatusPage, AutoSize = true, BackColour = Color.FromArgb(230, 24, 24, 18),
+                ForeColour = Color.Wheat, OutLine = true, NotControl = true
+            };
+            var builder = new System.Text.StringBuilder("人物元素");
+            for (int i = 0; i < PanelElements.Length; i++)
+                if ((mask & (1 << i)) != 0)
+                    builder.AppendLine().Append(PanelElements[i].Caption).Append("  ")
+                        .Append(stats[PanelElements[i].Attribute]).Append('%');
+            _elementSummary.Text = builder.ToString();
+            int left = -_elementSummary.Size.Width - 12;
+            int right = Size.Width - StatusPage.Location.X + 4;
+            var origin = StatusPage.DisplayRectangle.Location;
+            int x = origin.X + left >= 0 ? left : right;
+            _elementSummary.Location = new Point(
+                Math.Clamp(origin.X + x, 0, Math.Max(0, Settings.ScreenWidth - _elementSummary.Size.Width)) - origin.X,
+                Math.Clamp(origin.Y, 0, Math.Max(0, Settings.ScreenHeight - _elementSummary.Size.Height)) - origin.Y);
+            _elementSummary.Visible = true;
+        }
+
         private MirGridType GridType;
 
         //装备栏扩展（claude/extra-equip）：扩展装备页和打开它的按钮（只有人物有，英雄没有）
@@ -142,6 +185,7 @@ namespace Client.MirScenes.Dialogs
             };
             StatusPage.BeforeDraw += (o, e) =>
             {
+                RefreshPanelElements(actor.Stats);
                 ACLabel.Text = string.Format("{0}-{1}", actor.Stats[Stat.MinAC], actor.Stats[Stat.MaxAC]);
                 MACLabel.Text = string.Format("{0}-{1}", actor.Stats[Stat.MinMAC], actor.Stats[Stat.MaxMAC]);
                 DCLabel.Text = string.Format("{0}-{1}", actor.Stats[Stat.MinDC], actor.Stats[Stat.MaxDC]);

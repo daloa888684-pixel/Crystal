@@ -1255,6 +1255,7 @@ namespace Client.MirScenes
 
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
+            TickPickup();
             UpdateConvenienceProgress();
 
             if (CMain.Time >= MoveTime)
@@ -1578,6 +1579,7 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ExtraEquipInfo:
                     var equipment = (S.ExtraEquipInfo)p;
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
+                    if (DisplayOptions.Pickup != equipment.Display.Pickup) TickPickup(true);
                     DisplayOptions = equipment.Display;
                     ApplyItemTip(equipment.Tooltip);
                     InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
@@ -3502,7 +3504,9 @@ namespace Client.MirScenes
             AddItem(p.Item);
             User.RefreshStats();
 
-            OutputMessage(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.YouGainedItem), p.Item.FriendlyName));
+            string message = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.YouGainedItem), p.Item.FriendlyName);
+            OutputMessage(message);
+            ShowPickup(0, DisplayOptions.Pickup?.Item, message);
         }
         private void GainedQuestItem(S.GainedQuestItem p)
         {
@@ -3731,6 +3735,8 @@ namespace Client.MirScenes
 
         private void DamageIndicator(S.DamageIndicator p)
         {
+            if (DisplayOptions.Pickup != null && MapControl.Objects.TryGetValue(p.ObjectID, out var hitTarget))
+                hitTarget.MarkDamage(p.Damage, DisplayOptions.Pickup);
             if (Settings.DisplayDamage)
             {
                 if (MapControl.Objects.TryGetValue(p.ObjectID, out var obj))
@@ -4056,6 +4062,7 @@ namespace Client.MirScenes
         {
             string message = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExperienceGained, p.Amount);
             OutputMessage(message);
+            if (p.Amount > 0) ShowPickup(1, DisplayOptions.Pickup?.Experience, message);
             if (DisplayOptions.ExperienceInChat)
                 ChatDialog.ReceiveChat(message, ChatType.System);
             MapObject.User.Experience += p.Amount;
@@ -4072,7 +4079,9 @@ namespace Client.MirScenes
             User.Experience = p.Experience;
             User.MaxExperience = p.MaxExperience;
             User.RefreshStats();
-            OutputMessage(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LevelUp));
+            string message = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LevelUp);
+            OutputMessage(message);
+            ShowPickup(2, DisplayOptions.Pickup?.Level, message);
             User.Effects.Add(new Effect(Libraries.Magic2, 1200, 20, 2000, User));
             SoundManager.PlaySound(SoundList.LevelUp);
             ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LevelUp), ChatType.LevelUp);

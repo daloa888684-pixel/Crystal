@@ -170,6 +170,8 @@ namespace Server
                     changes = changes.Append(("Panel", "Tuning", "默认值待调")).ToArray();
                 if (filename == "ExtraEquip.ini" && changes.Any(x => x.Section == "Tooltip"))
                     changes = changes.Append(("Tooltip", "Tuning", "默认值待调")).ToArray();
+                if (filename == "PickupSystem.ini" && changes.Any(x => x.Section is "Panel" or "NoticeItem" or "NoticeExperience" or "NoticeLevel"))
+                    changes = changes.Append(("Panel", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
                 var reload = filename switch
                 {

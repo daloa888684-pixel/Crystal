@@ -23,7 +23,7 @@ namespace Client.MirScenes
         public int SunMPPercent = 15;
         public bool LowHPProtect = true;     //低血保护
         public int LowHPPercent = 20;
-        public int LowHPAction = 1;          //0 不处理，1 随机传送，2 回城
+        public int LowHPAction = 1;          //0 不处理，1 随机传送，2 回城，3 小退（须本人选中）
         public bool NoPotionWarn = true;     //药用完提示
         public bool NoPotionGoHome = false;  //挂机时药用完回城
         public string HPPotName = string.Empty;   //指定红药名（留空自动选）
@@ -94,7 +94,10 @@ namespace Client.MirScenes
             SunMPPercent = Clamp(r.ReadInt32(s, "SunMPPercent", SunMPPercent), 0, 99);
             LowHPProtect = r.ReadBoolean(s, "LowHPProtect", LowHPProtect);
             LowHPPercent = Clamp(r.ReadInt32(s, "LowHPPercent", LowHPPercent), 1, 99);
-            LowHPAction = Clamp(r.ReadInt32(s, "LowHPAction", LowHPAction), 0, 2);
+            // 旧版本把值 3 截到回城，不能将旧配置异常值或上个角色的选择当成本人开启小退。
+            int action = r.ReadInt32(s, "LowHPAction", 1);
+            LowHPAction = action == 3 && r.ReadBoolean(s, "LowHPLogout", false, false)
+                ? 3 : Clamp(action, 0, 2);
             NoPotionWarn = r.ReadBoolean(s, "NoPotionWarn", NoPotionWarn);
             NoPotionGoHome = r.ReadBoolean(s, "NoPotionGoHome", NoPotionGoHome);
             HPPotName = r.ReadString(s, "HPPotName", HPPotName) ?? string.Empty;
@@ -159,6 +162,7 @@ namespace Client.MirScenes
             r.Write(s, "LowHPProtect", LowHPProtect);
             r.Write(s, "LowHPPercent", LowHPPercent);
             r.Write(s, "LowHPAction", LowHPAction);
+            r.Write(s, "LowHPLogout", LowHPAction == 3);
             r.Write(s, "NoPotionWarn", NoPotionWarn);
             r.Write(s, "NoPotionGoHome", NoPotionGoHome);
             r.Write(s, "HPPotName", HPPotName);
@@ -506,20 +510,35 @@ namespace Client.MirScenes
 
         #region 保护
 
+        internal static int AllowedEscape(int action, S.PickupPanelOptions panel, long remainingLogDelay)
+        {
+            return action switch
+            {
+                1 or 2 when panel?.DisableScroll != true => action,
+                3 when panel?.DisableLogout != true && remainingLogDelay <= 0 => action,
+                _ => 0
+            };
+        }
+
         private static void ProcessProtect()
         {
             if (CMain.Time < _potLockUntil || CMain.Time < GameScene.UseItemTime) return;
 
             int maxHP = Math.Max(1, User.Stats[Stat.HP]);
             int maxMP = Math.Max(1, User.Stats[Stat.MP]);
-            int hp = User.HP * 100 / maxHP;
-            int mp = User.MP * 100 / maxMP;
-
-            //低血保护：随机或回城
-            if (Config.LowHPProtect && Config.LowHPAction > 0 && hp <= Config.LowHPPercent && CMain.Time >= _nextEscape)
+            long hp = (long)User.HP * 100 / maxHP;
+            long mp = (long)User.MP * 100 / maxMP;
+            int action = AllowedEscape(Config.LowHPAction, GameScene.Scene.DisplayOptions.Pickup, GameScene.LogTime - CMain.Time);
+            if (Config.LowHPProtect && action > 0 && hp <= Config.LowHPPercent && CMain.Time >= _nextEscape)
             {
                 _nextEscape = CMain.Time + 3000;
-                bool town = Config.LowHPAction == 2;
+                if (action == 3)
+                {
+                    if (Hunting) Stop("低血保护，已申请小退");
+                    Network.Enqueue(new C.LogOut());
+                    return;
+                }
+                bool town = action == 2;
                 UserItem scroll = town ? (FindScroll(1) ?? FindScroll(0)) : FindScroll(2);
                 if (scroll != null)
                 {
@@ -581,7 +600,7 @@ namespace Client.MirScenes
         {
             if (Config.NoPotionWarn) Warn($"{what}用完了");
 
-            if (Hunting && Config.NoPotionGoHome)
+            if (Hunting && Config.NoPotionGoHome && GameScene.Scene.DisplayOptions.Pickup?.DisableScroll != true)
             {
                 UserItem scroll = FindScroll(1) ?? FindScroll(0);
                 if (scroll != null)

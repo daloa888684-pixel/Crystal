@@ -139,7 +139,7 @@ namespace Client.MirScenes.Dialogs
             AddNumber(page, "  血量低于 %", () => Cfg.SunHPPercent, v => Cfg.SunHPPercent = v, 0, 95, 5);
             AddCheck(page, "低血保护", () => Cfg.LowHPProtect, v => Cfg.LowHPProtect = v);
             AddNumber(page, "  血量低于 %", () => Cfg.LowHPPercent, v => Cfg.LowHPPercent = v, 5, 90, 5);
-            AddChoice(page, "  保护动作", new[] { "不处理", "随机传送", "回城" }, () => Cfg.LowHPAction, v => Cfg.LowHPAction = v);
+            AddChoice(page, "  保护动作", new[] { "不处理", "随机传送", "回城", "小退" }, () => Cfg.LowHPAction, v => Cfg.LowHPAction = v);
             AddCheck(page, "药用完提示", () => Cfg.NoPotionWarn, v => Cfg.NoPotionWarn = v);
             AddCheck(page, "挂机时药用完回城", () => Cfg.NoPotionGoHome, v => Cfg.NoPotionGoHome = v);
             AddPotionName(page, "指定红药", Stat.HP, () => Cfg.HPPotName, v => Cfg.HPPotName = v);

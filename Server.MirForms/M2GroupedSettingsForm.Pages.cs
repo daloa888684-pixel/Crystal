@@ -267,6 +267,52 @@ namespace Server
             AddWeatherPage();
 
             IniPage("内挂控制二", "PickupSystem.ini", Restart, PickupDisplayReferences(),
+                ("保护与伤害显示（默认值待调）", new[]
+                {
+                    Flag("怪物受击数字显血", "Panel", "ShowMonsterHp", false),
+                    Flag("人物受击数字显血", "Panel", "ShowPlayerHp", false),
+                    Flag("关闭自动卷轴保护", "Panel", "DisableScroll", false),
+                    Flag("关闭小退保护", "Panel", "DisableLogout", false),
+                }),
+                ("人物 · 获得物品（默认值待调）", new[]
+                {
+                    Flag("显示获得物品浮字", "NoticeItem", "Enabled", false),
+                    Number("文字颜色", "NoticeItem", "Foreground", 250, 0, 255),
+                    Number("背景颜色", "NoticeItem", "Background", 26, 0, 255),
+                    Number("X 坐标", "NoticeItem", "X", 850, 0, 4096),
+                    Number("Y 坐标", "NoticeItem", "Y", 400, 0, 4096),
+                    Flag("X 从右侧起算", "NoticeItem", "FromRight", false),
+                }),
+                ("人物 · 获得经验（默认值待调）", new[]
+                {
+                    Flag("显示获得经验浮字", "NoticeExperience", "Enabled", false),
+                    Number("文字颜色", "NoticeExperience", "Foreground", 252, 0, 255),
+                    Number("背景颜色", "NoticeExperience", "Background", 155, 0, 255),
+                    Number("X 坐标", "NoticeExperience", "X", 30, 0, 4096),
+                    Number("Y 坐标", "NoticeExperience", "Y", 300, 0, 4096),
+                    Flag("X 从右侧起算", "NoticeExperience", "FromRight", false),
+                }),
+                ("人物 · 升级（默认值待调）", new[]
+                {
+                    Flag("显示升级浮字", "NoticeLevel", "Enabled", false),
+                    Number("文字颜色", "NoticeLevel", "Foreground", 2, 0, 255),
+                    Number("背景颜色", "NoticeLevel", "Background", 26, 0, 255),
+                    Number("X 坐标", "NoticeLevel", "X", 30, 0, 4096),
+                    Number("Y 坐标", "NoticeLevel", "Y", 200, 0, 4096),
+                    Flag("X 从右侧起算", "NoticeLevel", "FromRight", false),
+                }),
+                ("属性框显示选项（默认值待调）", new[]
+                {
+                    Flag("暴击几率", "Panel", "Element0", false),
+                    Flag("攻击伤害", "Panel", "Element1", false),
+                    Flag("物理减伤", "Panel", "Element2", false),
+                    Flag("魔法减伤", "Panel", "Element3", false),
+                    Flag("忽视防御", "Panel", "Element4", false),
+                    Flag("所有伤害反弹", "Panel", "Element5", false),
+                    Flag("增加目标爆率", "Panel", "Element6", false),
+                    Flag("人物体力", "Panel", "Element7", false),
+                    Flag("人物魔力", "Panel", "Element8", false),
+                }),
                 ("包裹与提示（默认值待调）", new[]
                 {
                     Flag("在游戏界面显示元宝余额", "Display", "ShowCreditOverlay", false),
