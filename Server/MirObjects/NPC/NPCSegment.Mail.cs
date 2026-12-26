@@ -117,6 +117,8 @@ namespace Server.MirObjects
             }
 
             var recipients = MailRecipients(player, offset == 0 ? "SELF" : parameters[0]).ToArray();
+            if (recipients.Length == 0 && offset != 0)
+                return ScriptPoint.Reject($"查不到邮件收件人「{parameters[0]}」");
             return recipients.Length != 0 && Compare(op, UnreadMailCount(recipients), target);
         }
 
@@ -149,7 +151,18 @@ namespace Server.MirObjects
             if (parameters[0] == "INVALID") return;
             if (parameters[0] == "COUNT")
             {
-                SLSet(player, parameters[1], UnreadMailCount(MailRecipients(player, parameters[2])));
+                if (!SLVarRef(player, parameters[1], out _))
+                {
+                    LogScriptMail("未读数须写入有效变量，检查变量类型和编号范围");
+                    return;
+                }
+                var recipients = MailRecipients(player, parameters[2]).ToArray();
+                if (recipients.Length == 0)
+                {
+                    LogScriptMail($"查不到邮件收件人「{parameters[2]}」");
+                    return;
+                }
+                SLSet(player, parameters[1], UnreadMailCount(recipients));
                 return;
             }
 
@@ -217,7 +230,34 @@ namespace Server.MirObjects
                 draft.DateSent = Envir.Now;
         }
 
-        private void LogScriptMail(string message) =>
-            MessageQueue.Enqueue($"NPC 邮件 [{Key}] {message}");
+        private static bool AppendMailReward(MailInfo draft, IReadOnlyList<string> args, bool addItem)
+        {
+            if (draft == null || draft.Sent) return ScriptPoint.Reject("添加邮件奖励前须先写 COMPOSEMAIL 建立未投递的草稿");
+            if (!addItem)
+            {
+                if (args.Count != 1 || !uint.TryParse(args[0], out uint amount) || amount > uint.MaxValue - draft.Gold)
+                    return ScriptPoint.Reject("金币须为非负整数，单封邮件合计不能超过 4294967295");
+                draft.Gold += amount;
+                return true;
+            }
+
+            if (args.Count != 2 || !ushort.TryParse(args[1], out ushort count) || count == 0)
+                return ScriptPoint.Reject("应写 ADDMAILITEM 物品名 数量，数量须为 1 至 65535 的整数");
+            var info = FindGomItemInfo(args[0]);
+            if (info == null) return false;
+            if (info.StackSize == 0 || count > (5 - draft.Items.Count) * (long)info.StackSize)
+                return ScriptPoint.Reject("物品不可堆叠或附件拆分后超过 5 格");
+            while (count > 0)
+            {
+                UserItem item = Envir.CreateFreshItem(info);
+                if (item == null) return ScriptPoint.Reject("无法创建邮件附件，请核对物品配置");
+                item.Count = Math.Min(count, info.StackSize);
+                count -= item.Count;
+                draft.Items.Add(item);
+            }
+            return true;
+        }
+
+        private static void LogScriptMail(string message) => ScriptPoint.Reject(message);
     }
 }
