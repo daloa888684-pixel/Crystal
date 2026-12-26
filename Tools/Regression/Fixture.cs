@@ -414,6 +414,11 @@ internal static class Fixture
             using var writer = new BinaryWriter(File.Create(Path.Combine(Settings.ConquestsPath, "1.mcd")));
             new ConquestGuildInfo { Owner = 1, GoldStorage = 1, NPCRate = 50, AttackerID = -1 }.Save(writer);
         }
+        if (profile == "weather-cycle")
+        {
+            map.Light = LightSetting.Day;
+            map.WeatherParticles = WeatherSetting.Rain;
+        }
         world.MapInfoList.Add(map);
         world.MapIndex = map.Index;
         world.NPCInfoList.Add(new NPCInfo { Index = 2, MapIndex = map.Index, FileName = "EquipmentAppraisalExample",
@@ -1039,6 +1044,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "notice-pages")
             File.Copy(Path.Combine(fixtures, "NoticePages.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "weather-cycle")
+            File.Copy(Path.Combine(fixtures, "WeatherAndLights.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),

@@ -562,22 +562,96 @@ namespace Server
                     particles.SetItemChecked(i, map.WeatherParticles.HasFlag(weatherChoices[i]));
             };
             if (mapList.Length > 0) maps.SelectedIndex = 0;
-            var tab = Page("天气系统", "Server.MirDB · 逐地图保存。玩家重新进入该地图时读取天气和照明。", () =>
+            var ini = IniDocument(WeatherCycle.FileName);
+            WeatherCycle original;
+            string readError = null;
+            try { original = WeatherCycle.Read(ini.Read); }
+            catch (FormatException error)
             {
-                if (maps.SelectedIndex < 0 || lights.SelectedIndex < 0)
+                original = WeatherCycle.Read((_, _, fallback) => fallback);
+                readError = error.Message;
+            }
+            var hours = Enumerable.Range(0, 24).Select(i => original[i]).ToArray();
+            var forbid = new CheckBox { Name = "ForbidAlwaysDay", AutoSize = true, Text = "禁止免蜡（固定白昼图跟随全服）",
+                Checked = original.ForbidAlwaysDay };
+            var schedule = new CheckBox { Name = "UseSchedule", AutoSize = true, Text = "使用每日时段表（主机时间）", Checked = original.UseSchedule };
+            var times = new ListBox { Name = "LightHours", IntegralHeight = false, Height = 310 };
+            string Caption(int i) => $"{i:D2} 时    {WeatherCycle.Captions[(int)hours[i] - 1]}";
+            for (int i = 0; i < 24; ++i) times.Items.Add(Caption(i));
+            var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            bool selecting = false;
+            for (int i = 0; i < 4; ++i)
+            {
+                int index = i;
+                var radio = new RadioButton { Name = $"Brightness{i + 1}", Text = WeatherCycle.Captions[i], AutoSize = true };
+                choices.Controls.Add(radio);
+                radio.CheckedChanged += (_, _) =>
+                {
+                    int h = times.SelectedIndex;
+                    if (h < 0 || !radio.Checked || selecting) return;
+                    hours[h] = (LightSetting)(index + 1);
+                    times.Items[h] = Caption(h);
+                };
+            }
+            times.SelectedIndexChanged += (_, _) =>
+            {
+                if (times.SelectedIndex < 0) return;
+                selecting = true;
+                try { ((RadioButton)choices.Controls[(int)hours[times.SelectedIndex] - 1]).Checked = true; }
+                finally { selecting = false; }
+            };
+            times.SelectedIndex = 0;
+            if (readError != null)
+            {
+                times.Enabled = choices.Enabled = schedule.Enabled = forbid.Enabled = false;
+            }
+            var tab = Page("天气系统", "全服昼夜重启 M2 生效。地图天气和照明在下次入图时生效。", () =>
+            {
+                if (mapList.Length > 0 && (maps.SelectedIndex < 0 || lights.SelectedIndex < 0))
                     throw new InvalidOperationException("请选择地图和照明值。");
                 var weather = WeatherSetting.None;
                 foreach (int i in particles.CheckedIndices) weather |= weatherChoices[i];
-                Envir.SaveMapClimate(mapList[maps.SelectedIndex].Index, lightChoices[lights.SelectedIndex], weather);
+
+                var map = maps.SelectedIndex >= 0 ? mapList[maps.SelectedIndex] : null;
+                var oldLight = map?.Light ?? LightSetting.Normal;
+                var oldWeather = map?.WeatherParticles ?? WeatherSetting.None;
+                bool mapChanged = map != null && (oldLight != lightChoices[lights.SelectedIndex] || oldWeather != weather);
+                var edits = new List<(string Section, string Key, string Value)>();
+                if (forbid.Checked != original.ForbidAlwaysDay || schedule.Checked != original.UseSchedule ||
+                    Enumerable.Range(0, 24).Any(i => hours[i] != original[i]))
+                {
+                    edits.Add(("Cycle", "Tuning", "默认值待调"));
+                    edits.Add(("Cycle", "ForbidAlwaysDay", forbid.Checked ? "1" : "0"));
+                    edits.Add(("Cycle", "UseSchedule", schedule.Checked ? "1" : "0"));
+                    for (int i = 0; i < 24; ++i)
+                        edits.Add(("Hours", WeatherCycle.Key(i), WeatherCycle.Captions[(int)hours[i] - 1]));
+                }
+                if (mapChanged) Envir.SaveMapClimate(map.Index, lightChoices[lights.SelectedIndex], weather);
+                try
+                {
+                    if (edits.Count != 0)
+                    {
+                        ini.Save(edits);
+                        original = WeatherCycle.Read(ini.Read);
+                    }
+                }
+                catch
+                {
+                    if (mapChanged) Envir.SaveMapClimate(map.Index, oldLight, oldWeather);
+                    throw;
+                }
             });
             M2OptionLayout.ArrangePage(tab, new Control[]
+            {
+                M2OptionLayout.Group("是否免蜡（默认值待调）", (null, forbid), (null, schedule),
+                    (null, new Label { AutoSize = true, Text = readError ?? "未启用时沿用原昼夜循环。\n选时段后点亮度，整页一次保存。" })),
+                M2OptionLayout.Group("白天黑夜", ("每日时段", times)),
+                M2OptionLayout.Group("亮度", (null, choices)),
+            }, new Control[]
             {
                 M2OptionLayout.Group("地图与照明", ("地图", maps), ("照明", lights),
                     (null, Open("打开完整地图信息", () => new MapInfoForm()))),
                 M2OptionLayout.Group("天气粒子", (null, particles)),
-            }, new Control[]
-            {
-                UnavailableGroup("全服昼夜控制", "全服禁止免蜡", "每日亮度时段表"),
             });
         }
 

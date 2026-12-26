@@ -752,6 +752,7 @@ namespace Server
             LoadMentor();
             LoadGoods();
             M2ConsoleOptions.Load();
+            Server.MirEnvir.WeatherCycle.Load();
             LoadMonsterRarity();
             LoadGem();
             LoadNotice();
