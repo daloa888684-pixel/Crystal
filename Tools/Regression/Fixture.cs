@@ -741,6 +741,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtTeleportGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtTeleport.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "item-amounts")
+            File.Copy(Path.Combine(fixtures, "ItemAmounts.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-item-fields")
             File.Copy(Path.Combine(fixtures, "EtItemFieldsGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-stall")

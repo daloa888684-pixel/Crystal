@@ -2674,23 +2674,17 @@ namespace Server.MirObjects
                         break;
 
                     case CheckType.CheckItem:
-                        ushort count;
-                        ushort dura;
-
-                        if (!ushort.TryParse(param[1], out count))
+                        if (!TryItemAmount(param, out ushort count, out ushort dura))
                         {
                             failed = true;
                             break;
                         }
 
-                        bool checkDura = ushort.TryParse(param[2], out dura);
-
                         var info = Envir.GetItemInfo(param[0]);
 
                         foreach (var item in player.Info.Inventory.Where(item => item != null && item.Info == info))
                         {
-                            if (checkDura)
-                                if (item.CurrentDura < (dura * 1000)) continue;
+                            if (item.CurrentDura < dura * 1000) continue;
 
                             if (count > item.Count)
                             {
@@ -2698,7 +2692,6 @@ namespace Server.MirObjects
                                 continue;
                             }
 
-                            if (count > item.Count) continue;
                             count = 0;
                             break;
                         }
@@ -4070,11 +4063,8 @@ namespace Server.MirObjects
 
                     case ActionType.TakeItem:
                         {
-                            if (param.Count < 2 || !ushort.TryParse(param[1], out ushort count)) count = 1;
+                            if (!TryItemAmount(param, out ushort count, out ushort dura)) break;
                             var info = Envir.GetItemInfo(param[0]);
-
-                            ushort dura;
-                            bool checkDura = ushort.TryParse(param[2], out dura);
 
                             if (info == null)
                             {
@@ -4088,10 +4078,7 @@ namespace Server.MirObjects
                                 if (item == null) continue;
                                 if (item.Info != info) continue;
 
-                                if (checkDura)
-                                {
-                                    if (item.CurrentDura < (dura * 1000)) continue;
-                                }
+                                if (item.CurrentDura < dura * 1000) continue;
 
                                 if (count > item.Count)
                                 {

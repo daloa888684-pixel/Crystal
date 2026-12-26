@@ -1,0 +1,93 @@
+[@Main]
+#SAY
+<检查/@Invalid> <取物/@Take> <发放/@Give> <验证/@Count> <卸下/@Remove> <收回/@Erase> <普通收取/@Normal> <前缀收取/@Prefix>
+
+[@Invalid]
+#IF
+CHECKITEM RegressionSword 0
+#ACT
+LOCALMESSAGE "QA-AMT:ZERO-PASS" System
+#IF
+CHECKITEM RegressionSword -1
+#ACT
+LOCALMESSAGE "QA-AMT:NEG-PASS" System
+#IF
+CHECKITEM RegressionSword 65536
+#ACT
+LOCALMESSAGE "QA-AMT:BIG-PASS" System
+#IF
+CHECKITEM RegressionSword 1 -1
+#ACT
+LOCALMESSAGE "QA-AMT:DURA-PASS" System
+#IF
+CHECKITEM RegressionSword 1 abc
+#ACT
+LOCALMESSAGE "QA-AMT:TEXT-PASS" System
+#IF
+CHECKITEM RegressionSword
+#ACT
+GIVEITEM RegressionSword 0
+GIVEITEM RegressionSword -1
+GIVEITEM RegressionSword 65536
+GIVEITEM RegressionSword 1 BIND=99
+GIVEITEM RegressionSword 1 EXPIRE=0s
+GIVEITEM RegressionSword 1 EXPIRE=9223372036854775808d
+GIVEITEM RegressionSword 1 EXPIRE=invalid
+LOCALMESSAGE "QA-AMT:INVALID" System
+
+[@Take]
+#ACT
+TAKEITEM RegressionSword -1
+TAKEITEM RegressionSword 0
+TAKEITEM RegressionPotion 65536
+TAKEITEM RegressionPotion bad
+TAKEITEM RegressionSword 1 abc
+TAKEITEM RegressionSword 1 -1
+TAKEITEM RegressionSword 1 9999999999999
+TAKEITEM RegressionSword* -1
+LOCALMESSAGE "QA-AMT:TAKE" System
+
+[@Give]
+#ACT
+GIVEITEM RegressionSword BIND=1 EXPIRE=20m
+GIVEITEM RegressionSword 1 BIND=0 EXPIRE=7200
+GIVEITEM RegressionPotion 2
+LOCALMESSAGE "QA-AMT:GIVE" System
+
+[@Count]
+#IF
+CHECKITEM RegressionPotion 3
+CHECKITEM RegressionSword
+CHECKITEM RegressionSword 3 50
+#ACT
+LOCALMESSAGE "QA-AMT:COUNT" System
+#ELSEACT
+LOCALMESSAGE "QA-AMT:COUNT-FAIL" System
+#IF
+CHECKITEM RegressionSword 1 51
+#ACT
+LOCALMESSAGE "QA-AMT:TOO-HIGH" System
+
+[@Remove]
+#ACT
+GETEQUIPITEMINFO Weapon MAKEINDEX T481
+TAKEEX Weapon
+TAKEEX Weapon
+LOCALMESSAGE "QA-AMT:REMOVE:<$STR(T481)>" System
+
+[@Erase]
+#ACT
+DELITEMBYMAKEINDEX <$STR(T481)>,0,<$STR(T481)>
+DELITEMBYMAKEINDEX T481
+LOCALMESSAGE "QA-AMT:ERASE" System
+
+[@Normal]
+#ACT
+TAKEITEM RegressionSword 1 51
+TAKEITEM RegressionPotion 2
+LOCALMESSAGE "QA-AMT:NORMAL" System
+
+[@Prefix]
+#ACT
+TAKEITEM RegressionPot* 1
+LOCALMESSAGE "QA-AMT:PREFIX" System

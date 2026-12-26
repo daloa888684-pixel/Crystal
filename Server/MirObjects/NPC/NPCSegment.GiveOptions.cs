@@ -98,6 +98,14 @@ namespace Server.MirObjects
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
         }
 
+        // CHECKITEM 的缺省数量由解析器填 1，TAKEITEM 仍要求数量。显式非法值不能当作省略。
+        private static bool TryItemAmount(IList<string> parts, out ushort count, out ushort dura)
+        {
+            count = dura = 0;
+            return parts.Count >= 2 && ushort.TryParse(parts[1], out count) && count != 0 &&
+                (parts.Count < 3 || string.IsNullOrEmpty(parts[2]) || ushort.TryParse(parts[2], out dura));
+        }
+
         private static bool TryGiveExpiry(string value, out long seconds)
         {
             seconds = 0;

@@ -119,8 +119,7 @@ namespace Server.MirObjects
             if (info == null) return;
 
             ushort count = 1;
-            if (parts.Length >= 3 && !ushort.TryParse(parts[2], out count)) count = 1;
-            if (count == 0 || info.StackSize == 0)
+            if ((parts.Length >= 3 && !ushort.TryParse(parts[2], out count)) || count == 0 || info.StackSize == 0)
             {
                 CommandFeedback("物品数量或堆叠上限无效。");
                 return;
