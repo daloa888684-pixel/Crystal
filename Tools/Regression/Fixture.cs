@@ -32,7 +32,7 @@ internal static class Fixture
     {
         Directory.CreateDirectory("Configs");
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
-        bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped";
+        bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped" or "castle-overview";
         bool etSetHooks = profile == "equipment-sets-et";
         bool etTakeOn = profile == "et-take-on";
         bool etTakeOff = profile == "et-take-off";
@@ -86,7 +86,7 @@ internal static class Fixture
                 """);
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
-        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding")
+        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding" or "castle-overview")
             File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile is "compare" or "et-experience" ? 1 :
             profile == "level-rates" ? 21 : profile == "level-ceiling" ? 499 : 10;
@@ -302,6 +302,11 @@ internal static class Fixture
                     GroupItem2=WhiteGold
                     """);
             }
+        }
+        if (profile == "castle-overview")
+        {
+            File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=2\nDailyTaxLimit=0\n[Energy]\nPerRepair=0\n");
+            File.WriteAllText("Configs/CastleLevels.ini", "[Castle2]\nEnabled=True\nLevel=12\nKeep=原值\n[Castle3]\nEnabled=True\nLevel=65536\n");
         }
         if (castleFinance && profile == "castle-finance-capped")
             File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
@@ -1105,6 +1110,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "npc-cosmetics")
             File.Copy(Path.Combine(fixtures, "NpcCosmetics.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "castle-overview")
+            File.Copy(Path.Combine(fixtures, "CastleOverview.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-recycle-presets")
             File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),

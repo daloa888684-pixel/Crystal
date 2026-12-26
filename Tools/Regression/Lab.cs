@@ -407,6 +407,13 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine(action == "balance-edit" ? "QA-BALANCE-EDITED" : "QA-BALANCE-REOPENED");
                         continue;
                     }
+                    if (action == "castle-overview-save" && profile == "castle-overview" ||
+                        action == "castle-overview-reopen" && profile == "resume-node")
+                    {
+                        await Scenarios.VerifyCastleOverview(world, action == "castle-overview-reopen");
+                        Console.WriteLine("QA-CASTLE-VIEW-CHECKED");
+                        continue;
+                    }
                     if (action == "m2-player-number-save" && profile == "m2-character-numbers")
                     {
                         Scenarios.CheckPlayerNumbers(world, afterRestart: false);

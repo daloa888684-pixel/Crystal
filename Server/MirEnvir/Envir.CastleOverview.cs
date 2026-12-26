@@ -5,7 +5,13 @@ namespace Server.MirEnvir;
 
 public sealed record CastleDefenseStatus(string Kind, string Name, Point Location, int? Health, string State);
 public sealed record CastleOverview(int Index, string Name, string Owner, uint Gold, byte TaxRate, bool AtWar,
-    DateTime? WarEnds, CastleDefenseStatus[] Defenses);
+    DateTime? WarEnds, CastleDefenseStatus[] Defenses)
+{
+    public ulong TodayIncome { get; init; }
+    public uint TodayEnergy { get; init; }
+    public uint DailyEnergy { get; init; }
+    public CastleLevel Level { get; init; } = new();
+}
 
 public partial class Envir
 {
@@ -49,7 +55,11 @@ public partial class Envir
                 foreach (var wall in castle.WallList)
                     if (wall.Info != null) defenses.Add(DefenseStatus("城墙", wall.Info.Name, wall.Info.Location, wall.Wall));
                 return new CastleOverview(castle.Info.Index, castle.Info.Name, owner, guild.GoldStorage, guild.NPCRate,
-                    castle.WarIsOn, castle.ActiveWarEndTime, defenses.ToArray());
+                    castle.WarIsOn, castle.ActiveWarEndTime, defenses.ToArray())
+                {
+                    TodayIncome = guild.TodayIncome, TodayEnergy = guild.TodayEnergy,
+                    DailyEnergy = CastleFinance.DailyEnergy, Level = CastleLevel.Read(castle.Info.Index)
+                };
             }).ToArray());
         }
         catch (Exception ex)

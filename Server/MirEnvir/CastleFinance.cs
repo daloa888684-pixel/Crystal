@@ -12,10 +12,11 @@ public static class CastleFinance
 
     internal static void Load()
     {
+        CastleLevel.Reset();
         var ini = new InIReader(Path.Combine(Settings.ConfigPath, Filename));
         TreasuryLimit = ini.ReadUInt32("Gold", "TreasuryLimit", 0, false);
         DailyTaxLimit = ini.ReadUInt32("Gold", "DailyTaxLimit", 0, false);
         DailyEnergy = ini.ReadUInt32("Energy", "DailyCapacity", 0, false);
-        EnergyPerRepair = Math.Max(1u, ini.ReadUInt32("Energy", "PerRepair", 1, false));
+        EnergyPerRepair = ini.ReadBoundedUInt("Energy", "PerRepair", 1, 1, uint.MaxValue, false);
     }
 }
