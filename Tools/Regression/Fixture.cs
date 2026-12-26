@@ -254,6 +254,8 @@ internal static class Fixture
         if (profile == "player-attr-buff")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "PlayerAttrBuffConfig.txt"),
                 "Configs/CustomBuffs.ini", overwrite: true);
+        if (profile == "box-added")
+            File.WriteAllText("Configs/ItemBox.ini", "[附加属性]\nMaxValue=25\nMinValue=0\n");
         Settings.Load();
         if (castleFinance)
         {
@@ -979,6 +981,8 @@ internal static class Fixture
         }
         if (profile == "equipment-names")
             File.Copy(Path.Combine(fixtures, "EquipmentNames.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "box-added")
+            File.Copy(Path.Combine(fixtures, "ItemBoxStats.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

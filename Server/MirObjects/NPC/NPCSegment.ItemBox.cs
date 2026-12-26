@@ -233,10 +233,12 @@ namespace Server.MirObjects
             Match m = ItemAddRandomRegex.Match(v);
             if (m.Success)
             {
-                int a = int.Parse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[3].Value, CultureInfo.InvariantCulture);
-                int b = int.Parse(m.Groups[2].Success ? m.Groups[2].Value : m.Groups[4].Value, CultureInfo.InvariantCulture);
-                if (a > b) (a, b) = (b, a);
-                value = Envir.Main.Random.Next(a, b + 1);
+                value = 0;
+                if (!int.TryParse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[3].Value,
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out int a) ||
+                    !int.TryParse(m.Groups[2].Success ? m.Groups[2].Value : m.Groups[4].Value,
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out int b)) return false;
+                value = ItemBoxSystem.RollInclusive(a, b);
                 return true;
             }
             return TryNewStatInt(player, v, out value);
@@ -392,7 +394,13 @@ namespace Server.MirObjects
                 case "IDENTIFY":
                     {
                         string flag = p.Count >= 3 ? ScriptVars.ResolveValue(player, p[2]).Trim() : "1";
-                        bool identified = flag != "0" && !flag.Equals("false", StringComparison.OrdinalIgnoreCase);
+                        bool identified;
+                        switch (flag.ToUpperInvariant())
+                        {
+                            case "1": case "TRUE": case "ON": case "是": case "开": identified = true; break;
+                            case "0": case "FALSE": case "OFF": case "否": case "关": identified = false; break;
+                            default: return;
+                        }
                         if (!ItemBoxSystem.SetIdentified(player, p.Count >= 2 ? p[1] : "-1", identified))
                             MessageQueue.Enqueue(string.Format("物品框脚本：位置 {0} 没有物品或位置写错，页面 {1}", p.Count >= 2 ? p[1] : "-1", Key));
                         return;
