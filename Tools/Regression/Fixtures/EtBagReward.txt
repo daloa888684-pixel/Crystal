@@ -1,0 +1,81 @@
+[@Main]
+#SAY
+<非法/@Reject> <准备/@Prepare> <金额限制/@TooMuch> <部分/@Part> <其余/@More> <读回/@Read>
+<对比/@Compare> <极品/@Upgrade> <跳过/@Skip> <只收极品/@Only> <普通装备/@Plain> <发放关闭/@Closed>
+
+[@Reject]
+#ACT
+TAKEBAGITEM RegressionSword 0 5 0 0 0 N1 0
+TAKEBAGITEM RegressionSword -1 5 0 0 0 N2 0
+TAKEBAGITEM RegressionSword 1 -5 0 0 0 N3
+TAKEBAGITEM RegressionSword 1 5 0 0 0 N4 1
+TAKEBAGITEM RegressionSword 1 5 0 0 0 N5 0 4
+TAKEBAGITEM RegressionSword 1 5 0 0 abc N6
+TAKEBAGITEM RegressionSword 1 4294967296 0 0 0 N7
+TAKEBAGITEM RegressionSword 1 5 0 0 0 wrong
+TAKEBAGITEM RegressionSword|UnknownName 1 5 0 0 0 N8
+TAKEBAGITEMEX RegressionSword 1 5 0 0 0 0 0 0 N9 1
+LOCALMESSAGE "QA-TAKE:R:<$STR(N1)><$STR(N2)><$STR(N3)><$STR(N4)><$STR(N5)><$STR(N6)><$STR(N7)><$STR(N8)><$STR(N9)>" System
+
+[@Prepare]
+#ACT
+GIVE QaRecycleStone 5
+GIVE QaProtected 1
+LOCALMESSAGE "QA-TAKE:READY" System
+
+[@TooMuch]
+#ACT
+TAKEBAGITEMEX QaRecycleStone 2 13 5 3 4 8 6 7 N1 0
+TAKEBAGITEM QaRecycleStone 2 0 4294966295 0 0 N2
+TAKEBAGITEM QaRecycleStone 2 0 0 0 9223372036854775807 N3
+LOCALMESSAGE "QA-TAKE:M:<$STR(N1)>:<$STR(N2)>:<$STR(N3)>" System
+
+[@Part]
+#ACT
+TAKEBAGITEMEX QaRecycleStone 2 1 2 3 4 5 6 7 U10 0
+LOCALMESSAGE "QA-TAKE:P:<$STR(U10)>" System
+
+[@More]
+#ACT
+TakeBagItem 验收木剑|QaRecycleStone|QaProtected| 46 11 5 0 0 N41 0
+LOCALMESSAGE "QA-TAKE:A:<$STR(N41)>" System
+
+[@Read]
+#IF
+CHECKEXP = 14
+#ACT
+LOCALMESSAGE "QA-TAKE:B:<$GAMEPOINT>:<$GAMEDIAMOND>:<$GAMETOKEN>:<$GAMEGLORY>:<$STR(U10)>" System
+#ELSEACT
+LOCALMESSAGE "QA-TAKE:WRONG" System
+
+[@Compare]
+#ACT
+TAKEBAGITEM RegressionSword 46 9 10 0 0 N0 0 1
+LOCALMESSAGE "QA-TAKE:C:<$STR(N0)>" System
+
+[@Upgrade]
+#ACT
+SETITEMSTAT 武器 Luck 5
+GIVE RegressionSword 1
+LOCALMESSAGE "QA-TAKE:UP" System
+
+[@Skip]
+#ACT
+TAKEBAGITEM RegressionSword 46 9 10 0 0 N736 0 2
+LOCALMESSAGE "QA-TAKE:S:<$STR(N736)>" System
+
+[@Only]
+#ACT
+TAKEBAGITEMEX RegressionSword 46 7 8 0 0 0 0 0 N11 0 3
+LOCALMESSAGE "QA-TAKE:O:<$STR(N11)>" System
+
+
+[@Plain]
+#ACT
+GIVE RegressionSword 1
+LOCALMESSAGE "QA-TAKE:PLAIN" System
+
+[@Closed]
+#ACT
+TAKEBAGITEMEX RegressionPotion 1 10 10 1 1 1 1 1 U10 0
+LOCALMESSAGE "QA-TAKE:OFF:<$STR(U10)>" System

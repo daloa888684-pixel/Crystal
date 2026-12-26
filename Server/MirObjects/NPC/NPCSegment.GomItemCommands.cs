@@ -29,6 +29,8 @@ public partial class NPCSegment
         ["DELITEMBYMAKEINDEX"] = (1, 1, 0),
         ["ETDELUSERITEM"] = (4, 4, 0),
         ["TAKEDLGITEM"] = (0, 0, 0),
+        ["TAKEBAGITEM"] = (7, 9, 0),
+        ["TAKEBAGITEMEX"] = (10, 12, 0),
         ["LOOPBAGITEMS"] = (4, 4, 0),
         ["TAKEEX"] = (1, 1, 0),
         ["CHANGEITEMDURA"] = (4, 4, 0),
@@ -92,6 +94,12 @@ public partial class NPCSegment
         string command = args[0].ToUpperInvariant();
         if (!GomItemSyntax.TryGetValue(command, out var syntax)) return false;
         if (player == null) return true;
+
+        if (command is "TAKEBAGITEM" or "TAKEBAGITEMEX")
+        {
+            EtTakeBag(player, args, command == "TAKEBAGITEMEX");
+            return true;
+        }
 
         if (command == "PERSONALSTALL")
             return player.ProcessPersonalStall(args.ToArray());
