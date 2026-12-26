@@ -1919,6 +1919,7 @@ namespace Server.MirObjects
             Stats[Stat.AttackSpeed] += (Stats[Stat.AttackSpeed] * Stats[Stat.AttackSpeedRatePercent]) / 100;
 
             RefreshStatCaps();
+            KeepStatsUsable(); //属性收边：不出负数、不溢出
 
             if (HP > Stats[Stat.HP]) SetHP(Stats[Stat.HP]);
             if (MP > Stats[Stat.MP]) SetMP(Stats[Stat.MP]);
