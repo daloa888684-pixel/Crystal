@@ -35,7 +35,7 @@ internal sealed class Bot : IDisposable
     private long ping;
 
     public async Task Open(int port, CancellationToken token, byte uiVersion = 0, bool customTooltip = false,
-        bool multiItemBox = false, IPAddress? localAddress = null, bool scriptVisuals = false)
+        bool multiItemBox = false, IPAddress? localAddress = null, bool scriptVisuals = false, bool scriptNotices = false)
     {
         if (port is < Lab.FirstPort or > Lab.LastPort)
             throw new InvalidOperationException("仅连接本轮启动的隔离服端口。");
@@ -53,7 +53,7 @@ internal sealed class Bot : IDisposable
             SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion,
             SupportsNpcAdvancedLayout = uiVersion >= C.ClientVersion.EtNpcFieldsVersion,
             SupportsScriptVisuals = scriptVisuals, SupportsScriptRunTrail = scriptVisuals,
-            SupportsCustomItemTooltip = customTooltip, SupportsMultiItemBox = multiItemBox
+            SupportsScriptNotices = scriptNotices, SupportsCustomItemTooltip = customTooltip, SupportsMultiItemBox = multiItemBox
         }, token);
         var response = await Expect<S.ClientVersion>(token);
         Check.That(response.Result == 1, "客户端协商被拒绝");

@@ -27,6 +27,34 @@ SendCenterMsg、SendMoveCenterMsg 和 SendMultiLineMsg 的发送范围支持 0 �
     #ACT
     LOCALMESSAGE "倒计时结束" Hint
 
+### 可照抄的公告和确认页
+
+下面第一行只给自己显示。第二行在当前地图从左向右移动，背景不透明度 156。第三行向全服按两行展示。第 115 号的清除只作用于执行命令的角色。
+
+    [@演示]
+    #ACT
+    SendVerticalMoveMsg "出发请带药" #117700 #223344 121 3 1
+    SendMoveCenterMsg #225588 #112233 "集合地点 比奇" 4 8 2 80 1|156 0 115
+    SendMultiLineMsg #112233 #225588 "第一行\第二行" 1 9 3 90 1 96 116
+    ClearSendCenterMsg 115
+    MessageBox 继续报名吗 @同意 @放弃
+
+    [@同意]
+    #ACT
+    SendTopChatBoardMsg 1 #112233 #117700 6 "已报名 %s" 0
+    SendDelayMsg "还剩 %s 秒" 3 251 1 @到点
+
+    [@放弃]
+    #ACT
+    ClearDelayGoto 1
+    SendMoveHintMsg "取消提示" 251 1 -64 96 0
+
+    [@到点]
+    #ACT
+    LOCALMESSAGE "倒计时结束" Hint
+
+`MessageBox` 在 NPC 对话里给出确认和取消选项。这段示例只演示消息和跳转，不会写报名记录。`SendMoveMsg 0 251 0 120 2 全服滚动文字` 为全服滚动两次，`GLOBALMESSAGE "全服普通提示" Hint` 为普通提示。公告秒数 1 至 86400，滚动次数 1 至 20，浮字偏移 -4096 至 4096。显示跨页或结束时，应单独核对玩家是否仍符合活动条件。
+
 ### 延时调用和取消
 
 `DELAYCALL 5000 @结束 [参数] [内部识别标记]` 从当前 NPC 安排五秒后的调用，时间单位是毫秒。第三个参数以 `<$PARAM1>` 传给目标页，带空格时使用双引号。最后写 1 时仅运行目标页脚本，省略或写 0 时照常处理引擎识别的特殊页。

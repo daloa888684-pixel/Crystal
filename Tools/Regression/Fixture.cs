@@ -1037,6 +1037,9 @@ internal static class Fixture
         if (profile == "skill-delay")
             File.Copy(Path.Combine(fixtures, "SkillDelay.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "notice-pages")
+            File.Copy(Path.Combine(fixtures, "NoticePages.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
