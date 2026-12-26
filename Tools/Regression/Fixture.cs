@@ -176,7 +176,7 @@ internal static class Fixture
             File.WriteAllText("Configs/RefineSystem.ini", $"""
                 [Config]
                 RefineCost=2
-                Time={(profile == "smith-expiry" ? 1 : 0)}
+                Time={(profile is "smith-expiry" or "smith-offline" ? 1 : 0)}
                 OnlyRefineWeapon=True
                 FailureBreakWeapon={profile is "smith-expiry" or "smith-protection" or "smith-count"}
                 ProtectionItem={(profile == "smith-protection" ? "验收重名首饰" : profile == "smith-count" ? "验收药水" : "")}
@@ -206,10 +206,11 @@ internal static class Fixture
                 Three=0
                 """);
         }
-        bool refine = profile is "refine-keep" or "refine-break";
+        bool refineBroken = profile is "refine-break" or "refine-partial";
+        bool refine = profile == "refine-keep" || refineBroken;
         if (refine)
         {
-            string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
+            string protection = refineBroken ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
         bool etDeathEquipment = profile == "et-death-equipment";
@@ -443,7 +444,7 @@ internal static class Fixture
         }
         if (refine)
         {
-            Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == (profile == "refine-break"),
+            Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == refineBroken,
                 "旧费用或碎武器开关读回不符");
             Settings.SaveRefine();
             Settings.RefineFailureBreakWeapon = !Settings.RefineFailureBreakWeapon;
@@ -451,7 +452,7 @@ internal static class Fixture
             Settings.RefineProtectionItem = "overwrite";
             Settings.RefineProtectionCount = 3;
             Settings.LoadRefine();
-            Check.That(Settings.RefineCost == 233 && (profile == "refine-break"
+            Check.That(Settings.RefineCost == 233 && (refineBroken
                 ? Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem == "RegressionPotion" && Settings.RefineProtectionCount == 2
                 : !Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem.Length == 0 && Settings.RefineProtectionCount == 1),
                 "精炼页保存后重读不符");
@@ -536,7 +537,7 @@ internal static class Fixture
         if (playerDrop) sword.Stats[Stat.MinDC] = sword.Stats[Stat.MaxDC] = 50;
         if (profile == "et-custom-elements") sword.Stats[Stat.EtCustom11] = 4;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" or "death-table-stack" ? (ushort)10 : (ushort)1, Price = 2 };
+            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" or "death-table-stack" or "refine-partial" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
@@ -933,6 +934,7 @@ internal static class Fixture
                     role.Inventory[0].RefineSuccessChance = 0;
                 }
                 if (profile == "smith-limits" && id == 2) role.Inventory[0].AddedStats[Stat.MaxDC] = 2;
+                if (profile == "smith-expiry") role.Inventory[0].AddedStats[Stat.Luck] = 1;
                 role.Inventory[1] = world.CreateFreshItem(materials[profile == "smith-limits" ? id == 1 ? 2 : 0 : id - 1]);
                 if (profile != "smith-zero" || id != 2)
                     role.Inventory[2] = world.CreateFreshItem(ore);
@@ -1022,7 +1024,12 @@ internal static class Fixture
                 necklace.RefinedValue = RefinedValue.DC;
                 necklace.RefineAdded = 1;
                 role.Inventory[3] = necklace;
-                if (id == 1)
+                if (profile == "refine-partial")
+                {
+                    role.Inventory[1] = world.CreateFreshItem(potion);
+                    role.Inventory[1].Count = (ushort)(id == 1 ? 3 : 1);
+                }
+                else if (id == 1)
                 {
                     role.Inventory[1] = world.CreateFreshItem(potion);
                     role.Inventory[2] = world.CreateFreshItem(potion);

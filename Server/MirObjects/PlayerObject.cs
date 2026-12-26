@@ -13650,6 +13650,10 @@ namespace Server.MirObjects
         }
         public void RefineItem(ulong uniqueID)
         {
+            lock (WeaponUpgradeRules.Sync) RefineItemWithSettings(uniqueID);
+        }
+        private void RefineItemWithSettings(ulong uniqueID)
+        {
             Enqueue(new S.RepairItem { UniqueID = uniqueID }); //CHECK THIS.
 
             if (Dead) return;
@@ -13893,8 +13897,16 @@ namespace Server.MirObjects
                 return;
             }
 
-            var pending = WeaponUpgradeRules.Read(Info.CurrentRefine);
+            if (!WeaponUpgradeRules.TryRead(Info.CurrentRefine, out var pending))
+            {
+                ReceiveChat("武器升级记录不匹配，请联系管理员。原武器保留在 NPC 处。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
             bool expired = pending?.DeadlineUtc is DateTime deadline && deadline <= Envir.Now;
+            // 有期限的订单按同一个 UTC 时钟计算完工及失效。无期限旧单保持原有在线计时。
+            if (pending?.ReadyUtc is DateTime ready)
+                Info.CollectTime = Envir.Time + Math.Max(0L, (long)(ready - Envir.Now).TotalMilliseconds);
             if (!expired && Info.CollectTime > Envir.Time)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemReadyInMinutes), Info.CurrentRefine.FriendlyName, ((Info.CollectTime - Envir.Time) / Settings.Minute)), ChatType.System);
@@ -13938,6 +13950,10 @@ namespace Server.MirObjects
         }
         public void CheckRefine(ulong uniqueID)
         {
+            lock (WeaponUpgradeRules.Sync) CheckRefineWithSettings(uniqueID);
+        }
+        private void CheckRefineWithSettings(ulong uniqueID)
+        {
             if (Dead) return;
 
             if (!IsAtNPC(NPCScript.RefineCheckKey)) return;
@@ -13967,7 +13983,11 @@ namespace Server.MirObjects
                 ReceiveChat("精炼保护物设置有误，请联系管理员。武器保留，修正后可继续试炼。", ChatType.System);
                 return;
             }
-            var ticket = WeaponUpgradeRules.Read(item);
+            if (!WeaponUpgradeRules.TryRead(item, out var ticket))
+            {
+                ReceiveChat("武器升级记录不匹配，请联系管理员。原武器和试炼机会保留。", ChatType.System);
+                return;
+            }
             int room = WeaponUpgradeRules.Room(item, ticket?.MaxPoints ?? 0);
             RefinedValue result;
             int increase;
@@ -13979,7 +13999,7 @@ namespace Server.MirObjects
             else
             {
                 // 旧单和未启用自定义机率的系别保持原有材料公式、暴击及随机区间。
-                result = Envir.Random.Next(1, 100) <= item.RefineSuccessChance
+                result = Envir.Random.Next(1, 100) <= (ticket?.OldChance ?? item.RefineSuccessChance)
                     ? item.RefinedValue : RefinedValue.None;
                 increase = item.RefineAdded;
                 if (Envir.Random.Next(1, 100) < Settings.RefineCritChance)

@@ -1914,6 +1914,11 @@ namespace Server
 
         public static void LoadRefine()
         {
+            lock (MirEnvir.WeaponUpgradeRules.Sync) LoadRefineFile();
+        }
+
+        private static void LoadRefineFile()
+        {
             RefineFailureBreakWeapon = false;
             RefineProtectionItem = string.Empty;
             RefineProtectionCount = 1;
@@ -1943,19 +1948,25 @@ namespace Server
                 return prior;
             }
             RefineTime = NonNegative("Time", RefineTime, 1000);
-            RefineIncrease = reader.ReadByte("Config", "StatIncrease", RefineIncrease);
+            RefineIncrease = reader.ReadPositiveByte("Config", "StatIncrease", RefineIncrease);
             RefineCritChance = Percent("CritChance", RefineCritChance);
-            RefineCritIncrease = reader.ReadByte("Config", "CritIncrease", RefineCritIncrease);
+            RefineCritIncrease = reader.ReadPositiveByte("Config", "CritIncrease", RefineCritIncrease);
             RefineWepStatReduce = Percent("WepStatReducedChance", RefineWepStatReduce);
             RefineItemStatReduce = Percent("ItemStatReducedChance", RefineItemStatReduce);
             RefineCost = NonNegative("RefineCost", RefineCost, 2000);
+            int beforeCount = reader.ErrorCount;
             RefineFailureBreakWeapon = reader.ReadBoolean("Config", "FailureBreakWeapon", false);
             RefineProtectionItem = reader.ReadString("Config", "ProtectionItem", string.Empty);
-            int beforeCount = reader.ErrorCount;
             RefineProtectionCount = reader.ReadBoundedInt("Config", "ProtectionCount", 1, 1, ushort.MaxValue);
             bool protectionCountValid = beforeCount == reader.ErrorCount;
 
-            RefineOreName = reader.ReadString("Ore", "OreName", RefineOreName);
+            string ore = reader.ReadExisting("Ore", "OreName");
+            if (ore == null) reader.Write("Ore", "OreName", RefineOreName);
+            else if (string.IsNullOrWhiteSpace(ore))
+            {
+                reader.ReportInvalid("Ore", "OreName", "矿石名称不能为空，沿用上一次有效值");
+            }
+            else RefineOreName = ore;
             MirEnvir.WeaponUpgradeRules.Load(reader, protectionCountValid);
         }
         public static void SaveRefine()
@@ -1978,7 +1989,10 @@ namespace Server
                 reader.Write("Ore", "OreName", RefineOreName);
                 MirEnvir.WeaponUpgradeRules.Current.Write(reader);
             });
-            MirEnvir.WeaponUpgradeRules.Load(new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini")), true);
+            var written = new InIReader(Path.Combine(ConfigPath, "RefineSystem.ini"));
+            written.ReadExisting("Config", "ProtectionItem");
+            written.ReadBoundedInt("Config", "ProtectionCount", 1, 1, ushort.MaxValue, false);
+            MirEnvir.WeaponUpgradeRules.Load(written, written.ErrorCount == 0);
 
         }
 

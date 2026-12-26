@@ -478,20 +478,20 @@
 技能魔法	技能破防百分比	对人物	已有相关设置	NewStats.ini [破防] MaxPercent 与 IgnoreDefencePercent 属性
 技能魔法	技能破防百分比	对怪物	已有相关设置	NewStats.ini [破防] MaxPercent 与 IgnoreDefencePercent 属性
 技能魔法	技能破防百分比	开启	已有相关设置	NewStats.ini [破防] MaxPercent 与 IgnoreDefencePercent 属性
-升级武器	基本设置	最高点数	已有相关设置	RefineSystem.ini [Config] StatIncrease、CritIncrease
-升级武器	基本设置	所需费用	已有相关设置	RefineSystem.ini [Config] RefineCost
-升级武器	基本设置	所需时间	按雄哥设置	RefineSystem.ini [Config] Time
-升级武器	基本设置	过期时间	暂未实现
-升级武器	基本设置	武器升级失败不破碎	已有相关设置	RefineSystem.ini [Config] WepStatReducedChance、RefineSystem.ini [Config] ItemStatReducedChance
-升级武器	攻击力升级	成功机率	已有相关设置	RefineSystem.ini [Config] BaseChance
-升级武器	攻击力升级	二点机率	暂未实现
-升级武器	攻击力升级	三点机率	暂未实现
-升级武器	道术升级	成功机率	已有相关设置	RefineSystem.ini [Config] BaseChance
-升级武器	道术升级	二点机率	暂未实现
-升级武器	道术升级	三点机率	暂未实现
-升级武器	魔法升级	成功机率	已有相关设置	RefineSystem.ini [Config] BaseChance
-升级武器	魔法升级	二点机率	暂未实现
-升级武器	魔法升级	三点机率	暂未实现
+升级武器	基本设置	最高点数	已实现	RefineSystem.ini [Weapon] MaxPoints
+升级武器	基本设置	所需费用	已实现	RefineSystem.ini [Config] RefineCost
+升级武器	基本设置	所需时间	已实现	RefineSystem.ini [Config] Time
+升级武器	基本设置	过期时间	已实现	RefineSystem.ini [Weapon] ExpireDays
+升级武器	基本设置	武器升级失败不破碎	已实现	RefineSystem.ini [Config] FailureBreakWeapon（不勾选即保留）
+升级武器	攻击力升级	成功机率	已实现	RefineSystem.ini [UpgradeDC] Success
+升级武器	攻击力升级	二点机率	已实现	RefineSystem.ini [UpgradeDC] Two
+升级武器	攻击力升级	三点机率	已实现	RefineSystem.ini [UpgradeDC] Three
+升级武器	道术升级	成功机率	已实现	RefineSystem.ini [UpgradeSC] Success
+升级武器	道术升级	二点机率	已实现	RefineSystem.ini [UpgradeSC] Two
+升级武器	道术升级	三点机率	已实现	RefineSystem.ini [UpgradeSC] Three
+升级武器	魔法升级	成功机率	已实现	RefineSystem.ini [UpgradeMC] Success
+升级武器	魔法升级	二点机率	已实现	RefineSystem.ini [UpgradeMC] Two
+升级武器	魔法升级	三点机率	已实现	RefineSystem.ini [UpgradeMC] Three
 挖矿控制	得到矿石机率	命中机率	按雄哥设置	Mines.ini [Mine*] HitRate
 挖矿控制	得到矿石机率	挖矿机率	按雄哥设置	Mines.ini [Mine*] DropRate
 挖矿控制	矿石类型机率	矿石因子	已有相关设置	Mines.ini 的矿物抽取区间

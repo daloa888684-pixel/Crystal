@@ -272,7 +272,7 @@ namespace Server
             fishingToolStripMenuItem.Text = "钓鱼";
             mailToolStripMenuItem.Text = "邮件";
             goodsToolStripMenuItem.Text = "商店转卖";
-            refiningToolStripMenuItem.Text = "精炼";
+            refiningToolStripMenuItem.Text = "升级武器（精炼）";
             relationshipToolStripMenuItem.Text = "婚姻";
             mentorToolStripMenuItem.Text = "师徒";
             gemToolStripMenuItem.Text = "宝石";

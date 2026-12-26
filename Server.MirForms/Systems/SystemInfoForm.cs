@@ -7,12 +7,13 @@ namespace Server
     {
         public Envir Envir => SMain.EditEnvir;
 
-        public bool FishingChanged = false, MailChanged = false, GoodsChanged = false, RefineChanged = false, MarriageChanged = false, MentorChanged = false, GemChanged = false, SpawnChanged = false, HeroesChanged;
+        public bool FishingChanged = false, MailChanged = false, GoodsChanged = false, MarriageChanged = false, MentorChanged = false, GemChanged = false, SpawnChanged = false, HeroesChanged;
 
         public SystemInfoForm()
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            UpdateRefine();
             ArrangeM2Features();
         }
 
@@ -176,9 +177,6 @@ namespace Server
 
             if (GoodsChanged)
                 Settings.SaveGoods();
-
-            if (RefineChanged)
-                Settings.SaveRefine();
 
             if (MarriageChanged)
                 Settings.SaveMarriage();
@@ -409,149 +407,6 @@ namespace Server
         private void SystemInfoForm_Load(object sender, EventArgs e)
         {
 
-        }
-
-        private void WeaponOnly_checkbox_CheckedChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-
-            Settings.OnlyRefineWeapon = WeaponOnly_checkbox.Checked;
-            RefineChanged = true;
-        }
-
-        private void BaseChance_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 100 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineBaseChance = temp;
-            RefineChanged = true;
-        }
-
-        private void RefineTime_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            int temp;
-
-            if (!int.TryParse(ActiveControl.Text, out temp) || temp > 1000 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineTime = temp;
-            RefineChanged = true;
-        }
-
-        private void NormalStat_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 255 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineIncrease = temp;
-            RefineChanged = true;
-        }
-
-        private void CritChance_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 100 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineCritChance = temp;
-            RefineChanged = true;
-        }
-
-        private void CritMultiplier_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 255 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineCritIncrease = temp;
-            RefineChanged = true;
-        }
-
-        private void WepDimReturn_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 100 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineWepStatReduce = temp;
-            RefineChanged = true;
-        }
-
-        private void ItemDimReturn_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            byte temp;
-
-            if (!byte.TryParse(ActiveControl.Text, out temp) || temp > 100 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineItemStatReduce = temp;
-            RefineChanged = true;
-        }
-
-        private void RefineCost_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            int temp;
-
-            if (!int.TryParse(ActiveControl.Text, out temp) || temp > 2000 || temp < 0)
-            {
-                ActiveControl.BackColor = Color.Red;
-                return;
-            }
-
-            ActiveControl.BackColor = SystemColors.Window;
-            Settings.RefineCost = temp;
-            RefineChanged = true;
-        }
-
-        private void OreName_textbox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-            Settings.RefineOreName = ActiveControl.Text;
-            RefineChanged = true;
         }
 
         private void ReplaceRingCost_textbox_TextChanged(object sender, EventArgs e)
