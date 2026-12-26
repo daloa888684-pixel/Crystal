@@ -457,7 +457,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             LevelLabel.Text = User.Level.ToString();
-            ExperienceLabel.Text = string.Format("{0:#0.##%}", User.Experience / (double)User.MaxExperience);
+            ExperienceLabel.Text = User.MaxExperience > 0 ? string.Format("{0:#0.##%}", User.Experience / (double)User.MaxExperience) : "已满级";
             ExperienceLabel.Location = new Point((ExperienceBar.Size.Width / 2) - 20, -10);
             GoldLabel.Text = GameScene.Gold.ToString("###,###,##0");
             CharacterName.Text = User.Name;
@@ -516,7 +516,7 @@ namespace Client.MirScenes.Dialogs
         {
             if (ExperienceBar.Library == null) return;
 
-            double percent = MapObject.User.Experience / (double)MapObject.User.MaxExperience;
+            double percent = MapObject.User.MaxExperience > 0 ? MapObject.User.Experience / (double)MapObject.User.MaxExperience : 1;
             if (percent > 1) percent = 1;
             if (percent <= 0) return;
 

@@ -711,6 +711,7 @@ namespace Server
 
             LoadVersion();
             LoadEXP();
+            Server.MirEnvir.LevelLimits.Load();
             LoadHeroEXP();
             LoadBaseStats();
             LoadHeroBaseStats();

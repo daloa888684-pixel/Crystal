@@ -979,7 +979,9 @@ namespace Server.MirObjects
         {
             if (CurrentMap?.Info?.NoExperience == true) return;
 
-            int basis = GomFullMonsterExp && targetLevel > 0
+            var limits = LevelLimits.Current;
+            bool full = GomFullMonsterExp || (GroupMembers == null ? limits.FullSolo : limits.FullGroup);
+            int basis = full && targetLevel > 0
                 ? (int)Math.Clamp(amount, 1U, (uint)int.MaxValue) : ReduceExp(amount, targetLevel);
             int expPoint = (int)(basis * Settings.ExpRate);
             expPoint = GomAdminRates.ApplyKillExp(this, expPoint); //倍率：地图杀怪经验倍数 + 个人杀怪经验倍数（claude/gom-admin-rates）
@@ -1038,9 +1040,13 @@ namespace Server.MirObjects
             };
             long experience = (long)Int128.Clamp(adjusted, 0, long.MaxValue);
             if (Experience == experience) return;
+            var limits = LevelLimits.Current;
+            if (limits.LimitChangeExp && limits.AtLimit(Level) && experience > Experience) return;
 
             ushort previousLevel = Level;
-            while (Level < ushort.MaxValue && MaxExperience > 0 && experience >= MaxExperience)
+            int stop = limits.StopLevel(Level, script: true);
+            bool increased = experience > Experience;
+            while (increased && Level < stop && MaxExperience > 0 && experience >= MaxExperience)
             {
                 experience -= MaxExperience;
                 Level++;
@@ -1110,7 +1116,11 @@ namespace Server.MirObjects
                 amount = (uint)Math.Min(uint.MaxValue, (long)amount + bonus);
             }
 
+            var limits = LevelLimits.Current;
+            if (killBasis > 0 && limits.AtLimit(Level)) amount = (uint)limits.HighLevelGetExp;
+            if (amount == 0) return;
             amount = ScriptTriggers.BeforeGetExp(this, amount); //得经验触发 [@GetExp]，脚本能改这次的经验（claude/gom-file-triggers）
+            if (Experience >= 0) amount = (uint)Math.Min((long)amount, long.MaxValue - Experience);
             if (amount == 0) return;
 
             if (Info.Mentor != 0 && !Info.IsMentor)
@@ -1132,21 +1142,16 @@ namespace Server.MirObjects
             if (MyGuild != null && MyGuild.Name != Settings.NewbieGuild)
                 MyGuild.GainExp(amount);
 
-            if (Experience < MaxExperience) return;
-            if (Level >= ushort.MaxValue) return;
+            int stop = limits.StopLevel(Level, script: false);
+            if (MaxExperience <= 0 || Experience < MaxExperience || Level >= stop) return;
 
-            //Calculate increased levels
             ushort previousLevel = Level;
             var experience = Experience;
-
-            while (experience >= MaxExperience)
+            while (Level < stop && MaxExperience > 0 && experience >= MaxExperience)
             {
-                Level++;
                 experience -= MaxExperience;
-
+                Level++;
                 RefreshLevelStats();
-
-                if (Level >= ushort.MaxValue) break;
             }
 
             Experience = experience;

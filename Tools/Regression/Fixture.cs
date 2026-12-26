@@ -83,7 +83,15 @@ internal static class Fixture
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding")
             File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
-        int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
+        int startLevel = profile is "compare" or "et-experience" ? 1 :
+            profile == "level-rates" ? 21 : profile == "level-ceiling" ? 499 : 10;
+        if (profile is "level-config" or "level-ceiling" or "level-rates")
+        {
+            File.WriteAllText("Configs/ExpList.ini", profile == "level-rates"
+                ? "[Exp]\nLevel1=10000\n" : "[Exp]\nLevel1=100\n");
+            File.WriteAllText("Configs/MonsterRarity.ini",
+                "[General]\nEnabled=True\nUncommonChancePercent=0\nRareChancePercent=0\nEliteChancePercent=0\n");
+        }
         if (profile == "et-flow")
             File.WriteAllText("Configs/GomScript.ini", "[Script]\nWhileLimit=5\n");
         bool killExperience = profile is "et-kill-exp" or "exp-Uncommon" or "exp-Rare" or "exp-Elite";
@@ -485,6 +493,7 @@ internal static class Fixture
             ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
         monster.Stats[Stat.HP] = 1;
         if (killExperience) monster.Experience = 100;
+        if (profile == "level-rates") monster.Experience = 150;
         if (profile == "et-death-monster")
         {
             monster.AI = 4;
@@ -941,6 +950,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "visual-rules")
             File.Copy(Path.Combine(fixtures, "ScriptVisualFlow.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile is "level-config" or "level-ceiling" or "level-rates")
+            File.Copy(Path.Combine(fixtures, "LevelRules.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
