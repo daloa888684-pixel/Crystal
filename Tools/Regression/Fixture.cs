@@ -729,7 +729,7 @@ internal static class Fixture
         }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
-        if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display")
+        if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page")
         {
             var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",
                 Password = Lab.Password, Gold = StartingGold, AdminAccount = true };

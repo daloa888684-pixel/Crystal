@@ -27,6 +27,7 @@ namespace Server
             tabPage4.Text = "在线角色";
             tabPage5.Text = "行会状态";
             MainTabs.TabPages.Add(CreateConnectionPage());
+            AddClassifiedPage();
             MainTabs.Padding = new Point(15, 6);
             foreach (TabPage page in MainTabs.TabPages)
                 page.Padding = new Padding(8);
@@ -101,6 +102,44 @@ namespace Server
             layout.Controls.Add(composer, 0, 1);
             groupBox1.Controls.Add(layout);
             tabPage3.Controls.SetChildIndex(ChatLogTextBox, 0);
+        }
+
+        private readonly TabPage _classifiedPage = new("分类日志");
+        private readonly TabControl _classified = new() { Dock = DockStyle.Fill };
+        private readonly Dictionary<M2ConsoleOptions.Category, RichTextBox> _viewers = new();
+
+        private void AddClassifiedPage()
+        {
+            void Tab(M2ConsoleOptions.Category category, string title, Color color)
+            {
+                var page = new TabPage(title);
+                var viewer = new RichTextBox { ReadOnly = true, WordWrap = true, Name = "Log" + category };
+                StyleLog(viewer, color);
+                page.Controls.Add(viewer);
+                _classified.TabPages.Add(page);
+                _viewers.Add(category, viewer);
+            }
+            Tab(M2ConsoleOptions.Category.Gm, "GM 操作信息", Color.PaleGreen);
+            Tab(M2ConsoleOptions.Category.Speed, "速度异常信息", Color.Khaki);
+            Tab(M2ConsoleOptions.Category.Login, "非法登录信息", Color.LightSkyBlue);
+            Tab(M2ConsoleOptions.Category.Error, "异常错误信息", Color.LightSalmon);
+            _classifiedPage.Controls.Add(_classified);
+            MainTabs.TabPages.Add(_classifiedPage);
+        }
+
+        private void UpdateClassifiedLog()
+        {
+            for (int i = 0; i < 100 && M2ConsoleOptions.Take(out var item); ++i)
+            {
+                var viewer = _viewers[item.Group];
+                if (viewer.TextLength > 50000)
+                {
+                    int cut = viewer.GetFirstCharIndexFromLine(150);
+                    viewer.Select(0, cut > 0 ? cut : viewer.TextLength);
+                    viewer.SelectedText = "";
+                }
+                AppendLogLine(viewer, item.Message);
+            }
         }
 
         private static void StyleLog(RichTextBox viewer, Color text)
@@ -343,6 +382,7 @@ namespace Server
             var page when page == tabPage1 => LogTextBox,
             var page when page == tabPage2 => DebugLogTextBox,
             var page when page == tabPage3 => ChatLogTextBox,
+            var page when page == _classifiedPage => _classified.SelectedTab?.Controls.OfType<RichTextBox>().FirstOrDefault(),
             _ => null
         };
 

@@ -356,12 +356,14 @@ namespace Server.MirEnvir
             if (Level(player) < binding.Level &&
                 !(binding.Command.PreserveLegacyAccess && !player.IsGM && binding.Level == binding.Command.Level))
             {
+                M2ConsoleOptions.GmDecision(player.Info?.Index ?? 0, binding.Command.Key, false);
                 string detail = player.IsGM ? $"需要 GM 等级 {binding.Level}。" : "你不是 GM。";
                 player.ReceiveChat($"权限不足：@{name}。{detail}", ChatType.System);
                 return false;
             }
 
             command = binding.Command.Key;
+            if (player.IsGM) M2ConsoleOptions.GmDecision(player.Info?.Index ?? 0, command, true);
             return true;
         }
     }

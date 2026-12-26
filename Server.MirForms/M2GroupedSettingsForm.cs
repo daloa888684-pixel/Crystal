@@ -172,7 +172,14 @@ namespace Server
                     changes = changes.Append(("Tooltip", "Tuning", "默认值待调")).ToArray();
                 if (filename == "PickupSystem.ini" && changes.Any(x => x.Section is "Panel" or "NoticeItem" or "NoticeExperience" or "NoticeLevel"))
                     changes = changes.Append(("Panel", "Tuning", "默认值待调")).ToArray();
+                if (filename == "GoodsSystem.ini" && name == "环境设置")
+                    changes = changes.Append(("Console", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
+                if (filename == "GoodsSystem.ini" && name == "环境设置")
+                {
+                    Settings.ReloadGoodsPrices();
+                    M2ConsoleOptions.Load();
+                }
                 var reload = filename switch
                 {
                     "PKRules.ini" => Envir.ConfigurationReload.PkRules,

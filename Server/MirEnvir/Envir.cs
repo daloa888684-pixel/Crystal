@@ -2039,7 +2039,8 @@ namespace Server.MirEnvir
                 int saveMinutes = Settings.SaveDelay;
                 int noticeMinutes = Settings.LineMessageTimer;
                 var saveTime = Time + saveMinutes * Settings.Minute;
-                var userTime = Time + Settings.Minute * 5;
+                var online = M2ConsoleOptions.Current;
+                var userTime = Time + online.Interval * Settings.Second;
                 var lineMessageTime = Time + noticeMinutes * Settings.Minute;
                 var processTime = Time + 1000;
                 var startTime = Time;
@@ -2213,14 +2214,16 @@ namespace Server.MirEnvir
                             SaveConquests();
                         }
 
+                        var nowOnline = M2ConsoleOptions.Current;
+                        if (online.Mode != nowOnline.Mode || online.Interval != nowOnline.Interval)
+                            userTime = Time + nowOnline.Interval * Settings.Second;
+                        online = nowOnline;
                         if (Time >= userTime)
                         {
-                            userTime = Time + Settings.Minute * 5;
-                            Broadcast(new S.Chat
-                            {
-                                Message = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.OnlinePlayers), Players.Count),
-                                Type = ChatType.Hint
-                            });
+                            userTime = Time + online.Interval * Settings.Second;
+                            string notice = online.BroadcastText(Players.Count);
+                            if (notice != null)
+                                Broadcast(new S.Chat { Message = notice, Type = ChatType.Hint });
                         }
 
                         int configuredNoticeMinutes = Settings.LineMessageTimer;
@@ -4132,12 +4135,14 @@ namespace Server.MirEnvir
 
             if (!AccountIDReg.IsMatch(p.AccountID))
             {
+                M2ConsoleOptions.LoginRejected();
                 c.Enqueue(new ServerPackets.Login { Result = 1 });
                 return;
             }
 
             if (!PasswordReg.IsMatch(p.Password))
             {
+                M2ConsoleOptions.LoginRejected();
                 c.Enqueue(new ServerPackets.Login { Result = 2 });
                 return;
             }
@@ -4145,6 +4150,7 @@ namespace Server.MirEnvir
 
             if (account == null)
             {
+                M2ConsoleOptions.LoginRejected();
                 c.Enqueue(new ServerPackets.Login { Result = 3 });
                 return;
             }
@@ -4153,6 +4159,7 @@ namespace Server.MirEnvir
             {
                 if (account.ExpiryDate > Now)
                 {
+                    M2ConsoleOptions.LoginRejected();
                     c.Enqueue(new ServerPackets.LoginBanned
                     {
                         Reason = account.BanReason,
@@ -4169,6 +4176,7 @@ namespace Server.MirEnvir
 
             if (string.CompareOrdinal(account.Password, p.Password) != 0)
             {
+                M2ConsoleOptions.LoginRejected();
                 if (account.WrongPasswordCount++ >= 5)
                 {
                     account.Banned = true;

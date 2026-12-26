@@ -749,6 +749,7 @@ namespace Server
             LoadMarriage();
             LoadMentor();
             LoadGoods();
+            M2ConsoleOptions.Load();
             LoadMonsterRarity();
             LoadGem();
             LoadNotice();
@@ -2038,8 +2039,19 @@ namespace Server
             GoodsBuyBackTime = reader.ReadUInt32("Goods", "BuyBackTime", GoodsBuyBackTime);
             GoodsBuyBackMaxStored = reader.ReadUInt32("Goods", "BuyBackMaxStored", GoodsBuyBackMaxStored);
             GoodsHideAddedStats = reader.ReadBoolean("Goods", "HideAddedStats", GoodsHideAddedStats);
-            GoodsBuyPercent = Math.Clamp(reader.ReadUInt32("Goods", "BuyPercent", 100), 1u, 1000u);
-            GoodsSellPercent = Math.Clamp(reader.ReadUInt32("Goods", "SellPercent", 100), 1u, 1000u);
+            ReadGoodsPrices(reader, true);
+        }
+
+        // 环境页只重读它能编辑的两项，不能短暂重置倍率或连带重载其他商店配置。
+        public static void ReloadGoodsPrices() =>
+            ReadGoodsPrices(new InIReader(Path.Combine(ConfigPath, "GoodsSystem.ini")), false);
+
+        private static void ReadGoodsPrices(InIReader reader, bool writeDefaults)
+        {
+            var buy = Math.Clamp(reader.ReadUInt32("Goods", "BuyPercent", 100, writeDefaults), 1u, 1000u);
+            var sell = Math.Clamp(reader.ReadUInt32("Goods", "SellPercent", 100, writeDefaults), 1u, 1000u);
+            GoodsBuyPercent = buy;
+            GoodsSellPercent = sell;
         }
         public static void SaveGoods()
         {
