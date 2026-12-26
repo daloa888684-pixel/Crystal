@@ -46,7 +46,7 @@ internal static class ImportTests
         Check("试搬不写测试服", trial.TestServer.Length == 0 && Directory.GetDirectories(output).Select(d => Path.GetFileName(d)!).Order(StringComparer.Ordinal).SequenceEqual(new[] { "对照表", "明细" }.Order(StringComparer.Ordinal)));
         Check("试搬没有数据库文件", Directory.GetFiles(output, "*.MirDB", SearchOption.AllDirectories).Length == 0);
         Tally Of(ImportResult r, string kind) => r.Tallies.Single(t => t.Kind == kind);
-        Check("数量", Of(trial, "物品") is { InVersion: 25, Added: 23, Skipped: 1, Failed: 1, Before: 7, After: 30 } && Of(trial, "怪物") is { Added: 9, Skipped: 1, After: 13 } && Of(trial, "技能") is { Skipped: 1, Failed: 1, Added: 0 }
+        Check("数量", Of(trial, "物品") is { InVersion: 25, Added: 23, Skipped: 1, Failed: 1, Before: 7, After: 30 } && Of(trial, "怪物") is { Added: 9, Skipped: 1, After: 13 } && Of(trial, "技能") is { Skipped: 2, Failed: 1, Added: 0 }
             && Of(trial, "地图") is { Added: 5, After: 5 } && Of(trial, "NPC") is { Added: 2, After: 2 } && Of(trial, "刷怪和守卫") is { Added: 5, After: 5 }, string.Join(" ", trial.Tallies));
         ItemInfo Item(ImportResult r, string name) => r.Items.Single(i => i.Name == name);
         MonsterInfo Monster(ImportResult r, string name) => r.Monsters.Single(m => m.Name == name);
@@ -69,13 +69,13 @@ internal static class ImportTests
         Check("怪物", boss is { Level: 200, AI: 11, CoolEye: 100, Undead: true, AttackSpeed: 65535, MoveSpeed: 600 } && (int)boss.Image == 34 && boss.Stats[Stat.HP] == 90000 && boss.Stats[Stat.MinAC] == 20 && boss.Stats[Stat.MaxAC] == 20 && boss.Stats[Stat.MaxDC] == 90 && boss.Stats[Stat.Agility] == 15 && boss.Stats[Stat.Accuracy] == 17);
         Check("怪物名带数字也对得上", Monster(trial, "沃玛教主1") is { AI: 11, Image: global::Monster.WoomaTaurus } && Monster(trial, "鹿") is { AI: 2, Image: global::Monster.Deer } && Monster(trial, "样例卫士").AI == 6);
         Check("拿不准的外观都标出来", trial.Looks[LookBook.Monster, "20"].Basis == LookBasis.Unsure && trial.Looks[LookBook.Weapon, "77"].Basis == LookBasis.Unsure && trial.Looks[LookBook.Npc, "977"].Basis == LookBasis.Unsure && trial.Looks[LookBook.MiniMap, "101"] is { Basis: LookBasis.SameName, Target: 55 } && trial.Looks[LookBook.MiniMap, "103"] is { Basis: LookBasis.Unsure, Target: 0 });
-        Check("同名列出来默认跳过", trial.SameNames.Select(s => s.Kind + s.Name + s.UseGom).Order(StringComparer.Ordinal).SequenceEqual(new[] { "物品老装备False", "怪物老怪False", "技能火球术False" }.Order(StringComparer.Ordinal)));
+        Check("同名列出来默认跳过", trial.SameNames.Select(s => s.Kind + s.Name + s.UseGom).Order(StringComparer.Ordinal).SequenceEqual(new[] { "物品老装备False", "怪物老怪False", "技能火球术False", "技能流星火雨False" }.Order(StringComparer.Ordinal)));
         Check("缺地图文件", trial.MissingMaps.SequenceEqual(["X9"]) && trial.MapFiles.Keys.Order(StringComparer.Ordinal).SequenceEqual(["0", "3", "K01", "N0"]));
 
         // ---------- 商铺、限爆、拆包、打造、经验、沙城、说话、参数、套装 ----------
         Feature Of2(string name) => trial.Features.Single(f => f.Name.StartsWith(name));
         bool Why(string kind, string text) => trial.Remarks.Any(m => m.Kind == kind && m.Skipped && (m.Text.Contains(text) || m.Name.Contains(text)));
-        Check("每样都有交代", trial.Features.Select(f => f.Name[..2]).Order(StringComparer.Ordinal).SequenceEqual(new[] { "商铺", "限爆", "捆装", "打造", "升级", "沙城", "怪物", "常用", "套装" }.Order(StringComparer.Ordinal)), string.Join(" ", trial.Features.Select(f => f.Name)));
+        Check("每样都有交代", trial.Features.Select(f => f.Name[..2]).Order(StringComparer.Ordinal).SequenceEqual(new[] { "商铺", "限爆", "捆装", "打造", "升级", "沙城", "怪物", "常用", "套装", "编号" }.Order(StringComparer.Ordinal)), string.Join(" ", trial.Features.Select(f => f.Name)));
         Check("商铺数量", Of(trial, "商铺") is { InVersion: 6, Added: 3, Failed: 3, Before: 1, After: 3 } && Why("商铺", "直接加点数") && Why("商铺", "没有的东西") && Why("商铺", "坏行") && trial.Remarks.Any(m => m.Kind == "商铺" && m.Name == "木剑" && !m.Skipped));
         Check("限爆交代", Of2("限爆").State == Importer.Partly && Why("限爆", "多少") && Why("限爆", "没有的东西") && Why("限爆", "前面已经写过"));
         Check("捆装变成脚本物品", Item(trial, "样例捆药") is { Type: ItemType.Script, Shape: 20009 } && Why("拆包", "坏行") && Of2("捆装").Text.Contains("1 种捆装"));
@@ -84,7 +84,8 @@ internal static class ImportTests
         Check("城门城墙的打法", Monster(trial, "样例城门") is { AI: 81, Effect: 1 } && Monster(trial, "样例城墙").AI == 82 && Monster(trial, "样例弓手").AI == 57 && Monster(trial, "样例弓手_攻城") is { AI: 80 } unit && unit.Stats[Stat.HP] == 900);
         Check("沙城交代", Why("沙城", "守卫") && Why("沙城", "没这墙") && trial.Remarks.Any(m => m.Kind == "沙城" && m.Text.Contains("没这图")) && trial.Remarks.Any(m => m.Text.Contains("缩到 119 分钟")));
         Check("说话交代", Why("怪物说话", "不会替换") && Why("怪物说话", "杀了人以后"));
-        Check("套装原样列出来", trial.Suits.Single() is { Line: 2 } suit && suit.Items.SequenceEqual(["木剑", "布衣(男)"]) && Of2("套装").State == Importer.NotThere && File.ReadAllText(Path.Combine(output, "明细", "套装.csv")).Contains("样例套"));
+        Check("套装列出来", trial.Suits is [{ Line: 2 } suit, { Line: 3, Items.Count: 0 }] && suit.Items.SequenceEqual(["木剑", "布衣(男)"]) && Of2("套装").State == Importer.Partly && File.ReadAllText(Path.Combine(output, "明细", "套装.csv")).Contains("样例套"));
+        Check("编号触发交代", Of2("编号").State == Importer.Partly && Why("编号触发", "样例绝学") && Why("编号触发", "物品 500"), Of2("编号").Text);
         Check("改 ini 只动该动的", Ini.Set("; 说明\r\n[A]\r\nx=1\r\ny = 2\r\n\r\n[B]\r\nx=3\r\n", [("A", "y", "9"), ("A", "z", "8"), ("C", "x", "7")]) == "; 说明\r\n[A]\r\nx=1\r\ny=9\r\nz=8\r\n\r\n[B]\r\nx=3\r\n\r\n[C]\r\nx=7\r\n");
 
         // ---------- 改对照表，模拟 Excel 另存成 GBK ----------
@@ -123,8 +124,16 @@ internal static class ImportTests
         Check("打造配方", Written("Envir/Recipe/样例匕首.txt") == "[Recipe]\r\nAmount 1\r\nChance 100\r\nGold 10\r\n\r\n[Ingredients]\r\n样例铁 1\r\n样例铁 1\r\n样例矿渣 3\r\n" && Written("Envir/NPCs/样例店-3.txt").TrimEnd().EndsWith("[RECIPE]\r\n样例匕首"));
         Check("怪物说话", Written("Envir/MonsterSay.txt").Contains("样例教主|Spawn|样例教主 来了 都跑\r\n样例鸡|Death|咯"));
         Check("拆包脚本", Written("Envir/NPCs/00Default.txt").Contains("[@_UseItem(20009)]\r\n#IF\r\nHASBAGSPACE >= 6\r\n#ACT\r\nGIVEITEM 样例药 6"));
+        string suits = Written("Configs/CustomSets.txt"), numbers = Written("Configs/GomIds.txt");
+        Check("套装草稿", suits.Contains("; 第 2 行：2 样例套 木剑|布衣(男) 10 20 0 0\r\n;0\t样例套\t2\t木剑|布衣(男)\t无\r\n"), suits);
+        Check("编号对照", numbers.EndsWith("技能 58 MeteorStrike\r\n物品 1 样例神剑\r\n"), numbers);
+        Check("捡物品的页换成引擎编号", all.Contains($"[@PickUpItem{Item(real, "样例药").Index}]") && all.Contains("[@MagMonFunc58]"), all);
         using (var engine = new Engine())
         {
+            // 去掉分号，让引擎自己读一遍
+            Directory.CreateDirectory(Settings.ConfigPath);
+            File.WriteAllText(CustomEquipmentSets.ConfigFile, suits.Replace(";0\t样例套", "0\t样例套"));
+            Check("套装草稿去掉分号引擎就认", CustomEquipmentSets.Load() == 1 && CustomEquipmentSets.All.Single() is { Id: 0, Name: "样例套", Tiers: [{ Required: 2, Items.Length: 2 }] });
             File.Copy(Path.Combine(test, "Server.MirDB"), Path.Combine(engine.Sandbox, "Server.MirDB"));
             Envir.Main.MagicInfoList.Clear();
             Envir.Main.LoadDB();

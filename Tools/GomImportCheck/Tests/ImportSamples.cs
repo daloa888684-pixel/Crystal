@@ -56,11 +56,12 @@ internal static class ImportSamples
         Put("MonItems/样例鸡.txt", "1/1 样例药\n1/1 金币 50\n");
         Put("MonItems/老怪.txt", "1/1 木剑\n");
         Put("MapQuest_def/QManage.txt", "[@Login]\n#IF\n#ACT\nSENDMSG 6 欢迎来到样例区\n");
+        Put("Market_Def/QFunction-0.txt", "[@MagMonFunc58]\n#IF\n#ACT\nSENDMSG 6 流星\n[@MagSelfFunc99]\n#IF\n#ACT\nSENDMSG 6 绝学\n[@DropItem1]\n#IF\n#ACT\nSENDMSG 6 扔了神剑\n[@PickUpItem4]\n#IF\n#ACT\nSENDMSG 6 捡到药\n[@DropItem500]\n#IF\n#ACT\nSENDMSG 6 没这件\n");
         Put("ShopItemList.txt", ";类别 商品 图标 价格 起 止 描述\n0 样例药 200 5|0 380 1 回血|很好喝\n9 样例神剑 30 5000 0 0 好剑\n4 元宝100 278 100|0 380 1 换元宝\n1 没有的东西 1 10 0 0 x\n2 木剑 30 50|3 0 0 怪价格\n坏行\n");
         Put("MonDropLimitList.txt", "样例神剑 3\n木剑\t0\n没有的东西 5\n样例药 多少\n样例神剑 9\n");
         Put("UnbindList.txt", ";编号 名字 数量 类型\n9 样例药 6 1\n77 没人用 3\n坏行\n");
         Put("MakeItem.txt", "[样例匕首]\n样例铁 2\n样例矿渣 3\n[样例神剑]\n样例铁 9\n[没有的东西]\n样例铁 1\n");
-        Put("SuitItemList.txt", ";随便写的格式\n2 样例套 木剑|布衣(男) 10 20 0 0\n");
+        Put("SuitItemList.txt", ";随便写的格式\n2 样例套 木剑|布衣(男) 10 20 0 0\n1 空套 没这件 5\n");
         Put("MonSayMsg.txt", ";状态 机率 颜色 名称 文字\n3 1 0 样例教主 %d 来了 都跑\n1 30 0 样例教主 %s别打我\n2 1 3 样例鸡 咯\n0 1 0 样例鸡 赢了\n");
         void Beside(string name, string text)
         {
@@ -122,7 +123,7 @@ internal static class ImportSamples
             样例城墙,111,98,904,60,0,0,0,5000,0,10,10,0,0,0,0,1,1,0,0,0,0
             样例弓手,112,45,72,60,0,0,0,900,0,10,10,20,40,0,0,10,10,0,0,0,1500
             """.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
-        File.WriteAllText(Path.Combine(db, "Magic.csv"), "MagID,MagName,EffectType,Effect,Spell,Power,MaxPower,DefSpell,DefPower,DefMaxPower,Job,NeedL1,L1Train,NeedL2,L2Train,NeedL3,L3Train,Delay\r\n1,火球术,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n99,样例绝学,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(db, "Magic.csv"), "MagID,MagName,EffectType,Effect,Spell,Power,MaxPower,DefSpell,DefPower,DefMaxPower,Job,NeedL1,L1Train,NeedL2,L2Train,NeedL3,L3Train,Delay\r\n1,火球术,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n58,流星火雨,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n99,样例绝学,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n", Samples.Gbk);
         return root;
     }
 
