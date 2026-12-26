@@ -15,7 +15,7 @@ public partial class NPCSegment
         bool temporary = IsEtTemporaryVar(output);
         if (!ScriptVars.Enabled || !temporary && !ScriptVars.TryParseVar(output, out _))
         {
-            GomParseError($"{args[0]} 需要可写的计数变量（{Key}）");
+            ScriptPoint.Reject($"{args[0]} 需要可写的计数变量");
             return;
         }
 
@@ -27,7 +27,7 @@ public partial class NPCSegment
                 !Number(result + 1, out long bead) || bead != 0 ||
                 !Number(result + 2, out long rule) || rule > 3)
             {
-                GomParseError($"{args[0]} 数量须为正数，聚灵珠暂只接受 0，回收规则为 0..3（{Key}）");
+                ScriptPoint.Reject($"{args[0]} 数量须为 1 至 2147483647 的整数，聚灵珠暂只接受 0，回收规则为 0..3");
                 return 0;
             }
 
@@ -35,22 +35,13 @@ public partial class NPCSegment
             var indices = new HashSet<int>();
             foreach (string name in names)
             {
-                if (name.Length == 0 || name.Contains('*')) return 0;
-                var world = MirEnvir.Envir.Main;
-                string normalized = name.Replace(" ", string.Empty);
-                var originals = world.ItemInfoList.Where(i => string.Equals(
-                    i.Name.Replace(" ", string.Empty), normalized, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-                if (originals.Length > 1) return 0;
-                var info = originals.FirstOrDefault() ?? GmDatabaseNameAliases.Item(world, name);
-                if (info == null)
+                if (name.Length == 0 || name.Contains('*'))
                 {
-                    var matched = world.ItemInfoList.Where(i =>
-                        string.Equals(i.FriendlyName, name, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(DisplayNames.Item(i.Name, i.BaseName), name, StringComparison.OrdinalIgnoreCase))
-                        .Take(2).ToArray();
-                    if (matched.Length != 1) return 0;
-                    info = matched[0];
+                    ScriptPoint.Reject("回收物品须写完整名称，不能留空或使用通配符");
+                    return 0;
                 }
+                var info = FindGomItemInfo(name);
+                if (info == null) return 0;
                 indices.Add(info.Index);
             }
             long diamonds = 0, tokens = 0, honour = 0;
@@ -58,12 +49,12 @@ public partial class NPCSegment
                 extended && (!Number(6, out diamonds) || !Number(7, out tokens) || !Number(8, out honour)) ||
                 !Number(result - 1, out long exp))
             {
-                GomParseError($"{args[0]} 单件奖励须为非负整数（{Key}）");
+                ScriptPoint.Reject($"{args[0]} 单件奖励须为非负整数");
                 return 0;
             }
             int count = RecycleSystem.TakeFromBag(player, indices, (int)limit, (int)rule,
                 new(credit, gold, points, diamonds, tokens, honour, exp));
-            if (count < 0) GomParseError($"{args[0]} 回收结算超限或发放受限，已保留原物品（{Key}）");
+            if (count < 0) ScriptPoint.Reject($"{args[0]} 回收结算超限或发放受限，已保留原物品");
             return Math.Max(0, count);
         }
 

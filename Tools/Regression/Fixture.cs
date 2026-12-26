@@ -316,6 +316,8 @@ internal static class Fixture
             File.WriteAllText("Configs/MonClearProtectList.txt", "EtProtectedHen\n");
         if (profile == "et-equipment-sockets")
             File.WriteAllText("Configs/RandomItemStats.ini", "[Item0]\nMaxDuraChance=0\nSlotMaxStat=3\n");
+        if (profile == "grant-errors")
+            File.WriteAllText("Configs/RecycleSystem.ini", "[General]\nTypes=Weapon,Potion\n");
         if (profile == "et-bag-reward")
         {
             File.WriteAllText("Configs/RecycleSystem.ini", "[General]\nTypes=Weapon,Helmet,Potion\n");
@@ -502,7 +504,7 @@ internal static class Fixture
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
-        if (profile is "qa-boss-timer" or "personal-store")
+        if (profile is "qa-boss-timer" or "personal-store" or "grant-errors")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaDuplicateA", Type = ItemType.Potion, Price = 1 });
             world.ItemInfoList.Add(new ItemInfo { Index = 51, Name = "QaDuplicateB", Type = ItemType.Potion, Price = 1 });
@@ -1163,7 +1165,9 @@ internal static class Fixture
                 ["", "[@Child]", "; 注释", "#IF", "CHECKBOSSTIME 验收鸡 > abc", "#ACT", "RETURN 8", "#ELSEACT", "RETURN 2"]);
             File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
         }
-        if (profile == "personal-store")
+        if (profile == "grant-errors")
+            File.Copy(Path.Combine(fixtures, "GrantErrors.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile is "personal-store" or "grant-errors")
             File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
         if (profile == "personal-store")
             File.Copy(Path.Combine(fixtures, "PersonalStore.txt"),

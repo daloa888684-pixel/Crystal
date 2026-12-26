@@ -35,19 +35,17 @@ public partial class NPCSegment
 
     private void GiveEtItems(PlayerObject player, List<string> parameters)
     {
-        if (parameters.Count != 8) return;
-        string item = parameters[1];
-        var info = Envir.GetItemInfo(item.Replace(" ", ""));
-        if (info == null)
+        if (parameters.Count != 8)
         {
-            var matches = Envir.ItemInfoList.Where(candidate =>
-                string.Equals(candidate.FriendlyName, item, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-            if (matches.Length == 1) info = matches[0];
+            LogGiveOption("来源物品参数数量不正确");
+            return;
         }
-        if (info == null || info.StackSize == 0 ||
-            !ushort.TryParse(parameters[7], NumberStyles.None, CultureInfo.InvariantCulture, out ushort amount))
+        string item = parameters[1];
+        var info = FindGomItemInfo(item);
+        if (info == null) return;
+        if (!ushort.TryParse(parameters[7], NumberStyles.None, CultureInfo.InvariantCulture, out ushort amount))
         {
-            LogGiveOption("来源物品名称、数量或持久无效");
+            LogGiveOption("数量或持久须为 0 至 65535 的整数，0 使用默认值");
             return;
         }
 

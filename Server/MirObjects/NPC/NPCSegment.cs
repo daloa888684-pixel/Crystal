@@ -226,7 +226,12 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckCredit, parts[1], parts[2]));
                     break;
                 case "CHECKITEM":
-                    if (parts.Length < 2) return;
+                    if (parts.Length is < 2 or > 4)
+                    {
+                        ScriptPoint.Reject("应写 CHECKITEM 物品名 [数量] [持久]");
+                        CheckList.Add(new NPCChecks(CheckType.CheckItem));
+                        return;
+                    }
 
                     tempString = parts.Length < 3 ? "1" : parts[2];
                     tempString2 = parts.Length > 3 ? parts[3] : "";
@@ -713,15 +718,23 @@ namespace Server.MirObjects
 
                 case "GIVE":
                 case "GIVEITEM":
-                    if (parts.Length < 2) return;
+                    if (parts.Length < 2)
+                    {
+                        ScriptPoint.Reject("发物品缺少名称");
+                        return;
+                    }
 
                     acts.Add(new NPCActions(ActionType.GiveItem, parts[1..]));
                     break;
 
                 case "TAKEITEM":
-                    if (parts.Length < 3) return;
+                    if (parts.Length is < 3 or > 4)
+                    {
+                        ScriptPoint.Reject("应写 TAKEITEM 物品名 数量 [持久]");
+                        return;
+                    }
 
-                    string count = parts.Length < 3 ? string.Empty : parts[2];
+                    string count = parts[2];
                     string dura = parts.Length > 3 ? parts[3] : "";
 
                     acts.Add(new NPCActions(ActionType.TakeItem, parts[1], count, dura));
@@ -2724,13 +2737,18 @@ namespace Server.MirObjects
                         break;
 
                     case CheckType.CheckItem:
-                        if (!TryItemAmount(param, out ushort count, out ushort dura))
+                        if (check.Malformed || !TryItemAmount(param, out ushort count, out ushort dura))
                         {
                             failed = true;
                             break;
                         }
 
-                        var info = Envir.GetItemInfo(param[0]);
+                        var info = FindGomItemInfo(param[0]);
+                        if (info == null)
+                        {
+                            failed = true;
+                            break;
+                        }
 
                         foreach (var item in player.Info.Inventory.Where(item => item != null && item.Info == info))
                         {
@@ -4054,13 +4072,8 @@ namespace Server.MirObjects
                     case ActionType.TakeItem:
                         {
                             if (!TryItemAmount(param, out ushort count, out ushort dura)) break;
-                            var info = Envir.GetItemInfo(param[0]);
-
-                            if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedGetItemInfo), param[0], Key));
-                                break;
-                            }
+                            var info = FindGomItemInfo(param[0]);
+                            if (info == null) break;
 
                             for (int j = 0; j < player.Info.Inventory.Length; j++)
                             {

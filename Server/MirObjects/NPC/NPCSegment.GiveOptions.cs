@@ -8,20 +8,17 @@ namespace Server.MirObjects
         private void GiveScriptItems(PlayerObject player, List<string> parameters, ItemInstanceStore.Origin origin,
             ushort currentDurability = 0, ItemInfo resolvedInfo = null)
         {
-            if (parameters.Count == 0) return;
-
-            var info = resolvedInfo ?? Envir.GetItemInfo(parameters[0]);
-            if (info == null)
+            if (parameters.Count == 0)
             {
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
-                    ServerTextKeys.FailedToGetItemInfoPage, parameters[0], Key));
+                LogGiveOption("缺少物品名");
                 return;
             }
 
+            var info = resolvedInfo ?? FindGomItemInfo(parameters[0]);
+            if (info == null) return;
             if (info.StackSize == 0)
             {
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
-                    ServerTextKeys.FailedCreateUserItemPage, parameters[0], Key));
+                LogGiveOption("该物品的堆叠上限不能为 0");
                 return;
             }
 
@@ -62,12 +59,18 @@ namespace Server.MirObjects
                         break;
                     case "EXPIRE" when TryGiveExpiry(value, out seconds):
                         break;
+                    case "BIND":
+                        LogGiveOption("BIND 须写 0 或 1");
+                        return;
+                    case "EXPIRE":
+                        LogGiveOption("EXPIRE 须为正整数，可加 s、m、h、d，折合秒数不能大于 315360000");
+                        return;
                     default:
                         if (!char.IsLetter(key[0]) || !Enum.TryParse(key, true, out Stat stat) ||
                             !Enum.IsDefined(stat) || !int.TryParse(value, NumberStyles.AllowLeadingSign,
                                 CultureInfo.InvariantCulture, out int amount) || amount is < short.MinValue or > short.MaxValue)
                         {
-                            LogGiveOption($"无效的物品参数 {parameters[i]}");
+                            LogGiveOption($"物品属性「{key}」无效或数值超出 -32768 至 32767");
                             return;
                         }
                         stats[stat] = amount;
@@ -81,6 +84,8 @@ namespace Server.MirObjects
             foreach (UserItem item in items)
             {
                 item.SoulBoundId = bound;
+                if (currentDurability > item.MaxDura)
+                    LogGiveOption($"指定持久超过物品上限 {item.MaxDura}，沿用上限");
                 if (currentDurability > 0) item.CurrentDura = Math.Min(currentDurability, item.MaxDura);
                 if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
                 item.AddedStats.Add(stats);
@@ -106,8 +111,12 @@ namespace Server.MirObjects
         private static bool TryItemAmount(IList<string> parts, out ushort count, out ushort dura)
         {
             count = dura = 0;
-            return parts.Count >= 2 && ushort.TryParse(parts[1], out count) && count != 0 &&
-                (parts.Count < 3 || string.IsNullOrEmpty(parts[2]) || ushort.TryParse(parts[2], out dura));
+            if (parts.Count < 2 || !ushort.TryParse(parts[1], out count) || count == 0)
+                return ScriptPoint.Reject("物品数量须为 1 至 65535 的整数");
+            if (parts.Count >= 3 && !string.IsNullOrEmpty(parts[2]) &&
+                (!ushort.TryParse(parts[2], out dura) || dura > ushort.MaxValue / 1000))
+                return ScriptPoint.Reject("物品持久须为 0 至 65 的整数");
+            return true;
         }
 
         private static bool TryGiveExpiry(string value, out long seconds)
@@ -125,6 +134,6 @@ namespace Server.MirObjects
             return true;
         }
 
-        private void LogGiveOption(string message) => MessageQueue.Enqueue($"发物品 [{Key}]：{message}");
+        private static void LogGiveOption(string message) => ScriptPoint.Reject(message);
     }
 }
