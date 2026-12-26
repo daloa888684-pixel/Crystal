@@ -22,16 +22,28 @@ namespace Server.MirObjects
         {
             switch (parts[0].ToUpperInvariant())
             {
+                case "MAILGIVE":
+                    actions.Add(new NPCActions(ActionType.ScriptMail,
+                        new[] { "ETADD" }.Concat(SplitMailArguments(line).Skip(1)).ToArray()));
+                    return true;
                 case "SENDMAIL" when parts.Length == 2:
                     actions.Add(new NPCActions(ActionType.ScriptMail, "COMPOSED", parts[1]));
                     return true;
                 case "SENDMAIL" when parts.Length > 2:
                     var gom = SplitMailArguments(line);
+                    if (gom.Length == 4 && !Regex.IsMatch(line, @"^\s*\S+\s+"""))
+                    {
+                        actions.Add(new NPCActions(ActionType.ScriptMail, "AUTO", gom[1], gom[2], gom[3]));
+                        return true;
+                    }
                     if (gom.Length is >= 3 and <= 5)
                         actions.Add(new NPCActions(ActionType.ScriptMail, "GOM", gom[1], gom[2],
                             gom.Length >= 4 ? gom[3] : "0", gom.Length == 5 ? gom[4] : string.Empty));
                     else
+                    {
+                        actions.Add(new NPCActions(ActionType.ScriptMail, "INVALID"));
                         LogScriptMail("SENDMAIL 需要标题、正文、发送方式和可选角色名");
+                    }
                     return true;
                 case "SENDEMAIL":
                     var fields = SplitMailArguments(line);
@@ -108,8 +120,33 @@ namespace Server.MirObjects
             return recipients.Length != 0 && Compare(op, UnreadMailCount(recipients), target);
         }
 
-        private void RunMailAction(PlayerObject player, List<string> parameters, MailInfo draft)
+        private void RunMailAction(PlayerObject player, List<string> parameters, MailInfo draft, ref EtMailDraft et)
         {
+            if (parameters[0] == "ETADD")
+            {
+                (et ??= new EtMailDraft()).Add(parameters);
+                return;
+            }
+            if (parameters[0] == "AUTO")
+            {
+                // 有附件草稿时绝不把正文中的 1 或 2 误认为在线/全服群发方式。
+                if (et != null || parameters[3] is not ("0" or "1" or "2" or "3") && int.TryParse(parameters[1], out _))
+                {
+                    var current = et;
+                    et = null;
+                    SendEtMail(player, parameters, current);
+                    return;
+                }
+                parameters[0] = "GOM";
+                parameters.Add(string.Empty);
+            }
+            if (parameters[0] is "COMPOSED" or "GOM" or "INVALID" && et != null)
+            {
+                et = null;
+                SendEtMail(player, new(), null);
+                return;
+            }
+            if (parameters[0] == "INVALID") return;
             if (parameters[0] == "COUNT")
             {
                 SLSet(player, parameters[1], UnreadMailCount(MailRecipients(player, parameters[2])));

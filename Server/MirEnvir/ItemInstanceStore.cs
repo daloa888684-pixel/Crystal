@@ -63,6 +63,9 @@ namespace Server.MirEnvir
 
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public string BoundAddress { get; init; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public EtMailRule MailRules { get; init; }
         }
 
         private static readonly Details Empty = new();
@@ -126,6 +129,35 @@ namespace Server.MirEnvir
                     _dirty = true;
                 }
             }
+        }
+
+        internal static void BindMailReward(UserItem item, EtMailRule rules)
+        {
+            if (rules == EtMailRule.None) return;
+            const EtMailRule standard = EtMailRule.Drop | EtMailRule.Trade | EtMailRule.Store;
+            var details = Read(item);
+            Set(item, details with
+            {
+                Restrictions = details.Restrictions | (Restriction)(rules & standard),
+                MailRules = rules & ~standard
+            });
+        }
+
+        internal static bool HasMailRule(UserItem item, EtMailRule flags) =>
+            item != null && (Read(item).MailRules & flags) != 0;
+
+        internal static bool MustDropOnce(UserItem item)
+        {
+            var details = Read(item);
+            return !IsBound(details) && (details.MailRules & (EtMailRule.DropOnce | EtMailRule.KeepOnDeath)) == EtMailRule.DropOnce;
+        }
+
+        internal static bool ConsumeMailDrop(UserItem item)
+        {
+            var details = Read(item);
+            if ((details.MailRules & EtMailRule.DropOnce) == 0) return false;
+            Set(item, details with { MailRules = details.MailRules & ~EtMailRule.DropOnce });
+            return true;
         }
 
         internal static void Copy(UserItem original, UserItem copy)
@@ -196,7 +228,7 @@ namespace Server.MirEnvir
             Set(item, Empty with { DropOrigin = source });
         }
 
-        internal static S.ItemInstanceDetails Packet(UserItem item, Envir world)
+        internal static S.ItemInstanceDetails Packet(UserItem item, Envir world, bool includeMailRules = false)
         {
             Details details = Read(item);
             return new S.ItemInstanceDetails
@@ -210,13 +242,14 @@ namespace Server.MirEnvir
                 LooksOverride = details.LooksOverride,
                 ShapeOverride = details.ShapeOverride,
                 EtUpgradeCount = details.EtUpgradeCount,
+                MailRules = includeMailRules ? details.MailRules : EtMailRule.None,
             };
         }
 
         internal static bool HasPresentation(UserItem item)
         {
             Details details = Read(item);
-            return IsBound(details) || details.Restrictions != Restriction.None ||
+            return IsBound(details) || details.Restrictions != Restriction.None || details.MailRules != EtMailRule.None ||
                 details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
                 details.LooksOverride != 0 || details.ShapeOverride != 0 || details.EtUpgradeCount.HasValue;
         }

@@ -6818,7 +6818,7 @@ namespace Client.MirScenes
                 for (int i = 0; i < User.QuestInventory.Length; i++)
                 {
                     UserItem temp = User.QuestInventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!CanStackInstances(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {
@@ -6964,7 +6964,7 @@ namespace Client.MirScenes
                 for (int i = 0; i < User.Inventory.Length; i++)
                 {
                     UserItem temp = User.Inventory[i];
-                    if (!item.CanStackWith(temp) || temp.Count >= temp.Info.StackSize) continue;
+                    if (!CanStackInstances(item, temp) || temp.Count >= temp.Info.StackSize) continue;
 
                     if (item.Count + temp.Count <= temp.Info.StackSize)
                     {

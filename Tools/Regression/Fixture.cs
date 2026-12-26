@@ -39,6 +39,8 @@ internal static class Fixture
         bool sets = profile is "equipment-sets-highest" or "equipment-sets-stacked" || etSetHooks;
         bool currency = profile is "currency-issue-default" or "currency-issue-closed";
         bool etShop = profile == "et-shop-price";
+        if (profile == "et-mail-stack")
+            File.WriteAllText("Configs/MailSystem.ini", "[General]\nMailCapacity=2\n");
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
         if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding")
@@ -300,7 +302,7 @@ internal static class Fixture
         sword.Stats[Stat.MaxDC] = sword.Stats[Stat.MinDC];
         if (profile == "et-death") sword.Stats[Stat.Accuracy] = 100;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" ? (ushort)10 : (ushort)1, Price = 2 };
+            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
@@ -781,6 +783,13 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-timed-elements")
             File.Copy(Path.Combine(fixtures, "EtTimedItemElements.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile is "et-mail" or "et-mail-stack" or "merge")
+        {
+            File.Copy(Path.Combine(fixtures, "EtMailRewards.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.Copy(Path.Combine(fixtures, "EtMailTriggers.txt"),
+                Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        }
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

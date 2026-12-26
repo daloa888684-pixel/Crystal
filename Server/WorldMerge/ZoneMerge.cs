@@ -103,6 +103,8 @@ internal sealed class ZoneMerge
         ["物品实例"] = data.Items().LongCount(), ["账号仓库存物"] = data.Accounts.Sum(account => (long)account.Storage.Count(item => item != null)),
         ["好友或黑名单"] = data.Roles.Sum(role => (long)role.Friends.Count),
         ["邮件"] = data.Mail.LongCount(), ["邮件附件"] = data.Mail.Sum(mail => (long)mail.Items.Count),
+        ["邮件元宝"] = data.Mail.Sum(mail => (long)mail.Credit), ["邮件金币"] = data.Mail.Sum(mail => (long)mail.Gold),
+        ["自定义邮件"] = data.Mail.LongCount(mail => mail.EtId.HasValue),
         ["拍卖寄售"] = data.Auctions.Count, ["金币"] = data.Accounts.Sum(account => (long)account.Gold),
         ["元宝"] = data.Accounts.Sum(account => (long)account.Credit),
         ["城堡金库金币"] = data.Castles.Values.Sum(castle => (long)castle.GoldStorage)

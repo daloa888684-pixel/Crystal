@@ -210,7 +210,7 @@ namespace Client.MirScenes.Dialogs
             {
                 if (SelectedMail == null) return;
 
-                if(SelectedMail.Gold > 0 || SelectedMail.Items.Count > 0)
+                if (SelectedMail.HasAttachments)
                 {
                     GameScene.Scene.MailReadParcelDialog.ReadMail(SelectedMail);
                 }
@@ -235,7 +235,7 @@ namespace Client.MirScenes.Dialogs
             {
                 if (SelectedMail == null || SelectedMail.Locked) return;
 
-                if (SelectedMail.Items.Count > 0 || SelectedMail.Gold > 0)
+                if (SelectedMail.HasAttachments)
                 {
                     MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ParcelContainsItemsOrGoldDeleteConfirm), MirMessageBoxButtons.YesNo);
 
@@ -331,7 +331,7 @@ namespace Client.MirScenes.Dialogs
                     }
                     else
                     {
-                        if (SelectedMail.Gold > 0 || SelectedMail.Items.Count > 0)
+                        if (SelectedMail.HasAttachments)
                         {
                             GameScene.Scene.MailReadParcelDialog.ReadMail(SelectedMail);
                         }
@@ -519,7 +519,7 @@ namespace Client.MirScenes.Dialogs
                 IconImage.Index = Mail.Items[0].Info.Image;
                 IconImage.Library = Libraries.Items;
             }
-            else if (Mail.Gold > 0)
+            else if (Mail.Gold > 0 || Mail.Credit > 0)
             {
                 IconImage.Index = 541;
                 IconImage.Library = Libraries.Prguse;
@@ -1183,7 +1183,7 @@ namespace Client.MirScenes.Dialogs
                 Library = Libraries.Title,
                 Sound = SoundList.ButtonA,
                 Location = new Point(30, 350),
-                Hint = "领取物品和金币",
+                Hint = "领取物品、金币和元宝",
             };
             CollectButton.Click += (o, e) =>
             {
@@ -1219,6 +1219,7 @@ namespace Client.MirScenes.Dialogs
             SenderNameLabel.Text = Mail.SenderName;
             DateSentLabel.Text = Mail.DateSent.ToString("dd/MM/yy H:mm:ss");
             MessageLabel.Text = Mail.Message.Replace("\\r\\n", "\r\n");
+            if (Mail.Credit > 0) MessageLabel.Text = $"【待领元宝 {Mail.Credit:N0}】\r\n" + MessageLabel.Text;
             GoldSendLabel.Text = Mail.Gold.ToString("###,###,##0");
 
             if (Mail.Items.Count > 0)
@@ -1241,7 +1242,7 @@ namespace Client.MirScenes.Dialogs
                 }
             }
 
-            CollectButton.Enabled = Mail.Gold > 0 || Mail.Items.Count > 0;
+            CollectButton.Enabled = Mail.HasAttachments;
 
             Visible = true;
         }

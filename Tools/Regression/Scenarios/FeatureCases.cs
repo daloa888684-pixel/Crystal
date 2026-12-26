@@ -201,6 +201,13 @@ internal static partial class Scenarios
                 await member.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QAAlliance");
             }
 
+            await ScriptMessage(main, await OpenGuide(main, token), "@MergeA", "QA-ET-MERGED-A", token);
+            await ScriptMessage(secondary, await OpenGuide(secondary, token), "@MergeB", "QA-ET-MERGED-B", token);
+            var left = await main.Expect<S.ReceiveMail>(token, p => p.Mail.Any(m => m.Gold == 31));
+            var right = await secondary.Expect<S.ReceiveMail>(token, p => p.Mail.Any(m => m.Gold == 32));
+            Check.That(left.Mail.Single(m => m.Gold == 31).MailID == right.Mail.Single(m => m.Gold == 32).MailID,
+                "合区输入需要同号待领邮件");
+
             await SaveRecycle(main, 4);
             await SaveRecycle(secondary, 7);
         }
@@ -251,7 +258,10 @@ internal static partial class Scenarios
         var next = ZoneMergeTool.Preflight(again);
         Check.That(next.Report.Counts.Contains(new MergeCount("角色回收设置", 2, 1, 3)),
             "已合区存档不能再次识别两名角色的回收设置");
-        ZoneMergeTool.Merge(next);
+        var nextReport = ZoneMergeTool.Merge(next);
+        Check.That(nextReport.Counts.Contains(new MergeCount("邮件元宝", 33, 22, 55)) &&
+            nextReport.Counts.Contains(new MergeCount("邮件金币", 63, 32, 95)) &&
+            nextReport.Counts.Contains(new MergeCount("自定义邮件", 2, 1, 3)), "连续合区后待领货币或邮件条目不守恒");
         var secondBindings = ReadBindings(again.Output);
         int[] repeatedRoles = Directory.GetFiles(Path.Combine(again.Output, "Envir", "RecyclePlayers"), "*.ini").Select(RoleId).Order().ToArray();
         Check.That(secondBindings.Length == 6 && secondBindings.Count(entry => entry.Owner == -1) == 3 &&
@@ -289,13 +299,16 @@ internal static partial class Scenarios
         string renamedRole = result.Names.Single(name => name.Before == "QaRole001").After;
         string renamedGuild = result.Names.Single(name => name.Before == "QAAlliance").After;
         await lab.Start(Lab.LastPort, token, "merge-output");
-        using var hostRole = await Join(1, Lab.LastPort, false, token);
+        using var hostRole = await Join(1, Lab.LastPort, false, token, C.ClientVersion.EtMailVersion);
         using var guestRole = new Bot();
-        await guestRole.Open(Lab.LastPort, token);
+        await guestRole.Open(Lab.LastPort, token, C.ClientVersion.EtMailVersion);
         await guestRole.Enter(renamedAccount, Lab.Password, renamedRole, false, token);
         Check.That(hostRole.Guild == "QAAlliance" && guestRole.Guild == renamedGuild &&
             hostRole.Gold == Fixture.StartingGold && guestRole.Gold == Fixture.StartingGold &&
             !hostRole.Bag.Keys.Intersect(guestRole.Bag.Keys).Any(), "合区结果实际登录的行会、金币或装备编号错误");
+        ulong hostMail = await TakeMerged(hostRole, "A", 11, 31, 201);
+        ulong guestMail = await TakeMerged(guestRole, "B", 22, 32, 202);
+        Check.That(hostMail != guestMail, "合区未重排同号邮件");
         await hostRole.Chat("@RECYCLE", token);
         await guestRole.Chat("@RECYCLE", token);
         var mainRecycle = await hostRole.Expect<S.RecycleInfo>(token, packet => packet.Open);
@@ -313,7 +326,19 @@ internal static partial class Scenarios
             await role.Expect<S.EquipItem>(token, packet => packet.Success && packet.UniqueID == sword);
         }
 
-        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、回收资格、账号及角色绑定、原物装备及连续合区通过";
+        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、回收资格、账号及角色绑定、同号奖励邮件、原物装备及连续合区通过";
+
+        async Task<ulong> TakeMerged(Bot recipient, string area, uint credit, uint gold, int customId)
+        {
+            var snapshot = await recipient.Expect<S.ReceiveMail>(token, p => p.Mail.Any(m => m.Credit == credit));
+            var gift = snapshot.Mail.Single(m => m.Credit != 0);
+            Check.That(gift.Message == "QA-MERGE\n" + area && gift.Gold == gold, "邮件归属或数量错位");
+            await recipient.Send(new C.CollectParcel { MailID = gift.MailID }, token);
+            await recipient.Expect<S.ParcelCollected>(token, p => p.Result == 1);
+            await recipient.Expect<S.Chat>(token, p => p.Message == $"QA-TAKE:{customId}");
+            Check.That(recipient.Gold == Fixture.StartingGold + gold && recipient.Credit == credit, "合区邮件提取金额不符");
+            return gift.MailID;
+        }
 
         static int RoleId(string file) => int.Parse(Path.GetFileNameWithoutExtension(file));
         static void WriteBoundItem(string path, ulong id, ulong unbound, int owner, string name, int account = 1) =>

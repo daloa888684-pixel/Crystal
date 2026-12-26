@@ -153,6 +153,9 @@ public class ClientFriend
 
 public class ClientMail
 {
+    // 元宝由 ReceiveMail 列表末尾的可选段传递，保留原记录布局。
+    public uint Credit;
+    public bool HasAttachments => Gold > 0 || Credit > 0 || Items.Count > 0;
     public ulong MailID;
     public string SenderName;
     public string Message;

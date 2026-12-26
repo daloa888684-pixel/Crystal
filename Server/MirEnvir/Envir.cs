@@ -2736,6 +2736,7 @@ namespace Server.MirEnvir
                     Save.Save(writer);
                 }
                 GiftCodeRewards.WriteClaims(writer);
+                EtMailStorage.Write(writer, AccountList);
             }
         }
 
@@ -3273,6 +3274,7 @@ namespace Server.MirEnvir
                         }
                     }
                     GiftCodeRewards.ReadClaims(reader);
+                    EtMailStorage.Read(reader, AccountList);
                 }
             }
         }
@@ -3825,7 +3827,7 @@ namespace Server.MirEnvir
                 {
                     for (var j = info.Mail.Count - 1 - (int)Settings.MailCapacity; j >= 0; j--)
                     {
-                        if (info.Mail[j].DateOpened > Now && info.Mail[j].Collected && info.Mail[j].Items.Count == 0 && info.Mail[j].Gold == 0)
+                        if (info.Mail[j].DateOpened > Now && info.Mail[j].Collected && !info.Mail[j].Parcel)
                         {
                             info.Mail.Remove(info.Mail[j]);
                         }

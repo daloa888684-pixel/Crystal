@@ -6120,6 +6120,18 @@ namespace ServerPackets
 
             for (int i = 0; i < count; i++)
                 Mail.Add(new ClientMail(reader));
+
+            if (reader.BaseStream.Position == reader.BaseStream.Length) return;
+            int credits = reader.ReadInt32();
+            if (credits < 0 || credits > Mail.Count) throw new InvalidDataException("邮件元宝数量无效。");
+            for (int i = 0; i < credits; i++)
+            {
+                int row = reader.ReadInt32();
+                uint amount = reader.ReadUInt32();
+                if ((uint)row >= (uint)Mail.Count || Mail[row].Credit > 0 || amount == 0)
+                    throw new InvalidDataException("邮件元宝行无效。");
+                Mail[row].Credit = amount;
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -6128,6 +6140,16 @@ namespace ServerPackets
 
             for (int i = 0; i < Mail.Count; i++)
                 Mail[i].Save(writer);
+
+            int credits = Mail.Count(mail => mail.Credit > 0);
+            if (credits == 0) return;
+            writer.Write(credits);
+            for (int i = 0; i < Mail.Count; i++)
+            {
+                if (Mail[i].Credit == 0) continue;
+                writer.Write(i);
+                writer.Write(Mail[i].Credit);
+            }
         }
     }
     public sealed class MailLockedItem : Packet
