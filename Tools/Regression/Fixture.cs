@@ -504,7 +504,7 @@ internal static class Fixture
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
-        if (profile is "qa-boss-timer" or "personal-store" or "grant-errors")
+        if (profile is "qa-boss-timer" or "personal-store" or "grant-errors" or "mail-diagnostics")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaDuplicateA", Type = ItemType.Potion, Price = 1 });
             world.ItemInfoList.Add(new ItemInfo { Index = 51, Name = "QaDuplicateB", Type = ItemType.Potion, Price = 1 });
@@ -1167,7 +1167,9 @@ internal static class Fixture
         }
         if (profile == "grant-errors")
             File.Copy(Path.Combine(fixtures, "GrantErrors.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
-        if (profile is "personal-store" or "grant-errors")
+        if (profile == "mail-diagnostics")
+            File.Copy(Path.Combine(fixtures, "MailDiagnostic.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile is "personal-store" or "grant-errors" or "mail-diagnostics")
             File.AppendAllText("Localization/Chinese/Items.txt", "QaDuplicateA\t同名药水\nQaDuplicateB\t同名药水\n");
         if (profile == "personal-store")
             File.Copy(Path.Combine(fixtures, "PersonalStore.txt"),

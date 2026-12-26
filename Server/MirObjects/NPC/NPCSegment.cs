@@ -1177,24 +1177,22 @@ namespace Server.MirObjects
                     break;
 
                 case "COMPOSEMAIL":
-                    match = regexQuote.Match(line);
-                    if (match.Success)
+                    var draftFields = SplitMailArguments(line);
+                    if (draftFields.Length == 3 && regexQuote.IsMatch(line))
+                        acts.Add(new NPCActions(ActionType.ComposeMail, draftFields[1], draftFields[2]));
+                    else
                     {
-                        var message = match.Groups[1].Captures[0].Value;
-
-                        var last = parts.Count() - 1;
-                        acts.Add(new NPCActions(ActionType.ComposeMail, message, parts[last]));
+                        ScriptPoint.Reject("COMPOSEMAIL 需要带双引号的正文及发件人");
+                        acts.Add(new NPCActions(ActionType.ComposeMail));
                     }
                     break;
 
                 case "ADDMAILGOLD":
-                    if (parts.Length < 2) return;
-                    acts.Add(new NPCActions(ActionType.AddMailGold, parts[1]));
+                    acts.Add(new NPCActions(ActionType.AddMailGold, parts[1..]));
                     break;
 
                 case "ADDMAILITEM":
-                    if (parts.Length < 3) return;
-                    acts.Add(new NPCActions(ActionType.AddMailItem, parts[1], parts[2]));
+                    acts.Add(new NPCActions(ActionType.AddMailItem, SplitMailArguments(line)[1..]));
                     break;
 
                 case "SENDMAIL":
@@ -3618,6 +3616,7 @@ namespace Server.MirObjects
         {
             ItemInstanceStore.Origin pendingItemOrigin = null;
             MailInfo mailInfo = null;
+            bool invalidDraft = false;
             EtMailDraft etMail = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
@@ -3686,6 +3685,13 @@ namespace Server.MirObjects
                         NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
                         break;
                     case ActionType.ScriptMail:
+                        if (invalidDraft && param[0] is ("COMPOSED" or "GOM" or "AUTO" or "INVALID"))
+                        {
+                            mailInfo = null;
+                            invalidDraft = false;
+                            etMail = null;
+                            break;
+                        }
                         RunMailAction(player, param, mailInfo, ref etMail);
                         break;
                     case ActionType.GomMessage:
@@ -4688,62 +4694,22 @@ namespace Server.MirObjects
 
                     case ActionType.ComposeMail:
                         {
-                            mailInfo = new MailInfo(player.Info.Index, false)
+                            invalidDraft = param.Count != 2;
+                            mailInfo = null;
+                            if (invalidDraft) break;
+                            if (string.IsNullOrWhiteSpace(param[0]) || string.IsNullOrWhiteSpace(param[1]) || param[0].Length > 500)
                             {
-                                Sender = param[1],
-                                Message = param[0]
-                            };
+                                invalidDraft = true;
+                                ScriptPoint.Reject("草稿发件人和正文不能为空，正文最多 500 字");
+                                break;
+                            }
+                            mailInfo = new MailInfo(player.Info.Index, false) { Sender = param[1], Message = param[0] };
                         }
                         break;
                     case ActionType.AddMailGold:
-                        {
-                            if (mailInfo == null) return;
-
-                            uint.TryParse(param[0], out uint tempUint);
-
-                            mailInfo.Gold += tempUint;
-                        }
-                        break;
-
                     case ActionType.AddMailItem:
-                        {
-                            if (mailInfo == null) return;
-                            if (mailInfo.Items.Count > 5) return;
-
-                            if (param.Count < 2 || !ushort.TryParse(param[1], out ushort count)) count = 1;
-
-                            var info = Envir.GetItemInfo(param[0]);
-
-                            if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedGetItemInfo), param[0], Key));
-                                break;
-                            }
-
-                            while (count > 0 && mailInfo.Items.Count < 5)
-                            {
-                                UserItem item = Envir.CreateFreshItem(info);
-
-                                if (item == null)
-                                {
-                                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FailedCreateUserItemPage), param[0], Key));
-                                    return;
-                                }
-
-                                if (item.Info.StackSize > count)
-                                {
-                                    item.Count = count;
-                                    count = 0;
-                                }
-                                else
-                                {
-                                    count -= item.Info.StackSize;
-                                    item.Count = item.Info.StackSize;
-                                }
-
-                                mailInfo.Items.Add(item);
-                            }
-                        }
+                        if (!AppendMailReward(mailInfo, param, act.Type == ActionType.AddMailItem))
+                            invalidDraft = true;
                         break;
 
                     case ActionType.SendMail:
@@ -4754,8 +4720,17 @@ namespace Server.MirObjects
                                 SendEtMail(player, new(), null);
                                 break;
                             }
-                            if (mailInfo == null) return;
-
+                            if (invalidDraft)
+                            {
+                                mailInfo = null;
+                                invalidDraft = false;
+                                break;
+                            }
+                            if (mailInfo == null || mailInfo.Sent)
+                            {
+                                ScriptPoint.Reject("SENDMAIL 需要一封尚未发出的 COMPOSEMAIL 草稿");
+                                break;
+                            }
                             mailInfo.Send();
                         }
                         break;

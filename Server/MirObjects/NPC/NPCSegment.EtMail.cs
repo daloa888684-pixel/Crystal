@@ -13,15 +13,24 @@ public partial class NPCSegment
         private readonly List<(ItemInfo Item, int Count, EtMailRule Rules)> _items = new();
         private uint _credit, _gold;
         private int _slots;
-        private bool _invalid;
+        internal bool Invalid { get; private set; }
+
+        private void Error(string reason)
+        {
+            Invalid = true;
+            ScriptPoint.Reject(reason);
+        }
 
         internal void Add(IReadOnlyList<string> args)
         {
-            if (_invalid) return;
-            if (args.Count is < 2 or > 5 || !Amount(args.Count < 3 ? "1" : args[2], out var count) ||
-                !ParseRules(args.Count < 4 ? "" : args[3], out var rules))
+            if (args.Count is < 2 or > 5 || !Amount(args.Count < 3 ? "1" : args[2], out var count))
             {
-                _invalid = true;
+                Error("MAILGIVE 需要物品或币种，数量须为 1 至 4294967295 的整数");
+                return;
+            }
+            if (!ParseRules(args.Count < 4 ? "" : args[3], out var rules))
+            {
+                Error("附件规则须为 0 至 8，多个规则用 # 连接");
                 return;
             }
             string type = args.Count == 5 ? args[4] : "0";
@@ -29,14 +38,23 @@ public partial class NPCSegment
             {
                 if (args[1] == "元宝" && count <= uint.MaxValue - _credit) _credit += count;
                 else if (args[1] == "金币" && count <= uint.MaxValue - _gold) _gold += count;
-                else _invalid = true;
+                else Error("币种须为元宝或金币，每种累计不能超过 4294967295");
                 return;
             }
-            var item = Envir.GetItemInfo(args[1]);
-            if (type != "0" || item == null || item.StackSize == 0 ||
-                count > (uint)((5 - _slots) * item.StackSize))
+            if (type != "0")
             {
-                _invalid = true;
+                Error("附件类型只能写 0（物品）或 1（货币）");
+                return;
+            }
+            var item = FindGomItemInfo(args[1]);
+            if (item == null)
+            {
+                Invalid = true;
+                return;
+            }
+            if (item.StackSize == 0 || count > (uint)((5 - _slots) * item.StackSize))
+            {
+                Error("物品堆叠上限为 0 或附件拆分后超过 5 格");
                 return;
             }
             _slots += ((int)count + item.StackSize - 1) / item.StackSize;
@@ -60,7 +78,7 @@ public partial class NPCSegment
 
         internal string Send(PlayerObject player, string idText, string title, string body)
         {
-            if (_invalid || !int.TryParse(idText, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ||
+            if (Invalid || !int.TryParse(idText, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ||
                 string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(body) || title.Length + body.Length >= 500)
                 return "编号、标题、正文或附件参数有误";
             var inbox = player.Info.Mail;
@@ -110,6 +128,6 @@ public partial class NPCSegment
             "请在 MAILGIVE 之后用 SENDMAIL 编号 标题 正文投递";
         if (error == null) return;
         player.ReceiveChat("奖励邮件未发送。" + error + "。", ChatType.System);
-        LogScriptMail(error);
+        if (draft?.Invalid != true) LogScriptMail(error);
     }
 }
