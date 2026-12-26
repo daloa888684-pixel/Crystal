@@ -42,6 +42,8 @@ public static class NewStatInfo
         new Entry { Stat = Stat.EtFatalDefence, Name = "致命一击防御", Percent = true, Alias = new[] { "元素32", "VALUE33" } },
         new Entry { Stat = Stat.EtItemProtection, Name = "物品防爆", Percent = true, Alias = new[] { "防爆几率", "元素21", "VALUE22" } },
         new Entry { Stat = Stat.EtResistParalysis, Name = "防止麻痹", Percent = true, Alias = new[] { "元素22", "VALUE23" } },
+        new Entry { Stat = Stat.EtPierceProtection, Name = "防止护身", Percent = true, Alias = new[] { "元素23", "VALUE24" } },
+        new Entry { Stat = Stat.EtPreventRevival, Name = "防止复活", Percent = true, Alias = new[] { "元素24", "VALUE25" } },
         new Entry { Stat = Stat.EtResistToxins, Name = "防止全毒", Percent = true, Alias = new[] { "元素25", "VALUE26" } },
         new Entry { Stat = Stat.EtResistFreeze, Name = "防止冰冻", Percent = true, Alias = new[] { "元素28", "VALUE29" } },
         new Entry { Stat = Stat.EtCustom11, Name = "自定义元素11", Alias = new[] { "元素11", "VALUE12" } },

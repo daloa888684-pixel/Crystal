@@ -204,5 +204,8 @@ public enum Stat : byte
     EtFatalBonus = 165,
     EtFatalDefence = 166,
 
+    EtPierceProtection = 167,
+    EtPreventRevival = 168,
+
     Unknown = 255
 }
