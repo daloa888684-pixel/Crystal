@@ -1,0 +1,109 @@
+using Client.MirControls;
+using S = ServerPackets;
+
+namespace Client.MirScenes;
+
+public sealed partial class GameScene
+{
+    private S.ItemTipOptions _tip;
+    private MirLabel _pickedSerial;
+    private Point _tipAnchor;
+
+    private void ApplyItemTip(S.ItemTipOptions options)
+    {
+        var next = options?.Resolve();
+        if (next == _tip) return;
+        _tip = next;
+        UpdatePickedSerial();
+        if (ItemLabel == null || ItemLabel.IsDisposed || HoverItem == null) return;
+        var item = HoverItem;
+        var flags = _tooltipFlags;
+        DisposeItemLabel();
+        CreateItemLabel(item, flags.Inspect, flags.HideDura, flags.HideAdded, flags.ShopDescription);
+        PositionItemTip();
+    }
+
+    private void PositionItemTip()
+    {
+        Point at = _tip?.FollowMouse == false ? _tipAnchor : CMain.MPoint;
+        int offset = _tip?.Layout == 1 ? 16 : 28;
+        int x = at.X + offset, y = at.Y + offset;
+        if (x + ItemLabel.Size.Width > Settings.ScreenWidth)
+            x = Math.Max(0, at.X - ItemLabel.Size.Width - 12);
+        if (y + ItemLabel.Size.Height > Settings.ScreenHeight)
+            y = Settings.ScreenHeight - ItemLabel.Size.Height;
+        ItemLabel.Location = new Point(x, Math.Max(0, y));
+    }
+
+    private void UpdatePickedSerial()
+    {
+        UserItem item = _tip?.Serial == true && !PickedUpGold ? SelectedCell?.Item : null;
+        if (item == null || item.UniqueID == 0)
+        {
+            if (_pickedSerial != null) _pickedSerial.Visible = false;
+            return;
+        }
+        _pickedSerial ??= new MirLabel
+        {
+            Parent = this, AutoSize = true, NotControl = true, OutLine = true,
+            ForeColour = Color.Gold, BackColour = Color.Black
+        };
+        string text = $"序列号 {item.UniqueID}";
+        if (_pickedSerial.Text != text) _pickedSerial.Text = text;
+        _pickedSerial.Visible = true;
+        _pickedSerial.Location = new Point(Math.Clamp(CMain.MPoint.X - _pickedSerial.Size.Width / 2, 0,
+            Math.Max(0, Settings.ScreenWidth - _pickedSerial.Size.Width)),
+            Math.Max(0, CMain.MPoint.Y - _pickedSerial.Size.Height - 24));
+        _pickedSerial.BringToFront();
+    }
+
+    private bool ShowItemRequirement(RequiredType kind) =>
+        _tip?.Requirements != false || kind is not (RequiredType.MinDC or RequiredType.MaxDC or
+            RequiredType.MinMC or RequiredType.MaxMC or RequiredType.MinSC or RequiredType.MaxSC);
+
+    private void StyleItemTip(UserItem item, MirControl[] outlines, bool hideDura)
+    {
+        if (_tip == null) return;
+        Color accent = _tip.Style switch
+        {
+            1 => Color.Goldenrod,
+            2 => Color.Turquoise,
+            _ => Color.FromArgb(148, 146, 148)
+        };
+        ItemLabel.BackColour = Color.FromArgb(NpcLayout.Palette[_tip.Colour]);
+        ItemLabel.Opacity = _tip.Alpha / 255f;
+        ItemLabel.Border = _tip.Border;
+        ItemLabel.BorderColour = item.CurrentDura == 0 && item.MaxDura != 0 ? Color.Red : accent;
+        int width = ItemLabel.Size.Width - 8;
+        foreach (var outline in outlines)
+            if (outline != null) outline.Visible = false;
+        if (width <= 0) return;
+
+        void Bar(int x, int y, int w, int h, Color colour)
+        {
+            if (w < 1 || h < 1) return;
+            _ = new MirControl
+            {
+                Parent = ItemLabel, Location = new Point(x, y), Size = new Size(w, h),
+                BackColour = colour, NotControl = true, DrawControlTexture = true
+            };
+        }
+
+        // 悬浮式在标题区加一条色带。持久度与分隔线分别控制，商店要求隐藏持久时不显示进度。
+        if (_tip.Layout == 1)
+            Bar(1, 2, 2, Math.Max(1, (outlines[0]?.Size.Height ?? 5) - 4), accent);
+        foreach (var outline in outlines)
+        {
+            if (outline == null) continue;
+            int y = outline.Size.Height - 1;
+            if (_tip.Separators && y + 1 < ItemLabel.Size.Height)
+                Bar(4, y, width, 1, accent);
+            if (outline == outlines[0] && _tip.Progress && !hideDura && item.MaxDura > 0)
+            {
+                Bar(4, y - 1, width, 2, Color.DarkSlateGray);
+                int filled = (int)Math.Min(width, (long)width * item.CurrentDura / item.MaxDura);
+                Bar(4, y - 1, filled, 2, filled * 4 < width ? Color.OrangeRed : Color.LimeGreen);
+            }
+        }
+    }
+}

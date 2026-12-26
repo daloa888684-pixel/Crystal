@@ -12,14 +12,6 @@ internal sealed partial class M2GroupedSettingsForm
         UnavailableGroup("NPC 坐标微调", "对话文字 X", "对话文字 Y", "物品框文字 X", "物品框文字 Y")
     ];
 
-    private GroupBox[] EquipmentDisplayReferences() =>
-    [
-        UnavailableGroup("悬浮框外观", "快速设置", "显示样式", "显示边框", "背景颜色", "背景透明度",
-            "显示分隔线", "悬浮框样式"),
-        UnavailableGroup("悬浮框内容", "显示附加属性", "位置跟随鼠标", "进度条显示在分隔线上",
-            "显示攻击魔法道术条件", "拿起道具时显示序列号")
-    ];
-
     private GroupBox[] PickupDisplayReferences()
     {
         var groups = new List<GroupBox>

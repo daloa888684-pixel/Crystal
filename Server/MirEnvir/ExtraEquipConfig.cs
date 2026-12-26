@@ -32,6 +32,20 @@ namespace Server.MirEnvir
 
         #region 配置
 
+        public static S.ItemTipOptions Tooltip { get; private set; }
+
+        private static S.ItemTipOptions ReadTooltip(Dictionary<string, Dictionary<string, string>> ini)
+        {
+            bool Flag(string key, bool fallback) => GetBool(ini, "Tooltip", key, fallback);
+            byte Number(string key, byte fallback, byte max = 255) =>
+                byte.TryParse(Get(ini, "Tooltip", key), out byte n) && n <= max ? n : fallback;
+            if (!Flag("UseTooltip", false)) return null;
+            return new S.ItemTipOptions(Number("Preset", 0, 2), Number("Layout", 0, 1), Number("Style", 0, 2),
+                Number("Colour", 0), Number("Alpha", 204), Flag("Border", true), Flag("Separators", true),
+                Flag("ShowAdded", true), Flag("FollowMouse", true), Flag("Progress", false),
+                Flag("Requirements", true), Flag("Serial", false));
+        }
+
         public static void Load()
         {
             try
@@ -80,6 +94,7 @@ namespace Server.MirEnvir
                     if (slot.Enabled) open++;
                 }
 
+                Tooltip = ReadTooltip(ini);
                 ExtraEquipTable.Current = table;
                 _deathDrop = deathDrop;
                 _version++;
@@ -164,7 +179,7 @@ namespace Server.MirEnvir
 
             state.Version = _version;
             state.Display = display;
-            player.Enqueue(new S.ExtraEquipInfo { Table = ExtraEquipTable.Current, Display = display });
+            player.Enqueue(new S.ExtraEquipInfo { Table = ExtraEquipTable.Current, Display = display, Tooltip = Tooltip });
         }
 
         #endregion
@@ -238,6 +253,23 @@ namespace Server.MirEnvir
             sb.AppendLine("; 注释写在单独一行，用 ; 开头。");
             sb.AppendLine("; ==========================================================");
             sb.AppendLine();
+            sb.AppendLine("; 装备信息显示（默认值待调）。总开关关闭沿用原版，预设 0 手动、1 盛大、2 GameOfMir。");
+            sb.AppendLine("[Tooltip]");
+            sb.AppendLine("Tuning=默认值待调");
+            sb.AppendLine("UseTooltip=false");
+            sb.AppendLine("Preset=0");
+            sb.AppendLine("Layout=0");
+            sb.AppendLine("Style=0");
+            sb.AppendLine("Border=true");
+            sb.AppendLine("Separators=true");
+            sb.AppendLine("Colour=0");
+            sb.AppendLine("Alpha=204");
+            sb.AppendLine("ShowAdded=true");
+            sb.AppendLine("FollowMouse=true");
+            sb.AppendLine("Progress=false");
+            sb.AppendLine("Requirements=true");
+            sb.AppendLine("Serial=false");
+            sb.AppendLine("");
             sb.AppendLine("[ExtraEquip]");
             sb.AppendLine("; 总开关。关掉后人物面板不显示扩展按钮，扩展位不能再穿东西；已经穿着的照样算属性，玩家也还能打开扩展页脱下来。");
             sb.AppendLine("Enabled=true");

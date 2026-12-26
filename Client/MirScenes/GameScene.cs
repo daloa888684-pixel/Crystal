@@ -1293,14 +1293,9 @@ namespace Client.MirScenes
                 ProcessCustomTooltipRequests();
                 ItemLabel.BringToFront();
 
-                int x = CMain.MPoint.X + 28, y = CMain.MPoint.Y + 28;
-                if (x + ItemLabel.Size.Width > Settings.ScreenWidth)
-                    x = Math.Max(0, CMain.MPoint.X - ItemLabel.Size.Width - 12);
-
-                if (y + ItemLabel.Size.Height > Settings.ScreenHeight)
-                    y = Settings.ScreenHeight - ItemLabel.Size.Height;
-                ItemLabel.Location = new Point(x, y);
+                PositionItemTip();
             }
+            UpdatePickedSerial();
 
             if (MailLabel != null && !MailLabel.IsDisposed)
             {
@@ -1584,6 +1579,7 @@ namespace Client.MirScenes
                     var equipment = (S.ExtraEquipInfo)p;
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
                     DisplayOptions = equipment.Display;
+                    ApplyItemTip(equipment.Tooltip);
                     InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
                     RefreshCreditOverlay();
                     CombatPowerUI.RefreshAppearance();
@@ -9018,7 +9014,7 @@ namespace Client.MirScenes
             int count = 0;
 
             #region LEVEL
-            if (realItem.RequiredAmount > 0)
+            if (realItem.RequiredAmount > 0 && ShowItemRequirement(realItem.RequiredType))
             {
                 count++;
                 string text;
@@ -10152,8 +10148,10 @@ namespace Client.MirScenes
             HoverItem = item;
             ItemInfo realItem = Functions.GetRealItem(item.Info, level, job, ItemInfoList);
 
-            CustomItemTooltip tooltip = hideAdded || item.Info.NeedIdentify && !item.Identified ? null : GetCustomTooltip(item);
             _tooltipFlags = (inspect, hideDura, hideAdded, shopDescription);
+            _tipAnchor = CMain.MPoint;
+            hideAdded |= _tip?.ShowAdded == false;
+            CustomItemTooltip tooltip = hideAdded || item.Info.NeedIdentify && !item.Identified ? null : GetCustomTooltip(item);
             _comparedTooltipItem = null;
             ItemLabel = new CustomTooltipPanel
             {
@@ -10206,7 +10204,7 @@ namespace Client.MirScenes
                 }
             }
 
-            //ItemLabel.Visible = true;
+            StyleItemTip(item, outlines, hideDura);
         }
         public void CreateMailLabel(ClientMail mail)
         {

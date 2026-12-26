@@ -698,7 +698,7 @@ internal static class Fixture
         }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
-        if (profile is "gm-equipped-binding" or "chat-extra-style")
+        if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display")
         {
             var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",
                 Password = Lab.Password, Gold = StartingGold, AdminAccount = true };
@@ -919,6 +919,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EquipmentRolls.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         }
+        if (profile == "tooltip-display")
+            File.Copy(Path.Combine(fixtures, "TooltipDisplay.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")
