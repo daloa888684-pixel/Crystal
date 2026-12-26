@@ -1,0 +1,155 @@
+[@Main]
+#SAY
+<开始/@Siege> <查看/@Look> <散怪/@Stray> <清场/@Clear>
+<记录/@Tag> <记过/@Tagged> <空位/@Empty> <传送/@Go>
+<泡点/@Exp> <到处/@Anywhere> <停/@Stop> <写错/@Bad>
+
+[@Siege]
+#ACT
+MONGENEX regression 45 42 QaGuard 0 1
+MISSION regression 60 60
+PARAM1 40
+PARAM2 60
+PARAM3 4
+PARAM4 2
+MOBPLACE QaSiege
+LOCALMESSAGE "QA-OLD:出发" System
+
+[@Look]
+#ACT
+GETRANGEMONCOUNT regression 60 60 6 U1 QaSiege
+GETRANGEMONCOUNT regression 40 60 6 U2 QaSiege
+GETRANGEMONCOUNT regression 48 48 60 U3 QaSiege
+GETRANGEMONCOUNT regression 48 48 60 U4 QaStray
+LOCALMESSAGE "QA-OLD:<$STR(U1)>:<$STR(U2)>:<$STR(U3)>:<$STR(U4)>" System
+
+[@Stray]
+#ACT
+MONGENEX regression 45 44 QaStray 0 1
+LOCALMESSAGE "QA-OLD:散怪" System
+
+[@Clear]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-OLD:清了" System
+
+[@Tag]
+#ACT
+TAGMAPINFO 2
+LOCALMESSAGE "QA-OLD:<$TAGMAPNAME2>:<$TAGX2>:<$TAGY2>:[<$TAGMAPNAME3><$TAGX3>]" System
+
+[@Tagged]
+#ACT
+LOCALMESSAGE "QA-OLD:<$TAGMAPNAME2>:<$TAGX2>:<$TAGY2>" System
+
+[@Empty]
+#ACT
+TAGMAPMOVE 3
+LOCALMESSAGE "QA-OLD:没动" System
+
+[@Go]
+#ACT
+TAGMAPMOVE 2
+LOCALMESSAGE "QA-OLD:到了" System
+
+[@Exp]
+#ACT
+SETAUTOGETEXP 1 7 1 regression
+LOCALMESSAGE "QA-OLD:泡点" System
+
+[@Anywhere]
+#ACT
+SETAUTOGETEXP 1 5 0 *
+LOCALMESSAGE "QA-OLD:到处" System
+
+[@Stop]
+#ACT
+SETAUTOGETEXP 0 0
+LOCALMESSAGE "QA-OLD:停了" System
+
+[@Bad]
+#IF
+#ACT
+;错
+MISSION regression 60
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+MISSION regression 一 60
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+MISSION 没有的地图 60 60
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+MISSION regression 50 60
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+PARAM4 -1
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+MOBPLACE
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+TAGMAPINFO 7
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+TAGMAPMOVE 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+SETAUTOGETEXP 60 10
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+SETAUTOGETEXP 60 10 2 regression
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+SETAUTOGETEXP 60 10 0 没有的地图
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+PARAM1 40
+PARAM2 60
+PARAM3 0
+;错
+MOBPLACE QaSiege
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+PARAM3 1
+;错
+MOBPLACE 没有的怪
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:报完" System
