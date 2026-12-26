@@ -1900,6 +1900,7 @@ namespace Server.MirObjects
             RefreshEquipmentStats();
             if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
             _equipmentSetStats = RefreshItemSetStats();
+            RefreshCustomSets(_equipmentSetStats); //自定义套装（claude/custom-equipment-sets）
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
@@ -1929,7 +1930,7 @@ namespace Server.MirObjects
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
             ScriptTriggers.PersonStatsRefreshed(this);
-            SendCustomEquipmentStats();
+            SendCustomEquipmentStats(TakeCustomSetTipsStale());
         }
 
         private void ApplyResourceRate(Stat resource, Stat rate)

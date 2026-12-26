@@ -3582,6 +3582,7 @@ namespace Server.MirEnvir
 
             LoadDB();
             CrossSiege.Load();
+            CustomEquipmentSets.Bind(); //套装里的物品名对上数据库（claude/custom-equipment-sets）
 
             BuffInfoList.Clear();
             foreach (var buff in BuffInfo.Load())

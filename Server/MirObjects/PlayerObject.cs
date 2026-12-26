@@ -2514,6 +2514,7 @@ namespace Server.MirObjects
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
+                if (CustomEquipmentSets.ProcessCommand(this, parts)) return; //GM @重载套装（claude/custom-equipment-sets）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
                 if (DropVisibility.ProcessCommand(this, parts)) return;

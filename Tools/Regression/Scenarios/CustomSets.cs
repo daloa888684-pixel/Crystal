@@ -1,0 +1,134 @@
+using Server;
+using Server.MirEnvir;
+using C = ClientPackets;
+using S = ServerPackets;
+
+namespace Regression;
+
+internal sealed class CustomSetsProfile : FixtureProfile
+{
+    public override string Name => "custom-sets";
+
+    //第 2 行起依次是：3 件档、6 件档、只有触发没有属性、五种坏行、数据库里没有的物品、凑不齐的一档
+    public static readonly string[] Lines =
+    [
+        "; 验收套装",
+        "0\t圣战套装\t3\t验收圣战头盔|验收圣战项链|验收圣战手镯|验收圣战戒指\t攻击:0-2",
+        "0\t圣战套装\t6\t验收圣战头盔|验收圣战项链|验收圣战手镯|验收圣战戒指\t攻击:1-5|生命:100",
+        "300 双戒 2 验收圣战戒指 无",
+        "壹\t坏编号\t2\t验收圣战头盔\t生命:1",
+        "5\t坏件数\t0\t验收圣战头盔\t生命:1",
+        "6\t少一列\t2",
+        "7\t坏属性\t2\t验收圣战头盔|验收圣战项链\t没这属性:5",
+        "0\t重复档\t3\t验收圣战头盔|验收圣战项链|验收圣战手镯\t生命:9",
+        "8\t缺物品\t2\t验收圣战头盔|不存在的头盔|验收圣战项链\t魔力:30",
+        "9\t凑不齐\t5\t验收圣战头盔|验收圣战手镯\t生命:1",
+    ];
+
+    public override void Config() => File.WriteAllLines("Configs/CustomSets.txt", Lines);
+
+    public override void World(Envir world)
+    {
+        ItemInfo helmet = Item(world, "验收圣战头盔", ItemType.Helmet), necklace = Item(world, "验收圣战项链", ItemType.Necklace),
+            bracelet = Item(world, "验收圣战手镯", ItemType.Bracelet), ring = Item(world, "验收圣战戒指", ItemType.Ring);
+        Role(world, 1, false, 30, helmet, necklace, bracelet, bracelet, ring, ring);
+        Role(world, 2, true, 30);
+        world.SaveAccounts();
+    }
+
+    public override void Scripts() => DefaultScript(string.Concat(new[] { 0, 8, 300 }.Select(id =>
+        $"[@GroupItemOn{id}]\n#ACT\nLOCALMESSAGE \"QA-ON-<$SETID>-<$SETNAME>-<$SETCOUNT>\" System\n\n" +
+        $"[@GroupItemOff{id}]\n#ACT\nLOCALMESSAGE \"QA-OFF-<$SETID>-<$SETNAME>-<$SETCOUNT>\" System\n\n")));
+}
+
+internal static partial class Scenarios
+{
+    [Scenario(300, "自定义套装：分档、双戒双镯、触发、提示框、坏行、重登和重载")]
+    public static async Task<string> CustomSets(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        string folder = Path.Combine(evidence, "自定义套装");
+        await using var lab = new Lab(root, folder);
+        await lab.Start(port, token, "custom-sets");
+        string config = Path.Combine(lab.NodeDirectory(port), "Configs", "CustomSets.txt");
+        ulong[] ids;
+        EquipmentSlot[] slots = [EquipmentSlot.Helmet, EquipmentSlot.Necklace, EquipmentSlot.BraceletL, EquipmentSlot.BraceletR, EquipmentSlot.RingL, EquipmentSlot.RingR];
+        using (var player = await Join(1, port, false, token, customTooltip: true))
+        {
+            ids = player.InitialInventory.Where(i => i != null).Select(i => i!.UniqueID).ToArray();
+            Check.That(ids.Length == 6, "角色背包物品数不对");
+
+            await PutOn(player, 0);
+            await PutOn(player, 1);
+            await Says(player, "QA-ON-8-缺物品-2");
+            await Stats(player, mp: 30, minDc: 0, maxDc: 0, hp: 0);
+            await PutOn(player, 2);
+            await Says(player, "QA-ON-0-圣战套装-3");
+            await Stats(player, mp: 30, minDc: 0, maxDc: 2, hp: 0);
+            await PutOn(player, 3);
+            await PutOn(player, 4);
+            await PutOn(player, 5);
+            await Says(player, "QA-ON-300-双戒-2");
+            await Stats(player, mp: 30, minDc: 1, maxDc: 5, hp: 100);
+            Check.That(!player.HasBuffered<S.Chat>(c => c.Message.StartsWith("QA-ON-0", StringComparison.Ordinal)), "升到 6 件档又触发了一次");
+
+            string tip = await Tip(player, ids[0]);
+            Check.That(tip.Contains("◆圣战套装（6/6）\n●验收圣战头盔\n●验收圣战项链\n●验收圣战手镯\n●验收圣战戒指\n○3件：攻击 0-2\n●6件：攻击 1-5，生命 +100"), "提示框不对：" + tip);
+            Check.That(tip.Contains("◆缺物品（2/2）\n●验收圣战头盔\n○不存在的头盔"), "提示框没列出第二套：" + tip);
+
+            await TakeOff(player, 5);
+            await Says(player, "QA-OFF-300-双戒-0");
+            await Stats(player, mp: 30, minDc: 0, maxDc: 2, hp: 0);
+            tip = await Tip(player, ids[0]);
+            Check.That(tip.Contains("◆圣战套装（5/6）") && tip.Contains("●3件") && tip.Contains("○6件"), "脱一件后提示框没变：" + tip);
+        }
+
+        await lab.Stop();
+        var log = File.ReadAllText(Path.Combine(folder, $"server-{port}.log"));
+        foreach (string expected in new[] { "第 5 行没用上，编号要写", "第 6 行没用上，需要几件要写", "第 7 行没用上，要写 4 或 5 列",
+            "第 8 行没用上，属性“没这属性:5”", "第 9 行没用上，编号 0 的 3 件档在第 2 行写过了", "第 10 行的物品“不存在的头盔”数据库里没有",
+            "第 11 行要凑 5 件，列出的物品最多只能戴 3 件", "自定义套装已加载：4 套" })
+            Check.That(log.Contains(expected), "日志里没有：" + expected);
+
+        await lab.Start(port, token, "resume-node");
+        using var again = await Join(1, port, false, token, customTooltip: true);
+        await Stats(again, mp: 30, minDc: 0, maxDc: 2, hp: 0);
+        await again.Ping(token);
+        Check.That(!again.HasBuffered<S.Chat>(IsSet), "重新登录把已经凑齐的套装又触发了一遍");
+
+        using var admin = await Join(2, port, false, token);
+        File.WriteAllLines(config, ["0\t新套装\t5\t验收圣战头盔|验收圣战项链|验收圣战手镯|验收圣战戒指\t道术:3-7"]);
+        await again.Chat("@重载套装", token);
+        await again.Ping(token);
+        Check.That(!again.HasBuffered<S.CustomItemTooltipInfo>(p => p.EquipmentSetStats?[Stat.MaxSC] == 7), "普通角色也能重载");
+        await admin.Chat("@重载套装", token);
+        await admin.Expect<S.Chat>(token, c => c.Message.StartsWith("自定义套装已重载，共 1 套", StringComparison.Ordinal));
+        await Says(again, "QA-OFF-8-缺物品-0");
+        await again.Expect<S.CustomItemTooltipInfo>(token, p => p.EquipmentSetStats is { } s && s[Stat.MinSC] == 3 && s[Stat.MaxSC] == 7 &&
+            s[Stat.MaxDC] == 0 && s[Stat.MP] == 0);
+        Check.That((await Tip(again, ids[0])).StartsWith("◆新套装（5/5）", StringComparison.Ordinal), "重载后提示框还是旧的");
+        return "3 件和 6 件两档只算最高档；两只手镯、两枚戒指各算两件；凑齐拆散各触发一次；五种坏行只跳过自己并写明行号原因；重登不重复触发；GM 重载马上生效";
+
+        async Task PutOn(Bot bot, int i)
+        {
+            await bot.Send(new C.EquipItem { Grid = MirGridType.Inventory, To = (int)slots[i], UniqueID = ids[i] }, token);
+            await bot.Expect<S.EquipItem>(token, p => p.UniqueID == ids[i] && p.Success);
+        }
+        async Task TakeOff(Bot bot, int i)
+        {
+            await bot.Send(new C.RemoveItem { Grid = MirGridType.Inventory, To = i, UniqueID = ids[i] }, token);
+            await bot.Expect<S.RemoveItem>(token, p => p.UniqueID == ids[i] && p.Success);
+        }
+        async Task Says(Bot bot, string text) => await bot.Expect<S.Chat>(token, c => c.Message == text);
+        async Task Stats(Bot bot, int mp, int minDc, int maxDc, int hp) =>
+            await bot.Expect<S.CustomItemTooltipInfo>(token, p => p.ItemId == 0 && p.EquipmentSetStats is { } s &&
+                s[Stat.MP] == mp && s[Stat.MinDC] == minDc && s[Stat.MaxDC] == maxDc && s[Stat.HP] == hp);
+        async Task<string> Tip(Bot bot, ulong id)
+        {
+            await Task.Delay(60, token);
+            await bot.Send(new C.RequestCustomItemTooltip { ItemId = id }, token);
+            return (await bot.Expect<S.CustomItemTooltipInfo>(token, p => p.ItemId == id)).Tooltip.Notes;
+        }
+        static bool IsSet(S.Chat packet) => packet.Message.StartsWith("QA-O", StringComparison.Ordinal);
+    }
+}
