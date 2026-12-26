@@ -5,10 +5,12 @@ internal static class EtElementCatalog
 {
     internal static Stat Resolve(int id) => id switch
     {
+        0 => Stat.EtCriticalChance,
         1 => Stat.EtDamageBoost,
         2 => Stat.EtPhysicalAbsorb,
         3 => Stat.EtMagicAbsorb,
         4 => Stat.EtIgnoreDefenceChance,
+        5 => Stat.EtReflectChance,
         6 => Stat.EtPlayerDropChance,
         7 => Stat.HPRatePercent,
         8 => Stat.MPRatePercent,
@@ -18,6 +20,10 @@ internal static class EtElementCatalog
         22 => Stat.EtResistParalysis,
         25 => Stat.EtResistToxins,
         28 => Stat.EtResistFreeze,
+        30 => Stat.EtFatalChance,
+        31 => Stat.EtFatalBonus,
+        32 => Stat.EtFatalDefence,
+        33 => Stat.EtCriticalResistance,
         34 => Stat.EtDamageResistance,
         35 => Stat.EtKillExpBonus,
         _ => Stat.Unknown

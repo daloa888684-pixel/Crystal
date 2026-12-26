@@ -132,6 +132,7 @@ namespace Server.MirObjects
                 UserItem item = Envir.CreateDropItem(info);
                 item.GMMade = true;
                 item.Count = stack;
+                EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Command);
 
                 string failure = !CanGainItem(item) ? "背包已满" :
                     (long)CurrentBagWeight + item.Weight > Stats[Stat.BagWeight] ? "负重不够" : null;

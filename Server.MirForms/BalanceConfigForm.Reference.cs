@@ -37,11 +37,7 @@ public partial class BalanceConfigForm
             using var form = new M2GroupedSettingsForm(M2GroupedSettingsForm.Section.Client, "自定义属性");
             form.ShowDialog(this);
         };
-        ReferencePage("新增属性",
-            M2OptionLayout.Group("雄哥扩展属性", (null, stats)),
-            Missing("各来源的独立机率", "怪物掉落", "命令制造", "脚本制造"),
-            Missing("随机属性控制", "最高点数", "点数机率", "属性机率", "属性物品类别"),
-            Missing("独立威力倍数", "暴击威力倍数", "反弹威力倍数"));
+        AddElementPage(stats);
     }
 }
 

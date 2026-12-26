@@ -7464,13 +7464,13 @@ namespace Server.MirObjects
                 }
             }
 
-            if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
+            if (NewStatSystem.TryCritical(attacker, this, armour, ref damage))
             {
                 CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical }, CurrentLocation);
-                damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
                 ScriptTriggers.PersonCritical(scriptAttacker, this, damage);
             }
+            damage = NewStatSystem.ApplyFatal(attacker, this, armour, damage);
 
             if (ScriptInterceptDamage(scriptAttacker, ref damage, armour, type)) return 0; //拦截触发点：掉血前（claude/script-triggers）
 

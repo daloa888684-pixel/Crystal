@@ -475,6 +475,50 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "elements-save" && profile == "element-rolls")
+                    {
+                        File.WriteAllText(EquipmentElementRules.PathName, """
+                            [General]
+                            Tuning=默认值待调
+                            Enabled=True
+                            MonsterChance=100
+                            CommandChance=0
+                            ScriptChance=100
+                            CriticalPower=150
+                            ReflectPower=30
+                            FatalPower=40
+                            LegacyCombat=True
+                            [All]
+                            Element7=True
+                            Element8=True
+                            MaxPoints=8
+                            [Weapon]
+                            Override=True
+                            Element0=True
+                            MaxPoints=100
+                            [Necklace]
+                            Override=True
+                            Element1=True
+                            Element2=True
+                            PickOne=True
+                            PointChance=0
+                            [Helmet]
+                            Override=True
+                            Element5=True
+                            AttributeChance=0
+                            """);
+                        Console.WriteLine("QA-ELEMENTS-SAVED");
+                        continue;
+                    }
+                    if (action == "elements-switch" && profile == "resume-node")
+                    {
+                        var ini = new InIReader(EquipmentElementRules.PathName);
+                        ini.Write("General", "ScriptChance", 0);
+                        ini.Write("General", "CommandChance", 100);
+                        Console.WriteLine("QA-ELEMENTS-SWITCHED");
+                        continue;
+                    }
+
                     if (action == "panel-save" && profile == "auto-panel")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));

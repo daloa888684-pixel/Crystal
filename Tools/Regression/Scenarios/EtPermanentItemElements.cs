@@ -80,7 +80,7 @@ internal static partial class Scenarios
         async Task VerifyMain(Bot role)
         {
             await Select(role, "@ReadElements");
-            await Reply(role, "VALUES:12:5:0");
+            await Reply(role, "VALUES:12:6:0");
             await Reply(role, "READ");
             await Reply(role, "CURSE-EXCLUDED");
         }

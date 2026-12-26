@@ -651,6 +651,13 @@ internal static class Fixture
         if (etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 35, Name = "验收换装铁剑", Type = ItemType.Weapon,
                 StartItem = true, Durability = 3000 });
+        if (profile == "element-rolls")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 47, Name = "RollNecklace", Type = ItemType.Necklace, Durability = 18000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 48, Name = "RollHelmet", Type = ItemType.Helmet, Durability = 18000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 49, Name = "RollRing", Type = ItemType.Ring, Durability = 18000 });
+            world.ItemIndex = 49;
+        }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (profile is "gm-equipped-binding" or "chat-extra-style")
@@ -864,6 +871,11 @@ internal static class Fixture
         if (profile == "et-hit-elements")
             File.Copy(Path.Combine(fixtures, "EtHitElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "element-rolls")
+        {
+            File.Copy(Path.Combine(fixtures, "EquipmentRolls.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        }
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")
@@ -931,6 +943,7 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"),
+            profile == "element-rolls" ? "1/1 RegressionSword\n" :
             profile == "et-timed-elements" ? "1/100000000 RegressionPotion\n" : "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
     }

@@ -82,6 +82,7 @@ namespace Server.MirObjects
                 if (currentDurability > 0) item.CurrentDura = Math.Min(currentDurability, item.MaxDura);
                 if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
                 item.AddedStats.Add(stats);
+                EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Script);
                 if (origin != null)
                     ItemInstanceStore.Set(item, new ItemInstanceStore.Details(DropOrigin: origin));
             }
