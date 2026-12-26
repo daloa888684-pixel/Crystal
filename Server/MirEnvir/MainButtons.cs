@@ -479,7 +479,16 @@ namespace Server.MirEnvir
                 switch (sub)
                 {
                     case "SHOW":
-                        GetState(dict, target).Show = true;
+                        {
+                            var s = GetState(dict, target);
+                            // 个人到期状态只在合成按钮时判定，显式重开时移除已经结束的旧计时。
+                            if (s.TimeEnd >= 0 && s.TimeEnd <= Envir.Time)
+                            {
+                                s.TimeEnd = -1;
+                                s.HideOnEnd = false;
+                            }
+                            s.Show = true;
+                        }
                         break;
                     case "HIDE":
                         GetState(dict, target).Show = false;
@@ -497,13 +506,23 @@ namespace Server.MirEnvir
                     case "FLASH":
                         {
                             string v = words.Count > 2 ? words[2] : "1";
-                            GetState(dict, target).Flash = !(v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "关" || v == "否");
+                            switch (v.ToUpperInvariant())
+                            {
+                                case "1": case "TRUE": case "ON": case "开": case "是":
+                                    GetState(dict, target).Flash = true;
+                                    break;
+                                case "0": case "FALSE": case "OFF": case "关": case "否":
+                                    GetState(dict, target).Flash = false;
+                                    break;
+                                default: return;
+                            }
                         }
                         break;
                     case "TIME":
                         {
+                            if (words.Count < 3 || !long.TryParse(words[2], out long seconds) || seconds < 0) return;
                             ButtonState s = GetState(dict, target);
-                            if (words.Count < 3 || !long.TryParse(words[2], out long seconds) || seconds <= 0)
+                            if (seconds == 0)
                             {
                                 s.TimeEnd = -1;
                                 s.HideOnEnd = false;
