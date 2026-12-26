@@ -834,7 +834,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                    if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                         continue;
 
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
@@ -924,7 +924,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (ItemInstanceStore.BoundElsewhere(item, -1) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
+                if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -1328,6 +1328,7 @@ namespace Server.MirObjects
                 CurrentLocation = exit;
             }
 
+            ReturnEquipmentWithOtherBinding();
             CurrentMapIndex = temp.Info.Index;
             temp.AddObject(this);
             CurrentMap = temp;
@@ -3375,6 +3376,14 @@ namespace Server.MirObjects
                             CommandFeedback(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PetHasBeenRecalled, mInfo2.GameName, recalled));
                         break;
 
+                    case "BINDUSEITEM":
+                        ShowUseItemInfo(parts, bind: true);
+                        break;
+
+                    case "SHOWUSEITEMINFO":
+                        ShowUseItemInfo(parts, bind: false);
+                        break;
+
                     case "RELOADDROPS":
                         if (!RequireCommandGm()) return;
 
@@ -5394,7 +5403,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+            if (ItemInstanceStore.BoundElsewhere(temp, this) ||
                 (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
@@ -6133,7 +6142,7 @@ namespace Server.MirObjects
                 }
             }
 
-            if (ItemInstanceStore.BoundElsewhere(temp, Info.Index) ||
+            if (ItemInstanceStore.BoundElsewhere(temp, this) ||
                 (temp.SoulBoundId != -1) && (temp.SoulBoundId != Info.Index))
             {
                 Enqueue(p);
@@ -6330,7 +6339,7 @@ namespace Server.MirObjects
                 break;
             }
 
-            if (item == null || index == -1 || !CanUseItem(item))
+            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item))
             {
                 Enqueue(p);
                 return;
@@ -11010,7 +11019,9 @@ namespace Server.MirObjects
                         Enqueue(p);
                         return;
                     }
-                    if (ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
+                    // 行会仓库可以交由他人取走，不属于同账号角色共用的个人仓库。
+                    if (ItemInstanceStore.HasAccountOrAddressBinding(Info.Inventory[from]) ||
+                        ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
                         Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
                     {
                         Enqueue(p);
@@ -12777,6 +12788,12 @@ namespace Server.MirObjects
             MailInfo mail = Info.Mail.SingleOrDefault(e => e.MailID == mailID);
             if (mail == null || !mail.Parcel) return;
 
+            if (mail.Items.Any(item => ItemInstanceStore.AdditionalBindingMismatch(item, this)))
+            {
+                ReceiveChat("邮件附件的账号或连接地址绑定不符。", ChatType.System);
+                return;
+            }
+
             if (!CanGainGold(mail.Gold))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GoldLimitReached), ChatType.System);
@@ -12814,6 +12831,13 @@ namespace Server.MirObjects
             MailInfo mail = Info.Mail.SingleOrDefault(e => e.MailID == mailID);
 
             if (mail == null) return;
+
+            if (mail.Items.Any(ItemInstanceStore.HasAccountOrAddressBinding))
+            {
+                ReceiveChat("请先领回绑定装备，再删除邮件。", ChatType.System);
+                GetMail();
+                return;
+            }
 
             Info.Mail.Remove(mail);
 

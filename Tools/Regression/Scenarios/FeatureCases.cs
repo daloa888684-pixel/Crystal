@@ -201,7 +201,8 @@ internal static partial class Scenarios
         var firstBindings = ReadBindings(request.Output);
         Check.That(firstBindings.Length == 4 && firstBindings.Count(binding => binding.Owner == -1 && binding.Name == "未绑定") == 2 &&
             firstBindings.Single(binding => binding.Name == "主区绑定").Owner == mainOwner &&
-            firstBindings.Single(binding => binding.Name == "副区绑定").Owner == guestOwner,
+            firstBindings.Single(binding => binding.Name == "副区绑定").Owner == guestOwner &&
+            firstBindings.Where(binding => binding.Owner > 0).Select(binding => binding.Account).Distinct().Count() == 2,
             $"合区后物品归属应为 {mainOwner}/{guestOwner}，实际为 {string.Join("/", firstBindings.Select(binding => binding.Owner))}");
 
         var again = request with { Main = request.Output, Output = lab.WorkspacePath("再次合区") };
@@ -212,7 +213,8 @@ internal static partial class Scenarios
         var secondBindings = ReadBindings(again.Output);
         int[] repeatedRoles = Directory.GetFiles(Path.Combine(again.Output, "Envir", "RecyclePlayers"), "*.ini").Select(RoleId).Order().ToArray();
         Check.That(secondBindings.Length == 6 && secondBindings.Count(entry => entry.Owner == -1) == 3 &&
-            secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Owner).Order().SequenceEqual(repeatedRoles),
+            secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Owner).Order().SequenceEqual(repeatedRoles) &&
+            secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Account).Distinct().Count() == 3,
             "连续合区后绑定道具与三个角色编号未逐一对应");
 
         var orphan = request with { Output = lab.WorkspacePath("无归属预检") };
@@ -225,6 +227,13 @@ internal static partial class Scenarios
                 throw new InvalidOperationException("预检接受了不存在的物品绑定角色");
             }
             catch (InvalidDataException error) when (error.Message.Contains(int.MaxValue.ToString(), StringComparison.Ordinal)) { }
+            WriteBoundItem(guestDetails, guestSword, guestPotion, originalRoleId, "副区绑定", account: int.MaxValue);
+            try
+            {
+                ZoneMergeTool.Preflight(orphan);
+                throw new InvalidOperationException("预检接受了不存在的物品绑定账号");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("绑定账号", StringComparison.Ordinal)) { }
         }
         finally { File.WriteAllText(guestDetails, originalGuestDetails); }
         Check.That(!Directory.Exists(orphan.Output), "不存在的绑定归属产生了输出目录");
@@ -262,21 +271,22 @@ internal static partial class Scenarios
             await role.Expect<S.EquipItem>(token, packet => packet.Success && packet.UniqueID == sword);
         }
 
-        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、回收资格、绑定归属、原物装备及连续合区通过";
+        return $"重名 {result.Names.Count} 条，双账号登录，{result.Counts.Count} 类数量、回收资格、账号及角色绑定、原物装备及连续合区通过";
 
         static int RoleId(string file) => int.Parse(Path.GetFileNameWithoutExtension(file));
-        static void WriteBoundItem(string path, ulong id, ulong unbound, int owner, string name) =>
+        static void WriteBoundItem(string path, ulong id, ulong unbound, int owner, string name, int account = 1) =>
             File.WriteAllText(path, JsonSerializer.Serialize(new Dictionary<ulong, object>
             {
-                [id] = new { BoundCharacter = owner, Name = name },
+                [id] = new { BoundCharacter = owner, BoundAccount = account, Name = name },
                 [unbound] = new { BoundCharacter = -1, Name = "未绑定" }
             }));
 
-        static (int Owner, string Name)[] ReadBindings(string directory)
+        static (int Owner, string Name, int? Account)[] ReadBindings(string directory)
         {
             using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, detailsFile)));
             return file.RootElement.EnumerateObject().Select(entry =>
-                (entry.Value.GetProperty("BoundCharacter").GetInt32(), entry.Value.GetProperty("Name").GetString() ?? "")).ToArray();
+                (entry.Value.GetProperty("BoundCharacter").GetInt32(), entry.Value.GetProperty("Name").GetString() ?? "",
+                    entry.Value.TryGetProperty("BoundAccount", out var account) ? (int?)account.GetInt32() : null)).ToArray();
         }
 
         async Task SaveRecycle(Bot client, ushort minimumLevel)

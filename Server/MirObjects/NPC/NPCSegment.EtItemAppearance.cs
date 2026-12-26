@@ -26,7 +26,7 @@ public partial class NPCSegment
         int slot = isBox ? -1 : GomSlot(player, position);
         UserItem item = isBox ? ItemBoxSystem.GetBoxItem(player, box) :
             slot >= 0 ? player.Info.Equipment[slot] : null;
-        if (item?.Info == null || ItemInstanceStore.BoundElsewhere(item, player.Info.Index)) return;
+        if (item?.Info == null || ItemInstanceStore.BoundElsewhere(item, player)) return;
 
         string raw = EtHumanValue(player, args[directShape ? 2 : 3]);
         int limit = icon ? ushort.MaxValue : short.MaxValue;

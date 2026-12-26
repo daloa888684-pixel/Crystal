@@ -70,7 +70,7 @@ namespace Server.MirObjects
             switch (parameters[0].ToUpperInvariant())
             {
                 case "CHECKITEMBIND":
-                    return (details.BoundCharacter != -1 || item.SoulBoundId != -1) == (argument != "0");
+                    return (ItemInstanceStore.IsBound(details) || item.SoulBoundId != -1) == (argument != "0");
                 case "CHECKITEMSTATE":
                     Restriction restriction = StateRestriction(argument);
                     return restriction != Restriction.None && ItemInstanceStore.Blocks(item, restriction) == expected;
@@ -110,7 +110,7 @@ namespace Server.MirObjects
             switch (command)
             {
                 case "SETITEMBIND" when value is "0" or "1":
-                    if (ItemInstanceStore.BoundElsewhere(item, player.Info.Index)) return;
+                    if (ItemInstanceStore.BoundElsewhere(item, player)) return;
                     details = details with { BoundCharacter = value == "1" ? player.Info.Index : -1 };
                     break;
                 case "SETITEMSTATE" when extra is "0" or "1":

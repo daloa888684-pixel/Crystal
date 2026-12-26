@@ -41,7 +41,7 @@ internal static class Fixture
         bool etShop = profile == "et-shop-price";
         if (profile == "player-commands")
             File.WriteAllText("Configs/Command.ini", "[Commands]\n[AccountLevels]\n");
-        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events")
+        if (cross || profile is "merge" or "asset-limits" or "et-guild-list" or "et-flow" or "et-castle-events" or "gm-equipped-binding")
             File.WriteAllText("Configs/GuildSettings.ini", "[Guilds]\nMinimumLevel=1\n");
         int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
         if (profile == "et-flow")
@@ -565,6 +565,18 @@ internal static class Fixture
                 StartItem = true, Durability = 3000 });
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
+        if (profile == "gm-equipped-binding")
+        {
+            var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",
+                Password = Lab.Password, Gold = StartingGold, AdminAccount = true };
+            var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = "QaRole002", Level = 10,
+                Class = MirClass.Warrior, AccountInfo = account, Heroes = new HeroInfo[1], CreationDate = DateTime.UtcNow,
+                CreationIP = "127.0.0.1", CurrentMapIndex = map.Index, CurrentLocation = new Point(16, 15),
+                BindMapIndex = map.Index, BindLocation = new Point(16, 15) };
+            account.Characters.Add(role);
+            world.AccountList.Add(account);
+            world.SaveAccounts();
+        }
         if (refine)
         {
             for (int id = 1; id <= 2; id++)

@@ -41,9 +41,9 @@ internal static class Sidecars
             bool itemFile = DirectItemFiles.Contains(file);
             var combined = new JsonObject();
             AddEntries(combined, Read(rootA, file), itemFile ? itemsA : rolesA, merge.Report, file, "主区",
-                file == ItemDetailsFile ? merge.Main.Roles : null);
+                file == ItemDetailsFile ? merge.Main : null);
             AddEntries(combined, Read(rootB, file), itemFile ? itemsB : rolesB, merge.Report, file, "副区",
-                file == ItemDetailsFile ? merge.Secondary.Roles : null);
+                file == ItemDetailsFile ? merge.Secondary : null);
             Write(output, file, combined);
         }
         foreach (string file in WrappedRoleFiles)
@@ -160,7 +160,7 @@ internal static class Sidecars
     }
 
     private static void AddEntries(JsonObject result, JsonObject source, Dictionary<string, string> ids,
-        MergeReport report, string file, string side, Dictionary<int, int> boundOwners = null)
+        MergeReport report, string file, string side, ZoneMap boundOwners = null)
     {
         foreach (var (key, value) in source)
         {
@@ -177,7 +177,14 @@ internal static class Sidecars
                         if (binding is not JsonValue number || !number.TryGetValue(out int owner) || owner < -1 || owner == 0)
                             throw new InvalidDataException($"{side} {file} 的物品 {key} 绑定角色编号无效。");
                         if (owner > 0)
-                            details[field] = ZoneMap.Ref(boundOwners, owner, $"{side} {file} 的物品 {key} 绑定角色");
+                            details[field] = ZoneMap.Ref(boundOwners.Roles, owner, $"{side} {file} 的物品 {key} 绑定角色");
+                    }
+                    const string accountField = nameof(ItemInstanceStore.Details.BoundAccount);
+                    if (details.TryGetPropertyValue(accountField, out JsonNode bindingAccount) && bindingAccount != null)
+                    {
+                        if (bindingAccount is not JsonValue number || !number.TryGetValue(out int owner) || owner < 1)
+                            throw new InvalidDataException($"{side} {file} 的物品 {key} 绑定账号编号无效。");
+                        details[accountField] = ZoneMap.Ref(boundOwners.Accounts, owner, $"{side} {file} 的物品 {key} 绑定账号");
                     }
                 }
                 result.Add(next, clone);

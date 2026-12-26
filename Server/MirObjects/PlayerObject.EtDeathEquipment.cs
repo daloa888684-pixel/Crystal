@@ -50,6 +50,6 @@ public partial class PlayerObject
         (!RidingMount || item.Info.Type == ItemType.Torch) && (!item.Cursed || UnlockCurse) &&
         item.SealedInfo == null && item.RentalInformation == null &&
         !item.Info.Bind.HasFlag(BindMode.DontDrop) && !item.Info.Bind.HasFlag(BindMode.DontDeathdrop) &&
-        !ItemInstanceStore.BoundElsewhere(item, -1) &&
+        !ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) &&
         !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Drop);
 }
