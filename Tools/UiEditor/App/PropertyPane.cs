@@ -189,7 +189,7 @@ internal sealed class PropertyPane : Panel
                     page.Text = tokens()[index];
                 });
                 Row(param.Label, page);
-                Row("", Buttons(("新建一页", () => NewPage(index, false)), ("改成关窗口", () => NewPage(index, true))));
+                Row("", Buttons(("写动作…", () => WriteActions(tokens()[index])), ("新建一页", () => NewPage(index, false)), ("改成关窗口", () => NewPage(index, true))));
                 return;
 
             case ParamKind.Text or ParamKind.List:
@@ -268,7 +268,25 @@ internal sealed class PropertyPane : Panel
             d.SetToken(control.Line, index, name);
             return null;
         });
-        _session.Say(close ? "这个按钮现在点了就关窗口" : "已经在脚本最后加了一页，存好后用记事本写里面的动作");
+        _session.Say(close ? "这个按钮现在点了就关窗口" : "已经加了一页，点「写动作」写里面做什么");
+    }
+
+    private void WriteActions(string page)
+    {
+        var lines = _session.Document.Lines;
+        if (PageActions.Find(lines, page) is not { } found) { _session.Say($"{page} 不在这个文件里。要写新的就点「新建一页」"); return; }
+        var pages = lines.Where(l => l.StartsWith("[@") && l.TrimEnd().EndsWith(']')).Concat(_session.OtherPages);
+        string window = _session.Selected[0].Window.Tokens[1];
+        using var dialog = new ActionDialog(page, lines.Skip(found.Start).Take(found.Count), pages, window, () => PickItem?.Invoke(""));
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var body = dialog.Lines.ToList();
+        while (body.Count > 0 && body[^1].Trim().Length == 0) body.RemoveAt(body.Count - 1);
+        if (body.SequenceEqual(lines.Skip(found.Start).Take(found.Count))) return;
+        // 改的可能是控件前面的页，控件的行号会跟着挪
+        int shift = body.Count - found.Count;
+        var selected = _session.Selection.Select(line => line >= found.Start + found.Count ? line + shift : line).ToList();
+        _session.Edit("", d => { PageActions.Replace(d, page, body); return selected; });
+        _session.Say($"{page} 改好了，记得保存");
     }
 
     /// <summary>已经有一页只做「关这个窗口」就直接用它。</summary>

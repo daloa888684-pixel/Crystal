@@ -243,3 +243,99 @@ internal sealed class NewPictureDialog : Form
         _library.Leave += (_, _) => _number.Value = suggest(Library);
     }
 }
+
+/// <summary>写按钮点了以后做什么。边写边让引擎一行一行看。</summary>
+internal sealed class ActionDialog : Form
+{
+    private readonly TextBox _text = new() { Dock = DockStyle.Fill, Multiline = true, AcceptsReturn = true, AcceptsTab = false, WordWrap = false, ScrollBars = ScrollBars.Both, HideSelection = false };
+    private readonly ListBox _problems = new() { Dock = DockStyle.Bottom, Height = 96, IntegralHeight = false };
+    private readonly System.Windows.Forms.Timer _wait = new() { Interval = 300 };
+    private readonly List<string> _pages;
+    private List<Problem> _found = [];
+
+    public string[] Lines => _text.Lines;
+
+    public ActionDialog(string page, IEnumerable<string> lines, IEnumerable<string> pages, string window, Func<string?> pickItem)
+    {
+        _pages = pages.ToList();
+        Text = $"{page}　点了以后做什么";
+        Font = MainForm.UiFont;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(640, 520);
+        MinimumSize = new Size(480, 360);
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = MinimizeBox = false;
+        _text.Font = new Font("Microsoft YaHei UI", 10F);
+        _text.Lines = lines.ToArray();
+        _text.SelectionStart = _text.TextLength;
+
+        string Fill(string line)
+        {
+            line = line.Replace("{窗口}", window);
+            // 没选物品库也能插，名字自己填
+            return line.Contains("{物品}") ? line.Replace("{物品}", pickItem() is { } item ? ScriptDocument.QuoteIfNeeded(item) : "物品名") : line;
+        }
+
+        var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Font = MainForm.UiFont };
+        bar.Items.Add(new ToolStripLabel("插入一行"));
+        foreach (var group in PageActions.Snippets.GroupBy(s => s.Group))
+        {
+            var menu = new ToolStripDropDownButton(group.Key);
+            foreach (var (_, name, line) in group)
+                menu.DropDownItems.Add($"{name}　{line.Replace("{物品}", "物品名").Replace("{窗口}", window)}", null, (_, _) => Insert(Fill(line)));
+            bar.Items.Add(menu);
+        }
+        var example = new ToolStripButton("例子：花金币买东西") { ToolTipText = "先查金币和背包，够了才扣钱给东西" };
+        example.Click += (_, _) =>
+        {
+            Insert(Fill(string.Join(Environment.NewLine, PageActions.BuyExample)));
+        };
+        bar.Items.Add(new ToolStripSeparator());
+        bar.Items.Add(example);
+
+        var note = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6), ForeColor = SystemColors.GrayText, Text = "一行一个动作。#IF 下面写条件，#ACT 下面写够条件时做的，#ELSEACT 下面写不够时做的。" };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(4) };
+        var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = "写好了", AutoSize = true, DialogResult = DialogResult.OK };
+        buttons.Controls.AddRange([cancel, ok]);
+        CancelButton = cancel;
+        Controls.Add(_text);
+        Controls.Add(bar);
+        Controls.Add(_problems);
+        Controls.Add(note);
+        Controls.Add(buttons);
+
+        _text.TextChanged += (_, _) => { _wait.Stop(); _wait.Start(); };
+        _wait.Tick += (_, _) => { _wait.Stop(); Check(); };
+        _problems.SelectedIndexChanged += (_, _) =>
+        {
+            if (_problems.SelectedIndex < 0 || _problems.SelectedIndex >= _found.Count) return;
+            int line = _found[_problems.SelectedIndex].Line;
+            _text.Select(_text.GetFirstCharIndexFromLine(line), _text.Lines[line].Length);
+            _text.ScrollToCaret();
+        };
+        _problems.DoubleClick += (_, _) => _text.Focus();
+        Shown += (_, _) => { Check(); _text.Focus(); };
+        FormClosed += (_, _) => _wait.Dispose();
+    }
+
+    /// <summary>插在光标所在行的下面，不会把一行切成两半。</summary>
+    private void Insert(string line)
+    {
+        int row = _text.GetLineFromCharIndex(_text.SelectionStart);
+        string current = row < _text.Lines.Length ? _text.Lines[row] : "";
+        _text.SelectionStart = _text.GetFirstCharIndexFromLine(row) + current.Length;
+        _text.SelectionLength = 0;
+        _text.SelectedText = (current.Length > 0 ? Environment.NewLine : "") + line;
+        _text.Focus();
+    }
+
+    private void Check()
+    {
+        _found = PageActions.Check(_text.Lines, _pages);
+        _problems.Items.Clear();
+        _problems.Items.AddRange(_found.Select(p => (object)((p.Level == Level.Error ? "不行　" : p.Level == Level.Warning ? "提醒　" : "说明　") + p)).ToArray());
+        if (_found.All(p => p.Level == Level.Info)) _problems.Items.Add("引擎每一行都认");
+        _problems.ForeColor = _found.Any(p => p.Level == Level.Error) ? Color.Firebrick : _found.Any(p => p.Level == Level.Warning) ? Color.DarkGoldenrod : Color.SeaGreen;
+    }
+}

@@ -4,6 +4,7 @@ using System.Collections;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -176,6 +177,31 @@ public sealed class EngineHost
         var page = new NPCPage(key);
         page.SegmentList.Add(new NPCSegment(page, [], [], [], [], []));
         return page;
+    }
+
+    /// <summary>只问引擎认不认这一行，不执行。认就返回 null，不认就返回原因。</summary>
+    public string? Understand(string line, bool action)
+    {
+        lock (this)
+        {
+            Drain();
+            var segment = new NPCSegment(_nullPage, [], [], [], [], []);
+            var acts = new List<NPCActions>();
+            string word = line.Trim().Split(' ')[0];
+            try
+            {
+                if (action) segment.ParseAct(acts, line); else segment.ParseCheck(line);
+            }
+            catch (Exception error)
+            {
+                Drain();
+                return $"{word} 引擎读的时候出错：{error.Message}";
+            }
+            var said = Drain();
+            if (said.Count > 0) return $"{word} 引擎不收：{Regex.Replace(said[0], @"^\[[^\]]*\]:\s*|脚本报错｜[^｜]*｜[^｜]*｜[^｜]*｜|（页面 \[@工具\]）", "")}";
+            if (action ? acts.Count > 0 : segment.CheckList.Count > 0) return null;
+            return action ? $"{word} 引擎不认识，或者后面少写了东西" : $"{word} 不是引擎认识的条件，或者后面少写了东西";
+        }
     }
 
     // ---------------- 跑命令 ----------------

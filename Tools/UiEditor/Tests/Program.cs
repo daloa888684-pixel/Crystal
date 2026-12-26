@@ -378,6 +378,57 @@ Test("一行写错，后面的照样核对得准", () =>
     Same("第一个", analysis.Windows[0].Controls[0].Shown, "第一个控件");
 });
 
+Test("写动作：取出一页、放回去，别的行不动", () =>
+{
+    var document = ScriptDocument.FromText("[@A]\r\n#ACT\r\nGIVEGOLD 1\r\n\r\n[@B]\r\n#ACT\r\nBREAK\r\n");
+    Same((1, 2), PageActions.Find(document.Lines, "@a")!.Value, "位置");
+    PageActions.Replace(document, "@A", ["#ACT", "GIVEGOLD 2", "BREAK"]);
+    Same("[@A]\r\n#ACT\r\nGIVEGOLD 2\r\nBREAK\r\n\r\n[@B]\r\n#ACT\r\nBREAK\r\n", document.Text, "结果");
+    Check(PageActions.Find(document.Lines, "@C") == null, "没有的页");
+});
+
+Test("写动作：插入菜单和买东西的例子，引擎每一行都认", () =>
+{
+    foreach (var (group, name, line) in PageActions.Snippets)
+        Same("", string.Join(" / ", PageActions.Check([group == "条件" ? "#IF" : "#ACT", line.Replace("{物品}", "工具占位物品").Replace("{窗口}", "1")], ["@页名"]).Where(p => p.Level != Level.Info)), name);
+    Same("", string.Join(" / ", PageActions.Check(PageActions.BuyExample.Select(l => l.Replace("{物品}", "工具占位物品")).ToList(), []).Where(p => p.Level != Level.Info)), "买东西");
+});
+
+Test("写动作：真脚本的每一页都不误报", () =>
+{
+    var wrong = new List<string>();
+    int count = 0;
+    foreach (string file in Directory.GetFiles(Path.Combine(repository, "docs", "示例"), "*.txt", SearchOption.AllDirectories)
+        .Concat(Directory.GetFiles(Path.Combine(repository, "ConfigExamples", "Envir", "NPCs"), "*.txt", SearchOption.AllDirectories))
+        .Concat(extra == null ? [] : Directory.GetFiles(extra, "*.txt", SearchOption.AllDirectories)))
+    {
+        var lines = ScriptDocument.Open(file).Lines;
+        var pages = lines.Where(l => l.StartsWith("[@") && l.TrimEnd().EndsWith(']')).ToList();
+        foreach (string page in pages)
+        {
+            var (start, length) = PageActions.Find(lines, page)!.Value;
+            count++;
+            wrong.AddRange(PageActions.Check(lines.Skip(start).Take(length).ToList(), pages).Where(p => p.Level == Level.Error).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
+        }
+    }
+    Console.WriteLine($"      看了 {count} 页");
+    Same("", string.Join("\n      ", wrong.Take(20)), "误报");
+});
+
+Test("写动作：按钮点进去的页写错了，主窗口也会提醒", () =>
+{
+    var document = ScriptDocument.FromText("[@A]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"窗口\"\nUIBUTTON 1 1 10 40 90 24 \"按钮\" @B\nUISHOW 1\n\n[@B]\n#ACT\nGIVEGOLDS 5\nGIVEGOLD 5\n");
+    var analysis = Analyzer.Read(document);
+    Same("8", string.Join(",", analysis.Problems.Select(p => p.Line)), "哪一行");
+});
+
+Test("写动作：错的行说得清", () =>
+{
+    var problems = PageActions.Check(["GIVEGOLD 5", "#IF", "GIVEGOLD 5", "#ACT", "GIVEGOLDS 5", "GOTO @没有", "GIVEGOLD", "TAKEITEM 木剑", "#ELSE", "[@X]"], []);
+    foreach (var problem in problems) Console.WriteLine("      " + problem);
+    Same("0,2,4,5,6,7,8,9", string.Join(",", problems.Where(p => p.Level != Level.Info).Select(p => p.Line)), "哪些行");
+});
+
 Test("速度：一万行的 00Default 里改一个控件，等得起", () =>
 {
     var text = new StringBuilder();

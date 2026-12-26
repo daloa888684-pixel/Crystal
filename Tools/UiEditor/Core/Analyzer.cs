@@ -92,6 +92,14 @@ public static class Analyzer
         var analysis = Run(document.Lines, defaultNpc ?? GuessDefault(document.Lines, document.Path), otherPages);
         if (analysis.DefaultNpc && !named && document.Path != null && analysis.Windows.FirstOrDefault(w => w.Hud) is { } hud)
             analysis.Problems.Add(new Problem(Level.Info, hud.Line, "常驻窗口要放进 00Default 才有用（可以在 00Default 里写 #INSERT 引这个文件）。放在普通 NPC 脚本里引擎不收"));
+
+        // 按钮点进去的页也逐行看一遍。引擎碰到不认识的动作是悄悄跳过，不看就不知道
+        var pages = document.Lines.Where(PageActions.IsHeader).Concat(otherPages ?? new HashSet<string>()).ToList();
+        foreach (string target in analysis.Windows.SelectMany(w => w.Controls).Where(c => c.Command is "UIBUTTON" or "UIICON").Select(c => c.Param(8)).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (PageActions.Find(document.Lines, target) is { } body)
+                foreach (var problem in PageActions.Check(document.Lines.Skip(body.Start).Take(body.Count).ToList(), pages))
+                    if (problem.Level != Level.Info && analysis.Problems.All(p => p.Line != body.Start + problem.Line))
+                        analysis.Problems.Add(new Problem(Level.Warning, body.Start + problem.Line, $"{target} 里，{problem.Text}"));
         return analysis;
     }
 

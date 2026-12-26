@@ -121,9 +121,23 @@ internal sealed class Session(Options options, ImageStore images)
             Select(control == null ? [] : [control.Line]);
             return;
         }
+        // 写错的是按钮点进去的那一页，就选中那个按钮
+        int header = line;
+        while (header >= 0 && !PageActions.IsHeader(Document.Lines[header])) header--;
+        string page = header >= 0 ? Document.Lines[header].Trim()[1..^1] : "";
+        for (int i = 0; page.Length > 0 && i < Analysis.Windows.Count; i++)
+        {
+            if (Analysis.Windows[i].Controls.FirstOrDefault(c => c.Command is "UIBUTTON" or "UIICON" && c.Param(8).Equals(page, StringComparison.OrdinalIgnoreCase)) is not { } button) continue;
+            _window = i;
+            Hidden.Remove(Key(button));
+            Select([button.Line]);
+            Say($"第 {line + 1} 行在 {page} 里，点右边的「写动作」就能改");
+            return;
+        }
         Say($"第 {line + 1} 行不是窗口或控件，要在记事本里改：{Document.Lines[line].Trim()}");
     }
 
+    public IEnumerable<string> OtherPages => _otherPages;
     public void ReloadPages() => _otherPages = Workspace.OtherPages(Document.Path);
     public void Notify() => Changed?.Invoke();
 }
