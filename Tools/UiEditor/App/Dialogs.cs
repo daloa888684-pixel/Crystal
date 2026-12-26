@@ -248,7 +248,7 @@ internal sealed class NewPictureDialog : Form
 internal sealed class ActionDialog : Form
 {
     private readonly TextBox _text = new() { Dock = DockStyle.Fill, Multiline = true, AcceptsReturn = true, AcceptsTab = false, WordWrap = false, ScrollBars = ScrollBars.Both, HideSelection = false };
-    private readonly ListBox _problems = new() { Dock = DockStyle.Bottom, Height = 96, IntegralHeight = false };
+    private readonly ListBox _problems = new() { HorizontalScrollbar = true, Dock = DockStyle.Bottom, Height = 96, IntegralHeight = false };
     private readonly System.Windows.Forms.Timer _wait = new() { Interval = 300 };
     private readonly List<string> _pages;
     private List<Problem> _found = [];
@@ -269,11 +269,22 @@ internal sealed class ActionDialog : Form
         _text.Lines = lines.ToArray();
         _text.SelectionStart = _text.TextLength;
 
-        string Fill(string line)
+        void Insert(Snippet item)
         {
-            line = line.Replace("{窗口}", window);
-            // 没选物品库也能插，名字自己填
-            return line.Contains("{物品}") ? line.Replace("{物品}", pickItem() is { } item ? ScriptDocument.QuoteIfNeeded(item) : "物品名") : line;
+            // 没选物品库也能插，名字自己填。条件和动作里是同一件物品，只问一次
+            string? thing = $"{item.Line}{item.Check}".Contains("{物品}") ? pickItem() is { } picked ? ScriptDocument.QuoteIfNeeded(picked) : "物品名" : null;
+            string? Fill(string? line) => line?.Replace("{窗口}", window).Replace("{物品}", thing);
+            MainForm.Guard(this, () =>
+            {
+                int row = _text.GetLineFromCharIndex(_text.SelectionStart);
+                (var lines, row) = PageGuard.Insert(_text.Lines, row, item with { Line = Fill(item.Line), Check = Fill(item.Check) }, page);
+                // 整段换掉，Ctrl+Z 还能退回去
+                _text.SelectAll();
+                _text.SelectedText = string.Join(Environment.NewLine, lines);
+                _text.SelectionStart = _text.GetFirstCharIndexFromLine(row) + lines[row].Length;
+                _text.ScrollToCaret();
+                _text.Focus();
+            });
         }
 
         var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Font = MainForm.UiFont };
@@ -281,14 +292,14 @@ internal sealed class ActionDialog : Form
         foreach (var group in PageActions.Snippets.GroupBy(s => s.Group))
         {
             var menu = new ToolStripDropDownButton(group.Key);
-            foreach (var (_, name, line) in group)
-                menu.DropDownItems.Add($"{name}　{line.Replace("{物品}", "物品名").Replace("{窗口}", window)}", null, (_, _) => Insert(Fill(line)));
+            foreach (var item in group)
+                menu.DropDownItems.Add($"{item.Name}　{item.Shown.Replace("{物品}", "物品名").Replace("{窗口}", window).Replace("{页}", "这一页")}", null, (_, _) => Insert(item));
             bar.Items.Add(menu);
         }
-        var example = new ToolStripButton("例子：花金币买东西") { ToolTipText = "先查金币和背包，够了才扣钱给东西" };
+        var example = new ToolStripButton("例子：花金币买东西") { ToolTipText = "先查金币和背包，够了才扣钱，扣完再给东西" };
         example.Click += (_, _) =>
         {
-            Insert(Fill(string.Join(Environment.NewLine, PageActions.BuyExample)));
+            foreach (string name in PageActions.BuyExample) Insert(PageActions.Snippets.First(s => s.Name == name));
         };
         bar.Items.Add(new ToolStripSeparator());
         bar.Items.Add(example);
@@ -316,18 +327,14 @@ internal sealed class ActionDialog : Form
         };
         _problems.DoubleClick += (_, _) => _text.Focus();
         Shown += (_, _) => { Check(); _text.Focus(); };
+        FormClosing += (_, e) =>
+        {
+            if (DialogResult != DialogResult.OK) return;
+            Check();
+            if (_found.FirstOrDefault(p => p.Leak || p.Fatal) is { } bad &&
+                MessageBox.Show(this, $"{bad}\n\n照样用吗？", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
+        };
         FormClosed += (_, _) => _wait.Dispose();
-    }
-
-    /// <summary>插在光标所在行的下面，不会把一行切成两半。</summary>
-    private void Insert(string line)
-    {
-        int row = _text.GetLineFromCharIndex(_text.SelectionStart);
-        string current = row < _text.Lines.Length ? _text.Lines[row] : "";
-        _text.SelectionStart = _text.GetFirstCharIndexFromLine(row) + current.Length;
-        _text.SelectionLength = 0;
-        _text.SelectedText = (current.Length > 0 ? Environment.NewLine : "") + line;
-        _text.Focus();
     }
 
     private void Check()

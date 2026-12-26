@@ -387,16 +387,97 @@ Test("写动作：取出一页、放回去，别的行不动", () =>
     Check(PageActions.Find(document.Lines, "@C") == null, "没有的页");
 });
 
-Test("写动作：插入菜单和买东西的例子，引擎每一行都认", () =>
+Snippet Pick(string name) => PageActions.Snippets.Single(s => s.Name == name) is var s ? s with { Line = Ready(s.Line), Check = Ready(s.Check) } : null!;
+string? Ready(string? text) => text?.Replace("{物品}", "工具占位物品").Replace("{窗口}", "1");
+List<string> Build(IEnumerable<string> start, params string[] names)
 {
-    foreach (var (group, name, line) in PageActions.Snippets)
-        Same("", string.Join(" / ", PageActions.Check([group == "条件" ? "#IF" : "#ACT", line.Replace("{物品}", "工具占位物品").Replace("{窗口}", "1")], ["@页名"]).Where(p => p.Level != Level.Info)), name);
-    Same("", string.Join(" / ", PageActions.Check(PageActions.BuyExample.Select(l => l.Replace("{物品}", "工具占位物品")).ToList(), []).Where(p => p.Level != Level.Info)), "买东西");
+    var (lines, row) = (start.ToList(), 1);
+    foreach (string name in names) (lines, row) = PageGuard.Insert(lines, row, Pick(name), "@按钮1");
+    return lines;
+}
+string[] fresh = ["; 在这里写点了以后做什么", "#ACT", "LOCALMESSAGE \"点到了\" System"];
+
+Test("写动作：菜单每一项放进新按钮，引擎每一行都认", () =>
+{
+    foreach (var item in PageActions.Snippets)
+        Same("", string.Join(" / ", PageActions.Check(Build(fresh, item.Name), ["@页名"]).Where(p => p.Level != Level.Info && !(p.Leak && item.Name is "给金币" or "给元宝" or "给经验" or "给一件物品"))), item.Name);
+    Same("", string.Join(" / ", PageActions.Check(Build(["#ACT"], PageActions.BuyExample), []).Where(p => p.Level != Level.Info)), "买东西");
+});
+
+Test("写动作：不管先点哪个，都是先查、先扣、再给，不够就停", () =>
+{
+    foreach (string[] order in new[] { new[] { "给一件物品", "扣金币", "扣元宝" }, ["扣元宝", "给一件物品", "扣金币"], ["扣金币", "扣元宝", "给一件物品"] })
+    {
+        var page = Build(fresh, order);
+        Same("", string.Join(" / ", PageActions.Check(page, []).Where(p => p.Level != Level.Info)), "提醒");
+        int Row(string word) => page.FindIndex(l => l.StartsWith(word));
+        Check(Row("TAKEGOLD") < Row("GIVEITEM") && Row("TAKECREDIT") < Row("GIVEITEM"), "要先扣后给：\n" + string.Join("\n", page));
+        Same((0u, 0u, 1), EngineHost.Instance.Rehearse(page, 10000, 100), "刚好够");
+        Same((9999u, 100u, 0), EngineHost.Instance.Rehearse(page, 9999, 100), "金币差一个");
+        Same((10000u, 99u, 0), EngineHost.Instance.Rehearse(page, 10000, 99), "元宝差一个");
+        Same((10000u, 100u, 0), EngineHost.Instance.Rehearse(page, 10000, 100, full: true), "背包满了");
+        Same((5000u, 50u, 2), EngineHost.Instance.Rehearse(page, 25000, 250, times: 5), "连点五次");
+    }
+});
+
+Test("写动作：同一样扣两次，要查的数跟着加；收物品也一样", () =>
+{
+    var page = Build(fresh, "扣金币", "扣金币", "给元宝");
+    Same("", string.Join(" / ", PageActions.Check(page, []).Where(p => p.Level != Level.Info)), "提醒");
+    Same((15000u, 0u, 0), EngineHost.Instance.Rehearse(page, 15000, 0), "只够一次");
+    Same((0u, 100u, 0), EngineHost.Instance.Rehearse(page, 20000, 0), "够两次");
+    page = Build(fresh, "给金币", "收一件物品", "收一件物品");
+    Same("", string.Join(" / ", PageActions.Check(page, []).Where(p => p.Level != Level.Info)), "提醒");
+    Same((0u, 0u, 1), EngineHost.Instance.Rehearse(page, 0, 0, items: 1), "只有一件");
+    Same((10000u, 0u, 1), EngineHost.Instance.Rehearse(page, 0, 0, items: 3), "有三件");
+});
+
+Test("写动作：每人只领一次，连点也只给一次", () =>
+{
+    var page = Build(fresh, "给金币", "每人只领一次");
+    Same("", string.Join(" / ", PageActions.Check(page, []).Where(p => p.Level != Level.Info)), "提醒");
+    Same((10000u, 0u, 0), EngineHost.Instance.Rehearse(page, 0, 0, times: 4), "点四次");
+});
+
+Test("写动作：不够的时候停下，后面别的段也不会跑", () =>
+{
+    var page = Build(fresh, "扣金币", "给一件物品").Concat(["#IF", "#ACT", "GIVEGOLD 5"]).ToList();
+    Same((3u, 0u, 0), EngineHost.Instance.Rehearse(page, 3, 0), "金币不够");
+});
+
+Test("写动作：开头是 NPC 说的话，加条件不会把话弄成条件；满足几条就行的段不给加", () =>
+{
+    var page = Build(["你好，勇士", "<买/@买>"], "扣金币");
+    Same("#IF|CHECKGOLD >= 10000|#SAY|你好，勇士|<买/@买>|#ACT|TAKEGOLD 10000", string.Join("|", page.Take(7)), "结果");
+    bool stopped = false;
+    try { Build(["#OR", "LEVEL > 1", "LEVEL > 2", "#ACT", "BREAK"], "扣金币"); } catch (PatchConverter.UserException) { stopped = true; }
+    Check(stopped, "#OR 段要拦下");
+});
+
+Test("写动作：会白送的写法都提醒", () =>
+{
+    void Bad(string what, params string[] page)
+    {
+        Check(PageGuard.Check(page).Any(p => p.Leak), what + "，没有提醒");
+    }
+    Bad("没查就扣", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("查少了", "#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("扣两次只查一次", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("条件写反", "#IF", "CHECKGOLD < 100", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("不够反而扣", "#IF", "CHECKGOLD >= 100", "#ACT", "BREAK", "#ELSEACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("查的是另一样", "#IF", "CHECKITEM 铁剑", "#ACT", "TAKEITEM 木剑 1", "GIVEGOLD 5");
+    Bad("数量查少了", "#IF", "CHECKITEM 木剑", "#ACT", "TAKEITEM 木剑 2", "GIVEGOLD 5");
+    Bad("满足一条就行", "#OR", "CHECKGOLD >= 100", "LEVEL > 30", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("只给不扣", "#IF", "LEVEL > 30", "#ACT", "GIVEGOLD 100");
+    void Good(string what, params string[] page) => Same("", string.Join(" / ", PageGuard.Check(page)), what);
+    Good("先查再停", "#IF", "CHECKGOLD < 100", "#ACT", "BREAK", "#IF", "#ACT", "TAKEGOLD 100", "MOVE 0 330 330");
+    Good("反着写", "#IF", "CHECKGOLD < 100", "#ACT", "LOCALMESSAGE \"不够\" System", "#ELSEACT", "TAKEGOLD 100", "MOVE 0 330 330");
+    Good("用变量", "#IF", "CHECKGOLD >= <$STR(N1)>", "#ACT", "TAKEGOLD <$STR(N1)>", "MOVE 0 330 330");
 });
 
 Test("写动作：真脚本的每一页都不误报", () =>
 {
-    var wrong = new List<string>();
+    List<string> wrong = [], leaks = [];
     int count = 0;
     foreach (string file in Directory.GetFiles(Path.Combine(repository, "docs", "示例"), "*.txt", SearchOption.AllDirectories)
         .Concat(Directory.GetFiles(Path.Combine(repository, "ConfigExamples", "Envir", "NPCs"), "*.txt", SearchOption.AllDirectories))
@@ -408,10 +489,12 @@ Test("写动作：真脚本的每一页都不误报", () =>
         {
             var (start, length) = PageActions.Find(lines, page)!.Value;
             count++;
+            leaks.AddRange(PageGuard.Check(lines.Skip(start).Take(length).ToList()).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
             wrong.AddRange(PageActions.Check(lines.Skip(start).Take(length).ToList(), pages).Where(p => p.Level == Level.Error).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
         }
     }
-    Console.WriteLine($"      看了 {count} 页");
+    Console.WriteLine($"      看了 {count} 页，提醒会白送或没查背包 {leaks.Count} 处");
+    if (Environment.GetEnvironmentVariable("LEAKS") is { } save) File.WriteAllLines(save, leaks);
     Same("", string.Join("\n      ", wrong.Take(20)), "误报");
 });
 
@@ -426,7 +509,7 @@ Test("写动作：错的行说得清", () =>
 {
     var problems = PageActions.Check(["GIVEGOLD 5", "#IF", "GIVEGOLD 5", "#ACT", "GIVEGOLDS 5", "GOTO @没有", "GIVEGOLD", "TAKEITEM 木剑", "#ELSE", "[@X]"], []);
     foreach (var problem in problems) Console.WriteLine("      " + problem);
-    Same("0,2,4,5,6,7,8,9", string.Join(",", problems.Where(p => p.Level != Level.Info).Select(p => p.Line)), "哪些行");
+    Same("0,2,4,5,6,7,8,9", string.Join(",", problems.Where(p => p.Level != Level.Info).Select(p => p.Line).Distinct()), "哪些行");
 });
 
 Test("乱改：随手拖、加、复制、换层、删、写动作一千次，引擎始终收，撤销能退回原样", () =>
@@ -463,6 +546,61 @@ Test("乱改：随手拖、加、复制、换层、删、写动作一千次，�
         while (document.CanUndo) document.Undo();
         Same(original, document.Text, name + " 撤销到底");
     }
+});
+
+Test("保险：常驻模板的号避开 NPC 窗口；用小号会说一声", () =>
+{
+    var analysis = Analyzer.Read(ScriptDocument.FromText(Workspace.Template(Workspace.TemplateNames[4])));
+    Check(analysis.Windows.Where(w => w.Hud).All(w => int.Parse(w.Id) > 60000), "模板的号");
+    analysis = Analyzer.Read(ScriptDocument.FromText("[@A]\n#ACT\nUIHUD 1 100 50 TR -100 0\nUISHOW 1\n"));
+    Check(analysis.Problems.Any(p => p.Text.Contains("60001")), "没有提醒小号");
+});
+
+Test("保险：两种编码都读不出来的行不让存", () =>
+{
+    string path = Path.Combine(root, "坏行.txt");
+    byte[] bytes = [.. Encoding.UTF8.GetBytes("[@A]\n; 好的一行\n"), 0xFF, 0xFF, (byte)'\n'];
+    File.WriteAllBytes(path, bytes);
+    var document = ScriptDocument.Open(path);
+    Same("2", string.Join(",", document.BrokenLines), "坏行");
+    bool stopped = false;
+    try { document.Save(path, Path.Combine(root, "备份坏")); } catch (PatchConverter.UserException) { stopped = true; }
+    Check(stopped && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes), "要拦下，原文件不动");
+});
+
+Test("保险：混了一行老编码，别的中文不能乱，存出来每一行都对", () =>
+{
+    Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    string path = Path.Combine(root, "混编码.txt");
+    foreach (bool bom in new[] { false, true })
+    {
+        File.WriteAllBytes(path, [.. bom ? Encoding.UTF8.Preamble : [], .. Encoding.UTF8.GetBytes("[@A]\n; 第一行好的\n"), .. Encoding.GetEncoding(936).GetBytes("; 老编码的一行\n"), .. Encoding.UTF8.GetBytes("; 最后也好")]);
+        var document = ScriptDocument.Open(path);
+        Same("[@A]|; 第一行好的|; 老编码的一行|; 最后也好", string.Join("|", document.Lines), "读出来");
+        document.Save(path, Path.Combine(root, "备份混"));
+        Same("[@A]\n; 第一行好的\n; 老编码的一行\n; 最后也好", File.ReadAllText(path), "存出来");
+    }
+});
+
+Test("保险：别的页里不认识的 # 段落会让服务端开不起来，要报不行", () =>
+{
+    var document = ScriptDocument.FromText(Workspace.Template(Workspace.TemplateNames[0]) + "\r\n[@别的页]\r\n#IF\r\n#ACT\r\nGIVEGOLD 1\r\n#ELSE\r\nBREAK\r\n");
+    int line = document.Lines.IndexOf("#ELSE");
+    Check(Analyzer.Read(document).Problems.Any(p => p.Level == Level.Error && p.Line == line), "没有报 #ELSE");
+});
+
+Test("保险：当前文件夹被选文件的窗口换走以后，不在那里建任何文件", () =>
+{
+    string server = Path.Combine(root, "正式服"), before = Environment.CurrentDirectory;
+    Directory.CreateDirectory(server);
+    Environment.CurrentDirectory = server;
+    try
+    {
+        Analyzer.Read(ScriptDocument.FromText("[@A]\n#ACT\nADDNAMELIST 名单.txt\nUIWINDOW 1 400 300 CENTER 0 0 \"窗口\"\nUIBUTTON 1 1 10 40 90 24 \"按钮\" @B\nUISHOW 1\n\n[@B]\n#ACT\nADDNAMELIST 名单2.txt\n"));
+        EngineHost.Instance.Understand("ADDNAMELIST 名单3.txt", true);
+        Same(0, Directory.GetFileSystemEntries(server).Length, "建出来的东西");
+    }
+    finally { Environment.CurrentDirectory = before; }
 });
 
 Test("速度：一万行的 00Default 里改一个控件，等得起", () =>

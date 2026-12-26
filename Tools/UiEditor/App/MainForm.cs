@@ -63,7 +63,9 @@ internal sealed class MainForm : Form
         TryUse(_options.PictureFolder, folder => _images.UsePictures(folder));
         ReadClientFont(_session);
         if (_options.Database.Length > 0 && File.Exists(_options.Database)) TryUse(Path.GetDirectoryName(_options.Database)!, _ => EngineHost.Instance.LoadItems(_options.Database));
-        if (File.Exists(_options.Backdrop)) TryUse(Path.GetDirectoryName(_options.Backdrop)!, _ => _canvas.SetBackdrop(_options.Backdrop));
+        if (_options.Backdrop.Length > 0)
+            try { _canvas.SetBackdrop(_options.Backdrop); }
+            catch (Exception error) when (error is OutOfMemoryException or ArgumentException or IOException or UnauthorizedAccessException) { _options.Backdrop = ""; }
         _canvas.Reset();
         if (path != null) Open(path);
         else
@@ -321,13 +323,14 @@ internal sealed class MainForm : Form
 
     private bool MayDiscard()
     {
+        ActiveControl = null; // 让正在打字的框先存进去，不然看着像没改过
         if (!_session.Document.IsDirty || (_session.Document.Path == null && !_session.Document.CanUndo)) return true;
         return MessageBox.Show(this, "改过的地方还没有保存，不要了吗？", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
     private void AskOpen()
     {
-        using var dialog = new OpenFileDialog { Filter = "NPC 脚本 (*.txt)|*.txt|所有文件|*.*", Title = "打开 NPC 脚本" };
+        using var dialog = new OpenFileDialog { RestoreDirectory = true, Filter = "NPC 脚本 (*.txt)|*.txt|所有文件|*.*", Title = "打开 NPC 脚本" };
         if (dialog.ShowDialog(this) == DialogResult.OK) Open(dialog.FileName);
     }
 
@@ -337,19 +340,27 @@ internal sealed class MainForm : Form
         _session.Load(document);
         _canvas.ShowWindow();
         _session.Say(_session.Analysis.Windows.Count == 0 ? "这个文件里没有脚本界面。可以点「加窗口」在里面加一个。"
+            : document.BrokenLines.Count > 0 ? $"{ScriptDocument.Rows(document.BrokenLines)}是乱码，两种编码都读不出来。先用记事本改好再打开，现在不能保存。"
+            : document.MixedLines.Count > 0 ? $"{ScriptDocument.Rows(document.MixedLines)}是老编码，别的行不是。工具已经分开读，请看一眼这几行的字对不对。"
             : document.WasGbk ? "这个文件是老编码，引擎读出来是乱码。保存时会转成 UTF-8。"
             : $"打开了，{_session.Analysis.Windows.Count} 个窗口。原来的脚本内容不会动，只改你拖过的那几行。");
     }
 
+    private bool Sure(string text) => MessageBox.Show(this, text, Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
     private void Save(bool ask)
     {
         ActiveControl = null; // 让正在打字的框先存进去
-        int errors = _session.Analysis.Problems.Count(p => p.Level == Level.Error);
+        var problems = _session.Analysis.Problems;
+        if (problems.FirstOrDefault(p => p.Fatal) is { } fatal && !Sure($"{fatal}\n\n照样保存吗？")) return;
+        if (problems.FirstOrDefault(p => p.Leak) is { } leak && !Sure($"玩家可能不花钱就拿到东西：\n\n{leak}\n\n照样保存吗？")) return;
+        if (_session.Document.MixedLines is { Count: > 0 } mixed && !Sure($"{ScriptDocument.Rows(mixed)}原来是老编码，会改成和别的行一样的编码。这几行的字现在看着对吗？\n\n{string.Join("\n", mixed.Take(5).Select(r => _session.Document.Lines.ElementAtOrDefault(r)))}")) return;
+        int errors = problems.Count(p => p.Level == Level.Error && !p.Fatal);
         if (errors > 0 && MessageBox.Show(this, $"还有 {errors} 处引擎不收（下面红字），进游戏会缺东西。照样保存吗？", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         string? path = _session.Document.Path;
         if (ask || path == null)
         {
-            using var dialog = new SaveFileDialog { Filter = "NPC 脚本 (*.txt)|*.txt", FileName = path == null ? "我的界面.txt" : Path.GetFileName(path), InitialDirectory = path == null ? "" : Path.GetDirectoryName(path) };
+            using var dialog = new SaveFileDialog { RestoreDirectory = true, Filter = "NPC 脚本 (*.txt)|*.txt", FileName = path == null ? "我的界面.txt" : Path.GetFileName(path), InitialDirectory = path == null ? "" : Path.GetDirectoryName(path) };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             path = dialog.FileName;
         }
@@ -393,7 +404,7 @@ internal sealed class MainForm : Form
 
     private bool PickDatabase()
     {
-        using var dialog = new OpenFileDialog { Filter = "服务端数据库 (*.MirDB)|*.MirDB", Title = "选服务端文件夹里的 Server.MirDB（只读，不会改它）", FileName = _options.Database };
+        using var dialog = new OpenFileDialog { RestoreDirectory = true, Filter = "服务端数据库 (*.MirDB)|*.MirDB", Title = "选服务端文件夹里的 Server.MirDB（只读，不会改它）", FileName = _options.Database };
         if (dialog.ShowDialog(this) != DialogResult.OK) return false;
         int count = EngineHost.Instance.LoadItems(dialog.FileName);
         _options.Database = dialog.FileName;
@@ -422,13 +433,16 @@ internal sealed class MainForm : Form
             _canvas.SetBackdrop(_options.Backdrop = "");
             return;
         }
-        using var dialog = new OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp", Title = "选一张游戏截图" };
-        if (dialog.ShowDialog(this) == DialogResult.OK) _canvas.SetBackdrop(_options.Backdrop = dialog.FileName);
+        using var dialog = new OpenFileDialog { RestoreDirectory = true, Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp", Title = "选一张游戏截图" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try { _canvas.SetBackdrop(dialog.FileName); }
+        catch (Exception error) when (error is OutOfMemoryException or ArgumentException) { throw new UserException("这张图打不开，换一张 PNG 或 JPG"); }
+        _options.Backdrop = dialog.FileName;
     }
 
     private void AskPicture()
     {
-        using var dialog = new OpenFileDialog { Filter = "图片|*.png;*.bmp", Title = "选一张 PNG" };
+        using var dialog = new OpenFileDialog { RestoreDirectory = true, Filter = "图片|*.png;*.bmp", Title = "选一张 PNG" };
         if (dialog.ShowDialog(this) == DialogResult.OK) DropFile(new Point(0, 30), dialog.FileName);
     }
 
@@ -483,7 +497,8 @@ internal sealed class MainForm : Form
     private void AddWindow(bool hud)
     {
         var used = _session.Analysis.Windows.Select(w => w.Id).ToHashSet();
-        int id = Enumerable.Range(1, ushort.MaxValue).First(n => !used.Contains(n.ToString()));
+        // 常驻和普通窗口共用一套号。NPC 窗口大多从 1 号起，常驻也用小号的话，点开 NPC 图标就没了
+        int id = Enumerable.Range(hud ? 60001 : 1, 5000).First(n => !used.Contains(n.ToString()));
         _session.Edit("", d =>
         {
             Workspace.AddPage(d, hud ? "我的图标" : "我的窗口", hud

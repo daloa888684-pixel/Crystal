@@ -54,6 +54,14 @@ public sealed class EngineHost
     private readonly ItemInfo _placeholderItem = new() { Name = "工具占位物品" };
     private readonly NPCPage _nullPage = new("[@工具]");
     private readonly NPCSegment _segment;
+    private readonly Dictionary<string, bool> _badSections = [];
+    private static readonly string _home = Path.Combine(Path.GetTempPath(), "雄哥界面编辑器", Environment.ProcessId.ToString());
+
+    /// <summary>选文件的窗口会把当前文件夹换走。每次调引擎前换回来，不然名单一类的命令会在别人的服务端里建文件。</summary>
+    private static void GoHome()
+    {
+        if (Environment.CurrentDirectory != _home) Environment.CurrentDirectory = _home;
+    }
 
     /// <summary>引擎认识的 UI 命令，和每条命令要几段（连命令名在内）。</summary>
     public IReadOnlyDictionary<string, (int Min, int Max)> UiCommands => _arity;
@@ -61,9 +69,8 @@ public sealed class EngineHost
     private EngineHost()
     {
         // 引擎用相对路径找 Envir、Configs。换到一个空文件夹，保证不会碰到用户的服务端。
-        string home = Path.Combine(Path.GetTempPath(), "雄哥界面编辑器", Environment.ProcessId.ToString());
-        Directory.CreateDirectory(Path.Combine(home, "Envir", "NPCs"));
-        Environment.CurrentDirectory = home;
+        Directory.CreateDirectory(Path.Combine(_home, "Envir", "NPCs"));
+        GoHome();
 
         var world = Envir.Main;
         _parsePage = Member(typeof(NPCScript).GetMethod("ParsePage", Any, [typeof(IList<string>), typeof(string), typeof(bool)]), "NPCScript.ParsePage");
@@ -184,6 +191,7 @@ public sealed class EngineHost
     {
         lock (this)
         {
+            GoHome();
             Drain();
             var segment = new NPCSegment(_nullPage, [], [], [], [], []);
             var acts = new List<NPCActions>();
@@ -197,11 +205,54 @@ public sealed class EngineHost
                 Drain();
                 return $"{word} 引擎读的时候出错：{error.Message}";
             }
+            // 查名单的命令，名单文件还没建时引擎不收。工具里没有名单，不算写错
+            if (word.EndsWith("NAMELIST", StringComparison.OrdinalIgnoreCase) && line.Trim().Contains(' ')) { Drain(); return null; }
             var said = Drain();
             if (said.Count > 0) return $"{word} 引擎不收：{Regex.Replace(said[0], @"^\[[^\]]*\]:\s*|脚本报错｜[^｜]*｜[^｜]*｜[^｜]*｜|（页面 \[@工具\]）", "")}";
             if (action ? acts.Count > 0 : segment.CheckList.Count > 0) return null;
             return action ? $"{word} 引擎不认识，或者后面少写了东西" : $"{word} 不是引擎认识的条件，或者后面少写了东西";
         }
+    }
+
+    /// <summary># 开头的一行，引擎读到会不会当场停下。</summary>
+    public bool BadSection(string line)
+    {
+        // 这两种引擎在分页以前就换掉了
+        if (line.StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#INCLUDE", StringComparison.OrdinalIgnoreCase)) return false;
+        lock (this)
+        {
+            if (_badSections.TryGetValue(line, out bool bad)) return bad;
+            try { Invoke(_parsePage, _npcScript, new List<string> { "[@段落]", line, "" }, "[@段落]", true); }
+            catch (InvalidDataException) { bad = true; }
+            catch (Exception) { }
+            Drain();
+            return _badSections[line] = bad;
+        }
+    }
+
+    /// <summary>让一个假玩家点一次这一页，看钱和物品怎么变。测试用。</summary>
+    internal (uint Gold, uint Credit, int Items) Rehearse(IReadOnlyList<string> body, uint gold, uint credit, int items = 0, bool full = false, int times = 1)
+    {
+        Set(_player.Connection, "SentItemInfo", new List<ItemInfo>());
+        _player.Info.Mount = new MountInfo(_player);
+        _player.HasUpdatedBaseStats = true;
+        var filler = new ItemInfo { Name = "占满背包", StackSize = 1 };
+        _placeholderItem.StackSize = 1;
+        _player.Account.Gold = gold;
+        _player.Account.Credit = credit;
+        for (int i = 0; i < _player.Info.Inventory.Length; i++) _player.Info.Inventory[i] = i < items ? new UserItem(_placeholderItem) { Count = 1 } : full ? new UserItem(filler) { Count = 1 } : null;
+        for (int n = 0; n < times; n++)
+        {
+            var page = (NPCPage)Invoke(_parsePage, _npcScript, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+            foreach (var segment in page.SegmentList)
+            {
+                segment.Check(_player);
+                if (page.BreakFromSegments) break;
+            }
+        }
+        Drain();
+        TakePackets();
+        return (_player.Account.Gold, _player.Account.Credit, _player.Info.Inventory.Count(i => i?.Info == _placeholderItem));
     }
 
     // ---------------- 跑命令 ----------------
@@ -255,7 +306,7 @@ public sealed class EngineHost
     public int LoadItems(string database)
     {
         var world = Envir.Main;
-        string copy = Path.Combine(Environment.CurrentDirectory, "物品库.MirDB");
+        string copy = Path.Combine(_home, "物品库.MirDB");
         File.Copy(database, copy, true);
         try
         {
@@ -280,6 +331,7 @@ public sealed class EngineHost
 
     private static object? Invoke(MethodInfo method, object? target, params object?[] args)
     {
+        GoHome();
         try { return method.Invoke(target, args); }
         catch (TargetInvocationException error) when (error.InnerException != null) { throw error.InnerException; }
     }

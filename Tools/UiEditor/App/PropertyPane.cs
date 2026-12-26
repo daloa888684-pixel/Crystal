@@ -300,8 +300,8 @@ internal sealed class PropertyPane : Panel
         return null;
     }
 
-    private static readonly (string Name, string Token)[] VariableList =
-        [("玩家名字", "<$USERNAME>"), ("等级", "<$LEVEL>"), ("元宝", "<$GAMEGOLD>"), ("现在几点", "<$TIME(HH:mm)>"), ("脚本变量 N1", "<$STR(N1)>"), ("脚本变量 S1", "<$STR(S1)>")];
+    internal static readonly (string Name, string Token)[] VariableList =
+        [("玩家名字", "<$USERNAME>"), ("等级", "<$LEVEL>"), ("金币", "<$GAMEGOLD>"), ("元宝", "<$CREDIT>"), ("现在几点", "<$TIME(HH:mm)>"), ("脚本变量 N1", "<$STR(N1)>"), ("脚本变量 S1", "<$STR(S1)>")];
 
     private void Variables(TextBox text, Action save)
     {

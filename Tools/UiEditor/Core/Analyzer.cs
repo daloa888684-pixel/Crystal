@@ -9,6 +9,10 @@ public enum Level { Error, Warning, Info }
 
 public sealed record Problem(Level Level, int Line, string Text)
 {
+    /// <summary>服务端会因为这一行开不起来。</summary>
+    public bool Fatal { get; init; }
+    /// <summary>玩家能不花钱拿东西。</summary>
+    public bool Leak { get; init; }
     public override string ToString() => (Line >= 0 ? $"第 {Line + 1} 行：" : "") + Text;
 }
 
@@ -93,13 +97,16 @@ public static class Analyzer
         if (analysis.DefaultNpc && !named && document.Path != null && analysis.Windows.FirstOrDefault(w => w.Hud) is { } hud)
             analysis.Problems.Add(new Problem(Level.Info, hud.Line, "常驻窗口要放进 00Default 才有用（可以在 00Default 里写 #INSERT 引这个文件）。放在普通 NPC 脚本里引擎不收"));
 
+        foreach (var window in analysis.Windows.Where(w => w.Hud && int.TryParse(w.Id, out int id) && id <= 100))
+            analysis.Problems.Add(new Problem(Level.Info, window.Line, $"常驻窗口用了 {window.Id} 号。NPC 窗口大多从 1 号起，两边撞了号，点开 NPC 这个常驻窗口就没了。换成 60001 以后的号更稳"));
+
         // 按钮点进去的页也逐行看一遍。引擎碰到不认识的动作是悄悄跳过，不看就不知道
         var pages = document.Lines.Where(PageActions.IsHeader).Concat(otherPages ?? new HashSet<string>()).ToList();
         foreach (string target in analysis.Windows.SelectMany(w => w.Controls).Where(c => c.Command is "UIBUTTON" or "UIICON").Select(c => c.Param(8)).Distinct(StringComparer.OrdinalIgnoreCase))
             if (PageActions.Find(document.Lines, target) is { } body)
                 foreach (var problem in PageActions.Check(document.Lines.Skip(body.Start).Take(body.Count).ToList(), pages))
                     if (problem.Level != Level.Info && analysis.Problems.All(p => p.Line != body.Start + problem.Line))
-                        analysis.Problems.Add(new Problem(Level.Warning, body.Start + problem.Line, $"{target} 里，{problem.Text}"));
+                        analysis.Problems.Add(problem with { Level = problem.Fatal ? problem.Level : Level.Warning, Line = body.Start + problem.Line, Text = $"{target} 里，{problem.Text}" });
         return analysis;
     }
 
@@ -115,9 +122,19 @@ public static class Analyzer
             var lines = source.ToList();
             var commands = new Dictionary<int, string>();
             var headers = new List<int>();
+            bool inPage = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 if (lines[i].StartsWith(';')) continue;
+                if (lines[i].StartsWith('[') && lines[i].TrimEnd().EndsWith(']')) inPage = lines[i].StartsWith("[@");
+                if (lines[i].StartsWith("[@") && lines[i] != lines[i].TrimEnd() && lines[i].TrimEnd().EndsWith(']'))
+                    Add(Level.Warning, i, $"{lines[i].TrimEnd()} 后面多了空格，引擎找不到这一页的结尾，会和上一页连在一起。把空格删掉");
+                if (inPage && lines[i].StartsWith('#') && Engine.BadSection(lines[i]))
+                {
+                    _result.Problems.Add(PageActions.BadSection(lines[i], i));
+                    lines[i] = "";
+                    continue;
+                }
                 if (lines[i].StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase) || lines[i].StartsWith("#INCLUDE", StringComparison.OrdinalIgnoreCase))
                 {
                     Add(Level.Info, i, "这里引用了别的文件，工具只看当前文件，引用进来的内容没有核对");

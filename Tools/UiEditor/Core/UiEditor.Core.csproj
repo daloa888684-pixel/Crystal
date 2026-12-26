@@ -7,6 +7,7 @@
     <RootNamespace>UiEditor</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="UiEditor.Tests" />
     <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
     <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
     <ProjectReference Include="..\..\PatchConverter\Core\PatchConverter.Core.csproj" />
