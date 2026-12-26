@@ -256,8 +256,8 @@ namespace Server.MirEnvir
             ScriptTriggers.OnMoneyChange(player, slot, previous, next);
         }
 
-        // TakeFromBag 已按实际件数检查所有余额和发放开关。一次同步，回调只看到最终余额。
-        internal static void CommitBagRewards(PlayerObject player, ReadOnlySpan<long> bonuses)
+        // 调用方已检查各项权限、原值和上限。一次同步，回调只看到最终余额。
+        internal static void CommitBalanceDeltas(PlayerObject player, ReadOnlySpan<long> bonuses)
         {
             bool changed = false;
             var balances = player.Info.CurrencyBalances;
