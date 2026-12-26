@@ -332,6 +332,16 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "qa-worker-empty" && profile == "monster-worker")
+                    {
+                        var actor = world.GetCharacterInfo("QaRole001").Player;
+                        Check.That(Settings.Multithreaded && actor.Pets.Count == 0 && world.MonsterCount == 0 &&
+                            actor.CurrentMap.MonsterCount == 0 && world.MobThreads.All(t => t.ObjectsList.Count == 0),
+                            $"怪物移除后队列或计数不符。角色 {actor.Pets.Count}，地图 {actor.CurrentMap.MonsterCount}，世界 {world.MonsterCount}");
+                        Console.WriteLine("QA-WORKER-EMPTY");
+                        continue;
+                    }
+
                     if (action == "qa-escape-empty" && profile == "et-escape-monsters")
                     {
                         var area = world.GetCharacterInfo("QaRole001").Player.CurrentMap;

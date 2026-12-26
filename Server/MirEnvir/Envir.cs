@@ -24,7 +24,38 @@ namespace Server.MirEnvir
         public long EndTime = 0;
         public LinkedList<MapObject> ObjectsList = new LinkedList<MapObject>();
         public LinkedListNode<MapObject> _current = null;
-        public bool Stop = false;
+        public volatile bool Stop;
+
+        public void ProcessNext(long time)
+        {
+            // 主线程可能已经撤走宠物或清图。LinkedListNode 的 Value 在脱链后仍然存在。
+            var node = _current;
+            if (node?.List != ObjectsList) node = ObjectsList.First;
+            if (node == null)
+            {
+                _current = null;
+                return;
+            }
+
+            var next = node.Next;
+            if (next == null)
+            {
+                next = ObjectsList.First;
+                LastRunTime = (LastRunTime + time - StartTime) / 2;
+                StartTime = time;
+            }
+
+            var monster = node.Value;
+            if (monster.Node != null && monster.NodeThreaded == node && monster.Master == null && time > monster.OperateTime)
+            {
+                monster.Process();
+                if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
+                    monster.SetOperateTime();
+            }
+
+            // 单节点时 next 指向自己。当前动作也可能同时撤走下一个节点。
+            _current = next?.List == ObjectsList ? next : ObjectsList.First;
+        }
     }
     public class RandomProvider
     {
@@ -2139,13 +2170,19 @@ namespace Server.MirEnvir
                                 break;
                             }
 
+                            // 刚结束的怪物线程可能撤下了本轮开始前记住的对象。
+                            if (current.List != Objects)
+                            {
+                                current = Objects.First;
+                                continue;
+                            }
                             var next = current.Next;
                             if (!Settings.Multithreaded || current.Value.Race != ObjectType.Monster || current.Value.Master != null)
                             {
                                 if (Time > current.Value.OperateTime)
                                 {
                                     current.Value.Process();
-                                    current.Value.SetOperateTime();
+                                    if (current.List == Objects) current.Value.SetOperateTime();
                                 }
                                 processCount++;
                             }
@@ -2253,42 +2290,14 @@ namespace Server.MirEnvir
 
             try
             {
-                var stopping = false;
-                if (Info._current == null)
-                    Info._current = Info.ObjectsList.First;
-                stopping = Info._current == null;
-
                 while (Running)
                 {
-                    if (Info._current == null)
-                        Info._current = Info.ObjectsList.First;
-                    else
-                    {
-                        var next = Info._current.Next;
-
-                        //if we reach the end of our list > go back to the top (since we are running threaded, we dont want the system to sit there for xxms doing nothing)
-                        if (Info._current == Info.ObjectsList.Last)
-                        {
-                            next = Info.ObjectsList.First;
-                            Info.LastRunTime = (Info.LastRunTime + (Time - Info.StartTime)) / 2;
-                            //Info.LastRunTime = (Time - Info.StartTime) /*> 0 ? (Time - Info.StartTime) : Info.LastRunTime */;
-                            Info.StartTime = Time;
-                        }
-                        if (Time > Info._current.Value.OperateTime)
-                        {
-                            if (Info._current.Value.Master == null) //since we are running multithreaded, dont allow pets to be processed (unless you constantly move pets into their map appropriate thead)
-                            {
-                                Info._current.Value.Process();
-                                Info._current.Value.SetOperateTime();
-                            }
-                        }
-                        Info._current = next;
-                    }
+                    Info.ProcessNext(Time);
 
                     //if it's the main thread > make it loop till the subthreads are done, else make it stop after 'endtime'
                     if (Info.Id == 0)
                     {
-                        stopping = true;
+                        bool stopping = true;
                         for (var x = 1; x < MobThreads.Length; x++)
                         {
                             if (MobThreads[x].Stop == false)

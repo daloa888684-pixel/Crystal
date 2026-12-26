@@ -447,7 +447,15 @@ internal static class Fixture
                 world.MonsterInfoList.Add(target);
             }
         }
-        if (profile is not ("et-castle-events" or "et-move-monsters" or "et-escape-monsters"))
+        if (profile == "monster-worker")
+        {
+            var watcher = new MonsterInfo { Index = ++world.MonsterIndex, Name = "QaWatcher", Image = Monster.Hen,
+                AI = 3, Level = 2, CanTame = true, MoveSpeed = 1000, AttackSpeed = 1200, ViewRange = 1 };
+            watcher.Stats[Stat.HP] = 100;
+            world.MonsterInfoList.Add(watcher);
+            Scenarios.CheckMonsterCursor(world);
+        }
+        if (profile is not ("et-castle-events" or "et-move-monsters" or "et-escape-monsters" or "monster-worker"))
             map.Respawns.Add(new RespawnInfo { MonsterIndex = monster.Index, Count = 1, Delay = 1,
                 RespawnIndex = 1, Location = new Point(23, 15), RespawnTicks = (ushort)(profile == "et-spawn-control" ? 1 : 0) });
         world.RespawnIndex = 1;
@@ -749,6 +757,8 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         if (profile == "et-move-monsters")
             File.Copy(Path.Combine(fixtures, "EtMoveMonsters.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "monster-worker")
+            File.Copy(Path.Combine(fixtures, "MonsterWorker.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-escape-monsters")
             File.Copy(Path.Combine(fixtures, "EtEscapeMonsters.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-spawn-control")

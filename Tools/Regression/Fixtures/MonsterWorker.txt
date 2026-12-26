@@ -1,0 +1,59 @@
+[@Main]
+#SAY
+<单只/@One> <三只/@Many> <核对/@Check> <参数/@Bad> <撤一只/@Remove>
+<撤全部/@Clear> <野生/@Wild> <清图/@Withdraw> <正常死亡/@Kill>
+
+[@One]
+#ACT
+GIVEPET QaWatcher 1 2
+LOCALMESSAGE "QA-QUEUE-ONE" System
+
+[@Many]
+#ACT
+GIVEPET QaWatcher 3 2
+LOCALMESSAGE "QA-QUEUE-MANY" System
+
+[@Check]
+#IF
+PETCOUNT = 1
+PETLEVEL = 2
+CHECKPET QaWatcher
+#ACT
+LOCALMESSAGE "QA-QUEUE-PRESENT" System
+#ELSEACT
+LOCALMESSAGE "QA-QUEUE-ABSENT" System
+
+[@Bad]
+#ACT
+KILLCALLMOB QaWatcher typo 1
+KILLCALLMOB QaWatcher -1 1
+KILLCALLMOB QaWatcher 2147483648 1
+KILLCALLMOB QaWatcher 1 2
+KILLCALLMOB Other 0 1
+LOCALMESSAGE "QA-QUEUE-KEPT:<$SLAVECOUNT>" System
+
+[@Remove]
+#ACT
+KILLCALLMOB QaWatcher 1 1
+LOCALMESSAGE "QA-QUEUE-LEFT:<$SLAVECOUNT>" System
+
+[@Clear]
+#ACT
+KILLCALLMOB QaWatcher 0 1
+KILLCALLMOB QaWatcher 0 1
+LOCALMESSAGE "QA-QUEUE-CLEAR:<$SLAVECOUNT>" System
+
+[@Wild]
+#ACT
+MONGENEX regression 24 20 QaWatcher 0 1
+LOCALMESSAGE "QA-QUEUE-WILD" System
+
+[@Withdraw]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-QUEUE-WITHDRAW" System
+
+[@Kill]
+#ACT
+KILLCALLMOB QaWatcher
+LOCALMESSAGE "QA-QUEUE-DIED" System
