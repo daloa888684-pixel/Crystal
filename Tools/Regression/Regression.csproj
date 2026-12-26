@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Server/Server.Library.csproj" />
     <ProjectReference Include="../../Shared/Shared.csproj" />
+    <ProjectReference Include="../TrialStart/TrialStart.csproj" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
