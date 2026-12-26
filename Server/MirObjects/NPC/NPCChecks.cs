@@ -97,5 +97,6 @@ namespace Server.MirObjects
         GomHero,
         ScriptMail,
         GomPlayer,
+        Nation,
     }
 }

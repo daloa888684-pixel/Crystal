@@ -12,6 +12,11 @@ public static class ChatColours
     public readonly record struct Pair(string Text, string Background);
 
     private static readonly Channel DropNotice = new("物品掉落提示", "DropNotice", [], TuningPending: true);
+    internal static readonly Channel GmWhisper = new("GM 私聊", "GmWhisper", [], TuningPending: true);
+    internal static readonly Channel MapHorn = new("传音筒", "MapHorn", [], TuningPending: true);
+    internal static readonly Channel ServerHorn = new("千里传音", "ServerHorn", [], TuningPending: true);
+    internal static readonly Channel Nation = new("国家聊天", "Nation", [], TuningPending: true);
+    internal static readonly Channel Blessing = new("祝福语", "Blessing", [], TuningPending: true);
     public const string DefaultTuningLabel = "默认值待调";
 
     public static IReadOnlyList<Channel> Channels { get; } =
@@ -27,7 +32,7 @@ public static class ChatColours
         new("绿色提示", "GreenNotice", [(ChatType.Hint, Color.DarkGreen, Color.White)], TuningPending: true),
         new("蓝色提示", "BlueNotice", [(ChatType.LineMessage, Color.White, Color.Blue),
             (ChatType.Announcement, Color.White, Color.Blue)], TuningPending: true),
-        DropNotice,
+        DropNotice, GmWhisper, MapHorn, ServerHorn, Nation, Blessing,
     ];
 
     private const string Section = "ChatColours";
@@ -85,16 +90,18 @@ public static class ChatColours
         }
     }
 
-    internal static void SendDropNotice(PlayerObject player, string text, ChatType type)
+    internal static void SendDropNotice(PlayerObject player, string text, ChatType type) =>
+        player.Enqueue(Message(DropNotice, text, type));
+
+    // 每条消息只覆盖明确填写的分量，未填项继续使用原频道和客户端原色。
+    internal static S.Chat Message(Channel channel, string text, ChatType type)
     {
-        Pair pair = Get(DropNotice);
-        player.Enqueue(new S.Chat
-        {
-            Message = text,
-            Type = type,
-            ForegroundArgb = pair.Text.Length == 0 ? null : ToArgb(pair.Text, Color.Empty),
-            BackgroundArgb = pair.Background.Length == 0 ? null : ToArgb(pair.Background, Color.Empty),
-        });
+        var message = new S.Chat { Message = text, Type = type };
+        if (channel == null) return message;
+        Pair pair = Get(channel);
+        if (pair.Text.Length != 0) message.ForegroundArgb = ToArgb(pair.Text, Color.Empty);
+        if (pair.Background.Length != 0) message.BackgroundArgb = ToArgb(pair.Background, Color.Empty);
+        return message;
     }
 
     private static string ReadColour(InIReader reader, string key)

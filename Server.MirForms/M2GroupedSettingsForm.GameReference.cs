@@ -178,7 +178,7 @@ internal sealed partial class M2GroupedSettingsForm
             string title = channel.TuningPending ? $"{caption}（{ChatColours.DefaultTuningLabel}）" : caption;
             return M2OptionLayout.Group(title, ("文字颜色", text), ("背景颜色", back));
         }).ToArray();
-        var page = Page("文字颜色", "填写 #RRGGBB 或留空使用原色。聊天频道配色重新登录后生效，掉落提示保存后生效。",
+        var page = Page("文字颜色", "填 #RRGGBB 或留空沿用原色。GM 发信、两种卷轴、国家、祝福和掉落保存生效，其余重登。",
             () => ChatColours.Update(input.Select(item => (item.Channel, item.Text.Text, item.Background.Text))));
         M2OptionLayout.ArrangePage(page, groups.Chunk(2).ToArray());
     }

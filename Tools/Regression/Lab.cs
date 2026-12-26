@@ -240,6 +240,23 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (action == "chat-extra-save" && profile == "chat-extra-style")
+                    {
+                        var channels = ChatColours.Channels.ToDictionary(c => c.Key);
+                        ChatColours.Update([
+                            (channels["GmWhisper"], "#A00111", "#B00111"),
+                            (channels["MapHorn"], "#a00222", "#b00222"),
+                            (channels["ServerHorn"], "#A00333", "#B00333"),
+                            (channels["Nation"], "#A00444", "#B00444"),
+                            (channels["Blessing"], "#A00555", "#B00555")]);
+                        try
+                        {
+                            ChatColours.Update([(channels["Nation"], "#FFFFFF", ""), (channels["MapHorn"], "非法", "#AABBCC")]);
+                            throw new InvalidDataException("无效颜色被接受");
+                        }
+                        catch (InvalidOperationException) { }
+                        Console.WriteLine("QA-CHAT-EXTRA-SAVED");
+                    }
                     if (action == "drop-hint-colour" && profile == "drop-chat-style")
                     {
                         var channel = ChatColours.Channels.Single(item => item.Key == "DropNotice");

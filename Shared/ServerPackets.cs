@@ -1193,10 +1193,9 @@ namespace ServerPackets
             get { return (short)ServerPacketIds.Chat; }
         }
 
-        public override bool Observable
-        {
-            get { return Type != ChatType.WhisperIn && Type != ChatType.WhisperOut; }
-        }
+        // 服务端投递范围，不写入客户端协议。
+        public bool RecipientsOnly;
+        public override bool Observable => !RecipientsOnly && Type != ChatType.WhisperIn && Type != ChatType.WhisperOut;
 
         public string Message = string.Empty;
         public ChatType Type;

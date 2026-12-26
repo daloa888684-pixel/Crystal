@@ -113,6 +113,11 @@ namespace Server.MirObjects
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseInstanceItemCheck(parts)) return;
             if (ParseMailCheck(parts)) return;
+            if (parts[0].ToUpperInvariant() is "CHECKNATIONAL" or "CHECKNATIONHUMCOUNT")
+            {
+                CheckList.Add(new NPCChecks(CheckType.Nation, parts));
+                return;
+            }
             if (ParseGomPlayerCheck(parts[0], line)) return;
             if (ParseScriptVarCheck(parts, line)) return; //持久变量（feature-script-vars）
             if (ParseCurrencyCheck(parts, line)) return;
@@ -512,6 +517,11 @@ namespace Server.MirObjects
 
             if (ParseInstanceItemAct(acts, line, parts)) return;
             if (ParseMailAction(acts, line, parts)) return;
+            if (parts[0].ToUpperInvariant() is "JOINNATIONAL" or "SETSENDMSGFLAG")
+            {
+                acts.Add(new NPCActions(ActionType.NationOrBlessing, parts));
+                return;
+            }
             if (ParseEtInputAct(acts, parts)) return;
             if (ParseNoticeAction(acts, line, parts)) return;
             if (ParseVisualAct(acts, parts)) return;
@@ -2429,6 +2439,9 @@ namespace Server.MirObjects
                     case CheckType.ItemInstanceDetails:
                         failed = !CheckInstanceItem(player, param);
                         break;
+                    case CheckType.Nation:
+                        failed = !CheckNation(player, param);
+                        break;
                     case CheckType.ScriptMail:
                         failed = !CheckUnreadMail(player, param);
                         break;
@@ -3667,6 +3680,9 @@ namespace Server.MirObjects
                         }
                         else
                             RunInstanceItemAction(player, param);
+                        break;
+                    case ActionType.NationOrBlessing:
+                        RunNationOrBlessing(player, param);
                         break;
                     case ActionType.EtNpcInput:
                         NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
