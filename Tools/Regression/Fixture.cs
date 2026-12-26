@@ -813,6 +813,9 @@ internal static class Fixture
         if (profile == "et-custom-elements")
             File.Copy(Path.Combine(fixtures, "EtCustomElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-status-elements")
+            File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

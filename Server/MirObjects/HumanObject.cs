@@ -7699,6 +7699,19 @@ namespace Server.MirObjects
 
         public override void ApplyPoison(Poison p, MapObject Caster = null, bool NoResist = false, bool ignoreDefence = true)
         {
+            // 抵抗只影响本次施加，不移除已有状态。强制施加沿用 NoResist。
+            if (!NoResist && this is PlayerObject)
+            {
+                int chance = p.PType switch
+                {
+                    PoisonType.Paralysis => Stats[Stat.EtResistParalysis],
+                    PoisonType.Green or PoisonType.Red => Stats[Stat.EtResistToxins],
+                    PoisonType.Frozen => Stats[Stat.EtResistFreeze],
+                    _ => 0
+                };
+                if (chance >= 100 || (chance > 0 && Envir.Random.Next(100) < chance)) return;
+            }
+
             if (Caster != null && !NoResist)
             {
                 if (((Caster.Race != ObjectType.Player) || Settings.PvpCanResistPoison) && (Envir.Random.Next(Settings.PoisonResistWeight) < Stats[Stat.PoisonResist]))
