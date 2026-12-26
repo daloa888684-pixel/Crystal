@@ -956,6 +956,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtPierceRings.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-field-resists")
             File.Copy(Path.Combine(fixtures, "EtFieldResists.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "rank-text")
+            File.Copy(Path.Combine(fixtures, "PersonalRanking.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")
