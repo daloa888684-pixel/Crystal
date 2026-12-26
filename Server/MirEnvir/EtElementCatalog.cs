@@ -18,6 +18,8 @@ internal static class EtElementCatalog
         20 => Stat.ItemDropRatePercent,
         21 => Stat.EtItemProtection,
         22 => Stat.EtResistParalysis,
+        23 => Stat.EtPierceProtection,
+        24 => Stat.EtPreventRevival,
         25 => Stat.EtResistToxins,
         28 => Stat.EtResistFreeze,
         30 => Stat.EtFatalChance,
@@ -30,6 +32,9 @@ internal static class EtElementCatalog
     };
 
     internal static int PermanentLimit(Stat stat) => stat == Stat.EtKillExpBonus ? 100000 : 100;
+
+    internal static bool Roll(int chance) =>
+        chance >= 100 || (chance > 0 && Envir.Main.Random.Next(100) < chance);
 
     internal static int TimedLimit(Stat stat) => stat is >= Stat.EtCustom11 and <= Stat.EtCustom19
         ? 255 : PermanentLimit(stat);

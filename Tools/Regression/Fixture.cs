@@ -419,6 +419,12 @@ internal static class Fixture
                 StartItem = true, Durability = 5000, Unique = SpecialItemMode.Teleport });
             world.ItemIndex = 33;
         }
+        if (profile == "et-pierce-rings")
+        {
+            foreach (var (index, mode) in new[] { (51, SpecialItemMode.Protection), (52, SpecialItemMode.Revival) })
+                world.ItemInfoList.Add(new ItemInfo { Index = index, Name = "QaRing" + index, Type = ItemType.Ring,
+                    Durability = 5000, StartItem = true, Unique = mode, Bind = BindMode.DontDeathdrop });
+        }
         if (profile is "status-controls" or "et-hit-elements")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "StatusTestFireBall", Type = ItemType.Book,
@@ -921,6 +927,8 @@ internal static class Fixture
         }
         if (profile == "tooltip-display")
             File.Copy(Path.Combine(fixtures, "TooltipDisplay.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-pierce-rings")
+            File.Copy(Path.Combine(fixtures, "EtPierceRings.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

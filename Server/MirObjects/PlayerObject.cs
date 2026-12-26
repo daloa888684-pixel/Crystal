@@ -673,10 +673,13 @@ namespace Server.MirObjects
             if (ItemRentalPartner != null)
                 CancelItemRental();
         }
-        public override void Die()
+        public override void Die() => DieFromHit(null);
+
+        internal void DieFromHit(MapObject hitSource)
         {
             if (ScriptTriggers.TryGetArg(this, ScriptTriggers.EtDeathBeforeMark, out _)) return;
-            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime)
+            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime &&
+                !(hitSource != null && EtElementCatalog.Roll(hitSource.Stats[Stat.EtPreventRevival])))
             {
                 LastRevivalTime = Envir.Time + 300000;
 

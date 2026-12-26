@@ -925,9 +925,13 @@ namespace Server.MirObjects
             // HealthChanged = true;
             SendHealthChanged();
         }
-        public void ChangeHP(int amount)
+        public void ChangeHP(int amount) => ChangeHP(amount, null);
+
+        // 来源只在这一次受击中传递，脚本扣血、持续毒伤和地图伤害不借用旧的 LastHitter。
+        private void ChangeHP(int amount, MapObject hitSource)
         {
-            if (SpecialMode.HasFlag(SpecialItemMode.Protection) && MP > 0 && amount < 0)
+            if (SpecialMode.HasFlag(SpecialItemMode.Protection) && MP > 0 && amount < 0 &&
+                !(this is PlayerObject && hitSource != null && EtElementCatalog.Roll(hitSource.Stats[Stat.EtPierceProtection])))
             {
                 ChangeMP(amount);
                 return;
@@ -943,7 +947,11 @@ namespace Server.MirObjects
 
             if (HP < 0) HP = 0;
 
-            if (!Dead && HP == 0) Die();
+            if (!Dead && HP == 0)
+            {
+                if (hitSource != null && this is PlayerObject target) target.DieFromHit(hitSource);
+                else Die();
+            }
 
             // HealthChanged = true;
             SendHealthChanged();
@@ -7532,7 +7540,7 @@ namespace Server.MirObjects
             if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
-            ChangeHP(armour - damage);
+            ChangeHP(armour - damage, scriptAttacker as PlayerObject);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
@@ -7642,7 +7650,7 @@ namespace Server.MirObjects
             damage = armour + attacker.LimitScriptOutgoing(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
-            ChangeHP(armour - damage);
+            ChangeHP(armour - damage, attacker);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour);
             return damage - armour;
