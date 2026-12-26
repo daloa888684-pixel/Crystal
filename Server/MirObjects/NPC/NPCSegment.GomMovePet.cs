@@ -105,9 +105,11 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.GomMovePet, "TRANPOINT", P(1), P(2), P(3)));
                     return true;
                 case "DELNOJOBSKILL":
+                    if (parts.Length != 1) return GmpBad(line, "DELNOJOBSKILL 不带参数");
                     acts.Add(new NPCActions(ActionType.GomMovePet, "DELNOJOBSKILL"));
                     return true;
                 case "CLEARSKILL":
+                    if (parts.Length != 1) return GmpBad(line, "CLEARSKILL 不带参数");
                     acts.Add(new NPCActions(ActionType.GomMovePet, "CLEARSKILL"));
                     return true;
 
@@ -230,14 +232,16 @@ namespace Server.MirObjects
 
                 case "CLEARCD":
                     {
+                        long choice = GmpNum(player, Q(2), -1);
+                        if (choice is < 0 or > 2) return;
                         string name = Q(1).Trim();
                         if (name == "*")
                         {
-                            foreach (UserMagic m in player.Info.Magics.ToList()) GomMovePet.ClearCooldown(player, m, GmpInt(player, Q(2)));
+                            foreach (UserMagic m in player.Info.Magics.ToList()) GomMovePet.ClearCooldown(player, m, (int)choice);
                             return;
                         }
                         UserMagic magic = GomMovePet.FindMagic(player, name);
-                        if (magic != null) GomMovePet.ClearCooldown(player, magic, GmpInt(player, Q(2))); //没学这个技能就不动，和 GOM 一样不报错
+                        if (magic != null) GomMovePet.ClearCooldown(player, magic, (int)choice); //没学这个技能就不动，和 GOM 一样不报错
                         return;
                     }
 
@@ -245,7 +249,9 @@ namespace Server.MirObjects
                     {
                         UserMagic magic = GomMovePet.FindMagic(player, Q(1));
                         if (magic == null) return;
-                        GomMovePet.SetSkillDec(player, magic, Q(2), GmpNum(player, Q(3)));
+                        long value = GmpNum(player, Q(3), -1);
+                        if (!GomMovePet.IsOp(Q(2)) || value < 0) return;
+                        GomMovePet.SetSkillDec(player, magic, Q(2).Trim(), value);
                         return;
                     }
 
@@ -265,7 +271,9 @@ namespace Server.MirObjects
                         UserMagic magic = GomMovePet.FindMagic(player, Q(1));
                         if (magic == null) return;
                         if (Q(4).Trim() == "1") { GmpLog("SKILLLEVEL：雄哥引擎没有强化技能等级，第 4 个参数 1 不生效"); return; }
-                        GomMovePet.SetSkillLevel(player, magic, Q(2), GmpNum(player, Q(3)));
+                        long value = GmpNum(player, Q(3), -1);
+                        if (!GomMovePet.IsOp(Q(2)) || value < 0) return;
+                        GomMovePet.SetSkillLevel(player, magic, Q(2).Trim(), value);
                         return;
                     }
 
@@ -273,7 +281,9 @@ namespace Server.MirObjects
                     {
                         UserMagic magic = GomMovePet.FindMagic(player, Q(1));
                         if (magic == null) return;
-                        GomMovePet.SetTrainPoint(player, magic, Q(2), GmpNum(player, Q(3)));
+                        long value = GmpNum(player, Q(3), -1);
+                        if (!GomMovePet.IsOp(Q(2)) || value < 0) return;
+                        GomMovePet.SetTrainPoint(player, magic, Q(2).Trim(), value);
                         return;
                     }
 
