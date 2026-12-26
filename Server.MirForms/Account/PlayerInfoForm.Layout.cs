@@ -33,9 +33,7 @@ namespace Server
                  M2OptionLayout.Group("当前战斗属性", ("准确", ACCBox), ("敏捷", AGILBox), ("攻速", ATKSPDBox))],
                 [M2OptionLayout.UnavailableGroup(tips, "属性点分配", "未分配属性点", "已使用属性点")]);
 
-            var numericVariables = new TabPage("数字变量 U");
-            M2OptionLayout.ArrangePage(numericVariables,
-                [M2OptionLayout.UnavailableGroup(tips, "角色变量", "数字变量 U 后台编辑")]);
+            var numericVariables = new M2CharacterVariablePage(() => Character);
             var textVariables = new TabPage("文字变量 T");
             M2OptionLayout.ArrangePage(textVariables,
                 [M2OptionLayout.UnavailableGroup(tips, "角色变量", "文字变量 T 后台编辑")]);

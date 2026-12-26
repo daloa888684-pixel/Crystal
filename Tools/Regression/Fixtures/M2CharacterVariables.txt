@@ -1,0 +1,22 @@
+[@Main]
+#SAY
+<初始甲/@First> <初始乙/@Second> <查看/@Read>
+
+[@First]
+#ACT
+MOV U0 5
+MOV U40 11
+MOV T40 甲
+MOV G40 7
+LOCALMESSAGE "QA-CHAR-INIT-A" System
+
+[@Second]
+#ACT
+MOV U0 6
+MOV U40 22
+MOV T40 乙
+LOCALMESSAGE "QA-CHAR-INIT-B" System
+
+[@Read]
+#ACT
+LOCALMESSAGE "QA-CHAR-NUM:<$STR(U0)>:<$STR(U40)>:<$STR(U49)>:<$STR(U9999)>:<$STR(T40)>:<$STR(G40)>" System
