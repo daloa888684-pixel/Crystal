@@ -1462,31 +1462,37 @@ namespace Server.MirObjects
             param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
             param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
 
-            var regex = new Regex(@"\<\$(.*)\>");
-            var varRegex = new Regex(@"(.*?)\(([A-Z][0-9])\)");
-            var oneValRegex = new Regex(@"(.*?)\(((.*?))\)");
-            var twoValRegex = new Regex(@"(.*?)\(((.*?),(.*?))\)");
+            if (!param.Contains("<$", StringComparison.Ordinal)) return param;
+            // 一次只取一个原有占位符。返回值中的文本不再当作下一条指令。
+            return RolePlaceholder.Replace(param, match => RoleValue(player, match));
+        }
+
+        private static readonly Regex RolePlaceholder = new(@"<\$([^<>]+)>");
+
+        private static readonly Regex RoleVariable = new(@"(.*?)\(([A-Z][0-9])\)");
+        private static readonly Regex RoleSingle = new(@"(.*?)\(((.*?))\)");
+        private static readonly Regex RoleDouble = new(@"(.*?)\(((.*?),(.*?))\)");
+
+        private string RoleValue(PlayerObject player, Match match)
+        {
             ConquestObject Conquest;
             ConquestGuildArcherInfo Archer;
             ConquestGuildGateInfo Gate;
             ConquestGuildWallInfo Wall;
             ConquestGuildSiegeInfo Siege;
 
-            var match = regex.Match(param);
-
-            if (!match.Success) return param;
-
             string innerMatch = match.Groups[1].Captures[0].Value.ToUpper();
 
-            Match varMatch = varRegex.Match(innerMatch);
-            Match oneValMatch = oneValRegex.Match(innerMatch);
-            Match twoValMatch = twoValRegex.Match(innerMatch);
+            bool withArguments = innerMatch.Contains('(');
+            Match varMatch = withArguments ? RoleVariable.Match(innerMatch) : Match.Empty;
+            Match oneValMatch = withArguments ? RoleSingle.Match(innerMatch) : Match.Empty;
+            Match twoValMatch = withArguments ? RoleDouble.Match(innerMatch) : Match.Empty;
 
-            if (varRegex.Match(innerMatch).Success)
+            if (varMatch.Success)
                 innerMatch = innerMatch.Replace(varMatch.Groups[2].Captures[0].Value.ToUpper(), "");
-            else if (twoValRegex.Match(innerMatch).Success)
+            else if (twoValMatch.Success)
                 innerMatch = innerMatch.Replace(twoValMatch.Groups[2].Captures[0].Value.ToUpper(), "");
-            else if (oneValRegex.Match(innerMatch).Success)
+            else if (oneValMatch.Success)
                 innerMatch = innerMatch.Replace(oneValMatch.Groups[2].Captures[0].Value.ToUpper(), "");
 
             string newValue = string.Empty;
@@ -1856,10 +1862,9 @@ namespace Server.MirObjects
                     newValue = (player.MyGuild.Name);
                     break;
             }
-            if (string.IsNullOrEmpty(newValue)) return param;
-
-            return param.Replace(match.Value, newValue);
+            return string.IsNullOrEmpty(newValue) ? match.Value : newValue;
         }
+
         public string ReplaceValue(MonsterObject Monster, string param)
         {
             param = ScriptVars.ReplaceTokens(null, param); //<$STR(G1)> <$GLOBAL(名字)>（feature-script-vars）

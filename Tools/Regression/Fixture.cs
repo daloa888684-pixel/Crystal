@@ -317,6 +317,14 @@ internal static class Fixture
             File.WriteAllText("Configs/Currencies.ini", "[Currency3]\nMaximum=8\n[Currency4]\nMaximum=11\n");
             File.WriteAllText("Configs/CharacterPanel.ini", "[Other]\nKeep=原值\n");
         }
+        if (profile == "npc-role-tokens")
+        {
+            File.WriteAllText("Configs/CombatPower.ini", "[CombatPower]\nEnabled=True\nBase=103\nLevel=2\n");
+            Directory.CreateDirectory("Localization");
+            File.WriteAllText("Localization/Chinese.json", """
+                {"Text":{"NoWeapon":"无武器","NoArmour":"无护甲","NoHelmet":"无头盔","NoTorch":"无火把","NoNecklace":"无项链","NoBracelet":"无手镯","NoRing":"无戒指","NoAmulet":"无护符","NoBelt":"无腰带","NoBoots":"无靴子","NoStone":"无宝石","NoMount":"无骑乘"},"Enum":{}}
+                """);
+        }
         if (profile == "et-recycle-presets")
         {
             File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
@@ -536,6 +544,33 @@ internal static class Fixture
                     BaseCost = 1, PowerBase = 20, Range = 9, DelayBase = 3300, DelayReduction = 1500 });
             }
             world.ItemIndex = 58;
+        }
+        if (profile == "npc-role-tokens")
+        {
+            ItemType[] types = [ItemType.Weapon, ItemType.Armour, ItemType.Helmet, ItemType.Torch, ItemType.Necklace, ItemType.Bracelet, ItemType.Bracelet, ItemType.Ring, ItemType.Ring, ItemType.Amulet, ItemType.Belt, ItemType.Boots, ItemType.Stone, ItemType.Mount];
+            string[] names = ["验收战刀", "验收布甲", "验收头盔", "验收火把", "验收项链", "验收左镯", "验收右镯", "验收左戒", "验收右戒", "验收灵符", "验收腰带", "验收布靴", "验收宝石", "验收坐骑"];
+            for (int id = 1; id <= 2; id++)
+            {
+                var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}",
+                    Password = Lab.Password, Gold = (uint)(100 + id), Credit = (uint)(11 * id) };
+                var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}",
+                    Class = id == 1 ? MirClass.Warrior : MirClass.Wizard, AccountInfo = account, CreationIP = "127.0.0.1",
+                    CreationDate = DateTime.UtcNow, Level = 10, Heroes = new HeroInfo[1] };
+                if (id == 1)
+                {
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        var piece = new ItemInfo { Index = 51 + i, Type = types[i], Name = names[i], Durability = 3000 };
+                        world.ItemInfoList.Add(piece);
+                        role.Equipment[i] = world.CreateFreshItem(piece);
+                    }
+                    world.ItemIndex = 64;
+                    role.Mail.Add(new MailInfo(role.Index) { Sender = "验收", DateSent = DateTime.UtcNow, Gold = 3 });
+                }
+                account.Characters.Add(role);
+                world.AccountList.Add(account);
+            }
+            world.SaveAccounts();
         }
         if (profile == "et-field-resists")
         {
@@ -1034,6 +1069,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-character-balances")
             File.Copy(Path.Combine(fixtures, "M2Balances.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "npc-role-tokens")
+            File.Copy(Path.Combine(fixtures, "NpcRoleTokens.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-recycle-presets")
             File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),
