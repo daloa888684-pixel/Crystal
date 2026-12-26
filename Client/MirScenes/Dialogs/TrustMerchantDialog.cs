@@ -1432,7 +1432,7 @@ namespace Client.MirScenes.Dialogs
                 TMerchantDialog(MarketPanelType.Market);
             }
 
-            GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, Location.Y);
+            GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
             GameScene.Scene.InventoryDialog.Show();
         }
 

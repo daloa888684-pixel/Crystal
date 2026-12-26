@@ -19,10 +19,16 @@ namespace Client.MirScenes.Dialogs
 
         private enum BagPage { Items, Items2, Quest }
         private BagPage _page;
+        // 这几个按钮的图由程序切换，布局文件不能改
+        private static readonly string[] CodeImages = { nameof(ItemButton), nameof(ItemButton2), nameof(QuestButton), nameof(DelItemButton), nameof(WeightBar) };
+        private BagLayoutKind _serverLayout, _layout;
+        private BagShape _shape = BagLayouts.Shape(BagLayoutKind.TwoPages);
+        private bool _playerMayChoose, _patchMissing, _stitched;
         private bool _singlePage;
         private bool _expanded;
+        private string _arranged;
         private readonly MirControl[] _slotFrames = new MirControl[80];
-        private readonly MirLabel _sortButton;
+        private readonly MirLabel _sortButton, _layoutButton;
 
         private bool _deleteMode;
         private Size _binSize;
@@ -170,23 +176,44 @@ namespace Client.MirScenes.Dialogs
                     Network.Enqueue(new C.Chat { Message = "@整理背包" });
             };
 
-            Grid = new MirItemCell[8 * 10];
+            _layoutButton = new MirLabel
+            {
+                Parent = this,
+                Location = new Point(219, 9),
+                Size = new Size(15, 17),
+                Text = "换",
+                Hint = "换一种背包排列",
+                DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                ForeColour = Color.Gold,
+                BackColour = Color.FromArgb(255, 70, 50, 25),
+                Border = true,
+                BorderColour = Color.FromArgb(255, 150, 120, 70),
+                Visible = false,
+            };
+            _layoutButton.Click += LayoutButton_Click;
+
+            Grid = new MirItemCell[BagLayouts.Cells];
+
+            // 先按顺序建好全部格框再建格子，每行几格都不会互相盖住边线
+            for (int i = 0; i < _slotFrames.Length; i++)
+            {
+                _slotFrames[i] = new MirControl
+                {
+                    Parent = this,
+                    Size = new Size(37, 33),
+                    Border = true,
+                    BorderColour = Color.FromArgb(255, 110, 88, 60),
+                    DrawControlTexture = true,
+                    NotControl = true,
+                    Visible = false,
+                };
+            }
 
             for (int x = 0; x < 8; x++)
             {
                 for (int y = 0; y < 10; y++)
                 {
                     int idx = 8 * y + x;
-                    _slotFrames[idx] = new MirControl
-                    {
-                        Parent = this,
-                        Size = new Size(37, 33),
-                        Border = true,
-                        BorderColour = Color.FromArgb(255, 110, 88, 60),
-                        DrawControlTexture = true,
-                        NotControl = true,
-                        Visible = false,
-                    };
                     Grid[idx] = new MirItemCell
                     {
                         ItemSlot = 6 + idx,
@@ -293,7 +320,7 @@ namespace Client.MirScenes.Dialogs
         {
             _page = BagPage.Quest;
             Reset();
-            ArrangePage(false);
+            ArrangePage();
             _sortButton.Visible = false;
             ItemButton.Index = 737;
             ItemButton2.Index = GameScene.User.Inventory.Length == 46 ? 169 : 738;
@@ -301,51 +328,209 @@ namespace Client.MirScenes.Dialogs
             foreach (var cell in QuestGrid) cell.Visible = true;
         }
 
-        public void SetSinglePage(bool enabled)
+        /// <summary>服务端下发的排列；允许自选时，玩家自己挑过的优先。</summary>
+        public void SetLayout(BagLayoutKind server, bool playerMayChoose)
         {
-            if (_singlePage == enabled) return;
+            _serverLayout = server;
+            _playerMayChoose = playerMayChoose;
+            UseLayout();
+        }
 
-            _singlePage = enabled;
-            ItemButton2.Visible = !enabled;
-            QuestButton.Location = new Point(enabled ? 76 : 146, 7);
+        private void UseLayout()
+        {
+            var wanted = _playerMayChoose && BagLayouts.IsKnown(Settings.BagLayout) ? (BagLayoutKind)Settings.BagLayout : _serverLayout;
+            bool patch = HasPatchLayout();
+            if (wanted == BagLayoutKind.Patch && !patch)
+            {
+                if (!_patchMissing) CMain.SaveError($"配置报错｜{LayoutStore.DirectoryName}\\{BagLayouts.File}.txt｜背包设成了用自带布局，但没有这个文件或里面没有「{BagLayouts.PatchState}/」开头的段，先按两页显示");
+                _patchMissing = true;
+                wanted = BagLayoutKind.TwoPages;
+            }
+            else _patchMissing = false;
+
+            bool single = wanted == BagLayoutKind.Patch
+                ? LayoutStore.Find(BagLayouts.File).Find(BagLayouts.PatchState + "/窗口")?.Pages != 2
+                : wanted != BagLayoutKind.TwoPages;
+            bool changed = _layout != wanted || _singlePage != single;
+            _layout = wanted;
+            _singlePage = single;
+            ItemButton2.Visible = !single;
+            _layoutButton.Visible = _playerMayChoose;
             if (GameScene.User == null) return;
+            // 布局文件可能刚改过，有文件时每次都重新摆
+            if (!changed && _arranged != null && LayoutStore.Find(BagLayouts.File) == null) return;
 
+            _arranged = null;
             if (_page == BagPage.Quest) ShowQuestItems();
+            else if (_page == BagPage.Items2 && !single) RefreshInventory2();
             else RefreshInventory();
         }
 
-        private void ArrangePage(bool expanded)
+        private static bool HasPatchLayout() =>
+            LayoutStore.Find(BagLayouts.File)?.Sections.Keys.Any(key => key.StartsWith(BagLayouts.PatchState + "/")) == true;
+
+        private void LayoutButton_Click(object sender, EventArgs e)
         {
-            if (_expanded == expanded) return;
+            if (GameScene.SelectedCell != null || !_playerMayChoose) return;
+            int next = ((int)_layout + 1) % BagLayouts.Count;
+            if (next == (int)BagLayoutKind.Patch && !HasPatchLayout()) next = 0;
+            Settings.BagLayout = next;
+            UseLayout();
+        }
 
+        public override void Show()
+        {
+            if (!Visible) UseLayout();
+            base.Show();
+        }
+
+        private void ArrangePage()
+        {
+            bool quest = _page == BagPage.Quest;
+            bool expanded = _singlePage && !quest;
+            string state = quest ? BagLayouts.QuestState : BagLayouts.State(_layout);
+            var file = LayoutStore.Find(BagLayouts.File);
+            if (_arranged == state && file == null) return;
+
+            LayoutStore.Restore(this);
+            _arranged = state;
             _expanded = expanded;
-            AutoSize = !expanded;
-            DrawImage = !expanded;
-            DrawControlTexture = expanded;
-            BackColour = expanded ? Color.FromArgb(255, 24, 20, 16) : Color.Empty;
-            Border = expanded;
-            BorderColour = Color.FromArgb(255, 150, 120, 70);
-            if (expanded) Size = new Size(312, 401);
+            var shape = BagLayouts.Shape(expanded ? _layout : BagLayoutKind.TwoPages);
+            // 文件给了整张底图就用它；没给就拿两页的底图拼；两页底图尺寸不对才用程序画
+            var window = file?.Find(state + "/窗口");
+            bool ownArt = window?.Images != null;
+            // 自带布局的格子可能挪了地方，拼出来会对不上，所以也用程序画
+            _stitched = expanded && !ownArt && _layout != BagLayoutKind.Patch && window?.Size == null &&
+                Settings.StitchBagArt && CanStitch();
+            bool painted = expanded && !ownArt && !_stitched;
 
-            int offset = expanded ? 165 : 0;
-            GoldLabel.Location = new Point(40, 212 + offset);
-            WeightLabel.Location = new Point(268, 212 + offset);
-            WeightBar.Location = new Point(182, 217 + offset);
-            DelItemButton.Location = new Point(291, 212 + offset);
-            _sortButton.Location = new Point(151, 210 + offset);
+            AutoSize = !expanded;
+            DrawImage = !expanded || ownArt;
+            DrawControlTexture = painted;
+            BackColour = painted ? Color.FromArgb(255, 24, 20, 16) : Color.Empty;
+            Border = painted;
+            BorderColour = Color.FromArgb(255, 150, 120, 70);
+            if (expanded) Size = shape.Size;
+            _shape = shape;
+
+            int right = shape.ExtraWidth, down = shape.ExtraHeight;
+            CloseButton.Location = new Point(289 + right, 3);
+            AddButton.Location = new Point(235 + right, 5);
+            QuestButton.Location = new Point(_singlePage ? 76 : 146, 7);
+            _layoutButton.Location = new Point(219 + right, 9);
+            GoldLabel.Location = new Point(40, 212 + down);
+            WeightLabel.Location = new Point(268 + right, 212 + down);
+            WeightBar.Location = new Point(182 + right, 217 + down);
+            DelItemButton.Location = new Point(291 + right, 212 + down);
+            _sortButton.Location = new Point(151 + right, 210 + down);
             for (int i = 0; i < Grid.Length; i++)
             {
-                int y = expanded ? i / 8 : (i / 8) % 5;
-                Grid[i].Location = new Point(37 * (i % 8) + 9, 33 * y + 37);
+                Grid[i].Location = shape.Cell(expanded ? i : i % 40);
                 _slotFrames[i].Location = Grid[i].Location;
             }
 
             for (int i = 0; i < LockBar.Length; i++)
-                LockBar[i].Location = new Point(9 + i % 2 * 148, 37 + i / 2 * 33 + offset);
+                LockBar[i].Location = new Point(9 + i % 2 * 148, 37 + i / 2 * 33);
 
-            Location = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - Size.Width)),
-                Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
+            LayoutStore.Apply(this, BagLayouts.File, state, CodeImages);
+            if (ownArt && window.Size == null) AutoSize = true;
+            KeepOnScreen();
         }
+
+        #region 底图拼接
+        // 两页底图横着分三段、竖着分三段：有格子的部分按一格 37×33 重复，标签和金币那几段原样保留。
+        private const int GridTop = BagShape.OriginY, GridBottom = GridTop + 5 * BagShape.StepY;
+        private const int GridSplit = BagShape.OriginX + 7 * BagShape.StepX, TopSplit = 219, BottomSplit = 151, Filler = 16;
+
+        private bool CanStitch()
+        {
+            var size = Library?.GetSize(Index) ?? Size.Empty;
+            return size.Width is >= 306 and <= 330 && size.Height is >= 226 and <= 250;
+        }
+
+        private void DrawStitched()
+        {
+            var image = Library.GetSize(Index);
+            int right = _shape.ExtraWidth, height = image.Height;
+            // 顶边和底边：右半截挪过去，中间用一小条补满
+            Band(0, GridTop, 0, TopSplit);
+            Band(GridBottom, height - GridBottom, _shape.ExtraHeight, BottomSplit);
+            for (int row = 0; row < _shape.Rows; row += 5)
+            {
+                int rows = Math.Min(5, _shape.Rows - row), y = GridTop + row * BagShape.StepY, h = rows * BagShape.StepY;
+                Piece(0, GridTop, GridSplit, h, 0, y);
+                for (int column = 7; column < _shape.Columns - 1; column += 7)
+                    Piece(BagShape.OriginX, GridTop, Math.Min(7, _shape.Columns - 1 - column) * BagShape.StepX, h,
+                        BagShape.OriginX + column * BagShape.StepX, y);
+                Piece(GridSplit, GridTop, image.Width - GridSplit, h, GridSplit + right, y);
+            }
+
+            void Band(int top, int h, int move, int split)
+            {
+                Piece(0, top, split, h, 0, top + move);
+                for (int x = 0; x < right; x += Filler)
+                    Piece(split, top, Math.Min(Filler, right - x), h, split + x, top + move);
+                Piece(split, top, image.Width - split, h, split + right, top + move);
+            }
+
+            void Piece(int x, int y, int w, int h, int toX, int toY) =>
+                Library.Draw(Index, new Rectangle(x, y, w, h),
+                    new Point(DisplayLocation.X + toX, DisplayLocation.Y + toY), Color.White, false);
+        }
+
+        protected internal override void DrawControl()
+        {
+            base.DrawControl();
+            if (_stitched) DrawStitched();
+        }
+        #endregion
+
+        #region 摆在屏幕里
+        /// <summary>和别的窗口并排：右边放得下就贴右边，放不下就靠屏幕右边并错开到它下面。</summary>
+        public void PlaceBeside(MirControl window, int top)
+        {
+            int x = window.Size.Width + 5;
+            if (x + Size.Width <= Settings.ScreenWidth)
+            {
+                Location = new Point(x, top);
+                return;
+            }
+            int below = top + window.Size.Height + 5;
+            Location = new Point(Math.Max(0, Settings.ScreenWidth - Size.Width),
+                Math.Clamp(below, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
+        }
+
+        /// <summary>单页背包比较大，盖住了要一起用的小窗口就让开。两页背包保持原来的摆法。</summary>
+        public void AvoidCovering(MirControl window)
+        {
+            var other = new Rectangle(window.Location, window.Size);
+            if (!_expanded || !other.IntersectsWith(new Rectangle(Location, Size))) return;
+            if (other.Right + 5 + Size.Width <= Settings.ScreenWidth) Location = new Point(other.Right + 5, Location.Y);
+            else if (other.Bottom + 5 + Size.Height <= Settings.ScreenHeight) Location = new Point(Location.X, other.Bottom + 5);
+        }
+
+        private void KeepOnScreen()
+        {
+            var place = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - Size.Width)),
+                Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
+            if (place != Location) Location = place;
+        }
+
+        protected override void OnLocationChanged()
+        {
+            // 别的窗口会直接把背包挪走，大的排列不能被挪出屏幕；玩家拖动时不管
+            if (_expanded && !Moving)
+            {
+                var asked = Location;
+                KeepOnScreen();
+                if (Location != asked) return;
+            }
+            base.OnLocationChanged();
+        }
+        #endregion
+
+        /// <summary>制作窗口贴在背包下面，两页时保持原来的 236。</summary>
+        public int BottomEdge => Location.Y + (_expanded ? Size.Height : 236);
 
         private bool TryMoveSelectedInventoryItem(bool toSecondBag)
         {
@@ -417,7 +602,7 @@ namespace Client.MirScenes.Dialogs
         {
             _page = BagPage.Items;
             Reset();
-            ArrangePage(_singlePage);
+            ArrangePage();
 
             ItemButton.Index = 197;
             ItemButton2.Index = 738;
@@ -433,9 +618,12 @@ namespace Client.MirScenes.Dialogs
             {
                 Grid[i].Visible = Grid[i].ItemSlot < (_singlePage ? openSlots : 46);
                 var frame = _slotFrames[i];
-                frame.Visible = _singlePage;
+                // 有底图时格子已经画在图上，只给没开放的格子盖一层
+                bool locked = !Grid[i].Visible;
+                frame.Visible = _singlePage && (DrawControlTexture || locked);
                 if (_singlePage)
-                    frame.BackColour = Grid[i].Visible ? Color.FromArgb(255, 34, 28, 21) : Color.FromArgb(255, 51, 43, 37);
+                    frame.BackColour = !locked ? Color.FromArgb(255, 34, 28, 21)
+                        DrawControlTexture ? Color.FromArgb(255, 51, 43, 37) : Color.FromArgb(255, 12, 10, 9);
             }
 
             if (_singlePage) AddButton.Visible = openSlots < 86;
@@ -451,7 +639,7 @@ namespace Client.MirScenes.Dialogs
 
             _page = BagPage.Items2;
             Reset();
-            ArrangePage(false);
+            ArrangePage();
 
             ItemButton.Index = 737;
             ItemButton2.Index = 168;
@@ -478,7 +666,7 @@ namespace Client.MirScenes.Dialogs
         {
             WeightLabel.Text = GameScene.User.Inventory.Count(t => t == null).ToString();
             //WeightLabel.Text = (MapObject.User.MaxBagWeight - MapObject.User.CurrentBagWeight).ToString();
-            GoldLabel.Text = _expanded ? $"金币 {GameScene.Gold:N0}" : GameScene.Gold.ToString("###,###,##0");
+            GoldLabel.Text = DrawControlTexture ? $"金币 {GameScene.Gold:N0}" : GameScene.Gold.ToString("###,###,##0");
 
             // Delete-mode cursor icon follows the mouse
             if (_deleteMode && _deleteCursorIcon != null && _deleteCursorIcon.Visible)

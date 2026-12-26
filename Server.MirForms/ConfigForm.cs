@@ -77,7 +77,8 @@ namespace Server
             _showCombatPower.Checked = panel.ShowCombatPower;
             _extraEquipButtonX.Value = panel.ExtraButtonX;
             _extraEquipButtonY.Value = panel.ExtraButtonY;
-            _inventoryLayout.SelectedIndex = panel.SinglePageInventory ? 1 : 0;
+            _inventoryLayout.Selected = panel.BagLayout;
+            _playerInventoryLayout.Checked = panel.PlayerBagLayout;
             ArrangeM2Settings(section);
         }
 
@@ -153,12 +154,12 @@ namespace Server
             Settings.SafeZoneBorder = SafeZoneBorderCheckBox.Checked;
             Settings.SafeZoneHealing = SafeZoneHealingCheckBox.Checked;
             Settings.GlobalFastRun = _globalFastRun.Checked;
-            Settings.ClientDisplay = Settings.ClientDisplay with
+            Settings.ClientDisplay = Settings.ClientDisplay.WithBagLayout(_inventoryLayout.Selected) with
             {
                 ShowCombatPower = _showCombatPower.Checked,
                 ExtraButtonX = (int)_extraEquipButtonX.Value,
                 ExtraButtonY = (int)_extraEquipButtonY.Value,
-                SinglePageInventory = _inventoryLayout.SelectedIndex == 1
+                PlayerBagLayout = _playerInventoryLayout.Checked
             };
             Settings.GameMasterEffect = gameMasterEffect_CheckBox.Checked;
             if (int.TryParse(lineMessageTimeTextBox.Text, out tempint))

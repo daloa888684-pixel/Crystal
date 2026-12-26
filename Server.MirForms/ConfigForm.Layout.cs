@@ -22,11 +22,10 @@ namespace Server
             Text = "全局免助跑",
         };
 
-        private readonly ComboBox _inventoryLayout = new()
+        private readonly BagLayoutPicker _inventoryLayout = new() { Name = "InventoryLayout" };
+        private readonly CheckBox _playerInventoryLayout = new()
         {
-            Name = "InventoryLayout",
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Items = { "两页", "单页 80 格" },
+            AutoSize = true, Name = "PlayerInventoryLayout", Text = BagLayoutPicker.PlayerChoiceCaption
         };
 
         private void ArrangeM2Settings(Section section)
@@ -187,7 +186,7 @@ namespace Server
                 },
                 new Control[]
                 {
-                    M2OptionLayout.Group("背包", ("显示方式", _inventoryLayout))
+                    M2OptionLayout.Group("背包 · 显示方式（保存后在线更新）", (null, _inventoryLayout), (null, _playerInventoryLayout))
                 });
 
             M2OptionLayout.ArrangePage(tabPage5,
