@@ -194,5 +194,7 @@ public enum Stat : byte
     EtIgnoreDefenceChance = 158,
     EtDamageResistance = 159,
 
+    EtPlayerDropChance = 160,
+
     Unknown = 255
 }

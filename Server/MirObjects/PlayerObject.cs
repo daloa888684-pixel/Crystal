@@ -887,7 +887,7 @@ namespace Server.MirObjects
 
                         Report.ItemChanged(item, count, 1, "RedDeathDrop");
                     }
-                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(PKRules.RedEquipDropRate) == 0) //红名PK规则：EquipDropRate
+                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(PKRules.RedEquipDropRate) == 0 || ExtraPlayerDrop(killer, item)) //红名PK规则：EquipDropRate
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -938,7 +938,8 @@ namespace Server.MirObjects
                     continue;
 
                 //红名PK规则：BagDropRate（1 = 全掉，0 = 不掉）
-                if (PKRules.RedBagDropRate <= 0 || (!ItemInstanceStore.MustDropOnce(item) && PKRules.RedBagDropRate > 1 && Envir.Random.Next(PKRules.RedBagDropRate) != 0))
+                if (PKRules.RedBagDropRate <= 0 || (!ItemInstanceStore.MustDropOnce(item) && PKRules.RedBagDropRate > 1 &&
+                    Envir.Random.Next(PKRules.RedBagDropRate) != 0 && !ExtraPlayerDrop(killer, item)))
                     continue;
 
                 if (ScriptKeepOnDeath(item, i, false, item.Count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
