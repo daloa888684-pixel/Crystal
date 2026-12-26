@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GomImportCheck.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 机器人直接用自动测试那一份，协议改了一起跟着变 -->
+    <Compile Include="..\..\Regression\Bot.cs" Link="Bot.cs" />
+    <Compile Include="..\..\Regression\Check.cs" Link="Check.cs" />
+    <ProjectReference Include="..\Core\GomImportCheck.Core.csproj" />
+  </ItemGroup>
+</Project>
