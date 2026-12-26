@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GomImportCheck</RootNamespace>
+    <AssemblyName>GomImportCheck.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <!-- 从仓库源文件里读，不手抄：引擎改了，重新编译就跟着变 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\Server\MirObjects\NPC\NPCSegment.cs" LogicalName="NPCSegment.cs" />
+    <EmbeddedResource Include="..\..\..\Server.MirForms\Database\MapForm.cs" LogicalName="MapForm.cs" />
+    <EmbeddedResource Include="..\..\..\Server.MirForms\Localization\Chinese\Magics.txt" LogicalName="Magics.txt" />
+    <EmbeddedResource Include="GOM命令说明.txt" LogicalName="GOM命令说明.txt" />
+  </ItemGroup>
+</Project>
