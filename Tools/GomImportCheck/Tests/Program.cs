@@ -1,14 +1,272 @@
+using System.Security.Cryptography;
+using System.Text;
 using GomImportCheck;
 using GomImportCheck.Tests;
+using Server;
+using Server.MirDatabase;
+using Server.MirEnvir;
 
-if (args.Length == 2 && args[0] == "--样例") { Samples.Create(args[1]); return 0; }
-if (args.Length >= 2 && args[0] == "--扫描")
+// 不带参数：跑全部测试。
+// --样例 文件夹：在那里生成一个自己写的样例版本，可以拿来试工具。
+// --扫描 版本文件夹 结果文件夹：不开窗口扫一次。
+if (args is ["--样例", var place]) { Samples.Create(place); Console.WriteLine("样例版本放在：" + place); return 0; }
+if (args is ["--扫描", var version, ..])
 {
     var watch = System.Diagnostics.Stopwatch.StartNew();
-    var result = Scanner.Scan(args[1], Console.WriteLine);
-    Console.WriteLine(Report.Write(result, args.Length > 2 ? args[2] : Report.DefaultOutput(args[1])));
-    Console.WriteLine($"{result.Score}% {result.Findings.Count} 处 {watch.Elapsed.TotalSeconds:0.0} 秒 内存 {GC.GetTotalMemory(false) / 1048576} MB");
-    foreach (var p in result.LoadProblems.Take(20)) Console.WriteLine($"引擎提示 {p.File}: {p.Message}");
+    var scanned = Scanner.Scan(version, Console.WriteLine);
+    Console.WriteLine(Report.Write(scanned, args.Length > 2 ? args[2] : Report.DefaultOutput(version)));
+    Console.WriteLine($"{scanned.Score}%，{scanned.Findings.Count} 处，{watch.Elapsed.TotalSeconds:0.0} 秒");
+    foreach (var p in scanned.LoadProblems.Take(20)) Console.WriteLine($"引擎提示 {p.File}：{p.Message}");
     return 0;
 }
-return 0;
+
+int passed = 0, failed = 0;
+void Check(string what, bool good, string detail = "")
+{
+    if (good) { passed++; return; }
+    failed++;
+    Console.WriteLine($"不对：{what}{(detail.Length > 0 ? "　" + detail : "")}");
+}
+string Throws(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
+
+string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(work);
+try
+{
+    Encodings();
+    Rules();
+    Databases();
+    Whole();
+    Folders();
+}
+finally { Directory.Delete(work, true); }
+Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+return failed == 0 ? 0 : 1;
+
+// ---------- 编码和加密 ----------
+void Encodings()
+{
+    TextFile Read(byte[] data, bool script = true)
+    {
+        string path = Path.Combine(work, "一个文件.txt");
+        File.WriteAllBytes(path, data);
+        return TextFile.Read(path, "一个文件.txt", script);
+    }
+    const string text = "[@main]\r\n欢迎来到沙巴克，<$USERNAME>\\\r\n#IF\r\nCHECKITEM 屠龙 1\r\n";
+    foreach (var (name, encoding) in new[] { ("GBK", Samples.Gbk), ("UTF-8", Samples.Utf8), ("UTF-16", Encoding.Unicode) })
+    {
+        var file = Read([.. encoding.GetPreamble(), .. encoding.GetBytes(text)]);
+        Check(name + " 认得出", file.State == FileState.Normal && file.Encoding == name && file.Lines[1].StartsWith("欢迎来到沙巴克"), $"{file.State} {file.Encoding}");
+    }
+    var bom = Read([0xEF, 0xBB, 0xBF, .. Samples.Utf8.GetBytes(text)]);
+    Check("UTF-8 带标记", bom.Encoding == "UTF-8" && bom.Lines[0] == "[@main]");
+    Check("纯英文脚本不算加密", Read(Encoding.ASCII.GetBytes("[@main]\r\n#ACT\r\nGIVE Sword 1\r\n")).State == FileState.Normal);
+    Check("空文件不算加密", Read([]).State == FileState.Normal);
+    var random = new Random(3);
+    for (int i = 0; i < 20; i++)
+    {
+        var noise = new byte[200 + i * 50];
+        random.NextBytes(noise);
+        Check("二进制乱码认作加密", Read(noise).State == FileState.Encrypted);
+        for (int k = 0; k < noise.Length; k++) noise[k] = (byte)(0x81 + noise[k] % 0x7D);
+        Check("高位乱码认作加密", Read(noise).State == FileState.Encrypted);
+    }
+    string cipher = string.Join("\r\n", Enumerable.Range(0, 8).Select(i => Convert.ToHexString(SHA256.HashData([(byte)i]))));
+    Check("一串串字符认作加密", Read(Encoding.ASCII.GetBytes(cipher)).State == FileState.Encrypted);
+    Check("名单里的长串不算加密", Read(Encoding.ASCII.GetBytes(cipher), false).State == FileState.Normal);
+    Check("正常中文对话不算加密", Read(Samples.Gbk.GetBytes("[@main]\r\n" + string.Concat(Enumerable.Repeat("镖师说：螭龙、饕餮、魑魅魍魉都在此处。\\\r\n", 30)))).State == FileState.Normal);
+}
+
+// ---------- 改写规则，每条都由引擎判过 ----------
+void Rules()
+{
+    using var engine = new Engine();
+    var rewriter = new Rewriter(engine, ["D701", "N0", "3"]);
+    void Line(string from, Outcome outcome, string to = "", bool check = false, bool robot = false, bool any = false)
+    {
+        var r = rewriter.Line(from, check, robot, any);
+        string got = string.Join(" / ", r.Lines);
+        Check(from, r.Outcome == outcome && (to.Length == 0 || got == to), $"得到 {r.Outcome} {got} {r.Note}");
+    }
+    void If(string from, Outcome outcome, string to = "") => Line(from, outcome, to, true);
+
+    foreach (string line in new[] { "GIVE 屠龙 1", "TAKE 屠龙 1", "SET [100] 1", "MAPMOVE 3 330 330", "BREAK", "GOTO @页", "MONGENEX 3 330 330 祖玛教主 3 1", "INC U1 1", "MOV T1 你好", "KICK" }) Line(line, Outcome.Ok, line);
+    foreach (string line in new[] { "CHECKITEM 屠龙 1", "CHECK [100] 1", "RANDOM 5", "LEVEL > 40", "NOT LEVEL > 40", "CHECKBAGSIZE 5", "EQUAL U1 3", "INSAFEZONE" }) If(line, Outcome.Ok, line);
+    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "MARRY" }) Line(line, Outcome.No);
+    If("THISISNOTACHECK 1", Outcome.No);
+
+    Line("SENDMSG 6 你好 %s", Outcome.Auto, "LOCALMESSAGE \"你好 <$USERNAME>\" Hint");
+    Line("sendmsg 0 全服 \"公告\"", Outcome.Auto, "GLOBALMESSAGE \"全服 “公告”\" Announcement");
+    Line("SENDMSG 5 250 0 {红字|249}在此", Outcome.Auto, "LOCALMESSAGE \"红字在此\" System");
+    Line("GIVE 金币 500", Outcome.Auto, "GIVEGOLD 500");
+    Line("TAKE 金币 500", Outcome.Auto, "TAKEGOLD 500");
+    Line("GAMEGOLD - 5", Outcome.Auto, "TAKECREDIT 5");
+    Line("GAMEGOLD = 5", Outcome.Auto, "TAKECREDIT <$CREDIT> / GIVECREDIT 5");
+    Line("DELAYGOTO 2500 @页", Outcome.Auto, "DELAYGOTO 3 @页");
+    Line("TIMERECALL 5", Outcome.Auto, "TIMERECALL 300");
+    Line("CHANGELEVEL = 40", Outcome.Auto, "CHANGELEVEL 40");
+    Line("CHANGELEVEL - 1", Outcome.Auto, "MOV U9999 <$LEVEL> / DEC U9999 1 / CHANGELEVEL <$STR(U9999)>");
+    Line("HUMANHP + 100", Outcome.Auto, "GIVEHP 100");
+    Line("RESET [10] 3", Outcome.Auto, "SET [10] 0 / SET [11] 0 / SET [12] 0");
+    Line("ADDSKILL 雷电术 3", Outcome.Auto, "GIVESKILL ThunderBolt 3");
+    Line("ADDSKILL 没这技能 3", Outcome.No);
+    Line("CHANGEJOB Taos", Outcome.Auto, "CHANGECLASS Taoist");
+    Line("CHANGEPKPOINT - 100", Outcome.Auto, "REDUCEPKPOINT 100");
+    Line("KILLSLAVE", Outcome.Auto, "CLEARPETS");
+
+    If("CHECKLEVELEX > 40", Outcome.Auto, "LEVEL > 40");
+    If("CHECKLEVEL 40", Outcome.Auto, "LEVEL >= 40");
+    If("NOT CHECKJOB Wizard", Outcome.Auto, "NOT CHECKCLASS Wizard");
+    If("GENDER WOMAN", Outcome.Auto, "CHECKGENDER Female");
+    If("CHECKGOLD 100", Outcome.Auto, "CHECKGOLD >= 100");
+    If("CHECKGOLD > 100", Outcome.Ok, "CHECKGOLD > 100");
+    If("CHECKGAMEGOLD > 100", Outcome.Auto, "CHECKCREDIT > 100");
+    If("CHECKPKPOINT 2", Outcome.Auto, "CHECKPKPOINT >= 200");
+    If("HOUR 8 20", Outcome.Auto, "CHKTIME 8:00 20:59");
+    If("HOUR 8", Outcome.Ok, "HOUR 8");
+    If("MIN 0 30", Outcome.Auto, "CHECKCALC <$TIME(mm)> >= 0 / CHECKCALC <$TIME(mm)> <= 30");
+    Line("MIN 0 30", Outcome.No, check: true, any: true);
+    If("DAYOFWEEK Sat", Outcome.Auto, "DAYOFWEEK SATURDAY");
+    If("CHECKHUM 3 10", Outcome.Auto, "CHECKHUM >= 10 3");
+    If("CHECKMONMAP 3 10", Outcome.Auto, "CHECKMON >= 10 3");
+    If("EQUAL <$MAP> 3", Outcome.Auto, "CHKSTR <$MAP> = 3");
+    If("LARGE <$LEVEL> 3", Outcome.Auto, "CHECKCALC <$LEVEL> > 3");
+
+    Line("MOV N1 <$STR(P2)>", Outcome.Auto, "MOV U5001 <$STR(U2002)>");
+    Line("INC M3 N4", Outcome.Auto, "INC U4003 <$STR(U5004)>");
+    Line("GIVE 屠龙 N1", Outcome.Auto, "GIVE 屠龙 <$STR(U5001)>");
+    Line("GIVE 屠龙 U1", Outcome.Auto, "GIVE 屠龙 <$STR(U1)>");
+    Line("MAPMOVE D701 10 10", Outcome.Ok, "MAPMOVE D701 10 10");
+    Line("MAPMOVE N0 N1 N2", Outcome.Auto, "MAPMOVE N0 <$STR(U5001)> <$STR(U5002)>");
+    Line("SENDMSG 6 地图N1很好 <$STR(S1)>", Outcome.Auto, "LOCALMESSAGE \"地图N1很好 <$STR(T5001)>\" Hint");
+    If("EQUAL S1 你好", Outcome.Auto, "EQUAL T5001 你好");
+    Line("INC N1 1", Outcome.Auto, "INC G6001 1", robot: true);
+    Line("GIVE 屠龙 1", Outcome.No, robot: true);
+    Line("MONGENEX 3 330 330 祖玛教主 3 1", Outcome.Ok, robot: true);
+
+    foreach (string token in new[] { "<$USERNAME>", "<$LEVEL>", "<$MAP>", "<$CREDIT>", "<$TIME(mm)>" }) Check(token, engine.SupportsToken(token));
+    Check("没有的变量认得出", !engine.SupportsToken("<$没有这个变量>") && !engine.SupportsToken("<$NOSUCHTOKEN>"));
+    Check("触发点：引擎自己载入的", engine.AutoLoadsPage("[@KillPlay]") && engine.AutoLoadsPage("[@OnTimer5]") && !engine.AutoLoadsPage("[@NoSuchTrigger]"));
+    // 换过去的触发点名字，引擎里真的会触发：有这个枚举，或者程序里有这个名字
+    foreach (string name in new[] { "Login", "KillMob", "AttackDamage", "StruckDamage", "Attack", "TakeOnBefore", "TakeOffBefore", "Equip", "Unequip", "UseItem", "CustomCommand", "Daily" })
+        Check("引擎有触发点 _" + name, Enum.TryParse<DefaultNPCType>(name, true, out _) || engine.HasLiteral(name) || engine.HasLiteral("[@_" + name + "]"));
+    Check("开服触发", engine.HasLiteral("[@Startup]"));
+}
+
+// ---------- 数据库 ----------
+void Databases()
+{
+    string Try(string name, byte[] data)
+    {
+        string root = Path.Combine(work, "库" + Guid.NewGuid().ToString("N")[..6]);
+        Directory.CreateDirectory(Path.Combine(root, "Envir", "Market_Def"));
+        File.WriteAllBytes(Path.Combine(root, name), data);
+        var source = new GomDatabase(new GameVersion(root)).Sources.Single();
+        return (source.Good ? "好 " : "坏 ") + source.Result;
+    }
+    var many = Enumerable.Range(0, 500).Select(i => new object[] { i, "物品" + i, i % 60 }).ToArray();
+    byte[] table = Samples.Paradox([("Idx", 4, 4), ("Name", 1, 20), ("StdMode", 4, 4)], many);
+    Check("Paradox 多页", Try("StdItems.DB", table) == "好 读到 500 个物品", Try("StdItems.DB", table));
+    byte[] secret = [.. table]; secret[0x5C] = 7;
+    Check("Paradox 有密码", Try("StdItems.DB", secret).Contains("设了密码"));
+    Check("Paradox 坏文件", Try("StdItems.DB", table[..3000]).Contains("没读成"));
+    Check("乱写的 DB", Try("Monster.DB", new byte[5000]).Contains("没读成"));
+    Check("SQLite 说清楚", Try("StdItems.db", [.. "SQLite format 3\0"u8, .. new byte[500]]).Contains("SQLite"));
+    Check("Excel 说清楚", Try("StdItems.xls", new byte[500]).Contains("CSV"));
+    Check("假 mdb 说清楚", Try("GameData.mdb", new byte[9000]).Contains("没读成"));
+    Check("CSV", Try("Monster.csv", Samples.Gbk.GetBytes("Name,Lvl\r\n\"怪,一\",3\r\n怪二,4\r\n")) == "好 读到 2 个怪物");
+}
+
+// ---------- 整个样例版本 ----------
+void Whole()
+{
+    string root = Samples.Create(Path.Combine(work, "样例版本"));
+    string Fingerprint() => string.Join("|", Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(f => f + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) + File.GetLastWriteTimeUtc(f).Ticks));
+    string before = Fingerprint(), directory = Environment.CurrentDirectory;
+    var r = Scanner.Scan(root);
+    Check("扫完当前目录没变", Environment.CurrentDirectory == directory);
+
+    Outcome? Of(string category, string name) => r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && g.Outcome != Outcome.Ok)?.Outcome ?? r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Outcome;
+    Check("能跑", Of("命令", "MAPMOVE") == Outcome.Ok && Of("检测", "CHECKITEM") == Outcome.Ok && Of("触发点", "@KillPlay") == Outcome.Ok && Of("触发点", "@OnTimer1") == Outcome.Ok);
+    Check("能改", Of("命令", "SENDMSG") == Outcome.Auto && Of("检测", "CHECKLEVELEX") == Outcome.Auto && Of("触发点", "@Login") == Outcome.Auto && Of("触发点", "@StdModeFunc3") == Outcome.Auto && Of("脚本调用", "#CALL") == Outcome.Auto);
+    Check("不支持", Of("检测", "CHECKSOMETHINGNEW") == Outcome.No && Of("命令", "TAKEMINE") == Outcome.No && Of("触发点", "@MagicAttackSomething") == Outcome.No && Of("触发点", "MapQuest.txt 地图任务") == Outcome.No);
+    Check("机器人里没有玩家", r.Findings.Any(f => f.File.EndsWith("RobotManage.txt") && f.Outcome == Outcome.No && f.Name.StartsWith("GIVE")));
+    Check("行号对得上", r.Findings.Single(f => f.Name == "TAKEMINE").Line == Array.FindIndex(File.ReadAllLines(Path.Combine(r.Version.Envir, "Market_Def", "样例店-3.txt"), Samples.Gbk), l => l.StartsWith("TAKEMINE")) + 1);
+    Check("加密两个", r.Encrypted.Select(f => f.Name).Order().SequenceEqual(["Market_Def/加密店-3.txt", "Npc_def/加密人-3.txt"]), string.Join("、", r.Encrypted.Select(f => f.Name)));
+    Check("加密的没放进改好的", !r.Output.Keys.Any(k => k.Contains("加密")));
+    Check("两种编码都读了", r.Encodings.ContainsKey("GBK") && r.Encodings.ContainsKey("UTF-8"));
+    foreach (var (kind, name) in new[] { ("物品", "没有的物品"), ("怪物", "没有的怪"), ("地图", "X99"), ("脚本文件", "Market_Def/没脚本-3.txt"), ("脚本页面", "[@丢了]"), ("脚本页面", "[@没这页]") })
+        Check($"缺{kind} {name}", r.Missing.Any(m => m.Kind == kind && m.Name == name));
+    Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
+
+    string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
+    Check("认不出的条件当不成立", shop.Contains("; [不支持] CHECKSOMETHINGNEW 3\r\nCHECKCALC 1 = 2\r\n"));
+    Check("认不出的扣除停在那里", shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\nBREAK\r\nGIVE 样例药 5"));
+    Check("换行拆开", shop.Contains("元宝\r\n \r\n<买东西/@buy>") && !shop.Contains('\\' + "\r\n"));
+    Check("颜色换了", shop.Contains("{今日特价/Red}"));
+    Check("功能页面换名", shop.Contains("<特殊修理/@SREPAIR>") && shop.Contains("<仓库/@STORAGE>"));
+    Check("元宝变量没弄反", shop.Contains("你有<$CREDIT>元宝"));
+    Check("同名调用不会撞", shop.Contains("[@公告]\r\n#INCLUDE [QuestDiary\\公共.txt] @公告") && shop.Contains("[@公告_2]\r\n#INCLUDE [QuestDiary\\更深.txt] @公告"));
+    Check("临时变量补清零", all.Contains("MOV U5001 0") && all.Contains("MOV T5001 \"\"") && all.Contains("[@_Daily]") && all.Contains("[@Startup]"));
+    Check("两处上线触发接起来", all.Split("[@_Login]").Length == 2 && all.Contains("SETONTIMER 1 60\r\n#IF\r\n#SAY\r\n欢迎回来。"));
+    Check("自定义命令触发", all.Contains("[@_CustomCommand(回城)]"));
+    Check("每天几点拆成七条", Enumerable.Range(1, 7).All(d => robot.Contains($"RUNONWEEK {d}:20:00 @攻城")) && !robot.Contains("@没这页"));
+    Check("机器人里不用引用", !robot.Contains("#INCLUDE") && robot.Contains("[@收尾]"));
+    Check("改好的脚本引擎全收", r.LoadProblems.Count == 0 && r.LoadedScripts == 2, string.Join("；", r.LoadProblems.Select(p => p.File + "：" + p.Message)));
+
+    Check("地图导入文件", r.Output["导入用/MapInfo.txt"].Contains("[D001 样例矿洞] DARK MINE(1) NORANDOMMOVE LIGHTNING(20)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("[3 样例土城] MINIMAP(103)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("STARTZONE(3,15,330,330)"));
+    Check("刷怪导入文件", r.Output["导入用/MonGen.txt"].Contains("D001,50,50,样例鹿,30,20,5,0\r\n") && r.Output["导入用/MonGen.txt"].Contains("D001,70,70,样例鹿") && r.Output["导入用/MonGen.txt"].Contains("3,330,330,样例卫士,0,1,1,4"));
+    Check("NPC 导入文件", r.Output["导入用/NPC.csv"].Contains(",样例店-3,3,330,335,样例掌柜,12,120,") && !r.Output["导入用/NPC.csv"].Contains("X99"));
+    Check("数据库", r.Database.ItemNames.Count == 4 && r.Database.Monsters.Count == 3 && r.Database.Magics.Contains("火球术") && r.Database.Items.Single(i => i.Name == "样例卷") == new GomItem("样例卷", 31, 3));
+
+    // 改好的爆率交给引擎自己的爆率读取
+    using (var engine = new Engine())
+    {
+        engine.AddNames(r.Database.ItemNames, []);
+        foreach (var (monster, lines) in new[] { ("样例鹿", 3), ("样例王", 3) })
+        {
+            string path = Path.Combine(engine.Sandbox, monster + ".txt");
+            File.WriteAllText(path, r.Output[$"Envir/Drops/{monster}.txt"], Samples.Utf8);
+            while (MessageQueue.Instance.MessageLog.TryDequeue(out _)) { }
+            var drops = new List<DropInfo>();
+            DropInfo.Load(drops, monster, path);
+            Check("引擎读爆率 " + monster, drops.Count == lines && MessageQueue.Instance.MessageLog.IsEmpty, $"{drops.Count} 条，{MessageQueue.Instance.MessageLog.Count} 条提示");
+            if (monster == "样例王") Check("分组爆率", drops.Any(d => d.GroupedDrop is { Random: true, Count: 2 } && d.Chance == 3));
+        }
+
+        // 复查不是摆设：坏脚本、坏定时要报得出来
+        File.WriteAllText(Path.Combine(engine.EnvirFolder, "NPCs", "坏的.txt"), "[@Main]\n#乱写\n");
+        Check("坏脚本报得出来", engine.Load("坏的", false).Messages.Count > 0);
+        Directory.CreateDirectory(Path.Combine(engine.EnvirFolder, "Robot_def"));
+        File.WriteAllText(Path.Combine(engine.EnvirFolder, "Robot_def", "RobotManage.txt"), robot);
+        Check("定时文件引擎收", engine.CheckRobots() == "", engine.CheckRobots());
+        File.WriteAllText(Path.Combine(engine.EnvirFolder, "Robot_def", "RobotManage.txt"), ";!RobotSchedulesEnabled=True\n#AutoRun NPC SEC x @页\n");
+        Check("坏定时报得出来", engine.CheckRobots().Length > 0);
+    }
+
+    var again = Scanner.Scan(root);
+    Check("连着扫两次结果一样", again.Score == r.Score && again.Output.SequenceEqual(r.Output) && again.LoadProblems.Count == 0 && again.Findings.SequenceEqual(r.Findings));
+
+    string output = Path.Combine(work, "结果");
+    string report = Report.Write(r, output);
+    string html = File.ReadAllText(report);
+    Check("报告内容", html.Contains("CHECKSOMETHINGNEW") && html.Contains("加密店") && html.Contains($"{r.Score}<small>%") && !html.Contains("<text:"));
+    Check("明细齐全", Directory.GetFiles(Path.Combine(output, "明细"), "*.csv").Length == 6);
+    Check("改好的是 UTF-8", File.ReadAllText(Path.Combine(output, "改好的", "Envir", "NPCs", "样例店-3.txt"), Samples.Utf8) == shop);
+    Check("结果不肯放进版本里", Throws(() => Report.Write(r, Path.Combine(root, "结果"))).Contains("不能放在版本文件夹里面"));
+    Check("不盖掉已有的结果", Throws(() => Report.Write(r, output)).Contains("已经有东西"));
+    Check("原文件一个字没动", Fingerprint() == before);
+}
+
+// ---------- 拖错东西 ----------
+void Folders()
+{
+    string empty = Path.Combine(work, "空的"), zip = Path.Combine(work, "版本.zip");
+    Directory.CreateDirectory(empty);
+    File.WriteAllText(zip, "x");
+    Check("空文件夹", Throws(() => Scanner.Scan(empty)).Contains("没找到 Envir"));
+    Check("压缩包", Throws(() => Scanner.Scan(zip)).Contains("先解压"));
+    Check("不存在", Throws(() => Scanner.Scan(Path.Combine(work, "没有"))).Contains("找不到"));
+    string root = Path.Combine(work, "样例版本");
+    Check("直接拖 Envir 也行", Scanner.Scan(Path.Combine(root, "Mir200", "Envir")) is { ScriptFiles: > 5 } inner && inner.Database.ItemNames.Count == 4);
+}

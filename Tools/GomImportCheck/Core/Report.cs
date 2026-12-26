@@ -139,7 +139,7 @@ public static class Report
         .key span{margin-right:20px;white-space:nowrap}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
         ol{padding-left:24px;margin:6px 0}li{margin:6px 0}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}
         th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}th{font-weight:600;white-space:nowrap;color:var(--mute);font-size:13px}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-        code{font:13px/1.5 Consolas,"Sarasa Mono SC","Microsoft YaHei UI",monospace;word-break:break-all}.look{color:var(--auto);white-space:nowrap}details>summary{cursor:pointer;padding:4px 0}
+        td:first-child{min-width:190px}code{font:13px/1.5 Consolas,"Sarasa Mono SC","Microsoft YaHei UI",monospace;word-break:break-all}.look{color:var(--auto);white-space:nowrap}details>summary{cursor:pointer;padding:4px 0}
         .red{color:var(--no)}.green{color:var(--ok)}
         """;
 
@@ -164,7 +164,7 @@ public static class Report
 
         Groups("不支持的命令", "改好的脚本里，这些行前面加了“; [不支持]”停用了。认不出的条件一律当作不成立，认不出的扣除会停在那里，免得白送东西。",
             r.Groups.Where(g => g.Outcome == Outcome.No).ToList(), 60, false);
-        Groups("已经自动改好的", "左边是 GOM 的写法，右边是改成的写法。每一行改完都交给引擎的脚本解析器试过，认得才算数。",
+        Groups("已经自动改好的", "例子里上面是 GOM 的写法，箭头后面是改成的写法。每一行改完都交给引擎的脚本解析器试过，认得才算数。",
             r.Groups.Where(g => g.Outcome == Outcome.Auto).ToList(), 40, true);
 
         var variables = r.Changes.Where(c => c.Source.StartsWith('（')).ToList();
@@ -235,8 +235,8 @@ public static class Report
 
         h.Append("<h2>怎么导入</h2><div class=\"card\"><ol>")
             .Append("<li>先备份引擎服务端的 Envir 文件夹和数据库，服务端停掉。最好先在测试区做。</li>")
-            .Append("<li>在服务端里把物品、怪物建好，名字和版本里一样。</li>")
-            .Append("<li>服务端的地图页，导入“改好的\\导入用\\MapInfo.txt”，再导入“MonGen.txt”，最后在 NPC 页导入“NPC.csv”。顺序不能反，NPC 要先有地图。地图文件（.map）要自己复制。</li>")
+            .Append("<li>在服务端里把物品、怪物建好，名字和版本里一样。怪物没建好就导刷怪，那些行会被悄悄丢掉。</li>")
+            .Append("<li>打开服务端的地图窗口，点“导入地图信息”选“改好的\\导入用\\MapInfo.txt”，再点“导入刷怪”选“MonGen.txt”。然后到 NPC 窗口点“导入”选“NPC.csv”。顺序不能反，NPC 要先有地图。地图文件（.map）要自己复制。</li>")
             .Append("<li>把“改好的\\Envir”里的内容复制进引擎的 Envir。已经有同名文件的，先看是不是引擎自带的，要两边合起来，不要直接盖掉，特别是 NPCs\\00Default.txt。</li>")
             .Append("<li>启动服务端，看日志有没有报错，再进游戏把主要 NPC 点一遍。</li></ol></div>");
 

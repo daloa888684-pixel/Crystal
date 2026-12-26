@@ -341,7 +341,7 @@ public sealed class Rewriter
                 if (p.Length < 2 || Regex.IsMatch(p[0], @"^[UTGA]\d+$|^[NS]\$", RegexOptions.IgnoreCase)) return null;
                 string right = Rest(line, 2);
                 return name == "EQUAL"
-                    ? new([IsValue(p[0]) && IsValue(right) && Number(right, out _) ? $"CHECKCALC {p[0]} = {right}" : $"CHKSTR {p[0]} = {right}"], "引擎的 EQUAL 左边只能是变量")
+                    ? new([$"CHKSTR {p[0]} = {right}"], "引擎的 EQUAL 左边只能是变量")
                     : new([$"CHECKCALC {p[0]} {(name == "LARGE" ? ">" : "<")} {right}"], $"引擎的 {name} 左边只能是变量");
             };
         return rules;

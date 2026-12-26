@@ -48,6 +48,10 @@ public sealed class Engine : IDisposable
         Directory.CreateDirectory(Path.Combine(_sandbox, "Envir", "NPCs"));
         Directory.CreateDirectory(Path.Combine(_sandbox, "Configs"));
         Environment.CurrentDirectory = _sandbox;
+        // 引擎把脚本和数据记在全局里，上一次扫描留下的要清掉
+        Envir.Main.Scripts.Clear();
+        Envir.Main.ItemInfoList.Clear();
+        Envir.Main.MonsterInfoList.Clear();
         ReadLiterals(typeof(NPCSegment).Assembly);
         ScriptVars.LoadConfig();
         (_actsWithoutPlayer, _checksWithoutPlayer) = ReadRobotSupport();
