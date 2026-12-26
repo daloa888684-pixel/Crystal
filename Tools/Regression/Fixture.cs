@@ -939,6 +939,9 @@ internal static class Fixture
         if (profile == "et-custom-elements")
             File.Copy(Path.Combine(fixtures, "EtCustomElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "visual-rules")
+            File.Copy(Path.Combine(fixtures, "ScriptVisualFlow.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-status-elements")
             File.Copy(Path.Combine(fixtures, "EtStatusResistance.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
