@@ -4689,8 +4689,10 @@ namespace Server.MirObjects
 
                     case ActionType.CanGainExp:
                         {
-                            bool.TryParse(param[0], out bool tempBool);
-                            player.CanGainExp = tempBool;
+                            if (bool.TryParse(param[0], out bool allowed))
+                                player.CanGainExp = allowed;
+                            else if (param[0] is "0" or "1")
+                                player.CanGainExp = param[0] == "1";
                         }
                         break;
 

@@ -186,5 +186,7 @@ public enum Stat : byte
 
     EtItemProtection = 153,
 
+    EtKillExpBonus = 154,
+
     Unknown = 255
 }

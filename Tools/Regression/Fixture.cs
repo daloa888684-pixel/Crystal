@@ -48,6 +48,8 @@ internal static class Fixture
         int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
         if (profile == "et-flow")
             File.WriteAllText("Configs/GomScript.ini", "[Script]\nWhileLimit=5\n");
+        if (profile == "et-kill-exp")
+            File.WriteAllText("Configs/ExpList.ini", "[Exp]\nLevel1=10000\n");
         if (profile == "et-experience")
             File.WriteAllText("Configs/ExpList.ini", "[Exp]\nLevel1=200\nLevel2=400\n");
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
@@ -400,6 +402,7 @@ internal static class Fixture
             Level = profile == "monster-level-display" ? (ushort)17 : (ushort)1,
             ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
         monster.Stats[Stat.HP] = 1;
+        if (profile == "et-kill-exp") monster.Experience = 100;
         if (profile == "et-death-monster")
         {
             monster.AI = 4;
@@ -824,6 +827,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "player-attr-buff")
             File.Copy(Path.Combine(fixtures, "PlayerAttrBuff.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-kill-exp")
+            File.Copy(Path.Combine(fixtures, "EtKillExperienceBonus.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
