@@ -102,6 +102,15 @@ namespace Server.MirObjects
             return key;
         }
 
+        private static bool TryScriptCastleNumber(string text, out ConquestObject castle)
+        {
+            castle = null;
+            if (!int.TryParse(text, out int index) || index < 0)
+                return ScriptPoint.Reject("城堡编号须为非负整数");
+            castle = Envir.Conquests.FirstOrDefault(c => c.Info.Index == index);
+            return castle != null || ScriptPoint.Reject($"找不到编号为 {index} 的城堡");
+        }
+
         public void ParseCheck(string line)
         {
             var parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -202,7 +211,12 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckGold, parts[1], parts[2]));
                     break;
                 case "CHECKGUILDGOLD":
-                    if (parts.Length < 3) return;
+                    if (parts.Length != 3)
+                    {
+                        ScriptPoint.Reject("参数数量不符，应写 CHECKGUILDGOLD 比较符 金币数");
+                        CheckList.Add(new NPCChecks(CheckType.CheckGuildGold));
+                        return;
+                    }
 
                     CheckList.Add(new NPCChecks(CheckType.CheckGuildGold, parts[1], parts[2]));
                     break;
@@ -446,7 +460,12 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.IsNewHuman));
                     break;
                 case "CHECKCONQUEST":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，应写 CHECKCONQUEST 城堡编号");
+                        CheckList.Add(new NPCChecks(CheckType.CheckConquest));
+                        return;
+                    }
 
                     CheckList.Add(new NPCChecks(CheckType.CheckConquest, parts[1]));
                     break;
@@ -476,12 +495,22 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckPermission, parts[1]));
                     break;
                 case "CONQUESTAVAILABLE":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，应写 CONQUESTAVAILABLE 城堡编号");
+                        CheckList.Add(new NPCChecks(CheckType.ConquestAvailable));
+                        return;
+                    }
 
                     CheckList.Add(new NPCChecks(CheckType.ConquestAvailable, parts[1]));
                     break;
                 case "CONQUESTOWNER":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，应写 CONQUESTOWNER 城堡编号");
+                        CheckList.Add(new NPCChecks(CheckType.ConquestOwner));
+                        return;
+                    }
 
                     CheckList.Add(new NPCChecks(CheckType.ConquestOwner, parts[1]));
                     break;
@@ -1237,19 +1266,35 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.ConquestWall, parts[1], parts[2]));
                     break;
                 case "TAKECONQUESTGOLD":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，需要城堡编号");
+                        return;
+                    }
                     acts.Add(new NPCActions(ActionType.TakeConquestGold, parts[1]));
                     break;
                 case "SETCONQUESTRATE":
-                    if (parts.Length < 3) return;
+                    if (parts.Length != 3)
+                    {
+                        ScriptPoint.Reject("参数数量不符，需要城堡编号和税率");
+                        return;
+                    }
                     acts.Add(new NPCActions(ActionType.SetConquestRate, parts[1], parts[2]));
                     break;
                 case "STARTCONQUEST":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，需要城堡编号");
+                        return;
+                    }
                     acts.Add(new NPCActions(ActionType.StartConquest, parts[1]));
                     break;
                 case "SCHEDULECONQUEST":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("参数数量不符，需要城堡编号");
+                        return;
+                    }
                     acts.Add(new NPCActions(ActionType.ScheduleConquest, parts[1]));
                     break;
                 case "OPENGATE":
@@ -1607,54 +1652,44 @@ namespace Server.MirObjects
                 case "CONQUESTOWNER()":
                     val1 = FindVariable(player, "%" + oneValMatch.Groups[2].Captures[0].Value.ToUpper());
 
-                    if (int.TryParse(val1.Replace("%", ""), out intVal1))
-                    {
-                        Conquest = Envir.Conquests.FirstOrDefault(x => x.Info.Index == intVal1);
-                        if (Conquest == null) return string.Empty;
-                        if (Conquest.Guild == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoOwner);
+                    if (!TryScriptCastleNumber(val1.Replace("%", ""), out Conquest)) return string.Empty;
+                    if (Conquest.Guild == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoOwner);
 
-                        newValue = Conquest.Guild.Name;
-                    }
+                    newValue = Conquest.Guild.Name;
+                    break;
+                case "CONQUESTLEVEL()":
+                    val1 = FindVariable(player, "%" + oneValMatch.Groups[2].Captures[0].Value.ToUpper());
+                    newValue = TryScriptCastleNumber(val1.Replace("%", ""), out Conquest)
+                        ? CastleLevel.Read(Conquest.Info.Index).ActiveLevel.ToString(CultureInfo.InvariantCulture) : "0";
                     break;
                 case "CONQUESTGOLD()":
                     val1 = FindVariable(player, "%" + oneValMatch.Groups[2].Captures[0].Value.ToUpper());
 
-                    if (int.TryParse(val1.Replace("%", ""), out intVal1))
-                    {
-                        Conquest = Envir.Conquests.FirstOrDefault(x => x.Info.Index == intVal1);
-                        if (Conquest == null) return string.Empty;
+                    if (!TryScriptCastleNumber(val1.Replace("%", ""), out Conquest)) return string.Empty;
 
-                        newValue = Conquest.GuildInfo.GoldStorage.ToString();
-                    }
+                    newValue = Conquest.GuildInfo.GoldStorage.ToString();
                     break;
                 case "CONQUESTRATE()":
                     val1 = FindVariable(player, "%" + oneValMatch.Groups[2].Captures[0].Value.ToUpper());
 
-                    if (int.TryParse(val1.Replace("%", ""), out intVal1))
-                    {
-                        Conquest = Envir.Conquests.FirstOrDefault(x => x.Info.Index == intVal1);
-                        if (Conquest == null) return string.Empty;
+                    if (!TryScriptCastleNumber(val1.Replace("%", ""), out Conquest)) return string.Empty;
 
-                        newValue = Conquest.GuildInfo.NPCRate.ToString() + "%";
-                    }
+                    newValue = Conquest.GuildInfo.NPCRate.ToString() + "%";
                     break;
                 case "CONQUESTSCHEDULE()":
                     val1 = FindVariable(player, "%" + oneValMatch.Groups[2].Captures[0].Value.ToUpper());
 
-                    if (int.TryParse(val1.Replace("%", ""), out intVal1))
-                    {
-                        Conquest = Envir.Conquests.FirstOrDefault(x => x.Info.Index == intVal1);
-                        if (Conquest == null) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ConquestNotFound);
-                        if (Conquest.GuildInfo.AttackerID == -1) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoWarScheduled);
+                    if (!TryScriptCastleNumber(val1.Replace("%", ""), out Conquest))
+                        return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ConquestNotFound);
+                    if (Conquest.GuildInfo.AttackerID == -1) return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoWarScheduled);
 
-                        if (Envir.Guilds.FirstOrDefault(x => x.Guildindex == Conquest.GuildInfo.AttackerID) == null)
-                        {
-                            newValue = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoWarScheduled);
-                        }
-                        else
-                        {
-                            newValue = (Envir.Guilds.FirstOrDefault(x => x.Guildindex == Conquest.GuildInfo.AttackerID).Name);
-                        }
+                    if (Envir.Guilds.FirstOrDefault(x => x.Guildindex == Conquest.GuildInfo.AttackerID) == null)
+                    {
+                        newValue = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoWarScheduled);
+                    }
+                    else
+                    {
+                        newValue = (Envir.Guilds.FirstOrDefault(x => x.Guildindex == Conquest.GuildInfo.AttackerID).Name);
                     }
                     break;
                 case "OUTPUT()":
@@ -2648,20 +2683,26 @@ namespace Server.MirObjects
                         }
                         break;
                     case CheckType.CheckGuildGold:
-                        if (!uint.TryParse(param[1], out tempUint))
+                        if (check.Malformed)
                         {
                             failed = true;
                             break;
                         }
-
+                        if (!uint.TryParse(param[1], out tempUint))
+                        {
+                            ScriptPoint.Reject("行会金币须为 0 至 4294967295 的整数");
+                            failed = true;
+                            break;
+                        }
                         try
                         {
-                            failed = !Compare(param[0], player.MyGuild.Gold, tempUint);
+                            bool enough = Compare(param[0], player.MyGuild?.Gold ?? 0u, tempUint);
+                            failed = player.MyGuild == null || !enough;
                         }
                         catch (ArgumentException)
                         {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
-                            return true;
+                            ScriptPoint.Reject("行会金币比较符无效");
+                            failed = true;
                         }
                         break;
                     case CheckType.CheckCredit:
@@ -3076,27 +3117,7 @@ namespace Server.MirObjects
                         break;
 
                     case CheckType.CheckConquest:
-                        if (!int.TryParse(param[0], out tempInt))
-                        {
-                            failed = true;
-                            break;
-                        }
-
-                        try
-                        {
-                            ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (Conquest == null)
-                            {
-                                failed = true;
-                                break;
-                            }
-                            failed = Conquest.WarIsOn;
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
-                            return true;
-                        }
+                        failed = check.Malformed || !TryScriptCastleNumber(param[0], out var peaceCastle) || peaceCastle.WarIsOn;
                         break;
                     case CheckType.AffordGuard:
                         if (!int.TryParse(param[0], out tempInt) || !int.TryParse(param[1], out tempInt2))
@@ -3248,58 +3269,12 @@ namespace Server.MirObjects
 
                         break;
                     case CheckType.ConquestAvailable:
-                        if (!int.TryParse(param[0], out tempInt))
-                        {
-                            failed = true;
-                            break;
-                        }
-
-                        try
-                        {
-                            ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (Conquest == null)
-                            {
-                                failed = true;
-                                break;
-                            }
-
-                            if (player.MyGuild != null)
-                                failed = (Conquest.GuildInfo.AttackerID != -1);
-                            else
-                                failed = true;
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
-                            return true;
-                        }
+                        failed = check.Malformed || !TryScriptCastleNumber(param[0], out var openCastle) ||
+                            player.MyGuild == null || openCastle.GuildInfo.AttackerID != -1;
                         break;
                     case CheckType.ConquestOwner:
-                        if (!int.TryParse(param[0], out tempInt))
-                        {
-                            failed = true;
-                            break;
-                        }
-
-                        try
-                        {
-                            ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (Conquest == null)
-                            {
-                                failed = true;
-                                break;
-                            }
-
-                            if (player.MyGuild != null && player.MyGuild.Guildindex == Conquest.GuildInfo.Owner)
-                                failed = false;
-                            else
-                                failed = true;
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
-                            return true;
-                        }
+                        failed = check.Malformed || !TryScriptCastleNumber(param[0], out var ownerCastle) ||
+                            player.MyGuild == null || player.MyGuild.Guildindex != ownerCastle.GuildInfo.Owner;
                         break;
                     case CheckType.CheckTimer:
                         {
@@ -4928,9 +4903,7 @@ namespace Server.MirObjects
                         break;
                     case ActionType.TakeConquestGold:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
-                            var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (!TryScriptCastleNumber(param[0], out var conquest)) return;
 
                             if (player.MyGuild != null && player.MyGuild.Guildindex == conquest.GuildInfo.Owner)
                             {
@@ -4947,22 +4920,22 @@ namespace Server.MirObjects
                         break;
                     case ActionType.SetConquestRate:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
-                            var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
-
-                            if (!byte.TryParse(param[1], out byte tempByte)) return;
+                            if (!TryScriptCastleNumber(param[0], out var conquest)) return;
+                            if (!byte.TryParse(param[1], out byte tempByte))
+                            {
+                                ScriptPoint.Reject("城堡税率须为 0 至 255 的整数");
+                                return;
+                            }
                             if (player.MyGuild != null && player.MyGuild.Guildindex == conquest.GuildInfo.Owner)
                             {
                                 conquest.GuildInfo.NPCRate = tempByte;
+                                conquest.GuildInfo.NeedSave = true;
                             }
                         }
                         break;
                     case ActionType.StartConquest:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
-                            var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (!TryScriptCastleNumber(param[0], out var conquest)) return;
 
                             if (!conquest.WarIsOn)
                             {
@@ -4997,9 +4970,7 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScheduleConquest:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
-                            var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (!TryScriptCastleNumber(param[0], out var conquest)) return;
 
                             if (player.MyGuild != null && player.MyGuild.Guildindex != conquest.GuildInfo.Owner && !conquest.WarIsOn)
                             {

@@ -15,6 +15,12 @@ internal sealed class M2CastleManagementForm : Form
     private readonly Label war = Value("CastleRuntimeWar");
     private readonly Label time = Value("CastleRuntimeWarEnd");
     private readonly Label status = Value("CastleRuntimeStatus");
+    private readonly Label income = Value("CastleRuntimeIncome");
+    private readonly Label energy = Value("CastleRuntimeEnergy");
+    private readonly CheckBox useLevel = new() { AutoSize = true, Name = "CastleUseLevel", Text = "启用城堡等级" };
+    private readonly NumericUpDown level = new() { Name = "CastleLevel", Maximum = ushort.MaxValue };
+    private readonly Button saveLevel = new() { Name = "CastleSaveLevel", AutoSize = true, Text = "保存本城等级" };
+    private CastleLevel previousLevel;
     private readonly Button refresh = new() { Text = "刷新", Name = "CastleRuntimeRefresh", AutoSize = true };
     private readonly ListView guards = new()
     {
@@ -54,7 +60,8 @@ internal sealed class M2CastleManagementForm : Form
         M2OptionLayout.ArrangePage(overview,
             [M2OptionLayout.Group("城堡运行数据", ("所属行会", ownership), ("金库余额", treasury), ("商人税率", tax),
                 ("攻城状态", war), ("预计结束", time)),
-             M2OptionLayout.UnavailableGroup(referenceTips, "其他城堡数据", "当日收入", "城堡等级", "能源")]);
+             M2OptionLayout.Group("其他城堡数据（默认值待调）", ("当日收入", income), ("维修能源", energy),
+                 (null, useLevel), ("城堡等级", level), (null, saveLevel))]);
         tabs.TabPages.Add(overview);
 
         var defense = new TabPage("城防状态") { Padding = new Padding(8) };
@@ -86,6 +93,21 @@ internal sealed class M2CastleManagementForm : Form
         layout.Controls.Add(status, 0, 2);
         Controls.Add(layout);
 
+        saveLevel.Click += (_, _) =>
+        {
+            if (castles.SelectedItem is not CastleOverview item || previousLevel == null) return;
+            try
+            {
+                var next = new CastleLevel(useLevel.Checked, (ushort)level.Value);
+                CastleLevel.Save(item.Index, previousLevel, next);
+                previousLevel = next;
+                status.Text = $"{item.Name} 已保存，脚本等级 {next.ActiveLevel}。";
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                status.Text = error.Message;
+            }
+        };
         castles.SelectedIndexChanged += (_, _) => ShowSelection();
         refresh.Click += async (_, _) => await RefreshOverviewAsync();
         Shown += async (_, _) => await RefreshOverviewAsync();
@@ -131,10 +153,20 @@ internal sealed class M2CastleManagementForm : Form
         guards.Items.Clear();
         if (castles.SelectedItem is not CastleOverview selected)
         {
-            ownership.Text = treasury.Text = tax.Text = war.Text = time.Text = "—";
+            ownership.Text = treasury.Text = tax.Text = war.Text = time.Text = income.Text = energy.Text = "—";
+            previousLevel = null;
+            level.Value = 0;
+            useLevel.Checked = false;
+            saveLevel.Enabled = level.Enabled = useLevel.Enabled = false;
             return;
         }
 
+        previousLevel = CastleLevel.Read(selected.Index);
+        useLevel.Checked = previousLevel.Enabled;
+        level.Value = previousLevel.Level;
+        income.Text = $"{selected.TodayIncome:N0} 金币";
+        energy.Text = selected.DailyEnergy == 0 ? "关闭" : $"{selected.TodayEnergy:N0} / {selected.DailyEnergy:N0}";
+        saveLevel.Enabled = level.Enabled = useLevel.Enabled = true;
         ownership.Text = selected.Owner;
         treasury.Text = $"{selected.Gold:N0} 金币";
         tax.Text = $"{selected.TaxRate}%";
