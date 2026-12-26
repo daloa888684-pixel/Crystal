@@ -104,6 +104,7 @@ namespace Server
                            ExpMobLevelDifference = true;
         public static int LineMessageTimer = 10;
         public static int MinimumShoutLevel = 8;
+        public static int MinimumNationLevel;
         public static bool NormalRepairLosesDurability = true;
         public static int SpecialRepairPriceMultiplier = ServerPackets.NPCSRepair.DefaultMultiplier;
         public static uint ManualDropGoldLimit;
@@ -509,6 +510,7 @@ namespace Server
             GameMasterEffect = Reader.ReadBoolean("Optional", "GameMasterEffect", GameMasterEffect);
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
+            MinimumNationLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumNationLevel", 0, false), 0, ushort.MaxValue);
             Server.MirEnvir.ChatColours.Load(Reader);
             Server.MirEnvir.ScriptVars.LoadNationNames(Reader);
             Server.MirEnvir.WorldCoordinateRules.Load(Reader);
@@ -881,6 +883,8 @@ namespace Server
             Reader.Write("Optional", "GameMasterEffect", GameMasterEffect);
             Reader.Write("Optional", "LineMessageTimer", LineMessageTimer);
             Reader.Write("Optional", "MinimumShoutLevel", MinimumShoutLevel);
+            Reader.Write("Optional", "MinimumNationLevel", MinimumNationLevel);
+            Reader.Write("Optional", "MinimumNationLevelTuning", "默认值待调");
             Server.MirEnvir.ChatColours.Save(Reader);
             Server.MirEnvir.WorldCoordinateRules.Save(Reader);
             Server.MirEnvir.StatusControlRules.Save(Reader);

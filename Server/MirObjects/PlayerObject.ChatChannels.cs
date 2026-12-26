@@ -12,6 +12,11 @@ public partial class PlayerObject
             ReceiveChat("请先加入国家。", ChatType.System);
             return;
         }
+        if (Level < Settings.MinimumNationLevel)
+        {
+            ReceiveChat($"国家聊天需要 {Settings.MinimumNationLevel} 级。", ChatType.System);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl))
         {
             ReceiveChat("用法：@国家聊天 内容", ChatType.System);
