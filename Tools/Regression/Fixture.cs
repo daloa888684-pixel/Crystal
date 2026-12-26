@@ -48,8 +48,19 @@ internal static class Fixture
         int startLevel = profile is "compare" or "et-experience" ? 1 : 10;
         if (profile == "et-flow")
             File.WriteAllText("Configs/GomScript.ini", "[Script]\nWhileLimit=5\n");
-        if (profile == "et-kill-exp")
+        bool killExperience = profile is "et-kill-exp" or "exp-Uncommon" or "exp-Rare" or "exp-Elite";
+        if (killExperience)
+        {
             File.WriteAllText("Configs/ExpList.ini", "[Exp]\nLevel1=10000\n");
+            // 每次刷新都重新抽品级，重启时也会重抽。固定输入，并在客户端另验每一种品级。
+            File.WriteAllText("Configs/MonsterRarity.ini", $"""
+                [General]
+                Enabled=True
+                UncommonChancePercent={(profile == "exp-Uncommon" ? 100 : 0)}
+                RareChancePercent={(profile == "exp-Rare" ? 100 : 0)}
+                EliteChancePercent={(profile == "exp-Elite" ? 100 : 0)}
+                """);
+        }
         if (profile == "et-experience")
             File.WriteAllText("Configs/ExpList.ini", "[Exp]\nLevel1=200\nLevel2=400\n");
         uint startGold = profile switch { "compare" => 0, "market-assets" => MarketGold, _ => StartingGold };
@@ -402,7 +413,7 @@ internal static class Fixture
             Level = profile == "monster-level-display" ? (ushort)17 : (ushort)1,
             ViewRange = 1, MoveSpeed = ushort.MaxValue, DropPath = "RegressionHen" };
         monster.Stats[Stat.HP] = 1;
-        if (profile == "et-kill-exp") monster.Experience = 100;
+        if (killExperience) monster.Experience = 100;
         if (profile == "et-death-monster")
         {
             monster.AI = 4;
@@ -828,7 +839,7 @@ internal static class Fixture
         if (profile == "player-attr-buff")
             File.Copy(Path.Combine(fixtures, "PlayerAttrBuff.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
-        if (profile == "et-kill-exp")
+        if (killExperience)
             File.Copy(Path.Combine(fixtures, "EtKillExperienceBonus.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "auto-panel")

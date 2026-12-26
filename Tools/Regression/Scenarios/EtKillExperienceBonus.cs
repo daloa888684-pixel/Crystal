@@ -5,6 +5,45 @@ namespace Regression;
 
 internal static partial class Scenarios
 {
+    private static async Task VerifyGrade(Bot player, Bot observer, MonsterType expected, CancellationToken token)
+    {
+        await player.Until(() => player.Monsters.Values.Any(m => m.Name == "验收鸡" && !m.Dead), token);
+        var target = player.Monsters.Values.Single(m => m.Name == "验收鸡" && !m.Dead);
+        await observer.Until(() => observer.Monsters.ContainsKey(target.ObjectID), token);
+        var other = observer.Monsters[target.ObjectID];
+        Check.That(target.Rarity == expected && other.Rarity == expected,
+            $"两端应见 {expected}，实际 {target.Rarity} 和 {other.Rarity}");
+    }
+
+    [Scenario(224, "ET 杀怪元素按怪物实际品级计算")]
+    public static async Task<string> EtKillRarity(string root, string evidence, CancellationToken token)
+    {
+        foreach (var (grade, amount) in new[]
+        {
+            (MonsterType.Uncommon, 240u), (MonsterType.Rare, 320u), (MonsterType.Elite, 440u)
+        })
+        {
+            await using var lab = new Lab(root, Path.Combine(evidence, "杀怪经验-" + grade));
+            await lab.Start(Lab.FirstPort, token, "exp-" + grade);
+            using var player = await Join(1, Lab.FirstPort, true, token);
+            using var observer = await Join(2, Lab.FirstPort, true, token);
+            await VerifyGrade(player, observer, grade, token);
+            ulong id = player.Bag.Values.Single(i => i.ItemIndex == Fixture.Sword).UniqueID;
+            await player.Send(new C.EquipItem { Grid = MirGridType.Inventory, To = (int)EquipmentSlot.Weapon, UniqueID = id }, token);
+            await player.Expect<S.EquipItem>(token, p => p.Success && p.UniqueID == id);
+            await player.Select(await OpenGuide(player, token), "@Solo", token);
+            await player.Expect<S.Chat>(token, p => p.Message == "QA-EXP:SOLO:100");
+            await DefeatFixtureChicken(player, token);
+            var exp = await player.Expect<S.GainExperience>(token);
+            Check.That(exp.Amount == amount, $"{grade} 应得 {amount}，实得 {exp.Amount}");
+            await player.Ping(token);
+            await observer.Ping(token);
+            Check.That(!player.HasBuffered<S.GainExperience>(_ => true) && !observer.HasBuffered<S.GainExperience>(_ => true),
+                grade + " 经验重复发放或旁观者获得经验");
+        }
+        return "双端确认同一只怪的品级。模板 100，杀怪元素 100，三种非普通品级分别得 240、320、440，旁观角色均未获得经验";
+    }
+
     [Scenario(218, "ET 杀怪基础经验、组队和倍率叠加")]
     public static async Task<string> EtKillExperienceBonus(string root, string evidence, CancellationToken token)
     {
@@ -36,6 +75,7 @@ internal static partial class Scenarios
             await b.Expect<S.GroupInvite>(token, p => p.Name == a.Name);
             await b.Send(new C.GroupInvite { AcceptInvite = true }, token);
             await a.Expect<S.AddMember>(token, p => p.Name == b.Name);
+            await VerifyGrade(a, b, MonsterType.Normal, token);
             await DefeatFixtureChicken(a, token);
             // 基础 100，组队份额各 65。甲 65×2×3×1.5 + 65，乙 65×2 + 130。
             await Amount(a, 650);
@@ -56,6 +96,7 @@ internal static partial class Scenarios
         await Page(second, "@Read", "0:100:100");
         await Page(first, "@BalanceA", "A:717");
         await Page(second, "@BalanceB", "B:307");
+        await VerifyGrade(first, second, MonsterType.Normal, token);
         await DefeatFixtureChicken(first, token);
         await Amount(first, 200);
         await Place(first, 18, 16, token);
