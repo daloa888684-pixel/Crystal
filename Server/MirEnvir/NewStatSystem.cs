@@ -251,6 +251,9 @@ namespace Server.MirEnvir
         public static int AdjustArmour(MapObject attacker, int armour)
         {
             if (!Enabled || attacker?.Stats == null || armour <= 0) return armour;
+            // ET 4 是概率跳过本次防御，保留原有的按比例破防。
+            int chance = attacker.Stats[Stat.EtIgnoreDefenceChance];
+            if (chance >= 100 || (chance > 0 && Envir.Random.Next(100) < chance)) return 0;
             int pct = Math.Min(Math.Max(0, attacker.Stats[Stat.IgnoreDefencePercent]), IgnoreDefenceMax);
             if (pct <= 0) return armour;
             return armour - (int)((long)armour * pct / 100);
@@ -318,6 +321,17 @@ namespace Server.MirEnvir
                 ? Math.Min(Math.Max(0, target.Stats[Stat.PvPReducePercent]), PvPReduceMax)
                 : Math.Min(Math.Max(0, target.Stats[Stat.PvEReducePercent]), PvEReduceMax);
             net = net * (100 - reduce) / 100;
+
+            // ET 抗性只抵扣额外增伤，不能拿剩余抗性抵消原始伤害。
+            int boost = attacker.Stats[Stat.EtDamageBoost];
+            if (boost > 0)
+            {
+                int extra = Math.Max(0, boost - Math.Clamp(target.Stats[Stat.EtDamageResistance], 0, 1000));
+                if (extra > 0)
+                    net = Math.Clamp(net, 0, int.MaxValue) * (100L + extra) / 100;
+            }
+            int absorb = target.Stats[magic ? Stat.EtMagicAbsorb : Stat.EtPhysicalAbsorb];
+            if (absorb > 0) net = net * (100 - Math.Min(100, absorb)) / 100;
 
             //切割（无视防御）
             net += Math.Max(0, cut);

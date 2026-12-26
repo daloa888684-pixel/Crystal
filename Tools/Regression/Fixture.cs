@@ -187,6 +187,8 @@ internal static class Fixture
         }
         if (castleFinance && profile == "castle-finance-capped")
             File.WriteAllText("Configs/CastleFinance.ini", "[Gold]\nTreasuryLimit=3\nDailyTaxLimit=2\n[Energy]\nDailyCapacity=2\nPerRepair=1\n");
+        if (profile == "et-hit-elements")
+            File.WriteAllText("Configs/NewStats.ini", "[总开关]\nEnabled=true\nDebug=true\n");
         if (profile == "et-spawn-control")
             File.WriteAllText("Configs/MonClearProtectList.txt", "EtProtectedHen\n");
         if (profile == "et-equipment-sockets")
@@ -367,13 +369,13 @@ internal static class Fixture
                 StartItem = true, Durability = 5000, Unique = SpecialItemMode.Teleport });
             world.ItemIndex = 33;
         }
-        if (profile == "status-controls")
+        if (profile is "status-controls" or "et-hit-elements")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "StatusTestFireBall", Type = ItemType.Book,
                 StartItem = true, Shape = (byte)Spell.FireBall, Durability = 1 });
             world.ItemIndex = 33;
             world.MagicInfoList.Add(new MagicInfo { Name = "FireBall", Spell = Spell.FireBall, Level1 = 1,
-                BaseCost = 1, PowerBase = 20, MPowerBase = 5, Range = 9 });
+                BaseCost = 1, PowerBase = 20, MPowerBase = (ushort)(profile == "et-hit-elements" ? 0 : 5), Range = 9 });
         }
         if (profile == "chat-extra-style")
         {
@@ -844,6 +846,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "auto-panel")
             File.Copy(Path.Combine(fixtures, "AutoPanel.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-hit-elements")
+            File.Copy(Path.Combine(fixtures, "EtHitElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
