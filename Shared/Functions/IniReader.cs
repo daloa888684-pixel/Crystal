@@ -22,7 +22,10 @@ public class InIReader
         try
         {
             if (File.Exists(_fileName))
+            {
                 _contents.AddRange(File.ReadAllLines(_fileName));
+                _lines.AddRange(Enumerable.Range(1, _contents.Count));
+            }
         }
         catch
         {
@@ -31,41 +34,69 @@ public class InIReader
     #endregion
 
     #region Functions
+    // 在补写缺省键前记录源文件的物理行，报错只标位置与约束，不抄出配置值。
+    public static Action<string> Diagnostic { get; set; }
+    private readonly List<int> _lines = new();
+    private readonly HashSet<int> _reported = new();
+
+    private void Report(int index, string section, string key, string reason)
+    {
+        if (index < 0 || _lines[index] == 0 || !_reported.Add(_lines[index])) return;
+        string file = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(_fileName));
+        string message = $"配置报错｜{file}｜第 {_lines[index]} 行｜[{section}] {key}｜{reason}".ReplaceLineEndings(" ");
+        if (Diagnostic != null) Diagnostic(message);
+        else System.Diagnostics.Trace.WriteLine(message);
+    }
+
+    public void ReportInvalid(string section, string key, string reason)
+    {
+        Report(Lookup(section, key, out _), section, key, reason);
+    }
+
+    private int Lookup(string section, string key, out int end)
+    {
+        int header = _contents.IndexOf("[" + section + "]");
+        end = -1;
+        if (header < 0) return -1;
+        int first = -1;
+        for (end = header + 1; end < _contents.Count; end++)
+        {
+            string row = _contents[end];
+            if (row.StartsWith('[') && row.EndsWith(']')) break;
+            int separator = row.IndexOf('=');
+            if (!row.AsSpan(0, separator < 0 ? row.Length : separator).SequenceEqual(key.AsSpan())) continue;
+            if (first < 0) first = end;
+            else Report(end, section, key, "同一配置项重复，沿用第一条");
+        }
+        return first;
+    }
+
     private string FindValue(string section, string key)
     {
-        for (int a = 0; a < _contents.Count; a++)
-            if (String.CompareOrdinal(_contents[a], "[" + section + "]") == 0)
-                for (int b = a + 1; b < _contents.Count; b++)
-                    if (String.CompareOrdinal(_contents[b].Split('=')[0], key) == 0)
-                        return _contents[b].Split('=')[1];
-                    else if (_contents[b].StartsWith("[") && _contents[b].EndsWith("]"))
-                        return null;
-        return null;
+        int index = Lookup(section, key, out _);
+        if (index < 0) return null;
+        string row = _contents[index];
+        int split = row.IndexOf('=');
+        if (split >= 0) return row[(split + 1)..];
+        Report(index, section, key, "键名后缺少等号");
+        return string.Empty;
     }
 
     private int FindIndex(string section, string key)
     {
-        for (int a = 0; a < _contents.Count; a++)
-            if (String.CompareOrdinal(_contents[a], "[" + section + "]") == 0)
-                for (int b = a + 1; b < _contents.Count; b++)
-                    if (String.CompareOrdinal(_contents[b].Split('=')[0], key) == 0)
-                        return b;
-                    else if (_contents[b].StartsWith("[") && _contents[b].EndsWith("]"))
-                    {
-                        _contents.Insert(b - 1, key + "=");
-                        return b - 1;
-                    }
-                    else if (_contents.Count - 1 == b)
-                    {
-                        _contents.Add(key + "=");
-                        return _contents.Count - 1;
-                    }
-        if (_contents.Count > 0)
-            _contents.Add("");
-
-        _contents.Add("[" + section + "]");
-        _contents.Add(key + "=");
-        return _contents.Count - 1;
+        int index = Lookup(section, key, out int end);
+        if (index >= 0) return index;
+        if (end < 0)
+        {
+            if (_contents.Count > 0) { _contents.Add(""); _lines.Add(0); }
+            _contents.Add("[" + section + "]");
+            _lines.Add(0);
+            end = _contents.Count;
+        }
+        if (end > 0 && string.IsNullOrEmpty(_contents[end - 1])) end--;
+        _contents.Insert(end, key + "=");
+        _lines.Insert(end, 0);
+        return end;
     }
 
     public void Save()
@@ -85,6 +116,7 @@ public class InIReader
     {
         if (_batching) throw new InvalidOperationException("An INI write batch is already running.");
         var original = new List<string>(_contents);
+        var originalLines = new List<int>(_lines);
         string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
         _batching = true;
         try
@@ -98,6 +130,8 @@ public class InIReader
         {
             _contents.Clear();
             _contents.AddRange(original);
+            _lines.Clear();
+            _lines.AddRange(originalLines);
             throw;
         }
         finally
@@ -110,256 +144,129 @@ public class InIReader
     }
 
     #region Read
-    public bool ReadBoolean(string section, string key, bool Default, bool writeWhenNull = true)
+    private delegate bool TryRead<T>(string input, out T value);
+
+    private T ReadValue<T>(string section, string key, T fallback, bool writeWhenNull,
+        TryRead<T> parse, string reason)
     {
-        bool result;
-
-        if (!bool.TryParse(FindValue(section, key), out result))
+        string raw = FindValue(section, key);
+        if (raw == null)
         {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
+            if (writeWhenNull) Write(section, key, fallback.ToString());
+            return fallback;
         }
-
-        return result;
+        if (parse(raw, out T value) && !(value is float f && !float.IsFinite(f)) &&
+            !(value is double d && !double.IsFinite(d))) return value;
+        ReportInvalid(section, key, reason);
+        return fallback;
     }
 
-    public byte ReadByte(string section, string key, byte Default, bool writeWhenNull = true)
+    public bool ReadBoolean(string section, string key, bool Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, bool.TryParse, "开关须写 True 或 False");
+
+    public byte ReadByte(string section, string key, byte Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, byte.TryParse, "应为 0 至 255 的整数");
+
+    public sbyte ReadSByte(string section, string key, sbyte Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, sbyte.TryParse, "应为 -128 至 127 的整数");
+
+    public ushort ReadUInt16(string section, string key, ushort Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, ushort.TryParse, "应为 0 至 65535 的整数");
+
+    public short ReadInt16(string section, string key, short Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, short.TryParse, "应为 -32768 至 32767 的整数");
+
+    public uint ReadUInt32(string section, string key, uint Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, uint.TryParse, "无符号 32 位整数非法或越界");
+
+    public int ReadInt32(string section, string key, int Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, int.TryParse, "有符号 32 位整数非法或越界");
+
+    public ulong ReadUInt64(string section, string key, ulong Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, ulong.TryParse, "无符号 64 位整数非法或越界");
+
+    public long ReadInt64(string section, string key, long Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, long.TryParse, "有符号 64 位整数非法或越界");
+
+    public float ReadSingle(string section, string key, float Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, float.TryParse, "单精度数值非法或越界");
+
+    public double ReadDouble(string section, string key, double Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, double.TryParse, "双精度数值非法或越界");
+
+    public decimal ReadDecimal(string section, string key, decimal Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, decimal.TryParse, "十进制数值非法或越界");
+
+    public char ReadChar(string section, string key, char Default, bool writeWhenNull = true) =>
+        ReadValue(section, key, Default, writeWhenNull, char.TryParse, "应填写单个字符");
+
+    public TimeSpan ReadTimeSpan(string section, string key, TimeSpan Default) =>
+        ReadValue(section, key, Default, true, TimeSpan.TryParse, "时间间隔格式非法或越界");
+
+    public int ReadBoundedInt(string section, string key, int fallback, int minimum, int maximum, bool writeWhenNull = true)
     {
-        byte result;
-
-        if (!byte.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-
-        return result;
+        int value = ReadInt32(section, key, fallback, writeWhenNull);
+        if (value < minimum || value > maximum)
+            ReportInvalid(section, key, $"数值越界，允许范围为 {minimum} 至 {maximum}");
+        return Math.Clamp(value, minimum, maximum);
     }
 
-    public sbyte ReadSByte(string section, string key, sbyte Default, bool writeWhenNull = true)
+    public uint ReadBoundedUInt(string section, string key, uint fallback, uint minimum, uint maximum, bool writeWhenNull = true)
     {
-        sbyte result;
-
-        if (!sbyte.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-
-        return result;
+        uint value = ReadUInt32(section, key, fallback, writeWhenNull);
+        if (value < minimum || value > maximum)
+            ReportInvalid(section, key, $"数值越界，允许范围为 {minimum} 至 {maximum}");
+        return Math.Clamp(value, minimum, maximum);
     }
 
-    public ushort ReadUInt16(string section, string key, ushort Default, bool writeWhenNull = true)
+    public byte ReadPositiveByte(string section, string key, byte fallback)
     {
-        ushort result;
-
-        if (!ushort.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-
-        return result;
+        byte value = ReadByte(section, key, fallback);
+        if (value == 0) ReportInvalid(section, key, "数值越界，允许范围为 1 至 255");
+        return Math.Max((byte)1, value);
     }
 
-    public short ReadInt16(string section, string key, short Default, bool writeWhenNull = true)
+    public ushort ReadPositiveUInt16(string section, string key, ushort fallback, bool writeWhenNull = true)
     {
-        short result;
-
-        if (!short.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-
-        return result;
-    }
-
-    public uint ReadUInt32(string section, string key, uint Default, bool writeWhenNull = true)
-    {
-        uint result;
-
-        if (!uint.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
-    }
-
-    public int ReadInt32(string section, string key, int Default, bool writeWhenNull = true)
-    {
-        int result;
-
-        if (!int.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
-    }
-
-    public ulong ReadUInt64(string section, string key, ulong Default, bool writeWhenNull = true)
-    {
-        ulong result;
-
-        if (!ulong.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
-    }
-
-    public long ReadInt64(string section, string key, long Default, bool writeWhenNull = true)
-    {
-        long result;
-
-        if (!long.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-
-        return result;
-    }
-
-    public float ReadSingle(string section, string key, float Default, bool writeWhenNull = true)
-    {
-        float result;
-
-        if (!float.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
-    }
-
-    public double ReadDouble(string section, string key, double Default, bool writeWhenNull = true)
-    {
-        double result;
-
-        if (!double.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
-    }
-
-    public decimal ReadDecimal(string section, string key, decimal Default, bool writeWhenNull = true)
-    {
-        decimal result;
-
-        if (!decimal.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
+        ushort value = ReadUInt16(section, key, fallback, writeWhenNull);
+        if (value == 0) ReportInvalid(section, key, "数值越界，允许范围为 1 至 65535");
+        return Math.Max((ushort)1, value);
     }
 
     public string ReadString(string section, string key, string Default, bool writeWhenNull = true)
     {
         string result = FindValue(section, key);
-
-        if (string.IsNullOrEmpty(result))
-        {
-            result = Default;
-
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
+        if (!string.IsNullOrEmpty(result)) return result;
+        if (result == null && writeWhenNull) Write(section, key, Default);
+        return Default;
     }
 
-    public char ReadChar(string section, string key, char Default, bool writeWhenNull = true)
+    private bool Pair(string section, string key, out int x, out int y)
     {
-        char result;
-
-        if (!char.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            if (writeWhenNull) Write(section, key, Default);
-        }
-
-        return result;
+        string text = FindValue(section, key);
+        x = y = 0;
+        if (text == null) return false;
+        string[] parts = text.Split(',');
+        if (parts.Length == 2 && int.TryParse(parts[0], out x) && int.TryParse(parts[1], out y)) return true;
+        ReportInvalid(section, key, "需要两个用英文逗号分开的整数，数值缺失、格式非法或越界");
+        return false;
     }
 
     public Point ReadPoint(string section, string key, Point Default)
     {
-        string temp = FindValue(section, key);
-        int tempX, tempY;
-        if (temp == null || !int.TryParse(temp.Split(',')[0], out tempX))
-        {
-            Write(section, key, Default);
-            return Default;
-        }
-        if (!int.TryParse(temp.Split(',')[1], out tempY))
-        {
-            Write(section, key, Default);
-            return Default;
-        }
-
-        return new Point(tempX, tempY);
+        if (Pair(section, key, out int x, out int y)) return new Point(x, y);
+        if (FindValue(section, key) == null) Write(section, key, Default);
+        return Default;
     }
 
     public Size ReadSize(string section, string key, Size Default)
     {
-        string temp = FindValue(section, key);
-        int tempX, tempY;
-        if (!int.TryParse(temp.Split(',')[0], out tempX))
-        {
-            Write(section, key, Default);
-            return Default;
-        }
-        if (!int.TryParse(temp.Split(',')[1], out tempY))
-        {
-            Write(section, key, Default);
-            return Default;
-        }
-
-        return new Size(tempX, tempY);
+        if (Pair(section, key, out int x, out int y)) return new Size(x, y);
+        if (FindValue(section, key) == null) Write(section, key, Default);
+        return Default;
     }
 
-    public TimeSpan ReadTimeSpan(string section, string key, TimeSpan Default)
-    {
-        TimeSpan result;
-
-        if (!TimeSpan.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            Write(section, key, Default);
-        }
-
-
-        return result;
-    }
-
-    public float ReadFloat(string section, string key, float Default)
-    {
-        float result;
-
-        if (!float.TryParse(FindValue(section, key), out result))
-        {
-            result = Default;
-            Write(section, key, Default);
-        }
-
-        return result;
-    }
+    public float ReadFloat(string section, string key, float Default) => ReadSingle(section, key, Default);
     #endregion
 
     #region Write

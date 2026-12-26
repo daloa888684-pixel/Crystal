@@ -350,7 +350,20 @@ internal static class Fixture
                 "Configs/CustomBuffs.ini", overwrite: true);
         if (profile == "box-added")
             File.WriteAllText("Configs/ItemBox.ini", "[附加属性]\nMaxValue=25\nMinValue=0\n");
+        if (profile == "ini-errors")
+        {
+            File.AppendAllText("Configs/Setup.ini",
+                "\n[Client]\nExtraEquipButtonX=-5\nExtraEquipButtonY=1200\nRebirthNameColourInterval=50000\n");
+            File.WriteAllLines("Configs/BossTimer.ini", [
+                "; 第一行", "[General]", "Enabled=错误开关", "", "[Query]", "AtBossMode=错误模式",
+                "MaxRows=501", "RefreshCooldown=-5", "ShowKiller=True", "ShowKillTime=True", "Title=验收=倒计时",
+                "[Script]", "Enabled=True"]);
+            File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
+        }
         Settings.Load();
+        if (profile == "ini-errors")
+            Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
+                BossTimer.RefreshCooldown == 0 && BossTimer.Title == "验收=倒计时", "首领配置未保留原有回退和范围");
         if (castleFinance)
         {
             var energy = new ConquestGuildInfo { Owner = 1 };
