@@ -328,6 +328,10 @@ public sealed class GomDatabase
     public HashSet<string> Magics { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<(string File, string Result, bool Good)> Sources { get; } = [];
     public List<string> Duplicates { get; } = [];
+    /// <summary>原样的表，搬入时要用到每一个字段。</summary>
+    public List<Table> ItemTables { get; } = [];
+    public List<Table> MonsterTables { get; } = [];
+    public List<Table> MagicTables { get; } = [];
 
     public const string HowToExport = "用 DBC2000（或者你平时改物品的数据库工具）打开这张表，另存/导出成 CSV，文件名带上 StdItems、Monster 或 Magic，放进版本文件夹再扫一次。Excel 打开的话，另存为“CSV（逗号分隔）”。";
 
@@ -377,6 +381,7 @@ public sealed class GomDatabase
     {
         int kind = Kind(table.Name), name = kind == 3 ? table.Column("MagName", "Name", "名称", "技能名称") : table.Column("Name", "ItemName", "MonName", "名称", "物品名称", "怪物名称", "名字");
         if (kind == 0 || name < 0) return null;
+        (kind == 1 ? ItemTables : kind == 2 ? MonsterTables : MagicTables).Add(table);
         int mode = table.Column("StdMode"), shape = table.Column("Shape"), count = 0;
         var own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in table.Rows)

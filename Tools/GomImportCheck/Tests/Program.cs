@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GomImportCheck;
+using GomImportCheck.Import;
 using GomImportCheck.Tests;
 using Server;
 using Server.MirDatabase;
@@ -20,6 +21,23 @@ if (args is ["--扫描", var version, ..])
     return 0;
 }
 
+// --搬入 版本文件夹 服务端文件夹 结果文件夹 [正式] [加进现有]：不开窗口搬一次。
+// --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
+if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
+if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
+var self = (Environment.ProcessPath!, Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet" ? new[] { typeof(Samples).Assembly.Location } : []);
+if (args is ["--搬入样例", var sampleRoot]) { ImportSamples.Version(Path.Combine(sampleRoot, "样例版本")); ImportSamples.Server(Path.Combine(sampleRoot, "样例服务端")); return 0; }
+if (args is ["--搬入", var from, var server, var output, ..])
+{
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    var moved = Importer.Run(new() { Version = from, Server = server, Output = output, Trial = !args.Contains("正式"), KeepWorld = args.Contains("加进现有") }, Console.WriteLine);
+    if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, self, Console.WriteLine);
+    Console.WriteLine(ImportReport.Write(moved));
+    Console.WriteLine($"{ImportReport.Conclusion(moved)} {watch.Elapsed.TotalSeconds:0.0} 秒");
+    return 0;
+}
+if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
+
 int passed = 0, failed = 0;
 void Check(string what, bool good, string detail = "")
 {
@@ -38,6 +56,7 @@ try
     Databases();
     Whole();
     Folders();
+    await ImportTests.Run(work, self, Check);
 }
 finally { Directory.Delete(work, true); }
 Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
