@@ -4,15 +4,6 @@ namespace Server;
 
 internal sealed partial class M2GroupedSettingsForm
 {
-    private GroupBox[] PkReferences() =>
-    [
-        UnavailableGroup("人物等级与经验联动",
-            "杀人增加等级", "被杀减少等级", "被杀减少经验", "杀人增加经验",
-            "增加等级数", "减少等级数", "增加经验数", "减少经验数"),
-        UnavailableGroup("等级保护",
-            "PK 等级", "普通 PK 保护", "PK 保护等级", "红名 PK 保护等级",
-            "红名保护等级差规则", "红名保护相差等级")
-    ];
 
     private static bool ValidDeathPercent(string text) =>
         string.IsNullOrWhiteSpace(text) || int.TryParse(text.Trim(), System.Globalization.NumberStyles.None,

@@ -18,7 +18,27 @@ namespace Server
                     Number("卖家成交手续费率（%）", "Gold", "SellerCommissionPercent", PersonalStallRules.DefaultCommission, 0, 100),
                     Number("每账号最多挂单", "Stall", "MaximumListings", PersonalStallRules.DefaultMaximumListings, 1, 200),
                 }));
-            IniPage("PK 控制", "PKRules.ini", Reload, PkReferences(),
+            IniPage("PK 控制", "PKRules.ini", Reload,
+                ("人物等级与经验联动（默认值待调）", new[]
+                {
+                    Flag("杀人增加等级", "LevelChange", "GainLevel", false),
+                    Number("增加等级数", "LevelChange", "GainLevels", 0, 0, 500),
+                    Flag("被杀减少等级", "LevelChange", "LoseLevel", false),
+                    Number("减少等级数", "LevelChange", "LoseLevels", 0, 0, 500),
+                    Flag("杀人增加经验", "LevelChange", "GainExperience", false),
+                    Number("增加经验数", "LevelChange", "GainExp", 0, 0, int.MaxValue),
+                    Flag("被杀减少经验", "LevelChange", "LoseExperience", false),
+                    Number("减少经验数", "LevelChange", "LoseExp", 0, 0, int.MaxValue),
+                }),
+                ("等级保护（默认值待调）", new[]
+                {
+                    Number("PK 等级（双方最低）", "LevelProtection", "MinimumLevel", 0, 0, 500),
+                    Flag("普通 PK 保护", "LevelProtection", "ProtectNormal", false),
+                    Number("PK 保护等级（含）", "LevelProtection", "NormalLevel", 0, 0, 500),
+                    Number("红名 PK 保护等级（含）", "LevelProtection", "RedLevel", 0, 0, 500),
+                    Flag("红名保护等级差规则", "LevelProtection", "LimitRedGap", false),
+                    Number("攻方最多高出红名几级", "LevelProtection", "RedGap", 0, 0, 500),
+                }),
                 ("PK 点数", new[]
                 {
                     Number("击杀增加点数", "PK", "KillAddPoints", 100, 0, 1000000),

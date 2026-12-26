@@ -21,6 +21,8 @@ internal sealed class Bot : IDisposable
     public string Guild { get; private set; } = "";
     public uint Gold { get; private set; }
     public uint Credit { get; private set; }
+    public ushort EnteredLevel { get; private set; }
+    public long EnteredExperience { get; private set; }
     public int Health { get; private set; }
     public int LowestHealth { get; private set; }
     public UserItem?[] InitialInventory { get; private set; } = [];
@@ -204,6 +206,8 @@ internal sealed class Bot : IDisposable
                 Location = user.Location;
                 Gold = user.Gold;
                 Credit = user.Credit;
+                EnteredLevel = user.Level;
+                EnteredExperience = user.Experience;
                 Health = LowestHealth = user.HP;
                 Guild = user.GuildName;
                 InitialInventory = user.Inventory;
