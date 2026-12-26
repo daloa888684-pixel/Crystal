@@ -418,11 +418,11 @@ namespace Server.MirEnvir
                 Stat stat = pool[pick];
                 pool.RemoveAt(pick);
 
-                int value = Envir.Random.Next(min, max + 1);
+                int value = RollInclusive(min, max);
                 int before = item.AddedStats[stat];
                 int after = Clamp((long)before + value);
                 item.AddedStats[stat] = after;
-                if (after != before) added[stat] = after - before;
+                if (after != before) added[stat] = (int)Math.Clamp((long)after - before, int.MinValue, int.MaxValue);
             }
 
             Changed(player, item, equipped);
@@ -463,6 +463,15 @@ namespace Server.MirEnvir
             if (Log)
                 MessageQueue.Enqueue($"[附加属性] {player.Name} 将 {FormatStat(stat, value)} 从实例 {source.UniqueID} 转入 {target.UniqueID}。");
             return true;
+        }
+
+        // 上界需要包含 int.MaxValue。保留普通区间原有的随机来源与抽取方式。
+        internal static int RollInclusive(int min, int max)
+        {
+            if (min > max) (min, max) = (max, min);
+            return max == int.MaxValue
+                ? (int)RandomProvider.GetThreadRandom().NextInt64(min, (long)max + 1)
+                : Envir.Random.Next(min, max + 1);
         }
 
         private static int Clamp(long value)
