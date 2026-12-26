@@ -168,6 +168,8 @@ namespace Server
                 }
                 if (filename == "AutoPlay.ini" && changes.Any(x => x.Section == "Panel"))
                     changes = changes.Append(("Panel", "Tuning", "默认值待调")).ToArray();
+                if (filename == "ExtraEquip.ini" && changes.Any(x => x.Section == "Tooltip"))
+                    changes = changes.Append(("Tooltip", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
                 var reload = filename switch
                 {

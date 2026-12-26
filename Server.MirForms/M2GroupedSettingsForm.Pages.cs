@@ -329,6 +329,25 @@ namespace Server
             const string file = "ExtraEquip.ini";
             var groups = new List<(string Group, Field[] Fields)>
             {
+                ("悬浮框外观（默认值待调）", new[]
+                {
+                    Flag("启用装备提示框设置", "Tooltip", "UseTooltip", false),
+                    Choose("快速设置", "Tooltip", "Preset", "0", ("手动设置", "0"), ("盛大模式", "1"), ("GameOfMir 模式", "2")),
+                    Choose("显示样式", "Tooltip", "Layout", "0", ("旧模式", "0"), ("悬浮式", "1")),
+                    Choose("悬浮框样式", "Tooltip", "Style", "0", ("默认样式", "0"), ("样式 1 · 金色", "1"), ("样式 2 · 青色", "2")),
+                    Flag("显示边框", "Tooltip", "Border", true),
+                    Flag("显示分隔线", "Tooltip", "Separators", true),
+                    Number("背景颜色（色号）", "Tooltip", "Colour", 0, 0, 255),
+                    Number("背景不透明度", "Tooltip", "Alpha", 204, 0, 255),
+                }),
+                ("悬浮框内容（默认值待调）", new[]
+                {
+                    Flag("显示附加属性", "Tooltip", "ShowAdded", true),
+                    Flag("位置跟随鼠标", "Tooltip", "FollowMouse", true),
+                    Flag("在分隔线上显示持久进度", "Tooltip", "Progress", false),
+                    Flag("显示攻击魔法道术条件", "Tooltip", "Requirements", true),
+                    Flag("拿起物品时显示序列号", "Tooltip", "Serial", false),
+                }),
                 ("扩展装备界面", new[]
                 {
                     Flag("启用装备扩展栏", "ExtraEquip", "Enabled", true),
@@ -352,7 +371,7 @@ namespace Server
                 }));
             }
 
-            IniPage("装备信息显示", file, Reload, EquipmentDisplayReferences(), groups.ToArray());
+            IniPage("装备信息显示", file, Reload, groups.ToArray());
         }
 
         private static bool ValidateExtraEquipTypes(string value) => value

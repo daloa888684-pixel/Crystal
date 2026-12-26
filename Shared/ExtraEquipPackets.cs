@@ -18,6 +18,41 @@ namespace ServerPackets
             Math.Clamp(value, MinimumRebirthNameColourInterval, MaximumRebirthNameColourInterval);
     }
 
+    /// <summary>未下发时完全使用原版提示框。快速设置只改变外观，不改内容和拿起物品的行为。</summary>
+    public sealed record ItemTipOptions(byte Preset = 0, byte Layout = 0, byte Style = 0, byte Colour = 0, byte Alpha = 204,
+        bool Border = true, bool Separators = true, bool ShowAdded = true, bool FollowMouse = true,
+        bool Progress = false, bool Requirements = true, bool Serial = false)
+    {
+        public ItemTipOptions Resolve() => Preset switch
+        {
+            1 => this with { Layout = 0, Style = 0, Colour = 0, Alpha = 204, Border = true, Separators = true },
+            2 => this with { Layout = 1, Style = 2, Colour = 0, Alpha = 180, Border = true, Separators = true },
+            _ => this
+        };
+
+        internal void Write(BinaryWriter writer)
+        {
+            writer.Write((byte)1);
+            writer.Write(Preset);
+            writer.Write(Layout);
+            writer.Write(Style);
+            writer.Write(Colour);
+            writer.Write(Alpha);
+            writer.Write((byte)((Border ? 1 : 0) | (Separators ? 2 : 0) | (ShowAdded ? 4 : 0) | (FollowMouse ? 8 : 0) |
+                (Progress ? 16 : 0) | (Requirements ? 32 : 0) | (Serial ? 64 : 0)));
+        }
+
+        internal static ItemTipOptions Read(BinaryReader reader)
+        {
+            if (reader.BaseStream.Length - reader.BaseStream.Position < 7 || reader.ReadByte() != 1) return null;
+            byte preset = reader.ReadByte(), layout = reader.ReadByte(), style = reader.ReadByte();
+            byte colour = reader.ReadByte(), alpha = reader.ReadByte(), flags = reader.ReadByte();
+            if (preset > 2 || layout > 1 || style > 2 || flags > 127) return null;
+            return new(preset, layout, style, colour, alpha, (flags & 1) != 0, (flags & 2) != 0,
+                (flags & 4) != 0, (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0, (flags & 64) != 0);
+        }
+    }
+
     /// <summary>扩展装备位配置。登录后和 GM 重载配置后发。</summary>
     public sealed class ExtraEquipInfo : Packet
     {
@@ -28,6 +63,7 @@ namespace ServerPackets
 
         public ExtraEquipTable Table = new ExtraEquipTable();
         public ClientDisplayOptions Display = new();
+        public ItemTipOptions Tooltip;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -58,6 +94,7 @@ namespace ServerPackets
                         CreditOverlayX = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
                         CreditOverlayY = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
                     };
+                    Tooltip = ItemTipOptions.Read(reader);
                 }
             }
         }
@@ -74,12 +111,13 @@ namespace ServerPackets
             writer.Write(Display.AllowMiniMapPath);
             byte flags = (byte)((Display.ShowCreditOverlay ? 1 : 0) |
                 (Display.ExperienceInChat ? 2 : 0) | (Display.LockVolumeControls ? 4 : 0));
-            if (flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
+            if (Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
                 Display.CreditOverlayY != ClientDisplayOptions.DefaultCreditOverlayY)
             {
                 writer.Write(flags);
                 writer.Write(Display.CreditOverlayX);
                 writer.Write(Display.CreditOverlayY);
+                Tooltip?.Write(writer);
             }
         }
     }
