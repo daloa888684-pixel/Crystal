@@ -24,10 +24,25 @@ internal sealed partial class M2GroupedSettingsForm
 
     private void AddGameReferencePages()
     {
-        ReferencePage("环境设置",
-            UnavailableGroup("广播在线人数", "启用广播在线人数", "广播倍率", "广播间隔"),
-            UnavailableGroup("控制台显示信息", "GM 操作信息", "速度异常信息", "非法登录信息", "异常错误信息"),
-            UnavailableGroup("物品数据库倍率", "物品一", "物品二"));
+        IniPage("环境设置", "GoodsSystem.ini", "保存后生效。在线倍率同时显示真实人数和折算值。分类日志见主界面。",
+            ("广播在线人数（默认值待调）", new[]
+            {
+                Choose("广播方式", "OnlineNotice", "Mode", "0", ("沿用原版", "0"), ("自定义", "1"), ("关闭", "2")),
+                Number("倍率", "OnlineNotice", "Factor", 1, 1, 100),
+                Number("间隔时间（秒）", "OnlineNotice", "Seconds", 300, 1, 86400)
+            }),
+            ("控制台显示信息（默认值待调）", new[]
+            {
+                Flag("GM 操作信息", "Console", "ShowGm", false),
+                Flag("速度异常信息", "Console", "ShowSpeed", false),
+                Flag("非法登录信息", "Console", "ShowLogin", false),
+                Flag("异常错误信息", "Console", "ShowErrors", false)
+            }),
+            ("物品数据库倍率（默认值待调）", new[]
+            {
+                Number("物品一 · 买入（%）", "Goods", "BuyPercent", 100, 1, 1000),
+                Number("物品二 · 卖出（%）", "Goods", "SellPercent", 100, 1, 1000)
+            }));
 
         var shoutLevel = Spin("MinimumShoutLevel", Settings.MinimumShoutLevel, 1, ushort.MaxValue);
         var nationLevel = Spin("MinimumNationLevel", Settings.MinimumNationLevel, 0, ushort.MaxValue);

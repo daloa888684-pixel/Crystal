@@ -30,6 +30,7 @@ namespace Server
             if (MessageLog.Count < 100)
                 MessageLog.Enqueue(String.Format("[{0}]: {1} - {2}" + Environment.NewLine, DateTime.Now, ex.TargetSite, ex));
 
+            M2ConsoleOptions.ServerError(ex);
             Logger.GetLogger(LogType.Server).Error(ex);
         }
 

@@ -114,6 +114,7 @@ namespace Server
                 UpdateM2Status();
                 UpdateConnectionPage();
 
+                UpdateClassifiedLog();
                 while (!MessageQueue.MessageLog.IsEmpty)
                 {
                     string message;

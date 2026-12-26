@@ -212,6 +212,7 @@ namespace Server.MirNetwork
 
             if (_dataCounter > Settings.MaxPacket)
             {
+                M2ConsoleOptions.RateLimit(_dataCounter, Settings.MaxPacket);
                 Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
 
                 List<string> packetList = new List<string>();

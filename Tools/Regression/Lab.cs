@@ -519,6 +519,39 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if ((action is "console-on" or "console-off") && profile == "resume-node")
+                    {
+                        var opts = M2ConsoleOptions.Current;
+                        bool enabled = action == "console-on";
+                        var desired = enabled ? new M2ConsoleOptions(1, 1, 3, true, true, true, true) :
+                            new M2ConsoleOptions(2, 1, 3);
+                        Check.That(opts == desired && Settings.GoodsBuyPercent == 175 && Settings.GoodsSellPercent == 80,
+                            $"环境读回不一致：{opts}，买入 {Settings.GoodsBuyPercent} 卖出 {Settings.GoodsSellPercent}");
+                        M2ConsoleOptions.RateLimit(50, 50);
+                        M2ConsoleOptions.RateLimit(51, 50);
+                        M2ConsoleOptions.LoginRejected();
+                        M2ConsoleOptions.ServerError(new InvalidOperationException("验收私有正文"));
+                        var lines = new List<M2ConsoleOptions.Line>();
+                        while (M2ConsoleOptions.Take(out var line)) lines.Add(line);
+                        if (enabled)
+                        {
+                            bool One(M2ConsoleOptions.Category g, string marker) =>
+                                lines.Count(x => x.Group == g && x.Message.Contains(marker, StringComparison.Ordinal)) == 1;
+                            Check.That(One(M2ConsoleOptions.Category.Gm, "@MAKE") &&
+                                One(M2ConsoleOptions.Category.Speed, "51") && One(M2ConsoleOptions.Category.Login, "登录被拒绝") &&
+                                One(M2ConsoleOptions.Category.Error, "InvalidOperationException") &&
+                                lines.Count(x => x.Group == M2ConsoleOptions.Category.Speed) == 1 &&
+                                !lines.Any(x => x.Message.Contains("验收木剑") || x.Message.Contains("验收私有正文")),
+                                "分类、脱敏或速率阈值错误 " + string.Join("|", lines.Select(x => x.Message)));
+                            Console.WriteLine("QA-CONSOLE-ON");
+                        }
+                        else
+                        {
+                            Check.That(lines.Count == 0 && opts.BroadcastText(2) == null, "关闭仍有分类消息或在线广播");
+                            Console.WriteLine("QA-CONSOLE-OFF");
+                        }
+                        continue;
+                    }
                     if (action == "panel-save" && profile == "auto-panel")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));
