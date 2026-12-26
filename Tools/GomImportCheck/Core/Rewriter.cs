@@ -291,6 +291,12 @@ public sealed class Rewriter
         Rename("HAIRSTYLE", "CHANGEHAIR", "换发型用 CHANGEHAIR");
         Rename("OPENWEBSITE", "OPENBROWSER", "打开网页用 OPENBROWSER");
         Rename("OPENURL", "OPENBROWSER", "打开网页用 OPENBROWSER");
+        Rename("WEBBROWSER", "OPENBROWSER", "打开网页用 OPENBROWSER");
+        Rename("GETRANDOMLINETEXT", "GETRANDOMTEXT", "随机取一行用 GETRANDOMTEXT");
+        rules["RESTRENEWLEVEL"] = (p, line) => new(["SETREBIRTH 0"], "清掉转生用 SETREBIRTH 0");
+        // GOM 的身上位置编号 → 引擎的部位名
+        string[] slots = ["Armour", "Weapon", "Torch", "Necklace", "Helmet", "BraceletR", "BraceletL", "RingR", "RingL", "Amulet", "Belt", "Boots", "Stone"];
+        rules["TAKEOFFITEM"] = (p, line) => p.Length >= 1 && Number(p[0], out int slot) && slot >= 0 && slot < slots.Length ? new([$"UNEQUIPITEM {slots[slot]}"], "脱装备用 UNEQUIPITEM，背包满了不会脱") : null;
         return rules;
     }
 
@@ -319,6 +325,11 @@ public sealed class Rewriter
             "WOMAN" or "女" or "1" => new(["CHECKGENDER Female"], "查性别用 CHECKGENDER"),
             _ => null,
         };
+        rules["GENDERMAN"] = (p, line) => new(["CHECKGENDER Male"], "查性别用 CHECKGENDER");
+        rules["GENDERWOMAN"] = (p, line) => new(["CHECKGENDER Female"], "查性别用 CHECKGENDER");
+        rules["CHECKMAGIC"] = (p, line) => p.Length == 1 ? new([$"CHECKSKILL {p[0]}"], "学没学技能用 CHECKSKILL") : null;
+        rules["ISSYSOP"] = (p, line) => new(["ISADMIN"], "查管理员用 ISADMIN");
+        rules["CHECKSLAVENAME"] = (p, line) => p.Length >= 1 ? new([$"CHECKPET {p[0]}"], "有没有这种宝宝用 CHECKPET") : null;
         rules["HAVEGUILD"] = (p, line) => new(["INGUILD"], "查行会用 INGUILD");
         rules["HOUR"] = (p, line) => p is [var from, var to, ..] && Number(from, out int a) && Number(to, out int b) && a is >= 0 and < 24 && b is >= 0 and < 24
             ? new([$"CHKTIME {a}:00 {b}:59"], "引擎的 HOUR 只能写一个数，时间段用 CHKTIME") : null;
@@ -333,7 +344,8 @@ public sealed class Rewriter
             return day == null ? null : new([$"DAYOFWEEK {day}"], "星期要写全名");
         };
         rules["CHECKHUM"] = (p, line) => p is [var map, var count, ..] && !IsOperator(map) && IsValue(count) ? new([$"CHECKHUM >= {count} {map}"], "引擎的顺序是 符号 数量 地图") : null;
-        rules["CHECKMONMAP"] = (p, line) => p is [var map, var count, ..] && IsValue(count) ? new([$"CHECKMON >= {count} {map}"], "查地图怪物数用 CHECKMON") : null;
+        rules["CHECKMONMAP"] = (p, line) => p is [var map, var count, ..] && IsValue(count) ? new([$"CHECKMON >= {count} {map}"], "查地图怪物数用 CHECKMON")
+            : p is [var place, var op, var number, ..] && IsOperator(op) && op != "?" && IsValue(number) ? new([$"CHECKMON {op} {number} {place}"], "查地图怪物数用 CHECKMON") : null;
         rules["CHECKMAPHUMENCOUNT"] = (p, line) => p is [var map, var op, var count, ..] && IsOperator(op) && _engine.Probe(line, true).Verdict != Verdict.Ok ? new([$"CHECKHUM {op} {count} {map}"], "查地图人数用 CHECKHUM") : null;
         foreach (string name in new[] { "EQUAL", "LARGE", "SMALL" })
             rules[name] = (p, line) =>
