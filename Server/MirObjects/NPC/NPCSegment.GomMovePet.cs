@@ -347,7 +347,10 @@ namespace Server.MirObjects
                     return;
 
                 case "KILLCALLMOB":
-                    GomMovePet.KillPets(player, Q(1), GmpInt(player, Q(2)), Q(3).Trim() == "1");
+                    // 数量省略或显式为 0 表示全部。参数无效时不能误撤全部。
+                    if (Q(1).Trim().Trim('"').Length > 0 && TryScriptInt(player, Q(2), 0, int.MaxValue, out int count) &&
+                        TryScriptInt(player, Q(3), 0, 1, out int vanish))
+                        GomMovePet.KillPets(player, Q(1), count, vanish == 1);
                     return;
             }
         }

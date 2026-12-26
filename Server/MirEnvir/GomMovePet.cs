@@ -773,8 +773,11 @@ namespace Server.MirEnvir
                 {
                     pet.HP = 0;
                     pet.Dead = true;
-                    pet.DeadTime = 0; //下一轮 Process 就从地图和主人宝宝列表里移掉
-                    pet.Broadcast(new S.ObjectRemove { ObjectID = pet.ObjectID });
+                    pet.DeadTime = 0;
+                    pet.OperateTime = 0;
+                    // 静默撤回不经过 Die。只结算一次，下一轮 Process 统一收尾并发 ObjectRemove。
+                    Envir.MonsterCount--;
+                    pet.CurrentMap.MonsterCount--;
                 }
                 else
                 {

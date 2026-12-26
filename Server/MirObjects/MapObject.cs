@@ -402,6 +402,7 @@ namespace Server.MirObjects
             if (Settings.Multithreaded && (Race == ObjectType.Monster))
             {
                 Envir.MobThreads[SpawnThread].ObjectsList.Remove(NodeThreaded);
+                NodeThreaded = null;
             }
 
             ActionList.Clear();

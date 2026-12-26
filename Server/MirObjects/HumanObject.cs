@@ -4344,9 +4344,8 @@ namespace Server.MirObjects
             }
             else if (target.Respawn != null)
             {
+                // 收服只腾出刷新名额。对象仍在地图上，离场时再扣存活数。
                 target.Respawn.Count--;
-                Envir.MonsterCount--;
-                CurrentMap.MonsterCount--;
                 target.Respawn = null;
             }
 
