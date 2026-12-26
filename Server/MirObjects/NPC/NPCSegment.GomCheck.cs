@@ -113,7 +113,7 @@ namespace Server.MirObjects
             }
 
             for (int i = before; i < CheckList.Count; i++)
-                CheckList[i].Not = !CheckList[i].Not;
+                if (CheckList[i].Type != CheckType.OldGom || CheckList[i].Params[0] != "BAD") CheckList[i].Not = !CheckList[i].Not; //参数写错的老 GOM 命令，加了 NOT 也按不成立算
             return true;
         }
 
