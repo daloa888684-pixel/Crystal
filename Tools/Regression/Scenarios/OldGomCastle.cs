@@ -33,7 +33,7 @@ internal sealed class OldGomCastleProfile : FixtureProfile
     }
 
     public override void Scripts() => GuideScript(OldGomPages.Script(
-        ("城", "ISCASTLEGUILD", "", ""), ("城主", "ISCASTLEMASTER", "", ""), ("会长", "ISGUILDMASTER", "", ""), ("会长错", "ISGUILDMASTER 1", "", ""),
+        ("城", "ISCASTLEGUILD", "", ""), ("城主", "ISCASTLEMASTER", "", ""), ("会长", "ISGUILDMASTER", "", ""), ("会长错", "ISGUILDMASTER 1", "", ""), ("会长错反", "NOT ISGUILDMASTER 1", "", ""), ("会长反", "NOT ISGUILDMASTER", "", ""),
         ("建会", "", "ADDGUILD 验收行会", "OK"), ("入会", "", "ADDGUILDMEMBER 验收行会", "OK"), ("入错会", "", "ADDGUILDMEMBER 没有这个会", "OK"),
         ("踢人", "", "DELGUILDMEMBER 验收行会 QaRole002", "OK"), ("踢会长", "", "DELGUILDMEMBER 验收行会 QaRole001", "OK"), ("踢错", "", "DELGUILDMEMBER 验收行会 查无此人", "OK"),
         ("收一", "", "TAKEW 验收信物戒指 1", "OK"), ("收三", "", "TAKEW 验收信物戒指 3", "OK"), ("收符", "", "TAKEW 验收护符 2", "OK"), ("收零", "", "TAKEW 验收信物戒指 0", "OK"),
@@ -66,6 +66,9 @@ internal static partial class Scenarios
             await Say(chief, "建会");
             await Say(chief, "会长", "Y");
             await Say(chief, "会长错", "N");
+            await Say(chief, "会长错反", "N");
+            await Say(chief, "会长反", "N");
+            await Say(member, "会长反", "Y");
             await Say(chief, "城", "N");
             await Say(member, "入错会");
             await Say(member, "入会");

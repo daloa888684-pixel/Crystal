@@ -28,7 +28,7 @@ internal sealed class OldGomMemberProfile : FixtureProfile
             ("剩", "", "", "<$STR(N$天)>/<$STR(N$时)>"),
             ("查过期", "CHECKNAMEDATETIMELIST \"QuestDiary/过期名单.txt\" 1 S$到期 N$天 N$时 N$分", "", "/" + left),
             ("查错", $"CHECKNAMEDATETIMELIST {List} 2 S$到期 N$天 N$时 N$分", "", ""),
-            ("充", "", $"ADDNAMEDATETIMELIST {List} 30 2 30", "OK"), ("充错", "", $"ADDNAMEDATETIMELIST {List} 三十 0 0", "OK"), ("充缺", "", $"ADDNAMEDATETIMELIST {List} 30", "OK"),
+            ("充", "", $"ADDNAMEDATETIMELIST {List} 30 2 30", "OK"), ("充太久", "", $"ADDNAMEDATETIMELIST {List} 36500 0 0", "OK"), ("充错", "", $"ADDNAMEDATETIMELIST {List} 三十 0 0", "OK"), ("充缺", "", $"ADDNAMEDATETIMELIST {List} 30", "OK"),
             ("删", "", $"DELNAMEDATELIST {List}", "OK"),
             ("老写法", $"CHECKNAMEDATETIMELIST {List} > 50", "", ""),
             ("加入", "", $"ADDUSERDATE {Joined}", "OK"), ("退出", "", $"DELUSERDATE {Joined}", "OK"),
@@ -65,6 +65,9 @@ internal static partial class Scenarios
             await Say(one, "剩", "60/4");
             await Say(one, "老写法", "Y");
             await Say(one, "查错", "N");
+            await Say(one, "充太久");
+            await Say(one, "查变量", "Y");
+            await Say(one, "剩", "60/4");
             await Say(one, "充错");
             await Say(one, "充缺");
             await Say(two, "查", "N");
@@ -96,7 +99,7 @@ internal static partial class Scenarios
             await Say(two, "等级二", "N");
         }
         await lab.Stop();
-        OldGomPages.Logs(Path.Combine(folder, $"server-{port}.log"), "过期是否删除要写 0 或 1", "天、时、分要写不小于 0 的整数", "参数不对，应写 ADDNAMEDATETIMELIST 名单 天 时 分", "不能写绝对路径", "数值 0 到 65535");
+        OldGomPages.Logs(Path.Combine(folder, $"server-{port}.log"), "过期是否删除要写 0 或 1", "天、时、分要写不小于 0 的整数", "加完超过 100 年了", "参数不对，应写 ADDNAMEDATETIMELIST 名单 天 时 分", "不能写绝对路径", "数值 0 到 65535");
 
         await lab.Start(port, token, "resume-node");
         using var again = await Join(1, port, false, token);

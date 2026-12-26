@@ -96,7 +96,13 @@ namespace Server.MirObjects
                 if (!old.Joined && old.Time > from) from = old.Time; //没到期的往后接
                 lines.RemoveAt(old.Row);
             }
-            DateTime until = from.AddDays(days).AddHours(hours).AddMinutes(minutes);
+            DateTime last = ScriptLang.LocalNow.AddYears(100);
+            DateTime until = from > last ? from : from.AddDays(days).AddHours(hours).AddMinutes(minutes);
+            if (until > last)
+            {
+                ScriptPoint.Reject("加完超过 100 年了，这一次没有加");
+                return;
+            }
             lines.RemoveAll(string.IsNullOrWhiteSpace);
             lines.Add($"{player.Name}|{until:yyyy-MM-dd HH:mm:ss}");
             SaveMemberList(full, lines);
