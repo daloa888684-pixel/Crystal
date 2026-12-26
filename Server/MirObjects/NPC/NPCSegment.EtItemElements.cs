@@ -50,7 +50,7 @@ public partial class NPCSegment
     {
         string slot = EtElementSlot(player, parts[1]);
         if (slot == null || !TryEtItemElement(player, parts[2], out Stat stat) ||
-            !TryScriptInt(player, parts[4], 0, 100, out int amount)) return;
+            !TryScriptInt(player, parts[4], 0, EtElementCatalog.PermanentLimit(stat), out int amount)) return;
         UserItem item = ItemBoxSystem.GetItem(player, slot, out _);
         if (item == null) return;
 

@@ -975,11 +975,9 @@ namespace Server.MirObjects
         {
             if (CurrentMap?.Info?.NoExperience == true) return;
 
-            int expPoint;
-            uint originalAmount = amount;
-
-            expPoint = GomFullMonsterExp && targetLevel > 0 ? (int)Math.Clamp(amount, 1U, (uint)int.MaxValue) : ReduceExp(amount, targetLevel);
-            expPoint = (int)(expPoint * Settings.ExpRate);
+            int basis = GomFullMonsterExp && targetLevel > 0
+                ? (int)Math.Clamp(amount, 1U, (uint)int.MaxValue) : ReduceExp(amount, targetLevel);
+            int expPoint = (int)(basis * Settings.ExpRate);
             expPoint = GomAdminRates.ApplyKillExp(this, expPoint); //倍率：地图杀怪经验倍数 + 个人杀怪经验倍数（claude/gom-admin-rates）
 
             //party
@@ -1008,13 +1006,14 @@ namespace Server.MirObjects
                     if (player.CurrentMap == CurrentMap &&
                         Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
                     {
-                        player.GainExp(GomAdminRates.ApplyMemberExp(this, player, (uint)((float)expPoint * partyExpRate[nearCount - 1] * (float)player.Level / (float)sumLevel))); //倍率：队员按自己的个人倍数（claude/gom-admin-rates）
+                        uint Share(int points) => (uint)((float)points * partyExpRate[nearCount - 1] * player.Level / sumLevel);
+                        player.AwardExperience(GomAdminRates.ApplyMemberExp(this, player, Share(expPoint)), Share(basis));
                     }
                 }
             }
             else
             {
-                GainExp((uint)expPoint);
+                AwardExperience((uint)expPoint, (uint)basis);
             }
 
             if (HeroSpawned && !Hero.Dead)
@@ -1058,7 +1057,9 @@ namespace Server.MirObjects
                 Enqueue(new S.LevelChanged { Level = Level, Experience = Experience, MaxExperience = MaxExperience });
         }
 
-        public override void GainExp(uint amount)
+        public override void GainExp(uint amount) => AwardExperience(amount, 0);
+
+        private void AwardExperience(uint amount, uint killBasis)
         {
             if (!CanGainExp) return;
 
@@ -1096,6 +1097,13 @@ namespace Server.MirObjects
             if (Stats[Stat.ExpRatePercent] > 0)
             {
                 amount += (uint)Math.Max(0, (amount * Stats[Stat.ExpRatePercent]) / 100);
+            }
+
+            // 只对杀怪基础份额计一次。普通给经验、任务等入口的 killBasis 为零。
+            if (killBasis > 0 && Stats[Stat.EtKillExpBonus] > 0)
+            {
+                long bonus = (long)killBasis * Stats[Stat.EtKillExpBonus] / 100;
+                amount = (uint)Math.Min(uint.MaxValue, (long)amount + bonus);
             }
 
             amount = ScriptTriggers.BeforeGetExp(this, amount); //得经验触发 [@GetExp]，脚本能改这次的经验（claude/gom-file-triggers）

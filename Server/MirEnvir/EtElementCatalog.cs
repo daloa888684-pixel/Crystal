@@ -13,8 +13,12 @@ internal static class EtElementCatalog
         22 => Stat.EtResistParalysis,
         25 => Stat.EtResistToxins,
         28 => Stat.EtResistFreeze,
+        35 => Stat.EtKillExpBonus,
         _ => Stat.Unknown
     };
 
-    internal static int TimedLimit(Stat stat) => stat is >= Stat.EtCustom11 and <= Stat.EtCustom19 ? 255 : 100;
+    internal static int PermanentLimit(Stat stat) => stat == Stat.EtKillExpBonus ? 100000 : 100;
+
+    internal static int TimedLimit(Stat stat) => stat is >= Stat.EtCustom11 and <= Stat.EtCustom19
+        ? 255 : PermanentLimit(stat);
 }
