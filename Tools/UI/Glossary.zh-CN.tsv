@@ -1,0 +1,66 @@
+English	Chinese	Action	Context
+GM	GM	keep	管理员简称
+HP	HP	keep	生命值
+MP	MP	keep	法力值
+PK	PK	keep	玩家战斗
+PvP	PvP	keep	玩家对战
+PvE	PvE	keep	挑战怪物
+NPC	NPC	keep	非玩家角色
+BOSS	BOSS	keep	首领
+VIP	VIP	keep	会员
+IP	IP	keep	网络地址
+Esc	Esc	keep	实体按键
+Ctrl	Ctrl	keep	实体按键
+Alt	Alt	keep	实体按键
+Shift	Shift	keep	实体按键
+Tab	Tab	keep	实体按键
+Home	Home	keep	实体按键
+End	End	keep	实体按键
+Space	Space	keep	实体按键
+Backspace	Backspace	keep	实体按键
+Warrior	战士	translate	职业
+Wizard	法师	translate	职业
+Taoist	道士	translate	职业
+Assassin	刺客	translate	职业
+Archer	弓箭手	translate	职业
+Account	账号	translate	登录
+Password	密码	translate	登录
+New Account	注册账号	translate	登录
+Change Password	修改密码	translate	登录
+Safe	安全键盘	translate	登录页键盘入口
+Log In	登录	translate	登录
+Select	选择角色	translate	选角标题
+Start	进入游戏	translate	选角按钮
+New Character	创建角色	translate	选角
+Erase Character	删除角色	translate	选角
+Credits	制作人员	translate	选角
+Level	等级	translate	角色
+Job	职业	translate	角色
+Name	姓名	translate	角色卡
+Inventory	背包	translate	人物
+Character	人物	translate	人物面板
+Equipment	装备	translate	背包
+Durability	持久	translate	装备属性
+Skill	技能	translate	人物
+Experience	经验	translate	人物
+Quest	任务	translate	任务
+Party	组队	translate	队伍
+Group	组队	translate	队伍
+Guild	行会	translate	行会
+Trade	交易	translate	玩家交易
+Storage	仓库	translate	仓库
+Shop	商店	translate	商人
+Game Shop	商城	translate	游戏商城
+Mail	邮件	translate	邮件
+Settings	设置	translate	界面选项
+Gold	金币	translate	货币
+Credit	元宝	translate	底板默认货币
+Hero	英雄	translate	英雄
+Pet	宠物	translate	召唤宠物
+Intelligent Creature	灵兽	translate	拾取灵兽
+Refine	精炼	translate	武器
+Craft	制作	translate	物品
+Trust Merchant	寄售商人	translate	寄售
+Drop	掉落	translate	怪物掉落
+Oma	半兽人	translate	仅作名称对照，内部名和同名编号须查库
+Last Online	上次下线	translate	选角显示角色上次退出时间
