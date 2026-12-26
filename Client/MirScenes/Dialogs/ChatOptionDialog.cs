@@ -242,8 +242,48 @@ namespace Client.MirScenes.Dialogs
             GuildButton.Index = Settings.FilterGuildChat ? 2082 : 2083;
         }
 
+        internal EtDialogId? EtFilter { get; private set; }
+        private MirButton _marked;
+        private bool _originalBorder;
+        private Color _originalColor;
+
+        internal void SelectEtFilter(EtDialogId channel)
+        {
+            SwitchTab(0);
+            _marked = channel switch
+            {
+                EtDialogId.GeneralChat => GeneralButton,
+                EtDialogId.ShoutChat => ShoutButton,
+                EtDialogId.WhisperChat => WhisperButton,
+                EtDialogId.GuildChat => GuildButton,
+                _ => null
+            };
+            if (_marked == null) return;
+            EtFilter = channel;
+            _originalBorder = _marked.Border;
+            _originalColor = _marked.BorderColour;
+            _marked.BorderColour = Color.Gold;
+            _marked.Border = true;
+        }
+
+        private void ClearEtFilter()
+        {
+            if (_marked == null) return;
+            _marked.Border = _originalBorder;
+            _marked.BorderColour = _originalColor;
+            _marked = null;
+            EtFilter = null;
+        }
+
+        public override void Hide()
+        {
+            ClearEtFilter();
+            base.Hide();
+        }
+
         private void SwitchTab(int tab = 0)
         {
+            ClearEtFilter();
             if(tab == 0)
             {
                 FilterTabButton.Index = 463;

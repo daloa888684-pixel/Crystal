@@ -179,6 +179,14 @@ namespace Client.MirScenes.Dialogs
             else Show();
         }
 
+        internal bool IsEtPage(EtDialogId id) => Kind == (id == EtDialogId.Title ? 0 : 1);
+
+        internal void SelectEtPage(EtDialogId id)
+        {
+            Kind = (byte)(id == EtDialogId.Title ? 0 : 1);
+            Page = 0;
+        }
+
         public override void Show()
         {
             base.Show();

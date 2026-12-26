@@ -710,6 +710,9 @@ namespace Client.MirScenes
                         return;
 
                     case KeybindOptions.Closeall:
+                        _stallPanel?.Hide();
+                        _whisperPanel?.Hide();
+                        if (ChatOptionDialog.EtFilter != null) ChatOptionDialog.Hide();
                         InventoryDialog.Hide();
                         CharacterDialog.Hide();
                         OptionDialog.Hide();
@@ -1185,37 +1188,31 @@ namespace Client.MirScenes
             else
                 Network.Enqueue(new C.SpellToggle { Spell = Spell });
         }
-        public void QuitGame()
+        public void QuitGame() => ShowLeavePrompt(true, true);
+        public void LogOut() => ShowLeavePrompt(false, true);
+
+        private MirMessageBox ShowLeavePrompt(bool quit, bool allowKeys)
         {
-            if (CMain.Time >= LogTime)
+            if (CMain.Time < LogTime)
             {
-                //If Last Combat < 10 CANCEL
-                MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExitTip), MirMessageBoxButtons.YesNo);
-                messageBox.YesButton.Click += (o, e) => Program.Form.Close();
-                messageBox.Show();
+                ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotLeaveGame,
+                    (LogTime - CMain.Time) / 1000), ChatType.System);
+                return null;
             }
-            else
+
+            var prompt = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(
+                quit ? ClientTextKeys.ExitTip : ClientTextKeys.LogOutTip), MirMessageBoxButtons.YesNo, allowKeys);
+            prompt.YesButton.Click += (_, _) =>
             {
-                ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.CannotLeaveGame), (LogTime - CMain.Time) / 1000), ChatType.System);
-            }
-        }
-        public void LogOut()
-        {
-            if (CMain.Time >= LogTime)
-            {
-                //If Last Combat < 10 CANCEL
-                MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LogOutTip), MirMessageBoxButtons.YesNo);
-                messageBox.YesButton.Click += (o, e) =>
+                if (quit) Program.Form.Close();
+                else
                 {
                     Network.Enqueue(new C.LogOut());
                     Enabled = false;
-                };
-                messageBox.Show();
-            }
-            else
-            {
-                ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.CannotLeaveGame), (LogTime - CMain.Time) / 1000), ChatType.System);
-            }
+                }
+            };
+            prompt.Show();
+            return prompt;
         }
 
         protected internal override void DrawControl()

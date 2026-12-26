@@ -813,6 +813,7 @@ namespace Client.MirScenes.Dialogs
         {
             foreach (MirLabel label in TaskLines)
                 label.Dispose();
+            TaskLines.Clear();
 
             List<ClientQuestProgress> questsToTrack = new List<ClientQuestProgress>();
 

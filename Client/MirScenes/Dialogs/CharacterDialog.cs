@@ -681,6 +681,26 @@ namespace Client.MirScenes.Dialogs
             base.Hide();
         }
 
+        internal bool IsEtPage(EtDialogId id) => id switch
+        {
+            EtDialogId.Equipment => CharacterPage.Visible,
+            EtDialogId.Skills => SkillPage.Visible,
+            EtDialogId.Status => StatePage.Visible,
+            EtDialogId.Attributes => StatusPage.Visible,
+            _ => false
+        };
+
+        internal void SelectEtPage(EtDialogId id)
+        {
+            switch (id)
+            {
+                case EtDialogId.Equipment: ShowCharacterPage(); break;
+                case EtDialogId.Skills: ShowSkillPage(); break;
+                case EtDialogId.Status: ShowStatePage(); break;
+                case EtDialogId.Attributes: ShowStatusPage(); break;
+            }
+        }
+
         public void ShowCharacterPage()
         {
             CharacterPage.Visible = true;
