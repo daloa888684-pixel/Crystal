@@ -221,6 +221,7 @@ namespace Client.MirScenes
 
         //服务端规则（S.AutoPlayRules）
         public static bool ServerAllowAttack = true, ServerAllowPotion = true;
+        public static S.AutoPlayPanelOptions Panel { get; private set; }
         private static string[] serverPotionPresets = [];
         public static int ServerMaxRadius = 15;
         public static string ServerMessage = string.Empty;
@@ -273,11 +274,12 @@ namespace Client.MirScenes
 
         public static void SaveConfig()
         {
-            Config.Save();
+            if (!Panel.LockSettings) Config.Save();
         }
 
         public static void ReceiveRules(S.AutoPlayRules p)
         {
+            Panel = p.Panel;
             ServerAllowAttack = p.AllowAttack;
             ServerAllowPotion = p.AllowPotion;
             serverPotionPresets = AutoPotionSelection.Presets(p.PotionPresets);

@@ -475,6 +475,19 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "panel-save" && profile == "auto-panel")
+                    {
+                        var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));
+                        foreach (var key in new[] { "AllowWindow", "LockSettings", "TabName", "TopGreen", "NoShift" })
+                            ini.Write("Panel", key, true);
+                        ini.Write("Panel", "ClassicStyle", 1);
+                        ini.Write("Panel", "MoveMs", 300);
+                        ini.Write("Panel", "AttackMs", 425);
+                        ini.Write("Panel", "MagicMs", 305);
+                        Console.WriteLine("QA-PANEL-SAVED");
+                        continue;
+                    }
+
                     if (action == "potion-presets-save" && profile == "auto-potion-presets")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));

@@ -166,6 +166,8 @@ namespace Server
                     if (input.Field.IsValid != null && !input.Field.IsValid(input.Read()))
                         throw new InvalidOperationException($"{input.Field.Label}的输入格式不正确。");
                 }
+                if (filename == "AutoPlay.ini" && changes.Any(x => x.Section == "Panel"))
+                    changes = changes.Append(("Panel", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
                 var reload = filename switch
                 {

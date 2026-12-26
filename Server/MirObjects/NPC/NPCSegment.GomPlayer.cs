@@ -98,6 +98,7 @@ namespace Server.MirObjects
             ["HUMANHP"] = (2, 3),
             ["CHANGEEXP"] = (3, 4),
             ["ADDHPPER"] = (2, 3),
+            ["SHOWWINDOW"] = (2, 2),
             ["MAKEPOSION"] = (3, 4),
             ["DETOXIFCATION"] = (1, 2),
             ["GETSTATEVALUE"] = (3, 4),
@@ -603,6 +604,21 @@ namespace Server.MirObjects
                     if (SLInt(player, p[1], out long percent) && percent >= (cmd == "HUMANHP" ? 0 : -100) && percent <= 100)
                     {
                         player.GomChangeHealthPercent((int)percent, mp, cmd == "HUMANHP");
+                        return;
+                    }
+                    break;
+                case "SHOWWINDOW":
+                    if (!AutoPlayConfig.Panel.AllowWindow) return;
+                    if (SLInt(player, p[1], out long pageNumber) && pageNumber is 0 or 1 or 2021)
+                    {
+                        var panelRules = AutoPlayConfig.CreateRules(player.CurrentMap);
+                        panelRules.Window = pageNumber switch
+                        {
+                            0 => S.AutoPlayWindowRequest.Hide,
+                            1 => S.AutoPlayWindowRequest.Show,
+                            _ => S.AutoPlayWindowRequest.Hunt
+                        };
+                        player.Enqueue(panelRules);
                         return;
                     }
                     break;

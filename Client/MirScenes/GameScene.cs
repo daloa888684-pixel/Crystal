@@ -514,7 +514,11 @@ namespace Client.MirScenes
                     }
 
                     OutputLines[i].Text = OutputMessages[i].Message;
-                    OutputLines[i].ForeColour = color;
+                    bool centered = AutoPlay.Panel.TopGreen && color == Color.LimeGreen;
+                    OutputLines[i].ForeColour = centered ? Color.Lime : color;
+                    OutputLines[i].BackColour = centered ? Color.FromArgb(170, 12, 22, 12) : Color.Transparent;
+                    OutputLines[i].Location = new Point(centered ? Math.Max(0, (Settings.ScreenWidth - OutputLines[i].Size.Width) / 2) : 20,
+                        25 + i * (AutoPlay.Panel.TopGreen ? 18 : 13));
                     OutputLines[i].Visible = true;
                 }
                 else
@@ -539,7 +543,8 @@ namespace Client.MirScenes
             }
 
             if (MapObject.MouseObject is { Race: ObjectType.Player } player &&
-                CMain.InputKeys.Keylist.Any(binding => binding.function == KeybindOptions.CopyHoveredPlayerName && binding.Matches(e, CMain.Tilde)) &&
+                ((AutoPlay.Panel.TabName && e.KeyData == Keys.Tab && !CMain.Tilde) ||
+                 CMain.InputKeys.Keylist.Any(binding => binding.function == KeybindOptions.CopyHoveredPlayerName && binding.Matches(e, CMain.Tilde))) &&
                 (e.KeyCode != Keys.Tab || !CMain.InputKeys.Keylist.Any(binding =>
                     binding.function is not (KeybindOptions.CopyHoveredPlayerName or KeybindOptions.Pickup or KeybindOptions.DropView) &&
                     binding.Matches(e, CMain.Tilde))))
@@ -1548,6 +1553,7 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.AutoPlayRules:
                     AutoPlay.ReceiveRules((S.AutoPlayRules)p);
+                    AutoPlayDialog?.RequestWindow(((S.AutoPlayRules)p).Window);
                     break;
                 case (short)ServerPacketIds.RecycleInfo:
                     RecycleDialog.ReceiveInfo((S.RecycleInfo)p);
@@ -11818,6 +11824,15 @@ namespace Client.MirScenes
                 MapObject.TargetObjectID = 0;
         }
 
+        // 免 Shift 只替代本人在地图上按住左键、指向当前玩家目标的操作。
+        internal static bool PressedForAttack(bool shift, bool noShift, bool leftHeld, bool samePlayer, AttackMode mode) =>
+            shift || (noShift && leftHeld && samePlayer && mode != AttackMode.Peace);
+
+        private bool AttackPressed => PressedForAttack(CMain.Shift, AutoPlay.Panel.NoShift,
+            MouseControl == this && MapButtons == MouseButtons.Left && !CMain.Alt && !CMain.Ctrl,
+            MapObject.TargetObject is PlayerObject player && player != User && player == MapObject.MouseObject &&
+            !player.Dead && player.Race == ObjectType.Player, GameScene.Scene.AMode);
+
         private bool AvailableInParalysis(ParalysisActions action) =>
             !User.Poison.HasFlag(PoisonType.Paralysis) || GameScene.Scene.AllowedParalysisActions.HasFlag(action);
 
@@ -11842,7 +11857,7 @@ namespace Client.MirScenes
 
             if (AvailableInParalysis(ParalysisActions.Attack) && MapObject.TargetObject != null && !MapObject.TargetObject.Dead)
             {
-                if (((MapObject.TargetObject.Name.EndsWith(")") || MapObject.TargetObject is PlayerObject) && CMain.Shift) ||
+                if (((MapObject.TargetObject.Name.EndsWith(")") || MapObject.TargetObject is PlayerObject) && AttackPressed) ||
                     (!MapObject.TargetObject.Name.EndsWith(")") && MapObject.TargetObject is MonsterObject))
                 {
                     GameScene.LogTime = CMain.Time + Globals.LogDelay;
@@ -12134,7 +12149,7 @@ namespace Client.MirScenes
             }
 
             if (MapObject.TargetObject == null || MapObject.TargetObject.Dead) return;
-            if (((!MapObject.TargetObject.Name.EndsWith(")") && !(MapObject.TargetObject is PlayerObject)) || !CMain.Shift) &&
+            if (((!MapObject.TargetObject.Name.EndsWith(")") && !(MapObject.TargetObject is PlayerObject)) || !AttackPressed) &&
                 (MapObject.TargetObject.Name.EndsWith(")") || !(MapObject.TargetObject is MonsterObject))) return;
             if (Functions.InRange(MapObject.TargetObject.CurrentLocation, User.CurrentLocation, 1)) return;
             if (User.Class == MirClass.Archer && User.HasClassWeapon && (MapObject.TargetObject is MonsterObject || MapObject.TargetObject is PlayerObject)) return; //ArcherTest - stop walking
