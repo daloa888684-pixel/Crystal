@@ -109,11 +109,11 @@ internal static partial class Scenarios
             await Rings(one, "MagTagFunc25-1");
 
             //只有一点持久的剑，砍一下鸡就坏
-            await Place(one, 22, 15, token);
-            for (int i = 0; i < 8 && !one.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-ItemDamage1", StringComparison.Ordinal)); i++)
+            for (int i = 0; i < 12 && !one.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-ItemDamage1", StringComparison.Ordinal)); i++)
             {
                 await one.Until(() => one.Monsters.Values.Any(m => !m.Dead), token);
                 S.ObjectMonster near = one.Monsters.Values.First(m => !m.Dead);
+                await Place(one, near.Location.X - 1, near.Location.Y, token); //死了重生会换位置，每次都站到它旁边
                 await Swing(one, Functions.DirectionFromPoint(one.Location, near.Location), token);
                 await Task.Delay(1500, token);
                 await one.Ping(token);
