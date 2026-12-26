@@ -790,7 +790,7 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "ScriptTextFiles.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         }
-        if (profile == "m2-character-numbers")
+        if (profile is "m2-character-numbers" or "m2-character-strings")
             File.Copy(Path.Combine(fixtures, "M2CharacterVariables.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "m2-global-variables")
             File.Copy(Path.Combine(fixtures, "M2GlobalVariables.txt"),

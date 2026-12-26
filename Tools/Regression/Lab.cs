@@ -332,6 +332,18 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "m2-player-text-save" && profile == "m2-character-strings")
+                    {
+                        Scenarios.CheckPlayerStrings(world, afterRestart: false);
+                        Console.WriteLine("QA-STR-SAVED");
+                        continue;
+                    }
+                    if (action == "m2-player-text-read" && profile == "resume-node")
+                    {
+                        Scenarios.CheckPlayerStrings(world, afterRestart: true);
+                        Console.WriteLine("QA-STR-REOPENED");
+                        continue;
+                    }
                     if (action == "m2-player-number-save" && profile == "m2-character-numbers")
                     {
                         Scenarios.CheckPlayerNumbers(world, afterRestart: false);

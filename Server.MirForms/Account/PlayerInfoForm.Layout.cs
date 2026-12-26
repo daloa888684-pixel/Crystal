@@ -34,9 +34,7 @@ namespace Server
                 [M2OptionLayout.UnavailableGroup(tips, "属性点分配", "未分配属性点", "已使用属性点")]);
 
             var numericVariables = new M2CharacterVariablePage(() => Character);
-            var textVariables = new TabPage("文字变量 T");
-            M2OptionLayout.ArrangePage(textVariables,
-                [M2OptionLayout.UnavailableGroup(tips, "角色变量", "文字变量 T 后台编辑")]);
+            var textVariables = new M2CharacterVariablePage(() => Character, text: true);
 
             var flags = new TabPage("任务标志") { Padding = new Padding(8) };
             var flagActions = ActionRow(ActiveFlagsCheckBox, FlagSearchBox, EnableSelectedFlag, DisableSelectedFlag, OpenFlagsButton);

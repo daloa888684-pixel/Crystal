@@ -68,6 +68,8 @@ namespace Server.MirEnvir
         {
             M2GlobalEditing = false;
             M2PlayerIntEditing = false;
+            M2PlayerStrEditing = false;
+            M2PlayerStrMaxLength = DefaultM2TextLength;
             try
             {
                 if (!File.Exists(ConfigFile)) WriteDefaultConfig();
@@ -83,6 +85,13 @@ namespace Server.MirEnvir
                 ScriptTriggers.LoadConfig(reader);
                 M2GlobalEditing = reader.ReadBoolean("Vars", "M2GlobalEditing", false, false);
                 M2PlayerIntEditing = reader.ReadBoolean("Vars", "M2PlayerIntEditing", false, false);
+                string maxText = reader.ReadString("Vars", "M2PlayerStrMaxLength", DefaultM2TextLength.ToString(CultureInfo.InvariantCulture), false);
+                if (int.TryParse(maxText, out int limit) && limit is >= 1 and <= MaxM2TextLength)
+                {
+                    M2PlayerStrMaxLength = limit;
+                    M2PlayerStrEditing = reader.ReadBoolean("Vars", "M2PlayerStrEditing", false, false);
+                }
+                else MessageQueue.Enqueue("M2 文字变量长度上限不在 1 到 32767 之间，已保持只读。");
             }
             catch (Exception ex)
             {
@@ -119,6 +128,9 @@ namespace Server.MirEnvir
                 "GlobalStr=A",
                 "M2GlobalEditing=False",
                 "M2PlayerIntEditing=False",
+                "; 角色文字变量后台权限及长度上限（默认值待调），只限制 M2 新值。",
+                "M2PlayerStrEditing=False",
+                $"M2PlayerStrMaxLength={DefaultM2TextLength}",
                 "MaxIndex=9999",
                 "[Triggers]",
                 "KillMob=True",
