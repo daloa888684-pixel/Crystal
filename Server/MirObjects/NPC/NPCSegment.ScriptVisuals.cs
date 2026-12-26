@@ -46,8 +46,9 @@ namespace Server.MirObjects
                 !Number(args, start + 2, 1, 256, out int frames))
                 return null;
 
-            int repeat = Arg(args, start + 3, 1);
-            if (repeat == -1 && kind != S.ScriptVisualKind.MapEffect) return null;
+            int repeat = 1;
+            if (args.Count > start + 3 && (!int.TryParse(args[start + 3], out repeat) ||
+                repeat < -1 || repeat == -1 && kind != S.ScriptVisualKind.MapEffect)) return null;
 
             return new S.ScriptVisual
             {
@@ -93,6 +94,7 @@ namespace Server.MirObjects
                     var screen = Animation(args, 3, S.ScriptVisualKind.ScreenEffect);
                     if (screen == null || !Number(args, 1, 0, 8191, out int x) || !Number(args, 2, 0, 8191, out int y)) return;
                     screen.Location = new Point(x, y);
+                    if (args.Count > 9 && !Number(args, 9, 0, 1, out _)) return;
                     SendScreenVisual(player, screen, Arg(args, 9) == 1);
                     return;
                 case "CLEARPLAYEFFECT":
@@ -100,6 +102,7 @@ namespace Server.MirObjects
                         new S.ScriptVisual { Kind = S.ScriptVisualKind.ClearActorEffects, ObjectId = player.ObjectID });
                     return;
                 case "CLEARSCREENEFFECT":
+                    if (args.Count > 1 && !Number(args, 1, 0, 1, out _)) return;
                     SendScreenVisual(player, new S.ScriptVisual { Kind = S.ScriptVisualKind.ClearScreenEffects }, Arg(args, 1) == 1);
                     return;
                 case "SCENEVIBRATION":
@@ -114,6 +117,7 @@ namespace Server.MirObjects
                 case "H.SETBODYCOLOR":
                     HumanObject target = name == "H.SETBODYCOLOR" ? player.Hero : player;
                     if (target?.Node == null || args.Count < 2) return;
+                    if (name == "SETBODYCOLOR" && args.Count > 2 && !Number(args, 2, 0, 86400, out _)) return;
                     Color? colour = args[1] == "255" || args[1].Equals("DEFAULT", StringComparison.OrdinalIgnoreCase)
                         ? Color.Empty : NpcLayout.ParseColour(args[1]);
                     if (colour.HasValue)
@@ -150,6 +154,8 @@ namespace Server.MirObjects
 
             effect.Location = new Point(x, y);
             string[] options = args.Count > 10 ? args[10].Split('|') : Array.Empty<string>();
+            if (options.Length > 1 && (!int.TryParse(options[1], out int mode) || mode is < 0 or > 4)) return;
+            if (options.Length > 2 && !int.TryParse(options[2], out _)) return;
             effect.Colour = int.TryParse(options.ElementAtOrDefault(0), out int light) ? Math.Clamp(light, 0, 5) * 2 : 0;
             int scope = int.TryParse(options.ElementAtOrDefault(1), out int visibility) ? visibility : 0;
             effect.EffectId = int.TryParse(options.ElementAtOrDefault(2), out int id) ? id : 0;
@@ -174,14 +180,15 @@ namespace Server.MirObjects
             Map map = player?.CurrentMap;
             if (map == null) return;
             string[] options = args[^1].Split('|');
-            if (options.Length < 3 || !int.TryParse(options[2], out int id)) return;
+            if (options.Length < 3 || options[1] is not ("0" or "1") || !int.TryParse(options[2], out int id)) return;
             var clear = new S.ScriptVisual { Kind = S.ScriptVisualKind.ClearMapEffects, EffectId = id, Value = options[1] == "1" ? 1 : 0 };
             foreach (PlayerObject viewer in map.Players) ScriptVisuals.Send(viewer, clear);
         }
 
         private static void ShakeScene(PlayerObject player, List<string> args)
         {
-            if (!Number(args, 1, 0, 4, out int mode) || !Number(args, 2, 1, 3, out int intensity)) return;
+            if (!Number(args, 1, 0, 4, out int mode) || !Number(args, 2, 1, 3, out int intensity) ||
+                args.Count > 3 && !Number(args, 3, 1, int.MaxValue, out _)) return;
             var packet = new S.ScriptVisual
             {
                 Kind = S.ScriptVisualKind.Shake,
