@@ -185,6 +185,8 @@ namespace Server
                         changes = changes.Append(("DeathProtection", "DropGold", inputs.Single(c => c.Field.Key == "DropGold").Read())).ToArray();
                     changes = changes.Append(("DeathProtection", "Tuning", "默认值待调")).ToArray();
                 }
+                if (filename == "PKRules.ini" && name == "PK 控制")
+                    changes = changes.Append(("LevelProtection", "Tuning", "默认值待调")).ToArray();
                 ini.Save(changes);
                 if (filename == "GoodsSystem.ini" && name == "环境设置")
                 {

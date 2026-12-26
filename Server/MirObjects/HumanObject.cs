@@ -7413,6 +7413,8 @@ namespace Server.MirObjects
         public override Packet GetInfo() { return null; }
         public override int Attacked(HumanObject attacker, int damage, DefenceType type = DefenceType.ACAgility, bool damageWeapon = true)
         {
+            if (this is PlayerObject targetPlayer && attacker is PlayerObject attackerPlayer &&
+                targetPlayer.LevelProtected(attackerPlayer)) return 0;
             HumanObject scriptAttacker = attacker; //拦截触发点：英雄打人时这里记的是英雄本身（claude/script-triggers）
             if (attacker.Race == ObjectType.Hero)
             {
@@ -7558,6 +7560,8 @@ namespace Server.MirObjects
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
+            if (this is PlayerObject targetPlayer && attacker.Master is PlayerObject ownerPlayer &&
+                targetPlayer.LevelProtected(ownerPlayer)) return 0;
             int petRate = GomSlaveRest.GetAttackRate(attacker, human: true);
             if (petRate == 0) return 0;
             damage = GomSlaveRest.ScaleDamage(damage, petRate);

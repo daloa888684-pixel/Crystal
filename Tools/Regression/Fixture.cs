@@ -173,6 +173,7 @@ internal static class Fixture
         }
         bool etDeathEquipment = profile == "et-death-equipment";
         bool playerDrop = profile.StartsWith("player-drop-", StringComparison.Ordinal);
+        bool pkLevel = profile.StartsWith("player-drop-pk-", StringComparison.Ordinal);
         bool ownProtection = profile == "et-own-protection" || playerDrop;
         bool deathTable = profile.StartsWith("death-table-", StringComparison.Ordinal);
         bool death = deathTable || etDeathEquipment || ownProtection || profile is "death-protection" or "death-protection-default";
@@ -215,6 +216,38 @@ internal static class Fixture
                     Weapon={(profile is "death-table-white" or "death-table-insured" ? 100 : 0)}
                     Necklace={(profile == "death-table-stack" ? 0 : profile == "death-table-red" ? 50 : 100)}
                     BraceletL=100
+                    """);
+            }
+            if (pkLevel && profile != "player-drop-pk-legacy")
+            {
+                File.WriteAllText("Configs/PKRules.ini", """
+                    [RedDeathDrop]
+                    EquipDropRate=0
+                    BagDropRate=0
+
+                    [PK]
+                    DecayIntervalSeconds=600
+
+                    [DeathProtection]
+                    ProtectBag=True
+
+                    [LevelProtection]
+                    MinimumLevel=11
+                    ProtectNormal=True
+                    NormalLevel=10
+                    RedLevel=10
+                    LimitRedGap=True
+                    RedGap=1
+
+                    [LevelChange]
+                    GainLevel=True
+                    GainLevels=2
+                    LoseLevel=True
+                    LoseLevels=3
+                    GainExperience=True
+                    GainExp=28
+                    LoseExperience=True
+                    LoseExp=9
                     """);
             }
             if (protection)
@@ -365,6 +398,11 @@ internal static class Fixture
         }
         var world = Envir.Main;
         var map = new MapInfo { Index = 1, FileName = "regression", Title = "Regression", Fight = true };
+        if (pkLevel)
+        {
+            map.Fight = profile == "player-drop-pk-fight";
+            map.NoExperience = profile == "player-drop-pk-noexp";
+        }
         map.SafeZones.Add(new SafeZoneInfo { Location = new Point(15, 15), Size = 1, StartPoint = true, Info = map });
         world.NPCInfoList.Add(new NPCInfo { Index = 1, MapIndex = map.Index, FileName = "RegressionGuide",
             Name = "RegressionGuide", Location = new Point(17, 15), Conquest = castleFinance ? 1 : 0 });
@@ -727,6 +765,12 @@ internal static class Fixture
                 character.Inventory[1] = world.CreateFreshItem(potion);
                 if (profile == "death-table-white") character.PKPoints = 0;
                 if (profile == "death-table-stack") character.Inventory[0].Count = 5;
+                if (pkLevel)
+                {
+                    account.AdminAccount = id == 1;
+                    character.Level = (ushort)(id == 1 ? 12 : 10);
+                    character.Experience = 63;
+                }
                 if (ownProtection) character.Inventory[0].AddedStats[Stat.EtItemProtection] = 100;
                 account.Characters.Add(character);
                 world.AccountList.Add(account);

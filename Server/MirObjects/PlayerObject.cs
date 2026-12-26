@@ -797,6 +797,7 @@ namespace Server.MirObjects
             PoisonList.Clear();
             InTrapRock = false;
 
+            SettleLevelPk(hitSource);
             ScriptTriggers.OnKillPlayer(this, LastHitter); //杀人触发 [@KillPlay]，给杀人的一方跑（claude/gom-file-triggers）
             CallDefaultNPC(DefaultNPCType.Die);
             ScriptTriggers.OnEtDeath(this, etKiller);
@@ -5108,6 +5109,7 @@ namespace Server.MirObjects
             if (CurrentMap.Info.NoFight) return false;
             if (DuelArena.IsArena(CurrentMap)) return DuelArena.CanFight(attacker, this);
             if (MapParameters.FreeForAll(CurrentMap)) return true;
+            if (attacker is PlayerObject actor && LevelProtected(actor)) return false;
 
             switch (attacker.AMode)
             {
@@ -5136,6 +5138,7 @@ namespace Server.MirObjects
             if (attacker.Master == null) return true;
             if (InSafeZone || attacker.InSafeZone || attacker.Master.InSafeZone) return false;
             if (DuelArena.IsArena(CurrentMap)) return DuelArena.CanFight(attacker.Master, this);
+            if (attacker.Master is PlayerObject owner && LevelProtected(owner)) return false;
 
             if (LastHitter != attacker.Master && attacker.Master.LastHitter != this)
             {

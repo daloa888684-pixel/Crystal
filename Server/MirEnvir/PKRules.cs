@@ -18,6 +18,24 @@ namespace Server.MirEnvir
         private static Envir Envir => Envir.Main;
         private static MessageQueue MessageQueue => MessageQueue.Instance;
 
+        public sealed record LevelPolicy(int MinimumLevel, bool ProtectNormal, int NormalLevel, int RedLevel,
+            bool LimitRedGap, int RedGap, bool GainLevel, int GainLevels, bool LoseLevel, int LoseLevels,
+            bool GainExperience, int GainExp, bool LoseExperience, int LoseExp)
+        {
+            public bool Protects => MinimumLevel > 0 || ProtectNormal && NormalLevel > 0 || RedLevel > 0 || LimitRedGap;
+            public bool Settles => (GainLevel && GainLevels > 0) || (LoseLevel && LoseLevels > 0) ||
+                (GainExperience && GainExp > 0) || (LoseExperience && LoseExp > 0);
+            public bool Blocks(int attacker, int target, bool red)
+            {
+                if (attacker < MinimumLevel || target < MinimumLevel) return true;
+                return red ? target <= RedLevel || LimitRedGap && attacker - target > RedGap
+                    : ProtectNormal && target <= NormalLevel;
+            }
+        }
+
+        public static LevelPolicy Levels { get; private set; } =
+            new(0, false, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0);
+
         public static string IniPath => Path.Combine(Settings.ConfigPath, "PKRules.ini");
 
         #region 配置项（默认值 = 原来引擎写死的值）
@@ -310,6 +328,21 @@ namespace Server.MirEnvir
 
                 var ini = ReadIni(IniPath);
 
+                Levels = new LevelPolicy(
+                    GetInt(ini, "LevelProtection", "MinimumLevel", 0, 0, 500),
+                    GetBool(ini, "LevelProtection", "ProtectNormal", false),
+                    GetInt(ini, "LevelProtection", "NormalLevel", 0, 0, 500),
+                    GetInt(ini, "LevelProtection", "RedLevel", 0, 0, 500),
+                    GetBool(ini, "LevelProtection", "LimitRedGap", false),
+                    GetInt(ini, "LevelProtection", "RedGap", 0, 0, 500),
+                    GetBool(ini, "LevelChange", "GainLevel", false),
+                    GetInt(ini, "LevelChange", "GainLevels", 0, 0, 500),
+                    GetBool(ini, "LevelChange", "LoseLevel", false),
+                    GetInt(ini, "LevelChange", "LoseLevels", 0, 0, 500),
+                    GetBool(ini, "LevelChange", "GainExperience", false),
+                    GetInt(ini, "LevelChange", "GainExp", 0, 0, int.MaxValue),
+                    GetBool(ini, "LevelChange", "LoseExperience", false),
+                    GetInt(ini, "LevelChange", "LoseExp", 0, 0, int.MaxValue));
                 KillAddPoints = GetInt(ini, "PK", "KillAddPoints", 100, 0, 1000000);
                 YellowThreshold = GetInt(ini, "PK", "YellowThreshold", 100, 0, int.MaxValue);
                 RedThreshold = GetInt(ini, "PK", "RedThreshold", 200, 1, int.MaxValue);
@@ -426,6 +459,26 @@ namespace Server.MirEnvir
 ; 下面的默认值和改之前的引擎行为完全一样。
 ; 开关：1/0、true/false、是/否 都可以。几率写 N 表示 1/N。
 ; ================================================================
+
+; 以下两节为默认值待调，旧区默认沿用原 PK 规则。等级 0 至 500。
+[LevelProtection]
+Tuning=默认值待调
+MinimumLevel=0
+ProtectNormal=False
+NormalLevel=0
+RedLevel=0
+LimitRedGap=False
+RedGap=0
+
+[LevelChange]
+GainLevel=False
+GainLevels=0
+LoseLevel=False
+LoseLevels=0
+GainExperience=False
+GainExp=0
+LoseExperience=False
+LoseExp=0
 
 [PK]
 ; 杀一个白名/黄名玩家加多少 PK 值（杀红名、灰名、行会战、战斗地图里杀人不加）
