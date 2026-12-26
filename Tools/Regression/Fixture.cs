@@ -306,6 +306,12 @@ internal static class Fixture
             File.WriteAllText("Configs/MonClearProtectList.txt", "EtProtectedHen\n");
         if (profile == "et-equipment-sockets")
             File.WriteAllText("Configs/RandomItemStats.ini", "[Item0]\nMaxDuraChance=0\nSlotMaxStat=3\n");
+        if (profile == "et-bag-reward")
+        {
+            File.WriteAllText("Configs/RecycleSystem.ini", "[General]\nTypes=Weapon,Helmet,Potion\n");
+            File.WriteAllText("Configs/Currencies.ini", "[Currency3]\nMaximum=15\n");
+            File.WriteAllText("Configs/NewStats.ini", "[总开关]\nEnabled=true\n");
+        }
         if (profile == "et-recycle-presets")
         {
             File.WriteAllText("Configs/RecyclePresets.ini", "[Presets]\n0=RegressionSword\n99=QaRecycleHelm\n");
@@ -464,6 +470,12 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.ConfigPath, "BagSlots.ini"), "[BagSlots]\nEnabled=True\n[Slot1]\nName=药品槽\nItems=RegressionPotion\n");
             ExtraEquipConfig.Load();
             BagSlotConfig.Load();
+        }
+        if (profile == "et-bag-reward")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 36, Name = "QaRecycleStone", Type = ItemType.Potion, StackSize = 10, Price = 1 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 37, Name = "QaProtected", Type = ItemType.Helmet, Bind = BindMode.DontSell, Price = 1 });
+            world.ItemIndex = 37;
         }
         if (profile == "et-recycle-presets")
         {
@@ -1011,6 +1023,9 @@ internal static class Fixture
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-remove-items")
             File.Copy(Path.Combine(fixtures, "EtRemoveItems.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "et-bag-reward")
+            File.Copy(Path.Combine(fixtures, "EtBagReward.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-recycle-presets")
             File.Copy(Path.Combine(fixtures, "EtRecyclePresets.txt"),

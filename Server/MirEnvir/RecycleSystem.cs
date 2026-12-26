@@ -419,7 +419,7 @@ namespace Server.MirEnvir
             if (options.MaxLevel > 0 && level > options.MaxLevel) return false;
 
             //极品：附加属性、多孔、武器加星
-            bool added = item.IsAdded || item.RefineAdded > 0 || item.AddedStats.Count > 0;
+            bool added = IsAddedRewardItem(item);
             if (added && (!AllowAdded || !options.IncludeAdded)) return false;
 
             if (SkipBound && (item.SoulBoundId != -1 || info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(item, EtMailRule.Sell))) return false;
@@ -543,7 +543,7 @@ namespace Server.MirEnvir
             if (log != null) WriteLog(player, auto, log, gold, credit, exp);
         }
 
-        private static void WriteLog(PlayerObject player, bool auto, List<string> lines, ulong gold, ulong credit, ulong exp)
+        private static void WriteLog(PlayerObject player, bool auto, List<string> lines, ulong gold, ulong credit, ulong exp, int? scriptedCount = null)
         {
             try
             {
@@ -551,7 +551,7 @@ namespace Server.MirEnvir
                 {
                     Directory.CreateDirectory(LogFolder);
                     StringBuilder sb = new StringBuilder();
-                    string head = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {player.Name}({player.Info.Index}) {(auto ? "自动回收" : "一键回收")} {lines.Count} 件 合计 金币={gold} 元宝={credit} 经验={exp}";
+                    string head = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {player.Name}({player.Info.Index}) {(scriptedCount.HasValue ? "脚本回收" : auto ? "自动回收" : "一键回收")} {scriptedCount ?? lines.Count} 件 合计 金币={gold} 元宝={credit} 经验={exp}";
                     sb.AppendLine(head);
                     foreach (string line in lines) sb.AppendLine("    " + line);
                     File.AppendAllText(Path.Combine(LogFolder, DateTime.Now.ToString("yyyy-MM-dd") + ".log"), sb.ToString(), Encoding.UTF8);

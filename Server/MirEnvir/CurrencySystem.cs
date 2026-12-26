@@ -256,6 +256,24 @@ namespace Server.MirEnvir
             ScriptTriggers.OnMoneyChange(player, slot, previous, next);
         }
 
+        // TakeFromBag 已按实际件数检查所有余额和发放开关。一次同步，回调只看到最终余额。
+        internal static void CommitBagRewards(PlayerObject player, ReadOnlySpan<long> bonuses)
+        {
+            bool changed = false;
+            var balances = player.Info.CurrencyBalances;
+            for (int i = 0; i < bonuses.Length; i++)
+            {
+                if (bonuses[i] == 0) continue;
+                balances[i] += bonuses[i];
+                changed = true;
+            }
+            if (!changed) return;
+            Sync(player, force: true);
+            for (int i = 0; i < bonuses.Length; i++)
+                if (bonuses[i] != 0)
+                    ScriptTriggers.OnMoneyChange(player, i, balances[i] - bonuses[i], balances[i]);
+        }
+
         public static void Sync(PlayerObject player, bool force = false)
         {
             if (player.Node == null || player.Info == null || player.Connection?.SupportsCurrencyDisplay != true) return;
