@@ -184,6 +184,8 @@ internal static class Fixture
         }
         if (profile == "script-character-conditions")
             File.WriteAllText("Configs/PKRules.ini", "[PK]\nDecayAmount=0\n");
+        if (profile == "chat-extra-style")
+            File.AppendAllText("Configs/Setup.ini", "\n[Names]\nNationalNames1=青山\nNationalNames100=白水\n");
         Settings.Load();
         if (castleFinance)
         {
@@ -355,6 +357,14 @@ internal static class Fixture
             world.MagicInfoList.Add(new MagicInfo { Name = "FireBall", Spell = Spell.FireBall, Level1 = 1,
                 BaseCost = 1, PowerBase = 20, MPowerBase = 5, Range = 9 });
         }
+        if (profile == "chat-extra-style")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 50, Name = "QaMapHorn", Type = ItemType.Scroll,
+                Shape = 8, Durability = 1, StackSize = 1 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 51, Name = "QaServerHorn", Type = ItemType.Scroll,
+                Shape = 9, Durability = 1, StackSize = 1 });
+            world.ItemIndex = 51;
+        }
         if (profile == "world-coordinates")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 33, Name = "CoordinateTestScroll", Type = ItemType.Scroll,
@@ -493,6 +503,12 @@ internal static class Fixture
             ConfigureCrossSiege(profile);
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
+        if (profile == "chat-extra-style")
+        {
+            world.MapInfoList.Add(new MapInfo { Index = 2, FileName = "regression-route", Title = "喊话范围核对" });
+            world.MapIndex = 2;
+            WriteMap(Path.Combine(Settings.MapPath, "regression-route.map"));
+        }
         if (profile is "et-routes" or "et-map-triggers" or "et-teleport")
         {
             var destination = new MapInfo { Index = 2, FileName = "regression-route", Title = "验收连接目标", Fight = true, NoRecall = profile == "et-teleport" };
@@ -602,7 +618,7 @@ internal static class Fixture
                 StartItem = true, Durability = 3000 });
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
-        if (profile == "gm-equipped-binding")
+        if (profile is "gm-equipped-binding" or "chat-extra-style")
         {
             var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",
                 Password = Lab.Password, Gold = StartingGold, AdminAccount = true };
@@ -790,6 +806,9 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtMailTriggers.txt"),
                 Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "chat-extra-style")
+            File.Copy(Path.Combine(fixtures, "ExtraChatColours.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")

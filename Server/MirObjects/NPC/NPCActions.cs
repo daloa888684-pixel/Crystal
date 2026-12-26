@@ -161,5 +161,6 @@ namespace Server.MirObjects
         ScriptCombat,
         GomPlayer,
         MergeRename,
+        NationOrBlessing,
     }
 }

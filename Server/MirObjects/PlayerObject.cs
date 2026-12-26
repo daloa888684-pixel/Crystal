@@ -2166,6 +2166,50 @@ namespace Server.MirObjects
 
             return human is PlayerObject owner && !owner.GomNameColour.IsEmpty ? owner.GomNameColour : Color.White;
         }
+        private bool CanSendChatNow()
+        {
+            DateTime banExpiry = ChatBanStore.GetExpiry(Info.Index);
+            if (banExpiry != default)
+            {
+                DateTime now = DateTime.UtcNow;
+                if (banExpiry > now)
+                {
+                    TimeSpan chatBanRemaining = banExpiry - now;
+
+                    if (chatBanRemaining.Days > 0)
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByDay), chatBanRemaining.Days, chatBanRemaining.Hours, chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
+                    else if (chatBanRemaining.Hours > 0)
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByHour), chatBanRemaining.Hours, chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
+                    else if (chatBanRemaining.Minutes > 0)
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByMinutes), chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
+                    else
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeBySecond), chatBanRemaining.Seconds), ChatType.System);
+                    return false;
+                }
+
+                ChatBanStore.ForgetExpired(Info.Index, banExpiry);
+            }
+            else
+            {
+                if (ChatTime > Envir.Time)
+                {
+                    if (ChatTick >= 5 & !IsGM)
+                    {
+                        ChatBanStore.SetFloodBan(Info.Index);
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ChatBanDuration5Minutes), ChatType.System);
+                        return false;
+                    }
+
+                    ChatTick++;
+                }
+                else
+                    ChatTick = 0;
+
+                ChatTime = Envir.Time + 2000;
+            }
+            return true;
+        }
+
         public void Chat(string message, List<ChatItem> linkedItems = null)
         {
             if (string.IsNullOrEmpty(message)) return;
@@ -2193,45 +2237,7 @@ namespace Server.MirObjects
 
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
-            DateTime banExpiry = ChatBanStore.GetExpiry(Info.Index);
-            if (banExpiry != default)
-            {
-                DateTime now = DateTime.UtcNow;
-                if (banExpiry > now)
-                {
-                    TimeSpan chatBanRemaining = banExpiry - now;
-
-                    if (chatBanRemaining.Days > 0)
-                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByDay), chatBanRemaining.Days, chatBanRemaining.Hours, chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
-                    else if (chatBanRemaining.Hours > 0)
-                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByHour), chatBanRemaining.Hours, chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
-                    else if (chatBanRemaining.Minutes > 0)
-                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeByMinutes), chatBanRemaining.Minutes, chatBanRemaining.Seconds), ChatType.System);
-                    else
-                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ChatBanRemainingTimeBySecond), chatBanRemaining.Seconds), ChatType.System);
-                    return;
-                }
-
-                ChatBanStore.ForgetExpired(Info.Index, banExpiry);
-            }
-            else
-            {
-                if (ChatTime > Envir.Time)
-                {
-                    if (ChatTick >= 5 & !IsGM)
-                    {
-                        ChatBanStore.SetFloodBan(Info.Index);
-                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ChatBanDuration5Minutes), ChatType.System);
-                        return;
-                    }
-
-                    ChatTick++;
-                }
-                else
-                    ChatTick = 0;
-
-                ChatTime = Envir.Time + 2000;
-            }
+            if (!CanSendChatNow()) return;
 
             string[] parts;
 
@@ -2276,9 +2282,10 @@ namespace Server.MirObjects
 
                 message = ProcessChatItems(message, new List<PlayerObject> { player }, linkedItems);
 
-                ReceiveChat(string.Format("/{0}", message), ChatType.WhisperOut);
+                var style = IsGM ? ChatColours.GmWhisper : null;
+                Enqueue(ChatColours.Message(style, "/" + message, ChatType.WhisperOut));
                 var level = Settings.ShowWhisperLevel ? $" [{Level}{Settings.WhisperLevelSuffix}]" : "";
-                player.ReceiveChat($"{Name}=>{level}{message.Remove(0, parts[0].Length)}", ChatType.WhisperIn);
+                player.Enqueue(ChatColours.Message(style, $"{Name}=>{level}{message.Remove(0, parts[0].Length)}", ChatType.WhisperIn));
                 ForwardGmWhisper(player, message.Substring(parts[0].Length).TrimStart());
             }
             else if (message.StartsWith("!!"))
@@ -2354,7 +2361,7 @@ namespace Server.MirObjects
                 {
                     message = ProcessChatItems(message, CurrentMap.Players, linkedItems);
 
-                    p = new S.Chat { Message = message, Type = ChatType.Shout2 };
+                    p = ChatColours.Message(ChatColours.MapHorn, message, ChatType.Shout2);
                     HasMapShout = false;
 
                     for (int i = 0; i < CurrentMap.Players.Count; i++)
@@ -2367,7 +2374,7 @@ namespace Server.MirObjects
                 {
                     message = ProcessChatItems(message, Envir.Players, linkedItems);
 
-                    p = new S.Chat { Message = message, Type = ChatType.Shout3 };
+                    p = ChatColours.Message(ChatColours.ServerHorn, message, ChatType.Shout3);
                     HasServerShout = false;
 
                     for (int i = 0; i < Envir.Players.Count; i++)
@@ -2441,6 +2448,12 @@ namespace Server.MirObjects
                 string requestedCommand = parts[0];
                 if (!GmCommandConfig.Resolve(this, requestedCommand, out parts[0]) ||
                     !GmCommandConfig.ResolvePlayer(this, parts[0], out parts[0])) return;
+
+                if (parts[0] == "国家聊天")
+                {
+                    SendNationChat(string.Join(' ', parts.Skip(1)), linkedItems);
+                    return;
+                }
 
                 if (parts[0] is "MERGERENAME" or "MERGEGUILDRENAME")
                 {

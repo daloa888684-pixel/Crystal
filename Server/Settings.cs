@@ -510,6 +510,7 @@ namespace Server
             LineMessageTimer = Reader.ReadInt32("Optional", "LineMessageTimer", LineMessageTimer);
             MinimumShoutLevel = Math.Clamp(Reader.ReadInt32("Optional", "MinimumShoutLevel", 8, false), 1, ushort.MaxValue);
             Server.MirEnvir.ChatColours.Load(Reader);
+            Server.MirEnvir.ScriptVars.LoadNationNames(Reader);
             Server.MirEnvir.WorldCoordinateRules.Load(Reader);
             Server.MirEnvir.StatusControlRules.Load(Reader);
             Server.MirEnvir.MonsterLevelDisplayRules.Load(Reader);

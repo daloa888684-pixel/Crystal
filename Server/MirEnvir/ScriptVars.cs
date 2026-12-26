@@ -401,6 +401,10 @@ namespace Server.MirEnvir
 
                 switch (name)
                 {
+                    case "NATIONNAME":
+                        return NationName(NationOf(player));
+                    case "NATIONPEOPLE":
+                        return NationPeople(player).ToString(CultureInfo.InvariantCulture);
                     case "STR":
                         string eventVariable = arg?.ToUpperInvariant();
                         if (eventVariable is ("S0" or "S1" or "S2" or "N0" or "M0") &&
