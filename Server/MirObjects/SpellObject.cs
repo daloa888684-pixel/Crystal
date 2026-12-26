@@ -133,7 +133,7 @@ namespace Server.MirObjects
                         if (ob.Race != ObjectType.Player && ob.Race != ObjectType.Monster) return;
                         if (ob.Dead) return;
 
-                        if (!ob.IsAttackTarget(Caster)) return;
+                        if (!ob.IsAttackTarget(Caster) || EtElementCatalog.Resist(ob, Stat.EtResistFireWall)) return;
                         ob.Attacked(((HumanObject)Caster), Value, DefenceType.MAC, false);
                     }
                     break;
@@ -210,6 +210,7 @@ namespace Server.MirObjects
                         if (ob is PlayerObject player)
                         {
                             if (player.Account.AdminAccount && player.Observer) return;
+                            if (Spell == Spell.MapLava && Value > 0 && EtElementCatalog.Resist(player, Stat.EtResistFireWall)) return;
                             player.Struck(Value, DefenceType.MAC);
                         }                 
                     }

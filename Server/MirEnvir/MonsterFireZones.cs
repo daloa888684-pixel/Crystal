@@ -67,6 +67,8 @@ namespace Server.MirEnvir
                     foreach (MapObject target in cell.Objects.ToArray())
                     {
                         if (target.Dead || target == zone.Caster || target.Race is not (ObjectType.Player or ObjectType.Monster)) continue;
+                        if (target is PlayerObject { GMNeverDie: true } or MonsterObject { Master: not null }) continue;
+                        if (EtElementCatalog.Resist(target, Stat.EtResistFireWall)) continue;
                         int amount = zone.Percent ? (int)Math.Max(1, (long)target.MaxHealth * Math.Min(100, zone.Damage) / 100) : zone.Damage;
                         if (target is PlayerObject player && !player.GMNeverDie) player.ChangeHP(-amount);
                         if (target is MonsterObject monster && monster.Master == null)

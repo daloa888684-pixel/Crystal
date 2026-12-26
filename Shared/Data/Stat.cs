@@ -207,5 +207,9 @@ public enum Stat : byte
     EtPierceProtection = 167,
     EtPreventRevival = 168,
 
+    EtResistTame = 169,
+    EtResistFireWall = 170,
+    EtResistWeb = 171,
+
     Unknown = 255
 }
