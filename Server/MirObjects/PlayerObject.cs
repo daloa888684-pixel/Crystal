@@ -818,6 +818,7 @@ namespace Server.MirObjects
 
         private void DropDeathGold()
         {
+            if (!PKRules.EnableDeathGold) return;
             uint amount = Math.Min(Account.Gold, PKRules.ExtraDeathGold);
             if (amount == 0 || !new ItemObject(this, amount).Drop(Settings.DropRange))
                 return;
@@ -828,6 +829,7 @@ namespace Server.MirObjects
 
         private void RedDeathDrop(MapObject killer)
         {
+            int remaining = PKRules.MaxDropStacks > 0 ? PKRules.MaxDropStacks : int.MaxValue;
             if (PKRules.RedEquipDropRate > 0 && (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer)) //红名PK规则：EquipDropWhenKilledByPlayer
             {
                 for (var i = 0; i < Info.Equipment.Length; i++)
@@ -861,7 +863,12 @@ namespace Server.MirObjects
 
                     if (PKRules.RedEquipDropRate <= 0) continue; //红名PK规则：EquipDropRate=0 身上不掉
 
-                    if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (remaining <= 0 || Info.Equipment[i] != item) continue;
+                    int? rate = PKRules.SlotRate(i, item.Info.Type, true);
+                    if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
+                        (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
+                    // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
+                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 4);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -881,6 +888,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        remaining--;
                         DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
@@ -890,7 +898,7 @@ namespace Server.MirObjects
 
                         Report.ItemChanged(item, count, 1, "RedDeathDrop");
                     }
-                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(PKRules.RedEquipDropRate) == 0 || ExtraPlayerDrop(killer, item)) //红名PK规则：EquipDropRate
+                    else if (rate.HasValue || ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(PKRules.RedEquipDropRate) == 0 || ExtraPlayerDrop(killer, item)) //红名PK规则：EquipDropRate
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -908,6 +916,7 @@ namespace Server.MirObjects
                         if (!DropDeathEquipment(item, item))
                             continue;
 
+                        remaining--;
                         DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                             foreach (var player in Envir.Players)
@@ -924,7 +933,7 @@ namespace Server.MirObjects
 
             }
 
-            for (var i = 0; i < Info.Inventory.Length; i++)
+            for (var i = 0; i < Info.Inventory.Length && remaining > 0 && !PKRules.ProtectBag; i++)
             {
                 var item = Info.Inventory[i];
 
@@ -961,6 +970,7 @@ namespace Server.MirObjects
                 if (!DropItem(item, Settings.DropRange, true))
                     continue;
 
+                remaining--;
                 if (item.Info.GlobalDropNotify)
                     foreach (var player in Envir.Players)
                     {

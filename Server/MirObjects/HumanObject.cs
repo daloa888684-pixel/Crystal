@@ -1487,6 +1487,7 @@ namespace Server.MirObjects
 
         protected void DeathDrop(MapObject killer)
         {
+            int remaining = this is PlayerObject && PKRules.MaxDropStacks > 0 ? PKRules.MaxDropStacks : int.MaxValue;
             var pkbodydrop = true;
 
             if (CurrentMap.Info.NoDropPlayer && (Race == ObjectType.Player || Race == ObjectType.Hero))
@@ -1542,7 +1543,12 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (remaining <= 0 || Info.Equipment[i] != item) continue;
+                    int? rate = this is PlayerObject ? PKRules.SlotRate(i, item.Info.Type, false) : null;
+                    if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
+                        (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
+                    // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
+                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 8);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -1562,6 +1568,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        remaining--;
                         DropVisibility.EquipmentLost(this, temp2);
                         if (count == item.Count)
                             Info.Equipment[i] = null;
@@ -1571,7 +1578,7 @@ namespace Server.MirObjects
 
                         Report?.ItemChanged(item, count, 1);
                     }
-                    else if (ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(30) == 0 || ExtraPlayerDrop(killer, item))
+                    else if (rate.HasValue || ItemInstanceStore.MustDropOnce(item) || Envir.Random.Next(30) == 0 || ExtraPlayerDrop(killer, item))
                     {
                         if (ScriptKeepOnDeath(item, i, true, item.Count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
@@ -1591,6 +1598,7 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        remaining--;
                         DropVisibility.EquipmentLost(this, item);
                         if (item.Info.GlobalDropNotify)
                         {
@@ -1609,7 +1617,7 @@ namespace Server.MirObjects
 
             }
 
-            for (var i = 0; i < Info.Inventory.Length; i++)
+            for (var i = 0; i < Info.Inventory.Length && remaining > 0 && (this is not PlayerObject || !PKRules.ProtectBag); i++)
             {
                 var item = Info.Inventory[i];
 
@@ -1649,6 +1657,7 @@ namespace Server.MirObjects
                         continue;
                     }
 
+                    remaining--;
                     if (count == item.Count)
                         Info.Inventory[i] = null;
 
@@ -1675,6 +1684,7 @@ namespace Server.MirObjects
                     if (!DropItem(item, Settings.DropRange, true))
                         continue;
 
+                    remaining--;
                     if (item.Info.GlobalDropNotify)
                         foreach (var player in Envir.Players)
                         {

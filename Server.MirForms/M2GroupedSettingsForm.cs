@@ -178,6 +178,13 @@ namespace Server
                     changes = changes.Append(("DisplayNames", "Tuning", "默认值待调")).ToArray();
                 if (filename == "LevelLimits.ini")
                     changes = changes.Append(("Control", "Tuning", "默认值待调")).ToArray();
+                if (filename == "PKRules.ini" && name == "人物死亡与坐标")
+                {
+                    // 旧区只配过 ExtraGold。修改金额时把此刻的勾选状态一并写入，防止未勾选就掉金币。
+                    if (changes.Any(c => c.Key == "ExtraGold") && !changes.Any(c => c.Key == "DropGold"))
+                        changes = changes.Append(("DeathProtection", "DropGold", inputs.Single(c => c.Field.Key == "DropGold").Read())).ToArray();
+                    changes = changes.Append(("DeathProtection", "Tuning", "默认值待调")).ToArray();
+                }
                 ini.Save(changes);
                 if (filename == "GoodsSystem.ini" && name == "环境设置")
                 {
