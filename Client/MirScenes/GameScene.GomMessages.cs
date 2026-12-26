@@ -24,6 +24,9 @@ namespace Client.MirScenes
                 case GomClientActionKind.ChatColour:
                     ChatDialog.SetGomColour(packet.ChatType, packet.Foreground, packet.Background);
                     break;
+                case GomClientActionKind.EtDialog:
+                    ApplyEtDialog(packet.EtDialog);
+                    break;
                 case GomClientActionKind.OpenWindow:
                     OpenGomWindow(packet.Window);
                     break;

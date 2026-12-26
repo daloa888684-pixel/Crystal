@@ -5,6 +5,7 @@ public enum GomClientActionKind : byte
     CopyText,
     PublishVariable,
     PanelButton,
+    EtDialog,
 }
 
 public enum GomClientWindow : byte
@@ -62,6 +63,7 @@ namespace ServerPackets
         public int Foreground;
         public int Background;
         public GomClientWindow Window;
+        public EtDialogRequest EtDialog;
         public GomPanel Panel;
         public byte Slot;
         public bool Visible;
@@ -78,6 +80,10 @@ namespace ServerPackets
                     ChatType = (ChatType)reader.ReadByte();
                     Foreground = reader.ReadInt32();
                     Background = reader.ReadInt32();
+                    break;
+                case GomClientActionKind.EtDialog:
+                    EtDialog = new((EtDialogId)reader.ReadByte(), (EtDialogMode)reader.ReadByte(),
+                        reader.ReadInt16(), reader.ReadInt16());
                     break;
                 case GomClientActionKind.OpenWindow:
                     Window = (GomClientWindow)reader.ReadByte();
@@ -111,6 +117,12 @@ namespace ServerPackets
                     writer.Write((byte)ChatType);
                     writer.Write(Foreground);
                     writer.Write(Background);
+                    break;
+                case GomClientActionKind.EtDialog:
+                    writer.Write((byte)EtDialog.Id);
+                    writer.Write((byte)EtDialog.Mode);
+                    writer.Write(EtDialog.X);
+                    writer.Write(EtDialog.Y);
                     break;
                 case GomClientActionKind.OpenWindow:
                     writer.Write((byte)Window);

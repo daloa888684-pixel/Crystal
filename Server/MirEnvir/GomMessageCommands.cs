@@ -26,7 +26,7 @@ namespace Server.MirEnvir
                 "GUILDNOTICEMSG" or "CHANGEHEARMSGCOLOR" => 4,
                 "FILTERGLOBALMSG" or "OPENCLIENTDLG" or "SETCLIPBOARDTEXT" or "SENDHUMVARTOCLIENT" => 2,
                 "OPENEMAILDLG" or "OPENSTORAGEVIEW" or "OPENSNDASHOPDLG" => 1,
-                "SETITEMBAGBUTTONINFO" => 3,
+                "SETITEMBAGBUTTONINFO" or "ETOPENCLIENTDLG" => 3,
                 _ => 0,
             };
             if (minimum == 0) return false;
@@ -83,6 +83,26 @@ namespace Server.MirEnvir
                         Options.GetOrCreateValue(player).FilterGlobal = filter;
                     else
                         BadArguments(args, page);
+                    break;
+                case "ETOPENCLIENTDLG":
+                    if (player.Dead || player.Connection.ScriptUiVersion < C.ClientVersion.EtDialogVersion) break;
+                    if (!EtDialogRequest.TryParse(args, out var request))
+                    {
+                        if (args[1] is "12" or "14" or "22" or "27" or "28" or "32")
+                            player.ReceiveChat($"本客户端暂未提供 {args[1]} 号独立窗口。", ChatType.System);
+                        else
+                            BadArguments(args, page);
+                        break;
+                    }
+                    if (request.Id == EtDialogId.Trade && player.TradePartner == null)
+                    {
+                        if (request.Mode != EtDialogMode.Hide)
+                            player.ReceiveChat("双方同意交易后才能打开交易窗口。", ChatType.System);
+                        break;
+                    }
+                    if (request.Id is EtDialogId.Fashion or EtDialogId.Title && request.Mode != EtDialogMode.Hide)
+                        player.SendUserExtraInfo(false);
+                    player.Enqueue(new S.GomClientAction { Kind = GomClientActionKind.EtDialog, EtDialog = request });
                     break;
                 case "OPENCLIENTDLG":
                     if (TryEnum(args[1], out GomClientWindow window))

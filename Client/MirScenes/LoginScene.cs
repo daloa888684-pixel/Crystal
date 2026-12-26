@@ -151,7 +151,7 @@ namespace Client.MirScenes
             p.SupportsScriptBodyScale = true;
             p.SupportsScriptSpellRangeFrame = true;
             p.SupportsScriptEquipmentSlotText = true;
-            p.ScriptUiVersion = C.ClientVersion.EtNpcFieldsVersion;
+            p.ScriptUiVersion = C.ClientVersion.EtDialogVersion;
             p.SupportsCrossSiege = true;
             try
             {

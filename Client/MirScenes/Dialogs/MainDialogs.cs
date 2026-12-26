@@ -2136,6 +2136,11 @@ namespace Client.MirScenes.Dialogs
             }
         }
 
+        internal void ExpandForScript()
+        {
+            if (!_bigMode) Toggle();
+        }
+
         public void Toggle()
         {
             if (_fade == 0F)
