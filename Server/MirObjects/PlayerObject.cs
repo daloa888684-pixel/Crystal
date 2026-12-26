@@ -280,6 +280,9 @@ namespace Server.MirObjects
         {
             if (Node == null) return;
 
+            ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
+            if (Node == null) return;
+
             safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
