@@ -101,7 +101,7 @@ namespace Server.MirObjects
 
                 return line with { Name = TooltipText(string.Join(" ", args.Skip(7)), 16),
                     Value = Math.Clamp(value, -10000, 10000), Colour = colour.ToArgb(),
-                    Percent = args[5] == "1", Binding = binding };
+                    Percent = args[5] == "1", Binding = binding, UnboundCode = ReadUnboundCode(args[6]) };
             }
 
             if (args.Count < 5) return null;
@@ -121,7 +121,8 @@ namespace Server.MirObjects
             return args[3] switch
             {
                 "0" when NpcLayout.ParseColour(args[4]) is Color colour => line with { Colour = colour.ToArgb() },
-                "1" when ReadTooltipBinding(args[4], out Stat? binding) => line with { Binding = binding },
+                "1" when ReadTooltipBinding(args[4], out Stat? binding) =>
+                    line with { Binding = binding, UnboundCode = ReadUnboundCode(args[4]) },
                 "3" when args[4] == "0" || args[4] == "1" => line with { Percent = args[4] == "1" },
                 "4" => line with { Name = TooltipText(string.Join(" ", args.Skip(4)), 16) },
                 _ => null
@@ -133,6 +134,9 @@ namespace Server.MirObjects
             string result = string.Concat(text.Trim().Trim('"').Where(c => !char.IsControl(c)));
             return result.Length <= limit ? result : result[..limit];
         }
+
+        private static byte ReadUnboundCode(string token) =>
+            int.TryParse(token, out int code) && code is >= 8 and <= 17 ? (byte)code : (byte)0;
 
         private static bool ReadTooltipBinding(string text, out Stat? stat)
         {
