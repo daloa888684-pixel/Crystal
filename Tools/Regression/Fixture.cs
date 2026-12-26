@@ -392,6 +392,7 @@ internal static class Fixture
         if (profile == "player-attr-buff")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "PlayerAttrBuffConfig.txt"),
                 "Configs/CustomBuffs.ini", overwrite: true);
+        LinuxPaths.ShareLocalization();
         if (profile == "box-added")
             File.WriteAllText("Configs/ItemBox.ini", "[附加属性]\nMaxValue=25\nMinValue=0\n");
         if (profile == "ini-errors")
@@ -404,7 +405,6 @@ internal static class Fixture
                 "[Script]", "Enabled=True"]);
             File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
         }
-        LinuxPaths.ShareLocalization();
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
