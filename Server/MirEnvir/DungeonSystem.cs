@@ -504,7 +504,7 @@ namespace Server.MirEnvir
                 Map = map,
                 OwnsMap = owns,
                 StartTime = Envir.Time,
-                EndTime = info.TimeLimit > 0 ? Envir.Time + info.TimeLimit * Settings.Second : long.MaxValue,
+                EndTime = info.TimeLimit > 0 ? Envir.Time + (long)info.TimeLimit * Settings.Second : long.MaxValue,
             };
             Runs.Add(run);
 
@@ -515,7 +515,8 @@ namespace Server.MirEnvir
 
                 run.Members.Add(member);
                 run.EverEntered.Add(member.Info.Index);
-                SetTodayCount(member, info.Name, TodayCount(member, info.Name) + 1);
+                int previous = TodayCount(member, info.Name);
+                SetTodayCount(member, info.Name, previous == int.MaxValue ? previous : previous + 1);
 
                 if (info.DailyLimit > 0)
                     member.ReceiveChat(string.Format("进入【{0}】，今天还剩 {1} 次。", info.Name, RemainCount(member, info)), ChatType.Hint);
@@ -800,7 +801,7 @@ namespace Server.MirEnvir
             run.Grade = result == DungeonResultType.Clear ? run.Info.GradeFor(run.UsedSeconds, run.Kills) : run.Info.FailGrade;
 
             int stay = result == DungeonResultType.Clear ? run.Info.StayAfterClear : run.Info.StayAfterFail;
-            run.LeaveTime = Envir.Time + Math.Max(0, stay) * Settings.Second;
+            run.LeaveTime = Envir.Time + (long)Math.Max(0, stay) * Settings.Second;
 
             if (result == DungeonResultType.Clear)
             {
@@ -1242,12 +1243,16 @@ namespace Server.MirEnvir
                 case "ADDTIME":
                     if (run != null && run.State == DungeonState.Running && run.EndTime != long.MaxValue && p.Count > 1 && int.TryParse(p[1], out int sec))
                     {
-                        run.EndTime = Math.Max(Envir.Time, run.EndTime + sec * Settings.Second);
+                        // 客户端计时字段是有符号秒数，-1 只用于无限时。超过表示上限保持原倒计时。
+                        long end = run.EndTime + (long)sec * Settings.Second;
+                        if (end - Envir.Time > (long)int.MaxValue * Settings.Second) break;
+                        run.EndTime = Math.Max(Envir.Time, end);
                         foreach (PlayerObject m in run.Members) SendTimer(run, m);
                     }
                     break;
                 case "SETCOUNT":
-                    if (p.Count > 2 && int.TryParse(p[2], out int count)) SetTodayCount(player, p[1], count);
+                    if (p.Count > 2 && int.TryParse(p[2], out int count) && count >= 0)
+                        SetTodayCount(player, p[1], count);
                     break;
             }
         }
