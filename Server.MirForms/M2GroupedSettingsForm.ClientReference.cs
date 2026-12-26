@@ -16,19 +16,16 @@ internal sealed partial class M2GroupedSettingsForm
     {
         var groups = new List<GroupBox>
         {
-            UnavailableGroup("保护与伤害显示", "怪物受击数字显血", "人物受击数字显血",
-                "关闭自动卷轴保护", "关闭小退保护"),
-            UnavailableGroup("包裹操作", "包裹右键模式")
+            UnavailableGroup("包裹操作", "包裹右键模式（与英雄互换）")
         };
-        foreach (string target in new[] { "人物", "英雄" })
+        foreach (string target in new[] { "英雄" })
         {
             foreach (string message in new[] { "获得物品", "获得经验", "升级" })
                 groups.Add(UnavailableGroup(target + " · " + message,
                     "文字颜色", "背景颜色", "X 坐标", "Y 坐标", "X 从右侧起算"));
         }
         groups.Add(UnavailableGroup("旧连击界面", "隐藏时装", "隐藏称号", "隐藏出战", "使用旧连击界面"));
-        groups.Add(UnavailableGroup("属性框显示选项", "暴击几率", "攻击伤害", "物理减伤", "魔法减伤",
-            "忽视防御", "所有伤害反弹", "人物体力", "人物魔力", "怒气恢复", "合击攻击", "目标爆率"));
+        groups.Add(UnavailableGroup("属性框显示选项", "怒气恢复", "合击攻击"));
         return groups.ToArray();
     }
 }

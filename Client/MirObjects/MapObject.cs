@@ -532,6 +532,33 @@ namespace Client.MirObjects
         {
             return false;
         }
+        internal long NumericHealthUntil;
+
+        internal void MarkDamage(int damage, ServerPackets.PickupPanelOptions options)
+        {
+            if (damage < 0 && (Race == ObjectType.Player && options?.ShowPlayerHp == true ||
+                               Race == ObjectType.Monster && options?.ShowMonsterHp == true))
+                NumericHealthUntil = CMain.Time + 3000;
+        }
+
+        internal string HealthCaption(ServerPackets.PickupPanelOptions options)
+        {
+            if (Dead || CMain.Time >= NumericHealthUntil ||
+                (this != User && CMain.Time >= HealthTime)) return null;
+            if (Race == ObjectType.Monster ? options?.ShowMonsterHp != true :
+                Race != ObjectType.Player || options?.ShowPlayerHp != true) return null;
+            return Math.Min(100, (int)PercentHealth) + "%";
+        }
+
+        private void DrawHealthCaption(int center, int top)
+        {
+            string text = HealthCaption(GameScene.Scene?.DisplayOptions.Pickup);
+            if (text == null) return;
+            var label = GetOrCreateLabel(text, Color.White, Color.Transparent, false, true);
+            label.Location = new Point(center - label.Size.Width / 2, top - label.Size.Height);
+            label.Draw();
+        }
+
         public void DrawHealth()
         {
             string name = Name;
@@ -546,6 +573,7 @@ namespace Client.MirObjects
                 Libraries.Prguse2.Draw(0, origin, new Size(110, 12), Color.White);
                 int fill = (int)(108 * Math.Clamp((int)PercentHealth, 0, 100) / 100.0);
                 if (fill > 0) Libraries.Prguse2.Draw(1, origin + new Size(1, 2), new Size(fill, 8), Color.White);
+                DrawHealthCaption(origin.X + 55, origin.Y);
                 return;
             }
 
@@ -582,6 +610,7 @@ namespace Client.MirObjects
                     break;
             }
 
+            DrawHealthCaption(DisplayRectangle.X + 24, DisplayRectangle.Y - 64);
             Libraries.Prguse2.Draw(index, new Rectangle(0, 0, (int)(32 * PercentHealth / 100F), 4), new Point(DisplayRectangle.X + 8, DisplayRectangle.Y - 64), Color.White, false);
         }
 

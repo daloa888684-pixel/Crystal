@@ -2,11 +2,54 @@
 
 namespace ServerPackets
 {
+    public sealed record PickupNotice(bool Enabled, byte Foreground, byte Background, int X, int Y, bool FromRight)
+    {
+        public static PickupNotice Read(BinaryReader reader)
+        {
+            byte flags = reader.ReadByte();
+            return new PickupNotice((flags & 1) != 0, reader.ReadByte(), reader.ReadByte(),
+                Math.Min(4096, (int)reader.ReadUInt16()), Math.Min(4096, (int)reader.ReadUInt16()), (flags & 2) != 0);
+        }
+
+        internal void Write(BinaryWriter writer)
+        {
+            writer.Write((byte)((Enabled ? 1 : 0) | (FromRight ? 2 : 0)));
+            writer.Write(Foreground);
+            writer.Write(Background);
+            writer.Write((ushort)Math.Clamp(X, 0, 4096));
+            writer.Write((ushort)Math.Clamp(Y, 0, 4096));
+        }
+    }
+
+    public sealed record PickupPanelOptions(bool ShowPlayerHp, bool ShowMonsterHp, bool DisableScroll,
+        bool DisableLogout, int ElementMask, PickupNotice Item, PickupNotice Experience, PickupNotice Level)
+    {
+        internal static PickupPanelOptions Read(BinaryReader reader)
+        {
+            if (reader.BaseStream.Length - reader.BaseStream.Position < 25 || reader.ReadByte() != 1) return null;
+            byte flags = reader.ReadByte();
+            return new((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0, reader.ReadUInt16() & 511,
+                PickupNotice.Read(reader), PickupNotice.Read(reader), PickupNotice.Read(reader));
+        }
+
+        internal void Write(BinaryWriter writer)
+        {
+            writer.Write((byte)1);
+            writer.Write((byte)((ShowPlayerHp ? 1 : 0) | (ShowMonsterHp ? 2 : 0) |
+                (DisableScroll ? 4 : 0) | (DisableLogout ? 8 : 0)));
+            writer.Write((ushort)(ElementMask & 511));
+            Item.Write(writer);
+            Experience.Write(writer);
+            Level.Write(writer);
+        }
+    }
+
     public sealed record ClientDisplayOptions(bool ShowCombatPower = true, int ExtraButtonX = 8, int ExtraButtonY = 32,
         bool SinglePageInventory = false, bool CycleRebirthNameColour = false, int RebirthNameColourInterval = 1000,
         bool AllowMiniMapPath = true, bool ShowCreditOverlay = false, int CreditOverlayX = 12, int CreditOverlayY = 96,
         bool ExperienceInChat = false, bool LockVolumeControls = false)
     {
+        public PickupPanelOptions Pickup { get; init; }
         public const int MaximumCoordinate = 1024;
         public const int DefaultCreditOverlayX = 12;
         public const int DefaultCreditOverlayY = 96;
@@ -95,6 +138,7 @@ namespace ServerPackets
                         CreditOverlayY = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
                     };
                     Tooltip = ItemTipOptions.Read(reader);
+                    Display = Display with { Pickup = PickupPanelOptions.Read(reader) };
                 }
             }
         }
@@ -111,13 +155,15 @@ namespace ServerPackets
             writer.Write(Display.AllowMiniMapPath);
             byte flags = (byte)((Display.ShowCreditOverlay ? 1 : 0) |
                 (Display.ExperienceInChat ? 2 : 0) | (Display.LockVolumeControls ? 4 : 0));
-            if (Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
+            if (Display.Pickup != null || Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
                 Display.CreditOverlayY != ClientDisplayOptions.DefaultCreditOverlayY)
             {
                 writer.Write(flags);
                 writer.Write(Display.CreditOverlayX);
                 writer.Write(Display.CreditOverlayY);
-                Tooltip?.Write(writer);
+                if (Tooltip != null) Tooltip.Write(writer);
+                else if (Display.Pickup != null) writer.Write((byte)0);
+                Display.Pickup?.Write(writer);
             }
         }
     }
