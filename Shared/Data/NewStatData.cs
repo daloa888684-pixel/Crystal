@@ -27,6 +27,15 @@ public static class NewStatInfo
         new Entry { Stat = Stat.PvPReducePercent,        Name = "对人减伤", Percent = true,  Alias = new[] { "人物减伤", "PK减伤" } },
         new Entry { Stat = Stat.PvEReducePercent,        Name = "对怪减伤", Percent = true,  Alias = new[] { "怪物减伤" } },
         new Entry { Stat = Stat.IgnoreDefencePercent,    Name = "破防",     Percent = true,  Alias = new[] { "无视防御" } },
+        new Entry { Stat = Stat.EtCustom11, Name = "自定义元素11", Alias = new[] { "元素11", "VALUE12" } },
+        new Entry { Stat = Stat.EtCustom12, Name = "自定义元素12", Alias = new[] { "元素12", "VALUE13" } },
+        new Entry { Stat = Stat.EtCustom13, Name = "自定义元素13", Alias = new[] { "元素13", "VALUE14" } },
+        new Entry { Stat = Stat.EtCustom14, Name = "自定义元素14", Alias = new[] { "元素14", "VALUE15" } },
+        new Entry { Stat = Stat.EtCustom15, Name = "自定义元素15", Alias = new[] { "元素15", "VALUE16" } },
+        new Entry { Stat = Stat.EtCustom16, Name = "自定义元素16", Alias = new[] { "元素16", "VALUE17" } },
+        new Entry { Stat = Stat.EtCustom17, Name = "自定义元素17", Alias = new[] { "元素17", "VALUE18" } },
+        new Entry { Stat = Stat.EtCustom18, Name = "自定义元素18", Alias = new[] { "元素18", "VALUE19" } },
+        new Entry { Stat = Stat.EtCustom19, Name = "自定义元素19", Alias = new[] { "元素19", "VALUE20" } },
     };
 
     /// <summary>引擎原有属性的中文名（只用来按名字找属性，物品提示原版已有）。</summary>

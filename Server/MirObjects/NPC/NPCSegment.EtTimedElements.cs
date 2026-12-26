@@ -1,3 +1,5 @@
+using Server.MirEnvir;
+
 namespace Server.MirObjects;
 
 public partial class NPCSegment
@@ -13,7 +15,7 @@ public partial class NPCSegment
     private static void AddEtPlayerElement(PlayerObject player, IList<string> parts)
     {
         if (!TryEtItemElement(player, parts[1], out Stat stat) ||
-            !TryScriptInt(player, parts[3], 1, 100, out int amount)) return;
+            !TryScriptInt(player, parts[3], 1, EtElementCatalog.TimedLimit(stat), out int amount)) return;
 
         long expiry = long.MaxValue;
         if (parts.Count == 5 && !TryEtElementExpiry(player, parts[4], out expiry)) return;
@@ -36,7 +38,7 @@ public partial class NPCSegment
         string position = EtElementSlot(player, parts[1]);
         if (!int.TryParse(position, out int slot) || slot < 0 ||
             !TryEtItemElement(player, parts[2], out Stat stat) ||
-            !TryScriptInt(player, parts[4], 0, 100, out int amount) ||
+            !TryScriptInt(player, parts[4], 0, EtElementCatalog.TimedLimit(stat), out int amount) ||
             !TryEtElementExpiry(player, parts[5], out long expiry)) return;
 
         player.ChangeEtTimedElement(slot, stat, parts[3], amount, expiry);

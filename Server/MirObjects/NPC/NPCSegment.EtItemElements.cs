@@ -7,13 +7,10 @@ public partial class NPCSegment
 {
     private static bool TryEtItemElement(PlayerObject player, string text, out Stat stat)
     {
-        stat = EtHumanValue(player, text) switch
-        {
-            "7" => Stat.HPRatePercent,
-            "8" => Stat.MPRatePercent,
-            "20" => Stat.ItemDropRatePercent,
-            _ => Stat.Unknown
-        };
+        string key = EtHumanValue(player, text);
+        stat = key.Length <= 2 && !key.StartsWith('0') &&
+            int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int id)
+            ? EtElementCatalog.Resolve(id) : Stat.Unknown;
         return stat != Stat.Unknown;
     }
 

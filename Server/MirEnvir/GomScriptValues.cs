@@ -16,7 +16,7 @@ namespace Server.MirEnvir
         }
 
         private static readonly ConditionalWeakTable<PlayerObject, RecentCombat> Combat = new();
-        private static readonly Regex Tokens = new(@"<\$([A-Z_]+)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex Tokens = new(@"<\$([A-Z_]+|VALUE[1-9][0-9]?)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static string _serverName = ScriptZoneName.DefaultName;
         private static long _nextSettingsRead;
         private static long _nextRankUpdate;
@@ -90,6 +90,11 @@ namespace Server.MirEnvir
             return Tokens.Replace(input, match =>
             {
                 string token = match.Groups[1].Value.ToUpperInvariant();
+                if (token.StartsWith("VALUE", StringComparison.Ordinal) && int.TryParse(token.AsSpan(5), out int field))
+                {
+                    Stat stat = EtElementCatalog.Resolve(field - 1);
+                    return stat == Stat.Unknown ? match.Value : Number(player?.Stats?[stat] ?? 0);
+                }
                 RecentCombat combat = null;
                 if (player != null) Combat.TryGetValue(player, out combat);
                 return token switch
