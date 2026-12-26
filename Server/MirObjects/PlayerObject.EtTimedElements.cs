@@ -4,11 +4,15 @@ public partial class PlayerObject
 {
     internal const int OnlineElementSource = -1, LegacyElementSource = -2;
 
-    private sealed record TimedElement(ulong ItemId, int Value, long Expiry);
+    private sealed record TimedElement(ulong ItemId, int Value, long Expiry, int Power);
     private readonly Dictionary<(int Slot, Stat Stat), TimedElement> _etTimedElements = new();
     private long _nextEtElementExpiry = long.MaxValue;
 
-    internal void ChangeEtTimedElement(int slot, Stat stat, string operation, int amount, long expiry)
+    internal int LegacyElementPower(Stat stat, int fallback) =>
+        _etTimedElements.TryGetValue((LegacyElementSource, stat), out var entry) &&
+        entry.Expiry > Envir.Time && entry.Power > 0 ? entry.Power : fallback;
+
+    internal void ChangeEtTimedElement(int slot, Stat stat, string operation, int amount, long expiry, int power = 0)
     {
         ulong item = slot >= 0 ? Info.Equipment[slot]?.UniqueID ?? 0 : 0;
         if (slot >= 0 && item == 0) return;
@@ -24,7 +28,7 @@ public partial class PlayerObject
         };
 
         if (next > 0)
-            _etTimedElements[key] = new(item, (int)Math.Min(int.MaxValue, next), expiry);
+            _etTimedElements[key] = new(item, (int)Math.Min(int.MaxValue, next), expiry, power);
         else
             _etTimedElements.Remove(key);
         RefreshStats();

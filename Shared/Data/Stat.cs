@@ -196,5 +196,13 @@ public enum Stat : byte
 
     EtPlayerDropChance = 160,
 
+    EtCriticalChance = 161,
+    EtReflectChance = 162,
+    EtCriticalResistance = 163,
+
+    EtFatalChance = 164,
+    EtFatalBonus = 165,
+    EtFatalDefence = 166,
+
     Unknown = 255
 }

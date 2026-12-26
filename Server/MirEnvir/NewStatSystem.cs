@@ -368,19 +368,57 @@ namespace Server.MirEnvir
             return !Blocked(damage, AdjustArmour(attacker, armour), GetCut(attacker, target, type));
         }
 
+        // 致命在原生或 ET 暴击之后独立计算。防御仅抵消额外伤害，不抵扣原净伤害。
+        internal static int ApplyFatal(MapObject attacker, MapObject target, int armour, int damage)
+        {
+            if (!Enabled || damage <= armour) return damage;
+            int chance = attacker.Stats[Stat.EtFatalChance];
+            if (chance <= 0 || (chance < 100 && Envir.Random.Next(100) >= chance)) return damage;
+            int boost = Math.Clamp(attacker.Stats[Stat.EtFatalBonus], 0, 1000);
+            int guard = Math.Clamp(target.Stats[Stat.EtFatalDefence], 0, 100);
+            long extra = ((long)damage - armour) * EquipmentElementRules.Current.FatalPower
+                * (100 + boost) * (100 - guard) / 1_000_000L;
+            return (int)Math.Min(int.MaxValue, damage + extra);
+        }
+
+        internal static bool TryCritical(MapObject attacker, MapObject target, int armour, ref int damage)
+        {
+            // 同一次命中最多触发一次暴击。保留原生判定、公式和出手顺序。
+            if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
+            {
+                damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
+                return true;
+            }
+            if (!Enabled || damage <= armour) return false;
+            long chance = (long)attacker.Stats[Stat.EtCriticalChance] - Math.Max(0, target.Stats[Stat.EtCriticalResistance]);
+            if (chance <= 0 || (chance < 100 && Envir.Random.Next(100) >= chance)) return false;
+            int power = EquipmentElementRules.Current.CriticalPower;
+            if (attacker is PlayerObject player) power = player.LegacyElementPower(Stat.EtCriticalChance, power);
+            long net = ((long)damage - armour) * power / 100;
+            damage = (int)Math.Min(int.MaxValue, armour + net);
+            return true;
+        }
+
         /// <summary>扣血后调用：目标有反伤时，把最终伤害的一部分直接扣到攻击者身上（不再触发攻击者的反伤，不会来回弹）。</summary>
         public static void AfterHit(MapObject target, MapObject attacker, int finalDamage)
         {
             if (!Enabled || finalDamage <= 0 || target?.Stats == null || attacker == null || attacker == target || attacker.Dead) return;
 
-            int pct = Math.Min(Math.Max(0, target.Stats[Stat.ReflectDamagePercent]), ReflectMax);
-            if (pct <= 0) return;
-
+            int pct = Math.Max(0, target.Stats[Stat.ReflectDamagePercent]);
+            int chance = target.Stats[Stat.EtReflectChance];
+            if (pct == 0 && chance <= 0) return;
             bool fromPlayer = IsPlayerSide(attacker);
             if (fromPlayer && !ReflectPvP) return;
             if (!fromPlayer && !ReflectPvE) return;
 
-            int dmg = (int)((long)finalDamage * pct / 100);
+            if (chance >= 100 || (chance > 0 && Envir.Random.Next(100) < chance))
+            {
+                int power = EquipmentElementRules.Current.ReflectPower;
+                if (target is PlayerObject owner) power = owner.LegacyElementPower(Stat.EtReflectChance, power);
+                pct = Math.Max(pct, power);
+            }
+            pct = Math.Min(pct, ReflectMax);
+            int dmg = (int)Math.Min(int.MaxValue, (long)finalDamage * pct / 100);
             dmg = Cap(dmg, ReflectMaxDamage);
             if (dmg <= 0) return;
 

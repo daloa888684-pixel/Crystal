@@ -1252,6 +1252,7 @@ namespace Server.MirObjects
                         }
 
                         if (drop.QuestRequired) continue;
+                        EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Monster);
                         var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
                             ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
                         if (result == DropVisibility.DropResult.Failed) return;
@@ -2740,13 +2741,13 @@ namespace Server.MirObjects
 
             damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
-            if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
+            if (NewStatSystem.TryCritical(attacker, this, armour, ref damage))
             {
                 Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical });
-                damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
                 BroadcastDamageIndicator(DamageType.Critical);
                 ScriptTriggers.PersonCritical(attacker, this, damage);
             }
+            damage = NewStatSystem.ApplyFatal(attacker, this, armour, damage);
 
             if (Target != this && attacker.IsAttackTarget(this))
             {

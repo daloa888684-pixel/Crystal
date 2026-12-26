@@ -8,7 +8,7 @@ public partial class NPCSegment
     private static bool TryEtItemElement(PlayerObject player, string text, out Stat stat)
     {
         string key = EtHumanValue(player, text);
-        stat = key.Length <= 2 && !key.StartsWith('0') &&
+        stat = key.Length <= 2 && (key == "0" || !key.StartsWith('0')) &&
             int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int id)
             ? EtElementCatalog.Resolve(id) : Stat.Unknown;
         return stat != Stat.Unknown;

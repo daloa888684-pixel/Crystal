@@ -25,12 +25,23 @@ public partial class NPCSegment
     private static void ChangeEtLegacyPlayerElement(PlayerObject player, IList<string> parts)
     {
         if (!TryEtItemElement(player, parts[1], out Stat stat) ||
-            stat is not (Stat.HPRatePercent or Stat.MPRatePercent) ||
             !TryScriptInt(player, parts[2], 0, 255, out int amount) ||
             !TryEtElementExpiry(player, parts[3], out long expiry) ||
-            !TryScriptInt(player, parts[4], 0, int.MaxValue, out _)) return;
+            !TryScriptInt(player, parts[4], 0, int.MaxValue, out int power)) return;
 
-        player.ChangeEtTimedElement(PlayerObject.LegacyElementSource, stat, "=", amount, expiry);
+        if (stat is not (Stat.HPRatePercent or Stat.MPRatePercent))
+        {
+            if (!EquipmentElementRules.Current.LegacyCombat ||
+                stat is not (Stat.EtCriticalChance or Stat.EtDamageBoost or Stat.EtPhysicalAbsorb or
+                    Stat.EtMagicAbsorb or Stat.EtIgnoreDefenceChance or Stat.EtReflectChance or Stat.EtPlayerDropChance))
+                return;
+            if (stat is Stat.EtCriticalChance or Stat.EtReflectChance)
+            {
+                if (power > 1000 || (stat == Stat.EtCriticalChance && power is > 0 and < 100)) return;
+            }
+        }
+
+        player.ChangeEtTimedElement(PlayerObject.LegacyElementSource, stat, "=", amount, expiry, power);
     }
 
     private static void SetEtTimedItemElement(PlayerObject player, IList<string> parts)
