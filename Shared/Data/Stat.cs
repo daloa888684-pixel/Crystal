@@ -188,5 +188,11 @@ public enum Stat : byte
 
     EtKillExpBonus = 154,
 
+    EtDamageBoost = 155,
+    EtPhysicalAbsorb = 156,
+    EtMagicAbsorb = 157,
+    EtIgnoreDefenceChance = 158,
+    EtDamageResistance = 159,
+
     Unknown = 255
 }
