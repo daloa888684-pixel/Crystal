@@ -43,6 +43,7 @@ namespace Server.MirObjects
             int bound = -1;
             long seconds = 0;
             var stats = new Stats();
+            HashSet<Stat> specified = null;
             for (int i = firstOption; i < parameters.Count; i++)
             {
                 string[] option = parameters[i].Split('=', 2, StringSplitOptions.TrimEntries);
@@ -70,6 +71,7 @@ namespace Server.MirObjects
                             return;
                         }
                         stats[stat] = amount;
+                        (specified ??= new()).Add(stat);
                         break;
                 }
             }
@@ -82,6 +84,7 @@ namespace Server.MirObjects
                 if (currentDurability > 0) item.CurrentDura = Math.Min(currentDurability, item.MaxDura);
                 if (seconds > 0) item.ExpireInfo = new ExpireInfo { ExpiryDate = expires };
                 item.AddedStats.Add(stats);
+                EquipmentQualityTables.Current.Apply(item, EquipmentElementRules.Source.Script, currentDurability > 0, specified);
                 EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Script);
                 if (origin != null)
                     ItemInstanceStore.Set(item, new ItemInstanceStore.Details(DropOrigin: origin));

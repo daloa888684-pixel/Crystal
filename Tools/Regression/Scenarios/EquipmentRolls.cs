@@ -26,6 +26,9 @@ internal static partial class Scenarios
                 "未重启就开始生成");
         }
         await lab.Stop();
+        // 只在此场景的隔离区选择必然触发的配置。默认权重 5 时原生实际为 90%，有时会走 ET 暴击 45。
+        var setup = new InIReader(Path.Combine(lab.NodeDirectory(port), "Configs", "Setup.ini"));
+        setup.Write("Items", "CriticalRateWeight", 6);
         await lab.Start(port, token, "resume-node");
         using (var a = await Join(1, port, false, token))
         using (var b = await Join(2, port, false, token))
@@ -97,7 +100,8 @@ internal static partial class Scenarios
             await Page(b, "@ClearOld", "CLEAR:0:0:0:0:0:0:0");
             await Page(b, "@Unresist", "OFF:0:0");
             await Hit(a, b, 45, 0, true);
-            await Page(a, "@Native", "NATIVE");
+            // 角色上限 18 而非脚本写入的 100，先确认实际暴击与暴伤，再断言双端 70 点。
+            await Page(a, "@Native", "NATIVE:18:5");
             await Hit(a, b, 70, 0, true);
             await lab.RequestConfiguration(port, "elements-switch", "QA-ELEMENTS-SWITCHED", token);
         }

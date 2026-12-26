@@ -4717,7 +4717,9 @@ namespace Server.MirEnvir
         {
             return CreateDropItem(GetItemInfo(index));
         }
-        public UserItem CreateDropItem(ItemInfo info)
+        public UserItem CreateDropItem(ItemInfo info) => CreateDropItem(info, null);
+
+        public UserItem CreateDropItem(ItemInfo info, EquipmentElementRules.Source? origin)
         {
             if (info == null) return null;
 
@@ -4728,7 +4730,7 @@ namespace Server.MirEnvir
                 CurrentDura = (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
             };
 
-            UpgradeItem(item);
+            UpgradeItem(item, origin);
 
             UpdateItemExpiry(item);
 
@@ -4796,18 +4798,21 @@ namespace Server.MirEnvir
             }
         }
 
-        public void UpgradeItem(UserItem item)
+        public void UpgradeItem(UserItem item) => UpgradeItem(item, null);
+
+        private void UpgradeItem(UserItem item, EquipmentElementRules.Source? origin)
         {
+            bool resolved = origin.HasValue && EquipmentQualityTables.Current.Apply(item, origin.Value);
             if (item.Info.RandomStats == null) return;
             var stat = item.Info.RandomStats;
-            if (stat.MaxDuraChance > 0 && Random.Next(stat.MaxDuraChance) == 0)
+            if (!resolved && stat.MaxDuraChance > 0 && Random.Next(stat.MaxDuraChance) == 0)
             {
                 var dura = RandomomRange(stat.MaxDuraMaxStat, stat.MaxDuraStatChance);
                 item.MaxDura = (ushort)Math.Min(ushort.MaxValue, item.MaxDura + dura * 1000);
                 item.CurrentDura = (ushort)Math.Min(ushort.MaxValue, item.CurrentDura + dura * 1000);
             }
 
-            if (!EquipmentQualityRates.ApplyOverride(this, item, stat))
+            if (!resolved && !EquipmentQualityRates.ApplyOverride(this, item, stat))
             {
                 RollOriginalEquipmentStats(item, stat);
             }

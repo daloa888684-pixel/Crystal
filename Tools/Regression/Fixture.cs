@@ -722,6 +722,13 @@ internal static class Fixture
         if (etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 35, Name = "验收换装铁剑", Type = ItemType.Weapon,
                 StartItem = true, Durability = 3000 });
+        if (profile == "quality-tables")
+        {
+            var types = new[] { ItemType.Armour, ItemType.Necklace, ItemType.Bracelet, ItemType.Ring, ItemType.Helmet, ItemType.Boots, ItemType.Belt, ItemType.Shield, ItemType.Mount, ItemType.Necklace, ItemType.Ring, ItemType.Ring, ItemType.Bracelet, ItemType.Helmet, ItemType.Potion };
+            for (int i = 0; i < types.Length; i++)
+                world.ItemInfoList.Add(new ItemInfo { Index = 51 + i, Name = $"QaTable{i + 51}", Type = types[i], Durability = 16000 });
+            world.ItemIndex = 65;
+        }
         if (profile == "element-rolls")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = 47, Name = "RollNecklace", Type = ItemType.Necklace, Durability = 18000 });
@@ -947,6 +954,9 @@ internal static class Fixture
         if (profile == "et-hit-elements")
             File.Copy(Path.Combine(fixtures, "EtHitElements.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "quality-tables")
+            File.Copy(Path.Combine(fixtures, "EquipmentQualityTables.txt"),
+                Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "element-rolls")
         {
             File.Copy(Path.Combine(fixtures, "EquipmentRolls.txt"),
@@ -1050,7 +1060,7 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"),
-            profile == "element-rolls" ? "1/1 RegressionSword\n" :
+            profile is "element-rolls" or "quality-tables" ? "1/1 RegressionSword\n" :
             profile == "et-timed-elements" ? "1/100000000 RegressionPotion\n" : "1/1 RegressionPotion\n");
         DisplayNames.Load("Localization/Chinese");
     }

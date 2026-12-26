@@ -475,6 +475,20 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "quality-save" && profile == "quality-tables")
+                    {
+                        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "EquipmentQualityProfile.txt"),
+                            EquipmentQualityTables.PathName, overwrite: true);
+                        Console.WriteLine("QA-QUALITY-SAVED");
+                        continue;
+                    }
+                    if (action == "quality-switch" && profile == "resume-node" && File.Exists(EquipmentQualityTables.PathName))
+                    {
+                        var ini = new InIReader(EquipmentQualityTables.PathName);
+                        ini.Write("General", "ScriptChance", 0);
+                        Console.WriteLine("QA-QUALITY-SWITCHED");
+                        continue;
+                    }
                     if (action == "elements-save" && profile == "element-rolls")
                     {
                         File.WriteAllText(EquipmentElementRules.PathName, """
@@ -507,11 +521,18 @@ internal sealed class Lab : IAsyncDisposable
                             Element5=True
                             AttributeChance=0
                             """);
+                        int cap = Settings.ClassBaseStats[(byte)MirClass.Warrior].Caps[Stat.CriticalRate];
+                        Check.That(cap == 18 && Settings.CriticalRateWeight == 5 && Settings.CriticalDamageWeight == 50,
+                            $"默认暴击条件变动 {cap}/{Settings.CriticalRateWeight}/{Settings.CriticalDamageWeight}");
+                        Console.WriteLine($"QA 原生暴击上限 {cap}，原配置 {cap * Settings.CriticalRateWeight}%");
                         Console.WriteLine("QA-ELEMENTS-SAVED");
                         continue;
                     }
                     if (action == "elements-switch" && profile == "resume-node")
                     {
+                        Check.That(Settings.CriticalRateWeight == 6 && Settings.CriticalDamageWeight == 50,
+                            "隔离区原生暴击设置未生效");
+                        Console.WriteLine("QA 原生暴击实测权重 6，暴伤权重 50");
                         var ini = new InIReader(EquipmentElementRules.PathName);
                         ini.Write("General", "ScriptChance", 0);
                         ini.Write("General", "CommandChance", 100);
