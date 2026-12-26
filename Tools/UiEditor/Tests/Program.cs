@@ -429,6 +429,42 @@ Test("写动作：错的行说得清", () =>
     Same("0,2,4,5,6,7,8,9", string.Join(",", problems.Where(p => p.Level != Level.Info).Select(p => p.Line)), "哪些行");
 });
 
+Test("乱改：随手拖、加、复制、换层、删、写动作一千次，引擎始终收，撤销能退回原样", () =>
+{
+    var random = new Random(7);
+    foreach (string name in Workspace.TemplateNames)
+    {
+        var document = ScriptDocument.FromText(Workspace.Template(name));
+        string original = document.Text;
+        for (int step = 0; step < 170; step++)
+        {
+            var analysis = Analyzer.Read(document, true);
+            // 删了别处要用的控件，工具会报「窗口里没有这个号」，那是对的
+            var errors = analysis.Problems.Where(p => p.Level == Level.Error && !p.Text.Contains("没有这个号")).ToList();
+            Check(errors.Count == 0, $"{name} 第 {step} 步：" + string.Join(" / ", errors));
+            if (step % 40 == 39) { document.Undo(); continue; }
+            document.Checkpoint();
+            var window = analysis.Windows[random.Next(analysis.Windows.Count)];
+            var control = window.Controls.Count > 0 ? window.Controls[random.Next(window.Controls.Count)] : null;
+            int what = random.Next(7);
+            if (control == null || what == 0 && window.Controls.Count < 40)
+            {
+                string command = UiSchema.Names.Keys.ElementAt(random.Next(UiSchema.Names.Count));
+                if (command is "UIINPUT" or "UICHECK" && window.Controls.Count(c => c.Command is "UIINPUT" or "UICHECK") >= 10) command = "UITEXT";
+                string page = command is "UIBUTTON" or "UIICON" ? Workspace.AddPage(document, "按钮", "BREAK") : "";
+                Workspace.AddControl(document, window, command, new Point(random.Next(-50, 900), random.Next(-50, 700)), page);
+            }
+            else if (what == 1 && window.Controls.Count < 40 && control.Command is not ("UIINPUT" or "UICHECK")) Workspace.Duplicate(document, window, [control.Tokens], new Point(10, 10));
+            else if (what == 2) Workspace.Reorder(document, control, random.Next(2) * 2 - 1, random.Next(2) == 0);
+            else if (what == 3 && window.Controls.Count > 2) Workspace.Delete(document, [control.Line]);
+            else if (what == 4 && control.Command == "UIBUTTON" && PageActions.Find(document.Lines, control.Param(8)) != null) PageActions.Replace(document, control.Param(8), ["#ACT", "GIVEGOLD 1", "BREAK"]);
+            else Workspace.SetBounds(document, control, new Rectangle(random.Next(-50, 900), random.Next(-50, 700), random.Next(-5, 900), random.Next(-5, 700)));
+        }
+        while (document.CanUndo) document.Undo();
+        Same(original, document.Text, name + " 撤销到底");
+    }
+});
+
 Test("速度：一万行的 00Default 里改一个控件，等得起", () =>
 {
     var text = new StringBuilder();
