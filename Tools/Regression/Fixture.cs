@@ -170,10 +170,47 @@ internal static class Fixture
                 Fail={(profile == "et-upgrade-break" ? 3 : 2)}
                 """);
         }
-        bool refine = profile is "refine-keep" or "refine-break";
+        bool smith = profile.StartsWith("smith-", StringComparison.Ordinal);
+        if (smith)
+        {
+            File.WriteAllText("Configs/RefineSystem.ini", $"""
+                [Config]
+                RefineCost=2
+                Time={(profile is "smith-expiry" or "smith-offline" ? 1 : 0)}
+                OnlyRefineWeapon=True
+                FailureBreakWeapon={profile is "smith-expiry" or "smith-protection" or "smith-count"}
+                ProtectionItem={(profile == "smith-protection" ? "验收重名首饰" : profile == "smith-count" ? "验收药水" : "")}
+                ProtectionCount={(profile == "smith-count" ? 0 : 1)}
+                BaseChance=100
+                CritChance=100
+                CritIncrease=20
+                [Ore]
+                OreName={(profile == "smith-directions" ? "验收矿石" : "QaOre")}
+                [Weapon]
+                MaxPoints=3
+                ExpireDays=2
+                [UpgradeDC]
+                Enabled=True
+                Success={(profile == "smith-zero" ? 0 : 100)}
+                Two=0
+                Three=100
+                [UpgradeSC]
+                Enabled=True
+                Success=100
+                Two=100
+                Three=0
+                [UpgradeMC]
+                Enabled=True
+                Success=100
+                Two=0
+                Three=0
+                """);
+        }
+        bool refineBroken = profile is "refine-break" or "refine-partial";
+        bool refine = profile == "refine-keep" || refineBroken;
         if (refine)
         {
-            string protection = profile == "refine-break" ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
+            string protection = refineBroken ? "\nFailureBreakWeapon=True\nProtectionItem=RegressionPotion\nProtectionCount=2" : "";
             File.WriteAllText("Configs/RefineSystem.ini", $"[Config]\nRefineCost=233\nOnlyRefineWeapon=False{protection}\n");
         }
         bool etDeathEquipment = profile == "et-death-equipment";
@@ -407,7 +444,7 @@ internal static class Fixture
         }
         if (refine)
         {
-            Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == (profile == "refine-break"),
+            Check.That(Settings.RefineCost == 233 && Settings.RefineFailureBreakWeapon == refineBroken,
                 "旧费用或碎武器开关读回不符");
             Settings.SaveRefine();
             Settings.RefineFailureBreakWeapon = !Settings.RefineFailureBreakWeapon;
@@ -415,7 +452,7 @@ internal static class Fixture
             Settings.RefineProtectionItem = "overwrite";
             Settings.RefineProtectionCount = 3;
             Settings.LoadRefine();
-            Check.That(Settings.RefineCost == 233 && (profile == "refine-break"
+            Check.That(Settings.RefineCost == 233 && (refineBroken
                 ? Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem == "RegressionPotion" && Settings.RefineProtectionCount == 2
                 : !Settings.RefineFailureBreakWeapon && Settings.RefineProtectionItem.Length == 0 && Settings.RefineProtectionCount == 1),
                 "精炼页保存后重读不符");
@@ -500,7 +537,7 @@ internal static class Fixture
         if (playerDrop) sword.Stats[Stat.MinDC] = sword.Stats[Stat.MaxDC] = 50;
         if (profile == "et-custom-elements") sword.Stats[Stat.EtCustom11] = 4;
         var potion = new ItemInfo { Index = Potion, Name = "RegressionPotion", Type = ItemType.Potion,
-            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" or "death-table-stack" ? (ushort)10 : (ushort)1, Price = 2 };
+            StartItem = true, StackSize = profile is "et-queries" or "et-give-origin" or "et-mail-stack" or "death-table-stack" or "refine-partial" ? (ushort)10 : (ushort)1, Price = 2 };
         potion.GlobalDropNotify = profile == "drop-chat-style" || noticeTemplate;
         potion.Stats[Stat.HP] = 20;
         world.ItemInfoList.AddRange([sword, potion]);
@@ -871,6 +908,41 @@ internal static class Fixture
             }
             world.SaveAccounts();
         }
+        if (smith)
+        {
+            sword.RequiredAmount = 10;
+            var ore = new ItemInfo { Index = 33, Name = "QaOre", Type = ItemType.Ore, Durability = 5000 };
+            var materials = new[] { Stat.MaxDC, Stat.MaxSC, Stat.MaxMC }.Select((stat, i) =>
+            {
+                var ring = new ItemInfo { Index = 34 + i, Name = "QaRing" + i, Type = ItemType.Ring, Durability = 3000 };
+                ring.Stats[stat] = 5;
+                return ring;
+            }).ToArray();
+            world.ItemInfoList.Add(ore);
+            world.ItemInfoList.AddRange(materials);
+            world.ItemIndex = 36;
+            for (int id = 1; id <= 2; id++)
+            {
+                var owner = new AccountInfo { Index = ++world.NextAccountID, AccountID = $"QaAccount{id:D3}", Password = Lab.Password, Gold = 1000 };
+                var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}", AccountInfo = owner,
+                    CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow, Level = 10, Heroes = new HeroInfo[1] };
+                role.Inventory[0] = world.CreateFreshItem(sword);
+                if ((profile is "smith-protection" or "smith-count") && id == 1)
+                {
+                    role.Inventory[0].RefineAdded = 1;
+                    role.Inventory[0].RefinedValue = RefinedValue.DC;
+                    role.Inventory[0].RefineSuccessChance = 0;
+                }
+                if (profile == "smith-limits" && id == 2) role.Inventory[0].AddedStats[Stat.MaxDC] = 2;
+                if (profile == "smith-expiry") role.Inventory[0].AddedStats[Stat.Luck] = 1;
+                role.Inventory[1] = world.CreateFreshItem(materials[profile == "smith-limits" ? id == 1 ? 2 : 0 : id - 1]);
+                if (profile != "smith-zero" || id != 2)
+                    role.Inventory[2] = world.CreateFreshItem(ore);
+                owner.Characters.Add(role);
+                world.AccountList.Add(owner);
+            }
+            world.SaveAccounts();
+        }
         ItemInfo accessory = null;
         if (refine)
         {
@@ -952,7 +1024,12 @@ internal static class Fixture
                 necklace.RefinedValue = RefinedValue.DC;
                 necklace.RefineAdded = 1;
                 role.Inventory[3] = necklace;
-                if (id == 1)
+                if (profile == "refine-partial")
+                {
+                    role.Inventory[1] = world.CreateFreshItem(potion);
+                    role.Inventory[1].Count = (ushort)(id == 1 ? 3 : 1);
+                }
+                else if (id == 1)
                 {
                     role.Inventory[1] = world.CreateFreshItem(potion);
                     role.Inventory[2] = world.CreateFreshItem(potion);
@@ -1291,6 +1368,26 @@ internal static class Fixture
         if (profile == "script-zone-name")
             File.Copy(Path.Combine(fixtures, "ScriptZoneName.txt"),
                 Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (smith)
+            File.AppendAllText("Localization/Chinese/Items.txt", "QaOre\t验收矿石\nQaRing0\t验收重名首饰\nQaRing1\t验收重名首饰\n");
+        if (smith)
+            File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), """
+                [@Main]
+                #SAY
+                <精炼/@REFINE> <取回/@REFINECOLLECT> <试炼/@REFINECHECK>
+
+                [@REFINE]
+                #SAY
+                放入材料
+
+                [@REFINECOLLECT]
+                #SAY
+                取回原物
+
+                [@REFINECHECK]
+                #SAY
+                试炼武器
+                """);
         if (refine)
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 "[@Main]\n#SAY\n<试炼/@REFINECHECK>\n\n[@REFINECHECK]\n#SAY\n请选择要试炼的武器。\n");

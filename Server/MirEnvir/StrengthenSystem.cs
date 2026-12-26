@@ -321,12 +321,13 @@ namespace Server.MirEnvir
                    string.Equals(info.FriendlyName, name, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static int CountItems(PlayerObject player, string name, UserItem except)
+        private static int CountItems(PlayerObject player, string name, UserItem except, ItemInfo template = null)
         {
             int count = 0;
             foreach (UserItem item in player.Info.Inventory)
             {
-                if (item == null || item == except || !NameMatches(item.Info, name)) continue;
+                if (item == null || item == except ||
+                    (template != null ? item.Info != template : !NameMatches(item.Info, name))) continue;
                 count += item.Count;
             }
             return count;
@@ -341,13 +342,22 @@ namespace Server.MirEnvir
             return true;
         }
 
-        private static void TakeItems(PlayerObject player, string name, int count, UserItem except)
+        internal static bool TryConsumeMaterials(PlayerObject player, ItemInfo template, int count, UserItem except)
+        {
+            if (template == null || count <= 0 || CountItems(player, null, except, template) < count)
+                return false;
+            TakeItems(player, null, count, except, template);
+            return true;
+        }
+
+        private static void TakeItems(PlayerObject player, string name, int count, UserItem except, ItemInfo template = null)
         {
             UserItem[] inv = player.Info.Inventory;
             for (int i = 0; i < inv.Length && count > 0; i++)
             {
                 UserItem item = inv[i];
-                if (item == null || item == except || !NameMatches(item.Info, name)) continue;
+                if (item == null || item == except ||
+                    (template != null ? item.Info != template : !NameMatches(item.Info, name))) continue;
 
                 if (item.Count > count)
                 {

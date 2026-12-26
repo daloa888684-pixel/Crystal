@@ -558,7 +558,6 @@
             OreName_textbox.Name = "OreName_textbox";
             OreName_textbox.Size = new Size(151, 23);
             OreName_textbox.TabIndex = 20;
-            OreName_textbox.TextChanged += OreName_textbox_TextChanged;
             // 
             // label23
             // 
@@ -577,7 +576,6 @@
             RefineCost_textbox.Name = "RefineCost_textbox";
             RefineCost_textbox.Size = new Size(75, 23);
             RefineCost_textbox.TabIndex = 18;
-            RefineCost_textbox.TextChanged += RefineCost_textbox_TextChanged;
             // 
             // label22
             // 
@@ -596,7 +594,6 @@
             ItemDimReturn_textbox.Name = "ItemDimReturn_textbox";
             ItemDimReturn_textbox.Size = new Size(59, 23);
             ItemDimReturn_textbox.TabIndex = 16;
-            ItemDimReturn_textbox.TextChanged += ItemDimReturn_textbox_TextChanged;
             // 
             // label21
             // 
@@ -615,7 +612,6 @@
             WepDimReturn_textbox.Name = "WepDimReturn_textbox";
             WepDimReturn_textbox.Size = new Size(59, 23);
             WepDimReturn_textbox.TabIndex = 14;
-            WepDimReturn_textbox.TextChanged += WepDimReturn_textbox_TextChanged;
             // 
             // label20
             // 
@@ -634,7 +630,6 @@
             CritMultiplier_textbox.Name = "CritMultiplier_textbox";
             CritMultiplier_textbox.Size = new Size(59, 23);
             CritMultiplier_textbox.TabIndex = 12;
-            CritMultiplier_textbox.TextChanged += CritMultiplier_textbox_TextChanged;
             // 
             // label19
             // 
@@ -653,7 +648,6 @@
             CritChance_textbox.Name = "CritChance_textbox";
             CritChance_textbox.Size = new Size(59, 23);
             CritChance_textbox.TabIndex = 10;
-            CritChance_textbox.TextChanged += CritChance_textbox_TextChanged;
             // 
             // label18
             // 
@@ -672,7 +666,6 @@
             NormalStat_textbox.Name = "NormalStat_textbox";
             NormalStat_textbox.Size = new Size(59, 23);
             NormalStat_textbox.TabIndex = 8;
-            NormalStat_textbox.TextChanged += NormalStat_textbox_TextChanged;
             // 
             // label17
             // 
@@ -691,7 +684,6 @@
             RefineTime_textbox.Name = "RefineTime_textbox";
             RefineTime_textbox.Size = new Size(59, 23);
             RefineTime_textbox.TabIndex = 6;
-            RefineTime_textbox.TextChanged += RefineTime_textbox_TextChanged;
             // 
             // label16
             // 
@@ -710,7 +702,6 @@
             BaseChance_textbox.Name = "BaseChance_textbox";
             BaseChance_textbox.Size = new Size(59, 23);
             BaseChance_textbox.TabIndex = 4;
-            BaseChance_textbox.TextChanged += BaseChance_textbox_TextChanged;
             // 
             // label15
             // 
@@ -733,7 +724,6 @@
             WeaponOnly_checkbox.TabIndex = 2;
             WeaponOnly_checkbox.Text = "Only Weapon Refining";
             WeaponOnly_checkbox.UseVisualStyleBackColor = true;
-            WeaponOnly_checkbox.CheckedChanged += WeaponOnly_checkbox_CheckedChanged;
             // 
             // tabPage5
             // 

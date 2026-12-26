@@ -38,6 +38,9 @@ public class InIReader
     public static Action<string> Diagnostic { get; set; }
     private readonly List<int> _lines = new();
     private readonly HashSet<int> _reported = new();
+    public int ErrorCount => _reported.Count;
+    // 需要区分缺省和用户显式留空的配置表，不补写文件。
+    public string ReadExisting(string section, string key) => FindValue(section, key);
 
     private void Report(int index, string section, string key, string reason)
     {

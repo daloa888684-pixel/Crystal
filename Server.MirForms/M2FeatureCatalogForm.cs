@@ -38,6 +38,8 @@ namespace Server
             _options.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "选项", FillWeight = 32, SortMode = DataGridViewColumnSortMode.NotSortable });
             _options.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "对应情况", FillWeight = 19, SortMode = DataGridViewColumnSortMode.NotSortable });
             _options.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "雄哥入口或配置项", FillWeight = 36, SortMode = DataGridViewColumnSortMode.NotSortable });
+            _options.Columns[3].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            _options.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
 
             var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
             var actions = new FlowLayoutPanel

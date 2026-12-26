@@ -13650,6 +13650,10 @@ namespace Server.MirObjects
         }
         public void RefineItem(ulong uniqueID)
         {
+            lock (WeaponUpgradeRules.Sync) RefineItemWithSettings(uniqueID);
+        }
+        private void RefineItemWithSettings(ulong uniqueID)
+        {
             Enqueue(new S.RepairItem { UniqueID = uniqueID }); //CHECK THIS.
 
             if (Dead) return;
@@ -13691,14 +13695,26 @@ namespace Server.MirObjects
                 return;
             }
 
-
-            if (index == -1) return;
-
-
-
-
-            //CHECK GOLD HERE
-            uint cost = (uint)((Info.Inventory[index].Info.RequiredAmount * 10) * Settings.RefineCost);
+            var rules = WeaponUpgradeRules.Current;
+            UserItem selected = Info.Inventory[index];
+            if (selected.Info.Type == ItemType.Weapon && WeaponUpgradeRules.Room(selected, rules.MaxPoints) == 0)
+            {
+                ReceiveChat("该武器已达升级点数上限，未收取费用和材料。", ChatType.System);
+                return;
+            }
+            var oreTemplate = WeaponUpgradeRules.Material(Envir, false);
+            if (oreTemplate == null || selected.Info.Type == ItemType.Weapon && !WeaponUpgradeRules.TryProtection(Envir, out _))
+            {
+                ReceiveChat("精炼材料设置有误，请联系管理员。未扣除费用和材料。", ChatType.System);
+                return;
+            }
+            long totalCost = selected.Info.RequiredAmount * 10L * Settings.RefineCost;
+            if (totalCost is < 0 or > uint.MaxValue || Settings.RefineTime < 0)
+            {
+                ReceiveChat("精炼费用或时间不正确，未收取费用和材料。", ChatType.System);
+                return;
+            }
+            uint cost = (uint)totalCost;
 
             if (cost > Account.Gold)
             {
@@ -13713,7 +13729,7 @@ namespace Server.MirObjects
 
             Info.CurrentRefine = Info.Inventory[index];
             Info.Inventory[index] = null;
-            Info.CollectTime = (Envir.Time + (Settings.RefineTime * Settings.Minute));
+            Info.CollectTime = Envir.Time + (long)Settings.RefineTime * Settings.Minute;
             Enqueue(new S.RefineItem { UniqueID = uniqueID });
 
 
@@ -13751,7 +13767,9 @@ namespace Server.MirObjects
                     itemAmount++;
                 }
 
-                if (ingredient.Info.BaseName == Settings.RefineOreName)
+                // 原底板按矿石的英文基础名接受不同纯度编号，同名判断始终先用引擎解析模板。
+                if (ingredient.Info == oreTemplate || oreTemplate.Name == oreTemplate.BaseName &&
+                    ingredient.Info.BaseName == oreTemplate.Name)
                 {
                     orePurity += (short)Math.Floor(ingredient.CurrentDura / 1000M);
                     oreAmount++;
@@ -13763,8 +13781,9 @@ namespace Server.MirObjects
             if ((totalDC == 0) && (totalMC == 0) && (totalSC == 0))
             {
                 Info.CurrentRefine.RefineSuccessChance = 0;
-                //Info.CurrentRefine.RefinedValue = RefinedValue.None;
+                Info.CurrentRefine.RefinedValue = RefinedValue.None;
                 Info.CurrentRefine.RefineAdded = Settings.RefineIncrease;
+                rules.Submit(Info.CurrentRefine, Envir.Now);
 
                 if (Settings.RefineTime == 0)
                 {
@@ -13781,8 +13800,9 @@ namespace Server.MirObjects
             if (oreAmount == 0)
             {
                 Info.CurrentRefine.RefineSuccessChance = 0;
-                //Info.CurrentRefine.RefinedValue = RefinedValue.None;
+                Info.CurrentRefine.RefinedValue = RefinedValue.None;
                 Info.CurrentRefine.RefineAdded = Settings.RefineIncrease;
+                rules.Submit(Info.CurrentRefine, Envir.Now);
                 if (Settings.RefineTime == 0)
                 {
                     CollectRefine();
@@ -13853,6 +13873,7 @@ namespace Server.MirObjects
             successChance -= addedStats;
 
             Info.CurrentRefine.RefineSuccessChance = successChance;
+            rules.Submit(Info.CurrentRefine, Envir.Now);
 
             //END OF FORMULA
 
@@ -13876,7 +13897,17 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Info.CollectTime > Envir.Time)
+            if (!WeaponUpgradeRules.TryRead(Info.CurrentRefine, out var pending))
+            {
+                ReceiveChat("武器升级记录不匹配，请联系管理员。原武器保留在 NPC 处。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
+            bool expired = pending?.DeadlineUtc is DateTime deadline && deadline <= Envir.Now;
+            // 有期限的订单按同一个 UTC 时钟计算完工及失效。无期限旧单保持原有在线计时。
+            if (pending?.ReadyUtc is DateTime ready)
+                Info.CollectTime = Envir.Time + Math.Max(0L, (long)(ready - Envir.Now).TotalMilliseconds);
+            if (!expired && Info.CollectTime > Envir.Time)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemReadyInMinutes), Info.CurrentRefine.FriendlyName, ((Info.CollectTime - Envir.Time) / Settings.Minute)), ChatType.System);
                 Enqueue(p);
@@ -13902,6 +13933,15 @@ namespace Server.MirObjects
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemReturned), ChatType.System);
             p.Success = true;
 
+            // 过期只作废本次升级。留在 NPC 的原武器仍可领取，背包满时不改变它。
+            if (expired)
+            {
+                Info.CurrentRefine.RefineAdded = 0;
+                Info.CurrentRefine.RefinedValue = RefinedValue.None;
+                Info.CurrentRefine.RefineSuccessChance = 0;
+                WeaponUpgradeRules.Clear(Info.CurrentRefine);
+                ReceiveChat("升级已过期，原武器已返还。", ChatType.System);
+            }
             GainItem(Info.CurrentRefine);
 
             Info.CurrentRefine = null;
@@ -13909,6 +13949,10 @@ namespace Server.MirObjects
             Enqueue(p);
         }
         public void CheckRefine(ulong uniqueID)
+        {
+            lock (WeaponUpgradeRules.Sync) CheckRefineWithSettings(uniqueID);
+        }
+        private void CheckRefineWithSettings(ulong uniqueID)
         {
             if (Dead) return;
 
@@ -13933,16 +13977,45 @@ namespace Server.MirObjects
             }
 
             UserItem item = Info.Inventory[index];
-            RefinedValue result = Envir.Random.Next(1, 100) <= item.RefineSuccessChance
-                ? item.RefinedValue
-                : RefinedValue.None;
-            int increase = item.RefineAdded;
-            if (Envir.Random.Next(1, 100) < Settings.RefineCritChance)
-                increase = Math.Min(byte.MaxValue, increase * Settings.RefineCritIncrease);
-
+            ItemInfo protection = null;
+            if (item.Info.Type == ItemType.Weapon && !WeaponUpgradeRules.TryProtection(Envir, out protection))
+            {
+                ReceiveChat("精炼保护物设置有误，请联系管理员。武器保留，修正后可继续试炼。", ChatType.System);
+                return;
+            }
+            if (!WeaponUpgradeRules.TryRead(item, out var ticket))
+            {
+                ReceiveChat("武器升级记录不匹配，请联系管理员。原武器和试炼机会保留。", ChatType.System);
+                return;
+            }
+            int room = WeaponUpgradeRules.Room(item, ticket?.MaxPoints ?? 0);
+            RefinedValue result;
+            int increase;
+            if (ticket?.Roll is { } rate)
+            {
+                result = Envir.Random.Next(100) < rate.Success ? item.RefinedValue : RefinedValue.None;
+                increase = rate.Points(Envir.Random.Next(100));
+            }
+            else
+            {
+                // 旧单和未启用自定义机率的系别保持原有材料公式、暴击及随机区间。
+                result = Envir.Random.Next(1, 100) <= (ticket?.OldChance ?? item.RefineSuccessChance)
+                    ? item.RefinedValue : RefinedValue.None;
+                increase = item.RefineAdded;
+                if (Envir.Random.Next(1, 100) < Settings.RefineCritChance)
+                    increase = Math.Min(byte.MaxValue, increase * Settings.RefineCritIncrease);
+            }
+            increase = Math.Min(increase, room);
+            if (ticket != null) WeaponUpgradeRules.Clear(item);
             item.RefineAdded = 0;
             item.RefinedValue = RefinedValue.None;
             item.RefineSuccessChance = 0;
+            if (room == 0)
+            {
+                ReceiveChat("武器已达升级点数上限，原属性保留。", ChatType.System);
+                Enqueue(new S.ItemUpgraded { Item = item });
+                return;
+            }
 
             switch (result)
             {
@@ -13962,7 +14035,7 @@ namespace Server.MirObjects
                     bool weapon = item.Info.Type == ItemType.Weapon;
                     if (!weapon || Settings.RefineFailureBreakWeapon)
                     {
-                        if (!weapon || !StrengthenSystem.TryConsumeMaterials(this, Settings.RefineProtectionItem, Settings.RefineProtectionCount, item))
+                        if (!weapon || !StrengthenSystem.TryConsumeMaterials(this, protection, Settings.RefineProtectionCount, item))
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
                             Enqueue(new S.RefineItem { UniqueID = uniqueID });
