@@ -34,15 +34,26 @@ internal static class EtSpawnControl
         }
 
         var monsters = Envir.Main.Objects.OfType<MonsterObject>().Where(monster =>
-            monster.Node != null && !monster.Dead && monster.Master == null && monster.Pets.Count == 0 &&
-            monster is not (Guard or Trainer or TownArcher or CastleGate or Wall or Siege) &&
-            monster.Race == ObjectType.Monster && (map == null || monster.CurrentMap == map) &&
+            monster.Node != null && !monster.Dead && CanWithdraw(monster) &&
+            (map == null || monster.CurrentMap == map) &&
             (!protectLevel.HasValue || monster.Level < protectLevel.Value) &&
             !protectedMonsters.Contains(monster.Info.Name) && !protectedMonsters.Contains(monster.Info.GameName)).ToArray();
-        foreach (var monster in monsters)
-        {
-            if (monster.Respawn != null && monster.Respawn.Count > 0) monster.Respawn.Count--;
-            monster.Despawn();
-        }
+        foreach (var monster in monsters) Withdraw(monster);
+    }
+
+    internal static bool CanWithdraw(MonsterObject monster) =>
+        monster.Race == ObjectType.Monster && monster.Master == null && monster.Pets.Count == 0 &&
+        monster is not (Guard or Trainer or TownArcher or CastleGate or Wall or Siege);
+
+    // A withdrawal does not run the death script, hand out XP, advance a quest, or drop loot.
+    internal static void Withdraw(MonsterObject monster)
+    {
+        if (monster.Node == null || monster.Dead || !CanWithdraw(monster) || monster.CurrentMap is not { } map)
+            return;
+        if (monster.Respawn != null && monster.Respawn.Count > 0) monster.Respawn.Count--;
+        map.RemoveObject(monster);
+        map.MonsterCount--;
+        Envir.Main.MonsterCount--;
+        monster.Despawn();
     }
 }
