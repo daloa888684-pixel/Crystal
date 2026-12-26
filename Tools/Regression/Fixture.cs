@@ -958,6 +958,25 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtFieldResists.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "rank-text")
             File.Copy(Path.Combine(fixtures, "PersonalRanking.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+        if (profile == "main-button-test")
+        {
+            File.Copy(Path.Combine(fixtures, "MainButtonScript.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
+            File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"),
+                "[@_MainButton(入口)]\n#ACT\nLOCALMESSAGE \"QA-MAIN:CLICK\" System\n");
+            File.WriteAllText("Configs/MainButtons.ini", """
+                [MainButtons]
+                Enabled=True
+                ClickCooldown=400
+                [Button1]
+                Name=入口
+                Text=默认入口
+                [Button2]
+                Name=活动
+                Text=备用
+                Show=False
+                """);
+            MainButtons.Load();
+        }
         if (profile == "et-dialogs")
             File.Copy(Path.Combine(fixtures, "EtClientDialogs.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-fields")
