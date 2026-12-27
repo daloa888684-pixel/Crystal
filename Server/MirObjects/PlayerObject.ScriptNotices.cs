@@ -21,7 +21,9 @@ namespace Server.MirObjects
         {
             Map map = cancelOnMapChange ? CurrentMap : null;
             var callback = new NoticeCallback(notice.Id, NPCObjectID, NPCScriptID, map, page);
-            ActionList.Add(new DelayedAction(DelayedType.ScriptNotice, Envir.Time + notice.Seconds * 1000L, callback));
+            var action = new DelayedAction(DelayedType.ScriptNotice, Envir.Time + notice.Seconds * 1000L, callback);
+            ScriptRun.Track(action);
+            ActionList.Add(action);
         }
 
         internal void ClearScriptNotices(int id)

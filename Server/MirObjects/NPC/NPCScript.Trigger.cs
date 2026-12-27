@@ -35,6 +35,7 @@ namespace Server.MirObjects
                 try { RunSegments(page, segment => ProcessSegment(player, page, segment, LoadedObjectID)); }
                 catch (Exception error) when (ScriptRun.Locate())
                 {
+                    ScriptRun.Halt();
                     ScriptRun.Report(error, this, key, "角色 " + player.Name);
                     state.Restore();
                     return true;

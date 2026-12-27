@@ -3478,6 +3478,13 @@ namespace Server.MirObjects
             EtMailDraft etMail = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
+            if (NothingToTrade(acts, player))
+            {
+                costFailed = true;
+                return;
+            }
+            using var segmentJumps = ScriptRun.BeginSegment();
+
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
@@ -3486,6 +3493,7 @@ namespace Server.MirObjects
                 if (act.Type == ActionType.InvalidCost)
                 {
                     costFailed = true;
+                    ScriptRun.DropSegmentJumps();
                     player.ReceiveChat("收取设置有误，请联系管理员。", ChatType.System);
                     return;
                 }
@@ -5314,6 +5322,7 @@ namespace Server.MirObjects
                 if (ScriptPoint.CostFailed)
                 {
                     costFailed = true;
+                    ScriptRun.DropSegmentJumps();
                     player.ReceiveChat(ScriptPoint.StopTip, ChatType.System);
                     return;
                 }

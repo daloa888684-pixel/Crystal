@@ -8985,6 +8985,7 @@ namespace Server.MirObjects
                 var action = ActionList[i];
 
                 ActionList.RemoveAt(i);
+                if (action.FlaggedToRemove) continue;
 
                 CompleteNPC(action.Params, action);
             }
