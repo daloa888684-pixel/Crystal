@@ -164,7 +164,11 @@ public partial class NPCSegment
         if (charge)
         {
             long Price(bool baseRate) => items.Sum(item => (long)item.SpecialRepairPrice(script?.PriceRate(player, baseRate) ?? 1F, Settings.SpecialRepairPriceMultiplier));
-            long cost = Price(false);
+            long cost = Price(false), basis = Price(true);
+            // 税和商店买东西一个算法：金库或当天收满了就不多收，玩家也少付那一份。
+            var treasury = player.CurrentMap?.NPCs.Find(npc => npc.ObjectID == player.NPCObjectID)?.Conq?.GuildInfo;
+            uint tax = treasury?.AcceptableTax((uint)Math.Clamp(cost - basis, 0, uint.MaxValue)) ?? 0;
+            if (treasury != null) cost = Math.Min(cost, basis) + tax;
             if (cost > player.Account.Gold)
             {
                 player.ReceiveChat($"特修要 {cost:N0} 金币，钱不够。", ChatType.System);
@@ -174,8 +178,7 @@ public partial class NPCSegment
             {
                 player.Account.Gold -= (uint)cost;
                 player.Enqueue(new S.LoseGold { Gold = (uint)cost });
-                var shop = player.CurrentMap?.NPCs.Find(npc => npc.ObjectID == player.NPCObjectID);
-                if (shop?.Conq != null) shop.Conq.GuildInfo.GoldStorage += (uint)Math.Max(0, cost - Price(true));
+                treasury?.CreditTax(tax);
             }
         }
 

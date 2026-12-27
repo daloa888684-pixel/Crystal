@@ -205,7 +205,7 @@ namespace Server.MirObjects.Monsters
 
             for (int i = 0; i < 3; i++)
             {
-                location = Functions.PointMove(CurrentLocation, jumpDir, 1);
+                location = Functions.PointMove(CurrentLocation, jumpDir, i + 1);
                 if (!CurrentMap.ValidPoint(location)) return;
             }
 

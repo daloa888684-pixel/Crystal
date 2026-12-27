@@ -96,9 +96,9 @@ namespace Server.MirEnvir
         public int Next() =>
             RandomWrapper.Value.Next();
         public int Next(int maxValue) =>
-            RandomWrapper.Value.Next(maxValue);
+            maxValue <= 0 ? 0 : RandomWrapper.Value.Next(maxValue);
         public int Next(int minValue, int maxValue) =>
-            RandomWrapper.Value.Next(minValue, maxValue);
+            maxValue <= minValue ? minValue : RandomWrapper.Value.Next(minValue, maxValue);
     }
 
     public partial class Envir
@@ -151,7 +151,7 @@ namespace Server.MirEnvir
 
 
         private static uint _objectID;
-        public uint ObjectID => ++_objectID;
+        public uint ObjectID => Interlocked.Increment(ref _objectID);
 
         public static int _playerCount;
         public int PlayerCount => Players.Count;
@@ -2069,7 +2069,7 @@ namespace Server.MirEnvir
                 var saveTime = Time + (long)saveMinutes * Settings.Minute;
                 var online = M2ConsoleOptions.Current;
                 var userTime = Time + online.Interval * Settings.Second;
-                var lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                var lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                 var processTime = Time + 1000;
                 var startTime = Time;
 
@@ -2247,12 +2247,12 @@ namespace Server.MirEnvir
                         if (noticeMinutes != configuredNoticeMinutes)
                         {
                             noticeMinutes = configuredNoticeMinutes;
-                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                            lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                         }
 
-                        if (LineMessages.Count > 0 && Time >= lineMessageTime)
+                        if (noticeMinutes > 0 && LineMessages.Count > 0 && Time >= lineMessageTime)
                         {
-                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                            lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                             RuntimeGuard.Run("滚动公告", this, static world => world.Broadcast(new S.Chat
                             {
                                 Message = LineMessages[world.Random.Next(LineMessages.Count)],
@@ -2278,6 +2278,7 @@ namespace Server.MirEnvir
                 RuntimeGuard.Run("结束怪物调度", FinishMonsterWorkers);
                 ShutdownStep("玩家下线", StopNetwork);
                 ShutdownStep("二手货", () => SaveGoods(true));
+                ShutdownStep("每日限爆计数", () => DropVisibility.SaveUsage());
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
                 ShutdownStep("换天日期", SaveDailyDate);
@@ -2433,6 +2434,7 @@ namespace Server.MirEnvir
                     }
                     catch (Exception error) { RuntimeGuard.Report("行会战", error); }
                 }
+                GuildWarStore.Save(this);
             }
 
             if (Time >= guildTime)
@@ -2613,6 +2615,15 @@ namespace Server.MirEnvir
 
         private void WriteDatabaseContents(BinaryWriter writer)
         {
+            WriteWorldTemplate(writer, RespawnTick.CurrentTickcounter);
+
+            writer.Write(GTMapList.Count);
+            for (var i = 0; i < GTMapList.Count; i++)
+                GTMapList[i].Save(writer);
+        }
+
+        private void WriteWorldTemplate(BinaryWriter writer, ulong respawnTicks)
+        {
             writer.Write(Version);
             writer.Write(CustomVersion);
             writer.Write(MapIndex);
@@ -2657,11 +2668,7 @@ namespace Server.MirEnvir
             for (var i = 0; i < ConquestInfoList.Count; i++)
                 ConquestInfoList[i].Save(writer);
 
-            RespawnTick.Save(writer);
-
-            writer.Write(GTMapList.Count);
-            for (var i = 0; i < GTMapList.Count; i++)
-                GTMapList[i].Save(writer);
+            RespawnTick.Save(writer, respawnTicks);
         }
 
 
@@ -2725,6 +2732,7 @@ namespace Server.MirEnvir
             writer.Write(NextCharacterID);
             writer.Write(NextUserItemID);
             writer.Write(NextHeroID);
+            using var held = HeldGoods.Park(this);
 
             writer.Write(GuildList.Count);
             writer.Write(NextGuildID);
@@ -2996,7 +3004,7 @@ namespace Server.MirEnvir
                         var auction = new AuctionInfo(reader, LoadVersion, LoadCustomVersion);
 
                         bool linked = BindCharacter(auction);
-                        if (!BindItem(auction.Item))
+                        if (!BindHeldItem(auction.Item))
                         {
                             RoleNotice($"交易 {auction.AuctionID} 的物品 {auction.Item.UniqueID}（模板 {auction.Item.ItemIndex}）或镶嵌物品找不到模板，已保留原记录并暂停结算。");
                             linked = false;
@@ -3197,10 +3205,12 @@ namespace Server.MirEnvir
                     gt.Owner = Guild.Name;
                     if (Guild.Ranks.Count > 0 && Guild.Ranks[0] != null && Guild.Ranks[0].Members.Count > 0 && Guild.Ranks[0].Members[0] != null)
                         gt.Leader = Guild.Ranks[0].Members[0].Name;
-                    gt.Price = 0;
+                    gt.Price = Guild.GTPrice; // 重启后还按原来的价挂着
+                    gt.Key = Guild.GTKey;
                     gt.Days = (Now - Guild.GTRent).Days;
                 }
             }
+            if (ReferenceEquals(this, Main)) GuildWarStore.Load(this);
         }
 
         public void LoadDisabledChars()
@@ -3523,9 +3533,18 @@ namespace Server.MirEnvir
 
             if (StatusPortEnabled)
             {
-                _StatusPort = new TcpListener(IPAddress.Parse(Settings.IPAddress), 3000);
-                _StatusPort.Start();
-                _StatusPort.BeginAcceptTcpClient(StatusConnection, null);
+                //状态端口给登录器看人数用，开不起来不影响开服
+                try
+                {
+                    _StatusPort = new TcpListener(IPAddress.Parse(Settings.IPAddress), 3000);
+                    _StatusPort.Start();
+                    _StatusPort.BeginAcceptTcpClient(StatusConnection, null);
+                }
+                catch (SocketException error)
+                {
+                    _StatusPort = null;
+                    MessageQueue.Enqueue($"【状态端口】3000 端口没有开起来（{error.SocketErrorCode}），登录器看不到在线人数，游戏照常开服。");
+                }
             }
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NetworkStarted));
@@ -3544,6 +3563,7 @@ namespace Server.MirEnvir
             ShutdownStep("重载请求", CancelDatabaseReload);
             ShutdownStep("城堡请求", CancelCastleOverview);
             ShutdownStep("账户请求", CancelM2Balances);
+            ShutdownStep("跨服节点", CrossSiege.ReleaseNode);
 
             MapList.Clear();
             StartPoints.Clear();
@@ -3610,6 +3630,7 @@ namespace Server.MirEnvir
 
         private void CleanUp()
         {
+            int overfull = 0, spare = 0, parcels = 0;
             for (var i = 0; i < CharacterList.Count; i++)
             {
                 var info = CharacterList[i];
@@ -3646,15 +3667,15 @@ namespace Server.MirEnvir
 
                 if (info.Mail.Count > Settings.MailCapacity)
                 {
-                    for (var j = info.Mail.Count - 1 - (int)Settings.MailCapacity; j >= 0; j--)
-                    {
-                        if (info.Mail[j].DateOpened > Now && info.Mail[j].Collected && !info.Mail[j].Parcel)
-                        {
-                            info.Mail.Remove(info.Mail[j]);
-                        }
-                    }
+                    // 只统计，不删信
+                    overfull++;
+                    int old = info.Mail.Count - (int)Settings.MailCapacity;
+                    spare += info.Mail.Take(old).Count(mail => mail.Opened && !mail.Locked && !mail.Parcel);
+                    parcels += info.Mail.Take(old).Count(mail => mail.Parcel);
                 }
             }
+            if (overfull > 0)
+                MessageQueue.Enqueue($"邮件核对：{overfull} 个角色的邮件超过 {Settings.MailCapacity} 封。超出的旧信里，看过、没锁、没附件的有 {spare} 封，还有附件没领的有 {parcels} 封。这里只统计，没有删信。");
         }
 
         private void Connection(IAsyncResult result)
@@ -3681,9 +3702,6 @@ namespace Server.MirEnvir
             }
             finally
             {
-                while (Running && Connections.Count >= Settings.EffectiveMaxConnections)
-                    Thread.Sleep(1);
-
                 if (Running && _listener.Server.IsBound)
                     _listener.BeginAcceptTcpClient(Connection, null);
             }
@@ -3964,6 +3982,12 @@ namespace Server.MirEnvir
             if (account.RequirePasswordChange)
             {
                 c.Enqueue(new ServerPackets.Login { Result = 5 });
+                return;
+            }
+
+            if (c.ReservedSlot && !account.AdminAccount && ServerFull)
+            {
+                c.SendDisconnect(5); //多出来的一个位置留给管理员
                 return;
             }
 
@@ -4421,7 +4445,7 @@ namespace Server.MirEnvir
         {
             var item = new UserItem(info)
             {
-                UniqueID = ++NextUserItemID,
+                UniqueID = Interlocked.Increment(ref NextUserItemID),
                 CurrentDura = info.Durability,
                 MaxDura = info.Durability
             };
@@ -4458,7 +4482,7 @@ namespace Server.MirEnvir
 
             var item = new UserItem(info)
             {
-                UniqueID = ++NextUserItemID,
+                UniqueID = Interlocked.Increment(ref NextUserItemID),
                 MaxDura = info.Durability,
                 CurrentDura = (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
             };
@@ -4604,6 +4628,7 @@ namespace Server.MirEnvir
                 return BindSlotItems(item);
             }
             if (ReadingMergeData) throw new InvalidDataException($"物品实例 {item.UniqueID} 引用了不存在的模板 {item.ItemIndex}。");
+            NoteMissingTemplate(item.ItemIndex);
             return false;
         }
 
@@ -5089,6 +5114,7 @@ namespace Server.MirEnvir
             owner.RentedItemsToRemove.AddRange(records);
             var returnItems = new List<UserItem>();
 
+            rentedItem.WeddingRing = -1;
             rentedItem.RentalInformation.BindingFlags = BindMode.None;
             rentedItem.RentalInformation.RentalLocked = true;
             if (rentedItem.RentalInformation.ExpiryDate <= DateTime.MaxValue.AddDays(-1))
@@ -5317,12 +5343,13 @@ namespace Server.MirEnvir
             List<RankCharacterInfo> listings = RankType == 0 ? RankTop : RankClass[RankType - 1];
             if (listings == null) return;
 
-            if (RankIndex >= listings.Count || RankIndex < 0) return;
+            int total = OnlineOnly ? OnlineRankingCount[RankType] : listings.Count;
+            if (RankIndex >= total || RankIndex < 0) return;
 
             S.Rankings p = new S.Rankings
             {
                 RankType = RankType,
-                Count = OnlineOnly ? OnlineRankingCount[RankType] : listings.Count
+                Count = total
             };
 
             if (con.Player != null)
@@ -5334,9 +5361,11 @@ namespace Server.MirEnvir
             }
 
             int c = 0;
-            for (int i = RankIndex; i < listings.Count; i++)
+            int skip = OnlineOnly ? RankIndex : 0; // 只看在线时，页码按在线的人数算
+            for (int i = OnlineOnly ? 0 : RankIndex; i < listings.Count; i++)
             {
                 if (OnlineOnly && GetPlayer(listings[i].Name) == null) continue;
+                if (skip-- > 0) continue;
 
                 if (!CheckListing(con, listings[i]))
                     p.ListingDetails.Add(listings[i]);
@@ -5360,7 +5389,7 @@ namespace Server.MirEnvir
             DateTime lastUpdated = con.SentRankings[listing.PlayerId];
             if (lastUpdated != listing.LastUpdated)
             {
-                con.SentRankings[listing.PlayerId] = lastUpdated;
+                con.SentRankings[listing.PlayerId] = listing.LastUpdated;
                 return false;
             }
 
@@ -5412,13 +5441,14 @@ namespace Server.MirEnvir
         public int FindRank(List<RankCharacterInfo> Ranking, CharacterInfo info, byte type)
         {
             var startindex = info.Rank[type];
-            if (startindex > 0) //if there's a previously known rank then the user can only have gone down in the ranking (or stayed the same)
+            if (startindex > 0)
             {
-                for (var i = startindex - 1; i < Ranking.Count; i++)
-                {
-                    if (Ranking[i].Name == info.Name)
-                        return i;
-                }
+                if (startindex <= Ranking.Count && Ranking[startindex - 1].PlayerId == info.Index)
+                    return startindex - 1;
+
+                // 名次对不上时整张名单找一遍，不留两行
+                int found = Ranking.FindIndex(rank => rank.PlayerId == info.Index);
+                if (found >= 0) return found;
                 info.Rank[type] = 0;//set the rank to 0 to tell future searches it's not there anymore
             }
             return -1;//index can be 0
@@ -5429,25 +5459,30 @@ namespace Server.MirEnvir
             var CurrentRank = FindRank(Ranking, info, type);
             if (CurrentRank == -1) return false;//not in ranking list atm
 
+            bool Behind(RankCharacterInfo other) =>
+                other.level < info.Level || other.level == info.Level && other.Experience <= info.Experience;
+            bool Ahead(RankCharacterInfo other) =>
+                other.level > info.Level || other.level == info.Level && other.Experience > info.Experience;
+
             var NewRank = CurrentRank;
             //next find our updated rank
-            for (var i = CurrentRank - 1; i >= 0; i--)
+            while (NewRank > 0 && Behind(Ranking[NewRank - 1])) NewRank--;
+            if (NewRank == CurrentRank)
+                while (NewRank < Ranking.Count - 1 && Ahead(Ranking[NewRank + 1])) NewRank++; // 转生、掉级会往下走
+
+            RankCharacterInfo rank = Ranking[CurrentRank];
+            rank.level = info.Level;
+            rank.Experience = info.Experience;
+            rank.Name = info.Name;
+            rank.LastUpdated = Now;
+
+            if (NewRank != CurrentRank)
             {
-                if (Ranking[i].level > info.Level || Ranking[i].level == info.Level && Ranking[i].Experience > info.Experience) break;
-                NewRank = i;
-            }
-
-            Ranking[CurrentRank].level = info.Level;
-            Ranking[CurrentRank].Experience = info.Experience;
-            Ranking[CurrentRank].LastUpdated = Now;
-
-            if (NewRank < CurrentRank)
-            {//if we gained any ranks
-                Ranking.Insert(NewRank, Ranking[CurrentRank]);
-                Ranking.RemoveAt(CurrentRank + 1);
-                for (var i = NewRank + 1; i < Math.Min(Ranking.Count, CurrentRank + 1); i++)
+                Ranking.RemoveAt(CurrentRank);
+                Ranking.Insert(NewRank, rank);
+                for (var i = Math.Min(NewRank, CurrentRank); i <= Math.Max(NewRank, CurrentRank); i++)
                 {
-                    SetNewRank(Ranking[i], i + 1, type);
+                    if (i != NewRank) SetNewRank(Ranking[i], i + 1, type);
                 }
             }
             info.Rank[type] = NewRank + 1;
@@ -5474,21 +5509,28 @@ namespace Server.MirEnvir
                 Ranking.RemoveAt(Rankindex);
                 for (var i = Rankindex; i < Ranking.Count(); i++)
                 {
-                    SetNewRank(Ranking[i], i, 0);
+                    SetNewRank(Ranking[i], i + 1, 0);
                 }
             }
+            info.Rank[0] = 0;
 
             //next class based top
-            Ranking = RankTop;
+            RemoveClassRank(RankClass[(byte)info.Class], info);
+        }
+
+        private void RemoveClassRank(List<RankCharacterInfo> Ranking, CharacterInfo info)
+        {
+            int Rankindex;
             Rankindex = FindRank(Ranking, info, 1);
             if (Rankindex >= 0)
             {
                 Ranking.RemoveAt(Rankindex);
                 for (var i = Rankindex; i < Ranking.Count(); i++)
                 {
-                    SetNewRank(Ranking[i], i, 1);
+                    SetNewRank(Ranking[i], i + 1, 1);
                 }
             }
+            info.Rank[1] = 0;
         }
 
         public void CheckRankUpdate(CharacterInfo info)
@@ -5501,6 +5543,13 @@ namespace Server.MirEnvir
             if (!UpdateRank(Ranking, info, 0))
             {
                 TryAddRank(Ranking, info, 0);
+            }
+
+            RankCharacterInfo overall = Ranking[info.Rank[0] - 1];
+            if (overall.Class != info.Class) // 转职后从原来的职业榜拿掉
+            {
+                RemoveClassRank(RankClass[(byte)overall.Class], info);
+                overall.Class = info.Class;
             }
 
             //now check class top

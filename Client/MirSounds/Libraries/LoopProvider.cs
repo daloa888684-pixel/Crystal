@@ -43,7 +43,19 @@ namespace Client.MirSounds.Libraries
             if (SoundManager.SupportedFileTypes.Contains(fileType) &&
                 File.Exists(fileName))
             {
-                return new LoopProvider(index, fileName, volume, loop);
+                LoopProvider sound = null;
+                try
+                {
+                    sound = new LoopProvider(index, fileName, loop);
+                    sound.Play(volume);
+                    return sound;
+                }
+                catch (Exception error)
+                {
+                    sound?.Dispose();
+                    SoundManager.ReportSound(fileName, error);
+                    return null;
+                }
             }
             else
             {
@@ -51,18 +63,16 @@ namespace Client.MirSounds.Libraries
             }
         }
 
-        public LoopProvider(int index, string fileName, int volume, bool loop)
+        private LoopProvider(int index, string fileName, bool loop)
         {
             Index = index;
             _loop = loop;
             _fileName = fileName;
-
-            Play(volume);
         }
 
         public bool IsPlaying()
         {
-            return outputDevice.PlaybackState == PlaybackState.Playing;
+            return !_isDisposing && outputDevice?.PlaybackState == PlaybackState.Playing;
         }
 
         public void Play(int volume)
@@ -83,7 +93,7 @@ namespace Client.MirSounds.Libraries
                     DesiredLatency = SoundManager.OutputLatency,
                     NumberOfBuffers = SoundManager.OutputBufferCount
                 };
-                outputDevice.PlaybackStopped += (_,_) => OutputDevice_PlaybackStopped();
+                outputDevice.PlaybackStopped += (_, e) => OutputDevice_PlaybackStopped(e.Exception);
             }
 
             if (audioFile == null)
@@ -123,20 +133,33 @@ namespace Client.MirSounds.Libraries
             Dispose();
         }
 
-        private void OutputDevice_PlaybackStopped()
+        private void OutputDevice_PlaybackStopped(Exception error)
         {
-            if (_loop &&
-                !_isDisposing)
+            if (_isDisposing) return;
+            if (error != null)
             {
-                    Play(_unscaledVolume);
+                // 声卡没了，不能马上接着放，不然会一直失败下去。
+                SoundManager.DeviceLost();
+                Dispose();
+                return;
+            }
+            if (!_loop) return;
+
+            try { Play(_unscaledVolume); }
+            catch (Exception failed)
+            {
+                SoundManager.ReportSound(_fileName, failed);
+                Dispose();
             }
         }
 
         public void Dispose()
         {
+            if (_isDisposing) return;
             _isDisposing = true;
 
-            outputDevice?.Dispose();
+            try { outputDevice?.Dispose(); }
+            catch (Exception) { }
             audioFile?.Dispose();
         }
 

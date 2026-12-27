@@ -70,7 +70,7 @@
 CHECKVAR U21 = 0
 #ACT
 MOV U21 1
-GIVE 金币 100000
+GIVEGOLD 100000
 ```
 
 ## 和引擎自己的窗口怎么配合

@@ -180,7 +180,7 @@ namespace Server.MirDatabase
 
         public int GetDamage(int DamageBase)
         {
-            return (int)((DamageBase + GetPower()) * GetMultiplier());
+            return (int)Math.Clamp(((double)DamageBase + GetPower()) * GetMultiplier(), int.MinValue, int.MaxValue);
         }
 
         public float GetMultiplier()

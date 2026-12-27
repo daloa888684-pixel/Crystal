@@ -48,6 +48,12 @@ public sealed class ScanResult
     /// <summary>条件里用到、却加密或者打不开的名单。</summary>
     public List<TextFile> BrokenLists { get; } = [];
     public List<string> Warnings { get; } = [];
+    /// <summary>对话框要用的图。</summary>
+    public DialogPictures Pictures { get; set; } = new([], null);
+    /// <summary>窗口排版里转不过来，或者转了但少了东西的地方。</summary>
+    public List<WindowGap> Windows { get; } = [];
+    /// <summary>按坐标排好的页。</summary>
+    public List<(string File, string Page, bool Big)> LaidPages { get; } = [];
     /// <summary>相对“改好的”文件夹的路径 → 内容。</summary>
     public SortedDictionary<string, string> Output { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> Encodings { get; } = [];

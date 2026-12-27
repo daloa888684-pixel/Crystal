@@ -401,12 +401,12 @@ namespace Server.MirObjects
                     else
                         nextLine = "";
 
-                    if (nextLine.StartsWith("[") && nextLine.EndsWith("]"))
+                    if (nextLine.StartsWith("[") && nextLine.TrimEnd().EndsWith("]"))
                     {
                         nextPage = true;
                     }
 
-                    else if (nextLine.StartsWith("#IF"))
+                    else if (nextLine.StartsWith("#IF", StringComparison.OrdinalIgnoreCase))
                     {
                         nextSection = true;
                     }
@@ -552,7 +552,7 @@ namespace Server.MirObjects
                     }
                 }
 
-                if (lines[i].StartsWith("[") && lines[i].EndsWith("]")) break;
+                if (lines[i].StartsWith("[") && lines[i].TrimEnd().EndsWith("]")) break;
 
                 if (currentButtons != null)
                 {

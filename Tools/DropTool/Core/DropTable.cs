@@ -19,6 +19,8 @@ public sealed class DropNode
     public bool Quest { get; init; }
     /// <summary>火龙专用：第几级掉。</summary>
     public int Level { get; init; }
+    /// <summary>写成「物品|@页面」的：中了几率以后，由脚本的这一页说掉不掉。</summary>
+    public PageRule? Page { get; init; }
     public DropNode? Parent { get; init; }
     public GroupMode? Group { get; init; }
     public List<DropNode> Children { get; } = [];
@@ -27,7 +29,7 @@ public sealed class DropNode
     /// <summary>组的最后一行（右花括号）。</summary>
     public int EndLine { get; set; }
 
-    public string Kind => Item != null ? Names.Item(Item) : Gold > 0 ? $"金币 {Gold:N0}" : "组";
+    public string Kind => Item != null ? Names.Item(Item) + (Page != null ? "|" + Page.Page : "") : Gold > 0 ? $"金币 {Gold:N0}" : "组";
 
     /// <summary>几率的写法，组里的把外面几层也写出来。</summary>
     public string Odds
@@ -40,6 +42,9 @@ public sealed class DropNode
             return own;
         }
     }
+
+    /// <summary>说人话：实际多少只出一件，限量的、要问脚本的一起说。</summary>
+    public string Say(double perKill) => DropTool.Odds.Plain(perKill) + (perKill > 0 ? Page?.Words : "");
 
     /// <summary>外面几层组的几率乘上自己的，“几分之一”的几。随机组还要再挑一件，所以实际只会更难，不会更容易。</summary>
     public double Overall => Math.Max(1, Chance) * (Parent?.Overall ?? 1);
@@ -69,6 +74,8 @@ public sealed class DropTable
     public List<BadLine> Bad { get; } = [];
     /// <summary>用到的全部文件，头一个是自己。</summary>
     public List<string> Files { get; } = [];
+    /// <summary>宝箱、黑铁盒、觉醒：引擎不问脚本，带页面的行直接不用。</summary>
+    public bool NoPages { get; init; }
     /// <summary>文件末尾不能直接加行（有没写完的组）。</summary>
     public bool OpenGroup { get; private set; }
 
@@ -142,8 +149,14 @@ public sealed class DropTable
             Bad.Add(new(source.File, source.Line, source.Text, fatal ? $"开头要写「1/几」，{stop}。标题和说明前面要加英文分号" : reader.Why(text), true) { Fatal = fatal });
             return null;
         }
+        if (info.Page != null && NoPages)
+        {
+            Bad.Add(new(source.File, source.Line, source.Text, $"{Label}的爆率不能带页面，引擎不用这一行。不要限量就把「|{info.Page}」去掉，要限量就换到怪物身上爆", true));
+            return null;
+        }
         var node = new DropNode
         {
+            Page = info.Page == null ? null : reader.PageRule(info.Page),
             File = source.File, Line = source.Line, Text = source.Text, Chance = info.Chance, Item = info.Item, Gold = info.Gold,
             Quest = info.QuestRequired, Parent = parent, EndLine = source.Line,
             Group = info.GroupedDrop == null ? null : info.GroupedDrop.Random ? GroupMode.Random : info.GroupedDrop.First ? GroupMode.First : GroupMode.All,
@@ -192,7 +205,7 @@ public sealed class DropTable
             }
             if (info == null || info.level is 0 || info.level > Globals.MaxDragonLevel)
             {
-                Bad.Add(new(source.File, source.Line, source.Text, info == null ? "火龙的写法是「1/几 物品 级数」，这一行引擎读不了" : $"级数要在 1 到 {Globals.MaxDragonLevel} 之间，这一行后面的引擎都不读了", true));
+                Bad.Add(new(source.File, source.Line, source.Text, info == null ? (source.Text.Contains("|@") ? "火龙的爆率不能带页面，这一行引擎读不了" : "火龙的写法是「1/几 物品 级数」，这一行引擎读不了") : $"级数要在 1 到 {Globals.MaxDragonLevel} 之间，这一行后面的引擎都不读了", true));
                 if (info != null) return;
                 continue;
             }
@@ -212,11 +225,16 @@ public sealed class LineReader(World world)
         return _read[text] = EngineHost.ReadLine(text);
     }
 
+    public PageRule PageRule(string page) => world.Pages.Rule(page);
+
+    /// <summary>「物品|@页面」拆成两半，后一半带着竖线。没有页面的后一半是空的。</summary>
+    public static (string Name, string Page) SplitPage(string word) => word.IndexOf("|@", StringComparison.Ordinal) is > 0 and var at ? (word[..at], word[at..]) : (word, "");
+
     private static string[] Parts(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     public string GroupLookalike(string text) =>
         Parts(text) is [_, var name, ..] && !name.Equals("GROUP", StringComparison.OrdinalIgnoreCase) && !name.Equals("GROUP*", StringComparison.OrdinalIgnoreCase)
-        && !name.Equals("GROUP^", StringComparison.OrdinalIgnoreCase) && world.HasItem(name) ? name : "";
+        && !name.Equals("GROUP^", StringComparison.OrdinalIgnoreCase) && world.HasItem(SplitPage(name).Name) ? SplitPage(name).Name : "";
 
     /// <summary>引擎当成了组、可是多半不是写的人想要的那种。</summary>
     public static string GroupTrouble(string text)
@@ -287,7 +305,10 @@ public sealed class LineReader(World world)
         if (parts.Length < 2) return text.Contains('\t') ? "中间是 Tab，引擎只认空格" : "少了东西，写法是「1/几 物品名」。标题和说明前面要加英文分号";
         if (first.Length < 3 || !int.TryParse(first[2..], out _)) return text.StartsWith('\t') ? "行首有 Tab，引擎读不了，要换成空格或者删掉" : "几率写错了，要写成「1/几」，斜杠后面是整数。标题和说明前面要加英文分号";
         if (parts[1].Equals("Gold", StringComparison.OrdinalIgnoreCase)) return "金币的写法是「1/几 Gold 数量」，数量要大于 0";
-        return $"物品库里没有「{parts[1]}」" + world.Suggest(parts[1]);
+        var (item, page) = SplitPage(parts[1]);
+        if (page.Length > 0 && item.Equals("Gold", StringComparison.OrdinalIgnoreCase)) return "金币不能带页面。要让脚本管金币，就在页面里写命令给";
+        if (page.Length == 0 && parts[1].IndexOfAny(['|', '｜']) is > 0 and var bar && world.HasItem(parts[1][..bar])) return $"页面写错了，要写成「{parts[1][..bar]}|@页名」，竖线是英文的，后面紧跟着 @";
+        return $"物品库里没有「{item}」" + world.Suggest(item);
     }
 
     /// <summary>
@@ -302,9 +323,11 @@ public sealed class LineReader(World world)
         if (parts.Length == 1 && !parts[0].Contains('/') && parts[0][0] is not ('#' or '(' or ')' or '{' or '}')) return ";" + text;
         if (Good(tidy)) return tidy;
         if (parts.Length < 2) return null;
-        string name = parts[1], fixedName = name;
+        var (name, page) = SplitPage(parts[1]); // 后面的 |@页面 一个字都不动
+        string fixedName = name;
         int comment = name.IndexOf(';');
         if (comment > 0) fixedName = name[..comment];
+        if (comment > 0 && page.Length > 0) return null;
         if (world.InnerName(fixedName) is { } inner) fixedName = inner;
         int at = tidy.IndexOf(name, tidy.IndexOf(parts[0], StringComparison.Ordinal) + parts[0].Length, StringComparison.Ordinal);
         string result = tidy[..at] + fixedName + (comment > 0 ? " " + name[comment..] : "") + tidy[(at + name.Length)..];

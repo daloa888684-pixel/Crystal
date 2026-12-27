@@ -71,7 +71,7 @@ namespace Server.MirObjects.Monsters
                     }
                 }
 
-                if (Visible && (Target.Dead || Target.CurrentLocation != TargetLocation))
+                if (Visible && (Target == null || Target.Dead || Target.CurrentLocation != TargetLocation))
                 {
                     Die();
                     return;

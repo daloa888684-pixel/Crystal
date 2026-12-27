@@ -249,6 +249,21 @@ namespace Client.MirGraphics
             Draw(texture, sourceRect, position, color);
         }
 
+        public static void DrawStretched(Texture texture, Rectangle section, Rectangle target, float opacity)
+        {
+            if (section.Width <= 0 || section.Height <= 0 || target.Width <= 0 || target.Height <= 0) return;
+            if (section.Size == target.Size)
+            {
+                DrawOpaque(texture, section, new Vector3(target.X, target.Y, 0F), Color.White, opacity);
+                return;
+            }
+
+            float x = (float)target.Width / section.Width, y = (float)target.Height / section.Height;
+            Sprite.Transform = SlimDX.Matrix.Scaling(x, y, 0);
+            DrawOpaque(texture, section, new Vector3(target.X / x, target.Y / y, 0F), Color.White, opacity);
+            Sprite.Transform = SlimDX.Matrix.Identity;
+        }
+
         public static void Draw(Texture texture, Rectangle? sourceRect, Vector3? position, Color4 color)
         {
             Sprite.Draw(texture, sourceRect, Vector3.Zero, position, color);
@@ -296,6 +311,14 @@ namespace Client.MirGraphics
             DXManager.Device.Reset(DXManager.Parameters);
 
             DXManager.LoadTextures();
+
+            // 地面图和画面都没了，要重新画，不然站着不动时画面是空的。
+            if (MirScene.ActiveScene is GameScene { MapControl: not null } scene)
+            {
+                scene.MapControl.FloorValid = false;
+                scene.MapControl.TextureValid = false;
+                scene.TextureValid = false;
+            }
         }
 
         public static void AttemptRecovery()

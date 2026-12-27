@@ -11,6 +11,7 @@ namespace Server
         private readonly ToolStripStatusLabel serviceStatus = new("已停止");
         private readonly ToolStripStatusLabel memoryStatus = new("内存 0 MiB");
         private readonly ToolStripStatusLabel uptimeStatus = new("运行 00:00:00");
+        private readonly ToolStripStatusLabel gameClock = new("游戏时间");
 
         private void ApplyM2Layout()
         {
@@ -132,12 +133,7 @@ namespace Server
             for (int i = 0; i < 100 && M2ConsoleOptions.Take(out var item); ++i)
             {
                 var viewer = _viewers[item.Group];
-                if (viewer.TextLength > 50000)
-                {
-                    int cut = viewer.GetFirstCharIndexFromLine(150);
-                    viewer.Select(0, cut > 0 ? cut : viewer.TextLength);
-                    viewer.SelectedText = "";
-                }
+                LogViewer.Trim(viewer, 50000, 15000);
                 AppendLogLine(viewer, item.Message);
             }
         }
@@ -156,6 +152,7 @@ namespace Server
             if (string.IsNullOrEmpty(message))
                 return;
 
+            LogViewer.Trim(viewer, 300000, 100000);
             int end = message.StartsWith('[') ? message.IndexOf("]: ", StringComparison.Ordinal) : -1;
             if (end >= 0)
             {
@@ -435,6 +432,7 @@ namespace Server
             StatusBar.Items.Insert(0, serviceStatus);
             StatusBar.Items.Add(memoryStatus);
             StatusBar.Items.Add(uptimeStatus);
+            StatusBar.Items.Add(gameClock);
 
             PlayersLabel.Text = "在线 0";
             MonsterLabel.Text = "怪物 0";
@@ -447,7 +445,21 @@ namespace Server
                 label.Padding = new Padding(4, 0, 4, 0);
             }
 
-            uptimeStatus.BorderSides = ToolStripStatusLabelBorderSides.None;
+            gameClock.BorderSides = ToolStripStatusLabelBorderSides.None;
+        }
+
+        // 只显示，不改任何换算。游戏时间在打开程序时对一次表，之后电脑时间再改它不跟。
+        private void UpdateGameClock()
+        {
+            DateTime game = Envir.Now;
+            var gap = DateTime.UtcNow - game;
+            bool drifted = gap.Duration() > TimeSpan.FromMinutes(1);
+            string script = MirEnvir.ScriptLang.UtcOffset is double hours ? $"UTC{hours:+0.##;-0.##;+0}" : "本机时区";
+            gameClock.Text = $"游戏时间 {game:MM-dd HH:mm} UTC" + (drifted ? $" · 和电脑差 {Math.Round(gap.TotalMinutes)} 分钟" : "");
+            gameClock.ForeColor = drifted ? Color.Red : SystemColors.ControlText;
+            gameClock.ToolTipText = $"每日任务、攻城、寄售、租赁、限时物品：按游戏时间，UTC 0 点换天（北京 8 点）\r\n" +
+                $"脚本里的 <$TIME()>：{script}\r\n每日限爆、城堡税：按本机时间 {DateTime.Now:MM-dd HH:mm}" +
+                (drifted ? "\r\n和电脑时间对不上，重开 M2 会重新对表" : "");
         }
 
         private void UpdateM2Status()
@@ -469,6 +481,8 @@ namespace Server
             uptimeStatus.Text = elapsed.Days > 0
                 ? $"运行 {elapsed.Days} 天 {elapsed:hh\\:mm\\:ss}"
                 : $"运行 {elapsed:hh\\:mm\\:ss}";
+
+            UpdateGameClock();
 
             CycleDelayLabel.Text = $"主循环 {GameEnvironment.LastRunTime} 毫秒";
             var details = new StringBuilder($"主循环最近一轮处理对象 {GameEnvironment.LastCount}，实际执行 {GameEnvironment.LastRealCount}");
