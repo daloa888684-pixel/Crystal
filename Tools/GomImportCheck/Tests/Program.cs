@@ -22,6 +22,7 @@ if (args is ["--扫描", var version, ..])
 }
 
 // --搬入 版本文件夹 服务端文件夹 结果文件夹 [正式] [加进现有]：不开窗口搬一次。
+// --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
 if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
@@ -39,6 +40,7 @@ if (args is ["--搬入", var from, var server, var output, ..])
 if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
 
 int passed = 0, failed = 0;
+bool clicks = args is ["--点按钮"];
 void Check(string what, bool good, string detail = "")
 {
     if (good) { passed++; return; }
@@ -51,6 +53,7 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();
     Rules();
     Databases();
@@ -59,6 +62,7 @@ try
     SafetyTests.Again(work, Check);
     Folders();
     await ImportTests.Run(work, self, Check);
+    await Clicks.Run(work, self, Check);
 }
 finally { Directory.Delete(work, true); }
 Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");

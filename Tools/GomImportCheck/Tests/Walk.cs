@@ -28,6 +28,12 @@ namespace GomImportCheck.Tests
         {
             Environment.CurrentDirectory = server;
             var start = TrialStart.Load(port, out _);
+            // 一台机器上同时进很多个机器人
+            Server.Settings.MaxIP = 200;
+            Server.Settings.MaxPacket = 60000;
+            Server.Settings.IPBlockSeconds = 0;
+            // 引擎不让一个地址一小时内建很多账号和角色，测试里把记录随时清掉
+            using var forget = new System.Threading.Timer(_ => Server.MirEnvir.Envir.ConnectionLogs.Clear(), null, 0, 5);
             Console.WriteLine(start.Started ? "开好了" : "没开起来 " + string.Join("；", start.Problems));
             Console.ReadLine();
             // 走不下去时，服务端说过的话最有用
