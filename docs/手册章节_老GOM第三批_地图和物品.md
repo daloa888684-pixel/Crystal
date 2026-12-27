@@ -87,8 +87,7 @@ GIVESTATEITEM 木剑 1 1 0 0 1 1 0 1 新手木剑
 | --- | --- |
 | `GETITEMSTONECOUNT 1 * N1` | 1 号位置的装备镶了几颗宝石。`*` 换成宝石名就只数那种 |
 | `GETSTONECOUNT * N1` | 全身一共几颗 |
-| `CHECKITEMADDVALUE 1 2 > 3` | 武器附加的攻击上限大于 3。编号：0 防御、1 魔御、2 攻击、3 魔法、4 道术。GOM 别的编号引擎没有对应的，用引擎的写法 `CHECKITEMADDVALUE 武器 准确 > 3` |
-| `GETITEMADDVALUE 1 2 N1` | 取出来放进 N1 |
+| `CHECKITEMADDVALUE 武器 攻击上限 > 3` | 武器附加的攻击上限大于 3。`GETITEMADDVALUE 武器 攻击上限 U1`、`CHANGEITEMADDVALUE 武器 攻击上限 + 1` 一样，位置和属性写中文名。写数字不报错，但数字的意思和老 GOM 不一样，比如 1 号位置在这里是衣服 |
 | `STARTPICKUP 5` | 开自动捡取 5 分钟，不写数字就一直开着。M2 里要先开自动捡取 |
 | `STOPPICKUP` | 关掉 |
 | `PICKUPITEMS X Y 范围 1 1` | 捡一次。后面两个数引擎不用，捡什么看 M2 的过滤设置 |
