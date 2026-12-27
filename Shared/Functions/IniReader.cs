@@ -126,6 +126,7 @@ public partial class InIReader
 
     private int FindIndex(string section, string key)
     {
+        _written?.Add((section, key));
         int index = Lookup(section, key, out int end);
         if (index >= 0) return index;
         if (end < 0)
@@ -155,6 +156,7 @@ public partial class InIReader
             byte[] text = Encode();
             File.WriteAllBytes(_fileName, text);
             _known = text;
+            if (_tracked) _loaded[Path.GetFullPath(_fileName)] = text;
             _saveFailed = false;
         }
         catch (Exception error)
@@ -198,12 +200,11 @@ public partial class InIReader
         }
     }
 
-    // 整份重写：旧内容全部不要，EndRewrite 时一次换上。中间出错，原文件不动。
-    public static InIReader BeginRewrite(string fileName)
+    // 整份存回：EndRewrite 时一次换上，中间出错原文件不动。注释和程序不认识的内容照留。
+    // listed 说明哪些小节（键为 null）、哪些键是程序自己管的列表，这次没写到就是已经删掉的，跟着去掉。
+    public static InIReader BeginRewrite(string fileName, Func<string, string, bool> listed = null)
     {
-        var writer = new InIReader(fileName);
-        writer._contents.Clear();
-        writer._lines.Clear();
+        var writer = new InIReader(fileName) { _listed = listed, _written = new HashSet<(string, string)>() };
         writer._batching = true;
         return writer;
     }
@@ -212,7 +213,61 @@ public partial class InIReader
     {
         if (!_batching) throw new InvalidOperationException("No INI rewrite is running.");
         _batching = false;
+        if (_loaded.TryGetValue(Path.GetFullPath(_fileName), out byte[] loaded) && _known.Length > 0 && !Values(loaded).SequenceEqual(Values(_known)))
+            throw new IOException($"{Path.GetFileName(_fileName)} 已被别处改过，这次没有覆盖它。请重开程序后再改。");
+        DropUnlisted();
         Replace();
+        _loaded[Path.GetFullPath(_fileName)] = _known;
+    }
+
+    // 读进来当作现行设置的文件用这个打开，存的时候才知道它有没有在别处被改过。
+    public static InIReader OpenSettings(string fileName)
+    {
+        var reader = new InIReader(fileName) { _tracked = true };
+        if (!reader._unread) _loaded[Path.GetFullPath(fileName)] = reader._known;
+        return reader;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private bool _tracked;
+    private Func<string, string, bool> _listed;
+    private HashSet<(string Section, string Key)> _written;
+
+    private static bool Remark(string row) => row.StartsWith(';') || row.StartsWith('#') || row.StartsWith("//");
+
+    // 只加了注释或空行不算改过。
+    private static IEnumerable<string> Values(byte[] text)
+    {
+        using var reader = new StreamReader(new MemoryStream(text));
+        while (reader.ReadLine() is { } row)
+            if (row.Trim() is { Length: > 0 } value && !Remark(value)) yield return value;
+    }
+
+    private void DropUnlisted()
+    {
+        if (_listed == null) return;
+        string section = null;
+        bool gone = false;
+        for (int i = 0; i < _contents.Count; i++)
+        {
+            string row = _contents[i];
+            bool drop;
+            if (row.StartsWith('[') && row.EndsWith(']'))
+            {
+                section = row[1..^1];
+                drop = gone = _listed(section, null) && !_written.Any(entry => entry.Section == section);
+            }
+            else if (section == null || Remark(row.TrimStart())) continue;
+            else
+            {
+                int separator = row.IndexOf('=');
+                string key = separator < 0 ? row : row[..separator];
+                drop = gone || key.Length > 0 && _listed(section, key) && !_written.Contains((section, key));
+            }
+            if (!drop) continue;
+            _contents.RemoveAt(i);
+            _lines.RemoveAt(i--);
+        }
     }
     #endregion
 

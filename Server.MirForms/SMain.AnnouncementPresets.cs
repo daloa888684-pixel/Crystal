@@ -21,6 +21,8 @@ namespace Server
             var save = new Button { Name = "SaveAnnouncementPreset", Text = "保存为预设", AutoSize = true };
             var remove = new Button { Text = "删除所选", AutoSize = true, Enabled = false };
             string path = Path.Combine(Settings.ConfigPath, "AnnouncementPresets.json");
+            // 太长或超出 32 条的不进下拉框，存的时候照样留在文件里。
+            string[] hidden = [];
             if (File.Exists(path))
             {
                 try
@@ -28,6 +30,7 @@ namespace Server
                     var values = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path)) ?? [];
                     _announcementPresets.Items.AddRange(values.Where(value => !string.IsNullOrWhiteSpace(value) && value.Length <= 240)
                         .Distinct(StringComparer.Ordinal).Take(32).ToArray());
+                    hidden = values.Where(value => value != null && !_announcementPresets.Items.Contains(value)).ToArray();
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
                 {
@@ -49,7 +52,7 @@ namespace Server
                     return;
                 }
                 if (!_announcementPresets.Items.Contains(value) &&
-                    ChangeAnnouncementPresets(path, [.. _announcementPresets.Items.Cast<string>(), value]))
+                    ChangeAnnouncementPresets(path, [.. _announcementPresets.Items.Cast<string>(), value, .. hidden]))
                     _announcementPresets.Items.Add(value);
                 if (_announcementPresets.Items.Contains(value)) _announcementPresets.SelectedItem = value;
             };
@@ -57,7 +60,7 @@ namespace Server
             {
                 if (_announcementPresets.SelectedItem is not string text || MessageBox.Show(this, "删除当前选中的公告预设？",
                     "公告预设", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                if (ChangeAnnouncementPresets(path, _announcementPresets.Items.Cast<string>().Where(value => value != text).ToArray()))
+                if (ChangeAnnouncementPresets(path, _announcementPresets.Items.Cast<string>().Where(value => value != text).Concat(hidden).ToArray()))
                     _announcementPresets.Items.Remove(text);
             };
             table.Controls.Add(save, 2, 0);

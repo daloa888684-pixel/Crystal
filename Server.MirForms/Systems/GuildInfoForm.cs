@@ -282,7 +282,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
             Settings.Guild_ExperienceList.Add(0);
-            Settings.Guild_MembercapList.Add(0);
+            while (Settings.Guild_MembercapList.Count < Settings.Guild_ExperienceList.Count) Settings.Guild_MembercapList.Add(0);
             GuildLevelListcomboBox.Items.Add(Settings.Guild_ExperienceList.Count - 1);
             GuildLevelListcomboBox.SelectedIndex = Settings.Guild_ExperienceList.Count - 1;
             UpdateGuildInterface();
@@ -296,7 +296,9 @@ namespace Server
 
             GuildLevelListcomboBox.Items.RemoveAt(Settings.Guild_ExperienceList.Count - 1);
             Settings.Guild_ExperienceList.RemoveAt(Settings.Guild_ExperienceList.Count - 1);
-            Settings.Guild_MembercapList.RemoveAt(Settings.Guild_MembercapList.Count - 1);
+            // 人数上限可能比等级少写了几条。
+            while (Settings.Guild_MembercapList.Count > Settings.Guild_ExperienceList.Count)
+                Settings.Guild_MembercapList.RemoveAt(Settings.Guild_MembercapList.Count - 1);
             UpdateGuildInterface();
             GuildsChanged = true;
         }
@@ -306,7 +308,7 @@ namespace Server
             if (ActiveControl != sender) return;
             if (GuildLevelListcomboBox.SelectedItem == null) return;
 
-            if (!long.TryParse(ActiveControl.Text, out long temp))
+            if (!long.TryParse(ActiveControl.Text, out long temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -323,7 +325,7 @@ namespace Server
             if (ActiveControl != sender) return;
             if (GuildLevelListcomboBox.SelectedItem == null) return;
 
-            if (!int.TryParse(ActiveControl.Text, out int temp))
+            if (!int.TryParse(ActiveControl.Text, out int temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -340,7 +342,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            if (!long.TryParse(ActiveControl.Text, out long temp))
+            if (!long.TryParse(ActiveControl.Text, out long temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -662,7 +664,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            if (!int.TryParse(ActiveControl.Text, out int temp))
+            if (!int.TryParse(ActiveControl.Text, out int temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -676,7 +678,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            if (!int.TryParse(ActiveControl.Text, out int temp))
+            if (!int.TryParse(ActiveControl.Text, out int temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -690,7 +692,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            if (!int.TryParse(ActiveControl.Text, out int temp))
+            if (!int.TryParse(ActiveControl.Text, out int temp) || temp < 1 || temp > Settings.MaxGTDays)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;

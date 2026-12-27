@@ -39,6 +39,7 @@ namespace Server
 
         #region PlayerInfo
         private Server.MirEnvir.M2BasicText _shownBasic;
+        private string _shownExpiry;
         private Server.MirEnvir.M2BasicText BasicText() => new(NameTextBox.Text, LevelTextBox.Text, PKPointsTextBox.Text,
             GoldTextBox.Text, GameGoldTextBox.Text);
 
@@ -81,7 +82,7 @@ namespace Server
                 : UiLocalizer.T("OFFLINE");
 
             DateTime expiry = ChatBanStore.GetExpiry(Character.Index);
-            ChatBanExpiryTextBox.Text = expiry == default ? "" : expiry.ToString("yyyy-MM-dd HH:mm:ss");
+            ChatBanExpiryTextBox.Text = _shownExpiry = expiry == default ? "" : expiry.ToString("yyyy-MM-dd HH:mm:ss");
         }
         #endregion
 
@@ -92,8 +93,9 @@ namespace Server
 
             if (Character?.Player == null) return;
 
-            foreach (MonsterObject Pet in Character.Player.Pets)
+            foreach (MonsterObject Pet in Character.Player.Pets.ToArray())
             {
+                if (Pet?.CurrentMap == null) continue;
                 var listItem = new ListViewItem(Pet.Name) { Tag = Pet };
                 listItem.SubItems.Add(Pet.PetLevel.ToString());
                 listItem.SubItems.Add($"{Pet.Health}/{Pet.MaxHealth}");
@@ -114,10 +116,9 @@ namespace Server
         {
             MagicListViewNF.Items.Clear();
 
-            for (int i = 0; i < Character.Magics.Count; i++)
+            foreach (UserMagic magic in Character.Magics.ToArray())
             {
-                UserMagic magic = Character.Magics[i];
-                if (magic == null) continue;
+                if (magic?.Info == null) continue;
 
                 ListViewItem ListItem = new ListViewItem(magic.Info.Name.ToString()) { Tag = this };
 
@@ -134,7 +135,7 @@ namespace Server
                     case 2:
                         ListItem.SubItems.Add($"{magic.Experience}/{magic.Info.Need3}");
                         break;
-                    case 3:
+                    default:
                         ListItem.SubItems.Add($"-");
                         break;
                 }
@@ -161,25 +162,27 @@ namespace Server
         #endregion
 
         #region PlayerQuests
+        private const string MissingQuest = "（任务库里已经没有这个任务）";
+
         private void UpdatePlayerQuests()
         {
             QuestInfoListViewNF.Items.Clear();
 
-            foreach (int completedQuestID in Character.CompletedQuests)
+            foreach (int completedQuestID in Character.CompletedQuests.ToArray())
             {
                 QuestInfo completedQuest = SMain.Envir.GetQuestInfo(completedQuestID);
 
                 ListViewItem item = new ListViewItem(completedQuestID.ToString());
                 item.SubItems.Add("Completed");
-                item.SubItems.Add(completedQuest.Name.ToString());
+                item.SubItems.Add(completedQuest?.Name ?? MissingQuest);
                 QuestInfoListViewNF.Items.Add(item);
             }
 
-            foreach (QuestProgressInfo currentQuest in Character.CurrentQuests)
+            foreach (QuestProgressInfo currentQuest in Character.CurrentQuests.ToArray())
             {
                 ListViewItem item = new ListViewItem(currentQuest.Index.ToString());
                 item.SubItems.Add("In Progress");
-                item.SubItems.Add(currentQuest.Info.Name.ToString());
+                item.SubItems.Add(currentQuest.Info?.Name ?? MissingQuest);
                 QuestInfoListViewNF.Items.Add(item);
             }
         }
@@ -414,20 +417,31 @@ namespace Server
 
         private void AccountBanButton_Click(object sender, EventArgs e)
         {
-            if (Character.AccountInfo.AdminAccount) return;
-
-            Character.AccountInfo.Banned = true;
-
-            DateTime date;
-
-            DateTime.TryParse(ChatBanExpiryTextBox.Text, out date);
-
-            Character.AccountInfo.ExpiryDate = date;
-
-            if (Character?.Player != null)
+            var account = Character.AccountInfo;
+            if (account.AdminAccount)
             {
-                WithPlayer("封号下线", player => player.Connection?.SendDisconnect(6));
+                MessageBox.Show(this, "管理员账号不能在这里封。", "封号");
+                return;
             }
+
+            // 时间留空是永久封。填错了要说，不能当成已经到期。
+            string text = ChatBanExpiryTextBox.Text.Trim();
+            DateTime until = DateTime.MaxValue;
+            if (text.Length > 0 && !DateTime.TryParse(text, out until) || until <= SMain.Envir.Now)
+            {
+                MessageBox.Show(this, "到期时间要填以后的时间（UTC），永久封号就留空。", "封号");
+                return;
+            }
+            if (MessageBox.Show(this, $"确认封掉账号 {account.AccountID}？\n到期：{(text.Length == 0 ? "永久" : $"{until:yyyy-MM-dd HH:mm:ss}（UTC）")}", "封号",
+                MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+            var role = Character;
+            MainLoop.Run(this, "封号", () =>
+            {
+                account.Banned = true;
+                account.ExpiryDate = until;
+                role.Player?.Connection?.SendDisconnect(6);
+            });
         }
         #endregion
 
@@ -513,6 +527,15 @@ namespace Server
 
             Process.Start("notepad.exe", filePath);
         }
+        private void SetFlag(ListViewItem row, int flag, bool on)
+        {
+            var role = Character;
+            MainLoop.Run(this, "标记", () => role.Flags[flag] = on, () =>
+            {
+                row.SubItems[1].Text = on ? "Active" : "Not Active";
+                row.ForeColor = on ? Color.Green : Color.Red;
+            });
+        }
         private void EnableSelectedFlag_Click(object sender, EventArgs e)
         {
             if (PlayerFlagsListView.SelectedItems.Count > 0)
@@ -526,10 +549,7 @@ namespace Server
                 {
                     if (flagIndex >= 0 && flagIndex < Character.Flags.Length)
                     {
-                        Character.Flags[flagIndex] = true;
-
-                        selectedItem.SubItems[1].Text = "Active";
-                        selectedItem.SubItems[1].ForeColor = Color.Green;
+                        SetFlag(selectedItem, flagIndex, true);
                     }
                     else
                     {
@@ -555,10 +575,7 @@ namespace Server
                 {
                     if (flagIndex >= 0 && flagIndex < Character.Flags.Length)
                     {
-                        Character.Flags[flagIndex] = false;
-
-                        selectedItem.SubItems[1].Text = "Inactive";
-                        selectedItem.SubItems[1].ForeColor = Color.Red;
+                        SetFlag(selectedItem, flagIndex, false);
                     }
                     else
                     {
@@ -574,7 +591,10 @@ namespace Server
         #endregion
 
         #region UpdateTabs
-        private void UpdateTabs()
+        private void UpdateTabs() => UpdateTabs(false);
+
+        // 换页时刷新一遍，但不冲掉填了还没点更新的格子。
+        private void UpdateTabs(bool keepTyped)
         {
             if (Character == null)
             {
@@ -582,7 +602,7 @@ namespace Server
                 return;
             }
 
-            UpdatePlayerInfo();
+            if (!keepTyped || BasicText() == _shownBasic && ChatBanExpiryTextBox.Text == _shownExpiry) UpdatePlayerInfo();
             PopulatePlayerFlagsListView();
             UpdatePetInfo();
             UpdatePlayerItems();
@@ -592,7 +612,7 @@ namespace Server
         }
         #endregion
 
-        private void tabControl1_SelectedIndexChanged(object sender, EventArgs e) => UpdateTabs();
+        private void tabControl1_SelectedIndexChanged(object sender, EventArgs e) => UpdateTabs(true);
 
         #region Hero List
         private void UpdateHeroInfo()
