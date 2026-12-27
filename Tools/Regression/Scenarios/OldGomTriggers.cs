@@ -10,6 +10,7 @@ namespace Regression;
 internal sealed class OldGomTriggersProfile : FixtureProfile
 {
     public override string Name => "old-gom-triggers";
+    private int stoneIndex;
 
     public override void Config()
     {
@@ -22,6 +23,8 @@ internal sealed class OldGomTriggersProfile : FixtureProfile
     {
         ItemInfo feather = Item(world, "验收羽毛", ItemType.Ore), stone = Item(world, "验收石头", ItemType.Ore), sword = Item(world, "验收脆剑", ItemType.Weapon, i => i.Durability = 1),
             coat = Item(world, "验收外衣", ItemType.Armour), charm = Item(world, "验收符", ItemType.Amulet), gem = Item(world, "验收宝石", ItemType.Stone), wrist = Item(world, "验收镯", ItemType.Bracelet), torch = Item(world, "验收火把", ItemType.Torch);
+        stoneIndex = stone.Index;
+        File.AppendAllText("Configs/GomIds.txt", $"物品 {stoneIndex} 验收羽毛\n"); //石头自己的编号被别的物品占了
         foreach (var (spell, name) in new[] { (Spell.Healing, "Healing"), (Spell.FireBall, "FireBall"), (Spell.MeteorStrike, "MeteorStrike"), (Spell.HalfMoon, "HalfMoon") })
             world.MagicInfoList.Add(new MagicInfo { Name = name, Spell = spell, Level1 = 1, BaseCost = 0, Range = 9 });
         CharacterInfo one = Role(world, 1, false, 40, feather, stone), two = Role(world, 2, false, 40);
@@ -39,7 +42,7 @@ internal sealed class OldGomTriggersProfile : FixtureProfile
     {
         DefaultScript(string.Concat(new[] { ("MagSelfFunc2", "<$TARGETNAME>"), ("MagTagFunc2", "<$TARGETNAME>"), ("MagTagFuncEx2", "<$TARGETNAME>"), ("MagMonFunc2", "<$TARGETNAME>"),
                 ("MagSelfFunc1", "<$TARGETNAME>"), ("MagSelfFunc58", "<$MAGICID>"), ("MagTagFunc25", "<$MAGICLEVEL>"), ("MagSelfFunc59", ""),
-                ("DropItem77", "<$CURRTEMNAME>"), ("DropItem0", "<$CURRTEMNAME>"), ("HumDropItem", "<$CURRTEMNAME>"), ("ItemDamage1", "<$CURRTEMNAME>") }
+                ("DropItem77", "<$CURRTEMNAME>"), ("DropItem0", "<$CURRTEMNAME>"), ($"DropItem{stoneIndex}", "占号"), ("HumDropItem", "<$CURRTEMNAME>"), ("ItemDamage1", "<$CURRTEMNAME>") }
             .Select(p => $"[@{p.Item1}]\n#ACT\nLOCALMESSAGE \"响-{p.Item1}-{p.Item2}\" System\n\n")));
         GuideScript(OldGomPages.Script(
             ("装备", "", "", "<$DRESS>/<$RIGHTHAND>/<$BUJUK>/<$CHARM>/<$ARMRING_L>/<$ARMRING_R>"),
@@ -48,6 +51,7 @@ internal sealed class OldGomTriggersProfile : FixtureProfile
             ("沙城", "", "", "[<$OWNERGUILD>][<$LORD>][<$TODAYINCOME>][<$CASTLEDOORSTATE>]"),
             ("最高", "", "", "<$HIGHDCINFO>/<$HIGHMCINFO>/<$HIGHSCINFO>"),
             ("资料", "", "", "<$GAMEGOLDNAME>/<$QQ>/[<$WEBSITE>][<$PHONE>][<$BBSSITE>][<$CLIENTDOWNLOAD>]"),
+            ("脚本放", "", "CASTSKILL FireBall 22 18 1", "OK"),
             ("账号", "", "", "<$USERID>"),
             ("喊账号", "", "GLOBALMESSAGE \"喊-<$USERID>\" System", "OK")));
     }
@@ -102,7 +106,28 @@ internal static partial class Scenarios
             await one.Ping(token);
             Check.That(!one.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-", StringComparison.Ordinal)) && !two.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-", StringComparison.Ordinal)), "多响了一次");
 
+            //打不到的人不算：对方是管理模式，和平模式也一样
+            await Cast(one, Spell.FireBall, two.ObjectId, two.Location);
+            await Rings(one, "MagSelfFunc1-QaRole001");
+            await one.Send(new C.SpellToggle { Spell = Spell.HalfMoon, CanUse = true }, token);
+            await Task.Delay(1500, token);
+            await one.Send(new C.Attack { Direction = MirDirection.Right, Spell = Spell.HalfMoon }, token);
+            //隔得太远也不算，治愈术一样
+            await Place(two, 40, 18, token);
+            await Cast(one, Spell.Healing, two.ObjectId, one.Location);
+            await Rings(one, "MagSelfFunc2-QaRole001");
+            await Place(two, 21, 18, token);
+            //脚本自己放的技能不触发，不然会停不下来
+            await Task.Delay(2000, token);
+            await OldGomPages.Page(one, "脚本放", "OK", token);
+            await one.Ping(token);
+            await two.Ping(token);
+            Check.That(!one.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-", StringComparison.Ordinal)) && !two.HasBuffered<S.Chat>(c => c.Message.StartsWith("响-", StringComparison.Ordinal)), "打不到、够不着或者脚本放的技能也响了");
+
             //剑法对着人砍
+            await two.Chat("@GAMEMASTER", token);
+            await one.Send(new C.ChangeAMode { Mode = AttackMode.All }, token);
+            await Place(one, 20, 18, token);
             await one.Send(new C.SpellToggle { Spell = Spell.HalfMoon, CanUse = true }, token);
             await Task.Delay(1500, token);
             await one.Send(new C.Attack { Direction = MirDirection.Right, Spell = Spell.HalfMoon }, token);
@@ -130,6 +155,22 @@ internal static partial class Scenarios
                 await Rings(one, page + "-" + name);
                 await Rings(one, "DropItem0-" + name, optional: page == "DropItem0");
             }
+
+            await one.Ping(token);
+            Check.That(one.HasBuffered<S.Chat>(c => c.Message.EndsWith("-占号", StringComparison.Ordinal)), "对照表里的编号没响");
+            await one.Expect<S.Chat>(token, c => c.Message.EndsWith("-占号", StringComparison.Ordinal));
+            Check.That(!one.HasBuffered<S.Chat>(c => c.Message.EndsWith("-占号", StringComparison.Ordinal)), "扔石头响了羽毛的页");
+
+            //对照表一时读不了：旧的接着用
+            string ids = Path.Combine(lab.NodeDirectory(port), "Configs", "GomIds.txt"), saved = File.ReadAllText(ids);
+            File.WriteAllText(ids, new string(';', 11 << 20));
+            await Task.Delay(6000, token);
+            await Cast(one, Spell.MeteorStrike, 0, one.Location);
+            await Rings(one, "MagSelfFunc58-58");
+            await Task.Delay(6000, token);
+            await Cast(one, Spell.MeteorStrike, 0, one.Location);
+            await Rings(one, "MagSelfFunc58-58");
+            File.WriteAllText(ids, saved);
 
             //死亡掉落走另一页，不算“扔”
             await one.Chat("@DIE", token);
