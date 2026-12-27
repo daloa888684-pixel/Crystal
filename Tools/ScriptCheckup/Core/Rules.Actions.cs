@@ -20,16 +20,18 @@ public sealed partial class Rules
             string? odd = OddSpace(text), list = NoSuchList(act);
             bool talk = act.Name[0] is '<' or '{' or '(' || act.Name[0] > 127 && !_engine.IsCommand(act.Name, false);
             var severity = take && givesAfter ? Severity.严重 : take || give ? Severity.重要 : Severity.一般;
+            var later = odd != null || list != null || talk ? null : NotYet(act, false);
             string why = odd ?? list ?? (talk ? "这一行像是要给玩家看的话，但是写在 #ACT 下面" : act.Name == "CALL" ? $"要叫的脚本文件 {act.Arg(0)}.txt 找不到"
-                : _engine.IsCommand(act.Name, false) ? $"{act.Name} 后面的写法引擎不收" : $"引擎里没有 {act.Name} 这个命令");
+                : _engine.IsCommand(act.Name, false) ? $"{act.Name} 后面的写法引擎不收" : later != null ? $"这一版引擎还不认得 {act.Name}，要等{later}合进来" : $"引擎里没有 {act.Name} 这个命令");
             if (act.Message.Length > 0) why += "（引擎说：" + act.Message + "）";
             Report(severity, take && givesAfter ? "210" : "509", take && givesAfter ? "扣东西这一行没起作用，下面照样给" : "这一行没有执行", act.Line,
                 why + "，这一行会跳过。" + (take && givesAfter ? "东西没扣，下面的奖励照样给，可以一直点。" : ""),
-                odd != null ? SpaceFix : list != null ? "先手工建好这个空文件，再重新加载脚本。" : talk ? "在这一行上面加一行 #SAY。" : act.Name == "CALL" ? "核对文件名，路径从 Envir\\NPCs 算起，不用写 .txt。" : _hints.For(act, false), page);
+                odd != null ? SpaceFix : list != null ? "先手工建好这个空文件，再重新加载脚本。" : talk ? "在这一行上面加一行 #SAY。" : act.Name == "CALL" ? "核对文件名，路径从 Envir\\NPCs 算起，不用写 .txt。" : later != null ? Upcoming.Fix(later, Instead(act, false)) : _hints.For(act, false), page);
             return;
         }
         if (act.Verdict == Verdict.Complained)
-            Report(Severity.一般, "510", "引擎对这一行有意见", act.Line, "引擎说：" + act.Message.TrimEnd('。') + "。", _hints.For(act, false), page);
+            if (act.Engine.Any(OldGomInvalid)) Report(givesAfter || step.Before.Any(c => Is(c, Takes)) ? Severity.重要 : Severity.一般, "301", "从这一行往后都不执行", act.Line, "引擎说：" + Reason(act.Message) + "。这一段 #ACT 会从这里停掉" + (step.After.Any() ? $"，下面还有 {step.After.Count()} 行都不执行。" : "。") + (step.Before.Any(c => Is(c, Takes)) ? "前面已经扣了东西，不会退。" : ""), Usage(act.Message) ?? _hints.For(act, false), page);
+            else Report(Severity.一般, "510", "引擎对这一行有意见", act.Line, "引擎说：" + act.Message.TrimEnd('。') + "。", _hints.For(act, false), page);
 
         if (WithoutPlayer(step)) return;
 
@@ -50,7 +52,8 @@ public sealed partial class Rules
                     why.What + "。引擎读不懂这一行，会把这一段 #ACT 从这里停掉" + (step.After.Any() ? $"，下面还有 {step.After.Count()} 行都不执行。" : "。") + (again > 0 ? $"这一段里还有 {again} 行一样的毛病。" : "") + (paid && more ? "前面已经扣了东西，不会退。" : ""),
                     (comment >= 0 ? "命令后面不要跟注释，注释单独占一行。" : why.Fix) + (paid && step.After.Any(c => !Harmless.Contains(c.Name)) ? "顺序也改一下：先扣，马上给，提示和传送放最后。" : ""), page);
             }
-        if (comment >= 0 && !stopped)
+        // 老 GOM 那套命令自己会去掉行尾的注释
+        if (comment >= 0 && !stopped && !act.Engine.Any(e => e.Type.StartsWith("ClassicGom")))
             Report(Is(act, Takes) && givesAfter ? Severity.重要 : Severity.一般, "511", "命令后面跟了注释", act.Line, "引擎不认行尾的注释，会把它当成命令的一部分，有的命令会因此不执行。", "注释单独占一行，前面加分号 ;", page);
 
         if (ItemGives.Contains(act.Name) || act.Name is "TAKE" or "TAKEITEM") ItemName(step, givesAfter);
@@ -114,8 +117,14 @@ public sealed partial class Rules
     {
         var act = step.Command;
         string name = act.Arg(0).Trim('"');
+        if (act.Engine.Any(e => e.Type.StartsWith("ClassicGom"))) return; // 按几个字找、按改过的名字找，物品库里本来就查不到
         if (!Flow.IsConstant(name) || name.Length == 0) return;
         bool take = act.Name.StartsWith("TAKE");
+        if (act.Arg(0)[0] != '"' && OddSpace(act.Arg(0)) != null)
+        {
+            Report(take && givesAfter ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"命令里有 Tab 或者全角空格，引擎只认普通空格，把“{name}”整个当成了物品名，{(take ? "收不到东西" : "什么都不会给")}。" + (take && givesAfter ? "下面的奖励照样给，等于白送。" : ""), SpaceFix, step.Page);
+            return;
+        }
         string? money = name switch { "金币" or "金幣" => "GOLD", "元宝" or "元寶" => "CREDIT", "声望" or "聲望" => "CURRENCY 声望", _ => null };
         bool known = _engine.HasDatabase && _engine.Item(name) != null;
         if (known) { }
@@ -139,7 +148,7 @@ public sealed partial class Rules
     private void Payment(Step step, bool givesAfter)
     {
         var act = step.Command;
-        if (!_now.GivesAfterFailedTake) return;
+        if (!_now.GivesAfterFailedTake || act.Engine.Any(e => e.Type.StartsWith("ClassicGom"))) return; // 老 GOM 写法收不够会停下
         // 查的那一行引擎没认出来，已经单独报过了，改好那一行就行
         if (step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return;
         // 给的东西不在同一段里也算：前面已经给了的，和后面还会走到的
@@ -163,6 +172,8 @@ public sealed partial class Rules
             case "TAKE" or "TAKEITEM": (subject, amount, check, noun) = (act.Arg(0), act.Args.Length > 1 ? act.Arg(1) : "1", "CHECKITEM " + act.Arg(0), act.Arg(0)); break;
             default: return;
         }
+        // 有多少扣多少，再给成一个新的数，等于“改成多少”
+        if (act.Name is "TAKEGOLD" or "TAKECREDIT" && Regex.IsMatch(amount, @"^<\$(CREDIT|GAMEGOLD|GOLD|GOLDCOUNT)>$", RegexOptions.IgnoreCase) && step.List.Where(c => Is(c, Gives)).All(c => c.Name == "GIVE" + act.Name[4..])) return;
         bool item = act.Name is "TAKE" or "TAKEITEM";
         long? best = null;
         bool seen = false;
@@ -264,7 +275,7 @@ public sealed partial class Rules
     }
 
     /// <summary>这个变量是不是在这一页里存过玩家填的内容。</summary>
-    private static bool Typed(Page page, string variable) => page.AllActs.Any(c => c.Name == "MOV" && Flow.Variable(c.Arg(0)) == variable && c.Args.Skip(1).Any(MentionsInput));
+    private static bool Typed(Page page, string variable) => Regex.Match(page.Name, @"^@Input(Integer|String)(\d+)$", RegexOptions.IgnoreCase) is { Success: true } box && variable == (box.Groups[1].Value.Equals("Integer", StringComparison.OrdinalIgnoreCase) ? "N" : "S") + box.Groups[2].Value || page.AllActs.Any(c => c.Name == "MOV" && Flow.Variable(c.Arg(0)) == variable && c.Args.Skip(1).Any(MentionsInput));
 
     // ---------------- 一段动作放在一起看 ----------------
 

@@ -10,6 +10,8 @@ public sealed partial class Rules
     private readonly EngineHost _engine;
     private readonly Behaviour _now;
     private readonly Hints _hints;
+    /// <summary>还没合进这一版引擎的命令。</summary>
+    public Upcoming Later { get; }
     private readonly HashSet<string> _madeByScript;
     private readonly HashSet<string> _mirrorMaps;
     private readonly IReadOnlyDictionary<string, string[]> _files;
@@ -22,7 +24,9 @@ public sealed partial class Rules
         (_engine, _files) = (engine, files);
         _now = new Behaviour(engine);
         _hints = new Hints(engine);
+        Later = new Upcoming { Known = engine.IsCommand, HasMap = m => !engine.HasDatabase || engine.HasMap(m) || engine.MapByTitle(m) != null };
         var acts = scripts.SelectMany(s => s.Pages).SelectMany(p => p.AllActs).ToList();
+        RememberNames(acts);
         _madeByScript = acts.Where(c => c.Name is "ADDNAMELIST" or "ADDGUILDNAMELIST").Select(c => ListName(c)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _mirrorMaps = acts.Where(c => c.Name is "ADDMIRRORMAP" or "CREATEMIRRORMAP").SelectMany(c => c.Args).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
@@ -43,6 +47,7 @@ public sealed partial class Rules
         foreach (var group in _flow.Steps.GroupBy(s => s.List)) Block(group.ToList());
         Jumps();
         FreeGifts();
+        OldGom();
         if (script.Kind == ScriptKind.Robot) Robots();
         return _found.ToList();
     }
@@ -61,16 +66,21 @@ public sealed partial class Rules
     // ---------------- 命令分类 ----------------
 
     private static readonly HashSet<string> ItemGives = ["GIVE", "GIVEITEM", "GIVEEX", "ETGIVEEX", "ETGIVEEXA"];
-    private static readonly HashSet<string> Gives = [.. ItemGives, "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEHUMITEM", "GIVEEXP", "CHANGEEXP", "GIVESKILL", "GIVEPET", "CHANGELEVEL",
+    private static readonly HashSet<string> Gives = [.. ItemGives, "GIVESTATEITEM", "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEHUMITEM", "GIVEEXP", "CHANGEEXP", "GIVESKILL", "GIVEPET", "CHANGELEVEL",
         "GIVETITLE", "GIVEFASHION", "GIVEWING", "CONFERTITLE", "GIVEGUILDGOLD", "REBIRTH", "RENEWLEVEL", "SETREBIRTH", "GIVEBUFF", "ADDCUSTOMBUFF", "ADDMAILITEM", "ADDMAILGOLD", "THROWITEM", "SETSTRENGTHEN"];
-    private static readonly HashSet<string> Takes = ["TAKEGOLD", "TAKECREDIT", "TAKEPEARLS", "TAKECURRENCY", "减货币", "TAKE", "TAKEITEM", "TAKEGUILDGOLD", "TAKEOKITEM", "TAKEEX", "TAKEDLGITEM", "DELITEMBYMAKEINDEX"];
+    /// <summary>不够就一点不收、后面的动作也停下的，不用先查。</summary>
+    private static readonly HashSet<string> StopsShort = ["TAKEW", "TAKEMINE", "TAKECASTLEGOLD", "DELBOXITEM", "DELLINKITEM"];
+    private static readonly HashSet<string> Recycles = ["TAKEBAGITEM", "TAKEBAGITEMEX", "TAKEBAGITEMCOLOR"];
+    private static readonly HashSet<string> Takes = ["TAKEGOLD", "TAKECREDIT", "TAKEPEARLS", "TAKECURRENCY", "减货币", "TAKE", "TAKEITEM", "TAKEGUILDGOLD", "TAKEOKITEM", "TAKEEX", "TAKEDLGITEM", "DELITEMBYMAKEINDEX", .. StopsShort, .. Recycles];
     /// <summary>只是说话、放声音、关窗口，钱不够也不会占到便宜。</summary>
     private static readonly HashSet<string> Harmless = ["LOCALMESSAGE", "GLOBALMESSAGE", "SENDMSG", "PLAYSOUND", "BREAK", "GOTO", "MOV", "CALC", "GETTIME", "UICLOSE", "UISHOW", "UISETTEXT", "GETITEMSNUMBER", "REFRESHEFFECTS", "CLOSE"];
     /// <summary>记在身上的“已经领过”。</summary>
     private static readonly HashSet<string> Marks = ["SET", "ADDNAMELIST", "ADDTEXTLIST", "ADDTEXTLISTEX", "ADDACCOUNTLIST", "ADDIPLIST"];
     private static readonly HashSet<string> Moves = ["MAP", "MAPMOVE", "MOVE", "INSTANCEMOVE", "GROUPMAPMOVE", "GROUPMOVE", "GROUPTELEPORT", "MOVEMAPPLAY", "ENTERDUNGEON", "ENTERMAP", "GOHOME"];
 
-    private static bool Is(Command c, HashSet<string> set) => set.Contains(c.Name) && c.Verdict != Verdict.Dropped && c.Verdict != Verdict.Refused;
+    /// <summary>P.GIVEGOLD、S1.GIVE 是给别人，去掉前面那一截。</summary>
+    private static string Bare(Command c) => Someone.Match(c.Name) is { Success: true } other ? other.Groups["name"].Value.ToUpperInvariant() : c.Name;
+    private static bool Is(Command c, HashSet<string> set) => set.Contains(ReferenceEquals(set, Gives) ? Bare(c) : c.Name) && c.Verdict != Verdict.Dropped && c.Verdict != Verdict.Refused;
     private static bool MentionsInput(string text) => text.Contains("%INPUTSTR", StringComparison.OrdinalIgnoreCase);
     private static string ListName(Command c) => (Regex.Match(c.Line.Text, "\"([^\"]*)\"") is { Success: true } m ? m.Groups[1].Value : c.Arg(0)).Replace('\\', '/');
     private static bool Number(string text, out long value) => long.TryParse(text.Trim('"'), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
@@ -140,7 +150,11 @@ public sealed partial class Rules
                 Report(Severity.严重, "402", "00Default 里不能开商店页", page.Header, $"{page.Key} 要靠真的 NPC 才能开。写在 00Default 里，玩家一点就可能让服务端停掉。", "卖东西的页写到真的 NPC 脚本里，货物写在同一个文件的 [TRADE]。想随身买，就用 TAKEGOLD 加 GIVE 自己写购买页。", page);
             if (name.StartsWith("@_") && Regex.Match(name, @"^@_([^()]+)") is { Success: true } m && !KnownTrigger(m.Groups[1].Value))
                 Report(Severity.一般, "501", "没有这个触发", page.Header, $"引擎里没有叫 {m.Groups[1].Value} 的触发，这一页永远不会执行。", "照手册核对触发的名字。", page);
-            else if (!page.Reachable && _engine.HasLiteral(page.Name[1..].Split('(')[0]) && KnownTrigger(page.Name[1..].Split('(')[0]))
+            else if (!page.Reachable && Later.Page(page.Name[1..]) is { } wait)
+                Report(Severity.一般, "521", "这个触发页要等引擎更新才会跑", page.Header, $"这一版引擎还不认得 {page.Key}，写了也不会跑。要等{wait}合进来。", Upcoming.Fix(wait, null));
+            else if (!page.Reachable && _engine.WantsNumber(page.Name))
+                Report(Severity.一般, "502", "触发的名字后面少了编号", page.Header, $"{page.Key} 不会自动执行。这个触发要在名字后面直接写编号，引擎按编号来找。", $"改成 [{page.Name}0]、[{page.Name}1] 这样，一个编号写一页。每个编号管什么，手册里有。");
+            else if (!page.Reachable && Underlined(page.Name[1..].Split('(')[0]))
                 Report(Severity.一般, "502", "触发的名字前面少了下划线", page.Header, $"{page.Key} 不会自动执行。这里的触发名前面有一条下划线。", $"改成 [@_{page.Name[1..]}]。");
             else if (!page.Reachable) Orphan(page);
         }
@@ -184,6 +198,9 @@ public sealed partial class Rules
             "给每个触发页写一页自己用的，或者把内容直接写进触发页。只有 GOTO 过来的，可以把 GOTO 换成 CALLEX。", page);
     }
 
+    /// <summary>引擎里有 [@_名字] 这个触发。中文页名是自己起的，碰巧和引擎里的文字一样不算。</summary>
+    private bool Underlined(string name) => name.All(char.IsAscii) && !Regex.IsMatch(name, "Marry|Master") && (Enum.TryParse<DefaultNPCType>(name, true, out _) || _engine.HasLiteral("[@_" + name) || _engine.HasLiteral("@_" + name) || _engine.HasLiteral(name) && !_engine.HasLiteral("[@" + name + "]"));
+
     private bool KnownTrigger(string name) => Enum.TryParse<DefaultNPCType>(name, true, out _) || _engine.HasLiteral(name) || _engine.HasLiteral("[@_" + name) || _engine.HasLiteral("@_" + name) || name.Contains('*');
 
     private void Orphan(Page page)
@@ -195,6 +212,11 @@ public sealed partial class Rules
             return;
         }
         if (EngineHost.BuiltInPages.Contains(page.Key) || page.Lines.Count == 0) return;
+        if (_script.Kind == ScriptKind.Npc && Regex.IsMatch(page.Name, @"^@Item(Into|Out)Box\d+$", RegexOptions.IgnoreCase) && Later.Page(page.Name[1..]) is { } wait)
+        {
+            Report(Severity.一般, "521", "这个触发页要等引擎更新才会跑", page.Header, $"这一版引擎还不认得 {page.Key}，写了也不会跑。要等{wait}合进来。", Upcoming.Fix(wait, null));
+            return;
+        }
         Report(Severity.提醒, "505", "这一页没有入口", page.Header, $"没有按钮、也没有命令指到 {page.Key}，引擎不会读它。", "页名是不是打错了一个字？确实不用了就不用管。");
     }
 
@@ -211,8 +233,9 @@ public sealed partial class Rules
             {
                 // 注释前面多了空格、行尾的花括号之类，不是条件
                 if (!Regex.IsMatch(check.Name, @"[\p{L}]")|| check.Name.StartsWith(';') || check.Name.StartsWith("//")) continue;
-                string why = OddSpace(text) ?? NoSuchList(check) ?? (_engine.IsCommand(check.Name, true) ? $"{check.Name} 后面的写法引擎不收" : $"引擎里没有 {check.Name} 这条判断");
-                string fix = OddSpace(text) != null ? SpaceFix : NoSuchList(check) != null ? "先手工建好这个空文件；或者换成 CHECKTEXTLIST，它没有文件时按“不在名单里”算。" : _hints.For(check, true);
+                var later = OddSpace(text) != null || NoSuchList(check) != null ? null : NotYet(check, true);
+                string why = OddSpace(text) ?? NoSuchList(check) ?? (_engine.IsCommand(check.Name, true) ? $"{check.Name} 后面的写法引擎不收" : later != null ? $"这一版引擎还不认得 {check.Name}，要等{later}合进来" : $"引擎里没有 {check.Name} 这条判断");
+                string fix = OddSpace(text) != null ? SpaceFix : NoSuchList(check) != null ? "先手工建好这个空文件；或者换成 CHECKTEXTLIST，它没有文件时按“不在名单里”算。" : later != null ? Upcoming.Fix(later, Instead(check, true)) : _hints.For(check, true);
                 if (check.Message.Length > 0) why += "（引擎说：" + check.Message + "）";
                 if (!_now.UnknownCheckPasses)
                 {
@@ -224,12 +247,18 @@ public sealed partial class Rules
             }
             if (check.Verdict == Verdict.Complained)
             {
-                Report(Severity.重要, "506", "这条判断写法不对，永远不成立", check.Line, "引擎说：" + check.Message.TrimEnd('。') + "。", _hints.For(check, true), page);
+                Report(Severity.重要, "506", "这条判断写法不对，永远不成立", check.Line, "引擎说：" + Reason(check.Message) + "。", _hints.Direct(check, true) ?? Usage(check.Message) ?? _hints.For(check, true), page);
                 continue;
             }
             CheckValues(page, segment, check, gives);
         }
     }
+
+    /// <summary>引擎不认的这一行，是不是等哪一批合进来就行。</summary>
+    private Upcoming.Batch? NotYet(Command c, bool check) => _engine.IsCommand(c.Name, check) ? Later.Form(c.Name, c.Args) : Later.Command(c.Name, check, c.Args);
+
+    /// <summary>现在就能用的换法。没有就返回空，不拿“查手册”这种话凑数。</summary>
+    private string? Instead(Command c, bool check) => _hints.For(c, check) is var fix && (fix.StartsWith("换成") || !char.IsAscii(fix[0]) && fix.StartsWith("先")) ? fix : null;
 
     internal const string SpaceFix = "把 Tab 和全角空格换成普通空格。";
 
@@ -364,6 +393,7 @@ public sealed partial class Rules
     /// <summary>写死的值引擎读不懂时，说清楚哪里不对、怎么改。读得懂返回 null。</summary>
     private (string What, string Fix)? Wrong(string value, Kind kind, Command command)
     {
+        if (value[0] != '"' && value.IndexOfAny(['\t', '\u3000']) >= 0) return ("命令里有 Tab 或者全角空格，引擎只认普通空格，把前后两段当成了一段", SpaceFix);
         value = value.Trim('"');
         (string, string) Range(string limit) => ($"“{value}”这里要写{limit}", Regex.IsMatch(value, @"^[+\-]$") ? "这里不用写加号减号，直接写最后要变成多少。" : value.StartsWith(';') ? "注释不要写在命令后面，单独占一行，前面加分号。" : $"换成{limit}。");
         switch (kind)
