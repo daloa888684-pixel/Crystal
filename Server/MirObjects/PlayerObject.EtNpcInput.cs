@@ -49,7 +49,7 @@ public partial class PlayerObject
             }
             value = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
-        ScriptExternalData.SetOutput(this, request.Variable, value);
+        ScriptExternalData.SetOutput(this, request.Variable, value, number: request.Variable[0] == 'N');
         NPCData["NPCInputStr"] = value;
         NPCDelayed = true;
         try

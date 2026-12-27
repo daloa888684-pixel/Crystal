@@ -6,7 +6,7 @@ public partial class NPCScript
 {
     internal static bool TryEtInputPage(string label, out string page, out string variable)
     {
-        const string text = "@@InputString", number = "@@InputInteger"; // 数字框的内容放进 N 变量（claude/gom-cmd5-common）
+        const string text = "@@InputString", number = "@@InputInteger"; // 数字框的内容放进 N 变量（claude/gom-cmd5-small）
         page = variable = null;
         if (label.StartsWith('[') && label.EndsWith(']')) label = label[1..^1];
         bool digits = label.StartsWith(number, StringComparison.OrdinalIgnoreCase);

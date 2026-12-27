@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Server.MirEnvir;
 
-/// <summary>PLAYMUSIC 用的对照表 Configs\GomSounds.txt：老版本的声音文件名对应客户端 Sound 文件夹里的几号声音（claude/gom-cmd5-common）。</summary>
+/// <summary>PLAYMUSIC 用的对照表 Configs\GomSounds.txt：老版本的声音文件名对应客户端 Sound 文件夹里的几号声音（claude/gom-cmd5-small）。</summary>
 internal static class ClassicGomSounds
 {
     private static readonly Dictionary<string, int> Sounds = new(StringComparer.OrdinalIgnoreCase);

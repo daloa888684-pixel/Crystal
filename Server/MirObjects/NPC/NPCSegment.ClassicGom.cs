@@ -139,7 +139,7 @@ public partial class NPCSegment
             ? null : $"{what}「{text}」不对，要写 {min} 到 {max} 的整数";
     }
 
-    private static readonly Regex ClassicGomTempVar = new(@"^[A-Za-z]\d$", RegexOptions.Compiled);
+    private static readonly Regex ClassicGomTempVar = new(@"^(?:[A-Za-z]\d|[NSPDMIJ]\d{2,4})$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
     /// 这个位置要写“收结果的变量”。引擎的持久变量（U1、T1、G1、A1、N$名字）和原版的临时变量（N0、S1、P0、D0）都收，

@@ -231,7 +231,7 @@ public sealed class ScriptConverter
     }
 
     private HashSet<string>? _dropPages;
-    /// <summary>爆率文件里“物品|@页面”指过来的页面（claude/gom-cmd5-common）。</summary>
+    /// <summary>爆率文件里“物品|@页面”指过来的页面（claude/gom-cmd5-small）。</summary>
     private HashSet<string> DropPages => _dropPages ??= _version.TextsIn("MonItems").SelectMany(text => TextFile.Read(text.Path, text.Name).Lines)
         .Select(line => Regex.Match(line, @"^\s*\d+/\d+\s+[^|\s]+\|(@[^|@\s\[\]]+)")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
 

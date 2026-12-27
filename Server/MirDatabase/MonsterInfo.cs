@@ -332,7 +332,7 @@ namespace Server.MirDatabase
 
         public byte Type;
         public bool QuestRequired;
-        public string Page; //物品|@页面：中了几率再问脚本掉不掉（claude/gom-cmd5-common）
+        public string Page; //物品|@页面：中了几率再问脚本掉不掉（claude/gom-cmd5-small）
 
         public static DropInfo FromLine(string s)
         {
@@ -518,7 +518,7 @@ namespace Server.MirDatabase
             return lines;
         }
 
-        /// <param name="killer">写了“物品|@页面”的，中了几率还要问这个人的脚本；没有人就不掉（claude/gom-cmd5-common）。</param>
+        /// <param name="killer">写了“物品|@页面”的，中了几率还要问这个人的脚本；没有人就不掉（claude/gom-cmd5-small）。</param>
         public DropRewardInfo AttemptDrop(int itemDropRatePercentOffset = 0, int goldDropRatePercentOffset = 0, double mapMultiplier = 1, Server.MirObjects.PlayerObject killer = null, Server.MirObjects.MapObject from = null)
         {
             var reward = Roll(itemDropRatePercentOffset, goldDropRatePercentOffset, mapMultiplier);

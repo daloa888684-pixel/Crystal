@@ -56,8 +56,8 @@ public sealed class Rewriter
     {
         _engine = engine;
         _maps = new(maps, StringComparer.OrdinalIgnoreCase);
-        foreach (var (letter, target) in AllLetters)
-            if (engine.Probe($"MOV {letter}12 1", false).Verdict != Verdict.Ok || engine.Probe($"INC {letter}1 1", false).Verdict != Verdict.Ok) _letters[letter] = target;
+        // 引擎自己的 N1、S1 这些只有一位数，MUL、DIV 也不认，所以一律换成 U、T、G。
+        foreach (var (letter, target) in AllLetters) _letters[letter] = target;
         foreach (string line in Engine.Source("Magics.txt").Split('\n'))
             if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var english, var chinese]) _spells.TryAdd(chinese, english);
         foreach (string line in Engine.Source("GOM命令说明.txt").Split('\n'))

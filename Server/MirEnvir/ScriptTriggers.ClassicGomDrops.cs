@@ -4,7 +4,7 @@ using Server.MirObjects;
 namespace Server.MirEnvir;
 
 /// <summary>
-/// 老 GOM 的精准爆率和状态消失触发（claude/gom-cmd5-common），写在 00Default.txt：
+/// 老 GOM 的精准爆率和状态消失触发（claude/gom-cmd5-small），写在 00Default.txt：
 ///   爆率文件里 1/10 屠龙|@页面      几率中了以后当场跑 [@页面]，里面写 ALLOWDROP 1 才掉。没有人杀、没写这一页，都不掉
 ///   [@BuffClose]                  隐身、魔法盾这些没了；&lt;$PARAM1&gt; 是编号：8 隐身 9 神圣战甲 10 幽灵盾 11 魔法盾
 ///   [@Buff2Open] [@Buff2Close]    增益药水开始、结束；&lt;$PARAM1&gt;：0 攻击 1 魔法 2 道术 3 攻速 4 生命 5 魔法值

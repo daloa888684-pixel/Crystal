@@ -6,7 +6,7 @@ using S = ServerPackets;
 namespace Server.MirObjects;
 
 /// <summary>
-/// 老 GOM 还缺的常用命令（claude/gom-cmd5-common）。
+/// 老 GOM 还缺的常用命令（claude/gom-cmd5-small）。
 /// #IF
 ///   CHECKSTATEVALUE 11               身上有没有这种状态（老 GOM 的编号）
 ///   CHECKWARGUILD、CHECKALLYGUILD     不写行会 = 当前对象的行会
@@ -15,6 +15,7 @@ namespace Server.MirObjects;
 /// #ACT
 ///   GETSTATEVALUE 11 N1              这种状态还剩几秒
 ///   M.ADDHPPER +|-|= 数 [0|1|2]       给当前怪物加血、扣血
+///   INC、DEC N1 [数]                 临时变量加减，不写数是 1
 ///   ALLOWDROP 0|1                    写在爆率“物品|@页面”指的那一页里：这件掉不掉
 ///   RANDOMTEXT NEWRANDOM*甲|乙* | S1   RANDOMSPLIT 甲#2|乙#1 0 S1 [2 S2]
 ///   PLAYMUSIC、PLAY 文件 [次数] [0|1|2|4]   ENABLESENDSAY   CHANGEPERMISSION 0
@@ -26,6 +27,17 @@ public partial class NPCSegment
     {
         table[ClassicGomRouted] = new(ClassicGomRouted, _ => ClassicGomPassOn, RunClassicGomRoutedCheck, RunClassicGomRoutedAct);
         table[ClassicGomReached] = new(ClassicGomReached, _ => ClassicGomPassOn, Act: _ => _classicGomReached = true);
+
+        // INC N1 1、DEC N1：临时变量原来只有 MOV 认，这两条整行没用。
+        foreach (string name in new[] { "INC", "DEC" })
+        {
+            var wrapped = table[name];
+            table[name] = wrapped with { Parse = a => a.Count > 0 && ClassicGomTempVar.IsMatch(a[0]) && !ScriptVars.TryParseVar(a[0], out _) ? ClassicGomCount(a, 1, 64) : wrapped.Parse(a) };
+        }
+
+        // 引擎的写法是 LEVEL > 40；这个主要给 P.CHECKLEVELEX 用。
+        table["CHECKLEVELEX"] = new("CHECKLEVELEX > 40", a => ClassicGomFirstError(ClassicGomCompareAt(a, 0), ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 1, 0, ushort.MaxValue, "等级")),
+            Check: call => call.Number(1, 0, ushort.MaxValue, "等级", out long level) && call.Compare(0, call.Player.Level, level));
 
         table["CHECKSTATEVALUE"] = new("CHECKSTATEVALUE 11", a => a.Count == 1 ? ClassicGomStateAt(a) : ClassicGomPassOn,
             Check: call => ClassicGomStateLeft(call.Player, int.Parse(call.Name(0), CultureInfo.InvariantCulture)) > 0);
@@ -240,6 +252,15 @@ public partial class NPCSegment
 
     #region 显示变量
 
+    private static Dictionary<int, int> _classicGomColours;
+
+    /// <summary>颜色变回老 GOM 的 0 到 255 号。几个号颜色一样时算大的；不是那 256 种的算 255。</summary>
+    private static int ClassicGomColourIndex(int colour)
+    {
+        _classicGomColours ??= Enumerable.Range(0, 256).GroupBy(ClassicGomColour).ToDictionary(same => same.Key, same => same.Max());
+        return _classicGomColours.GetValueOrDefault(colour, 255);
+    }
+
     static partial void AddClassicGomCommonTokens(Dictionary<string, Func<PlayerObject, int, string>> table)
     {
         static ConquestObject Castle(PlayerObject player) => GomScriptValues.Castle(player);
@@ -249,7 +270,7 @@ public partial class NPCSegment
         table["UPGRADEWEAPONFEE"] = (player, _) => ClassicGomDigits((player.Info.Equipment[(int)EquipmentSlot.Weapon]?.Info.RequiredAmount ?? 0) * 10L * Settings.RefineCost);
         table["USERWEAPON"] = (player, _) => (player.Info.CurrentRefine ?? player.Info.Equipment[(int)EquipmentSlot.Weapon])?.Info.FriendlyName ?? string.Empty;
 
-        table["CURRTEMCOLOR"] = table["CURITEMCOLOR"] = (player, _) => ClassicGomDigits(ClassicGomEventItem(player)?.Item is { } item ? ClassicGomNameColour(item) : ClassicGomColour(255));
+        table["CURRTEMCOLOR"] = table["CURITEMCOLOR"] = (player, _) => ClassicGomDigits(ClassicGomEventItem(player)?.Item is { } item ? ClassicGomColourIndex(ClassicGomNameColour(item)) : 255);
         table["SCATTERITEMNAME"] = (player, _) => ClassicGomEventItem(player)?.Info.FriendlyName ?? string.Empty;
         table["SCATTERITEMX"] = (player, _) => ScriptTriggers.TryGetArg(player, "SCATTERX", out string x) ? x : ClassicGomDigits(player.CurrentLocation.X);
         table["SCATTERITEMY"] = (player, _) => ScriptTriggers.TryGetArg(player, "SCATTERY", out string y) ? y : ClassicGomDigits(player.CurrentLocation.Y);
