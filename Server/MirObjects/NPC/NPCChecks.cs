@@ -101,5 +101,6 @@ namespace Server.MirObjects
         GomPlayer,
         Nation,
         Invalid,
+        OldGom, //老 GOM 命令（claude/gom-old-commands）
     }
 }

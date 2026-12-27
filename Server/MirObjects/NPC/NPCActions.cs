@@ -164,5 +164,6 @@ namespace Server.MirObjects
         MergeRename,
         NationOrBlessing,
         InvalidCost,
+        OldGom, //老 GOM 命令（claude/gom-old-commands）
     }
 }

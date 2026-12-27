@@ -13,6 +13,7 @@ namespace Server.MirObjects
         public override void RefreshPlayerAttrStats()
         {
             Stats.AddCapped(PlayerAttrSystem.GetTotalStats(this));
+            Stats.AddCapped(GomAbilityTotal()); //CHANGEHUMABILITY（claude/gom-old-commands）
             RefreshEtTimedElements();
         }
     }

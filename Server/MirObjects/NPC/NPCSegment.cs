@@ -120,6 +120,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseOldGomCheck(parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
             if (ParseInstanceItemCheck(parts)) return;
             if (ParseMailCheck(parts)) return;
             if (parts[0].ToUpperInvariant() is "CHECKNATIONAL" or "CHECKNATIONHUMCOUNT")
@@ -530,6 +531,7 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseOldGomAct(acts, parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
             if (ParseInstanceItemAct(acts, line, parts)) return;
             if (ParseMailAction(acts, line, parts)) return;
             if (parts[0].ToUpperInvariant() is "JOINNATIONAL" or "SETSENDMSGFLAG")
@@ -1856,6 +1858,7 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.OldGom:
                     case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
@@ -2066,6 +2069,7 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.OldGom:
                     case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
@@ -2328,6 +2332,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.GomPlayer:
                         failed = !RunGomPlayerCheck(player, param);
+                        break;
+                    case CheckType.OldGom: //老 GOM 命令（claude/gom-old-commands）
+                        failed = !RunOldGomCheck(player, param, check.Params);
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
@@ -3518,6 +3525,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GomPlayer:
                         RunGomPlayerAct(player, param, act.Params);
+                        break;
+                    case ActionType.OldGom: //老 GOM 命令（claude/gom-old-commands）
+                        if (!RunOldGomAct(player, param, act.Params)) i = acts.Count; //没收到东西就到此为止
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
