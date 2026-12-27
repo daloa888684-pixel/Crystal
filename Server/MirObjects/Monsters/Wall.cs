@@ -33,7 +33,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn || attacker.MyGuild != null && Conquest.GuildInfo.Owner == attacker.MyGuild.Guildindex) return 0;
+            if (Conquest?.CanDamageDefence(attacker) != true) return 0;
 
             return base.Attacked(attacker, damage, type, damageWeapon);
         }
@@ -42,9 +42,16 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn) return 0;
+            if (Conquest?.WarIsOn != true) return 0;
 
             return base.Attacked(attacker, damage, type);
+        }
+
+        public override void ApplyPoison(Poison p, MapObject Caster = null, bool NoResist = false, bool ignoreDefence = true)
+        {
+            if (Conquest?.CanDamageDefence(p.Owner ?? Caster) != true) return;
+
+            base.ApplyPoison(p, Caster, NoResist, ignoreDefence);
         }
 
         public void RepairWall()
