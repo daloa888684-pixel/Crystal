@@ -2132,6 +2132,7 @@ namespace Server.MirEnvir
                         if (Time >= processTime)
                         {
                             RuntimeGuard.Run("检查存档状态", this, static world => world.CheckSaveRetries());
+                            RuntimeGuard.Run("连接记录汇总", this, static world => world.FlushAddressWindows(false));
                             LastCount = processCount;
                             LastRealCount = processRealCount;
                             processCount = 0;
@@ -2295,6 +2296,7 @@ namespace Server.MirEnvir
                 {
                     RuntimeGuard.Run("停止后台处理", FinishMonsterWorkers);
                     RuntimeGuard.Run("停止游戏监听", () => _listener?.Stop());
+                    RuntimeGuard.Run("连接记录收尾", this, static world => world.FlushAddressWindows(true));
                     RuntimeGuard.Run("停止状态监听", () => _StatusPort?.Stop());
                     RuntimeGuard.Run("停止管理服务", () => http?.Stop());
                     RuntimeGuard.Run("停止充值服务", () => Recharge.RechargeSystem.Stop());
@@ -3388,7 +3390,7 @@ namespace Server.MirEnvir
 
         public void UpdateIPBlock(string ipAddress, TimeSpan value)
         {
-            IPBlocks[ipAddress] = Now.Add(value);
+            lock (Connections) IPBlocks[ipAddress] = Now.Add(value);
         }
 
         private void StartEnvir()
@@ -3511,7 +3513,7 @@ namespace Server.MirEnvir
         
         private void StartNetwork()
         {
-            Connections.Clear();
+            lock (Connections) Connections.Clear();
 
             ReadAccounts(true);
             DurableStore.CleanInterruptedWrites();
@@ -3589,7 +3591,7 @@ namespace Server.MirEnvir
 
             foreach (var connection in Connections.ToArray())
                 RuntimeGuard.Run("关闭剩余连接", connection, static c => c.Disconnect(0));
-            Connections.Clear();
+            lock (Connections) Connections.Clear();
 
             expire = Time + 10000;
             while (StatusConnections.Count != 0 && Stopwatch.ElapsedMilliseconds < expire)
@@ -3669,48 +3671,10 @@ namespace Server.MirEnvir
 
             try
             {
-                var tempTcpClient = _listener.EndAcceptTcpClient(result);
-                if (Settings.TestServer && Settings.TestMaxConnections != 0 && Connections.Count >= Settings.EffectiveMaxConnections)
-                {
-                    tempTcpClient.Close();
-                    return;
-                }
-
-                bool connected = false;
-                var ipAddress = tempTcpClient.Client.RemoteEndPoint.ToString().Split(':')[0];
-
-                if (!IPBlocks.TryGetValue(ipAddress, out DateTime banDate) || banDate < Now)
-                {
-                    int count = 0;
-
-                    for (int i = 0; i < Connections.Count; i++)
-                    {
-                        var connection = Connections[i];
-
-                        if (!connection.Connected || connection.IPAddress != ipAddress)
-                            continue;
-
-                        count++;
-                    }
-
-                    if (count >= Settings.MaxIP)
-                    {
-                        MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IpAddressDisconnectedTooManyConnections), ipAddress));
-                    }
-                    else
-                    {
-                        var tempConnection = new MirConnection(++_sessionID, tempTcpClient);
-                        if (tempConnection.Connected)
-                        {
-                            connected = true;
-                            lock (Connections)
-                                Connections.Add(tempConnection);
-                        }
-                    }
-                }
-
-                if (!connected)
-                    tempTcpClient.Close();
+                var client = _listener.EndAcceptTcpClient(result);
+                bool attached = false;
+                try { attached = TryAttachConnection(client); }
+                finally { if (!attached) client.Dispose(); }
             }
             catch (Exception ex)
             {

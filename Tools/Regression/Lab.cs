@@ -303,6 +303,7 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "names") Scenarios.PrepareNames(world);
         if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
         if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
+        if (profile == "connection-limits") Settings.MaxIP = 2;
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile.StartsWith("storage-", StringComparison.Ordinal))
@@ -312,6 +313,7 @@ internal sealed class Lab : IAsyncDisposable
                 if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
+                else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
                 else Scenarios.StorageChecks(world, report, profile);
             }
             finally { errorLog.Close(); }
@@ -350,6 +352,15 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         Scenarios.InspectCastleRecords(world, report, action[5..]);
                         Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
+                    if (profile == "connection-limits" && action == "peer-left")
+                    {
+                        Check.That(SpinWait.SpinUntil(() =>
+                        {
+                            lock (world.Connections) return world.Connections.Count == 1 && world.Players.Count == 1;
+                        }, 5000), "等待同区角色正常退出超时");
+                        Console.WriteLine("QA-PEER-LEFT");
                         continue;
                     }
                     if (profile == "persist-live" && action == "qa-save")

@@ -103,11 +103,15 @@ namespace Server.MirNetwork
         private long _dataCounterReset;
         private int _dataCounter;
 
+        internal static string RemoteAddress(TcpClient client) =>
+            ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString())
+                ?? throw new InvalidOperationException("无法识别客户端地址");
+
         public MirConnection(int sessionID, TcpClient client)
         {
             SessionID = sessionID;
-            IPAddress = client.Client.RemoteEndPoint.ToString().Split(':')[0];
-            ItemBindingAddress = ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString());
+            IPAddress = RemoteAddress(client);
+            ItemBindingAddress = IPAddress;
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressConnected), IPAddress));
 
@@ -215,9 +219,11 @@ namespace Server.MirNetwork
             }
             catch (InvalidDataException)
             {
-                Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressDisconnectedInvalidPacket), IPAddress));
+                if (!Connected || Disconnecting) return;
+                bool restricted = Envir.RecordInvalidPacket(IPAddress);
                 EndTransport("封包无效");
+                MessageQueue.Enqueue($"封包无效｜地址 {IPAddress}｜会话 {SessionID}｜" +
+                    (restricted ? "已断开并临时限制该地址 10 分钟。" : "只断开本连接。"));
                 return;
             }
             catch (Exception error)
