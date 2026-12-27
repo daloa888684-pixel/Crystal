@@ -17,7 +17,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-GuildLand");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 6 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 9 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         return $"{rows.Length} 项通过，核对领地地图不在时的处理、卖家、挂牌价和倒计时";
     }
 
@@ -100,6 +100,47 @@ internal static partial class Scenarios
             home.Process();
             var land = world.GTMapList[0];
             Check.That(land.Owner == "None" && land.Price == Settings.BuyGTGold && land.Leader2 == "" && home.GTPrice == 0, "没有收干净");
+        });
+        // 存到盘上再读回来，等于突然断电重开
+        world.GuildRefreshNeeded = false;
+        world.GuildCount = world.GuildList.Count;
+        typeof(Envir).GetField("guildsLoaded", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(world, true);
+        void Flush(bool all) => typeof(Envir).GetMethod("SaveGuilds", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(world, [all]);
+        GuildInfo OnDisk(GuildObject guild)
+        {
+            using var stream = File.OpenRead(Path.Combine(Settings.GuildPath, world.GuildList.IndexOf(guild.Info) + ".mgd"));
+            using var reader = new BinaryReader(stream);
+            return new GuildInfo(reader);
+        }
+        Run("买完就断电，两边的钱都对", () =>
+        {
+            Reset();
+            Land(4, "验收甲会", 0);
+            home.GTIndex = 4; home.GTRent = world.Now.AddDays(5); home.Gold = 100;
+            buyer.EndGT();
+            buyer.Gold = 9000;
+            Flush(true);
+            home.GTForSale(null, 3000);
+            chief.PurchaseGuildTerritory("验收甲会");
+            Flush(false);
+            var (sold, bought) = (OnDisk(home), OnDisk(buyer));
+            Check.That(sold.Gold == 3100 && sold.GTIndex == -1 && bought.Gold == 6000 && bought.GTIndex == 4,
+                $"盘上卖家 {sold.Gold}/{sold.GTIndex}，买家 {bought.Gold}/{bought.GTIndex}");
+        });
+        Run("改了挂牌价会存盘", () =>
+        {
+            buyer.GTForSale(null, 2222);
+            Flush(false);
+            Check.That(OnDisk(buyer).GTPrice == 2222, "挂牌没存");
+            buyer.EndGTSale(null);
+            Flush(false);
+            Check.That(OnDisk(buyer).GTPrice == 0, "撤牌没存");
+        });
+        Run("行会解散，领地放出来", () =>
+        {
+            typeof(GuildObject).GetMethod("CloseAffairs", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(buyer, null);
+            var land = world.GTMapList[0];
+            Check.That(land.Owner == "None" && land.Price == Settings.BuyGTGold && buyer.GTIndex == -1, "名字还占着");
         });
         File.WriteAllLines(Path.Combine(report, "核对.txt"), rows);
     }

@@ -11493,6 +11493,7 @@ namespace Server.MirObjects
             }
 
             MyGuild.Gold -= (uint)gt.Price;
+            MyGuild.NeedSave = true;
             MyGuild.SendServerPacket(new S.GuildStorageGoldChange { Type = 2, Amount = (uint)gt.Price });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildTerritoryPurchaseProcess24Hrs), ChatType.System);
 

@@ -557,6 +557,7 @@ namespace Server.MirObjects
             foreach (var guild in Envir.Guilds) guild.AllyGuilds.Remove(this);
             AllyGuilds.Clear();
             foreach (var castle in Envir.Conquests) castle.ForgetGuild(this);
+            if (GTIndex > -1) EndGT();
         }
 
         public void DeleteMember(string name)
@@ -934,6 +935,7 @@ namespace Server.MirObjects
 
             gt.Price = price;
             GTPrice = price;
+            NeedSave = true;
             return true;
         }
 
@@ -950,6 +952,7 @@ namespace Server.MirObjects
 
             gt.Price = 0;
             GTPrice = 0;
+            NeedSave = true;
             return true;
         }
 
