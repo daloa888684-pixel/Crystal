@@ -2920,7 +2920,9 @@ namespace Server.MirObjects
                             LastRecallTime = Envir.Time + 180000;
                             for (var i = 1; i < GroupMembers.Count(); i++)
                             {
-                                if (GroupMembers[i].EnableGroupRecall)
+                                if (!DungeonSystem.CanBeRecalled(GroupMembers[i], CurrentMap))
+                                    ReceiveChat($"{GroupMembers[i].Name} 没有进这个副本，叫不过来。", ChatType.System);
+                                else if (GroupMembers[i].EnableGroupRecall)
                                     GroupMembers[i].Teleport(CurrentMap, CurrentLocation);
                                 else
                                     GroupMembers[i].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecallAttemptWithoutPermission),
@@ -2966,6 +2968,11 @@ namespace Server.MirObjects
                             {
                                 player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecallAttemptWithoutPermission), ChatType.System);
                                 ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.BlockingGroupRecall), player.Name)), ChatType.System);
+                                return;
+                            }
+                            if (!DungeonSystem.CanBeRecalled(player, CurrentMap))
+                            {
+                                ReceiveChat($"{player.Name} 没有进这个副本，叫不过来。", ChatType.System);
                                 return;
                             }
                             LastRecallTime = Envir.Time + 60000;
@@ -3056,6 +3063,12 @@ namespace Server.MirObjects
                             if ((Envir.Time < LastRecallTime) && (Envir.Time < player.LastRecallTime))
                             {
                                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), (LastRecallTime - Envir.Time) / 1000), ChatType.System);
+                                return;
+                            }
+
+                            if (!DungeonSystem.CanBeRecalled(player, CurrentMap))
+                            {
+                                ReceiveChat($"{player.Name} 没有进这个副本，叫不过来。", ChatType.System);
                                 return;
                             }
 
@@ -3937,6 +3950,7 @@ namespace Server.MirObjects
                         break;
 
                     case "DIE":
+                        if (Dead) return;
                         LastHitter = null;
                         Die();
                         break;
@@ -4888,6 +4902,9 @@ namespace Server.MirObjects
                 Envir.QuestMissionNPC.RunQuestMissionLogin(this);
                 return;
             }
+
+            // 等着跑的这段时间，脚本可能已经跟着副本或限时 NPC 收走了
+            if (page.Length > 0 && !Envir.Scripts.ContainsKey(scriptid)) return;
 
             NPCDelayed = true;
 
@@ -8486,6 +8503,11 @@ namespace Server.MirObjects
             if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
                 CurrentMap.Info.NoPosition || mentor.CurrentMap == null || mentor.CurrentMap.Info.NoPosition) return;
             var destination = mentor.CurrentMap;
+            if (CurrentMap.Info.NoRecall || destination.Info.NoRecall || !DungeonSystem.CanBeRecalled(this, destination))
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRecallOnMap), ChatType.System);
+                return;
+            }
             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", mentor.Name), ("RECALLTYPE", "师徒")) ||
                 !ScriptTriggers.BeforeSocialEvent(mentor, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "师徒"))) return;
             if (Teleport(destination, mentor.Front) || Teleport(destination, mentor.CurrentLocation))

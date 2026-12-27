@@ -377,6 +377,15 @@ namespace Server.MirEnvir
             return null;
         }
 
+        /// <summary>召唤别人到这张图：独立副本只收已经进来的人，次数和条件不能绕过去。</summary>
+        internal static bool CanBeRecalled(PlayerObject player, Map map)
+        {
+            if (player.IsGM) return true;
+            for (int i = 0; i < Runs.Count; i++)
+                if (Runs[i].OwnsMap && Runs[i].Map == map && !Runs[i].Members.Contains(player)) return false;
+            return true;
+        }
+
         private static PlayerObject OwnerPlayer(MapObject ob)
         {
             for (int depth = 0; ob != null && depth < 3; depth++)
@@ -1053,6 +1062,7 @@ namespace Server.MirEnvir
                             map.RemoveObject(npc);
                             if (npc.Node != null) npc.Despawn();
                             Envir.NPCs.Remove(npc);
+                            Envir.Scripts.Remove(npc.ScriptID); // 复制出来的 NPC 各有一份脚本，跟着收走
                             break;
                     }
                 }
