@@ -49,6 +49,7 @@ public readonly record struct NpcGrid(int Left, int Top, int Right, int Bottom)
 public static class NpcLayoutExtras
 {
     public const int MaxTip = 300, MaxFrames = 200, MinSpeed = 20, MaxSpeed = 10000, MaxItems = 60, MaxLists = 4, MaxScroll = 20000;
+    private const int MaxTipWidth = 80, MaxTipLines = 20;
 
     private static readonly Regex ItemPart = new(@"(?<=\|)\s*item\s*=(?<value>[^|<>]*)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -85,7 +86,33 @@ public static class NpcLayoutExtras
         string text = tag.Get("tips");
         if (string.IsNullOrWhiteSpace(text)) return null;
         if (text.Length > MaxTip) text = text[..MaxTip] + "…";
-        return text.Replace('^', '\n');
+        return Wrap(text.Replace('^', '\n'));
+    }
+
+    /// <summary>一行最多 40 个汉字（字母数字算半个），最多 20 行：提示比屏幕宽就整个画不出来。</summary>
+    private static string Wrap(string text)
+    {
+        var lines = new List<string>();
+        foreach (var line in text.Split('\n'))
+        {
+            int start = 0, width = 0, space = -1;
+            for (int i = 0; i < line.Length; i++)
+            {
+                if (line[i] == ' ') space = i;
+                width += line[i] < 256 ? 1 : 2;
+                if (width <= MaxTipWidth || i == start) continue;
+                int cut = space > start && line[i] < 256 ? space + 1 : i;
+                if (char.IsLowSurrogate(line[cut]) && cut - 1 > start) cut--;
+                lines.Add(line[start..cut]);
+                start = i = cut;
+                i--;
+                width = 0;
+                space = -1;
+            }
+            lines.Add(line[start..]);
+            if (lines.Count >= MaxTipLines) break;
+        }
+        return string.Join('\n', lines.Take(MaxTipLines));
     }
 
     /// <summary>item=物品编号。服务端发出来之前已经把名字换成编号。</summary>
@@ -98,8 +125,12 @@ public static class NpcLayoutExtras
         return NpcLayout.TagRegex.Replace(line, tag => ItemPart.Replace(tag.Value, part =>
         {
             string name = part.Groups["value"].Value.Trim();
-            int index = name.Length == 0 || found.Count >= MaxItems ? 0 : find(name);
-            if (index > 0 && !found.Contains(index)) found.Add(index);
+            int index = name.Length == 0 ? 0 : find(name);
+            if (index > 0 && !found.Contains(index))
+            {
+                if (found.Count >= MaxItems) index = 0;
+                else found.Add(index);
+            }
             return "item=" + index.ToString(CultureInfo.InvariantCulture);
         }));
     }

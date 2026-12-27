@@ -51,7 +51,11 @@ namespace Client.MirScenes.Dialogs
         private void LayoutBegin(List<string> lines)
         {
             LayoutClear();
-            if (lines == null) return;
+            if (lines == null || lines.Count == 0)
+            {
+                LayoutWindowBegin(true);
+                return;
+            }
 
             for (int i = lines.Count - 1; i >= 0; i--)
             {
@@ -68,7 +72,7 @@ namespace Client.MirScenes.Dialogs
                     lines[i] = rest;
             }
 
-            LayoutWindowBegin();
+            LayoutWindowBegin(false);
             if (_layoutTags.Count == 0) return;
 
             //先定面板大小：Panel 或 Img bg=1，后写的算数

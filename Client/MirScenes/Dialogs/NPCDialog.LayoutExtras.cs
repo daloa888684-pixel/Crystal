@@ -18,10 +18,18 @@ namespace Client.MirScenes.Dialogs
         private string _layoutPlaced;
         private bool _layoutPlacePending;
 
+        // 按钮先做事再 GOTO 回来时，服务端会先发一页空的，窗口关一下又开。这一小会儿里算没关过。
+        private const long LayoutKeepTime = 1000;
+        private long _layoutKeepUntil;
+        private uint _layoutKeepNpc;
+
+        /// <summary>窗口开着，或者刚被一页空的关掉、又是同一个 NPC 来的页。</summary>
+        private bool LayoutSameWindow => Visible || CMain.Time < _layoutKeepUntil && GameScene.NPCID == _layoutKeepNpc;
+
         /// <summary>换页之前：记住滚到哪里，窗口的设置回到原来的样子。</summary>
         private void LayoutWindowReset()
         {
-            _layoutScrolls.Clear();
+            if (Visible || !LayoutSameWindow) _layoutScrolls.Clear();
             if (Visible)
                 foreach (var pair in _layoutLists)
                     _layoutScrolls[pair.Key] = (new Rectangle(pair.Value.Location, pair.Value.Size), pair.Value.Scroll);
@@ -32,8 +40,21 @@ namespace Client.MirScenes.Dialogs
             CloseButton.Visible = true;
         }
 
-        private void LayoutWindowBegin()
+        private void LayoutWindowBegin(bool empty)
         {
+            if (empty)
+            {
+                // 玩家自己关的窗口已经不是 Visible，不会走到这里来记
+                if (Visible)
+                {
+                    _layoutKeepUntil = CMain.Time + LayoutKeepTime;
+                    _layoutKeepNpc = GameScene.NPCID;
+                }
+                return;
+            }
+
+            bool same = LayoutSameWindow;
+            _layoutKeepUntil = 0;
             foreach (var tag in _layoutTags)
                 if (tag.Type == "PANEL" || tag.Type == "IMG" && tag.GetBool("bg")) _layoutWindow = tag;
 
@@ -43,7 +64,7 @@ namespace Client.MirScenes.Dialogs
             string place = string.IsNullOrEmpty(wanted) && !move ? null : wanted ?? "";
 
             // 同一个窗口里翻页，玩家拖到哪里就留在哪里；位置写得不一样、或者刚打开，才重新摆
-            _layoutPlacePending = place != null && !(Visible && place == _layoutPlaced);
+            _layoutPlacePending = place != null && !(same && place == _layoutPlaced);
             if (place == null && _layoutPlaced != null) Location = Point.Empty;
             _layoutPlaced = place;
         }

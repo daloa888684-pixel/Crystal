@@ -25,6 +25,11 @@ internal static partial class Scenarios
         Check.That(text.Contains($"<Img|x=1|y=1|item={index}>") && text.Contains($"item={index}|tips=你好 {bot.Name}>"), "物品名没有换成编号：" + text);
         Check.That(text.Contains("|item=0>") && text.Contains("写成 item=验收灵符 的字"), "找不到的物品或普通文字换错了：" + text);
         Check.That(text.Contains("pos=center|move=1|close=520,10"), "窗口属性没有原样发给客户端");
+        // 先做事再 GOTO 回本页：中间那页空的，客户端靠它认出「没关过」，记着滚到哪里、窗口在哪里
+        await bot.Select(guide, "@Give", token);
+        await bot.Expect<S.NPCResponse>(token, packet => packet.Page.Count == 0);
+        await bot.Expect<S.NPCResponse>(token, packet => packet.Page.Any(line => line.Contains("货架")));
+
         await bot.Select(guide, "@Take", token);
         await bot.Expect<S.NPCResponse>(token, packet => packet.Page.Contains("领到了。"));
 
@@ -68,6 +73,16 @@ internal static partial class Scenarios
     /// <summary>不用开服的部分：换算和乱写的参数。</summary>
     private static void LayoutRules()
     {
+        static string tip(string words) { var got = new List<NpcLayoutTag>(); NpcLayout.Extract($"<Text|x=1|y=1|text=a|tips={words}>", got); return got[0].Tip(); }
+        Check.That(tip("一^二") == "一\n二" && tip(new string('字', 40)) == new string('字', 40), "短提示被改了");
+        var rows = tip(new string('字', 120)).Split('\n');
+        Check.That(rows.Length == 3 && rows.All(row => row.Length == 40), "长提示没有按 40 个字换行：" + string.Join("/", rows));
+        Check.That(tip(string.Join(' ', Enumerable.Repeat("sword", 40))).Split('\n').All(row => row.Length <= 80 && !row.StartsWith("word")), "英文提示换行拆了单词");
+        Check.That(tip(string.Concat(Enumerable.Repeat("字^", 200))).Split('\n').Length <= 20, "提示行数没有封顶");
+        var full = Enumerable.Range(1, NpcLayoutExtras.MaxItems).ToList();
+        Check.That(NpcLayoutExtras.ResolveItems("<Img|x=1|item=7><Img|x=1|item=900>", int.Parse, full) == "<Img|x=1|item=7><Img|x=1|item=0>" &&
+            full.Count == NpcLayoutExtras.MaxItems, "物品满 60 种以后，用过的要留着，新的才变成没有");
+
         static NpcLayoutTag Tag(string text)
         {
             var tags = new List<NpcLayoutTag>();
