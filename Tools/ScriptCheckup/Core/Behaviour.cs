@@ -16,6 +16,8 @@ public sealed class Behaviour(EngineHost engine)
         .Where(line => engine.Probe(line, false).Taken && engine.Rehearse(1, "#ACT", line, "GIVEGOLD 7") is { Gold: 1, Crash: null }).Select(line => line.Split(' ')[0]).ToHashSet();
     /// <summary>比较符写错的那一段，成立、不成立两边都不执行。</summary>
     public bool BadOperatorSkips { get; } = engine.Rehearse(0, "#IF", "CHECKGOLD => 1", "#ACT", "GIVEGOLD 5", "#ELSEACT", "GIVEGOLD 3").Gold == 0;
+    /// <summary>认不出的收取命令直接跳过，下面照样给。</summary>
+    public bool UnreadableTakePasses { get; } = engine.Rehearse(0, "#ACT", "TAKEGOLD^1000", "GIVEGOLD 5").Gold > 0;
     /// <summary>[@_Daily] 过了零点重启过服务端，还没上线的人收不到。每人自己记日期以后就不会漏。</summary>
     public bool DailyMissed { get; } = typeof(Server.MirObjects.PlayerObject).GetMethod("DailyDue", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) == null;
     /// <summary>定时只写了小时，那个小时里每一分钟都算对上。</summary>
