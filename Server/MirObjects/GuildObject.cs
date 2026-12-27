@@ -261,7 +261,13 @@ namespace Server.MirObjects
                 return false;
             }
 
-            if ((MemberRank.Index >= self.MyGuildRank.Index) && (self.MyGuildRank.Index != 0))return false;
+            // 会长以外的人只能动比自己低的人，也只能放到比自己低的职位。
+            if (self.MyGuildRank.Index != 0 &&
+                (MemberRank.Index <= self.MyGuildRank.Index || rankIndex <= self.MyGuildRank.Index))
+            {
+                self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YourRankNotAdequate), ChatType.System);
+                return false;
+            }
             if (!CanMoveGuildLeader(self, MemberRank, Member)) return false;
 
             var nextRank = Ranks[rankIndex];
@@ -383,7 +389,7 @@ namespace Server.MirObjects
 
         public bool ChangeRankOption(PlayerObject Self, byte RankIndex, int Option, string Enabled)
         {
-            if ((RankIndex >= Ranks.Count) || (Option > 7))
+            if ((RankIndex >= Ranks.Count) || Option is < 0 or > 7)
             {
                 Self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RankNotFound), ChatType.System);
                 return false;
@@ -397,7 +403,8 @@ namespace Server.MirObjects
             {
                 return false;
             }
-            Ranks[RankIndex].Options = Enabled == "true" ? Ranks[RankIndex].Options |= (GuildRankOptions)(1 << Option) : Ranks[RankIndex].Options ^= (GuildRankOptions)(1 << Option);
+            if (Enabled == "true") Ranks[RankIndex].Options |= (GuildRankOptions)(1 << Option);
+            else Ranks[RankIndex].Options &= ~(GuildRankOptions)(1 << Option);
 
             List<GuildRank> NewRankList = new List<GuildRank>
             {
@@ -532,10 +539,24 @@ namespace Server.MirObjects
 
             MemberRank.Members.Remove(Member);
 
+            CloseAffairs();
             Envir.DeleteGuild(this);
             Kicker.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouHaveDisbandedGuild), ChatType.System);
 
             return true;
+        }
+
+        // 解散前把别处记着的这个行会都清掉。
+        private void CloseAffairs()
+        {
+            foreach (var war in Envir.GuildsAtWar.Where(w => w.GuildA == this || w.GuildB == this).ToList())
+            {
+                Envir.GuildsAtWar.Remove(war);
+                war.EndWar();
+            }
+            foreach (var guild in Envir.Guilds) guild.AllyGuilds.Remove(this);
+            AllyGuilds.Clear();
+            foreach (var castle in Envir.Conquests) castle.ForgetGuild(this);
         }
 
         public void DeleteMember(string name)

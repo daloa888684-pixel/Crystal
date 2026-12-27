@@ -1277,7 +1277,7 @@ namespace Server.MirNetwork
 
             for (int i = 0; i < Account.Characters.Count; i++)
 			{
-			    if (Account.Characters[i].Index != p.CharacterIndex) continue;
+			    if (Account.Characters[i].Index != p.CharacterIndex || Account.Characters[i].Deleted) continue;
 
 			    temp = Account.Characters[i];
 			    break;
@@ -1321,7 +1321,7 @@ namespace Server.MirNetwork
 
             for (int i = 0; i < Account.Characters.Count; i++)
             {
-                if (Account.Characters[i].Index != p.CharacterIndex) continue;
+                if (Account.Characters[i].Index != p.CharacterIndex || Account.Characters[i].Deleted) continue;
 
                 info = Account.Characters[i];
                 break;

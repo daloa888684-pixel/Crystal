@@ -1018,13 +1018,16 @@ namespace Server.MirObjects
 
             if (GroupMembers != null)
             {
+                // 算总等级、人数和发经验用同一个条件，隔着地图和死了的都不算。
+                bool Shares(PlayerObject player) => player.CurrentMap == CurrentMap && !player.Dead &&
+                    Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange);
                 int sumLevel = 0;
                 int nearCount = 0;
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
 
-                    if (Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange))
+                    if (Shares(player))
                     {
                         sumLevel += player.Level;
                         nearCount++;
@@ -1036,8 +1039,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
-                    if (player.CurrentMap == CurrentMap &&
-                        Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
+                    if (Shares(player))
                     {
                         uint Share(int points) => (uint)((float)points * partyExpRate[nearCount - 1] * player.Level / sumLevel);
                         player.AwardExperience(GomAdminRates.ApplyMemberExp(this, player, Share(expPoint)), Share(basis));
@@ -4365,13 +4367,16 @@ namespace Server.MirObjects
 
                             if (tempConq != null)
                             {
-                                tempConq.StartType = ConquestType.Forced;
-                                tempConq.GuildInfo.AttackerID = tempConq.WarIsOn ? -1 : MyGuild.Guildindex;
-                                tempConq.WarIsOn = !tempConq.WarIsOn;
+                                if (tempConq.WarIsOn) tempConq.WarIsOn = false;
+                                else
+                                {
+                                    tempConq.StartType = ConquestType.Forced;
+                                    tempConq.StartWar(tempConq.Info.Game);
+                                }
                             }
                             else return;
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name), ChatType.System);
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name));
+                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
+                                tempConq.WarIsOn ? ServerTextKeys.WarStarted : ServerTextKeys.WarStopped, tempConq.Info.Name));
 
                             foreach (var pl in Envir.Players)
                             {
@@ -10878,6 +10883,13 @@ namespace Server.MirObjects
                     }
                     if (Name == "") return;
 
+                    // 把自己请出去和退会是一回事，行会战没打完都不行。
+                    if (Name == Info.Name && MyGuild.IsAtWar())
+                    {
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotLeaveGuildAtWar), ChatType.System);
+                        return;
+                    }
+
                     if (!MyGuild.DeleteMember(this, Name))
                     {
                         return;
@@ -10992,6 +11004,12 @@ namespace Server.MirObjects
             {
                 PendingGuildInvite = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), guild.Name), ChatType.System);
+                return;
+            }
+            if (guild.IsAtWar())
+            {
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRecruitDuringWar), ChatType.System);
                 return;
             }
             // 入会前的脚本可能修改行会或换发邀请。只消费原来这一份。
@@ -14658,11 +14676,9 @@ namespace Server.MirObjects
             }
             else
             {
-                if (partnerP != null)
-                {
-                    partner.MentorExp += MenteeEXP;
-                    MenteeEXP = 0;
-                }
+                // 师父不在线也照样记给他。
+                partner.MentorExp += MenteeEXP;
+                MenteeEXP = 0;
             }
 
             Info.Mentor = 0;
@@ -14729,7 +14745,12 @@ namespace Server.MirObjects
             }
             else
             {
-                mentor.MentorRequest = null;
+                // 他正在考虑别人的申请，不去顶掉。
+                if (mentor.MentorRequest != null && mentor.MentorRequest != this && mentor.MentorRequest.Node != null)
+                {
+                    ReceiveChat($"{mentor.Info.Name} 正在考虑别人的拜师申请，等一下再试。", ChatType.System);
+                    return;
+                }
 
                 if (!mentor.AllowMentor && !ScriptAsks)
                 {
@@ -14784,16 +14805,18 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0)
             {
+                MentorRequest = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAlreadyHaveStudent), ChatType.System);
                 return;
             }
 
-            PlayerObject student = Envir.GetPlayer(MentorRequest.Info.Name);
+            string studentName = MentorRequest.Info.Name;
+            PlayerObject student = Envir.GetPlayer(studentName);
             MentorRequest = null;
 
             if (student == null)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), student.Name), ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), studentName), ChatType.System);
                 return;
             }
             else
@@ -15151,8 +15174,16 @@ namespace Server.MirObjects
             }
             else if (CurrentMap.tempConquest != null)
             {
-                if (checkPalace && CurrentMap.Info.Index == CurrentMap.tempConquest.PalaceMap.Info.Index && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                if (checkPalace && CurrentMap == CurrentMap.tempConquest.PalaceMap && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                {
                     CurrentMap.tempConquest.TakeConquest(this);
+                    // 占下来就停战了，按停战后的样子重新算一次。
+                    if (CurrentMap.tempConquest == null)
+                    {
+                        CheckConquest();
+                        return;
+                    }
+                }
 
                 EnterSabuk();
             }
