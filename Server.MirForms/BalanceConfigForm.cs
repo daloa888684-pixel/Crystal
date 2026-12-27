@@ -118,6 +118,7 @@ namespace Server
             CanFreezecheckBox.Checked = Settings.PvpCanFreeze;
             CanResistPoisoncheckBox.Checked = Settings.PvpCanResistPoison;
             CanResistMagiccheckBox.Checked = Settings.PvpCanResistMagic;
+            CanResistMagiccheckBox.Enabled = false;
         }
 
         private void UpdateRandomItemStats()
