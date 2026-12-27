@@ -175,7 +175,7 @@ public sealed class ScriptConverter
     {
         // 输入框：引擎把玩家填的字放进同号的 S 变量
         foreach (var (_, text) in _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines))
-            foreach (Match m in Regex.Matches(text, @"@@Input(String|Integer)(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add((m.Groups[1].Length == 6 ? "S" : "N") + int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+            foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         NameCalls();
@@ -851,13 +851,22 @@ public sealed class ScriptConverter
     /// </summary>
     private List<string> ClearOnOpen(ScriptDoc doc, ScriptPage page, List<string> lines)
     {
+        // 数字输入框填的在 N 变量里，页面里的 N 都换成了 U，进来先抄过去
+        if (Regex.Match(Bare(page.Label), @"^@InputInteger(\d{1,2})$", RegexOptions.IgnoreCase) is { Success: true } asked &&
+            _rewriter.Variables.TryGetValue("N" + int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture), out string? copy))
+            return ["; 玩家填的数字在 N 变量里，抄到换过名的变量", "#ACT", $"MOV {copy} <$STR(N{int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture)})>", .. Joined(lines), .. lines];
         if (doc.Kind != ScriptKind.Npc || !Bare(page.Label).Equals("@main", StringComparison.OrdinalIgnoreCase)) return lines;
         string file = string.Join('\n', doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)), main = string.Join('\n', page.Lines.Select(l => l.Text));
         var used = _rewriter.Variables.Where(v => v.Key[0] == 'P' && Uses(file, v.Key)).ToList();
         if (used.Count == 0 || used.Any(v => Uses(main, v.Key))) return lines;
-        string? head = lines.FirstOrDefault(l => !l.StartsWith(';'));
-        string[] join = head == null || head.StartsWith("#IF") || head == "#OR" ? [] : head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"];
-        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. join, .. lines];
+        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. Joined(lines), .. lines];
+
+        static string[] Joined(List<string> lines) => lines.FirstOrDefault(l => !l.StartsWith(';')) switch
+        {
+            null or "#OR" => [],
+            var head when head.StartsWith("#IF") => [],
+            var head => head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"],
+        };
 
         static bool Uses(string text, string variable) => Regex.IsMatch(text, $@"(?<![A-Za-z0-9_\$]){variable}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase);
     }

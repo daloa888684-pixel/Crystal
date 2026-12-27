@@ -73,7 +73,7 @@ public partial class NPCSegment
             if (ClassicGomOption(call, 0, 1, "掉不掉", out int allow) && !ScriptTriggers.DecideDrop(call.Player, allow == 1)) call.Fail("只能写在爆率文件里“物品|@页面”指的那一页里");
         });
 
-        table["RANDOMTEXT"] = new("RANDOMTEXT NEWRANDOM*甲|乙* | S1", a => ClassicGomFirstError(a.Count < 3 ? "少写了参数" : null, ClassicGomTargetAt(a, a.Count - 1),
+        table["RANDOMTEXT"] = new("RANDOMTEXT NEWRANDOM*甲|乙* | S1", a => a.Count < 3 ? "少写了参数" : ClassicGomFirstError(ClassicGomTargetAt(a, a.Count - 1),
             ClassicGomRandomText.IsMatch(string.Join(' ', a.SkipLast(2))) || a[0].Contains("<$") ? null : "第一段要写成 NEWRANDOM*甲|乙* 或 RANDOM*{1/10}甲|{1/1}乙*"), FreeText: true, Act: call =>
         {
             var match = ClassicGomRandomText.Match(string.Join(' ', Enumerable.Range(0, call.Count - 2).Select(call.Text)));
@@ -137,7 +137,7 @@ public partial class NPCSegment
         });
 
         // 老版本里常藏着给自己管理员的后门。引擎只收“收回”，给权限要在 M2 里加。
-        table["CHANGEPERMISSION"] = new("CHANGEPERMISSION 0", a => ClassicGomFirstError(ClassicGomCount(a, 1, 1), a[0] == "0" ? null : "脚本不能给人管理权限，要给就在 M2 的账号管理里加"), Act: call => call.Player.IsGM = false);
+        table["CHANGEPERMISSION"] = new("CHANGEPERMISSION 0", a => ClassicGomFirstError(ClassicGomCount(a, 1, 1), a.Count == 0 || a[0] == "0" ? null : "脚本不能给人管理权限，要给就在 M2 的账号管理里加"), Act: call => call.Player.IsGM = false);
 
         // 不带前缀的 MOVEX 和 MOV 一样；S1.MOVEX S2 值 在下面分发时处理。
         table["MOVEX"] = new("S1.MOVEX S2 值", a => ClassicGomFirstError(ClassicGomCount(a, 2, 64), ClassicGomTargetAt(a, 0)), FreeText: true, Act: call => call.Set(call.Name(0), call.TextFrom(1)));

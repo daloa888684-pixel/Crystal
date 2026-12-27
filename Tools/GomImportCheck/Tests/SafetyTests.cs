@@ -46,6 +46,12 @@ internal static class SafetyTests
             [@main]
             看看。
             <甲/@甲> <到乙/@乙> {<变色/@丙>/FCOLOR=250} <{红字/FCOLOR=249}/@丁> <问名字/@@InputString1> <问数字/@@InputInteger2>
+            [@InputInteger2]
+            #IF
+            LARGE N2 10
+            #ACT
+            TAKE 金币 N2
+            GIVE 样例剑 1
             [@甲]
             #IF
             CHECKNOSUCH 1
@@ -165,7 +171,7 @@ internal static class SafetyTests
         Check("补的空页", Live(Page(shop, "[@到点]")) == "#ACT");
         Check("P 变量打开时清", Live(Page(shop, "[@main]")).StartsWith("#ACT|MOV U2001 0|#IF|#SAY|看看。"), Live(Page(shop, "[@main]")));
         Check("按钮和颜色拆开", shop.Contains("<变色/@丙> <红字/@丁>"), Page(shop, "[@main]"));
-        Check("数字输入框列出来", r.Findings.Any(f => f.Name == "@@InputInteger" && f.Outcome == Outcome.No));
+        Check("数字输入框抄进换名的变量", Live(Page(shop, "[@InputInteger2]")) == "#ACT|MOV U5002 <$STR(N2)>|#IF|LARGE U5002 10|#ACT|TAKEGOLD <$STR(U5002)>|GIVE 样例剑 1", Live(Page(shop, "[@InputInteger2]")));
         Check("上线页只停后半截", Live(Page(all, "[@_Login]")) is var login && login.Contains("欢迎") && !login.Contains("样例剑") && !login.Contains("后面") && !login.Contains("还没搬好"), Live(Page(all, "[@_Login]")));
         Check("J 按日期清", Live(Page(all, "[@_Login]")).Contains("NOT EQUAL U9998 <$TIME(yyyyMMdd)>|#ACT|MOV U6001 0|MOV U9998 <$TIME(yyyyMMdd)>"), Live(Page(all, "[@_Login]")));
         Check("M 换图清", Live(Page(all, "[@EnterMap]")).Contains("MOV U4001 0"), Live(Page(all, "[@EnterMap]")));
