@@ -292,6 +292,7 @@ namespace Server.MirObjects
 
             ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
             if (Node == null) return;
+            ReturnWaitingHorn();
 
             safeZoneTriggersReady = false;
             DuelArena.End(this);
@@ -2237,6 +2238,28 @@ namespace Server.MirObjects
 
             return human is PlayerObject owner && !owner.GomNameColour.IsEmpty ? owner.GomNameColour : Color.White;
         }
+        private long _commandWindow;
+        private int _commandCount;
+        // 按钮和功能命令不算说话，只防连点：一秒最多二十条
+        private bool CanUseCommandNow()
+        {
+            if (Envir.Time >= _commandWindow)
+            {
+                _commandWindow = Envir.Time + 1000;
+                _commandCount = 0;
+            }
+            if (++_commandCount <= 20 || IsGM) return true;
+            if (_commandCount == 21) ReceiveChat("点得太快了，等一秒再试。", ChatType.System);
+            return false;
+        }
+
+        // 禁言期间不能用文字：聊天、行会公告、带字的信
+        private bool TextBanned()
+        {
+            DateTime expiry = ChatBanStore.GetExpiry(Info.Index);
+            return expiry > DateTime.UtcNow && !CanSendChatNow();
+        }
+
         private bool CanSendChatNow()
         {
             DateTime banExpiry = ChatBanStore.GetExpiry(Info.Index);
@@ -2315,7 +2338,8 @@ namespace Server.MirObjects
             if (message[0] != '@' && ScriptForbids(ScriptBan.Chat)) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
-            if (!CanSendChatNow()) return;
+            bool button = message[0] == '@' && !message.StartsWith("@!", StringComparison.Ordinal);
+            if (button ? !CanUseCommandNow() : !CanSendChatNow()) return;
 
             string[] parts;
 
@@ -2531,6 +2555,7 @@ namespace Server.MirObjects
 
                 if (parts[0] == "国家聊天")
                 {
+                    if (!CanSendChatNow()) return;
                     SendNationChat(string.Join(' ', parts.Skip(1)), linkedItems);
                     return;
                 }
@@ -3102,7 +3127,7 @@ namespace Server.MirObjects
                         break;
 
                     case "ROLL":
-                        int diceNum = Envir.Random.Next(5) + 1;
+                        int diceNum = Envir.Random.Next(6) + 1;
 
                         if (GroupMembers == null) { return; }
 
@@ -6690,11 +6715,15 @@ namespace Server.MirObjects
                             }
                             break;
                         case 8: //MapShoutScroll
+                            if (HornWaiting(p)) return;
                             HasMapShout = true;
+                            _waitingHorn = item.Info;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FreeMapShout), ChatType.Hint);
                             break;
                         case 9://ServerShoutScroll
+                            if (HornWaiting(p)) return;
                             HasServerShout = true;
+                            _waitingHorn = item.Info;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FreeServerShout), ChatType.Hint);
                             break;
                         case 10://GuildSkillScroll
@@ -10439,6 +10468,13 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (CurrentMap != null && CurrentMap.Info.NoGroup)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SoloMapCannotAccept), ChatType.System);
+                GroupInvitation = null;
+                return;
+            }
+
             if (GroupInvitation.CurrentMap != null && GroupInvitation.CurrentMap.Info.NoGroup)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SoloMapTargetCannotAccept, GroupInvitation.Name), ChatType.System);
@@ -11021,6 +11057,7 @@ namespace Server.MirObjects
         }
         public void EditGuildNotice(List<string> notice)
         {
+            if (TextBanned()) return;
             if ((MyGuild == null) || (MyGuildRank == null))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotInGuild), ChatType.System);
@@ -12849,6 +12886,7 @@ namespace Server.MirObjects
 
         public void SendMail(string name, string message)
         {
+            if (TextBanned()) return;
             if (Envir.Time < NextMailTime)
             {
                 //not even an error: users shouldnt be sending mails so fast only bots do.
@@ -12902,6 +12940,11 @@ namespace Server.MirObjects
 
         public void SendMail(string name, string message, uint gold, ulong[] items, bool stamped)
         {
+            if (!string.IsNullOrWhiteSpace(message) && TextBanned())
+            {
+                Enqueue(new S.MailSent { Result = -1 });
+                return;
+            }
             if (Envir.Time < NextMailTime)
             {
                 //not even an error: users shouldnt be sending mails so fast only bots do.
@@ -13654,6 +13697,8 @@ namespace Server.MirObjects
         #endregion
 
         #region Friends
+        private const int MaxFriends = 100;
+
         public void AddFriend(string name, bool blocked = false)
         {
             CharacterInfo info = Envir.GetCharacterInfo(name);
@@ -13664,9 +13709,15 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Name == name)
+            if (info == Info)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotAddYourself), ChatType.System);
+                return;
+            }
+
+            if (Info.Friends.Count >= MaxFriends)
+            {
+                ReceiveChat($"好友和黑名单加起来最多 {MaxFriends} 个。", ChatType.System);
                 return;
             }
 
