@@ -533,6 +533,10 @@ Test("写动作：会白送的写法都提醒", () =>
         Check(PageGuard.Check(page).Any(p => p.Leak), what + "，没有提醒");
     }
     Bad("没查就扣", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    string[] unchecked_ = ["#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1", "#IF", "#ACT", "GIVECREDIT 5"];
+    Check(PageGuard.Check(unchecked_).Any(p => p.Text.Contains("会停在这一行") && p.Text.Contains("后面别的段照样执行")), "没说清楚不够时会怎样");
+    var poor = EngineHost.Instance.Rehearse(unchecked_, 40, 0);
+    Check(poor is { Gold: 40, Credit: 5, Items: 0 }, $"引擎和提示说的不一样：{poor}");
     Bad("查少了", "#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
     Bad("扣两次只查一次", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "TAKEGOLD 100", "GIVEITEM 木剑 1");
     Bad("条件写反", "#IF", "CHECKGOLD < 100", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
