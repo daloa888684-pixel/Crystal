@@ -155,8 +155,16 @@ internal static partial class Scenarios
                 ulong[] Ids(IEnumerable<UserItem> items) => items.Select(item => item.UniqueID).ToArray();
                 void Reload()
                 {
-                    npc.NeedSave = true;
-                    typeof(Envir).GetMethod("SaveGoods", hidden)!.Invoke(world, [false]);
+                    // 照货单的写法直接写一份，当作旧存档。
+                    Directory.CreateDirectory(Settings.GoodsPath);
+                    using (var writer = new BinaryWriter(File.Create(Path.Combine(Settings.GoodsPath, npc.Info.Index + ".msd"))))
+                    {
+                        writer.Write(9999);
+                        writer.Write(Envir.Version);
+                        writer.Write(Envir.CustomVersion);
+                        writer.Write(npc.UsedGoods.Count);
+                        foreach (var item in npc.UsedGoods) item.Save(writer);
+                    }
                     npc.UsedGoods.Clear();
                     script.LoadGoods();
                 }
