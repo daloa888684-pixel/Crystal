@@ -4888,7 +4888,7 @@ namespace Server.MirObjects
             {
                 action.Time = Envir.Time + 1000; // 先留着，复活以后再跑
                 action.FlaggedToRemove = false;
-                ActionList.Add(action);
+                if (!ActionList.Contains(action)) ActionList.Add(action); // 下线前补跑时还在列表里
                 return;
             }
 
