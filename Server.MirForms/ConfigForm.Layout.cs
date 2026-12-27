@@ -84,7 +84,7 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("数据保存", ("存档周期（分钟）", SaveDelayTextBox)),
-                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟）", lineMessageTimeTextBox), (null, CreateLineNoticeButton())),
+                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟，0 是关掉）", lineMessageTimeTextBox), (null, CreateLineNoticeButton())),
                     M2OptionLayout.Group("启动时读取",
                         ("数据库文件（需重启）", new TextBox { Name = "DatabaseRuntimePath", Text = MirEnvir.Envir.DatabasePath, ReadOnly = true }),
                         ("地图文件目录（需重启）", new TextBox { Name = "MapRuntimePath", Text = Settings.MapPath, ReadOnly = true }))

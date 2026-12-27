@@ -25,7 +25,7 @@ namespace Server.MirForms
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new SMain());
 
-                Settings.Save();
+                SaveOnExit();
             }
             catch (InvalidOperationException ex)
             {
@@ -35,6 +35,19 @@ namespace Server.MirForms
             catch(Exception ex)
             {
                 Logger.GetLogger().Error(ex);
+                MessageBox.Show($"程序出错，已经停下：{ex.Message}\n\n详细内容写在日志里。", "雄哥引擎服务端",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static void SaveOnExit()
+        {
+            try { Settings.Save(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.GetLogger().Error(ex);
+                MessageBox.Show($"关闭时没有写配置：{ex.Message}", "雄哥引擎服务端",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
     }

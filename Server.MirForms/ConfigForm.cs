@@ -65,10 +65,10 @@ namespace Server
             ServerVersionLabel.Text = build >= 0 && version.Length > build + 9 ? version[..(build + 9)] : version;
             DBVersionLabel.Text = MirEnvir.Envir.LoadVersion.ToString() + ((MirEnvir.Envir.LoadVersion < MirEnvir.Envir.Version) ? "（需要更新）" : "");
             maxConnectionsPerIP.Text = Settings.MaxIP.ToString();
-            expRateInput.Value = Math.Round((decimal)Settings.ExpRate, 2);
+            expRateInput.Maximum = dropRateInput.Maximum = MaximumRate;
             dropRateInput.Minimum = 0.01M;
-            dropRateInput.Value = float.IsFinite(Settings.DropRate)
-                ? Math.Round((decimal)Math.Clamp(Settings.DropRate, .01F, 100F), 2) : 1M;
+            _shownExpRate = expRateInput.Value = ShownRate(Settings.ExpRate, expRateInput.Minimum);
+            _shownDropRate = dropRateInput.Value = ShownRate(Settings.DropRate, dropRateInput.Minimum);
             tbRestedPeriod.Text = Settings.RestedPeriod.ToString();
             tbRestedBuffLength.Text = Settings.RestedBuffLength.ToString();
             tbRestedExpBonus.Text = Settings.RestedExpBonus.ToString();
@@ -81,6 +81,14 @@ namespace Server
             _inventoryLayout.SelectedIndex = panel.SinglePageInventory ? 1 : 0;
             ArrangeM2Settings(section);
         }
+
+        private const int MaximumRate = 100000;
+        private const int MaximumNoticeMinutes = 1440;
+        // 打开窗口时显示的数。没动过的格子不写回，免得把配置里手写的值悄悄改掉。
+        private decimal _shownExpRate, _shownDropRate;
+
+        private static decimal ShownRate(float value, decimal minimum) => float.IsFinite(value)
+            ? Math.Round((decimal)Math.Clamp(value, (float)minimum, MaximumRate), 2) : 1M;
 
         private void SaveButton_Click(object sender, EventArgs e)
         {
@@ -100,6 +108,9 @@ namespace Server
         {
             if (!int.TryParse(SaveDelayTextBox.Text, out int minutes) || minutes < 1)
                 throw new FormatException("存档间隔请填写至少 1 分钟的整数。");
+            if (!int.TryParse(lineMessageTimeTextBox.Text, out int noticeMinutes) || noticeMinutes != Settings.LineMessageTimer &&
+                noticeMinutes is < 0 or > MaximumNoticeMinutes)
+                throw new FormatException($"公告滚动间隔请填写 0 到 {MaximumNoticeMinutes} 分钟的整数，0 是关掉。");
             if (!Settings.TryNormalizeM2HintBackground(_m2HintBackground.Text, out string hintBackground))
                 throw new FormatException("弹出说明文本框颜色请填 #RRGGBB，或留空使用原色。");
 
@@ -163,12 +174,11 @@ namespace Server
                 SinglePageInventory = _inventoryLayout.SelectedIndex == 1
             };
             Settings.GameMasterEffect = gameMasterEffect_CheckBox.Checked;
-            if (int.TryParse(lineMessageTimeTextBox.Text, out tempint))
-                Settings.LineMessageTimer = tempint;
+            Settings.LineMessageTimer = noticeMinutes;
             if (ushort.TryParse(maxConnectionsPerIP.Text, out tempshort))
                 Settings.MaxIP = tempshort;
-            Settings.ExpRate = (float)expRateInput.Value;
-            Settings.DropRate = (float)dropRateInput.Value;
+            if (expRateInput.Value != _shownExpRate) Settings.ExpRate = (float)expRateInput.Value;
+            if (dropRateInput.Value != _shownDropRate) Settings.DropRate = (float)dropRateInput.Value;
             Settings.RestedPeriod = Convert.ToInt32(tbRestedPeriod.Text);
             Settings.RestedBuffLength = Convert.ToInt32(tbRestedBuffLength.Text);
             Settings.RestedExpBonus = Convert.ToInt32(tbRestedExpBonus.Text);

@@ -683,6 +683,7 @@ namespace Server
 
         public static void Load()
         {
+            Reader.Reload();
             LoadSetup();
 
             if (!Directory.Exists(EnvirPath))
@@ -845,7 +846,8 @@ namespace Server
         public static void Save()
         {
             SaveSetup();
-            SaveAwakeAttribute();
+            // 觉醒配置没有编辑界面，只在缺文件时生成，不覆盖手改的内容。
+            if (!File.Exists(Path.Combine(ConfigPath, "AwakeningSystem.ini"))) SaveAwakeAttribute();
         }
 
         public static void ApplySetup(Action update)
@@ -1020,7 +1022,7 @@ namespace Server
             Reader.Write("DropGold", "DropGold", DropGold);
             Reader.Write("DropGold", "MaxDropGold", MaxDropGold);
             
-            SaveEquipmentWeights();
+            WriteEquipmentWeights();
             Reader.Write("Items", "MaxLuck", MaxLuck);
             Reader.Write("Items", "SealDelay", ItemSealDelay);
 
@@ -1133,6 +1135,14 @@ namespace Server
             }
         }
 
+        private static StatFormula ReadFormula(InIReader reader, MirClass job, Stat stat, string text)
+        {
+            if (Enum.TryParse(text, true, out StatFormula formula) && Enum.IsDefined(formula)) return formula;
+            formula = new BaseStats(job).Stats.Find(row => row.Type == stat)?.FormulaType ?? StatFormula.Stat;
+            reader.ReportInvalid(stat.ToString(), "Formula", $"算法名称无效，只能填 Health、Mana、Weight、Stat，已按默认的 {formula} 处理");
+            return formula;
+        }
+
         public static void LoadBaseStats()
         {
             for (int i = 0; i < ClassBaseStats.Length; i++)
@@ -1158,7 +1168,7 @@ namespace Server
                     {
                         var baseStat = new BaseStat((Stat)stat)
                         {
-                            FormulaType = (StatFormula)Enum.Parse(typeof(StatFormula), formula, true),
+                            FormulaType = ReadFormula(reader, ClassBaseStats[i].Job, (Stat)stat, formula),
                             Base = reader.ReadInt32(key, "Base", 0),
                             Gain = reader.ReadFloat(key, "Gain", 0),
                             GainRate = reader.ReadFloat(key, "GainRate", 0),
@@ -1173,7 +1183,9 @@ namespace Server
             }
         }
 
-        public static void SaveEquipmentWeights()
+        public static void SaveEquipmentWeights() => Reader.WriteBatch(WriteEquipmentWeights);
+
+        private static void WriteEquipmentWeights()
         {
             Reader.Write("Items", "MagicResistWeight", MagicResistWeight);
             Reader.Write("Items", "PoisonResistWeight", PoisonResistWeight);
@@ -1213,7 +1225,7 @@ namespace Server
                     {
                         var baseStat = new BaseStat((Stat)stat)
                         {
-                            FormulaType = (StatFormula)Enum.Parse(typeof(StatFormula), formula, true),
+                            FormulaType = ReadFormula(reader, HeroBaseStats[i].Job, (Stat)stat, formula),
                             Base = reader.ReadInt32(key, "Base", 0),
                             Gain = reader.ReadFloat(key, "Gain", 0),
                             GainRate = reader.ReadFloat(key, "GainRate", 0),
@@ -1237,8 +1249,7 @@ namespace Server
 
             foreach (var baseStats in classStats)
             {
-                File.Delete(Path.Combine(ConfigPath, $"BaseStats{baseStats.Job}.ini"));
-                InIReader reader = new InIReader(Path.Combine(ConfigPath, $"BaseStats{baseStats.Job}.ini"));
+                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"BaseStats{baseStats.Job}.ini"));
 
                 foreach (var stat in baseStats.Stats)
                 {
@@ -1253,6 +1264,7 @@ namespace Server
                 {
                     reader.Write("Caps", item.Key.ToString(), item.Value);
                 }
+                reader.EndRewrite();
             }
         }
 
@@ -1265,8 +1277,7 @@ namespace Server
 
             foreach (var baseStats in heroStats)
             {
-                File.Delete(Path.Combine(ConfigPath, $"HeroBaseStats{baseStats.Job}.ini"));
-                InIReader reader = new InIReader(Path.Combine(ConfigPath, $"HeroBaseStats{baseStats.Job}.ini"));
+                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"HeroBaseStats{baseStats.Job}.ini"));
 
                 foreach (var stat in baseStats.Stats)
                 {
@@ -1281,6 +1292,7 @@ namespace Server
                 {
                     reader.Write("Caps", item.Key.ToString(), item.Value);
                 }
+                reader.EndRewrite();
             }
         }
 
@@ -1382,8 +1394,7 @@ namespace Server
         }
         public static void SaveRandomItemStats()
         {
-            File.Delete(Path.Combine(ConfigPath, "RandomItemStats.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "RandomItemStats.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "RandomItemStats.ini"));
             RandomItemStat stat;
             for (int i = 0; i < RandomItemStatsList.Count; i++)
             {
@@ -1459,6 +1470,7 @@ namespace Server
                 reader.Write("Item" + i.ToString(), "SlotStatChance", stat.SlotStatChance);
                 reader.Write("Item" + i.ToString(), "SlotMaxStat", stat.SlotMaxStat);
             }
+            reader.EndRewrite();
         }
 
         public static void LoadMines()
@@ -1504,8 +1516,7 @@ namespace Server
         }
         public static void SaveMines()
         {
-            File.Delete(Path.Combine(ConfigPath, "Mines.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "Mines.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "Mines.ini"));
             MineSet mine;
             for (int i = 0; i < MineSetList.Count; i++)
             {
@@ -1529,6 +1540,7 @@ namespace Server
                     reader.Write("Mine" + i.ToString(), "D" + j.ToString() + "-MaxBonusDura", Drop.MaxBonusDura);
                 }
             }
+            reader.EndRewrite();
         }
 
         public static void LoadHeroSettings()
@@ -1553,8 +1565,7 @@ namespace Server
         }
         public static void SaveHeroSettings()
         {
-            File.Delete(Path.Combine(ConfigPath, "HeroSettings.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "HeroSettings.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "HeroSettings.ini"));
 
             reader.Write("Hero", "AllowNewHero", AllowNewHero);
             reader.Write("Hero", "MinimumLevel", Hero_RequiredLevel);
@@ -1563,6 +1574,7 @@ namespace Server
                 reader.Write("Hero", $"CanCreate{Enum.GetName(typeof(MirClass), i)}", Hero_CanCreateClass[i]);
             reader.Write("Hero", "SealItemName", HeroSealItemName);
             reader.Write("Hero", "MaximumSealCount", HeroMaximumSealCount);
+            reader.EndRewrite();
         }
 
         public static void LoadGuildSettings()
@@ -1613,8 +1625,7 @@ namespace Server
         }
         public static void SaveGuildSettings()
         {
-            File.Delete(Path.Combine(ConfigPath, "GuildSettings.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "GuildSettings.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "GuildSettings.ini"));
             reader.Write("Guilds", "MinimumLevel", Guild_RequiredLevel);
             reader.Write("Guilds", "ExpRate", Guild_ExpRate);
             reader.Write("Guilds", "PointPerLevel", Guild_PointPerLevel);
@@ -1642,6 +1653,7 @@ namespace Server
             {
                 Guild_BuffList[i].Save(reader, i);
             }
+            reader.EndRewrite();
         }
         public static void LinkGuildCreationItems(List<ItemInfo> ItemList)
         {
@@ -1708,8 +1720,7 @@ namespace Server
         }
         public static void SaveAwakeAttribute()
         {
-            File.Delete(Path.Combine(ConfigPath, "AwakeningSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "AwakeningSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "AwakeningSystem.ini"));
             reader.Write("Attribute", "SuccessRate", Awake.AwakeSuccessRate);
             reader.Write("Attribute", "HitRate", Awake.AwakeHitRate);
             reader.Write("Attribute", "MaxUpgradeLevel", Awake.MaxAwakeLevel);
@@ -1754,6 +1765,7 @@ namespace Server
             {
                 reader.Write("Materials_IncreaseValue", "Materials_" + ((ItemGrade)(c + 1)).ToString(), Awake.AwakeMaterialRate[c]);
             }
+            reader.EndRewrite();
         }
 
         public static void LoadFishing()
@@ -1774,14 +1786,14 @@ namespace Server
         }
         public static void SaveFishing()
         {
-            File.Delete(Path.Combine(ConfigPath, "FishingSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "FishingSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "FishingSystem.ini"));
             reader.Write("Rates", "Attempts", FishingAttempts);
             reader.Write("Rates", "SuccessStart", FishingSuccessStart);
             reader.Write("Rates", "SuccessMultiplier", FishingSuccessMultiplier);
             reader.Write("Rates", "Delay", FishingDelay);
             reader.Write("Rates", "MonsterSpawnChance", FishingMobSpawnChance);
             reader.Write("Game", "Monster", FishingMonster);
+            reader.EndRewrite();
         }
 
         public static void LoadMail()
@@ -1802,14 +1814,14 @@ namespace Server
         }
         public static void SaveMail()
         {
-            File.Delete(Path.Combine(ConfigPath, "MailSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MailSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "MailSystem.ini"));
             reader.Write("AutoSend", "Gold", MailAutoSendGold);
             reader.Write("AutoSend", "Items", MailAutoSendItems);
             reader.Write("Rates", "FreeWithStamp", MailFreeWithStamp);
             reader.Write("Rates", "CostPer1k", MailCostPer1KGold);
             reader.Write("Rates", "InsurancePerItem", MailItemInsurancePercentage);
             reader.Write("General", "MailCapacity", MailCapacity);
+            reader.EndRewrite();
         }
 
         private static ServerPackets.PickupPanelOptions ReadPickupPanel(InIReader reader)
@@ -2045,13 +2057,13 @@ namespace Server
         }
         public static void SaveMarriage()
         {
-            File.Delete(Path.Combine(ConfigPath, "MarriageSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MarriageSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "MarriageSystem.ini"));
             reader.Write("Config", "EXPBonus", LoverEXPBonus);
             reader.Write("Config", "MarriageCooldown", MarriageCooldown);
             reader.Write("Config", "AllowLoverRecall", WeddingRingRecall);
             reader.Write("Config", "MinimumLevel", MarriageLevelRequired);
             reader.Write("Config", "ReplaceRingCost", ReplaceWedRingCost); 
+            reader.EndRewrite();
         }
 
         public static void LoadMentor()
@@ -2071,14 +2083,14 @@ namespace Server
         }
         public static void SaveMentor()
         {
-            File.Delete(Path.Combine(ConfigPath, "MentorSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MentorSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "MentorSystem.ini"));
             reader.Write("Config", "LevelGap", MentorLevelGap);
             reader.Write("Config", "MenteeSkillBoost", MentorSkillBoost);
             reader.Write("Config", "MentorshipLength", MentorLength);
             reader.Write("Config", "MentorDamageBoost", MentorDamageBoost);
             reader.Write("Config", "MenteeExpBoost", MentorExpBoost);
             reader.Write("Config", "PercentXPtoMentor", MenteeExpBank);
+            reader.EndRewrite();
         }
         public static void LoadGem()
         {
@@ -2094,9 +2106,9 @@ namespace Server
         }
         public static void SaveGem()
         {
-            File.Delete(Path.Combine(ConfigPath, "GemSystem.ini"));
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "GemSystem.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "GemSystem.ini"));
             reader.Write("Config", "GemStatIndependent", GemStatIndependent);
+            reader.EndRewrite();
         }
 
         public static void LoadGoods()

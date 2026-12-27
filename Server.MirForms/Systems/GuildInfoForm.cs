@@ -34,8 +34,7 @@ namespace Server
 
         private void GuildInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            if (GuildsChanged)
-                Settings.SaveGuildSettings();
+            SettingsSaver.Run(this, Text, (GuildsChanged, Settings.SaveGuildSettings));
         }
 
         private void UpdateGuildInterface()
