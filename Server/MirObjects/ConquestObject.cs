@@ -983,6 +983,17 @@ namespace Server.MirObjects
         // 按时段自动开的「占领皇宫」打到点才算完，中途占下只换城主
         private bool PalaceUntilEnd => WarIsOn && StartType == ConquestType.Auto && GameType == ConquestGame.CapturePalace;
 
+        // 打到点才算完的这种攻城，没打完谁也不能从城堡金库取钱。时段里刚重开服、还没接着打的那一小会儿也一样
+        private bool PalaceUndecided => PalaceUntilEnd || !WarIsOn && Info.Type == ConquestType.Auto && Info.Game == ConquestGame.CapturePalace &&
+            Envir.Now >= _quietUntil && ScheduledWar(Envir.Now) != null && !CrossSiegeWar.Manages(this);
+
+        internal bool TreasuryLocked(PlayerObject player)
+        {
+            if (!PalaceUndecided) return false;
+            player.ReceiveChat($"{Info.Name} 正在攻城，金库的钱要等打完才能取，到时候归谁谁取。", ChatType.System);
+            return true;
+        }
+
         // 每秒看一次：到点就停，没到点就看皇宫在谁手里
         internal void ProcessPalace()
         {
@@ -991,14 +1002,15 @@ namespace Server.MirObjects
             else HoldPalace();
         }
 
-        // 皇宫里活着的只剩一个行会的人，城就换成它的。没有行会的人不算。皇宫空了，原来的城主还是城主
+        // 皇宫里活着的只剩一个行会的人，城就换成它的。没有行会的人和新手行会的人不算。皇宫空了，原来的城主还是城主
         private void HoldPalace()
         {
             if (PalaceMap == null || Envir.Now >= WarEndTime) return;
             GuildObject holder = null;
             foreach (PlayerObject player in PalaceMap.Players)
             {
-                if (player.Dead || player.MyGuild == null || player.MyGuild == holder) continue;
+                if (player.Dead || player.MyGuild == null || player.MyGuild == holder ||
+                    string.Equals(player.MyGuild.Name, Settings.NewbieGuild, StringComparison.OrdinalIgnoreCase)) continue;
                 if (holder != null) return;
                 holder = player.MyGuild;
             }

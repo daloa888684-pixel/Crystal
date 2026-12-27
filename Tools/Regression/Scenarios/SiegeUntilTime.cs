@@ -16,8 +16,8 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-SiegeUntilTime");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 11 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
-        return $"{rows.Length} 项通过，核对中途易主、两家对峙、到点归属、没人占、断线、停服重开、跨零点，以及申请和强制开战照旧";
+        Check.That(rows.Length == 14 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        return $"{rows.Length} 项通过，核对中途易主、两家对峙、到点归属、没人占、断线、停服重开、跨零点、新手行会、金库上锁，以及申请和强制开战照旧";
     }
 
     internal static void RulesSiegeUntilTime(Envir world, string report) => WithRuntimeConnection(line => SiegeUntilTimeChecks(world, report, line));
@@ -111,6 +111,101 @@ internal static partial class Scenarios
             Enter(south, walk: false).Dead = true;
             Enter(north);
             Check.That(castle.Guild == north, "死人或没行会的人挡住了");
+        });
+        Run("新手行会的人不算，也挡不住别人", () =>
+        {
+            var rookies = NewGuild(Settings.NewbieGuild.ToUpperInvariant());
+            castle = Castle(ConquestType.Auto);
+            Pass(open.AddMinutes(1));
+            Enter(rookies);
+            Pass(open.AddMinutes(2));
+            Check.That(castle.Guild == null, "城归了新手行会");
+            Enter(south);
+            Check.That(castle.Guild == south, "新手挡住了别人占城");
+            world.Guilds.Remove(rookies);
+        });
+        void Take(PlayerObject player, string line)
+        {
+            var segment = new NPCSegment(new NPCPage("[@取钱]"), [], [], [], [], []);
+            segment.ParseAct(segment.ActList, line);
+            Check.That(segment.ActList.Count == 1, line + " 没认出来");
+            world.Conquests.Insert(0, castle);
+            try { segment.Check(player); }
+            finally { world.Conquests.Remove(castle); }
+        }
+        void Locked(PlayerObject player, bool locked, string when)
+        {
+            foreach (string line in new[] { "TAKECONQUESTGOLD " + castle.Info.Index, "TAKECASTLEGOLD 400" })
+            {
+                castle.GuildInfo.GoldStorage = 1000;
+                uint had = player.MyGuild.Gold;
+                int heard = Heard("金库的钱");
+                Take(player, line);
+                uint left = castle.GuildInfo.GoldStorage, got = player.MyGuild.Gold - had;
+                bool own = line.StartsWith("TAKECONQUEST");
+                Check.That(locked ? left == 1000 && got == 0 && Heard("金库的钱") == heard + 1
+                    : left == (own ? 0u : 600u) && got == (own ? 1000u : 0u) && Heard("金库的钱") == heard,
+                    $"{when} {line}：金库剩 {left}，行会多了 {got}，提示 {Heard("金库的钱") - heard} 次");
+            }
+        }
+        Run("没打完不能从金库取钱，打完归谁谁取", () =>
+        {
+            castle = Castle(ConquestType.Auto);
+            Pass(open.AddMinutes(-5));
+            castle.Guild = north;
+            castle.GuildInfo.Owner = north.Guildindex;
+            north.Conquest = castle;
+            var chief = Enter(north, walk: false);
+            world.Players.Remove(chief); // 人只留在皇宫里，开战和停战时不给他们发外观
+            Locked(chief, false, "开打以前");
+            Pass(open.AddMinutes(1));
+            Locked(chief, true, "刚开打");
+            chief.Dead = true;
+            var raider = Enter(south);
+            world.Players.Remove(raider);
+            Check.That(castle.Guild == south, "没有换城主");
+            Locked(raider, true, "中途占下");
+
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true)) castle.GuildInfo.Save(writer);
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream);
+            var info = castle.Info;
+            At(open.AddMinutes(20));
+            castle = new ConquestObject(new ConquestGuildInfo(reader) { Info = info }) { ConquestMap = new Map(new MapInfo { Index = 9 }), Guild = south };
+            south.Conquest = castle;
+            castle.Bind();
+            Check.That(!castle.WarIsOn, "重开服还没接着打才对");
+            Locked(raider, true, "刚重开服");
+            Pass(open.AddMinutes(20).AddSeconds(1));
+            Check.That(castle.WarIsOn, "重开服没有接着打");
+            Locked(raider, true, "重开服接着打");
+            Pass(open.AddMinutes(60));
+            Check.That(!castle.WarIsOn, "到点没停");
+            Locked(raider, false, "打完以后");
+        });
+        Run("别的攻城不锁金库，管理员提前停战也马上解开", () =>
+        {
+            foreach (var type in new[] { ConquestType.Request, ConquestType.Forced, ConquestType.Auto })
+            {
+                castle = Castle(type == ConquestType.Forced ? ConquestType.Auto : type);
+                castle.GuildInfo.AttackerID = south.Guildindex;
+                if (type == ConquestType.Forced)
+                {
+                    At(monday.AddHours(10));
+                    castle.StartType = type;
+                    castle.StartWar(castle.Info.Game);
+                }
+                else Pass(open.AddMinutes(1));
+                Check.That(castle.WarIsOn, "没有开战");
+                castle.Guild = north;
+                castle.GuildInfo.Owner = north.Guildindex;
+                var chief = Enter(north, walk: false);
+                if (type == ConquestType.Auto) castle.WarIsOn = false;
+                Locked(chief, false, type.ToString());
+                if (castle.WarIsOn) castle.WarIsOn = false;
+                Leave(chief);
+            }
         });
         Run("到点停，归最后占着的", () =>
         {
