@@ -94,7 +94,12 @@ namespace Server.MirEnvir
         internal static bool BeforePersonUseItem(PlayerObject player, UserItem item, int slot)
         {
             string[] keys = PersonKeys("UseItemBefore", item.Info.Name, item.Info.FriendlyName);
-            if (keys != null) return RunIntercept(player, keys, PersonItemArgs(item, slot, "背包"));
+            if (keys != null)
+            {
+                var before = PersonItemArgs(item, slot, "背包");
+                before[BeforeEatItemMark] = "1"; //STOP 在这一页也算拦下
+                return RunIntercept(player, keys, before);
+            }
 
             keys = PersonKeys("BeforeEatItem", item.Info.Name, item.Info.FriendlyName);
             if (keys == null) return true;

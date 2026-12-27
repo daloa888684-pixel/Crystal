@@ -1852,7 +1852,8 @@ namespace Server.MirObjects
                 ScriptRun.Step();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 if (check.Type == CheckType.ClassicGom) failed = !check.Not; //没有玩家，写不写 NOT 都不成立（claude/gom-cmd2-basic）
-                List<string> param = check.Params.ToList();
+                List<string> param = WorldParams(check.Params);
+                using var filled = new ScriptVars.FilledScope(check.Params, param);
 
                 uint tempUint;
                 int tempInt;
@@ -3321,7 +3322,8 @@ namespace Server.MirObjects
                 using var scriptLocation = act.Source.Enter();
                 ScriptRun.Step();
                 if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
-                List<string> param = act.Params.ToList();
+                List<string> param = act.Type == ActionType.GomGuildCastle ? act.Params.ToList() : WorldParams(act.Params);
+                using var filled = new ScriptVars.FilledScope(act.Params, param);
                 if (act.Type == ActionType.ScriptVisual)
                 {
                     RunVisualAct(null, param);
