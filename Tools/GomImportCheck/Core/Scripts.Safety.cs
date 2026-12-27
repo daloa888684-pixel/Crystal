@@ -17,7 +17,7 @@ public sealed partial class ScriptConverter
     /// <summary>给东西、收东西、改等级的命令，GOM 和引擎的名字都算。</summary>
     private static readonly Regex Stake = new(@"^(H\.)?(GIVE\w*|TAKE(?!ON|OFF)\w*|DELITEM\w*|SUB\w*|RECLAIM\w*|REDUCE\w*|ADDSKILL|CONFERTITLE|(AUTO(ADD|SUB))?GAME(GOLD|POINT|DIAMOND|GIRD)|CREDITPOINT|CHANGELEVEL|CHANGEEXP|RENEWLEVEL|SETREBIRTH|THROWITEM\w*|(USE)?BONUSPOINT|CHANGEHUMNAME|\w*UPGRADEITEM\w*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    /// <summary>关了对话或者下线就不算数的变量，算来算去不影响别的。</summary>
+    /// <summary>下线就不算数的变量。光算它不算办事，除非别的页拿它决定给不给东西（见 <see cref="MarksForLater"/>）。</summary>
     private static readonly Regex Scratch = new(@"^(MOV|INC|DEC|MUL|DIV|MOVR|MOD|PERCENT|CALCPER)\s+[PDMNSI]\$?\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>真的办了一件事：给、收、加名单、记变量、传送、加属性……除了说话、特效和临时变量，别的都算。</summary>
@@ -106,6 +106,77 @@ public sealed partial class ScriptConverter
                 if (!TextFile.Skip(text))
                     foreach (Match m in Regex.Matches(text, @"@[^\s/<>\[\]{}|:;,\\()]+"))
                         if (Sibling(key.File, m.Value) is { } link && seen.Add(link)) queue.Enqueue(link);
+        }
+        return false;
+    }
+
+    /// <summary>动作行改的是哪个临时变量。</summary>
+    private static string? Mark(string line) => Scratch.IsMatch(line) ? Regex.Match(line, @"^\S+\s+([PDMNSI]\$?\d+)", RegexOptions.IgnoreCase).Groups[1].Value.Replace("$", "").ToUpperInvariant() : null;
+
+    private IEnumerable<string> Marks(ScriptPage page) => Acts(page).Select(Mark).OfType<string>();
+
+    private static readonly Regex MarkNames = new(@"(?<![A-Za-z0-9_])([PDMNSI])\$?(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static bool Mentions(string line, string mark) => MarkNames.Matches(line).Any(m => mark.Equals(m.Groups[1].Value + m.Groups[2].Value, StringComparison.OrdinalIgnoreCase));
+
+    private Dictionary<string, List<(ScriptDoc Doc, ScriptPage Page)>>? _markPages;
+
+    /// <summary>哪些页提到了这个临时变量。</summary>
+    private List<(ScriptDoc Doc, ScriptPage Page)> MarkPages(string mark)
+    {
+        if (_markPages == null)
+        {
+            _markPages = [];
+            foreach (var doc in _docs.Values)
+                foreach (var page in doc.Pages)
+                    foreach (string name in page.Lines.SelectMany(l => MarkNames.Matches(Constant(l.Text))).Select(m => (m.Groups[1].Value + m.Groups[2].Value).ToUpperInvariant()).Distinct())
+                    {
+                        if (!_markPages.TryGetValue(name, out var list)) _markPages[name] = list = [];
+                        list.Add((doc, page));
+                    }
+        }
+        return _markPages.GetValueOrDefault(mark, []);
+    }
+
+    /// <summary>
+    /// 这一页记的临时变量，别的页拿去用，而那一页会办事：等于这一页也办了事。
+    /// 临时变量关了对话还在，点别的按钮、找别的 NPC 都读得到，所以整个版本都找。别的页自己先重新算过的不算；算进另一个变量再用的，跟着那个变量找。
+    /// 触发页里几段各管各的，自己这一页（<paramref name="own"/>）的别的段也要看。
+    /// </summary>
+    private bool MarksForLater((string File, string Label) start, IEnumerable<string> first, bool own = false)
+    {
+        var seen = first.ToHashSet();
+        var queue = new Queue<string>(seen);
+        while (queue.TryDequeue(out string? mark))
+            foreach (var (doc, page) in MarkPages(mark))
+            {
+                var key = Key(doc, page);
+                if (key == start ? !own : _stops.ContainsKey(key)) continue;
+                if (!Reads(page, mark, key == start)) continue;
+                if (DoesThings(page) || LeadsToGift(key)) return true;
+                foreach (string next in Marks(page)) if (seen.Add(next)) queue.Enqueue(next);
+            }
+        return false;
+    }
+
+    /// <summary>这一页的条件或者动作用到这个变量。用之前无条件重新赋过值的，记过什么都不影响它。</summary>
+    private bool Reads(ScriptPage page, string mark, bool always)
+    {
+        bool say = true, free = true, check = false;
+        foreach (var (_, raw) in page.Lines)
+        {
+            string line = Constant(raw);
+            if (Blank(line)) continue;
+            if (line[0] == '#')
+            {
+                say = Regex.IsMatch(line, @"^#\s*(ELSE)?SAY\b", RegexOptions.IgnoreCase);
+                if (check = Regex.IsMatch(line, @"^#\s*(IF|OR)\b", RegexOptions.IgnoreCase)) free = true;
+                continue;
+            }
+            if (check) free = false;
+            if (say || !Mentions(line, mark)) continue;
+            if (!always && free && !check && Regex.Match(line, @"^(MOV|MOVR)\s+\S+\s*(.*)$", RegexOptions.IgnoreCase) is { Success: true } set && Mark(line) == mark && !Mentions(set.Groups[2].Value, mark)) return false;
+            if (check || Mark(line) != mark && !Harmless.IsMatch(First(line))) return true;
         }
         return false;
     }
