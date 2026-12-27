@@ -12,6 +12,14 @@ internal static partial class Scenarios
         Check.That(ClientRules.Speaker("张三: 你好") == "张三" && ClientRules.Speaker("(!)张三:你好") == "张三" && ClientRules.Speaker("李四=>在吗") == "李四" &&
                    ClientRules.Speaker("/王五 在吗") == "王五" && ClientRules.Speaker("Bob: hi") == "Bob" && ClientRules.Speaker("[世界]张三：你好") == "张三" &&
                    ClientRules.Speaker("[模式: 和平]") == "" && ClientRules.Speaker("") == "" && ClientRules.Speaker(null) == "", "聊天里的名字认得不对");
+        ClientBuff[] worn = [new() { Type = BuffType.MagicShield, ExpireTime = 9000 }, new() { Type = BuffType.SoulShield, Infinite = true }, new() { Type = BuffType.Haste, Paused = true }];
+        Check.That(ClientRules.HasBuff(worn, BuffType.MagicShield, 8999) && !ClientRules.HasBuff(worn, BuffType.MagicShield, 9000) && ClientRules.HasBuff(worn, BuffType.SoulShield, 9000) &&
+                   ClientRules.HasBuff(worn, BuffType.Haste, 9000) && !ClientRules.HasBuff(worn, BuffType.LightBody, 0) && !ClientRules.HasBuff([], BuffType.MagicShield, 0), "身上有没有状态认得不对");
+        UserItem Charm(short shape, ushort count) => new(new ItemInfo { Type = ItemType.Amulet, Shape = shape, StackSize = 500 }) { Count = count };
+        UserItem[] five = [null, Charm(0, 5)], one = [Charm(0, 1)], green = [Charm(1, 9)];
+        Check.That(ClientRules.HasCharm(five, Spell.SummonShinsu) && !ClientRules.HasCharm(one, Spell.SummonShinsu) && ClientRules.HasCharm(one, Spell.SoulFireBall) &&
+                   !ClientRules.HasCharm(green, Spell.SoulFireBall) && ClientRules.HasCharm(green, Spell.Poisoning) && !ClientRules.HasCharm(five, Spell.Poisoning) &&
+                   ClientRules.HasCharm([], Spell.Healing) && !ClientRules.HasCharm([], Spell.SoulShield), "护身符和毒药够不够认得不对");
         for (int total = 46; total <= 86; total += 40)
         {
             var seen = Enumerable.Range(0, total).Select(i => ClientRules.BagThenBelt(i, 6, total)).ToList();

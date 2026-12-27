@@ -894,6 +894,16 @@ namespace Client.MirScenes
                 return;
             }
 
+            if (Config.UseSkills && Config.TaoSoulFire && User.Class == MirClass.Taoist && Known(Spell.SoulFireBall) != null &&
+                !ClientRules.HasCharm(User.Equipment, Spell.SoulFireBall)) Warn("身上没有护身符了，先近身打");
+
+            if (dist > 1 && CoolingSpell() is ClientMagic waiting) //已经贴着的照常挥一下
+            {
+                MapObject.TargetObjectID = 0;
+                if (dist > SpellRange(waiting)) MoveToward(target.CurrentLocation, SpellRange(waiting));
+                return;
+            }
+
             //弓箭手普攻：选中目标后由 CheckInput 自动远程攻击
             if (User.Class == MirClass.Archer && User.HasClassWeapon)
             {
@@ -1057,7 +1067,7 @@ namespace Client.MirScenes
                     }
                     if (!Config.WizMainSpell) return null;
                     return Usable(Spell.ThunderBolt) ?? Usable(Spell.FlameDisruptor) ?? Usable(Spell.GreatFireBall) ?? Usable(Spell.FireBall) ??
-                           (target == null ? (Known(Spell.ThunderBolt) ?? Known(Spell.GreatFireBall) ?? Known(Spell.FireBall)) : null);
+                           (target == null ? CoolingSpell() : null);
 
                 case MirClass.Taoist:
                     if (target != null && Config.TaoPoison)
@@ -1068,7 +1078,7 @@ namespace Client.MirScenes
                             return poison;
                     }
                     if (!Config.TaoSoulFire) return null;
-                    return Usable(Spell.SoulFireBall) ?? (target == null ? Known(Spell.SoulFireBall) : null);
+                    return Usable(Spell.SoulFireBall) ?? (target == null ? Affordable(Spell.SoulFireBall) : null);
 
                 case MirClass.Archer:
                     return PickArcherSpell(target);
@@ -1168,6 +1178,9 @@ namespace Client.MirScenes
         }
 
         /// <summary>不需要目标的技能：魔法盾、召唤、治愈、幽灵盾、神圣战甲。返回 true 表示这一帧已经放了。</summary>
+        /// <summary>自己身上有没有这个状态。User.Buffs 里只有别人看得见的那几种，盾和甲不在里面，要看状态栏。</summary>
+        private static bool HasBuff(BuffType type) => ClientRules.HasBuff(GameScene.Scene.BuffsDialog.Buffs, type, CMain.Time);
+
         private static bool ProcessSelfSkills()
         {
             if (CMain.Time < GameScene.SpellTime) return false;
@@ -1175,7 +1188,7 @@ namespace Client.MirScenes
             switch (User.Class)
             {
                 case MirClass.Wizard:
-                    if (Config.WizShield && CMain.Time >= _nextBuffTry && !User.Buffs.Contains(BuffType.MagicShield))
+                    if (Config.WizShield && CMain.Time >= _nextBuffTry && !HasBuff(BuffType.MagicShield))
                     {
                         ClientMagic shield = Usable(Spell.MagicShield);
                         if (shield != null)
@@ -1213,13 +1226,13 @@ namespace Client.MirScenes
 
                     if (Config.TaoBuffs && CMain.Time >= _nextBuffTry)
                     {
-                        if (!User.Buffs.Contains(BuffType.SoulShield) && Usable(Spell.SoulShield) is ClientMagic soul)
+                        if (!HasBuff(BuffType.SoulShield) && Usable(Spell.SoulShield) is ClientMagic soul)
                         {
                             _nextBuffTry = CMain.Time + 4000;
                             Cast(soul, null, User.CurrentLocation);
                             return true;
                         }
-                        if (!User.Buffs.Contains(BuffType.BlessedArmour) && Usable(Spell.BlessedArmour) is ClientMagic armour)
+                        if (!HasBuff(BuffType.BlessedArmour) && Usable(Spell.BlessedArmour) is ClientMagic armour)
                         {
                             _nextBuffTry = CMain.Time + 4000;
                             Cast(armour, null, User.CurrentLocation);
@@ -1238,7 +1251,7 @@ namespace Client.MirScenes
                             Cast(barrier, null, User.CurrentLocation);
                             return true;
                         }
-                        if (!User.HasElements && !User.Concentrating && !User.Buffs.Contains(BuffType.Concentration) && Usable(Spell.Concentration) is ClientMagic focus)
+                        if (!User.HasElements && !User.Concentrating && !HasBuff(BuffType.Concentration) && Usable(Spell.Concentration) is ClientMagic focus)
                         {
                             _nextBuffTry = CMain.Time + 4000;
                             Cast(focus, null, User.CurrentLocation);
@@ -1250,13 +1263,13 @@ namespace Client.MirScenes
                 case MirClass.Assassin:
                     if (Config.AssBuffs && CMain.Time >= _nextBuffTry)
                     {
-                        if (!User.Buffs.Contains(BuffType.Haste) && Usable(Spell.Haste) is ClientMagic haste)
+                        if (!HasBuff(BuffType.Haste) && Usable(Spell.Haste) is ClientMagic haste)
                         {
                             _nextBuffTry = CMain.Time + 4000;
                             Cast(haste, null, User.CurrentLocation);
                             return true;
                         }
-                        if (!User.Buffs.Contains(BuffType.LightBody) && Usable(Spell.LightBody) is ClientMagic light)
+                        if (!HasBuff(BuffType.LightBody) && Usable(Spell.LightBody) is ClientMagic light)
                         {
                             _nextBuffTry = CMain.Time + 4000;
                             Cast(light, null, User.CurrentLocation);
@@ -1265,7 +1278,7 @@ namespace Client.MirScenes
                     }
 
                     //月影术：还没贴上怪时隐身，下一刀暴击
-                    if (Config.AssMoonLight && CMain.Time >= _nextMoonLight && !User.Buffs.Contains(BuffType.MoonLight) &&
+                    if (Config.AssMoonLight && CMain.Time >= _nextMoonLight && !HasBuff(BuffType.MoonLight) &&
                         (GetTargetObject() is not MapObject near || Distance(User.CurrentLocation, near.CurrentLocation) > 2))
                     {
                         ClientMagic moon = Usable(Spell.MoonLight);
@@ -1314,11 +1327,28 @@ namespace Client.MirScenes
         /// <summary>学了、冷却好了、蓝够。</summary>
         private static ClientMagic Usable(Spell spell)
         {
+            ClientMagic magic = Affordable(spell);
+            return magic != null && Ready(magic) ? magic : null;
+        }
+
+        /// <summary>学了、蓝够、要用的护身符或毒药戴着。不管冷却。</summary>
+        private static ClientMagic Affordable(Spell spell)
+        {
             ClientMagic magic = User.GetMagic(spell);
-            if (magic == null || !Ready(magic)) return null;
-            int cost = magic.Level * magic.LevelCost + magic.BaseCost;
-            if (cost > User.MP) return null;
-            return magic;
+            if (magic == null || magic.Level * magic.LevelCost + magic.BaseCost > User.MP) return null;
+            return ClientRules.HasCharm(User.Equipment.Where((_, slot) => !BagSlotTable.IsBagIndex(slot)), spell) ? magic : null;
+        }
+
+        /// <summary>法师、道士的远程主攻只是还没冷却好时，站在原地等，不要走过去贴着怪。</summary>
+        private static ClientMagic CoolingSpell()
+        {
+            if (!Config.UseSkills) return null;
+            return User.Class switch
+            {
+                MirClass.Wizard when Config.WizMainSpell => Affordable(Spell.ThunderBolt) ?? Affordable(Spell.FlameDisruptor) ?? Affordable(Spell.GreatFireBall) ?? Affordable(Spell.FireBall),
+                MirClass.Taoist when Config.TaoSoulFire => Affordable(Spell.SoulFireBall),
+                _ => null
+            };
         }
 
         private static bool Ready(ClientMagic magic)
