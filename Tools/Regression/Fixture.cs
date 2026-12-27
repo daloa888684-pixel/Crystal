@@ -47,6 +47,39 @@ internal static class Fixture
         }
         if (profile == "et-mail-stack")
             File.WriteAllText("Configs/MailSystem.ini", "[General]\nMailCapacity=2\n");
+        if (profile == "early-features")
+        {
+            File.WriteAllText("Configs/PKRules.ini", "[RedDeathDrop]\nEquipDropRate=1\nBagDropRate=0\nDropInSafeZone=1\n");
+            File.WriteAllText("Configs/ExtraEquip.ini", "[ExtraEquip]\nEnabled=True\n[Slot1]\nName=斗笠\nTypes=斗笠\nDeathDrop=0\n[Slot2]\nName=勋章\nTypes=勋章\nDeathDrop=1\n");
+            File.WriteAllText("Configs/Strengthen.ini", """
+                [Strengthen]
+                Enabled=True
+                MaxLevel=5
+                ProtectItem=QaEarlyStone
+                ProtectCount=1
+                [Level1]
+                Rate=0
+                Gold=0
+                Item=QaEarlyStone
+                ItemCount=1
+                Fail=3
+                """);
+            File.WriteAllText("Configs/Dungeon.ini", """
+                [设置]
+                开启=1
+                [宝宝塔]
+                地图=regression
+                入口=21,15
+                出口地图=regression
+                出口=20,20
+                独立副本=1
+                复制NPC=1
+                组队=0
+                时限=600
+                通关=脚本
+                通关停留=1
+                """);
+        }
         if (profile == "dungeon-commands")
             File.WriteAllText("Configs/Dungeon.ini", $"""
                 [设置]
@@ -139,6 +172,8 @@ internal static class Fixture
             AllowStartGame=True
             """);
 
+        if (profile == "observer-links")
+            File.AppendAllText("Configs/Setup.ini", "\n[Observe]\nAllowObserve=True\n");
         if (etShop)
             File.AppendAllText("Configs/Setup.ini", "\n[Optional]\nGameShopFixedPriceIds=2\n");
         string pickupSettings = profile == "et-pickup-auto"
@@ -198,7 +233,7 @@ internal static class Fixture
                 Three=100
                 [UpgradeSC]
                 Enabled=True
-                Success=100
+                Success={(profile == "smith-zero" ? 0 : 100)}
                 Two=100
                 Three=0
                 [UpgradeMC]
@@ -559,6 +594,13 @@ internal static class Fixture
             world.ItemIndex = 51;
         }
         else world.ItemIndex = Potion;
+        if (profile == "early-features")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 40, Name = "QaEarlyHat", Type = ItemType.Hat, StartItem = true, Durability = 30000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 41, Name = "QaEarlyMedal", Type = ItemType.Medal, StartItem = true, Durability = 30000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 42, Name = "QaEarlyStone", Type = ItemType.CraftingMaterial, StackSize = 10, Price = 1 });
+            world.ItemIndex = 42;
+        }
         if (profile == "npc-equipment-slots")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = EquipmentMedal, Name = "QaEquipMedal", Type = ItemType.Medal,
@@ -630,6 +672,8 @@ internal static class Fixture
             }
             world.ItemIndex = 58;
         }
+        if (profile == "npc-layout-more")
+            world.ItemInfoList.Add(new ItemInfo { Index = 60, Name = "验收灵符", Type = ItemType.Amulet, Image = 7, StackSize = 1, Durability = 1000 });
         if (profile == "npc-role-tokens")
         {
             ItemType[] types = [ItemType.Weapon, ItemType.Armour, ItemType.Helmet, ItemType.Torch, ItemType.Necklace, ItemType.Bracelet, ItemType.Bracelet, ItemType.Ring, ItemType.Ring, ItemType.Amulet, ItemType.Belt, ItemType.Boots, ItemType.Stone, ItemType.Mount];
@@ -826,6 +870,7 @@ internal static class Fixture
             world.ConquestInfoList.Add(new ConquestInfo { Index = 1, MapIndex = map.Index, PalaceIndex = palace.Index,
                 Name = "自动验收沙城", FullMap = true, Location = new Point(25, 25), Size = 8 });
             world.ConquestIndex = 1;
+            if (profile == "cross-center") world.RespawnTick.CurrentTickcounter = 77; // 中心服和本区的开服时间不同
             ConfigureCrossSiege(profile);
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
@@ -944,8 +989,7 @@ internal static class Fixture
                 if (profile == "smith-limits" && id == 2) role.Inventory[0].AddedStats[Stat.MaxDC] = 2;
                 if (profile == "smith-expiry") role.Inventory[0].AddedStats[Stat.Luck] = 1;
                 role.Inventory[1] = world.CreateFreshItem(materials[profile == "smith-limits" ? id == 1 ? 2 : 0 : id - 1]);
-                if (profile != "smith-zero" || id != 2)
-                    role.Inventory[2] = world.CreateFreshItem(ore);
+                role.Inventory[2] = world.CreateFreshItem(ore);
                 owner.Characters.Add(role);
                 world.AccountList.Add(owner);
             }
@@ -1096,6 +1140,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtExperienceGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtExperience.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "early-features")
+            File.Copy(Path.Combine(fixtures, "EarlyFeatures.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "dungeon-commands")
         {
             File.Copy(Path.Combine(fixtures, "DungeonGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
@@ -1330,6 +1376,8 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 script.Replace("%FORTY_FIELDS%", string.Join(Environment.NewLine, fields)));
         }
+        if (profile == "npc-layout-more")
+            File.Copy(Path.Combine(fixtures, "NpcLayoutMore.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-input-prompts")
             File.Copy(Path.Combine(fixtures, "EtNpcInputPrompts.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "npc-equipment-slots")

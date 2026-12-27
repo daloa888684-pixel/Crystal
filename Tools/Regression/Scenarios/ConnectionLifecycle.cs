@@ -84,7 +84,13 @@ internal static partial class Scenarios
                     await stream.WriteAsync(new byte[4], ct.Token);
                     while (await stream.ReadAsync(buffer, ct.Token) != 0) { }
                 }
-                else Check.That(n == 0, "已满的连接组仍然接入");
+                else
+                {
+                    // 只会收到一条「人数已满」的断开提示，然后连接关闭
+                    int total = n;
+                    while (n != 0) total += n = await stream.ReadAsync(buffer, ct.Token);
+                    Check.That(total <= new ServerPackets.Disconnect { Reason = 5 }.GetPacketBytes().Count(), "已满的连接组仍然接入");
+                }
             }
             catch (IOException error) when (error.InnerException is SocketException
                 { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted }) { }

@@ -131,13 +131,17 @@ public partial class Envir
             if (HasEntry(AccountPath)) observedAccounts = true;
             else if (observedAccounts || MissingPriorAccounts())
                 throw new InvalidDataException("账号库缺失，仍有行会或历史备份，禁止新建空库。");
+            missingTemplates.Clear();
             ReadAccountContents();
+            RefuseMissingTemplates();
+            missingTemplates.Clear();
             observedAccounts = true;
             if (opening)
             {
                 ReportLegacyNames();
                 ItemInstanceStore.Load(NextUserItemID);
                 LoadGuilds();
+                RefuseMissingTemplates();
                 MergeNames.Load(this);
                 LoadConquests();
                 LoadGTInfo();

@@ -6,7 +6,8 @@ internal sealed class MainForm : Form
 {
     private readonly TextBox _source = new() { Dock = DockStyle.Fill, PlaceholderText = "把 GOM 版本的服务端文件夹拖到这个窗口里" };
     private readonly TextBox _output = new() { Dock = DockStyle.Fill };
-    private readonly Button _pickSource = MakeButton("选择…"), _pickOutput = MakeButton("选择…");
+    private readonly TextBox _pictures = new() { Dock = DockStyle.Fill, PlaceholderText = "可以先空着。照报告里的单子导出 PNG 以后，再选这里" };
+    private readonly Button _pickSource = MakeButton("选择…"), _pickOutput = MakeButton("选择…"), _pickPictures = MakeButton("选择…");
     private readonly Label _headline = new() { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 10, 0, 0) };
     private readonly Label _detail = new() { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 4, 0, 8) };
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true };
@@ -61,8 +62,11 @@ internal sealed class MainForm : Form
         inputs.Controls.Add(MakeLabel("结果放在"), 0, 1);
         inputs.Controls.Add(_output, 1, 1);
         inputs.Controls.Add(_pickOutput, 2, 1);
+        inputs.Controls.Add(MakeLabel("导出的图片"), 0, 2);
+        inputs.Controls.Add(_pictures, 1, 2);
+        inputs.Controls.Add(_pickPictures, 2, 2);
         _headline.Font = new Font(Font.FontFamily, 14F, FontStyle.Bold);
-        foreach (var (label, row) in new[] { (_headline, 2), (_detail, 3) })
+        foreach (var (label, row) in new[] { (_headline, 3), (_detail, 4) })
         {
             inputs.Controls.Add(label, 0, row);
             inputs.SetColumnSpan(label, 3);
@@ -72,6 +76,8 @@ internal sealed class MainForm : Form
 
         _pickSource.Click += async (_, _) => { if (PickFolder(_source.Text) is { } path) await ScanAsync(path); };
         _pickOutput.Click += (_, _) => { if (PickFolder(Path.GetDirectoryName(_output.Text) ?? "") is { } path) _output.Text = Path.Combine(path, Path.GetFileName(Report.DefaultOutput(_source.Text.Length > 0 ? _source.Text : "版本"))); };
+        _pictures.TextChanged += (_, _) => _import.Pictures = _pictures.Text.Trim().Trim('"');
+        _pickPictures.Click += (_, _) => { if (PickFolder(_pictures.Text) is { } path) _pictures.Text = path; };
         _source.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await ScanAsync(_source.Text); } };
         _start.Click += async (_, _) => await ScanAsync(_source.Text);
         _openReport.Click += (_, _) => Open(_report);
@@ -123,7 +129,7 @@ internal sealed class MainForm : Form
         _source.Text = source;
         // 自己填过结果位置的不动；默认位置每次换一个新的，不盖掉上次的结果
         if (_output.Text.Trim().Length == 0 || _output.Text == _suggested || Directory.Exists(_output.Text)) _output.Text = _suggested = SafeDefault(source);
-        string output = _output.Text.Trim().Trim('"');
+        string output = _output.Text.Trim().Trim('"'), pictures = _pictures.Text.Trim().Trim('"');
 
         Busy(true);
         _list.Items.Clear();
@@ -134,7 +140,7 @@ internal sealed class MainForm : Form
         {
             var (result, report) = await Task.Run(() =>
             {
-                var scanned = Scanner.Scan(source, ((IProgress<string>)progress).Report);
+                var scanned = Scanner.Scan(source, ((IProgress<string>)progress).Report, pictures);
                 ((IProgress<string>)progress).Report("写报告…");
                 return (scanned, Report.Write(scanned, output));
             });
@@ -171,7 +177,7 @@ internal sealed class MainForm : Form
     private void Busy(bool busy)
     {
         _busy = busy;
-        foreach (Control control in new Control[] { _source, _output, _pickSource, _pickOutput, _start }) control.Enabled = !busy;
+        foreach (Control control in new Control[] { _source, _output, _pictures, _pickSource, _pickOutput, _pickPictures, _start }) control.Enabled = !busy;
         _openReport.Enabled = _openFolder.Enabled = !busy && _report.Length > 0;
         _progress.MarqueeAnimationSpeed = busy ? 30 : 0;
         _progress.Visible = busy;

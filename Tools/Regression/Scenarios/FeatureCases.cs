@@ -265,6 +265,7 @@ internal static partial class Scenarios
             $"合区后物品归属应为 {mainOwner}/{guestOwner}，实际为 {string.Join("/", firstBindings.Select(binding => binding.Owner))}");
 
         var again = request with { Main = request.Output, Output = lab.WorkspacePath("再次合区") };
+        MakeAnotherZone(Path.Combine(request.Secondary, "Server.MirADB"));
         var next = ZoneMergeTool.Preflight(again);
         Check.That(next.Report.Counts.Contains(new MergeCount("角色回收设置", 2, 1, 3)),
             "已合区存档不能再次识别两名角色的回收设置");
@@ -278,6 +279,19 @@ internal static partial class Scenarios
             secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Owner).Order().SequenceEqual(repeatedRoles) &&
             secondBindings.Where(entry => entry.Owner > 0).Select(entry => entry.Account).Distinct().Count() == 3,
             "连续合区后绑定道具与三个角色编号未逐一对应");
+
+        // 同一份副区不能合两次，换掉账号的创建时间当作第三个区。
+        static void MakeAnotherZone(string path)
+        {
+            byte[] data = File.ReadAllBytes(path);
+            int address = data.AsSpan().IndexOf("127.0.0."u8); // 第一处是账号的注册地址，创建时间紧跟在后面
+            Check.That(address > 0, "没有找到账号的注册地址");
+            int at = address + data[address - 1];
+            var created = DateTime.FromBinary(BitConverter.ToInt64(data, at));
+            Check.That(Math.Abs((DateTime.UtcNow - created).TotalHours) < 24, "没有找到账号的创建时间");
+            BitConverter.GetBytes(created.AddDays(1).ToBinary()).CopyTo(data, at);
+            File.WriteAllBytes(path, data);
+        }
 
         var orphan = request with { Output = lab.WorkspacePath("无归属预检") };
         try

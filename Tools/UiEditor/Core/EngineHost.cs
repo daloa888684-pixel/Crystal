@@ -74,7 +74,7 @@ public sealed class EngineHost
 
         var world = Envir.Main;
         _parsePage = Member(typeof(NPCScript).GetMethod("ParsePage", Any, [typeof(IList<string>), typeof(string), typeof(bool)]), "NPCScript.ParsePage");
-        _act = Member(typeof(NPCSegment).GetMethod("Act", Any, [typeof(IList<NPCActions>), typeof(PlayerObject)]), "NPCSegment.Act");
+        _act = Member(typeof(NPCSegment).GetMethod("Act", Any, [typeof(IList<NPCActions>), typeof(PlayerObject), typeof(bool).MakeByRefType()]), "NPCSegment.Act");
         _source = Member(typeof(NPCActions).GetField("Source", Any), "NPCActions.Source");
         _pointNumber = Member(_source.FieldType.GetProperty("Number", Any), "ScriptPoint.Number");
         _extraActions = Member(typeof(NPCSegment).GetField("PlayerActions", Any), "NPCSegment.PlayerActions");
@@ -306,7 +306,7 @@ public sealed class EngineHost
     {
         try
         {
-            Invoke(_act, segment, new List<NPCActions> { action }, _player);
+            Invoke(_act, segment, new List<NPCActions> { action }, _player, false);
         }
         catch (Exception error)
         {

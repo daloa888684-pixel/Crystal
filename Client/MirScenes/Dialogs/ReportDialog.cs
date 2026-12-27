@@ -69,7 +69,8 @@ namespace Client.MirScenes.Dialogs
 
         void SendButton_Click(object sender, EventArgs e)
         {
-            throw new NotImplementedException();
+            Hide();
+            GameScene.Scene.OutputMessage("举报暂时没有人接收，请直接联系管理员。");
         }
     }
 }

@@ -1,0 +1,38 @@
+[@Main]
+#SAY
+<看全部/@All> <老页面/@Old> <写字/@@Words> <显示/@Show>
+
+[@All]
+#ACT
+MOV S5 验收灵符
+#SAY
+<Panel|width=560|height=400|pos=center|move=1|close=520,10>
+<Img|x=1|y=1|item=验收灵符><Img|x=1|y=40|item=<$STR(S5)>|tips=你好 <$USERNAME>>
+<Text|x=1|y=80|text=没有这样东西|item=不存在的东西><Text|x=1|y=90|text=写成 item=验收灵符 的字>
+<Layout|list=货架|x=20|y=70|width=250|height=230>
+<Button|in=货架|x=4|y=4|text=领取|tips=点了领取|link=@Take>
+<Button|in=货架|x=4|y=40|text=领一份|link=@Give>
+<Img|x=5|y=5|img=条.png|value=<$LEVEL>|max=100>
+
+[@Take]
+#SAY
+领到了。
+
+[@Give]
+#ACT
+MOV S7 1
+GOTO @All
+
+[@Old]
+#SAY
+<Text|x=20|y=90|color=250|text=老写法><Button|x=20|y=120|text=确定|link=@Take> 普通字 <返回/@Main>
+
+[@@Words]
+#ACT
+MOV S6 %INPUTSTR
+GOTO @Show
+
+[@Show]
+#SAY
+你写的是 <$STR(S6)> 对吗
+<Text|x=1|y=1|text=<$STR(S6)>>

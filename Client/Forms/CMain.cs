@@ -82,17 +82,21 @@ namespace Client
             Text = Globals.ProductDisplayName;
             try
             {
-                ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+                ApplyWindowMode();
 
                 LoadMouseCursors();
                 SetMouseCursor(MouseCursor.Default);
 
+#if DEBUG
                 SlimDX.Configuration.EnableObjectTracking = true;
+#else
+                SlimDX.Configuration.EnableObjectTracking = false;
+#endif
 
                 DXManager.Create();
+                SoundManager.Create();
                 // Window messages can arrive while Direct3D initializes. The login scene needs a ready device.
                 MirScene.ActiveScene = new LoginScene();
-                SoundManager.Create();
                 CenterToScreen();
                 Application.Idle += Application_Idle;
             }
@@ -104,9 +108,10 @@ namespace Client
 
         private static void Application_Idle(object sender, EventArgs e)
         {
-            try
+            bool failed = false;
+            while (AppStillIdle)
             {
-                while (AppStillIdle)
+                try
                 {
                     UpdateTime();
                     UpdateEnviroment();
@@ -116,12 +121,15 @@ namespace Client
                         RenderEnvironment();
                         UpdateFrameTime();
                     }
+                    failed = false;
                 }
-
-            }
-            catch (Exception ex)
-            {
-                SaveError(ex.ToString());
+                catch (Exception ex)
+                {
+                    //只丢这一轮，接着往下跑；一直出错就慢一点，免得占满处理器
+                    SaveError(ex.ToString());
+                    if (failed) Thread.Sleep(50);
+                    failed = true;
+                }
             }
         }
 
@@ -174,7 +182,8 @@ namespace Client
             if (Settings.FullScreen || Settings.MouseClip)
                 Cursor.Clip = Program.Form.RectangleToScreen(Program.Form.ClientRectangle);
 
-            MPoint = Program.Form.PointToClient(Cursor.Position);
+            MPoint = ClientText.ToScene(Program.Form.PointToClient(Cursor.Position), Program.Form.ClientSize,
+                new Size(Settings.ScreenWidth, Settings.ScreenHeight));
 
             try
             {
@@ -217,7 +226,14 @@ namespace Client
                     continue;
                 if ((KeyCheck.RequireTilde != 2) && (KeyCheck.RequireTilde != (Tilde ? 1 : 0)))
                     continue;
-                Program.Form.CreateScreenShot();
+                try
+                {
+                    if (!DXManager.DeviceLost) Program.Form.CreateScreenShot();
+                }
+                catch (Exception ex)
+                {
+                    SaveError(ex.ToString());
+                }
                 break;
 
             }
@@ -345,6 +361,8 @@ namespace Client
 
         private static bool IsDrawTime()
         {
+            if (Program.Form.WindowState == FormWindowState.Minimized) Thread.Sleep(15); //最小化时每圈歇一下
+
             int targetUpdates = 1000 / Math.Max(1, Settings.MaxFPS);
 
             if (Time >= _drawTime)
@@ -413,6 +431,7 @@ namespace Client
             {
                 DXManager.DeviceLost = true;
                 SaveError(ex.ToString());
+                DXManager.AttemptRecovery(); //这一帧要收尾，不然以后每一帧都开不了头
             }
             catch (Exception ex)
             {
@@ -579,7 +598,22 @@ namespace Client
             MaximizeBox = showFrame;
             ShowIcon = showFrame;
             TopMost = Settings.FullScreen;
-            ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+
+            // 屏幕和游戏一样大时，加上标题栏就放不下，系统会把画面压小。这时不带边框。
+            var scene = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+            if (showFrame && !Fits(SizeFromClientSize(scene))) FormBorderStyle = FormBorderStyle.None;
+            ClientSize = scene;
+            if (FormBorderStyle != FormBorderStyle.None && (ClientSize.Width < scene.Width || ClientSize.Height < scene.Height))
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                ClientSize = scene;
+            }
+        }
+
+        private bool Fits(Size outer)
+        {
+            Size screen = Screen.FromControl(this).Bounds.Size;
+            return outer.Width <= screen.Width && outer.Height <= screen.Height;
         }
 
         private void ToggleFullScreen()
@@ -660,7 +694,7 @@ namespace Client
                 Now.ToShortDateString(),
                 Now.TimeOfDay);
 
-            Surface backbuffer = DXManager.Device.GetBackBuffer(0, 0);
+            using Surface backbuffer = DXManager.Device.GetBackBuffer(0, 0);
 
             using (var stream = Surface.ToStream(backbuffer, ImageFileFormat.Png))
             {
@@ -691,10 +725,15 @@ namespace Client
             }
         }
 
+        private static readonly RepeatedErrors _errors = new RepeatedErrors();
+
         public static void SaveError(string ex)
         {
             try
             {
+                lock (_errors) ex = _errors.Next(ex, Environment.TickCount64);
+                if (ex == null) return;
+
                 if (ex?.StartsWith("配置报错｜", StringComparison.Ordinal) == true || Settings.RemainingErrorLogs-- > 0)
                 {
                     File.AppendAllText(@".\Error.txt",
@@ -712,7 +751,7 @@ namespace Client
 
             Settings.ScreenWidth = width;
             Settings.ScreenHeight = height;
-            Program.Form.ClientSize = new Size(width, height);
+            Program.Form.ApplyWindowMode();
 
             DXManager.Device.Clear(ClearFlags.Target, Color.Black, 0, 0);
             DXManager.Device.Present();
@@ -760,7 +799,7 @@ namespace Client
 
         private void CMain_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (CMain.Time < GameScene.LogTime && !Settings.UseTestConfig && !GameScene.Observing)
+            if (Network.Connected && GameScene.Scene != null && CMain.Time < GameScene.LogTime && !Settings.UseTestConfig && !GameScene.Observing)
             {
                 GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.CannotLeaveGame) , (GameScene.LogTime - CMain.Time) / 1000), ChatType.System);
                 e.Cancel = true;
