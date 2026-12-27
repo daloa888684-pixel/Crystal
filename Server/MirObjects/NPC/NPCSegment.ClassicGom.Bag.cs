@@ -100,7 +100,7 @@ public partial class NPCSegment
             a =>
             {
                 // 引擎原来就有八项以内的 TAKEBAGITEM，和按名字、多几种货币的 TAKEBAGITEMEX，写成那样的照旧。
-                if (name == "TAKEBAGITEM" && (a.Count <= 8 || a.Count == 9 && a[8].Trim('"') is "0" or "1" or "2" or "3")) return ClassicGomPassOn;
+                if (name == "TAKEBAGITEM" && (a.Count <= 8 || a.Count == 9 && int.TryParse(a[8].Trim('"'), out _))) return ClassicGomPassOn;
                 if (name == "TAKEBAGITEMEX" && !(a.Count > 0 && ClassicGomRanges(a[0], int.MaxValue) != null)) return ClassicGomPassOn;
                 return ClassicGomFirstError(ClassicGomCount(a, 7, 10), a.Count > 0 && name == "TAKEBAGITEMCOLOR" && !a[0].Contains("<$") && ClassicGomRanges(a[0], 255) == null ? $"颜色「{a[0]}」不对，要写 250|251 或 200-254" : null,
                     ClassicGomNumberAt(a, 1, 1, int.MaxValue, "数量"), ClassicGomNumberAt(a, 2, 0, uint.MaxValue, "元宝"), ClassicGomNumberAt(a, 3, 0, uint.MaxValue, "金币"),
