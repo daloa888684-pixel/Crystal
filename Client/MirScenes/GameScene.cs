@@ -12468,6 +12468,7 @@ namespace Client.MirScenes
 
         public bool EmptyCell(Point p)
         {
+            if (!ClientViewRules.HasCell(M2CellInfo, Width, Height, p)) return false;
             if ((M2CellInfo[p.X, p.Y].BackImage & 0x20000000) != 0 || (M2CellInfo[p.X, p.Y].FrontImage & 0x8000) != 0)
                 return false;
 
@@ -12514,6 +12515,7 @@ namespace Client.MirScenes
 
         private bool CheckDoorOpen(Point p)
         {
+            if (!ClientViewRules.HasCell(M2CellInfo, Width, Height, p)) return false;
             if (M2CellInfo[p.X, p.Y].DoorIndex == 0) return true;
             Door DoorInfo = GetDoor(M2CellInfo[p.X, p.Y].DoorIndex);
             if (DoorInfo == null) return false;//if the door doesnt exist then it isnt even being shown on screen (and cant be open lol)
@@ -12643,6 +12645,7 @@ namespace Client.MirScenes
 
         public bool ValidPoint(Point p)
         {
+            if (!ClientViewRules.HasCell(M2CellInfo, Width, Height, p)) return false;
             //GameScene.Scene.ChatDialog.ReceiveChat(string.Format("cell: {0}", (M2CellInfo[p.X, p.Y].BackImage & 0x20000000)), ChatType.Hint);
             return (M2CellInfo[p.X, p.Y].BackImage & 0x20000000) == 0;
         }

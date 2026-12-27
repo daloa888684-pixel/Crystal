@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Client.MirControls;
 using Client.MirGraphics;
@@ -1006,7 +1005,6 @@ namespace Client.MirScenes.Dialogs
         public ClientQuestProgress Quest;
         public MirButton ScrollUpButton, ScrollDownButton, PositionBar;
 
-        private static readonly Regex C = new Regex(@"{(.*?/.*?)}");
 
         private readonly MirLabel[] _textLabel;
         private readonly List<MirLabel> _textButtons = new List<MirLabel>();
@@ -1225,8 +1223,11 @@ namespace Client.MirScenes.Dialogs
             foreach (MirLabel t in _textButtons.Where(t => t != null))
                 t.Dispose();
 
-            foreach (MirLabel t in _textLabel.Where(t => t != null))
-                t.Text = "";
+            for (int i = 0; i < _textLabel.Length; i++)
+            {
+                _textLabel[i]?.Dispose();
+                _textLabel[i] = null;
+            }
 
             _textButtons.Clear();
 
@@ -1274,63 +1275,16 @@ namespace Client.MirScenes.Dialogs
                     continue;
                 }
 
-                string currentLine = lines[i];
-
-                List<Match> matchList = C.Matches(currentLine).Cast<Match>().ToList();
-
-                // Add link patterns (using static patterns from NPCDialog)
-                matchList.AddRange(NPCDialog.MonsterLink.Matches(currentLine).Cast<Match>());
-                matchList.AddRange(NPCDialog.NPCLink.Matches(currentLine).Cast<Match>());
-                matchList.AddRange(NPCDialog.ItemLink.Matches(currentLine).Cast<Match>());
-                
-                int oldLength = currentLine.Length;
-
-                foreach (Match match in matchList.OrderBy(o => o.Index).ToList())
-                {
-                    int offSet = oldLength - currentLine.Length;
-
-                    // Check if this is a link type
-                    string linkType = null;
-                    if (NPCDialog.MonsterLink.Match(match.Value).Success)
-                        linkType = "MONSTER";
-                    else if (NPCDialog.NPCLink.Match(match.Value).Success)
-                        linkType = "NPC";
-                    else if (NPCDialog.ItemLink.Match(match.Value).Success)
-                        linkType = "ITEM";
-
-                    if (linkType != null)
+                var label = _textLabel[i - TopLine];
+                PageLineRenderer.Apply(ClientPageLayout.Page.Quest, Quest?.QuestInfo?.Name, i + 1, lines[i], label,
+                    _textButtons, (part, position) =>
                     {
-                        string linkIdx = match.Groups["idx"].Captures.Count > 0 ? match.Groups["idx"].Captures[0].Value : match.Groups["idx"].Value;
-                        string providedName = match.Groups["name"].Success ? match.Groups["name"].Captures[0].Value : null;
-                        string displayName = NPCDialog.GetDisplayNameForLink(linkType, linkIdx, providedName);
-                        if (string.IsNullOrEmpty(displayName))
-                            displayName = $"LINK_{linkIdx}";
-
-                        int matchStart = match.Index - offSet;
-                        int matchLength = match.Length;
-
-                        currentLine = currentLine.Remove(matchStart, matchLength).Insert(matchStart, displayName);
-                        string text2 = currentLine.Substring(0, matchStart);
-                        Point offset = NPCDialog.CalculateLinkOffset(text2, _textLabel[i - TopLine]);
-
-                        Point anchorPoint = _textLabel[i - TopLine].Location.Add(offset);
-                        NewLink(displayName, linkType, linkIdx, anchorPoint);
-
-                        continue;
-                    }
-
-                    Capture capture = match.Groups[1].Captures[0];
-                    string[] values = capture.Value.Split('/');
-                    currentLine = currentLine.Remove(capture.Index - 1 - offSet, capture.Length + 2).Insert(capture.Index - 1 - offSet, values[0]);
-                    string text = currentLine.Substring(0, capture.Index - 1 - offSet) + " ";
-                    Size size = TextRenderer.MeasureText(CMain.Graphics, text, _textLabel[i - TopLine].Font, _textLabel[i - TopLine].Size, TextFormatFlags.TextBoxControl);
-
-                    if (C.Match(match.Value).Success)
-                        NewColour(values[0], values[1], _textLabel[i - TopLine].Location.Add(new Point(size.Width - 10, 0)));
-                }
-
-                _textLabel[i - TopLine].Text = currentLine;
-                _textLabel[i - TopLine].MouseWheel += QuestMessage_MouseWheel;
+                        if (part.Kind == ClientPageLayout.Kind.Colour)
+                            NewColour(part.Text, part.Target, position);
+                        else
+                            NewLink(part.Text, part.Kind.ToString().ToUpperInvariant(), part.Target, position);
+                    });
+                label.MouseWheel += QuestMessage_MouseWheel;
             }
         }
 

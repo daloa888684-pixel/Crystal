@@ -2836,7 +2836,7 @@ namespace Client.MirObjects
                         {
                             if (Cast)
                             {
-
+                                Cast = false;
                                 MapObject ob = MapControl.GetObject(TargetID);
 
                                 Missile missile;
@@ -3426,9 +3426,6 @@ namespace Client.MirObjects
                                     #endregion
 
                                 }
-
-
-                                Cast = false;
                             }
                             //if (ActionFeed.Count == 0)
                             //    ActionFeed.Add(new QueuedAction { Action = MirAction.Stance, Direction = Direction, Location = CurrentLocation });
