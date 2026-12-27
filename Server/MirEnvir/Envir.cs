@@ -5559,12 +5559,15 @@ namespace Server.MirEnvir
 
             AwakeningDrops.Clear();
             DropInfo.Load(AwakeningDrops, "Awakening", Path.Combine(Settings.DropPath, Settings.AwakeningDropFilename + ".txt"));
+            DropInfo.RefusePages(AwakeningDrops, Settings.AwakeningDropFilename); //（claude/gom-cmd5-small）
 
             StrongboxDrops.Clear();
             DropInfo.Load(StrongboxDrops, "StrongBox", Path.Combine(Settings.DropPath, Settings.StrongboxDropFilename + ".txt"));
+            DropInfo.RefusePages(StrongboxDrops, Settings.StrongboxDropFilename); //（claude/gom-cmd5-small）
 
             BlackstoneDrops.Clear();
             DropInfo.Load(BlackstoneDrops, "Blackstone", Path.Combine(Settings.DropPath, Settings.BlackstoneDropFilename + ".txt"));
+            DropInfo.RefusePages(BlackstoneDrops, Settings.BlackstoneDropFilename); //（claude/gom-cmd5-small）
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.DropsLoaded));
         }

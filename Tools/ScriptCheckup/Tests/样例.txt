@@ -178,7 +178,7 @@ TAKEGOLD 10000
 GIVE 屠龙 1
 === 203 会报
 #IF
-CHECKLEVELEX > 40
+CHECKLEVELXX > 40
 #ACT
 GIVE 屠龙 1
 === 203 会报
@@ -1419,7 +1419,7 @@ GOTO @看
 
 === 519 会报
 #SAY
-你有 <$GOLDCOUNT> 金币
+你有 <$GOLDCOUNTXX> 金币
 === 505 不该报
 [@MAIN]
 #SAY

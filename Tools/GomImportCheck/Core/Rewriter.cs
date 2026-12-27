@@ -12,7 +12,7 @@ public sealed record Rewrite(Outcome Outcome, string Name, IReadOnlyList<string>
 /// <summary>
 /// 一行 GOM 命令怎么变成雄哥引擎的写法。这里只管“怎么改”；改完能不能用，每一行都再交给引擎判断，引擎不认就不算数。
 /// </summary>
-public sealed class Rewriter
+public sealed partial class Rewriter
 {
     private readonly Engine _engine;
     private readonly HashSet<string> _maps;
@@ -56,8 +56,8 @@ public sealed class Rewriter
     {
         _engine = engine;
         _maps = new(maps, StringComparer.OrdinalIgnoreCase);
-        foreach (var (letter, target) in AllLetters)
-            if (engine.Probe($"MOV {letter}12 1", false).Verdict != Verdict.Ok || engine.Probe($"INC {letter}1 1", false).Verdict != Verdict.Ok) _letters[letter] = target;
+        // 引擎自己的 N1、S1 这些只有一位数，MUL、DIV 也不认，所以一律换成 U、T、G。
+        foreach (var (letter, target) in AllLetters) _letters[letter] = target;
         foreach (string line in Engine.Source("Magics.txt").Split('\n'))
             if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var english, var chinese]) _spells.TryAdd(chinese, english);
         foreach (string line in Engine.Source("GOM命令说明.txt").Split('\n'))
@@ -70,7 +70,7 @@ public sealed class Rewriter
 
     // ---------- 变量 ----------
 
-    private static readonly Regex InText = new(@"<\$STR\(\s*([A-Za-z])(\d{1,3})\s*\)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex InText = new(@"<\$(C?)STR\(\s*([A-Za-z])(\d{1,3})\s*\)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Bare = new(@"^([A-Za-z])(0|[1-9]\d{0,3})$", RegexOptions.Compiled);
     /// <summary>第一个参数是变量名、后面是取值的命令。</summary>
     private static readonly HashSet<string> Arithmetic = new(StringComparer.OrdinalIgnoreCase)
@@ -97,9 +97,9 @@ public sealed class Rewriter
     public string Tokens(string text, bool robot = false)
     {
         _robot = robot;
-        text = InText.Replace(text, m => MapVariable(m.Groups[1].Value, m.Groups[2].Value) is { } mapped ? $"<$STR({mapped})>" : m.Value);
+        text = InText.Replace(text, m => MapVariable(m.Groups[2].Value, m.Groups[3].Value) is { } mapped ? $"<${m.Groups[1].Value}STR({mapped})>" : m.Value);
         // GOM 里 GAMEGOLD 是元宝，引擎里是金币
-        return Regex.Replace(text, @"<\$(GAMEGOLD|GOLDCOUNT)>", m => m.Groups[1].Value.Equals("GAMEGOLD", StringComparison.OrdinalIgnoreCase) ? "<$CREDIT>" : "<$GAMEGOLD>", RegexOptions.IgnoreCase);
+        return Regex.Replace(text, @"<\$(C\.)?(GAMEGOLD|GOLDCOUNT)>", m => $"<${m.Groups[1].Value}{(m.Groups[2].Value.Equals("GAMEGOLD", StringComparison.OrdinalIgnoreCase) ? "CREDIT" : "GAMEGOLD")}>", RegexOptions.IgnoreCase);
     }
 
     /// <summary>
@@ -331,12 +331,6 @@ public sealed class Rewriter
             ? new([$"{Regex.Match(line, @"^\S+").Value} {p[0]} <$STR({p[0]})> {p[1]}"], "引擎要写三个：结果 数1 数2") : null;
         rules["PERCENT"] = (p, line) => p.Length == 2
             ? new([$"PERCENT {p[0]} <$STR({p[0]})> {p[1]}"], "按“第一个数占第二个数的百分之几”改的。这种写法各个 GOM 版本说法不一，进游戏对一下得数", true) : null;
-        rules["RENEWLEVEL"] = (p, line) => p switch
-        {
-            [var times] when IsValue(times) => new([$"RENEWLEVEL {times} 0 0"], "引擎要写三个数：转几次、转完几级、属性点。后两个补成 0，等级不变"),
-            [var times, var level] when IsValue(times) && IsValue(level) => new([$"RENEWLEVEL {times} {level} 0"], "引擎没有属性点，补成 0"),
-            _ => null,
-        };
         rules["SUM"] = (p, line) => _engine.Probe(line, false).Verdict == Verdict.Ok ? null : No("SUM 把结果放在哪个变量，各个 GOM 版本不一样，不敢猜。改成 MOV 和 INC 就行");
         rules["GAMEGOLD"] = (p, line) => p is not [var op, var value, ..] || !IsValue(value) ? null : op switch
         {
@@ -380,7 +374,7 @@ public sealed class Rewriter
             int count = p.Length > 1 && Number(p[1], out int n) ? n : 1;
             return count is < 1 or > 1000 ? null : new(Enumerable.Range(start, count).Select(i => $"SET [{i}] 0").ToArray(), "逐个把标记清成 0");
         };
-        rules["ADDSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"GIVESKILL {spell} {(p.Length > 1 ? p[1] : "0")}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
+        rules["ADDSKILL"] = (p, line) => p.Length < 1 ? null : Spell(p[0]) is not { } spell ? No($"引擎里没有技能“{p[0]}”") : new([$"GIVESKILL {spell} {(p.Length > 1 ? p[1] : "0")}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
         rules["DELSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"REMOVESKILL {spell}"], "删技能用 REMOVESKILL，技能名换成引擎内部名");
         rules["CHANGEJOB"] = (p, line) => p.Length < 1 || Job(p[0]) is not { } job ? null : new([$"CHANGECLASS {job}"], "转职业用 CHANGECLASS");
         rules["CHANGEPKPOINT"] = (p, line) => p switch
@@ -408,6 +402,7 @@ public sealed class Rewriter
         // GOM 的身上位置编号 → 引擎的部位名
         string[] slots = ["Armour", "Weapon", "Torch", "Necklace", "Helmet", "BraceletR", "BraceletL", "RingR", "RingL", "Amulet", "Belt", "Boots", "Stone"];
         rules["TAKEOFFITEM"] = (p, line) => p.Length >= 1 && Number(p[0], out int slot) && slot >= 0 && slot < slots.Length ? new([$"UNEQUIPITEM {slots[slot]}"], "脱装备用 UNEQUIPITEM，背包满了不会脱") : null;
+        ActMeanings(rules);
         return rules;
     }
 
@@ -476,6 +471,7 @@ public sealed class Rewriter
                     ? new([$"CHKSTR {p[0]} = {right}"], "引擎的 EQUAL 左边只能是变量")
                     : new([$"CHECKCALC {p[0]} {(name == "LARGE" ? ">" : "<")} {right}"], $"引擎的 {name} 左边只能是变量");
             };
+        CheckMeanings(rules);
         return rules;
     }
 }

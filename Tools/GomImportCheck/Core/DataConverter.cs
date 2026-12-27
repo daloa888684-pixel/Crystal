@@ -355,7 +355,10 @@ public sealed class DataConverter
                 var odds = Regex.Match(c[0], @"^(\d+)/(\d+)$");
                 if (!odds.Success || c.Length < 2 || Chance(odds.Groups[1].Value, odds.Groups[2].Value) is not { } rate) { failed++; Fail("看不懂，应该是 1/几率 物品"); continue; }
                 string item = c[1];
-                if (item.Contains('|') || item.Contains('@')) { failed++; Fail("爆出时触发脚本的写法，引擎没有"); continue; }
+                // 物品|@页面：中了几率再问脚本掉不掉，引擎认（claude/gom-cmd5-small）
+                string page = "";
+                if (Regex.Match(item, @"^([^|@]+)\|(@[^|@\s\[\]]+)$") is { Success: true } asks) (item, page) = (asks.Groups[1].Value, "|" + asks.Groups[2].Value);
+                if (item.Contains('|') || item.Contains('@') || page.Length > 0 && item is "金币" or "Gold") { failed++; Fail("引擎的爆率没有这种写法"); continue; }
                 if (random) rate = "1/1";
                 string text;
                 if (item is "金币" || item.Equals("Gold", StringComparison.OrdinalIgnoreCase))
@@ -374,9 +377,9 @@ public sealed class DataConverter
                     }
                     // 一次爆多件：引擎一行只出一件，写几行
                     int count = c.Length > 2 && Int(c[2], out int n) && n is > 1 and <= 20 ? n : 1;
-                    text = string.Join("\r\n", Enumerable.Repeat($"{rate} {item}", count));
+                    text = string.Join("\r\n", Enumerable.Repeat($"{rate} {item}{page}", count));
                 }
-                if (!_engine.ReadsDrop(text.Split("\r\n")[0].Replace(" " + item, " " + probe))) { failed++; Fail("引擎不收这一行"); continue; }
+                if (!_engine.ReadsDrop(text.Split("\r\n")[0].Replace(" " + item + page, " " + probe + page))) { failed++; Fail("引擎不收这一行"); continue; }
                 output.Append(text).Append("\r\n");
                 if (text == line) direct++;
                 else { changed++; _result.Changes.Add(new("", file, number, raw.Trim(), text.Replace("\r\n", " ⏎ "), c[0] != rate ? Exact(odds) ? "几率换成 1/几" : $"引擎只能写 1/几，{c[0]} 取了最近的 {rate}{(rate == "1/1" ? "，变成每次都出" : "")}" : "格式换成引擎的", c[0] != rate && !Exact(odds))); }

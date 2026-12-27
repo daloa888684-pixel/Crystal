@@ -18,7 +18,8 @@ internal abstract class ClassicGomProfile(string part) : FixtureProfile
 internal static class ClassicGomFixture
 {
     /// <summary>脚本里“;错”到“;完”之间的每一行都要报错，而且只有这些行报错。载入时报一次，执行时一分钟内同一处也只报一次。</summary>
-    public static string VerifyErrors(string report, string fixture)
+    /// <param name="refused">这一页写对了，但执行时故意让它不够，也会报。</param>
+    public static string VerifyErrors(string report, string fixture, params string[] refused)
     {
         string[] source = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture));
         var expected = new List<int>();
@@ -33,7 +34,8 @@ internal static class ClassicGomFixture
         var reported = System.Text.RegularExpressions.Regex.Matches(log, @"脚本报错｜[^｜]*RegressionGuide\.txt｜第 (\d+) 行")
             .Select(match => int.Parse(match.Groups[1].Value)).ToList();
         var missing = expected.Except(reported).ToList();
-        var extra = reported.Except(expected).Distinct().ToList();
+        bool Allowed(int row) => Array.FindLast(source[..row], line => line.StartsWith('[')) is { } page && refused.Any(name => page == $"[{name}]");
+        var extra = reported.Where(row => !Allowed(row)).Except(expected).Distinct().ToList();
         Check.That(missing.Count == 0, "写错却没报的行：" + string.Join("；", missing.Select(row => $"{row} {source[row - 1]}")));
         Check.That(extra.Count == 0, "写对却报错的行：" + string.Join("；", extra.Select(row => $"{row} {source[row - 1]}")));
         return $"{expected.Count} 处写错都报了原文件行号";

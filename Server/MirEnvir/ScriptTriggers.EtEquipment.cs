@@ -33,7 +33,7 @@ public static partial class ScriptTriggers
         var keys = FindKeys(native, item.Info.Name, item.Info.FriendlyName)?.ToList() ?? new List<string>();
         int originalCount = keys.Count;
         int etSlot = EtEquipmentPosition(player, slot);
-        foreach (string page in new[] { $"[@ET{alias}]", $"[@{alias}]", $"[@{alias}{etSlot}]", $"[@{alias}ALL]" })
+        foreach (string page in new[] { $"[@ET{alias}]", $"[@{alias}]", $"[@{alias}{etSlot}]", $"[@{alias}ALL]", $"[@{alias}Ex]" })
             if (HasPage(page)) keys.Add(page);
         if (keys.Count == 0) return;
 
@@ -49,6 +49,10 @@ public static partial class ScriptTriggers
         }
         Enqueue(player, keys.ToArray(), args);
     }
+
+    /// <summary>穿脱触发里，这件装备在 GOM 的几号位置（claude/gom-cmd3-values）。</summary>
+    internal static string CurrentWearPosition(PlayerObject player) =>
+        TryGetArg(player, "EQUIPPOS", out string text) && int.TryParse(text, out int slot) ? EtEquipmentPosition(player, slot).ToString(CultureInfo.InvariantCulture) : "-1";
 
     private static int EtEquipmentPosition(PlayerObject player, int slot)
     {
