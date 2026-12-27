@@ -150,9 +150,12 @@ namespace Server.Systems
             {
                 var lm = (ListViewItem)m;
 
-                Guild.DeleteMember(lm.SubItems[0].Text);
-                MemberListView.Items.Remove(lm);
-                main.ProcessGuildViewTab();
+                string member = lm.SubItems[0].Text;
+                MainLoop.Run(this, "移出行会成员", () => Guild.DeleteMember(member), () =>
+                {
+                    MemberListView.Items.Remove(lm);
+                    main.ProcessGuildViewTab();
+                });
                 break;
             }
         }
@@ -172,9 +175,7 @@ namespace Server.Systems
 
             Logger.GetLogger(LogType.Server).Info(noticeUpdateLog);
 
-            guild.NewNotice(newNotice);
-
-            SetGuildNotice(guild.Info.Notice);
+            MainLoop.Run(this, "行会公告", () => guild.NewNotice(newNotice), () => SetGuildNotice(guild.Info.Notice));
         }
         #endregion
 
@@ -188,7 +189,7 @@ namespace Server.Systems
 
             if (string.IsNullOrEmpty(message)) return;
 
-            guild.SendMessage($"SYSTEM: {message}", ChatType.Guild);
+            MainLoop.Run(this, "行会消息", () => guild.SendMessage($"SYSTEM: {message}", ChatType.Guild));
 
             string timestamp = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
             GuildChatBox.AppendText($"[{timestamp}]: SYSTEM: {message}" + Environment.NewLine);
