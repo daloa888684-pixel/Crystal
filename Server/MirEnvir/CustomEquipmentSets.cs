@@ -13,6 +13,8 @@ namespace Server.MirEnvir
     public static class CustomEquipmentSets
     {
         public const int MaxId = 9999;
+        /// <summary>一条属性最多写到正负这么多。再大和装备、BUFF 一加就超出整数。</summary>
+        public const int MaxValue = 100_000_000;
 
         /// <summary>套装的一档。</summary>
         public sealed record Tier(int Id, string Name, int Required, string[] Items, Stats Bonus, string BonusText, int Line);
@@ -39,8 +41,8 @@ namespace Server.MirEnvir
 
         #region 读配置
 
-        /// <summary>读配置文件。坏行只跳过那一行，写清第几行、为什么。返回读到几套。</summary>
-        public static int Load()
+        /// <summary>读配置文件。坏行只跳过那一行，写清第几行、为什么。整个文件没读成就沿用旧表，返回 false。</summary>
+        public static bool Load()
         {
             var table = new Table();
             try
@@ -50,7 +52,7 @@ namespace Server.MirEnvir
                 if (lines == null)
                 {
                     MessageQueue.Enqueue("自定义套装：" + error + "。沿用原来的套装");
-                    return _table.Suits.Count;
+                    return false;
                 }
 
                 var tiers = new List<Tier>();
@@ -67,10 +69,10 @@ namespace Server.MirEnvir
                 foreach (var group in tiers.GroupBy(t => t.Id))
                     table.Suits[group.Key] = new Suit(group.Key, group.First().Name, group.OrderBy(t => t.Required).ToArray());
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) //读配置出任何错都不能带倒服务端
             {
                 MessageQueue.Enqueue("自定义套装：读取 CustomSets.txt 失败，沿用原来的套装。" + ex.Message);
-                return _table.Suits.Count;
+                return false;
             }
 
             var taken = EquipmentSetRules.SupportedSets.Where(s => table.Suits.ContainsKey(EquipmentSetRules.TriggerId(s)))
@@ -79,7 +81,7 @@ namespace Server.MirEnvir
                 MessageQueue.Enqueue("自定义套装：编号 " + string.Join("、", taken) +
                     " 和引擎原有套装相同，GroupItemOn/Off 触发页以自定义套装为准。原有套装的属性不受影响");
             _table = table;
-            return table.Suits.Count;
+            return true;
         }
 
         /// <summary>数据库读完后把物品名对上物品编号。对不上的名字写日志，这一行里其余物品照常算。</summary>
@@ -161,12 +163,17 @@ namespace Server.MirEnvir
             {
                 //和 ADDHUMSTAT、自定义 BUFF 用同一套属性名。写错的那条由 ParseStats 说明原因
                 Stats one = PlayerAttrSystem.ParseStats(part, $"自定义套装：CustomSets.txt 第 {line} 行");
-                if (one.Count == 0)
+                if (one.Values.Count == 0)
                 {
                     reason = $"属性“{part}”认不出来或者是 0";
                     return false;
                 }
-                bonus.Add(one);
+                if (one.Values.Values.Any(v => v is > MaxValue or < -MaxValue))
+                {
+                    reason = $"属性“{part}”太大，一条最多写到正负 {MaxValue}（1 亿）";
+                    return false;
+                }
+                bonus.AddCapped(one);
                 int at = part.IndexOfAny(new[] { ':', '：', '=' });
                 string value = part[(at + 1)..].Trim();
                 bool range = value.IndexOf('-', 1) > 0;
@@ -292,11 +299,15 @@ namespace Server.MirEnvir
             if (player == null || parts == null || parts.Length == 0 || !player.IsGM) return false;
             if (!parts[0].Equals("RELOADCUSTOMSETS", StringComparison.OrdinalIgnoreCase) && parts[0] != "重载套装") return false;
 
-            int count = Load();
+            if (!Load())
+            {
+                player.ReceiveChat("CustomSets.txt 没读成，还在用原来的套装。原因看服务端日志，多半是文件正被别的程序占着。", ChatType.Hint);
+                return true;
+            }
             Bind();
             foreach (PlayerObject online in Envir.Main.Players.ToList())
                 if (online?.Info != null && online.Node != null) online.RefreshStats();
-            player.ReceiveChat($"自定义套装已重载，共 {count} 套。在线玩家的属性已刷新，有写错的行请看服务端日志。", ChatType.Hint);
+            player.ReceiveChat($"自定义套装已重载，共 {All.Count} 套。在线玩家的属性已刷新，有写错的行请看服务端日志。", ChatType.Hint);
             return true;
         }
     }
