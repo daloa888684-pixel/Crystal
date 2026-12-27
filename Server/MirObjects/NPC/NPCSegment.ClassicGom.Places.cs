@@ -11,7 +11,6 @@ namespace Server.MirObjects;
 /// #IF
 ///   CHECKMINE 名字 数量 [比较符] 纯度 [类型]     背包里纯度够的有没有这么多；不写比较符 = 大于等于，GOM 的 ? 也是
 ///   CHECKCASTLEGOLD 比较符 数                  沙城金库
-///   CHECKITEMADDVALUE 位置 编号 比较符 数       GOM 的编号：0 防御 1 魔御 2 攻击 3 魔法 4 道术（都是上限）
 /// #ACT
 ///   BATCHDELAY 秒，ADDBATCH 地图，BATCHMOVE    把加进来的地图一张一张走一遍，每张停这么久，落点随机
 ///   ADDMAPGATE 名字 地图 X Y 范围 到达地图 X Y 秒   开一个传送点，坐标写负数是随机，秒数 0 = 一直在；重启就没了
@@ -21,7 +20,6 @@ namespace Server.MirObjects;
 ///   TAKECASTLEGOLD 数                         从沙城金库扣，不够就不扣
 ///   GIVESTATEITEM 名字 扔 交易 存 修 卖 爆 丢弃消失 数量 [新名字]   七个 0 或 1，1 = 不让
 ///   GETITEMSTONECOUNT 位置 宝石名|* 变量，GETSTONECOUNT 宝石名|* 变量
-///   GETITEMADDVALUE 位置 编号 变量
 ///   PICKUPITEMS X Y 范围 0|1 0|1              捡一次；STARTPICKUP [分钟]，STOPPICKUP 自动捡取
 ///   CONFIRMMOVE 1                             写在 [@ConfirmDearRecall] [@ConfirmMasterRecall] 里：不让传
 ///   DELETEFILE 文件                           只能删 QuestDiary 里的 txt
@@ -155,19 +153,6 @@ public partial class NPCSegment
         table["GETSTONECOUNT"] = new("GETSTONECOUNT 宝石名|* N1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomTargetAt(a, 1)),
             Act: call => call.Set(call.Name(1), call.Player.Info.Equipment.Where((item, slot) => item != null && !BagSlotTable.IsBagIndex(slot)).Sum(item => ClassicGomStones(item, call.Text(0)))));
 
-        table["CHECKITEMADDVALUE"] = new("CHECKITEMADDVALUE 位置 编号 > 数（编号 0 防御 1 魔御 2 攻击 3 魔法 4 道术）",
-            a => a.Count > 1 && ClassicGomAddedStat(a[1]) == null ? ClassicGomPassOn
-                : ClassicGomFirstError(ClassicGomNumberAt(a, 0, -1, 16, "位置"), a.Count < 2 ? "少写了编号" : null, ClassicGomCompareAt(a, 2), ClassicGomNumberAt(a, 3, 0, int.MaxValue, "数"), ClassicGomCount(a, 4, 4)),
-            Check: call => call.Number(0, -1, 16, "位置", out _) && call.Number(3, 0, int.MaxValue, "数", out long value) &&
-                ClassicGomItemAt(call) is { } item && call.Compare(2, item.AddedStats[ClassicGomAddedStat(call.Name(1)).Value], value));
-        table["GETITEMADDVALUE"] = new("GETITEMADDVALUE 位置 编号 N1",
-            a => a.Count > 1 && ClassicGomAddedStat(a[1]) == null ? ClassicGomPassOn
-                : ClassicGomFirstError(ClassicGomCount(a, 3, 3), ClassicGomNumberAt(a, 0, -1, 16, "位置"), ClassicGomTargetAt(a, 2)),
-            Act: call =>
-            {
-                if (call.Number(0, -1, 16, "位置", out _)) call.Set(call.Name(2), ClassicGomItemAt(call)?.AddedStats[ClassicGomAddedStat(call.Name(1)).Value] ?? 0);
-            });
-
         // 后两个参数是 GOM 的捡取列表开关，引擎捡什么由自己的过滤设置管。
         table["PICKUPITEMS"] = new("PICKUPITEMS X Y 范围 [0|1] [0|1]",
             a => a.Count == 3 ? ClassicGomPassOn : ClassicGomFirstError(ClassicGomCount(a, 3, 5), ClassicGomNumberAt(a, 0, 0, short.MaxValue, "X 坐标"),
@@ -258,7 +243,7 @@ public partial class NPCSegment
 
         var key = (call.Text(0).ToUpperInvariant(), map);
         RemoveClassicGomGate(key);
-        foreach (var old in ClassicGomGates.Where(gate => gate.Value.Until != 0 && gate.Value.Until <= Envir.Time).Select(gate => gate.Key).ToList()) ClassicGomGates.Remove(old);
+        foreach (var old in ClassicGomGates.Where(gate => gate.Value.Until != 0 && gate.Value.Until <= Envir.Time).Select(gate => gate.Key).ToList()) RemoveClassicGomGate(old);
         var routes = Envir.DynamicNpcRoutes;
         var goal = new DynamicNpcRoutes.MapPoint(target.Info.FileName, to.X, to.Y);
         DateTimeOffset? expires = seconds == 0 ? null : DateTimeOffset.UtcNow.AddSeconds(seconds);
@@ -281,7 +266,7 @@ public partial class NPCSegment
     {
         if (!ClassicGomGates.Remove(key, out var gate)) return;
         foreach (int id in gate.Routes)
-            if (Envir.DynamicNpcRoutes.GetPoint(id, false) == gate.To && Envir.DynamicNpcRoutes.GetPoint(id, true)?.Map == key.Map.Info.FileName) // 到期后编号可能给了别的
+            if (Envir.DynamicNpcRoutes.LeadsTo(id, key.Map.Info.FileName, gate.To)) // 到期后编号可能给了别的
                 Envir.DynamicNpcRoutes.DeleteRoute(id);
     }
 
@@ -325,17 +310,4 @@ public partial class NPCSegment
 
     private static int ClassicGomStones(UserItem item, string name) => item?.Slots?.Count(stone => stone?.Info != null &&
         (name is "*" || name.Equals("all", StringComparison.OrdinalIgnoreCase) || stone.Info.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || stone.Info.FriendlyName.Equals(name, StringComparison.OrdinalIgnoreCase))) ?? 0;
-
-    private static UserItem ClassicGomItemAt(ClassicGomCall call) =>
-        call.Text(0) == "-1" ? ItemBoxSystem.GetItem(call.Player, "-1", out _) : ClassicGomWorn(call.Player, call.Text(0));
-
-    private static Stat? ClassicGomAddedStat(string number) => number switch
-    {
-        "0" => Stat.MaxAC,
-        "1" => Stat.MaxMAC,
-        "2" => Stat.MaxDC,
-        "3" => Stat.MaxMC,
-        "4" => Stat.MaxSC,
-        _ => null,
-    };
 }
