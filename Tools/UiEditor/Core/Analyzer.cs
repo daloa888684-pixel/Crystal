@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using System.Text.RegularExpressions;
 using System.Drawing;
 using System.Globalization;
 using S = ServerPackets;
@@ -102,9 +103,15 @@ public static class Analyzer
 
         // 按钮点进去的页也逐行看一遍。引擎碰到不认识的动作是悄悄跳过，不看就不知道
         var pages = document.Lines.Where(PageActions.IsHeader).Concat(otherPages ?? new HashSet<string>()).ToList();
-        foreach (string target in analysis.Windows.SelectMany(w => w.Controls).Where(c => c.Command is "UIBUTTON" or "UIICON").Select(c => c.Param(8)).Distinct(StringComparer.OrdinalIgnoreCase))
+        IReadOnlyList<string>? PageOf(string page) => PageActions.Body(document.Lines, page);
+        var buttons = analysis.Windows.SelectMany(w => w.Controls).Where(c => c.Command is "UIBUTTON" or "UIICON").Select(c => c.Param(8)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 文字链接 <买/@买> 点进去的页，只看会不会白送，别的不管，那不是这个工具写的
+        var links = document.Lines.Where(l => !l.StartsWith(';')).SelectMany(l => Regex.Matches(l, @"<[^<>]*?/(@[^<>/]+)>").Select(m => m.Groups[1].Value)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (string target in buttons.Concat(links.Except(buttons, StringComparer.OrdinalIgnoreCase)))
             if (PageActions.Find(document.Lines, target) is { } body)
-                foreach (var problem in PageActions.Check(document.Lines.Skip(body.Start).Take(body.Count).ToList(), pages))
+                foreach (var problem in buttons.Contains(target)
+                    ? PageActions.Check(PageOf(target)!, pages, PageOf)
+                    : PageGuard.Check(PageOf(target)!, PageOf).Where(p => p.Leak))
                     if (problem.Level != Level.Info && analysis.Problems.All(p => p.Line != body.Start + problem.Line))
                         analysis.Problems.Add(problem with { Level = problem.Fatal ? problem.Level : Level.Warning, Line = body.Start + problem.Line, Text = $"{target} 里，{problem.Text}" });
         return analysis;

@@ -251,12 +251,14 @@ internal sealed class ActionDialog : Form
     private readonly ListBox _problems = new() { HorizontalScrollbar = true, Dock = DockStyle.Bottom, Height = 96, IntegralHeight = false };
     private readonly System.Windows.Forms.Timer _wait = new() { Interval = 300 };
     private readonly List<string> _pages;
+    private readonly Func<string, IReadOnlyList<string>?> _pageOf;
     private List<Problem> _found = [];
 
     public string[] Lines => _text.Lines;
 
-    public ActionDialog(string page, IEnumerable<string> lines, IEnumerable<string> pages, string window, Func<string?> pickItem)
+    public ActionDialog(string page, IEnumerable<string> lines, IEnumerable<string> pages, Func<string, IReadOnlyList<string>?> pageOf, string window, Func<string?> pickItem)
     {
+        _pageOf = pageOf;
         _pages = pages.ToList();
         Text = $"{page}　点了以后做什么";
         Font = MainForm.UiFont;
@@ -293,7 +295,7 @@ internal sealed class ActionDialog : Form
         {
             var menu = new ToolStripDropDownButton(group.Key);
             foreach (var item in group)
-                menu.DropDownItems.Add($"{item.Name}　{item.Shown.Replace("{物品}", "物品名").Replace("{窗口}", window).Replace("{页}", "这一页")}", null, (_, _) => Insert(item));
+                menu.DropDownItems.Add($"{item.Name}　{item.Shown.Replace("{物品}", "物品名").Replace("{窗口}", window).Replace("{记号}", "领过_这一页")}", null, (_, _) => Insert(item));
             bar.Items.Add(menu);
         }
         var example = new ToolStripButton("例子：花金币买东西") { ToolTipText = "先查金币和背包，够了才扣钱，扣完再给东西" };
@@ -339,10 +341,10 @@ internal sealed class ActionDialog : Form
 
     private void Check()
     {
-        _found = PageActions.Check(_text.Lines, _pages);
+        _found = PageActions.Check(_text.Lines, _pages, _pageOf);
         _problems.Items.Clear();
         _problems.Items.AddRange(_found.Select(p => (object)((p.Level == Level.Error ? "不行　" : p.Level == Level.Warning ? "提醒　" : "说明　") + p)).ToArray());
-        if (_found.All(p => p.Level == Level.Info)) _problems.Items.Add("引擎每一行都认");
+        if (_found.All(p => p.Level == Level.Info)) _problems.Items.AddRange(["引擎每一行都认，没查出会白送的地方。下面几种查不到，要自己看：", .. PageGuard.Blind.Select(b => "　· " + b)]);
         _problems.ForeColor = _found.Any(p => p.Level == Level.Error) ? Color.Firebrick : _found.Any(p => p.Level == Level.Warning) ? Color.DarkGoldenrod : Color.SeaGreen;
     }
 }

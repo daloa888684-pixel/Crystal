@@ -283,7 +283,7 @@ internal sealed class MainForm : Form
             {
                 Tag = problem, ForeColor = problem.Level == Level.Error ? Color.Firebrick : problem.Level == Level.Warning ? Color.DarkGoldenrod : SystemColors.GrayText
             });
-        if (_problems.Items.Count == 0) _problems.Items.Add(new ListViewItem("引擎全部收下，没有问题") { ForeColor = Color.SeaGreen });
+        if (_problems.Items.Count == 0) _problems.Items.Add(new ListViewItem("窗口引擎都收下了，没查出问题。会不会白送，只查了按钮和文字链接点到的页，点「核对」看哪些查不到") { ForeColor = Color.SeaGreen });
         _problems.EndUpdate();
         _count.Text = _session.Window is { } window ? $"控件 {window.Controls.Count} / {ServerPackets.ScriptUiFrame.MaxWidgets}　" : "";
         _syncing = false;
@@ -387,7 +387,9 @@ internal sealed class MainForm : Form
         text.AppendLine($"引擎读了一遍：{analysis.Windows.Count} 个窗口，{controls} 个控件，收下 {controls - refused} 个。");
         foreach (var problem in analysis.Problems.Where(p => p.Level != Level.Info).Take(15)) text.AppendLine((problem.Level == Level.Error ? "不行：" : "提醒：") + problem);
         if (!EngineHost.Instance.HasItems && analysis.Windows.SelectMany(w => w.Controls).Any(c => c.Command == "UIITEM")) text.AppendLine("物品名没有查。点「物品库」选服务端的 Server.MirDB 就能查。");
-        if (!analysis.Problems.Any(p => p.Level != Level.Info)) text.AppendLine("没有问题。");
+        if (!analysis.Problems.Any(p => p.Level != Level.Info)) text.AppendLine("没查出问题。");
+        text.AppendLine().AppendLine("会不会白送，只查了按钮和文字链接点到的页。这几种查不到，要自己看：");
+        foreach (string blind in PageGuard.Blind) text.AppendLine("· " + blind);
         MessageBox.Show(this, text.ToString(), "核对", MessageBoxButtons.OK, analysis.HasErrors ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
     }
 

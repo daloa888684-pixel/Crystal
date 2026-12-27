@@ -277,7 +277,7 @@ internal sealed class PropertyPane : Panel
         if (PageActions.Find(lines, page) is not { } found) { _session.Say($"{page} 不在这个文件里。要写新的就点「新建一页」"); return; }
         var pages = lines.Where(l => l.StartsWith("[@") && l.TrimEnd().EndsWith(']')).Concat(_session.OtherPages);
         string window = _session.Selected[0].Window.Tokens[1];
-        using var dialog = new ActionDialog(page, lines.Skip(found.Start).Take(found.Count), pages, window, () => PickItem?.Invoke(""));
+        using var dialog = new ActionDialog(page, lines.Skip(found.Start).Take(found.Count), pages, target => PageActions.Body(lines, target), window, () => PickItem?.Invoke(""));
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         var body = dialog.Lines.ToList();
         while (body.Count > 0 && body[^1].Trim().Length == 0) body.RemoveAt(body.Count - 1);

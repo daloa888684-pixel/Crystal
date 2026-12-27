@@ -231,16 +231,15 @@ public sealed class EngineHost
     }
 
     /// <summary>让一个假玩家点一次这一页，看钱和物品怎么变。测试用。</summary>
-    internal (uint Gold, uint Credit, int Items) Rehearse(IReadOnlyList<string> body, uint gold, uint credit, int items = 0, bool full = false, int times = 1)
+    internal (uint Gold, uint Credit, int Items) Rehearse(IReadOnlyList<string> body, uint gold, uint credit, int items = 0, bool full = false, int times = 1, bool resume = false)
     {
         Set(_player.Connection, "SentItemInfo", new List<ItemInfo>());
         _player.Info.Mount = new MountInfo(_player);
         _player.HasUpdatedBaseStats = true;
         var filler = new ItemInfo { Name = "占满背包", StackSize = 1 };
         _placeholderItem.StackSize = 1;
-        _player.Account.Gold = gold;
-        _player.Account.Credit = credit;
-        for (int i = 0; i < _player.Info.Inventory.Length; i++) _player.Info.Inventory[i] = i < items ? new UserItem(_placeholderItem) { Count = 1 } : full ? new UserItem(filler) { Count = 1 } : null;
+        if (!resume) (_player.Account.Gold, _player.Account.Credit) = (gold, credit);
+        for (int i = 0; !resume && i < _player.Info.Inventory.Length; i++) _player.Info.Inventory[i] = i < items ? new UserItem(_placeholderItem) { Count = 1 } : full ? new UserItem(filler) { Count = 1 } : null;
         for (int n = 0; n < times; n++)
         {
             var page = (NPCPage)Invoke(_parsePage, _npcScript, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;

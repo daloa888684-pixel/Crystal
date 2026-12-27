@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using System.Text.RegularExpressions;
 using PatchConverter;
 
 namespace UiEditor;
@@ -17,8 +18,8 @@ public sealed record Snippet(string Group, string Name, string? Line, string? Ch
 /// </summary>
 public static class PageGuard
 {
+    private static readonly Regex Mark = new(@"领过_\S+");
     private const string AutoMessage = "LOCALMESSAGE \"不行，要：";
-    private static readonly (string Take, string Check, string Name)[] Money = [("TAKEGOLD", "CHECKGOLD", "金币"), ("TAKECREDIT", "CHECKCREDIT", "元宝")];
 
     /// <summary>一段：从 #IF（或页首）到下一个 #IF、#OR 之前。引擎就是这样断的。</summary>
     private sealed class Part(int start, int end)
@@ -73,16 +74,25 @@ public static class PageGuard
     /// 把一项放进光标所在的那一段：条件进 #IF，收东西和记账放在 #ACT 最前面，给东西放在后面，
     /// 不够时说一声再停下。返回新的内容和光标该去的行。page 是页名，用来给「领过了」起名字。
     /// </summary>
-    public static (List<string> Lines, int Row) Insert(IReadOnlyList<string> body, int row, Snippet item, string page)
+    public static (List<string> Lines, int Row) Insert(IReadOnlyList<string> body, int row, Snippet item, string page, DateTime? now = null)
     {
         var lines = body.ToList();
         string name = new(page.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
-        string? action = item.Line?.Replace("{页}", name), check = item.Check?.Replace("{页}", name);
+        // 「领过了」的记号跟着玩家走，全服共用一个名字空间。带上时间，两个 NPC 的页同名也不会撞
+        string mark = body.Select(l => Mark.Match(l)).FirstOrDefault(m => m.Success)?.Value ?? $"领过_{name}_{now ?? DateTime.Now:yyMMddHHmmss}";
+        string? action = item.Line?.Replace("{记号}", mark), check = item.Check?.Replace("{记号}", mark);
         while (lines.Count > 0 && lines[^1].Trim().Length == 0) lines.RemoveAt(lines.Count - 1);
         row = Math.Clamp(row, 0, Math.Max(0, lines.Count - 1));
         if (lines.Count == 0) lines.Add("#ACT");
 
-        Part Here() => Split(lines).Last(p => p.Start <= row || p.Start == 0);
+        // 光标在两段之间的注释或空行上时，算后面那一段。单独在注释后面起一段，前面的条件就管不到它了
+        Part Here()
+        {
+            var parts = Split(lines);
+            int at = parts.FindLastIndex(p => p.Start <= row || p.Start == 0);
+            if (parts[at].FirstLine < 0 && at + 1 < parts.Count) at++;
+            return parts[at];
+        }
         void Put(int at, string line) { lines.Insert(at, line); if (at <= row) row++; }
 
         if (check != null)
@@ -98,6 +108,7 @@ public static class PageGuard
                     if (part.FirstLine >= 0 && lines[at][0] != '#') Put(at, "#SAY");
                     Put(at, check);
                     Put(at, "#IF");
+                    row = Math.Max(row, at);
                 }
                 else Put(part.Checks.Count > 0 ? part.Checks[^1].Line + 1 : part.If + 1, check);
             }
@@ -175,74 +186,277 @@ public static class PageGuard
         string message = AutoMessage + string.Join("、", needs) + "\" System";
         var mine = part.ElseActs.FirstOrDefault(a => lines[a.Line].StartsWith(AutoMessage));
         if (mine.Tokens != null) { lines[mine.Line] = message; return; }
-        if (part.ElseActs.Count > 0) return;
+        if (part.ElseActs.Count > 0)
+        {
+            // 话是人写的，不动。可是不停下来，后面的段会接着跑
+            if (!part.ElseActs.Any(a => Is(a.Tokens, "BREAK"))) lines.Insert(part.ElseActs[^1].Line + 1, "BREAK");
+            return;
+        }
         if (part.Else >= 0) lines.InsertRange(part.Else + 1, [message, "BREAK"]);
         else lines.InsertRange(Trim(lines, part), ["#ELSEACT", message, "BREAK"]);
     }
 
     // ---------------- 检查 ----------------
 
-    /// <summary>找会白送的写法。Line 是在这一页里的第几行。</summary>
-    public static List<Problem> Check(IReadOnlyList<string> body)
+    /// <summary>查不到的几种，报「没查出问题」的时候一起说。</summary>
+    public static readonly string[] Blind =
+    [
+        "跳去别的文件里的页，或者过一会儿才跳的（DELAYGOTO、TIMERECALL），那边给什么看不到",
+        "数字写成变量的，比如 <$STR(N1)>，够不够看不出来",
+        "「领过了」查的数写反了，或者别的地方又把它改回去",
+        "同一份脚本复制给几个 NPC 用，「每人只领一次」是几个 NPC 合起来一次",
+        "价钱定得合不合适，比如扣 1 金币给一把好武器",
+    ];
+
+    /// <summary>一样能扣能给的东西。引擎里同一样有好几种写法，换成同一个名字来比。</summary>
+    private static (string Key, string Name, bool Take, string? Amount)? Trade(string[] t)
     {
-        var problems = new List<Problem>();
-        var parts = Split(body);
-        void Warn(int line, string text) => problems.Add(new Problem(Level.Warning, line, text) { Leak = true });
-
-        for (int n = 0; n < parts.Count; n++)
+        string command = t[0].ToUpperInvariant();
+        string One(int index) => Word(t, index).Length > 0 ? Word(t, index) : "1";
+        return command switch
         {
-            var part = parts[n];
-            foreach (var (take, check, name) in Money)
-                foreach (bool alternate in new[] { false, true })
-                {
-                    var takes = (alternate ? part.ElseActs : part.Acts).Where(a => Is(a.Tokens, take)).ToList();
-                    if (takes.Count == 0) continue;
-                    var own = part.Checks.Where(c => Is(c.Tokens, check)).ToList();
-                    Judge(part, n, takes, own, name, alternate, $"<${(name == "金币" ? "GAMEGOLD" : "CREDIT")}>", check);
-                }
-            foreach (var group in part.AllActs.Where(a => Is(a.Tokens, "TAKEITEM")).GroupBy(a => (Name: Word(a.Tokens, 1).ToUpperInvariant(), Else: part.ElseActs.Contains(a))))
-            {
-                var own = part.Checks.Where(c => Is(c.Tokens, "CHECKITEM") && Word(c.Tokens, 1).Equals(group.Key.Name, StringComparison.OrdinalIgnoreCase)).ToList();
-                Judge(part, n, group.ToList(), own, $"「{Word(group.First().Tokens, 1)}」", group.Key.Else, null, "CHECKITEM");
-            }
+            "TAKEGOLD" or "GIVEGOLD" => ("金币", "金币", command[0] == 'T', Word(t, 1)),
+            "TAKECREDIT" or "GIVECREDIT" => ("元宝", "元宝", command[0] == 'T', Word(t, 1)),
+            "TAKEPEARLS" or "GIVEPEARLS" => ("珍珠", "珍珠", command[0] == 'T', Word(t, 1)),
+            "TAKEGUILDGOLD" or "GIVEGUILDGOLD" => ("行会金币", "行会金币", command[0] == 'T', Word(t, 1)),
+            "TAKECURRENCY" or "GIVECURRENCY" or "减货币" or "加货币" => ("货币" + Word(t, 1).ToUpperInvariant(), Word(t, 1), command[0] is 'T' or '减', Word(t, 2)),
+            "GAMEGOLDEX" when Word(t, 1) is "-" or "+" => ("GAMEGOLDEX", "GAMEGOLDEX", Word(t, 1) == "-", Word(t, 2)),
+            "TAKEITEM" or "TAKE" or "GIVEITEM" or "GIVE" or "GIVEEX" => ("物品" + Word(t, 1).ToUpperInvariant(), $"「{Word(t, 1)}」", command[0] == 'T', One(2)),
+            "GIVEHP" or "GIVEMP" => null,
+            _ when command.StartsWith("GIVE") => (command, command, false, null),
+            _ => null
+        };
+    }
+
+    /// <summary>条件查的是哪样东西。Enough 是条件成立才算够；反过来的（小于）是不成立才算够。</summary>
+    private static (string Key, bool Enough, string Amount)? Holding(string[] t)
+    {
+        string command = t[0].ToUpperInvariant();
+        if (command is "CHECKITEM") return ("物品" + Word(t, 1).ToUpperInvariant(), true, Word(t, 2).Length > 0 ? Word(t, 2) : "1");
+        var (key, first) = command switch
+        {
+            "CHECKGOLD" => ("金币", 1),
+            "CHECKCREDIT" => ("元宝", 1),
+            "CHECKGUILDGOLD" => ("行会金币", 1),
+            "CHECKGAMEGOLDEX" => ("GAMEGOLDEX", 1),
+            "CHECKCURRENCY" or "检查货币" => ("货币" + Word(t, 1).ToUpperInvariant(), 2),
+            _ => ("", 0)
+        };
+        if (first == 0)
+        {
+            // CHECKCALC <$GAMEGOLD> >= 100 这一类
+            int at = Array.FindIndex(t, w => w.Contains("<$GAMEGOLD>", StringComparison.OrdinalIgnoreCase) || w.Contains("<$CREDIT>", StringComparison.OrdinalIgnoreCase));
+            if (at < 0 || at + 2 >= t.Length) return null;
+            (key, first) = (t[at].Contains("CREDIT", StringComparison.OrdinalIgnoreCase) ? "元宝" : "金币", at + 1);
         }
+        string op = Word(t, first), amount = Word(t, first + 1);
+        if (amount.Length == 0) (op, amount) = (">=", op);
+        if (op is ">" or "<=") amount = long.TryParse(amount, out long n) ? (n + 1).ToString() : amount;
+        return op is ">" or ">=" or "=" or "==" ? (key, true, amount) : op is "<" or "<=" ? (key, false, amount) : null;
+    }
 
-        var acts = parts.SelectMany(p => p.AllActs).OrderBy(a => a.Line).ToList();
-        var gives = acts.Where(a => a.Tokens[0].ToUpperInvariant() is "GIVEITEM" or "GIVEGOLD" or "GIVECREDIT" or "GIVEEXP").ToList();
-        // 扣过、记过、改过变量的都算有数。只说话、只动界面的不算
-        bool counted = acts.Any(a => !gives.Contains(a) && !IsHarmless(a.Tokens[0]));
-        if (gives.Count > 0 && !counted)
-            Warn(gives[0].Line, "只给东西，没有扣，也没有记「领过了」，玩家可以一直点一直拿。用「条件」里的「每人只领一次」，或者加一样要扣的");
-        if (gives.FirstOrDefault(a => Is(a.Tokens, "GIVEITEM")) is { Tokens: not null } first &&
-            !parts.SelectMany(p => p.Checks).Any(c => c.Tokens[0].Contains("BAG", StringComparison.OrdinalIgnoreCase)))
-            problems.Add(new Problem(Level.Warning, first.Line, "给物品以前没有查背包。背包满了就给不进去，扣掉的也不会退"));
-        return problems;
+    /// <summary>记下来的是什么：旗标、存得住的变量、名单。临时变量下次就没了，不算。</summary>
+    private static string? Recorded(string[] t)
+    {
+        string command = t[0].ToUpperInvariant(), first = Word(t, 1);
+        if (command == "SET") return first;
+        if (command == "CALCVAR") return Word(t, 2);
+        if (command is "MOV" or "INC" or "DEC" or "CALC" or "MUL" or "DIV") return Regex.IsMatch(first, @"^[UTGA]\d+$", RegexOptions.IgnoreCase) ? first : null;
+        if (command.StartsWith("ADD") && command.EndsWith("LIST")) return first;
+        return null;
+    }
 
-        void Judge(Part part, int n, List<(int Line, string[] Tokens)> takes, List<(int Line, string[] Tokens)> own, string name, bool alternate, string? variable, string check)
+    private static readonly Dictionary<(string, bool), bool> Known = [];
+
+    /// <summary>引擎不认识的行会悄悄跳过，写在 #IF 里也不算条件，所以先去掉再走。</summary>
+    private static List<Part> Real(IReadOnlyList<string> lines)
+    {
+        var parts = Split(lines);
+        foreach (var part in parts)
         {
-            int at = takes[0].Line;
-            long? sum = takes.Aggregate((long?)0, (all, t) => all + (Is(t.Tokens, "TAKEITEM") ? Number(t.Tokens, 2) : Number(t.Tokens, 1)));
-            if (own.Count == 0)
+            part.Checks.RemoveAll(c => !Knows(lines[c.Line], false));
+            part.Acts.RemoveAll(a => !Knows(lines[a.Line], true));
+            part.ElseActs.RemoveAll(a => !Knows(lines[a.Line], true));
+        }
+        return parts;
+
+        static bool Knows(string line, bool action)
+        {
+            lock (Known)
             {
-                // 前面的段查过，不够就停下或跳走，也行
-                bool Mentions((int Line, string[] Tokens) c) => Is(c.Tokens, check) && (check != "CHECKITEM" || Word(c.Tokens, 1).Equals(Word(takes[0].Tokens, 1), StringComparison.OrdinalIgnoreCase)) || variable != null && c.Tokens.Any(t => t.Contains(variable, StringComparison.OrdinalIgnoreCase));
-                bool earlier = parts.Take(n).Any(p => p.Checks.Any(Mentions) && p.AllActs.Any(a => Is(a.Tokens, "BREAK") || Is(a.Tokens, "GOTO")));
-                if (!earlier && !part.Checks.Any(Mentions))
-                    Warn(at, $"扣{name}以前没有查够不够。不够的人只扣掉身上剩的，后面照样执行，等于白送");
-                return;
+                if (Known.TryGetValue((line, action), out bool known)) return known;
+                if (Known.Count > 50_000) Known.Clear();
+                return Known[(line, action)] = EngineHost.Instance.Understand(line, action) == null;
             }
-            if (part.Any && part.Checks.Count > 1) { Warn(at, $"这一段是「满足几条就行」，{name}不够的人也可能进来，等于白送"); return; }
-            bool isItem = check == "CHECKITEM";
-            var less = own.Where(c => !isItem && Word(c.Tokens, 1).StartsWith('<')).ToList();
-            var more = own.Except(less).ToList();
-            var right = alternate ? less : more;
-            if (right.Count == 0) { Warn(at, $"条件写反了，{name}不够的时候反而会扣，等于白送"); return; }
-            long? known = right.Max(c => isItem && c.Tokens.Length < 3 ? 1 : Number(c.Tokens, 2) + (!isItem && Word(c.Tokens, 1) is ">" or "<=" ? 1 : 0));
-            if (sum != null && known != null && known < sum) Warn(at, $"只查了{name} {known}，却要扣 {sum}。身上在这中间的人扣不够也能拿到");
         }
     }
 
-    private static bool IsHarmless(string command) => command.ToUpperInvariant() is
-        "LOCALMESSAGE" or "GLOBALMESSAGE" or "SENDMSG" or "SENDCENTERMSG" or "BREAK" or "PLAYSOUND" ||
-        command.StartsWith("UI", StringComparison.OrdinalIgnoreCase);
+    /// <summary>玩家走到某一步时，我们知道的事。</summary>
+    private sealed record State(IReadOnlyDictionary<string, string> Held, IReadOnlyDictionary<string, long> Net, string Known, string Records, bool Took, string Gave, bool Bag, bool Stopped, IReadOnlyList<string> Next)
+    {
+        public string Mark => $"{string.Join(',', Held.OrderBy(h => h.Key, StringComparer.Ordinal))}|{string.Join(',', Net.OrderBy(h => h.Key, StringComparer.Ordinal))}|{Known}|{Records}|{Took}{Bag}{Stopped}|{Gave}|{string.Join(',', Next)}";
+    }
+
+    /// <summary>
+    /// 找会白送的写法。把条件成立、不成立的每一条路都走一遍：扣之前要在这条路上查过够不够，
+    /// 给了东西的路上要扣过，或者先查后记过。跳去本文件别的页时接着走。Line 是在这一页里的第几行。
+    /// </summary>
+    public static List<Problem> Check(IReadOnlyList<string> body, Func<string, IReadOnlyList<string>?>? pageOf = null)
+    {
+        var problems = new Dictionary<(int, string), Problem>();
+        var unseen = new List<string>();
+        bool tooMany = false, variable = false;
+
+        void Warn(int line, string text, bool leak = true) =>
+            problems.TryAdd((line, text), new Problem(Level.Warning, line, text) { Leak = leak });
+
+        var start = new State(new Dictionary<string, string>(), new Dictionary<string, long>(), "", "", false, "", false, false, []);
+        var recorded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Gather(body, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var ends = Walk(body, [start], -1, "", 0, new HashSet<string>());
+        foreach (int line in ends.SelectMany(e => Parts(e.Gave)).Distinct().Select(int.Parse))
+        {
+            // 走到这一行、又没扣东西的每一条路，都要因为同一个「还没领过」才进得来，而且进来就记上。
+            // 领过的人换条路也能走到，那就等于没记
+            var paths = ends.Where(e => (!e.Took || Profit(e)) && Parts(e.Gave).Contains(line.ToString())).ToList();
+            HashSet<string>? reasons = null;
+            foreach (var path in paths)
+            {
+                var own = Parts(path.Known).Where(k => Parts(path.Records).Any(r => Mentions(k, r)));
+                if (reasons == null) reasons = own.ToHashSet(); else reasons.IntersectWith(own);
+            }
+            if (reasons is { Count: 0 })
+                Warn(line, paths.All(Profit)
+                    ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚"
+                    : "这里给了东西，可是有一种情况没扣也没记「领过了」就能走到，玩家可以一直点一直拿。用「条件」里的「每人只领一次」，或者加一样要扣的。不够的那一边记得 BREAK");
+        }
+        if (unseen.Count > 0) problems.TryAdd((-1, ""), new Problem(Level.Info, Math.Max(0, unseen.Select(Find).Max()), $"跳去的 {string.Join("、", unseen.Distinct())} 不在这个文件里，那边给什么、扣没扣，没有一起算"));
+        if (variable) problems.TryAdd((-2, ""), new Problem(Level.Info, 0, "有的数字写成了变量，够不够扣看不出来，要自己核一遍"));
+        if (tooMany) Warn(0, "这一页的条件太多，走不完每一种情况，会不会白送没有查完", false);
+        return problems.Values.OrderBy(p => p.Line).ToList();
+
+        // 扣是扣了，可是扣掉的又原样给回来，还多给了别的
+        static bool Profit(State end) => end.Took && end.Net.Values.All(n => n >= 0) && end.Net.Values.Any(n => n > 0);
+        static string[] Parts(string set) => set.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        static string Add(string set, string one) => Parts(set).Contains(one) ? set : string.Join('\n', Parts(set).Append(one).Order(StringComparer.Ordinal));
+        static bool Mentions(string check, string key) => Regex.IsMatch(check, $@"(?<!\w){Regex.Escape(key)}(?!\w)", RegexOptions.IgnoreCase);
+
+        // 这一页和跳去的页里会记下来的名字。只有查这些名字的条件才值得一路记着，不然页一长就走不完
+        void Gather(IReadOnlyList<string> lines, HashSet<string> visited)
+        {
+            foreach (var (_, tokens) in Real(lines).SelectMany(p => p.AllActs))
+            {
+                if (Recorded(tokens) is { Length: > 0 } key) recorded.Add(key);
+                if (IsJump(tokens) && visited.Add(Word(tokens, 1)) && pageOf?.Invoke(Word(tokens, 1)) is { } target) Gather(target, visited);
+            }
+        }
+
+        static bool IsJump(string[] tokens) => tokens[0].ToUpperInvariant() is "GOTO" or "CALLEX" or "CALL" && Word(tokens, 1).StartsWith('@');
+        int Find(string page) => Enumerable.Range(0, body.Count).FirstOrDefault(i => body[i].Contains(page, StringComparison.OrdinalIgnoreCase));
+
+        // from 是从哪一行跳过来的，-1 就是这一页自己
+        List<State> Walk(IReadOnlyList<string> lines, List<State> states, int from, string via, int depth, IReadOnlySet<string> visited)
+        {
+            foreach (var part in Real(lines))
+            {
+                var next = new Dictionary<string, State>();
+                foreach (var state in states)
+                {
+                    if (state.Stopped) { next.TryAdd(state.Mark, state); continue; }
+                    foreach (bool pass in part.Checks.Count > 0 ? new[] { true, false } : [true])
+                    {
+                        var after = Act(pass ? part.Acts : part.ElseActs, Learn(state, part, pass), from, via);
+                        next.TryAdd(after.Mark, after);
+                    }
+                }
+                states = [.. next.Values];
+                if (states.Count > 3000) { tooMany = true; states = [.. states.Take(3000)]; }
+            }
+
+            var done = new Dictionary<string, State>();
+            foreach (var state in states)
+            {
+                // GOTO 是这一页跑完才跳，前面写了 BREAK 也照样跳
+                List<State> now = [state with { Next = [], Stopped = false }];
+                foreach (string jump in state.Next)
+                {
+                    string page = jump[(jump.IndexOf(':') + 1)..];
+                    int at = int.Parse(jump[..jump.IndexOf(':')]);
+                    if (visited.Contains(page.ToUpperInvariant())) continue;
+                    if (depth >= 4 || pageOf?.Invoke(page) is not { } target) { unseen.Add(page); continue; }
+                    now = Walk(target, now, from >= 0 ? from : at, $"跳到 {page} 以后，", depth + 1, visited.Append(page.ToUpperInvariant()).ToHashSet());
+                }
+                foreach (var state2 in now) done.TryAdd(state2.Mark, state2);
+            }
+            return [.. done.Values];
+        }
+
+        State Learn(State state, Part part, bool pass)
+        {
+            var held = new Dictionary<string, string>(state.Held);
+            bool bag = state.Bag;
+            string outcomes = state.Known;
+            foreach (var (_, raw) in part.Checks)
+            {
+                bool not = Is(raw, "NOT") && raw.Length > 1;
+                string[] tokens = not ? raw[1..] : raw;
+                // 成立时每一条都成立；不成立时只有一条的那种才知道是哪条
+                bool known = pass ? !part.Any || part.Checks.Count == 1 : part.Checks.Count == 1;
+                if (!known) continue;
+                bool holds = pass != not;
+                if (tokens[0].Contains("BAG", StringComparison.OrdinalIgnoreCase)) bag = true;
+                if (Holding(tokens) is { } have) { if (have.Enough == holds) held[have.Key] = have.Amount; }
+                else if (string.Join(' ', tokens) is var text && recorded.Any(r => Mentions(text, r))) outcomes = Add(outcomes, (holds ? "是 " : "否 ") + string.Join(' ', tokens));
+            }
+            return state with { Held = held, Bag = bag, Known = outcomes };
+        }
+
+        State Act(List<(int Line, string[] Tokens)> acts, State state, int from, string via)
+        {
+            var held = new Dictionary<string, string>(state.Held);
+            var net = new Dictionary<string, long>(state.Net);
+            var jumps = state.Next.ToList();
+            bool took = state.Took, stopped = false;
+            string gave = state.Gave, records = state.Records;
+            foreach (var (row, tokens) in acts)
+            {
+                int line = from >= 0 ? from : row;
+                string command = tokens[0].ToUpperInvariant();
+                if (Trade(tokens) is { } trade)
+                {
+                    bool exact = long.TryParse(trade.Amount, out long amount);
+                    if (!exact && trade.Amount?.Contains('<') == true) variable = true;
+                    if (trade.Take)
+                    {
+                        if (trade.Key == "珍珠" && !held.ContainsKey(trade.Key)) Warn(line, $"{via}引擎没有查珍珠够不够的条件，不够的人只扣掉剩下的，后面照样执行");
+                        else if (!held.TryGetValue(trade.Key, out var have)) Warn(line, $"{via}扣{trade.Name}以前，有一种情况没有查够不够就走到这里。不够的人只扣掉身上剩的，后面照样执行，等于白送");
+                        else if (exact && long.TryParse(have, out long left))
+                        {
+                            if (left < amount) Warn(line, $"{via}{trade.Name}查的数不够扣，还差 {amount - left}。身上刚好在这中间的人扣不够也能拿到");
+                            held[trade.Key] = Math.Max(0, left - amount).ToString();
+                        }
+                        took = true;
+                    }
+                    else
+                    {
+                        gave = Add(gave, line.ToString());
+                        if (trade.Key.StartsWith("物品") && !state.Bag) Warn(line, $"{via}给物品以前没有查背包。背包满了就给不进去，扣掉的也不会退", false);
+                    }
+                    // 数目看不出来的，不拿来比谁多谁少
+                    net[trade.Key] = net.GetValueOrDefault(trade.Key) + (exact ? trade.Take ? -amount : amount : trade.Take ? -1_000_000_000 : 0);
+                    continue;
+                }
+                if (Recorded(tokens) is { Length: > 0 } key)
+                {
+                    records = Add(records, key);
+                    continue;
+                }
+                // 收走背包里一批装备、收走框里的东西这一类，收了多少由命令自己算
+                if (command.StartsWith("TAKE") || command.StartsWith("DELITEM")) { took = true; net["收走"] = -1; continue; }
+                if (command == "BREAK") { stopped = true; continue; }
+                if (IsJump(tokens)) jumps.Add($"{line}:{Word(tokens, 1)}");
+            }
+            return state with { Held = held, Net = net, Records = records, Took = took, Gave = gave, Stopped = stopped, Next = jumps };
+        }
+    }
 }

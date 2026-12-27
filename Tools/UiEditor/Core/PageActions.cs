@@ -21,6 +21,10 @@ public static class PageActions
         return null;
     }
 
+    /// <summary>一页的内容，找不到返回 null。</summary>
+    public static IReadOnlyList<string>? Body(IReadOnlyList<string> lines, string page) =>
+        Find(lines, page) is { } at ? lines.Skip(at.Start).Take(at.Count).ToList() : null;
+
     private static string Bare(string page) => page.Trim() is ['[', .. var name, ']'] ? name : page.Trim();
 
     public static bool IsHeader(string line) => line.StartsWith('[') && line.TrimEnd().EndsWith(']');
@@ -33,7 +37,7 @@ public static class PageActions
     }
 
     /// <summary>逐行问引擎认不认。Line 是在这一页里的第几行，从 0 数。pages 是能跳过去的页，带 @。</summary>
-    public static List<Problem> Check(IReadOnlyList<string> body, IEnumerable<string> pages)
+    public static List<Problem> Check(IReadOnlyList<string> body, IEnumerable<string> pages, Func<string, IReadOnlyList<string>?>? pageOf = null)
     {
         var known = pages.Select(Bare).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var problems = new List<Problem>();
@@ -70,14 +74,14 @@ public static class PageActions
             if (!EngineHost.Instance.HasItems) problems.Add(new(Level.Info, i, $"「{target}」没有查对错。点主窗口上面的「物品库」选好 Server.MirDB 才能查"));
             else if (EngineHost.Instance.FindItemImage(target) == null) problems.Add(new(Level.Error, i, $"物品库里没有「{target}」"));
         }
-        problems.AddRange(PageGuard.Check(body));
+        problems.AddRange(PageGuard.Check(body, pageOf));
         return problems.OrderBy(p => p.Line).ToList();
     }
 
     public static Problem BadSection(string line, int at) =>
         new(Level.Error, at, $"引擎没有 {line.Trim().Split(' ')[0]} 这种段落，常用的是 #IF、#ACT、#ELSEACT。带着它，服务端读到这个文件就停下，会开不起来") { Fatal = true };
 
-    /// <summary>插入菜单。{物品} 会先弹出挑物品，{窗口} 换成当前窗口号，{页} 换成页名。</summary>
+    /// <summary>插入菜单。{物品} 会先弹出挑物品，{窗口} 换成当前窗口号，{记号} 换成这一页「领过了」的名字。</summary>
     public static readonly Snippet[] Snippets =
     [
         new("给东西", "给一件物品", "GIVEITEM {物品} 1", "HASBAGSPACE >= 1"),
@@ -94,7 +98,7 @@ public static class PageActions
         new("说句话", "全服公告", "GLOBALMESSAGE \"<$USERNAME> 写你要说的话\" System"),
         new("界面", "关掉这个窗口", "UICLOSE {窗口}"),
         new("界面", "换掉一个控件的字", "UISETTEXT {窗口} 1 \"新的字\""),
-        new("条件", "每人只领一次", "CALCVAR HUMAN 领过_{页} = 1", "CHKVAR HUMAN 领过_{页} == 0") { First = true },
+        new("条件", "每人只领一次", "CALCVAR HUMAN {记号} = 1", "CHKVAR HUMAN {记号} == 0") { First = true },
         new("条件", "等级够", null, "LEVEL >= 30"),
         new("条件", "金币够（只查不扣）", null, "CHECKGOLD >= 10000"),
         new("条件", "元宝够（只查不扣）", null, "CHECKCREDIT >= 100"),

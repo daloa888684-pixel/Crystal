@@ -469,10 +469,103 @@ Test("写动作：会白送的写法都提醒", () =>
     Bad("数量查少了", "#IF", "CHECKITEM 木剑", "#ACT", "TAKEITEM 木剑 2", "GIVEGOLD 5");
     Bad("满足一条就行", "#OR", "CHECKGOLD >= 100", "LEVEL > 30", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
     Bad("只给不扣", "#IF", "LEVEL > 30", "#ACT", "GIVEGOLD 100");
-    void Good(string what, params string[] page) => Same("", string.Join(" / ", PageGuard.Check(page)), what);
+    Bad("给完就传送", "#ACT", "GIVEGOLD 100", "MOVE 0 330 330");
+    Bad("给完就跳走", "#ACT", "GIVEGOLD 100", "GOTO @B");
+    Bad("给经验加宝宝", "#ACT", "GIVEPET 鹿 1");
+    Bad("先扣后给在两段，不够没停", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "#ELSEACT", "LOCALMESSAGE \"不够\" System", "#IF", "#ACT", "GIVEITEM 木剑 1");
+    Bad("给在前一段", "#ACT", "GIVEGOLD 100", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 50", "#ELSEACT", "BREAK");
+    Bad("查在后面", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1", "#IF", "CHECKGOLD >= 100", "#ACT", "BREAK");
+    Bad("GOTO 停不住", "#IF", "CHECKGOLD < 100", "#ACT", "GOTO @不够", "#IF", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Bad("扣一给万", "#IF", "CHECKGOLD >= 1", "#ACT", "TAKEGOLD 1", "GIVEGOLD 10000");
+    Bad("记在临时变量", "#IF", "CHKVAR N1 == 0", "#ACT", "MOV N1 1", "GIVEGOLD 100");
+    Bad("记了没查", "#ACT", "CALCVAR HUMAN 领过 = 1", "GIVEGOLD 100");
+    Bad("TAKE 也要查", "#ACT", "TAKE 木剑 1", "MOVE 0 330 330");
+    Bad("珍珠查不了", "#ACT", "TAKEPEARLS 5", "MOVE 0 330 330");
+    void Good(string what, params string[] page) => Same("", string.Join(" / ", PageGuard.Check(page).Where(p => p.Level != Level.Info)), what);
     Good("先查再停", "#IF", "CHECKGOLD < 100", "#ACT", "BREAK", "#IF", "#ACT", "TAKEGOLD 100", "MOVE 0 330 330");
     Good("反着写", "#IF", "CHECKGOLD < 100", "#ACT", "LOCALMESSAGE \"不够\" System", "#ELSEACT", "TAKEGOLD 100", "MOVE 0 330 330");
     Good("用变量", "#IF", "CHECKGOLD >= <$STR(N1)>", "#ACT", "TAKEGOLD <$STR(N1)>", "MOVE 0 330 330");
+});
+
+Test("写动作：光标停在哪一行都一样，注释和空行也不会把动作挤到条件外面", () =>
+{
+    string[][] starts = [fresh, ["; 说明"], ["", "; 说明", "", "#ACT", "", "LOCALMESSAGE \"好\" System", ""], ["#ACT"], [""], ["; 上", "#IF", "LEVEL >= 1", "#ACT", "; 中", "#ELSEACT", "LOCALMESSAGE \"级别不够\" System", "; 下"]];
+    string[][] orders = [["每人只领一次", "给金币"], ["给金币", "每人只领一次"], ["扣元宝", "给金币"], ["给金币", "扣元宝"], ["等级够", "给金币", "每人只领一次"]];
+    int tried = 0;
+    foreach (var start in starts)
+        foreach (var order in orders)
+            for (int where = 0; where < 81; where++)
+            {
+                var lines = start.ToList();
+                int left = where;
+                foreach (string name in order) { lines = PageGuard.Insert(lines, left % Math.Max(1, lines.Count), Pick(name), "@甲", new DateTime(2026, 1, 1).AddSeconds(++tried)).Lines; left /= 3; }
+                string page = string.Join("\n", lines);
+                Check(!PageGuard.Check(lines).Any(p => p.Leak), "插出来的页有漏洞：\n" + page);
+                bool once = order.Contains("每人只领一次");
+                var end = EngineHost.Instance.Rehearse(lines, 0, once ? 0u : 100, times: 3);
+                Check(end.Gold == 10000 && end.Credit == 0, $"点三次拿到 {end.Gold}：\n{page}");
+            }
+});
+
+Test("写动作：随手插、删、换行序，凡是假玩家真能白拿的页，都要提醒", () =>
+{
+    var random = new Random(int.TryParse(Environment.GetEnvironmentVariable("SEED"), out int seed) ? seed : 11);
+    int rounds = int.TryParse(Environment.GetEnvironmentVariable("ROUNDS"), out int asked) ? asked : 1500, free = 0, warned = 0;
+    string[] names = ["给一件物品", "给金币", "给元宝", "收一件物品", "扣金币", "扣元宝", "每人只领一次", "等级够", "金币够（只查不扣）", "背包有空格", "屏幕提示"];
+    string[] loose = ["#IF", "#ACT", "#ELSEACT", "BREAK", "TAKEGOLD 10000", "TAKECREDIT 100", "GIVEGOLD 10000", "GIVEITEM 工具占位物品 1", "CHECKGOLD < 10000", "CHECKGOLD >= 5000", "#OR", "TAKEITEM 工具占位物品 1", "", "; 注释"];
+    for (int n = 0; n < rounds; n++)
+    {
+        var lines = fresh.ToList();
+        for (int step = random.Next(1, 7); step > 0; step--)
+        {
+            int at = random.Next(lines.Count);
+            switch (random.Next(6))
+            {
+                case 0: lines.Insert(at, loose[random.Next(loose.Length)]); break;
+                case 1 when lines.Count > 2: lines.RemoveAt(at); break;
+                case 2: int other = random.Next(lines.Count); (lines[at], lines[other]) = (lines[other], lines[at]); break;
+                default:
+                    try { lines = PageGuard.Insert(lines, at, Pick(names[random.Next(names.Length)]), "@乱", new DateTime(2027, 1, 1).AddSeconds(n)).Lines; } catch (PatchConverter.UserException) { }
+                    break;
+            }
+        }
+        bool gain = false;
+        for (int w = 0; w < 10 && !gain; w++)
+        {
+            uint gold = new uint[] { 0, 1, 4999, 5000, 9999, 10000, 15000, 100000 }[random.Next(8)], credit = new uint[] { 0, 1, 99, 100, 5000 }[random.Next(5)];
+            int items = random.Next(4);
+            var first = EngineHost.Instance.Rehearse(lines, gold, credit, items);
+            var last = EngineHost.Instance.Rehearse(lines, 0, 0, resume: true, times: 2);
+            // 第一次可能是正当领的，看后面两次还赚不赚
+            gain = last.Gold >= first.Gold && last.Credit >= first.Credit && last.Items >= first.Items && last != first;
+        }
+        bool told = PageGuard.Check(lines).Any(p => p.Leak);
+        if (gain) free++;
+        if (told) warned++;
+        Check(!gain || told, "真能白拿，却没提醒：\n" + string.Join("\n", lines));
+    }
+    Console.WriteLine($"      试了 {rounds} 页，真能白拿的 {free} 页全提醒了，一共提醒 {warned} 页");
+});
+
+Test("写动作：两个 NPC 同名的页，各领各的；同一页再插一次沿用原来的记号", () =>
+{
+    var one = PageGuard.Insert(Build(fresh, "给金币"), 1, Pick("每人只领一次"), "@按钮1", new DateTime(2026, 1, 2, 3, 4, 5)).Lines;
+    var two = PageGuard.Insert(Build(fresh, "给金币"), 1, Pick("每人只领一次"), "@按钮1", new DateTime(2026, 1, 2, 3, 4, 6)).Lines;
+    Same(10000u, EngineHost.Instance.Rehearse(one, 0, 0, times: 2).Gold, "甲");
+    Same(10000u, EngineHost.Instance.Rehearse(two, 0, 0, times: 2).Gold, "乙");
+    var again = PageGuard.Insert(one, 1, Pick("每人只领一次"), "@按钮1", new DateTime(2027, 1, 1)).Lines;
+    Same(1, again.SelectMany(l => l.Split(' ')).Where(w => w.StartsWith("领过_")).Distinct().Count(), "记号");
+});
+
+Test("写动作：跳到本文件别的页接着算，跳到别的文件说清楚", () =>
+{
+    List<string> file = ["[@A]", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "GOTO @发货", "#ELSEACT", "BREAK", "", "[@B]", "#ACT", "GOTO @发货", "", "[@发货]", "#ACT", "GIVEGOLD 5"];
+    IReadOnlyList<string>? Page(string page) => PageActions.Body(file, page);
+    Same("", string.Join(" / ", PageGuard.Check(Page("@A")!, Page)), "扣了才跳");
+    Same("1", string.Join(",", PageGuard.Check(Page("@B")!, Page).Where(p => p.Leak).Select(p => p.Line)), "没扣就跳");
+    Check(PageGuard.Check(["#ACT", "GOTO @外面"], Page).Single() is { Level: Level.Info } far && far.Text.Contains("@外面"), "别的文件");
+    var document = ScriptDocument.FromText("[@MAIN]\n#SAY\n<领/@领>\n\n[@领]\n#ACT\nGIVEGOLD 5\nMOVE 0 1 1\n");
+    Check(Analyzer.Read(document).Problems.Any(p => p.Leak && p.Line == 6), "文字链接的页");
 });
 
 Test("写动作：真脚本的每一页都不误报", () =>
@@ -489,7 +582,7 @@ Test("写动作：真脚本的每一页都不误报", () =>
         {
             var (start, length) = PageActions.Find(lines, page)!.Value;
             count++;
-            leaks.AddRange(PageGuard.Check(lines.Skip(start).Take(length).ToList()).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
+            leaks.AddRange(PageGuard.Check(lines.Skip(start).Take(length).ToList(), p => PageActions.Body(lines, p)).Where(p => p.Level != Level.Info).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
             wrong.AddRange(PageActions.Check(lines.Skip(start).Take(length).ToList(), pages).Where(p => p.Level == Level.Error).Select(p => $"{Path.GetFileName(file)} {page} {p}"));
         }
     }
@@ -502,7 +595,7 @@ Test("写动作：按钮点进去的页写错了，主窗口也会提醒", () =>
 {
     var document = ScriptDocument.FromText("[@A]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"窗口\"\nUIBUTTON 1 1 10 40 90 24 \"按钮\" @B\nUISHOW 1\n\n[@B]\n#ACT\nGIVEGOLDS 5\nGIVEGOLD 5\n");
     var analysis = Analyzer.Read(document);
-    Same("8", string.Join(",", analysis.Problems.Select(p => p.Line)), "哪一行");
+    Same("8,9", string.Join(",", analysis.Problems.Select(p => p.Line).Distinct().Order()), "哪几行");
 });
 
 Test("写动作：错的行说得清", () =>
