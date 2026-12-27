@@ -44,7 +44,7 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
     {
         if (!_rejected || _current.Number <= 0)
         {
-            if (ScriptRun.Active) ScriptRun.Write(_current, reason); //执行时同一处同一种错一分钟记一次
+            if (ScriptRun.Active && _current.Role == null) ScriptRun.Write(_current, reason); //怪物和定时页跑得勤，同一处同一种错一分钟记一次
             else _current.Report(reason);
         }
         _rejected = true;
