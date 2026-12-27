@@ -1546,6 +1546,7 @@ namespace Server.MirObjects
                         var percent = Envir.RandomomRange(10, 8);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
 
+                        if (count == 0) continue; // 这次一张都不掉
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 

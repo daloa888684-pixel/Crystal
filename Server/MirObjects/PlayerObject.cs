@@ -897,6 +897,7 @@ namespace Server.MirObjects
                         var percent = Envir.RandomomRange(10, 4);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
 
+                        if (count == 0) continue; // 这次一张都不掉
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
@@ -1401,6 +1402,7 @@ namespace Server.MirObjects
             temp.AddObject(this);
             CurrentMap = temp;
             Envir.Players.Add(this);
+            PKPointTime = Envir.Time + PKRules.DecayIntervalMs; // 小退不能提前减 PK 值
 
             StartGameSuccess();
             OnParameterMapEnter(charge: false);
@@ -8073,9 +8075,10 @@ namespace Server.MirObjects
         {
             var resp = new S.DeleteItem { UniqueID = id, Count = count };
 
+            // 没删成就不回「已删除」，免得客户端先清掉、重登又出来
             if (Dead)
             {
-                Enqueue(resp);
+                ReceiveChat("死亡时不能销毁物品。", ChatType.System);
                 return;
             }
 
@@ -8097,15 +8100,16 @@ namespace Server.MirObjects
 
             if (item == null)
             {
-                Enqueue(resp);
+                ReceiveChat("背包里没有这件物品。", ChatType.System);
                 return;
             }
 
             if (count == 0 || count > item.Count) count = item.Count;
+            resp.Count = count;
 
             if (item.RentalInformation != null && item.RentalInformation.BindingFlags != BindMode.None)
             {
-                Enqueue(resp);
+                ReceiveChat("租来的物品不能销毁。", ChatType.System);
                 return;
             }
 
