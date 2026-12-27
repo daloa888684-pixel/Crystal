@@ -466,11 +466,13 @@ namespace Server.MirEnvir
             string[] keys = FindKeys("TakeOnBefore", item.Info.Name, item.Info.FriendlyName);
             const string etPage = "[@ET穿戴前触发]";
             bool hasEtPage = HasPage(etPage);
+            if (HasPage("[@BeginTakeOn]")) keys = [.. keys ?? [], "[@BeginTakeOn]"]; //老 GOM 的（claude/gom-cmd4-misc）
             if (keys == null && !hasEtPage) return true;
             if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
+            args["CLASSICWEAR"] = "1";
             if (hasEtPage)
             {
                 args[EtWearCheckMark] = "1";
@@ -515,11 +517,13 @@ namespace Server.MirEnvir
             string[] keys = FindKeys("TakeOffBefore", TakeOffNames(item.Info));
             const string etPage = "[@ET脱下前触发]";
             bool hasEtPage = HasPage(etPage);
+            if (HasPage("[@BeginTakeOff]")) keys = [.. keys ?? [], "[@BeginTakeOff]"]; //老 GOM 的（claude/gom-cmd4-misc）
             if (keys == null && !hasEtPage) return true;
             if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
+            args["CLASSICWEAR"] = "0";
             args[EtTakeOffMark] = "1";
             if (hasEtPage)
             {

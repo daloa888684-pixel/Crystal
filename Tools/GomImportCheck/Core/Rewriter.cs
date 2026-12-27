@@ -380,7 +380,7 @@ public sealed class Rewriter
             int count = p.Length > 1 && Number(p[1], out int n) ? n : 1;
             return count is < 1 or > 1000 ? null : new(Enumerable.Range(start, count).Select(i => $"SET [{i}] 0").ToArray(), "逐个把标记清成 0");
         };
-        rules["ADDSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"GIVESKILL {spell} {(p.Length > 1 ? p[1] : "0")}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
+        rules["ADDSKILL"] = (p, line) => p.Length < 1 ? null : Spell(p[0]) is not { } spell ? No($"引擎里没有技能“{p[0]}”") : new([$"GIVESKILL {spell} {(p.Length > 1 ? p[1] : "0")}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
         rules["DELSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"REMOVESKILL {spell}"], "删技能用 REMOVESKILL，技能名换成引擎内部名");
         rules["CHANGEJOB"] = (p, line) => p.Length < 1 || Job(p[0]) is not { } job ? null : new([$"CHANGECLASS {job}"], "转职业用 CHANGECLASS");
         rules["CHANGEPKPOINT"] = (p, line) => p switch

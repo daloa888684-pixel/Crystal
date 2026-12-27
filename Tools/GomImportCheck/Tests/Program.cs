@@ -125,7 +125,7 @@ void Rules()
 
     foreach (string line in new[] { "GIVE 屠龙 1", "TAKE 屠龙 1", "SET [100] 1", "MAPMOVE 3 330 330", "BREAK", "GOTO @页", "MONGENEX 3 330 330 祖玛教主 3 1", "INC U1 1", "MOV T1 你好", "KICK" }) Line(line, Outcome.Ok, line);
     foreach (string line in new[] { "CHECKITEM 屠龙 1", "CHECK [100] 1", "RANDOM 5", "LEVEL > 40", "NOT LEVEL > 40", "CHECKBAGSIZE 5", "EQUAL U1 3", "INSAFEZONE" }) If(line, Outcome.Ok, line);
-    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
+    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKESOMETHINGNEW 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
     If("THISISNOTACHECK 1", Outcome.No);
 
     Line("SENDMSG 6 你好 %s", Outcome.Auto, "LOCALMESSAGE \"你好 <$USERNAME>\" Hint");
@@ -233,9 +233,9 @@ void Whole()
     Outcome? Of(string category, string name) => r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && g.Outcome != Outcome.Ok)?.Outcome ?? r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Outcome;
     Check("能跑", Of("命令", "MAPMOVE") == Outcome.Ok && Of("检测", "CHECKITEM") == Outcome.Ok && Of("触发点", "@KillPlay") == Outcome.Ok && Of("触发点", "@OnTimer1") == Outcome.Ok);
     Check("能改", Of("命令", "SENDMSG") == Outcome.Auto && Of("检测", "CHECKLEVELEX") == Outcome.Auto && Of("触发点", "@Login") == Outcome.Auto && Of("触发点", "@StdModeFunc3") == Outcome.Auto && Of("脚本调用", "#CALL") == Outcome.Auto);
-    Check("不支持", Of("检测", "CHECKSOMETHINGNEW") == Outcome.No && Of("命令", "TAKEMINE") == Outcome.No && Of("触发点", "@MagicAttackSomething") == Outcome.No && Of("触发点", "MapQuest.txt 地图任务") == Outcome.No);
+    Check("不支持", Of("检测", "CHECKSOMETHINGNEW") == Outcome.No && Of("命令", "TAKESOMETHINGNEW") == Outcome.No && Of("触发点", "@MagicAttackSomething") == Outcome.No && Of("触发点", "MapQuest.txt 地图任务") == Outcome.No);
     Check("机器人里没有玩家", r.Findings.Any(f => f.File.EndsWith("RobotManage.txt") && f.Outcome == Outcome.No && f.Name.StartsWith("GIVE")));
-    Check("行号对得上", r.Findings.Single(f => f.Name == "TAKEMINE").Line == Array.FindIndex(File.ReadAllLines(Path.Combine(r.Version.Envir, "Market_Def", "样例店-3.txt"), Samples.Gbk), l => l.StartsWith("TAKEMINE")) + 1);
+    Check("行号对得上", r.Findings.Single(f => f.Name == "TAKESOMETHINGNEW").Line == Array.FindIndex(File.ReadAllLines(Path.Combine(r.Version.Envir, "Market_Def", "样例店-3.txt"), Samples.Gbk), l => l.StartsWith("TAKESOMETHINGNEW")) + 1);
     Check("加密两个", r.Encrypted.Select(f => f.Name).Order().SequenceEqual(["Market_Def/加密店-3.txt", "Npc_def/加密人-3.txt"]), string.Join("、", r.Encrypted.Select(f => f.Name)));
     Check("加密的没放进改好的", !r.Output.Keys.Any(k => k.Contains("加密")));
     Check("两种编码都读了", r.Encodings.ContainsKey("GBK") && r.Encodings.ContainsKey("UTF-8"));
@@ -244,7 +244,7 @@ void Whole()
     Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
 
     string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
-    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
+    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKESOMETHINGNEW 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
     Check("换行拆开", shop.Contains("元宝\r\n \r\n<买东西/@buy>") && !shop.Contains('\\' + "\r\n"));
     Check("颜色换了", shop.Contains("{今日特价/Red}"));
     Check("功能页面换名", shop.Contains("<特殊修理/@SREPAIR>") && shop.Contains("<仓库/@STORAGE>"));

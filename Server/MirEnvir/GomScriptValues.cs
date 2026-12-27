@@ -13,6 +13,7 @@ namespace Server.MirEnvir
             public string MonsterName = string.Empty;
             public int MonsterX, MonsterY;
             public string LastKiller = string.Empty;
+            public bool KilledByHuman; //LASTKILLBYHUM（claude/gom-cmd4-misc）
         }
 
         private static readonly ConditionalWeakTable<PlayerObject, RecentCombat> Combat = new();
@@ -32,8 +33,13 @@ namespace Server.MirEnvir
 
         internal static void RememberDeath(PlayerObject player)
         {
-            Combat.GetOrCreateValue(player).LastKiller = player.LastHitter?.Name ?? string.Empty;
+            var combat = Combat.GetOrCreateValue(player);
+            combat.LastKiller = player.LastHitter?.Name ?? string.Empty;
+            combat.KilledByHuman = player.LastHitter is HumanObject;
         }
+
+        /// <summary>最近一次是不是死在玩家手里。</summary>
+        internal static bool KilledByHuman(PlayerObject player) => Combat.TryGetValue(player, out var combat) && combat.KilledByHuman;
 
         private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 

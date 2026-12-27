@@ -13,6 +13,7 @@ public partial class PlayerObject
         public readonly (int Rate, long Until)[] Damage = [(100, 0), (100, 0), (100, 0)]; // 0 全部 1 玩家 2 怪物
         public readonly Dictionary<string, (int Percent, long Until)> Absorb = new(StringComparer.OrdinalIgnoreCase);
         public (long Least, long Left, bool Percent, long Until) Guard;
+        public long FullExp; // HIGHLEVELKILLMONFIXEXP 到什么时候
         public long Next = long.MaxValue;
     }
 
@@ -39,6 +40,14 @@ public partial class PlayerObject
 
     internal void SetClassicGomGuard(long least, long left, bool percent, long seconds) =>
         (_classicGomEdge ??= new()).Guard = (least, left, percent, ClassicGomUntil(seconds));
+
+    /// <summary>等级高了打怪经验不减，管这么多秒。0 = 马上停。</summary>
+    internal void SetClassicGomFullExp(long seconds)
+    {
+        GomFullMonsterExp = seconds > 0;
+        (_classicGomEdge ??= new()).FullExp = seconds > 0 ? ClassicGomUntil(seconds) : 0;
+        if (seconds > 0) ClassicGomEdgeUntil(_classicGomEdge.FullExp);
+    }
 
     /// <summary>CHANGEDAMAGE：这个人打出去的。</summary>
     internal int ClassicGomOutgoing(MapObject target, int damage)
@@ -81,6 +90,11 @@ public partial class PlayerObject
             if (until > Envir.Time) { ClassicGomEdgeUntil(until); continue; }
             edge.Damage[kind] = (100, 0);
             ScriptTriggers.ClassicGomEvent(this, "ChangePowerTimeOut" + kind.ToString(CultureInfo.InvariantCulture));
+        }
+        if (edge.FullExp != 0)
+        {
+            if (edge.FullExp > Envir.Time) ClassicGomEdgeUntil(edge.FullExp);
+            else (edge.FullExp, GomFullMonsterExp) = (0, false);
         }
         foreach (var (monster, absorb) in edge.Absorb.ToArray())
         {
