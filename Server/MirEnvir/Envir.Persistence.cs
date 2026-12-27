@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Server.MirDatabase;
 using Server.MirObjects;
 
@@ -19,6 +20,17 @@ public partial class Envir
     private bool CompanionPending => saveFailures.Keys.Any(area => area is Area.行会 or Area.城堡 or Area.商品
         or Area.脚本变量 or Area.角色扩展 or Area.角色属性 or Area.倍率);
     private int lastGuildFileCount;
+    // 上次和账号一起提交成功的行会、城堡内容。按内容比较，哪里改了行会都不会漏存。
+    private readonly Dictionary<string, byte[]> publishedCompanions = new();
+    private bool guildSkipped;
+
+    /// <summary>重新读档前调用：上次运行留下的城堡和比较记录不能写到刚换回来的存档上。</summary>
+    private void ForgetCompanions()
+    {
+        publishedCompanions.Clear();
+        ConquestList.Clear();
+    }
+
     public bool Saving => AccountWriter.CurrentCount == 0;
     public static string ConsoleSaveAlert => string.Join("　",
         new[] { Main.SaveAlert, Edit.SaveAlert }.Where(text => text.Length > 0).Distinct());
@@ -142,6 +154,7 @@ public partial class Envir
         if (!ownsWriter && background) return false;
         byte[] details = null;
         ArchiveSet archive = null;
+        var captured = new List<Action>();
         bool queued = false;
         bool publishing = false;
         try
@@ -161,18 +174,9 @@ public partial class Envir
             DurableStore.Recover();
             bool creating = accountState == ReadState.Unopened;
             long batch = ++nextAccountBatch;
-            var guilds = new List<byte[]>();
             bool refresh = RosterChanged;
-            if (refresh)
-            {
-                Directory.CreateDirectory(Settings.GuildPath);
-                for (int i = 0; i < GuildList.Count; ++i)
-                {
-                    using var data = new MemoryStream();
-                    using (var writer = new BinaryWriter(data)) CurrentGuild(i).Save(writer);
-                    guilds.Add(data.ToArray());
-                }
-            }
+            int guildCount = GuildList.Count;
+            var companions = CaptureCompanions(refresh, captured);
             if ((background || editor) && !accountBatchIncomplete && !CompanionPending)
             {
                 try { archive = ArchiveSet.Capture(DateTime.UtcNow); }
@@ -189,7 +193,9 @@ public partial class Envir
                 lock (AccountPublication)
                 {
                     if (batch <= publishedAccountBatch) return;
-                    DurableStore.Commit(account, details, guilds, creating);
+                    DurableStore.Commit(account, details, companions, creating);
+                    foreach (var file in companions)
+                        publishedCompanions[CompanionPath(file)] = SHA256.HashData(file.Data);
                     observedAccounts = true;
                     if (creating && accountState == ReadState.Unopened) accountState = ReadState.Complete;
                     publishedAccountBatch = batch;
@@ -215,6 +221,7 @@ public partial class Envir
                             if (batch > publishedAccountBatch)
                             {
                                 ItemInstanceStore.Retry(details);
+                                captured.ForEach(restore => restore());
                                 Alarm(Area.账号, AccountPath, error, true);
                             }
                         }
@@ -234,9 +241,8 @@ public partial class Envir
             if (refresh)
             {
                 lastGuildFileCount = Math.Max(lastGuildFileCount, GuildCount);
-                GuildCount = guilds.Count;
+                GuildCount = guildCount;
                 GuildRefreshNeeded = false;
-                foreach (var guild in GuildList) guild.NeedSave = false;
                 FinishGuildRotation();
             }
             return true;
@@ -244,7 +250,14 @@ public partial class Envir
         catch (Exception error)
         {
             ItemInstanceStore.Retry(details);
+            captured.ForEach(restore => restore());
             Alarm(Area.账号, AccountPath, error, true);
+            // 停服没有下一轮重试，主档写不进时另留一整份。
+            if (stopping)
+            {
+                try { SaveRecoverySnapshot(); }
+                catch (Exception snapshotError) { RuntimeGuard.Report("停服应急存档", snapshotError); }
+            }
             return false;
         }
         finally
@@ -258,6 +271,61 @@ public partial class Envir
         }
     }
 
+    private static string CompanionPath(DurableStore.Companion file) =>
+        file.Castle ? DurableStore.CastleFile(file.Index) : DurableStore.GuildFile(file.Index);
+
+    /// <summary>
+    /// 取本轮改过的行会和城堡，跟账号同一批提交。取到就清 NeedSave，存盘期间又改的留到下一轮；没提交成由 restore 标回去。
+    /// </summary>
+    private List<DurableStore.Companion> CaptureCompanions(bool allGuilds, List<Action> restore)
+    {
+        var files = new List<DurableStore.Companion>();
+        bool castlesRead = true;
+        guildSkipped = false;
+        if (guildsLoaded || allGuilds)
+        {
+            for (int i = 0; i < GuildList.Count; ++i)
+            {
+                var guild = CurrentGuild(i);
+                // 重排时编号会变，缺一个都不能提交。平时单个写不出来只留下它的旧文件，不挡账号。
+                try { Add(false, i, guild.Save, allGuilds, guild.NeedSave, dirty => guild.NeedSave = dirty); }
+                catch (Exception error) when (!allGuilds)
+                {
+                    guildSkipped = true;
+                    Alarm(Area.行会, $"{guild?.Name}｜第 {i} 个行会没有存进这一批", error, true);
+                }
+            }
+        }
+        foreach (var castle in ConquestList)
+        {
+            try { Add(true, castle.Info.Index, castle.Save, false, castle.NeedSave, dirty => castle.NeedSave = dirty); }
+            catch (Exception error)
+            {
+                castlesRead = false;
+                Alarm(Area.城堡, $"城堡 {castle?.Info?.Index} 没有存进这一批", error, true);
+            }
+        }
+        if (castlesRead) Recovered(Area.城堡);
+        return files;
+
+        void Add(bool castle, int index, Action<BinaryWriter> save, bool always, bool dirty, Action<bool> mark)
+        {
+            using var data = new MemoryStream();
+            using (var writer = new BinaryWriter(data, System.Text.Encoding.UTF8, true)) save(writer);
+            var file = new DurableStore.Companion(castle, index, data.ToArray());
+            string path = CompanionPath(file);
+            if (!publishedCompanions.TryGetValue(path, out byte[] known) && File.Exists(path))
+                publishedCompanions[path] = known = SHA256.HashData(File.ReadAllBytes(path));
+            if (always || known == null || !File.Exists(path) || !known.AsSpan().SequenceEqual(SHA256.HashData(file.Data)))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                files.Add(file);
+            }
+            if (dirty) restore.Add(() => mark(true));
+            mark(false);
+        }
+    }
+
     // 系统仍在替换正式文件时，另写一份可人工核对的同步存档。不能向跨服结算返回已提交。
     private void SaveRecoverySnapshot()
     {
@@ -268,6 +336,10 @@ public partial class Envir
         DurableStore.Write(Path.Combine(directory, ItemInstanceStore.PathName), writer => writer.Write(snapshot));
         for (int i = 0; i < GuildList.Count; ++i)
             DurableStore.Write(Path.Combine(guildPath, i + ".mgd"), GuildList[i].Save);
+        string castlePath = Path.Combine(directory, "Conquests");
+        Directory.CreateDirectory(castlePath);
+        foreach (var castle in ConquestList.Where(castle => castle.Info != null))
+            DurableStore.Write(Path.Combine(castlePath, castle.Info.Index + ".mcd"), castle.Save);
         // 不能再次进入尚未完成的侧文件写入过程。主档最后生成，目录永不自动覆盖运行数据。
         DurableStore.Write(Path.Combine(directory, Path.GetFileName(AccountPath)), WriteAccountContents);
         Alarm(Area.账号补存, $"等待替换超时，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
@@ -291,31 +363,9 @@ public partial class Envir
         catch (Exception error) { Alarm(Area.行会, "清理旧尾号失败", error, true); }
     }
 
-    private bool SaveGuildFile(GuildInfo guild, int index)
-    {
-        string path = Path.Combine(Settings.GuildPath, index + ".mgd");
-        try
-        {
-            Directory.CreateDirectory(Settings.GuildPath);
-            DurableStore.Write(path, guild.Save);
-            guild.NeedSave = false;
-            return true;
-        }
-        catch (Exception error)
-        {
-            guild.NeedSave = true;
-            Alarm(Area.行会, $"{guild.Name}｜{path}", error, true);
-            return false;
-        }
-    }
+    internal bool TrySaveCrossSiegeGuild(GuildInfo guild) => GuildList.Contains(guild) && TrySaveAccounts();
 
-    internal bool TrySaveCrossSiegeGuild(GuildInfo guild)
-    {
-        if (RosterChanged) return false;
-        int index = GuildList.IndexOf(guild);
-        return index >= 0 && SaveGuildFile(guild, index);
-    }
-
+    // 行会、城堡和账号里的钱、东西是连着的，不单独写。forced 只为和其他存盘入口一致，改没改由内容决定。
     private void SaveGuilds(bool forced = false)
     {
         if (!guildsLoaded && GuildCount > 0)
@@ -323,41 +373,10 @@ public partial class Envir
             Alarm(Area.行会, "行会未完整读入，禁止重排");
             return;
         }
-        if (RosterChanged)
-        {
-            if (!TrySaveAccounts()) Alarm(Area.行会, "行会重排尚未提交，保留原文件", retry: true);
-            return;
-        }
-        bool success = true;
-        for (int i = 0; i < GuildList.Count; ++i)
-        {
-            var guild = CurrentGuild(i);
-            if (forced || guild.NeedSave) success &= SaveGuildFile(guild, i);
-        }
-        if (success) FinishGuildRotation();
+        if (TrySaveAccounts() && !guildSkipped) FinishGuildRotation();
     }
 
-    private void SaveConquests(bool forced = false)
-    {
-        bool success = true;
-        foreach (var castle in ConquestList)
-        {
-            if (!forced && !castle.NeedSave) continue;
-            try
-            {
-                Directory.CreateDirectory(Settings.ConquestsPath);
-                DurableStore.Write(Path.Combine(Settings.ConquestsPath, castle.Info.Index + ".mcd"), castle.Save);
-                castle.NeedSave = false;
-            }
-            catch (Exception error)
-            {
-                success = false;
-                castle.NeedSave = true;
-                Alarm(Area.城堡, $"城堡 {castle.Info?.Index} 存盘失败", error, true);
-            }
-        }
-        if (success) Recovered(Area.城堡);
-    }
+    private void SaveConquests(bool forced = false) => TrySaveAccounts();
 
     private bool SaveGoods(bool forced = false)
     {
