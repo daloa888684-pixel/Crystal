@@ -945,6 +945,7 @@ namespace Server.MirObjects
             try { CallPage(player, objectID, key, invokeSpecial, state); }
             catch (Exception error) when (ScriptRun.Locate())
             {
+                ScriptRun.Halt();
                 if (!state.Shown) state.Restore();
                 player.NPCData.Remove("NPCInputStr");
                 if (ScriptRun.Report(error, this, key, "角色 " + player.Name))
