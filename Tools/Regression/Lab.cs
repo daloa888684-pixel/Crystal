@@ -300,6 +300,7 @@ internal sealed class Lab : IAsyncDisposable
             "castle-records" => "castle-overview",
             "material-checks" or "script-load" => "asset-limits",
             "client-display" => "et-flow",
+            "connection-full" => "equipment-names",
             _ => profile
         });
         var world = Envir.Main;
@@ -307,6 +308,7 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
         if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
         if (profile == "connection-limits") Settings.MaxIP = 2;
+        if (profile == "connection-full") Settings.MaxUser = 2;
         if (profile == "operator-custom") Settings.GMPassword = Guid.NewGuid().ToString("N");
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
@@ -320,6 +322,7 @@ internal sealed class Lab : IAsyncDisposable
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else if (profile == "storage-value-bounds") Scenarios.CheckValueBounds(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
+                else if (profile == "storage-connection-guard") Scenarios.CheckConnectionGuard(world, report);
                 else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
                 else if (typeof(Scenarios).GetMethod("Rules" + profile["storage-".Length..],
                     BindingFlags.Static | BindingFlags.NonPublic) is { } rules) rules.Invoke(null, [world, report]);
