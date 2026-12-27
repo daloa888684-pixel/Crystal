@@ -100,17 +100,14 @@ namespace Server.MirNetwork
         public bool HeroStorageSent;
         public Dictionary<long, DateTime> SentRankings = new Dictionary<long, DateTime>();
 
-        private DateTime _dataCounterReset;
+        private long _dataCounterReset;
         private int _dataCounter;
-        private FixedSizedQueue<Packet> _lastPackets;
 
         public MirConnection(int sessionID, TcpClient client)
         {
             SessionID = sessionID;
             IPAddress = client.Client.RemoteEndPoint.ToString().Split(':')[0];
             ItemBindingAddress = ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString());
-
-            Envir.UpdateIPBlock(IPAddress, TimeSpan.FromSeconds(Settings.IPBlockSeconds));
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressConnected), IPAddress));
 
@@ -119,8 +116,6 @@ namespace Server.MirNetwork
 
             TimeConnected = Envir.Time;
             TimeOutTime = TimeConnected + Settings.TimeOut;
-
-            _lastPackets = new FixedSizedQueue<Packet>(10);
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
@@ -189,57 +184,45 @@ namespace Server.MirNetwork
 
             Interlocked.Add(ref receivedBytes, dataRead);
 
-            if (_dataCounterReset < Envir.Now)
-            {
-                _dataCounterReset = Envir.Now.AddSeconds(5);
-                _dataCounter = 0;
-            }
-
-            _dataCounter++;
-
+            Packet p;
             try
             {
                 byte[] rawBytes = result.AsyncState as byte[];
-
                 byte[] temp = _rawData;
                 _rawData = new byte[dataRead + temp.Length];
                 Buffer.BlockCopy(temp, 0, _rawData, 0, temp.Length);
                 Buffer.BlockCopy(rawBytes, 0, _rawData, temp.Length, dataRead);
 
-                Packet p;
-
                 while ((p = Packet.ReceivePacket(_rawData, out _rawData)) != null)
-                    _receiveList.Enqueue(p);
+                {
+                    // 只统计这条连接刚解出的完整包。拆分、合并接收和队列内重试独立处理。
+                    long now = Envir.Stopwatch.ElapsedMilliseconds;
+                    if (now >= _dataCounterReset)
+                    {
+                        _dataCounterReset = now + 5000;
+                        _dataCounter = 0;
+                    }
+                    int limit = Settings.MaxPacket;
+                    if (++_dataCounter > limit)
+                    {
+                        EndTransport("收包超限");
+                        M2ConsoleOptions.RateLimit(_dataCounter, limit);
+                        MessageQueue.Enqueue($"连接收包超限｜会话 {SessionID}｜5 秒内 {_dataCounter} 个包，上限 {limit}，已断开本连接。");
+                        return;
+                    }
+                    _receiveList?.Enqueue(p);
+                }
             }
-            catch
+            catch (InvalidDataException)
             {
                 Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
-
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressDisconnectedInvalidPacket), IPAddress));
-
-                Disconnecting = true;
+                EndTransport("封包无效");
                 return;
             }
-
-            if (_dataCounter > Settings.MaxPacket)
+            catch (Exception error)
             {
-                M2ConsoleOptions.RateLimit(_dataCounter, Settings.MaxPacket);
-                Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
-
-                List<string> packetList = new List<string>();
-
-                while (_lastPackets.Count > 0)
-                {
-                    _lastPackets.TryDequeue(out Packet pkt);
-
-                    Enum.TryParse<ClientPacketIds>((pkt?.Index ?? 0).ToString(), out ClientPacketIds cPacket);
-
-                    packetList.Add(cPacket.ToString());
-                }
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressDisconnectedLargePackets), IPAddress, String.Join(",", packetList.Distinct())));
-
-                Disconnecting = true;
+                EndTransport("接收数据", error);
                 return;
             }
 
@@ -299,8 +282,6 @@ namespace Server.MirNetwork
             {
                 Packet p;
                 if (!_receiveList.TryDequeue(out p)) continue;
-
-                _lastPackets.Enqueue(p);
 
                 TimeOutTime = Envir.Time + Settings.TimeOut;
                 try { ProcessPacket(p); }

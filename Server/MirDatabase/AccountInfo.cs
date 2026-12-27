@@ -228,6 +228,8 @@ namespace Server.MirDatabase
             writer.Write(AdminAccount);
         }
 
+        public bool HasFreeCharacterSlot => Characters.Count(role => !role.Deleted) < Globals.MaxCharacterCount;
+
         public List<SelectInfo> GetSelectInfo()
         {
             List<SelectInfo> list = new List<SelectInfo>();
