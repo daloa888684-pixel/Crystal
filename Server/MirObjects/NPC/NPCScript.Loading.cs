@@ -178,8 +178,16 @@ public partial class NPCScript
         int previous = actions?.Count ?? segment.CheckList.Count;
         try
         {
-            if (actions == null) segment.ParseCheck(text);
-            else segment.ParseAct(actions, text);
+            if (actions != null) segment.ParseAct(actions, text);
+            else
+            {
+                segment.ParseCheck(text);
+                if (segment.CheckList.Count == previous) //不能悄悄丢掉，丢了就等于成立
+                {
+                    if (!ScriptPoint.Rejected) ScriptPoint.Reject("没有这个判断，或者后面少写了，这一行按不成立算");
+                    segment.CheckList.Add(new NPCChecks(CheckType.Invalid));
+                }
+            }
         }
         catch (Exception ex)
         {

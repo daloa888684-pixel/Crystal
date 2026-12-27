@@ -2808,6 +2808,7 @@ namespace Server.MirObjects
                         MakeCommandItem(parts);
                         break;
                     case "CLEARBUFFS":
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         foreach (var buff in Buffs)
                         {
                             buff.FlagForRemoval = true;
@@ -4610,6 +4611,7 @@ namespace Server.MirObjects
 
                         break;
                     case "SETTIMER":
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         if (parts.Length < 4) return;
 
                         string key = parts[1];

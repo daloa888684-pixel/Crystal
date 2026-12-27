@@ -1906,6 +1906,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHour:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -1919,6 +1920,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMinute:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -1937,6 +1939,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHum:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -1955,6 +1958,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMon:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -1979,6 +1983,7 @@ namespace Server.MirObjects
 
                         if (!int.TryParse(param[2], out tempInt) || !int.TryParse(param[4], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2001,6 +2006,7 @@ namespace Server.MirObjects
                     case CheckType.Random:
                         if (!int.TryParse(param[0], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2009,6 +2015,15 @@ namespace Server.MirObjects
                         break;
                     case CheckType.CheckCalc:
                         failed = !CheckCalculation(param);
+                        break;
+                    case CheckType.CheckConquest:
+                        failed = check.Malformed || !TryScriptCastleNumber(param[0], out var peaceCastle) || peaceCastle.WarIsOn;
+                        break;
+                    case CheckType.CheckTimer:
+                        failed = !CheckTimerLeft(null, param);
+                        break;
+                    default:
+                        if (!check.Malformed) ScriptPoint.Reject("这里没有玩家，看不了这一条，按不成立算");
                         break;
                 }
 
@@ -2116,6 +2131,7 @@ namespace Server.MirObjects
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
@@ -2141,6 +2157,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHour:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2154,6 +2171,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMinute:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2168,6 +2186,7 @@ namespace Server.MirObjects
                         int x, y, range;
                         if (!int.TryParse(param[0], out x) || !int.TryParse(param[1], out y) || !int.TryParse(param[2], out range))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2190,6 +2209,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHum:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2208,6 +2228,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMon:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2232,6 +2253,7 @@ namespace Server.MirObjects
 
                         if (!int.TryParse(param[2], out tempInt) || !int.TryParse(param[4], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2254,6 +2276,7 @@ namespace Server.MirObjects
                     case CheckType.Random:
                         if (!int.TryParse(param[0], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2262,6 +2285,15 @@ namespace Server.MirObjects
                         break;
                     case CheckType.CheckCalc:
                         failed = !CheckCalculation(param);
+                        break;
+                    case CheckType.CheckConquest:
+                        failed = check.Malformed || !TryScriptCastleNumber(param[0], out var peaceCastle) || peaceCastle.WarIsOn;
+                        break;
+                    case CheckType.CheckTimer:
+                        failed = !CheckTimerLeft(null, param);
+                        break;
+                    default:
+                        if (!check.Malformed) ScriptPoint.Reject("这里没有玩家，看不了这一条，按不成立算");
                         break;
                 }
 
@@ -2415,6 +2447,7 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[1], out int reb))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
@@ -2440,6 +2473,7 @@ namespace Server.MirObjects
                             //没穿装备算 -1，所以 "CHECKSTRENGTHEN 武器 > 5" 没穿武器时不成立
                             if (!int.TryParse(param[2], out int strLevel))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
@@ -2467,6 +2501,7 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[1], out int extraCount))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
@@ -2499,6 +2534,7 @@ namespace Server.MirObjects
                         {
                             if (!ushort.TryParse(param[1], out ushort level))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
@@ -2522,6 +2558,7 @@ namespace Server.MirObjects
                     case CheckType.CheckGold:
                         if (!uint.TryParse(param[1], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2562,6 +2599,7 @@ namespace Server.MirObjects
                     case CheckType.CheckCredit:
                         if (!uint.TryParse(param[1], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2599,6 +2637,7 @@ namespace Server.MirObjects
 
                         if (!MirGender.TryParse(param[0], false, out gender))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2611,6 +2650,7 @@ namespace Server.MirObjects
 
                         if (!MirClass.TryParse(param[0], true, out mirClass))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2628,6 +2668,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHour:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2641,6 +2682,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMinute:
                         if (!uint.TryParse(param[0], out tempUint))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2680,6 +2722,7 @@ namespace Server.MirObjects
                     case CheckType.CheckPkPoint:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2699,6 +2742,7 @@ namespace Server.MirObjects
                         int x, y, range;
                         if (!int.TryParse(param[0], out x) || !int.TryParse(param[1], out y) || !int.TryParse(param[2], out range))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2724,6 +2768,7 @@ namespace Server.MirObjects
 
                         if (!uint.TryParse(param[0], out tempUint) || !uint.TryParse(param[1], out onCheck) || tempUint >= Globals.FlagIndexCount)
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2738,6 +2783,7 @@ namespace Server.MirObjects
                     case CheckType.CheckHum:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2756,6 +2802,7 @@ namespace Server.MirObjects
                     case CheckType.CheckMon:
                         if (!int.TryParse(param[1], out tempInt) || !int.TryParse(param[3], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2780,6 +2827,7 @@ namespace Server.MirObjects
 
                         if (!int.TryParse(param[2], out tempInt) || !int.TryParse(param[4], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2802,6 +2850,7 @@ namespace Server.MirObjects
                     case CheckType.Random:
                         if (!int.TryParse(param[0], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2816,6 +2865,7 @@ namespace Server.MirObjects
                     case CheckType.GroupCount:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2852,6 +2902,7 @@ namespace Server.MirObjects
                     case CheckType.PetCount:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2862,14 +2913,12 @@ namespace Server.MirObjects
                     case CheckType.PetLevel:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
 
-                        for (int p = 0; p < player.Pets.Count(); p++)
-                        {
-                            failed = !Compare(param[0], player.Pets[p].PetLevel, tempInt);
-                        }
+                        failed = !player.Pets.Any(pet => Compare(param[0], pet.PetLevel, tempInt)); //有一只满足就行，没带宝宝不成立
                         break;
 
                     case CheckType.CheckCalc:
@@ -2888,6 +2937,7 @@ namespace Server.MirObjects
                     case CheckType.CheckQuest:
                         if (!int.TryParse(param[0], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2928,6 +2978,7 @@ namespace Server.MirObjects
                     case CheckType.HasBagSpace:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2949,6 +3000,7 @@ namespace Server.MirObjects
                     case CheckType.AffordGuard:
                         if (!int.TryParse(param[0], out tempInt) || !int.TryParse(param[1], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -2982,6 +3034,7 @@ namespace Server.MirObjects
                     case CheckType.AffordGate:
                         if (!int.TryParse(param[0], out tempInt) || !int.TryParse(param[1], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3015,6 +3068,7 @@ namespace Server.MirObjects
                     case CheckType.AffordWall:
                         if (!int.TryParse(param[0], out tempInt) || !int.TryParse(param[1], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3048,6 +3102,7 @@ namespace Server.MirObjects
                     case CheckType.AffordSiege:
                         if (!int.TryParse(param[0], out tempInt) || !int.TryParse(param[1], out tempInt2))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3082,6 +3137,7 @@ namespace Server.MirObjects
                         GuildRankOptions guildPermissions;
                         if (!Enum.TryParse(param[0], true, out guildPermissions))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3104,49 +3160,13 @@ namespace Server.MirObjects
                             player.MyGuild == null || player.MyGuild.Guildindex != ownerCastle.GuildInfo.Owner;
                         break;
                     case CheckType.CheckTimer:
-                        {
-                            if (!long.TryParse(param[1], out long time))
-                            {
-                                failed = true;
-                                break;
-                            }
-
-                            try
-                            {
-                                var globalTimerKey = "_-" + param[0];
-
-                                Timer timer;
-
-                                if (Envir.Timers.ContainsKey(globalTimerKey))
-                                {
-                                    timer = Envir.Timers[globalTimerKey];
-                                }
-                                else
-                                {
-                                    timer = player.GetTimer(param[0]);
-                                }
-
-                                long remainingTime = 0;
-
-                                if (timer != null)
-                                {
-                                    remainingTime = (timer.RelativeTime - Envir.Time) / 1000;
-                                    break;
-                                }
-
-                                failed = !Compare(param[0], remainingTime, time);
-                            }
-                            catch (ArgumentException)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[0], Key));
-                                return true;
-                            }
-                        }
+                        failed = !CheckTimerLeft(player, param);
                         break;
 
                     case CheckType.HeroLevel:
                         if (!int.TryParse(param[1], out tempInt))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3164,6 +3184,7 @@ namespace Server.MirObjects
                         MirClass heroClass;
                         if (!MirClass.TryParse(param[0], true, out heroClass))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3181,6 +3202,7 @@ namespace Server.MirObjects
                         MirGender heroGender;
                         if (!MirGender.TryParse(param[0], false, out heroGender))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3200,6 +3222,7 @@ namespace Server.MirObjects
 
                         if (!ushort.TryParse(param[1], out heroItemCount))
                         {
+                            ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                             failed = true;
                             break;
                         }
@@ -3234,11 +3257,18 @@ namespace Server.MirObjects
                         {
                             if (!Enum.TryParse(param[0], true, out BuffType buffType))
                             {
+                                ScriptPoint.Reject("后面的值写得不对，这一条按不成立算");
                                 failed = true;
                                 break;
                             }
                             failed = !player.HasBuff(buffType);
                         }
+                        break;
+                    case CheckType.HasGT:
+                        failed = player.MyGuild?.HasGT != true;
+                        break;
+                    default:
+                        if (!check.Malformed) ScriptPoint.Reject("这条判断还没有做，按不成立算");
                         break;
                 }
 
@@ -5556,6 +5586,15 @@ namespace Server.MirObjects
             Act(ElseActList);
         }
 
+        /// <summary>CHECKTIMER 名字 比较符 秒数：看还剩几秒，没有这个计时器算 0。没有玩家时只看全服计时器。</summary>
+        private static bool CheckTimerLeft(PlayerObject player, IList<string> param)
+        {
+            if (!long.TryParse(param[2], out long time)) return ScriptPoint.Reject("秒数应写整数");
+            if (!Envir.Timers.TryGetValue("_-" + param[0], out Timer timer)) timer = player?.GetTimer(param[0]);
+            long left = timer == null ? 0 : Math.Max(0, (timer.RelativeTime - Envir.Time + Settings.Second - 1) / Settings.Second);
+            return Compare(param[1], left, time);
+        }
+
         public static bool Compare<T>(string op, T left, T right) where T : IComparable<T>
         {
             switch (op)
@@ -5568,7 +5607,7 @@ namespace Server.MirObjects
                 case "==": return left.Equals(right);
                 case "<>":
                 case "!=": return !left.Equals(right);
-                default: throw new ArgumentException($"Invalid comparison operator: {op}", nameof(op));
+                default: return ScriptPoint.Reject($"比较符「{op}」不对，只能写 > < >= <= == !=，这一条按不成立算");
             }
         }
 
