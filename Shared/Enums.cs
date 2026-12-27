@@ -1766,6 +1766,7 @@ public enum ServerPacketIds : short
     ScriptUiPatch = 325,
     ScriptUiStyle = 326,
     CrossSiegeTravel = 327,
+    ListPart = 328,
 }
 
 public enum ClientPacketIds : short

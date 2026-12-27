@@ -183,6 +183,7 @@ namespace Server.MirObjects
         public PoisonType CurrentPoison = PoisonType.None;
         public List<DelayedAction> ActionList = new List<DelayedAction>();
 
+        internal int ConsecutiveErrors;
         public LinkedListNode<MapObject> Node;
         public LinkedListNode<MapObject> NodeThreaded;
         public long RevTime;
@@ -261,11 +262,15 @@ namespace Server.MirObjects
                 EXPOwner = null;
             }
 
-            for (int i = 0; i < ActionList.Count; i++)
+            // 先取走到期项再执行。单项出错不能重放已执行的部分，新加入的动作下轮再检查。
+            int remaining = ActionList.Count;
+            for (int i = 0; remaining-- > 0 && i < ActionList.Count;)
             {
-                if (Envir.Time < ActionList[i].Time) continue;
-                Process(ActionList[i]);
+                var action = ActionList[i];
+                if (action != null && Envir.Time < action.Time) { i++; continue; }
                 ActionList.RemoveAt(i);
+                try { Process(action); }
+                catch (Exception error) { RuntimeGuard.Report("对象延迟动作", error, this); }
             }
         }
 
@@ -378,6 +383,7 @@ namespace Server.MirObjects
             if (Node != null)
                 throw new InvalidOperationException("Node is not null, Object already spawned");
 
+            ConsecutiveErrors = 0;
             Node = Envir.Objects.AddLast(this);
             if ((Race == ObjectType.Monster) && Settings.Multithreaded)
             {

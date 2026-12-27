@@ -1,0 +1,81 @@
+; 【44 全服喊话】花元宝在全服顶上喊一句，有屏蔽词、有字数限制、全服共用冷却。
+; 【装在哪】1 新建一个 NPC，脚本名填 脚本样例/44_全服喊话
+;     2 把 屏蔽词.txt 放到 Envir\QuestDiary\脚本样例\屏蔽词.txt（和 16 装备刻名共用一份）
+; 【能改的】@设置 里带 ★ 的收费、冷却；@@喊 里带 ★ 的字数；屏蔽词一行一个。
+; 【怎么验收】1 填屏蔽词、带 < > / 的、超过 40 个字的，都喊不出去，元宝不少。2 元宝不够，提示。
+;     3 喊成功，全服看到，元宝少一次。4 别人马上再喊，提示等几秒。
+
+[@设置]
+#ACT
+; ★ 喊一次多少元宝
+MOV N$样44_宝 5
+; ★ 全服隔多少秒能喊一句
+MOV N$样44_冷却 30
+; ★ 几级才能喊
+MOV N$样44_级 20
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+喊一句 <$STR(N$样44_宝)> 元宝，全服都看得到。骂人、拉人的喊不出去。
+<喊话/@@喊>
+<关闭/@EXIT>
+
+[@@喊]
+#ACT
+CALLEX @设置
+MOV S$样44_话 "%INPUTSTR"
+GETTIME N$样44_现在
+MOV N$样44_还要 <$GLOBAL(样44_下次)>
+DEC N$样44_还要 N$样44_现在
+#IF
+LEVEL < <$STR(N$样44_级)>
+#SAY
+要 <$STR(N$样44_级)> 级才能喊。
+<返回/@MAIN>
+#ACT
+BREAK
+; ★ 1 到 40 个字
+#IF
+CHKSTRLEN <$STR(S$样44_话)> >= 1
+CHKSTRLEN <$STR(S$样44_话)> <= 40
+CHKSTR <$STR(S$样44_话)> 不包含 <
+CHKSTR <$STR(S$样44_话)> 不包含 >
+CHKSTR <$STR(S$样44_话)> 不包含 /
+#ACT
+#ELSESAY
+要 1 到 40 个字，不能带 < > /。
+<返回/@MAIN>
+#ELSEACT
+BREAK
+#IF
+CHECKCONTAINSTEXTLISTEX ..\QuestDiary\脚本样例\屏蔽词.txt <$STR(S$样44_话)>
+#SAY
+这句话里有不让说的词。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR N$样44_还要 > 0
+#SAY
+刚有人喊过，还要等 <$STR(N$样44_还要)> 秒。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKCREDIT < <$STR(N$样44_宝)>
+#SAY
+元宝不够，要 <$STR(N$样44_宝)>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKECREDIT <$STR(N$样44_宝)>
+INC N$样44_现在 N$样44_冷却
+CALCVAR GLOBAL 样44_下次 = <$STR(N$样44_现在)>
+GLOBALMESSAGE "【喊话】<$USERNAME>：<$STR(S$样44_话)>" Announcement
+#SAY
+喊出去了。
+<返回/@MAIN>

@@ -250,8 +250,12 @@ internal sealed class DynamicNpcRoutes
 
     private static void RemoveActor(NPCObject npc)
     {
-        npc.Despawn();
-        npc.CurrentMap.RemoveObject(npc);
+        // 已因运行异常撤下的动态 NPC 仍按原规则到期，不能重复退出或改动持久设置。
+        if (npc.Node != null)
+        {
+            npc.Despawn();
+            npc.CurrentMap.RemoveObject(npc);
+        }
         Envir.Main.NPCs.Remove(npc);
         Envir.Main.Scripts.Remove(npc.ScriptID);
     }

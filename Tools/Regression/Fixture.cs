@@ -31,6 +31,7 @@ internal static class Fixture
     public static void Build(int port, string profile)
     {
         Directory.CreateDirectory("Configs");
+        if (profile == SampleRig.Profile) { SampleRig.Build(port); return; }
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
         bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped" or "castle-overview";
         bool etSetHooks = profile == "equipment-sets-et";
@@ -1406,7 +1407,7 @@ internal static class Fixture
         const uint price = 6000;
         var seller = MakeRole(1, MarketGold - 2 * Globals.AuctionCost);
         var buyer = MakeRole(2, MarketGold - ExpiryBid);
-        var expiredAt = DateTime.Now.AddDays(-Globals.ConsignmentLength).AddMinutes(-1);
+        var expiredAt = world.Now.AddDays(-Globals.ConsignmentLength).AddMinutes(-1);
         var noBid = new AuctionInfo(seller, world.CreateFreshItem(sword), price, MarketItemType.Auction)
         {
             ConsignmentDate = expiredAt
