@@ -1,4 +1,5 @@
 using System.Globalization;
+using Server.MirEnvir;
 
 namespace Server.MirObjects;
 
@@ -33,6 +34,16 @@ public partial class NPCSegment
             if (!File.Exists(path)) File.Open(path, FileMode.OpenOrCreate, FileAccess.Write).Dispose();
         }
         return path;
+    }
+
+    /// <summary>名单和文本命令用同一套读写：最后一行没有换行也不会接在一起，GBK 的老名单照原来的编码写回。读不了、写不了就停下这一页。</summary>
+    private static bool InNameList(string path, string name) =>
+        (GomTextFiles.PeekLines(path, out string error) ?? throw new IOException(error)).Any(line => GomTextFiles.SameLine(line, name));
+
+    private static void EditNameList(string path, string name, bool add)
+    {
+        if (!(add ? GomTextFiles.AddLine(path, name, out string error, atomic: true) : GomTextFiles.DelLine(path, name, out error, atomic: true)))
+            throw new IOException(error);
     }
 
     /// <summary>RANDOM n：n 次里中一次。0 照旧算中，负数按不成立。</summary>
