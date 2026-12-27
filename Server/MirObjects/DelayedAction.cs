@@ -40,6 +40,10 @@ namespace Server.MirObjects
 
         public bool FlaggedToRemove;
 
+        // 脚本当场跳转时带着走：算在哪一次执行里、已经跳了几次。延时到点的不带。
+        internal ScriptRun ScriptRun;
+        internal int ScriptJumps;
+
         public DelayedAction(DelayedType type, long time, params object[] p)
         {
             StartTime = Envir.Time;

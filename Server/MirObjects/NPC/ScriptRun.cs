@@ -1,0 +1,183 @@
+using System.Text;
+using Server.MirEnvir;
+
+namespace Server.MirObjects;
+
+/// <summary>
+/// 一次脚本执行。玩家点一下、怪物的一个事件页、一条定时页各算一次。
+/// 循环、子页和同一时刻接着跳的页都记在同一次里，延时到点再跑的另算。
+/// 脚本出错只停这一次，日志写明文件、行号、页名和命令。
+/// </summary>
+internal sealed class ScriptRun
+{
+    // 出生页会一层套一层地占栈，死亡页一次可以牵动很多只，分开设。
+    internal const int SpawnDepth = 8, DeathDepth = 32;
+    private const long ReportPeriod = 60_000, ConfigPeriod = 2_000;
+    private const int MaxReports = 1024;
+
+    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters);
+    [ThreadStatic] private static Frame now;
+
+    private int steps;
+    private volatile bool stopped;
+    internal bool Stopped => stopped;
+
+    internal readonly struct Scope(Frame previous) : IDisposable
+    {
+        public void Dispose() => now = previous;
+    }
+
+    /// <summary>正在执行里再进来的页算在同一次里。</summary>
+    internal static Scope Begin()
+    {
+        var scope = new Scope(now);
+        if (now.Run == null) now = new Frame(new ScriptRun(), 0, 0);
+        return scope;
+    }
+
+    /// <summary>接着跳转过来的那一次往下数。别的来源是新的一次。</summary>
+    internal static Scope Resume(DelayedAction action)
+    {
+        var scope = new Scope(now);
+        now = new Frame(action?.ScriptRun ?? new ScriptRun(), action?.ScriptJumps ?? 0, 0);
+        return scope;
+    }
+
+    /// <summary>怪物事件页。玩家脚本引出来的每只怪另算一次，怪物页引出来的算在一起，并记住套了几层。</summary>
+    internal static Scope BeginMonster(int limit, out bool allowed)
+    {
+        var scope = new Scope(now);
+        allowed = now.Monsters < limit;
+        now = now.Monsters == 0 ? new Frame(new ScriptRun(), 0, 1) : now with { Monsters = now.Monsters + 1 };
+        return scope;
+    }
+
+    /// <summary>判断、动作和循环的每一圈各算一步。</summary>
+    internal static void Step()
+    {
+        var run = now.Run;
+        if (run == null) return;
+        if (run.stopped) throw new ScriptStopException(null);
+        if (++run.steps <= StepLimit) return;
+        run.Stop($"这一次执行超过 {StepLimit} 步，已停下。请检查循环有没有结束条件");
+    }
+
+    /// <summary>跳到别的页。马上就跑的算在这一次里，延时的到点另算。</summary>
+    internal static void Queue(PlayerObject player, DelayedAction action)
+    {
+        if (now.Run != null && action.Time <= Envir.Main.Time)
+        {
+            if (now.Jumps >= JumpLimit)
+                now.Run.Stop($"这一次执行连着跳转超过 {JumpLimit} 次，已停下。请检查有没有来回跳的页");
+            action.ScriptRun = now.Run;
+            action.ScriptJumps = now.Jumps + 1;
+        }
+        player.ActionList.Add(action);
+    }
+
+    private void Stop(string reason)
+    {
+        stopped = true;
+        throw new ScriptStopException(reason);
+    }
+
+    #region 出错日志
+
+    private static readonly object Gate = new();
+    private static readonly Dictionary<string, long> Recent = new();
+    [ThreadStatic] private static ScriptPoint failedAt;
+
+    /// <summary>放在 catch 的 when 里。这时还没退出出错的那一行，位置取得到。</summary>
+    internal static bool Locate()
+    {
+        failedAt = ScriptPoint.Current;
+        return true;
+    }
+
+    /// <summary>同一处同一种错一分钟记一次。返回这次要不要告诉玩家。</summary>
+    internal static bool Report(Exception error, NPCScript script, string page, string who)
+    {
+        if (error is ScriptStopException { Reason: null }) return false; // 外层跟着停下，前面已经记过
+        string reason = error is ScriptStopException stop ? stop.Reason
+            : $"执行出错，只停这一次：{error.GetBaseException().Message}（{error.GetBaseException().GetType().Name}，{error.GetBaseException().TargetSite?.Name}）";
+        var point = failedAt.Number > 0 ? failedAt : new ScriptPoint(script == null ? "定时脚本" : script.FileName + ".txt", 0, page);
+        Write(point with { Role = null }, $"{reason}（{who}，页面 {page}）");
+        return true;
+    }
+
+    internal static void Write(ScriptPoint point, string reason)
+    {
+        string key = $"{point.File}|{point.Number}|{reason}";
+        lock (Gate)
+        {
+            long time = Environment.TickCount64;
+            if (Recent.TryGetValue(key, out long until) && until > time) return;
+            if (Recent.Count >= MaxReports)
+            {
+                foreach (string old in Recent.Where(x => x.Value <= time).Select(x => x.Key).ToArray()) Recent.Remove(old);
+                if (Recent.Count >= MaxReports) Recent.Remove(Recent.MinBy(x => x.Value).Key);
+            }
+            Recent[key] = time + ReportPeriod;
+        }
+        if (point.Number > 0) point.Report(reason);
+        else MessageQueue.Instance.Enqueue($"脚本报错｜{point.File}｜{point.Command}｜{reason}".ReplaceLineEndings(" "));
+    }
+
+    #endregion
+
+    #region 上限 Configs/ScriptLimits.ini
+
+    private static int stepLimit = 10000, jumpLimit = 200;
+    private static long nextRead;
+    private static DateTime readTime;
+    private static int StepLimit { get { ReadLimits(); return stepLimit; } }
+    private static int JumpLimit { get { ReadLimits(); return jumpLimit; } }
+
+    private static void ReadLimits()
+    {
+        long time = Environment.TickCount64;
+        if (time < Volatile.Read(ref nextRead)) return;
+        lock (Gate)
+        {
+            if (time < nextRead) return;
+            string file = Path.Combine(Settings.ConfigPath, "ScriptLimits.ini");
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    Directory.CreateDirectory(Settings.ConfigPath);
+                    File.WriteAllLines(file,
+                    [
+                        "; 脚本一次执行的上限。玩家点一下算一次，点完接着跳的页也算在里面。改完两秒内生效。",
+                        "; StepLimit=最多执行多少步，每条判断、每条动作、循环的每一圈各算一步，最少 100",
+                        "; JumpLimit=最多连着跳转多少次（GOTO、CALL、RANDOMGOTO、GROUPGOTO），最少 1",
+                        "[Limits]",
+                        "StepLimit=10000",
+                        "JumpLimit=200",
+                    ], new UTF8Encoding(false));
+                }
+                DateTime changed = File.GetLastWriteTimeUtc(file);
+                if (changed != readTime)
+                {
+                    var reader = new InIReader(file);
+                    stepLimit = Math.Max(100, reader.ReadInt32("Limits", "StepLimit", 10000));
+                    jumpLimit = Math.Max(1, reader.ReadInt32("Limits", "JumpLimit", 200));
+                    readTime = changed;
+                }
+            }
+            catch (Exception error)
+            {
+                MessageQueue.Instance.Enqueue("读取 ScriptLimits.ini 失败，先用原来的上限：" + error.Message);
+            }
+            Volatile.Write(ref nextRead, time + ConfigPeriod);
+        }
+    }
+
+    #endregion
+}
+
+/// <summary>到了上限，整次执行停下。没有原因的是外层跟着停。</summary>
+internal sealed class ScriptStopException(string reason) : Exception(reason)
+{
+    internal string Reason { get; } = reason;
+}

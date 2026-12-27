@@ -665,7 +665,7 @@ namespace Server.MirObjects
                             if (chance < total && Envir.Random.Next(0, (int)Math.Min(total, int.MaxValue)) >= chance) continue;
 
                             string page = p[k + 1];
-                            player.ActionList.Add(new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + page + "]"));
+                            ScriptRun.Queue(player, new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + page + "]"));
                             break;
                         }
                     }
@@ -787,6 +787,7 @@ namespace Server.MirObjects
             {
                 for (long n = 0; n < count; n++)
                 {
+                    ScriptRun.Step(); // 空页转圈也要数
                     NPCScript.RunSegments(page, segment => segment.Check(player));
 
                     if (player.NPCData.ContainsKey(endKey)) break;

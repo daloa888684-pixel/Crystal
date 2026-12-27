@@ -67,14 +67,13 @@ namespace Server.MirEnvir
                 return;
             }
 
-            var matches = Robots.Where(x => x.IsMatch(Envir.Now));
+            // 名单和下一次的时间先定下来。页里重读脚本或出错，都不影响同一时刻的其他页，也不会再跑一遍。
+            DateTime now = Envir.Now;
+            var matches = Robots.Where(x => x.IsMatch(now)).ToList();
+            SetNextCheck();
 
             foreach (var match in matches)
-            {
-                script.Call(match.Page);
-            }
-
-            SetNextCheck();
+                RuntimeGuard.Run("机器人脚本", match, robot => script.Call(robot.Page));
         }
 
         public static void AddRobot(string page)

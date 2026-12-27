@@ -646,7 +646,7 @@ namespace Server.MirObjects
                     CompleteMine(action.Params);
                     break;
                 case DelayedType.NPC:
-                    CompleteNPC(action.Params);
+                    CompleteNPC(action.Params, action);
                     break;
                 case DelayedType.PersonalNpcTimer:
                     CompletePersonalTimer(action);
@@ -4858,8 +4858,9 @@ namespace Server.MirObjects
                     break;
             }
         }
-        private void CompleteNPC(IList<object> data)
+        private void CompleteNPC(IList<object> data, DelayedAction action = null)
         {
+            using var run = ScriptRun.Resume(action);
             uint npcid = (uint)data[0];
             int scriptid = (int)data[1];
             string page = (string)data[2];
@@ -4878,16 +4879,18 @@ namespace Server.MirObjects
                 return;
             }
 
-            NPCDelayed = true;
+            // 同一次执行已经停下，排在后面的页也不再跑。脚本已经撤掉的跳过。
+            if (page.Length == 0 || action?.ScriptRun?.Stopped == true || !Envir.Scripts.TryGetValue(scriptid, out var script)) return;
 
-            if (page.Length > 0)
+            NPCDelayed = true;
+            try
             {
-                var script = NPCScript.Get(scriptid);
                 if (data.Count == 4 && data[3] is NPCScript.EtDelay delay)
                     script.CallEtDelay(this, npcid, page, delay);
                 else
                     script.Call(this, npcid, page);
             }
+            finally { NPCDelayed = false; }
         }
         private UserItem GetBait(int count)
         {
@@ -8767,7 +8770,7 @@ namespace Server.MirObjects
         {
             if (NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
 
-            var script = NPCScript.Get(NPCScriptID);
+            if (!Envir.Scripts.TryGetValue(NPCScriptID, out var script)) return;
             script.Call(this, NPCObjectID, key);
 
             CallNPCNextPage();
@@ -8797,7 +8800,7 @@ namespace Server.MirObjects
                     scriptID = ob.ScriptID;
                 }
 
-                var script = NPCScript.Get(scriptID);
+                if (!Envir.Scripts.TryGetValue(scriptID, out var script)) return;
                 if (key == NPCScript.MainKey) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
                 script.Call(this, objectID, key);
 
@@ -8816,7 +8819,7 @@ namespace Server.MirObjects
 
                 ActionList.RemoveAt(i);
 
-                CompleteNPC(action.Params);
+                CompleteNPC(action.Params, action);
             }
         }
 

@@ -17,11 +17,8 @@ namespace Server.MirObjects
         {
             key = key.ToUpper();
 
-            uint oldObjectID = player.NPCObjectID;
-            int oldScriptID = player.NPCScriptID;
-            NPCPage oldPage = player.NPCPage;
-            List<string> oldSpeech = player.NPCSpeech;
-            var oldSuccess = new Dictionary<NPCSegment, bool>(player.NPCSuccess);
+            using var run = ScriptRun.Begin();
+            var state = new DialogState(player);
 
             NPCPage ran = null;
             player.NPCSpeech = new List<string>();
@@ -35,19 +32,12 @@ namespace Server.MirObjects
 
                 ran = page;
 
-                bool previousBreak = page.BreakFromSegments;
-                page.BreakFromSegments = false;
-                try
+                try { RunSegments(page, segment => ProcessSegment(player, page, segment, LoadedObjectID)); }
+                catch (Exception error) when (ScriptRun.Locate())
                 {
-                    foreach (NPCSegment segment in page.SegmentList)
-                    {
-                        if (page.BreakFromSegments) break;
-                        ProcessSegment(player, page, segment, LoadedObjectID);
-                    }
-                }
-                finally
-                {
-                    page.BreakFromSegments = previousBreak;
+                    ScriptRun.Report(error, this, key, "角色 " + player.Name);
+                    state.Restore();
+                    return true;
                 }
                 if (firstOnly) break;
             }
@@ -55,18 +45,14 @@ namespace Server.MirObjects
             if (routedPage == null && ran != null && player.NPCSpeech.Count > 0)
             {
                 //有文字：当成一次正常的默认 NPC 对话
-                Response(player, ran);
+                try { Response(player, ran, true, state); }
+                catch (Exception error) when (ScriptRun.Locate()) { ScriptRun.Report(error, this, key, "角色 " + player.Name); }
                 player.Enqueue(new S.NPCUpdate { NPCID = LoadedObjectID });
                 return true;
             }
 
             //没文字：还原状态，玩家感觉不到
-            player.NPCObjectID = oldObjectID;
-            player.NPCScriptID = oldScriptID;
-            player.NPCPage = oldPage;
-            player.NPCSpeech = oldSpeech;
-            player.NPCSuccess.Clear();
-            foreach (var pair in oldSuccess) player.NPCSuccess[pair.Key] = pair.Value;
+            state.Restore();
 
             return ran != null;
         }

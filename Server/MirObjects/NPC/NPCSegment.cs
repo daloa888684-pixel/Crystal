@@ -1840,6 +1840,7 @@ namespace Server.MirObjects
             {
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
+                ScriptRun.Step();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.ToList();
 
@@ -1993,7 +1994,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        failed = 0 != Envir.Random.Next(0, tempInt);
+                        failed = !DrawOne(tempInt);
                         break;
                     case CheckType.CheckCalc:
                         failed = !CheckCalculation(param);
@@ -2037,6 +2038,7 @@ namespace Server.MirObjects
             {
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
+                ScriptRun.Step();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(monster, t)).ToList();
 
@@ -2240,7 +2242,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        failed = 0 != Envir.Random.Next(0, tempInt);
+                        failed = !DrawOne(tempInt);
                         break;
                     case CheckType.CheckCalc:
                         failed = !CheckCalculation(param);
@@ -2287,6 +2289,7 @@ namespace Server.MirObjects
             {
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
+                ScriptRun.Step();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
                 List<string> param = check.Params.Select(t => FindVariable(player, t)).ToList();
 
@@ -2696,7 +2699,7 @@ namespace Server.MirObjects
                     case CheckType.Check:
                         uint onCheck;
 
-                        if (!uint.TryParse(param[0], out tempUint) || !uint.TryParse(param[1], out onCheck) || tempUint > Globals.FlagIndexCount)
+                        if (!uint.TryParse(param[0], out tempUint) || !uint.TryParse(param[1], out onCheck) || tempUint >= Globals.FlagIndexCount)
                         {
                             failed = true;
                             break;
@@ -2780,7 +2783,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        failed = 0 != Envir.Random.Next(0, tempInt);
+                        failed = !DrawOne(tempInt);
                         break;
 
                     case CheckType.Groupleader:
@@ -3259,6 +3262,7 @@ namespace Server.MirObjects
 
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                ScriptRun.Step();
                 List<string> param = act.Params.ToList();
                 if (act.Type == ActionType.ScriptVisual)
                 {
@@ -3410,6 +3414,7 @@ namespace Server.MirObjects
             {
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+                ScriptRun.Step();
                 if (act.Type == ActionType.InvalidCost)
                 {
                     costFailed = true;
@@ -4174,7 +4179,7 @@ namespace Server.MirObjects
                                 break;
                             }
                             DelayedAction action = new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
-                            player.ActionList.Add(action);
+                            ScriptRun.Queue(player, action);
                         }
                         break;
 
@@ -4183,7 +4188,7 @@ namespace Server.MirObjects
                             if (!int.TryParse(param[0], out int scriptID)) return;
 
                             var action = new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, scriptID, "[@MAIN]");
-                            player.ActionList.Add(action);
+                            ScriptRun.Queue(player, action);
                         }
                         break;
 
@@ -4273,7 +4278,7 @@ namespace Server.MirObjects
                             Point tempPoint = player.CurrentLocation;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, tempMap, tempPoint);
-                            player.ActionList.Add(action);
+                            ScriptRun.Queue(player, action);
                         }
                         break;
 
@@ -4289,7 +4294,7 @@ namespace Server.MirObjects
                                 var groupMember = player.GroupMembers[j];
 
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, player.CurrentMap, player.CurrentLocation);
-                                groupMember.ActionList.Add(action);
+                                ScriptRun.Queue(groupMember, action);
                             }
                         }
                         break;
@@ -4308,7 +4313,7 @@ namespace Server.MirObjects
                             if (!long.TryParse(param[0], out long tempLong)) return;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, "[" + param[1] + "]", new NPCScript.EtDelay(null, false));
-                            player.ActionList.Add(action);
+                            ScriptRun.Queue(player, action);
                         }
                         break;
 
@@ -4390,6 +4395,8 @@ namespace Server.MirObjects
                             {
                                 try
                                 {
+                                    if (param[1] == "/" && (right == 0 || (right == -1 && left == int.MinValue)))
+                                        throw new ScriptStopException($"除数不能是 {right}，只停这一次");
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(player, param[3].Replace("-", ""), result.ToString());
                                 }
@@ -4522,7 +4529,7 @@ namespace Server.MirObjects
                             for (int j = 0; j < player.GroupMembers.Count(); j++)
                             {
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
-                                player.GroupMembers[j].ActionList.Add(action);
+                                ScriptRun.Queue(player.GroupMembers[j], action);
                             }
                         }
                         break;
@@ -4788,6 +4795,11 @@ namespace Server.MirObjects
                             else
                             {
                                 var lines = File.ReadAllLines(randomTextPath);
+                                if (lines.Length == 0)
+                                {
+                                    ScriptPoint.Reject($"随机文本是空的：{param[0]}");
+                                    break;
+                                }
                                 int index = Envir.Random.Next(0, lines.Length);
                                 string randomText = lines[index];
                                 AddVariable(player, param[1], randomText);
@@ -5213,6 +5225,7 @@ namespace Server.MirObjects
             {
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                ScriptRun.Step();
                 List<string> param = act.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -5393,6 +5406,8 @@ namespace Server.MirObjects
                             {
                                 try
                                 {
+                                    if (param[1] == "/" && (right == 0 || (right == -1 && left == int.MinValue)))
+                                        throw new ScriptStopException($"除数不能是 {right}，只停这一次");
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(monster, param[3].Replace("-", ""), result.ToString());
                                 }

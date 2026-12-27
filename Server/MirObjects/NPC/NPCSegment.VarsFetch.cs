@@ -520,7 +520,7 @@ namespace Server.MirObjects
                             }
                             catch (FormatException ex)
                             {
-                                MessageQueue.Enqueue(string.Format("取数到变量：FORMULATION 公式看不懂（{0}）：{1}（页面 {2}）", ex.Message, formula, Key));
+                                MessageQueue.Enqueue(string.Format("取数到变量：FORMULATION 公式看不懂（{0}）：{1}（页面 {2}）", ex.Message, formula.Length > 80 ? formula[..80] + "…" : formula, Key));
                                 return;
                             }
 
@@ -849,8 +849,11 @@ namespace Server.MirObjects
             return Evaluate(text, variable, etSyntax: true);
         }
 
+        private const int MaxLength = 512, MaxDepth = 64;
+
         private static double Evaluate(string text, Func<string, string> variable, bool etSyntax)
         {
+            if (text?.Length > MaxLength) throw new FormatException($"公式超过 {MaxLength} 字");
             var parser = new Parser(Normalize(text), variable, etSyntax);
             double v = parser.ParseExpression();
             parser.SkipSpace();
@@ -881,6 +884,7 @@ namespace Server.MirObjects
             private readonly Func<string, string> _var;
             private readonly bool _etSyntax;
             public int Pos;
+            private int _depth;
 
             public Parser(string s, Func<string, string> variable, bool etSyntax)
             {
@@ -953,10 +957,16 @@ namespace Server.MirObjects
 
             private double ParseUnary(bool allowPercent = false)
             {
-                if (Eat('-')) return -ParseUnary(allowPercent);
-                if (Eat('+')) return ParseUnary(allowPercent);
-                double v = ParsePrimary(allowPercent);
-                if (Eat('^')) v = Math.Pow(v, ParseUnary());
+                if (_depth++ > MaxDepth) throw new FormatException($"嵌套超过 {MaxDepth} 层");
+                double v;
+                if (Eat('-')) v = -ParseUnary(allowPercent);
+                else if (Eat('+')) v = ParseUnary(allowPercent);
+                else
+                {
+                    v = ParsePrimary(allowPercent);
+                    if (Eat('^')) v = Math.Pow(v, ParseUnary());
+                }
+                _depth--;
                 return v;
             }
 
