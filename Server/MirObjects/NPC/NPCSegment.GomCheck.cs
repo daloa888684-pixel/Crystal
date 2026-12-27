@@ -406,8 +406,8 @@ namespace Server.MirObjects
 
                         if (magic != null)
                         {
-                            if (p[5].Length > 0 && ScriptVars.TryParseVar(p[5], out ScriptVars.VarRef v1) && !v1.IsString) ScriptVars.SetInt(player, v1, magic.Level);
-                            if (p[6].Length > 0 && ScriptVars.TryParseVar(p[6], out ScriptVars.VarRef v2) && !v2.IsString) ScriptVars.SetInt(player, v2, 0);
+                            if (p[5].Length > 0 && ScriptVars.TryParseTarget(p[5], out ScriptVars.VarRef v1) && !v1.IsString) ScriptVars.SetInt(player, v1, magic.Level);
+                            if (p[6].Length > 0 && ScriptVars.TryParseTarget(p[6], out ScriptVars.VarRef v2) && !v2.IsString) ScriptVars.SetInt(player, v2, 0);
                         }
 
                         if (magic == null) return false; //没学过：不管怎么比都不成立

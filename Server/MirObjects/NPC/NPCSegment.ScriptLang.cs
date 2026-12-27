@@ -176,7 +176,7 @@ namespace Server.MirObjects
                 i += 2;
                 return spec;
             }
-            if (ScriptVars.TryParseVar(t[i], out _))
+            if (ScriptVars.TryParseTarget(t[i], out _))
                 return t[i++];
             return null;
         }
@@ -313,10 +313,19 @@ namespace Server.MirObjects
             return ScriptVars.TryParseVar(spec, out var);
         }
 
+        /// <summary>放结果的位置。N1、S1 也收；别的位置不收，免得把 D022 这种地图名当成变量。</summary>
+        private static bool SLTarget(PlayerObject player, string spec, out ScriptVars.VarRef var) =>
+            SLVarRef(player, spec, out var) || ScriptVars.TryParseTarget(spec, out var);
+
         private void SLSet(PlayerObject player, string spec, string value)
         {
-            if (!SLVarRef(player, spec, out ScriptVars.VarRef var)) return;
+            if (!SLTarget(player, spec, out ScriptVars.VarRef var)) return;
             value ??= string.Empty;
+            if (var.Temporary && player == null)
+            {
+                ScriptPoint.Reject($"这里没有玩家，存不了 {var.Display}，换成 G1、A1 这种全服变量");
+                return;
+            }
 
             if (!var.IsString && !long.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out _) && value.Length > 0)
             {

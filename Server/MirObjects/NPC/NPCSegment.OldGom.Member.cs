@@ -62,7 +62,7 @@ namespace Server.MirObjects
         {
             target = target.Trim().Trim('"').TrimStart('%');
             if (target.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && target.EndsWith(")>", StringComparison.Ordinal)) target = target[6..^2];
-            if (SLVarRef(player, target, out _)) SLSet(player, target, value);
+            if (SLTarget(player, target, out _)) SLSet(player, target, value);
             else if (target.Length > 1 && char.IsAsciiLetter(target[0]) && target.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0) AddVariable(player, target, value);
             else ScriptPoint.Reject($"“{target}”不是能写入的变量");
         }

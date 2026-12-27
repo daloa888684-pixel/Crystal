@@ -32,6 +32,7 @@ namespace Server.MirEnvir
             public bool IsString;
             public string Key; //存储用的键，比如 U12、@杀怪数
             public string Display; //报错时显示
+            public bool Temporary; //N1、S1 这种下线就没的，记在人身上，不存档
         }
 
         public class VarBag
@@ -233,6 +234,34 @@ namespace Server.MirEnvir
             return true;
         }
 
+        private static readonly Regex TemporaryRegex = new(@"^(?:[A-Za-z]\d|[NSPDMIJ]\d{2,4})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        /// <summary>能存结果的变量：编号变量，或者 N1、S1、P1、D1、M1 这种临时变量。S 放文字，N、P、D、M、I、J 只放整数。</summary>
+        public static bool TryParseTarget(string token, out VarRef var)
+        {
+            if (TryParseVar(token, out var)) return true;
+            string name = (token ?? string.Empty).Trim();
+            if (!TemporaryRegex.IsMatch(name)) return false;
+            var = new VarRef { Scope = VarScope.Player, Key = name.ToUpperInvariant(), Display = name, Temporary = true, IsString = !HoldsNumber(name) };
+            return true;
+        }
+
+        private static bool HoldsNumber(string name) => char.ToUpperInvariant(name[0]) is 'N' or 'P' or 'D' or 'M' or 'I' or 'J';
+
+        private static string Temporary(PlayerObject player, VarRef var)
+        {
+            foreach (var entry in player.NPCVar)
+                if (string.Equals(entry.Key, var.Key, StringComparison.OrdinalIgnoreCase)) return entry.Value ?? string.Empty;
+            return var.IsString ? string.Empty : "0";
+        }
+
+        private static void SetTemporary(PlayerObject player, VarRef var, string value)
+        {
+            int index = player.NPCVar.FindIndex(entry => string.Equals(entry.Key, var.Key, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) player.NPCVar.Add(new KeyValuePair<string, string>(var.Key, value));
+            else player.NPCVar[index] = new KeyValuePair<string, string>(player.NPCVar[index].Key, value);
+        }
+
         public static bool TryParseScope(string word, out VarScope scope)
         {
             scope = VarScope.Player;
@@ -277,6 +306,7 @@ namespace Server.MirEnvir
 
         public static long GetInt(PlayerObject player, VarRef var)
         {
+            if (var.Temporary) return player != null && long.TryParse(Temporary(player, var), out long held) ? held : 0;
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);
@@ -288,6 +318,7 @@ namespace Server.MirEnvir
 
         public static string GetString(PlayerObject player, VarRef var)
         {
+            if (var.Temporary) return player == null ? var.IsString ? string.Empty : "0" : Temporary(player, var);
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);
@@ -300,6 +331,11 @@ namespace Server.MirEnvir
         public static void SetInt(PlayerObject player, VarRef var, long value)
         {
             if (var.Scope == VarScope.Player) ClassicGomDice.Wrote(player, var.Key); //骰子点数（claude/gom-cmd2-player）
+            if (var.Temporary)
+            {
+                if (player != null) SetTemporary(player, var, value.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);
@@ -313,6 +349,11 @@ namespace Server.MirEnvir
         public static void SetString(PlayerObject player, VarRef var, string value)
         {
             if (var.Scope == VarScope.Player) ClassicGomDice.Wrote(player, var.Key);
+            if (var.Temporary)
+            {
+                if (player != null) SetTemporary(player, var, value ?? string.Empty);
+                return;
+            }
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);
@@ -432,6 +473,7 @@ namespace Server.MirEnvir
                         {
                             foreach (var entry in player.NPCVar)
                                 if (string.Equals(entry.Key, arg, StringComparison.OrdinalIgnoreCase)) return entry.Value;
+                            if (TryParseTarget(arg, out VarRef unset)) return GetString(player, unset); //还没存过：数字是 0，文字是空的
                         }
                         break;
                     case "HUMAN":

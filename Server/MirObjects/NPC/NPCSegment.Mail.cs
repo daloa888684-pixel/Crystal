@@ -151,7 +151,7 @@ namespace Server.MirObjects
             if (parameters[0] == "INVALID") return;
             if (parameters[0] == "COUNT")
             {
-                if (!SLVarRef(player, parameters[1], out _))
+                if (!SLTarget(player, parameters[1], out _))
                 {
                     LogScriptMail("未读数须写入有效变量，检查变量类型和编号范围");
                     return;
