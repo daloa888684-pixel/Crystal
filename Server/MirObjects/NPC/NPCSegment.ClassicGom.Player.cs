@@ -134,6 +134,7 @@ public partial class NPCSegment
         player.NPCData["NPCRollResult"] = points.Sum();
         ClassicGomDice.Rolled(player, $"[{call.Name(1)}]");
         player.Enqueue(new S.Roll { Type = 0, Page = call.Name(1), AutoRoll = true, Result = points[0] });
+        player.NpcAwaitsReply = true;
     }
 
     private static long ScriptDice(ClassicGomCall call, int index) => ClassicGomDice.WrittenAs(call.Player, index) switch

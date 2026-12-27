@@ -16,7 +16,7 @@ internal static partial class Scenarios
                 [@Main]
                 #SAY
                 首页内容
-                <一/@Quiet> <二/@Hop> <三/@Loud> <四/@Dice> <五/@Click> <六/@Fill>
+                <一/@Quiet> <二/@Hop> <三/@Loud> <四/@Dice> <五/@Click> <六/@Fill> <七/@OldDice> <八/@Box>
 
                 [@Quiet]
                 #ACT
@@ -43,6 +43,18 @@ internal static partial class Scenarios
                 CHANGELEVEL 24
                 #SAY
                 还没掷
+
+                [@OldDice]
+                #ACT
+                CHANGELEVEL 25
+                #SAY
+                老骰子还没掷
+
+                [@Box]
+                #ACT
+                CHANGELEVEL 26
+                #SAY
+                还没放东西
 
                 [@Fill]
                 #ACT
@@ -77,6 +89,18 @@ internal static partial class Scenarios
                 LEVEL == 24
                 #ACT
                 ROLLDIE @Rolled true
+                #IF
+                LEVEL == 25
+                #ACT
+                PLAYDICE 1 @Rolled
+                #IF
+                LEVEL == 26
+                #ACT
+                OPENUPGRADEDLG 请放入装备
+
+                [@UPGRADEDLGITEM]
+                #ACT
+                LOCALMESSAGE "QA-QUIET:放了" System
 
                 [@Hop2]
                 #ACT
@@ -115,18 +139,26 @@ internal static partial class Scenarios
         await bot.Select(other, "@Prize", token);
         await Text("领到了");
 
-        await Open("@Dice", "还没掷");
-        await bot.Expect<S.Roll>(token);
-        Check.That((await bot.Expect<S.NPCUpdate>(token)).NPCID == other, "升级页的骰子没有挂在升级页上");
-        await bot.Select(other, "@Rolled", token);
-        await Mark("QA-QUIET:骰");
+        foreach (var (page, text) in new[] { ("@Dice", "还没掷"), ("@OldDice", "老骰子还没掷") })
+        {
+            await Open(page, text);
+            await bot.Expect<S.Roll>(token);
+            Check.That((await bot.Expect<S.NPCUpdate>(token)).NPCID == other, $"{page} 升级页的骰子没有挂在升级页上");
+            await bot.Select(other, "@Rolled", token);
+            await Mark("QA-QUIET:骰");
+        }
+
+        await Open("@Box", "还没放东西");
+        await bot.Expect<S.ItemBox>(token, box => box.Mode == 1);
+        await bot.Send(new C.ItemBoxPut { UniqueID = bot.Bag.Values.First(item => item.ItemIndex == Fixture.Sword).UniqueID }, token);
+        await Mark("QA-QUIET:放了");
 
         await Open("@Fill", "先填字");
         var fill = await bot.Expect<S.NPCRequestInput>(token);
         await Mark("QA-QUIET:静");
         await bot.Send(new C.NPCConfirmInput { NPCID = fill.NPCID, PageName = fill.PageName, Value = "小明" }, token);
         await Mark("QA-QUIET:填了");
-        return "升级页没有文字时，开着的对话还能接着点，跳一次页也一样；有文字的照样弹出，选项能点；升级页掷骰子照常出结果；填到一半升级，填的字不作废";
+        return "升级页没有文字时，开着的对话还能接着点，跳一次页也一样；有文字的照样弹出，选项能点；升级页掷骰子、开放装备窗口照常用；填到一半升级，填的字不作废";
 
         async Task Mark(string expected)
         {
