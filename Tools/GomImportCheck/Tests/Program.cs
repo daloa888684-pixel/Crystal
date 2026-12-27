@@ -112,7 +112,7 @@ void Rules()
 
     foreach (string line in new[] { "GIVE 屠龙 1", "TAKE 屠龙 1", "SET [100] 1", "MAPMOVE 3 330 330", "BREAK", "GOTO @页", "MONGENEX 3 330 330 祖玛教主 3 1", "INC U1 1", "MOV T1 你好", "KICK" }) Line(line, Outcome.Ok, line);
     foreach (string line in new[] { "CHECKITEM 屠龙 1", "CHECK [100] 1", "RANDOM 5", "LEVEL > 40", "NOT LEVEL > 40", "CHECKBAGSIZE 5", "EQUAL U1 3", "INSAFEZONE" }) If(line, Outcome.Ok, line);
-    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "MARRY" }) Line(line, Outcome.No);
+    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
     If("THISISNOTACHECK 1", Outcome.No);
 
     Line("SENDMSG 6 你好 %s", Outcome.Auto, "LOCALMESSAGE \"你好 <$USERNAME>\" Hint");
