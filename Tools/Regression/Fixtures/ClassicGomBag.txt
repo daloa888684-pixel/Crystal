@@ -1,6 +1,6 @@
 [@Main]
 #SAY
-<框/@Box> <没框/@Plain> <一格/@One> <没钱了/@Rich> <挑一件/@Pick> <普通/@Plenty> <编号/@Index> <编号二/@Index2> <颜色/@Colour> <白的/@White> <老写法/@Old> <都收/@Loose> <比/@Compare> <写错/@Bad>
+<框/@Box> <没框/@Plain> <一格/@One> <没钱了/@Rich> <挑一件/@Pick> <变量/@FlagVar> <普通/@Plenty> <编号/@Index> <编号二/@Index2> <颜色/@Colour> <白的/@White> <老写法/@Old> <都收/@Loose> <比/@Compare> <写错/@Bad>
 
 [@Box]
 #SAY
@@ -160,6 +160,12 @@ LOCALMESSAGE "QA-OLD:不该到这里" System
 [@Pick]
 #ACT
 TAKEBAGITEM QaRecA|QaRecB 46 0 100 0 0 N1 0 3|1 251
+LOCALMESSAGE "QA-OLD:收了 <$STR(N1)>" System
+
+[@FlagVar]
+#ACT
+MOV S1 *
+TAKEBAGITEM QaRecA 1 0 10 0 0 N1 0 <$STR(S1)>
 LOCALMESSAGE "QA-OLD:收了 <$STR(N1)>" System
 
 [@Plenty]
