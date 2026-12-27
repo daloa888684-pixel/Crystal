@@ -292,16 +292,12 @@ namespace Server.MirObjects
 
             if (ReincarnationReady && Envir.Time >= ReincarnationExpireTime)
             {
-                ReincarnationReady = false;
-                ActiveReincarnation = false;
-                ReincarnationTarget = null;
+                EndReincarnation();
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ReincarnationFailed), ChatType.System);
             }
             if ((ReincarnationReady || ActiveReincarnation) && (ReincarnationTarget == null || !ReincarnationTarget.Dead))
             {
-                ReincarnationReady = false;
-                ActiveReincarnation = false;
-                ReincarnationTarget = null;
+                EndReincarnation();
             }
 
             if (Envir.Time > RunTime && _runCounter > 0)
@@ -3233,13 +3229,12 @@ namespace Server.MirObjects
                     break;
                 case Spell.TwinDrakeBlade:
                     magic = GetMagic(spell);
-                    if (!TwinDrakeBlade || magic == null || magic.Info.BaseCost + magic.Level * magic.Info.LevelCost > MP)
+                    if (!TwinDrakeBlade || magic == null) // 蓝在开启时已经扣过
                     {
                         spell = Spell.None;
                         break;
                     }
                     level = magic.Level;
-                    ChangeMP(-(magic.Info.BaseCost + magic.Level * magic.Info.LevelCost));
                     break;
                 default:
                     spell = Spell.None;
@@ -4086,7 +4081,12 @@ namespace Server.MirObjects
                     Portal(magic, location, out cast);
                     break;
                 case Spell.MeteorShower:
-                    if (!MeteorShower(target, magic)) targetID = 0;
+                    if (!MeteorShower(target, magic))
+                    {
+                        targetID = 0;
+                        break;
+                    }
+                    magic.CastTime = Envir.Time; // 成功时技能包已在里面带着副目标发过
                     return;
                 case Spell.FireBounce:
                     if (!FireBounce(target, magic, this)) targetID = 0;
@@ -4970,6 +4970,20 @@ namespace Server.MirObjects
             ConsumeItem(item, 1);
             cast = true;
         }
+        private long _reincarnationCastEnd;
+        private void EndReincarnation()
+        {
+            if (ReincarnationTarget?.ReincarnationHost == this) ReincarnationTarget.ReincarnationHost = null;
+            ReincarnationReady = false;
+            ActiveReincarnation = false;
+            ReincarnationTarget = null;
+        }
+        private void BreakReincarnation()
+        {
+            // 只打断还在念的；已经念完等对方同意的不受影响。
+            if (ActiveReincarnation && Envir.Time < _reincarnationCastEnd) EndReincarnation();
+            ActiveReincarnation = false;
+        }
         private void Reincarnation(UserMagic magic, PlayerObject target, out bool cast)
         {
             cast = true;
@@ -4985,12 +4999,10 @@ namespace Server.MirObjects
                 cast = false;
                 int CastTime = Math.Abs(((magic.Level + 1) * 1000) - 9000);
                 ExpireTime = Envir.Time + CastTime;
-                ReincarnationReady = true;
                 ActiveReincarnation = true;
                 ReincarnationTarget = target;
                 ReincarnationExpireTime = ExpireTime + 5000;
-
-                target.ReincarnationHost = this;
+                _reincarnationCastEnd = ExpireTime;
 
                 SpellObject ob = new SpellObject
                 {
@@ -6634,8 +6646,11 @@ namespace Server.MirObjects
 
                 case Spell.Reincarnation:
 
-                    if (ReincarnationReady)
+                    // 念完、没被打断、目标还倒着，对方才能同意；早先那次留下的动作不算。
+                    if (ReincarnationTarget is { Dead: true } && Envir.Time >= _reincarnationCastEnd)
                     {
+                        ReincarnationReady = true;
+                        ReincarnationTarget.ReincarnationHost = this;
                         ReincarnationTarget.Enqueue(new S.RequestReincarnation { });
                         LevelMagic(magic);
                     }
@@ -7560,7 +7575,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
 
             CounterAttackCast(GetMagic(Spell.CounterAttack), LastHitter);
 
@@ -7677,7 +7692,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
 
             CounterAttackCast(GetMagic(Spell.CounterAttack), LastHitter);
 
@@ -7753,7 +7768,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
             Enqueue(new S.Struck { AttackerID = 0 });
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = 0, Direction = Direction, Location = CurrentLocation });
 
@@ -7856,6 +7871,9 @@ namespace Server.MirObjects
 
         public override Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
+            // 已经标记要清掉的旧状态不再续用，按新的重新加。
+            if (HasBuff(type, out Buff ending) && ending.FlagForRemoval) Buffs.Remove(ending);
+
             Buff b = base.AddBuff(type, owner, duration, stats, refreshStats, updateOnly, values);
 
             switch (b.Type)
