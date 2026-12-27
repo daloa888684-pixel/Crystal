@@ -14,7 +14,7 @@ namespace Server.MirEnvir;
 public static partial class ScriptTriggers
 {
     private const long StepGap = 250;
-    private static readonly string[] EventPages = ["Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
+    private static readonly string[] EventPages = ["ProtectHP", "ChangePowerTimeOut0", "ChangePowerTimeOut1", "ChangePowerTimeOut2", "Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
 
     private sealed class StepState { public long Next; }
     private static readonly ConditionalWeakTable<PlayerObject, StepState> Steps = new();
@@ -27,6 +27,13 @@ public static partial class ScriptTriggers
         if (Envir.Time < state.Next) return;
         state.Next = Envir.Time + StepGap;
         Enqueue(player, [page], new Dictionary<string, string> { [AliveOnly] = "1" }); // 一步踩死了就不跑
+    }
+
+    /// <summary>没有参数的一页。死了就不跑。</summary>
+    internal static void ClassicGomEvent(PlayerObject player, string name)
+    {
+        string page = "[@" + name + "]";
+        if (HasPage(page)) Enqueue(player, [page], new Dictionary<string, string> { [AliveOnly] = "1" });
     }
 
     /// <summary>说一件武器的事。碎掉的武器已经不在了，名字这些照样能显示。</summary>

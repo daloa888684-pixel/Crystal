@@ -1,0 +1,206 @@
+[@Main]
+#SAY
+<木桩/@Stake> <杀手/@Killer> <清怪/@Clear> <满血/@Heal> <倍攻/@Power> <对人/@NoPower> <零/@AllZero> <恢复/@Normal> <一直/@Forever> <吸收/@Absorb> <保护/@Guard>\
+<切怪/@SweepBeast> <切人/@SweepMan> <吸血/@SweepSuck> <没范围/@NoSweep> <元素/@Element> <元素没了/@Element0> <脚下/@Alone>\
+<全图/@Crowd> <附近/@CrowdNear> <远处/@CrowdFar> <队伍/@CrowdGroup> <模式/@CrowdMode> <没这页/@CrowdLost> <连环叫/@CrowdLoop> <写错/@Bad>
+
+[@Stake]
+#ACT
+MONGENEX regression 20 18 验收木桩 0 1
+LOCALMESSAGE "QA-OLD:木桩" System
+
+[@Killer]
+#ACT
+MONGENEX regression 20 18 验收杀手 0 1
+LOCALMESSAGE "QA-OLD:杀手" System
+
+[@Clear]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-OLD:清了" System
+
+[@Heal]
+#ACT
+HUMANHP + 1000000
+LOCALMESSAGE "QA-OLD:满血" System
+
+[@Power]
+#ACT
+ChangeDamage 2 2000 5
+LOCALMESSAGE "QA-OLD:倍攻" System
+
+[@NoPower]
+#ACT
+CHANGEDAMAGE 1 0 600
+LOCALMESSAGE "QA-OLD:只对人" System
+
+[@AllZero]
+#ACT
+CHANGEDAMAGE 0 0 600
+LOCALMESSAGE "QA-OLD:全部不掉血" System
+
+[@Normal]
+#ACT
+CHANGEDAMAGE 0 100 -1
+CHANGEDAMAGE 1 100 -1
+LOCALMESSAGE "QA-OLD:恢复" System
+
+[@Forever]
+#ACT
+CHANGEDAMAGE 2 2000 -1
+CHANGEHUMNEWVALUE 1 30 600
+LOCALMESSAGE "QA-OLD:一直" System
+
+[@Absorb]
+#ACT
+STRUCKDAMAGEABSORB 验收木桩 100 4
+STRUCKDAMAGEABSORB * 1 4
+LOCALMESSAGE "QA-OLD:吸收" System
+
+[@Guard]
+#ACT
+PROTECTHP 90 10 360 1
+LOCALMESSAGE "QA-OLD:保护" System
+
+[@SweepBeast]
+#ACT
+SETATTACKRANGE <$X> <$Y> 3 2 1 10
+SETATTACHATTACK 4 3
+SETATTACKTARGETEFFECT 0 0 10 300
+STARTATTACK 1
+LOCALMESSAGE "QA-OLD:切怪" System
+
+[@SweepMan]
+#ACT
+SETATTACKRANGE <$X> <$Y> 3 1 2 7 regression
+SETATTACHATTACK 2 3
+STARTATTACK
+LOCALMESSAGE "QA-OLD:切人" System
+
+[@SweepSuck]
+#ACT
+HUMANHP = 1
+SETATTACKRANGE <$X> <$Y> 10 2 2 100
+SETATTACHATTACK 5 50
+STARTATTACK 0
+LOCALMESSAGE "QA-OLD:吸血 <$HP>" System
+HUMANHP + 1000000
+
+[@NoSweep]
+#ACT
+STARTATTACK 1
+LOCALMESSAGE "QA-OLD:不该到这里" System
+
+[@Element]
+#ACT
+CHANGEHUMNEWVALUE 1 30 600
+CHANGEHUMNEWVALUE 14 100 600
+CHANGEHUMNEWVALUE 14 0 0
+#IF
+CHECKSTAT EtDamageBoost = 30
+CHECKSTAT EtResistToxins = 0
+#ACT
+LOCALMESSAGE "QA-OLD:有元素" System
+
+[@Element0]
+#IF
+CHECKSTAT EtDamageBoost = 0
+#ACT
+LOCALMESSAGE "QA-OLD:没元素" System
+
+[@Alone]
+#IF
+ISDUPMODE
+ISDUPMODE 1
+#ACT
+LOCALMESSAGE "QA-OLD:站在一起" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:没人" System
+
+[@Crowd]
+#ACT
+MOV N1 7
+MOV S1 全图
+MOV S2 <$USERNAME>
+GOTOLABEL 2 @收到 1 N1 S1 S2
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdNear]
+#ACT
+MOV N1 7
+MOV S1 附近
+MOV S2 <$USERNAME>
+GOTOLABEL 3 @收到 <$X> <$Y> 5 0 N1 S1 S2
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdFar]
+#ACT
+GOTOLABEL 8 @收到 60 60 5 1
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdGroup]
+#ACT
+MOV N1 7
+MOV S1 队伍
+MOV S2 <$USERNAME>
+GOTOLABEL 0 @本页收到 1 N1 S1 S2
+GOTOLABEL 1 @本页收到 1 N1 S1 S2
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@本页收到]
+#ACT
+LOCALMESSAGE "QA-OLD:收到 <$STR(S1)>:<$STR(N1)>:<$STR(S2)>" System
+
+[@CrowdMode]
+#ACT
+MOV N1 7
+MOV S1 模式
+MOV S2 <$USERNAME>
+GOTOLABEL 5 @收到 <$X> <$Y> 5 1 N1 S1 S2
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdLoop]
+#ACT
+GOTOLABEL 2 @连环 0
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@连环]
+#ACT
+LOCALMESSAGE "QA-OLD:收到 连环" System
+GOTOLABEL 2 @连环 0
+LOCALMESSAGE "QA-OLD:不该到这里" System
+
+[@CrowdLost]
+#ACT
+GOTOLABEL 2 @没有这一页 1
+LOCALMESSAGE "QA-OLD:不该到这里" System
+
+[@Bad]
+#IF
+;错
+ISDUPMODE 2
+;完
+#ACT
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+CHANGEDAMAGE 3 200 10
+CHANGEDAMAGE 1 -5 10
+STRUCKDAMAGEABSORB * 101 10
+PROTECTHP 90 10
+PROTECTHP 90 10 10 2
+CHANGEHUMNEWVALUE 21 10 10
+CHANGEHUMNEWVALUE 1 甲 10
+SETATTACKRANGE 10 10 21 0 0 10
+SETATTACKRANGE 10 10 3 3 0 10
+SETATTACHATTACK 10 30
+STARTATTACK 2
+GOTOLABEL 9 @收到 1
+GOTOLABEL 3 @收到 10 10
+GOTOLABEL 2 收到 1
+GOTOLABEL 2 @收到 1 N1 S1 S2 S3 S4
+;完
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:报完" System

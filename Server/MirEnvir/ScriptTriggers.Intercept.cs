@@ -241,9 +241,9 @@ namespace Server.MirEnvir
 
             int changed = BeforeDamage(attacker, target, hit, type);
             if (changed > 0 && attacker is PlayerObject dealer)
-                changed = dealer.GomAdjustOutgoingHit(target, changed);
+                changed = dealer.ClassicGomOutgoing(target, dealer.GomAdjustOutgoingHit(target, changed)); //CHANGEDAMAGE 带秒数的（claude/gom-cmd4-combat）
             if (changed > 0 && target is PlayerObject recipient)
-                changed = recipient.GomAdjustIncomingHit(attacker, changed);
+                changed = recipient.ClassicGomIncoming(attacker, recipient.GomAdjustIncomingHit(attacker, changed)); //吸收、防秒杀（claude/gom-cmd4-combat）
             if (changed > 0 && PlayerObject.GomTrackHits && attacker is PlayerObject player)
                 player.GomRecordHit(target, Envir.Main.Time);
             if (changed == hit) return false;

@@ -187,6 +187,7 @@ public partial class NPCSegment
     /// <summary>玩家每一拍跑一次；没有设过就什么都不做。</summary>
     internal static void ProcessClassicGomTimers(PlayerObject player)
     {
+        player.ProcessClassicGomEdge();
         if (!ClassicGomTimers.TryGetValue(player, out var timers)) return;
         for (int kind = 0; kind < timers.Credit.Length; kind++)
         {
