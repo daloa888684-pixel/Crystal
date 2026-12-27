@@ -64,8 +64,11 @@ public partial class NPCSegment
             ClassicGomNumberAt(a, 1, 0, 10_000, "比例"), a.Count > 2 ? ClassicGomNumberAt(a, 2, 0, 2, "进制") : null), Act: call =>
         {
             if (!call.Number(1, 0, 10_000, "比例", out long part) || !ClassicGomOption(call, 2, 2, "进制", out int scale) || ClassicGomMonster(call) is not { } monster) return;
-            long amount = Math.Min(int.MaxValue, monster.Stats[Stat.HP] * part / ClassicGomScale(scale));
-            RunVisualAct(call.Player, ["M.HUMANHP", call.Text(0), ClassicGomDigits(amount)], monster);
+            // 不借 M.HUMANHP：那条一次最多认 100 万，血厚的首领会没反应。
+            long amount = Math.Min(int.MaxValue, (long)monster.Stats[Stat.HP] * part / ClassicGomScale(scale));
+            long change = call.Text(0) switch { "+" => amount, "-" => -amount, _ => amount - monster.HP };
+            change = Math.Clamp(change, -monster.HP, Math.Max(0, (long)monster.Stats[Stat.HP] - monster.HP));
+            if (!monster.Dead && change != 0) new ScriptHealthTicks(monster, (int)change, 1, 500, -1, 0).Apply();
         });
 
         table["ALLOWDROP"] = new("ALLOWDROP 1", a => ClassicGomFirstError(ClassicGomCount(a, 0, 1), a.Count > 0 ? ClassicGomNumberAt(a, 0, 0, 1, "掉不掉") : null), Act: call =>

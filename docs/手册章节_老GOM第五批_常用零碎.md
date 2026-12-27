@@ -27,6 +27,8 @@ GLOBALMESSAGE "<$USERNAME> 在 <$MONNAME> 身上爆出了 <$SCATTERITEMNAME>" Sy
 - 写了 `ALLOWDROP 1` 才掉。没写、写 0、`00Default.txt` 里没有这一页，都不掉。
 - 算在打死怪的那个人头上。没有人打死（比如怪打死怪），这一件不掉。
 - 分组爆率里的物品也能写。金币不能写。
+- 只有怪物（挖肉也算）、钓鱼和脚本 `DROP` 用的爆率文件能写。宝箱、黑铁盒、分解的爆率文件（`00Strongbox`、`00Blackstone`、`00Awakening`）里写了，启动时报错，那一行不用。
+- 次数在掉之前就加了。地上放不下没掉成，也算用掉一次。
 - 页面里能用 `<$SCATTERITEMNAME>`（物品）、`<$MONNAME>`（怪物）、`<$SCATTERITEMX>`、`<$SCATTERITEMY>`（掉在哪）。
 - 每次中了几率都要跑一遍，页面里别写重活。
 

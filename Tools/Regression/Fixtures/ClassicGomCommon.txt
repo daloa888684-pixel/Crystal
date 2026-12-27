@@ -1,6 +1,6 @@
 [@Main]
 #SAY
-<变量/@Vars> <叫八次/@Eight> <叫太多/@TooMany> <拿满经验/@Full> <没状态/@NoState> <盾/@Shield> <药/@Potion> <上毒/@Poison> <中毒/@Poisoned> <复活/@Revive> <同盟/@Ally> <敌对/@War> <木桩/@Stake> <鸡/@Hen>\
+<变量/@Vars> <叫八次/@Eight> <叫太多/@TooMany> <拿满经验/@Full> <没状态/@NoState> <盾/@Shield> <药/@Potion> <上毒/@Poison> <中毒/@Poisoned> <复活/@Revive> <同盟/@Ally> <敌对/@War> <木桩/@Stake> <首领/@Boss> <鸡/@Hen>\
 <抽/@Draw> <声音/@Music> <没声音/@NoMusic> <说话/@Talk> <降权/@Plain> <对面/@Front> <对面做不成/@FrontStop> <按名字/@ByName> <不在线/@Offline> <谁写的/@Written>\
 <价钱/@Prices> <染色/@Paint> <数量/@@InputInteger12> <写错/@Bad>
 
@@ -145,6 +145,11 @@ LOCALMESSAGE "QA-OLD:敌对" System
 #ACT
 MONGENEX regression 20 18 验收木桩 0 1
 LOCALMESSAGE "QA-OLD:木桩" System
+
+[@Boss]
+#ACT
+MONGENEX regression 11 24 验收首领 0 1
+LOCALMESSAGE "QA-OLD:首领" System
 
 [@Hen]
 #ACT

@@ -445,6 +445,18 @@ namespace Server.MirDatabase
             });
         }
 
+        /// <summary>宝箱、黑铁盒、分解的爆率不问脚本，带“|@页面”的行报错不用，不然限量会变成不限量（claude/gom-cmd5-small）。</summary>
+        internal static void RefusePages(List<DropInfo> list, string file)
+        {
+            foreach (var group in list.Where(drop => drop.GroupedDrop != null)) RefusePages(group.GroupedDrop, file);
+            list.RemoveAll(drop =>
+            {
+                if (drop.Page == null) return false;
+                MessageQueue.Enqueue($"爆率文件 {file}.txt：「{drop.Item.Name}|{drop.Page}」不能带页面，这一行不用。带页面的只能写在怪物和钓鱼的爆率里，还有脚本 DROP 用的爆率文件");
+                return true;
+            });
+        }
+
         private static void ParseGroup(DropInfo parentDrop, string name, List<string> lines, int startLine)
         {
             bool start = false, finish = false;
