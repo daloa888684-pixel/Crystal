@@ -66,3 +66,5 @@ SendCenterMsg、SendMoveCenterMsg 和 SendMultiLineMsg 的发送范围支持 0 �
 - `SETONTIMER 2 30` 每 30 秒运行默认脚本的 `[@OnTimer2]`。编号 0 到 255，`SETOFFTIMER 2` 停止该项。
 - `ETSETONTIMER 2 500` 每 500 毫秒运行发起脚本的 `[@ETOnTimer2]`。尾部加 `QF` 时改用默认功能脚本的同名页。编号 0 到 30，`ETSETOFFTIMER 2` 停止该项。
 - 两套编号互相独立，同套同号以最后一次设置为准。回调只作用于当前角色，角色退出时清除。本机脚本页完整执行后才安排下一次，不补跑已过的间隔。
+- 个人定时器只更新变量、发聊天提示时，玩家当前打开的 NPC、对话选项和商店保持原样。回调页用 `#SAY` 显示新对话时，玩家接着点新页的选项。需要保留原页时可使用 `LOCALMESSAGE` 发送提示。
+- `DELAYCALL` 和 `DELAYGOTO` 仍按延迟调用处理。

@@ -3,6 +3,8 @@
 QA-TIMER-GUIDE
 <启动/@StartQaTimers>
 <停止/@StopQaTimers>
+<本地/@StartLocal> <默认/@StartDefault> <其他/@OtherPage>
+<延迟一/@StartDelayCall> <延迟二/@StartDelayGoto>
 
 [@StartQaTimers]
 #ACT
@@ -12,6 +14,7 @@ ETSETONTIMER 2 200 QF
 ETSETONTIMER 4 160
 #SAY
 QA-TIMER-STARTED
+<停止/@StopQaTimers>
 
 [@StopQaTimers]
 #IF
@@ -49,3 +52,66 @@ LOCALMESSAGE "QA-TIMER-OLD-SETUP-ERROR" System
 #ACT
 INC U52 1
 LOCALMESSAGE "QA-TIMER-LOCAL" System
+
+[@StartLocal]
+#ACT
+ETSETONTIMER 5 150
+#SAY
+QA-ARMED-Local
+
+[@ETOnTimer5]
+#ACT
+ETSETOFFTIMER 5
+#SAY
+QA-SHOW-Local
+<确认/@FinishLocal>
+
+[@FinishLocal]
+#SAY
+QA-DONE-Local
+
+[@StartDefault]
+#ACT
+ETSETONTIMER 6 150 QF
+#SAY
+QA-ARMED-Default
+
+[@OtherPage]
+#ACT
+ETSETONTIMER 7 200
+#SAY
+QA-OTHER-ARMED
+
+[@ETOnTimer7]
+#ACT
+LOCALMESSAGE "QA-SILENT-TICK" System
+
+[@StartDelayCall]
+#ACT
+DELAYCALL 150 @ShowDelayCall
+#SAY
+QA-ARMED-DelayCall
+
+[@ShowDelayCall]
+#SAY
+QA-SHOW-DelayCall
+<确认/@FinishDelayCall>
+
+[@FinishDelayCall]
+#SAY
+QA-DONE-DelayCall
+
+[@StartDelayGoto]
+#ACT
+DELAYGOTO 1 @ShowDelayGoto
+#SAY
+QA-ARMED-DelayGoto
+
+[@ShowDelayGoto]
+#SAY
+QA-SHOW-DelayGoto
+<确认/@FinishDelayGoto>
+
+[@FinishDelayGoto]
+#SAY
+QA-DONE-DelayGoto
