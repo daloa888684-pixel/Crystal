@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <人物/@Self> <时间/@Clock> <装备/@Worn> <空装备/@Naked> <字段/@Field> <怪物/@Monster> <文字/@Text> <名字/@Name>
-<参数/@Pick(20,麻痹戒指)> <参数/@Pick(20,别的)> <文件/@File> <延时/@Later> <掉级/@Exp> <写错/@Bad>
+<参数/@Pick(20,麻痹戒指)> <参数/@Pick(20,别的)> <文件/@File> <旧文件/@OldFile> <延时/@Later> <掉级/@Exp> <写错/@Bad>
 <出数/@Number> <坏文件/@BadFile> <输入/@@CheckNo>
 
 [@Self]
@@ -84,6 +84,11 @@ GETRANDOMLINETEXT ..\QuestDiary\qa-one.txt
 GETRANDOMLINETEXT ..\QuestDiary\qa-one.txt <$STR(S1)> 2
 GETRANDOMTEXT ..\QuestDiary\qa-one.txt S2 9 OLDMODE
 LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(S0)>:<$STR(S1)>:[<$STR(S2)>]" System
+
+[@OldFile]
+#ACT
+GETRANDOMTEXT qa-old.txt A1
+LOCALMESSAGE "QA-OLD:旧写法 <$OUTPUT(A1)>" System
 
 [@BadFile]
 #ACT
