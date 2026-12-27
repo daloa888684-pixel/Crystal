@@ -64,6 +64,9 @@ namespace Server.MirObjects
         private bool _reportedNearEnd;
         private long _nextDefenseSave;
 
+        // 人为停掉的一场，同一时段不再自动开。
+        private DateTime _quietUntil;
+
         public DateTime WarStartTime;
         public DateTime WarEndTime;
 
@@ -89,6 +92,13 @@ namespace Server.MirObjects
         public void Bind()
         {
             LoadScriptWar();
+            // 只有申请开战的城堡会留着报名，等下一场用；报名的行会没了也不留。
+            if (GuildInfo.AttackerID != -1 && (Info.Type != ConquestType.Request ||
+                Envir.Guilds.All(g => g.Guildindex != GuildInfo.AttackerID)))
+            {
+                GuildInfo.AttackerID = -1;
+                GuildInfo.NeedSave = true;
+            }
             //Bind Info to Saved Archer objects or create new objects
             for (var j = 0; j < Info.ConquestGuards.Count; j++)
             {
@@ -218,7 +228,13 @@ namespace Server.MirObjects
             {
                 return AtWar;
             }
-            set => UpdateWarState(value);
+            set
+            {
+                if (AtWar && !value && Info.Type != ConquestType.Request)
+                    _quietUntil = ScheduledWar(Envir.Now)?.End ?? _quietUntil;
+                UpdateWarState(value);
+                if (!value) CloseWar();
+            }
         }
 
         private void UpdateWarState(bool value, bool announceEt = true)
@@ -230,7 +246,9 @@ namespace Server.MirObjects
                 GuildInfo.NeedSave = true;
                 _nextDefenseSave = value ? Envir.Time + Settings.Minute : 0;
             }
-            if (!value && (changed || StartType == ConquestType.Request) && GuildInfo.AttackerID != -1)
+            // 强制开战不占用已有的报名，打完照原来的时段开。
+            if (!value && (changed && StartType != ConquestType.Forced || StartType == ConquestType.Request) &&
+                GuildInfo.AttackerID != -1)
             {
                 GuildInfo.AttackerID = -1;
                 GuildInfo.NeedSave = true;
@@ -238,6 +256,11 @@ namespace Server.MirObjects
             AtWarChanged();
             if (!changed) return;
 
+            if (value)
+            {
+                KingPoints.Clear();
+                foreach (var points in ControlPoints.Values) points.Clear();
+            }
             _reportedNearEnd = false;
             ScriptTriggers.CastleEvent(this, value ? "CastleWarStart" : "CastleWarEnd");
             if (announceEt)
@@ -304,7 +327,7 @@ namespace Server.MirObjects
                     if (PalaceMap.NPCs[i].Info.Conquest == Info.Index)
                     {
                         PalaceMap.NPCs[i].Conq = this;
-                        ConquestNPCs.Add(ConquestMap.NPCs[i]);
+                        ConquestNPCs.Add(PalaceMap.NPCs[i]);
                     }
                 }                    
             }
@@ -345,7 +368,13 @@ namespace Server.MirObjects
                     WarEndTime = WarStartTime.AddMinutes(Info.WarLength);
                     GameType = Info.Game;
                 }
-                
+                else if (!_scriptWarActive)
+                {
+                    var war = ScheduledWar(Envir.Now) ?? (Start: Envir.Now, End: Envir.Now.AddMinutes(Info.WarLength));
+                    WarStartTime = war.Start;
+                    WarEndTime = war.End;
+                }
+
                 NPCVisibility(true);
 
                 switch (GameType)
@@ -454,75 +483,50 @@ namespace Server.MirObjects
 
         }
 
-        public bool CheckDay()
-        {
-            switch (Envir.Now.DayOfWeek.ToString())
-            {
-                case "Monday":
-                    return Info.Monday;
-                case "Tuesday":
-                    return Info.Tuesday;
-                case "Wednesday":
-                    return Info.Wednesday;
-                case "Thursday":
-                    return Info.Thursday;
-                case "Friday":
-                    return Info.Friday;
-                case "Saturday":
-                    return Info.Saturday;
-                case "Sunday":
-                    return Info.Sunday;
-            }
+        public bool CheckDay() => CheckDay(Envir.Now.DayOfWeek);
 
-            return true;
+        private bool CheckDay(DayOfWeek day) => day switch
+        {
+            DayOfWeek.Monday => Info.Monday,
+            DayOfWeek.Tuesday => Info.Tuesday,
+            DayOfWeek.Wednesday => Info.Wednesday,
+            DayOfWeek.Thursday => Info.Thursday,
+            DayOfWeek.Friday => Info.Friday,
+            DayOfWeek.Saturday => Info.Saturday,
+            _ => Info.Sunday,
+        };
+
+        // 当前时刻落在哪一场里。时长可以跨过半夜，按开战那天算星期。
+        private (DateTime Start, DateTime End)? ScheduledWar(DateTime now)
+        {
+            if (Info.WarLength < 1) return null;
+            for (int back = 0; back <= Info.WarLength / 1440 + 1; back++)
+            {
+                DateTime start = now.Date.AddDays(-back).AddHours(Info.StartHour);
+                DateTime end = start.AddMinutes(Info.WarLength);
+                if (start <= now && now < end && CheckDay(start.DayOfWeek)) return (start, end);
+            }
+            return null;
         }
 
         public void AutoSchedule()
         {
-            int start = ((Info.StartHour * 60));
-            int finish = ((Info.StartHour * 60) + Info.WarLength);
-            int now = ((Envir.Now.Hour * 60) + Envir.Now.Minute);
-
-            if (WarIsOn && StartType == ConquestType.Forced && WarEndTime <= Envir.Now)
+            if (WarIsOn)
             {
-                EndWar(Info.Game);
+                if (WarEndTime <= Envir.Now) EndWar(Info.Game);
             }
-            
-            if (StartType != ConquestType.Forced)
+            else if (Envir.Now >= _quietUntil && ScheduledWar(Envir.Now) != null &&
+                (Info.Type != ConquestType.Request || GuildInfo.AttackerID != -1))
             {
-                if (WarIsOn && (now > start && finish <= now))
-                {
-                    EndWar(Info.Game);
-                }
-                else if (start <= now && finish > now && CheckDay())
-                {
-                    if (!WarIsOn)
-                    {
-                        if (Info.Type == ConquestType.Request)
-                        {
-                            if (GuildInfo.AttackerID != -1)
-                            {
-                                GameType = Info.Game;
-                                StartType = Info.Type;
-                                StartWar(Info.Game);
-                            }
-                        }
-                        else
-                        {
-                            GameType = Info.Game;
-                            StartType = Info.Type;
-                            StartWar(Info.Game);
-                        }
-                    }
-                }
+                GameType = Info.Game;
+                StartType = Info.Type;
+                StartWar(Info.Game);
             }
 
             ScheduleTimer = Envir.Time + Settings.Minute;
         }
 
-        internal DateTime? ActiveWarEndTime => !WarIsOn ? null :
-            _scriptWarActive || StartType == ConquestType.Forced ? WarEndTime :
-            Envir.Now.Date.AddHours(Info.StartHour).AddMinutes(Info.WarLength);
+        internal DateTime? ActiveWarEndTime => WarIsOn ? WarEndTime : null;
 
         public void Process()
         {
@@ -546,6 +550,14 @@ namespace Server.MirObjects
             if (WarIsOn && (GameType == ConquestGame.KingOfHill || GameType == ConquestGame.Classic || GameType == ConquestGame.ControlPoints)) ScorePoints();
         }
 
+        // 城防只在开战时受伤，守城行会的人和宝宝也伤不到。
+        internal bool CanDamageDefence(MapObject attacker)
+        {
+            if (!WarIsOn || attacker == null) return false;
+            var player = attacker as HumanObject ?? (attacker as MonsterObject)?.Master as HumanObject;
+            return player?.MyGuild == null || player.MyGuild.Guildindex != GuildInfo.Owner;
+        }
+
         public void Reset()
         {
             GuildInfo.Owner = -1;
@@ -563,7 +575,7 @@ namespace Server.MirObjects
 
             for (int i = 0; i < ArcherList.Count; i++)
             {
-                ArcherList[i].Spawn();
+                ArcherList[i].Spawn(true);
             }
 
             for (int i = 0; i < GateList.Count; i++)
@@ -605,7 +617,7 @@ namespace Server.MirObjects
                     {
                         tmpPrevious = Guild;
                         Guild.Conquest = null;
-                        GuildInfo.AttackerID = tmpPrevious.Guildindex;
+                        if (StartType != ConquestType.Forced) GuildInfo.AttackerID = tmpPrevious.Guildindex;
                     }
 
                     GuildInfo.Owner = player.MyGuild.Guildindex;
@@ -623,7 +635,7 @@ namespace Server.MirObjects
                     {
                         tmpPrevious = Guild;
                         Guild.Conquest = null;
-                        GuildInfo.AttackerID = tmpPrevious.Guildindex;
+                        if (StartType != ConquestType.Forced) GuildInfo.AttackerID = tmpPrevious.Guildindex;
                     }
 
                     GuildInfo.Owner = winningGuild.Guildindex;
@@ -631,7 +643,7 @@ namespace Server.MirObjects
                     Guild.Conquest = this;
                     break;
                 case ConquestGame.ControlPoints:
-                    if (winningGuild == null || (_scriptWarActive && winningGuild != Guild && !EligibleScriptAttacker(winningGuild.Guildindex))) return;
+                    if (winningGuild == null) return;
 
                     if (Guild != null)
                     {
@@ -780,6 +792,7 @@ namespace Server.MirObjects
                             for (int i = 0; i < ConquestMap.Players.Count; i++)
                             {
                                 if (!ConquestMap.Players[i].WarZone || ConquestMap.Players[i].MyGuild == null || ConquestMap.Players[i].Dead) continue;
+                                if (!MayHoldFlag(ConquestMap.Players[i].MyGuild)) continue;
 
                                 controlFlag = item.Key;
                                 controlFlagPoints = item.Value;
@@ -832,7 +845,7 @@ namespace Server.MirObjects
                                     }
                                 }
 
-                                if (tempWinning != controlFlag.Guild)
+                                if (tempWinning != null && tempWinning != controlFlag.Guild)
                                 {
                                     controlFlag.ChangeOwner(tempWinning);
 
@@ -918,6 +931,7 @@ namespace Server.MirObjects
                     }
                     break;
                 case ConquestGame.Classic:
+                    if (PalaceMap == null) return;
                     int guildCounter = 0;
                     GuildObject takingGuild = null;
                     for (int i = 0; i < PalaceMap.Players.Count; i++)
@@ -937,7 +951,7 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (guildCounter == 1 && takingGuild != Guild)
+                    if (guildCounter == 1 && takingGuild != null && takingGuild != Guild)
                     {
                         if (StartType == ConquestType.Request && !EligibleScriptAttacker(takingGuild.Guildindex)) return;
 
@@ -960,58 +974,43 @@ namespace Server.MirObjects
                 pl.BroadcastInfo();
         }
 
+        // 每一种停战最后都走这里，下一场不受这一场影响。
+        private void CloseWar()
+        {
+            CompleteScriptWar();
+            StartType = Info.Type;
+            if (GuildInfo.AttackerID != -1 && GuildInfo.AttackerID == GuildInfo.Owner)
+            {
+                GuildInfo.AttackerID = -1;
+                GuildInfo.NeedSave = true;
+            }
+        }
+
+        // 占旗最多的行会；一样多时守方保留。没人占的旗不算。
+        private GuildObject FlagWinner()
+        {
+            var held = ControlPoints.Keys.Select(flag => flag.Guild).Where(g => g != null && Envir.Guilds.Contains(g) && MayHoldFlag(g))
+                .GroupBy(g => g).ToDictionary(g => g.Key, g => g.Count());
+            GuildObject winner = Guild;
+            int best = Guild == null ? 0 : held.GetValueOrDefault(Guild);
+            foreach (var (guild, count) in held)
+                if (count > best) (winner, best) = (guild, count);
+            return winner;
+        }
+
+        // 申请开战时，只有守方和报了名的能占控制点。
+        private bool MayHoldFlag(GuildObject guild) =>
+            StartType != ConquestType.Request || guild == Guild || EligibleScriptAttacker(guild.Guildindex);
+
         public void EndWar(ConquestGame type)
         {
             bool wasActive = WarIsOn;
+            // 归属按这一场的开战方式和报名名单算，停战会把它们清掉，所以先算好。
+            GuildObject winner = type == ConquestGame.ControlPoints ? FlagWinner() : null;
             UpdateWarState(false, announceEt: false);
+            if (winner != null) TakeConquest(null, winner);
 
-            switch(type)
-            {
-                case ConquestGame.ControlPoints:
-                    Dictionary<GuildObject, int> controlledPoints = new Dictionary<GuildObject, int>();
-                    int count = 0;
-
-                    foreach (KeyValuePair<ConquestGuildFlagInfo, Dictionary<GuildObject, int>> item in ControlPoints)
-                    {
-                        controlledPoints.TryGetValue(item.Key.Guild, out count);
-
-                        if(count == 0)
-                            controlledPoints[item.Key.Guild] = 1;
-                        else
-                            controlledPoints[item.Key.Guild] += 1;
-                    }
-
-                    GuildObject tempWinning = Guild;
-                    int tempInt;
-
-                    List<GuildObject> guilds = controlledPoints.Keys.ToList();
-
-                    //Check Scores
-                    for (int i = 0; i < guilds.Count; i++)
-                    {
-                        controlledPoints.TryGetValue(guilds[i], out count);
-
-                        if (tempWinning != null)
-                        {
-                            controlledPoints.TryGetValue(tempWinning, out tempInt);
-                        }
-                        else
-                        {
-                            tempInt = 0;
-                        }
-
-                        if (count > tempInt)
-                        {
-                            tempWinning = guilds[i];
-                        }
-                    }
-
-                    TakeConquest(null, tempWinning);
-
-                    break;
-            }
-
-            CompleteScriptWar();
+            CloseWar();
             if (wasActive) ScriptTriggers.EtCastleEvent(this, "EndCastle");
             foreach (var pl in Envir.Players)
                 pl.BroadcastInfo();

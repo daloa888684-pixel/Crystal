@@ -145,6 +145,13 @@ namespace Server.MirObjects.Monsters
             return base.Attacked(attacker, damage, type, damageWeapon);
         }
 
+        public override void ApplyPoison(Poison p, MapObject Caster = null, bool NoResist = false, bool ignoreDefence = true)
+        {
+            if (Conquest?.CanDamageDefence(p.Owner ?? Caster) != true) return;
+
+            base.ApplyPoison(p, Caster, NoResist, ignoreDefence);
+        }
+
         protected abstract int GetDamageLevel();
 
         public abstract void OpenDoor();
