@@ -246,6 +246,9 @@ namespace Client.MirScenes
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountCreatedSuccessfully));
                     _account.Dispose();
                     break;
+                case 9:
+                    MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountCreationWindowFull));
+                    break;
             }
         }
         private void ChangePassword(S.ChangePassword p)

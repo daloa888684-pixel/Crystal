@@ -43,7 +43,22 @@ namespace Server
         public static bool CheckVersion = true;
         public static List<byte[]> VersionHashes;
         public static string GMPassword = "C#Mir 4.0";
-        public static bool Multithreaded = true;
+        private static readonly string OriginalGmPassword = GMPassword;
+
+        internal static bool CanUseGmLogin(string value) =>
+            !string.IsNullOrWhiteSpace(value) &&
+            !string.Equals(value.Trim(), OriginalGmPassword, StringComparison.Ordinal);
+
+        internal static void CheckGmLoginSetting()
+        {
+            if (CanUseGmLogin(GMPassword)) return;
+            int line = Reader.SourceLine("General", "GMPassword");
+            string location = line > 0 ? $"第 {line} 行" : "未设置";
+            MessageQueue.StartupWarning($"【管理配置】Configs\\Setup.ini｜{location}｜[General] GMPassword｜" +
+                "未指定独立口令或仍为默认值，已禁用 GM 口令登录。请管理员停服检查配置。");
+        }
+
+        public static bool Multithreaded = false;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
         public static ushort TestStartLevel = 1;
@@ -75,6 +90,7 @@ namespace Server
                              MaxIP = 5,
                              MaxPacket = 50;
 
+        // 仅保留旧区显式配置的读写，已不参与连接限制。
         public static int IPBlockSeconds = 5;
 
         //HTTP
@@ -407,6 +423,7 @@ namespace Server
         public static long TradeDelay { get; internal set; } = 2000;
 
         //Archive Settings
+        public static bool ArchiveEnabled;
         public static int ArchiveInactiveCharacterAfterMonths = 12;
         public static int ArchiveDeletedCharacterAfterMonths = 1;
 
@@ -451,8 +468,8 @@ namespace Server
             VersionPath = Reader.ReadString("General", "VersionPath", VersionPath);
             CheckVersion = Reader.ReadBoolean("General", "CheckVersion", CheckVersion);
             RelogDelay = Reader.ReadUInt16("General", "RelogDelay", RelogDelay);
-            GMPassword = Reader.ReadString("General", "GMPassword", GMPassword);
-            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", Multithreaded);
+            GMPassword = Reader.ReadString("General", "GMPassword", OriginalGmPassword, false);
+            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", false);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
             TestStartLevel = Reader.ReadPositiveUInt16("General", "TestStartLevel", 1, false);
@@ -469,6 +486,7 @@ namespace Server
             MaxUser = Reader.ReadUInt16("Network", "MaxUser", MaxUser);
             MaxIP = Reader.ReadUInt16("Network", "MaxIP", MaxIP);
             MaxPacket = Reader.ReadUInt16("Network", "MaxPacket", MaxPacket);
+            IPBlockSeconds = Reader.ReadInt32("Network", "IPBlockSeconds", 5, false);
 
             //HTTP
             StartHTTPService = Reader.ReadBoolean("Network", "StartHTTPService", StartHTTPService);
@@ -529,7 +547,7 @@ namespace Server
             GameShopFixedPriceIds = Reader.ReadString("Optional", "GameShopFixedPriceIds", string.Empty, false);
 
             //Database
-            SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
+            SaveDelay = Reader.ReadBoundedInt("Database", "SaveDelay", SaveDelay, 1, int.MaxValue);
             CredxGold = Reader.ReadInt16("Database", "CredxGold", CredxGold);
 
             //Game
@@ -646,6 +664,7 @@ namespace Server
             AllowObserve = Reader.ReadBoolean("Observe", "AllowObserve", AllowObserve);
 
             //Archive
+            ArchiveEnabled = Reader.ReadBoolean("Archive", "Enabled", false, writeWhenNull: false);
             ArchiveInactiveCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths, 1, int.MaxValue);
             ArchiveDeletedCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths, 1, int.MaxValue);
 
@@ -857,6 +876,8 @@ namespace Server
             Reader.Write("Network", "TimeOut", TimeOut);
             Reader.Write("Network", "MaxUser", MaxUser);
             Reader.Write("Network", "MaxIP", MaxIP);
+            if (int.TryParse(Reader.ReadExisting("Network", "IPBlockSeconds"), out int oldSeconds) && oldSeconds != IPBlockSeconds)
+                Reader.Write("Network", "IPBlockSeconds", IPBlockSeconds);
 
             //HTTP
             Reader.Write("Network", "StartHTTPService", StartHTTPService);
@@ -908,7 +929,7 @@ namespace Server
             Reader.Write("Optional", "GameShopFixedPriceIds", GameShopFixedPriceIds);
 
             //Database
-            Reader.Write("Database", "SaveDelay", SaveDelay);
+            Reader.Write("Database", "SaveDelay", Math.Max(1, SaveDelay));
             Reader.Write("Database", "CredxGold", CredxGold);
 
             //Game
@@ -1015,6 +1036,7 @@ namespace Server
             Reader.Write("IntelligentCreatures", "CreatureBlackStoneName", CreatureBlackStoneName);
 
             //Archive
+            Reader.Write("Archive", "Enabled", ArchiveEnabled);
             Reader.Write("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths);
             Reader.Write("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths);
 

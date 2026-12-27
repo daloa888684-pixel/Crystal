@@ -122,7 +122,7 @@ internal static class Fixture
             TestServer=True
             TestStartLevel={startLevel}
             TestStartGold={startGold}
-            Multithreaded=True
+            {(profile == "worker-fresh" ? "" : "Multithreaded=True")}
             Language=Chinese
             [Network]
             IPAddress={Lab.Address(port)}
@@ -130,6 +130,7 @@ internal static class Fixture
             TimeOut=25000
             MaxUser=65
             MaxIP=65
+            MaxPacket=2000
             StartHTTPService=False
             [Permission]
             AllowNewAccount=True
@@ -303,7 +304,7 @@ internal static class Fixture
                 });
             }
         }
-        bool merchant = profile is "merchant-pricing" or "merchant-pricing-default";
+        bool merchant = profile is "merchant-pricing" or "merchant-pricing-default" or "persist-live";
         if (merchant)
         {
             string rates = profile == "merchant-pricing" ? "BuyPercent=200\nSellPercent=200\n" : "";
@@ -405,6 +406,13 @@ internal static class Fixture
             File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
         }
         FixtureProfile.Find(profile)?.Config();
+        if (profile == "persist-probe")
+            File.AppendAllText("Configs/Setup.ini", "\n[Database]\nSaveDelay=0\n");
+        if (profile == "archive-enabled")
+            File.AppendAllText("Configs/Setup.ini", "\n[Archive]\nEnabled=True\n");
+        if (profile == "archive-limit")
+            File.AppendAllText("Configs/Setup.ini",
+                "\n[Archive]\nEnabled=True\nInactiveCharacterMonths=2147483647\nDeletedCharacterMonths=2147483647\n");
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
@@ -647,7 +655,6 @@ internal static class Fixture
                 account.Characters.Add(role);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (profile == "et-field-resists")
         {
@@ -876,7 +883,6 @@ internal static class Fixture
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (death)
         {
@@ -909,7 +915,6 @@ internal static class Fixture
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (smith)
         {
@@ -944,7 +949,6 @@ internal static class Fixture
                 owner.Characters.Add(role);
                 world.AccountList.Add(owner);
             }
-            world.SaveAccounts();
         }
         ItemInfo accessory = null;
         if (refine)
@@ -972,7 +976,6 @@ internal static class Fixture
                 account.Characters.Add(role);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (etTakeOn || etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "验收拦截布甲", Type = ItemType.Armour,
@@ -994,10 +997,17 @@ internal static class Fixture
             world.ItemInfoList.Add(new ItemInfo { Index = 49, Name = "RollRing", Type = ItemType.Ring, Durability = 18000 });
             world.ItemIndex = 49;
         }
+        // 从空目录建区时先生成世界库，再统一写入预置账号。
         world.SaveDB();
-        FixtureProfile.Find(profile)?.World(world);
-        world.SaveDB();
+        if (FixtureProfile.Find(profile) is { } extra)
+        {
+            extra.World(world);
+            world.SaveDB(); //没加东西就不再存：多存一次会留下备份，「首次建库」那类场景就不是空目录了
+        }
+        Check.That(File.Exists(Envir.DatabasePath), "验收世界库没有生成");
+        if (world.AccountList.Count > 0) world.SaveAccounts();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
+        if (profile.StartsWith("archive-", StringComparison.Ordinal)) Scenarios.SetupRoleProbe(world, profile);
         if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page" or "equipment-names")
         {
             var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",

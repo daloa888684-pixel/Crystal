@@ -15,7 +15,6 @@ namespace Server.MirObjects
         private long NextGroupInviteTime;
 
         public bool GlobalFastRun { get; } = Settings.GlobalFastRun;
-        public string GMPassword = Settings.GMPassword;
         public bool GMLogin, EnableGroupRecall, EnableGuildInvite, AllowMarriage, AllowLoverRecall, AllowMentor, HasMapShout, HasServerShout; //TODO - Remove        
 
         public long LastRecallTime, LastTeleportTime, LastProbeTime;
@@ -287,6 +286,8 @@ namespace Server.MirObjects
 
         public void StopGame(byte reason)
         {
+            GMLogin = false;
+            PendingGuildInvite = null;
             if (Node == null) return;
 
             ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
@@ -921,6 +922,7 @@ namespace Server.MirObjects
 
                             continue;
                         }
+                        if (item.RentalInformation is { RentalLocked: false }) continue;
 
                         if (!DropDeathEquipment(item, item))
                             continue;
@@ -975,6 +977,7 @@ namespace Server.MirObjects
 
                     continue;
                 }
+                if (item.RentalInformation is { RentalLocked: false }) continue;
 
                 if (!DropItem(item, Settings.DropRange, true))
                     continue;
@@ -1100,8 +1103,8 @@ namespace Server.MirObjects
             {
                 if (HasBuff(BuffType.Lover, out Buff buff))
                 {
-                    CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
-                    PlayerObject loverPlayer = Envir.GetPlayer(lover.Name);
+                    CharacterInfo lover = Envir.Partner(Info, mentor: false);
+                    PlayerObject loverPlayer = Envir.GetPlayer(lover?.Name);
                     if (loverPlayer != null && loverPlayer.CurrentMap == CurrentMap && Functions.InRange(loverPlayer.CurrentLocation, CurrentLocation, Globals.DataRange) && !loverPlayer.Dead)
                     {
                         amount += (uint)Math.Max(0, (amount * Stats[Stat.LoverExpRatePercent]) / 100);
@@ -1113,8 +1116,8 @@ namespace Server.MirObjects
             {
                 if (HasBuff(BuffType.Mentee, out _))
                 {
-                    CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
-                    PlayerObject mentorPlayer = Envir.GetPlayer(mentor.Name);
+                    CharacterInfo mentor = Envir.Partner(Info, mentor: true);
+                    PlayerObject mentorPlayer = Envir.GetPlayer(mentor?.Name);
                     if (mentorPlayer != null && mentorPlayer.CurrentMap == CurrentMap && Functions.InRange(mentorPlayer.CurrentLocation, CurrentLocation, Globals.DataRange) && !mentorPlayer.Dead)
                     {
                         if (GroupMembers != null && GroupMembers.Contains(mentorPlayer))
@@ -1196,7 +1199,7 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0 && !Info.IsMentor)
             {
-                CharacterInfo Mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo Mentor = Envir.Partner(Info, mentor: true);
                 if ((Mentor != null) && ((Info.Level + Settings.MentorLevelGap) > Mentor.Level))
                     MentorBreak();
             }
@@ -2254,13 +2257,17 @@ namespace Server.MirObjects
 
         public void Chat(string message, List<ChatItem> linkedItems = null)
         {
-            if (string.IsNullOrEmpty(message)) return;
-            if (CrossSiege.HandleCommand(this, message)) return;
-            if (CrossSiege.IsCenter) return;
-
             if (GMLogin)
             {
-                if (message == GMPassword)
+                // 确认输入只交给当前会话，不能再作为聊天或其他指令处理。
+                GMLogin = false;
+                string configured = Settings.GMPassword;
+                if (CrossSiege.IsCenter || !Settings.CanUseGmLogin(configured))
+                {
+                    ReceiveChat("本区已禁用 GM 口令登录。", ChatType.System);
+                    return;
+                }
+                if (string.Equals(message, configured, StringComparison.Ordinal))
                 {
                     IsGM = true;
                     UpdateGMBuff();
@@ -2273,10 +2280,12 @@ namespace Server.MirObjects
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AttemptedGmLogin), Name));
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.LoginPasswordInvalid), ChatType.System);
                 }
-                GMLogin = false;
                 return;
             }
 
+            if (string.IsNullOrEmpty(message)) return;
+            if (CrossSiege.HandleCommand(this, message)) return;
+            if (CrossSiege.IsCenter) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
             if (!CanSendChatNow()) return;
@@ -2365,7 +2374,8 @@ namespace Server.MirObjects
 
                 if (Info.Mentor == 0) return;
 
-                CharacterInfo Mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo Mentor = Envir.Partner(Info, mentor: true);
+                if (Mentor == null) return;
                 PlayerObject player = Envir.GetPlayer(Mentor.Name);
 
                 if (player == null)
@@ -2458,7 +2468,8 @@ namespace Server.MirObjects
 
                 if (Info.Married == 0) return;
 
-                CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                CharacterInfo Lover = Envir.Partner(Info, mentor: false);
+                if (Lover == null) return;
                 PlayerObject player = Envir.GetPlayer(Lover.Name);
 
                 if (player == null)
@@ -2598,6 +2609,12 @@ namespace Server.MirObjects
                         break;
 
                     case "LOGIN":
+                        if (_gomExecutingCommand) return;
+                        if (!Settings.CanUseGmLogin(Settings.GMPassword))
+                        {
+                            ReceiveChat("本区已禁用 GM 口令登录。", ChatType.System);
+                            return;
+                        }
                         GMLogin = true;
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnterGmPassword), ChatType.Hint);
                         return;
@@ -2984,7 +3001,7 @@ namespace Server.MirObjects
 
                         if (Info.Equipment[(int)EquipmentSlot.RingL].WeddingRing == Info.Married)
                         {
-                            CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                            CharacterInfo Lover = Envir.Partner(Info, mentor: false);
 
                             if (Lover == null) return;
 
@@ -3087,7 +3104,11 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            Envir.SaveArchivedCharacter(info);
+                            if (!Envir.TryBackupRole(info))
+                            {
+                                ReceiveChat($"角色 {info.Name} 备份未完成，原资料保留，请检查服务端日志。", ChatType.System);
+                                return;
+                            }
 
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasBeenBackedUp), info.Name), ChatType.System);
                             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerBackedUpBy), info.Name, Name));
@@ -3120,10 +3141,11 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            Envir.SaveArchivedCharacter(data);
-
-                            Envir.CharacterList.Remove(data);
-                            account.Characters.Remove(data);
+                            if (!Envir.TryArchiveRole(data))
+                            {
+                                ReceiveChat($"角色 {data.Name} 未归档，请检查在线状态、未结资产和服务端日志。", ChatType.System);
+                                return;
+                            }
 
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasBeenArchived), data.Name), ChatType.System);
                             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedBy), data.Name, Name));
@@ -3180,20 +3202,23 @@ namespace Server.MirObjects
                                 }
 
                                 account = Envir.GetAccount(parts[2]);
-
-                                if (account.Characters.Count >= Globals.MaxCharacterCount)
-                                {
-                                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AccountHasCharacters), parts[2], Globals.MaxCharacterCount), ChatType.System);
-                                    return;
-                                }
                             }
 
                             data = Envir.GetCharacterInfo(parts[1]);
+
+                            bool HasRoom(AccountInfo target)
+                            {
+                                if (target?.HasFreeCharacterSlot == true) return true;
+                                ReceiveChat(target == null ? "找不到角色所属账号，暂时不能恢复。" :
+                                    $"该账号已有 {Globals.MaxCharacterCount} 个角色，请先腾出一个位置再恢复。", ChatType.System);
+                                return false;
+                            }
 
                             if (data == null)
                             {
                                 if (account != null)
                                 {
+                                    if (!HasRoom(account)) return;
                                     data = Envir.GetArchivedCharacter(parts[1]);
 
                                     if (data == null)
@@ -3202,10 +3227,18 @@ namespace Server.MirObjects
                                         return;
                                     }
 
+                                    if (Envir.ReservedRole(data.Index))
+                                    {
+                                        string warning = $"角色 {data.Name}（{data.Index}）有关联资料待核对，暂不恢复。";
+                                        MessageQueue.Enqueue($"【角色资料】{warning}");
+                                        ReceiveChat(warning, ChatType.System);
+                                        return;
+                                    }
                                     data.AccountInfo = account;
 
                                     account.Characters.Add(data);
                                     Envir.CharacterList.Add(data);
+                                    Envir.CheckRestoredPartners(data);
 
                                     data.Deleted = false;
                                     data.DeleteDate = DateTime.MinValue;
@@ -3220,7 +3253,7 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (!data.Deleted) return;
+                                if (!data.Deleted || !HasRoom(data.AccountInfo)) return;
                                 data.Deleted = false;
                                 data.DeleteDate = DateTime.MinValue;
                             }
@@ -3463,7 +3496,7 @@ namespace Server.MirObjects
                     case "CLEARIPBLOCKS":
                         if (!RequireCommandGm()) return;
 
-                        Envir.IPBlocks.Clear();
+                        Envir.ClearAddressRestrictions();
                         break;
 
                     case "GIVEGOLD":
@@ -3677,10 +3710,9 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        String gName = parts.Length < 3 ? parts[1] : parts[2];
-                        if ((gName.Length < 3) || (gName.Length > 20))
+                        if (!TryGuildName(parts.Length < 3 ? parts[1] : parts[2], out string gName))
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNameRestrictedLength), ChatType.System);
+                            ReceiveChat(GuildNameHint, ChatType.System);
                             return;
                         }
 
@@ -4326,8 +4358,8 @@ namespace Server.MirObjects
                             if (tempConq != null)
                             {
                                 tempConq.StartType = ConquestType.Forced;
+                                tempConq.GuildInfo.AttackerID = tempConq.WarIsOn ? -1 : MyGuild.Guildindex;
                                 tempConq.WarIsOn = !tempConq.WarIsOn;
-                                tempConq.GuildInfo.AttackerID = MyGuild.Guildindex;
                             }
                             else return;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name), ChatType.System);
@@ -5075,8 +5107,8 @@ namespace Server.MirObjects
             // Relationship & conquest hooks
             if (Info.Married != 0)
             {
-                CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
-                PlayerObject ply = Envir.GetPlayer(lover.Name);
+                CharacterInfo lover = Envir.Partner(Info, mentor: false);
+                PlayerObject ply = Envir.GetPlayer(lover?.Name);
                 if (ply != null) ply.GetRelationship(false);
             }
 
@@ -8440,7 +8472,7 @@ namespace Server.MirObjects
         private void RecallMentorPartner()
         {
             if (Dead || Info.Mentor <= 0 || Envir.Time < LastRecallTime) return;
-            var related = Envir.GetCharacterInfo(Info.Mentor);
+            var related = Envir.Partner(Info, mentor: true);
             if (related == null) return;
             var mentor = Envir.GetPlayer(related.Name);
             if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
@@ -9009,11 +9041,18 @@ namespace Server.MirObjects
                     baseCost = temp.SpecialRepairPrice(script.PriceRate(this, true), multiplier);
                 }
 
-                if (cost > Account.Gold) return;
+                var treasury = ob.Conq?.GuildInfo;
+                uint tax = treasury != null && cost > baseCost ? treasury.AcceptableTax(cost - baseCost) : 0;
+                if (treasury != null) cost = Math.Min(cost, baseCost) + tax;
+                if (cost > Account.Gold)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.LowGold), ChatType.System);
+                    return;
+                }
 
                 Account.Gold -= cost;
                 Enqueue(new S.LoseGold { Gold = cost });
-                if (ob.Conq != null) ob.Conq.GuildInfo.GoldStorage += (cost - baseCost);
+                treasury?.CreditTax(tax);
 
                 if (!special && Settings.NormalRepairLosesDurability)
                     temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - (temp.MaxDura - temp.CurrentDura) / 30);
@@ -10612,10 +10651,28 @@ namespace Server.MirObjects
 
         #region Guilds
 
+        internal const string GuildNameHint = "行会名须为 3 至 20 个字符，只能使用汉字、英文字母、数字、下划线和横线。";
+
+        internal static bool TryGuildName(string value, out string name)
+        {
+            name = value?.Trim() ?? "";
+            return name.Length is >= 3 and <= 20 && name.All(c =>
+                char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or >= '\u3400' and <= '\u4dbf' or >= '\u4e00' and <= '\u9fff');
+        }
+
         public bool CreateGuild(string guildName)
         {
+            if (!TryGuildName(guildName, out guildName))
+            {
+                ReceiveChat(GuildNameHint, ChatType.System);
+                return false;
+            }
             if ((MyGuild != null) || (Info.GuildIndex != -1)) return false;
-            if (Envir.GetGuild(guildName) != null) return false;
+            if (Envir.GetGuild(guildName) != null)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildAlreadyExists, guildName), ChatType.System);
+                return false;
+            }
 
             if (Info.Level < Settings.Guild_RequiredLevel)
             {
@@ -10903,22 +10960,32 @@ namespace Server.MirObjects
                 PendingGuildInvite = null;
                 return;
             }
-            if (!PendingGuildInvite.HasRoom())
+            var guild = PendingGuildInvite;
+            bool CurrentInvitation() => PendingGuildInvite == guild &&
+                Envir.GetGuild(guild.Guildindex) == guild && MyGuild == null && Info.GuildIndex == -1;
+
+            if (!CurrentInvitation())
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), PendingGuildInvite.Name), ChatType.System);
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNotInvited), ChatType.System);
                 return;
             }
-            var guild = PendingGuildInvite;
-            if (!ScriptTriggers.BeforeGuildAdmission(this, guild))
+            if (!guild.HasRoom())
+            {
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), guild.Name), ChatType.System);
+                return;
+            }
+            // 入会前的脚本可能修改行会或换发邀请。只消费原来这一份。
+            if (!ScriptTriggers.BeforeGuildAdmission(this, guild) || !CurrentInvitation() || !guild.HasRoom())
             {
                 if (PendingGuildInvite == guild) PendingGuildInvite = null;
                 return;
             }
-            if (PendingGuildInvite != guild || MyGuild != null || Info.GuildIndex != -1 || !guild.HasRoom()) return;
-            PendingGuildInvite.NewMember(this);
-            Info.GuildIndex = PendingGuildInvite.Guildindex;
-            MyGuild = PendingGuildInvite;
-            MyGuildRank = PendingGuildInvite.FindRank(Name);
+            guild.NewMember(this);
+            Info.GuildIndex = guild.Guildindex;
+            MyGuild = guild;
+            MyGuildRank = guild.FindRank(Name);
             GuildMembersChanged = true;
             GuildNoticeChanged = true;
             //tell us we now have a guild
@@ -10952,35 +11019,15 @@ namespace Server.MirObjects
         }
         public void GuildNameReturn(string Name)
         {
-            if (Name == "") CanCreateGuild = false;
             if (!CanCreateGuild) return;
-            if ((Name.Length < 3) || (Name.Length > 20))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNameTooLong), ChatType.System);
-                CanCreateGuild = false;
-                return;
-            }
-            if (Name.Contains('\\') || NpcLayoutExtras.WritesTags(Name))
-            {
-                CanCreateGuild = false;
-                return;
-            }
+            CanCreateGuild = false;
+            if (Name == "") return; // 客户端取消
             if (MyGuild != null)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAlreadyInGuild), ChatType.System);
-                CanCreateGuild = false;
                 return;
             }
-            GuildObject guild = Envir.GetGuild(Name);
-            if (guild != null)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildAlreadyExists), Name), ChatType.System);
-                CanCreateGuild = false;
-                return;
-            }
-
             CreateGuild(Name);
-            CanCreateGuild = false;
         }
         public void GuildStorageGoldChange(byte type, uint amount)
         {
@@ -11249,6 +11296,7 @@ namespace Server.MirObjects
                 enemyGuild.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.HasStartedWar), MyGuild.Name), ChatType.System);
 
                 MyGuild.Gold -= Settings.Guild_WarCost;
+                MyGuild.NeedSave = true;
                 MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Name = Info.Name, Amount = Settings.Guild_WarCost });
             }
         }
@@ -14082,7 +14130,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
+            CharacterInfo lover = Envir.Partner(Info, mentor: false);
+            if (lover == null) return;
             PlayerObject player = Envir.GetPlayer(lover.Name);
 
             Info.Married = 0;
@@ -14506,7 +14555,8 @@ namespace Server.MirObjects
             }
             else
             {
-                CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                CharacterInfo Lover = Envir.Partner(Info, mentor: false);
+                if (Lover == null) return;
 
                 PlayerObject player = Envir.GetPlayer(Lover.Name);
 
@@ -14526,13 +14576,9 @@ namespace Server.MirObjects
         public void LogoutRelationship()
         {
             if (Info.Married == 0) return;
-            CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
+            CharacterInfo lover = Envir.Partner(Info, mentor: false);
 
-            if (lover == null)
-            {
-                MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerMarriedIdNotFound), Name, Info.Married));
-                return;
-            }
+            if (lover == null) return;
 
             PlayerObject player = Envir.GetPlayer(lover.Name);
             if (player != null)
@@ -14554,7 +14600,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            CharacterInfo partner = Envir.GetCharacterInfo(Info.Mentor);
+            CharacterInfo partner = Envir.Partner(Info, mentor: true);
+            if (partner == null) return;
             PlayerObject partnerP = Envir.GetPlayer(partner.Name);
 
             if (force)
@@ -14755,7 +14802,8 @@ namespace Server.MirObjects
             }
             else
             {
-                CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo mentor = Envir.Partner(Info, mentor: true);
+                if (mentor == null) return;
 
                 PlayerObject player = Envir.GetPlayer(mentor.Name);
 
@@ -14773,13 +14821,9 @@ namespace Server.MirObjects
         {
             if (Info.Mentor == 0) return;
 
-            CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
+            CharacterInfo mentor = Envir.Partner(Info, mentor: true);
 
-            if (mentor == null)
-            {
-                MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerMentorIdNotFound), Name, Info.Mentor));
-                return;
-            }
+            if (mentor == null) return;
 
             PlayerObject player = Envir.GetPlayer(mentor.Name);
 

@@ -1018,6 +1018,8 @@
     "SecretAnswerNotAcceptable": "密保答案不符合要求。",
     "AccountIdAlreadyExists": "该账号已注册。",
     "AccountCreatedSuccessfully": "您的账号已成功创建。",
+    "AccountCreationWindowFull": "此网络一小时内创建的账号数已达上限，请稍后再试。",
+    "CharacterCreationWindowFull": "此网络一小时内创建的角色数已达上限，请稍后再试。",
     "PasswordChangingDisabled": "当前禁止更改密码。",
     "CurrentPasswordNotAcceptable": "当前密码格式不正确。",
     "NewPasswordNotAcceptable": "新密码格式不正确。",

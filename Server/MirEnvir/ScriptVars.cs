@@ -147,62 +147,41 @@ namespace Server.MirEnvir
 
         #region 存档
 
+        private static readonly JsonStore<VarFile> Store = new(FilePath, Envir.Area.脚本变量, file =>
+        {
+            if (file.Version != 1 || file.Global == null || file.Players == null || file.Players.Values.Any(bag => bag == null))
+                throw new InvalidDataException("脚本变量的版本或分组无效");
+            file.Global.Normalize();
+            foreach (var bag in file.Players.Values) bag.Normalize();
+        });
+
         public static void Load()
         {
-            lock (Lock)
-            {
-                try
-                {
-                    if (!File.Exists(FilePath))
-                    {
-                        _data = new VarFile();
-                        return;
-                    }
-
-                    _data = JsonSerializer.Deserialize<VarFile>(File.ReadAllText(FilePath, Encoding.UTF8)) ?? new VarFile();
-                    _data.Global ??= new VarBag();
-                    _data.Global.Normalize();
-                    _data.Players ??= new Dictionary<int, VarBag>();
-                    foreach (var bag in _data.Players.Values) bag?.Normalize();
-                }
-                catch (Exception ex)
-                {
-                    MessageQueue.Enqueue("读取 Server.MirScriptVars.json 失败（脚本变量）：" + ex.Message);
-                    try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
-                    _data = new VarFile();
-                }
-            }
+            lock (Lock) _data = Store.Load();
         }
 
         public static void Save()
         {
-            try
-            {
-                lock (Lock) SaveSnapshot(_data.Global);
-            }
-            catch (Exception ex)
-            {
-                MessageQueue.Enqueue("保存 Server.MirScriptVars.json 失败：" + ex.Message);
-            }
+            lock (Lock) SaveSnapshot(_data.Global, editor: false);
         }
 
-        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null)
+        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null, bool editor = true)
         {
-            var file = new VarFile
+            Store.Save(() =>
             {
-                Version = _data.Version,
-                Global = global,
-                Players = (players ?? _data.Players).Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
-            };
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            };
-            string temporary = FilePath + "n";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(file, options), new UTF8Encoding(false));
-            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
-            File.Move(temporary, FilePath, true);
+                var file = new VarFile
+                {
+                    Version = _data.Version,
+                    Global = global,
+                    Players = (players ?? _data.Players).Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
+                };
+                var options = new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                };
+                return JsonSerializer.Serialize(file, options);
+            }, editor);
         }
 
         private static VarBag Bag(PlayerObject player, VarScope scope)

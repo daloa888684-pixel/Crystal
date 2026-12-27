@@ -531,7 +531,7 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0 && !mentor)
             {
-                CharacterInfo partnerC = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo partnerC = Envir.Partner(Info, mentor: true);
                 PlayerObject partnerP = partnerC != null ? Envir.GetPlayer(partnerC.Name) : null;
 
                 if (partnerP != null)
@@ -549,7 +549,7 @@ namespace Server.MirObjects
 
             if (Info.Married != 0 && !lover)
             {
-                CharacterInfo loverC = Envir.GetCharacterInfo(Info.Married);
+                CharacterInfo loverC = Envir.Partner(Info, mentor: false);
                 PlayerObject loverP = loverC != null ? Envir.GetPlayer(loverC.Name) : null;
 
                 if (loverP != null)
@@ -1593,6 +1593,7 @@ namespace Server.MirObjects
 
                             continue;
                         }
+                        if (item.RentalInformation is { RentalLocked: false }) continue;
 
                         if (!DropDeathEquipment(item, item))
                         {
@@ -1681,6 +1682,7 @@ namespace Server.MirObjects
 
                         continue;
                     }
+                    if (item.RentalInformation is { RentalLocked: false }) continue;
 
                     if (!DropItem(item, Settings.DropRange, true))
                         continue;
@@ -7235,9 +7237,9 @@ namespace Server.MirObjects
             {
                 if (HasBuff(BuffType.Mentee, out _))
                 {
-                    CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
-                    PlayerObject player = Envir.GetPlayer(mentor.Name);
-                    if (player.CurrentMap == CurrentMap && Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
+                    CharacterInfo mentor = Envir.Partner(Info, mentor: true);
+                    PlayerObject player = Envir.GetPlayer(mentor?.Name);
+                    if (player != null && player.CurrentMap == CurrentMap && Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
                     {
                         if (Stats[Stat.SkillGainMultiplier] == 1)
                         {

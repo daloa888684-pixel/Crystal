@@ -85,10 +85,10 @@ internal static partial class Scenarios
         Check.That(rows[0].Value == "5" && rows[40].Value == "12", "失败操作留下部分修改");
         var stored = File.ReadAllBytes(ScriptVars.FilePath);
         bool failed = false;
-        using (File.Open(ScriptVars.FilePath + "n", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        using (new BlockTestFile(ScriptVars.FilePath + ".bak", false))
         {
             try { SaveM2PlayerNumbers(first, [new(rows[0], "8"), new(rows[40], "77")]); }
-            catch (IOException) { failed = true; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failed = true; }
         }
         var unchanged = ReadM2PlayerNumbers(first, 0, 50);
         Check.That(failed && unchanged[0].Value == "5" && unchanged[40].Value == "12" &&

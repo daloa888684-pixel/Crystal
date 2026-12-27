@@ -111,10 +111,14 @@ namespace Server.MirObjects
             {
                 case "ADDGUILD":
                     var owner = p.Count > 2 ? Envir.GetPlayer(Get(2)) : player;
-                    string name = Get(1);
-                    if (owner != null && name.Length is >= 3 and <= 20 &&
-                        !name.Any(c => char.IsControl(c) || c is '<' or '>' or ':' or '|' or '\\' or '/'))
-                        owner.CreateGuild(name);
+                    if (!PlayerObject.TryGuildName(Get(1), out string name))
+                    {
+                        ScriptPoint.Reject(PlayerObject.GuildNameHint);
+                        owner?.ReceiveChat(PlayerObject.GuildNameHint, ChatType.System);
+                        break;
+                    }
+                    if (owner == null) ScriptPoint.Reject("找不到要创建行会的玩家");
+                    else owner.CreateGuild(name);
                     break;
                 case "CHANGEGUILDMASTER":
                 case "DELGUILDMASTER":

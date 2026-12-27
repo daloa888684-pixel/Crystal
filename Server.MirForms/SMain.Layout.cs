@@ -168,7 +168,9 @@ namespace Server
 
             viewer.SelectionStart = viewer.TextLength;
             viewer.SelectionLength = 0;
-            viewer.SelectionColor = viewer.ForeColor;
+            viewer.SelectionColor = message.Contains("【存档报警】") || message.Contains("【名称报警】") ||
+                message.StartsWith("【管理配置】", StringComparison.Ordinal)
+                ? Color.Red : viewer.ForeColor;
             viewer.AppendText(message);
         }
 
@@ -451,8 +453,11 @@ namespace Server
         private void UpdateM2Status()
         {
             bool running = Envir.Running;
-            serviceStatus.Text = running ? "运行中" : "已停止";
-            serviceStatus.ForeColor = running ? Color.FromArgb(33, 109, 88) : SystemColors.ControlText;
+            string alarm = MirEnvir.Envir.ConsoleSaveAlert;
+            serviceStatus.Text = (running ? "运行中" : "已停止") + (alarm.Length > 0 ? " · 存档报警" : "");
+            serviceStatus.ToolTipText = alarm;
+            serviceStatus.ForeColor = alarm.Length > 0 ? Color.Red :
+                running ? Color.FromArgb(33, 109, 88) : SystemColors.ControlText;
 
             PlayersLabel.Text = $"在线 {Envir.Players.Count}";
             MonsterLabel.Text = $"怪物 {Envir.MonsterCount}";

@@ -79,7 +79,7 @@ public static class ZoneMergeTool
         if (!a.ContainsKey(AccountFile) || !b.ContainsKey(AccountFile) || !a.ContainsKey(WorldFile))
             throw new InvalidDataException("两个输入都必须含 Server.MirADB 与 Server.MirDB。");
         if (a.Keys.Any(IsIncomplete) || b.Keys.Any(IsIncomplete))
-            throw new InvalidDataException("输入含未完成的账号、行会或城堡临时存档，请重新制作停服备份。");
+            throw new InvalidDataException("输入含未完成的临时存档，请先在原区恢复并正常停服，再重新制作备份。");
         ZoneData left = ZoneData.Read(main);
         ZoneData right = ZoneData.Read(secondary);
         return (left, right, new ZoneMerge(left, right, suffix));
@@ -88,7 +88,7 @@ public static class ZoneMergeTool
     private static bool IsIncomplete(string path)
     {
         string name = Path.GetFileName(path);
-        return new[] { "Server.MirADBn", "Server.MirADBo", ".mgdn", ".mgdo", ".mcdn", ".mcdo", ".msdn", ".msdo" }
+        return new[] { "Server.MirADBn", "Server.MirADBo", "Server.MirADB.pending", ".mgdn", ".mgdo", ".mcdn", ".mcdo", ".msdn", ".msdo" }
             .Any(ext => name.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
     }
 

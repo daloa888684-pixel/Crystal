@@ -62,8 +62,9 @@ namespace Server.MirNetwork
         private ConcurrentQueue<Packet> _sendList; 
         private Queue<Packet> _retryList;
 
-        private bool _disconnecting;
-        public bool Connected;
+        private volatile bool _disconnecting;
+        private volatile bool transportClosed;
+        public volatile bool Connected;
         public bool Disconnecting
         {
             get { return _disconnecting; }
@@ -99,17 +100,18 @@ namespace Server.MirNetwork
         public bool HeroStorageSent;
         public Dictionary<long, DateTime> SentRankings = new Dictionary<long, DateTime>();
 
-        private DateTime _dataCounterReset;
+        private long _dataCounterReset;
         private int _dataCounter;
-        private FixedSizedQueue<Packet> _lastPackets;
+
+        internal static string RemoteAddress(TcpClient client) =>
+            ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString())
+                ?? throw new InvalidOperationException("无法识别客户端地址");
 
         public MirConnection(int sessionID, TcpClient client)
         {
             SessionID = sessionID;
-            IPAddress = client.Client.RemoteEndPoint.ToString().Split(':')[0];
-            ItemBindingAddress = ItemInstanceStore.NormalizeAddress((client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString());
-
-            Envir.UpdateIPBlock(IPAddress, TimeSpan.FromSeconds(Settings.IPBlockSeconds));
+            IPAddress = RemoteAddress(client);
+            ItemBindingAddress = IPAddress;
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressConnected), IPAddress));
 
@@ -118,8 +120,6 @@ namespace Server.MirNetwork
 
             TimeConnected = Envir.Time;
             TimeOutTime = TimeConnected + Settings.TimeOut;
-
-            _lastPackets = new FixedSizedQueue<Packet>(10);
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
@@ -141,18 +141,31 @@ namespace Server.MirNetwork
             c.Stage = GameStage.Observer;
         }
 
+        private void EndTransport(string phase, Exception error = null)
+        {
+            transportClosed = true;
+            Disconnecting = true;
+            if (error == null || !Connected) return;
+            var cause = error.GetBaseException();
+            if (cause is ObjectDisposedException || cause is SocketException
+                { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted or
+                    SocketError.NotConnected or SocketError.Shutdown })
+            {
+                string reason = cause is SocketException socket ? socket.SocketErrorCode.ToString() : "连接已释放";
+                MessageQueue.Enqueue($"网络连接已中断｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜{reason}");
+                return;
+            }
+            RuntimeGuard.Report(phase, error, this);
+        }
+
         private void BeginReceive()
         {
-            if (!Connected) return;
-
+            if (!Connected || transportClosed) return;
             try
             {
                 _client.Client.BeginReceive(_rawBytes, 0, _rawBytes.Length, SocketFlags.None, ReceiveData, _rawBytes);
             }
-            catch
-            {
-                Disconnecting = true;
-            }
+            catch (Exception error) { EndTransport("开始接收", error); }
         }
 
         private void ReceiveData(IAsyncResult result)
@@ -160,76 +173,62 @@ namespace Server.MirNetwork
             if (!Connected) return;
 
             int dataRead;
-
-            try
+            try { dataRead = _client.Client.EndReceive(result); }
+            catch (Exception error)
             {
-                dataRead = _client.Client.EndReceive(result);
-            }
-            catch
-            {
-                Disconnecting = true;
+                EndTransport("接收数据", error);
                 return;
             }
 
             if (dataRead == 0)
             {
-                Disconnecting = true;
+                EndTransport("对方关闭连接");
                 return;
             }
 
             Interlocked.Add(ref receivedBytes, dataRead);
 
-            if (_dataCounterReset < Envir.Now)
-            {
-                _dataCounterReset = Envir.Now.AddSeconds(5);
-                _dataCounter = 0;
-            }
-
-            _dataCounter++;
-
+            Packet p;
             try
             {
                 byte[] rawBytes = result.AsyncState as byte[];
-
                 byte[] temp = _rawData;
                 _rawData = new byte[dataRead + temp.Length];
                 Buffer.BlockCopy(temp, 0, _rawData, 0, temp.Length);
                 Buffer.BlockCopy(rawBytes, 0, _rawData, temp.Length, dataRead);
 
-                Packet p;
-
                 while ((p = Packet.ReceivePacket(_rawData, out _rawData)) != null)
-                    _receiveList.Enqueue(p);
+                {
+                    // 只统计这条连接刚解出的完整包。拆分、合并接收和队列内重试独立处理。
+                    long now = Envir.Stopwatch.ElapsedMilliseconds;
+                    if (now >= _dataCounterReset)
+                    {
+                        _dataCounterReset = now + 5000;
+                        _dataCounter = 0;
+                    }
+                    int limit = Settings.MaxPacket;
+                    if (++_dataCounter > limit)
+                    {
+                        EndTransport("收包超限");
+                        M2ConsoleOptions.RateLimit(_dataCounter, limit);
+                        MessageQueue.Enqueue($"连接收包超限｜会话 {SessionID}｜5 秒内 {_dataCounter} 个包，上限 {limit}，已断开本连接。");
+                        return;
+                    }
+                    _receiveList?.Enqueue(p);
+                }
             }
-            catch
+            catch (InvalidDataException)
             {
-                Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressDisconnectedInvalidPacket), IPAddress));
-
-                Disconnecting = true;
+                if (!Connected || Disconnecting) return;
+                bool restricted = Envir.RecordInvalidPacket(IPAddress);
+                EndTransport("封包无效");
+                MessageQueue.Enqueue($"封包无效｜地址 {IPAddress}｜会话 {SessionID}｜" +
+                    (restricted ? "已断开并临时限制该地址 10 分钟。" : "只断开本连接。"));
                 return;
             }
-
-            if (_dataCounter > Settings.MaxPacket)
+            catch (Exception error)
             {
-                M2ConsoleOptions.RateLimit(_dataCounter, Settings.MaxPacket);
-                Envir.UpdateIPBlock(IPAddress, TimeSpan.FromHours(24));
-
-                List<string> packetList = new List<string>();
-
-                while (_lastPackets.Count > 0)
-                {
-                    _lastPackets.TryDequeue(out Packet pkt);
-
-                    Enum.TryParse<ClientPacketIds>((pkt?.Index ?? 0).ToString(), out ClientPacketIds cPacket);
-
-                    packetList.Add(cPacket.ToString());
-                }
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IPAddressDisconnectedLargePackets), IPAddress, String.Join(",", packetList.Distinct())));
-
-                Disconnecting = true;
+                EndTransport("接收数据", error);
                 return;
             }
 
@@ -240,7 +239,7 @@ namespace Server.MirNetwork
 
         private void BeginSend(List<byte> data)
         {
-            if (!Connected || data.Count == 0) return;
+            if (!Connected || transportClosed || data.Count == 0) return;
             lock (sendLock)
                 lastSend = WriteInOrder(lastSend, _client, data.ToArray());
         }
@@ -250,7 +249,8 @@ namespace Server.MirNetwork
             try
             {
                 // 发送流失败后停止后续写入。正常退出时仍允许按序写出最后的通知。
-                if (!await previous.ConfigureAwait(false) || !Connected || client == null || client != _client)
+                if (!await previous.ConfigureAwait(false) || !Connected || transportClosed ||
+                    client == null || client != _client || !client.Connected)
                     return false;
                 await client.GetStream().WriteAsync(data.AsMemory()).ConfigureAwait(false);
                 Interlocked.Add(ref sentBytes, data.Length);
@@ -258,9 +258,7 @@ namespace Server.MirNetwork
             }
             catch (Exception error)
             {
-                if (!Connected) return false;
-                RuntimeGuard.Report("发送数据", error, this);
-                Disconnecting = true;
+                EndTransport("发送数据", error);
                 return false;
             }
         }
@@ -280,7 +278,7 @@ namespace Server.MirNetwork
 
         public void Process()
         {
-            if (_client == null || !_client.Connected)
+            if (transportClosed || _client == null || !_client.Connected)
             {
                 Disconnect(20);
                 return;
@@ -290,8 +288,6 @@ namespace Server.MirNetwork
             {
                 Packet p;
                 if (!_receiveList.TryDequeue(out p)) continue;
-
-                _lastPackets.Enqueue(p);
 
                 TimeOutTime = Envir.Time + Settings.TimeOut;
                 try { ProcessPacket(p); }
@@ -2343,9 +2339,9 @@ namespace Server.MirNetwork
                 {
                     if (Player.Info.IntelligentCreatures[i].PetType == petUpdate.PetType)
                     {
-                        var reg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + "}$");
+                        var reg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + @"}\z");
 
-                        if (reg.IsMatch(petUpdate.CustomName))
+                        if (petUpdate.CustomName != null && reg.IsMatch(petUpdate.CustomName))
                         {
                             Player.Info.IntelligentCreatures[i].CustomName = petUpdate.CustomName;
                         }

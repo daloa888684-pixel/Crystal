@@ -106,7 +106,7 @@ namespace Server.MirDatabase
                 password = reader.ReadString();
 
             if (Envir.LoadVersion > 93)
-                Salt = reader.ReadBytes(reader.ReadInt32());
+                Salt = reader.ReadBytes(DurableStore.Count(reader));
 
             if (Envir.LoadVersion > 97)
                 RequirePasswordChange = reader.ReadBoolean();
@@ -114,7 +114,7 @@ namespace Server.MirDatabase
             if (Envir.LoadVersion >= 117)
             {
                 storagePassword = reader.ReadString();
-                StorageSalt = reader.ReadBytes(reader.ReadInt32());
+                StorageSalt = reader.ReadBytes(DurableStore.Count(reader));
                 StoragePasswordLastSet = DateTime.FromBinary(reader.ReadInt64());
             }
 
@@ -134,32 +134,11 @@ namespace Server.MirDatabase
             LastIP = reader.ReadString();
             LastDate = DateTime.FromBinary(reader.ReadInt64());
 
-            int count = reader.ReadInt32();
+            int count = DurableStore.Count(reader);
 
             for (int i = 0; i < count; i++)
             {
                 var info = new CharacterInfo(reader, Envir.LoadVersion, Envir.LoadCustomVersion) { AccountInfo = this };
-
-                if (!keepArchived && !Envir.ReadingMergeData && info.Deleted && info.DeleteDate.AddMonths(Settings.ArchiveDeletedCharacterAfterMonths) <= Envir.Now)
-                {
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterDeletionMonths), info.Name, Settings.ArchiveDeletedCharacterAfterMonths));
-                    Envir.SaveArchivedCharacter(info);
-                    continue;
-                }
-
-                if (!keepArchived && !Envir.ReadingMergeData && info.LastLoginDate == DateTime.MinValue && info.CreationDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
-                {
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterNoLoginMonths), info.Name, Settings.ArchiveInactiveCharacterAfterMonths));
-                    Envir.SaveArchivedCharacter(info);
-                    continue;
-                }
-                
-                if (!keepArchived && !Envir.ReadingMergeData && info.LastLoginDate > DateTime.MinValue && info.LastLoginDate.AddMonths(Settings.ArchiveInactiveCharacterAfterMonths) <= Envir.Now)
-                {
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedAfterInactivityMonths), info.Name, Settings.ArchiveInactiveCharacterAfterMonths));
-                    Envir.SaveArchivedCharacter(info);
-                    continue;
-                }
 
                 Characters.Add(info);
             }
@@ -173,7 +152,7 @@ namespace Server.MirDatabase
             Gold = reader.ReadUInt32();
             if (Envir.LoadVersion >= 63) Credit = reader.ReadUInt32();
 
-            count = reader.ReadInt32();
+            count = DurableStore.Count(reader);
 
             Array.Resize(ref Storage, count);
 
@@ -248,6 +227,8 @@ namespace Server.MirDatabase
             }
             writer.Write(AdminAccount);
         }
+
+        public bool HasFreeCharacterSlot => Characters.Count(role => !role.Deleted) < Globals.MaxCharacterCount;
 
         public List<SelectInfo> GetSelectInfo()
         {

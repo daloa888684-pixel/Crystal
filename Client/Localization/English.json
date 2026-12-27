@@ -1018,6 +1018,8 @@
     "SecretAnswerNotAcceptable": "Your Secret Answer is not acceptable.",
     "AccountIdAlreadyExists": "An Account with this ID already exists.",
     "AccountCreatedSuccessfully": "Your account was created successfully.",
+    "AccountCreationWindowFull": "This network has reached its hourly account creation limit. Please try again later.",
+    "CharacterCreationWindowFull": "This network has reached its hourly character creation limit. Please try again later.",
     "PasswordChangingDisabled": "Password Changing is currently disabled.",
     "CurrentPasswordNotAcceptable": "The current Password is not acceptable.",
     "NewPasswordNotAcceptable": "Your new Password is not acceptable.",

@@ -42,6 +42,12 @@ public class InIReader
     // 需要区分缺省和用户显式留空的配置表，不补写文件。
     public string ReadExisting(string section, string key) => FindValue(section, key);
 
+    public int SourceLine(string section, string key)
+    {
+        int index = Lookup(section, key, out _);
+        return index < 0 ? 0 : _lines[index];
+    }
+
     private void Report(int index, string section, string key, string reason)
     {
         if (index < 0 || _lines[index] == 0 || !_reported.Add(_lines[index])) return;

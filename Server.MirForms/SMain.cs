@@ -479,7 +479,7 @@ namespace Server
 
         private void clearBlockedIPsToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Envir.IPBlocks.Clear();
+            Envir.ClearAddressRestrictions();
         }
 
         private void nPCsToolStripMenuItem_Click(object sender, EventArgs e)

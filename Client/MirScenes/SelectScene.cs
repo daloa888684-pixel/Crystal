@@ -348,6 +348,9 @@ namespace Client.MirScenes
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CharacterNameExists));
                     _character.NameTextBox.SetFocus();
                     break;
+                case 6:
+                    MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CharacterCreationWindowFull));
+                    break;
             }
         }
         private void NewCharacter(S.NewCharacterSuccess p)

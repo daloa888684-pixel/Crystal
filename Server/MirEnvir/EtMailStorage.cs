@@ -9,24 +9,28 @@ internal static class EtMailStorage
     private const int Marker = 0x314D5445; // ETM1
     private const int RowSize = sizeof(ulong) + sizeof(int) * 2 + sizeof(uint);
 
-    internal static void Write(BinaryWriter writer, IEnumerable<AccountInfo> accounts)
+    internal readonly record struct Row(ulong Mail, int Role, int EtId, uint Credit);
+
+    internal static void Write(BinaryWriter writer, IEnumerable<AccountInfo> accounts,
+        IEnumerable<Row> held = null)
     {
         var rows = accounts.SelectMany(account => account.Characters)
             .SelectMany(owner => owner.Mail.Where(mail => mail.EtId.HasValue)
-                .Select(mail => (owner.Index, Mail: mail))).ToArray();
+                .Select(mail => new Row(mail.MailID, owner.Index, mail.EtId.Value, mail.Credit)))
+            .Concat(held ?? Enumerable.Empty<Row>()).ToArray();
         if (rows.Length == 0) return;
         writer.Write(Marker);
         writer.Write(rows.Length);
         foreach (var row in rows)
         {
-            writer.Write(row.Mail.MailID);
-            writer.Write(row.Index);
-            writer.Write(row.Mail.EtId.Value);
-            writer.Write(row.Mail.Credit);
+            writer.Write(row.Mail);
+            writer.Write(row.Role);
+            writer.Write(row.EtId);
+            writer.Write(row.Credit);
         }
     }
 
-    internal static void Read(BinaryReader reader, IEnumerable<AccountInfo> accounts)
+    internal static void Read(BinaryReader reader, IEnumerable<AccountInfo> accounts, List<Row> held = null)
     {
         var stream = reader.BaseStream;
         if (stream.Position == stream.Length) return;
@@ -58,6 +62,16 @@ internal static class EtMailStorage
             mail.EtId = data.EtId;
             mail.Credit = data.Credit;
         }
-        if (pending.Count > 0) throw new InvalidDataException("ET 邮件缺少对应原件。");
+        if (pending.Count == 0) return;
+
+        // 合区仍要求逐笔对上。开服时仅容许收件角色已不存在，不能忽略在库角色的错账。
+        var roles = accounts.SelectMany(account => account.Characters).Select(role => role.Index).ToHashSet();
+        if (held == null || pending.Keys.Any(key => key.Role <= 0 || roles.Contains(key.Role)))
+            throw new InvalidDataException("ET 邮件缺少对应原件。");
+        foreach (var (key, data) in pending)
+        {
+            held.Add(new Row(key.Id, key.Role, data.EtId, data.Credit));
+            MessageQueue.Instance.Enqueue($"【角色资料】奖励邮件 {key.Id} 找不到所属角色 {key.Role}，保留扩展记录，不发放。");
+        }
     }
 }

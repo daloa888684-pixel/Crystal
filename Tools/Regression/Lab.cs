@@ -20,7 +20,9 @@ internal sealed class Lab : IAsyncDisposable
     private readonly string root;
     private readonly string report;
     private readonly string runId = Guid.NewGuid().ToString("N");
-    private readonly List<(int Port, Process Process, string Log, Task Output, Task Error)> hosts = [];
+    private readonly List<(int Port, Process Process, string Log, Task Output, Task Error, string Profile)> hosts = [];
+    private readonly HashSet<Process> audited = [];
+    private readonly List<string> requestFailures = [];
 
     public Lab(string output, string reportDirectory)
     {
@@ -53,7 +55,18 @@ internal sealed class Lab : IAsyncDisposable
     public string WorkspacePath(string name) => Path.Combine(root, name);
     public string AccountSnapshot(int port) => Path.Combine(report, $"server-{port}-accounts.json");
 
-    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + port - FirstPort}");
+    // 并行验收共用同一程序。每路只换环回地址，沿用三端口白名单。
+    internal static int LoopbackSlot { get; } = ReadLoopbackSlot();
+
+    private static int ReadLoopbackSlot()
+    {
+        string? value = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_LOOPBACK_SLOT");
+        if (string.IsNullOrEmpty(value)) return 0;
+        if (value.Length == 1 && value[0] is >= '1' and <= '8') return value[0] - '0';
+        throw new InvalidOperationException("验收并发编号必须是 1 到 8");
+    }
+
+    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + 10 * LoopbackSlot + port - FirstPort}");
 
     public async Task Start(int port, CancellationToken token, string profile = "main")
     {
@@ -66,7 +79,8 @@ internal sealed class Lab : IAsyncDisposable
         if (profile is not ("merge-output" or "resume-node"))
             Check.That(!Directory.Exists(node), "隔离节点已存在");
         Directory.CreateDirectory(node);
-        string ready = Path.Combine(node, "ready.json");
+        string launchId = Guid.NewGuid().ToString("N");
+        string ready = Path.Combine(node, $"ready-{launchId}.json");
         var start = new ProcessStartInfo
         {
             FileName = Environment.ProcessPath!,
@@ -84,17 +98,18 @@ internal sealed class Lab : IAsyncDisposable
         foreach (string value in new[] { "--isolated-host", port.ToString(), profile, report })
             start.ArgumentList.Add(value);
         start.Environment["ENGINE_REGRESSION_RUN"] = runId;
+        start.Environment["ENGINE_REGRESSION_LAUNCH"] = launchId;
         var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
         string suffix = profile == "resume-node" ? "-reopen" : "";
         string outputLog = Path.Combine(report, $"server-{port}{suffix}.log");
         hosts.Add((port, process, outputLog, Drain(process.StandardOutput, outputLog),
-            Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log"))));
+            Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log")), profile));
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            if (profile == "runtime-exit")
+            if (profile is "runtime-exit" or "persist-probe" || profile.StartsWith("storage-", StringComparison.Ordinal))
             {
                 await process.WaitForExitAsync(deadline.Token);
                 Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
@@ -147,6 +162,8 @@ internal sealed class Lab : IAsyncDisposable
         while (await source.ReadLineAsync() is { } message) await output.WriteLineAsync(message);
     }
 
+    public int ExitCode(int port) => hosts.Last(h => h.Port == port).Process.ExitCode;
+
     public async Task Stop()
     {
         foreach (var host in hosts)
@@ -166,7 +183,51 @@ internal sealed class Lab : IAsyncDisposable
                 }
             }
             await Task.WhenAll(host.Output, host.Error);
+            if (!audited.Add(host.Process)) continue;
+            try { AuditRequests(host.Port, host.Profile); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                requestFailures.Add($"请求日志核对失败 {host.Port} {e.Message}");
+            }
         }
+    }
+
+    // 同一节点可能停服后原地重启，在下一次启动重建日志之前逐进程核对。
+    private void AuditRequests(int port, string profile)
+    {
+        string log = Path.Combine(report, $"server-{port}-errors.log");
+        if (!File.Exists(log))
+        {
+            requestFailures.Add($"缺少请求日志 {log}");
+            return;
+        }
+        var (expected, unexpected) = CountRequestErrors(File.ReadLines(log), profile);
+        File.AppendAllText(Path.Combine(report, "请求核对.tsv"),
+            $"{port}\t{profile}\t{expected}\t{unexpected}" + Environment.NewLine);
+        if (unexpected != 0)
+        {
+            string details = Path.Combine(report, "请求异常详情.log");
+            File.AppendAllLines(details, File.ReadLines(log)
+                .Where(line => line.Contains("运行异常｜处理客户端请求｜", StringComparison.Ordinal))
+                .Select(line => $"{port}\t{profile}\t{line}"));
+            requestFailures.Add($"{profile} 记录 {unexpected} 条意外请求异常，见 {details}");
+        }
+    }
+
+    internal static (int Expected, int Unexpected) CountRequestErrors(IEnumerable<string> lines, string profile)
+    {
+        int expected = 0, unexpected = 0;
+        foreach (string line in lines)
+        {
+            if (!line.Contains("运行异常｜处理客户端请求｜", StringComparison.Ordinal)) continue;
+            // 原有运行连续性场景在监听前会用一个内存对象核对日志分级。
+            if (profile == "runtime-checks" && expected == 0 &&
+                line.EndsWith("｜封包 RuntimeFault｜原因 QaInbound", StringComparison.Ordinal))
+                expected++;
+            else
+                unexpected++;
+        }
+        return (expected, unexpected);
     }
 
     public async ValueTask DisposeAsync()
@@ -181,6 +242,7 @@ internal sealed class Lab : IAsyncDisposable
             }).Any(path => !Path.GetFullPath(path).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException($"保留未确认的隔离目录 {root}");
         DeleteGeneratedTree(root);
+        Check.That(requestFailures.Count == 0, string.Join("，", requestFailures));
     }
 
     private static void DeleteGeneratedTree(string directory)
@@ -200,6 +262,8 @@ internal sealed class Lab : IAsyncDisposable
     {
         string node = Directory.GetCurrentDirectory();
         string runId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_RUN") ?? "";
+        string launchId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_LAUNCH") ?? "";
+        Check.That(Guid.TryParseExact(launchId, "N", out _), "隔离宿主的启动标识无效");
         bool openMerge = profile == "merge-output";
         bool reopen = profile == "resume-node";
         Check.That(port is >= FirstPort and <= LastPort && Guid.TryParseExact(runId, "N", out _) &&
@@ -229,8 +293,39 @@ internal sealed class Lab : IAsyncDisposable
             Settings.StartHTTPService = false;
             Settings.IPBlockSeconds = 0;
         }
-        else Fixture.Build(port, profile);
+        else Fixture.Build(port, profile switch
+        {
+            "names" => "et-guild-list",
+            "castle-records" => "castle-overview",
+            _ => profile
+        });
         var world = Envir.Main;
+        if (profile == "names") Scenarios.PrepareNames(world);
+        if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
+        if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
+        if (profile == "connection-limits") Settings.MaxIP = 2;
+        if (profile == "operator-custom") Settings.GMPassword = Guid.NewGuid().ToString("N");
+        if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
+            Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
+        if (profile.StartsWith("storage-", StringComparison.Ordinal))
+        {
+            try
+            {
+                if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
+                else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
+                else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
+                else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
+                else Scenarios.StorageChecks(world, report, profile);
+            }
+            finally { errorLog.Close(); }
+            return;
+        }
+        if (profile == "persist-probe")
+        {
+            try { Scenarios.StorageBeforeStart(world, report); }
+            finally { errorLog.Close(); }
+            return;
+        }
         if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
         if (profile == "runtime-exit")
         {
@@ -253,6 +348,45 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (action.StartsWith("fort-", StringComparison.Ordinal) &&
+                        (profile == "castle-records" || (profile == "resume-node" && action == "fort-reopen")))
+                    {
+                        Scenarios.InspectCastleRecords(world, report, action[5..]);
+                        Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
+                    if (action == "operator-review" && profile is "operator-custom" or "operator-default")
+                    {
+                        Scenarios.InspectOperator(world, report, profile == "operator-custom");
+                        Console.WriteLine("QA-OPERATOR-OK");
+                        continue;
+                    }
+                    if (profile == "connection-limits" && action == "peer-left")
+                    {
+                        Check.That(SpinWait.SpinUntil(() =>
+                        {
+                            lock (world.Connections) return world.Connections.Count == 1 && world.Players.Count == 1;
+                        }, 5000), "等待同区角色正常退出超时");
+                        Console.WriteLine("QA-PEER-LEFT");
+                        continue;
+                    }
+                    if (profile == "persist-live" && action == "qa-save")
+                    {
+                        Check.That(Settings.SaveDelay == 5 && world.Players.Count == 2 && !world.Saving,
+                            "在线存档检查前提不满足");
+                        world.BeginSaveAccounts();
+                        Console.WriteLine("QA-SAVE-START");
+                        continue;
+                    }
+                    if (profile == "persist-live" && action == "qa-state")
+                    {
+                        string? state = typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) as string;
+                        Check.That(world.Running && world.NetworkListening && world.Players.Count == 2 && !world.Saving &&
+                            state != null, "服务状态或存盘锁未恢复");
+                        Console.WriteLine(state!.Contains("账号") ? "QA-STATE-ALARM" : state.Length == 0 ?
+                            "QA-STATE-SAVED" : "QA-STATE-OTHER");
+                        continue;
+                    }
                     if (action == "runtime-display" && profile == "runtime-checks")
                     {
                         Scenarios.SendRuntimeLetters(world);
@@ -753,7 +887,10 @@ internal sealed class Lab : IAsyncDisposable
                 {
                     string endpoint = world.GetActiveEndpoints().Game;
                     Check.That(endpoint == $"{Address(port)}:{port}", "实际启动的监听与隔离设置不同");
-                    File.WriteAllText("ready.json", $"{runId}:{Environment.ProcessId}:{endpoint}");
+                    // 同一节点可多次重启。先关闭文件再发布，上一轮的读取者不会阻塞本轮。
+                    string marker = $"ready-{launchId}.json";
+                    File.WriteAllText(marker + ".tmp", $"{runId}:{Environment.ProcessId}:{endpoint}");
+                    File.Move(marker + ".tmp", marker);
                     ready = true;
                 }
                 if (sample++ % 10 == 0)
@@ -772,7 +909,28 @@ internal sealed class Lab : IAsyncDisposable
         }
         finally
         {
+            if (profile == "persist-close" && world.AccountList.Count == 2)
+            {
+                world.AccountList.Single(a => a.AccountID == "QaAccount001").Gold = Fixture.StartingGold + 37;
+                // 故障限于清场视图，不更改真实待保存的角色集合。
+                world.CharacterList.Add(null!);
+            }
             world.Stop();
+            if (profile is "names" or "resume-node") Scenarios.InspectNames(world, report);
+            if (profile is "sessions" or "resume-node") Scenarios.InspectSessionRoster(world, report);
+            if (profile.StartsWith("archive-", StringComparison.Ordinal) || profile == "resume-node")
+                Scenarios.InspectRoleProbe(world, report);
+            if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
+                typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) is "")
+                Console.WriteLine("QA-STOP-OK");
+            if (profile == "worker-fresh")
+            {
+                Settings.ApplySetup(() => { Settings.Multithreaded = true; Settings.ThreadLimit = 2; });
+                File.WriteAllText("QaWorkerSettings", "scheduled");
+                File.AppendAllText(Path.Combine(report, "检查.txt"),
+                    (File.ReadAllLines("Configs/Setup.ini").Any(s => s.Trim().Equals("Multithreaded=True",
+                        StringComparison.OrdinalIgnoreCase)) ? "通过 " : "失败 ") + "保存" + Environment.NewLine);
+            }
             while (MessageQueue.Instance.MessageLog.TryDequeue(out var message)) Console.Write(message);
             var accounts = world.AccountList.OrderBy(account => account.AccountID).Select(account => new
             {

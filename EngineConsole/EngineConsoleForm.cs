@@ -421,7 +421,9 @@ internal sealed partial class EngineConsoleForm : Form
         try
         {
             await Task.Run(World.Stop);
-            Write("服务端已停止。", Color.LightGreen);
+            string alert = World.SaveAlert;
+            if (alert.Length == 0) Write("服务端已停止。", Color.LightGreen);
+            else Write("服务端已停止，请检查存档报警。" + alert, Color.Red);
         }
         catch (Exception error)
         {
@@ -441,7 +443,8 @@ internal sealed partial class EngineConsoleForm : Form
             bool failure = message.Contains("异常") || message.Contains("失败") ||
                 message.Contains("exception", StringComparison.OrdinalIgnoreCase) ||
                 message.Contains("error", StringComparison.OrdinalIgnoreCase);
-            Write(message.TrimEnd(), failure ? Color.LightSalmon : Color.Gainsboro, timestamp: false);
+            Write(message.TrimEnd(), message.Contains("【存档报警】") ? Color.Red :
+                failure ? Color.LightSalmon : Color.Gainsboro, timestamp: false);
         }
         while (MessageQueue.Instance.DebugLog.TryDequeue(out _)) { }
         while (MessageQueue.Instance.ChatLog.TryDequeue(out _)) { }
@@ -632,7 +635,7 @@ internal sealed partial class EngineConsoleForm : Form
     private async void StopAndClose()
     {
         await StopServer();
-        if (!World.Running) Close();
+        if (!World.Running && World.SaveAlert.Length == 0) Close();
     }
 
     private void Write(string text, Color color, bool timestamp = true)
