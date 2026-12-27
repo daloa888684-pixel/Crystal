@@ -2216,7 +2216,7 @@ namespace Server.MirObjects
         }
         private long _commandWindow;
         private int _commandCount;
-        // 按钮和功能命令不算说话，只防连点：一秒最多五条
+        // 按钮和功能命令不算说话，只防连点：一秒最多二十条
         private bool CanUseCommandNow()
         {
             if (Envir.Time >= _commandWindow)
@@ -2224,8 +2224,8 @@ namespace Server.MirObjects
                 _commandWindow = Envir.Time + 1000;
                 _commandCount = 0;
             }
-            if (++_commandCount <= 5 || IsGM) return true;
-            if (_commandCount == 6) ReceiveChat("点得太快了，等一秒再试。", ChatType.System);
+            if (++_commandCount <= 20 || IsGM) return true;
+            if (_commandCount == 21) ReceiveChat("点得太快了，等一秒再试。", ChatType.System);
             return false;
         }
 

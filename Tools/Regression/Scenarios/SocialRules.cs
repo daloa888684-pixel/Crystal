@@ -64,7 +64,7 @@ internal static partial class Scenarios
             At(now += 5000);
             int before = Said("验收甲");
             for (int i = 0; i < 30; i++) one.Chat("@MAP");
-            Check.That(Said("验收甲") - before is > 0 and <= 5, $"跑了 {Said("验收甲") - before} 次");
+            Check.That(Said("验收甲") - before is > 5 and <= 20, $"跑了 {Said("验收甲") - before} 次");
             At(now += 5000);
         });
         Run("刷屏说话照样禁言，命令还能用", () =>
