@@ -11,6 +11,8 @@ public sealed partial class ScriptConverter
     /// <summary>自己没写 OPENMERCHANTBIGDLG，是从开着大对话框的那一页点过来、跳过来的。</summary>
     private readonly Dictionary<(string File, string Label), Opened> _windows = new();
     private readonly HashSet<(string File, string Label)> _mixed = [];
+    /// <summary>量大小那一遍发现放不下的列表，第二遍改用滚动区。</summary>
+    private readonly Dictionary<(string File, string Label), HashSet<string>> _full = new();
     private DialogLayout.Metrics _metrics = new();
     private static readonly Regex OpenWindow = new(@"^(?:OPENMERCHANTBIGDLG|OPENBIGDIALOGBOX)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex CloseWindow = new(@"^(?:CLOSEMERCHANTBIGDLG|CLOSEBIGDIALOGBOX)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -25,6 +27,13 @@ public sealed partial class ScriptConverter
         _measuring = true;
         foreach (var doc in _docs.Values)
             foreach (var page in doc.Pages) Plan(doc, page);
+        // 有滚动区的页，东西收进滚动区以后窗口没那么大，重新量
+        if (_full.Count > 0)
+        {
+            _reach.Clear();
+            foreach (var doc in _docs.Values)
+                foreach (var page in doc.Pages) Plan(doc, page);
+        }
         _measuring = false;
         _result.Pictures.Uses.Clear();
     }
@@ -85,7 +94,12 @@ public sealed partial class ScriptConverter
         // 图片可以写成 图片|1|宽|高，九宫格拉伸
         var picture = (p.Length > 2 ? p[2] : "").Split('|');
         int N(int i) => i < picture.Length && int.TryParse(picture[i], out int n) && n >= 0 ? n : -1;
-        return new(p[1].StartsWith('<') ? "不知道" : _result.Pictures.Library(p[1]), p[1].StartsWith('<') ? -1 : N(0), picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(2)) : 0, picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(3)) : 0, line, text);
+        int At(int i) => i < p.Length && int.TryParse(p[i], out int n) ? n : 0;
+        // 开在哪里：引擎用负数从右边、下边往回算，贴着边的写 -1；居中的不能再微调
+        int right = Math.Min(-1, At(5)), bottom = Math.Min(-1, At(6)), left = Math.Max(0, At(5)), top = Math.Max(0, At(6));
+        string place = At(4) switch { 1 => $"{right},{top}", 2 => $"{left},{bottom}", 3 => $"{right},{bottom}", 4 => "center", _ => left + top > 0 ? $"{left},{top}" : "" };
+        string close = p.Length > 7 && p[7] == "0" ? "0" : p.Length > 9 && int.TryParse(p[8], out int cx) && int.TryParse(p[9], out int cy) && cx + cy != 0 ? $"{Math.Max(0, cx)},{Math.Max(0, cy)}" : "";
+        return new(p[1].StartsWith('<') ? "不知道" : _result.Pictures.Library(p[1]), p[1].StartsWith('<') ? -1 : N(0), picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(2)) : 0, picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(3)) : 0, line, text, place, At(3) == 1, close);
     }
 
     /// <summary>从开着大对话框的页，点过去、跳过去、调用的页，只要自己没开没关，看到的还是这个大对话框。首页不算，那是重新点开的。</summary>
@@ -155,7 +169,8 @@ public sealed partial class ScriptConverter
         bool say = true, condition = false, conditional = false, other = false;
         int block = 0;
         var halts = new HashSet<(int Block, bool Else)>();
-        if (IsWritten(page)) return null;
+        var opens = new List<(int Block, bool Else, bool Only)>();
+        if (IsWritten(doc, page)) return null;
         // 开大对话框的命令写在话的后面也一样：整页跑完才显示
         BigWindow? first = page.Lines.Select(l => (l.Line, Text: Constant(l.Text))).Where(l => OpenWindow.IsMatch(l.Text)).Select(l => Parse(doc, page, l.Line, l.Text)).FirstOrDefault();
         window ??= page.Lines.Any(l => CloseWindow.IsMatch(Constant(l.Text))) ? null : first;
@@ -178,19 +193,27 @@ public sealed partial class ScriptConverter
             }
             if (condition) conditional = true;
             else if (!say && Halt.IsMatch(text)) halts.Add((block, other));
-            if (OpenWindow.IsMatch(text) && !say) { window = Parse(doc, page, line, text); continue; }
+            if (OpenWindow.IsMatch(text) && !say) { window = Parse(doc, page, line, text); opens.Add((block, other, conditional || other)); continue; }
             if (CloseWindow.IsMatch(text) && !say) { window = null; continue; }
             if (!say) continue;
             if (current == null) talks.Add(new(current = [], block, other, conditional || other, window));
             current.Add((line, text));
         }
+        // 自己这一页才开的大窗口：说这句话的时候还没开、也不会开的，GOM 用普通对话框
+        if (state?.Window == null && opens.Count > 0)
+            for (int i = 0; i < talks.Count; i++)
+            {
+                var t = talks[i];
+                if (opens.Any(o => o.Block < t.Block || o.Block == t.Block && (!o.Only || o.Else == t.Else))) continue;
+                if (opens.Any(o => o.Block == t.Block) ? opens.All(o => o.Block == t.Block) || halts.Contains((t.Block, t.Else)) : halts.Contains((t.Block, t.Else))) talks[i] = t with { Window = null };
+            }
         if (talks.Count == 0 || talks.All(t => t.Window == null) && !talks.Any(t => t.Lines.Any(l => DialogLayout.Needed.IsMatch(l.Text)))) return null;
 
         var plan = new Dictionary<int, List<string>>();
         foreach (var group in talks.GroupBy(t => (t.Window?.Library, t.Window?.Index)))
         {
             var layout = new DialogLayout(_result.Pictures, _result.Database, _metrics, group.First().Window, t => Resolve(doc, page, t), t => _rewriter.Tokens(t),
-                (to, line) => { if (!_measuring) CheckPage(doc, line, PageLink(to), to); return PageLink(to).TrimStart('~'); }, doc.Name, page.Label);
+                (to, line) => { if (!_measuring) CheckPage(doc, line, PageLink(to), to); return PageLink(to).TrimStart('~'); }, doc.Name, page.Label, _full.GetValueOrDefault(Key(doc, page)));
             layout.Open();
             layout.Start();
             var parts = new List<(Talk1 Talk, List<string> Lines)>();
@@ -219,6 +242,11 @@ public sealed partial class ScriptConverter
                 var most = _reach[(shared.Library, shared.Index)] = (Math.Max(right, layout.Reach.Right), Math.Max(bottom, layout.Reach.Bottom));
                 layout.Reach = most;
             }
+            if (_measuring && layout.Full.Count > 0)
+            {
+                if (!_full.TryGetValue(Key(doc, page), out var full)) _full[Key(doc, page)] = full = new(StringComparer.OrdinalIgnoreCase);
+                full.UnionWith(layout.Full);
+            }
             if (_measuring) continue;
             var frame = layout.Frame();
             // 每一段都可能单独出现，都带上底；前面有一段一定会出现的带过了，就不用再带。两段一起出现时底叠两层，看着一样
@@ -232,7 +260,8 @@ public sealed partial class ScriptConverter
             }
             if (blanked) _result.Windows.Add(new("几段话按条件出现", doc.Name, page.Label, page.Line, "", "后面的话排在它们下面。条件不成立、那几行没出现时，中间会空着，GOM 里是往上顶的"));
             foreach (var r in layout.Reports.DistinctBy(r => (r.Line, r.Before, r.Note))) Report("对话标签", r.Name, r.Outcome, doc.Name, r.Line, r.Before, r.After, r.Note, r.Confirm);
-            if (!_again) _result.Windows.AddRange(layout.Gaps);
+            // 左上角的名字一个文件说一次就够，几页都是同一回事
+            if (!_again) _result.Windows.AddRange(layout.Gaps.Where(g => g.What != DialogLayout.NameGap || !_result.Windows.Any(w => w.What == g.What && w.File == g.File)));
             foreach (var talk in group)
                 foreach (var (line, text) in talk.Lines)
                 {
@@ -248,7 +277,7 @@ public sealed partial class ScriptConverter
     }
 
     /// <summary>这一页的话里已经有引擎的排版标签，不再排，照抄。</summary>
-    private bool IsWritten(ScriptPage page) => page.Lines.Any(l => Written.IsMatch(l.Text) && !TextFile.Skip(l.Text.Trim()));
+    private bool IsWritten(ScriptDoc doc, ScriptPage page) => doc.Converted || page.Lines.Any(l => Written.IsMatch(l.Text) && !TextFile.Skip(l.Text.Trim()));
 
     /// <summary>已经是引擎写法的一行：原样留着，只查页和变量有没有。</summary>
     private void Keep(ScriptDoc doc, int number, string text)
@@ -270,10 +299,10 @@ public sealed partial class ScriptConverter
         string name = Regex.Match(line, @"^\w+").Value.ToUpperInvariant();
         var p = TextFile.Columns(TextFile.StripComment(line));
         var notes = new List<string>();
-        if (open && p.Length > 4 && p[4] is not ("0" or "")) notes.Add("开在屏幕哪个位置改不了，引擎的对话框固定在左上角");
-        if (open && p.Length > 7 && p[7] == "0") notes.Add("关闭按钮去不掉");
+        int Shift(int i) => i < p.Length && int.TryParse(p[i], out int n) ? n : 0;
+        if (open && Shift(4) == 4 && (Shift(5) != 0 || Shift(6) != 0)) notes.Add($"窗口放在屏幕正中，不能再往旁边挪（原来挪 {Shift(5)},{Shift(6)}）");
         if (open && p.Length > 10 && p[10] == "1") notes.Add("不能和普通对话框同时开着");
-        if (open && p.Length > 2 && p[2].Contains("|1|")) notes.Add("图片拉伸（九宫格）引擎做不了，先用引擎自己画的框，大小一样");
+        if (open && p.Length > 2 && p[2].Contains("|1|")) notes.Add("九宫格四条边留多宽说明书没写，按图的三分之一算，进游戏看一眼四个角");
         output.Add($"; {line}（{(open ? "大小和底图已经写在这一页的 <Panel|…> 和 <Img|bg=1|…> 里" : "引擎每一页自己带大小，不用关")}）");
         Report("命令", name, Outcome.Auto, doc.Name, number, line, open ? "<Panel|…> <Img|bg=1|…>" : "（不用写）", notes.Count > 0 ? "换成引擎的底图标签。" + string.Join("；", notes) : "换成引擎的底图标签", false);
         return true;

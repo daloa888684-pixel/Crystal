@@ -6,7 +6,9 @@ namespace GomImportCheck;
 /// <summary>OPENMERCHANTBIGDLG 打开的大对话框。</summary>
 /// <param name="Index">图片编号，-1 是认不出（写的是变量）。</param>
 /// <param name="Width">九宫格拉伸到多大，0 是没写。</param>
-public sealed record BigWindow(string Library, int Index, int Width, int Height, int Line, string Text);
+/// <param name="Place">开在屏幕哪里，引擎的写法；空的是左上角。</param>
+/// <param name="Close">关闭按钮，引擎的写法：0 不要，x,y 放到别处，空的是老地方。</param>
+public sealed record BigWindow(string Library, int Index, int Width, int Height, int Line, string Text, string Place = "", bool Move = false, string Close = "");
 
 /// <summary>窗口排版里转不过来，或者转了但少了东西的一处。</summary>
 public sealed record WindowGap(string What, string File, string Page, int Line, string Text, string Note);
@@ -17,7 +19,7 @@ public sealed record WindowGap(string What, string File, string Page, int Line, 
 /// 文字起点和行高，说明书没写，用的是公开的老客户端源码（FState.pas 的 DMerchantDlgDirectPaint）里的数：30,20，每行 16。
 /// </summary>
 internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase database, DialogLayout.Metrics metrics, BigWindow? window,
-    Func<string, string> resolve, Func<string, string> tokens, Func<string, int, string> link, string file, string page)
+    Func<string, string> resolve, Func<string, string> tokens, Func<string, int, string> link, string file, string page, IReadOnlySet<string>? scrolls = null)
 {
     /// <summary>GOM 的文字从哪里开始、一行多高，加上 M2 里“NPC 对话框文字坐标微调”。</summary>
     internal sealed record Metrics(int X = 30, int Y = 20, int Line = 16, int ShiftX = 0, int ShiftY = 0);
@@ -42,9 +44,20 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     private readonly List<Run> _runs = [];
     private readonly Dictionary<string, Box> _boxes = new(StringComparer.OrdinalIgnoreCase);
 
-    private sealed record Run(string Text, Style Style, string? Page);
+    private sealed record Run(string Text, Style Style, string? Page, string Tip = "");
     private sealed record Style(string? Colour = null, int Points = 0, bool Bold = false);
-    private sealed class Box { public int X, Y, Width, Height, FlowX, FlowY, Gap; public bool List, Across; public int Overflow; }
+    private sealed class Box { public int X, Y, Width, Height, FlowX, FlowY, Gap; public bool List, Across; public int Overflow; public string Scroll = ""; public Box? Inside; }
+
+    /// <summary>放不下、要能滚动的列表。先量一遍，再排的时候才知道。</summary>
+    public HashSet<string> Full { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>引擎一页最多几个滚动区。</summary>
+    private readonly HashSet<string> _scrolls = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>现在放的东西在哪个滚动区里。</summary>
+    private Box? _inside;
+    /// <summary>这一页有没有关掉窗口的按钮。</summary>
+    private bool _exit;
+    private bool _named;
+    public const string NameGap = "左上角写着 NPC 的名字";
 
     /// <summary>几段 #SAY 接着往下排。</summary>
     public List<string> Say(IReadOnlyList<(int Line, string Text)> lines)
@@ -158,11 +171,11 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
 
     // ---------- 普通文字 ----------
 
-    private void Write(string text, Style style, string? to)
+    private void Write(string text, Style style, string? to, string tip = "")
     {
         if (text.Length == 0) return;
-        if (_runs.Count > 0 && _runs[^1] is { } last && last.Style == style && last.Page == to && to == null) _runs[^1] = last with { Text = last.Text + text };
-        else _runs.Add(new(text, style, to));
+        if (_runs.Count > 0 && _runs[^1] is { } last && last.Style == style && last.Page == to && to == null && tip.Length + last.Tip.Length == 0) _runs[^1] = last with { Text = last.Text + text };
+        else _runs.Add(new(text, style, to, tip));
     }
 
     private void NewLine()
@@ -183,7 +196,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
         _runs.Clear();
         foreach (var run in runs)
         {
-            Text(x, _y, run.Text, run.Style, run.Page);
+            Text(x, _y, run.Text, run.Style, run.Page, run.Tip);
             x += Width(run.Text, run.Style.Points);
             if (_guess && run != runs[^1]) Loose(run.Text);
             _guess |= run.Text.Contains("<$");
@@ -209,7 +222,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     /// 一段字。前面的空格换成坐标：两边的字体不同，空格宽度不一样，靠空格对齐会歪。
     /// 中间连着三个以上空格的，也拆成两段各放各的。
     /// </summary>
-    private void Text(Spot x, Spot y, string text, Style style, string? to)
+    private void Text(Spot x, Spot y, string text, Style style, string? to, string tip = "")
     {
         int at = 0;
         foreach (Match part in to != null ? Regex.Matches(text.TrimEnd(' ', '\u3000'), @".+") : Regex.Matches(text, @"(?:[^ \u3000]|[ \u3000]{1,2}(?=[^ \u3000]))+"))
@@ -219,7 +232,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
             at = Width(text[..(part.Index + part.Length - word.Length)], style.Points);
             string shown = tokens(Safe(word));
             int width = Width(word, style.Points), height = style.Points > 0 ? Pixels(style.Points) + 2 : 14;
-            Add(x.Plus(at), y, width, height, $"<Text{At(x.Plus(at), y)}{Look(style)}{(to != null ? "|underline=1" : "")}|text={shown}{(to != null ? "|link=" + to : "")}>");
+            Add(x.Plus(at), y, width, height, $"<Text{At(x.Plus(at), y)}{Look(style)}{(to != null ? "|underline=1" : "")}{tip}|text={shown}{(to != null ? "|link=" + to : "")}>");
         }
     }
 
@@ -255,7 +268,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
         public int Number => Value + More;
     }
 
-    private string At(Spot x, Spot y) => $"|x={One(x)}|y={One(y.Plus(_down))}";
+    private string At(Spot x, Spot y) => _inside is { } area ? $"|in={area.Scroll}|x={One(x.Plus(-area.X))}|y={One(y.Plus(-area.Y))}" : $"|x={One(x)}|y={One(y.Plus(_down))}";
     private string One(Spot spot)
     {
         if (spot.Variable == null) return spot.Value.ToString(CultureInfo.InvariantCulture);
@@ -266,6 +279,14 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     private void Add(Spot x, Spot y, int width, int height, string tag)
     {
         _output.Add(tag);
+        _exit |= tag.Contains("|link=@exit>", StringComparison.OrdinalIgnoreCase);
+        if (_inside != null) return;
+        // 引擎在大窗口的左上角写 NPC 的名字，有字放在那里会叠在一起
+        if (window != null && !_named && tag.StartsWith("<Text|") && x.Number < 105 && x.Number + width > 35 && y.Number < 25 && y.Number + height > 5)
+        {
+            _named = true;
+            Lose(NameGap, tag, "引擎会在大窗口的左上角写 NPC 的名字（大约 35,5 到 105,25），和这里的字叠在一起。位置没有动，挪了就和底图对不上，进游戏看一眼，嫌乱就把这几个字往右或往下挪");
+        }
         _right = Math.Max(_right, x.Number + width);
         _bottom = Math.Max(_bottom, y.Number + _down + height);
         if (x.Number + width > MostWidth || y.Number + _down + height > MostHeight) Lose("摆到窗口外面去了", tag, $"引擎的对话框最大 {MostWidth}×{MostHeight}，超出的看不到");
@@ -292,7 +313,21 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
         int width = Math.Clamp(Math.Max(window == null ? PlainWidth : 300, _right + 20), 200, MostWidth), height = Math.Clamp(Math.Max(window == null ? PlainHeight : 200, _bottom + 20), 100, MostHeight);
         if (window == null) return _right <= PlainWidth && _bottom <= PlainHeight - 30 ? [] : [$"<Panel|width={width}|height={height}>"];
         string picture = window.Index < 0 ? "" : $"<Img|bg=1|img={DialogPictures.Reference(window.Library, window.Index.ToString(CultureInfo.InvariantCulture))}>";
-        if (window.Width > 0) return [$"<Panel|width={Math.Clamp(window.Width, 200, MostWidth)}|height={Math.Clamp(window.Height, 100, MostHeight)}>"];
-        return _known != null ? [picture] : picture.Length == 0 ? [$"<Panel|width={width}|height={height}>"] : [$"<Panel|width={width}|height={height}>", picture];
+        string close = window.Close;
+        if (close == "0" && !_exit)
+        {
+            close = "";
+            Lose("关闭按钮", window.Text, "原来的窗口不要关闭按钮，可这一页没有关掉窗口的按钮（@exit），先留着右上角的，免得关不掉");
+        }
+        string more = (window.Place.Length > 0 ? "|pos=" + window.Place : "") + (window.Move ? "|move=1" : "") + (close.Length > 0 ? "|close=" + close : "");
+        if (window.Width > 0)
+        {
+            // 九宫格：说明书没写四边留多少，按图的三分之一算
+            (width, height) = (Math.Clamp(window.Width, 200, MostWidth), Math.Clamp(window.Height, 100, MostHeight));
+            if (_known is not { } small) return picture.Length == 0 ? [$"<Panel|width={width}|height={height}{more}>"] : [$"<Panel|width={width}|height={height}{more}>", $"{picture[..^1]}|grid=8|width={width}|height={height}{more}>"];
+            return [$"{picture[..^1]}|grid={small.Width / 3},{small.Height / 3},{small.Width / 3},{small.Height / 3}|width={width}|height={height}{more}>"];
+        }
+        if (picture.Length > 0) picture = $"{picture[..^1]}{more}>";
+        return _known != null ? [picture] : picture.Length == 0 ? [$"<Panel|width={width}|height={height}{more}>"] : [$"<Panel|width={width}|height={height}{more}>", picture];
     }
 }

@@ -5,6 +5,8 @@ namespace GomImportCheck.Tests;
 /// <summary>NPC 窗口排版：位置、字色、字号、没有图时的框、有图时的大小、要导出的图、报告里点名。</summary>
 internal static class DialogTests
 {
+    private const string DialogLayoutName = "左上角写着 NPC 的名字";
+
     public static void Run(string work, Action<string, bool, string> check)
     {
         string root = DialogSamples.Create(Path.Combine(work, "窗口版本")), pictures = DialogSamples.Pictures(Path.Combine(work, "窗口图"));
@@ -21,40 +23,41 @@ internal static class DialogTests
         check("窗口：没有停用的页", bare.Stopped.Count == 0, string.Join("；", bare.Stopped));
 
         // 大对话框
-        Has("没有图，先用引擎的框", bare, "回收员-3", "@main", "<Panel|width=340|height=292>", "<Img|bg=1|img=GOM\\ui_yl\\100.png>");
+        Has("没有图，先用引擎的框", bare, "回收员-3", "@main", "<Panel|width=340|height=292|pos=center|move=1|close=476,10>", "<Img|bg=1|img=GOM\\ui_yl\\100.png|pos=center|move=1|close=476,10>");
         Has("普通文字从 30,20 开始，每行 16", bare, "回收员-3", "@main", "<Text|x=30|y=20|text=你好，>", "<Text|x=66|y=20|color=250|text=<$USERNAME>>", "<Text|x=30|y=36|text=攻击：>");
-        Has("坐标、颜色、字号、加粗", bare, "回收员-3", "@main", "<Text|x=230|y=18|color=251|size=16|bold=1|text=一键回收>", "<Text|x=140|y=100|color=#FFD700|text=只收白装和蓝装>");
+        Has("坐标、颜色、字号、加粗", bare, "回收员-3", "@main", "<Text|x=230|y=18|color=251|size=16|bold=1|text=一键回收>", "<Text|x=140|y=100|color=#FFD700|tips=不收套装^不收绑定|text=只收白装和蓝装>");
         Has("没有图的按钮写上字", bare, "回收员-3", "@main", "<Button|x=60|y=250|nimg=GOM\\ui_yl\\120.png|mimg=GOM\\ui_yl\\121.png|pimg=GOM\\ui_yl\\122.png|text=回收装备|link=@回收装备>");
         Has("图片上的字另外放", full, "回收员-3", "@main", "<Button|x=260|y=250|nimg=GOM\\ui_yl\\123.png|pimg=GOM\\ui_yl\\124.png|link=@exit>", "<Text|x=288|y=258|color=255|text=关闭>");
-        Has("点过去的页还是这个底图", bare, "回收员-3", "@说明", "<Panel|width=340|height=292>", "<Img|bg=1|img=GOM\\ui_yl\\100.png>", "<Text|x=78|y=68|underline=1|text=关闭|link=@exit>");
-        Has("不成立时说的话也带底图", bare, "回收员-3", "@回收装备", "<Img|bg=1|img=GOM\\ui_yl\\100.png>", "TAKEGOLD 100");
+        Has("点过去的页还是这个底图", bare, "回收员-3", "@说明", "<Panel|width=340|height=292|pos=center|move=1|close=476,10>", "<Img|bg=1|img=GOM\\ui_yl\\100.png|pos=center|move=1|close=476,10>", "<Text|x=78|y=68|underline=1|text=关闭|link=@exit>");
+        Has("不成立时说的话也带底图", bare, "回收员-3", "@回收装备", "<Img|bg=1|img=GOM\\ui_yl\\100.png|pos=center|move=1|close=476,10>", "TAKEGOLD 100");
         check("窗口：有图就不要框", !Page(full, "回收员-3", "@main").Contains("\n<Panel") && Page(full, "回收员-3", "@main").Contains("bg=1"), Page(full, "回收员-3", "@main"));
 
         // 普通对话框：往下挪 14
-        Has("普通对话框里的物品图标", full, "兑奖员-3", "@main", "<Text|x=30|y=34|text=今天的奖品：>", "<Img|x=30|y=66|img=GOM\\NewopUI\\47.png>", "<Img|x=98|y=72|img=GOM\\Items1\\23.png>", "<Text|x=122|y=92|color=255|text=5>");
-        Has("没有物品图先写名字", bare, "兑奖员-3", "@main", "<Text|x=30|y=78|color=251|text=样例剑>");
-        Has("倒计时、进度条、动画第一张", full, "兑奖员-3", "@main", "<Countdown:90:60:130:%d 秒:251>", "<ProgressBar:<$LEVEL>:100:33:167:200:12>", "<Img|x=300|y=44|img=GOM\\ui_yl\\140.png>");
+        Has("普通对话框里的物品图标", full, "兑奖员-3", "@main", "<Text|x=30|y=34|text=今天的奖品：>", "<Img|x=30|y=66|img=GOM\\NewopUI\\47.png>", "<Img|x=98|y=72|img=GOM\\Items1\\23.png|item=样例药>", "<Text|x=122|y=92|color=255|text=5>");
+        Has("没有物品图先写名字", bare, "兑奖员-3", "@main", "<Text|x=30|y=78|color=251|item=样例剑|text=样例剑>");
+        Has("没有图先用引擎的进度条", bare, "兑奖员-3", "@main", "<ProgressBar:<$LEVEL>:100:33:167:180:14>");
+        Has("倒计时、进度条、动画", full, "兑奖员-3", "@main", "<Countdown:90:60:130:%d 秒:251>", "<Img|x=30|y=164|img=GOM\\ui_yl\\130.png>", "<Img|x=33|y=167|img=GOM\\ui_yl\\131.png|value=<$LEVEL>|max=100>", "<Text|x=30|y=164|color=255|text=<$LEVEL>>", "<Img|x=300|y=44|img=GOM\\ui_yl\\140.png|frames=8|speed=100|blend=1>");
         Has("输入框和装备格子", bare, "登记员-3", "@main", "<InputText:1:66:34:80:15:0:249:255:2:10:名字要 2 到 10 个字:写名字:160>", "<InputNum:2:66:66:80:15:0:249:255:1:100:年龄写 1 到 100:写年龄:160>", "<UserItem:1:300:54>", "<UserItem:0:300:104>", "<Text|x=120|y=164|underline=1|text=提交|link=@登记>");
         check("窗口：只有文字的页不动", Page(bare, "登记员-3", "@登记").Contains("记下了。") && !Page(bare, "登记员-3", "@登记").Contains("<Text"), Page(bare, "登记员-3", "@登记"));
 
         // 容器：GOTO 过去的页、图库是第几号、列表往下排、跨行的标签
-        Has("容器里的东西跟着容器走", full, "商人-3", "@货架", "<Img|bg=1|img=GOM\\ui_yl\\101.png>", "<Text|x=20|y=20|underline=1|text=第一页|link=@货架(1)>", "<Text|x=68|y=20|underline=1|text=第二页|link=@货架(2)>",
+        Has("容器里的东西跟着容器走", full, "商人-3", "@货架", "<Img|bg=1|img=GOM\\ui_yl\\101.png|pos=center|move=1|close=380,8>", "<Text|x=20|y=20|underline=1|text=第一页|link=@货架(1)>", "<Text|x=68|y=20|underline=1|text=第二页|link=@货架(2)>",
             "<Img|x=20|y=90|img=GOM\\ui_yl\\150.png>", "<Text|x=80|y=102|underline=1|text=样例药|link=@买药>", "<Text|x=20|y=196|color=70|text=第二行>");
         Has("关掉大对话框以后是普通的", bare, "商人-3", "@买剑", "没货了。", "<返回/@货架>");
         check("窗口：命令留成注释", Page(bare, "商人-3", "@main").Contains("; OPENMERCHANTBIGDLG 1 101") && bare.Findings.Any(f => f.Name == "OPENMERCHANTBIGDLG" && f.Outcome == Outcome.Auto), Page(bare, "商人-3", "@main"));
 
         // 点名和清单
-        foreach (string what in new[] { "鼠标指着的提示", "鼠标指着看物品属性", "动画", "倒计时到点触发", "滚动列表", "怪物外形", "进度条的图和文字" })
+        foreach (string what in new[] { "倒计时到点触发", "怪物外形", DialogLayoutName })
             check("窗口：点名 " + what, bare.Windows.Any(w => w.What == what && w.Line > 0 && w.Page.Length > 0 && w.File.StartsWith("Market_Def")), string.Join("；", bare.Windows.Select(w => w.What).Distinct()));
         string List(ScanResult r) => string.Join(" ", r.Pictures.Uses.Select(u => $"{u.Library}/{u.Index}").Distinct().Order(StringComparer.Ordinal));
-        check("窗口：要导出的图", List(bare) == "Items/31 Items/64 Items1/23 NewopUI/47 ui_yl/100 ui_yl/101 ui_yl/110 ui_yl/120 ui_yl/121 ui_yl/122 ui_yl/123 ui_yl/124 ui_yl/130 ui_yl/131 ui_yl/140 ui_yl/141 ui_yl/142 ui_yl/150" && List(full) == List(bare), List(bare));
+        check("窗口：要导出的图", List(bare) == "Items/31 Items/64 Items1/23 NewopUI/47 ui_yl/100 ui_yl/101 ui_yl/110 ui_yl/120 ui_yl/121 ui_yl/122 ui_yl/123 ui_yl/124 ui_yl/130 ui_yl/131 ui_yl/140 ui_yl/141 ui_yl/142 ui_yl/143 ui_yl/144 ui_yl/145 ui_yl/146 ui_yl/147 ui_yl/150" && List(full) == List(bare), List(bare));
 
         // 写出来
         string output = Path.Combine(work, "窗口结果"), more = Path.Combine(work, "窗口结果2");
         string html = File.ReadAllText(Report.Write(bare, output)), after = File.ReadAllText(Report.Write(full, more));
         check("窗口：报告", html.Contains("NPC 窗口排版") && html.Contains("要导出的图") && html.Contains("转不了") && after.Contains("都有了"), "");
         string list = File.ReadAllText(Path.Combine(output, "要导出的图.txt"));
-        check("窗口：清单合好编号", list.Contains("【ui_yl】一共 14 张") && list.Contains("100-101、110、120-124"), list);
+        check("窗口：清单合好编号", list.Contains("【ui_yl】一共 19 张") && list.Contains("100-101、110、120-124"), list);
         check("窗口：明细表", File.Exists(Path.Combine(output, "明细", "要导出的图.csv")) && File.Exists(Path.Combine(output, "明细", "窗口里转不了的.csv")), "");
         string picture = Path.Combine(more, "改好的", "客户端", "Data", "NpcUI", "GOM", "ui_yl", "100.png");
         var copy = File.Exists(picture) ? PatchConverter.ImageReader.Read(picture) : null;
@@ -89,12 +92,12 @@ internal static class DialogTests
         }
 
         // 几段话：每一种能单独出现的都有底；会一起出现的不叠字
-        ScanResult Whole(string script)
+        ScanResult Whole(string script, string? pics = null)
         {
             string envir = Path.Combine(work, "几段" + Guid.NewGuid().ToString("N")[..6], "Envir");
             Directory.CreateDirectory(Path.Combine(envir, "Market_Def"));
             File.WriteAllText(Path.Combine(envir, "Market_Def", "甲-3.txt"), script.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
-            return Scanner.Scan(Path.GetDirectoryName(envir)!);
+            return Scanner.Scan(Path.GetDirectoryName(envir)!, null, pics);
         }
         const string big = "[@main]\n#IF\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1 380 8\n";
         foreach (var (what, script, want, warn) in new[]
@@ -179,6 +182,58 @@ internal static class DialogTests
         }
         check("窗口：随便拼的几段", odd.Count == 0 && tried > 1000 && mix.LaidPages.Count > 100, $"{tried} 种　{string.Join("；", odd.Take(3))}");
         Console.WriteLine($"随便拼的几段：{tried} 种情形");
+
+        // 新标签：窗口开在哪、关闭按钮、九宫格、动画、提示、滚动列表、进度条
+        string Lines(string say, string open = "", string page = "@main", string? pics = null, Action<ScanResult>? also = null)
+        {
+            var r = Whole($"[@main]\n#IF\n#ACT\n{open}\n#SAY\n{say}\n[@页]\n好\n", pics);
+            also?.Invoke(r);
+            return (r.LoadProblems.Count > 0 ? "载入报错 " : "") + string.Join(" ", Page(r, "甲-3", page).Split("\r\n").Where(l => l.StartsWith('<')));
+        }
+        foreach (var (place, want) in new[] { ("0 0 0 1", ">"), ("0 30 40 1", "|pos=30,40>"), ("1 0 20 1", "|pos=-1,20>"), ("1 -30 0 1", "|pos=-30,0>"), ("2 10 -5 1", "|pos=10,-5>"), ("3 0 0 1", "|pos=-1,-1>"), ("4 0 0 1 300 6", "|pos=center|close=300,6>"), ("4 0 0 0", "|pos=center|close=0>"), ("乱 写 的", ">") })
+        {
+            string got = Lines("<关/@exit>", $"OPENMERCHANTBIGDLG 1 100 0 {place}");
+            check("窗口位置：" + place, got.Contains("bg=1|img=GOM\\第1号图库\\100.png" + want), got);
+        }
+        var stuck = new List<WindowGap>();
+        check("窗口：没有关闭的办法就留着按钮", !Lines("字", "OPENMERCHANTBIGDLG 1 100 1 4 0 0 0", also: r => stuck.AddRange(r.Windows)).Contains("close=") && stuck.Any(w => w.What == "关闭按钮"), "");
+        string square = Path.Combine(pictures);
+        string grid = Lines("<关/@exit>", "OPENMERCHANTBIGDLG ui_yl 100|1|500|400 0 4 0 0 1", pics: square);
+        check("窗口：九宫格", Regex.IsMatch(grid, @"^<Img\|bg=1\|img=GOM\\ui_yl\\100\.png\|grid=\d+,\d+,\d+,\d+\|width=500\|height=400\|pos=center>"), grid);
+        foreach (var (what, say, want) in new[]
+        {
+            ("动画放两遍", "<&PlayImg:1:10:4:120:5:6:0:2>", "<Img|x=5|y=20|img=GOM\\第1号图库\\10.png|frames=4|speed=120|loop=2>"),
+            ("动画能点", "<&PlayImg:ui_yl:140:3:80:5:6:1/@页>", "<Img|x=5|y=20|img=GOM\\ui_yl\\140.png|frames=3|speed=80|blend=1|link=@页>"),
+            ("张数是变量", "<&PlayImg:1:10:<$STR(N1)>:120:5:6:0>", "<Img|x=5|y=20|img=GOM\\第1号图库\\10.png>"),
+            ("文字按钮的提示", "<领取|250#每天^一次/@页>", "<Text|x=30|y=34|underline=1|tips=每天^一次|text=领取|link=@页>"),
+            ("提示里的变量和颜色", "<&Text:字|你好 <$USERNAME>^{红字|249}:1:1>", "<Text|x=1|y=15|tips=你好 <$USERNAME>^红字|text=字>"),
+            ("看物品属性，没有数据库", "<&Text:字|ItemShow#3#0:1:1>", "<Text|x=1|y=15|text=字>"),
+        })
+        {
+            string got = Lines(say, pics: say.Contains("ui_yl") ? pictures : null);
+            check("窗口新标签：" + what, got == want, got);
+        }
+
+        // 滚动列表：放不下的才滚，里面的东西带 in= 和相对坐标；放得下的照旧
+        string Shelf(int count, string more = "") => $"<&ListView:~#L1:20:50:300:100:2{more}>\n" + string.Concat(Enumerable.Range(0, count).Select(i => $"<Img:#L1~#G{i}:150:ui_yl:0:0>\n<&Text:#G{i}~:第{i}样|说明{i}:60:12/@页>\n"));
+        string few = Lines(Shelf(2), pics: pictures), many2 = Lines(Shelf(6), pics: pictures), across = Lines(Shelf(12, ":0:1"), pics: pictures);
+        check("窗口滚动：放得下的不滚", !few.Contains("list=") && few.Contains("<Img|x=20|y=64|img=GOM\\ui_yl\\150.png>"), few);
+        check("窗口滚动：放不下的滚", many2.Contains("<Layout|list=L1|x=20|y=64|width=300|height=100>") && many2.Contains("<Img|in=L1|x=0|y=0|img=") && Regex.Matches(many2, @"\|in=L1\|").Count == 12 && !many2.Contains("<Panel") && many2.Contains("<Text|in=L1|x=60|y=12|underline=1|tips=说明0|text=第0样|link=@页>"), many2);
+        check("窗口滚动：横着的照旧摆", !across.Contains("list="), across);
+        var five = Whole("[@main]\n" + string.Concat(Enumerable.Range(0, 5).Select(n => Shelf(6).Replace("#L1", "#X" + n).Replace("#G", "#G" + n + "_"))) + "[@页]\n好\n", pictures);
+        check("窗口滚动：最多四个", Regex.Matches(Page(five, "甲-3", "@main"), "list=").Count == 4 && five.Windows.Any(w => w.What == "滚动列表" && w.Note.Contains("最多 4 个")), Page(five, "甲-3", "@main") + string.Join("；", five.Windows.Select(w => w.What + w.Note)));
+
+        // 只在一边开的大窗口，另一边是普通对话框；开之前就停了的也是
+        string[] Sides(string script) => Page(Whole(script), "甲-3", "@main").Split("\r\n").Where(l => l.StartsWith('<')).ToArray();
+        var one1 = Sides("[@main]\n#IF\nCHECKLEVELEX > 40\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1\n#SAY\n<&Text:行:5:5>\n#ELSESAY\n不行\n");
+        check("窗口：只在成立时开", one1.Count(l => l.Contains("bg=1")) == 1 && one1.Contains("<Text|x=30|y=34|text=不行>"), string.Join(" ", one1));
+        var early = Sides("[@main]\n#IF\nCHECKLEVELEX < 10\n#SAY\n太低\n#ACT\nBREAK\n#IF\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1\n#SAY\n<&Text:行:5:5>\n");
+        check("窗口：开之前就停了的", early.Count(l => l.Contains("bg=1")) == 1 && early.Contains("<Text|x=30|y=34|text=太低>") && early.Contains("<Text|x=5|y=5|text=行>"), string.Join(" ", early));
+
+        // 只有文字的页再转一次也不并行
+        var words1 = Whole("[@main]\n一行\\二行\\<回三/@三>\\\n尾\n[@三]\n#IF\nCHECKGOLD 100\n#ACT\nTAKE 金币 100\n#SAY\n给了\\好\\\n#ELSESAY\n没钱\\<回/@main>\n");
+        var words2 = Whole(words1.Output["Envir/NPCs/甲-3.txt"]);
+        check("窗口：转好的整个文件再转一次不变", words2.Output["Envir/NPCs/甲-3.txt"] == words1.Output["Envir/NPCs/甲-3.txt"] && words1.Output["Envir/NPCs/甲-3.txt"].Contains("一行\r\n二行\r\n<回三/@三>\r\n尾"), words2.Output["Envir/NPCs/甲-3.txt"]);
 
         // 转好的再转一次，对话一个字不变
         var pages = new[] { ("回收员-3", "@main"), ("兑奖员-3", "@main"), ("登记员-3", "@main"), ("商人-3", "@货架") };

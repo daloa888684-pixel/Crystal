@@ -23,6 +23,9 @@ public sealed class ScriptDoc
     public required ScriptKind Kind { get; init; }
     public string Name => File.Name;
     public List<(int Line, string Text)> Header { get; } = [];
+    /// <summary>转好的脚本第一行的记号。再拿来扫的时候，对话一行就是一行，照抄。</summary>
+    public const string Mark = "; 已经是雄哥引擎的写法（GOM 版本导入检查转好的），再检查时对话照抄。要按 GOM 的写法重新转，删掉这一行";
+    public bool Converted => File.Lines.Take(3).Any(l => l.Contains("GOM 版本导入检查转好的"));
     public List<ScriptPage> Pages { get; } = [];
 
     public static ScriptDoc Parse(TextFile file, ScriptKind kind)
@@ -388,7 +391,7 @@ public sealed partial class ScriptConverter
         void FlushSay()
         {
             if (say.Count == 0) return;
-            output.AddRange(plan != null && plan.TryGetValue(say[0].Line, out var laid) ? laid : Dialog(doc, say, IsWritten(page)));
+            output.AddRange(plan != null && plan.TryGetValue(say[0].Line, out var laid) ? laid : Dialog(doc, say, IsWritten(doc, page)));
             say.Clear();
         }
 
@@ -712,7 +715,7 @@ public sealed partial class ScriptConverter
         var current = new StringBuilder();
         foreach (var (number, text) in source)
         {
-            if (written && (Written.IsMatch(text) || NpcAdvancedLayout.HasWidgets(text)))
+            if (written && (doc.Converted || Written.IsMatch(text) || NpcAdvancedLayout.HasWidgets(text)))
             {
                 if (current.Length > 0) output.Add(current.ToString());
                 current.Clear();
@@ -880,6 +883,7 @@ public sealed partial class ScriptConverter
     private void WriteNpc(ScriptDoc doc, List<(ScriptPage Page, string Label, List<string> Lines)> pages)
     {
         var text = new StringBuilder();
+        if (!doc.Converted) text.Append(ScriptDoc.Mark).Append("\r\n");
         var types = new SortedSet<int>();
         foreach (var (number, line) in doc.Header)
         {
