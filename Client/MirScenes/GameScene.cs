@@ -2701,12 +2701,10 @@ namespace Client.MirScenes
                     return;
             }
 
-            //if (toCell == null || fromCell == null) return;
+            if (toCell != null) toCell.Locked = false;
+            if (fromCell != null) fromCell.Locked = false;
 
-            toCell.Locked = false;
-            fromCell.Locked = false;
-
-            if (!p.Success) return;
+            if (toCell == null || fromCell == null || !p.Success) return;
 
             UserItem i = fromCell.Item;
             fromCell.Item = null;
@@ -2776,6 +2774,9 @@ namespace Client.MirScenes
                 case MirGridType.Fishing:
                     fromCell = FishingDialog.GetCell(p.IDFrom);
                     break;
+                case MirGridType.Refine:
+                    fromCell = RefineDialog.GetCell(p.IDFrom);
+                    break;
                 case MirGridType.HeroEquipment:
                     fromCell = HeroDialog.GetCell(p.IDFrom);
                     break;
@@ -2802,6 +2803,9 @@ namespace Client.MirScenes
                     break;
                 case MirGridType.Fishing:
                     toCell = FishingDialog.GetCell(p.IDTo);
+                    break;
+                case MirGridType.Refine:
+                    toCell = RefineDialog.GetCell(p.IDTo);
                     break;
                 case MirGridType.HeroEquipment:
                     toCell = HeroDialog.GetCell(p.IDTo);
@@ -2922,9 +2926,15 @@ namespace Client.MirScenes
                     return;
             }
 
-            if (toCell == null || fromCell == null) return;
+            if (toCell == null) return;
 
             toCell.Locked = false;
+            if (fromCell == null)
+            {
+                // 镶嵌窗口已经关了，东西还是要从那件装备上挪到背包里显示出来。
+                if (p.Success && p.Grid == MirGridType.Socket) MoveSocketItem(p.UniqueID, toCell);
+                return;
+            }
             fromCell.Locked = false;
 
             if (!p.Success) return;
@@ -2932,6 +2942,20 @@ namespace Client.MirScenes
             fromCell.Item = null;
             CharacterDuraPanel.GetCharacterDura();
             User.RefreshStats();
+        }
+        private static void MoveSocketItem(ulong id, MirItemCell toCell)
+        {
+            foreach (UserItem host in User.Inventory.Concat(User.Equipment))
+            {
+                if (host == null) continue;
+                int slot = Array.FindIndex(host.Slots, x => x != null && x.UniqueID == id);
+                if (slot < 0) continue;
+
+                toCell.Item = host.Slots[slot];
+                host.Slots[slot] = null;
+                User.RefreshStats();
+                return;
+            }
         }
         private void TakeBackItem(S.TakeBackItem p)
         {
@@ -6637,7 +6661,7 @@ namespace Client.MirScenes
         }
         private void AwakeningLockedItem(S.AwakeningLockedItem p)
         {
-            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID);
+            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);
             if (cell != null)
                 cell.Locked = p.Locked;
         }
@@ -6734,7 +6758,7 @@ namespace Client.MirScenes
 
         private void MailLockedItem(S.MailLockedItem p)
         {
-            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID);
+            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);
             if (cell != null)
                 cell.Locked = p.Locked;
         }

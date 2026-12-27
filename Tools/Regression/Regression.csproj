@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Client/ItemCellLock.cs" Link="Client/ItemCellLock.cs" />
     <ProjectReference Include="../../Server/Server.Library.csproj" />
     <ProjectReference Include="../../Shared/Shared.csproj" />
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />

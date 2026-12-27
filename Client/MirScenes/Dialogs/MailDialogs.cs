@@ -884,12 +884,10 @@ namespace Client.MirScenes.Dialogs
             {
                 MirItemCell cell = Cells[i];
 
-                if (cell.Item != null)
-                {
-                    Network.Enqueue(new C.MailLockedItem { UniqueID = cell.Item.UniqueID, Locked = false });
-                    cell.Item = null;
-                }
+                if (ItemsIdx[i] != 0)
+                    Network.Enqueue(new C.MailLockedItem { UniqueID = ItemsIdx[i], Locked = false });
 
+                cell.Item = null;
                 ItemsIdx[i] = 0;
             }
         }
@@ -1112,6 +1110,7 @@ namespace Client.MirScenes.Dialogs
         MirButton CollectButton, CancelButton, CloseButton;
 
         public MirItemCell[] Cells = new MirItemCell[5];
+        private readonly UserItem[] _items = new UserItem[5];
 
         public ClientMail Mail;
 
@@ -1228,7 +1227,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     if (i >= Mail.Items.Count) break;
 
-                    Cells[i] = new MirItemCell
+                    Cells[i] ??= new MirItemCell
                     {
                         BorderColour = Color.Lime,
                         Size = new Size(35, 31),
@@ -1237,8 +1236,9 @@ namespace Client.MirScenes.Dialogs
                         Parent = this,
                         Location = new Point(27 + (i * 36), 311),
                         ItemSlot = i,
-                        Item = Mail.Items[i]
+                        OwnItems = _items
                     };
+                    Cells[i].Item = Mail.Items[i];
                 }
             }
 

@@ -1390,7 +1390,7 @@ namespace Client.MirScenes.Dialogs
 
             SellItemSlot = GameScene.SelectedCell.Item;
             tempCell = GameScene.SelectedCell;
-            tempCell.Locked = true;
+            tempCell.HoldLock();
             GameScene.SelectedCell = null;
             PriceTextBox.SetFocus();
         }
