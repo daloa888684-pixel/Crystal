@@ -2699,7 +2699,7 @@ namespace Server.MirObjects
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedTo), data.Name, data.Gender), ChatType.System);
                         MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedBy), data.Name, data.Gender, Name));
 
-                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerGenderChangedByGM), data.Player.Name, data.Gender.ToString(), Name));
+                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerGenderChangedByGM), data.Name, data.Gender.ToString(), Name));
 
                         if (data.Player != null)
                             data.Player.Connection.LogOut();
@@ -3227,6 +3227,12 @@ namespace Server.MirObjects
                                     if (data == null)
                                     {
                                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerRestoreFailFullFilename), parts[1]), ChatType.System);
+                                        return;
+                                    }
+
+                                    if (Envir.GetCharacterInfo(data.Index) is { } same || (same = Envir.GetCharacterInfo(data.Name)) != null)
+                                    {
+                                        ReceiveChat($"角色 {same.Name}（{same.Index}）还在，没有再恢复一份。", ChatType.System);
                                         return;
                                     }
 
@@ -3814,7 +3820,7 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        foreach (var pl in Envir.Players)
+                        foreach (var pl in Envir.Players.ToArray())
                         {
                             pl.CallDefaultNPC(DefaultNPCType.Trigger, parts[1]);
                         }
@@ -3838,7 +3844,7 @@ namespace Server.MirObjects
 
                         if (!int.TryParse(parts[1], out tempInt)) return;
 
-                        if (tempInt > Info.Flags.Length - 1) return;
+                        if (tempInt < 0 || tempInt > Info.Flags.Length - 1) return;
 
                         Info.Flags[tempInt] = !Info.Flags[tempInt];
 
@@ -3896,12 +3902,8 @@ namespace Server.MirObjects
                         {
                             if (cell == null || cell.Objects == null) continue;
 
-                            int obCount = cell.Objects.Count();
-
-                            for (int m = 0; m < obCount; m++)
+                            foreach (MapObject ob in cell.Objects.ToArray())
                             {
-                                MapObject ob = cell.Objects[m];
-
                                 if (ob.Race != ObjectType.Monster) continue;
                                 if (ob.Dead) continue;
                                 ob.Die();
@@ -3919,14 +3921,14 @@ namespace Server.MirObjects
 
                         MirClass mirClass;
 
-                        if (!Enum.TryParse(parts[parts.Length - 1], true, out mirClass) || data.Class == mirClass) return;
+                        if (!Enum.TryParse(parts[parts.Length - 1], true, out mirClass) || !Enum.IsDefined(mirClass) || data.Class == mirClass) return;
 
                         data.Class = mirClass;
 
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedTo), data.Name, data.Class), ChatType.System);
                         MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedBy), data.Name, data.Class, Name));
 
-                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClassChangedByGM), data.Player.Name, data.Class.ToString(), Name));
+                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClassChangedByGM), data.Name, data.Class.ToString(), Name));
 
                         if (data.Player != null)
                             data.Player.Connection.LogOut();
@@ -4084,6 +4086,7 @@ namespace Server.MirObjects
                         if (MyGuild == null)
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotInGuild), ChatType.System);
+                            return;
                         }
 
                         if (MyGuild.Ranks[0] != MyGuildRank)
