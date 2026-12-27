@@ -13,7 +13,7 @@ public sealed record Snippet(string Group, string Name, string? Line, string? Ch
 }
 
 /// <summary>
-/// 按钮那一页里收钱、收东西、给东西的先后。引擎扣不够的时候不会停下，只扣掉剩下的那些，后面照给，
+/// 按钮那一页里收钱、收东西、给东西的先后。身上不够扣时引擎会停在那一行，那一段下面的都不执行；前面已经给的收不回来，后面别的段照样执行，
 /// 所以一定要先查够不够。插入时自动把这几行放对，写错了也能指出来。
 /// </summary>
 public static class PageGuard
@@ -494,11 +494,11 @@ public static class PageGuard
                     if (!exact && trade.Amount?.Contains('<') == true) variable = true;
                     if (trade.Take)
                     {
-                        if (trade.Key == "珍珠" && !held.ContainsKey(trade.Key)) Warn(line, $"{via}引擎没有查珍珠够不够的条件，不够的人只扣掉剩下的，后面照样执行");
-                        else if (!held.TryGetValue(trade.Key, out var have)) Warn(line, $"{via}扣{trade.Name}以前，有一种情况没有查够不够就走到这里。不够的人只扣掉身上剩的，后面照样执行，等于白送");
+                        if (trade.Key == "珍珠" && !held.ContainsKey(trade.Key)) Warn(line, $"{via}引擎没有查珍珠够不够的条件。不够的人会停在这一行，看不到提示；前面已经给的收不回来，后面别的段照样执行");
+                        else if (!held.TryGetValue(trade.Key, out var have)) Warn(line, $"{via}扣{trade.Name}以前，有一种情况没有查够不够就走到这里。不够的人会停在这一行，看不到提示；前面已经给的收不回来，后面别的段照样执行");
                         else if (exact && long.TryParse(have, out long left))
                         {
-                            if (left < amount) Warn(line, $"{via}{trade.Name}查的数不够扣，还差 {amount - left}。身上刚好在这中间的人扣不够也能拿到");
+                            if (left < amount) Warn(line, $"{via}{trade.Name}查的数不够扣，还差 {amount - left}。身上刚好在这中间的人会停在这一行，看不到提示");
                             held[trade.Key] = Math.Max(0, left - amount).ToString();
                         }
                         took = true;

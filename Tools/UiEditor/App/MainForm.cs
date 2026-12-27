@@ -360,7 +360,7 @@ internal sealed class MainForm : Form
         ActiveControl = null; // 让正在打字的框先存进去
         var problems = _session.Analysis.Problems;
         if (problems.FirstOrDefault(p => p.Fatal) is { } fatal && !Sure($"{fatal}\n\n照样保存吗？")) return;
-        if (problems.FirstOrDefault(p => p.Leak) is { } leak && !Sure($"玩家可能不花钱就拿到东西：\n\n{leak}\n\n照样保存吗？")) return;
+        if (problems.FirstOrDefault(p => p.Leak) is { } leak && !Sure($"收钱给东西的先后可能有漏洞：\n\n{leak}\n\n照样保存吗？")) return;
         if (_session.Document.MixedLines is { Count: > 0 } mixed && !Sure($"{ScriptDocument.Rows(mixed)}原来是老编码，会改成和别的行一样的编码。这几行的字现在看着对吗？\n\n{string.Join("\n", mixed.Take(5).Select(r => _session.Document.Lines.ElementAtOrDefault(r)))}")) return;
         int errors = problems.Count(p => p.Level == Level.Error && !p.Fatal);
         if (errors > 0 && MessageBox.Show(this, $"还有 {errors} 处引擎不收（下面红字），进游戏会缺东西。照样保存吗？", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
