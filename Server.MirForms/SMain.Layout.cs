@@ -168,7 +168,8 @@ namespace Server
 
             viewer.SelectionStart = viewer.TextLength;
             viewer.SelectionLength = 0;
-            viewer.SelectionColor = message.Contains("【存档报警】") || message.Contains("【名称报警】")
+            viewer.SelectionColor = message.Contains("【存档报警】") || message.Contains("【名称报警】") ||
+                message.StartsWith("【管理配置】", StringComparison.Ordinal)
                 ? Color.Red : viewer.ForeColor;
             viewer.AppendText(message);
         }

@@ -304,6 +304,7 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
         if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
         if (profile == "connection-limits") Settings.MaxIP = 2;
+        if (profile == "operator-custom") Settings.GMPassword = Guid.NewGuid().ToString("N");
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile.StartsWith("storage-", StringComparison.Ordinal))
@@ -352,6 +353,12 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         Scenarios.InspectCastleRecords(world, report, action[5..]);
                         Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
+                    if (action == "operator-review" && profile is "operator-custom" or "operator-default")
+                    {
+                        Scenarios.InspectOperator(world, report, profile == "operator-custom");
+                        Console.WriteLine("QA-OPERATOR-OK");
                         continue;
                     }
                     if (profile == "connection-limits" && action == "peer-left")
