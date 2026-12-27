@@ -29,7 +29,8 @@ internal static partial class Scenarios
             MOV T73 <$STR(T72)>
             MOV T74 A9
             MOV U71 7
-            MOV U72 U71
+            MOV N70 71
+            MOV U72 U<$STR(N70)>
             #IF
             EQUAL <$STR(T72)> A9
             #ACT
