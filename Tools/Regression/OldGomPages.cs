@@ -19,6 +19,15 @@ internal static class OldGomPages
         await Task.Delay(260, token);
     }
 
+    /// <summary>这一页中途停下，最后那句话不该出现。</summary>
+    public static async Task Stops(Bot bot, string name, CancellationToken token)
+    {
+        await bot.Select(await Scenarios.OldGomGuide(bot, token), "@" + name, token);
+        await Task.Delay(260, token);
+        await bot.Ping(token);
+        Check.That(!bot.HasBuffered<S.Chat>(c => c.Message.StartsWith($"QA-{name}-", StringComparison.Ordinal)), $"{name} 应该停在中间，却跑到了最后");
+    }
+
     public static void Logs(string file, params string[] expected)
     {
         string text = File.ReadAllText(file);

@@ -20,7 +20,8 @@ namespace Server.MirEnvir
         private static Dictionary<int, List<int>> _items = new();
         private static long _nextInfoCheck, _nextIdCheck;
         private static DateTime _infoTime, _idTime;
-        private static bool _idsBound;
+        private static bool _idsBound, _triedBound;
+        private static HashSet<int> _itemOwned = new(); //对照表里已经有主的物品号
 
         #region 对话变量
 
@@ -103,11 +104,14 @@ namespace Server.MirEnvir
             return _spellIds.Contains(id);
         }
 
-        /// <summary>物品的 GOM 编号。对照表里没有这件时用引擎自己的编号，和 [@PickUpItem编号] 一样。</summary>
+        /// <summary>
+        /// 物品的 GOM 编号。对照表里没有这件时用引擎自己的编号，和 [@PickUpItem编号] 一样；
+        /// 但这个号在对照表里已经给了别的物品，就没有编号，不然扔便宜货也会响贵重物品的页。
+        /// </summary>
         internal static IReadOnlyList<int> ItemIds(ItemInfo info)
         {
             EnsureIds();
-            return _items.TryGetValue(info.Index, out var ids) ? ids : new[] { info.Index };
+            return _items.TryGetValue(info.Index, out var ids) ? ids : _itemOwned.Contains(info.Index) ? Array.Empty<int>() : new[] { info.Index };
         }
 
         /// <summary>对照表里写了 0 号物品时，[@DropItem0] 就只指那一件；没写就是扔什么都触发。</summary>
@@ -124,16 +128,17 @@ namespace Server.MirEnvir
         {
             long now = Environment.TickCount64;
             bool database = Envir.Main.ItemInfoList.Count > 0; //数据库读进来之前认不出名字，读完再对一次
-            if (now < _nextIdCheck && _idsBound == database) return;
+            if (now < _nextIdCheck && _triedBound == database) return;
             _nextIdCheck = now + 5000;
+            _triedBound = database;
             try
             {
                 if (!File.Exists(IdFile)) WriteDefaultIds();
                 DateTime time = File.GetLastWriteTimeUtc(IdFile);
                 if (time == _idTime && _idsBound == database) return;
+                if (!ReadIds(database)) return; //没读成：留着旧表，几秒后再试
                 _idTime = time;
                 _idsBound = database;
-                ReadIds(database);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -141,7 +146,7 @@ namespace Server.MirEnvir
             }
         }
 
-        private static void ReadIds(bool report)
+        private static bool ReadIds(bool report)
         {
             var spells = new Dictionary<int, Spell>();
             for (int i = 0; i < ClassicSpells.Length; i++) spells[i + 1] = ClassicSpells[i];
@@ -151,8 +156,10 @@ namespace Server.MirEnvir
             var lines = GomTextFiles.ReadLines(IdFile, out string error);
             if (lines == null)
             {
-                MessageQueue.Enqueue("编号对照：" + error);
-                lines = new List<string>();
+                MessageQueue.Enqueue("编号对照：GomIds.txt 没读成，先用原来的对照表，几秒后再试。" + error);
+                if (_spells.Count > 0) return false;
+                lines = new List<string>(); //第一次就没读成：至少认得 1 到 33 号
+                error ??= string.Empty;
             }
             for (int i = 0; i < lines.Count; i++)
             {
@@ -180,6 +187,8 @@ namespace Server.MirEnvir
             _spells = spells.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.Select(p => p.Key).ToList());
             _spellIds = known;
             _items = items;
+            _itemOwned = items.Values.SelectMany(ids => ids).ToHashSet();
+            return error == null;
         }
 
         private static Spell? FindSpell(string name)

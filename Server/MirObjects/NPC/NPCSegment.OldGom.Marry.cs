@@ -97,6 +97,14 @@ namespace Server.MirObjects
             finally { player.ScriptAsks = false; }
         }
 
+        /// <summary>回应只认不写、OK、FAIL。写错字不能当成同意。</summary>
+        private static bool ReadAnswer(string[] p, bool blankIsYes, out bool yes)
+        {
+            string answer = Step(p, 2);
+            yes = answer == "OK" || answer.Length == 0 && blankIsYes;
+            return yes || answer is "FAIL" or "" || ScriptPoint.Reject($"回应只能写 OK 或 FAIL，现在是“{p[2]}”，这一次没有执行");
+        }
+
         private static string Step(string[] p, int i) => p.Length > i ? p[i].ToUpperInvariant() : string.Empty;
 
         #endregion
@@ -126,8 +134,19 @@ namespace Server.MirObjects
                         ScriptPoint.Reject("没有人在向这个人求婚");
                         return;
                     }
-                    player.MarriageReply(Step(p, 2) == "OK");
-                    OpenBoth(player, proposer, player.Info.Married == proposer.Info.Index ? "EndMarry" : "EndMarryFail");
+                    if (!ReadAnswer(p, false, out bool marry)) return;
+                    if (!player.AskStands("MARRY", proposer))
+                    {
+                        player.MarriageProposal = null;
+                        ScriptPoint.Reject("求婚过了 60 秒，或者对方已经走远，这次不算数");
+                        OpenBoth(player, proposer, "EndMarryFail");
+                        return;
+                    }
+                    bool free = player.Info.Married == 0 && proposer.Info.Married == 0;
+                    player.MarriageReply(marry);
+                    bool married = marry && free && player.Info.Married == proposer.Info.Index; //只有这一次答应、这一次结成的才算
+                    if (married) player.MarriageProposal = proposer.MarriageProposal = null;
+                    OpenBoth(player, proposer, married ? "EndMarry" : "EndMarryFail");
                     return;
                 default:
                     ScriptPoint.Reject($"不认识“{p[1]}”，应写 MARRY、MARRY REQUESTMARRY 或 MARRY RESPONSEMARRY OK");
@@ -140,6 +159,7 @@ namespace Server.MirObjects
             if (!Online(other.MarriageProposal)) other.MarriageProposal = null; //求婚的人已经走了
             Ask(player, "RevMarry", player.MarriageRequest); //等级、冷却、已婚这些条件由引擎判断并提示
             if (other.MarriageProposal != player) return;
+            other.RememberAsk("MARRY", player);
             OpenPage(player, player, "WateMarry");
             OpenPage(player, other, "RevMarry");
         }
@@ -169,9 +189,19 @@ namespace Server.MirObjects
             PlayerObject asked = player.DivorceProposal;
             if (step.Length > 0 && Online(asked) && asked.Info.Index == player.Info.Married)
             {
-                player.DivorceReply(Step(p, 2) != "FAIL");
-                if (player.Info.Married == 0) OpenBoth(player, asked, "UnMarryEnd");
-                return;
+                if (!ReadAnswer(p, true, out bool part)) return;
+                if (player.AskStands("UNMARRY", asked))
+                {
+                    player.DivorceReply(part);
+                    if (player.Info.Married == 0) OpenBoth(player, asked, "UnMarryEnd");
+                    return;
+                }
+                player.DivorceProposal = null; //过期了：回应不算数，自己提就当重新提
+                if (step == "RESPONSEUNMARRY")
+                {
+                    ScriptPoint.Reject("离婚的请求过了 60 秒，或者对方已经走远，这次不算数");
+                    return;
+                }
             }
             if (step == "RESPONSEUNMARRY")
             {
@@ -187,6 +217,7 @@ namespace Server.MirObjects
             {
                 Ask(player, "RevUnMarry", player.DivorceRequest);
                 if (other.DivorceProposal != player) return;
+                other.RememberAsk("UNMARRY", player);
                 OpenPage(player, player, "WateUnMarry");
                 OpenPage(player, other, "RevUnMarry");
             }
@@ -224,8 +255,19 @@ namespace Server.MirObjects
                         ScriptPoint.Reject("没有人在向这个人拜师");
                         return;
                     }
-                    player.MentorReply(Step(p, 2) == "OK");
-                    OpenBoth(player, pupil, player.Info.Mentor == pupil.Info.Index ? "EndMaster" : "EndMasterFail");
+                    if (!ReadAnswer(p, false, out bool teach)) return;
+                    if (!player.AskStands("MASTER", pupil))
+                    {
+                        player.MentorRequest = null;
+                        ScriptPoint.Reject("拜师的请求过了 60 秒，或者对方已经走远，这次不算数");
+                        OpenBoth(player, pupil, "EndMasterFail");
+                        return;
+                    }
+                    bool single = player.Info.Mentor == 0 && pupil.Info.Mentor == 0;
+                    player.MentorReply(teach);
+                    bool joined = teach && single && player.Info.Mentor == pupil.Info.Index;
+                    if (joined) player.MentorRequest = pupil.MentorRequest = null;
+                    OpenBoth(player, pupil, joined ? "EndMaster" : "EndMasterFail");
                     return;
                 default:
                     ScriptPoint.Reject($"不认识“{p[1]}”，应写 MASTER、MASTER REQUESTMASTER 或 MASTER RESPONSEMASTER OK");
@@ -237,6 +279,7 @@ namespace Server.MirObjects
         {
             Ask(player, "RevMaster", () => player.AddMentor(other.Name)); //职业、等级差、冷却由引擎判断并提示
             if (other.MentorRequest != player) return;
+            other.RememberAsk("MASTER", player);
             OpenPage(player, player, "WateMaster");
             OpenPage(player, other, "RevMaster");
         }
@@ -255,21 +298,39 @@ namespace Server.MirObjects
                 OpenPage(player, player, "ExeMasterFail");
                 return;
             }
+            bool ready = GraduateReady(player);
             if (step == "REQUESTUNMASTER" && Step(p, 2) == "FORCE")
             {
-                player.MentorBreak(true); //强行解除，双方按引擎的规矩进入冷却
-                OpenPage(player, player, "UnMasterEnd");
+                player.MentorBreak(true); //强行解除，自己按引擎的规矩进入冷却
+                if (ready) OpenPage(player, player, "UnMasterEnd"); //等级没到只解除关系，不算出师
+                else player.ReceiveChat($"徒弟没到 {OldGomMasterRules.MinLevel} 级，只解除师徒关系，不算出师。", ChatType.System);
                 return;
             }
 
             PlayerObject asked = player.LeaveMasterAsked;
             if (step.Length > 0 && Online(asked) && asked.Info.Index == player.Info.Mentor)
             {
+                if (!ReadAnswer(p, true, out bool leave)) return;
                 player.LeaveMasterAsked = null;
-                if (Step(p, 2) == "FAIL") return;
-                player.MentorBreak();
-                OpenBoth(player, asked, "UnMasterEnd");
-                return;
+                if (player.AskStands("UNMASTER", asked))
+                {
+                    if (!leave) return;
+                    if (!ready)
+                    {
+                        TooYoung(player);
+                        return;
+                    }
+                    player.MentorBreak();
+                    //双方都进冷却，不然来回拜师出师就能一直领出师的奖励
+                    player.Info.MentorDate = asked.Info.MentorDate = Envir.Now.AddDays(OldGomMasterRules.CoolDays);
+                    OpenBoth(player, asked, "UnMasterEnd");
+                    return;
+                }
+                if (step == "RESPONSEUNMASTER")
+                {
+                    ScriptPoint.Reject("出师的请求过了 60 秒，或者对方已经走远，这次不算数");
+                    return;
+                }
             }
             if (step == "RESPONSEUNMASTER")
             {
@@ -281,13 +342,25 @@ namespace Server.MirObjects
             PlayerObject other = Partner(player, "UnMasterCheckDir", "UnMasterCheckDir", "UnMasterTypeErr");
             if (other == null) return;
             if (other.Info.Index != player.Info.Mentor) OpenPage(player, player, "UnMasterCheckDir");
+            else if (!ready) TooYoung(player);
             else if (step.Length == 0 && OpenPage(player, player, "StartUnMaster")) OpenPage(player, other, "StartUnMaster");
             else
             {
                 other.LeaveMasterAsked = player;
+                other.RememberAsk("UNMASTER", player);
                 OpenPage(player, player, "WateUnMaster");
                 OpenPage(player, other, "RevUnMaster");
             }
+        }
+
+        /// <summary>徒弟的等级够不够出师。师父来问也看徒弟的。</summary>
+        private static bool GraduateReady(PlayerObject player) =>
+            (player.Info.IsMentor ? Envir.GetCharacterInfo(player.Info.Mentor)?.Level ?? 0 : player.Level) >= OldGomMasterRules.MinLevel;
+
+        private static void TooYoung(PlayerObject player)
+        {
+            player.ReceiveChat($"徒弟要到 {OldGomMasterRules.MinLevel} 级才能出师。", ChatType.System);
+            OpenPage(player, player, "UnMasterError");
         }
 
         #endregion
