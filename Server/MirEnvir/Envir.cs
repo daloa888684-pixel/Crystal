@@ -24,7 +24,21 @@ namespace Server.MirEnvir
         public long EndTime = 0;
         public LinkedList<MapObject> ObjectsList = new LinkedList<MapObject>();
         public LinkedListNode<MapObject> _current = null;
-        public volatile bool Stop;
+        public volatile bool Stop = true;
+        internal volatile bool Exited;
+        private readonly ConcurrentQueue<(LinkedListNode<MapObject> Node, Exception Error)> retired = new();
+
+        internal void Collect(Envir world)
+        {
+            while (retired.TryDequeue(out var item))
+            {
+                var failed = item.Node;
+                // 撤场只由主线程做，且必须仍是出错时的那一次入场。
+                var monster = failed.Value;
+                if (failed.List == ObjectsList && monster.NodeThreaded == failed && monster.Node?.List == world.Objects)
+                    world.RetireFaultedActor(monster, item.Error);
+            }
+        }
 
         public void ProcessNext(long time)
         {
@@ -48,9 +62,23 @@ namespace Server.MirEnvir
             var monster = node.Value;
             if (monster.Node != null && monster.NodeThreaded == node && monster.Master == null && time > monster.OperateTime)
             {
-                monster.Process();
-                if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
-                    monster.SetOperateTime();
+                try
+                {
+                    monster.Process();
+                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
+                    {
+                        monster.SetOperateTime();
+                        monster.ConsecutiveErrors = 0;
+                    }
+                }
+                catch (ThreadInterruptedException) when (!Envir.Main.Running) { throw; }
+                catch (Exception error)
+                {
+                    RuntimeGuard.Report("怪物调度", error, monster);
+                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null &&
+                        RuntimeGuard.RetryExceeded(monster, time))
+                        retired.Enqueue((node, error));
+                }
             }
 
             // 单节点时 next 指向自己。当前动作也可能同时撤走下一个节点。
@@ -96,7 +124,6 @@ namespace Server.MirEnvir
         public static readonly string ArchivePath = Path.Combine(".", "Archive");
         public bool ResetGS = false;
         public bool GuildRefreshNeeded;
-        private int guildSavesInProgress;
 
         private static readonly Regex AccountIDReg, PasswordReg, EMailReg, CharacterReg;
 
@@ -171,7 +198,6 @@ namespace Server.MirEnvir
         public int GuildCount; //This shouldn't be needed?? -> remove in the future
 
         //Live Info
-        public bool Saving = false;
         public List<Map> MapList = new List<Map>();
         public List<SafeZoneInfo> StartPoints = new List<SafeZoneInfo>();
         public List<ItemInfo> StartItems = new List<ItemInfo>();
@@ -2039,9 +2065,9 @@ namespace Server.MirEnvir
                 Time = Stopwatch.ElapsedMilliseconds;
 
                 var conTime = Time;
-                int saveMinutes = Settings.SaveDelay;
+                int saveMinutes = Math.Max(1, Settings.SaveDelay);
                 int noticeMinutes = Settings.LineMessageTimer;
-                var saveTime = Time + saveMinutes * Settings.Minute;
+                var saveTime = Time + (long)saveMinutes * Settings.Minute;
                 var online = M2ConsoleOptions.Current;
                 var userTime = Time + online.Interval * Settings.Second;
                 var lineMessageTime = Time + noticeMinutes * Settings.Minute;
@@ -2088,6 +2114,8 @@ namespace Server.MirEnvir
                 }
 
                 StartNetwork();
+                Recovered(Area.停服);
+                RuntimeGuard.Run("检查存档空间", CheckSaveRetries);
                 if (Settings.StartHTTPService)
                 {
                     http = new HttpServer();
@@ -2103,6 +2131,7 @@ namespace Server.MirEnvir
 
                         if (Time >= processTime)
                         {
+                            RuntimeGuard.Run("检查存档状态", this, static world => world.CheckSaveRetries());
                             LastCount = processCount;
                             LastRealCount = processRealCount;
                             processCount = 0;
@@ -2144,23 +2173,7 @@ namespace Server.MirEnvir
                             startTime = Time;
                         }
 
-                        if (Settings.Multithreaded)
-                        {
-                            for (var j = 1; j < MobThreads.Length; j++)
-                            {
-                                var Info = MobThreads[j];
-
-                                if (!Info.Stop) continue;
-                                Info.EndTime = Time + 10;
-                                Info.Stop = false;
-                            }
-                            lock (_locker)
-                            {
-                                Monitor.PulseAll(_locker); //changing a blocking condition. (this makes the threads wake up!)
-                            }
-                            //run the first loop in the main thread so the main thread automaticaly 'halts' until the other threads are finished
-                            ThreadLoop(MobThreads[0]);
-                        }
+                        if (Settings.Multithreaded) RunMonsterRound();
 
                         var TheEnd = false;
                         var Start = Stopwatch.ElapsedMilliseconds;
@@ -2197,18 +2210,18 @@ namespace Server.MirEnvir
 
                         RuntimeGuard.Run("系统调度", this, static world => world.Process());
 
-                        int configuredSaveMinutes = Settings.SaveDelay;
+                        int configuredSaveMinutes = Math.Max(1, Settings.SaveDelay);
                         if (saveMinutes != configuredSaveMinutes)
                         {
                             saveMinutes = configuredSaveMinutes;
-                            saveTime = Time + saveMinutes * Settings.Minute;
+                            saveTime = Time + (long)saveMinutes * Settings.Minute;
                         }
 
                         if (Time >= saveTime)
                         {
-                            saveTime = Time + saveMinutes * Settings.Minute;
+                            saveTime = Time + (long)saveMinutes * Settings.Minute;
                             RuntimeGuard.Run("提交账号存盘", this, static world => world.BeginSaveAccounts());
-                            RuntimeGuard.Run("世界库存盘", this, static world => world.SaveDB());
+                            RuntimeGuard.Run("世界库存盘", this, static world => world.SaveWorldOnTick());
                             RuntimeGuard.Run("行会存盘", this, static world => world.SaveGuilds());
                             RuntimeGuard.Run("商品存盘", this, static world => world.SaveGoods());
                             RuntimeGuard.Run("城堡存盘", this, static world => world.SaveConquests());
@@ -2262,11 +2275,13 @@ namespace Server.MirEnvir
                     }
                 }
 
-                StopNetwork();
-                StopEnvir();
-                SaveAccounts();
-                SaveGuilds(true);
-                SaveConquests(true);
+                RuntimeGuard.Run("结束怪物调度", FinishMonsterWorkers);
+                ShutdownStep("玩家下线", StopNetwork);
+                ShutdownStep("二手货", () => SaveGoods(true));
+                ShutdownStep("清场", StopEnvir);
+                ShutdownStep("账号", SaveFinalAccounts);
+                ShutdownStep("行会", () => SaveGuilds(true));
+                ShutdownStep("城堡", () => SaveConquests(true));
             }
             catch (Exception error)
             {
@@ -2278,7 +2293,7 @@ namespace Server.MirEnvir
                 Running = false;
                 try
                 {
-                    RuntimeGuard.Run("停止后台处理", SignalStop);
+                    RuntimeGuard.Run("停止后台处理", FinishMonsterWorkers);
                     RuntimeGuard.Run("停止游戏监听", () => _listener?.Stop());
                     RuntimeGuard.Run("停止状态监听", () => _StatusPort?.Stop());
                     RuntimeGuard.Run("停止管理服务", () => http?.Stop());
@@ -2288,46 +2303,92 @@ namespace Server.MirEnvir
             }
         }
 
-        private void ThreadLoop(MobThread Info)
+        private void RunMonsterRound()
         {
-            Info.Stop = false;
+            lock (_locker)
+            {
+                for (int i = 1; i < MobThreads.Length; i++)
+                {
+                    var worker = MobThreads[i];
+                    if (!worker.Stop || worker.Exited) continue;
+                    worker.EndTime = Time + 10;
+                    worker.Stop = false;
+                    // 与异常退出交错时，不能把已退出的队列重新标为忙碌。
+                    if (worker.Exited) worker.Stop = true;
+                }
+                Monitor.PulseAll(_locker);
+            }
 
+            ThreadLoop(MobThreads[0]);
+            if (Running) CollectWorkerResults();
+        }
+
+        private void CollectWorkerResults()
+        {
+            foreach (var worker in MobThreads)
+            {
+                // 退出的后台线程不再唤醒。由主线程接续该队列，不漏掉正常怪物。
+                if (worker.Exited && Running) worker.ProcessNext(Time);
+                worker.Collect(this);
+            }
+        }
+
+        private void ThreadLoop(MobThread info)
+        {
             try
             {
+                if (info.Id == 0)
+                {
+                    info.Stop = false;
+                    while (Running)
+                    {
+                        info.ProcessNext(Time);
+                        bool idle = true;
+                        for (int i = 1; i < MobThreads.Length; i++)
+                        {
+                            if (MobThreads[i].Stop || MobThreads[i].Exited) continue;
+                            idle = false;
+                            break;
+                        }
+                        if (idle) return;
+                    }
+                    return;
+                }
+
                 while (Running)
                 {
-                    Info.ProcessNext(Time);
-
-                    //if it's the main thread > make it loop till the subthreads are done, else make it stop after 'endtime'
-                    if (Info.Id == 0)
-                    {
-                        bool stopping = true;
-                        for (var x = 1; x < MobThreads.Length; x++)
-                        {
-                            if (MobThreads[x].Stop == false)
-                            {
-                                stopping = false;
-                            }
-                        }
-                        if (!stopping) continue;
-                        Info.Stop = stopping;
-                        return;
-                    }
-
-                    if (Stopwatch.ElapsedMilliseconds <= Info.EndTime || !Running) continue;
-                    Info.Stop = true;
                     lock (_locker)
                     {
-                        while (Info.Stop) Monitor.Wait(_locker);
+                        while (Running && info.Stop) Monitor.Wait(_locker);
+                        if (!Running) return;
                     }
+                    do { info.ProcessNext(Time); }
+                    while (Running && Stopwatch.ElapsedMilliseconds <= info.EndTime);
+                    info.Stop = true;
                 }
             }
-            catch (Exception ex)
+            catch (ThreadInterruptedException) when (!Running) { return; }
+            catch (Exception error)
             {
-                if (ex is ThreadInterruptedException) return;
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ThreadLoopError), ex));
+                RuntimeGuard.Report("怪物任务线程", error, info);
             }
+            finally
+            {
+                if (info.Id != 0) info.Exited = true;
+                info.Stop = true;
+            }
+        }
+
+        private void FinishMonsterWorkers()
+        {
+            SignalStop();
+            for (int i = 1; i < MobThreading.Length; i++)
+            {
+                var worker = MobThreading[i];
+                if (worker == null || worker == Thread.CurrentThread || !worker.IsAlive) continue;
+                RuntimeGuard.Run("等待怪物调度结束", worker, static thread => thread.Join());
+            }
+            foreach (var worker in MobThreads) worker?.Collect(this);
         }
 
         private void AdjustLights()
@@ -2545,31 +2606,8 @@ namespace Server.MirEnvir
 
         private void SaveDatabase()
         {
-            if (File.Exists(DatabasePath))
-            {
-                if (!Directory.Exists(DatabaseBackUpPath)) Directory.CreateDirectory(DatabaseBackUpPath);
-
-                var fileName =
-                    $"Database {Now.Year:0000}-{Now.Month:00}-{Now.Day:00} {Now.Hour:00}-{Now.Minute:00}-{Now.Second:00}.bak";
-
-                var backupFile = Path.Combine(DatabaseBackUpPath, fileName);
-
-                if (File.Exists(backupFile)) File.Delete(backupFile);
-                File.Copy(DatabasePath, backupFile);
-            }
-
-            string temporary = $"{DatabasePath}.{Guid.NewGuid():N}.tmp";
-            try
-            {
-                using (var stream = File.Create(temporary))
-                using (var writer = new BinaryWriter(stream))
-                    WriteDatabaseContents(writer);
-                File.Move(temporary, DatabasePath, true);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
+            WriteWithBackup(false, () => DurableStore.Write(DatabasePath, WriteDatabaseContents));
+            Recovered(Area.世界);
         }
 
         private void WriteDatabaseContents(BinaryWriter writer)
@@ -2666,333 +2704,59 @@ namespace Server.MirEnvir
             info.Save(writer);
         }
 
-        public void SaveAccounts() => TrySaveAccounts();
-
-        internal bool TrySaveAccounts()
-        {
-            while (Saving)
-                Thread.Sleep(1);
-
-            try
-            {
-                using (var stream = File.Create(AccountPath + "n"))
-                {
-                    SaveAccounts(stream);
-                    stream.Flush(flushToDisk: true);
-                }
-                File.Move(AccountPath + "n", AccountPath, overwrite: true);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MessageQueue.Enqueue(ex);
-                return false;
-            }
-        }
-
         private void SaveAccounts(Stream stream)
         {
             CharacterExtraStore.Save();
-            ItemInstanceStore.Save();
             ItemTooltipStore.Save();
             MapParameters.SaveVisits();
             ScriptVars.Save(); //脚本持久变量（feature-script-vars）
             PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
             GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
 
-            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
-            {
-                writer.Write(Version);
-                writer.Write(CustomVersion);
-                writer.Write(NextAccountID);
-                writer.Write(NextCharacterID);
-                writer.Write(NextUserItemID);
-                writer.Write(NextHeroID);
-
-                writer.Write(GuildList.Count);
-                writer.Write(NextGuildID);
-                writer.Write(HeroList.Count);
-                for (var i = 0; i < HeroList.Count; i++)
-                    HeroList[i].Save(writer);
-                writer.Write(AccountList.Count);
-                for (var i = 0; i < AccountList.Count; i++)
-                    AccountList[i].Save(writer);
-
-                writer.Write(NextAuctionID);
-                writer.Write(Auctions.Count);
-                foreach (var auction in Auctions)
-                    auction.Save(writer);
-
-                writer.Write(NextMailID);
-
-                writer.Write(GameshopLog.Count);
-                foreach (var item in GameshopLog)
-                {
-                    writer.Write(item.Key);
-                    writer.Write(item.Value);
-                }
-
-                writer.Write(SavedSpawns.Count);
-                foreach (var Spawn in SavedSpawns)
-                {
-                    var Save = new RespawnSave { RespawnIndex = Spawn.Info.RespawnIndex, NextSpawnTick = Spawn.NextSpawnTick, Spawned = Spawn.Count >= Spawn.Info.Count * SpawnMultiplier };
-                    Save.Save(writer);
-                }
-                GiftCodeRewards.WriteClaims(writer);
-                EtMailStorage.Write(writer, AccountList);
-            }
+            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+            WriteAccountContents(writer);
         }
 
-        private void SaveGuilds(bool forced = false)
+        private void WriteAccountContents(BinaryWriter writer)
         {
-            if (forced)
-                while (Volatile.Read(ref guildSavesInProgress) != 0) Thread.Sleep(1);
-            if (Volatile.Read(ref guildSavesInProgress) != 0) return;
-            if (!Directory.Exists(Settings.GuildPath)) Directory.CreateDirectory(Settings.GuildPath);
+            writer.Write(Version);
+            writer.Write(CustomVersion);
+            writer.Write(NextAccountID);
+            writer.Write(NextCharacterID);
+            writer.Write(NextUserItemID);
+            writer.Write(NextHeroID);
 
-            if (GuildRefreshNeeded == true) //deletes guild files and resaves with new indexing if a guild is deleted.
+            writer.Write(GuildList.Count);
+            writer.Write(NextGuildID);
+            writer.Write(HeroList.Count);
+            for (var i = 0; i < HeroList.Count; i++)
+                HeroList[i].Save(writer);
+            writer.Write(AccountList.Count);
+            for (var i = 0; i < AccountList.Count; i++)
+                AccountList[i].Save(writer);
+
+            writer.Write(NextAuctionID);
+            writer.Write(Auctions.Count);
+            foreach (var auction in Auctions)
+                auction.Save(writer);
+
+            writer.Write(NextMailID);
+
+            writer.Write(GameshopLog.Count);
+            foreach (var item in GameshopLog)
             {
-                foreach (var guildfile in Directory.GetFiles(Settings.GuildPath, "*.mgd"))
-                {
-                    File.Delete(guildfile);
-                }
-
-                GuildRefreshNeeded = false;
-                forced = true; //triggers a full resave of all guilds
+                writer.Write(item.Key);
+                writer.Write(item.Value);
             }
 
-            for (var i = 0; i < GuildList.Count; i++)
+            writer.Write(SavedSpawns.Count);
+            foreach (var Spawn in SavedSpawns)
             {
-                if (GuildList[i].NeedSave || forced)
-                {
-                    GuildList[i].NeedSave = false;
-
-					GuildObject liveGuild = Guilds.Find(g => g.Guildindex == GuildList[i].GuildIndex);
-					if (liveGuild != null)
-					{
-						GuildList[i] = liveGuild.Info;
-					}
-
-					var mStream = new MemoryStream();
-                    var writer = new BinaryWriter(mStream);
-					GuildList[i].Save(writer);
-                    var fStream = new FileStream(Path.Combine(Settings.GuildPath, i + ".mgdn"), FileMode.Create);
-                    var data = mStream.ToArray();
-                    Interlocked.Increment(ref guildSavesInProgress);
-                    try
-                    {
-                        fStream.BeginWrite(data, 0, data.Length, EndSaveGuildsAsync, fStream);
-                    }
-                    catch
-                    {
-                        fStream.Dispose();
-                        Interlocked.Decrement(ref guildSavesInProgress);
-                        GuildList[i].NeedSave = true;
-                        throw;
-                    }
-                }
+                var Save = new RespawnSave { RespawnIndex = Spawn.Info.RespawnIndex, NextSpawnTick = Spawn.NextSpawnTick, Spawned = Spawn.Count >= Spawn.Info.Count * SpawnMultiplier };
+                Save.Save(writer);
             }
-        }
-        private void EndSaveGuildsAsync(IAsyncResult result)
-        {
-            var fStream = result.AsyncState as FileStream;
-            try
-            {
-                if (fStream == null) return;
-                var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
-                var newfilename = fStream.Name;
-                using (fStream)
-                {
-                    fStream.EndWrite(result);
-                    fStream.Flush(flushToDisk: true);
-                }
-                File.Move(newfilename, oldfilename, overwrite: true);
-            }
-            catch (Exception)
-            {
-            }
-            finally
-            {
-                Interlocked.Decrement(ref guildSavesInProgress);
-            }
-        }
-
-        internal bool TrySaveCrossSiegeGuild(GuildInfo guild)
-        {
-            if (GuildRefreshNeeded || Volatile.Read(ref guildSavesInProgress) != 0) return false;
-            int index = GuildList.IndexOf(guild);
-            if (index < 0) return false;
-            string path = Path.Combine(Settings.GuildPath, index + ".mgd");
-            string pending = path + "n";
-            try
-            {
-                Directory.CreateDirectory(Settings.GuildPath);
-                using (var stream = File.Create(pending))
-                using (var writer = new BinaryWriter(stream))
-                {
-                    guild.Save(writer);
-                    writer.Flush();
-                    stream.Flush(flushToDisk: true);
-                }
-                File.Move(pending, path, overwrite: true);
-                guild.NeedSave = false;
-                return true;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                MessageQueue.Enqueue(error);
-                return false;
-            }
-        }
-
-        private void SaveGoods(bool forced = false)
-        {
-            if (!Directory.Exists(Settings.GoodsPath)) Directory.CreateDirectory(Settings.GoodsPath);
-
-            for (var i = 0; i < MapList.Count; i++)
-            {
-                var map = MapList[i];
-
-                if (map.NPCs.Count == 0) continue;
-
-                for (var j = 0; j < map.NPCs.Count; j++)
-                {
-                    var npc = map.NPCs[j];
-                    if (npc.Info.Index < 0) continue; //动态 NPC 的二手商品只保留在本次运行。
-
-                    if (forced)
-                    {
-                        npc.ProcessGoods(forced);
-                    }
-
-                    if (!npc.NeedSave) continue;
-
-                    var path = Path.Combine(Settings.GoodsPath, npc.Info.Index + ".msdn");
-
-                    var mStream = new MemoryStream();
-                    var writer = new BinaryWriter(mStream);
-                    var Temp = 9999;
-                    writer.Write(Temp);
-                    writer.Write(Version);
-                    writer.Write(CustomVersion);
-                    writer.Write(npc.UsedGoods.Count);
-
-                    for (var k = 0; k < npc.UsedGoods.Count; k++)
-                    {
-                        npc.UsedGoods[k].Save(writer);
-                    }
-
-                    var fStream = new FileStream(path, FileMode.Create);
-                    var data = mStream.ToArray();
-                    fStream.BeginWrite(data, 0, data.Length, EndSaveGoodsAsync, fStream);
-                }
-            }
-        }
-        private void EndSaveGoodsAsync(IAsyncResult result)
-        {
-            try
-            {
-                var fStream = result.AsyncState as FileStream;
-                if (fStream == null) return;
-                var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
-                var newfilename = fStream.Name;
-                fStream.EndWrite(result);
-                fStream.Dispose();
-                if (File.Exists(oldfilename))
-                    File.Move(oldfilename, oldfilename + "o");
-                File.Move(newfilename, oldfilename);
-                if (File.Exists(oldfilename + "o"))
-                    File.Delete(oldfilename + "o");
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        private void SaveConquests(bool forced = false)
-        {
-            if (!Directory.Exists(Settings.ConquestsPath)) Directory.CreateDirectory(Settings.ConquestsPath);
-            for (var i = 0; i < ConquestList.Count; i++)
-            {
-                if (!ConquestList[i].NeedSave && !forced) continue;
-                ConquestList[i].NeedSave = false;
-                var mStream = new MemoryStream();
-                var writer = new BinaryWriter(mStream);
-                ConquestList[i].Save(writer);
-                var fStream = new FileStream(Path.Combine(Settings.ConquestsPath, ConquestList[i].Info.Index + ".mcdn"), FileMode.Create);
-                var data = mStream.ToArray();
-                fStream.BeginWrite(data, 0, data.Length, EndSaveConquestsAsync, fStream);
-            }
-        }
-        private void EndSaveConquestsAsync(IAsyncResult result)
-        {
-            var fStream = result.AsyncState as FileStream;
-            try
-            {
-                if (fStream == null) return;
-                var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
-                var newfilename = fStream.Name;
-                fStream.EndWrite(result);
-                fStream.Dispose();
-                if (File.Exists(oldfilename))
-                    File.Move(oldfilename, oldfilename + "o");
-                File.Move(newfilename, oldfilename);
-                if (File.Exists(oldfilename + "o"))
-                    File.Delete(oldfilename + "o");
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        public void BeginSaveAccounts()
-        {
-            if (Saving) return;
-
-            Saving = true;
-
-
-            using (var mStream = new MemoryStream())
-            {
-                if (File.Exists(AccountPath))
-                {
-                    if (!Directory.Exists(AccountsBackUpPath)) Directory.CreateDirectory(AccountsBackUpPath);
-                    var fileName =
-                        $"Accounts {Now.Year:0000}-{Now.Month:00}-{Now.Day:00} {Now.Hour:00}-{Now.Minute:00}-{Now.Second:00}.bak";
-                    if (File.Exists(Path.Combine(AccountsBackUpPath, fileName))) File.Delete(Path.Combine(AccountsBackUpPath, fileName));
-                    File.Copy(AccountPath, Path.Combine(AccountsBackUpPath, fileName));
-                }
-
-                SaveAccounts(mStream);
-                var fStream = new FileStream(AccountPath + "n", FileMode.Create);
-
-                var data = mStream.ToArray();
-                fStream.BeginWrite(data, 0, data.Length, EndSaveAccounts, fStream);
-            }
-        }
-
-        private void EndSaveAccounts(IAsyncResult result)
-        {
-            var fStream = result.AsyncState as FileStream;
-            try
-            {
-                if (fStream != null)
-                {
-                    var oldfilename = fStream.Name.Substring(0, fStream.Name.Length - 1);
-                    var newfilename = fStream.Name;
-                    using (fStream)
-                    {
-                        fStream.EndWrite(result);
-                        fStream.Flush(flushToDisk: true);
-                    }
-                    File.Move(newfilename, oldfilename, overwrite: true);
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            Saving = false;
+            GiftCodeRewards.WriteClaims(writer);
+            EtMailStorage.Write(writer, AccountList);
         }
 
         public bool LoadDB() => LoadDatabase(DatabasePath, true);
@@ -3124,8 +2888,9 @@ namespace Server.MirEnvir
             return true;
         }
 
-        public void LoadAccounts()
+        private void ReadAccountContents()
         {
+            guildsLoaded = false;
             //reset ranking
             for (var i = 0; i < RankClass.Count(); i++)
             {
@@ -3152,16 +2917,14 @@ namespace Server.MirEnvir
             lock (LoadLock)
             {
                 GiftCodeRewards.ClearClaims();
-                if (!File.Exists(AccountPath))
-                {
-                    SaveAccounts();
-                }
+                if (!HasEntry(AccountPath)) DurableStore.Write(AccountPath, WriteAccountContents, overwrite: false);
 
                 using (var stream = File.OpenRead(AccountPath))
                 using (var reader = new BinaryReader(stream))
                 {
                     LoadVersion = reader.ReadInt32();
                     LoadCustomVersion = reader.ReadInt32();
+                    DurableStore.CheckVersion(LoadVersion, LoadCustomVersion);
                     NextAccountID = reader.ReadInt32();
                     NextCharacterID = reader.ReadInt32();
                     NextUserItemID = reader.ReadUInt64();
@@ -3170,20 +2933,21 @@ namespace Server.MirEnvir
                         NextHeroID = reader.ReadInt32();
 
                     GuildCount = reader.ReadInt32();
+                    if (GuildCount < 0) throw new InvalidDataException("行会数量无效");
                     NextGuildID = reader.ReadInt32();
 
                     int count;
+                    GameshopLog.Clear();
+                    HeroList.Clear();
                     if (LoadVersion > 102)
                     {
-                        count = reader.ReadInt32();
-
-                        HeroList.Clear();
+                        count = DurableStore.Count(reader);
 
                         for (var i = 0; i < count; i++)
                             HeroList.Add(new HeroInfo(reader, LoadVersion, LoadCustomVersion));
                     }
 
-                    count = reader.ReadInt32();
+                    count = DurableStore.Count(reader);
 
                     AccountList.Clear();
                     CharacterList.Clear();
@@ -3211,7 +2975,7 @@ namespace Server.MirEnvir
 
                     NextAuctionID = reader.ReadUInt64();
 
-                    count = reader.ReadInt32();
+                    count = DurableStore.Count(reader);
                     for (var i = 0; i < count; i++)
                     {
                         var auction = new AuctionInfo(reader, LoadVersion, LoadCustomVersion);
@@ -3226,7 +2990,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion <= 80)
                     {
-                        count = reader.ReadInt32();
+                        count = DurableStore.Count(reader);
                         for (var i = 0; i < count; i++)
                         {
                             var mail = new MailInfo(reader, LoadVersion, LoadCustomVersion);
@@ -3242,7 +3006,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion >= 63)
                     {
-                        var logCount = reader.ReadInt32();
+                        var logCount = DurableStore.Count(reader);
                         for (var i = 0; i < logCount; i++)
                         {
                             GameshopLog.Add(reader.ReadInt32(), reader.ReadInt32());
@@ -3253,7 +3017,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion >= 68)
                     {
-                        var saveCount = reader.ReadInt32();
+                        var saveCount = DurableStore.Count(reader);
                         for (var i = 0; i < saveCount; i++)
                         {
                             var saved = new RespawnSave(reader);
@@ -3278,6 +3042,7 @@ namespace Server.MirEnvir
                     }
                     GiftCodeRewards.ReadClaims(reader);
                     EtMailStorage.Read(reader, AccountList);
+                    DurableStore.End(reader);
                 }
             }
         }
@@ -3286,29 +3051,48 @@ namespace Server.MirEnvir
         {
             lock (LoadLock)
             {
-                var count = 0;
-
-                GuildList.Clear();
-
-                for (var i = 0; i < GuildCount; i++)
+                guildsLoaded = false;
+                try
                 {
-                    GuildInfo guildInfo;
-                    if (!File.Exists(Path.Combine(Settings.GuildPath, i + ".mgd"))) continue;
-
-                    using (var stream = File.OpenRead(Path.Combine(Settings.GuildPath, i + ".mgd")))
+                    if (GuildCount < 0) throw new InvalidDataException("行会数量无效。");
+                    var roster = new List<GuildInfo>();
+                    var used = new HashSet<int>();
+                    for (int i = 0; i < GuildCount; ++i)
                     {
-                        using var reader = new BinaryReader(stream);
-                        guildInfo = new GuildInfo(reader);
+                        string path = Path.Combine(Settings.GuildPath, i + ".mgd");
+                        if (!File.Exists(path)) throw new InvalidDataException($"缺少行会文件 {path}，保留原档。");
+                        var guild = DurableStore.ReadFile(path, reader => new GuildInfo(reader));
+                        if (!used.Add(guild.GuildIndex)) throw new InvalidDataException($"行会编号重复 {path}");
+                        roster.Add(guild);
                     }
-
-                    GuildList.Add(guildInfo);
-
-                    new GuildObject(guildInfo);
-
-                    count++;
+                    if (HasEntry(Settings.GuildPath))
+                    {
+                        foreach (string path in Directory.EnumerateFiles(Settings.GuildPath, "*.mgd"))
+                        {
+                            // 上次提交后若有尚未来得及清理的旧尾号，只核验，不擅自删除或当作新行会。
+                            if (DurableStore.Numbered(path, ".mgd") && (!int.TryParse(Path.GetFileNameWithoutExtension(path), out var i)
+                                || i >= GuildCount || Path.GetFileNameWithoutExtension(path) != i.ToString()))
+                                DurableStore.ReadFile(path, reader => new GuildInfo(reader));
+                        }
+                    }
+                    GuildRefreshNeeded = false;
+                    GuildList.Clear();
+                    GuildList.AddRange(roster);
+                    if (ReferenceEquals(this, Main))
+                    {
+                        Guilds.Clear();
+                        foreach (var guild in roster) new GuildObject(guild);
+                    }
+                    lastGuildFileCount = GuildCount;
+                    guildsLoaded = true;
+                    Recovered(Area.行会);
                 }
-
-                if (count != GuildCount) GuildCount = count;
+                catch (Exception error)
+                {
+                    accountState = ReadState.Failed;
+                    Alarm(Area.行会, $"档案未完整读入，请恢复同批备份。{error.Message}");
+                    throw;
+                }
             }
         }
 
@@ -3329,11 +3113,9 @@ namespace Server.MirEnvir
 
                     if (File.Exists(Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd")))
                     {
-                        using (var stream = File.OpenRead(Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd")))
-                        {
-                            using var reader = new BinaryReader(stream);
-                            conquestGuildInfo = new ConquestGuildInfo(reader) { Info = ConquestInfoList[i] };
-                        }
+                        conquestGuildInfo = DurableStore.ReadFile(
+                            Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd"),
+                            reader => new ConquestGuildInfo(reader) { Info = ConquestInfoList[i] });
 
                         newConquest = new ConquestObject(conquestGuildInfo)
                         {
@@ -3450,6 +3232,7 @@ namespace Server.MirEnvir
         public void Start()
         {
             if (Running || _thread != null) return;
+            accountState = ReadState.Reading;
 
             ScriptVisuals.Load();
             DropVisibility.Load();
@@ -3581,7 +3364,9 @@ namespace Server.MirEnvir
             Heroes.Clear();
             MonsterCount = 0;
 
-            LoadDB();
+            if (!LoadDB()) throw new InvalidDataException($"无法读取 {DatabasePath}，请恢复备份。");
+            // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
+            CheckRegionalData();
             CrossSiege.Load();
 
             BuffInfoList.Clear();
@@ -3688,14 +3473,8 @@ namespace Server.MirEnvir
         {
             Connections.Clear();
 
-            LoadAccounts();
-            ItemInstanceStore.Load(NextUserItemID);
-
-            LoadGuilds();
-            MergeNames.Load(this);
-
-            LoadConquests();
-            LoadGTInfo();
+            ReadAccounts(true);
+            DurableStore.CleanInterruptedWrites();
 
             _listener = new TcpListener(IPAddress.Parse(Settings.IPAddress), Settings.Port);
             _listener.Start();
@@ -3711,14 +3490,19 @@ namespace Server.MirEnvir
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NetworkStarted));
         }
 
+        private void ShutdownStep(string name, Action step)
+        {
+            try { step(); }
+            catch (Exception error) { Alarm(Area.停服, name + "失败，继续执行其他收尾步骤", error); }
+        }
+
         private void StopEnvir()
         {
-            DynamicNpcRoutes.Stop();
-            ScriptExternalData.Stop();
-            CancelDatabaseReload();
-            CancelCastleOverview();
-            CancelM2Balances();
-            SaveGoods(true);
+            ShutdownStep("动态路线", DynamicNpcRoutes.Stop);
+            ShutdownStep("外部脚本数据", ScriptExternalData.Stop);
+            ShutdownStep("重载请求", CancelDatabaseReload);
+            ShutdownStep("城堡请求", CancelCastleOverview);
+            ShutdownStep("账户请求", CancelM2Balances);
 
             MapList.Clear();
             StartPoints.Clear();
@@ -3736,18 +3520,18 @@ namespace Server.MirEnvir
         }
         private void StopNetwork()
         {
-            _listener.Stop();
+            ShutdownStep("停止接收登录", () => _listener?.Stop());
             lock (Connections)
             {
-                for (var i = Connections.Count - 1; i >= 0; i--)
-                    Connections[i].SendDisconnect(0);
+                foreach (var connection in Connections.ToArray())
+                    RuntimeGuard.Run("通知玩家下线", connection, static c => c.SendDisconnect(0));
             }
 
             if (StatusPortEnabled)
             {
-                _StatusPort.Stop();
-                for (var i = StatusConnections.Count - 1; i >= 0; i--)
-                    StatusConnections[i].SendDisconnect();
+                ShutdownStep("停止接收状态", () => _StatusPort?.Stop());
+                foreach (var connection in StatusConnections.ToArray())
+                    RuntimeGuard.Run("通知状态连接断开", connection, static c => c.SendDisconnect());
             }
 
             var expire = Time + 5000;
@@ -3763,6 +3547,8 @@ namespace Server.MirEnvir
             }
 
 
+            foreach (var connection in Connections.ToArray())
+                RuntimeGuard.Run("关闭剩余连接", connection, static c => c.Disconnect(0));
             Connections.Clear();
 
             expire = Time + 10000;
@@ -5760,7 +5546,11 @@ namespace Server.MirEnvir
 
         public void ReloadNPCs()
         {
-            SaveGoods(true);
+            if (!SaveGoods(true))
+            {
+                MessageQueue.Enqueue("【存档报警】二手货未保存，已取消重载 NPC。");
+                return;
+            }
 
             Robot.Clear();
 

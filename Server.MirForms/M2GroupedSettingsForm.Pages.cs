@@ -212,7 +212,7 @@ namespace Server
 
         private void AddTimeAndFeePage()
         {
-            var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, ushort.MaxValue);
+            var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, int.MaxValue);
             var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
             var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
             var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);
@@ -730,7 +730,7 @@ namespace Server
 
         private void AddPerformancePage()
         {
-            var multi = new CheckBox { Name = "Multithreaded", Text = "使用多线程处理怪物", Checked = Settings.Multithreaded, AutoSize = true };
+            var multi = new CheckBox { Name = "Multithreaded", Text = "多线程处理怪物（人少不用开）", Checked = Settings.Multithreaded, AutoSize = true };
             var alone = new CheckBox { Name = "MonsterProcessWhenAlone", Text = "无人在线时仍处理怪物", Checked = Settings.MonsterProcessWhenAlone, AutoSize = true };
             var threads = Spin("ThreadLimit", Settings.ThreadLimit, 1, int.MaxValue);
             var tab = Page("怪物处理与线程", "Setup.ini · 先停服再保存，线程数在重启 M2 后生效。", () =>

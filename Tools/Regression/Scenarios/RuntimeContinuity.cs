@@ -358,7 +358,20 @@ internal static partial class Scenarios
             con.Process();
             Check.That(con.Connected && final.Written, "后续输出未保留");
         }));
-        Run("调度", () => CheckRuntimeSchedule(world, map));
+        Run("调度", () =>
+        {
+            CheckRuntimeSchedule(world, map);
+            CheckRuntimeSchedule(world, map);
+        });
+        Run("对象记录", () =>
+        {
+            string[] details = MessageQueue.Instance.MessageLog.Where(line => line.Contains("对象撤下｜") &&
+                line.Contains("QaRuntime") && line.Contains("qa-runtime") && line.Contains("坐标 3,3") &&
+                line.Contains("QaSchedule") && line.Contains("连续三次")).ToArray();
+            Check.That(details.Length == 2 && details.Select(line => line.Split("对象 ")[1].Split('｜')[0]).Distinct().Count() == 2,
+                "同类异常撤场没有逐个记明对象和原因");
+        });
+        Run("服务对象记录", () => CheckNpcRecord(world, map));
         Run("错误去重", () =>
         {
             var log = MessageQueue.Instance.MessageLog.ToArray();
@@ -566,6 +579,43 @@ internal static partial class Scenarios
         public override void Process()
         {
             if (++Calls != 3) throw new InvalidOperationException("QaSchedule");
+        }
+    }
+
+    private static void CheckNpcRecord(Envir world, Map map)
+    {
+        var dispatch = typeof(Envir).GetMethod("ProcessActor", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        int previous = world.NPCs.Count;
+        for (int i = 0; i < 2; ++i)
+        {
+            int x = 3 + i;
+            var info = new NPCInfo { Index = 910 + i, Name = "验收商人" + i, FileName = "RegressionGuide",
+                MapIndex = map.Info.Index, Location = new Point(x, 4) };
+            var npc = new NPCObject(info) { CurrentMap = map, Speech = null! };
+            map.AddObject(npc);
+            try
+            {
+                for (int n = 1; n <= 3; ++n)
+                {
+                    dispatch.Invoke(world, [npc]);
+                    Check.That((npc.Node != null) == (n < 3), "服务对象的连续计数不符");
+                }
+                Check.That(!world.NPCs.Contains(npc) && world.NPCs.Count == previous && !map.NPCs.Contains(npc) &&
+                    !map.Cells[x, 4].Objects.Contains(npc), "服务对象仍留在地图中");
+            }
+            finally
+            {
+                if (npc.Node != null) { map.RemoveObject(npc); npc.Despawn(); }
+                world.NPCs.Remove(npc);
+                world.Scripts.Remove(npc.ScriptID);
+            }
+        }
+        var records = MessageQueue.Instance.MessageLog.ToArray();
+        for (int i = 0; i < 2; ++i)
+        {
+            Check.That(records.Count(line => line.Contains("对象撤下｜NPC") && line.Contains("验收商人" + i) &&
+                line.Contains("qa-runtime") && line.Contains($"坐标 {3+i},4") && line.Contains("连续三次") &&
+                line.Contains("重启服务端") && line.Contains("原因")) == 1, "服务对象没有独立记录位置、原因与恢复说明");
         }
     }
 

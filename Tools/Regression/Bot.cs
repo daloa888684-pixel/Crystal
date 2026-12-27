@@ -260,5 +260,11 @@ internal sealed class Bot : IDisposable
         Drops.Clear();
     }
 
+    internal void CloseConnection(bool reset)
+    {
+        if (reset) socket.LingerState = new LingerOption(true, 0);
+        socket.Dispose();
+    }
+
     public void Dispose() => socket.Dispose();
 }

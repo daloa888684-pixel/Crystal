@@ -465,7 +465,9 @@ namespace Server
         {
             if (SMain.Envir.Running) return;
 
-            SMain.Envir.SaveAccounts();
+            if (!SMain.Envir.TrySaveEditedAccounts())
+                MessageBox.Show("账号资料没有保存。请检查 M2 的存档报警与日志，确认已完整读取账号库。", "账号资料",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void AdminCheckBox_CheckedChanged(object sender, EventArgs e)

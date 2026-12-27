@@ -43,7 +43,7 @@ namespace Server
         public static bool CheckVersion = true;
         public static List<byte[]> VersionHashes;
         public static string GMPassword = "C#Mir 4.0";
-        public static bool Multithreaded = true;
+        public static bool Multithreaded = false;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
         public static ushort TestStartLevel = 1;
@@ -452,7 +452,7 @@ namespace Server
             CheckVersion = Reader.ReadBoolean("General", "CheckVersion", CheckVersion);
             RelogDelay = Reader.ReadUInt16("General", "RelogDelay", RelogDelay);
             GMPassword = Reader.ReadString("General", "GMPassword", GMPassword);
-            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", Multithreaded);
+            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", false);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
             TestStartLevel = Reader.ReadPositiveUInt16("General", "TestStartLevel", 1, false);
@@ -529,7 +529,7 @@ namespace Server
             GameShopFixedPriceIds = Reader.ReadString("Optional", "GameShopFixedPriceIds", string.Empty, false);
 
             //Database
-            SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
+            SaveDelay = Reader.ReadBoundedInt("Database", "SaveDelay", SaveDelay, 1, int.MaxValue);
             CredxGold = Reader.ReadInt16("Database", "CredxGold", CredxGold);
 
             //Game
@@ -907,7 +907,7 @@ namespace Server
             Reader.Write("Optional", "GameShopFixedPriceIds", GameShopFixedPriceIds);
 
             //Database
-            Reader.Write("Database", "SaveDelay", SaveDelay);
+            Reader.Write("Database", "SaveDelay", Math.Max(1, SaveDelay));
             Reader.Write("Database", "CredxGold", CredxGold);
 
             //Game

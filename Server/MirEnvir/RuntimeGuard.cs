@@ -25,6 +25,51 @@ internal static class RuntimeGuard
         catch (Exception error) { Report(phase, error, state); }
     }
 
+    // 未到撤下次数时只延后下一次处理。两种调度都在本次完整成功时清零。
+    internal static bool RetryExceeded(MapObject actor, long time)
+    {
+        if (++actor.ConsecutiveErrors >= 3)
+        {
+            actor.OperateTime = long.MaxValue;
+            return true;
+        }
+        actor.OperateTime = time + 1000;
+        return false;
+    }
+
+    // 撤场是一次独立的状态变更。先取出坐标，再解除地图和从属关系，不能与常规异常合并。
+    internal static void LogRemoval(MapObject actor, Exception error)
+    {
+        try
+        {
+            var map = actor.CurrentMap?.Info;
+            string identity = actor switch
+            {
+                NPCObject npc => $"NPC {npc.Info?.Name}（编号 {npc.Info?.Index}）",
+                MonsterObject mob => $"怪物 {mob.Info?.Name}（编号 {mob.Info?.Index}）",
+                HumanObject person => $"角色 {person.Info?.Name}",
+                _ => actor.GetType().Name
+            };
+            string position;
+            try
+            {
+                var point = actor.CurrentLocation;
+                position = $"{point.X},{point.Y}";
+            }
+            catch (Exception unavailable) { position = $"无法读取（{unavailable.Message}）"; }
+            string cause = error == null ? "所属对象退出，解除从属关系" :
+                $"连续三次处理异常，最后一次为 {error.GetBaseException().GetType().Name} {error.GetBaseException().Message}";
+            string tip = actor is NPCObject ? "｜该 NPC 需重启服务端后恢复" : "";
+            string line = $"对象撤下｜{identity}｜对象 {actor.ObjectID}｜地图 {map?.Title}（{map?.FileName}，编号 {map?.Index}）" +
+                $"｜坐标 {position}｜原因 {cause}{tip}";
+            MessageQueue.Instance.Enqueue(line.ReplaceLineEndings(" "));
+        }
+        catch (Exception writeError)
+        {
+            Trace.TraceError($"记录对象 {actor.ObjectID} 撤下失败｜{writeError}｜原始原因 {error}");
+        }
+    }
+
     internal static void Report(string phase, Exception error, object source = null, Packet packet = null)
     {
         try
@@ -101,15 +146,17 @@ public partial class Envir
         {
             RuntimeGuard.Report("对象处理", error, actor);
             if (node?.List != Objects || actor.Node != node) return;
-            actor.OperateTime = Time + 1000;
-            if (++actor.ConsecutiveErrors >= 3) RetireActor(actor);
+            if (RuntimeGuard.RetryExceeded(actor, Time)) RetireFaultedActor(actor, error);
         }
     }
 
     // 在主线程撤下对象，不走击杀、奖励与掉落流程。出错时仍须解除调度，不能让失效节点拖住游标。
-    internal void RetireActor(MapObject actor)
+    internal void RetireActor(MapObject actor) => RetireFaultedActor(actor, null);
+
+    internal void RetireFaultedActor(MapObject actor, Exception reason)
     {
         if (actor.Node?.List != Objects) return;
+        RuntimeGuard.LogRemoval(actor, reason);
         actor.OperateTime = long.MaxValue;
         try
         {

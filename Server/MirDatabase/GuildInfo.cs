@@ -94,6 +94,7 @@ namespace Server.MirDatabase
             {
                 version = reader.ReadInt32();
                 customversion = reader.ReadInt32();
+                DurableStore.CheckVersion(version, customversion);
                 GuildIndex = reader.ReadInt32();
             }
             else
@@ -103,6 +104,8 @@ namespace Server.MirDatabase
             }
 
             Name = reader.ReadString();
+            if (GuildIndex < 0 || string.IsNullOrWhiteSpace(Name))
+                throw new InvalidDataException("行会编号或名称无效");
             Level = reader.ReadByte();
             SparePoints = reader.ReadByte();
             Experience = reader.ReadInt64();
@@ -111,7 +114,7 @@ namespace Server.MirDatabase
             LastVoteAttempt = DateTime.FromBinary(reader.ReadInt64());
             Voting = reader.ReadBoolean();
 
-            int rankCount = reader.ReadInt32();
+            int rankCount = DurableStore.Count(reader);
             Membercount = 0;
 
             for (int i = 0; i < rankCount; i++)
@@ -121,7 +124,7 @@ namespace Server.MirDatabase
                 Membercount += Ranks[i].Members.Count;
             }
 
-            int itemCount = reader.ReadInt32();
+            int itemCount = DurableStore.Count(reader);
             for (int j = 0; j < itemCount; j++)
             {
                 if (!reader.ReadBoolean()) continue;
@@ -136,7 +139,7 @@ namespace Server.MirDatabase
                     StoredItems[j] = Guilditem;
             }
 
-            int buffCount = reader.ReadInt32();
+            int buffCount = DurableStore.Count(reader);
             if (version < 61)
             {
                 for (int j = 0; j < buffCount; j++)
@@ -156,7 +159,7 @@ namespace Server.MirDatabase
                 BuffList[j].Info = Envir.FindGuildBuffInfo(BuffList[j].Id);
             }
 
-            int noticeCount = reader.ReadInt32();
+            int noticeCount = DurableStore.Count(reader);
             for (int j = 0; j < noticeCount; j++)
             {
                 Notice.Add(reader.ReadString());

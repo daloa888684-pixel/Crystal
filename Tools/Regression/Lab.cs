@@ -94,7 +94,7 @@ internal sealed class Lab : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            if (profile == "runtime-exit")
+            if (profile is "runtime-exit" or "persist-probe" || profile.StartsWith("storage-", StringComparison.Ordinal))
             {
                 await process.WaitForExitAsync(deadline.Token);
                 Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
@@ -146,6 +146,8 @@ internal sealed class Lab : IAsyncDisposable
         await using var output = new StreamWriter(path) { AutoFlush = true };
         while (await source.ReadLineAsync() is { } message) await output.WriteLineAsync(message);
     }
+
+    public int ExitCode(int port) => hosts.Last(h => h.Port == port).Process.ExitCode;
 
     public async Task Stop()
     {
@@ -231,6 +233,20 @@ internal sealed class Lab : IAsyncDisposable
         }
         else Fixture.Build(port, profile);
         var world = Envir.Main;
+        if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
+            Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
+        if (profile.StartsWith("storage-", StringComparison.Ordinal))
+        {
+            try { Scenarios.StorageChecks(world, report, profile); }
+            finally { errorLog.Close(); }
+            return;
+        }
+        if (profile == "persist-probe")
+        {
+            try { Scenarios.StorageBeforeStart(world, report); }
+            finally { errorLog.Close(); }
+            return;
+        }
         if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
         if (profile == "runtime-exit")
         {
@@ -253,6 +269,23 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (profile == "persist-live" && action == "qa-save")
+                    {
+                        Check.That(Settings.SaveDelay == 5 && world.Players.Count == 2 && !world.Saving,
+                            "在线存档检查前提不满足");
+                        world.BeginSaveAccounts();
+                        Console.WriteLine("QA-SAVE-START");
+                        continue;
+                    }
+                    if (profile == "persist-live" && action == "qa-state")
+                    {
+                        string? state = typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) as string;
+                        Check.That(world.Running && world.NetworkListening && world.Players.Count == 2 && !world.Saving &&
+                            state != null, "服务状态或存盘锁未恢复");
+                        Console.WriteLine(state!.Contains("账号") ? "QA-STATE-ALARM" : state.Length == 0 ?
+                            "QA-STATE-SAVED" : "QA-STATE-OTHER");
+                        continue;
+                    }
                     if (action == "runtime-display" && profile == "runtime-checks")
                     {
                         Scenarios.SendRuntimeLetters(world);
@@ -772,7 +805,24 @@ internal sealed class Lab : IAsyncDisposable
         }
         finally
         {
+            if (profile == "persist-close" && world.AccountList.Count == 2)
+            {
+                world.AccountList.Single(a => a.AccountID == "QaAccount001").Gold = Fixture.StartingGold + 37;
+                // 故障限于清场视图，不更改真实待保存的角色集合。
+                world.CharacterList.Add(null!);
+            }
             world.Stop();
+            if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
+                typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) is "")
+                Console.WriteLine("QA-STOP-OK");
+            if (profile == "worker-fresh")
+            {
+                Settings.ApplySetup(() => { Settings.Multithreaded = true; Settings.ThreadLimit = 2; });
+                File.WriteAllText("QaWorkerSettings", "scheduled");
+                File.AppendAllText(Path.Combine(report, "检查.txt"),
+                    (File.ReadAllLines("Configs/Setup.ini").Any(s => s.Trim().Equals("Multithreaded=True",
+                        StringComparison.OrdinalIgnoreCase)) ? "通过 " : "失败 ") + "保存" + Environment.NewLine);
+            }
             while (MessageQueue.Instance.MessageLog.TryDequeue(out var message)) Console.Write(message);
             var accounts = world.AccountList.OrderBy(account => account.AccountID).Select(account => new
             {

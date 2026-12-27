@@ -542,63 +542,29 @@ namespace Server.MirEnvir
             }
         }
 
+        private static readonly JsonStore<Dictionary<int, CharacterExtra>> Store = new(FilePath, Envir.Area.角色扩展, file =>
+        {
+            if (file.Values.Any(value => value == null)) throw new InvalidDataException("角色扩展记录为空");
+        });
+
         public static void Load()
         {
-            lock (Lock)
-            {
-                try
-                {
-                    if (!File.Exists(FilePath))
-                    {
-                        _data = new Dictionary<int, CharacterExtra>();
-                        return;
-                    }
-                    _data = JsonSerializer.Deserialize<Dictionary<int, CharacterExtra>>(File.ReadAllText(FilePath, Encoding.UTF8))
-                            ?? new Dictionary<int, CharacterExtra>();
-                }
-                catch (Exception ex)
-                {
-                    MessageQueue.Instance.Enqueue("读取 Server.MirExtra.json 失败（转生/称号数据）：" + ex.Message);
-                    try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
-                    _data = new Dictionary<int, CharacterExtra>();
-                }
-            }
+            lock (Lock) _data = Store.Load();
         }
 
         public static void Save() => TrySave();
 
         internal static bool TrySave()
         {
-            string json;
-            lock (Lock)
+            lock (Lock) return Store.Save(() =>
             {
                 var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
                                             (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
                                             (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue ||
                                             x.Value.PersonalStallOpen || x.Value.PersonalStallName != null)
                                 .ToDictionary(x => x.Key, x => x.Value);
-                json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
-            }
-
-            try
-            {
-                string tmp = FilePath + "n";
-                using (var stream = File.Create(tmp))
-                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-                {
-                    writer.Write(json);
-                    writer.Flush();
-                    stream.Flush(flushToDisk: true);
-                }
-                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
-                File.Move(tmp, FilePath, true);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MessageQueue.Instance.Enqueue("保存 Server.MirExtra.json 失败：" + ex.Message);
-                return false;
-            }
+                return JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
+            });
         }
     }
 }
