@@ -359,6 +359,7 @@ namespace Client.MirNetwork
             if (Settings.Resolution != 1024) CMain.SetResolution(1024, 768);
             MirScene.ActiveScene = new LoginScene();
             previous?.Dispose();
+            GameScene.ClearServerData();
         }
 
         public static void Enqueue(Packet packet)

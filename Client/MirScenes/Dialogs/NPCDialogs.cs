@@ -26,6 +26,7 @@ namespace Client.MirScenes.Dialogs
         Font font = new Font(Settings.FontName, 9F);
 
         private static readonly HashSet<int> PendingMapInfoRequests = new HashSet<int>();
+        internal static void ClearMapRequests() => PendingMapInfoRequests.Clear();
 
         public List<string> CurrentLines = new List<string>();
         private int _index = 0;
@@ -1584,7 +1585,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1596,7 +1597,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1608,7 +1609,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1637,7 +1638,7 @@ namespace Client.MirScenes.Dialogs
                     TargetItem.Count = amountBox.Amount;
 
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     if (Hold) Confirm();
                 };
@@ -1648,14 +1649,14 @@ namespace Client.MirScenes.Dialogs
             {
                 TargetItem = GameScene.SelectedCell.Item;
                 OldCell = GameScene.SelectedCell;
-                OldCell.Locked = true;
+                OldCell.HoldLock();
                 GameScene.SelectedCell = null;
                 if (Hold) Confirm();
             }
             */
             TargetItem = GameScene.SelectedCell.Item;
             OldCell = GameScene.SelectedCell;
-            OldCell.Locked = true;
+            OldCell.HoldLock();
             GameScene.SelectedCell = null;
             if (Hold) Confirm();
         }
@@ -2357,7 +2358,7 @@ namespace Client.MirScenes.Dialogs
             cell.Item = GameScene.SelectedCell.Item;
 
             Selected.Add(GameScene.SelectedCell, GameScene.SelectedCell.Item.UniqueID);
-            GameScene.SelectedCell.Locked = true;
+            GameScene.SelectedCell.HoldLock();
             GameScene.SelectedCell = null;
 
             RefreshCraftCells(RecipeItem);
@@ -2404,7 +2405,7 @@ namespace Client.MirScenes.Dialogs
                     if (cell.Locked) continue;
 
                     Selected.Add(cell, cell.Item.UniqueID);
-                    cell.Locked = true;
+                    cell.HoldLock();
 
                     Grid[j].Item = cell.Item;
                     break;
@@ -2431,7 +2432,7 @@ namespace Client.MirScenes.Dialogs
                     if (cell.Locked) continue;
 
                     Selected.Add(cell, cell.Item.UniqueID);
-                    cell.Locked = true;
+                    cell.HoldLock();
 
                     Grid[j].Item = cell.Item;
                     break;
@@ -3239,6 +3240,7 @@ namespace Client.MirScenes.Dialogs
     {
         const int MaximumRows = 8;
         private List<BigButton> CurrentButtons;
+        private List<BigButton> _made = new List<BigButton>();
         private int ScrollOffset = 0;
         public BigButtonDialog()
         {
@@ -3248,11 +3250,13 @@ namespace Client.MirScenes.Dialogs
         public void Show(List<BigButton> buttons, int minimumButtons)
         {
             if (Visible) return;
+            foreach (BigButton old in _made)
+                if (!old.IsDisposed && !buttons.Contains(old)) old.Dispose();
+            _made = buttons.ToList();
             CurrentButtons = buttons;
 
-            for (int i = 0; i < Controls.Count; i++)
-                Controls[i].Dispose();
-            Controls.Clear();
+            for (int i = Controls.Count - 1; i >= 0; i--)
+                if (Controls[i] is not BigButton button || !buttons.Contains(button)) Controls[i].Dispose();
             Size = Size.Empty;
             ScrollOffset = 0;
 

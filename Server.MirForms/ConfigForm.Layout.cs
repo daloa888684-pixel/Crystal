@@ -76,6 +76,8 @@ namespace Server
             ReaddSinDrops.Text = "恢复刺客职业爆率";
             ReaddArcDrops.Text = "恢复弓手职业爆率";
 
+            RelogDelayTextBox.Enabled = false;
+
             // The online limit belongs to the game page. Detach it before rebuilding the network page.
             MaxUserTextBox.Parent.Controls.Remove(MaxUserTextBox);
 
@@ -83,7 +85,7 @@ namespace Server
                 new Control[]
                 {
                     M2OptionLayout.Group("数据保存", ("存档周期（分钟）", SaveDelayTextBox)),
-                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟）", lineMessageTimeTextBox), (null, CreateLineNoticeButton())),
+                    M2OptionLayout.Group("公告轮播", ("滚动间隔（分钟，0 是关掉）", lineMessageTimeTextBox), (null, CreateLineNoticeButton())),
                     M2OptionLayout.Group("启动时读取",
                         ("数据库文件（需重启）", new TextBox { Name = "DatabaseRuntimePath", Text = MirEnvir.Envir.DatabasePath, ReadOnly = true }),
                         ("地图文件目录（需重启）", new TextBox { Name = "MapRuntimePath", Text = Settings.MapPath, ReadOnly = true }))
@@ -95,7 +97,7 @@ namespace Server
                     M2OptionLayout.Group("网络接口", ("绑定地址（需重启）", IPAddressTextBox), ("游戏端口（需重启）", PortTextBox)),
                     M2OptionLayout.Group("连接限制",
                         ("超时（毫秒）", TimeOutTextBox), ("每 IP 连接上限", maxConnectionsPerIP),
-                        ("重登预留（毫秒）", RelogDelayTextBox))
+                        ("重登预留（暂未实现）", RelogDelayTextBox))
                 },
                 new Control[]
                 {

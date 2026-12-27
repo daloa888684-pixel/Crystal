@@ -56,6 +56,8 @@ namespace Server.MirEnvir
                 string side = (Get(ini, "BagSlots", "Side") ?? "右").Trim();
                 table.RightSide = !(side == "左" || side.Equals("left", StringComparison.OrdinalIgnoreCase));
                 if (byte.TryParse(Get(ini, "BagSlots", "Columns"), out byte cols)) table.Columns = (byte)Math.Max(1, Math.Min(4, (int)cols));
+                else if (!string.IsNullOrWhiteSpace(Get(ini, "BagSlots", "Columns")))
+                    ConfigReport.Bad(IniPath, "BagSlots", "Columns", "需要填 1 到 4 的整数", table.Columns);
 
                 List<string> bad = new List<string>();
                 int open = 0;
@@ -245,7 +247,7 @@ namespace Server.MirEnvir
             v = v.Trim();
             if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "是" || v == "开") return true;
             if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "否" || v == "关") return false;
-            return def;
+            return string.IsNullOrWhiteSpace(v) ? def : ConfigReport.Bad(IniPath, section, key, ConfigReport.Switch, def);
         }
 
         #endregion

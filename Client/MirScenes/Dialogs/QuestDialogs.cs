@@ -1357,8 +1357,8 @@ namespace Client.MirScenes.Dialogs
         public int SelectedItemIndex = -1;
         public ItemInfo SelectedItem = null;
 
-        public static QuestCell[] FixedItems = new QuestCell[5];
-        public static QuestCell[] SelectItems = new QuestCell[5];
+        public readonly QuestCell[] FixedItems = new QuestCell[5];
+        public readonly QuestCell[] SelectItems = new QuestCell[5];
 
         public QuestRewards()
         {

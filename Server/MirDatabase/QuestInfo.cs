@@ -137,10 +137,12 @@ namespace Server.MirDatabase
 
             if (File.Exists(fileName))
             {
-                List<string> lines = File.ReadLines(fileName)
-                    .Where(line => !line.StartsWith("; 失效引用｜", StringComparison.Ordinal)).ToList();
+                var kept = File.ReadLines(fileName).Select((text, index) => (text, number: index + 1))
+                    .Where(line => !line.text.StartsWith("; 失效引用｜", StringComparison.Ordinal)).ToList();
 
-                ParseFile(lines);
+                _lineNumbers = kept.Select(line => line.number).ToArray();
+                try { ParseFile(kept.Select(line => line.text).ToList()); }
+                finally { _lineNumbers = null; }
             }
             else
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.FileNotFoundQuest), fileName, Name));
@@ -199,6 +201,7 @@ namespace Server.MirDatabase
 
                         if (innerLine.StartsWith("[") || innerLine.StartsWith("//")) break;
                         if (string.IsNullOrEmpty(lines[j])) continue;
+                        _line = _lineNumbers != null && j < _lineNumbers.Length ? _lineNumbers[j] : j + 1;
 
                         switch (line)
                         {
@@ -257,14 +260,34 @@ namespace Server.MirDatabase
             }
         }
 
+        private int[] _lineNumbers;
+        private int _line;
+
+        private void Report(string reason)
+        {
+            // 数据库还没载入时核对不了名称
+            if (Envir.ItemInfoList.Count == 0 || Envir.MonsterInfoList.Count == 0) return;
+            MessageQueue.Enqueue($"任务报错｜{FileName}.txt｜第 {_line} 行｜{reason}".ReplaceLineEndings(" "));
+        }
+
+        // 一行分成名称和数量，多余的空格和制表符不算一段。分号开头的是说明。
+        private static string[] Fields(string line) => line.TrimStart().StartsWith(';') ? [] :
+            line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+
+        private int ReadCount(string[] split, int max)
+        {
+            if (split.Length < 2 || split[1].StartsWith('"')) return 1;
+            if (int.TryParse(split[1], out int count) && count >= 0 && count <= max) return count;
+            Report($"数量要填 0 到 {max} 的整数，现在是 {split[1]}，按 1 算");
+            return 1;
+        }
+
         public void ParseReward(List<QuestItemReward> list, string line)
         {
-            if (line.Length < 1) return;
-
-            string[] split = line.Split(' ');
-            ushort count = 1;
-
-            if (split.Length > 1) ushort.TryParse(split[1], out count);
+            string[] split = Fields(line);
+            if (split.Length < 1) return;
+            ushort count = (ushort)ReadCount(split, ushort.MaxValue);
+            int before = list.Count;
 
             ItemInfo mInfo = Envir.GetItemInfo(split[0]);
 
@@ -275,6 +298,7 @@ namespace Server.MirDatabase
 
                 mInfo = Envir.GetItemInfo(split[0] + "(F)");
                 if (mInfo != null) list.Add(new QuestItemReward() { Item = mInfo, Count = count });
+                if (list.Count == before) Report($"数据库里没有物品 {split[0]}");
             }
             else
             {
@@ -284,14 +308,13 @@ namespace Server.MirDatabase
 
         public QuestKillTask ParseKill(string line)
         {
-            if (line.Length < 1) return null;
-
-            string[] split = line.Split(' ');
-            int count = 1;
+            string[] split = Fields(line);
+            if (split.Length < 1) return null;
             string message = "";
 
             MonsterInfo mInfo = Envir.GetMonsterInfo(split[0]);
-            if (split.Length > 1) int.TryParse(split[1], out count);
+            int count = ReadCount(split, int.MaxValue);
+            if (mInfo == null) Report($"数据库里没有怪物 {split[0]}");
 
             var match = _regexMessage.Match(line);
             if (match.Success)
@@ -304,14 +327,13 @@ namespace Server.MirDatabase
 
         public QuestItemTask ParseItem(string line)
         {
-            if (line.Length < 1) return null;
-
-            string[] split = line.Split(' ');
-            ushort count = 1;
+            string[] split = Fields(line);
+            if (split.Length < 1) return null;
             string message = "";
 
             ItemInfo mInfo = Envir.GetItemInfo(split[0]);
-            if (split.Length > 1) ushort.TryParse(split[1], out count);
+            ushort count = (ushort)ReadCount(split, ushort.MaxValue);
+            if (mInfo == null) Report($"数据库里没有物品 {split[0]}");
 
             var match = _regexMessage.Match(line);
             if (match.Success)

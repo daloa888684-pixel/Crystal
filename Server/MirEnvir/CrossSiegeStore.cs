@@ -16,6 +16,50 @@ internal sealed class CrossSiegeStore(string directory)
     internal static bool ValidZone(string zone) =>
         zone is { Length: > 0 and <= 12 } && zone.All(char.IsAsciiLetterOrDigit);
 
+    private const string CenterFile = "center.json";
+    private sealed record CenterState(string Zone, string Catalog);
+
+    internal static FileStream HoldNode(string directory, string zone)
+    {
+        for (int attempt = 0; ; attempt++)
+            try { return OpenNode(directory, zone, FileMode.OpenOrCreate); }
+            catch (IOException) when (attempt < 5) { Thread.Sleep(50); } // 本区查看中心服状态时会短暂打开这个文件。
+    }
+
+    private static FileStream OpenNode(string directory, string zone, FileMode mode) =>
+        new(Path.Combine(directory, $"{zone}.node"), mode, FileAccess.ReadWrite, FileShare.None);
+
+    internal void PublishCenter(string zone, string catalog)
+    {
+        string path = Path.Combine(directory, CenterFile), pending = path + ".tmp";
+        File.WriteAllBytes(pending, JsonSerializer.SerializeToUtf8Bytes(new CenterState(zone, catalog)));
+        File.Move(pending, path, overwrite: true);
+    }
+
+    // 返回不能进入的原因，可以进入时返回 null。
+    internal string CenterProblem(string catalog)
+    {
+        const string closed = "跨服中心服还没有开，请稍后再来。";
+        CenterState center;
+        try
+        {
+            center = JsonSerializer.Deserialize<CenterState>(File.ReadAllBytes(Path.Combine(directory, CenterFile)));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return closed;
+        }
+        if (!ValidZone(center?.Zone)) return closed;
+        try
+        {
+            using (OpenNode(directory, center.Zone, FileMode.Open)) return closed;
+        }
+        catch (FileNotFoundException) { return closed; }
+        catch (UnauthorizedAccessException) { return closed; }
+        catch (IOException) { } // 节点锁由运行中的中心服占着。
+        return center.Catalog == catalog ? null : "跨服中心服的底板与本区不一致，请联系管理员。";
+    }
+
     internal static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     internal static string Passport(CrossSiegeVisit visit) => $"{visit.Zone}:{visit.Character}:{visit.Secret}";

@@ -15,6 +15,7 @@ public static class Verify
         List<DropInfo> engine;
         try { engine = EngineHost.ReadFile(table.File).Drops; }
         catch (Exception error) { why = "引擎读这个文件出错：" + error.Message; return false; }
+        if (table.NoPages) typeof(DropInfo).GetMethod("RefusePages", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [engine, table.File]);
         // 引擎读完会按物品类型排一次序，比的时候两边都按内容排
         var mine = table.Nodes.Select(Describe).Order(StringComparer.Ordinal).ToList();
         var theirs = engine.Select(Describe).Order(StringComparer.Ordinal).ToList();
@@ -23,10 +24,22 @@ public static class Verify
         return false;
     }
 
-    private static string Describe(DropNode n) => $"{n.Chance}|{n.Item?.Index}|{n.Gold}|{n.Quest}|{n.Group}[{string.Join(",", n.Children.Select(Describe))}]";
-    private static string Describe(DropInfo d) => $"{d.Chance}|{d.Item?.Index}|{d.Gold}|{d.QuestRequired}|{(d.GroupedDrop == null ? "" : d.GroupedDrop.Random ? "Random" : d.GroupedDrop.First ? "First" : "All")}[{(d.GroupedDrop == null ? "" : string.Join(",", d.GroupedDrop.Select(Describe)))}]";
+    private static string Describe(DropNode n) => $"{n.Chance}|{n.Item?.Index}|{n.Gold}|{n.Quest}|{n.Page?.Page}|{n.Group}[{string.Join(",", n.Children.Select(Describe))}]";
+    private static string Describe(DropInfo d) => $"{d.Chance}|{d.Item?.Index}|{d.Gold}|{d.QuestRequired}|{d.Page}|{(d.GroupedDrop == null ? "" : d.GroupedDrop.Random ? "Random" : d.GroupedDrop.First ? "First" : "All")}[{(d.GroupedDrop == null ? "" : string.Join(",", d.GroupedDrop.Select(Describe)))}]";
 
     public static void EngineLoad(string type) => typeof(Envir).Assembly.GetType(type)!.GetMethod("Load", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [])!.Invoke(null, null);
+
+    /// <summary>让引擎真的载入这个服务端的 00Default.txt，爆率页就能真的跑。</summary>
+    public static void EngineScripts(string server)
+    {
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(server, "Envir"), "*.txt", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(global::Server.Settings.EnvirPath, Path.GetRelativePath(Path.Combine(server, "Envir"), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, true);
+        }
+        Envir.Main.DefaultNPC = global::Server.MirObjects.NPCScript.GetOrAdd((uint)Random.Shared.Next(1000000, 1999999), global::Server.Settings.DefaultNPCFilename, global::Server.MirObjects.NPCScriptType.AutoPlayer);
+    }
 
     /// <summary>换掉引擎正在用的每日限爆表。</summary>
     public static void EngineLimits(IReadOnlyDictionary<string, int> limits) => typeof(Envir).Assembly.GetType("Server.MirEnvir.DropVisibility")!

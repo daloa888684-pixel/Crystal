@@ -184,16 +184,25 @@ namespace Server.MirEnvir
             if (info == null) return false;
             if (BossCache.TryGetValue(info.Index, out bool cached)) return cached;
 
-            bool boss = BossNames.ContainsKey(info.Name) || BossNames.ContainsKey(info.GameName) ||
+            bool boss = Listed(info, out _) ||
                         (AutoMinLevel > 0 && info.Level >= AutoMinLevel);
 
             BossCache[info.Index] = boss;
             return boss;
         }
 
+        // 名单上的名字正好是某只怪的内部名时，只认那一只。不是内部名，才按去掉编号的显示名比。
+        private static bool Listed(MonsterInfo info, out string alias)
+        {
+            if (BossNames.TryGetValue(info.Name, out alias)) return true;
+            string shown = info.GameName;
+            return BossNames.TryGetValue(shown, out alias) &&
+                !Envir.MonsterInfoList.Exists(other => string.Equals(other.Name, shown, StringComparison.OrdinalIgnoreCase));
+        }
+
         public static string BossName(MonsterInfo info)
         {
-            if ((BossNames.TryGetValue(info.Name, out string alias) || BossNames.TryGetValue(info.GameName, out alias)) && !string.IsNullOrEmpty(alias))
+            if (Listed(info, out string alias) && !string.IsNullOrEmpty(alias))
                 return alias;
             return info.GameName;
         }
