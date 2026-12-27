@@ -64,7 +64,7 @@ internal sealed class ScriptRun
         return scope;
     }
 
-    internal static bool Active => now.Run != null;
+    internal static bool InMonsterPage => now.Run != null && now.Monsters > 0;
 
     /// <summary>判断、动作和循环的每一圈各算一步。</summary>
     internal static void Step()
