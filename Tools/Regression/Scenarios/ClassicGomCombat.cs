@@ -37,9 +37,14 @@ internal sealed class ClassicGomCombatProfile() : ClassicGomProfile("Combat")
         var wall = new MonsterInfo { Index = ++world.MonsterIndex, Name = "验收城墙", Image = Monster.Hen, AI = 82, Level = 1, MoveSpeed = ushort.MaxValue, AttackSpeed = ushort.MaxValue };
         wall.Stats[Stat.HP] = 10_000;
         world.MonsterInfoList.Add(wall);
+        // 城门两边还占着几格，那几格自己也有血。
+        var gate = new MonsterInfo { Index = ++world.MonsterIndex, Name = "验收城门", Image = Monster.Hen, AI = 81, Effect = 1, Level = 1, MoveSpeed = ushort.MaxValue, AttackSpeed = ushort.MaxValue };
+        gate.Stats[Stat.HP] = 10_000;
+        world.MonsterInfoList.Add(gate);
         world.ConquestIndex = 3;
         world.ConquestInfoList.Add(new ConquestInfo { Index = 3, Name = "验收沙城", MapIndex = 1, PalaceIndex = 1, Location = new Point(70, 70), Size = 3, WarLength = 5,
-            ConquestWalls = [new ConquestWallInfo { Index = 1, Name = "验收城墙", MobIndex = wall.Index, Location = new Point(32, 28) }] });
+            ConquestWalls = [new ConquestWallInfo { Index = 1, Name = "验收城墙", MobIndex = wall.Index, Location = new Point(32, 28) }],
+            ConquestGates = [new ConquestGateInfo { Index = 1, Name = "验收城门", MobIndex = gate.Index, Location = new Point(26, 30) }] });
         world.SaveAccounts();
     }
 
@@ -75,9 +80,21 @@ internal static partial class Scenarios
             await Task.Delay(500, token);
             await one.Ping(token);
             Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.ObjectID == wall), "没攻城，城墙被切掉血了");
+            await Place(one, 23, 27, token);
+            await one.Until(() => one.Monsters.Values.Any(mob => mob.Name == "验收城门"), token);
+            uint gate = one.Monsters.Values.First(mob => mob.Name == "验收城门").ObjectID;
+            await ClassicGomPage(one, "@Fort", token, "切了门");
+            await Task.Delay(500, token);
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.Damage < 0), "没攻城，城门或者门边那几格被切掉血了");
             await one.Chat("@CREATEGUILD QaFort", token);
             await one.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QaFort");
             await one.Chat("@STARTCONQUEST 3", token);
+            await ClassicGomPage(one, "@Fort", token, "切了门");
+            await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == gate && packet.Damage == -1000);
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.Damage < 0), "攻城时只该切到城门本身");
+            await Place(one, 30, 28, token);
             await ClassicGomPage(one, "@Wall", token, "切了墙");
             await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == wall && packet.Damage == -1000);
             await one.Chat("@STARTCONQUEST 3", token);
