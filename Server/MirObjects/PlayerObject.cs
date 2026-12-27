@@ -11586,13 +11586,13 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (gt.Price == 0)
+            if (gt.Price <= 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TerritoryNoLongerForSale), ChatType.System);
                 return;
             }
 
-            if (MyGuild == null || MyGuildRank.Index != 0)
+            if (MyGuild == null || MyGuildRank == null || MyGuildRank.Index != 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildLeaderToPurchaseTerritory), ChatType.System);
                 return;
@@ -11617,13 +11617,15 @@ namespace Server.MirObjects
             }
 
             MyGuild.Gold -= (uint)gt.Price;
+            MyGuild.NeedSave = true;
             MyGuild.SendServerPacket(new S.GuildStorageGoldChange { Type = 2, Amount = (uint)gt.Price });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildTerritoryPurchaseProcess24Hrs), ChatType.System);
 
+            // 没主的领地主人写的是 None，正好叫这个名字的行会不是卖家
             GuildObject guild = Envir.GetGuild(gt.Owner);
-            if (guild != null)
+            if (guild != null && guild.GTIndex == gt.Index)
             {
-                guild.Gold += (uint)gt.Price;
+                guild.Gold = (uint)Math.Min(uint.MaxValue, (long)guild.Gold + gt.Price);
                 guild.SendServerPacket(new S.GuildStorageGoldChange { Type = 3, Amount = (uint)gt.Price });
                 guild.EndGT();
                 guild.SendServerPacket(new S.Chat
@@ -11641,11 +11643,11 @@ namespace Server.MirObjects
             gt.Owner = MyGuild.Name;
             gt.Leader = MyGuild.Ranks[0].Members[0].Name;
             if (MyGuild.Ranks[0].Members.Count > 1)
-                gt.Leader = MyGuild.Ranks[0].Members[1].Name;
+                gt.Leader2 = MyGuild.Ranks[0].Members[1].Name;
             gt.Price = 0;
             gt.Key = MyGuild.GTKey;
             gt.Days = (Envir.Now - MyGuild.GTRent).Days;
-            gt.Begin = (MyGuild.GTBegin - Envir.Now).Seconds;
+            gt.Begin = (int)Math.Max(0, (MyGuild.GTBegin - Envir.Now).TotalSeconds);
         }
         #endregion
 

@@ -3200,7 +3200,8 @@ namespace Server.MirEnvir
                     gt.Owner = Guild.Name;
                     if (Guild.Ranks.Count > 0 && Guild.Ranks[0] != null && Guild.Ranks[0].Members.Count > 0 && Guild.Ranks[0].Members[0] != null)
                         gt.Leader = Guild.Ranks[0].Members[0].Name;
-                    gt.Price = 0;
+                    gt.Price = Guild.GTPrice; // 重启后还按原来的价挂着
+                    gt.Key = Guild.GTKey;
                     gt.Days = (Now - Guild.GTRent).Days;
                 }
             }
