@@ -2224,9 +2224,7 @@ namespace Server.MirEnvir
                             saveTime = Time + (long)saveMinutes * Settings.Minute;
                             RuntimeGuard.Run("提交账号存盘", this, static world => world.BeginSaveAccounts());
                             RuntimeGuard.Run("世界库存盘", this, static world => world.SaveWorldOnTick());
-                            RuntimeGuard.Run("行会存盘", this, static world => world.SaveGuilds());
                             RuntimeGuard.Run("商品存盘", this, static world => world.SaveGoods());
-                            RuntimeGuard.Run("城堡存盘", this, static world => world.SaveConquests());
                         }
 
                         var nowOnline = M2ConsoleOptions.Current;
@@ -2282,8 +2280,6 @@ namespace Server.MirEnvir
                 ShutdownStep("二手货", () => SaveGoods(true));
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
-                ShutdownStep("行会", () => SaveGuilds(true));
-                ShutdownStep("城堡", () => SaveConquests(true));
             }
             catch (Exception error)
             {
@@ -2914,6 +2910,7 @@ namespace Server.MirEnvir
         private void ReadAccountContents()
         {
             guildsLoaded = false;
+            ForgetCompanions();
             //reset ranking
             for (var i = 0; i < RankClass.Count(); i++)
             {
