@@ -146,6 +146,10 @@ public partial class NPCSegment
                 SetClassicGomText(call, call.Count > 1 ? call.Name(1) : "0", texts.Length == 0 || row > texts.Length ? string.Empty : texts[row == 0 ? Envir.Random.Next(texts.Length) : row - 1].Trim());
             });
 
+        // 引擎原来就有 GETRANDOMTEXT 文件 A1，文件从 NPCs 目录算。路径不是 ..\ 开头的照旧。
+        var randomLine = table["GETRANDOMTEXT"];
+        table["GETRANDOMTEXT"] = randomLine with { Parse = a => a.Count == 2 && !a[0].Trim('"').StartsWith("..", StringComparison.Ordinal) && ClassicGomTempVar.IsMatch(a[1]) ? ClassicGomPassOn : randomLine.Parse(a) };
+
         table["INCFILTLIST"] = table["INCFILELIST"] = new("INCFILTLIST 0,1,2 N1 文件", a => ClassicGomFirstError(ClassicGomCount(a, 3, 3),
                 a.Count > 0 && !a[0].Contains("<$") && a[0].Split(',').Any(word => !int.TryParse(word, out int slot) || slot is < 0 or > 47) ? "位置要写 0 到 47，用逗号隔开" : null,
                 ClassicGomTargetAt(a, 1)),
