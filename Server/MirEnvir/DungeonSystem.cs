@@ -1073,6 +1073,12 @@ namespace Server.MirEnvir
                     {
                         case MonsterObject mob:
                             if (mob.Dead) break;
+                            //人刚被送走、宝宝还没跟过去：先叫回主人身边，跟不过去的才清掉
+                            if (mob.Master is HumanObject { Node: not null } master && master.CurrentMap != map)
+                            {
+                                mob.PetRecall();
+                                if (mob.CurrentMap != map) break;
+                            }
                             mob.EXPOwner = null;
                             mob.LastHitter = null;
                             mob.Die();
@@ -1103,10 +1109,25 @@ namespace Server.MirEnvir
             run.Members.Remove(player);
             if (!LogoutToExit) return;
 
-            SetSavedToExit(player, run.Info);
+            (player.CurrentMapIndex, player.CurrentLocation) = SavedExit(player.Info, run.Info);
         }
 
-        private static void SetSavedToExit(PlayerObject player, DungeonInfo info)
+        /// <summary>CharacterInfo.Save 调用：人正在副本里，存档位置用出口。人本身不动。</summary>
+        internal static bool TryGetSavedExit(CharacterInfo info, out (int MapIndex, Point Location) saved)
+        {
+            saved = default;
+            if (!LogoutToExit) return false;
+            for (int i = 0; i < Runs.Count; i++)
+            {
+                DungeonRun run = Runs[i];
+                if (!run.Members.Any(x => x.Info == info && x.CurrentMap == run.Map)) continue;
+                saved = SavedExit(info, run.Info);
+                return true;
+            }
+            return false;
+        }
+
+        private static (int MapIndex, Point Location) SavedExit(CharacterInfo character, DungeonInfo info)
         {
             Map exit = FindMap(info.ExitMapName);
             if (exit != null)
@@ -1114,16 +1135,10 @@ namespace Server.MirEnvir
                 Point p = info.ExitPoint;
                 if (p.IsEmpty || !exit.ValidPoint(p))
                     p = exit.WalkableCells != null && exit.WalkableCells.Count > 0 ? exit.WalkableCells[Envir.Random.Next(exit.WalkableCells.Count)] : Point.Empty;
-                if (!p.IsEmpty)
-                {
-                    player.CurrentMapIndex = exit.Info.Index;
-                    player.CurrentLocation = p;
-                    return;
-                }
+                if (!p.IsEmpty) return (exit.Info.Index, p);
             }
 
-            player.CurrentMapIndex = player.BindMapIndex;
-            player.CurrentLocation = player.BindLocation;
+            return (character.BindMapIndex, character.BindLocation);
         }
 
         /// <summary>登录/换图后补发计时（比如客户端重连）。</summary>

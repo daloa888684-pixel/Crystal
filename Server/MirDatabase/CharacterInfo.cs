@@ -429,6 +429,8 @@ namespace Server.MirDatabase
             Point savedLocation = CurrentLocation;
             if (GomMirrorMaps.TryGetExit(savedMap, out var mirrorExit))
                 (savedMap, savedLocation) = mirrorExit;
+            else if (DungeonSystem.TryGetSavedExit(this, out var dungeonExit)) //在副本里自动存档，存的是出口，断电后不会留在模板地图
+                (savedMap, savedLocation) = dungeonExit;
             writer.Write(savedMap);
             writer.Write(savedLocation.X);
             writer.Write(savedLocation.Y);

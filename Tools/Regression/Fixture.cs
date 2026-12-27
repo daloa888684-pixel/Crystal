@@ -47,6 +47,39 @@ internal static class Fixture
         }
         if (profile == "et-mail-stack")
             File.WriteAllText("Configs/MailSystem.ini", "[General]\nMailCapacity=2\n");
+        if (profile == "early-features")
+        {
+            File.WriteAllText("Configs/PKRules.ini", "[RedDeathDrop]\nEquipDropRate=1\nBagDropRate=0\nDropInSafeZone=1\n");
+            File.WriteAllText("Configs/ExtraEquip.ini", "[ExtraEquip]\nEnabled=True\n[Slot1]\nName=斗笠\nTypes=斗笠\nDeathDrop=0\n[Slot2]\nName=勋章\nTypes=勋章\nDeathDrop=1\n");
+            File.WriteAllText("Configs/Strengthen.ini", """
+                [Strengthen]
+                Enabled=True
+                MaxLevel=5
+                ProtectItem=QaEarlyStone
+                ProtectCount=1
+                [Level1]
+                Rate=0
+                Gold=0
+                Item=QaEarlyStone
+                ItemCount=1
+                Fail=3
+                """);
+            File.WriteAllText("Configs/Dungeon.ini", """
+                [设置]
+                开启=1
+                [宝宝塔]
+                地图=regression
+                入口=21,15
+                出口地图=regression
+                出口=20,20
+                独立副本=1
+                复制NPC=1
+                组队=0
+                时限=600
+                通关=脚本
+                通关停留=1
+                """);
+        }
         if (profile == "dungeon-commands")
             File.WriteAllText("Configs/Dungeon.ini", $"""
                 [设置]
@@ -561,6 +594,13 @@ internal static class Fixture
             world.ItemIndex = 51;
         }
         else world.ItemIndex = Potion;
+        if (profile == "early-features")
+        {
+            world.ItemInfoList.Add(new ItemInfo { Index = 40, Name = "QaEarlyHat", Type = ItemType.Hat, StartItem = true, Durability = 30000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 41, Name = "QaEarlyMedal", Type = ItemType.Medal, StartItem = true, Durability = 30000 });
+            world.ItemInfoList.Add(new ItemInfo { Index = 42, Name = "QaEarlyStone", Type = ItemType.CraftingMaterial, StackSize = 10, Price = 1 });
+            world.ItemIndex = 42;
+        }
         if (profile == "npc-equipment-slots")
         {
             world.ItemInfoList.Add(new ItemInfo { Index = EquipmentMedal, Name = "QaEquipMedal", Type = ItemType.Medal,
@@ -1100,6 +1140,8 @@ internal static class Fixture
             File.Copy(Path.Combine(fixtures, "EtExperienceGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
             File.Copy(Path.Combine(fixtures, "EtExperience.txt"), Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
         }
+        if (profile == "early-features")
+            File.Copy(Path.Combine(fixtures, "EarlyFeatures.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "dungeon-commands")
         {
             File.Copy(Path.Combine(fixtures, "DungeonGuide.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
