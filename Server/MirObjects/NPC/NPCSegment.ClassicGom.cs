@@ -29,6 +29,7 @@ public partial class NPCSegment
         AddClassicGomText(table);
         AddClassicGomMaps(table);
         AddClassicGomPlayer(table);
+        AddClassicGomCombat(table);
         return table;
     }
 
@@ -37,6 +38,7 @@ public partial class NPCSegment
         var table = new Dictionary<string, Func<PlayerObject, int, string>>(StringComparer.OrdinalIgnoreCase);
         AddClassicGomMapTokens(table);
         AddClassicGomPlayerTokens(table);
+        AddClassicGomCombatTokens(table);
         return table;
     }
 
@@ -45,8 +47,10 @@ public partial class NPCSegment
     static partial void AddClassicGomText(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMaps(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomPlayer(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomCombat(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 

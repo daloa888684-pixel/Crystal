@@ -191,8 +191,9 @@ namespace Server.MirEnvir
                 });
         }
 
-        internal static void PersonDamage(MapObject source, MapObject victim, int damage)
+        internal static void PersonDamage(MapObject source, MapObject victim, int damage, DefenceType type)
         {
+            if (damage > 0) OnClassicGomHit(source, victim, damage, type); //[@Attack] [@Struck] 等（claude/gom-cmd3-combat）
             if (!GomTextFiles.PersonCombatOn || damage <= 0 ||
                 (!HasGomTrigger("EnterCombat", "EnterCombat") && !HasGomTrigger("LeaveCombat", "LeaveCombat"))) return;
             var attacker = source as PlayerObject ?? (source as HeroObject)?.Owner ??

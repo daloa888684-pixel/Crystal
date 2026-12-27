@@ -1,0 +1,149 @@
+[@Main]
+#SAY
+<找人/@Look> <找不到/@Nobody> <木桩/@Stake> <清怪/@Clear> <小怪/@Small> <带宝宝/@Pet> <禁火球/@Ban> <放开/@Allow> <残血/@Weak> <自己/@Self> <再来一个/@Two> <一圈/@Ring> <标记/@Mark> <写错/@Bad>
+
+[@Look]
+#ACT
+SETCURRTARGET QaRole002
+LOCALMESSAGE "QA-OLD:找到 <$C.USERNAME>:<$C.LEVEL>:<$CSTR(U30)>:<$C.GOLDCOUNT>:<$GOLDCOUNT>" System
+INC <$CSTR(U30)> 100
+MOV <$STR(U31)> <$CSTR(U30)>
+LOCALMESSAGE "QA-OLD:改成 <$STR(U31)>" System
+
+[@Nobody]
+#ACT
+SETCURRTARGET 没有这个人
+MOV <$CSTR(U30)> 999
+LOCALMESSAGE "QA-OLD:没人 [<$C.USERNAME>][<$CSTR(U30)>][<$CURRRUSEMAGICID>]" System
+
+[@Stake]
+#ACT
+MONGENEX regression 20 18 验收木桩 0 1
+LOCALMESSAGE "QA-OLD:木桩" System
+
+[@Two]
+#ACT
+MONGENEX regression 20 19 验收木桩 0 1
+LOCALMESSAGE "QA-OLD:两个" System
+
+[@Ring]
+#ACT
+MONGENEX regression 21 18 验收木桩 1 6
+LOCALMESSAGE "QA-OLD:一圈" System
+
+[@Clear]
+#ACT
+CLEARMAPMON regression
+LOCALMESSAGE "QA-OLD:清了" System
+
+[@Small]
+#ACT
+MONGENEX regression 20 18 验收小怪 0 1
+LOCALMESSAGE "QA-OLD:小怪" System
+
+[@Pet]
+#ACT
+GIVEPET 验收打手 1 3
+MONGENEX regression 21 18 验收木桩 0 1
+LOCALMESSAGE "QA-OLD:宝宝" System
+
+[@Mark]
+#ACT
+SETRANGEMONADDBYTE regression 20 18 2 * 5 66
+SETRANGEMONADDBYTE regression 验收木桩 20 18 2 9
+LOCALMESSAGE "QA-OLD:标了" System
+
+[@Ban]
+#ACT
+MOV U50 1
+LOCALMESSAGE "QA-OLD:禁了" System
+
+[@Allow]
+#ACT
+MOV U50 0
+LOCALMESSAGE "QA-OLD:放开" System
+
+[@Weak]
+#ACT
+HUMANHP = 1
+LOCALMESSAGE "QA-OLD:残血" System
+
+[@Self]
+#IF
+NOT CHECKKILLSLAVE
+NOT M.CHECKMONADDBYTE 1 = 0
+#ACT
+LOCALMESSAGE "QA-OLD:不在触发里" System
+
+[@Bad]
+#IF
+;错
+CHECKHITMONNAME
+;完
+#ACT
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+;错
+M.CHECKMONADDBYTE 10 = 1
+;完
+#ACT
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+M.SETMONADDBYTE 1 256
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+M.DELMONHP 0
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+M.DELMONHP 10 5
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+DELMONHPEX 10 2 0 0 1 1 21
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+SETRANGEMONADDBYTE regression 20 18 2 * 10 66
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+MAGICDISABLED
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+SETCURRTARGET QaRole002
+;错
+MOV <$CSTR(没有)> 1
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+SETCURRTARGET QaRole002
+;错
+INC <$CSTR(U30)> 甲
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+;错
+SETCURRTARGET 甲 乙
+;完
+LOCALMESSAGE "QA-OLD:放行了" System
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:都没放行" System

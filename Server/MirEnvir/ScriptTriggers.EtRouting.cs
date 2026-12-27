@@ -13,7 +13,7 @@ public static partial class ScriptTriggers
         foreach (PlayerObject target in recipients.Distinct())
         {
             if (target?.Node == null) continue;
-            _queue.Add(new Pending
+            lock (_queueLock) _queue.Add(new Pending
             {
                 Player = target,
                 Keys = [key],

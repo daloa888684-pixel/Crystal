@@ -2837,10 +2837,11 @@ namespace Server.MirObjects
 
             if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             bool wasAlive = !Dead;
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker));
             if (wasAlive && Dead && GetAttacker(attacker) is PlayerObject finisher) finisher.GomLastKilledMonster = Info;
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 
@@ -2914,9 +2915,10 @@ namespace Server.MirObjects
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 

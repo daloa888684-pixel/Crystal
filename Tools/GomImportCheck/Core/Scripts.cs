@@ -74,7 +74,6 @@ public sealed class ScriptConverter
         ["Login"] = ("_Login", "上线触发", false),
         ["OnKillMob"] = ("_KillMob", "杀怪触发", false), ["KillMon"] = ("_KillMob", "杀怪触发", false),
         ["AttackDamage"] = ("_AttackDamage", "攻击伤害触发", true), ["StruckDamage"] = ("_StruckDamage", "被攻击伤害触发", true),
-        ["Attack"] = ("_Attack", "攻击触发", true),
         ["BeginTakeOn"] = ("_TakeOnBefore", "穿装备前触发", false), ["BeginTakeOff"] = ("_TakeOffBefore", "脱装备前触发", false),
         ["TakeOnEx"] = ("_Equip", "穿上装备触发", false), ["TakeOffEx"] = ("_Unequip", "脱下装备触发", false),
     };

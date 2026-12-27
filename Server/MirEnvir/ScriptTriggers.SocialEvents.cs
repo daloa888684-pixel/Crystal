@@ -202,6 +202,7 @@ namespace Server.MirEnvir
 
             var keys = GomKeys(name, name);
             if (keys == null && name == "SlaveDied") keys = GomKeys("SlaveDie", "SlaveDie");
+            if (keys == null && name == "SlaveLevelUp") keys = GomKeys("SlaveLevel", "SlaveLevel"); //claude/gom-cmd3-combat
             if (keys == null) return;
 
             var args = SocialArgs(new[]

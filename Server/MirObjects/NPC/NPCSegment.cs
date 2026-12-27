@@ -1505,6 +1505,7 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ReplaceOppositeTokens(player, param); //<$C.USERNAME> <$CSTR(S1)> 当前对象的内容（claude/gom-cmd3-combat）。放最前面，玩家填的内容里写了也不会换
             param = ScriptUiRuntime.ReplaceFormValues(player,param);
             param = ReplaceEtBagLists(player, param);
             param = NPCScript.ReplaceFlowTokens(player, param);

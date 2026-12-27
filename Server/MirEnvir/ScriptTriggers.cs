@@ -31,6 +31,7 @@ namespace Server.MirEnvir
 
         private static List<Pending> _queue = new List<Pending>();
         private static List<Pending> _working = new List<Pending>();
+        private static readonly object _queueLock = new object();
 
         private static NPCScript _cachedScript;
         private static List<NPCPage> _cachedPages;
@@ -115,6 +116,7 @@ namespace Server.MirEnvir
                 ["MONMAP"] = monster.CurrentMap?.Info?.FileName ?? string.Empty,
                 ["MONX"] = monster.CurrentLocation.X.ToString(),
                 ["MONY"] = monster.CurrentLocation.Y.ToString(),
+                ["KILLBYSLAVE"] = monster.ClassicGomStriker is MonsterObject ? "1" : "0", //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             });
         }
 
@@ -275,7 +277,7 @@ namespace Server.MirEnvir
 
         private static void Enqueue(PlayerObject player, string[] keys, Dictionary<string, string> args)
         {
-            _queue.Add(new Pending { Player = player, Keys = keys, Args = args });
+            lock (_queueLock) _queue.Add(new Pending { Player = player, Keys = keys, Args = args }); //怪物线程里也会进来
         }
 
         /// <summary>Envir.Process 每帧调用一次。</summary>
@@ -285,9 +287,13 @@ namespace Server.MirEnvir
             if (_queue.Count == 0) return;
 
             //交换队列：执行过程中新产生的触发留到下一帧
-            var list = _queue;
-            _queue = _working;
-            _working = list;
+            List<Pending> list;
+            lock (_queueLock)
+            {
+                list = _queue;
+                _queue = _working;
+                _working = list;
+            }
 
             int count = 0;
             for (int i = 0; i < list.Count; i++)
@@ -295,7 +301,7 @@ namespace Server.MirEnvir
                 if (count++ >= MaxPerTick)
                 {
                     //这一帧做不完的放回队列头部
-                    _queue.InsertRange(0, list.GetRange(i, list.Count - i));
+                    lock (_queueLock) _queue.InsertRange(0, list.GetRange(i, list.Count - i));
                     break;
                 }
                 Run(list[i]);

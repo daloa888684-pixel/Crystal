@@ -7560,7 +7560,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage, scriptAttacker as PlayerObject);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
@@ -7672,7 +7672,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage, attacker);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)
