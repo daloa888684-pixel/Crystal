@@ -216,8 +216,16 @@ public partial class NPCSegment
 
     private static (DateTime From, DateTime To)? ClassicGomTimes(ClassicGomCall call)
     {
-        string text = string.Join(' ', Enumerable.Range(0, call.Count - 1).Select(call.Text));
-        if (ClassicGomDates(text) is [var from, var to]) return (from, to);
+        string[] words = Enumerable.Range(0, call.Count - 1).Select(i => call.Text(i).Trim()).Select(word => GomStrWrap.IsMatch(word) ? string.Empty : word).ToArray();
+        string text = string.Join(' ', words);
+        var dates = ClassicGomDates(text);
+        if (dates is [var from, var to]) return (from, to);
+        // 从没写过的日期变量是空的。GOM 当成 1899-12-30，所以“隔一天领一次”第一次来就能领。
+        bool Blank(string word) => word is "" or "0";
+        var never = new DateTime(1899, 12, 30);
+        if (dates is [var only] && Blank(words[0])) return (never, only);
+        if (dates is [var first] && Blank(words[^1])) return (first, never);
+        if (words.All(Blank)) return (never, never);
         call.Fail($"「{text}」里要有两个日期，像 2026-12-1 或 2026-12-1 08:00:00");
         return null;
     }
