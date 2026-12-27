@@ -52,6 +52,11 @@ internal static partial class Scenarios
         using (var two = await Join(2, Lab.FirstPort, false, token))
         {
             await ClassicGomPage(one, "@Vars", token, "变量 7:甲乙 丙");
+            await ClassicGomPage(one, "@Full", token, "都认");
+            await one.Select(await OpenGuide(one, token), "@Eight", token); // 同一刻叫同一个人跑同一页，一次都不能少
+            await Said(one, "记了 8 次");
+            await one.Select(await OpenGuide(one, token), "@TooMany", token); // 多到不像话才丢，丢了要报
+            await Said(one, "一共记了 200 次");
 
             // 状态：没有、有盾、盾到时间、药来药没、红毒。
             await ClassicGomPage(one, "@NoState", token, "没状态 0");
@@ -169,7 +174,7 @@ internal static partial class Scenarios
             }
         }
         await lab.Stop();
-        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomCommon.txt", "@FrontStop", "@Offline", "@NoMusic");
+        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomCommon.txt", "@TooMany", "@FrontStop", "@Offline", "@NoMusic");
 
         // 下线再上线：权限按账号来，盾和毒不会凭空多出来，行会关系还在。
         await lab.Start(Lab.FirstPort, token, "resume-node");

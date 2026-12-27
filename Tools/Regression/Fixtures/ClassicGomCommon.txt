@@ -1,6 +1,6 @@
 [@Main]
 #SAY
-<变量/@Vars> <没状态/@NoState> <盾/@Shield> <药/@Potion> <上毒/@Poison> <中毒/@Poisoned> <复活/@Revive> <同盟/@Ally> <敌对/@War> <木桩/@Stake> <鸡/@Hen>\
+<变量/@Vars> <叫八次/@Eight> <叫太多/@TooMany> <拿满经验/@Full> <没状态/@NoState> <盾/@Shield> <药/@Potion> <上毒/@Poison> <中毒/@Poisoned> <复活/@Revive> <同盟/@Ally> <敌对/@War> <木桩/@Stake> <鸡/@Hen>\
 <抽/@Draw> <声音/@Music> <没声音/@NoMusic> <说话/@Talk> <降权/@Plain> <对面/@Front> <对面做不成/@FrontStop> <按名字/@ByName> <不在线/@Offline> <谁写的/@Written>\
 <价钱/@Prices> <染色/@Paint> <数量/@@InputInteger12> <写错/@Bad>
 
@@ -12,6 +12,57 @@ DEC N1
 MOV S1 甲
 INC S1 "乙 丙"
 LOCALMESSAGE "QA-OLD:变量 <$STR(N1)>:<$STR(S1)>" System
+
+[@Eight]
+#ACT
+MOV U44 0
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+HCALL <$USERNAME> @记一次
+
+[@记一次]
+#ACT
+INC U44 1
+#IF
+EQUAL U44 8
+#ACT
+LOCALMESSAGE "QA-OLD:记了 8 次" System
+
+[@TooMany]
+#ACT
+MOV U45 0
+MOV U46 0
+WHILE U46 < 210
+INC U46 1
+HCALL <$USERNAME> @再记一次
+ENDWHILE
+DELAYGOTO 1 @记了几次
+
+[@再记一次]
+#ACT
+INC U45 1
+
+[@记了几次]
+#ACT
+LOCALMESSAGE "QA-OLD:一共记了 <$STR(U45)> 次" System
+
+[@Full]
+#ACT
+HIGHLEVELKILLMONFIXEXP ON
+HIGHLEVELKILLMONFIXEXP off
+HIGHLEVELKILLMONFIXEXP 开
+HIGHLEVELKILLMONFIXEXP 关
+HIGHLEVELKILLMONFIXEXP 1
+HIGHLEVELKILLMONFIXEXP 0
+HIGHLEVELKILLMONFIXEXP 60
+MOV U44 0
+HIGHLEVELKILLMONFIXEXP <$STR(U44)>
+LOCALMESSAGE "QA-OLD:都认" System
 
 [@NoState]
 #IF
