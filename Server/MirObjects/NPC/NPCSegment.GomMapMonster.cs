@@ -264,7 +264,7 @@ namespace Server.MirObjects
             {
                 if (!spots.TryNext(avoidBlockers: true, out Point location))
                 {
-                    if (spots.NoGround) ScriptPoint.Current.Report($"{map.Info.FileName} 的 {pos.X},{pos.Y} 周围 {radius} 格没有能站的地方，一只也没刷出来");
+                    if (spots.NoGround) ScriptRun.Write(ScriptPoint.Current, $"{map.Info.FileName} 的 {pos.X},{pos.Y} 周围 {radius} 格没有能站的地方，一只也没刷出来");
                     return;
                 }
                 MonsterObject monster = MonsterObject.GetMonster(info);

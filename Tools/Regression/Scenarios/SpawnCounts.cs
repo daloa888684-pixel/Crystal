@@ -80,7 +80,7 @@ internal static partial class Scenarios
         });
         Run("没有落脚点", (map, actor) =>
         {
-            Script(actor, "MONGENEX qa-crowd 5 5 QaCrowd 3 20");
+            for (int again = 0; again < 3; again++) Script(actor, "MONGENEX qa-crowd 5 5 QaCrowd 3 20"); // 定时页会一直跑，日志一分钟只记一条
             Check.That(Crowd(map).Length == 0, "墙里刷出了怪");
             Check.That(MessageQueue.Instance.MessageLog.Count(line => line.Contains("5,5 周围 3 格没有能站的地方")) == 1, "日志不是一条");
         });
