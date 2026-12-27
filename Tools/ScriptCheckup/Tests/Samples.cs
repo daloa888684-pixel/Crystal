@@ -9,6 +9,11 @@ namespace ScriptCheckup.Tests;
 
 public sealed record Sample(string Name, string Rule, bool Bad, Dictionary<string, List<string>> Files, bool Gbk)
 {
+    /// <summary>引擎要认得（Wanted 是真）或者还没认得这条命令，这段样例才算数。空的就是都算。</summary>
+    public string Needs { get; init; } = "";
+    public bool Wanted { get; init; } = true;
+    public bool Fits(EngineHost engine) => Needs.Length == 0 || (engine.IsCommand(Needs, false) || engine.IsCommand(Needs, true)) == Wanted;
+
     /// <summary>这一处毛病说的那一行原文。</summary>
     public string? Line(Finding found)
     {
@@ -34,10 +39,14 @@ public static class Samples
             {
                 var parts = raw.Split(' ');
                 bool bad = parts[2] == "会报";
-                now = new Sample($"样例{parts[1]}_{parts[2]}{list.Count(s => s.Rule == parts[1] && s.Bad == bad) + 1}", parts[1], bad, [], parts.Contains("老编码"));
+                now = new Sample($"样例{parts[1]}_{parts[2]}{list.Count(s => s.Rule == parts[1] && s.Bad == bad) + 1}", parts[1], bad, [], parts.Contains("老编码"))
+                {
+                    Needs = parts.Select(p => p.Split('=')).FirstOrDefault(p => p.Length == 2 && p[0] is "要" or "没有")?[1] ?? "", Wanted = !parts.Any(p => p.StartsWith("没有=")),
+                };
                 list.Add(now);
                 file = now.Files[Default] = [];
             }
+            else if (raw.StartsWith("# ----")) now = null;
             else if (now != null && raw.StartsWith("@文件 ")) file = now.Files[raw[4..]] = [];
             else if (now != null && raw.Length > 0) file!.Add(raw.Replace('^', '\t').Replace("~", " "));
         }

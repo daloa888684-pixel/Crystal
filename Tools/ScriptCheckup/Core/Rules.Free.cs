@@ -9,7 +9,7 @@ public sealed partial class Rules
     // 走法和界面编辑器（Tools/UiEditor 的 PageGuard）一样：条件成立、不成立的每一条路都走一遍，
     // 给了东西的路上要扣过，或者先查后记过。两边要改一起改，测试里拿假玩家连点来对。
 
-    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
+    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVESTATEITEM", "BONUSPOINT", "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
 
     /// <summary>玩家走到某一步时，我们知道的事。Known 是查过的条件，Records 是记下来的名字，Gave 是给过东西的行。</summary>
     private sealed record Path(bool Took, bool Left, bool Stopped, string Known, string Records, string Gave, string Net, string Next)
@@ -32,11 +32,15 @@ public sealed partial class Rules
         public bool Profit => Took && Sums() is var net && net.Values.All(n => n >= 0) && net.Values.Any(n => n > 0);
     }
 
-    /// <summary>给和扣的是哪一样，多少。写成变量的算不出来，给的当 0，扣的当很多。</summary>
+    /// <summary>给的是值钱的东西。给别人的也算：两个小号站一起，一样能一直拿。</summary>
+    private static bool Worth(Command c) => Bare(c) is var name && Valuables.Contains(name) && (name != "BONUSPOINT" || c.Arg(0).StartsWith('+'));
+
+    /// <summary>给和扣的是哪一样，多少。写成变量的算不出来，给的当 0，扣的当很多。自己的和别人的算在一起：扣自己的给别人，两边加起来没有多。</summary>
     private (string Key, bool Take, long Amount)? Trade(Command c)
     {
-        bool take = c.Name.StartsWith("TAKE") || c.Name == "减货币";
-        (string Key, string Amount)? trade = c.Name switch
+        string name = Bare(c);
+        bool take = name.StartsWith("TAKE") || name == "减货币";
+        (string Key, string Amount)? trade = name switch
         {
             "TAKEGOLD" or "GIVEGOLD" => ("金币", c.Arg(0)),
             "TAKECREDIT" or "GIVECREDIT" => ("元宝", c.Arg(0)),
@@ -44,12 +48,12 @@ public sealed partial class Rules
             "TAKEGUILDGOLD" or "GIVEGUILDGOLD" => ("行会金币", c.Arg(0)),
             "TAKECURRENCY" or "GIVECURRENCY" or "减货币" or "加货币" => ("货币" + c.Arg(0), c.Arg(1)),
             "TAKE" or "TAKEITEM" or "GIVE" or "GIVEITEM" => ("物品" + (_engine.HasDatabase && _engine.Item(c.Arg(0)) is { } item ? item.Name : c.Arg(0).ToUpperInvariant()), c.Args.Length > 1 ? c.Arg(1) : "1"),
-            _ when Valuables.Contains(c.Name) => (c.Name, "1"),
-            _ when Takes.Contains(c.Name) => ("收走", "1"),
+            _ when Worth(c) => (name, "1"),
+            _ when Takes.Contains(name) => ("收走", "1"),
             _ => null,
         };
         if (trade is not { } t) return null;
-        return (t.Key, take || Takes.Contains(c.Name), Number(t.Amount, out long amount) ? take ? -amount : amount : take ? -1_000_000_000 : 0);
+        return (t.Key, take || Takes.Contains(name), Number(t.Amount, out long amount) ? take ? -amount : amount : take ? -1_000_000_000 : 0);
     }
 
     /// <summary>
@@ -199,7 +203,7 @@ public sealed partial class Rules
     private HashSet<Page> Open()
     {
         static bool Typed(Page p) => p.Name.StartsWith("@_CUSTOMCOMMAND(", StringComparison.OrdinalIgnoreCase);
-        var buttons = _script.Pages.Where(p => _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        var buttons = _script.Pages.Where(p => HowOften(p) != null && _script.Kind != ScriptKind.Called ? p.Reachable : _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         var open = new HashSet<Page>();
         var queue = new Queue<Page>(buttons.Concat(_script.Pages.Where(p => p.Door)));
         while (queue.TryDequeue(out var page))
@@ -218,7 +222,8 @@ public sealed partial class Rules
         }
         return buttons;
 
-        void Click(string name) { if (Named(name) is { } to) { buttons.Add(to); queue.Enqueue(to); } }
+        // 按钮写 @@InputInteger1，页名写 [@InputInteger1]
+        void Click(string name) { if ((Named(name) ?? (name.StartsWith("@@") ? Named(name[1..]) : null)) is { } to) { buttons.Add(to); queue.Enqueue(to); } }
     }
 
     private void FreeGifts()
@@ -256,6 +261,11 @@ public sealed partial class Rules
                 if (unseen.Count > 0) { Unfinished(gives[i].Line, $"还会去 {string.Join("、", unseen.Select(u => u.Line.Text.Trim()).Distinct().Take(3))}", "，那边扣没扣、记没记，这里看不到"); break; }
                 // 领完就被送走的，多半是副本出口，要重新打一遍才能再来，只提一句
                 bool left = paths.All(p => p.Left), profit = paths.All(p => p.Profit);
+                if (HowOften(page) is { } how)
+                {
+                    Report(profit || !left ? Severity.严重 : Severity.重要, "226", "玩家自己就能反复触发的页里给东西", gives[i].Line, $"{page.Key} {how}。", "这一页只放提示和标记，奖励写到别处。一定要在这里给，就先查、先记“领过了”，或者限好每天几次。", page);
+                    continue;
+                }
                 Report(left ? Severity.提醒 : profit ? Severity.严重 : Severity.重要, "224", left ? "领完就送走，走回来还能再领" : "不花钱、也没记“领过了”，可以一直点", gives[i].Line,
                     left ? "没有扣东西、也没有记“领过了”，给完把人送走。要是玩家能自己走回来，就能再领一次。" : profit ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚。" : "有一种情况没有扣东西、也没有记“领过了”就能走到这里，玩家可以一直点一直拿。",
                     left ? "副本出口、走不回来的不用管。走得回来的，#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1。" : "只想给一次的：#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1，编号换成没用过的。要收钱的加上查和扣。本来就想随便领的不用管。", page);
@@ -303,7 +313,7 @@ public sealed partial class Rules
                 if (!seen.Add(at)) return;
                 foreach (var act in at.AllActs.Where(a => a.Verdict is Verdict.Taken or Verdict.Complained))
                 {
-                    if (Valuables.Contains(act.Name)) gifts.Add(act);
+                    if (Worth(act)) gifts.Add(act);
                     if (Recorded(act) is { Key.Length: > 0 } mark) marks.Add(mark.Key);
                     if (Jump(act) is { } to) Gather(to, seen, gifts, marks, elsewhere);
                     else if (act.Name is "CALL" or "CALLEX" or "DELAYGOTO" or "DELAYCALL" or "GROUPGOTO") elsewhere?.Add(act);
@@ -401,10 +411,11 @@ public sealed partial class Rules
                         return [.. back];
                     }
                     if (act.Verdict is Verdict.Dropped or Verdict.Refused) continue;
-                    if (Trade(act) is { } trade)
+                    // 收别人的，没查过他有没有，等于没收
+                    if (Trade(act) is { } trade && (state.Asked || !trade.Take || act.Name == Bare(act)))
                     {
                         state = state with { Net = state.With(trade.Key, trade.Amount), Took = state.Took || trade.Take, Shaky = state.Shaky || trade.Take && !state.Asked };
-                        if (Valuables.Contains(act.Name)) state = state with { Gave = Path.Add(state.Gave, gives.IndexOf(act).ToString()) };
+                        if (Worth(act)) state = state with { Gave = Path.Add(state.Gave, gives.IndexOf(act).ToString()) };
                     }
                     else if (Recorded(act) is { Key.Length: > 0 } mark && tracked.Contains(mark.Key))
                     {
