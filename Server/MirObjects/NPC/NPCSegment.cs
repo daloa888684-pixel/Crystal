@@ -3429,6 +3429,7 @@ namespace Server.MirObjects
                         monInfo = Envir.GetMonsterInfo(param[0]);
                         if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
+                        ScriptPoint.TellWall(map, Param2, Param3, "怪没有刷出来");
                         for (int j = 0; j < tempByte; j++)
                         {
                             MonsterObject monster = MonsterObject.GetMonster(monInfo);
@@ -3704,6 +3705,7 @@ namespace Server.MirObjects
                             if (!int.TryParse(param[2], out int y)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
 
                             var coords = new Point(x, y);
+                            if (coords.X > 0 && coords.Y > 0) ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
 
                             player.RequestEtTeleport(targetmap, coords.X > 0 && coords.Y > 0 ? coords : null, "脚本");
                         }
@@ -3718,6 +3720,7 @@ namespace Server.MirObjects
 
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], instanceId);
                             if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
+                            ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
                             player.RequestEtTeleport(targetmap, new Point(x, y), "脚本实例");
                         }
                         break;
@@ -4344,6 +4347,7 @@ namespace Server.MirObjects
                             var monInfo = Envir.GetMonsterInfo(param[0]);
                             if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
+                            ScriptPoint.TellWall(targetmap, Param2, Param3, "怪没有刷出来");
                             for (int j = 0; j < tempByte; j++)
                             {
                                 MonsterObject monster = MonsterObject.GetMonster(monInfo);
@@ -4454,6 +4458,7 @@ namespace Server.MirObjects
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
                             if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
+                            if (x != 0 && y != 0) ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
                             foreach (var member in player.GroupMembers.ToArray())
                             {
                                 if (x == 0 || y == 0)
@@ -5453,6 +5458,7 @@ namespace Server.MirObjects
                             var monInfo = Envir.GetMonsterInfo(param[0]);
                             if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
+                            ScriptPoint.TellWall(map, Param2, Param3, "怪没有刷出来");
                             for (int j = 0; j < tempByte; j++)
                             {
                                 MonsterObject mob = MonsterObject.GetMonster(monInfo);

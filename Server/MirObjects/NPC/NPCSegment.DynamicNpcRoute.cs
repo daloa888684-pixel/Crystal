@@ -117,8 +117,10 @@ public partial class NPCSegment
         string mapName = parts[index].Trim('"');
         Map map = mapName.Equals("self", StringComparison.OrdinalIgnoreCase) ? player.CurrentMap : FindMap(mapName);
         if (map == null || map != FindMap(map.Info.FileName) ||
-            !Number(parts[index + 1], out int x) || !Number(parts[index + 2], out int y) || !map.ValidPoint(x, y))
+            !Number(parts[index + 1], out int x) || !Number(parts[index + 2], out int y))
             return false;
+        ScriptPoint.TellWall(map, x, y, "没有加上");
+        if (!map.ValidPoint(x, y)) return false;
         point = new MapPoint(map.Info.FileName, x, y);
         return true;
     }

@@ -207,6 +207,7 @@ namespace Server.MirObjects
                     {
                         Map map = GomMovePet.FindMap(Q(1), player);
                         if (map == null) { GmpLog("GUILDMAPMOVE/GUILDMOVE：找不到地图 " + Q(1)); return; }
+                        if (GmpInt(player, Q(2)) > 0 && GmpInt(player, Q(3)) > 0) ScriptPoint.TellWall(map, GmpInt(player, Q(2)), GmpInt(player, Q(3)), "没有传过去");
                         string err = GomMovePet.GuildMove(player, map, GmpInt(player, Q(2)), GmpInt(player, Q(3)), GmpInt(player, Q(4)), out _);
                         if (err != null) player.ReceiveChat(err, ChatType.System);
                         return;
@@ -216,6 +217,7 @@ namespace Server.MirObjects
                     {
                         Map map = GomMovePet.FindMap(Q(1), player);
                         if (map == null) { GmpLog("GROUPMAPMOVE/GROUPMOVE：找不到地图 " + Q(1)); return; }
+                        if (GmpInt(player, Q(2)) > 0 && GmpInt(player, Q(3)) > 0) ScriptPoint.TellWall(map, GmpInt(player, Q(2)), GmpInt(player, Q(3)), "没有传过去");
                         var moved = new List<PlayerObject>();
                         string err = GomMovePet.GroupMove(player, map, GmpInt(player, Q(2)), GmpInt(player, Q(3)), GmpInt(player, Q(4)), moved);
                         if (err != null) { player.ReceiveChat(err, ChatType.System); return; }
@@ -378,6 +380,7 @@ namespace Server.MirObjects
                         Map from = GomMovePet.FindMap(Q(1), player);
                         Map to = GomMovePet.FindMap(Q(2), player);
                         if (from == null || to == null) { GmpLog("MoveMapPlay：找不到地图 " + (from == null ? Q(1) : Q(2))); return; }
+                        if (GmpInt(player, Q(3)) > 0 && GmpInt(player, Q(4)) > 0) ScriptPoint.TellWall(to, GmpInt(player, Q(3)), GmpInt(player, Q(4)), "没有传过去");
                         GomMovePet.MoveMapPlayers(from, to, GmpInt(player, Q(3)), GmpInt(player, Q(4)));
                         return;
                     }
