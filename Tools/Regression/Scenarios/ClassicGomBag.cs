@@ -38,8 +38,26 @@ internal static partial class Scenarios
             var items = bot.Bag.Values.OrderBy(item => item.UniqueID).ToArray();
             ulong blade = items[0].UniqueID, coat = items[3].UniqueID, stuff = items[5].UniqueID;
 
+            await ClassicGomPage(bot, "@Compare", token, "比得对");
+            await bot.Ping(token);
+            Check.That(!bot.HasBuffered<S.Chat>(chat => chat.Message == "QA-OLD:比错了"), "不一样的也算一样");
+
+            // 什么都收的一页放了药水，换到只收武器的一页，药水要退回来；第二格还能放，留着。
+            uint npc = await OpenGuide(bot, token);
+            await bot.Select(npc, "@Loose", token);
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 1 && packet.Items.Length == 2);
+            await Put(0, stuff);
+            await Said("放入 QaMat:0");
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Items[0] == stuff);
+            await Put(1, coat);
+            await Said("收 [QaRecB]");
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Items[1] == coat);
+            await bot.Select(npc, "@Box", token);
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Items[0] == 0 && packet.Items[1] == coat);
+            await Put(1, 0);
+
             // 标签变成两格的框，能放什么由标签说了算。
-            uint npc = await OpenBox();
+            npc = await OpenBox();
             await Put(0, coat);
             await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Message == "这一格不能放这种东西。" && packet.Items[0] == 0);
             await Put(0, blade);
@@ -48,8 +66,8 @@ internal static partial class Scenarios
             await Click("@Stop", "不收了");
             await Put(1, stuff);
             await Said("不收 []");
-            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Items[1] == stuff);
-            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Items[1] == 0);
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Items[1] == stuff);
+            await bot.Expect<S.ItemBoxSlots>(token, packet => packet.Mode == 2 && packet.Items[1] == 0);
             await Click("@Go", "又收了");
             await Put(1, stuff);
             await Said("收 [QaMat]");
