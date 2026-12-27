@@ -64,7 +64,7 @@ internal static class SafetyTests
             [@算价]
             #IF
             #ACT
-            SUM N1 N2 N3
+            CALCNOSUCH N1 N2 N3
             TAKE 金币 N1
             GIVE 样例剑 1
             [@给不出]
