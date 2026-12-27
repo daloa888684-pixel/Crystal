@@ -342,10 +342,11 @@ namespace Server
         {
             if (GlobalMessageTextBox.Text.Length < 1) return;
 
-            foreach (var player in Envir.Players)
+            string text = GlobalMessageTextBox.Text;
+            MainLoop.Run(this, "全服公告", () =>
             {
-                player.ReceiveChat(GlobalMessageTextBox.Text, ChatType.Announcement);
-            }
+                foreach (var player in Envir.Players) player.ReceiveChat(text, ChatType.Announcement);
+            });
 
             EnqueueChat(GlobalMessageTextBox.Text);
             GlobalMessageTextBox.Text = string.Empty;
@@ -499,18 +500,21 @@ namespace Server
 
         private void nPCsToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Envir.ReloadNPCs();
+            MainLoop.Run(this, "重读脚本", Envir.ReloadNPCs);
         }
 
         private void dropsToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Envir.ReloadDrops();
+            MainLoop.Run(this, "重读爆率", Envir.ReloadDrops);
         }
 
         private void lineMessageToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Envir.ReloadLineMessages();
-            SmallGameConfigs.ReloadNotices();
+            MainLoop.Run(this, "重读公告", () =>
+            {
+                Envir.ReloadLineMessages();
+                SmallGameConfigs.ReloadNotices();
+            });
         }
 
         #region Guild View Tab

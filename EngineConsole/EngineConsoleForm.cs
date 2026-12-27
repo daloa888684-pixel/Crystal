@@ -34,7 +34,7 @@ internal sealed partial class EngineConsoleForm : Form
     private readonly NumericUpDown retention = new() { Minimum = 1, Maximum = 365, Width = 72, Value = 30 };
     private readonly CheckBox basic = new() { Text = "基本配置（Setup.ini）", AutoSize = true, Checked = true };
     private readonly CheckBox features = new() { Text = "其他功能配置", AutoSize = true };
-    private readonly CheckBox accounts = new() { Text = "账号与角色", AutoSize = true, Checked = true };
+    private readonly CheckBox accounts = new() { Text = "账号与运行数据（整套）", AutoSize = true, Checked = true };
     private readonly CheckBox world = new() { Text = "底板数据库", AutoSize = true, Checked = true };
     private readonly CheckBox runtime = new() { Text = "常用运行数据", AutoSize = true };
     private readonly ListBox cleanFiles = new() { Name = "CleanupPreview", Dock = DockStyle.Fill, HorizontalScrollbar = true };
@@ -87,7 +87,11 @@ internal sealed partial class EngineConsoleForm : Form
         timer.Tick += Tick;
         timer.Start();
         FormClosing += OnClosing;
-        Shown += (_, _) => ScheduleAutomaticStart();
+        Shown += (_, _) =>
+        {
+            if (data.RestoreWarning is { } warning) Write(warning, Color.Red);
+            ScheduleAutomaticStart();
+        };
     }
 
     protected override void Dispose(bool disposing)
@@ -222,7 +226,7 @@ internal sealed partial class EngineConsoleForm : Form
         });
         offlineButtons.AddRange([create, restore]);
         var content = DataBlocks(DockStyle.Top,
-            DataGroup("备份范围", 3, basic, features, accounts, world, runtime),
+            DataGroup("备份范围", 3, basic, features, accounts, world),
             DataGroup("保存位置", 1, new TextBox { ReadOnly = true, Text = data.ArchiveDirectory, Dock = DockStyle.Fill }),
             BuildBackupSchedule(),
             Row(create, restore));
@@ -379,6 +383,7 @@ internal sealed partial class EngineConsoleForm : Form
         try
         {
             EnsureOffline();
+            if (data.RestoreWarning is { } warning) throw new InvalidOperationException(warning);
             Settings.Load();
             Program.CheckLocalConfiguration();
             var address = IPAddress.Parse(Settings.IPAddress);
@@ -386,7 +391,9 @@ internal sealed partial class EngineConsoleForm : Form
                     listener.Address.Equals(address) && (listener.Port == Settings.Port || listener.Port == 3000)))
                 throw new InvalidOperationException("回环端口已被占用，请先关闭对应的本机服务。");
 
-            if (savedStartupBackup)
+            if (savedStartupBackup && data.SaveInterrupted)
+                Write("上次存盘没存完，这次开服前不备份，由服务端先把存档收拾好。", Color.Khaki);
+            else if (savedStartupBackup)
             {
                 try { await CreateBackup(backupPlan.Scope); }
                 catch (Exception error) { throw new InvalidOperationException("开服前备份失败：" + error.Message, error); }

@@ -152,14 +152,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            if (!String.IsNullOrEmpty(InputKeys.GetKey(KeybindOptions.TargetSpellLockOn)))
-            {
-                SpellTargetLock = e.KeyCode == (Keys)Enum.Parse(typeof(Keys), InputKeys.GetKey(KeybindOptions.TargetSpellLockOn), true);
-            }
-            else
-            {
-                SpellTargetLock = false;
-            }
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e);
 
 
             if (e.KeyCode == Keys.Oem8)
@@ -201,14 +194,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            if (!String.IsNullOrEmpty(InputKeys.GetKey(KeybindOptions.TargetSpellLockOn)))
-            {
-                SpellTargetLock = e.KeyCode == (Keys)Enum.Parse(typeof(Keys), InputKeys.GetKey(KeybindOptions.TargetSpellLockOn), true);
-            }
-            else
-            {
-                SpellTargetLock = false;
-            }
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e);
 
             if (e.KeyCode == Keys.Oem8)
                 CMain.Tilde = false;
@@ -807,6 +793,7 @@ namespace Client
             else
             {
                 Application.Idle -= Application_Idle;
+                InIReader.RetryNow(); //刚才没存上的，退出前再试一次
                 Settings.Save();
 
                 Network.Disconnect();

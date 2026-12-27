@@ -334,6 +334,32 @@ namespace Server.MirDatabase
         public bool QuestRequired;
         public string Page; //物品|@页面：中了几率再问脚本掉不掉（claude/gom-cmd5-small）
 
+        /// <summary>几率写法是 1/数字。别的写法这一行不用，不能去掉头两个字就当数字读。</summary>
+        internal static bool TryChance(string text, out int chance)
+        {
+            chance = 0;
+            return text.Length > 2 && char.IsAsciiDigit(text[0]) && text[1] == '/' &&
+                int.TryParse(text.AsSpan(2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out chance) && chance > 0;
+        }
+
+        /// <summary>老 GOM 的组：“#CHILD 1/300 RANDOM”等于“1/300 GROUP*”，不写 RANDOM 等于 GROUP。单独一行的圆括号等于大括号。</summary>
+        private static List<string> ParseGomGroups(List<string> lines)
+        {
+            var result = new List<string>();
+            foreach (string line in lines)
+            {
+                string text = line.Trim();
+                var child = Regex.Match(text, @"^#CHILD\s+(\d+/\d+)(\s+RANDOM)?\s*(\()?\s*$", RegexOptions.IgnoreCase);
+                if (child.Success)
+                {
+                    result.Add(child.Groups[1].Value + (child.Groups[2].Success ? " GROUP*" : " GROUP"));
+                    if (child.Groups[3].Success) result.Add("{");
+                }
+                else result.Add(text == "(" ? "{" : text == ")" ? "}" : line);
+            }
+            return result;
+        }
+
         public static DropInfo FromLine(string s)
         {
             string[] parts = s.Split(new[] {' '}, StringSplitOptions.RemoveEmptyEntries);
@@ -345,7 +371,7 @@ namespace Server.MirDatabase
 
             DropInfo info = new DropInfo();
 
-            if (!int.TryParse(parts[0].Substring(2), out info.Chance)) return null;
+            if (!TryChance(parts[0], out info.Chance)) return null;
 
             if (string.Compare(parts[1], "Gold", StringComparison.OrdinalIgnoreCase) == 0)
             {
@@ -408,7 +434,7 @@ namespace Server.MirDatabase
 
             var lines = File.ReadAllLines(path).ToList();
 
-            lines = ParseInsert(lines);
+            lines = ParseGomGroups(ParseInsert(lines, name, path));
 
             for (int i = 0; i < lines.Count; i++)
             {
@@ -422,10 +448,7 @@ namespace Server.MirDatabase
                     continue;
                 }
 
-                if (drop.GroupedDrop != null)
-                {
-                    ParseGroup(drop, name, lines, i + 1);
-                }
+                if (drop.GroupedDrop != null && !ParseGroup(drop, name, lines, i + 1)) continue;
 
                 drop.Type = type;
 
@@ -457,9 +480,17 @@ namespace Server.MirDatabase
             });
         }
 
-        private static void ParseGroup(DropInfo parentDrop, string name, List<string> lines, int startLine)
+        /// <summary>读一组。写得不对时整组不用，里面的行也不能当成单独的爆率。</summary>
+        private static bool ParseGroup(DropInfo parentDrop, string name, List<string> lines, int startLine)
         {
             bool start = false, finish = false;
+            string next = lines.Skip(startLine).Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0 && !line.StartsWith(';'));
+            if (next != "{")
+            {
+                MessageQueue.Enqueue($"爆率文件 {name}：有一组后面没有跟着大括号，从这里到下一个空行都不用");
+                for (int j = startLine; j < lines.Count && lines[j].Trim() is not ("" or "}"); j++) lines[j] = "";
+                return false;
+            }
 
             var drops = new List<DropInfo>();
 
@@ -490,10 +521,7 @@ namespace Server.MirDatabase
                     continue;
                 }
 
-                if (drop.GroupedDrop != null)
-                {
-                    ParseGroup(drop, name, lines, j + 1);
-                }
+                if (drop.GroupedDrop != null && !ParseGroup(drop, name, lines, j + 1)) continue;
 
                 drops.Add(drop);
             }
@@ -501,11 +529,17 @@ namespace Server.MirDatabase
             if (start && finish)
             {
                 parentDrop.GroupedDrop.AddRange(drops);
+                return true;
             }
+            MessageQueue.Enqueue($"爆率文件 {name}：有一组的大括号没有收尾，这一组不用");
+            return false;
         }
 
-        private static List<string> ParseInsert(List<string> lines)
+        private static List<string> ParseInsert(List<string> lines, string name, string file)
         {
+            string self = Path.GetFullPath(file);
+            int own = lines.Count;
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Regex regex = new Regex($"#INSERT \\[(.*?)\\]", RegexOptions.IgnoreCase);
 
             List<string> newLines = new List<string>();
@@ -520,6 +554,17 @@ namespace Server.MirDatabase
 
                 string path = Path.Combine(Settings.DropPath, subPath);
 
+                if (!File.Exists(path))
+                {
+                    MessageQueue.Enqueue($"爆率文件 {name}：#INSERT 找不到 {subPath}，这一行不用");
+                    continue;
+                }
+                string full = Path.GetFullPath(path);
+                if (!used.Add(full) && i >= own || string.Equals(full, self, StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageQueue.Enqueue($"爆率文件 {name}：#INSERT {subPath} 绕成了圈，这一行不用");
+                    continue;
+                }
                 newLines = File.ReadAllLines(path).ToList();
 
                 lines.AddRange(newLines);

@@ -12,6 +12,7 @@
     <Compile Include="../../Client/ClientGuards.cs" Link="Client/ClientGuards.cs" />
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />
     <Compile Include="../../Client/MirObjects/MapRegions.cs" Link="Client/MapRegions.cs" />
+    <Compile Include="../../EngineConsole/ConsoleData.cs" Link="EngineConsole/ConsoleData.cs" />
     <Compile Include="../../Client/MirScenes/ClientPageLayout.cs" Link="Client/ClientPageLayout.cs" />
     <Compile Include="../../Client/MirObjects/FrameFallback.cs" Link="Client/FrameFallback.cs" />
     <Compile Include="../../Client/MirObjects/TimedCache.cs" Link="Client/TimedCache.cs" />
