@@ -5,6 +5,23 @@ namespace Client.MirScenes
     /// <summary>几处零碎的小规则。都是纯函数，测试工程直接编进去跑。</summary>
     public static class ClientRules
     {
+        /// <summary>状态栏里有没有这个状态，到时间的不算。</summary>
+        public static bool HasBuff(IEnumerable<ClientBuff> buffs, BuffType type, long now) =>
+            buffs.Any(buff => buff.Type == type && (buff.Infinite || buff.Paused || buff.ExpireTime > now));
+
+        /// <summary>放这个技能要用的护身符或毒药戴没戴够。不用的技能都算够。</summary>
+        public static bool HasCharm(IEnumerable<UserItem> worn, Spell spell)
+        {
+            int need = spell switch
+            {
+                Spell.SummonShinsu => 5,
+                Spell.SoulFireBall or Spell.SummonSkeleton or Spell.SoulShield or Spell.BlessedArmour or Spell.Poisoning => 1,
+                _ => 0
+            };
+            return need == 0 || worn.Any(item => item?.Info != null && item.Info.Type == ItemType.Amulet && item.Count >= need &&
+                (spell == Spell.Poisoning ? item.Info.Shape is 1 or 2 : item.Info.Shape == 0));
+        }
+
         /// <summary>名字里括号中的主人名。括号不成对时返回空。</summary>
         public static string OwnerIn(string name)
         {
