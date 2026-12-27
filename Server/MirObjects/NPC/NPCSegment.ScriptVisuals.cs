@@ -9,6 +9,8 @@ namespace Server.MirObjects
         private static bool ParseVisualAct(List<NPCActions> actions, string[] parts)
         {
             string name = parts[0].ToUpperInvariant();
+            // HUMANHP 没写符号的是百分比写法，由人物命令处理
+            if (name == "HUMANHP" && parts.Length > 1 && parts[1].Length > 0 && !"+-=".Contains(parts[1][0])) return false;
             switch (name)
             {
                 case "PLAYEFFECT":
