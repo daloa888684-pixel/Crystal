@@ -30,6 +30,8 @@ public partial class NPCSegment
     private sealed class UsedItem { public string Name; public ulong Id; }
     private static readonly ConditionalWeakTable<PlayerObject, UsedItem> UsedItems = new();
     private static readonly ConditionalWeakTable<PlayerObject, string> RandomNumbers = new();
+    private sealed class Guess { public object Typed; public long Time; public bool Right; }
+    private static readonly ConditionalWeakTable<PlayerObject, Guess> Guesses = new();
     private static readonly long StartedAt = ScriptLang.NowStamp;
 
     /// <summary>双击物品跑脚本之前记下来，&lt;$USEITEMNAME&gt; &lt;$USEITEMMAKEINDEX&gt; 用。</summary>
@@ -59,9 +61,12 @@ public partial class NPCSegment
         table["CHECKRANDOMNO"] = new("CHECKRANDOMNO（写在 [@@页面] 里）", a => ClassicGomCount(a, 0, 0),
             Check: call =>
             {
-                bool right = RandomNumbers.TryGetValue(call.Player, out string number) &&
-                    call.Player.NPCData.TryGetValue("NPCInputStr", out object typed) && typed is string text && text.Trim() == number;
+                call.Player.NPCData.TryGetValue("NPCInputStr", out object typed);
+                // 同一页里写了两段判断，问的是同一次输入，给同样的答案。
+                if (typed != null && Guesses.TryGetValue(call.Player, out var last) && last.Time == Envir.Time && ReferenceEquals(last.Typed, typed)) return last.Right;
+                bool right = RandomNumbers.TryGetValue(call.Player, out string number) && typed is string text && text.Trim() == number;
                 RandomNumbers.Remove(call.Player); // 猜一次就作废，不能一直试
+                Guesses.AddOrUpdate(call.Player, new Guess { Typed = typed, Time = Envir.Time, Right = right });
                 return right;
             });
 
@@ -290,6 +295,10 @@ public partial class NPCSegment
     private static readonly Regex ClassicGomConst = new(@"<\$CONST\(([^()<>]*)\)>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static string ReplaceClassicGomConst(string text) =>
         text.Contains("<$CONST(", StringComparison.OrdinalIgnoreCase) ? ClassicGomConst.Replace(text, "$1") : text;
+
+    /// <summary>不用知道是谁的变量，机器人、怪物页里也有内容。</summary>
+    private static readonly HashSet<string> ClassicGomWorldTokens = new(["HOUR", "SECOND", "TIME", "DATETIME", "STATSERVERTIME", "TIMEUNIX", "TIMEUNIXS",
+        "REALLYCOUNT", "DUMMYCOUNT", "OFFLINECOUNT"], StringComparer.OrdinalIgnoreCase);
 
     static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table)
     {
