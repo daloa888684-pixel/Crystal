@@ -994,6 +994,7 @@ internal static class Fixture
             world.ItemInfoList.Add(new ItemInfo { Index = 49, Name = "RollRing", Type = ItemType.Ring, Durability = 18000 });
             world.ItemIndex = 49;
         }
+        world.SaveDB();
         FixtureProfile.Find(profile)?.World(world);
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
