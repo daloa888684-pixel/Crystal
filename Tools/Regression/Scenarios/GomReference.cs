@@ -223,7 +223,8 @@ internal static partial class Scenarios
                     }
                 }
                 // 宝宝要到世界跑到下一轮才真死，前一条刚清过就等一下。
-                if (number > 0 && (tests[number - 1].Before + tests[number - 1].Lines.FirstOrDefault()).Contains("CLEARPETS", StringComparison.Ordinal)) await Task.Delay(1500, token);
+                if (number > 0 && (tests[number - 1].Before + tests[number - 1].Lines.FirstOrDefault()).Contains("CLEARPETS", StringComparison.Ordinal))
+                    for (int wait = 0; wait < 40 && await bench.Do("查", hero, "宝宝数") != "0"; wait++) await Task.Delay(250, token);
                 await bench.Do("清身", hero);
                 await bench.Do("清包", hero);
                 await bench.Do("钱", hero, 0);

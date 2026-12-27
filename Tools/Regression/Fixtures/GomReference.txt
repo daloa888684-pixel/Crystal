@@ -141,7 +141,7 @@
 收刚查的那件 ¦ TAKECHECKITEM ¦ - ¦ 再写一遍物品名去收。 ¦  ¦ 
 改装备附加属性 ¦ CHANGEITEMADDVALUE 1 0 + 5 ¦ CHANGEITEMADDVALUE 武器 攻击 + 5 ¦ 异:照抄不报错，但会改到别的部位、别的属性。位置和属性写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHECKITEMADDVALUE 武器 攻击 = 5 = 1 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHECKITEMADDVALUE 武器 攻击 = 0 = 1
 装备改名 ¦ CHANGEITEMNAME 1 我的屠龙 ¦ CHANGEITEMNAME 武器 我的屠龙 ¦ 异:照抄不报错，但 1 在这里是衣服，改到衣服上去了。写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器名 = 我的屠龙 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器名 = 空
-改名字颜色 ¦ CHANGEITEMNAMECOLOR 1 250 ¦  ¦  ¦  ¦
+装备名字改颜色 ¦ CHANGEITEMNAMECOLOR 1 250 ¦ CHANGEITEMNAMECOLOR 武器 250 ¦ 异:照抄不报错，但 1 在这里是衣服。写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器改了颜色 = 1 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器改了颜色 = 0
 改装备持久 ¦ CHANGEITEMDURA 1 + 1000 ¦ CHANGEITEMDURA 武器 CURRENT + 1000 ¦ 中间多一个词：CURRENT 当前持久，MAX 最大持久。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎CHANGEITEMDURA 武器 CURRENT = 2000 >> 判 CHECKITEMDURA 1 = 3000 = 1 ¦
 特修身上装备 ¦ REPAIRALL ¦ - ¦ 现在让玩家点 <特修/@SREPAIR>。合并后 REPAIRALL 写在 #IF 的最后一条，成立就扣钱修好；不扣钱的写 ACTREPAIRALL。 ¦  ¦
 装备升级 ¦ UPGRADEITEMEX 1 0 10 100 1 ¦ UPGRADEITEMEX 武器 MaxDC 2 50 N$成没成 ¦ 写法不一样：部位、属性、加几点、百分之几、结果变量。成功写 1，没成功写 0，失败不会碎。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHKVAR N$成没成 >= 0 = 1 ;; GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎UPGRADEITEMEX 武器 MaxDC 2 100 N$成没成⏎× >> 判 CHKVAR N$成没成 = 1⏎CHECKITEMADDVALUE 武器 攻击 = 2 = 1 ¦
@@ -166,7 +166,7 @@
 换性别 ¦ CHANGEGENDER 1 ¦ CHANGEGENDER ¦ 异:后面的数没用，只会男变女、女变男。先用 CHECKGENDER 查一下。 ¦ >> 判 CHECKGENDER Female = 1 ;; >> 判 CHECKGENDER Male = 1 ¦
 设 PK 值 ¦ CHANGEPKPOINT = 0 ¦ SETPKPOINT 0 ¦  ¦ SETPKPOINT 300 >> <$PKPOINT> = 0 ¦ 
 减 PK 值 ¦ CHANGEPKPOINT - 100 ¦ REDUCEPKPOINT 100 ¦ 加是 INCREASEPKPOINT。 ¦ SETPKPOINT 300 >> <$PKPOINT> = 200 ¦ 
-转生 ¦ RENEWLEVEL 1 30 0 ¦  ¦ 转几次、转完几级。第三个数（属性点）不起作用。 ¦ SETREBIRTH 0 >> <$RELEVEL>/<$LEVEL> = 1/30 ¦ 
+转生 ¦ RENEWLEVEL 1 30 0 ¦ MOV N$转 <$RELEVEL>⏎INC N$转 1⏎RENEWLEVEL <$STR(N$转)> 30 ¦ 异:这里是把转生次数直接设成 1，不是加 1。照抄的话，每次照样收钱、降级，次数永远停在 1，3 转的点一下变回 1 转。要先取出现在几转，加 1 再设。一次转几次，INC 后面就写几。第三个数（属性点）不起作用。 ¦ SETREBIRTH 0 >> <$RELEVEL>/<$LEVEL> = 1/30 ;; SETREBIRTH 3 >> <$RELEVEL>/<$LEVEL> = 4/30 ¦ SETREBIRTH 3 >> <$RELEVEL>/<$LEVEL> = 1/30
 清转生 ¦ RESTRENEWLEVEL ¦ SETREBIRTH 0 ¦  ¦ SETREBIRTH 3 >> <$RELEVEL> = 0 ¦ 
 给属性点 ¦ BONUSPOINT + 10 ¦ - ¦  ¦  ¦ 
 加永久属性 ¦ USEBONUSPOINT 1 + 20 ¦ ADDHUMSTAT 永久 攻击 1 ¦ ADDHUMSTAT 下线就没了，记进变量，上线时再加一遍。写法看样例 29。 ¦ CLEARHUMSTAT 永久⏎MOV N$原 <$MAXDC> >> 判 CHECKHUMSTAT 永久 攻击 >= 1 = 1 ¦
@@ -227,7 +227,7 @@
 怪物攻城 ¦ MISSION 3 330 330 ¦ - ¦ 连着 MOBPLACE 一起用的那套。 ¦  ¦ 
 清图上的怪 ¦ CLEARMAPMON 3 ¦  ¦ MONCLEAR 也认。宝宝、守卫、沙城的门不会清。 ¦ MONGENEX 3 330 330 WhiteBoar 10 5 >> 怪数0 = 1 ¦ 
 召唤宝宝 ¦ RECALLMOB 神兽 7 1440 ¦ GIVEPET Shinsu 1 7 ¦ 怪名、几只、等级。怪名写数据库里的英文名。没有叛变时间。 ¦ GIVEPET Hen 1 7 >> 判 CHECKPET Hen = 1 ¦
-杀掉宝宝 ¦ KILLSLAVE ¦ CLEARPETS ¦ 下一刻才死，同一页里马上查数量还在。 ¦ GIVEPET Hen 1 0 >>1 宝宝 = 0 ¦
+杀掉宝宝 ¦ KILLSLAVE ¦ CLEARPETS ¦ 下一刻才死，同一页里马上查数量还在。 ¦ GIVEPET Hen 1 0 >>3 宝宝 = 0 ¦
 改宝宝等级 ¦ CHANGESLAVELEVEL + 1 ¦ CHANGESLAVELEVEL * + 1 ¦ 中间多写宝宝名字，* 是全部。 ¦ GIVEPET Hen 1 1 >> 查 宝宝等级 = 2 ¦
 宝宝叫到身边 ¦ MOVESLAVE ¦ MOVESLAVE * <$X_COORD> <$Y_COORD> ¦ 要写宝宝名字和坐标。 ¦ >>1 查 宝宝离我 = 0 ¦
 再爆一次 ¦ MONITEMS 1 ¦  ¦ 写在杀怪触发里。 ¦  ¦ 

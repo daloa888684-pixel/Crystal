@@ -360,6 +360,7 @@ internal static class SampleRig
                         "死了" => player.Dead ? "1" : "0",
                         "中毒" => string.Join(",", player.PoisonList.Select(poison => poison.PType)),
                         "变身" => player.HasBuff(BuffType.Transform, out _) ? "1" : "0",
+                        "宝宝数" => player.Pets.Count.ToString(),
                         "宝宝等级" => string.Join(",", player.Pets.Where(pet => !pet.Dead).Select(pet => pet.PetLevel)),
                         "宝宝离我" => player.Pets.Where(pet => !pet.Dead).Select(pet => Functions.MaxDistance(pet.CurrentLocation, player.CurrentLocation)).DefaultIfEmpty(-1).Max().ToString(),
                         "图名" => GomMovePet.MapTitleOverride(player.CurrentMap.Info) ?? "",
