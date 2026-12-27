@@ -32,7 +32,7 @@ CHECKNEWITEMVALUE 武器 7 > 0
     #SAY
     人物杀怪元素为<$VALUE36>，地图倍率为<$MAPKILLMONEXPRATE>，个人倍率为<$KILLMONEXPRATE>。
 
-3 是盟重省，换成自己要的地图资源键。地图倍数和个人倍数均以 100 为原值，末尾 600 表示 600 秒。若单人基础经验是 100，其他倍率均为原值，上例实得 700，包含原结算 600 和武器额外 100。结束时用 `MAPKILLMONEXPRATE regression 100` 和 `KILLMONEXPRATE 100 0` 恢复这两个倍率，另用 `SETNEWITEMVALUE 武器 35 = 0` 清除武器这项永久值。
+3 是盟重省，换成自己要的地图资源键。地图倍数和个人倍数均以 100 为原值，末尾 600 表示 600 秒。若单人基础经验是 100，其他倍率均为原值，上例实得 700，包含原结算 600 和武器额外 100。结束时用 `MAPKILLMONEXPRATE 3 100` 和 `KILLMONEXPRATE 100 0` 恢复这两个倍率，另用 `SETNEWITEMVALUE 武器 35 = 0` 清除武器这项永久值。
 
 `CANGAINEXP False` 或 `CANGAINEXP 0` 暂停本角色获得经验，用 `CANGAINEXP True` 或 `CANGAINEXP 1` 恢复。其他输入保持原开关。`CHECKEXP >= 300` 判断本级当前经验，升级后按新一级的余额判断。
 
