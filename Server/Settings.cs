@@ -754,6 +754,7 @@ namespace Server
             Server.MirEnvir.EquipmentQualityRates.Load();
             Server.MirEnvir.EquipmentQualityTables.Load();
             Server.MirEnvir.BossNotice.LoadConfig();
+            Server.MirObjects.LootSpread.Load(); //掉落放不下时往外找（claude/drop-spread）
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
             Server.MirEnvir.StrengthenSystem.Load();
