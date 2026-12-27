@@ -312,7 +312,7 @@ public sealed partial class ScriptConverter
             foreach (var (caller, sites) in _callSites)
                 foreach (var (line, at, target, jump) in sites)
                     if (lost.Contains(target) && !_stops.GetValueOrDefault(caller, []).Any(s => s.Line == line) && PageAt(caller) is { } page &&
-                        (DoesThings(page) || !jump && (sites.Any(s => s.Target != target && PageAt(s.Target) is { } other && DoesThings(other)) || LeadsToGift(caller))))
+                        (DoesThings(page) || MarksForLater(caller, Marks(page)) || !jump && (sites.Any(s => s.Target != target && PageAt(s.Target) is { } other && DoesThings(other)) || LeadsToGift(caller))))
                     {
                         if (!_stops.TryGetValue(caller, out var list)) _stops[caller] = list = [];
                         list.Add(new(line, (jump ? "跳到 " : "#CALL ") + target.Label, jump ? $"它要跳去的 [{target.Label}] 停用了，或者里面有一步停用了" : $"它调用的 {target.File} 的 [{target.Label}] 停用了，或者里面有一步停用了", false, at));
@@ -371,6 +371,8 @@ public sealed partial class ScriptConverter
         List<int> blocks = [0];
         // 有收有给的段；做了说话以外的事的段；挡人的段
         HashSet<int> stakes = [], heavy = [], guards = [], done = [];
+        // 哪一段记了哪些临时变量
+        List<(int At, string Name)> marks = [];
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
@@ -412,12 +414,14 @@ public sealed partial class ScriptConverter
         if (pays) stops.AddRange(unpaid);
         // 有一条认不出，而这一页真的会办事（给、收、加名单、记变量、传送），整页停。触发页里几段互不相干，只看同一段
         done.UnionWith(stakes);
-        stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? done.Contains(s.At) : done.Count > 0));
+        stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? done.Contains(s.At) || Later(s.At) : done.Count > 0 || Later(null)));
         if (unknown.Count > 0) _undone.Add(Key(doc, page));
         if (!trigger && stops.Count > 0 && stops.All(s => s.Check) && done.Count == 0 && !stops.Any(s => heavy.Contains(s.At)) &&
             !(stops.Any(s => guards.Contains(s.At)) && (doc.Kind == ScriptKind.Diary || LeadsToGift(Key(doc, page))))) output = Part(output);
         Pad(output);
         return output;
+
+        bool Later(int? at) => MarksForLater(Key(doc, page), marks.Where(m => at == null || m.At == at).Select(m => m.Name), trigger);
 
         // 这一页只说话，不收不给：去掉认不出条件的那几段，别的照开
         List<string> Part(List<string> lines)
@@ -525,6 +529,7 @@ public sealed partial class ScriptConverter
             output.Add(go);
             if (HasStakes(body)) stakes.Add(block);
             if (DoesThings(body)) done.Add(block);
+            marks.AddRange(Marks(body).Select(m => (block, m)));
             if (!OnlyTalks(body)) heavy.Add(block);
             if (jump) guards.Add(block);
             if (!robot && !jump && !_again && Depth(key) > MaxDepth) Halt(number, line, $"一层套一层超过 {MaxDepth} 层，引擎不跑后面的");
@@ -577,6 +582,7 @@ public sealed partial class ScriptConverter
                 pays |= deducts;
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
                 if (Works(line)) done.Add(block);
+                if (Mark(line) is { } mark) marks.Add((block, mark));
                 if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
                     unpaid.Add(new(number, line, $"数据库里没有“{item.Groups[3].Value}”，发不出来，前面的已经收了", false, block));
                 if (AutoJump.IsMatch(line))
@@ -585,6 +591,7 @@ public sealed partial class ScriptConverter
                         {
                             if (HasStakes(there)) stakes.Add(block);
                             if (DoesThings(there)) done.Add(block);
+                            marks.AddRange(Marks(there).Select(m => (block, m)));
                             if (_again) continue;
                             if (!_callSites.TryGetValue(Key(doc, page), out var sites)) _callSites[Key(doc, page)] = sites = [];
                             sites.Add((number, block, target, true));

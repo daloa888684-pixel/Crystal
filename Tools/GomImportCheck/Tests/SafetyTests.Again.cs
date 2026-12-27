@@ -232,7 +232,9 @@ internal static partial class SafetyTests
             """,
             "[@StdModeFunc7]\n#IF\nCHECKGAMEGOLD 10\n#ACT\nGAMEGOLD - 10\n#IF\nCHECKNOSUCH 1\n#ACT\nGIVE 样例剑 1\n[@StdModeFunc8]\n#IF\nCHECKNOSUCH 1\n#ACT\nGIVE 样例剑 1\n" +
             "[@OnKillMob]\n#IF\nCHECKGOLD 5\n#ACT\nSENDMSG 6 甲\nBREAK\n#IF\nCHECKNOSUCH 1\n#ACT\nGIVE 样例剑 1\n#IF\n#ACT\nBREAK\n" +
-            "[@Login]\n#IF\n#ACT\nNOSUCHRENAME 甲\n#IF\nCHECKGOLD 5\n#ACT\nGIVE 样例药 1\n");
+            "[@Login]\n#IF\n#ACT\nNOSUCHRENAME 甲\n#IF\nCHECKGOLD 5\n#ACT\nGIVE 样例药 1\n" +
+            "[@TakeOnEx]\n#IF\nCHECKGOLD 6\n#ACT\nSENDMSG 6 乙\n#IF\nCHECKGOLD 5\n#ACT\nPAYNOSUCH 5\nMOV N31 1\n#IF\nEQUAL N31 1\n#ACT\nGIVE 样例药 1\n" +
+            "[@TakeOffEx]\n#IF\nCHECKGOLD 5\n#ACT\nPLAYNOSUCH 5\nMOV N32 1\nSENDMSG 6 丙\n#IF\nCHECKGOLD 5\n#ACT\nGIVE 样例药 1\n");
         string shop = r.Output["Envir/NPCs/店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"];
         void Is(string label, string wanted) => Check(label, Live(Page(shop, label)) == wanted, Live(Page(shop, label)));
         void Has(string label, string wanted) => Check(label, Live(Page(shop, label)).Contains(wanted), Live(Page(shop, label)));
@@ -255,6 +257,8 @@ internal static partial class SafetyTests
         Check("分不清是哪一件的不乱退", Live(Page(all, "[@_UseItem(8)]")) == whole && r.Stopped.Any(s => s.Page == "[@StdModeFunc8]" && s.Why.Contains("样例令甲、样例令乙")), Live(Page(all, "[@_UseItem(8)]")));
         Check("触发页留下的 BREAK 后面垫空段", Live(Page(all, "[@_KillMob]")).EndsWith("BREAK|#IF|#ACT"), Live(Page(all, "[@_KillMob]")));
         Check("上线页不相干的段照跑", Live(Page(all, "[@_Login]")).Contains("GIVE 样例药 1"), Live(Page(all, "[@_Login]")));
+        Check("触发页前一段没收到钱还记着付过了，从那一段往后停", Live(Page(all, "[@_Equip]")) == "#IF|CHECKGOLD >= 6|#ACT|LOCALMESSAGE \"乙\" Hint", Live(Page(all, "[@_Equip]")));
+        Check("触发页记了没人用的变量，不停", Live(Page(all, "[@_Unequip]")).Contains("GIVE 样例药 1"), Live(Page(all, "[@_Unequip]")));
         Check("改完引擎全收", r.LoadProblems.Count == 0, string.Join("；", r.LoadProblems.Select(p => p.File + "：" + p.Message)));
 
         // 停得太多
