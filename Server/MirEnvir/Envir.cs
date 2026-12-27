@@ -261,7 +261,6 @@ namespace Server.MirEnvir
         public int MonsterCount;
 
         private long warTime, guildTime, conquestTime, rentalItemsTime, auctionTime, spawnTime, robotTime, timerTime;
-        private int dailyTime = DateTime.UtcNow.Day;
         private bool MagicExists(Spell spell)
         {
             for (var i = 0; i < MagicInfoList.Count; i++)
@@ -2123,6 +2122,7 @@ namespace Server.MirEnvir
                     http.Start();
                 }
                 Recharge.RechargeSystem.Start();
+                LoadDailyDate();
                 ScriptTriggers.RunStartup(); //开服触发 [@Startup]，只跑一次（claude/gom-file-triggers）
                 try
                 {
@@ -2282,6 +2282,7 @@ namespace Server.MirEnvir
                 ShutdownStep("二手货", () => SaveGoods(true));
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
+                ShutdownStep("换天日期", SaveDailyDate);
                 ShutdownStep("行会", () => SaveGuilds(true));
                 ShutdownStep("城堡", () => SaveConquests(true));
             }
@@ -2419,11 +2420,7 @@ namespace Server.MirEnvir
             RuntimeGuard.Run("镜像地图", static () => GomMirrorMaps.Process());
             RuntimeGuard.Run("管理命令", static () => GomAdminRates.ProcessPending()); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
 
-            if (Now.Day != dailyTime)
-            {
-                dailyTime = Now.Day;
-                RuntimeGuard.Run("每日刷新", this, static world => world.ProcessNewDay());
-            }
+            ProcessDailyDate();
 
             if (Time >= warTime)
             {
