@@ -69,7 +69,7 @@ public static class Report
             r.Findings.Where(f => f.Outcome == Outcome.No).Select(f => new object[] { f.File, f.Line, f.Category, f.Name, f.Before, f.Note }));
         Csv(folder, "改动清单.csv", ["原文件", "行号", "原来", "改成", "说明", "要看一眼"],
             r.Changes.Select(c => new object[] { c.Source, c.Line, c.Before, c.After, c.Note, c.Confirm ? "是" : "" }));
-        Csv(folder, "停用的页面.csv", ["文件", "页面", "行号", "停了多少", "为什么"], r.Stopped.Select(s => new object[] { s.File, s.Page, s.Line, s.Partial ? "后半截" : "整页", s.Why }));
+        Csv(folder, "停用的页面.csv", ["文件", "页面", "行号", "停了多少", "为什么"], r.Stopped.Select(s => new object[] { s.File, s.Page, s.Line, s.HowMuch, s.Why }));
         Csv(folder, "能跑但有坑的写法.csv", ["哪种", "改好的文件", "页面", "写法", "建议"], r.Pitfalls.Select(p => new object[] { p.What, p.File, p.Page, p.Text, p.Advice }));
         Csv(folder, "找不到的东西.csv", ["种类", "名字", "哪个文件用到", "行号", "说明"], r.Missing.Select(m => new object[] { m.Kind, m.Name, m.File, m.Line, m.Detail }));
         Csv(folder, "爆率刷怪地图里读不了的行.csv", ["哪一类", "文件", "行号", "原来的写法", "原因"], r.BadLines.Select(b => new object[] { b.Title, b.File, b.Line, b.Text, b.Reason }));
@@ -101,11 +101,14 @@ public static class Report
     public static List<string> Priorities(ScanResult r)
     {
         var list = new List<string>();
+        var doors = Doors(r);
+        if (doors.Count > 0) list.Add($"有 {doors.Count} 个 NPC 的第一页就停用了，点开什么都没有，先补这几个：{string.Join("、", doors.Take(12))}{(doors.Count > 12 ? " 等，完整的在“停用的页面.csv”里" : "")}。");
+        if (r.BrokenLists.Count > 0) list.Add($"有 {r.BrokenLists.Count} 个名单加密或者打不开：{Names(r.BrokenLists.Select(f => f.Name))}。用到它们的页面都停了，不然人人都算在名单里。");
         if (r.Encrypted.Count > 0) list.Add($"有 {r.Encrypted.Count} 个加密文件看不了：{Names(r.Encrypted.Select(f => f.Name))}。找版本作者要没加密的，这个工具不解密。");
         if (r.Database.ItemNames.Count == 0) list.Add("没读到物品数据库，物品名对不对查不了。" + GomDatabase.HowToExport);
         foreach (var g in r.Groups.Where(g => g.Outcome == Outcome.No).Take(6))
             list.Add($"{Title(g)}：{g.Count} 处，在 {g.Files} 个文件里。{g.Note}。");
-        if (r.Stopped.Count > 0) list.Add($"有 {r.Stopped.Count} 个页面停用了：里面有认不出的条件或者扣东西的命令，照搬会白送东西。玩家点了会看到“{ScriptConverter.StoppedMessage}”，补好才能用。");
+        if (r.Stopped.Any(s => s.How != Stopping.Part)) list.Add($"有 {r.Stopped.Count(s => s.How != Stopping.Part)} 个页面停用了：里面有认不出的条件或者扣东西的命令，照搬会白送东西。玩家点了会看到“{ScriptConverter.StoppedMessage}”，补好才能用。");
         if (r.Pitfalls.Count > 0) list.Add($"有 {r.Pitfalls.Count} 处能跑，但容易出事，开区前看一遍“能跑，但有已知的坑”。");
         foreach (string kind in new[] { "脚本文件", "物品", "怪物", "地图" })
         {
@@ -116,6 +119,9 @@ public static class Report
         if (look > 0) list.Add($"有 {look} 处自动改了，但意思可能有一点出入，改动清单里标了“要看一眼”。");
         return list;
     }
+
+    /// <summary>第一页就停用的 NPC。</summary>
+    public static List<string> Doors(ScanResult r) => r.Stopped.Where(s => s.Door).Select(s => Path.GetFileNameWithoutExtension(s.File)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     private static string Title(Group g) => g.Name + (g.Purpose.Length > 0 ? $"（{g.Purpose}）" : "");
     private static string Names(IEnumerable<string> names)
@@ -168,8 +174,8 @@ public static class Report
             r.Groups.Where(g => g.Outcome == Outcome.No).ToList(), 60, false);
         if (r.Stopped.Count > 0)
         {
-            h.Append($"<h2>停用的页面</h2><p>玩家点进来会看到“{ScriptConverter.StoppedMessage}”，不收也不给。上线、杀怪这类自动触发的页面，前面不相干的几段照样跑，只停后面。原来的内容都在，每行前面加了分号。</p><div class=\"wrap\"><table><tr><th>文件</th><th>页面</th><th>停了多少</th><th>为什么</th></tr>");
-            foreach (var s in r.Stopped.Take(80)) h.Append($"<tr><td>{E(s.File)}</td><td><code>{E(s.Page)}</code></td><td>{(s.Partial ? "后半截" : "整页")}</td><td>{E(Short(s.Why, 160))}</td></tr>");
+            h.Append($"<h2>停用的页面</h2><p>玩家点进来会看到“{ScriptConverter.StoppedMessage}”，不收也不给。上线、杀怪这类自动触发的页面，前面不相干的几段照样跑，只停后面。只有对话、不收也不给的页面，光停条件认不出的那几段，会提示“{ScriptConverter.PartMessage}”。原来的内容都在，每行前面加了分号。</p><div class=\"wrap\"><table><tr><th>文件</th><th>页面</th><th>停了多少</th><th>为什么</th></tr>");
+            foreach (var s in r.Stopped.OrderByDescending(s => s.Door).Take(80)) h.Append($"<tr><td>{E(s.File)}</td><td><code>{E(s.Page)}</code></td><td>{E(s.HowMuch)}</td><td>{E(Short(s.Why, 160))}</td></tr>");
             h.Append("</table></div>").Append(More(r.Stopped.Count, 80, "停用的页面.csv"));
         }
         if (r.Pitfalls.Count > 0)

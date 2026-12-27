@@ -5,40 +5,13 @@ using Server.MirEnvir;
 namespace GomImportCheck.Tests;
 
 /// <summary>改坏了会白送东西、或者没读到数据却说搬完了的地方，一条一条盯住。</summary>
-internal static class SafetyTests
+internal static partial class SafetyTests
 {
     public static void Run(string work, Action<string, bool, string> check)
     {
         void Check(string what, bool good, string detail = "") => check("不白送：" + what, good, detail);
         var files = new Dictionary<string, string>();
-        ScanResult Scan(string npc, string quest = "", string robot = "", string schedule = "")
-        {
-            string root = Path.Combine(work, "小版本" + Guid.NewGuid().ToString("N")[..6]), envir = Path.Combine(root, "Mir200", "Envir");
-            void Put(string name, string text)
-            {
-                string path = Path.Combine(envir, name.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, text.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
-            }
-            Put("Market_Def/店-3.txt", npc);
-            Put("MapInfo.txt", "[3 样例土城 0]\n");
-            Put("MapQuest_def/QManage.txt", quest);
-            foreach (var (name, text) in files) Put(name, text);
-            if (robot.Length > 0) { Put("Robot_def/RobotManage.txt", robot); Put("Robot_def/AutoRunRobot.txt", schedule); }
-            string db = Path.Combine(root, "Mud2", "DB");
-            Directory.CreateDirectory(db);
-            File.WriteAllText(Path.Combine(db, "StdItems.csv"), "Name,StdMode,Shape\r\n样例剑,5,1\r\n样例药,0,0\r\n样例石,43,0\r\n", Samples.Gbk);
-            File.WriteAllText(Path.Combine(db, "Monster.csv"), "Name,Lvl\r\n样例鸡,1\r\n", Samples.Gbk);
-            return Scanner.Scan(root);
-        }
-        static string Page(string text, string label)
-        {
-            int at = text.IndexOf(label + "\r\n", StringComparison.OrdinalIgnoreCase);
-            if (at < 0) return "（没有这一页）";
-            int end = text.IndexOf("\r\n[@", at + 1, StringComparison.Ordinal);
-            return text[at..(end < 0 ? text.Length : end)].Trim();
-        }
-        static string Live(string page) => string.Join("|", page.Split("\r\n").Skip(1).Where(l => l.Length > 0 && !l.StartsWith(';')));
+        ScanResult Scan(string npc, string quest = "", string robot = "", string schedule = "") => Small(work, files, npc, quest, robot, schedule);
         const string sealed_ = "#ACT|LOCALMESSAGE \"这个功能还没搬好\" System";
         files["QuestDiary/会员/名单.txt"] = "甲\n";
         files["QuestDiary/公用.txt"] = "[@扣材料]\n{\n#IF\nCHECKITEM 样例石 1\n#ACT\nTAKE 样例石 1\nMOV N5 1\n}\n[@坏的]\n{\n#IF\n#ACT\nTAKENOSUCH 1\n}\n[@更坏]\n{\n#IF\n#ACT\n#CALL [\\公用.txt] @坏的\n}\n[@只说话]\n{\n#IF\n#ACT\nSENDMSG 6 你好\n}\n";
@@ -208,6 +181,42 @@ internal static class SafetyTests
         var again = Scanner.Scan(version);
         Check("上次的结果和备份库不混进来", !again.Database.ItemNames.Contains("假的") && !again.Database.Monsters.Contains("旧怪") && again.Database.Monsters.Contains("样例鸡") && again.Database.Sources.Any(s => s.File.Contains("备份") && s.Result.Contains("没用")), string.Join("；", again.Database.Sources));
     }
+
+    /// <summary>当成加密文件写出去。</summary>
+    private const string Locked = "（加密）";
+
+    /// <summary>临时拼一个小版本扫一遍。</summary>
+    private static ScanResult Small(string work, Dictionary<string, string> files, string npc, string quest = "", string robot = "", string schedule = "")
+    {
+        string root = Path.Combine(work, "小版本" + Guid.NewGuid().ToString("N")[..6]), envir = Path.Combine(root, "Mir200", "Envir");
+        void Put(string name, string text)
+        {
+            string path = Path.Combine(envir, name.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
+        }
+        Put("Market_Def/店-3.txt", npc);
+        Put("MapInfo.txt", "[3 样例土城 0]\n");
+        Put("MapQuest_def/QManage.txt", quest);
+        foreach (var (name, text) in files)
+                if (text == Locked) { string path = Path.Combine(envir, name.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(path)!); var noise = new byte[900]; new Random(7).NextBytes(noise); File.WriteAllBytes(path, noise); }
+                else Put(name, text);
+        if (robot.Length > 0) { Put("Robot_def/RobotManage.txt", robot); Put("Robot_def/AutoRunRobot.txt", schedule); }
+        string db = Path.Combine(root, "Mud2", "DB");
+        Directory.CreateDirectory(db);
+        File.WriteAllText(Path.Combine(db, "StdItems.csv"), "Name,StdMode,Shape,AniCount\r\n样例剑,5,1,0\r\n样例药,0,0,0\r\n样例石,43,0,0\r\n样例符,31,0,7\r\n样例令甲,31,0,8\r\n样例令乙,31,0,8\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(db, "Monster.csv"), "Name,Lvl\r\n样例鸡,1\r\n", Samples.Gbk);
+        return Scanner.Scan(root);
+    }
+
+    private static string Page(string text, string label)
+    {
+        int at = text.IndexOf(label + "\r\n", StringComparison.OrdinalIgnoreCase);
+        if (at < 0) return "（没有这一页）";
+        int end = text.IndexOf("\r\n[@", at + 1, StringComparison.Ordinal);
+        return text[at..(end < 0 ? text.Length : end)].Trim();
+    }
+    private static string Live(string page) => string.Join("|", page.Split("\r\n").Skip(1).Where(l => l.Length > 0 && !l.StartsWith(';')));
 
     public static void Import(string work, string version, string server, Action<string, bool, string> check)
     {

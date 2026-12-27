@@ -127,6 +127,16 @@ public sealed class TextFile
 
     public static string[] Columns(string line) => line.Split([' ', '\t', '\u3000'], StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>命令后面紧贴着写的注释也去掉，引号里的不动。提示文字、网址不要用这个。</summary>
+    public static string StripTight(string line)
+    {
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+            if (line[i] == '"') quoted = !quoted;
+            else if (!quoted && i > 0 && (line[i] == ';' || line[i] == '/' && i + 1 < line.Length && line[i + 1] == '/')) return line[..i].Trim();
+        return line;
+    }
+
     /// <summary>去掉行尾的 ;注释（前面要有空白，免得误伤内容里的分号）。</summary>
     public static string StripComment(string line)
     {

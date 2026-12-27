@@ -51,8 +51,9 @@ internal static class ImportSamples
         Put("MonGen.txt", "3 45 30 样例鸡 1 3 1\n3 70 70 样例教主 3 1 60\n0 20 20 鹿 5 2 1\n3 80 80 老怪 1 1 60\n");
         Put("GuardList.txt", "样例卫士 3 25,25:4\n");
         Put("Merchant.txt", "样例店 3 32 30 样例掌柜 0 12 0\n空店 n0 5 5 擂台管事 0 977 0\n");
-        Put("Market_Def/样例店-3.txt", "%100\n+0\n+5\n[@main]\n看看要什么。\\\n<买东西/@buy>\\\n[@buy]\n随便看。\n[goods]\n样例药 100 1\n木剑 100 1\n");
+        Put("Market_Def/样例店-3.txt", "%100\n+0\n+5\n[@main]\n看看要什么。\\\n<买东西/@buy>\\\n<办事/@办事>\\\n[@办事]\n#IF\n#ACT\n#CALL [\\公用菜单.txt] @办事菜单\n[@帮忙]\n帮你办好了。\n[@buy]\n随便看。\n[goods]\n样例药 100 1\n木剑 100 1\n");
         Put("Market_Def/空店-N0.txt", "[@main]\n没开张。\n");
+        Put("QuestDiary/公用菜单.txt", "[@办事菜单]\n{\n#IF\n#SAY\n要办什么。\\\n<帮我一下/@帮忙>\\\n}\n");
         Put("MonItems/样例鸡.txt", "1/1 样例药\n1/1 金币 50\n");
         Put("MonItems/老怪.txt", "1/1 木剑\n");
         Put("MapQuest_def/QManage.txt", "[@Login]\n#IF\n#ACT\nSENDMSG 6 欢迎来到样例区\n");
