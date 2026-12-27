@@ -15,7 +15,7 @@ internal sealed class ScriptRun
     private const long ReportPeriod = 60_000, ConfigPeriod = 2_000;
     private const int MaxReports = 1024;
 
-    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters);
+    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false);
     [ThreadStatic] private static Frame now;
 
     private int steps;
@@ -36,11 +36,23 @@ internal sealed class ScriptRun
     }
 
     /// <summary>接着跳转过来的那一次往下数。别的来源是新的一次。</summary>
-    internal static Scope Resume(DelayedAction action)
+    internal static Scope Resume(PlayerObject player, DelayedAction action)
     {
         var scope = new Scope(now);
-        now = new Frame(action?.ScriptRun ?? new ScriptRun(), action?.ScriptJumps ?? 0, 0);
+        bool background = action != null && (action.ScriptBackground ||
+            action.ScriptOrigin != null && (player.NPCPage != action.ScriptOrigin || player.NPCObjectID != (uint)action.Params[0]));
+        now = new Frame(action?.ScriptRun ?? new ScriptRun(), action?.ScriptJumps ?? 0, 0, background);
         return scope;
+    }
+
+    /// <summary>延时到点时玩家正开着别的页。</summary>
+    internal static bool Background => now.Background;
+
+    /// <summary>过一会儿再跑的页，记下是从哪一页定的。</summary>
+    internal static void Queue(PlayerObject player, DelayedAction action, NPCPage origin)
+    {
+        action.ScriptOrigin = origin;
+        Queue(player, action);
     }
 
     /// <summary>怪物事件页。玩家脚本引出来的每只怪另算一次，怪物页引出来的算在一起，并记住套了几层。</summary>
@@ -72,6 +84,7 @@ internal sealed class ScriptRun
             action.ScriptRun = now.Run;
             action.ScriptJumps = now.Jumps + 1;
         }
+        action.ScriptBackground = now.Background;
         player.ActionList.Add(action);
     }
 

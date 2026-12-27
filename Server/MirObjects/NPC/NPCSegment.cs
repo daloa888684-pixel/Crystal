@@ -3456,6 +3456,7 @@ namespace Server.MirObjects
                         }
                         break;
                 }
+                if (ScriptPoint.CostFailed) return;
             }
         }
         private void Act(IList<NPCActions> acts, PlayerObject player, out bool costFailed)
@@ -3684,6 +3685,7 @@ namespace Server.MirObjects
 
                     case ActionType.Move:
                         {
+                            if (RefuseDead(player)) break;
                             Map targetmap = Envir.GetMapByNameAndInstance(param[0]);
                             if (targetmap == null) return;
 
@@ -3698,6 +3700,7 @@ namespace Server.MirObjects
 
                     case ActionType.InstanceMove:
                         {
+                            if (RefuseDead(player)) break;
                             if (!int.TryParse(param[1], out int instanceId)) return;
                             if (!int.TryParse(param[2], out int x)) return;
                             if (!int.TryParse(param[3], out int y)) return;
@@ -4075,6 +4078,7 @@ namespace Server.MirObjects
 
                     case ActionType.GiveHP:
                         {
+                            if (RefuseDead(player)) break;
                             if (!int.TryParse(param[0], out int tempInt)) return;
                             player.ChangeHP(tempInt);
                         }
@@ -4104,7 +4108,7 @@ namespace Server.MirObjects
                     case ActionType.SetPkPoint:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
-                            player.PKPoints = tempInt;
+                            player.PKPoints = Math.Max(0, tempInt);
                         }
                         break;
 
@@ -4112,15 +4116,14 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
 
-                            player.PKPoints -= tempInt;
-                            if (player.PKPoints < 0) player.PKPoints = 0;
+                            player.PKPoints = (int)Math.Clamp((long)player.PKPoints - tempInt, 0, int.MaxValue);
                         }
                         break;
 
                     case ActionType.IncreasePkPoint:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
-                            player.PKPoints += tempInt;
+                            player.PKPoints = (int)Math.Clamp((long)player.PKPoints + tempInt, 0, int.MaxValue);
                         }
                         break;
 
@@ -4342,7 +4345,7 @@ namespace Server.MirObjects
                             Point tempPoint = player.CurrentLocation;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, tempMap, tempPoint);
-                            ScriptRun.Queue(player, action);
+                            ReplaceTimeRecall(player, action);
                         }
                         break;
 
@@ -4358,7 +4361,7 @@ namespace Server.MirObjects
                                 var groupMember = player.GroupMembers[j];
 
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, player.CurrentMap, player.CurrentLocation);
-                                ScriptRun.Queue(groupMember, action);
+                                ReplaceTimeRecall(groupMember, action);
                             }
                         }
                         break;
@@ -4377,7 +4380,7 @@ namespace Server.MirObjects
                             if (!long.TryParse(param[0], out long tempLong)) return;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, "[" + param[1] + "]", new NPCScript.EtDelay(null, false));
-                            ScriptRun.Queue(player, action);
+                            ScriptRun.Queue(player, action, Page);
                         }
                         break;
 
@@ -4464,10 +4467,18 @@ namespace Server.MirObjects
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(player, param[3].Replace("-", ""), result.ToString());
                                 }
+                                catch (OverflowException)
+                                {
+                                    ScriptPoint.RejectNumber(ScriptVars.TooLarge);
+                                }
                                 catch (ArgumentException)
                                 {
                                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
                                 }
+                            }
+                            else if (IsWholeNumber(param[0]) && IsWholeNumber(param[2]))
+                            {
+                                ScriptPoint.RejectNumber(ScriptVars.TooLarge); //两边都是数，但超过 21 亿，不能当文字接起来
                             }
                             else
                             {
@@ -4593,7 +4604,7 @@ namespace Server.MirObjects
                             for (int j = 0; j < player.GroupMembers.Count(); j++)
                             {
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
-                                ScriptRun.Queue(player.GroupMembers[j], action);
+                                ScriptRun.Queue(player.GroupMembers[j], action, Page);
                             }
                         }
                         break;
@@ -5277,7 +5288,7 @@ namespace Server.MirObjects
                 if (ScriptPoint.CostFailed)
                 {
                     costFailed = true;
-                    player.ReceiveChat("收取失败，请核对可用物品和余额。本段操作已停止。", ChatType.System);
+                    player.ReceiveChat(ScriptPoint.StopTip, ChatType.System);
                     return;
                 }
             }
@@ -5479,10 +5490,18 @@ namespace Server.MirObjects
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(monster, param[3].Replace("-", ""), result.ToString());
                                 }
+                                catch (OverflowException)
+                                {
+                                    ScriptPoint.RejectNumber(ScriptVars.TooLarge);
+                                }
                                 catch (ArgumentException)
                                 {
                                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
                                 }
+                            }
+                            else if (IsWholeNumber(param[0]) && IsWholeNumber(param[2]))
+                            {
+                                ScriptPoint.RejectNumber(ScriptVars.TooLarge); //两边都是数，但超过 21 亿，不能当文字接起来
                             }
                             else
                             {
@@ -5541,8 +5560,21 @@ namespace Server.MirObjects
                         }
                         break;
                 }
+                if (ScriptPoint.CostFailed) return;
             }
         }
+
+        /// <summary>同一个人只留一个限时返回，新的盖掉旧的。</summary>
+        private void ReplaceTimeRecall(PlayerObject player, DelayedAction action)
+        {
+            foreach (var old in player.ActionList)
+                if (old.Type == DelayedType.NPC && old.Params.Length == 5) old.FlaggedToRemove = true;
+            ScriptRun.Queue(player, action, Page);
+        }
+
+        /// <summary>加生命、移动只对活人有效。</summary>
+        private static bool RefuseDead(PlayerObject player) =>
+            player.Dead && !ScriptPoint.Reject("角色已经死亡，这一条不执行");
 
         private void Success(PlayerObject player, out bool costFailed)
         {
@@ -5611,13 +5643,20 @@ namespace Server.MirObjects
             }
         }
 
+        private static bool IsWholeNumber(string text)
+        {
+            text = text.Trim();
+            int start = text.Length > 1 && text[0] is '-' or '+' ? 1 : 0;
+            return text.Length > start && text.AsSpan(start).IndexOfAnyExceptInRange('0', '9') < 0;
+        }
+
         public static int Calculate(string op, int left, int right)
         {
             switch (op)
             {
-                case "+": return left + right;
-                case "-": return left - right;
-                case "*": return left * right;
+                case "+": return checked(left + right);
+                case "-": return checked(left - right);
+                case "*": return checked(left * right);
                 case "/": return left / right;
                 default: throw new ArgumentException("Invalid sum operator: {0}", op);
             }
