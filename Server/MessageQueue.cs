@@ -17,9 +17,14 @@ namespace Server
 
         public MessageQueue() { }
 
-        public void Enqueue(string msg)
+        public void Enqueue(string msg) => EnqueueText(msg, false);
+
+        // 开服检查每类合并成一条，保留已排队的信息，同时保证管理员能看到异常名称。
+        internal void NameWarning(string text) => EnqueueText("【名称报警】" + text, true);
+
+        private void EnqueueText(string msg, bool startupWarning)
         {
-            if (MessageLog.Count < 100)
+            if (startupWarning || MessageLog.Count < 100)
                 MessageLog.Enqueue(String.Format("[{0}]: {1}" + Environment.NewLine, DateTime.Now, msg));
 
             Logger.GetLogger(LogType.Server).Info(msg);

@@ -243,10 +243,10 @@ namespace Server.MirEnvir
 
         static Envir()
         {
-            AccountIDReg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinAccountIDLength + "," + Globals.MaxAccountIDLength + "}$");
-            PasswordReg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinPasswordLength + "," + Globals.MaxPasswordLength + "}$");
+            AccountIDReg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinAccountIDLength + "," + Globals.MaxAccountIDLength + @"}\z");
+            PasswordReg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinPasswordLength + "," + Globals.MaxPasswordLength + @"}\z");
             EMailReg = new Regex(@"\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*");
-            CharacterReg = new Regex(@"^[\u4e00-\u9fa5_A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + "}$");
+            CharacterReg = new Regex(@"^[\u4e00-\u9fa5_A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + @"}\z");
         }
 
         public static bool IsPasswordValid(string password)
@@ -3103,6 +3103,21 @@ namespace Server.MirEnvir
                                 DurableStore.ReadFile(path, reader => new GuildInfo(reader));
                         }
                     }
+                    if (roster.Any(g => g.RecoveredBlankName))
+                    {
+                        // 先保留所有原有名称，不能让补名抢占另一个行会的归属。
+                        var taken = roster.Where(g => !g.RecoveredBlankName)
+                            .Select(g => GuildNameKey(g.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var restored = new List<string>();
+                        foreach (var guild in roster.Where(g => g.RecoveredBlankName))
+                        {
+                            string basis = guild.Name;
+                            int suffix = 2;
+                            while (!taken.Add(guild.Name)) guild.Name = $"{basis}-{suffix++}";
+                            restored.Add($"行会编号 {guild.GuildIndex} 名称空白，已补为「{guild.Name}」，请核对。");
+                        }
+                        MessageQueue.NameWarning(string.Join(Environment.NewLine, restored));
+                    }
                     GuildRefreshNeeded = false;
                     GuildList.Clear();
                     GuildList.AddRange(roster);
@@ -4999,11 +5014,16 @@ namespace Server.MirEnvir
             mail.Send();
         }
 
+        private static string GuildNameKey(string name) =>
+            (name ?? "").Trim().Replace(" ", "").Replace("　", "");
+
         public GuildObject GetGuild(string name)
         {
+            string key = GuildNameKey(name);
+            if (key.Length == 0) return null;
             for (var i = 0; i < Guilds.Count; i++)
             {
-                if (string.Compare(Guilds[i].Name.Replace(" ", ""), name, StringComparison.OrdinalIgnoreCase) != 0) continue;
+                if (!string.Equals(GuildNameKey(Guilds[i].Name), key, StringComparison.OrdinalIgnoreCase)) continue;
 
                 return Guilds[i];
             }

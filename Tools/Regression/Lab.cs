@@ -293,13 +293,18 @@ internal sealed class Lab : IAsyncDisposable
             Settings.StartHTTPService = false;
             Settings.IPBlockSeconds = 0;
         }
-        else Fixture.Build(port, profile);
+        else Fixture.Build(port, profile == "names" ? "et-guild-list" : profile);
         var world = Envir.Main;
+        if (profile == "names") Scenarios.PrepareNames(world);
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile.StartsWith("storage-", StringComparison.Ordinal))
         {
-            try { Scenarios.StorageChecks(world, report, profile); }
+            try
+            {
+                if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
+                else Scenarios.StorageChecks(world, report, profile);
+            }
             finally { errorLog.Close(); }
             return;
         }
@@ -877,6 +882,7 @@ internal sealed class Lab : IAsyncDisposable
                 world.CharacterList.Add(null!);
             }
             world.Stop();
+            if (profile is "names" or "resume-node") Scenarios.InspectNames(world, report);
             if (profile.StartsWith("archive-", StringComparison.Ordinal) || profile == "resume-node")
                 Scenarios.InspectRoleProbe(world, report);
             if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
