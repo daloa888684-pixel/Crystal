@@ -4716,6 +4716,7 @@ namespace Server.MirObjects
 
                             if (player.MyGuild != null && player.MyGuild.Guildindex == conquest.GuildInfo.Owner)
                             {
+                                if (conquest.TreasuryLocked(player)) return;
                                 uint withdraw = Math.Min(conquest.GuildInfo.GoldStorage, uint.MaxValue - player.MyGuild.Gold);
                                 if (withdraw == 0) return;
 

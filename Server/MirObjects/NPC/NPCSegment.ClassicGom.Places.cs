@@ -128,7 +128,9 @@ public partial class NPCSegment
             Act: call =>
             {
                 if (!call.Number(0, 1, uint.MaxValue, "金币", out long gold)) return;
-                var info = ScriptCastle(call.Player, string.Empty)?.GuildInfo;
+                var castle = ScriptCastle(call.Player, string.Empty);
+                if (castle?.TreasuryLocked(call.Player) == true) { call.Stop(); return; }
+                var info = castle?.GuildInfo;
                 if (info == null || info.GoldStorage < gold)
                 {
                     call.Player.ReceiveChat("沙城金库里的钱不够。", ChatType.System);
