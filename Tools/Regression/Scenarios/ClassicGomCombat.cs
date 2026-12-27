@@ -33,6 +33,13 @@ internal sealed class ClassicGomCombatProfile() : ClassicGomProfile("Combat")
             role.Magics.Add(new UserMagic(Spell.FireBall) { Level = 1 });
             role.Magics.Add(new UserMagic(Spell.HalfMoon) { Level = 1 });
         }
+        // 沙城的一段城墙：没攻城切不动。
+        var wall = new MonsterInfo { Index = ++world.MonsterIndex, Name = "验收城墙", Image = Monster.Hen, AI = 82, Level = 1, MoveSpeed = ushort.MaxValue, AttackSpeed = ushort.MaxValue };
+        wall.Stats[Stat.HP] = 10_000;
+        world.MonsterInfoList.Add(wall);
+        world.ConquestIndex = 3;
+        world.ConquestInfoList.Add(new ConquestInfo { Index = 3, Name = "验收沙城", MapIndex = 1, PalaceIndex = 1, Location = new Point(70, 70), Size = 3, WarLength = 5,
+            ConquestWalls = [new ConquestWallInfo { Index = 1, Name = "验收城墙", MobIndex = wall.Index, Location = new Point(32, 28) }] });
         world.SaveAccounts();
     }
 
@@ -59,6 +66,22 @@ internal static partial class Scenarios
         using (var two = await Join(2, Lab.FirstPort, false, token))
         {
             await Ready(one, two);
+
+            // 城墙：没攻城切不动，攻城时才掉血。
+            await Place(one, 30, 28, token);
+            await one.Until(() => one.Monsters.Values.Any(mob => mob.Name == "验收城墙"), token);
+            uint wall = one.Monsters.Values.First(mob => mob.Name == "验收城墙").ObjectID;
+            await ClassicGomPage(one, "@Wall", token, "切了墙");
+            await Task.Delay(500, token);
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.ObjectID == wall), "没攻城，城墙被切掉血了");
+            await one.Chat("@CREATEGUILD QaFort", token);
+            await one.Expect<S.GuildStatus>(token, packet => packet.GuildName == "QaFort");
+            await one.Chat("@STARTCONQUEST 3", token);
+            await ClassicGomPage(one, "@Wall", token, "切了墙");
+            await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == wall && packet.Damage == -1000);
+            await one.Chat("@STARTCONQUEST 3", token);
+            await Place(one, 19, 18, token);
             await ClassicGomPage(one, "@Clear", token, "清了");
 
             // 不在触发里：SETCURRTARGET 定对象，找不到就清空，不写到自己身上。
@@ -67,6 +90,10 @@ internal static partial class Scenarios
             await ClassicGomPage(one, "@Nobody", token, "没人 [][][0]");
             await ClassicGomPage(one, "@Self", token, "不在触发里");
             await ClassicGomPage(one, "@Bad", token, "都没放行");
+            await one.Select(await OpenGuide(one, token), "@TakeOther", token);
+            await Task.Delay(400, token);
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.Chat>(chat => chat.Message == "QA-OLD:没扣到还照给"), "当前对象不在，DEC 没扣到后面还照给");
 
             // 人打人：两边各跑各的页，对方的变量能读能改。
             await Hit(one, Spell.None);
@@ -82,6 +109,8 @@ internal static partial class Scenarios
             await ClassicGomPage(two, "@Weak", token, "残血");
             await Hit(one, Spell.None);
             await Said(two, "死在 QaRole001");
+            await two.Ping(token);
+            Check.That(!two.HasBuffered<S.Chat>(chat => chat.Message.StartsWith("QA-OLD:被人砍")), "死的那一下还跑挨打页，加血会变成死人有血");
             await Said(one, "杀了 QaRole002:44");
             await Said(one, "砍人 QaRole002:QaRole002:40:0:甲丙:44");
 
@@ -145,7 +174,7 @@ internal static partial class Scenarios
             for (heard = 0; slow.HasBuffered<S.Chat>(Cut); heard++) await slow.Expect<S.Chat>(token, Cut);
         }
         Check.That(heard <= 1, $"限成一秒一次，四刀每刀都响了 {heard} 次");
-        return "人打人、人打怪、宝宝打怪、怪还手各跑各的页，技能号对，对方的名字、等级和变量能读能改；切割八种写法和怪物标识；[@Magic1] 能拦住火球；分得清人杀和宝宝杀；" + errors + "；限速生效";
+        return "人打人、人打怪、宝宝打怪、怪还手各跑各的页，技能号对，对方的名字、等级和变量能读能改；切割八种写法和怪物标识；没攻城切不动城墙；死的那一下不跑挨打页；对方不在时 DEC 停下；[@Magic1] 能拦住火球；分得清人杀和宝宝杀；" + errors + "；限速生效";
 
         static bool Cut(S.Chat chat) => chat.Message.StartsWith("QA-OLD:砍怪", StringComparison.Ordinal);
         static List<S.ObjectMonster> Stakes(Bot bot) => bot.Monsters.Values.Where(mob => mob.Name == "验收木桩" && !mob.Dead).ToList();

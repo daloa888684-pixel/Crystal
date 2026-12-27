@@ -317,6 +317,7 @@ namespace Server.MirEnvir
             pending.Done = true;
             PlayerObject player = pending.Player;
             if (player == null || player.Node == null || player.Info == null) return; //已经下线
+            if (TooLate(player, pending.Args)) return; //攻击、挨打触发：人已经死了（claude/gom-cmd3-combat）
 
             NPCScript script = pending.RouteScript ?? Envir?.DefaultNPC;
             if (script == null) return;

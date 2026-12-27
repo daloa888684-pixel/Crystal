@@ -147,7 +147,7 @@ public partial class NPCSegment
 
         cut = (target, quiet) =>
         {
-            if (target.Dead || target.Node == null || !target.IsAttackTarget(player)) return;
+            if (target.Dead || target.Node == null || !target.IsAttackTarget(player) || target is MonsterObject beast && !beast.ClassicGomCuttable(player)) return;
             if (kind != 0 && kind != target switch { PlayerObject => 1, HeroObject => 2, MonsterObject => 3, _ => -1 }) return;
             if (taunted == 1 && target is MonsterObject { ScriptTaunted: false }) return;
 
@@ -218,7 +218,11 @@ public partial class NPCSegment
             return;
         }
         var other = call.Player;
-        if (wrapped.Groups[1].Length > 0 && (other = ScriptTriggers.CurrentTarget(call.Player) as PlayerObject) == null) return; // 对方是怪物，或者没有当前对象
+        if (wrapped.Groups[1].Length > 0 && (other = ScriptTriggers.CurrentTarget(call.Player) as PlayerObject) == null)
+        {
+            if (command == "DEC") call.Stop(); // 对方是怪物，或者没有当前对象：没扣到就不能照给
+            return;
+        }
         var opposite = new ClassicGomCall(call.Segment, other, [command, name], [command, name]);
         bool isText = lasting ? variable.IsString : name[0] is 'S' or 's';
         string value = call.TextFrom(1);
