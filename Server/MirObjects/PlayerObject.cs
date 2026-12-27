@@ -15434,7 +15434,7 @@ namespace Server.MirObjects
                 if (checkPalace && CurrentMap == CurrentMap.tempConquest.PalaceMap && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
                 {
                     CurrentMap.tempConquest.TakeConquest(this);
-                    // 占下来就停战了，按停战后的样子重新算一次。
+                    // 占下来要是停战了，按停战后的样子重新算一次。
                     if (CurrentMap.tempConquest == null)
                     {
                         CheckConquest();

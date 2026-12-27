@@ -260,7 +260,7 @@ namespace Server.MirEnvir
         public static long LastRunTime = 0;
         public int MonsterCount;
 
-        private long warTime, guildTime, conquestTime, rentalItemsTime, auctionTime, spawnTime, robotTime, timerTime;
+        private long warTime, guildTime, conquestTime, palaceTime, rentalItemsTime, auctionTime, spawnTime, robotTime, timerTime;
         private bool MagicExists(Spell spell)
         {
             for (var i = 0; i < MagicInfoList.Count; i++)
@@ -2455,6 +2455,13 @@ namespace Server.MirEnvir
                 {
                     RuntimeGuard.Run("城堡处理", Conquests[i], static castle => castle.Process());
                 }
+            }
+
+            if (Time >= palaceTime)
+            {
+                palaceTime = Time + Settings.Second;
+                for (var i = 0; i < Conquests.Count; i++)
+                    RuntimeGuard.Run("皇宫归属", Conquests[i], static castle => castle.ProcessPalace());
             }
 
             if (Time >= rentalItemsTime)
