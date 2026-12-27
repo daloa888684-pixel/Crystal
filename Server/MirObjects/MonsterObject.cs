@@ -2826,7 +2826,7 @@ namespace Server.MirObjects
                     if (player != null && player.CurrentMap == attacker.CurrentMap && Functions.InRange(player.CurrentLocation, attacker.CurrentLocation, Globals.DataRange) && !player.Dead)
                     {
                         if (attacker.GroupMembers != null && attacker.GroupMembers.Contains(player))
-                            damage += (int)Math.Round((double)(damage * attacker.Stats[Stat.MentorDamageRatePercent]) / 100);
+                            damage = (int)Math.Clamp(damage + Math.Round((double)damage * attacker.Stats[Stat.MentorDamageRatePercent] / 100), int.MinValue, int.MaxValue);
                     }
                 }
             }
