@@ -63,10 +63,11 @@ internal static partial class Scenarios
                 row.Contains($"RegressionGuide.txt｜第 {index} 行｜")).ToList();
             Check.That(index > 0 && hits.Count == count && hits.All(row => row.Contains(why)), $"{command} 应有 {count} 条 {why}，实报 {hits.Count}");
         }
-        foreach (string row in new[] { "TAKESTORAGEITEM 验收木剑 -1", "TAKESTORAGEITEM 验收木剑 0",
+        foreach (string row in new[] { "TAKESTORAGEITEM 验收木剑 -1",
             "TAKESTORAGEITEM RegressionSword abc", "TAKESTORAGEITEM RegressionSword 2147483648",
             "EATITEM 验收药水 -1", "EATITEM RegressionPotion 0", "EATITEM 验收药水 101", "EATITEM RegressionPotion abc" })
             Error(row, "越界");
+        Error("TAKESTORAGEITEM 验收木剑 0", "越界", 0); // 收 0 件就是不收，不算写错
         Error("EATITEM RegressionSword 1", "药水");
         Error("TAKESTORAGEITEM RegressionPot* 1", "通配符");
         Error("GETSTORAGEITEMINFO -1 Name T351", "格号");

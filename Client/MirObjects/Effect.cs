@@ -34,6 +34,7 @@ namespace Client.MirObjects
 
         public event EventHandler Complete;
         public event EventHandler Played;
+        private bool _played;
 
         public Effect(MLibrary library, int baseIndex, int count, int duration, MapObject owner, long starttime = 0, bool drawBehind = false)
         {
@@ -72,8 +73,9 @@ namespace Client.MirObjects
 
         public virtual void Process()
         {
-            if (CurrentFrame == 1)
+            if (CurrentFrame == 1 && !_played)
             {
+                _played = true; //第二张要显示好几轮，音效只响一次
                 if (Played != null)
                     Played(this, EventArgs.Empty);
             }
@@ -86,6 +88,7 @@ namespace Client.MirObjects
             {
                 if (Repeat && (RepeatUntil == 0 || CMain.Time < RepeatUntil))
                 {
+                    _played = false;
                     CurrentFrame = 0;
                     Start = CMain.Time + Delay;
                     NextFrame = Start + (Duration / Count) * (CurrentFrame + 1);

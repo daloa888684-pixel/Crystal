@@ -156,6 +156,14 @@ internal sealed class Lab : IAsyncDisposable
         }
     }
 
+    /// <summary>让隔离服存盘后当场退出，不走停服。</summary>
+    public async Task Crash(int port, string command, CancellationToken token)
+    {
+        var host = hosts.Last(entry => entry.Port == port && !entry.Process.HasExited);
+        await host.Process.StandardInput.WriteLineAsync(command);
+        await host.Process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(15), token);
+    }
+
     private static async Task Drain(StreamReader source, string path)
     {
         await using var output = new StreamWriter(path) { AutoFlush = true };
@@ -300,6 +308,7 @@ internal sealed class Lab : IAsyncDisposable
             "castle-records" => "castle-overview",
             "material-checks" or "script-load" => "asset-limits",
             "client-display" => "et-flow",
+            "connection-full" => "equipment-names",
             _ => profile
         });
         var world = Envir.Main;
@@ -307,6 +316,7 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
         if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
         if (profile == "connection-limits") Settings.MaxIP = 2;
+        if (profile == "connection-full") Settings.MaxUser = 2;
         if (profile == "operator-custom") Settings.GMPassword = Guid.NewGuid().ToString("N");
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
@@ -315,9 +325,12 @@ internal sealed class Lab : IAsyncDisposable
             try
             {
                 if (SettingsProbe.Handles(profile)) SettingsProbe.Run(world, report, profile, port);
+                else if (profile == "storage-counters") Scenarios.CheckCounters(world, report);
                 else if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
+                else if (profile == "storage-value-bounds") Scenarios.CheckValueBounds(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
+                else if (profile == "storage-connection-guard") Scenarios.CheckConnectionGuard(world, report);
                 else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
                 else if (typeof(Scenarios).GetMethod("Rules" + profile["storage-".Length..],
                     BindingFlags.Static | BindingFlags.NonPublic) is { } rules) rules.Invoke(null, [world, report]);
@@ -385,6 +398,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-PAGES-OK");
                         continue;
                     }
+                    if (profile == "smith-held" && action.StartsWith("held-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectHeldGoods(world, report, action[5..]);
+                        Console.WriteLine("QA-HELD-OK-" + action[5..]);
+                        continue;
+                    }
                     if (action == "material-review" && profile == "material-checks")
                     {
                         Scenarios.InspectMaterials(world, report);
@@ -413,6 +432,11 @@ internal sealed class Lab : IAsyncDisposable
                         world.BeginSaveAccounts();
                         Console.WriteLine("QA-SAVE-START");
                         continue;
+                    }
+                    if (profile == "early-features" && action == "early-crash")
+                    {
+                        world.SaveAccounts();
+                        System.Diagnostics.Process.GetCurrentProcess().Kill();
                     }
                     if (profile == "persist-live" && action == "qa-state")
                     {
@@ -594,6 +618,12 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         await Scenarios.VerifyBalanceEditor(world, action == "balance-restore");
                         Console.WriteLine(action == "balance-edit" ? "QA-BALANCE-EDITED" : "QA-BALANCE-REOPENED");
+                        continue;
+                    }
+                    if (profile == "smith-quest" && action.StartsWith("quest-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectQuestPets(world, report, action[6..]);
+                        Console.WriteLine("QA-QUEST-OK-" + action[6..]);
                         continue;
                     }
                     if (action == "castle-overview-save" && profile == "castle-overview" ||
@@ -797,6 +827,12 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (profile == "smith-use" && action.StartsWith("use-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectItemUse(world, report, action[4..]);
+                        Console.WriteLine("QA-USE-OK-" + action[4..]);
+                        continue;
+                    }
                     if (action == "potion-presets-save" && profile == "auto-potion-presets")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));
@@ -838,6 +874,12 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (profile == "smith-rent" && action.StartsWith("rent-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectSockets(world, report, action[5..]);
+                        Console.WriteLine("QA-RENT-OK-" + action[5..]);
+                        continue;
+                    }
                     if (action == "shop-description-save" && profile == "shop-description")
                     {
                         var first = world.GameShopList.Single(item => item.GIndex == 1);

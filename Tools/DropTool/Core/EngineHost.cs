@@ -59,6 +59,7 @@ public static class EngineHost
         DisplayNames.Load(Path.Combine("Localization", setup.ReadString("General", "Language", "Chinese")));
         Invoke("Server.MirEnvir.GmDatabaseNameAliases", "Load", null, Settings.ConfigPath);
         Invoke("Server.MirEnvir.DropVisibility", "Load", null);
+        ScriptVars.LoadConfig(); // 哪个字母是全服变量、哪个是个人变量
         bool loaded;
         try { loaded = (bool)Invoke(typeof(Envir).FullName!, "LoadMergeDatabase", Envir.Main, "Server.MirDB")!; }
         catch (Exception error) when (error is IOException or ArgumentException or FormatException or OverflowException)
@@ -73,6 +74,14 @@ public static class EngineHost
     /// <summary>每日限爆表，引擎读出来的样子。</summary>
     public static IReadOnlyDictionary<string, int> DailyLimits() =>
         (Dictionary<string, int>)Member(Member(typeof(Envir).Assembly.GetType("Server.MirEnvir.DropVisibility"), "DropVisibility").GetField("_limits", Any), "DropVisibility._limits").GetValue(null)!;
+
+    /// <summary>这个页名引擎认不认。</summary>
+    public static bool IsLabel(string label) => (bool)Invoke("Server.MirEnvir.GameConvenience", "IsLabel", null, label)!;
+
+    private static readonly FieldInfo Sources = Member(typeof(DropRewardInfo).GetField("Sources", Any), "DropRewardInfo.Sources");
+
+    /// <summary>掉出来的每一件是哪一行爆率出的，和 Items 一一对应。</summary>
+    public static List<DropInfo> SourcesOf(DropRewardInfo reward) => (List<DropInfo>)Sources.GetValue(reward)!;
 
     /// <summary>改好的文件也给引擎的那一份换上。</summary>
     public static void Refresh(string name, byte[]? bytes)

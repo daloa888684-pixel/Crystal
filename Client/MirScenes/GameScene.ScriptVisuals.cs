@@ -123,7 +123,7 @@ namespace Client.MirScenes
             animation.Blend = (packet.Style & 1) != 0;
             animation.Repeat = repeats > 1 || packet.Repeat == -1;
             animation.RepeatUntil = packet.Repeat == -1 ? 0 : CMain.Time + duration * (long)repeats;
-            animation.Light = attached ? 0 : Math.Clamp(packet.Colour, 0, 10);
+            animation.Light = attached ? 0 : Math.Clamp(packet.Colour, 0, 9);
             effects.Add(animation);
             MapControl.TextureValid = false;
         }

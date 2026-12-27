@@ -108,6 +108,9 @@ namespace Server.MirObjects
         }
 
         // CHECKITEM 的缺省数量由解析器填 1，TAKEITEM 仍要求数量。显式非法值不能当作省略。
+        /// <summary>收 0 件就是不收。名字写错仍按写错处理。</summary>
+        private static bool NoItemNeeded(string count) => ushort.TryParse(count, out ushort amount) && amount == 0;
+
         private static bool TryItemAmount(IList<string> parts, out ushort count, out ushort dura)
         {
             count = dura = 0;

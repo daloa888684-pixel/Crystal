@@ -121,9 +121,9 @@ namespace Server.MirObjects
 
                         var multiCount = UsedGoods.Count(x => x.Info.Index == item.Info.Index);
 
-                        if (multiCount >= Settings.GoodsMaxStored)
+                        if (multiCount >= Math.Max(1, Settings.GoodsMaxStored))
                         {
-                            UserItem nonAddedItem = UsedGoods.FirstOrDefault(e => e.IsAdded == false);
+                            UserItem nonAddedItem = UsedGoods.FirstOrDefault(e => e.Info.Index == item.Info.Index && !e.IsAdded);
 
                             if (nonAddedItem != null)
                             {
@@ -131,7 +131,7 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                UsedGoods.RemoveAt(0);
+                                UsedGoods.RemoveAt(UsedGoods.FindIndex(e => e.Info.Index == item.Info.Index));
                             }
                         }
 
@@ -183,7 +183,7 @@ namespace Server.MirObjects
             return false;
         }
 
-        public override Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
+        public override Buff AddBuff(BuffType type, MapObject owner, long duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
             throw new NotSupportedException();
         }

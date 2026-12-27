@@ -102,6 +102,7 @@ public sealed class Loader
             Scripts.Add(Build(file, kind, lines, null, _external.GetValueOrDefault(file)));
         }
         OtherScripts(progress);
+        CalledFromElsewhere();
         LineCount = Scripts.SelectMany(s => s.Lines).Select(l => (l.File, l.Number)).Distinct().Count();
     }
 
@@ -204,7 +205,7 @@ public sealed class Loader
     {
         if (Child(_server, "Configs") is not { } configs) return;
         foreach (string path in Directory.EnumerateFiles(configs))
-            if (Path.GetFileName(path).ToLowerInvariant() is "scriptvars.ini" or "scriptlang.ini" or "gomscript.ini" or "gmdatabasenamealiases.json")
+            if (Path.GetFileName(path).ToLowerInvariant() is "scriptvars.ini" or "scriptlang.ini" or "gomscript.ini" or "gmdatabasenamealiases.json" or "gomids.txt" or "gomsounds.txt")
                 if (TextFile.Bytes(path) is { } bytes) File.WriteAllBytes(Path.Combine(_engine.Home, "Configs", Path.GetFileName(path)), bytes);
                 else Unread.Add("Configs\\" + Path.GetFileName(path));
     }
@@ -276,8 +277,8 @@ public sealed class Loader
         {
             var path = new List<string> { call.From };
             if (Reaches(call.To, call.From, path, []) && reported.Add(string.Join('|', path.Order(StringComparer.OrdinalIgnoreCase))))
-                Findings.Add(new Finding(Severity.严重, "103", "两个脚本文件互相 CALL", Shown("Envir/" + call.From), call.Line, call.Text,
-                    "绕了一圈又回到自己：" + string.Join(" → ", path.Append(call.From).Select(Path.GetFileNameWithoutExtension)) + "。引擎读的时候没有尽头，服务端开不起来，也看不出是哪个文件。",
+                Findings.Add(new Finding(Behaviour.LoadsGuarded ? Severity.重要 : Severity.严重, "103", "两个脚本文件互相 CALL", Shown("Envir/" + call.From), call.Line, call.Text,
+                    "绕了一圈又回到自己：" + string.Join(" → ", path.Append(call.From).Select(Path.GetFileNameWithoutExtension)) + (Behaviour.LoadsGuarded ? "。引擎读到绕回来的那一行会报错，那一行叫的内容不会进来。" : "。引擎读的时候没有尽头，服务端开不起来，也看不出是哪个文件。"),
                     "公共的内容单独放一个文件，只让别人 CALL 它，它自己不要再 CALL 回去。"));
         }
 
@@ -332,6 +333,18 @@ public sealed class Loader
         slice.AddRange(page.Lines.Select(l => l.Text.StartsWith('#') && _engine.BadSection(l.Text) != SectionFate.Fine ? ";" : l.Text));
         var parsed = _engine.Parse(slice);
         page.Targets.UnionWith(parsed.Targets);
+        // 物品框的放入、取出页没有按钮指过去；叫一群人跑的页，引擎是跑到了才去找。这两种单看一页看不出来
+        foreach (var line in page.Lines.Where(l => l.Text[0] != ';'))
+        {
+            if (_engine.IsCommand("CHECKBOXITEMCOUNT", true))
+                foreach (Match box in Regex.Matches(line.Text, @"<ITEMBOX:(\d+)", RegexOptions.IgnoreCase))
+                    page.Targets.UnionWith([$"[@ItemIntoBox{box.Groups[1].Value}]", $"[@ItemOutBox{box.Groups[1].Value}]"]);
+            if (Regex.Match(line.Text, @"^\s*(?:\S+\.)?(?:GOTOLABEL|GOTOLABELEX|HCALL|ETLOOPGOTO)\s.*?""?(@[^\s""]+)", RegexOptions.IgnoreCase) is { Success: true } call)
+            {
+                page.Targets.Add($"[{call.Groups[1].Value}]");
+                _anywhere.Add($"[{call.Groups[1].Value}]");
+            }
+        }
 
         var segment = new Segment();
         page.Segments.Add(segment);
@@ -392,26 +405,61 @@ public sealed class Loader
     private (bool Taken, string Message) Ask(string line, bool check) =>
         _asked.TryGetValue((line, check), out var answer) ? answer : _asked[(line, check)] = _engine.Probe(line, check);
 
+    /// <summary>别的脚本叫一群人来跑的页，在自己那边找不到时，引擎会到 00Default 里找。</summary>
+    private readonly HashSet<string> _anywhere = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>爆率文件里“物品|@页面”问的页：哪个文件、第几行、原文、哪一页。</summary>
+    public List<(string File, int Line, string Text, string Page)> DropPages { get; } = [];
+
+    private void ReadDropPages()
+    {
+        if (Child(_envir, "Drops") is not { } folder) return;
+        foreach (string path in Directory.EnumerateFiles(folder, "*.txt", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+        {
+            if (new FileInfo(path).Length > 20_000_000 || TextFile.Bytes(path) is not { } bytes) continue;
+            string text = TextFile.Read(bytes).Text;
+            if (!text.Contains("|@")) continue;
+            string[] lines = Lines(text);
+            for (int i = 0; i < lines.Length; i++)
+                if (lines[i].TrimStart() is [not ';', ..] && Regex.Match(lines[i], @"^\s*\d+/\d+\s+[^\s|]+\|(@[^\s|]+)") is { Success: true } m)
+                    DropPages.Add((Shown("Envir/" + Path.GetRelativePath(_envir, path).Replace('\\', '/')), i + 1, lines[i].Trim(), $"[{m.Groups[1].Value}]"));
+        }
+    }
+
+    private void CalledFromElsewhere()
+    {
+        ReadDropPages();
+        if (Scripts.FirstOrDefault(s => s.Kind == ScriptKind.Default) is { } common) Walk(common, _anywhere.Concat(_engine.IsCommand("ALLOWDROP", false) ? DropPages.Select(d => d.Page) : []));
+    }
+
     /// <summary>从引擎自己会载入的页开始，顺着按钮和跳转走一遍。走不到的页引擎根本不读。</summary>
     private void MarkReachable(Script script, IEnumerable<string>? entries, IEnumerable<string>? called)
     {
-        var queue = new Queue<Page>();
-        void Visit(string key)
+        IEnumerable<string> own = entries ?? (script.Kind is (ScriptKind.Npc or ScriptKind.Called) ? new[] { "[@Main]" } : []);
+        var first = Walk(script, entries != null ? own : own.Concat(_engine.SelfLoaded(script.Pages.Select(p => p.Key).Distinct(StringComparer.OrdinalIgnoreCase), script.Kind).Where(k => !k.Equals("[@Main]", StringComparison.OrdinalIgnoreCase))), follow: false);
+        foreach (var page in first) page.Entry = true;
+        var doors = first.Concat(Walk(script, called ?? [], follow: false)).ToList();
+        foreach (var page in doors) page.Door = true;
+        Walk(script, doors.SelectMany(p => p.Targets));
+    }
+
+    /// <summary>这几页标成走得到，follow 再顺着往下走。返回这次新走到的。</summary>
+    private static List<Page> Walk(Script script, IEnumerable<string> keys, bool follow = true)
+    {
+        var found = new List<Page>();
+        var queue = new Queue<string>(keys);
+        while (queue.TryDequeue(out string? key))
         {
             // <字/@页,1,2> 逗号后面是带过去的参数，页名只到第一个逗号
             if (key.Contains(',') && !key.Contains('(') && script.Find(key) == null) key = key.Split(',')[0].TrimEnd() + "]";
             var page = script.Find(key) ?? (key.Contains('(') ? script.Pages.FirstOrDefault(p => p.Key.StartsWith(key.Split('(')[0] + "(", StringComparison.OrdinalIgnoreCase)) ?? script.Find(key.Split('(')[0] + "]") : null);
-            if (page == null || page.Reachable) return;
+            // 按钮写 @@InputInteger1，页名写 [@InputInteger1]
+            if (page == null && key.StartsWith("[@@")) page = script.Find("[@" + key[3..]);
+            if (page == null || page.Reachable) continue;
             page.Reachable = true;
-            queue.Enqueue(page);
+            found.Add(page);
+            if (follow) foreach (string target in page.Targets) queue.Enqueue(target);
         }
-        if (entries != null) foreach (string entry in entries) Visit(entry);
-        else if (script.Kind is ScriptKind.Npc or ScriptKind.Called) Visit("[@Main]");
-        if (entries == null) foreach (string key in _engine.SelfLoaded(script.Pages.Select(p => p.Key).Distinct(StringComparer.OrdinalIgnoreCase), script.Kind)) if (!key.Equals("[@Main]", StringComparison.OrdinalIgnoreCase)) Visit(key);
-        foreach (var page in queue) page.Entry = true;
-        foreach (string key in called ?? []) Visit(key);
-        foreach (var page in queue) page.Door = true;
-        while (queue.TryDequeue(out var page))
-            foreach (string target in page.Targets) Visit(target);
+        return found;
     }
 }

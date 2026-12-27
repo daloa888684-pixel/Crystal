@@ -175,6 +175,27 @@ namespace Client.MirScenes
         private static readonly HashSet<int> RequestedMonsterInfo = new HashSet<int>();
         private static readonly HashSet<int> RequestedNPCInfo = new HashSet<int>();
 
+        // 换了服务器连接，对面会把资料重新发一遍，旧服的不能留着混用。
+        public static void ClearServerData()
+        {
+            ItemInfoList.Clear();
+            UserIdList.Clear();
+            ChatItemList.Clear();
+            QuestInfoList.Clear();
+            GameShopInfoList.Clear();
+            RecipeInfoList.Clear();
+            MapInfoList.Clear();
+            HeroInfoList.Clear();
+            Array.Clear(HeroStorage);
+            RankingList.Clear();
+            MonsterInfoList.Clear();
+            NPCInfoList.Clear();
+            RequestedItemInfo.Clear();
+            RequestedMonsterInfo.Clear();
+            RequestedNPCInfo.Clear();
+            NPCDialog.ClearMapRequests();
+        }
+
         public static void RequestItemInfo(int index)
         {
             if (index <= 0 || HasItemInfo(index) || !RequestedItemInfo.Add(index)) return;
@@ -395,6 +416,7 @@ namespace Client.MirScenes
             MentorDialog = new MentorDialog { Parent = this, Visible = false };
             GameShopDialog = new GameShopDialog { Parent = this, Visible = false };
             ReportDialog = new ReportDialog { Parent = this, Visible = false };
+            MapControl.AwakeningAction = false; //上次没放完的觉醒动画不带进来
 
             ItemRentingDialog = new ItemRentingDialog { Parent = this, Visible = false };
             ItemRentDialog = new ItemRentDialog { Parent = this, Visible = false };
@@ -1253,6 +1275,7 @@ namespace Client.MirScenes
             if (MapControl == null || User == null)
                 return;
 
+            CheckHeldItem();
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
             TickPickup();
@@ -2368,9 +2391,15 @@ namespace Client.MirScenes
 
         private void NewMapInfo(S.NewMapInfo info)
         {
+            if (MapInfoList.TryGetValue(info.MapIndex, out BigMapRecord old))
+            {
+                foreach (MirButton button in old.MovementButtons.Values) button.Dispose();
+                foreach (BigMapNPCRow row in old.NPCButtons) row.Dispose();
+            }
+
             BigMapRecord newRecord = new BigMapRecord() { Index = info.MapIndex, MapInfo = info.Info };
             CreateBigMapButtons(newRecord);
-            MapInfoList.Add(info.MapIndex, newRecord);
+            MapInfoList[info.MapIndex] = newRecord;
         }
 
         private void CreateBigMapButtons(BigMapRecord record)
@@ -2701,12 +2730,10 @@ namespace Client.MirScenes
                     return;
             }
 
-            //if (toCell == null || fromCell == null) return;
+            if (toCell != null) toCell.Locked = false;
+            if (fromCell != null) fromCell.Locked = false;
 
-            toCell.Locked = false;
-            fromCell.Locked = false;
-
-            if (!p.Success) return;
+            if (toCell == null || fromCell == null || !p.Success) return;
 
             UserItem i = fromCell.Item;
             fromCell.Item = null;
@@ -2776,6 +2803,9 @@ namespace Client.MirScenes
                 case MirGridType.Fishing:
                     fromCell = FishingDialog.GetCell(p.IDFrom);
                     break;
+                case MirGridType.Refine:
+                    fromCell = RefineDialog.GetCell(p.IDFrom);
+                    break;
                 case MirGridType.HeroEquipment:
                     fromCell = HeroDialog.GetCell(p.IDFrom);
                     break;
@@ -2802,6 +2832,9 @@ namespace Client.MirScenes
                     break;
                 case MirGridType.Fishing:
                     toCell = FishingDialog.GetCell(p.IDTo);
+                    break;
+                case MirGridType.Refine:
+                    toCell = RefineDialog.GetCell(p.IDTo);
                     break;
                 case MirGridType.HeroEquipment:
                     toCell = HeroDialog.GetCell(p.IDTo);
@@ -2922,9 +2955,15 @@ namespace Client.MirScenes
                     return;
             }
 
-            if (toCell == null || fromCell == null) return;
+            if (toCell == null) return;
 
             toCell.Locked = false;
+            if (fromCell == null)
+            {
+                // 镶嵌窗口已经关了，东西还是要从那件装备上挪到背包里显示出来。
+                if (p.Success && p.Grid == MirGridType.Socket) MoveSocketItem(p.UniqueID, toCell);
+                return;
+            }
             fromCell.Locked = false;
 
             if (!p.Success) return;
@@ -2932,6 +2971,20 @@ namespace Client.MirScenes
             fromCell.Item = null;
             CharacterDuraPanel.GetCharacterDura();
             User.RefreshStats();
+        }
+        private static void MoveSocketItem(ulong id, MirItemCell toCell)
+        {
+            foreach (UserItem host in User.Inventory.Concat(User.Equipment))
+            {
+                if (host == null) continue;
+                int slot = Array.FindIndex(host.Slots, x => x != null && x.UniqueID == id);
+                if (slot < 0) continue;
+
+                toCell.Item = host.Slots[slot];
+                host.Slots[slot] = null;
+                User.RefreshStats();
+                return;
+            }
         }
         private void TakeBackItem(S.TakeBackItem p)
         {
@@ -4206,6 +4259,7 @@ namespace Client.MirScenes
         private void MapChanged(S.MapChanged p)
         {
             var isCurrentMap = (MapControl.Index == p.MapIndex);
+            AutoPlay.OnMapChanged(isCurrentMap, p.Location);
 
             if (isCurrentMap)
                 MapControl.ResetMap();
@@ -4840,6 +4894,7 @@ namespace Client.MirScenes
 
         private void RemoveMagic(S.RemoveMagic p)
         {
+            if (p.PlaceId < 0 || p.PlaceId >= User.Magics.Count) return;
             User.Magics.RemoveAt(p.PlaceId);
             User.RefreshStats();
             foreach (SkillBarDialog Bar in SkillBarDialogs)
@@ -4879,7 +4934,7 @@ namespace Client.MirScenes
             if (!p.Cast) return;
 
             ClientMagic magic = User.GetMagic(p.Spell);
-            magic.CastTime = CMain.Time;
+            if (magic != null) magic.CastTime = CMain.Time;
         }
 
         private void MagicDelay(S.MagicDelay p)
@@ -4889,13 +4944,13 @@ namespace Client.MirScenes
                 magic = Hero.GetMagic(p.Spell);
             else
                 magic = User.GetMagic(p.Spell);
-            magic.Delay = p.Delay;
+            if (magic != null) magic.Delay = p.Delay;
         }
 
         private void MagicCast(S.MagicCast p)
         {
             ClientMagic magic = User.GetMagic(p.Spell);
-            magic.CastTime = CMain.Time;
+            if (magic != null) magic.CastTime = CMain.Time;
         }
 
         private void ObjectMagic(S.ObjectMagic p)
@@ -4905,7 +4960,7 @@ namespace Client.MirScenes
             if (p.ObjectID == Hero?.ObjectID && p.Cast)
             {
                 ClientMagic magic = Hero.GetMagic(p.Spell);
-                magic.CastTime = CMain.Time;
+                if (magic != null) magic.CastTime = CMain.Time;
             }
 
             if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob))
@@ -5023,6 +5078,7 @@ namespace Client.MirScenes
                         }
                         player.ShieldEffect = null;
                         player.MagicShield = false;
+                        if (player.CurrentEffect == SpellEffect.MagicShieldUp) player.CurrentEffect = SpellEffect.None;
                         break;
                     case SpellEffect.GreatFoxSpirit:
                         ob.Effects.Add(new Effect(Libraries.Monsters[(ushort)Monster.GreatFoxSpirit], 375 + (CMain.Random.Next(3) * 20), 20, 1400, ob));
@@ -5615,11 +5671,26 @@ namespace Client.MirScenes
             }
         }
 
+        private MirItemCell _heldCell;
+        private ulong _heldItem;
+
+        //鼠标上拿着的东西被用掉、收走或者换成别的了，就当没拿着
+        private void CheckHeldItem()
+        {
+            if (SelectedCell != _heldCell)
+            {
+                _heldCell = SelectedCell;
+                _heldItem = SelectedCell?.Item?.UniqueID ?? 0;
+            }
+            else if (SelectedCell != null && ClientGuards.HeldGone(_heldItem, SelectedCell.Item?.UniqueID ?? 0))
+                SelectedCell = _heldCell = null;
+        }
+
         private void RefreshItem(S.RefreshItem p)
         {
             Bind(p.Item);
 
-            if (SelectedCell != null && SelectedCell.Item.UniqueID == p.Item.UniqueID)
+            if (SelectedCell?.Item != null && SelectedCell.Item.UniqueID == p.Item.UniqueID)
                 SelectedCell = null;
 
             if (HoverItem != null && HoverItem.UniqueID == p.Item.UniqueID)
@@ -6037,18 +6108,17 @@ namespace Client.MirScenes
             MirInputBox inputBox = new MirInputBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.EnterGuildNameLengthLimit));
             inputBox.InputTextBox.TextBox.KeyPress += (o, e) =>
             {
-                string Allowed = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-                if (!Allowed.Contains(e.KeyChar) && e.KeyChar != (char)Keys.Back)
+                if (!ClientText.GuildLetter(e.KeyChar) && !char.IsControl(e.KeyChar))
                     e.Handled = true;
             };
             inputBox.OKButton.Click += (o, e) =>
             {
-                if (inputBox.InputTextBox.Text.Contains('\\'))
+                if (!ClientText.GuildName(inputBox.InputTextBox.Text))
                 {
-                    ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotUseBackslashInGuildName), ChatType.System);
-                    inputBox.InputTextBox.Text = "";
+                    ChatDialog.ReceiveChat("行会名要 3 到 20 个字，只能用中文、英文、数字、下划线和横线。", ChatType.System);
+                    return;
                 }
-                Network.Enqueue(new C.GuildNameReturn { Name = inputBox.InputTextBox.Text });
+                Network.Enqueue(new C.GuildNameReturn { Name = inputBox.InputTextBox.Text.Trim() });
                 inputBox.Dispose();
             };
             inputBox.Show();
@@ -6637,7 +6707,7 @@ namespace Client.MirScenes
         }
         private void AwakeningLockedItem(S.AwakeningLockedItem p)
         {
-            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID);
+            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);
             if (cell != null)
                 cell.Locked = p.Locked;
         }
@@ -6734,7 +6804,7 @@ namespace Client.MirScenes
 
         private void MailLockedItem(S.MailLockedItem p)
         {
-            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID);
+            MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);
             if (cell != null)
                 cell.Locked = p.Locked;
         }
@@ -6753,6 +6823,21 @@ namespace Client.MirScenes
             };
 
             inputBox.Show();
+        }
+
+        private static long _lastMail;
+
+        /// <summary>服务器 10 秒内只收一封信。太快时提示一声，写好的内容留着。</summary>
+        internal static bool CanSendMail()
+        {
+            int wait = ClientRules.MailWait(CMain.Time, _lastMail);
+            if (wait > 0)
+            {
+                Scene.OutputMessage($"刚寄出一封信，请过 {wait} 秒再寄。");
+                return false;
+            }
+            _lastMail = CMain.Time;
+            return true;
         }
 
         private void MailSent(S.MailSent p)
@@ -10058,7 +10143,7 @@ namespace Client.MirScenes
                     Location = new Point(4, ItemLabel.DisplayRectangle.Bottom),
                     OutLine = true,
                     Parent = ItemLabel,
-                    Text = HoverItem.Info.ToolTip
+                    Text = TipText(HoverItem.Info.ToolTip)
                 };
 
                 ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, TOOLTIPLabel.DisplayRectangle.Right + 4),
@@ -10214,6 +10299,7 @@ namespace Client.MirScenes
             }
 
             StyleItemTip(item, outlines, hideDura);
+            SplitTallTip(outlines);
         }
         public void CreateMailLabel(ClientMail mail)
         {
@@ -10661,6 +10747,7 @@ namespace Client.MirScenes
 
         public PathFinder PathFinder;
         public List<Node> CurrentPath = null;
+        private Point _pathFrom;
 
         public static Point MapLocation
         {
@@ -10782,6 +10869,7 @@ namespace Client.MirScenes
         public void LoadMap()
         {
             ResetMap();
+            MapObject.ClearLabels();
 
             MapObject.MouseObjectID = 0;
             MapObject.TargetObjectID = 0;
@@ -11526,7 +11614,7 @@ namespace Client.MirScenes
                     Effect effect = ob.Effects[e];
                     if (!effect.Blend || CMain.Time < effect.Start || (!(effect is Missile) && effect.Light < ob.Light)) continue;
 
-                    light = effect.Light;
+                    light = ClientGuards.LightIndex(effect.Light, DXManager.Lights.Count);
 
                     p = effect.DrawLocation;
 
@@ -11556,7 +11644,7 @@ namespace Client.MirScenes
                     Effect effect = Effects[e];
                     if (!effect.Blend || CMain.Time < effect.Start) continue;
 
-                    light = effect.Light;
+                    light = ClientGuards.LightIndex(effect.Light, DXManager.Lights.Count);
                     if (light == 0) continue;
 
                     p = effect.DrawLocation;
@@ -11755,6 +11843,12 @@ namespace Client.MirScenes
                 }
 
                 MirItemCell cell = GameScene.SelectedCell;
+                UserItem held = cell.Item;
+                if (held == null)
+                {
+                    GameScene.SelectedCell = null;
+                    return;
+                }
                 if (cell.Item.Info.Bind.HasFlag(BindMode.DontDrop))
                 {
                     MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.YouCannotDrop), cell.Item.FriendlyName), MirMessageBoxButtons.OK);
@@ -11770,12 +11864,12 @@ namespace Client.MirScenes
                     {
                         Network.Enqueue(new C.DropItem
                         {
-                            UniqueID = cell.Item.UniqueID,
+                            UniqueID = held.UniqueID,
                             Count = 1,
                             HeroInventory = cell.GridType == MirGridType.HeroInventory
                         });
 
-                        cell.Locked = true;
+                        if (cell.Item?.UniqueID == held.UniqueID) cell.Locked = true;
                     };
                     messageBox.Show();
                 }
@@ -11788,12 +11882,12 @@ namespace Client.MirScenes
                         if (amountBox.Amount <= 0) return;
                         Network.Enqueue(new C.DropItem
                         {
-                            UniqueID = cell.Item.UniqueID,
+                            UniqueID = held.UniqueID,
                             Count = (ushort)amountBox.Amount,
                             HeroInventory = cell.GridType == MirGridType.HeroInventory
                         });
 
-                        cell.Locked = true;
+                        if (cell.Item?.UniqueID == held.UniqueID) cell.Locked = true;
                     };
 
                     amountBox.Show();
@@ -12114,15 +12208,22 @@ namespace Client.MirScenes
                     return;
                 }
 
-                var path = GameScene.Scene.MapControl.PathFinder.FindPath(MapObject.User.CurrentLocation, CurrentPath.Last().Location);
-
-                if (path != null && path.Count > 0)
-                    GameScene.Scene.MapControl.CurrentPath = path;
-                else
+                // 还在原来的路上、前面一格没被挡住，就接着走，不用每一步都把整张图再找一遍。
+                int here = CurrentPath.FindIndex(x => User.CurrentLocation == x.Location);
+                bool strayed = here < 0 && User.CurrentLocation != _pathFrom;
+                if (strayed || here + 1 < CurrentPath.Count && !EmptyCell(CurrentPath[here + 1].Location))
                 {
-                    AutoPath = false;
-                    return;
+                    var path = GameScene.Scene.MapControl.PathFinder.FindPath(MapObject.User.CurrentLocation, CurrentPath.Last().Location);
+
+                    if (path != null && path.Count > 0)
+                        GameScene.Scene.MapControl.CurrentPath = path;
+                    else
+                    {
+                        AutoPath = false;
+                        return;
+                    }
                 }
+                _pathFrom = User.CurrentLocation;
 
                 Node currentNode = CurrentPath.SingleOrDefault(x => User.CurrentLocation == x.Location);
                 if (currentNode != null)
@@ -12361,7 +12462,7 @@ namespace Client.MirScenes
                     }
                     break;
                 case Spell.FlashDash:
-                    if (actor.GetMagic(Spell.FlashDash).Level <= 1 && actor.IsDashAttack() == false)
+                    if (magic.Level <= 1 && actor.IsDashAttack() == false)
                     {
                         actor.ClearMagic();
                         return;
@@ -12464,6 +12565,22 @@ namespace Client.MirScenes
             double x = p2.X - p1.X;
             double y = p2.Y - p1.Y;
             return Math.Sqrt(x * x + y * y);
+        }
+
+        // 只看地面能不能站，不看人和怪。
+        internal bool OpenGround(Point p)
+        {
+            return ClientViewRules.HasCell(M2CellInfo, Width, Height, p) &&
+                   (M2CellInfo[p.X, p.Y].BackImage & 0x20000000) == 0 && (M2CellInfo[p.X, p.Y].FrontImage & 0x8000) == 0;
+        }
+
+        // 被人、怪、NPC 占着的格子，和 EmptyCell 同一套规则，找路时只收集一次。
+        internal HashSet<Point> OccupiedCells()
+        {
+            var cells = new HashSet<Point>();
+            foreach (var ob in Objects.Values)
+                if (User?.ScriptWalkThrough.Allows(ob.Race) != true && ob.Blocking) cells.Add(ob.CurrentLocation);
+            return cells;
         }
 
         public bool EmptyCell(Point p)

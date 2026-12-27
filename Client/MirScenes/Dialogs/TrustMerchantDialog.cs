@@ -1315,9 +1315,9 @@ namespace Client.MirScenes.Dialogs
 
         private void TextBox_TextChanged(object sender, EventArgs e)
         {
-            string price = Regex.Replace(PriceTextBox.TextBox.Text, @"[^\d]", "");
-
-            if (uint.TryParse(price, NumberStyles.AllowThousands, nfi, out Amount))
+            if (!ClientRules.Price(PriceTextBox.TextBox.Text, out Amount))
+                SellItemButton.Enabled = false;
+            else
             {
                 if (MarketType == MarketPanelType.Consign)
                 {
@@ -1390,7 +1390,7 @@ namespace Client.MirScenes.Dialogs
 
             SellItemSlot = GameScene.SelectedCell.Item;
             tempCell = GameScene.SelectedCell;
-            tempCell.Locked = true;
+            tempCell.HoldLock();
             GameScene.SelectedCell = null;
             PriceTextBox.SetFocus();
         }

@@ -232,13 +232,15 @@ namespace Server.MirEnvir
             if (v == null) return def;
             if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "是" || v == "开") return true;
             if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "否" || v == "关") return false;
-            return def;
+            return string.IsNullOrWhiteSpace(v) ? def : ConfigReport.Bad(IniPath, section, key, ConfigReport.Switch, def);
         }
 
         private static double GetDouble(Dictionary<string, Dictionary<string, string>> ini, string section, string key, double def)
         {
             string v = Get(ini, section, key);
-            if (v == null || !double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double result)) return def;
+            if (string.IsNullOrWhiteSpace(v)) return def;
+            if (!double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double result))
+                return ConfigReport.Bad(IniPath, section, key, ConfigReport.Number, def);
             return result;
         }
 

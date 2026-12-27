@@ -50,7 +50,7 @@ namespace Server.MirObjects
         public abstract int MaxHealth { get; }
         public byte PercentHealth
         {
-            get { return (byte)(Health / (float)MaxHealth * 100); }
+            get { return MaxHealth <= 0 ? (byte)0 : (byte)Math.Clamp(Health / (float)MaxHealth * 100, 0F, 100F); }
         }
 
         public byte Light;
@@ -297,8 +297,15 @@ namespace Server.MirObjects
                     return min;
             }
 
-            return Envir.Random.Next(min, max + 1);
+            return RollBetween(min, max);
         }
+
+        //两头都算在内，上限填到整数最大也不越界
+        private static int RollBetween(int min, int max) =>
+            max == int.MaxValue ? (int)Random.Shared.NextInt64(min, (long)max + 1) : Envir.Random.Next(min, max + 1);
+
+        private bool Dodges(MapObject attacker) =>
+            RollBetween(0, Math.Max(0, Stats[Stat.Agility])) > attacker.Stats[Stat.Accuracy];
 
         public int GetRangeAttackPower(int min, int max, int range)
         {
@@ -307,7 +314,7 @@ namespace Server.MirObjects
 
             decimal x = ((decimal)min / (Globals.MaxAttackRange)) * (Globals.MaxAttackRange - range);
 
-            min -= (int)Math.Floor(x);
+            min = (int)Math.Clamp(min - Math.Floor(x), int.MinValue, int.MaxValue);
 
             return GetAttackPower(min, max);
         }
@@ -317,7 +324,7 @@ namespace Server.MirObjects
             if (min < 0) min = 0;
             if (min > max) max = min;
 
-            return Envir.Random.Next(min, max + 1);
+            return RollBetween(min, max);
         }
 
         public virtual void Remove(HumanObject player)
@@ -509,7 +516,7 @@ namespace Server.MirObjects
             switch (type)
             {
                 case DefenceType.ACAgility:
-                    if (Envir.Random.Next(Stats[Stat.Agility] + 1) > attacker.Stats[Stat.Accuracy])
+                    if (Dodges(attacker))
                     {
                         BroadcastDamageIndicator(DamageType.Miss);
                         hit = false;
@@ -525,7 +532,7 @@ namespace Server.MirObjects
                         BroadcastDamageIndicator(DamageType.Miss);
                         hit = false;
                     }
-                    if (Envir.Random.Next(Stats[Stat.Agility] + 1) > attacker.Stats[Stat.Accuracy])
+                    if (Dodges(attacker))
                     {
                         BroadcastDamageIndicator(DamageType.Miss);
                         hit = false;
@@ -541,7 +548,7 @@ namespace Server.MirObjects
                     armour = GetDefencePower(Stats[Stat.MinMAC], Stats[Stat.MaxMAC]);
                     break;
                 case DefenceType.Agility:
-                    if (Envir.Random.Next(Stats[Stat.Agility] + 1) > attacker.Stats[Stat.Accuracy])
+                    if (Dodges(attacker))
                     {
                         BroadcastDamageIndicator(DamageType.Miss);
                         hit = false;
@@ -612,7 +619,7 @@ namespace Server.MirObjects
 
         public abstract void ApplyPoison(Poison p, MapObject Caster = null, bool NoResist = false, bool ignoreDefence = true);
 
-        public virtual Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
+        public virtual Buff AddBuff(BuffType type, MapObject owner, long duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
             bool existed = HasBuff(type, out Buff buff);
             if (!existed)

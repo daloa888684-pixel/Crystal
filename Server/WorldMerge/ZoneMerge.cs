@@ -39,6 +39,8 @@ internal sealed class ZoneMerge
         if (!Regex.IsMatch(suffix ?? "", @"\A[A-Za-z0-9]{1,6}\z"))
             throw new ArgumentException("后缀须为 1 至 6 个英文字母或数字。");
 
+        ReleaseMissingRoles(primary, "主区");
+        ReleaseMissingRoles(secondary, "副区");
         var first = CountRecords(primary);
         var second = CountRecords(secondary);
         RemapIds(primary.Accounts.Select(a => a.Index), secondary.Accounts.Select(a => a.Index),
@@ -151,12 +153,55 @@ internal sealed class ZoneMerge
         }
     }
 
+    // 角色归档后，别人的好友名单、绑定和存物记录里还留着旧编号。合区时按人已不在处理。
+    private const int GoneRole = int.MaxValue; // 绑定给已不在的角色：物品留着，照旧谁也用不了。
+
+    private void ReleaseMissingRoles(ZoneData zone, string side)
+    {
+        var roles = zone.Roles.Select(role => role.Index).ToHashSet();
+        bool Missing(int id) => id > 0 && !roles.Contains(id);
+        int friends = 0, partners = 0, bindings = 0, members = 0, keepers = 0;
+        foreach (CharacterInfo role in zone.Roles)
+        {
+            friends += role.Friends.RemoveAll(friend => Missing(friend.Index));
+            if (Missing(role.Married))
+            {
+                role.Married = 0;
+                role.MarriedDate = DateTime.UtcNow;
+                partners++;
+            }
+            if (Missing(role.Mentor))
+            {
+                role.Mentor = 0;
+                role.IsMentor = false;
+                partners++;
+            }
+        }
+        foreach (UserItem item in zone.Items())
+        {
+            if (Missing(item.SoulBoundId)) { item.SoulBoundId = GoneRole; bindings++; }
+            if (Missing(item.WeddingRing)) { item.WeddingRing = -1; bindings++; }
+        }
+        foreach (GuildInfo guild in zone.Guilds)
+        {
+            foreach (GuildRank rank in guild.Ranks) members += rank.Members.RemoveAll(member => Missing(member.Id));
+            foreach (GuildStorageItem slot in guild.StoredItems.Where(slot => slot != null && slot.UserId > 0 && Missing((int)Math.Min(slot.UserId, GoneRole))))
+            {
+                slot.UserId = 0;
+                keepers++;
+            }
+        }
+        if (friends + partners + bindings + members + keepers > 0)
+            Report.Decisions.Add($"{side}有角色已经归档，按人不在处理：好友 {friends} 条、配偶和师徒 {partners} 条、行会成员 {members} 条已去掉，" +
+                $"物品绑定 {bindings} 条、行会存物人 {keepers} 条已改为无主，物品都保留。");
+    }
+
     private static void Rewrite(ZoneData zone, ZoneMap ids)
     {
         foreach (UserItem item in zone.Items())
         {
             item.UniqueID = ids.Items[item.UniqueID];
-            item.SoulBoundId = ZoneMap.Ref(ids.Roles, item.SoulBoundId, "物品绑定");
+            if (item.SoulBoundId != GoneRole) item.SoulBoundId = ZoneMap.Ref(ids.Roles, item.SoulBoundId, "物品绑定");
             item.WeddingRing = ZoneMap.Ref(ids.Roles, item.WeddingRing, "婚戒");
             if (item.RentalInformation != null)
                 item.RentalInformation.OwnerName = ZoneMap.Label(ids.RoleNames, item.RentalInformation.OwnerName);

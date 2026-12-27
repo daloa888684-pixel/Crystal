@@ -43,3 +43,40 @@
 动	SENDTOPMSG	GLOBALMESSAGE "文字" Announcement
 动	SUM	先 MOV U3 <$STR(U1)>，再 INC U3 <$STR(U2)>
 动	LINEMESSAGE	LOCALMESSAGE "文字" Hint（文字要用双引号包起来）
+判	CHECKPKPOINTEX	CHECKPKPOINT > 100
+判	ISSYSOP	ISADMIN
+判	CHECKDC	CHECKDC > 500 < 900（不写 MIN、MAX，前面一对比下限，后面一对比上限）
+判	CHECKMC	CHECKMC > 500 < 900（不写 MIN、MAX，前面一对比下限，后面一对比上限）
+判	CHECKSC	CHECKSC > 500 < 900（不写 MIN、MAX，前面一对比下限，后面一对比上限）
+判	CHECKATTACKMODE	CHECKATTACKMODE 和平（不带等号，写中文：和平、组队、行会、敌对、红名、全体）
+判	CHECKDURA	CHECKITEM 木剑 1 10（第三个数是最低持久）
+判	CHECKRANGEMONCOUNT	CHECKRANGEMONCOUNT 3 330 330 10 > 5；要按怪名数就写 CHECKRANGEMONCOUNTEX 3 稻草人 330 330 10 > 5
+判	CASTLEWARDAY	CASTLEWARAY > 3（少一个 D）
+判	CHECKSLAVENAME	CHECKPET Hen（写数据库里的怪物名）
+动	TAKEOFFITEM	UNEQUIPITEM Weapon（写部位的英文名。背包满了脱不下来也不停，要收东西就再查一遍）
+动	TAKEBAGITEM	TAKEBAGITEM 木剑|铁剑 100 0 20 0 0 N$收了 0 2（名单、最多几件、每件给多少元宝、金币、泡点、经验、记数的变量，最后 0 2 是不收带附加属性的）
+动	UPGRADEITEMEX	UPGRADEITEMEX 武器 MaxDC 2 50 N$成没成（部位、属性、加几点、百分之几、结果放哪）
+动	RESTRENEWLEVEL	SETREBIRTH 0
+动	DELSKILL	REMOVESKILL FlamingSword（技能写英文名）
+动	HAIRSTYLE	CHANGEHAIR 2（0 到 9）
+动	SETCLIENTBUFF	ADDCUSTOMBUFF 名字 60（图标、名字、属性在 Configs\CustomBuffs.ini 里配）
+动	MOB	MONGENEX <$MAP> <$X_COORD> <$Y_COORD> Hen 1 1（怪名写数据库里的名字）
+动	CHANGESLAVELEVEL	CHANGESLAVELEVEL * + 1（中间多写宝宝名字，* 是全部）
+动	MOVESLAVE	MOVESLAVE * <$X_COORD> <$Y_COORD>
+动	OPENWEBSITE	OPENBROWSER http://example.com
+动	OPENMERCHANTBIGDLG	不用命令，在 #SAY 里用 <Panel>、<Img> 这些排版标签自己摆
+动	ADDBUTTON	SHOWMAINBUTTON 按钮名（按钮先在配置里写好）
+动	DELGUILDMEMBER	REMOVEFROMGUILD 天下（踢的是点的这个人）
+动	MUL	MUL N$次数 <$STR(N$次数)> 10（写三个：结果、数一、数二）
+动	DIV	DIV N$次数 <$STR(N$次数)> 10（写三个：结果、数一、数二）
+动	PERCENT	PERCENT N$次数 <$STR(N$次数)> 200（写三个：结果、数一、数二）
+动	MOVR	MOVR N$点 1 10（结果、最小、最大）
+动	FORMULATION	FORMULATION (1+2)*3 N$得数（结果不能放 N1，放 U1 或者 N$名字）
+动	GETHUMVAR	GETHUMVAR 张三 N$积分 N$他的积分（变量写 N$名字，不能写 N1）
+动	SETHUMVAR	SETHUMVAR 张三 N$积分 5（变量写 N$名字，不能写 N1）
+动	GETLISTSTRING	GETLISTSTRING ..\QuestDiary\文本.txt 0 S$一句（结果不能放 S1，放 T1 或者 S$名字）
+动	READINIVALUE	READCONFIGFILEITEM ..\QuestDiary\a.ini 段 键 S$值
+动	WRITEINIVALUE	WRITECONFIGFILEITEM ..\QuestDiary\a.ini 段 键 值
+动	ANSIREPLACETEXT	STRREPLACE S$话 你好吗 好 坏（结果的变量写在最前面）
+动	GETITEMSNUMBER	GETITEMSNUMBER 骨头 N$有几个（结果不能放 N1，放 U1 或者 N$名字）
+动	GETMAPHUMCOUNT	GETMAPHUMCOUNT 3 0 N$人数（中间多一个 0）

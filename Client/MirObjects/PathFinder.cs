@@ -163,6 +163,7 @@ namespace Client.MirObjects
     public class PathFinder
     {
         private Node[,] Grid;
+        private MapRegions _regions;
 
         public MapControl Map;
 
@@ -193,6 +194,11 @@ namespace Client.MirObjects
 
         public List<Node> FindPath(Point start, Point target, int MaxNodes = 0, int maxExpansions = int.MaxValue)
         {
+            _regions ??= new MapRegions(Map.Width, Map.Height, (x, y) => Map.OpenGround(new Point(x, y)));
+            HashSet<Point> occupied = Map.OccupiedCells();
+            if (!_regions.Contains(start) || !_regions.Contains(target)) return null;
+            if (start != target && (occupied.Contains(target) || !_regions.Linked(start, target))) return null;
+
             Node startNode = GetNode(start);
             Node targetNode = GetNode(target);
 
@@ -216,7 +222,7 @@ namespace Client.MirObjects
 
                 foreach (Node neighbor in GetNeighbours(currentNode))
                 {
-                    if (!neighbor.Walkable || closedSet.Contains(neighbor))
+                    if (!Map.OpenGround(neighbor.Location) || occupied.Contains(neighbor.Location) || closedSet.Contains(neighbor))
                         continue;
 
                     int newMovementCostToNeighbor = currentNode.GCost + GetDistance(currentNode, neighbor);

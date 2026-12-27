@@ -83,10 +83,12 @@
             }
             CurrentDelay = (long)Math.Round((double)BaseSpawnRate * (double)60000);
         }
-        public void Save(BinaryWriter writer)
+        public void Save(BinaryWriter writer) => Save(writer, CurrentTickcounter);
+
+        internal void Save(BinaryWriter writer, ulong ticks)
         {
             writer.Write(BaseSpawnRate);
-            writer.Write(CurrentTickcounter);
+            writer.Write(ticks);
             writer.Write(Respawn.Count);
             foreach (RespawnTickOption Option in Respawn)
                 Option.Save(writer);

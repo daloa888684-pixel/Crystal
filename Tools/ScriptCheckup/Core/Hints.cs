@@ -33,7 +33,10 @@ public sealed class Hints
     }
 
     /// <summary>这一行怎么改。能照原来的数写出来的，就直接写给他抄。</summary>
-    public string For(Command command, bool check)
+    public string For(Command command, bool check) => Direct(command, check) ?? For(command.Name, check);
+
+    /// <summary>照原来的数写出来、引擎也收的那一行。写不出来返回空。</summary>
+    public string? Direct(Command command, bool check)
     {
         var (name, args) = (command.Name, command.Args);
         string? direct = check ? (name, args) switch
@@ -60,7 +63,7 @@ public sealed class Hints
                 _ => null,
             };
         if (direct != null && _engine.Probe(direct, check) is { Taken: true, Message: "" }) return "换成 " + (command.Not ? "NOT " : "") + direct + "。";
-        return For(name, check);
+        return null;
     }
 
     /// <summary>星期几的英文（允许拼错一两个字母）换成 1 到 7，认不出来就是 0。</summary>
