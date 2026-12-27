@@ -189,7 +189,7 @@ public partial class NPCScript
                 segment.ParseCheck(text);
                 if (segment.CheckList.Count == previous) //不能悄悄丢掉，丢了就等于成立
                 {
-                    if (!ScriptPoint.Rejected) ScriptPoint.Reject("没有这个判断，或者后面少写了，这一行按不成立算");
+                    if (!ScriptPoint.Rejected) ScriptPoint.Current.Report("没有这个判断，或者后面少写了，这一行按不成立算");
                     segment.CheckList.Add(new NPCChecks(CheckType.Invalid));
                 }
             }
