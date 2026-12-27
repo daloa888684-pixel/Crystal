@@ -195,6 +195,8 @@ internal static class ImportTests
         Check("版本一个字没动", Prints(version) == versionBefore);
         Check("正式服一个字没动", Prints(server) == serverBefore);
 
+        SafetyTests.Import(work, version, server, Check);
+
         // ---------- 真的开服 ----------
         var start = TrialStart.Run(test, self, _ => { });
         Check("试开服", start is { Started: true, Maps: 4, Npcs: 2, StartPoints: 1 } && start.Monsters == start.ExpectedMonsters && start is { Shop: 3, Recipes: 1, Castles: 1, CastleUnits: 3 } && start.Problems.Any(p => p.Contains("没文件的图")), start.ToString() + string.Join("；", start.Problems));
