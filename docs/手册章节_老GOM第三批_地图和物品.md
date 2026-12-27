@@ -49,12 +49,12 @@ DELMAPGATE 密道 3
 ```text
 [@收黑铁]
 #IF
-CHECKMINE 黑铁矿石 5 10
+CHECKMINE 黑铁矿 5 10
 #ACT
-TAKEMINE 黑铁矿石 5 10
+TAKEMINE 黑铁矿 5 10
 GIVEGOLD 20000
 #ELSEACT
-LOCALMESSAGE "要 5 块纯度 10 以上的黑铁矿石" System
+LOCALMESSAGE "要 5 块纯度 10 以上的黑铁矿" System
 ```
 
 - 不写比较符就是“大于等于”，GOM 的 `?` 也是这个意思。还能写 `>` `<` `=`。
@@ -68,6 +68,23 @@ LOCALMESSAGE "要 5 块纯度 10 以上的黑铁矿石" System
 | `TAKECASTLEGOLD 100000` | 从金库扣掉 10 万，不进谁的口袋。不够就一点不扣，后面的动作停下 |
 
 自己站在哪座城的地方就算哪座城，都不在就算第一座。
+
+`TAKECASTLEGOLD` 不看是谁在取。做成给人领钱的页，前面一定要先写 `ISCASTLEGUILD`（占城行会的人）或者 `ISCASTLEMASTER`（占城行会的会长），不然谁点谁领：
+
+```text
+[@领军费]
+#IF
+ISCASTLEMASTER
+CHECKCASTLEGOLD ? 100000
+#ACT
+TAKECASTLEGOLD 100000
+GIVEGOLD 100000
+#ELSEACT
+LOCALMESSAGE "城主才能领，金库里还要有 10 万" System
+```
+
+- 先收后给，`GIVEGOLD` 写在 `TAKECASTLEGOLD` 下面。攻城的时候金库锁着，收不到就停，不会白给。
+- 有两座以上的城，改用 `TAKECONQUESTGOLD 城编号`。它自己会看是不是这座城的城主行会，钱进行会金库。
 
 ## 给绑定的装备
 

@@ -274,7 +274,7 @@
 | 取消拉回 | `BREAKTIMERECALL` | 能用 | 同左 |  |
 | 整队传送 | `GROUPMAPMOVE 3 330 330 40` | 能用 | 同左 | 一样，40 级以下的留在原地。随机坐标用 GROUPMOVE。 |
 | 整行会传送 | `GUILDMAPMOVE 3 330 330 40` | 能用 | 同左 | 要会长点才行。 |
-| 一张图的人全传走 | `MOVEMAPPLAY 3 0 330 330` | 能用 | 同左 |  |
+| 一张图的人全传走 | `MOVEMAPPLAY 3 0 330 266` | 能用 | 同左 |  |
 | 记住这里 | `TAGMAPINFO 1` | 能用 | 同左 | 1 到 6 号，每人自己的。整套写法看样例 02。 |
 | 回到记住的地方 | `TAGMAPMOVE 1` | 能用 | 同左 | 没记过、去不了，会停在这一行。收钱写在它后面。 |
 | 批量传送 | `BATCHMOVE 3 5 @页` | 要改写 | `BATCHDELAY 5` <br> `ADDBATCH 3` <br> `BATCHMOVE` | 每张停几秒写在 BATCHDELAY 里，地图一张一张 ADDBATCH，落点随机。照抄日志会报错，不会传。 |
