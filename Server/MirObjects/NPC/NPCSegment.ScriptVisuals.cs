@@ -21,8 +21,6 @@ namespace Server.MirObjects
                 case "SETSHADOWSHOW":
                 case "SETBODYCOLOR":
                 case "H.SETBODYCOLOR":
-                case "HUMANHP" when parts.Length > 1 && parts[1].Length > 0 && !"+-=".Contains(parts[1][0]):
-                    return false; // 没写符号的是百分比写法，由人物命令处理
                 case "HUMANHP":
                 case "M.HUMANHP":
                     actions.Add(new NPCActions(ActionType.ScriptVisual, parts));
