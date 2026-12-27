@@ -34,7 +34,9 @@ internal static partial class Scenarios
     internal static void StorageChecks(Envir world, string report, string profile)
     {
         var lines = new List<string>();
-        if (profile == "storage-checks")
+        if (profile.StartsWith("storage-startup-", StringComparison.Ordinal))
+            StartupChecks(world, profile["storage-startup-".Length..], lines);
+        else if (profile == "storage-checks")
         {
             ValidateMainFile(world, lines);
             ValidateSidecars(world, lines);
