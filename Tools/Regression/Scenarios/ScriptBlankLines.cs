@@ -83,7 +83,7 @@ internal static partial class Scenarios
                 "[@Note]", "#IF", "\t;说明", "\t//说明", "LEVEL > 0", "#ACT", "\t; 说明", "LOCALMESSAGE \"QA-TAB:注\" System", "",
                 "[@Named] ;页名后面带说明", "#ACT ;说明", "LOCALMESSAGE \"QA-TAB:名\" System", "",
                 "[@After]//下一页", "#ACT", "LOCALMESSAGE \"QA-TAB:串页\" System", "",
-                "\t#INCLUDE\t[SystemScripts\\缩进引用.txt]\t@Shared",
+                "\t#INCLUDE\t[SystemScripts/缩进引用.txt]\t@Shared",
             ]).Replace("\t#INCLUDE", "[@Shared]\n\t#INCLUDE", StringComparison.Ordinal));
         });
         using var bot = await Join(1, Lab.FirstPort, true, token);
