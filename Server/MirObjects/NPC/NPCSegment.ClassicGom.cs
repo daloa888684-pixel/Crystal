@@ -35,6 +35,7 @@ public partial class NPCSegment
         AddClassicGomTriggers(table);
         AddClassicGomBag(table);
         AddClassicGomFight(table);
+        AddClassicGomMisc(table);
         return table;
     }
 
@@ -60,6 +61,7 @@ public partial class NPCSegment
     static partial void AddClassicGomTriggers(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomBag(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomFight(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomMisc(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);

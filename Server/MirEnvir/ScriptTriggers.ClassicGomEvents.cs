@@ -14,7 +14,7 @@ namespace Server.MirEnvir;
 public static partial class ScriptTriggers
 {
     private const long StepGap = 250;
-    private static readonly string[] EventPages = ["ProtectHP", "ChangePowerTimeOut0", "ChangePowerTimeOut1", "ChangePowerTimeOut2", "Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
+    private static readonly string[] EventPages = ["BeginTakeOn", "BeginTakeOff", "TakeOnEx", "TakeOffEx", "ProtectHP", "ChangePowerTimeOut0", "ChangePowerTimeOut1", "ChangePowerTimeOut2", "Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
 
     private sealed class StepState { public long Next; }
     private static readonly ConditionalWeakTable<PlayerObject, StepState> Steps = new();
@@ -28,6 +28,10 @@ public static partial class ScriptTriggers
         state.Next = Envir.Time + StepGap;
         Enqueue(player, [page], new Dictionary<string, string> { [AliveOnly] = "1" }); // 一步踩死了就不跑
     }
+
+    /// <summary>现在是不是在 [@BeginTakeOn]（穿）或 [@BeginTakeOff]（脱）里。</summary>
+    internal static bool BeforeWearing(PlayerObject player, bool takingOn) =>
+        TryGetArg(player, "CLASSICWEAR", out string mark) && mark == (takingOn ? "1" : "0");
 
     /// <summary>没有参数的一页。死了就不跑。</summary>
     internal static void ClassicGomEvent(PlayerObject player, string name)
