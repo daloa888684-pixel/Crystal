@@ -25,8 +25,7 @@ namespace Server
 
         private void MiningInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            if (MinesChanged)
-                Settings.SaveMines();
+            SettingsSaver.Run(this, Text, (MinesChanged, Settings.SaveMines));
         }
 
         private void UpdateMines()

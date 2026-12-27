@@ -67,21 +67,14 @@ namespace Server
         private void BalanceConfigForm_FormClosed(object sender, FormClosedEventArgs e)
         {
             //save configs
-            if (BaseStatsChanged)
-            {
-                Settings.SaveBaseStats();
-                SMain.Envir.RequiresBaseStatUpdate();
-            }
-
-            if (HeroBaseStatsChanged)
-            {
-                Settings.SaveHeroBaseStats();
-                SMain.Envir.RequiresHeroBaseStatUpdate();
-            }
-
-            if (equipmentWeightsChanged) Settings.SaveEquipmentWeights();
-            if (RandomItemStatsChanged) Settings.SaveRandomItemStats();
-            if (GuildsChanged) Settings.SaveGuildSettings();
+            SettingsSaver.Run(this, Text,
+                (BaseStatsChanged, () => Settings.SaveBaseStats()),
+                (HeroBaseStatsChanged, () => Settings.SaveHeroBaseStats()),
+                (equipmentWeightsChanged, Settings.SaveEquipmentWeights),
+                (RandomItemStatsChanged, Settings.SaveRandomItemStats),
+                (GuildsChanged, Settings.SaveGuildSettings));
+            if (BaseStatsChanged) SMain.Envir.RequiresBaseStatUpdate();
+            if (HeroBaseStatsChanged) SMain.Envir.RequiresHeroBaseStatUpdate();
         }
 
         private void tabControl1_SelectedIndexChanged(object sender, EventArgs e)

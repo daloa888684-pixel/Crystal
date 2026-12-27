@@ -2069,7 +2069,7 @@ namespace Server.MirEnvir
                 var saveTime = Time + (long)saveMinutes * Settings.Minute;
                 var online = M2ConsoleOptions.Current;
                 var userTime = Time + online.Interval * Settings.Second;
-                var lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                var lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                 var processTime = Time + 1000;
                 var startTime = Time;
 
@@ -2247,12 +2247,12 @@ namespace Server.MirEnvir
                         if (noticeMinutes != configuredNoticeMinutes)
                         {
                             noticeMinutes = configuredNoticeMinutes;
-                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                            lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                         }
 
-                        if (LineMessages.Count > 0 && Time >= lineMessageTime)
+                        if (noticeMinutes > 0 && LineMessages.Count > 0 && Time >= lineMessageTime)
                         {
-                            lineMessageTime = Time + noticeMinutes * Settings.Minute;
+                            lineMessageTime = Time + (long)noticeMinutes * Settings.Minute;
                             RuntimeGuard.Run("滚动公告", this, static world => world.Broadcast(new S.Chat
                             {
                                 Message = LineMessages[world.Random.Next(LineMessages.Count)],
