@@ -1,6 +1,7 @@
 using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
+using Server.MirObjects;
 
 namespace Regression;
 
@@ -94,9 +95,9 @@ internal static partial class Scenarios
         track("重新读过以后又能存", () => !Refused(Settings.SaveMail) && File.ReadAllLines(mail).Contains("MailCapacity=99") && File.ReadAllLines(mail).Contains("CostPer1k=18"));
     }
 
-    [Scenario(1563, "M2 里下架和删除寄售")]
+    [Scenario(1563, "M2 里管理寄售和行会")]
     public static Task<string> MarketAdministration(string root, string evidence, CancellationToken token) =>
-        SettingsProbe.Check(root, evidence, "Market", 5, token);
+        SettingsProbe.Check(root, evidence, "Market", 9, token);
 
     private static void Settings_Market(Envir world, int port, Action<string, Func<bool>> track)
     {
@@ -147,5 +148,21 @@ internal static partial class Scenarios
         track("已经成交的不能再删或下架", () => Refused(() => world.DeleteListing(sold.AuctionID, "")) && Refused(() => world.ExpireListing(sold.AuctionID)) &&
             world.Auctions.Contains(sold) && !sold.Expired);
         track("没有的单号说明白", () => Refused(() => world.DeleteListing(1, "")));
+
+        var head = (PlayerObject)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(PlayerObject));
+        head.Info = seller;
+        var guild = new GuildObject(new GuildInfo(head, "验收管理会") { GuildIndex = 9900 });
+        guild.Ranks[0].Members[0].Player = null;
+        var members = new GuildRank { Name = "会员", Index = 1 };
+        members.Members.Add(new GuildMember { Name = bidder.Name, Id = bidder.Index });
+        guild.Ranks.Add(members);
+        guild.Info.Membercount = 2;
+        track("唯一的会长移不出去", () => Refused(() => world.RemoveGuildMember(guild, seller.Name)) && guild.Ranks[0].Members.Count == 1 && guild.Info.Membercount == 2);
+        world.RemoveGuildMember(guild, bidder.Name);
+        track("普通会员照常移出", () => members.Members.Count == 0 && guild.Info.Membercount == 1 && Refused(() => world.RemoveGuildMember(guild, bidder.Name)));
+        world.ChangeGuildNotice(guild, ["第一行", "", "第三行"]);
+        track("公告照行存", () => guild.Info.Notice.SequenceEqual(["第一行", "", "第三行"]));
+        track("公告一行太长时说明白，原来的不动", () => Refused(() => world.ChangeGuildNotice(guild, [new string('长', Globals.MaxGuildNoticeLineLength + 1)])) &&
+            guild.Info.Notice.Count == 3);
     }
 }

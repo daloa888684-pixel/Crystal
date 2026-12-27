@@ -151,7 +151,9 @@ namespace Server.Systems
                 var lm = (ListViewItem)m;
 
                 string member = lm.SubItems[0].Text;
-                MainLoop.Run(this, "移出行会成员", () => Guild.DeleteMember(member), () =>
+                if (MessageBox.Show(this, $"把 {member} 移出行会 {GuildName}？", "移出行会成员",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                MainLoop.Run(this, "移出行会成员", () => SMain.Envir.RemoveGuildMember(Guild, member), () =>
                 {
                     MemberListView.Items.Remove(lm);
                     main.ProcessGuildViewTab();
@@ -167,15 +169,16 @@ namespace Server.Systems
             var guild = SMain.Envir.GetGuild(GuildName);
             if (guild == null) return;
 
-            List<string> newNotice = GuildNoticeBox.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None).ToList();
+            // 这个框里换行只有 \n，要按框自己的行来取，不然全挤成一行。
+            List<string> newNotice = GuildNoticeBox.Lines.ToList();
 
-            // Log the guild notice update
-            string noticeUpdateLog = $"Guild: '{GuildName}' notice changed by SYSTEM.";
-            SMain.EnqueueChat(noticeUpdateLog);
-
-            Logger.GetLogger(LogType.Server).Info(noticeUpdateLog);
-
-            MainLoop.Run(this, "行会公告", () => guild.NewNotice(newNotice), () => SetGuildNotice(guild.Info.Notice));
+            MainLoop.Run(this, "行会公告", () => SMain.Envir.ChangeGuildNotice(guild, newNotice), () =>
+            {
+                string noticeUpdateLog = $"Guild: '{GuildName}' notice changed by SYSTEM.";
+                SMain.EnqueueChat(noticeUpdateLog);
+                Logger.GetLogger(LogType.Server).Info(noticeUpdateLog);
+                SetGuildNotice(guild.Info.Notice);
+            });
         }
         #endregion
 
