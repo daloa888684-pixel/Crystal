@@ -300,7 +300,7 @@ public sealed partial class ScriptConverter
 
     /// <summary>
     /// 调用的、跳去的那一页停用了，这一页也跟着停用，一层层往上。
-    /// 自己不收不给、点进去也没有白给的页，照开：停用的那一页自己会说“还没搬好”。
+    /// 自己只说话、点进去也没有白给的页，照开：停用的那一页自己会说“还没搬好”。
     /// </summary>
     private void SpreadStops()
     {
@@ -308,12 +308,12 @@ public sealed partial class ScriptConverter
         {
             more = false;
             // 隔着几层调用、跳转才到停用的页，也算没做成
-            var lost = _stops.Keys.ToHashSet();
+            var lost = _stops.Keys.Concat(_undone).ToHashSet();
             while (_callSites.Any(c => !lost.Contains(c.Key) && c.Value.Any(s => lost.Contains(s.Target)) && lost.Add(c.Key))) { }
             foreach (var (caller, sites) in _callSites)
                 foreach (var (line, at, target, jump) in sites)
                     if (lost.Contains(target) && !_stops.GetValueOrDefault(caller, []).Any(s => s.Line == line) && PageAt(caller) is { } page &&
-                        (HasStakes(page) || !jump && (sites.Any(s => s.Target != target && PageAt(s.Target) is { } other && HasStakes(other)) || LeadsToGift(caller))))
+                        (DoesThings(page) || !jump && (sites.Any(s => s.Target != target && PageAt(s.Target) is { } other && DoesThings(other)) || LeadsToGift(caller))))
                     {
                         if (!_stops.TryGetValue(caller, out var list)) _stops[caller] = list = [];
                         list.Add(new(line, (jump ? "跳到 " : "#CALL ") + target.Label, jump ? $"它要跳去的 [{target.Label}] 停用了，或者里面有一步停用了" : $"它调用的 {target.File} 的 [{target.Label}] 停用了，或者里面有一步停用了", false, at));
@@ -371,7 +371,7 @@ public sealed partial class ScriptConverter
         List<Stop> unpaid = [], unknown = [];
         List<int> blocks = [0];
         // 有收有给的段；做了说话以外的事的段；挡人的段
-        HashSet<int> stakes = [], heavy = [], guards = [];
+        HashSet<int> stakes = [], heavy = [], guards = [], done = [];
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
@@ -419,9 +419,11 @@ public sealed partial class ScriptConverter
         FlushSay();
         // 钱收了，东西却发不出来，也不行
         if (pays) stops.AddRange(unpaid);
-        // 转生、改名这类没做成，旁边的奖励却照给，也不行。触发页里几段互不相干，只看同一段
-        stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? stakes.Contains(s.At) : stakes.Count > 0));
-        if (!trigger && stops.Count > 0 && stops.All(s => s.Check) && stakes.Count == 0 && !stops.Any(s => heavy.Contains(s.At)) &&
+        // 有一条认不出，而这一页真的会办事（给、收、加名单、记变量、传送），整页停。触发页里几段互不相干，只看同一段
+        done.UnionWith(stakes);
+        stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? done.Contains(s.At) : done.Count > 0));
+        if (unknown.Count > 0) _undone.Add(Key(doc, page));
+        if (!trigger && stops.Count > 0 && stops.All(s => s.Check) && done.Count == 0 && !stops.Any(s => heavy.Contains(s.At)) &&
             !(stops.Any(s => guards.Contains(s.At)) && (doc.Kind == ScriptKind.Diary || LeadsToGift(Key(doc, page))))) output = Part(output);
         Pad(output);
         return output;
@@ -430,13 +432,12 @@ public sealed partial class ScriptConverter
         List<string> Part(List<string> lines)
         {
             var first = stops[0];
-            bool guard = stops.Any(s => guards.Contains(s.At));
             foreach (int at in stops.Select(s => s.At).Distinct().OrderDescending())
             {
                 int end = blocks.Where(b => b > at).DefaultIfEmpty(lines.Count).Min();
                 lines = [.. lines[..at], "#IF", "#ACT", $"LOCALMESSAGE \"{PartMessage}\" Hint", "; ---- 这一段停用：条件认不出。补好以后去掉每行开头的分号 ----", .. lines[at..end].Select(l => l.StartsWith(';') ? l : "; " + l), .. lines[end..]];
             }
-            if (!_again) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, Stopping.Part, $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "") + "。这一页只有对话，不收也不给，别的段照开" + (guard ? "。停的那段是用来挡人的，现在谁都能往下点，传送这类先看一眼" : "")));
+            if (!_again) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, Stopping.Part, $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "") + "。这一页只有对话，不收也不给，别的段照开"));
             stops.Clear();
             return lines;
         }
@@ -532,6 +533,7 @@ public sealed partial class ScriptConverter
             if (late || jump) go = "GOTO " + name;
             output.Add(go);
             if (HasStakes(body)) stakes.Add(block);
+            if (DoesThings(body)) done.Add(block);
             if (!OnlyTalks(body)) heavy.Add(block);
             if (jump) guards.Add(block);
             if (!robot && !jump && !_again && Depth(key) > MaxDepth) Halt(number, line, $"一层套一层超过 {MaxDepth} 层，引擎不跑后面的");
@@ -541,7 +543,7 @@ public sealed partial class ScriptConverter
                 sites.Add((number, block, key, false));
             }
             Report("脚本调用", "#CALL", Outcome.Auto, doc.Name, number, line, $"{go}（页面从 {called.Name} 引进来）", late ? "引擎的定时脚本要等这一页跑完才去那一页，看一眼先后要不要紧"
-                : dialog && !jump ? "那一页里有对话，本页后面还有别的事。对话看得到，里面的按钮可能点不动，进游戏点一下" : "引擎用 #INCLUDE 引用文件", late || dialog && !jump);
+                : dialog && !jump ? "那一页是菜单，本页后面还有别的事。菜单出得来，但里面的按钮点不动，要手工改：把后面的事挪到前面，或者搬进那一页" : "引擎用 #INCLUDE 引用文件", late || dialog && !jump);
         }
 
         void Command(string line, int number, bool check)
@@ -583,6 +585,7 @@ public sealed partial class ScriptConverter
                 bool deducts = Deducts(rewrite.Name, line);
                 pays |= deducts;
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
+                if (Works(line)) done.Add(block);
                 if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
                     unpaid.Add(new(number, line, $"数据库里没有“{item.Groups[3].Value}”，发不出来，前面的已经收了", false, block));
                 if (AutoJump.IsMatch(line))
@@ -590,6 +593,7 @@ public sealed partial class ScriptConverter
                         if (Sibling(doc.Name, link.Value) is { } target && target != Key(doc, page) && PageAt(target) is { } there)
                         {
                             if (HasStakes(there)) stakes.Add(block);
+                            if (DoesThings(there)) done.Add(block);
                             if (_again) continue;
                             if (!_callSites.TryGetValue(Key(doc, page), out var sites)) _callSites[Key(doc, page)] = sites = [];
                             sites.Add((number, block, target, true));

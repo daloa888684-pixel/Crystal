@@ -10,6 +10,7 @@
     <!-- 机器人直接用自动测试那一份，协议改了一起跟着变 -->
     <Compile Include="..\..\Regression\Bot.cs" Link="Bot.cs" />
     <Compile Include="..\..\Regression\Check.cs" Link="Check.cs" />
+    <EmbeddedResource Include="按钮样例\*.txt" LogicalName="按钮/%(Filename)" />
     <ProjectReference Include="..\Core\GomImportCheck.Core.csproj" />
   </ItemGroup>
 </Project>

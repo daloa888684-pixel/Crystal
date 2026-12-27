@@ -240,7 +240,7 @@ internal static partial class SafetyTests
         Is("[@main]", "#ACT|GOTO @菜单");
         Has("[@先判断再菜单]", "#ACT|GOTO @菜单|#IF");
         Has("[@收钱在中间]", "LOOPGOTO @收钱菜单 1|#IF");
-        Check("点不动的标出来", r.Changes.Any(c => c.Confirm && c.Note.Contains("按钮可能点不动")));
+        Check("点不动的标出来", r.Changes.Any(c => c.Confirm && c.Note.Contains("按钮点不动")));
         Has("[@收钱在最后]", "GOTO @收钱菜单|BREAK");
         Has("[@收完再给]", "LOOPGOTO @收石头 1|#IF");
         Is("[@三个或者]", "#OR|LEVEL > 60|CHECKGOLD >= 7|CHECKITEM 样例石 9|#ACT|BREAK|#IF|#ACT|GIVE 样例剑 1|#IF|#ACT");

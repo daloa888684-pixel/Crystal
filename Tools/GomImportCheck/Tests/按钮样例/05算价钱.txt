@@ -1,0 +1,99 @@
+;期望 @三倍 扣 金币 300 给 样例药 3
+;期望 @打折 扣 金币 125 给 样例药 1
+; PERCENT 只写两个数时，各个 GOM 版本说法不一。这里按工具的改法算，报告里标了要看一眼
+;期望 @小数 扣 金币 150 给 样例药 1
+;期望 @除零 扣 金币 100 给 样例药 1
+;期望 @按级 扣 金币 100 给 样例药 1
+;期望 @求和 扣 金币 300 给 样例药 1
+;期望 @减价 扣 金币 90 给 样例药 1
+[@main]
+#SAY
+算价钱\
+<三倍/@三倍> <打折/@打折> <小数/@小数> <除零/@除零> <按级/@按级> <求和/@求和> <减价/@减价>
+[@三倍]
+#IF
+#ACT
+MOV N1 100
+MUL N1 N1 3
+#IF
+CHECKGOLD <$STR(N1)>
+#ACT
+TAKE 金币 <$STR(N1)>
+GIVE 样例药 3
+#ELSESAY
+要 <$STR(N1)> 金币
+[@打折]
+#IF
+#ACT
+MOV N1 100
+PERCENT N1 80
+#IF
+CHECKGOLD <$STR(N1)>
+#ACT
+TAKE 金币 <$STR(N1)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(N1)> 金币
+[@小数]
+#IF
+#ACT
+MOV N1 100
+MUL N1 N1 1.5
+#IF
+CHECKGOLD <$STR(N1)>
+#ACT
+TAKE 金币 <$STR(N1)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(N1)> 金币
+[@除零]
+#IF
+#ACT
+MOV N1 100
+DIV N1 N1 0
+#IF
+CHECKGOLD <$STR(N1)>
+#ACT
+TAKE 金币 <$STR(N1)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(N1)> 金币
+[@按级]
+#IF
+#ACT
+MOV N2 <$LEVEL>
+MUL N2 N2 10
+#IF
+CHECKGOLD <$STR(N2)>
+#ACT
+TAKE 金币 <$STR(N2)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(N2)> 金币
+[@求和]
+#IF
+#ACT
+MOV P0 100
+MOV P1 200
+MOV P9 0
+SUM P0 P1
+#IF
+LARGE P9 0
+CHECKGOLD <$STR(P9)>
+#ACT
+TAKE 金币 <$STR(P9)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(P9)> 金币
+[@减价]
+#IF
+#ACT
+MOV N3 100
+DEC N3 10
+#IF
+CHECKGOLD <$STR(N3)>
+#ACT
+TAKE 金币 <$STR(N3)>
+GIVE 样例药 1
+#ELSESAY
+要 <$STR(N3)> 金币

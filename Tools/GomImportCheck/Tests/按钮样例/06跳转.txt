@@ -1,0 +1,86 @@
+;期望 @跳过去 扣 金币 100 给 样例药 1
+;期望 @先跳后给 扣 金币 100 给 样例药 1
+;期望 @确定买 扣 金币 100 给 样例剑 1
+;期望 @分支甲 扣 金币 50 给 样例药 1
+;期望 @断开 扣 金币 100 给 样例药 1
+;期望 @否则跳 扣 金币 100 给 样例药 1
+[@main]
+#SAY
+跳转\
+<跳过去/@跳过去> <先跳后给/@先跳后给> <再问一次/@再问> <分支/@分支> <断开/@断开> <否则跳/@否则跳> <第二页/@第二页>
+[@跳过去]
+#IF
+#ACT
+GOTO @收钱给药
+[@收钱给药]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#SAY
+给你药\<返回/@main>
+#ELSESAY
+没钱\<返回/@main>
+[@先跳后给]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GOTO @给药
+[@给药]
+#IF
+#ACT
+GIVE 样例药 1
+[@再问]
+#SAY
+真的要买吗？\<确定/@确定买> <算了/@main>
+[@确定买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例剑 1
+CLOSE
+#ELSESAY
+没钱
+[@分支]
+#IF
+CHECKLEVELEX > 0
+#SAY
+你够级了\<甲/@分支甲>
+#ELSESAY
+你不够级
+[@分支甲]
+#IF
+CHECKGOLD 50
+#ACT
+TAKE 金币 50
+GIVE 样例药 1
+[@断开]
+#IF
+NOT CHECKGOLD 100
+#ACT
+MESSAGEBOX 没钱
+BREAK
+#IF
+CHECKLEVELEX > 0
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+[@否则跳]
+#IF
+CHECKGOLD 100
+#ACT
+GOTO @收钱给药
+#ELSEACT
+GOTO @没钱页
+[@没钱页]
+#SAY
+你没钱\<返回/@main>
+[@第二页]
+#SAY
+第二页\<第三页/@第三页>\<返回/@main>
+[@第三页]
+#SAY
+第三页，点<这里/@第二页>回去
