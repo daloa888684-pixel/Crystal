@@ -810,6 +810,12 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (profile == "smith-use" && action.StartsWith("use-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectItemUse(world, report, action[4..]);
+                        Console.WriteLine("QA-USE-OK-" + action[4..]);
+                        continue;
+                    }
                     if (action == "potion-presets-save" && profile == "auto-potion-presets")
                     {
                         var ini = new InIReader(Path.Combine(Settings.ConfigPath, "AutoPlay.ini"));

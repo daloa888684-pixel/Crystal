@@ -6654,6 +6654,12 @@ namespace Server.MirObjects
                         case 7: //CreditScroll
                             if (item.Info.Price > 0)
                             {
+                                if ((ulong)Account.Credit + item.Info.Price > uint.MaxValue)
+                                {
+                                    ReceiveChat("元宝快到上限了，这张加不下。", ChatType.System);
+                                    Enqueue(p);
+                                    return;
+                                }
                                 GainCredit(item.Info.Price);
                                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CreditsAddedToAccount), item.Info.Price), ChatType.Hint);
                             }
@@ -6752,6 +6758,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    if (ScriptGivesItem(item.Info.Shape) && StackNeedsSpace(item, p)) return;
                     NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
                     break;
@@ -6766,7 +6773,7 @@ namespace Server.MirObjects
                     switch (item.Info.Shape)
                     {
                         case 0:
-                            temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - Math.Min(1000, temp.MaxDura - (temp.CurrentDura / 30)));
+                            temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - Math.Min(1000, (temp.MaxDura - temp.CurrentDura) / 30));
                             break;
                         case 1:
                             break;
@@ -6792,6 +6799,7 @@ namespace Server.MirObjects
                                 break;
                             case 21://BlackStone
                                 {
+                                    if (StackNeedsSpace(item, p)) return;
                                     if (item.Count > 1) item.Count--;
                                     else Info.Inventory[index] = null;
                                     RefreshBagWeight();
@@ -6856,6 +6864,7 @@ namespace Server.MirObjects
                                 break;
                             case 25://Strongbox
                                 {
+                                    if (StackNeedsSpace(item, p)) return;
                                     byte boxtype = item.Info.Effect;
                                     if (item.Count > 1) item.Count--;
                                     else Info.Inventory[index] = null;
@@ -6939,10 +6948,14 @@ namespace Server.MirObjects
                     var conquestOnly = item.Info.Shape == 2;
 
                     var monsterInfo = Envir.GetMonsterInfo(monsterID);
-                    if (monsterInfo == null) break;
-
-                    MonsterObject monster = MonsterObject.GetMonster(monsterInfo);
-                    if (monster == null) break;
+                    MonsterObject monster = monsterInfo == null ? null : MonsterObject.GetMonster(monsterInfo);
+                    if (monster == null)
+                    {
+                        MessageQueue.Enqueue($"数据报错｜物品 {item.Info.Name}｜数据库里没有编号 {monsterID} 的怪物");
+                        ReceiveChat("这件东西现在用不了。", ChatType.System);
+                        Enqueue(p);
+                        return;
+                    }
 
                     if (spawnAsPet)
                     {
@@ -9801,6 +9814,15 @@ namespace Server.MirObjects
                     return;
                 }
 
+                AwakeType current = awake.Type;
+                bool fits = awake.CheckAwakening(item, type);
+                awake.Type = current; //这里只核对，不改物品
+                if (!fits)
+                {
+                    Enqueue(new S.Awakening { result = -1, removeID = -1 });
+                    return;
+                }
+
                 if (HasAwakeningNeedMaterials(item, type))
                 {
                     Info.AccountInfo.Gold -= item.AwakeningPrice();
@@ -9845,6 +9867,12 @@ namespace Server.MirObjects
                         if (item.RentalInformation != null)
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UnableToDowngradeBelongsTo), item.FriendlyName, item.RentalInformation.OwnerName), ChatType.System);
+                            return;
+                        }
+
+                        if (item.Awake.GetAwakeLevel() == 0)
+                        {
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.RemoveFailedLevel0), item.FriendlyName), ChatType.System);
                             return;
                         }
 
@@ -10093,7 +10121,7 @@ namespace Server.MirObjects
                             }
                             else if (materialItem.Count > materialCount[0] - currentCount[0])
                             {
-                                currentCount[0] = (byte)(materialCount[0] - currentCount[0]);
+                                currentCount[0] = materialCount[0];
                             }
                         }
                         else if (materialItem.Info.Shape == 100 &&
@@ -10105,7 +10133,7 @@ namespace Server.MirObjects
                             }
                             else if (materialItem.Count > materialCount[1] - currentCount[1])
                             {
-                                currentCount[1] = (byte)(materialCount[1] - currentCount[1]);
+                                currentCount[1] = materialCount[1];
                             }
                         }
                     }
@@ -12083,6 +12111,13 @@ namespace Server.MirObjects
 
             if (cast)
             {
+                if (Fishing) return;
+                bool hooked = GetFishingItem(FishingSlot.Hook) != null;
+                if (!hooked || GetBait(1) == null)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(hooked ? ServerTextKeys.YouNeedBait : ServerTextKeys.NeedHook), ChatType.System);
+                    return;
+                }
                 DamageItem(rod, 1, true);
             }
 
@@ -12445,6 +12480,19 @@ namespace Server.MirObjects
 
             if (quest == null || !quest.Completed) return;
 
+            if (quest.Info.ItemTasks.Count > 0)
+            {
+                //别的任务可能刚收走同样的东西，交之前按任务包重新数一遍
+                quest.ProcessItem(Info.QuestInventory);
+                if (!quest.CheckCompleted())
+                {
+                    quest.EndDateTime = DateTime.MaxValue;
+                    ReceiveChat("任务物品不够，还差几个。", ChatType.System);
+                    SendUpdateQuest(quest, QuestState.Update);
+                    return;
+                }
+            }
+
             NPCObject npc = null;
 
             for (int i = CurrentMap.NPCs.Count - 1; i >= 0; i--)
@@ -12609,7 +12657,14 @@ namespace Server.MirObjects
                         Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) &&
                         !player.Dead))
                 {
-                    if (player.CheckNeedQuestItem(item, gainItem))
+                    UserItem share = item;
+                    if (gainItem)
+                    {
+                        //每个人各得一份，不能几个任务包里放同一件
+                        share = item.Clone();
+                        share.UniqueID = ++Envir.NextUserItemID;
+                    }
+                    if (player.CheckNeedQuestItem(share, gainItem))
                     {
                         itemCollected = true;
                         player.Report.ItemChanged(item, item.Count, 2, "CheckGroupQuestItem (WinQuestItem)");
@@ -13404,6 +13459,22 @@ namespace Server.MirObjects
                 Enqueue(new S.ObjectChat { ObjectID = Pets[i].ObjectID, Text = message, Type = ChatType.Normal });
                 return;
             }
+        }
+
+        // 一叠里拿走一个腾不出格子，背包没空位时先不开
+        private bool StackNeedsSpace(UserItem item, Packet p)
+        {
+            if (item.Count < 2 || FreeSpace(Info.Inventory) > 0) return false;
+            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoMoreSpace), ChatType.System);
+            Enqueue(p);
+            return true;
+        }
+
+        private bool ScriptGivesItem(int shape)
+        {
+            string key = $"[@_USEITEM({shape})]";
+            return NPCScript.Get(Envir.DefaultNPC.ScriptID)?.NPCPages.Any(page => string.Equals(page.Key, key, StringComparison.OrdinalIgnoreCase) &&
+                page.SegmentList.Any(segment => segment.ActList.Any(act => act.Type == ActionType.GiveItem))) == true;
         }
 
         public void StrongboxRewardItem(int boxtype)
