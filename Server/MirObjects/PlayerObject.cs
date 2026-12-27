@@ -1167,7 +1167,16 @@ namespace Server.MirObjects
                 MyGuild.GainExp(amount);
 
             int stop = limits.StopLevel(Level, script: false);
-            if (MaxExperience <= 0 || Experience < MaxExperience || Level >= stop) return;
+            if (MaxExperience <= 0 || Experience < MaxExperience || Level >= stop)
+            {
+                // 没升级时，排行榜上的经验一小时刷一次；升级时 LevelUp 自己会刷
+                if (!IsGM && Envir.Time - LastRankUpdate >= 3600 * 1000)
+                {
+                    LastRankUpdate = Envir.Time;
+                    Envir.CheckRankUpdate(Info);
+                }
+                return;
+            }
 
             ushort previousLevel = Level;
             var experience = Experience;
@@ -1185,11 +1194,8 @@ namespace Server.MirObjects
             ScriptTriggers.OnEtPlayerLevelUp(this, previousLevel, newLevel);
 
             if (IsGM) return;
-            if ((LastRankUpdate + 3600 * 1000) > Envir.Time)
-            {
-                LastRankUpdate = Envir.Time;
-                Envir.CheckRankUpdate(Info);
-            }
+            LastRankUpdate = Envir.Time;
+            Envir.CheckRankUpdate(Info); // 升级后剩下的经验也要记上
         }
         public override void LevelUp()
         {

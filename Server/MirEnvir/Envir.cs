@@ -5323,12 +5323,13 @@ namespace Server.MirEnvir
             List<RankCharacterInfo> listings = RankType == 0 ? RankTop : RankClass[RankType - 1];
             if (listings == null) return;
 
-            if (RankIndex >= listings.Count || RankIndex < 0) return;
+            int total = OnlineOnly ? OnlineRankingCount[RankType] : listings.Count;
+            if (RankIndex >= total || RankIndex < 0) return;
 
             S.Rankings p = new S.Rankings
             {
                 RankType = RankType,
-                Count = OnlineOnly ? OnlineRankingCount[RankType] : listings.Count
+                Count = total
             };
 
             if (con.Player != null)
@@ -5340,9 +5341,11 @@ namespace Server.MirEnvir
             }
 
             int c = 0;
-            for (int i = RankIndex; i < listings.Count; i++)
+            int skip = OnlineOnly ? RankIndex : 0; // 只看在线时，页码按在线的人数算
+            for (int i = OnlineOnly ? 0 : RankIndex; i < listings.Count; i++)
             {
                 if (OnlineOnly && GetPlayer(listings[i].Name) == null) continue;
+                if (skip-- > 0) continue;
 
                 if (!CheckListing(con, listings[i]))
                     p.ListingDetails.Add(listings[i]);
@@ -5366,7 +5369,7 @@ namespace Server.MirEnvir
             DateTime lastUpdated = con.SentRankings[listing.PlayerId];
             if (lastUpdated != listing.LastUpdated)
             {
-                con.SentRankings[listing.PlayerId] = lastUpdated;
+                con.SentRankings[listing.PlayerId] = listing.LastUpdated;
                 return false;
             }
 
@@ -5418,13 +5421,14 @@ namespace Server.MirEnvir
         public int FindRank(List<RankCharacterInfo> Ranking, CharacterInfo info, byte type)
         {
             var startindex = info.Rank[type];
-            if (startindex > 0) //if there's a previously known rank then the user can only have gone down in the ranking (or stayed the same)
+            if (startindex > 0)
             {
-                for (var i = startindex - 1; i < Ranking.Count; i++)
-                {
-                    if (Ranking[i].Name == info.Name)
-                        return i;
-                }
+                if (startindex <= Ranking.Count && Ranking[startindex - 1].PlayerId == info.Index)
+                    return startindex - 1;
+
+                // 名次对不上时整张名单找一遍，不留两行
+                int found = Ranking.FindIndex(rank => rank.PlayerId == info.Index);
+                if (found >= 0) return found;
                 info.Rank[type] = 0;//set the rank to 0 to tell future searches it's not there anymore
             }
             return -1;//index can be 0
@@ -5435,25 +5439,30 @@ namespace Server.MirEnvir
             var CurrentRank = FindRank(Ranking, info, type);
             if (CurrentRank == -1) return false;//not in ranking list atm
 
+            bool Behind(RankCharacterInfo other) =>
+                other.level < info.Level || other.level == info.Level && other.Experience <= info.Experience;
+            bool Ahead(RankCharacterInfo other) =>
+                other.level > info.Level || other.level == info.Level && other.Experience > info.Experience;
+
             var NewRank = CurrentRank;
             //next find our updated rank
-            for (var i = CurrentRank - 1; i >= 0; i--)
+            while (NewRank > 0 && Behind(Ranking[NewRank - 1])) NewRank--;
+            if (NewRank == CurrentRank)
+                while (NewRank < Ranking.Count - 1 && Ahead(Ranking[NewRank + 1])) NewRank++; // 转生、掉级会往下走
+
+            RankCharacterInfo rank = Ranking[CurrentRank];
+            rank.level = info.Level;
+            rank.Experience = info.Experience;
+            rank.Name = info.Name;
+            rank.LastUpdated = Now;
+
+            if (NewRank != CurrentRank)
             {
-                if (Ranking[i].level > info.Level || Ranking[i].level == info.Level && Ranking[i].Experience > info.Experience) break;
-                NewRank = i;
-            }
-
-            Ranking[CurrentRank].level = info.Level;
-            Ranking[CurrentRank].Experience = info.Experience;
-            Ranking[CurrentRank].LastUpdated = Now;
-
-            if (NewRank < CurrentRank)
-            {//if we gained any ranks
-                Ranking.Insert(NewRank, Ranking[CurrentRank]);
-                Ranking.RemoveAt(CurrentRank + 1);
-                for (var i = NewRank + 1; i < Math.Min(Ranking.Count, CurrentRank + 1); i++)
+                Ranking.RemoveAt(CurrentRank);
+                Ranking.Insert(NewRank, rank);
+                for (var i = Math.Min(NewRank, CurrentRank); i <= Math.Max(NewRank, CurrentRank); i++)
                 {
-                    SetNewRank(Ranking[i], i + 1, type);
+                    if (i != NewRank) SetNewRank(Ranking[i], i + 1, type);
                 }
             }
             info.Rank[type] = NewRank + 1;
@@ -5480,21 +5489,28 @@ namespace Server.MirEnvir
                 Ranking.RemoveAt(Rankindex);
                 for (var i = Rankindex; i < Ranking.Count(); i++)
                 {
-                    SetNewRank(Ranking[i], i, 0);
+                    SetNewRank(Ranking[i], i + 1, 0);
                 }
             }
+            info.Rank[0] = 0;
 
             //next class based top
-            Ranking = RankTop;
+            RemoveClassRank(RankClass[(byte)info.Class], info);
+        }
+
+        private void RemoveClassRank(List<RankCharacterInfo> Ranking, CharacterInfo info)
+        {
+            int Rankindex;
             Rankindex = FindRank(Ranking, info, 1);
             if (Rankindex >= 0)
             {
                 Ranking.RemoveAt(Rankindex);
                 for (var i = Rankindex; i < Ranking.Count(); i++)
                 {
-                    SetNewRank(Ranking[i], i, 1);
+                    SetNewRank(Ranking[i], i + 1, 1);
                 }
             }
+            info.Rank[1] = 0;
         }
 
         public void CheckRankUpdate(CharacterInfo info)
@@ -5507,6 +5523,13 @@ namespace Server.MirEnvir
             if (!UpdateRank(Ranking, info, 0))
             {
                 TryAddRank(Ranking, info, 0);
+            }
+
+            RankCharacterInfo overall = Ranking[info.Rank[0] - 1];
+            if (overall.Class != info.Class) // 转职后从原来的职业榜拿掉
+            {
+                RemoveClassRank(RankClass[(byte)overall.Class], info);
+                overall.Class = info.Class;
             }
 
             //now check class top
