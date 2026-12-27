@@ -18,5 +18,8 @@
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/CompareOperatorsExample.txt"
           Link="Fixtures/CompareOperatorsExample.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ConfigExamples/Envir/NPCs/脚本样例/**/*.txt" LinkBase="Samples/NPCs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ConfigExamples/Envir/QuestDiary/脚本样例/**/*.*" LinkBase="Samples/QuestDiary" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Server.MirForms/Localization/Chinese/*.txt" LinkBase="Samples/Localization" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -34,7 +34,7 @@ namespace Server.MirEnvir
             player.Enqueue(new S.CustomItemTooltipInfo
             {
                 ItemId = item.UniqueID,
-                Tooltip = EquipmentCaptions.Current.Display(Find(item)) ?? CustomItemTooltip.Empty(item.ItemIndex)
+                Tooltip = CustomEquipmentSets.AddTo(EquipmentCaptions.Current.Display(Find(item)) ?? CustomItemTooltip.Empty(item.ItemIndex), player, item)
             });
         }
 

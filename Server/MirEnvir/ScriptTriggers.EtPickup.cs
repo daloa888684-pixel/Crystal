@@ -36,6 +36,7 @@ public static partial class ScriptTriggers
 
     internal static void OnEtItemGiven(PlayerObject player, UserItem item)
     {
+        LinkGiven(player, item); //LINKGIVEITEM（claude/gom-cmd3-triggers）
         const string page = "[@ETGIVE]";
         if (item.Info.StackSize != 1 || !HasPage(page) || TryGetArg(player, "ETGIVING", out _)) return;
 
@@ -56,9 +57,10 @@ public static partial class ScriptTriggers
             args[LinkedItemId] = value;
     }
 
-    internal static bool HasLinkedItemContext(PlayerObject player) => TryGetArg(player, LinkedItemId, out _);
+    internal static bool HasLinkedItemContext(PlayerObject player) => HasLink(player) || TryGetArg(player, LinkedItemId, out _);
 
     internal static UserItem GetLinkedItem(PlayerObject player) =>
+        HasLink(player) ? LinkedByScript(player, out _) :
         TryGetArg(player, LinkedItemId, out string value) &&
         ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id > 0
             ? player.GomFindItemById(id) : null;

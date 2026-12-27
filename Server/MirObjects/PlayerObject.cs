@@ -290,6 +290,9 @@ namespace Server.MirObjects
             PendingGuildInvite = null;
             if (Node == null) return;
 
+            ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
+            if (Node == null) return;
+
             safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
@@ -517,6 +520,8 @@ namespace Server.MirObjects
             base.Process();
 
             ScriptTriggers.CheckPersonCombat(this);
+            NPCSegment.ProcessClassicGomTimers(this); //自动加减元宝（claude/gom-cmd3-state）
+            NPCSegment.ProcessClassicGomPlaces(this); //依次传送、限时捡取（claude/gom-cmd3-places）
             ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
             if (Envir.Time >= _nextEtElementExpiry) RefreshStats();
@@ -646,6 +651,7 @@ namespace Server.MirObjects
                     CompleteMine(action.Params);
                     break;
                 case DelayedType.NPC:
+                    action.FlaggedToRemove = true; //页里让人下线时，不会把正在跑的这条再跑一遍
                     CompleteNPC(action.Params);
                     break;
                 case DelayedType.PersonalNpcTimer:
@@ -683,7 +689,8 @@ namespace Server.MirObjects
         internal void DieFromHit(MapObject hitSource)
         {
             if (ScriptTriggers.TryGetArg(this, ScriptTriggers.EtDeathBeforeMark, out _)) return;
-            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime &&
+            if (ScriptRevive(hitSource)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
+            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime && ScriptChance(10) &&
                 !(hitSource != null && EtElementCatalog.Roll(hitSource.Stats[Stat.EtPreventRevival])))
             {
                 LastRevivalTime = Envir.Time + 300000;
@@ -731,7 +738,8 @@ namespace Server.MirObjects
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
-                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0) //红名PK规则：[PK] WeaponCurseRate
+                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0 && //红名PK规则：[PK] WeaponCurseRate
+                        ScriptTriggers.BeforeWeaponCurse(hitter, weapon)) //[@BeginWeaponUnlock]（claude/gom-cmd3-triggers）
                     {
                         weapon.AddedStats[Stat.Luck]--;
                         hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.WeaponHasBeenCursed), ChatType.System);
@@ -1010,13 +1018,16 @@ namespace Server.MirObjects
 
             if (GroupMembers != null)
             {
+                // 算总等级、人数和发经验用同一个条件，隔着地图和死了的都不算。
+                bool Shares(PlayerObject player) => player.CurrentMap == CurrentMap && !player.Dead &&
+                    Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange);
                 int sumLevel = 0;
                 int nearCount = 0;
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
 
-                    if (Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange))
+                    if (Shares(player))
                     {
                         sumLevel += player.Level;
                         nearCount++;
@@ -1028,8 +1039,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
-                    if (player.CurrentMap == CurrentMap &&
-                        Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
+                    if (Shares(player))
                     {
                         uint Share(int points) => (uint)((float)points * partyExpRate[nearCount - 1] * player.Level / sumLevel);
                         player.AwardExperience(GomAdminRates.ApplyMemberExp(this, player, Share(expPoint)), Share(basis));
@@ -1436,7 +1446,7 @@ namespace Server.MirObjects
                 }
                 else
                 {
-                    MyGuildRank = MyGuild.FindRank(Info.Name);
+                    MyGuildRank = MergeNames.FindGuildRank(MyGuild, Info); //按编号找，名字对不上就改过来（claude/gom-cmd5-life）
                     if (MyGuildRank == null)
                     {
                         MyGuild = null;
@@ -1604,6 +1614,7 @@ namespace Server.MirObjects
             // **** NEW: apply map entry rules on login (NoPets/NoGroup/NoHero + MapEnter + party UI) ****
             // This ensures pets unfreeze if the current map allows pets, disbands on NoGroup, and despawns hero on NoHero.
             ApplyMapEntryRules(true);
+            ClassicGomOffline.Claim(this); //OFFLINEPLAY：客户端收到人物资料以后才能给经验（claude/gom-cmd5-life）
 
             if (InSafeZone && Info.LastLogoutDate > DateTime.MinValue)
             {
@@ -2283,6 +2294,7 @@ namespace Server.MirObjects
             if (string.IsNullOrEmpty(message)) return;
             if (CrossSiege.HandleCommand(this, message)) return;
             if (CrossSiege.IsCenter) return;
+            if (message[0] != '@' && ScriptForbids(ScriptBan.Chat)) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
             if (!CanSendChatNow()) return;
@@ -2536,6 +2548,7 @@ namespace Server.MirObjects
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
+                if (CustomEquipmentSets.ProcessCommand(this, parts)) return; //GM @重载套装（claude/custom-equipment-sets）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
                 if (DropVisibility.ProcessCommand(this, parts)) return;
@@ -4353,13 +4366,16 @@ namespace Server.MirObjects
 
                             if (tempConq != null)
                             {
-                                tempConq.StartType = ConquestType.Forced;
-                                tempConq.GuildInfo.AttackerID = tempConq.WarIsOn ? -1 : MyGuild.Guildindex;
-                                tempConq.WarIsOn = !tempConq.WarIsOn;
+                                if (tempConq.WarIsOn) tempConq.WarIsOn = false;
+                                else
+                                {
+                                    tempConq.StartType = ConquestType.Forced;
+                                    tempConq.StartWar(tempConq.Info.Game);
+                                }
                             }
                             else return;
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name), ChatType.System);
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name));
+                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
+                                tempConq.WarIsOn ? ServerTextKeys.WarStarted : ServerTextKeys.WarStopped, tempConq.Info.Name));
 
                             foreach (var pl in Envir.Players)
                             {
@@ -6425,7 +6441,7 @@ namespace Server.MirObjects
                 break;
             }
 
-            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item))
+            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item) || ScriptForbids(ScriptBan.UseItem))
             {
                 Enqueue(p);
                 return;
@@ -6718,6 +6734,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
                     break;
                 case ItemType.Food:
@@ -8023,7 +8040,7 @@ namespace Server.MirObjects
         public void DropItem(ulong id, ushort count, bool isHeroItem)
         {
             S.DropItem p = new S.DropItem { UniqueID = id, Count = count, HeroItem = isHeroItem, Success = false };
-            if (Dead)
+            if (Dead || ScriptForbids(ScriptBan.Drop))
             {
                 Enqueue(p);
                 return;
@@ -8156,6 +8173,7 @@ namespace Server.MirObjects
         }
         public void DropGold(uint gold)
         {
+            if (ScriptForbids(ScriptBan.Drop)) return;
             if (Settings.ManualDropGoldLimit != 0 && gold > Settings.ManualDropGoldLimit)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ManualDropGoldLimited, Settings.ManualDropGoldLimit), ChatType.System);
@@ -10855,6 +10873,13 @@ namespace Server.MirObjects
                     }
                     if (Name == "") return;
 
+                    // 把自己请出去和退会是一回事，行会战没打完都不行。
+                    if (Name == Info.Name && MyGuild.IsAtWar())
+                    {
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotLeaveGuildAtWar), ChatType.System);
+                        return;
+                    }
+
                     if (!MyGuild.DeleteMember(this, Name))
                     {
                         return;
@@ -10969,6 +10994,12 @@ namespace Server.MirObjects
             {
                 PendingGuildInvite = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), guild.Name), ChatType.System);
+                return;
+            }
+            if (guild.IsAtWar())
+            {
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRecruitDuringWar), ChatType.System);
                 return;
             }
             // 入会前的脚本可能修改行会或换发邀请。只消费原来这一份。
@@ -11592,7 +11623,7 @@ namespace Server.MirObjects
 
         public void TradeRequest()
         {
-            if (Envir.Time < NextTradeTime) return;
+            if (Envir.Time < NextTradeTime || ScriptForbids(ScriptBan.Trade)) return;
             NextTradeTime = Envir.Time + Settings.TradeDelay;
 
             if (TradePartner != null)
@@ -11685,6 +11716,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (accept && ScriptForbids(ScriptBan.Trade)) accept = false;
             if (!accept)
             {
                 TradeInvitation.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerRefusedTrade), Info.Name), ChatType.System);
@@ -11767,6 +11799,12 @@ namespace Server.MirObjects
             if (!confirm)
             {
                 TradeLocked = false;
+                return;
+            }
+
+            if (TradePartner != null && (ScriptForbids(ScriptBan.Trade) || TradePartner.ScriptForbids(ScriptBan.Trade)))
+            {
+                TradeCancel();
                 return;
             }
 
@@ -12146,7 +12184,7 @@ namespace Server.MirObjects
 
                         foreach (DropInfo drop in Envir.FishingDrops.Where(x => x.Type == fishingCell.FishingAttribute))
                         {
-                            var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0, EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0);
+                            var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0, EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0, 1, this);
 
                             if (reward != null)
                             {
@@ -14006,6 +14044,7 @@ namespace Server.MirObjects
                 ReceiveChat("升级已过期，原武器已返还。", ChatType.System);
             }
             GainItem(Info.CurrentRefine);
+            ScriptTriggers.WeaponEvent(this, "GetBackupgWeapon", Info.CurrentRefine); //claude/gom-cmd3-triggers
 
             Info.CurrentRefine = null;
             Info.CollectTime = 0;
@@ -14080,6 +14119,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            bool improved = increase > 0 && result != RefinedValue.None;
             switch (result)
             {
                 case RefinedValue.DC when increase > 0:
@@ -14103,6 +14143,7 @@ namespace Server.MirObjects
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
                             Enqueue(new S.RefineItem { UniqueID = uniqueID });
                             Info.Inventory[index] = null;
+                            ScriptTriggers.WeaponEvent(this, "WeaponRefineBroke", item);
                             return;
                         }
 
@@ -14116,6 +14157,7 @@ namespace Server.MirObjects
             }
 
             Enqueue(new S.ItemUpgraded { Item = item });
+            ScriptTriggers.WeaponEvent(this, improved ? "WeaponRefineSuccess" : "WeaponRefineFail", item);
         }
 
         #endregion
@@ -14337,7 +14379,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (!player.AllowMarriage)
+                if (!player.AllowMarriage && !ScriptAsks) //脚本仪式在页面里问对方（claude/gom-marry-master）
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ProposalNotAllowed), ChatType.System);
                     return;
@@ -14374,7 +14416,7 @@ namespace Server.MirObjects
                 }
 
                 player.MarriageProposal = this;
-                player.Enqueue(new S.MarriageRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.MarriageRequest { Name = Info.Name });
             }
             else
             {
@@ -14492,7 +14534,7 @@ namespace Server.MirObjects
                 }
 
                 player.DivorceProposal = this;
-                player.Enqueue(new S.DivorceRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.DivorceRequest { Name = Info.Name });
             }
             else
             {
@@ -14624,11 +14666,9 @@ namespace Server.MirObjects
             }
             else
             {
-                if (partnerP != null)
-                {
-                    partner.MentorExp += MenteeEXP;
-                    MenteeEXP = 0;
-                }
+                // 师父不在线也照样记给他。
+                partner.MentorExp += MenteeEXP;
+                MenteeEXP = 0;
             }
 
             Info.Mentor = 0;
@@ -14695,9 +14735,14 @@ namespace Server.MirObjects
             }
             else
             {
-                mentor.MentorRequest = null;
+                // 他正在考虑别人的申请，不去顶掉。
+                if (mentor.MentorRequest != null && mentor.MentorRequest != this && mentor.MentorRequest.Node != null)
+                {
+                    ReceiveChat($"{mentor.Info.Name} 正在考虑别人的拜师申请，等一下再试。", ChatType.System);
+                    return;
+                }
 
-                if (!mentor.AllowMentor)
+                if (!mentor.AllowMentor && !ScriptAsks)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNotAllowMentorRequests), mentor.Info.Name), ChatType.System);
                     return;
@@ -14727,7 +14772,7 @@ namespace Server.MirObjects
                 }
 
                 mentor.MentorRequest = this;
-                mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
+                if (!ScriptAsks) mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequestSent), ChatType.System);
             }
 
@@ -14750,16 +14795,18 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0)
             {
+                MentorRequest = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAlreadyHaveStudent), ChatType.System);
                 return;
             }
 
-            PlayerObject student = Envir.GetPlayer(MentorRequest.Info.Name);
+            string studentName = MentorRequest.Info.Name;
+            PlayerObject student = Envir.GetPlayer(studentName);
             MentorRequest = null;
 
             if (student == null)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), student.Name), ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), studentName), ChatType.System);
                 return;
             }
             else
@@ -15117,8 +15164,16 @@ namespace Server.MirObjects
             }
             else if (CurrentMap.tempConquest != null)
             {
-                if (checkPalace && CurrentMap.Info.Index == CurrentMap.tempConquest.PalaceMap.Info.Index && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                if (checkPalace && CurrentMap == CurrentMap.tempConquest.PalaceMap && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                {
                     CurrentMap.tempConquest.TakeConquest(this);
+                    // 占下来就停战了，按停战后的样子重新算一次。
+                    if (CurrentMap.tempConquest == null)
+                    {
+                        CheckConquest();
+                        return;
+                    }
+                }
 
                 EnterSabuk();
             }

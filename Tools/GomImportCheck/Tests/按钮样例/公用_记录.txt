@@ -1,0 +1,27 @@
+[@记名单]
+{
+#IF
+#ACT
+ADDNOSUCHLIST ..\QuestDiary\名单\领过.txt
+}
+[@甲菜单]
+{
+#IF
+#ACT
+MOV N18 1
+#SAY
+甲菜单\\<甲买/@甲买>
+}
+[@乙菜单]
+{
+#IF
+#ACT
+#SAY
+乙菜单\\<乙买/@乙买>
+}
+[@丙菜单]
+{
+#IF
+#ACT
+MOV N19 <$STR(N17)>
+}

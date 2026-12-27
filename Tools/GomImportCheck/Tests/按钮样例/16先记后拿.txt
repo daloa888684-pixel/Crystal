@@ -1,0 +1,167 @@
+;期望 @拿剑 扣 不该给 1 给 样例剑 1
+;期望 @拿药 扣 不该给 1 给 样例药 1
+;期望 @拿石 扣 不该给 1 给 样例石 1
+;期望 @拿二 扣 不该给 1 给 样例药 2
+;期望 @换算拿 扣 不该给 1 给 样例药 2
+;期望 @会员领 扣 不该给 1 给 样例药 2
+;期望 @隔层拿 扣 不该给 1 给 样例剑 1
+;期望 @自己重算 扣 金币 100 给 样例药 1
+[@main]
+#SAY
+记号\\<付元宝/@付元宝> <付元宝二/@付元宝二> <挡会员/@挡会员> <字符记号/@字符记号>\\
+<记几个/@记几个> <换算/@换算> <换算拿/@换算拿> <开门/@开门> <进门/@进门>\\
+<算着玩/@算着玩> <自己重算/@自己重算> <别处拿/@别处记> <隔一层/@隔一层> <隔层拿/@隔层拿>
+[@付元宝]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MOV N1 1
+#SAY
+付好了，来拿东西\\<拿剑/@拿剑>
+[@拿剑]
+#IF
+EQUAL N1 1
+#ACT
+MOV N1 0
+GIVE 样例剑 1
+#ELSESAY
+还没付
+[@付元宝二]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+INC P2 1
+#SAY
+付好了\\<拿药/@拿药>
+[@拿药]
+#IF
+LARGE P2 0
+#ACT
+DEC P2 1
+GIVE 样例药 1
+#ELSESAY
+还没付
+[@挡会员]
+#IF
+NOT CHECKVIPNOSUCH 1
+#ACT
+MOV N3 9
+#IF
+#ACT
+#SAY
+进来吧\\<拿石/@拿石>
+[@拿石]
+#IF
+EQUAL N3 9
+#ACT
+MESSAGEBOX 你不是会员
+BREAK
+#IF
+#ACT
+GIVE 样例石 1
+[@字符记号]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MOV S1 付过
+#SAY
+付好了\\<拿二/@拿二>
+[@拿二]
+#IF
+EQUAL S1 付过
+#ACT
+MOV S1 没付
+GIVE 样例药 2
+#ELSESAY
+还没付
+[@记几个]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MOV N44 2
+#SAY
+付好了，回首页换算
+[@换算]
+#IF
+LARGE N44 0
+#ACT
+MOV N45 <$STR(N44)>
+#SAY
+算好了
+#ELSESAY
+还没付
+[@换算拿]
+#IF
+LARGE N45 0
+#ACT
+GIVE 样例药 2
+#ELSESAY
+还没算
+[@开门]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MOV N46 1
+#SAY
+门开了
+[@进门]
+#IF
+EQUAL N46 1
+#SAY
+会员房\\<领/@会员领>
+#ELSESAY
+门没开
+[@会员领]
+#IF
+#ACT
+GIVE 样例药 2
+[@别处记]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MOV N47 1
+#SAY
+付好了，去找另一个人拿
+[@算着玩]
+#IF
+#ACT
+PLAYNOSUCH 10
+MOV N48 7
+#SAY
+算好了
+[@自己重算]
+#IF
+#ACT
+MOV N48 100
+#IF
+CHECKGOLD <$STR(N48)>
+#ACT
+TAKE 金币 <$STR(N48)>
+GIVE 样例药 1
+#ELSESAY
+没钱
+[@隔一层]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+LOOPGOTO @去付 1
+MOV N49 1
+#SAY
+付好了
+[@去付]
+#IF
+#ACT
+PAYNOSUCH 10
+[@隔层拿]
+#IF
+EQUAL N49 1
+#ACT
+GIVE 样例剑 1
+#ELSESAY
+还没付

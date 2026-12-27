@@ -35,7 +35,7 @@ public sealed record FieldRule(string Table, string Modes, string From, string T
 /// <summary>可以改的几张对照表。文件在就读文件里的，不在就用这里的默认值，写出去给用户改。</summary>
 public static class Tables
 {
-    public const string Fields = "字段对照表.csv", Looks = "外观对照表.csv", Races = "怪物行为对照表.csv", Names = "同名清单.csv";
+    public const string Fields = "字段对照表.csv", Looks = "外观对照表.csv", Races = "怪物行为对照表.csv", Names = "同名清单.csv", Parameters = "参数对照表.csv";
 
     // 引擎字段里带 〔〕 的，不是照抄一个数，由程序按说明处理
     public const string Ignore = "〔不搬〕", Tell = "〔没搬，列出来〕", Look = "〔外观对照表〕", Behaviour = "〔怪物行为对照表〕", Requirement = "〔需要条件〕", Speed = "〔武器攻速〕", Source = "〔强度或神圣〕",

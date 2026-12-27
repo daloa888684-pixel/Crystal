@@ -1,0 +1,16 @@
+; 【22 杀怪任务·功能部分】杀对了怪就加一只。和 NPC 脚本 22_杀怪任务 配着用。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\22_杀怪任务.txt]
+;     2 在 00Default.txt 的 [@_KillMob] 页里加一行（写法见目录网页）：
+; 接线：[@_KillMob] → CALLEX @样22_数怪
+; 【能改的】不用改。
+; 【怎么验收】见 NPC 脚本 22_杀怪任务 的开头。
+
+[@样22_数怪]
+#IF
+CHKVAR N$样22_要几只 > 0
+CHKVAR N$样22_杀了 < <$STR(N$样22_要几只)>
+CHKSTR <$MONNAME> = <$STR(S$样22_怪)>
+#ACT
+INC N$样22_杀了 1
+LOCALMESSAGE "<$STR(S$样22_怪)> <$STR(N$样22_杀了)>/<$STR(N$样22_要几只)>" Hint

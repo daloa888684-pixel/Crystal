@@ -33,6 +33,6 @@ public static partial class ScriptTriggers
         args["ETKILLERNAME"] = args["KILLERCODE"];
         args["ETKILLERNAMECLIENT"] = args["KILLERNAME"];
         args["CURRRTARGETNAME"] = args["KILLERNAME"];
-        return args;
+        return WithCurrentTarget(args, killer); //<$C.USERNAME> 等（claude/gom-cmd3-combat）
     }
 }

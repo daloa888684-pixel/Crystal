@@ -304,6 +304,7 @@ namespace Server.MirDatabase
     {
         public List<ItemInfo> Items;
         public uint Gold;
+        internal List<DropInfo> Sources; //和 Items 一一对应：这件是哪一行爆率出的
     }
 
     public class GroupDropInfo : List<DropInfo>
@@ -331,6 +332,7 @@ namespace Server.MirDatabase
 
         public byte Type;
         public bool QuestRequired;
+        public string Page; //物品|@页面：中了几率再问脚本掉不掉（claude/gom-cmd5-small）
 
         public static DropInfo FromLine(string s)
         {
@@ -360,6 +362,8 @@ namespace Server.MirDatabase
             }
             else
             {
+                int page = parts[1].IndexOf("|@", StringComparison.Ordinal);
+                if (page > 0) (parts[1], info.Page) = (parts[1][..page], parts[1][(page + 1)..]);
                 info.Item = Envir.GetItemInfo(parts[1]);
                 if (info.Item == null) return null;
 
@@ -441,6 +445,18 @@ namespace Server.MirDatabase
             });
         }
 
+        /// <summary>宝箱、黑铁盒、分解的爆率不问脚本，带“|@页面”的行报错不用，不然限量会变成不限量（claude/gom-cmd5-small）。</summary>
+        internal static void RefusePages(List<DropInfo> list, string file)
+        {
+            foreach (var group in list.Where(drop => drop.GroupedDrop != null)) RefusePages(group.GroupedDrop, file);
+            list.RemoveAll(drop =>
+            {
+                if (drop.Page == null) return false;
+                MessageQueue.Enqueue($"爆率文件 {file}.txt：「{drop.Item.Name}|{drop.Page}」不能带页面，这一行不用。带页面的只能写在怪物和钓鱼的爆率里，还有脚本 DROP 用的爆率文件");
+                return true;
+            });
+        }
+
         private static void ParseGroup(DropInfo parentDrop, string name, List<string> lines, int startLine)
         {
             bool start = false, finish = false;
@@ -514,7 +530,20 @@ namespace Server.MirDatabase
             return lines;
         }
 
-        public DropRewardInfo AttemptDrop(int itemDropRatePercentOffset = 0, int goldDropRatePercentOffset = 0, double mapMultiplier = 1)
+        /// <param name="killer">写了“物品|@页面”的，中了几率还要问这个人的脚本；没有人就不掉（claude/gom-cmd5-small）。</param>
+        public DropRewardInfo AttemptDrop(int itemDropRatePercentOffset = 0, int goldDropRatePercentOffset = 0, double mapMultiplier = 1, Server.MirObjects.PlayerObject killer = null, Server.MirObjects.MapObject from = null)
+        {
+            var reward = Roll(itemDropRatePercentOffset, goldDropRatePercentOffset, mapMultiplier);
+            for (int i = (reward?.Items.Count ?? 0) - 1; i >= 0; i--)
+                if (reward.Sources[i].Page != null && !ScriptTriggers.AllowDrop(killer, reward.Sources[i], from))
+                {
+                    reward.Items.RemoveAt(i);
+                    reward.Sources.RemoveAt(i);
+                }
+            return reward;
+        }
+
+        private DropRewardInfo Roll(int itemDropRatePercentOffset, int goldDropRatePercentOffset, double mapMultiplier)
         {
             int rate = (int)(Chance / (Settings.DropRate));
 
@@ -534,6 +563,7 @@ namespace Server.MirDatabase
 
             uint gold = 0;
             var items = new List<ItemInfo>();
+            var sources = new List<DropInfo>();
 
             if (Gold > 0)
             {
@@ -552,20 +582,23 @@ namespace Server.MirDatabase
             else if (Item != null)
             {
                 items.Add(Item);
+                sources.Add(this);
             }
             else if (GroupedDrop != null)
             {
                 var tempItems = new List<ItemInfo>();
+                var tempSources = new List<DropInfo>();
 
                 foreach (var item in GroupedDrop)
                 {
-                    var reward = item.AttemptDrop(itemDropRatePercentOffset, goldDropRatePercentOffset, mapMultiplier);
+                    var reward = item.Roll(itemDropRatePercentOffset, goldDropRatePercentOffset, mapMultiplier);
 
                     if (reward != null)
                     {
                         gold += reward.Gold;
 
                         tempItems.AddRange(reward.Items);
+                        tempSources.AddRange(reward.Sources);
 
                         if (GroupedDrop.First)
                         {
@@ -578,19 +611,23 @@ namespace Server.MirDatabase
                 {
                     if (tempItems.Count > 0)
                     {
-                        items.Add(tempItems[Envir.Random.Next(tempItems.Count)]);
+                        int pick = Envir.Random.Next(tempItems.Count);
+                        items.Add(tempItems[pick]);
+                        sources.Add(tempSources[pick]);
                     }
                 }
                 else
                 {
                     items.AddRange(tempItems);
+                    sources.AddRange(tempSources);
                 }
             }
 
             return new DropRewardInfo
             {
                 Gold = gold,
-                Items = items
+                Items = items,
+                Sources = sources
             };
         }
     }

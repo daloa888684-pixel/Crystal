@@ -39,6 +39,9 @@ public sealed class DataConverter
     // ---------- 地图 ----------
 
     /// <summary>先读地图，脚本和刷怪要拿它来查地图在不在。</summary>
+    /// <summary>引擎找地图分大小写，版本里 D001 和 d001 混着写，统一成登记时的写法，不然连接和出生点会悄悄丢掉。</summary>
+    private string Real(string map) => Maps.TryGetValue(map, out string? own) ? own : map;
+
     public void ReadMaps()
     {
         if (Open("MapInfo.txt") is not { } file) return;
@@ -112,6 +115,7 @@ public sealed class DataConverter
                     // 同一个参数有的写法收、有的不收，按最差的显示
                     flags[key] = (outcome > old.Item1 ? outcome : old.Item1, old.Item2 + 1, old.Item3, outcome >= old.Item1 && why.Length > 0 ? why : old.Item4);
                     if (outcome == Outcome.No) continue;
+                    if (target == "NORECONNECT" && argument != null) argument = Real(argument);
                     kept.Add(argument == null ? target : $"{target}({argument})");
                 }
                 if (minimaps.TryGetValue(id, out string? image) && !kept.Any(k => k.StartsWith("MINIMAP("))) kept.Add($"MINIMAP({image})");
@@ -130,6 +134,7 @@ public sealed class DataConverter
                 if (!Maps.Contains(map)) { good = false; _result.Missing.Add(new("地图", map, name, number, "地图连接：" + line)); }
             if (!good) { failed++; Bad(title, name, number, line, "连接的地图没有登记，引擎会跳过这一条"); continue; }
             string extra = Regex.IsMatch(link.Groups[7].Value, "NEEDHOLE", RegexOptions.IgnoreCase) ? " NEEDHOLE" : "";
+            (from, to) = (Real(from), Real(to));
             string clean = $"{from} {link.Groups[2].Value},{link.Groups[3].Value} -> {to} {link.Groups[5].Value},{link.Groups[6].Value}{extra}";
             body.Append(clean).Append("\r\n");
             if (clean == line) direct++; else changed++;
@@ -171,7 +176,7 @@ public sealed class DataConverter
             int size = c.Length > 4 && Int(c[4], out int range) ? range : 10;
             if (size <= 0) { failed++; Bad(title, name, i + 1, line, "多边形安全区，引擎只有方形的，要在地图编辑里自己画一个差不多大的"); continue; }
             if (Maps.Count > 0 && !Maps.Contains(c[0])) { failed++; _result.Missing.Add(new("地图", c[0], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
-            _mapText.Append($"STARTZONE({c[0]},{size},{x},{y})\r\n");
+            _mapText.Append($"STARTZONE({Real(c[0])},{size},{x},{y})\r\n");
             good++;
         }
         _result.Data.Add(new(title, name, total, 0, good, failed, "并进了导入用的 MapInfo.txt"));
@@ -205,12 +210,13 @@ public sealed class DataConverter
                 if (c.Length < 7 || !Int(c[1], out int x) || !Int(c[2], out int y) || !Int(c[4], out int range) || !Int(c[5], out int count) || !Int(c[6], out int delay))
                 { failed++; Bad(title, name, i + 1, line, "列数不够或者数字写错，应该是 地图 X Y 怪物 范围 数量 间隔"); continue; }
                 if (!Fits(x, y, range, count, delay)) { failed++; Bad(title, name, i + 1, line, "数字太大，引擎最多 32767"); continue; }
+                if (x < 0 || y < 0 || range < 0 || count < 0 || delay < 0) { failed++; Bad(title, name, i + 1, line, "坐标、范围、数量、间隔不能是负数"); continue; }
                 bool map = Maps.Count == 0 || Maps.Contains(c[0]), monster = _result.Database.Monsters.Count == 0 || _result.Database.Monsters.Contains(c[3]);
                 if (!map) _result.Missing.Add(new("地图", c[0], name, i + 1, line));
                 if (!monster) _result.Missing.Add(new("怪物", c[3], name, i + 1, line));
                 if (!map) { failed++; Bad(title, name, i + 1, line, "地图没有登记"); continue; }
                 if (c.Skip(7).Any(v => v is not "0")) extras++;
-                _spawns.Add($"{c[0]},{x},{y},{c[3]},{range},{count},{Math.Max(1, delay)},0");
+                _spawns.Add($"{Real(c[0])},{x},{y},{c[3]},{range},{count},{Math.Max(1, delay)},0");
                 good++;
             }
         }
@@ -238,7 +244,7 @@ public sealed class DataConverter
             string guard = m.Groups[1].Value, map = m.Groups[2].Value;
             if (Maps.Count > 0 && !Maps.Contains(map)) { failed++; _result.Missing.Add(new("地图", map, name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
             if (_result.Database.Monsters.Count > 0 && !_result.Database.Monsters.Contains(guard)) _result.Missing.Add(new("怪物", guard, name, i + 1, line));
-            _spawns.Add($"{map},{m.Groups[3].Value},{m.Groups[4].Value},{guard},0,1,1,{int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) % 8}");
+            _spawns.Add($"{Real(map)},{m.Groups[3].Value},{m.Groups[4].Value},{guard},0,1,1,{int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) % 8}");
             good++;
         }
         _result.Data.Add(new(title, name, total, 0, good, failed, "并进了导入用的 MonGen.txt"));
@@ -270,7 +276,7 @@ public sealed class DataConverter
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
-                rows.Add($"新{++index},{output},{c[1]},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");
+                rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");
                 good++;
             }
             _result.Data.Add(new(title, name, total, 0, good, failed, "外观编号照抄，两边的 NPC 素材编号不一样，进游戏要对一遍"));
@@ -349,7 +355,10 @@ public sealed class DataConverter
                 var odds = Regex.Match(c[0], @"^(\d+)/(\d+)$");
                 if (!odds.Success || c.Length < 2 || Chance(odds.Groups[1].Value, odds.Groups[2].Value) is not { } rate) { failed++; Fail("看不懂，应该是 1/几率 物品"); continue; }
                 string item = c[1];
-                if (item.Contains('|') || item.Contains('@')) { failed++; Fail("爆出时触发脚本的写法，引擎没有"); continue; }
+                // 物品|@页面：中了几率再问脚本掉不掉，引擎认（claude/gom-cmd5-small）
+                string page = "";
+                if (Regex.Match(item, @"^([^|@]+)\|(@[^|@\s\[\]]+)$") is { Success: true } asks) (item, page) = (asks.Groups[1].Value, "|" + asks.Groups[2].Value);
+                if (item.Contains('|') || item.Contains('@') || page.Length > 0 && item is "金币" or "Gold") { failed++; Fail("引擎的爆率没有这种写法"); continue; }
                 if (random) rate = "1/1";
                 string text;
                 if (item is "金币" || item.Equals("Gold", StringComparison.OrdinalIgnoreCase))
@@ -368,17 +377,19 @@ public sealed class DataConverter
                     }
                     // 一次爆多件：引擎一行只出一件，写几行
                     int count = c.Length > 2 && Int(c[2], out int n) && n is > 1 and <= 20 ? n : 1;
-                    text = string.Join("\r\n", Enumerable.Repeat($"{rate} {item}", count));
+                    text = string.Join("\r\n", Enumerable.Repeat($"{rate} {item}{page}", count));
                 }
-                if (!_engine.ReadsDrop(text.Split("\r\n")[0].Replace(" " + item, " " + probe))) { failed++; Fail("引擎不收这一行"); continue; }
+                if (!_engine.ReadsDrop(text.Split("\r\n")[0].Replace(" " + item + page, " " + probe + page))) { failed++; Fail("引擎不收这一行"); continue; }
                 output.Append(text).Append("\r\n");
                 if (text == line) direct++;
-                else { changed++; _result.Changes.Add(new("", file, number, raw.Trim(), text.Replace("\r\n", " ⏎ "), c[0] != rate ? "几率换成 1/几" : "格式换成引擎的", false)); }
+                else { changed++; _result.Changes.Add(new("", file, number, raw.Trim(), text.Replace("\r\n", " ⏎ "), c[0] != rate ? Exact(odds) ? "几率换成 1/几" : $"引擎只能写 1/几，{c[0]} 取了最近的 {rate}{(rate == "1/1" ? "，变成每次都出" : "")}" : "格式换成引擎的", c[0] != rate && !Exact(odds))); }
 
                 void Fail(string reason) { Bad(title, file, number, line, reason); output.Append("; [不支持] ").Append(line).Append("\r\n"); }
             }
             if (depth == 0 && (groups != 0 || waiting)) _result.Warnings.Add($"{file}：爆率分组的括号不成对，进游戏前看一下");
         }
+
+        static bool Exact(Match odds) => long.Parse(odds.Groups[2].Value, CultureInfo.InvariantCulture) % long.Parse(odds.Groups[1].Value, CultureInfo.InvariantCulture) == 0;
 
         static string? Chance(string top, string bottom)
         {

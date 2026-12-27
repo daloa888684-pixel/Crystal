@@ -1,0 +1,33 @@
+;期望 @先算后领 给 样例剑 1 一次
+;期望 @查后领 给 样例剑 1 一次
+[@main]
+#SAY
+先算\\<进去/@进去> <查一下/@查一下>
+[@进去]
+#IF
+CHECKNOSUCH 1
+#ACT
+MOV N15 1
+#IF
+#SAY
+里面\\<先算后领/@先算后领>
+[@先算后领]
+#IF
+EQUAL N15 1
+#ACT
+MESSAGEBOX 你领过了
+BREAK
+#IF
+#ACT
+GIVE 样例剑 1
+[@查一下]
+#IF
+CHECKNOSUCH 1
+#SAY
+你领过了
+#ELSESAY
+没领过\\<查后领/@查后领>
+[@查后领]
+#IF
+#ACT
+GIVE 样例剑 1

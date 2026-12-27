@@ -1,0 +1,65 @@
+; 【42 全服捐献】大家一起捐金币，凑够目标全服开双倍经验，然后重新开始凑。捐多的有榜。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/42_全服捐献
+; 【能改的】@设置 里带 ★ 的几个数；@MAIN 里带 ★ 的几档。榜用了全服变量 A8101 到 A8103、G8100 到 G8103。
+; 【怎么验收】1 金币不够捐不了。2 捐一次，进度涨。3 凑够目标，全服公告，杀怪经验变双倍，进度回到多出来的那部分。
+;     4 双倍时间过了自己停。5 重启后进度还在。6 榜上按捐的多少排。
+
+[@设置]
+#ACT
+; ★ 凑多少金币开一次
+CALCVAR GLOBAL 样42_目标 = 5000000
+; ★ 经验变成百分之几、多少秒
+MOV N$样42_倍 200
+MOV N$样42_秒 3600
+
+[@MAIN]
+#ACT
+CALLEX @设置
+SORTVAR N$样42_我捐 3 A8101 G8101 G8100
+#SAY
+全服一起捐，凑够 <$GLOBAL(样42_目标)> 金币，所有人双倍经验 <$STR(N$样42_秒)> 秒。
+现在凑了 <$GLOBAL(样42_凑了)>，你一共捐过 <$STR(N$样42_我捐)>。
+; ★ 几档
+<捐 1万/@捐,10000>
+<捐 10万/@捐,100000>
+<捐 100万/@捐,1000000>
+#IF
+CHKVAR G8100 >= 1
+#SAY
+捐得最多：<$STR(A8101)> <$STR(G8101)>
+#IF
+CHKVAR G8100 >= 2
+#SAY
+第二：<$STR(A8102)> <$STR(G8102)>
+#IF
+CHKVAR G8100 >= 3
+#SAY
+第三：<$STR(A8103)> <$STR(G8103)>
+#IF
+#SAY
+<关闭/@EXIT>
+
+[@捐]
+#ACT
+CALLEX @设置
+#IF
+CHECKGOLD < <$PARAM1>
+#SAY
+金币不够，要 <$PARAM1>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$PARAM1>
+INC N$样42_我捐 <$PARAM1>
+CALCVAR GLOBAL 样42_凑了 + <$PARAM1>
+#SAY
+谢谢，现在凑了 <$GLOBAL(样42_凑了)>。
+<返回/@MAIN>
+#IF
+CHKVAR GLOBAL 样42_凑了 >= <$GLOBAL(样42_目标)>
+#ACT
+CALCVAR GLOBAL 样42_凑了 - <$GLOBAL(样42_目标)>
+MAPKILLMONEXPRATE * <$STR(N$样42_倍)> <$STR(N$样42_秒)>
+GLOBALMESSAGE "<$USERNAME> 捐上了最后一笔，全服双倍经验开始！" Announcement

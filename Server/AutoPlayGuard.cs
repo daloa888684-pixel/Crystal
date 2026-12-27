@@ -24,6 +24,7 @@ namespace Server
             public Point Center;
             public byte Radius;
             public int MapIndex = -1;
+            public long CalledUntil; //脚本刚叫客户端开始挂机
 
             //行为检测
             public long StreakStart, LastCombat, NextStreakLog;
@@ -55,13 +56,16 @@ namespace Server
 
             if (!p.Hunting)
             {
+                if (st.Hunting) ScriptTriggers.ClassicGomEvent(player, "StopAutoPlayGame"); //（claude/gom-cmd5-life）
                 st.Hunting = false;
                 return;
             }
+            bool fresh = !st.Hunting;
 
             if (!AutoPlayConfig.ServerCheck)
             {
                 st.Hunting = true;
+                if (fresh) AskScript(player, st);
                 return;
             }
 
@@ -83,6 +87,37 @@ namespace Server
                 Log(player, st, $"报上来的挂机半径 {p.Radius} 超过服务端上限 {AutoPlayConfig.MaxRadius}，按上限算");
 
             st.Hunting = true;
+            if (fresh) AskScript(player, st);
+        }
+
+        /// <summary>[@StartAutoPlayGame]：脚本里没跑到 STARTAUTOPLAYGAME 就停下来。脚本自己叫开始的不再问一遍（claude/gom-cmd5-life）。</summary>
+        private static void AskScript(PlayerObject player, State st)
+        {
+            bool called = Envir.Time < st.CalledUntil;
+            st.CalledUntil = 0;
+            if (!called && !ScriptTriggers.AllowAutoPlay(player)) StopByScript(player);
+        }
+
+        internal static bool IsHunting(PlayerObject player) => States.TryGetValue(player, out State st) && st.Hunting;
+
+        /// <summary>让客户端开始挂机。范围和打法用玩家在内挂窗口里设的。本地图不让挂返回 false。</summary>
+        internal static bool StartByScript(PlayerObject player)
+        {
+            if (!AutoPlayConfig.AttackAllowed(player.CurrentMap)) return false;
+            if (IsHunting(player)) return true;
+            Get(player).CalledUntil = Envir.Time + 5000;
+            var rules = AutoPlayConfig.CreateRules(player.CurrentMap);
+            rules.Window = S.AutoPlayWindowRequest.Start;
+            player.Enqueue(rules);
+            return true;
+        }
+
+        internal static void StopByScript(PlayerObject player)
+        {
+            State st = Get(player);
+            st.Hunting = false;
+            st.CalledUntil = 0;
+            player.Enqueue(new S.AutoPlayStop());
         }
 
         /// <summary>换地图时清掉挂机状态（客户端换图也会自己停挂）。</summary>

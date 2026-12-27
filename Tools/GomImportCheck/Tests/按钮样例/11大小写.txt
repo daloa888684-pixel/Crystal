@@ -1,0 +1,21 @@
+;期望 @Buy 扣 金币 100 给 样例药 1
+;期望 @buy2 扣 金币 100 给 样例药 1
+[@MAIN]
+#say
+大小写\<买/@BUY> <买二/@Buy2>
+[@Buy]
+#if
+checkgold 100
+#act
+take 金币 100
+give 样例药 1
+#elsesay
+没钱
+[@buy2]
+#If
+CheckItem 金币 100
+#Act
+Take 金币 100
+Give 样例药 1
+#ElseSay
+没钱

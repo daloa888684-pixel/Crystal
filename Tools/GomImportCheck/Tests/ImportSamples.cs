@@ -51,11 +51,29 @@ internal static class ImportSamples
         Put("MonGen.txt", "3 45 30 样例鸡 1 3 1\n3 70 70 样例教主 3 1 60\n0 20 20 鹿 5 2 1\n3 80 80 老怪 1 1 60\n");
         Put("GuardList.txt", "样例卫士 3 25,25:4\n");
         Put("Merchant.txt", "样例店 3 32 30 样例掌柜 0 12 0\n空店 n0 5 5 擂台管事 0 977 0\n");
-        Put("Market_Def/样例店-3.txt", "%100\n+0\n+5\n[@main]\n看看要什么。\\\n<买东西/@buy>\\\n[@buy]\n随便看。\n[goods]\n样例药 100 1\n木剑 100 1\n");
+        Put("Market_Def/样例店-3.txt", "%100\n+0\n+5\n[@main]\n看看要什么。\\\n<买东西/@buy>\\\n<打造/@makedrug>\\\n<办事/@办事>\\\n[@办事]\n#IF\n#ACT\n#CALL [\\公用菜单.txt] @办事菜单\n[@帮忙]\n帮你办好了。\n[@makedrug]\n要打什么？\n[@buy]\n随便看。\n[goods]\n样例药 100 1\n木剑 100 1\n样例捆药 100 1\n样例铁 100 1\n样例矿渣 100 1\n样例匕首 1 1\n");
         Put("Market_Def/空店-N0.txt", "[@main]\n没开张。\n");
+        Put("QuestDiary/公用菜单.txt", "[@办事菜单]\n{\n#IF\n#SAY\n要办什么。\\\n<帮我一下/@帮忙>\\\n}\n");
         Put("MonItems/样例鸡.txt", "1/1 样例药\n1/1 金币 50\n");
         Put("MonItems/老怪.txt", "1/1 木剑\n");
         Put("MapQuest_def/QManage.txt", "[@Login]\n#IF\n#ACT\nSENDMSG 6 欢迎来到样例区\n");
+        Put("Market_Def/QFunction-0.txt", "[@MagMonFunc58]\n#IF\n#ACT\nSENDMSG 6 流星\n[@MagSelfFunc99]\n#IF\n#ACT\nSENDMSG 6 绝学\n[@DropItem1]\n#IF\n#ACT\nSENDMSG 6 扔了神剑\n[@PickUpItem0]\n#IF\n#ACT\nSENDMSG 6 捡了\n[@PickUpItem4]\n#IF\n#ACT\nSENDMSG 6 捡到药\n[@DropItem500]\n#IF\n#ACT\nSENDMSG 6 没这件\n");
+        Put("ShopItemList.txt", ";类别 商品 图标 价格 起 止 描述\n0 样例药 200 5|0 380 1 回血|很好喝\n9 样例神剑 30 5000 0 0 好剑\n4 元宝100 278 100|0 380 1 换元宝\n1 没有的东西 1 10 0 0 x\n2 木剑 30 50|3 0 0 怪价格\n坏行\n");
+        Put("MonDropLimitList.txt", "样例神剑 3\n木剑\t0\n没有的东西 5\n样例药 多少\n样例神剑 9\n");
+        Put("UnbindList.txt", ";编号 名字 数量 类型\n9 样例药 6 1\n77 没人用 3\n坏行\n");
+        Put("MakeItem.txt", "[样例匕首]\n样例铁 2\n样例矿渣 3\n[样例神剑]\n样例铁 9\n[没有的东西]\n样例铁 1\n");
+        Put("SuitItemList.txt", ";随便写的格式\n2 样例套 木剑|布衣(男) 10 20 0 0\n1 空套 没这件 5\n3 双戒套 样例麻痹戒|样例麻痹戒|丢了的链 1\n");
+        Put("MonSayMsg.txt", ";状态 机率 颜色 名称 文字\n3 1 0 样例教主 %d 来了 都跑\n1 30 0 样例教主 %s别打我\n2 1 3 样例鸡 咯\n0 1 0 样例鸡 赢了\n");
+        void Beside(string name, string text)
+        {
+            string path = Path.Combine(root, "Mir200", name.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text.Replace("\n", "\r\n"), Samples.Gbk);
+        }
+        Beside("!Setup.txt", "[Setup]\nHomeMap=3\nRedHomeMap=3\nRedHomeX=20\nRedHomeY=21\nPKFlagTime=30000\nDecPkPointTime=60000\nKillHumanAddPKPoint=60\nBuildGuild=5000\nGuildWarTime=3600000\nMakeDurg=10\nCanShoutMsgLevel=7\nStartCastlewarTime=22\nCastleWarTime=10800000\nDieDropUseItemRate=30\nRepairDoor=777\nGuildWarFee=不对\n[Exp]\nKillMonExpMultiple=60\nLevel1=5\n");
+        Beside("Exps.ini", "[Exp]\nLevel1=11\nLevel2=22\nLevel3=坏的\nLevel4=5000000000\n");
+        Beside("CASTLE/List.txt", "0\n");
+        Beside("CASTLE/0/SabukW.txt", "[Setup]\nCastleName=样例城\nOwnGuild=别人的行会\n[Defense]\nCastleMapList=K01,没这图\nCastleMap=3\nCastleHomeX=80\nCastleHomeY=20\nCastleWarRangeX=15\nCastleWarRangeY=12\nCastlePlaceMap=n0\nCastleSecretMap=0\nMainDoorX=80\nMainDoorY=30\nMainDoorName=样例城门\nLeftWallX=75\nLeftWallY=25\nLeftWallName=样例城墙\nRightWallX=85\nRightWallY=25\nRightWallName=没这墙\nArcher_1_X=78\nArcher_1_Y=28\nArcher_1_Name=样例弓手\nArcher_2_X=0\nGuard_1_X=80\nGuard_1_Y=22\nGuard_1_Name=样例卫士\n");
         File.WriteAllBytes(Path.Combine(map, "3.map"), Map(100, 100));
         File.WriteAllBytes(Path.Combine(map, "0.map"), Map(60, 60, 1));
         File.WriteAllBytes(Path.Combine(map, "n0.map"), Map(30, 30));
@@ -85,11 +103,14 @@ internal static class ImportSamples
             Item(14, "护身符", 25, 5, 220, 10000, price: 1000),
             Item(15, "样例勋章", 30, 0, 221, 30000, source: 1, ac: [1, 2, 3, 4]),
             Item(16, "样例令牌", 31, 0, 222, 1, ani: 3),
-            Item(17, "样例矿渣", 42, 0, 223, 50, 10, overlap: 1),
+            Item(17, "样例矿渣", 42, 0, 223, 50, 10, price: 5, overlap: 1),
             Item(18, "样例怪物件", 47, 0, 224, reserved: 9, price: 5),
             Item(19, "样例高级衣", 11, 3, 61, level: 400),
             Item(20, "老装备", 15, 0, 230, ac: [9, 9, 0, 0]),
             Item(21, "老装备", 15, 0, 230),
+            Item(22, "样例捆药", 31, 9, 202, price: 90),
+            Item(23, "样例铁", 43, 0, 223, 3000, price: 5),
+            Item(24, "样例匕首", 5, 1, 30, 4000),
         ]));
         File.WriteAllText(Path.Combine(db, "Monster.csv"), """
             Name,Race,RaceImg,Appr,Lvl,Undead,CoolEye,Exp,HP,MP,AC,MAC,DC,DCMAX,MC,SC,SPEED,HIT,WALK_SPD,WalkStep,WalkWait,ATTACK_SPD
@@ -99,8 +120,11 @@ internal static class ImportSamples
             沃玛教主1,92,21,34,60,1,100,5000,3000,0,10,20,30,60,0,0,15,17,700,1,0,1500
             样例卫士,11,12,77,99,0,100,0,9999,0,50,50,100,200,0,0,20,20,0,0,0,900
             老怪,81,10,88,5,0,0,1,1,0,0,0,1,1,0,0,1,1,1000,1,0,1000
+            样例城门,110,99,900,60,0,0,0,8000,0,10,10,0,0,0,0,1,1,0,0,0,0
+            样例城墙,111,98,904,60,0,0,0,5000,0,10,10,0,0,0,0,1,1,0,0,0,0
+            样例弓手,112,45,72,60,0,0,0,900,0,10,10,20,40,0,0,10,10,0,0,0,1500
             """.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
-        File.WriteAllText(Path.Combine(db, "Magic.csv"), "MagID,MagName,EffectType,Effect,Spell,Power,MaxPower,DefSpell,DefPower,DefMaxPower,Job,NeedL1,L1Train,NeedL2,L2Train,NeedL3,L3Train,Delay\r\n1,火球术,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n99,样例绝学,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(db, "Magic.csv"), "MagID,MagName,EffectType,Effect,Spell,Power,MaxPower,DefSpell,DefPower,DefMaxPower,Job,NeedL1,L1Train,NeedL2,L2Train,NeedL3,L3Train,Delay\r\n1,火球术,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n58,流星火雨,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n99,样例绝学,1,1,8,8,10,1,2,2,1,8,60,11,110,16,210,60\r\n", Samples.Gbk);
         return root;
     }
 
@@ -151,6 +175,7 @@ internal static class ImportSamples
             map.Movements.Add(new MovementInfo { MapIndex = 7, Source = new Point(1, 1), Destination = new Point(2, 2) });
             world.MapInfoList.Add(map);
             world.NPCInfoList.Add(new NPCInfo { Index = 40, FileName = "Old", Name = "OldNpc", MapIndex = 7, Location = new Point(20, 20), Image = 12 });
+            world.GameShopList.Add(new GameShopItem { GIndex = world.GameshopIndex = 3, ItemIndex = 1, Info = world.ItemInfoList[0], GoldPrice = 10, CanBuyGold = true, Class = "All", Category = "Weapon", Date = new DateTime(2026, 1, 1) });
             world.SaveDB();
             foreach (var list in new System.Collections.IList[] { world.MapInfoList, world.ItemInfoList, world.MonsterInfoList, world.NPCInfoList, world.MagicInfoList }) list.Clear();
 
@@ -162,6 +187,7 @@ internal static class ImportSamples
             Put("Envir/NPCs/00Default.txt", "[@_Login]\n#IF\nLEVEL > 100\n#ACT\nLOCALMESSAGE \"引擎原来的\" System\n");
             Put("Envir/NPCs/Old.txt", "[@Main]\n#SAY\n旧的\n");
             Put("Envir/Drops/老怪.txt", "1/1 Candle\n");
+            Put("Configs/MonDropLimitList.txt", "; 原来的\nWoodenSword 5\n");
             foreach (string folder in new[] { "Quests", "Recipe", "Routes", "NameLists", "Values", "Goods" }) Directory.CreateDirectory(Path.Combine("Envir", folder));
             Directory.CreateDirectory("Maps");
             File.WriteAllBytes(Path.Combine("Maps", "0.map"), Map(60, 60));
