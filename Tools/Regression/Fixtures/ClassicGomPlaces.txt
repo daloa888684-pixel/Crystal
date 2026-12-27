@@ -1,7 +1,17 @@
 [@Main]
 #SAY
 <走/@Tour> <门/@Gate> <门在/@Where> <关/@Close> <短/@Brief> <矿/@Mine> <收/@TakeMine> <不够/@Short> <城/@Castle> <城钱/@CastleTake>
-<绑定/@Bound> <塞满/@Fill> <再绑/@BoundAgain> <石/@Stone> <属性/@Added> <删/@Delete> <捡/@Pick> <停捡/@Stop> <写错/@Bad>
+<绑定/@Bound> <塞满/@Fill> <再绑/@BoundAgain> <石/@Stone> <属性/@Added> <删/@Delete> <捡/@Pick> <停捡/@Stop> <不让传/@NoRecall> <写错/@Bad>
+
+[@NoRecall]
+#IF
+CHECK [78] 1
+#ACT
+SET [78] 0
+LOCALMESSAGE "QA-OLD:让传" System
+#ELSEACT
+SET [78] 1
+LOCALMESSAGE "QA-OLD:不让传" System
 
 [@Tour]
 #ACT

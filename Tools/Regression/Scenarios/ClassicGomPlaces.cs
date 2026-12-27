@@ -19,6 +19,12 @@ internal sealed class ClassicGomPlacesProfile() : ClassicGomProfile("Places")
         Directory.CreateDirectory(Settings.ConquestsPath);
         using var writer = new BinaryWriter(File.Create(Path.Combine(Settings.ConquestsPath, "3.mcd")));
         new ConquestGuildInfo { Owner = -1, GoldStorage = 500, AttackerID = -1 }.Save(writer);
+        // 3 号和 4 号是师徒，测师徒传送。
+        CharacterInfo master = Role(world, 3, true, 40), pupil = Role(world, 4, true, 20);
+        (master.Mentor, pupil.Mentor, pupil.IsMentor) = (pupil.Index, master.Index, false);
+        master.IsMentor = true;
+        master.MentorDate = pupil.MentorDate = world.Now;
+        world.SaveAccounts();
     }
 
     public override void Scripts()
@@ -108,13 +114,29 @@ internal static partial class Scenarios
             Check.That(bot.Bag.Count == before, "背包放不下还给了一部分");
             await ClassicGomPage(bot, "@Bad", token, "报完");
         }
+        using (var master = await Join(3, Lab.FirstPort, false, token))
+        using (var pupil = await Join(4, Lab.FirstPort, false, token))
+        {
+            await Place(master, 30, 30, token);
+            await ClassicGomPage(pupil, "@NoRecall", token, "不让传");
+            Point start = pupil.Location;
+            await pupil.Chat("@MENTORRECALL", token);
+            await pupil.Expect<S.Chat>(token, chat => chat.Message == "QA-OLD:师徒页");
+            await Task.Delay(700, token);
+            await pupil.Ping(token);
+            Check.That(pupil.Location == start, "CONFIRMMOVE 1 没拦住师徒传送");
+            await ClassicGomPage(pupil, "@NoRecall", token, "让传");
+            await pupil.Chat("@MENTORRECALL", token);
+            await pupil.Expect<S.Chat>(token, chat => chat.Message == "QA-OLD:师徒页");
+            await pupil.Until(() => Math.Abs(pupil.Location.X - 30) <= 1 && Math.Abs(pupil.Location.Y - 30) <= 1, token);
+        }
         await lab.Stop();
         errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomPlaces.txt");
         await lab.Start(Lab.FirstPort, token, "resume-node");
         using var again = await Join(2, Lab.FirstPort, false, token);
         await ClassicGomPage(again, "@Where", token, "-1:-1:[]");
         await Refuses(again, "@CastleTake", "沙城金库里的钱不够。");
-        return "四张图依次走完就停；传送点能开、能查、能踩、能关、到时间没了；矿石按纯度查和收；金库不够不扣，重启后数还在；绑定装备扔不掉，背包满了一件不给；" + errors;
+        return "四张图依次走完就停；传送点能开、能查、能踩、能关、到时间没了；矿石按纯度查和收；金库不够不扣，重启后数还在；师徒传送跑自己的页、能拦；绑定装备扔不掉，背包满了一件不给；" + errors;
 
         async Task Step(Bot bot)
         {

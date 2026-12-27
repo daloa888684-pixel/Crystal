@@ -196,7 +196,7 @@ public partial class NPCSegment
         #endregion
 
         table["CONFIRMMOVE"] = new("CONFIRMMOVE 1（写在传送触发里，1 = 不让传）", a => ClassicGomFirstError(ClassicGomCount(a, 1, 1), ClassicGomNumberAt(a, 0, 0, 1, "参数")),
-            Act: call => { if (call.Number(0, 0, 1, "参数", out long forbid) && forbid == 1) call.Segment.RunInterceptAct(call.Player, ["CANCELTRIGGER"]); });
+            Act: call => { if (call.Number(0, 0, 1, "参数", out long forbid) && forbid == 1) call.Segment.RunInterceptAct(call.Player, ["CANCEL"]); });
 
         table["DELETEFILE"] = new("DELETEFILE ..\\QuestDiary\\数据.txt", a => ClassicGomCount(a, 1, 1), World: true,
             Act: call =>
