@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <走/@Tour> <门/@Gate> <门在/@Where> <关/@Close> <短/@Brief> <矿/@Mine> <收/@TakeMine> <不够/@Short> <城/@Castle> <城钱/@CastleTake>
-<绑定/@Bound> <塞满/@Fill> <再绑/@BoundAgain> <石/@Stone> <属性/@Added> <删/@Delete> <捡/@Pick> <停捡/@Stop> <不让传/@NoRecall> <写错/@Bad>
+<绑定/@Bound> <塞满/@Fill> <再绑/@BoundAgain> <石/@Stone> <属性/@Added> <上限/@Cap> <重开/@Again> <删/@Delete> <捡/@Pick> <停捡/@Stop> <不让传/@NoRecall> <写错/@Bad>
 
 [@NoRecall]
 #IF
@@ -44,6 +44,11 @@ LOCALMESSAGE "QA-OLD:关了" System
 #ACT
 ADDMAPGATE 门 regression 20 24 0 regression-far -1 -1 1
 LOCALMESSAGE "QA-OLD:一秒" System
+
+[@Again]
+#ACT
+ADDMAPGATE 快门 regression 26 24 0 regression-far 20 20 1
+LOCALMESSAGE "QA-OLD:又开了" System
 
 [@Mine]
 #ACT
@@ -111,16 +116,28 @@ LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(N2)>" System
 #ACT
 TAKEONITEM RegressionSword 武器
 CHANGEITEMADDVALUE 武器 攻击上限 + 4
-GETITEMADDVALUE 1 2 N1
-GETITEMADDVALUE 1 0 N2
+GETITEMADDVALUE 武器 攻击上限 U41
+GETITEMADDVALUE 武器 防御上限 U42
 #IF
-CHECKITEMADDVALUE 1 2 > 3
-NOT CHECKITEMADDVALUE 1 3 > 0
-NOT CHECKITEMADDVALUE 4 2 >= 0
+CHECKITEMADDVALUE 武器 攻击上限 > 3
 #ACT
-LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(N2)>" System
+LOCALMESSAGE "QA-OLD:<$STR(U41)>:<$STR(U42)>" System
 #ELSEACT
 LOCALMESSAGE "QA-OLD:错" System
+
+[@Cap]
+#IF
+CHECKITEMADDVALUE 0 4 < 3
+#ACT
+CHANGEITEMADDVALUE 0 4 + 1
+#IF
+CHECKITEMADDVALUE 0 4 < 3
+#ACT
+CHANGEITEMADDVALUE 0 4 + 1
+#IF
+#ACT
+GETITEMADDVALUE 0 4 U43
+LOCALMESSAGE "QA-OLD:加到 <$STR(U43)>" System
 
 [@Delete]
 #IF
@@ -152,7 +169,6 @@ LOCALMESSAGE "QA-OLD:停了" System
 CHECKMINE QaOldOre 3
 CHECKMINE QaOldOre 3 !! 5
 CHECKCASTLEGOLD 5
-CHECKITEMADDVALUE 1 2 >
 ;完
 #ACT
 LOCALMESSAGE "QA-OLD:错" System
@@ -250,12 +266,6 @@ LOCALMESSAGE "QA-OLD:错" System
 #ACT
 ;错
 GETSTONECOUNT *
-;完
-LOCALMESSAGE "QA-OLD:错" System
-#IF
-#ACT
-;错
-GETITEMADDVALUE 1 2
 ;完
 LOCALMESSAGE "QA-OLD:错" System
 #IF
