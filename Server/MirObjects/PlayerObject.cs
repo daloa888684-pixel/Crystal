@@ -877,7 +877,7 @@ namespace Server.MirObjects
                         continue;
 
                     // TODO: Check this.
-                    if ((item.WeddingRing != -1) && (Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID))
+                    if ((item.WeddingRing != -1) && (Info.Equipment[(int)EquipmentSlot.RingL]?.UniqueID == item.UniqueID))
                         continue;
 
                     if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
@@ -1782,6 +1782,7 @@ namespace Server.MirObjects
             Enqueue(GetFishInfo());
             GroupMemberMapNameChanged();
             GetPlayerLocation();
+            CheckConquest(); // 死在战区里，回城以后不再算战区
             ScriptTriggers.OnRevival(this, "回城复活"); //复活触发 [@Revival]（claude/gom-file-triggers）
         }
         internal bool RequestEtTeleport(Map destination, Point? location, string source, bool ring = false,
@@ -5249,7 +5250,7 @@ namespace Server.MirObjects
 
         public override bool IsAttackTarget(HumanObject attacker)
         {
-            if (attacker == null || attacker.Node == null) return false;
+            if (attacker == null || attacker.Node == null || Node == null) return false; //有一边已经下线
             if (attacker.Race == ObjectType.Hero) attacker = ((HeroObject)attacker).Owner;
             if (Dead || InSafeZone || attacker.InSafeZone || attacker == this || GMGameMaster) return false;
             if (CurrentMap.Info.NoFight) return false;
@@ -5277,7 +5278,7 @@ namespace Server.MirObjects
         }
         public override bool IsAttackTarget(MonsterObject attacker)
         {
-            if (attacker == null || attacker.Node == null) return false;
+            if (attacker == null || attacker.Node == null || Node == null) return false; //有一边已经下线
             if (GomSlaveRest.GetAttackRate(attacker, human: true) == 0) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
             if (attacker.Master is HumanObject { Node: null }) return false; //主人已经下线
@@ -5324,7 +5325,7 @@ namespace Server.MirObjects
         public override bool IsFriendlyTarget(HumanObject ally)
         {
             if (ally == this) return true;
-            if (ally == null || ally.Node == null) return false; //已经下线
+            if (ally == null || ally.Node == null || Node == null) return false; //有一边已经下线
             if (ally == Hero) return true;
 
             switch (ally.AMode)

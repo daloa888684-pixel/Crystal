@@ -709,15 +709,15 @@ namespace Server.MirObjects
             if (expAmount == 0) return;
 
             Info.Experience += expAmount;
-            
-            var experience = Info.Experience;
+            NeedSave = true;
 
-            while (experience > Info.MaxExperience)
+            // 升一级扣掉这一级的经验，剩下的接着攒
+            while (Info.Experience > Info.MaxExperience)
             {
                 Leveled = true;
                 Info.Level++;
                 Info.SparePoints = (byte)Math.Min(byte.MaxValue, Info.SparePoints + Settings.Guild_PointPerLevel);
-                experience -= Info.MaxExperience;
+                Info.Experience -= Info.MaxExperience;
 
                 if (Info.Level < Settings.Guild_ExperienceList.Count)
                 {
