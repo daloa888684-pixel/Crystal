@@ -514,8 +514,8 @@ namespace Server.MirObjects
                             }
                             catch (DivideByZeroException)
                             {
-                                ScriptPoint.RejectNumber(ScriptVars.DividedByZero);
-                                return;
+                                ScriptPoint.Reject("除数是 0，结果记 0"); //GOM：被除数为 0 时结果是 0
+                                result = 0;
                             }
                             catch (FormatException ex)
                             {

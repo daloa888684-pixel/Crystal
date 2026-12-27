@@ -71,7 +71,7 @@ internal sealed class ScriptRun
         if (run == null) return;
         if (run.stopped) throw new ScriptStopException(null);
         if (++run.steps <= StepLimit) return;
-        run.Stop($"这一次执行超过 {StepLimit} 步，已停下。请检查循环有没有结束条件");
+        run.Stop($"这一次执行超过 {StepLimit} 步，已停下。请检查循环有没有结束条件，上限在 Configs/ScriptLimits.ini");
     }
 
     /// <summary>跳到别的页。马上就跑的算在这一次里，延时的到点另算。</summary>
@@ -140,7 +140,7 @@ internal sealed class ScriptRun
 
     #region 上限 Configs/ScriptLimits.ini
 
-    private static int stepLimit = 10000, jumpLimit = 200;
+    private static int stepLimit = 50000, jumpLimit = 200;
     private static long nextRead;
     private static DateTime readTime;
     private static int StepLimit { get { ReadLimits(); return stepLimit; } }
@@ -165,7 +165,7 @@ internal sealed class ScriptRun
                         "; StepLimit=最多执行多少步，每条判断、每条动作、循环的每一圈各算一步，最少 100",
                         "; JumpLimit=最多连着跳转多少次（GOTO、CALL、RANDOMGOTO、GROUPGOTO），最少 1",
                         "[Limits]",
-                        "StepLimit=10000",
+                        "StepLimit=50000",
                         "JumpLimit=200",
                     ], new UTF8Encoding(false));
                 }
@@ -173,7 +173,7 @@ internal sealed class ScriptRun
                 if (changed != readTime)
                 {
                     var reader = new InIReader(file);
-                    stepLimit = Math.Max(100, reader.ReadInt32("Limits", "StepLimit", 10000));
+                    stepLimit = Math.Max(100, reader.ReadInt32("Limits", "StepLimit", 50000));
                     jumpLimit = Math.Max(1, reader.ReadInt32("Limits", "JumpLimit", 200));
                     readTime = changed;
                 }
