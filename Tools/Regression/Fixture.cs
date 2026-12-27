@@ -138,6 +138,8 @@ internal static class Fixture
             AllowStartGame=True
             """);
 
+        if (profile == "observer-links")
+            File.AppendAllText("Configs/Setup.ini", "\n[Observe]\nAllowObserve=True\n");
         if (etShop)
             File.AppendAllText("Configs/Setup.ini", "\n[Optional]\nGameShopFixedPriceIds=2\n");
         string pickupSettings = profile == "et-pickup-auto"
