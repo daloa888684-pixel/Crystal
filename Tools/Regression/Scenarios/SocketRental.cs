@@ -178,6 +178,39 @@ internal static partial class Scenarios
                 Check.That(one.Inventory[0] == stack && stack.Count == 50 && Fallen(info).Length == 0, "租来的掉了一部分");
             });
 
+            Run("租来的符用完了", () =>
+            {
+                var info = Info("QaLentAmulet", ItemType.Amulet, 0, 100);
+                UserItem used = New(info), kept = New(ring);
+                Bag(null, kept);
+                Array.Clear(one.Equipment);
+                one.Equipment[(int)EquipmentSlot.Amulet] = used;
+                two.Mail.Clear(); two.RentedItems.Clear();
+                foreach (var item in new[] { used, kept })
+                {
+                    item.RentalInformation = new RentalInformation { OwnerName = two.Name, ExpiryDate = world.Now.AddDays(1), BindingFlags = BindMode.DontDrop | BindMode.DontTrade };
+                    two.RentedItems.Add(new ItemRentalInformation { ItemId = item.UniqueID, ItemName = item.Info.Name, RentingPlayerName = one.Name, ItemReturnDate = item.RentalInformation.ExpiryDate });
+                }
+                one.HasRentedItem = true;
+                typeof(HumanObject).GetMethod("ConsumeItem", hidden)!.Invoke(a, [used, (byte)1]);
+                Check.That(one.Equipment[(int)EquipmentSlot.Amulet] == null, "租来的符没有用掉，测不到");
+                var due = typeof(Envir).GetMethod("ProcessRentedItems", hidden)!;
+                due.Invoke(world, null);
+                Check.That(two.RentedItems.Count == 2 && one.HasRentedItem, "还没到期就结束了");
+                two.RentedItems[0].ItemReturnDate = world.Now.AddMinutes(-1);
+                due.Invoke(world, null);
+                Check.That(two.RentedItems.Count == 1 && two.RentedItems[0].ItemId == kept.UniqueID && one.HasRentedItem && two.Mail.Count == 0,
+                    "东西用完以后，物主的名额没有还回来");
+                kept.RentalInformation.ExpiryDate = two.RentedItems[0].ItemReturnDate = world.Now.AddMinutes(-1);
+                due.Invoke(world, null);
+                Check.That(two.RentedItems.Count == 0 && !one.HasRentedItem && one.Inventory[1] == null && two.Mail.Single().Items.Single() == kept, "还在的那件没有照常归还");
+                two.RentedItems.Add(new ItemRentalInformation { ItemId = used.UniqueID, ItemName = info.Name, RentingPlayerName = one.Name, ItemReturnDate = world.Now.AddMinutes(-1) });
+                one.HasRentedItem = true;
+                due.Invoke(world, null);
+                Check.That(two.RentedItems.Count == 0 && !one.HasRentedItem, "东西用完以后，租客还算租着东西");
+                two.Mail.Clear();
+            });
+
             Run("行会仓库", () =>
             {
                 Bag(Set(held), Set(free), New(ring));

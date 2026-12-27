@@ -5082,6 +5082,8 @@ namespace Server.MirEnvir
                         rentingPlayer.Player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
                         rentingPlayer.Player.RefreshStats();
                     }
+
+                    EndRentalWithoutItem(characterInfo, rentedItemInfo, rentingPlayer);
                 }
             }
 
@@ -5099,6 +5101,23 @@ namespace Server.MirEnvir
 
                 characterInfo.RentedItemsToRemove.Clear();
             }
+        }
+
+        // 到期时东西已经不在租客手里（符用完了、火把烧完了、限时物品到点了），没有东西可还，也要把这笔租赁结清，双方才能再租。
+        private void EndRentalWithoutItem(CharacterInfo owner, ItemRentalInformation record, CharacterInfo renter)
+        {
+            if (owner.RentedItemsToRemove.Contains(record) || HoldsItem(renter, record.ItemId)) return;
+
+            owner.RentedItemsToRemove.Add(record);
+            renter.HasRentedItem = renter.Inventory.Concat(renter.Equipment).Any(item => item?.RentalInformation is { RentalLocked: false });
+            RoleNotice($"{owner.Name}（{owner.Index}）租给 {renter.Name} 的物品 {record.ItemName}（{record.ItemId}）到期时已经不在了，结束这笔租赁。");
+        }
+
+        private static bool HoldsItem(CharacterInfo role, ulong id)
+        {
+            bool Has(IEnumerable<UserItem> items) => items != null && items.Any(item => item != null && (item.UniqueID == id || Has(item.Slots)));
+            return Has(role.Inventory) || Has(role.Equipment) || Has(role.QuestInventory) || Has(role.Trade) || Has(role.Refine) ||
+                Has([role.CurrentRefine]) || Has(role.AccountInfo?.Storage) || role.Mail.Any(mail => Has(mail.Items));
         }
 
         public bool ReturnRentalItem(UserItem rentedItem, string ownerName, CharacterInfo rentingCharacterInfo, bool removeNow = true)
