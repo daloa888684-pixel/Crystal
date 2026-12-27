@@ -156,7 +156,8 @@ namespace Server.MirObjects
 
         private static void RequestMarriage(PlayerObject player, PlayerObject other)
         {
-            if (!Online(other.MarriageProposal)) other.MarriageProposal = null; //求婚的人已经走了
+            PlayerObject earlier = other.MarriageProposal;
+            if (!Online(earlier) || !other.AskStands("MARRY", earlier)) other.MarriageProposal = null; //求婚的人下线了、走远了，或者过了 60 秒，不能一直占着
             Ask(player, "RevMarry", player.MarriageRequest); //等级、冷却、已婚这些条件由引擎判断并提示
             if (other.MarriageProposal != player) return;
             other.RememberAsk("MARRY", player);
@@ -302,6 +303,8 @@ namespace Server.MirObjects
             if (step == "REQUESTUNMASTER" && Step(p, 2) == "FORCE")
             {
                 player.MentorBreak(true); //强行解除，自己按引擎的规矩进入冷却
+                DateTime until = Envir.Now.AddDays(OldGomMasterRules.CoolDays);
+                if (ready && until > player.Info.MentorDate) player.Info.MentorDate = until; //算出师的，冷却不能比双方同意的短
                 if (ready) OpenPage(player, player, "UnMasterEnd"); //等级没到只解除关系，不算出师
                 else player.ReceiveChat($"徒弟没到 {OldGomMasterRules.MinLevel} 级，只解除师徒关系，不算出师。", ChatType.System);
                 return;

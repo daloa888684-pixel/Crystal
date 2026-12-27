@@ -97,6 +97,25 @@ internal static partial class Scenarios
             await Shows(man, "EndMarryFail");
             await Shows(woman, "EndMarryFail");
             await Say(woman, "婚", "N");
+            //求完婚就走远，不能一直占着：别人可以接着求
+            await Say(man, "开口");
+            await Shows(woman, "RevMarry");
+            await Place(man, 45, 40, token);
+            await Place(pupil, 13, 16, token);
+            await Task.Delay(300, token);
+            await pupil.Send(new C.Turn { Direction = MirDirection.Right }, token);
+            await Task.Delay(400, token);
+            await Say(pupil, "面对", "Y");
+            await Say(pupil, "开口");
+            await Shows(woman, "RevMarry");
+            await Say(woman, "拒绝");
+            await Shows(pupil, "EndMarryFail");
+            await Place(pupil, 11, 16, token);
+            await Place(man, 13, 16, token);
+            await Task.Delay(300, token);
+            await man.Send(new C.Turn { Direction = MirDirection.Right }, token);
+            await Task.Delay(400, token);
+            await Say(man, "面对", "Y");
             //求完婚就走远，答应不算数
             await Say(man, "开口");
             await Place(man, 45, 40, token);
@@ -191,6 +210,13 @@ internal static partial class Scenarios
             File.WriteAllText(rules, "[Master]\nMinLevel=20\nCoolDays=3\n");
             await Say(pupil, "出师");
             await Shows(pupil, "StartUnMaster");
+            //设置文件正被别的程序占着：沿用刚才的，不能变回默认的 35 级
+            using (var busy = new FileStream(rules, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                File.SetLastWriteTimeUtc(busy.SafeFileHandle, DateTime.UtcNow.AddSeconds(5));
+                await Say(pupil, "出师");
+                await Shows(pupil, "StartUnMaster");
+            }
             await Say(pupil, "出开口");
             await Shows(man, "RevUnMaster");
             await Say(man, "出写错");

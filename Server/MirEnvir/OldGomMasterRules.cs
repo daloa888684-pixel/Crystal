@@ -35,10 +35,21 @@ namespace Server.MirEnvir
                 }
                 DateTime time = File.GetLastWriteTimeUtc(ConfigFile);
                 if (time == _time) return;
-                var reader = new InIReader(ConfigFile);
-                _minLevel = Math.Clamp(reader.ReadInt32("Master", "MinLevel", 35, false), 0, ushort.MaxValue);
-                _coolDays = Math.Clamp(reader.ReadInt32("Master", "CoolDays", -1, false), -1, 36500);
+                //读 ini 的类会把“文件被占用”吞掉，设置就悄悄变回默认了。这里自己读，读不成就进下面的 catch
+                var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string line in File.ReadAllLines(ConfigFile))
+                    if (!line.TrimStart().StartsWith(';') && line.IndexOf('=') is > 0 and var at) values[line[..at].Trim()] = line[(at + 1)..].Trim();
+                _minLevel = Math.Clamp(Read("MinLevel", 35), 0, ushort.MaxValue);
+                _coolDays = Math.Clamp(Read("CoolDays", -1), -1, 36500);
                 _time = time;
+
+                int Read(string name, int normal)
+                {
+                    if (!values.TryGetValue(name, out string text)) return normal;
+                    if (int.TryParse(text, out int value)) return value;
+                    MessageQueue.Instance.Enqueue($"老 GOM 出师：OldGomMaster.ini 里 {name}={text} 不是数字，按默认的 {normal} 算。");
+                    return normal;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

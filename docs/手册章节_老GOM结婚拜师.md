@@ -44,7 +44,7 @@
 | `UNMASTER` | 开始出师 | 两边 `[@StartUnMaster]`。没有师徒关系是 `[@ExeMasterFail]` |
 | `UNMASTER REQUESTUNMASTER` | 提出出师。对方也执行一次就是同意 | 自己 `[@WateUnMaster]`，对方 `[@RevUnMaster]`，办完两边 `[@UnMasterEnd]` |
 | `UNMASTER RESPONSEUNMASTER` | 同意出师 | 两边 `[@UnMasterEnd]` |
-| `UNMASTER REQUESTUNMASTER FORCE` | 强行解除，自己进入引擎的冷却时间 | 自己 `[@UnMasterEnd]` |
+| `UNMASTER REQUESTUNMASTER FORCE` | 强行解除，自己进入冷却：引擎的和 `CoolDays` 哪个长算哪个 | 自己 `[@UnMasterEnd]` |
 
 师父去点出师时打开 `[@UnIsMaster]`。没站好是 `[@MasterCheckDir]`、`[@MasterDirErr]`、`[@UnMasterCheckDir]`。
 
@@ -53,7 +53,7 @@
 | 设置 | 默认 | 作用 |
 | --- | --- | --- |
 | `MinLevel` | 35 | 徒弟到了几级才能出师，0 是不限。没到时打开 `[@UnMasterError]`；强行解除还是可以，但不打开 `[@UnMasterEnd]` |
-| `CoolDays` | -1 | 双方同意出师以后，师徒两人几天内不能再拜师收徒。-1 是照 `MentorSystem.ini` 的 `MentorshipLength`，0 是不限 |
+| `CoolDays` | -1 | 双方同意出师以后，师徒两人几天内不能再拜师收徒；强行出师的只管自己。-1 是照 `MentorSystem.ini` 的 `MentorshipLength`，0 是不限 |
 
 ## 请求什么时候作废
 
