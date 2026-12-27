@@ -560,6 +560,8 @@ namespace Server.MirObjects
                 GetMail();
             }
 
+            AnnounceScriptMail();
+
             if (Account.HasExpandedStorage && Envir.Now > Account.ExpandedStorageExpiryDate)
             {
                 Account.HasExpandedStorage = false;
@@ -13225,6 +13227,12 @@ namespace Server.MirObjects
             if (mail.Items.Any(ItemInstanceStore.HasAccountOrAddressBinding))
             {
                 ReceiveChat("请先领回绑定装备，再删除邮件。", ChatType.System);
+                GetMail();
+                return;
+            }
+            if (IsScriptMail(mail) && mail.Parcel)
+            {
+                ReceiveChat("请先领走里面的东西，再删除邮件。", ChatType.System);
                 GetMail();
                 return;
             }

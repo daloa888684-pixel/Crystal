@@ -28,8 +28,7 @@ public partial class NPCSegment
 
         table["LINKGIVEITEM"] = new("LINKGIVEITEM", a => ClassicGomCount(a, 0, 0), Act: call =>
         {
-            if (ScriptTriggers.GivenItem(call.Player) is { } item) ScriptTriggers.LinkItem(call.Player, item.UniqueID);
-            else call.Fail("前面没有给过东西，或者那件已经不在身上");
+            if (!ScriptTriggers.LinkGivenItem(call.Player)) call.Fail("前面没有给过东西，或者那件已经不在身上");
         });
         table["LINKBAGITEM"] = table["LINKITEMBYMAKEINDEX"] = new("LINKBAGITEM 唯一编号", a => ClassicGomCount(a, 1, 1), Act: call =>
         {

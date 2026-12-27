@@ -67,7 +67,6 @@ public sealed partial class Rules
     {
         ["CHANGEHUMNAME"] = (null, "名字有人用了、人在队伍里，都改不成", "把 CHANGEHUMNAME 挪到扣钱的前面：没改成会停在那一行，后面的就不扣。"),
         ["CHANGEBAGCOUNT"] = (new("BAGMAXCOUNT", RegexOptions.IgnoreCase), "背包到顶了就加不上", "扣钱以前先查：#IF 写 CHECKCALC <$BAGMAXCOUNT> >= 86，成立就提示“已经最大了”再 BREAK。"),
-        ["GIVESTATEITEM"] = (new("BAG", RegexOptions.IgnoreCase), "背包放不下就一件都不给", "#IF 里加一行 HASBAGSPACE >= 1。"),
         ["AUTOTAKEOFFITEM"] = (new("BAG", RegexOptions.IgnoreCase), "背包满了、装备脱不下来就停", "先脱，再扣钱；或者 #IF 里加一行 HASBAGSPACE >= 1。"),
         ["ADDGUILDMEMBER"] = (new("GUILD", RegexOptions.IgnoreCase), "对方不在线、有行会了、行会满了都加不进去", "先加人，再扣钱。"),
         ["BAGITEMINTOBOX"] = (new("ITEM", RegexOptions.IgnoreCase), "背包里没有、格子占着就停", "先放进去，再扣钱。"),

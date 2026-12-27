@@ -59,7 +59,7 @@ internal static class Pitfalls
                 }
                 took |= Take.IsMatch(line);
                 if (Take.IsMatch(line) && p.Length > 1 && worn.Contains(p[1])) Add("收装备当材料", line, "玩家强化过的也会被收走。收之前提醒一句，或者改成让玩家自己放进格子");
-                if (GiveItem.IsMatch(line) && took && !space && !told) { told = true; Add("先收后给，没查背包", line, "背包满了就给不出来，前面收的不会退。条件里加 HASBAGSPACE"); }
+                if (GiveItem.IsMatch(line) && took && !space && !told) { told = true; Add("先收后给，没查背包", line, "背包满了会寄到邮箱，玩家要自己去领。想当场拿到，条件里加 HASBAGSPACE"); }
                 if (GiveItem.IsMatch(line) && listed) { listed = false; Add("用名单防重复领", line, "名单按名字认人，改用 [编号] 标记或 U 变量更稳"); }
                 if (name == "LOOPGOTO")
                 {

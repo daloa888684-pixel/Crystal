@@ -301,13 +301,7 @@ public partial class NPCSegment
             ItemInstanceStore.BindMailReward(item, rules);
             if (name.Length > 0) ItemInstanceStore.Set(item, ItemInstanceStore.Read(item) with { Name = name });
         }
-        if (call.Player.ReceiveDelivery(items))
-        {
-            foreach (var item in items) ScriptTriggers.OnEtItemGiven(call.Player, item);
-            return;
-        }
-        foreach (var item in items) ItemInstanceStore.RemoveLostDrop(item);
-        call.Stop(); // 背包满了，一件没给
+        call.Player.GiveFromScript(items);
     }
 
     private static int ClassicGomStones(UserItem item, string name) => item?.Slots?.Count(stone => stone?.Info != null &&
