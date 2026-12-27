@@ -140,61 +140,60 @@ namespace Server.MirDatabase
             writer.Write(ConquestVisible);
         }
 
-        public static void FromText(string text)
+        public const string CsvHeader = "Index,FileName,MapFileName,LocationX,LocationY,Name,Image,Rate,ShowOnBigMap,BigMapIcon,CanTeleportTo,ConquestVisible,MinLev,MaxLev,TimeVisible,HourStart,MinuteStart,HourEnd,MinuteEnd";
+
+        public static string FromText(string text) => EditorCsv.Parse(text, ImportRow);
+
+        public static string ImportRow(string[] data)
         {
-            // 空着的列也占位置，去掉就会错位。
-            string[] data = text.Split(new[] { ',' });
+            if (data.Length != 19) return $"应有 19 列，实际 {data.Length} 列";
+            if (!int.TryParse(data[0], out var index) || index < -1) return "编号不是有效数字";
+            if (!int.TryParse(data[3], out var x)) return "横坐标不是有效数字";
+            if (!int.TryParse(data[4], out var y)) return "纵坐标不是有效数字";
+            if (!ushort.TryParse(data[6], out var image)) return "图号不是有效数字";
+            if (!ushort.TryParse(data[7], out var rate)) return "频率不是有效数字";
+            if (!bool.TryParse(data[8], out var show)) return "大地图显示应为 True 或 False";
+            if (!int.TryParse(data[9], out var icon)) return "大地图图标不是有效数字";
+            if (!bool.TryParse(data[10], out var teleport)) return "允许传送应为 True 或 False";
+            if (!bool.TryParse(data[11], out var visible)) return "攻城显示应为 True 或 False";
+            if (!short.TryParse(data[12], out var min)) return "最低等级不是有效数字";
+            if (!short.TryParse(data[13], out var max)) return "最高等级不是有效数字";
+            if (!bool.TryParse(data[14], out var time)) return "按时间显示应为 True 或 False";
+            if (!byte.TryParse(data[15], out var startHour)) return "开始小时不是有效数字";
+            if (!byte.TryParse(data[16], out var startMinute)) return "开始分钟不是有效数字";
+            if (!byte.TryParse(data[17], out var endHour)) return "结束小时不是有效数字";
+            if (!byte.TryParse(data[18], out var endMinute)) return "结束分钟不是有效数字";
+            var map = EditEnvir.MapInfoList.FirstOrDefault(d => d.FileName == data[2]);
+            if (map == null) return $"找不到地图“{data[2]}”";
 
-            if (data.Length < 19) return;
-
-            MapInfo map = EditEnvir.MapInfoList.FirstOrDefault(d => d.FileName == data[2]);
-            if (map == null) return;
-
-            NPCInfo info;
-            bool isNew = false;
-            if (!int.TryParse(data[0], out var index))
-            {
-                index = -1;
-            }
-            if (index == -1 || (info = EditEnvir.NPCInfoList.FirstOrDefault(d => d.Index == index)) == null)
-            {
-                info = new NPCInfo() { Index = ++EditEnvir.NPCIndex };
-                isNew = true;
-            }
+            var info = index == -1 ? null : EditEnvir.NPCInfoList.FirstOrDefault(it => it.Index == index);
+            bool isNew = info == null;
+            if (isNew) info = new NPCInfo { Index = ++EditEnvir.NPCIndex };
             info.FileName = data[1];
-
             info.MapIndex = map.Index;
-
-            if (!int.TryParse(data[3], out int x)) return;
-            if (!int.TryParse(data[4], out int y)) return;
-
             info.Location = new Point(x, y);
-
             info.Name = data[5];
-
-            if (!ushort.TryParse(data[6], out info.Image)) return;
-            if (!ushort.TryParse(data[7], out info.Rate)) return;
-
-            if (!bool.TryParse(data[8], out info.ShowOnBigMap)) return;
-            if (!int.TryParse(data[9], out info.BigMapIcon)) return;
-            if (!bool.TryParse(data[10], out info.CanTeleportTo)) return;
-            if (!bool.TryParse(data[11], out info.ConquestVisible)) return;
-            if (!short.TryParse(data[12], out info.MinLev)) return;
-            if (!short.TryParse(data[13], out info.MaxLev)) return;
-            if (!bool.TryParse(data[14], out info.TimeVisible)) return;
-            if (!byte.TryParse(data[15], out info.HourStart)) return;
-            if (!byte.TryParse(data[16], out info.MinuteStart)) return;
-            if (!byte.TryParse(data[17], out info.HourEnd)) return;
-            if (!byte.TryParse(data[18], out info.MinuteEnd)) return;
-
+            info.Image = image;
+            info.Rate = rate;
+            info.ShowOnBigMap = show;
+            info.BigMapIcon = icon;
+            info.CanTeleportTo = teleport;
+            info.ConquestVisible = visible;
+            info.MinLev = min;
+            info.MaxLev = max;
+            info.TimeVisible = time;
+            info.HourStart = startHour;
+            info.MinuteStart = startMinute;
+            info.HourEnd = endHour;
+            info.MinuteEnd = endMinute;
             if (isNew) EditEnvir.NPCInfoList.Add(info);
+            return null;
         }
-        public string ToText()
-        {
-            return string.Format("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15},{16},{17},{18}", Index,
-                FileName, EditEnvir.MapInfoList.FirstOrDefault(d => d.Index == MapIndex)?.FileName, Location.X, Location.Y, Name, Image, Rate, ShowOnBigMap, BigMapIcon, CanTeleportTo, ConquestVisible,
-                MinLev, MaxLev, TimeVisible, HourStart, MinuteStart, HourEnd, MinuteEnd);
-        }
+
+        public string ToText() => EditorCsv.Format(
+            Index, FileName, EditEnvir.MapInfoList.FirstOrDefault(d => d.Index == MapIndex)?.FileName, Location.X, Location.Y,
+            Name, Image, Rate, ShowOnBigMap, BigMapIcon, CanTeleportTo, ConquestVisible,
+            MinLev, MaxLev, TimeVisible, HourStart, MinuteStart, HourEnd, MinuteEnd);
 
         public override string ToString()
         {

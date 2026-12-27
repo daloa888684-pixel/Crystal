@@ -276,13 +276,11 @@ namespace Server
             sfd.InitialDirectory = Path.Combine(Application.StartupPath, "Exports");
             sfd.FileName = "QuestInfoExport.csv";
             sfd.Filter = "CSV File|*.csv";
-            sfd.ShowDialog();
+            if (sfd.ShowDialog() != DialogResult.OK) return;
 
-            if (sfd.FileName == string.Empty) return;
-
-            using (StreamWriter sw = File.CreateText(sfd.FileNames[0]))
+            using (var sw = new StreamWriter(sfd.FileName, false, System.Text.Encoding.UTF8))
             {
-                sw.WriteLine("Index,Name,Group,Type,FileName,GotoMessage,KillMessage,ItemMessage,FlagMessage,RequiredMinLevel,RequiredMaxLevel,RequiredQuest,RequiredClass");
+                sw.WriteLine(QuestInfo.CsvHeader);
                 for (int j = 0; j < Quests.Count; j++)
                 {
                     sw.WriteLine(Quests[j].ToText());
@@ -294,22 +292,12 @@ namespace Server
 
         private void ImportButton_Click(object sender, EventArgs e)
         {
-            string Path = string.Empty;
-
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = "CSV File|*.csv";
-            ofd.ShowDialog();
-
-            if (ofd.FileName == string.Empty) return;
-
-            Path = ofd.FileName;
-
-            foreach (var m in File.ReadAllLines(Path).Skip(1))
-                QuestInfo.FromText(m);
-
+            using var ofd = new OpenFileDialog { Filter = "CSV File|*.csv" };
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            string result = EditorCsv.Import(ofd.FileName, QuestInfo.CsvHeader, QuestInfo.ImportRow);
             RefreshQuestList();
             UpdateInterface();
-            MessageBox.Show(UiLocalizer.T("Quest Import complete"));
+            MessageBox.Show(result);
         }
 
         private void QNameTextBox_TextChanged(object sender, EventArgs e)

@@ -668,7 +668,7 @@ namespace Server.Database
                 var fileName = ofd.FileName;
                 bool fileError = false;
 
-                var rows = File.ReadAllLines(fileName);
+                var rows = Server.MirDatabase.EditorCsv.ReadLines(fileName);
 
                 if (rows.Length > 1)
                 {
