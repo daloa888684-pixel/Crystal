@@ -1255,12 +1255,13 @@ namespace Server.MirObjects
                         EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Monster);
                         var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
                             ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
-                        if (result == DropVisibility.DropResult.Failed) return;
+                        if (result == DropVisibility.DropResult.Failed) continue;
                         if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate)
                             ScriptTriggers.OnMonsterItemDropped(this, item);
                     }
                 }
             }
+            ReportUnplacedLoot();
         }
 
         private MapObject _itemDropKiller;
@@ -1287,7 +1288,12 @@ namespace Server.MirObjects
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            if (!ob.Drop(Settings.DropRange)) return false;
+            if (!LootSpread.Drop(ob))
+            {
+                NoteUnplacedLoot(item.FriendlyName);
+                if (!_scriptLootTemplate) ItemInstanceStore.RemoveLostDrop(item);
+                return false;
+            }
             DropVisibility.RareMonsterDrop(this, item, ob.CurrentLocation);
             return true;
         }
@@ -1309,7 +1315,7 @@ namespace Server.MirObjects
                     OwnerTime = Envir.Time + Settings.Minute,
                 };
 
-                ob.Drop(Settings.DropRange);
+                if (!LootSpread.Drop(ob)) NoteUnplacedLoot($"金币 {ob.Gold}");
             }
 
             return true;
