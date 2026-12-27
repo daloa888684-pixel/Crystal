@@ -1406,12 +1406,21 @@ namespace Server.MirNetwork
             }
         }
 
+        // 动作还没做完就收到的操作先等着，每圈再试一次。最多等这么多个，再多的不要了，免得越积越多。
+        private const int MostWaiting = 20;
+
+        private void RetryLater(Packet p)
+        {
+            if (_retryList.Count < MostWaiting) _retryList.Enqueue(p);
+            else CorrectPlayerLocation(); // 告诉客户端现在真正站在哪里
+        }
+
         private void Turn(C.Turn p)
         {
             if (Stage != GameStage.Game) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Turn(p.Direction);
         }
@@ -1421,7 +1430,7 @@ namespace Server.MirNetwork
             if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Walk(p.Direction);
         }
@@ -1431,7 +1440,7 @@ namespace Server.MirNetwork
             if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Run(p.Direction);
         }
@@ -1713,7 +1722,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.Attack(p.Direction, p.Spell);
         }
@@ -1722,7 +1731,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.RangeAttack(p.Direction, p.TargetLocation, p.TargetID);
         }
@@ -1731,7 +1740,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Harvest(p.Direction);
         }
@@ -1832,7 +1841,7 @@ namespace Server.MirNetwork
             if (actor.Dead) return;
 
             if (!actor.Dead && (actor.ActionTime > Envir.Time || actor.SpellTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (actor != Player || AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验（只管人物，不管英雄）
                 actor.BeginMagic(p.Spell, p.Direction, p.TargetID, p.Location, p.SpellTargetLock);
         }
