@@ -21,5 +21,6 @@
     <EmbeddedResource Include="..\..\..\docs\*.md" LogicalName="手册/%(Filename).md" />
     <EmbeddedResource Include="..\..\..\Server.MirForms\Localization\Chinese\Magics.txt" LogicalName="Magics.txt" />
     <EmbeddedResource Include="老写法换法.txt" LogicalName="老写法换法.txt" />
+    <EmbeddedResource Include="等合并的命令.txt" LogicalName="等合并的命令.txt" />
   </ItemGroup>
 </Project>

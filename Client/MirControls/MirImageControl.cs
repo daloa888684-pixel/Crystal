@@ -4,7 +4,7 @@ namespace Client.MirControls
 {
     public class MirImageControl : MirControl
     {
-        public override Point DisplayLocation { get { return UseOffSet ? base.DisplayLocation.Add(Library.GetOffSet(Index)) : base.DisplayLocation; } }
+        public override Point DisplayLocation { get { return UseOffSet && Library != null ? base.DisplayLocation.Add(Library.GetOffSet(Index)) : base.DisplayLocation; } }
         public Point DisplayLocationWithoutOffSet { get { return base.DisplayLocation; } }
 
         #region Auto Size
@@ -194,7 +194,7 @@ namespace Client.MirControls
 
         public override bool IsMouseOver(Point p)
         {
-            return base.IsMouseOver(p) && (!_pixelDetect || Library.VisiblePixel(Index, p.Subtract(DisplayLocation),true) || Moving);
+            return base.IsMouseOver(p) && (!_pixelDetect || Library == null || Library.VisiblePixel(Index, p.Subtract(DisplayLocation),true) || Moving);
         }
 
         #region Disposable

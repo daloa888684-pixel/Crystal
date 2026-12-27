@@ -775,6 +775,17 @@ namespace Client.MirGraphics
             mi.CleanTime = CMain.Time + Settings.CleanDelay;
         }
 
+        /// <summary>把图里的一块画到指定的地方，大小不一样就拉伸（claude/npc-layout-more）。</summary>
+        public void Draw(int index, Rectangle section, Rectangle target, float opacity)
+        {
+            if (!CheckImage(index)) return;
+
+            MImage mi = _images[index];
+            section.Intersect(new Rectangle(0, 0, mi.Width, mi.Height));
+            DXManager.DrawStretched(mi.Image, section, target, opacity);
+            mi.CleanTime = CMain.Time + Settings.CleanDelay;
+        }
+
         public void DrawTinted(int index, Point point, Color colour, Color Tint, bool offSet = false)
         {
             if (!CheckImage(index))

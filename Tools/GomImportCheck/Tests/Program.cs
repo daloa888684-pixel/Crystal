@@ -9,12 +9,14 @@ using Server.MirEnvir;
 
 // 不带参数：跑全部测试。
 // --样例 文件夹：在那里生成一个自己写的样例版本，可以拿来试工具。
-// --扫描 版本文件夹 结果文件夹：不开窗口扫一次。
+// --扫描 版本文件夹 结果文件夹 [图片文件夹]：不开窗口扫一次。
 if (args is ["--样例", var place]) { Samples.Create(place); Console.WriteLine("样例版本放在：" + place); return 0; }
+// --窗口样例 文件夹：生成窗口排版的样例版本和图片。
+if (args is ["--窗口样例", var windows]) { DialogSamples.Create(Path.Combine(windows, "窗口版本")); DialogSamples.Pictures(Path.Combine(windows, "导出的图")); return 0; }
 if (args is ["--扫描", var version, ..])
 {
     var watch = System.Diagnostics.Stopwatch.StartNew();
-    var scanned = Scanner.Scan(version, Console.WriteLine);
+    var scanned = Scanner.Scan(version, Console.WriteLine, args.Length > 3 ? args[3] : null);
     Console.WriteLine(Report.Write(scanned, args.Length > 2 ? args[2] : Report.DefaultOutput(version)));
     Console.WriteLine($"{scanned.Score}%，{scanned.Findings.Count} 处，{watch.Elapsed.TotalSeconds:0.0} 秒");
     foreach (var p in scanned.LoadProblems.Take(20)) Console.WriteLine($"引擎提示 {p.File}：{p.Message}");
@@ -60,6 +62,7 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();
     Rules();
@@ -68,6 +71,7 @@ try
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
     Folders();
+    DialogTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
     await Clicks.Run(work, self, Check);

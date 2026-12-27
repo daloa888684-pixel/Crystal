@@ -401,12 +401,12 @@ namespace Server.MirObjects
                     else
                         nextLine = "";
 
-                    if (nextLine.StartsWith("[") && nextLine.EndsWith("]"))
+                    if (nextLine.StartsWith("[") && nextLine.TrimEnd().EndsWith("]"))
                     {
                         nextPage = true;
                     }
 
-                    else if (nextLine.StartsWith("#IF"))
+                    else if (nextLine.StartsWith("#IF", StringComparison.OrdinalIgnoreCase))
                     {
                         nextSection = true;
                     }
@@ -552,7 +552,7 @@ namespace Server.MirObjects
                     }
                 }
 
-                if (lines[i].StartsWith("[") && lines[i].EndsWith("]")) break;
+                if (lines[i].StartsWith("[") && lines[i].TrimEnd().EndsWith("]")) break;
 
                 if (currentButtons != null)
                 {
@@ -844,6 +844,22 @@ namespace Server.MirObjects
             }
         }
 
+        /// <summary>按次序执行一页的各段。BREAK 只停这一次，记号不留给下一个打开这页的人。</summary>
+        internal static void RunSegments(NPCPage page, Action<NPCSegment> run, Func<bool> finished = null)
+        {
+            bool outer = page.BreakFromSegments;
+            page.BreakFromSegments = false;
+            try
+            {
+                foreach (NPCSegment segment in page.SegmentList)
+                {
+                    if (page.BreakFromSegments || finished?.Invoke() == true) break;
+                    run(segment);
+                }
+            }
+            finally { page.BreakFromSegments = outer; }
+        }
+
         public void Call(MonsterObject monster, string key)
         {
             key = key.ToUpper();
@@ -853,16 +869,7 @@ namespace Server.MirObjects
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                foreach (NPCSegment segment in page.SegmentList)
-                {
-                    if (page.BreakFromSegments)
-                    {
-                        page.BreakFromSegments = false;
-                        break;
-                    }
-
-                    ProcessSegment(monster, page, segment);
-                }
+                RunSegments(page, segment => ProcessSegment(monster, page, segment));
             }
         }
         public void Call(string key)
@@ -874,16 +881,7 @@ namespace Server.MirObjects
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                foreach (NPCSegment segment in page.SegmentList)
-                {
-                    if (page.BreakFromSegments)
-                    {
-                        page.BreakFromSegments = false;
-                        break;
-                    }
-
-                    ProcessSegment(page, segment);
-                }
+                RunSegments(page, segment => ProcessSegment(page, segment));
             }
         }
         internal sealed record EtDelay(string Argument, bool ScriptOnly);
@@ -973,15 +971,7 @@ namespace Server.MirObjects
                     player.CancelEtNpcInput();
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
-                    foreach (NPCSegment segment in page.SegmentList)
-                    {
-                        if (page.BreakFromSegments || frame?.Returned == true)
-                        {
-                            page.BreakFromSegments = false;
-                            break;
-                        }
-                        ProcessSegment(player, page, segment, objectID);
-                    }
+                    RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
                     Response(player, page, invokeSpecial);
                 }
 

@@ -19,6 +19,11 @@ namespace Server.MirEnvir
         private static volatile Dictionary<string, int> _limits = new(StringComparer.OrdinalIgnoreCase);
         private static DateTime _today;
         private static bool _quotaUnavailable;
+        // 计数先记在内存，后台最多每秒写一次。连续写不进去就停掉这些物品，宁可不掉也不超额。
+        private const int WriteFailureLimit = 3;
+        private static readonly object WriteLock = new();
+        private static bool _usageDirty, _writerRunning;
+        private static int _writeFailures;
         private static DropDisplaySettings _settings = new();
         private static readonly Regex MonsterNoticeTokens = new(
             @"%(ShowDBItem|ShowItem|DBItem|Item|Name|Map|X|Y)(?![A-Za-z0-9_])",
@@ -53,9 +58,12 @@ namespace Server.MirEnvir
                 }
             }
 
+            SaveUsage(); //上一轮还没写完的先写完，再重新读
             lock (QuotaLock)
             {
                 Used.Clear();
+                _usageDirty = false;
+                _writeFailures = 0;
                 _today = DateTime.Now.Date;
                 _quotaUnavailable = false;
                 if (File.Exists(StatePath))
@@ -136,14 +144,10 @@ namespace Server.MirEnvir
                 if (reserved)
                 {
                     int before = Used.GetValueOrDefault(name);
-                    if (_quotaUnavailable || amount <= 0 || amount > limit - before) return DropResult.Skipped;
+                    if (_quotaUnavailable || _writeFailures >= WriteFailureLimit || amount <= 0 || amount > limit - before) return DropResult.Skipped;
 
                     Used[name] = before + amount;
-                    if (!SaveUsage())
-                    {
-                        Used[name] = before;
-                        return DropResult.Skipped;
-                    }
+                    QueueSave();
                 }
             }
 
@@ -163,30 +167,74 @@ namespace Server.MirEnvir
                         {
                             Used[name] -= amount;
                             if (Used[name] <= 0) Used.Remove(name);
-                            SaveUsage();
+                            QueueSave();
                         }
                     }
                 }
             }
         }
 
-        private static bool SaveUsage()
+        // 调用时已经拿着 QuotaLock
+        private static void QueueSave()
         {
-            try
+            _usageDirty = true;
+            if (_writerRunning) return;
+            _writerRunning = true;
+            _ = Task.Run(async () =>
             {
-                string next = StatePath + ".tmp";
-                using (var writer = File.Create(next))
+                while (true)
                 {
-                    JsonSerializer.Serialize(writer, new DailyUsage(_today, Used));
-                    writer.Flush(true);
+                    SaveUsage();
+                    await Task.Delay(1000);
+                    lock (QuotaLock)
+                    {
+                        if (_usageDirty) continue;
+                        _writerRunning = false;
+                        return;
+                    }
                 }
-                File.Move(next, StatePath, true);
-                return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            });
+        }
+
+        /// <summary>把还没落盘的计数写下去，停服时也调用一次。</summary>
+        internal static bool SaveUsage()
+        {
+            lock (WriteLock)
             {
-                MessageQueue.Instance.Enqueue($"保存每日限爆计数失败：{ex.Message}");
-                return false;
+                DailyUsage usage;
+                lock (QuotaLock)
+                {
+                    if (!_usageDirty) return true;
+                    _usageDirty = false;
+                    usage = new DailyUsage(_today, new Dictionary<string, int>(Used));
+                }
+                try
+                {
+                    string next = StatePath + ".tmp";
+                    using (var writer = File.Create(next))
+                    {
+                        JsonSerializer.Serialize(writer, usage);
+                        writer.Flush(true);
+                    }
+                    File.Move(next, StatePath, true);
+                    lock (QuotaLock)
+                    {
+                        if (_writeFailures >= WriteFailureLimit) MessageQueue.Instance.Enqueue("每日限爆计数又能写入了，限额物品恢复掉落。");
+                        _writeFailures = 0;
+                    }
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    lock (QuotaLock)
+                    {
+                        _usageDirty = true;
+                        _writeFailures++;
+                        if (_writeFailures == 1) MessageQueue.Instance.Enqueue($"保存每日限爆计数失败：{ex.Message}");
+                        if (_writeFailures == WriteFailureLimit) MessageQueue.Instance.Enqueue("每日限爆计数连续写不进去，限额物品先停止掉落，写进去以后自动恢复。");
+                    }
+                    return false;
+                }
             }
         }
 

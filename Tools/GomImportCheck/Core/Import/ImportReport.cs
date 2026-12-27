@@ -45,6 +45,7 @@ public static class ImportReport
             Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性"],
                 r.Monsters.Select(m => new object[] { m.Index, m.Name, (int)m.Image, m.AI, m.Level, m.Experience, m.MoveSpeed, m.AttackSpeed, Stats(m.Stats) }));
             if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text }));
+            if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");
             File.WriteAllText(r.Report, Html(r), new UTF8Encoding(true));
             return r.Report;
@@ -70,6 +71,8 @@ public static class ImportReport
         else
             h.Append($"<li>先关掉正式服（两个用同一个端口），再打开“{E(Path.GetFileName(r.TestServer))}”里的服务端程序。</li>")
                 .Append(r.MapFiles.Count > 0 ? "<li>把“客户端也要放的地图”里的 .map 复制进测试客户端的 Map 文件夹。有同名的先备份。</li>" : "")
+                .Append(r.Scan.LaidPages.Count == 0 ? "" : r.Scan.Pictures.Source.Length > 0 ? "<li>把“客户端也要放的图”里的 Data 文件夹复制进测试客户端，NPC 窗口的底图和按钮就出来了。</li>"
+                    : $"<li>有 {r.Scan.LaidPages.Count:N0} 页 NPC 窗口还没有图，先用引擎自己画的框，能点能用。要换成真的图，照第一页检查报告里“要导出的图”导出来，选上“导出的图片”再搬一次。</li>")
                 .Append("<li>新建一个账号进去，把主要 NPC 点一遍，打几只怪。</li><li>哪里不对就改“对照表”，再点一次“正式搬”，会另外新建一个，旧的不盖。</li>");
         h.Append("</ol></div>");
 

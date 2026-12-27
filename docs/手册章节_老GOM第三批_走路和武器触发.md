@@ -78,6 +78,7 @@ LOCALMESSAGE "你的武器有灵气护着，没被诅咒" System
 [@买剑]
 #IF
 CHECKGOLD > 50000
+HASBAGSPACE >= 1
 #ACT
 TAKEGOLD 50000
 GIVE 乌木剑 1
