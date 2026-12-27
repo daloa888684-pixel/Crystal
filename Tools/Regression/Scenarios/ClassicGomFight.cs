@@ -139,6 +139,13 @@ internal static partial class Scenarios
             await Said(two, "收到 附近:7:QaRole001");
             await Quiet("@CrowdFar", "范围外的也叫了");
             await Quiet("@CrowdGroup", "没组队也叫了");
+            // 引擎原来的写法，模式写成变量也照旧：没组队谁都不叫，3 后面只跟一个范围。
+            await Quiet("@CrowdOld", "没组队也叫了");
+            Check.That(!one.HasBuffered<S.Chat>(Got), "没组队，自己也跑了");
+            await one.Select(await OpenGuide(one, token), "@CrowdOldNear", token);
+            await one.Expect<S.Chat>(token, Got);
+            await two.Expect<S.Chat>(token, Got);
+            await one.Expect<S.Chat>(token, chat => chat.Message == "QA-OLD:叫了");
             await Quiet("@CrowdMode", "攻击模式一样也叫了");
             await two.Send(new C.ChangeAMode { Mode = AttackMode.Peace }, token);
             await two.Expect<S.ChangeAMode>(token, packet => packet.Mode == AttackMode.Peace);

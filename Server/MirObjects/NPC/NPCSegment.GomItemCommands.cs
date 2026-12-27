@@ -104,6 +104,7 @@ public partial class NPCSegment
 
         if (command is "TAKEBAGITEM" or "TAKEBAGITEMEX")
         {
+            if (command == "TAKEBAGITEM" && TryClassicGomRecycle(player, args)) return true; //claude/gom-cmd5-small
             EtTakeBag(player, args, command == "TAKEBAGITEMEX");
             return true;
         }
