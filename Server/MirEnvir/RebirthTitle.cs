@@ -464,6 +464,10 @@ namespace Server.MirEnvir
         public bool PersonalStallOpen { get; set; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string PersonalStallName { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool PersonalStallBanned { get; set; } //SETUSERSHOPBUSINESS（claude/gom-cmd5-life）
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public OfflinePlayRecord OfflinePlay { get; set; } //OFFLINEPLAY（claude/gom-cmd5-life）
 
         public List<short> Owned(byte kind)
         {
@@ -517,12 +521,13 @@ namespace Server.MirEnvir
             }
         }
 
-        internal static string TrySetStallName(CharacterInfo info, string title)
+        internal static string TrySetStallName(CharacterInfo info, string title, bool rename = false)
         {
             lock (Lock)
             {
                 var extra = Get(info);
-                if (!string.IsNullOrEmpty(extra.PersonalStallName)) return "你已经有个人商店。";
+                if (rename && title.Equals(extra.PersonalStallName, StringComparison.OrdinalIgnoreCase)) return null;
+                if (!rename && !string.IsNullOrEmpty(extra.PersonalStallName)) return "你已经有个人商店。";
                 if (IsStallNameTaken(title)) return "已有其他个人商店使用这个店名。";
                 extra.PersonalStallName = title;
                 return null;
@@ -575,7 +580,8 @@ namespace Server.MirEnvir
                 var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
                                             (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
                                             (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue ||
-                                            x.Value.PersonalStallOpen || x.Value.PersonalStallName != null)
+                                            x.Value.PersonalStallOpen || x.Value.PersonalStallName != null ||
+                                            x.Value.PersonalStallBanned || x.Value.OfflinePlay != null)
                                 .ToDictionary(x => x.Key, x => x.Value);
                 json = JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
             }

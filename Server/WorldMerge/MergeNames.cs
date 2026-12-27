@@ -19,7 +19,7 @@ internal sealed class MergeNamesDocument
     public Dictionary<int, MergeNameClaim> Guilds { get; set; } = new();
 }
 
-internal static class MergeNames
+internal static partial class MergeNames
 {
     private static string PathName => Sidecars.NameClaims;
     internal static bool IsMergedWorld => File.Exists(PathName);

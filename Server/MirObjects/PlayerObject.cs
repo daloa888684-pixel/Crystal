@@ -1408,6 +1408,7 @@ namespace Server.MirObjects
             Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution, RequestScriptViewport = true });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
             MergeNames.Notice(this);
+            ClassicGomOffline.Claim(this); //OFFLINEPLAY（claude/gom-cmd5-life）
 
             if (Settings.TestServer && !CrossSiege.IsCenter)
             {
