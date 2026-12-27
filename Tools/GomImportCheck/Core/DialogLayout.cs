@@ -116,6 +116,8 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     private static readonly Regex Bar = new(@"\G\{([^{}|]+)\|(\d{1,3}|[#$][0-9A-Fa-f]{6})(?::[^{}|]*)*\}", RegexOptions.Compiled);
     private static readonly Regex Wrapped = new(@"\G\{(<(?!\$)(?:<\$[^<>]*>|[^<>])*>)[|/]([^{}]*)\}", RegexOptions.Compiled);
 
+    private static readonly Regex Unfinished = new($@"\G<(?:&|(?:{Names})\s*:)[^<>\\]*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private void Read(string text)
     {
         var plain = new System.Text.StringBuilder();
@@ -149,6 +151,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
                     i = end + 1;
                     continue;
                 }
+                if (Unfinished.Match(text, i) is { Success: true } open) Lose("标签没写完", open.Value.Trim(), "少了收尾的 >，现在原样显示成一串字。照 GOM 的写法补上再转");
             }
             plain.Append(c);
             i++;

@@ -214,6 +214,11 @@ internal static class DialogTests
             check("窗口新标签：" + what, got == want, got);
         }
 
+        // 少了收尾的 >：点名，别的照样转；写完整的、分两行写的不点名
+        var half = Whole("[@main]\n<&text:没写完:30:40\\\n<&Text:写完了:30:60>\\\n<&Text:分两行:30:80\n{FCOLOR=251}>\\\n攻击 < 100 的看 <说明/@页>\n[@页]\n好\n", pictures);
+        var open = half.Windows.Where(w => w.What == "标签没写完").ToList();
+        check("窗口：少写大于号要点名", open.Count == 1 && open[0].Text == "<&text:没写完:30:40" && Page(half, "甲-3", "@main").Contains("text=写完了>"), string.Join("；", half.Windows.Select(w => w.What + w.Line + w.Text)) + Page(half, "甲-3", "@main"));
+
         // 滚动列表：放不下的才滚，里面的东西带 in= 和相对坐标；放得下的照旧
         string Shelf(int count, string more = "") => $"<&ListView:~#L1:20:50:300:100:2{more}>\n" + string.Concat(Enumerable.Range(0, count).Select(i => $"<Img:#L1~#G{i}:150:ui_yl:0:0>\n<&Text:#G{i}~:第{i}样|说明{i}:60:12/@页>\n"));
         string few = Lines(Shelf(2), pics: pictures), many2 = Lines(Shelf(6), pics: pictures), across = Lines(Shelf(12, ":0:1"), pics: pictures);
