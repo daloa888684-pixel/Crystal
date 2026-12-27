@@ -651,7 +651,6 @@ internal static class Fixture
                 account.Characters.Add(role);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (profile == "et-field-resists")
         {
@@ -880,7 +879,6 @@ internal static class Fixture
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (death)
         {
@@ -913,7 +911,6 @@ internal static class Fixture
                 account.Characters.Add(character);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (smith)
         {
@@ -948,7 +945,6 @@ internal static class Fixture
                 owner.Characters.Add(role);
                 world.AccountList.Add(owner);
             }
-            world.SaveAccounts();
         }
         ItemInfo accessory = null;
         if (refine)
@@ -976,7 +972,6 @@ internal static class Fixture
                 account.Characters.Add(role);
                 world.AccountList.Add(account);
             }
-            world.SaveAccounts();
         }
         if (etTakeOn || etTakeOff)
             world.ItemInfoList.Add(new ItemInfo { Index = 34, Name = "验收拦截布甲", Type = ItemType.Armour,
@@ -998,7 +993,10 @@ internal static class Fixture
             world.ItemInfoList.Add(new ItemInfo { Index = 49, Name = "RollRing", Type = ItemType.Ring, Durability = 18000 });
             world.ItemIndex = 49;
         }
+        // 从空目录建区时先生成世界库，再统一写入预置账号。
         world.SaveDB();
+        Check.That(File.Exists(Envir.DatabasePath), "验收世界库没有生成");
+        if (world.AccountList.Count > 0) world.SaveAccounts();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
         if (profile.StartsWith("archive-", StringComparison.Ordinal)) Scenarios.SetupRoleProbe(world, profile);
         if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page" or "equipment-names")

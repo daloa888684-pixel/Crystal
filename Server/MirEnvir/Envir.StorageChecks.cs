@@ -38,6 +38,65 @@ public partial class Envir
         return false;
     }
 
+    private volatile ReadState databaseState;
+
+    private static bool HasWorldHistory()
+    {
+        if (HasEntry(AccountPath) || MissingPriorAccounts()) return true;
+        // 独立世界备份、成套备份中的世界库都能证明这是已用过的区。
+        foreach (string directory in new[] { DatabaseBackUpPath, AccountsBackUpPath })
+        {
+            if (!HasEntry(directory)) continue;
+            BackupRotation.CheckLocation(directory);
+            foreach (string path in Directory.EnumerateFileSystemEntries(directory))
+            {
+                var attrs = File.GetAttributes(path);
+                if ((attrs & FileAttributes.ReparsePoint) != 0) return true;
+                if ((attrs & FileAttributes.Directory) != 0)
+                {
+                    if (HasEntry(Path.Combine(path, Path.GetFileName(DatabasePath)))) return true;
+                }
+                else if (path.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ||
+                         Path.GetFileName(path).Equals(Path.GetFileName(DatabasePath), StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    // M2 编辑副本和运行实例各自完成读取，不能用没读到的列表覆盖刚放回的文件。
+    private bool CanWriteDatabase(bool creating)
+    {
+        if (!creating)
+        {
+            if (databaseState is not (ReadState.Reading or ReadState.Failed)) return true;
+            Alarm(Area.世界, $"{DatabasePath} 未完整读入，已拒绝写入。请恢复同批备份后重新打开服务端。");
+            return false;
+        }
+        try
+        {
+            if (databaseState == ReadState.Unopened && !HasEntry(DatabasePath) && !HasWorldHistory()) return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            databaseState = ReadState.Failed;
+            Alarm(Area.世界, $"无法核对 {DatabasePath} 和历史存档，已拒绝建库。请检查权限并恢复同批备份。", error);
+            return false;
+        }
+        databaseState = ReadState.Failed;
+        Alarm(Area.世界, $"缺少世界库 {DatabasePath}，已停止开服并拒绝创建空库。请先恢复同批备份。");
+        return false;
+    }
+
+    public bool TryFinishAccountEdit()
+    {
+        if (Running) return true;
+        // 仅打开空白列表不等于请求保存。失败过或已编辑的窗口仍走原来的存档检查。
+        if (accountState == ReadState.Unopened && AccountList.Count == 0 && CharacterList.Count == 0 &&
+            NextAccountID == 0 && NextCharacterID == 0) return true;
+        return TrySaveEditedAccounts();
+    }
+
     private bool CanSaveAccounts()
     {
         if (accountState == ReadState.Complete) return true;

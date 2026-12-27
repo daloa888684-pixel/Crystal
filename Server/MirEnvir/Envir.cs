@@ -2593,7 +2593,8 @@ namespace Server.MirEnvir
                 }
                 try
                 {
-                    (liveMap == null ? Edit : Main).SaveDatabase();
+                    if (!(liveMap == null ? Edit : Main).SaveDatabase())
+                        throw new InvalidOperationException("世界库未完整读取，请恢复同批备份并重新打开服务端。");
                 }
                 catch
                 {
@@ -2604,10 +2605,14 @@ namespace Server.MirEnvir
             }
         }
 
-        private void SaveDatabase()
+        private bool SaveDatabase()
         {
-            WriteWithBackup(false, () => DurableStore.Write(DatabasePath, WriteDatabaseContents));
+            bool creating = !File.Exists(DatabasePath);
+            if (!CanWriteDatabase(creating)) return false;
+            WriteWithBackup(false, () => DurableStore.Write(DatabasePath, WriteDatabaseContents, overwrite: !creating));
+            databaseState = ReadState.Complete;
             Recovered(Area.世界);
+            return true;
         }
 
         private void WriteDatabaseContents(BinaryWriter writer)
@@ -2768,12 +2773,29 @@ namespace Server.MirEnvir
         {
             lock (LoadLock)
             {
-                if (allowCreate && !File.Exists(path))
-                {
-                    SaveDB();
-                }
+                if (!allowCreate) return ReadDatabaseContents(path);
 
-                using (var stream = File.OpenRead(path))
+                lock (DatabaseWriteLock)
+                {
+                    if (!File.Exists(path) && !SaveDatabase()) return false;
+                    databaseState = ReadState.Reading;
+                }
+                try
+                {
+                    if (!ReadDatabaseContents(path)) return false;
+                    databaseState = ReadState.Complete;
+                    Recovered(Area.世界);
+                    return true;
+                }
+                finally
+                {
+                    if (databaseState == ReadState.Reading) databaseState = ReadState.Failed;
+                }
+            }
+
+            bool ReadDatabaseContents(string file)
+            {
+                using (var stream = File.OpenRead(file))
                 using (var reader = new BinaryReader(stream))
                 {
                     LoadVersion = reader.ReadInt32();
@@ -2882,9 +2904,8 @@ namespace Server.MirEnvir
                         RespawnTick = new RespawnTimer(reader);
                 }
                 Settings.LinkGuildCreationItems(ItemInfoList);
+                return true;
             }
-
-            return true;
         }
 
         private void ReadAccountContents()
