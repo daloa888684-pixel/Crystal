@@ -16,6 +16,7 @@
     <Compile Include="../../Client/MirObjects/FrameFallback.cs" Link="Client/FrameFallback.cs" />
     <Compile Include="../../Client/MirObjects/TimedCache.cs" Link="Client/TimedCache.cs" />
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
+    <Compile Include="../../Client/MirSounds/SoundRetry.cs" Link="Client/SoundRetry.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"

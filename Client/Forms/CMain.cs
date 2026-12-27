@@ -90,9 +90,9 @@ namespace Client
                 SlimDX.Configuration.EnableObjectTracking = true;
 
                 DXManager.Create();
+                SoundManager.Create();
                 // Window messages can arrive while Direct3D initializes. The login scene needs a ready device.
                 MirScene.ActiveScene = new LoginScene();
-                SoundManager.Create();
                 CenterToScreen();
                 Application.Idle += Application_Idle;
             }
