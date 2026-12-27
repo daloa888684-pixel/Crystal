@@ -53,8 +53,8 @@ namespace Server.MirObjects.Monsters
 
         public void PetRecall(MapObject target)
         {
-            if (target == null) return;
-            if (Master == null) return;
+            // 等的这一会儿，主人或目标可能下线了、换了地图
+            if (target?.Node == null || Master?.Node == null || target.CurrentMap != Master.CurrentMap) return;
             Teleport(Master.CurrentMap, target.CurrentLocation);
         }
 

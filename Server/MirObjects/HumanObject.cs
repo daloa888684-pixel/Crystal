@@ -1507,7 +1507,7 @@ namespace Server.MirObjects
                         continue;
 
                     // TODO: Check this.
-                    if (item.WeddingRing != -1 && Info.Equipment[(int)EquipmentSlot.RingL].UniqueID == item.UniqueID)
+                    if (item.WeddingRing != -1 && Info.Equipment[(int)EquipmentSlot.RingL]?.UniqueID == item.UniqueID)
                         continue;
 
                     if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
