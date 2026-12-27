@@ -144,14 +144,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            if (!String.IsNullOrEmpty(InputKeys.GetKey(KeybindOptions.TargetSpellLockOn)))
-            {
-                SpellTargetLock = e.KeyCode == (Keys)Enum.Parse(typeof(Keys), InputKeys.GetKey(KeybindOptions.TargetSpellLockOn), true);
-            }
-            else
-            {
-                SpellTargetLock = false;
-            }
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e.KeyCode);
 
 
             if (e.KeyCode == Keys.Oem8)
@@ -192,14 +185,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            if (!String.IsNullOrEmpty(InputKeys.GetKey(KeybindOptions.TargetSpellLockOn)))
-            {
-                SpellTargetLock = e.KeyCode == (Keys)Enum.Parse(typeof(Keys), InputKeys.GetKey(KeybindOptions.TargetSpellLockOn), true);
-            }
-            else
-            {
-                SpellTargetLock = false;
-            }
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e.KeyCode);
 
             if (e.KeyCode == Keys.Oem8)
                 CMain.Tilde = false;

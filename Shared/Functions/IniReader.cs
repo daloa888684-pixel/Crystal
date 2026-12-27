@@ -1,6 +1,6 @@
 ﻿using System.Drawing;
 
-public class InIReader
+public partial class InIReader
 {
     #region Fields
     private readonly List<string> _contents;
@@ -19,6 +19,11 @@ public class InIReader
         }
 
         _contents = new List<string>();
+        if (MergeOnSave)
+        {
+            OpenForMerge();
+            return;
+        }
         try
         {
             if (File.Exists(_fileName))
@@ -111,6 +116,11 @@ public class InIReader
     public void Save()
     {
         if (_batching) return;
+        if (_merge)
+        {
+            SaveMerged();
+            return;
+        }
         try
         {
             File.WriteAllLines(_fileName, _contents);

@@ -84,6 +84,9 @@ namespace Client.MirNetwork
                 TaskScheduler.Default);
         }
 
+        internal static bool CanDial(string address, int port) =>
+            !string.IsNullOrWhiteSpace(address) && port is > 0 and <= ushort.MaxValue;
+
         private static void BeginConnect()
         {
             if (ConnectAttempt >= MaxAttempts)
@@ -99,13 +102,25 @@ namespace Client.MirNetwork
                 return;
             }
 
+            string address = _crossAddress ?? Settings.IPAddress;
+            int port = _crossAddress == null ? Settings.Port : _crossPort;
+            if (!CanDial(address, port))
+            {
+                _retry = false;
+                var box = new MirMessageBox(
+                    "连不上：服务器地址是空的，或者端口不在 1 到 65535 之间。\n请改好 Mir2Config.ini 里 [Network] 的 IPAddress 和 Port，再重新打开。",
+                    MirMessageBoxButtons.Cancel);
+                box.CancelButton.Click += (_, _) => Program.Form.Close();
+                box.Show();
+                return;
+            }
+
             ConnectAttempt++;
             _retryTime = CMain.Time + RetryInterval;
             try
             {
                 _client = new TcpClient { NoDelay = true };
-                _connecting = _client.ConnectAsync(_crossAddress ?? Settings.IPAddress,
-                    _crossAddress == null ? Settings.Port : _crossPort);
+                _connecting = _client.ConnectAsync(address, port);
             }
             catch (Exception error) when (error is SocketException or IOException) { TransportClosed(); }
         }
