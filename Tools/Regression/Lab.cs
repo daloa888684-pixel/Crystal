@@ -315,6 +315,7 @@ internal sealed class Lab : IAsyncDisposable
             try
             {
                 if (SettingsProbe.Handles(profile)) SettingsProbe.Run(world, report, profile, port);
+                else if (profile == "storage-counters") Scenarios.CheckCounters(world, report);
                 else if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else if (profile == "storage-value-bounds") Scenarios.CheckValueBounds(world, report);

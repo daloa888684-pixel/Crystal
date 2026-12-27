@@ -13170,10 +13170,11 @@ namespace Server.MirObjects
         {
             List<ClientMail> mail = new List<ClientMail>();
 
-            int start = (Info.Mail.Count - Settings.MailCapacity) > 0 ? (Info.Mail.Count - (int)Settings.MailCapacity) : 0;
+            HashSet<int> shown = VisibleMail(Info.Mail, (int)Math.Min(Settings.MailCapacity, int.MaxValue));
 
-            for (int i = start; i < Info.Mail.Count; i++)
+            for (int i = 0; i < Info.Mail.Count; i++)
             {
+                if (!shown.Contains(i)) continue;
                 foreach (UserItem itm in Info.Mail[i].Items)
                 {
                     CheckItem(itm);
@@ -13196,6 +13197,10 @@ namespace Server.MirObjects
 
             Enqueue(new S.ReceiveMail { Mail = mail });
         }
+
+        // 信太多时只发一部分：附件还没领的先占位置，剩下的位置给最新的信，顺序不变
+        internal static HashSet<int> VisibleMail(List<MailInfo> mail, int capacity) =>
+            Enumerable.Range(0, mail.Count).OrderByDescending(i => mail[i].Parcel).ThenByDescending(i => i).Take(capacity).ToHashSet();
 
         public int GetMailAwaitingCollectionAmount()
         {
