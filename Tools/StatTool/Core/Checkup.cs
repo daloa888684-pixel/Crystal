@@ -87,6 +87,7 @@ public static class Checkup
         int top = Math.Max(High(stock.Spawns.Keys.Where(m => !m.IsBoss).Select(m => (int)m.Level)), High(equipment.Where(i => i.RequiredType == RequiredType.Level).Select(i => (int)i.RequiredAmount)));
         top = Math.Clamp(top, 10, Math.Min(255, Settings.ExperienceList.Count - 1));
         var result = new CheckupResult { Server = server, Top = top, ExpRate = Settings.ExpRate, Stock = stock };
+        result.Notes.AddRange(stock.Notes);
         if (stock.Spawns.Count == 0) result.Notes.Add("地图上一只会刷的怪都没有，只能查装备和价格。");
         if (equipment.Count == 0) result.Notes.Add("爆率、商店、任务里都找不到装备，所以人物是光着身子算的。");
 

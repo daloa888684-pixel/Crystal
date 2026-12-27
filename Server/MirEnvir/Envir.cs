@@ -237,7 +237,7 @@ namespace Server.MirEnvir
         public List<MapRespawn> SavedSpawns = new List<MapRespawn>();
 
         public List<RankCharacterInfo> RankTop = new List<RankCharacterInfo>();
-        public List<RankCharacterInfo>[] RankClass = new List<RankCharacterInfo>[5];
+        public List<RankCharacterInfo>[] RankClass = [[], [], [], [], []];
 
         static HttpServer http;
 

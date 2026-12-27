@@ -206,8 +206,8 @@ try
         Directory.Move(Path.Combine(place, "Envir", "Drops", "山里"), Path.Combine(place, "Envir", "Drops", "搬走了"));
         Expect(Job("--体检", place, Path.Combine(folder, "报告"), out var said) == 2 && !said.Crashed && said.Error.Contains("怪物 5 ") && said.Error.Contains("开不起来"), "爆率文件夹没了，体检说清楚：" + said.Error);
         Directory.Move(Path.Combine(place, "Envir", "Drops", "搬走了"), Path.Combine(place, "Envir", "Drops", "山里"));
-        File.WriteAllText(Path.Combine(place, "Envir", "Drops", "野怪1.txt"), "#INSERT [没有.txt]\r\n");
-        Expect(Job("--体检", place, Path.Combine(folder, "报告"), out said) == 2 && !said.Crashed && said.Error.Contains("爆率工具"), "爆率文件写错，体检说清楚：" + said.Error);
+        File.WriteAllText(Path.Combine(place, "Envir", "Drops", "野怪1.txt"), "#INSERT [没有.txt]\r\n1/2 没有这件东西\r\n");
+        Expect(Job("--体检", place, Path.Combine(folder, "报告"), out said) == 0 && File.ReadAllText(Path.Combine(folder, "报告", Report.Page)) is var told && told.Contains("找不到 没有.txt") && told.Contains("没有这件东西"), "爆率文件里写错的行引擎跳过，体检照做，报告里说出来：" + said.Error);
 
         // M2 从别的地方启动、占着锁：写和退回都不行，看差别可以
         var good = new Book(file);
