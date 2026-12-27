@@ -19,6 +19,12 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            MonsterNameTextBox.ReadOnly = true;
+            var nameTip = new ToolTip();
+            const string help = "已有怪物请用新版怪物表改名，旧版只可在新增时命名。";
+            nameTip.SetToolTip(MonsterNameTextBox, help);
+            MonsterNameTextBox.Enter += (_, _) => nameTip.Show(help, MonsterNameTextBox, 0, MonsterNameTextBox.Height, 3500);
+            Disposed += (_, _) => nameTip.Dispose();
 
             DatabaseEditorText.Format<MonsterInfo>(MonsterInfoListBox, info => $"{info.Index}: {DatabaseEditorText.Monster(info)}");
             DatabaseEditorText.Format<Enum>(ImageComboBox, DatabaseEditorText.EnumName);
@@ -32,7 +38,15 @@ namespace Server
 
         private void AddButton_Click(object sender, EventArgs e)
         {
+            string name = Microsoft.VisualBasic.Interaction.InputBox("填写新怪物名称，已有怪物请用新版表改名。", "新增怪物").Trim();
+            if (name.Length == 0) return;
+            if (!Server.MirDatabase.EditorChecks.Available(Envir, name, false))
+            {
+                MessageBox.Show("已有同名怪物，请换一个名字。");
+                return;
+            }
             Envir.CreateMonsterInfo();
+            Envir.MonsterInfoList[^1].Name = name;
             UpdateInterface();
         }
         private void RemoveButton_Click(object sender, EventArgs e)
@@ -208,15 +222,6 @@ namespace Server
         private void MonsterInfoListBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             UpdateInterface();
-        }
-        private void MonsterNameTextBox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-
-            for (int i = 0; i < _selectedMonsterInfos.Count; i++)
-                _selectedMonsterInfos[i].Name = ActiveControl.Text;
-
-            RefreshMonsterList();
         }
         private void AITextBox_TextChanged(object sender, EventArgs e)
         {

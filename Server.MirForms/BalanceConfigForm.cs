@@ -1631,9 +1631,17 @@ namespace Server
                 }
             }
 
-            var statType = (Stat)classGridView.Rows[e.RowIndex].Cells["BaseStatType"].Value;
-
-            UpdateBaseStatData();
+            if (Populating) return;
+            var changed = classGridView.Rows[e.RowIndex];
+            if (changed.Cells["BaseStatType"].Value is not Stat statType) return;
+            if (!UpdateBaseStatData())
+            {
+                Populating = true;
+                try { changed.Cells["BaseStatType"].Value = changed.Tag; }
+                finally { Populating = false; }
+                MessageBox.Show($"属性“{DatabaseEditorText.EnumName(statType)}”重复，已恢复原值。");
+                return;
+            }
             UpdateClassStatExample(statType);
         }
 
@@ -1727,6 +1735,7 @@ namespace Server
                 int rowIndex = classGridView.Rows.Add();
 
                 var row = classGridView.Rows[rowIndex];
+                row.Tag = stat.Type;
 
                 row.Cells["BaseStatType"].Value = stat.Type;
                 row.Cells["BaseStatFormula"].Value = stat.FormulaType;
@@ -1754,15 +1763,11 @@ namespace Server
             }
         }
 
-        private void UpdateBaseStatData()
+        private bool UpdateBaseStatData()
         {
-            if (Populating) return;
-
-            BaseStatsChanged = true;
-
+            if (Populating) return true;
             BaseStats classStats = Settings.ClassBaseStats[SelectedClassID];
-
-            classStats.Stats.Clear();
+            var next = new List<BaseStat>();
 
             foreach (DataGridViewRow row in classGridView.Rows)
             {
@@ -1771,14 +1776,6 @@ namespace Server
                 if (cells[0].Value == null || cells[1].Value == null) continue;
 
                 var type = (Stat)row.Cells["BaseStatType"].Value;
-                var formula = (StatFormula)row.Cells["BaseStatFormula"].Value;
-
-                if (classStats.Stats.Any(x => x.Type == type))
-                {
-                    MessageBox.Show(string.Format($"属性“{DatabaseEditorText.EnumName(type)}”重复，无法保存。"));
-                    continue;
-                }
-
                 var baseStat = new BaseStat(type)
                 {
                     FormulaType = (StatFormula)cells["BaseStatFormula"].Value.ValueOrDefault<byte>(),
@@ -1788,8 +1785,13 @@ namespace Server
                     Max = cells["BaseStatMax"].Value.ValueOrDefault<int>()
                 };
 
-                classStats.Stats.Add(baseStat);
+                next.Add(baseStat);
             }
+            if (!Server.MirDatabase.EditorChecks.ReplaceStats(classStats.Stats, next)) return false;
+            foreach (DataGridViewRow row in classGridView.Rows)
+                if (!row.IsNewRow && row.Cells["BaseStatFormula"].Value != null) row.Tag = row.Cells["BaseStatType"].Value;
+            BaseStatsChanged = true;
+            return true;
         }
 
         private void UpdateCapStatData()

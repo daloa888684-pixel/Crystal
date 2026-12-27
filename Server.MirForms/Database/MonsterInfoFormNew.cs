@@ -256,34 +256,6 @@ namespace Server.Database
             SaveQuestScript();
         }
 
-        private DataRow FindRowByMonsterName(string value)
-        {
-            foreach (DataRow row in Table.Rows)
-            {
-                var val = row["MonsterName"];
-
-                if (val?.ToString().Equals(value) ?? false)
-                {
-                    return row;
-                }
-            }
-
-            return null;
-        }
-        private DataRow FindRowByMonsterIndex(string index)
-        {
-            foreach (DataRow row in Table.Rows)
-            {
-                var val = row["MonsterIndex"];
-
-                if (val?.ToString().Equals(index) ?? false)
-                {
-                    return row;
-                }
-            }
-
-            return null;
-        }
         private void monsterInfoGridView_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
             var col = monsterInfoGridView.Columns[e.ColumnIndex];
@@ -301,6 +273,14 @@ namespace Server.Database
 
             monsterInfoGridView.Rows[e.RowIndex].ErrorText = "";
 
+            if (col.Name == "MonsterName" && cell.OwningRow.DataBoundItem is DataRowView view &&
+                Table.AsEnumerable().Any(row => row != view.Row &&
+                    string.Equals(row["MonsterName"].ToString(), val, StringComparison.OrdinalIgnoreCase)))
+            {
+                e.Cancel = true;
+                cell.OwningRow.ErrorText = "已有同名怪物，请换一个名字。";
+                return;
+            }
             if (col.ValueType == typeof(int) && int.TryParse(val, out int val1) && val1 < 0)
             {
                 e.Cancel = true;
@@ -400,140 +380,16 @@ namespace Server.Database
 
         private void btnImport_Click(object sender, EventArgs e)
         {
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = "CSV (*.csv)|*.csv";
-
-            if (ofd.ShowDialog() == DialogResult.OK)
+            using var ofd = new OpenFileDialog { Filter = "CSV (*.csv)|*.csv" };
+            if (ofd.ShowDialog() != DialogResult.OK || !monsterInfoGridView.EndEdit()) return;
+            BindingContext[Table]?.EndCurrentEdit();
+            string result = Server.MirDatabase.EditorChecks.Import(ofd.FileName, Table, "Monster", (row, before, after) =>
             {
-                var fileName = ofd.FileName;
-                bool fileError = false;
-
-                var rows = Server.MirDatabase.EditorCsv.ReadLines(fileName);
-
-                if (rows.Length > 1)
-                {
-                    var columns = rows[0].Split(',');
-
-                    if (columns.Length < 2)
-                    {
-                        fileError = true;
-                        MessageBox.Show(UiLocalizer.T("No columns to import."));
-                    }
-
-                    if (!fileError)
-                    {
-                        monsterInfoGridView.EditMode = DataGridViewEditMode.EditProgrammatically;
-
-                        int rowsEdited = 0;
-
-                        for (int i = 1; i < rows.Length; i++)
-                        {
-                            var row = rows[i];
-
-                            var cells = row.Split(',');
-
-                            if (string.IsNullOrWhiteSpace(cells[0]))
-                            {
-                                continue;
-                            }
-
-                            if (cells.Length != columns.Length)
-                            {
-                                fileError = true;
-                                MessageBox.Show(UiLocalizer.F("Row {0} column count does not match the headers column count.", i));
-                                break;
-                            }
-
-                            var dataRow = FindRowByMonsterIndex(cells[0]);
-
-                            try
-                            {
-                                monsterInfoGridView.BeginEdit(true);
-                                bool isNew = false;
-                                if (dataRow == null)
-                                {
-                                    dataRow = Table.NewRow();
-                                    isNew = true;
-                                }
-
-                                for (int j = 1; j < columns.Length; j++)
-                                {
-                                    var column = columns[j];
-
-                                    if (string.IsNullOrWhiteSpace(column))
-                                    {
-                                        continue;
-                                    }
-
-                                    var dataColumn = monsterInfoGridView.Columns[column];
-
-                                    if (dataColumn == null)
-                                    {
-                                        throw new Exception($"Column {column} was not found.");
-                                    }
-                                    if (dataColumn.Name == "MonsterName")
-                                    {
-                                        var existingRow = FindRowByMonsterName(cells[j]);
-                                        if (existingRow != null)
-                                        {
-                                            var existingIndex = existingRow["MonsterIndex"].ToString();
-                                            var currentIndex = dataRow["MonsterIndex"].ToString() ?? "";
-                                            if (existingIndex != currentIndex)
-                                            {
-                                                throw new Exception($"An monster named {cells[j]} already exists.");
-                                            }
-                                        }
-                                        if (!isNew) MonsterNameChange(dataRow[column].ToString(), cells[j]);
-                                    }
-                                    if (dataColumn.ValueType.IsEnum)
-                                    {
-                                        dataRow[column] = Enum.Parse(dataColumn.ValueType, cells[j]);
-                                    }
-                                    else
-                                    {
-                                        dataRow[column] = cells[j];
-                                    }
-                                }
-
-                                dataRow["Modified"] = true;
-
-                                monsterInfoGridView.EndEdit();
-                                if (isNew)
-                                {
-                                {
-                                    dataRow[DatabaseEditorPages.ShowingColumn] = false;
-                                    Table.Rows.Add(dataRow);
-                                }
-                                }
-                                rowsEdited++;
-                            }
-                            catch (Exception ex)
-                            {
-                                fileError = true;
-                                monsterInfoGridView.EndEdit();
-
-                                MessageBox.Show(UiLocalizer.F("Error when importing item {0}. {1}", cells[0], ex.Message));
-                                break;
-                            }
-                        }
-
-                        monsterInfoGridView.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
-                        if (!fileError)
-                        {
-                            MessageBox.Show(UiLocalizer.F("{0} monsters have been imported.", rowsEdited));
-                        }
-                        else
-                        {
-                            monsterInfoGridView.ClearSelection();
-                            _pages.Refresh();
-                        }
-                    }
-                }
-                else
-                {
-                    MessageBox.Show(UiLocalizer.T("No rows to import."));
-                }
-            }
+                KeepDrops(row, before, after);
+                MonsterNameChange(before, after);
+            });
+            _pages.Refresh();
+            MessageBox.Show(result);
         }
 
         private void btnExport_Click(object sender, EventArgs e)
@@ -578,14 +434,10 @@ namespace Server.Database
                                     object value = _pages.Results[i - 1][monsterInfoGridView.Columns[j].DataPropertyName];
 
                                     var valueType = monsterInfoGridView.Columns[j].ValueType;
-                                    if (valueType.IsEnum)
-                                    {
-                                        outputCsv[i] += ((Enum.ToObject(valueType, value == DBNull.Value ? 0 : value))?.ToString() ?? "") + ",";
-                                    }
-                                    else
-                                    {
-                                        outputCsv[i] += (value?.ToString() ?? "") + ",";
-                                    }
+                                    string text = valueType.IsEnum
+                                        ? Enum.ToObject(valueType, value == DBNull.Value ? 0 : value).ToString()
+                                        : value?.ToString() ?? "";
+                                    outputCsv[i] += EditorCsv.Format(text) + ",";
                                 }
                             }
 

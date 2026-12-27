@@ -635,7 +635,6 @@
             this.ItemNameTextBox.Name = "ItemNameTextBox";
             this.ItemNameTextBox.Size = new System.Drawing.Size(115, 20);
             this.ItemNameTextBox.TabIndex = 1;
-            this.ItemNameTextBox.TextChanged += new System.EventHandler(this.ItemNameTextBox_TextChanged);
             // 
             // label2
             // 

@@ -425,21 +425,6 @@ namespace Server.Database
 
             return null;
         }
-        private DataRow FindRowByItemIndex(string value)
-        {
-            foreach (DataRow row in Table.Rows)
-            {
-                var val = row["ItemIndex"];
-
-                if (val?.ToString().Equals(value) ?? false)
-                {
-                    return row;
-                }
-            }
-
-            return null;
-        }
-
         private void itemInfoGridView_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
             var col = itemInfoGridView.Columns[e.ColumnIndex];
@@ -658,162 +643,17 @@ namespace Server.Database
             }
         }
 
-        private async void btnImport_Click(object sender, EventArgs e)
+        private void btnImport_Click(object sender, EventArgs e)
         {
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = "CSV (*.csv)|*.csv";
-
-            if (ofd.ShowDialog() == DialogResult.OK)
+            using var ofd = new OpenFileDialog { Filter = "CSV (*.csv)|*.csv" };
+            if (ofd.ShowDialog() != DialogResult.OK || !itemInfoGridView.EndEdit()) return;
+            BindingContext[Table]?.EndCurrentEdit();
+            string result = Server.MirDatabase.EditorChecks.Import(ofd.FileName, Table, "Item", (row, before, after) =>
             {
-                var fileName = ofd.FileName;
-                bool fileError = false;
-
-                var rows = Server.MirDatabase.EditorCsv.ReadLines(fileName);
-
-                if (rows.Length > 1)
-                {
-                    var columns = rows[0].Split(',');
-
-                    if (columns.Length < 2)
-                    {
-                        fileError = true;
-                        MessageBox.Show(UiLocalizer.T("No columns to import."));
-                    }
-
-                    if (!fileError)
-                    {
-                        itemInfoGridView.EditMode = DataGridViewEditMode.EditProgrammatically;
-
-                        int rowsEdited = 0;
-
-                        this.itemInfoGridView.CurrentCell = this.itemInfoGridView[1, 0];
-                        var formTitle = this.Text;
-
-                        await Task.Run(() =>
-                        {
-                            for (int i = 1; i < rows.Length; i++)
-                            {
-                                var row = rows[i];
-
-                                var cells = row.Split(',');
-
-                                if (string.IsNullOrWhiteSpace(cells[0]))
-                                {
-                                    continue;
-                                }
-
-                                if (cells.Length != columns.Length)
-                                {
-                                    fileError = true;
-                                    MessageBox.Show(UiLocalizer.F("Row {0} column count does not match the headers column count.", i));
-                                    break;
-                                }
-
-                                var dataRow = FindRowByItemIndex(cells[0]);
-
-                                try
-                                {
-                                    var progress = ((rowsEdited + 1) / (double)(rows.Length - 1)) * 100;
-                                    Invoke(() => this.Text = $"{formTitle} - Importing Progress: {(int)progress}% ({rowsEdited + 1}/{rows.Length - 1})");
-                                    Invoke(() => itemInfoGridView.BeginEdit(true));
-                                    bool isNew = false;
-                                    if (dataRow == null)
-                                    {
-                                        dataRow = Table.NewRow();
-                                        isNew = true;
-                                    }
-
-                                    for (int j = 1; j < columns.Length; j++)
-                                    {
-                                        var column = columns[j];
-
-                                        if (string.IsNullOrWhiteSpace(column))
-                                        {
-                                            continue;
-                                        }
-
-                                        var dataColumn = itemInfoGridView.Columns[column];
-
-                                        if (dataColumn == null)
-                                        {
-                                            throw new Exception($"Column {column} was not found.");
-                                        }
-                                        if (dataColumn.Name == "ItemName")
-                                        {
-                                            var existingRow = FindRowByItemName(cells[j]);
-                                            if (existingRow != null)
-                                            {
-                                                var existingIndex = existingRow["ItemIndex"].ToString();
-                                                var currentIndex = dataRow["ItemIndex"].ToString() ?? "";
-                                                if (existingIndex != currentIndex)
-                                                {
-                                                    throw new Exception($"An item named {cells[j]} already exists.");
-                                                }
-                                            }
-                                            if (!isNew) ItemNameChange(dataRow[column].ToString(), cells[j]);
-                                        }
-                                        if (dataColumn.ValueType.IsEnum)
-                                        {
-                                            dataRow[column] = Enum.Parse(dataColumn.ValueType, cells[j]);
-                                        }
-                                        else
-                                        {
-                                            if (dataColumn.Name == "ItemToolTip")
-                                            {
-                                                dataRow[column] = cells[j].Trim('"').Replace("\\r\\n", "\r\n");
-                                            }
-                                            else
-                                            {
-                                                dataRow[column] = cells[j];
-                                            }
-                                        }
-                                    }
-                                    dataRow["Modified"] = true;
-                                    if (isNew)
-                                    {
-                                    {
-                                        dataRow[DatabaseEditorPages.ShowingColumn] = false;
-                                        Table.Rows.Add(dataRow);
-                                    }
-                                    }
-                                    rowsEdited++;
-
-                                }
-                                catch (Exception ex)
-                                {
-                                    fileError = true;
-
-                                    MessageBox.Show(UiLocalizer.F("Error when importing item {0}. {1}", cells[0], ex.Message));
-
-                                    break;
-                                }
-                                finally
-                                {
-                                    Invoke(() => itemInfoGridView.EndEdit());
-                                }
-                            }
-                        });
-
-
-
-                        itemInfoGridView.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
-                        if (!fileError)
-                        {
-                            MessageBox.Show(UiLocalizer.F("{0} items have been imported.", rowsEdited));
-                        }
-                        else
-                        {
-                            itemInfoGridView.ClearSelection();
-                            _pages.Refresh();
-                        }
-                        this.Text = formTitle;
-                    }
-                }
-                else
-                {
-                    MessageBox.Show(UiLocalizer.T("No rows to import."));
-                }
-            }
+                ItemNameChange(before, after);
+            });
+            _pages.Refresh();
+            MessageBox.Show(result);
         }
 
         private void btnExport_Click(object sender, EventArgs e)
@@ -870,24 +710,11 @@ namespace Server.Database
 
                                     var col = itemInfoGridView.Columns[j];
 
-                                    var valueType = col.ValueType;
-                                    if (valueType.IsEnum)
-                                    {
-                                        line.Append(((Enum.ToObject(valueType, value == DBNull.Value ? 0 : value))?.ToString() ?? "") + ",");
-                                    }
-                                    else
-                                    {
-                                        var val = value?.ToString() ?? "";
-
-                                        if (col.Name == "ItemToolTip")
-                                        {
-                                            line.Append($"\"{val.Replace("\r\n", "\\r\\n")}\",");
-                                        }
-                                        else
-                                        {
-                                            line.Append($"{val},");
-                                        }
-                                    }
+                                    string text = col.ValueType.IsEnum
+                                        ? Enum.ToObject(col.ValueType, value == DBNull.Value ? 0 : value).ToString()
+                                        : value?.ToString() ?? "";
+                                    if (col.Name == "ItemToolTip") text = text.Replace("\r\n", "\\r\\n");
+                                    line.Append(Server.MirDatabase.EditorCsv.Format(text)).Append(',');
                                 }
 
                                 if (line.Length > 0)
@@ -1004,17 +831,22 @@ namespace Server.Database
 
                     if (!String.IsNullOrEmpty(updateValue))
                     {
+                        object value;
+                        try
+                        {
+                            var type = itemInfoGridView.Columns[mouseOverCol].ValueType;
+                            if (Server.MirDatabase.EditorChecks.NegativeStat(colName, true, updateValue))
+                                throw new FormatException();
+                            value = type == typeof(bool) && updateValue is "0" or "1"
+                                ? updateValue == "1" : Convert.ChangeType(updateValue, type);
+                        }
+                        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+                        {
+                            MessageBox.Show("批量填写的数值不符合这一列的要求，未修改。");
+                            return;
+                        }
                         foreach (DataGridViewRow selectedRow in itemInfoGridView.SelectedRows)
-                        {
-                            selectedRow.Cells[mouseOverCol].Value = updateValue;
-                        }
-
-                        // for some reason datagridview doesn't reflect selected cell value updating like this
-                        // so re-assigning value fixes it. 
-                        if (itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol] is DataGridViewCheckBoxCell)
-                        {
-                            itemInfoGridView.Rows[mouseOverRow].Cells[mouseOverCol].Value = updateValue;
-                        }
+                            if (!selectedRow.IsNewRow) selectedRow.Cells[mouseOverCol].Value = value;
                     }
                 }
             }

@@ -20,22 +20,6 @@ public static class EditorCsv
         }
     }
 
-    public static string[] ReadLines(string file)
-    {
-        try
-        {
-            using var reader = new StringReader(ReadText(file));
-            var rows = new List<string>();
-            while (reader.ReadLine() is { } row) rows.Add(row);
-            return rows.ToArray();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
-        {
-            MessageQueue.Instance.Enqueue($"表格导入 {file} 读取失败，{ex.Message}");
-            return [];
-        }
-    }
-
     public static string Format(params object[] fields) =>
         string.Join(",", fields.Select(value => "\"" + (value?.ToString() ?? "").Replace("\"", "\"\"") + "\""));
 
@@ -57,7 +41,10 @@ public static class EditorCsv
         catch (MalformedLineException) { return "引号格式不正确"; }
     }
 
-    public static string Import(string file, string header, Func<string[], string> accept)
+    public static string Import(string file, string header, Func<string[], string> accept) =>
+        Import(file, fields => fields.SequenceEqual(header.Split(','), StringComparer.OrdinalIgnoreCase), accept);
+
+    internal static string Import(string file, Func<string[], bool> validHeader, Func<string[], string> accept)
     {
         int count = 0;
         var errors = new List<string>();
@@ -90,7 +77,7 @@ public static class EditorCsv
                     string[] fields = parser.ReadFields();
                     if (first)
                     {
-                        if (!fields.SequenceEqual(header.Split(','), StringComparer.OrdinalIgnoreCase))
+                        if (!validHeader(fields))
                         {
                             Reject(line, "表头与导出格式不一致，请核对文件和列顺序");
                             break;

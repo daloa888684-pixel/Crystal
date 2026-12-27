@@ -37,7 +37,7 @@ internal static partial class Scenarios
             string report = EditorCsv.Import(file, QuestInfo.CsvHeader, QuestInfo.ImportRow);
             Check.That(report.Contains("已导入 2 行") && report.Contains("第 5 行") && report.Contains("13 列")
                 && quest.Name == "旧表" && quest.RequiredMaxLevel == 5, report);
-            Check.That(EditorCsv.ReadLines(file)[1].Contains("问路"), "中文表格读取不一致");
+            Check.That(EditorCsv.ReadText(file).Contains("问路"), "中文表格读取不一致");
             Check.That(NPCInfo.FromText("-1,x,测试地图,4,5,路人,7,2,False,0,False,True,1,2,False,0,0,1,999") != null &&
                 edit.NPCIndex == npcIndex && edit.QuestIndex == questIndex, "跳过的行不应占用编号");
         }
