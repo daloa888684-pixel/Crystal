@@ -143,6 +143,14 @@ internal sealed class Lab : IAsyncDisposable
         }
     }
 
+    /// <summary>让隔离服存盘后当场退出，不走停服。</summary>
+    public async Task Crash(int port, string command, CancellationToken token)
+    {
+        var host = hosts.Last(entry => entry.Port == port && !entry.Process.HasExited);
+        await host.Process.StandardInput.WriteLineAsync(command);
+        await host.Process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(15), token);
+    }
+
     private static async Task Drain(StreamReader source, string path)
     {
         await using var output = new StreamWriter(path) { AutoFlush = true };
@@ -323,6 +331,11 @@ internal sealed class Lab : IAsyncDisposable
                         world.BeginSaveAccounts();
                         Console.WriteLine("QA-SAVE-START");
                         continue;
+                    }
+                    if (profile == "early-features" && action == "early-crash")
+                    {
+                        world.SaveAccounts();
+                        System.Diagnostics.Process.GetCurrentProcess().Kill();
                     }
                     if (profile == "persist-live" && action == "qa-state")
                     {

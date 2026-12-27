@@ -5,7 +5,7 @@ namespace Regression;
 
 internal static partial class Scenarios
 {
-    [Scenario(961, "扩展位死亡保护、副本宝宝、保护符同材料与物品框新装备")]
+    [Scenario(961, "扩展位死亡保护、副本断电和宝宝、保护符同材料与物品框新装备")]
     public static async Task<string> EarlyFeatures(string root, string evidence, CancellationToken token)
     {
         const int port = Lab.FirstPort;
@@ -62,7 +62,18 @@ internal static partial class Scenarios
         await a.Expect<S.DeleteItem>(token, p => p.UniqueID == medalId);
         await a.Ping(token);
         Check.That(!a.HasBuffered<S.DeleteItem>(p => p.UniqueID == hatId), "设了死亡不掉的扩展位，红名死亡仍然掉了");
-        return "物品框认出斗笠；保护符与材料同一种时要 2 个且扣 2 个；副本通关送出与主动离开两只宝宝都跟出；红名死亡只掉设了会掉的扩展位";
+
+        // 在副本里自动存档后突然断电，再开服人在出口。
+        using (var b = await Join(2, port, true, token))
+        {
+            await Page(b, "@Enter", "ENTER");
+            await lab.Crash(port, "early-crash", token);
+        }
+        await lab.Stop();
+        await lab.Start(port, token, "resume-node");
+        using var back = await Join(2, port, false, token);
+        Check.That(back.Location == new System.Drawing.Point(20, 20), $"断电后不在副本出口 {back.Location}");
+        return "断电重开回到副本出口；物品框认出斗笠；保护符与材料同一种时要 2 个且扣 2 个；副本通关送出与主动离开两只宝宝都跟出；红名死亡只掉设了会掉的扩展位";
 
         async Task Page(Bot who, string page, params string[] expected)
         {
