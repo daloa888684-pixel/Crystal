@@ -54,7 +54,12 @@ public partial class NPCSegment
                 ? checked((long)number).ToString(CultureInfo.InvariantCulture)
                 : number.ToString(args[3] == "0" ? "0.00" : "0", CultureInfo.InvariantCulture);
         }
-        catch (Exception error) when (error is FormatException or DivideByZeroException or OverflowException)
+        catch (OverflowException)
+        {
+            ScriptPoint.RejectNumber(ScriptVars.TooLarge);
+            return true;
+        }
+        catch (Exception error) when (error is FormatException or DivideByZeroException)
         {
             value = "0";
         }

@@ -3426,6 +3426,7 @@ namespace Server.MirObjects
                         }
                         break;
                 }
+                if (ScriptPoint.CostFailed) return;
             }
         }
         private void Act(IList<NPCActions> acts, PlayerObject player, out bool costFailed)
@@ -4074,7 +4075,7 @@ namespace Server.MirObjects
                     case ActionType.SetPkPoint:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
-                            player.PKPoints = tempInt;
+                            player.PKPoints = Math.Max(0, tempInt);
                         }
                         break;
 
@@ -4082,15 +4083,14 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
 
-                            player.PKPoints -= tempInt;
-                            if (player.PKPoints < 0) player.PKPoints = 0;
+                            player.PKPoints = (int)Math.Clamp((long)player.PKPoints - tempInt, 0, int.MaxValue);
                         }
                         break;
 
                     case ActionType.IncreasePkPoint:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) return;
-                            player.PKPoints += tempInt;
+                            player.PKPoints = (int)Math.Clamp((long)player.PKPoints + tempInt, 0, int.MaxValue);
                         }
                         break;
 
@@ -4434,10 +4434,18 @@ namespace Server.MirObjects
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(player, param[3].Replace("-", ""), result.ToString());
                                 }
+                                catch (OverflowException)
+                                {
+                                    ScriptPoint.RejectNumber(ScriptVars.TooLarge);
+                                }
                                 catch (ArgumentException)
                                 {
                                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
                                 }
+                            }
+                            else if (IsWholeNumber(param[0]) && IsWholeNumber(param[2]))
+                            {
+                                ScriptPoint.RejectNumber(ScriptVars.TooLarge); //两边都是数，但超过 21 亿，不能当文字接起来
                             }
                             else
                             {
@@ -5247,7 +5255,7 @@ namespace Server.MirObjects
                 if (ScriptPoint.CostFailed)
                 {
                     costFailed = true;
-                    player.ReceiveChat("收取失败，请核对可用物品和余额。本段操作已停止。", ChatType.System);
+                    player.ReceiveChat(ScriptPoint.StopTip, ChatType.System);
                     return;
                 }
             }
@@ -5449,10 +5457,18 @@ namespace Server.MirObjects
                                     int result = Calculate(param[1], left, right);
                                     AddVariable(monster, param[3].Replace("-", ""), result.ToString());
                                 }
+                                catch (OverflowException)
+                                {
+                                    ScriptPoint.RejectNumber(ScriptVars.TooLarge);
+                                }
                                 catch (ArgumentException)
                                 {
                                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
                                 }
+                            }
+                            else if (IsWholeNumber(param[0]) && IsWholeNumber(param[2]))
+                            {
+                                ScriptPoint.RejectNumber(ScriptVars.TooLarge); //两边都是数，但超过 21 亿，不能当文字接起来
                             }
                             else
                             {
@@ -5511,6 +5527,7 @@ namespace Server.MirObjects
                         }
                         break;
                 }
+                if (ScriptPoint.CostFailed) return;
             }
         }
 
@@ -5572,13 +5589,20 @@ namespace Server.MirObjects
             }
         }
 
+        private static bool IsWholeNumber(string text)
+        {
+            text = text.Trim();
+            int start = text.Length > 1 && text[0] is '-' or '+' ? 1 : 0;
+            return text.Length > start && text.AsSpan(start).IndexOfAnyExceptInRange('0', '9') < 0;
+        }
+
         public static int Calculate(string op, int left, int right)
         {
             switch (op)
             {
-                case "+": return left + right;
-                case "-": return left - right;
-                case "*": return left * right;
+                case "+": return checked(left + right);
+                case "-": return checked(left - right);
+                case "*": return checked(left * right);
                 case "/": return left / right;
                 default: throw new ArgumentException("Invalid sum operator: {0}", op);
             }

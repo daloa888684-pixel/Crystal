@@ -754,7 +754,8 @@ namespace Server.MirObjects
         {
             GomEnsureConfig();
 
-            if (!GomLong(countText, out long count) || count <= 0) count = 1;
+            if (!GomLong(countText, out long count) || et && count <= 0) count = 1;
+            if (count <= 0) return; //写了 0 或负数就是一次也不跑
             if (count > _gomLoopLimit)
             {
                 GomParseError("Loopgoto 次数 " + count + " 超过上限 " + _gomLoopLimit + "，只跑 " + _gomLoopLimit + " 次（上限在 Configs/GomScript.ini 的 LoopGotoLimit）");

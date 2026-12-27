@@ -1706,6 +1706,7 @@ namespace Server.MirObjects
             if (mapChanged && !MapParameters.CanEnter(this, temp)) return;
 
             ScriptTriggers.BeforePersonRevive(this, "回城复活");
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return; //触发页里可能花掉了门票钱
             Map previous = CurrentMap;
             Point previousLocation = CurrentLocation;
 

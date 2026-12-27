@@ -505,6 +505,8 @@ namespace Server.MirEnvir
                 {
                     long.TryParse(current, out long sl);
                     try { SetString(player, var, Calculate(op, sl, sr).ToString(CultureInfo.InvariantCulture)); }
+                    catch (OverflowException) { ScriptPoint.RejectNumber(TooLarge); }
+                    catch (DivideByZeroException) { ScriptPoint.RejectNumber(DividedByZero); }
                     catch (Exception) { MessageQueue.Enqueue(string.Format("脚本变量：{0} 不能做 {1} 运算（页面 {2}）", var.Display, op, pageKey)); }
                     return;
                 }
@@ -530,9 +532,13 @@ namespace Server.MirEnvir
             {
                 SetInt(player, var, Calculate(op, GetInt(player, var), right));
             }
+            catch (OverflowException)
+            {
+                ScriptPoint.RejectNumber(TooLarge);
+            }
             catch (DivideByZeroException)
             {
-                MessageQueue.Enqueue(string.Format("脚本变量：{0} 除以 0（页面 {1}）", var.Display, pageKey));
+                ScriptPoint.RejectNumber(DividedByZero);
             }
             catch (ArgumentException)
             {
@@ -540,13 +546,16 @@ namespace Server.MirEnvir
             }
         }
 
+        internal const string DividedByZero = "除数是 0，算不出来。这一段停在这里，变量没有改";
+        internal const string TooLarge = "算出来的数太大，存不下。这一段停在这里，变量没有改";
+
         public static long Calculate(string op, long left, long right)
         {
             switch (op)
             {
-                case "+": return left + right;
-                case "-": return left - right;
-                case "*": return left * right;
+                case "+": return checked(left + right);
+                case "-": return checked(left - right);
+                case "*": return checked(left * right);
                 case "/": return left / right;
                 case "%": return left % right;
             }
