@@ -115,6 +115,38 @@ namespace Server.MirObjects
             SaveScriptWar(_scriptWar);
         }
 
+        // 行会解散以后，城堡、报名和积分里都不再留着它。城库的钱留给下一任城主。
+        internal void ForgetGuild(GuildObject guild)
+        {
+            if (Guild == guild || GuildInfo.Owner == guild.Guildindex)
+            {
+                Guild = null;
+                guild.Conquest = null;
+                GuildInfo.Owner = -1;
+                GuildInfo.NPCRate = 0;
+                RecordScriptOwner();
+                GuildInfo.NeedSave = true;
+            }
+            if (GuildInfo.AttackerID == guild.Guildindex)
+            {
+                GuildInfo.AttackerID = -1;
+                GuildInfo.NeedSave = true;
+            }
+            if (_scriptWar.Applicants.Remove(guild.Guildindex))
+            {
+                if (_scriptWar.Applicants.Count == 0 && !_scriptWarActive) _scriptWar.StartsAt = default;
+                SaveScriptWar(_scriptWar);
+            }
+            KingPoints.Remove(guild);
+            foreach (var (flag, points) in ControlPoints)
+            {
+                points.Remove(guild);
+                if (flag.Guild == guild) flag.Guild = null;
+            }
+            foreach (var flag in FlagList)
+                if (flag.Guild == guild) flag.Guild = null;
+        }
+
         internal bool ContainsScriptWarArea(PlayerObject player) =>
             player.CurrentMap != null &&
             ((player.CurrentMap == ConquestMap &&
