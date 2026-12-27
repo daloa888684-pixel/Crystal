@@ -16,6 +16,11 @@ internal sealed class OldGomStatesProfile : FixtureProfile
         CharacterInfo one = Role(world, 1, false, 40, stone, world.ItemInfoList[0]), two = Role(world, 2, false, 40);
         one.CurrentLocation = one.BindLocation = new Point(20, 18);
         two.CurrentLocation = two.BindLocation = new Point(21, 18);
+        ItemInfo bow = Item(world, "验收弓", ItemType.Weapon, i => i.Shape = 200);
+        CharacterInfo three = Role(world, 3, false, 40);
+        three.Class = MirClass.Archer;
+        three.CurrentLocation = three.BindLocation = new Point(20, 21);
+        three.Equipment[(int)EquipmentSlot.Weapon] = world.CreateFreshItem(bow);
         world.SaveAccounts();
     }
 
@@ -24,7 +29,7 @@ internal sealed class OldGomStatesProfile : FixtureProfile
         DefaultScript("[@ChangeSPTimeOut22]\n#ACT\nLOCALMESSAGE \"响-能说话了\" System\n");
         (string, string, string, string) Act(string name, string act, string say = "OK") => (name, "", act, say);
         GuideScript(OldGomPages.Script(
-            Act("攻", "CHANGEMODEEX 5 60 20", "<$MAXDC>"), Act("攻停", "CHANGEMODEEX 5 0", "<$MAXDC>"), Act("看攻", "", "<$MAXDC>"), Act("血", "CHANGEMODEEX 3 60 100"),
+            Act("攻", "CHANGEMODEEX 5 60 20", "<$MAXDC>"), Act("猛攻", "CHANGEMODEEX 5 60 1000000000"), Act("攻停", "CHANGEMODEEX 5 0", "<$MAXDC>"), Act("看攻", "", "<$MAXDC>"), Act("血", "CHANGEMODEEX 3 60 100"),
             Act("定", "CHANGEMODEEX 25 3"), Act("禁攻", "CHANGEMODEEX 9 60"), Act("许攻", "CHANGEMODEEX 9 0"),
             Act("冻", "CHANGEMODEEX 12 60 1 2"), Act("停冻", "CHANGEMODEEX 12 0"), Act("防冻", "CHANGEMODEEX 16 60"), Act("麻", "CHANGEMODEEX 18 60 1 2"), Act("停麻", "CHANGEMODEEX 18 0"),
             Act("防麻", "CHANGESP 3 1"), Act("吸血", "CHANGEMODEEX 20 60 100 1000"), Act("停吸", "CHANGEMODEEX 20 0"),
@@ -108,8 +113,33 @@ internal static partial class Scenarios
             await Say(one, "吸血");
             await Hit(8);
             await Say(one, "看血", "774/774");
+            //攻击高得离谱，吸血也只回到满，不会把自己吸死
+            await Say(two, "无敌");
+            await Say(one, "猛攻");
+            await Hit(2);
+            await Say(one, "看血", "774/774");
             await Say(one, "停吸");
             await Say(one, "攻停", "8");
+
+            //禁止攻击连弓手射箭也拦住
+            await Say(two, "停无敌");
+            using (var three = await Join(3, port, false, token))
+            {
+                await Say(three, "禁攻");
+                await Shoot();
+                Check.That(!one.HasBuffered<S.ObjectRangeAttack>(p => p.ObjectID == three.ObjectId), "禁止攻击了还能射箭");
+                await Say(three, "许攻");
+                await Shoot();
+                await one.Expect<S.ObjectRangeAttack>(token, p => p.ObjectID == three.ObjectId);
+
+                async Task Shoot()
+                {
+                    await three.Send(new C.RangeAttack { Direction = MirDirection.Up, Location = three.Location, TargetID = 0, TargetLocation = new Point(20, 18) }, token);
+                    await Task.Delay(1500, token);
+                    await three.Ping(token);
+                    await one.Ping(token);
+                }
+            }
 
             //不能说话、扔、用、交易
             await Say(one, "哑");

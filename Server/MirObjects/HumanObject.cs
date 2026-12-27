@@ -3025,6 +3025,7 @@ namespace Server.MirObjects
 
         public void RangeAttack(MirDirection dir, Point location, uint targetID)
         {
+            if (!ScriptLets(ParalysisActions.Attack)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
             LogTime = Envir.Time + Globals.LogDelay;
 
             if (Info.Equipment[(int)EquipmentSlot.Weapon] == null) return;

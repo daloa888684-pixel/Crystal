@@ -101,7 +101,7 @@ public partial class PlayerObject
     private void Drain(int chance, int damage, int percent, bool mana)
     {
         if (Dead || damage <= 0 || !EtElementCatalog.Roll(chance)) return;
-        int amount = (int)Math.Min(int.MaxValue, (long)damage * Math.Clamp(percent, 0, 1000) / 100);
+        int amount = (int)Math.Min(mana ? Stats[Stat.MP] : Stats[Stat.HP], (long)damage * Math.Clamp(percent, 0, 1000) / 100);
         if (amount == 0) return;
         if (mana) ChangeMP(amount);
         else ChangeHP(amount);

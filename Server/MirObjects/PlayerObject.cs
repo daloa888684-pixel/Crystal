@@ -11723,7 +11723,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (TradePartner != null && ScriptForbids(ScriptBan.Trade))
+            if (TradePartner != null && (ScriptForbids(ScriptBan.Trade) || TradePartner.ScriptForbids(ScriptBan.Trade)))
             {
                 TradeCancel();
                 return;
