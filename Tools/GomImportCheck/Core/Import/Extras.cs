@@ -480,10 +480,13 @@ public sealed partial class Importer
             line++;
             if (TextFile.Skip(raw)) continue;
             var words = raw.Split([' ', '\t', ',', '|', '/', ';', '=', ':'], StringSplitOptions.RemoveEmptyEntries).Where(w => !double.TryParse(w, NumberStyles.Any, CultureInfo.InvariantCulture, out _)).ToList();
-            var items = words.Select(ItemNamed).OfType<ItemInfo>().Select(i => i.Name).Distinct().ToList();
-            string name = words.FirstOrDefault(w => ItemNamed(w) == null) ?? $"套装{_result.Suits.Count}";
+            var worn = words.Select(ItemNamed).OfType<ItemInfo>().Select(i => i.Name).ToList();
+            var items = worn.Distinct().ToList();
+            var strange = words.Where(w => ItemNamed(w) == null).ToList();
+            string name = strange.FirstOrDefault() ?? $"套装{_result.Suits.Count}";
             draft.Add($"; 第 {line} 行：{raw.Trim()}");
-            draft.Add(items.Count == 0 ? "; 这一行里一件认得的装备都没有" : $";{_result.Suits.Count}\t{name}\t{items.Count}\t{string.Join('|', items)}\t无");
+            if (strange.Count > 1) draft.Add($"; 上面这几个字没认出来：{string.Join("、", strange.Skip(1))}。要是装备，数据库里没有它，补上以后件数也要加");
+            draft.Add(items.Count == 0 ? "; 这一行里一件认得的装备都没有" : $";{_result.Suits.Count}\t{name}\t{worn.Count}\t{string.Join('|', items)}\t无");
             _result.Suits.Add(new(line, items, raw.Trim()));
         }
         if (_result.Suits.Count == 0) return;
@@ -527,12 +530,13 @@ public sealed partial class Importer
         foreach (int id in used.GetValueOrDefault("DropItem") ?? [])
             if (items.TryGetValue(id, out var item) && id > 0) rows.Add($"物品 {id} {item.Name}");
             else if (id > 0) Lost($"物品 {id}", "物品表里没有这个号，[@DropItem] 这一页不会响");
-        foreach (int id in (used.GetValueOrDefault("PickUpItem") ?? []).Where(id => !items.ContainsKey(id))) Lost($"物品 {id}", "物品表里没有这个号，[@PickUpItem] 这一页可能对到别的物品上，检查一下");
+        foreach (int id in (used.GetValueOrDefault("PickUpItem") ?? []).Where(id => id > 0 && !items.ContainsKey(id))) Lost($"物品 {id}", "物品表里没有这个号，[@PickUpItem] 这一页可能对到别的物品上，检查一下");
 
-        int moved = used.GetValueOrDefault("PickUpItem")?.Count(items.ContainsKey) ?? 0;
+        // 0 号页是“捡任何东西都触发”，不是物品表里的第 0 件
+        int moved = used.GetValueOrDefault("PickUpItem")?.Count(id => id > 0 && items.ContainsKey(id)) ?? 0;
         if (moved > 0)
             foreach (string name in _scan.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList())
-                _scan.Output[name] = Regex.Replace(_scan.Output[name], @"(?i)(@PickUpItem)(\d{1,8})\b", m => items.TryGetValue(int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), out var item) ? m.Groups[1].Value + item.Index : m.Value);
+                _scan.Output[name] = Regex.Replace(_scan.Output[name], @"(?i)(@PickUpItem)(\d{1,8})\b", m => int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) is > 0 and var id && items.TryGetValue(id, out var item) ? m.Groups[1].Value + item.Index : m.Value);
         if (rows.Count > 0)
             Edit("Configs/GomIds.txt", old => (old.Length > 0 ? old.TrimEnd() + "\r\n;\r\n" : "") + "; 从 GOM 版本搬来的，脚本里用到的号都在这里\r\n" + string.Join("\r\n", rows) + "\r\n");
         Tell("编号触发", "Magic.DB、StdItems.DB", lost > 0 ? Partly : Moved, $"脚本里按技能号、物品号写的触发页：{rows.Count:N0} 个号写进测试服的 Configs\\GomIds.txt" + (moved > 0 ? $"，{moved:N0} 个捡物品的页换成了引擎的物品编号" : "") + (lost > 0 ? $"，{lost:N0} 个号对不上，见“明细”" : "") + "。");

@@ -84,7 +84,7 @@ internal static class ImportTests
         Check("城门城墙的打法", Monster(trial, "样例城门") is { AI: 81, Effect: 1 } && Monster(trial, "样例城墙").AI == 82 && Monster(trial, "样例弓手").AI == 57 && Monster(trial, "样例弓手_攻城") is { AI: 80 } unit && unit.Stats[Stat.HP] == 900);
         Check("沙城交代", Why("沙城", "守卫") && Why("沙城", "没这墙") && trial.Remarks.Any(m => m.Kind == "沙城" && m.Text.Contains("没这图")) && trial.Remarks.Any(m => m.Text.Contains("缩到 119 分钟")));
         Check("说话交代", Why("怪物说话", "不会替换") && Why("怪物说话", "杀了人以后"));
-        Check("套装列出来", trial.Suits is [{ Line: 2 } suit, { Line: 3, Items.Count: 0 }] && suit.Items.SequenceEqual(["木剑", "布衣(男)"]) && Of2("套装").State == Importer.Partly && File.ReadAllText(Path.Combine(output, "明细", "套装.csv")).Contains("样例套"));
+        Check("套装列出来", trial.Suits is [{ Line: 2 } suit, { Line: 3, Items.Count: 0 }, { Line: 4 }] && suit.Items.SequenceEqual(["木剑", "布衣(男)"]) && Of2("套装").State == Importer.Partly && File.ReadAllText(Path.Combine(output, "明细", "套装.csv")).Contains("样例套"));
         Check("编号触发交代", Of2("编号").State == Importer.Partly && Why("编号触发", "样例绝学") && Why("编号触发", "物品 500"), Of2("编号").Text);
         Check("改 ini 只动该动的", Ini.Set("; 说明\r\n[A]\r\nx=1\r\ny = 2\r\n\r\n[B]\r\nx=3\r\n", [("A", "y", "9"), ("A", "z", "8"), ("C", "x", "7")]) == "; 说明\r\n[A]\r\nx=1\r\ny=9\r\nz=8\r\n\r\n[B]\r\nx=3\r\n\r\n[C]\r\nx=7\r\n");
 
@@ -126,6 +126,8 @@ internal static class ImportTests
         Check("拆包脚本", Written("Envir/NPCs/00Default.txt").Contains("[@_UseItem(20009)]\r\n#IF\r\nHASBAGSPACE >= 6\r\n#ACT\r\nGIVEITEM 样例药 6"));
         string suits = Written("Configs/CustomSets.txt"), numbers = Written("Configs/GomIds.txt");
         Check("套装草稿", suits.Contains("; 第 2 行：2 样例套 木剑|布衣(男) 10 20 0 0\r\n;0\t样例套\t2\t木剑|布衣(男)\t无\r\n"), suits);
+        Check("套装草稿数对件数，没认出来的写明", suits.Contains("没认出来：丢了的链。") && suits.Contains(";2\t双戒套\t2\t样例麻痹戒\t无\r\n"), suits);
+        Check("0 号捡东西的页不动", all.Contains("[@PickUpItem0]"), all);
         Check("编号对照", numbers.EndsWith("技能 58 MeteorStrike\r\n物品 1 样例神剑\r\n"), numbers);
         Check("捡物品的页换成引擎编号", all.Contains($"[@PickUpItem{Item(real, "样例药").Index}]") && all.Contains("[@MagMonFunc58]"), all);
         using (var engine = new Engine())
@@ -133,7 +135,7 @@ internal static class ImportTests
             // 去掉分号，让引擎自己读一遍
             Directory.CreateDirectory(Settings.ConfigPath);
             File.WriteAllText(CustomEquipmentSets.ConfigFile, suits.Replace(";0\t样例套", "0\t样例套"));
-            Check("套装草稿去掉分号引擎就认", CustomEquipmentSets.Load() == 1 && CustomEquipmentSets.All.Single() is { Id: 0, Name: "样例套", Tiers: [{ Required: 2, Items.Length: 2 }] });
+            Check("套装草稿去掉分号引擎就认", CustomEquipmentSets.Load() && CustomEquipmentSets.All.Count == 1 && CustomEquipmentSets.All.Single() is { Id: 0, Name: "样例套", Tiers: [{ Required: 2, Items.Length: 2 }] });
             File.Copy(Path.Combine(test, "Server.MirDB"), Path.Combine(engine.Sandbox, "Server.MirDB"));
             Envir.Main.MagicInfoList.Clear();
             Envir.Main.LoadDB();
