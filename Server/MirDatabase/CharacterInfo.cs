@@ -15,6 +15,8 @@ namespace Server.MirDatabase
         public int Index;
         public string Name;
         public ushort Level;
+        // 旧档可能只有退出时间。预先设好等级的角色也不重复发放初始物品。
+        internal bool IsNewCharacter => Level == 0 && LastLoginDate == default && LastLogoutDate == default;
         public readonly long[] CurrencyBalances = new long[CurrencySystem.Count];
         public MirClass Class;
         public MirGender Gender;

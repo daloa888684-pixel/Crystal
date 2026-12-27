@@ -468,6 +468,9 @@ namespace Client.MirScenes
                 case 3:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.NoActiveMapOrStartPointFound));
                     break;
+                case 7:
+                    MirMessageBox.Show("角色等级记录异常，已保留原存档。请联系管理员核对。");
+                    break;
                 case 6:
                     MirMessageBox.Show("角色仍在跨服中心服，回区后可重新进入。");
                     break;

@@ -152,9 +152,6 @@ namespace Server.MirObjects
             string tempString, tempString2;
 
             var regexFlag = new Regex(@"\[(.*?)\]");
-            var regexQuote = new Regex("\"([^\"]*)\"");
-
-            Match quoteMatch;
 
             switch (parts[0].ToUpper())
             {
@@ -268,44 +265,15 @@ namespace Server.MirObjects
                     CheckList.Add(new NPCChecks(CheckType.CheckMinute, parts[1]));
                     break;
 
-                //cant use stored var
                 case "CHECKNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    string listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    var fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    string sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        CheckList.Add(new NPCChecks(CheckType.CheckNameList, fileName));
-                    break;
-
-                //cant use stored var
                 case "CHECKGUILDNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        CheckList.Add(new NPCChecks(CheckType.CheckGuildNameList, fileName));
+                    if (!FileFields(line, 1, out var list))
+                    {
+                        CheckList.Add(new NPCChecks(CheckType.Invalid));
+                        return;
+                    }
+                    CheckList.Add(new NPCChecks(parts[0].Equals("CHECKNAMELIST", StringComparison.OrdinalIgnoreCase)
+                        ? CheckType.CheckNameList : CheckType.CheckGuildNameList, DataFile(Settings.NameListPath, list[0], false)));
                     break;
                 case "ISADMIN":
                     CheckList.Add(new NPCChecks(CheckType.IsAdmin));
@@ -426,7 +394,12 @@ namespace Server.MirObjects
                     break;
 
                 case "CHECKCALC":
-                    if (parts.Length < 4) return;
+                    if (parts.Length != 4)
+                    {
+                        ScriptPoint.Reject("应写 CHECKCALC 左值 比较符 右值");
+                        CheckList.Add(new NPCChecks(CheckType.Invalid));
+                        return;
+                    }
                     CheckList.Add(new NPCChecks(CheckType.CheckCalc, parts[1], parts[2], parts[3]));
                     break;
 
@@ -794,25 +767,10 @@ namespace Server.MirObjects
                     break;
 
                 case "CALL":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    string listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                    {
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-                    }
-
-                    fileName = Path.Combine(Settings.NPCPath, listPath + ".txt");
-
-                    if (!File.Exists(fileName)) return;
-
-                    var script = NPCScript.GetOrAdd(0, listPath, NPCScriptType.Called);
-
+                    if (!FileFields(line, 1, out var target)) return;
+                    var script = NPCScript.ResolveCall(target[0]);
+                    if (script == null) return;
                     Page.ScriptCalls.Add(script.ScriptID);
-
                     acts.Add(new NPCActions(ActionType.Call, script.ScriptID.ToString()));
                     break;
 
@@ -820,125 +778,25 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.Break));
                     break;
 
-                //cant use stored var
                 case "ADDNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    string sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (!File.Exists(fileName))
-                        File.Create(fileName).Close();
-
-                    acts.Add(new NPCActions(ActionType.AddNameList, fileName));
-                    break;
-
-                //cant use stored var
                 case "ADDGUILDNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (!File.Exists(fileName))
-                        File.Create(fileName).Close();
-
-                    acts.Add(new NPCActions(ActionType.AddGuildNameList, fileName));
-                    break;
-                //cant use stored var
                 case "DELNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        acts.Add(new NPCActions(ActionType.DelNameList, fileName));
-                    break;
-
-                //cant use stored var
                 case "DELGUILDNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        acts.Add(new NPCActions(ActionType.DelGuildNameList, fileName));
-                    break;
-                //cant use stored var
                 case "CLEARNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        acts.Add(new NPCActions(ActionType.ClearNameList, fileName));
-                    break;
-                //cant use stored var
                 case "CLEARGUILDNAMELIST":
-                    if (parts.Length < 2) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    listPath = parts[1];
-
-                    if (quoteMatch.Success)
-                        listPath = quoteMatch.Groups[1].Captures[0].Value;
-
-                    fileName = Path.Combine(Settings.NameListPath, listPath);
-
-                    sDirectory = Path.GetDirectoryName(fileName);
-                    Directory.CreateDirectory(sDirectory);
-
-                    if (File.Exists(fileName))
-                        acts.Add(new NPCActions(ActionType.ClearGuildNameList, fileName));
+                    if (!FileFields(line, 1, out var listFields)) return;
+                    var listAction = parts[0].ToUpperInvariant() switch
+                    {
+                        "ADDNAMELIST" => ActionType.AddNameList,
+                        "ADDGUILDNAMELIST" => ActionType.AddGuildNameList,
+                        "DELNAMELIST" => ActionType.DelNameList,
+                        "DELGUILDNAMELIST" => ActionType.DelGuildNameList,
+                        "CLEARNAMELIST" => ActionType.ClearNameList,
+                        _ => ActionType.ClearGuildNameList
+                    };
+                    fileName = DataFile(Settings.NameListPath, listFields[0],
+                        listAction is ActionType.AddNameList or ActionType.AddGuildNameList);
+                    if (File.Exists(fileName)) acts.Add(new NPCActions(listAction, fileName));
                     break;
 
                 case "GIVEHP":
@@ -953,8 +811,11 @@ namespace Server.MirObjects
                     break;
 
                 case "CHANGELEVEL":
-                    if (parts.Length < 2) return;
-
+                    if (parts.Length != 2)
+                    {
+                        ScriptPoint.Reject("应写 CHANGELEVEL 目标等级");
+                        return;
+                    }
                     acts.Add(new NPCActions(ActionType.ChangeLevel, parts[1]));
                     break;
 
@@ -1239,54 +1100,15 @@ namespace Server.MirObjects
                     break;
 
                 case "LOADVALUE":
-                    if (parts.Length < 5) return;
-
-                    quoteMatch = regexQuote.Match(line);
-
-                    if (quoteMatch.Success)
-                    {
-                        fileName = Path.Combine(Settings.ValuePath, quoteMatch.Groups[1].Captures[0].Value);
-
-                        string group = parts[parts.Length - 2];
-                        string key = parts[parts.Length - 1];
-
-                        sDirectory = Path.GetDirectoryName(fileName);
-                        Directory.CreateDirectory(sDirectory);
-
-                        if (!File.Exists(fileName))
-                            File.Create(fileName).Close();
-
-                        acts.Add(new NPCActions(ActionType.LoadValue, parts[1], fileName, group, key));
-                    }
+                    if (!FileFields(line, 4, out var readFields)) return;
+                    fileName = DataFile(Settings.ValuePath, readFields[1], true);
+                    acts.Add(new NPCActions(ActionType.LoadValue, readFields[0], fileName, readFields[2], readFields[3]));
                     break;
 
                 case "SAVEVALUE":
-                    if (parts.Length < 5) return;
-
-                    MatchCollection matchCol = regexQuote.Matches(line);
-
-                    if (matchCol.Count > 0 && matchCol[0].Success)
-                    {
-                        fileName = Path.Combine(Settings.ValuePath, matchCol[0].Groups[1].Captures[0].Value);
-
-                        string value = parts[parts.Length - 1];
-
-                        if (matchCol.Count > 1 && matchCol[1].Success)
-                            value = matchCol[1].Groups[1].Captures[0].Value;
-
-                        string[] newParts = line.Replace(value, string.Empty).Replace("\"", "").Trim().Split(' ');
-
-                        string group = newParts[newParts.Length - 2];
-                        string key = newParts[newParts.Length - 1];
-
-                        sDirectory = Path.GetDirectoryName(fileName);
-                        Directory.CreateDirectory(sDirectory);
-
-                        if (!File.Exists(fileName))
-                            File.Create(fileName).Close();
-
-                        acts.Add(new NPCActions(ActionType.SaveValue, fileName, group, key, value));
-                    }
+                    if (!FileFields(line, 4, out var writeFields, emptyLast: true)) return;
+                    fileName = DataFile(Settings.ValuePath, writeFields[0], true);
+                    acts.Add(new NPCActions(ActionType.SaveValue, fileName, writeFields[1], writeFields[2], writeFields[3]));
                     break;
                 case "CONQUESTGUARD":
                     if (parts.Length < 3) return;
@@ -1397,7 +1219,7 @@ namespace Server.MirObjects
 
                     quoteMatch = regexQuote.Match(line);
 
-                    listPath = parts[1];
+                    string listPath = parts[1];
 
                     if (quoteMatch.Success)
                         listPath = quoteMatch.Groups[1].Captures[0].Value;
@@ -1452,6 +1274,7 @@ namespace Server.MirObjects
                     break;
 
                 case "GTRECALL":
+                    if (parts.Length < 2) { ScriptPoint.Reject("GTRECALL 缺少参数"); return; }
                     acts.Add(new NPCActions(ActionType.GTRecall, parts[1]));
                     break;
 
@@ -1460,6 +1283,7 @@ namespace Server.MirObjects
                     break;
 
                 case "GTSALE":
+                    if (parts.Length < 2) { ScriptPoint.Reject("GTSALE 缺少参数"); return; }
                     acts.Add(new NPCActions(ActionType.GTSale, parts[1]));
                     break;
 
@@ -2172,24 +1996,7 @@ namespace Server.MirObjects
                         failed = 0 != Envir.Random.Next(0, tempInt);
                         break;
                     case CheckType.CheckCalc:
-                        int left;
-                        int right;
-
-                        if (!int.TryParse(param[0], out left) || !int.TryParse(param[2], out right))
-                        {
-                            failed = true;
-                            break;
-                        }
-
-                        try
-                        {
-                            failed = !Compare(param[1], left, right);
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
-                            return true;
-                        }
+                        failed = !CheckCalculation(param);
                         break;
                 }
 
@@ -2436,24 +2243,7 @@ namespace Server.MirObjects
                         failed = 0 != Envir.Random.Next(0, tempInt);
                         break;
                     case CheckType.CheckCalc:
-                        int left;
-                        int right;
-
-                        if (!int.TryParse(param[0], out left) || !int.TryParse(param[2], out right))
-                        {
-                            failed = true;
-                            break;
-                        }
-
-                        try
-                        {
-                            failed = !Compare(param[1], left, right);
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
-                            return true;
-                        }
+                        failed = !CheckCalculation(param);
                         break;
                 }
 
@@ -3057,25 +2847,7 @@ namespace Server.MirObjects
                         break;
 
                     case CheckType.CheckCalc:
-                        int left;
-                        int right;
-
-                        try
-                        {
-                            if (!int.TryParse(param[0], out left) || !int.TryParse(param[2], out right))
-                            {
-                                failed = !Compare(param[1], param[0], param[2]);
-                            }
-                            else
-                            {
-                                failed = !Compare(param[1], left, right);
-                            }
-                        }
-                        catch (ArgumentException)
-                        {
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IncorrectOperatorPage), param[1], Key));
-                            return true;
-                        }
+                        failed = !CheckCalculation(param);
                         break;
                     case CheckType.InGuild:
                         if (param[0].Length > 0)
@@ -4248,10 +4020,13 @@ namespace Server.MirObjects
 
                     case ActionType.ChangeLevel:
                         {
-                            if (!ushort.TryParse(param[0], out ushort tempuShort)) return;
-                            tempuShort = Math.Min(ushort.MaxValue, tempuShort);
-
-                            player.Level = tempuShort;
+                            int highest = Math.Min(ushort.MaxValue, Settings.ExperienceList.Count);
+                            if (!ushort.TryParse(param[0], out ushort level) || level == 0 || level > highest)
+                            {
+                                ScriptPoint.Reject($"目标等级必须为 1 至 {highest} 的整数");
+                                break;
+                            }
+                            player.Level = level;
                             player.Experience = 0;
                             player.LevelUp();
                         }

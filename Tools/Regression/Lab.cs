@@ -297,7 +297,7 @@ internal sealed class Lab : IAsyncDisposable
         {
             "names" => "et-guild-list",
             "castle-records" => "castle-overview",
-            "material-checks" => "asset-limits",
+            "material-checks" or "script-load" => "asset-limits",
             "client-display" => "et-flow",
             _ => profile
         });
@@ -367,6 +367,12 @@ internal sealed class Lab : IAsyncDisposable
                             speaker.HasServerShout = action == "display-server";
                         }
                         Console.WriteLine("QA-DISPLAY-" + action[8..]);
+                        continue;
+                    }
+                    if (action == "check-pages" && profile == "script-load")
+                    {
+                        Scenarios.InspectScriptLoading(world, report);
+                        Console.WriteLine("QA-PAGES-OK");
                         continue;
                     }
                     if (action == "material-review" && profile == "material-checks")
@@ -936,6 +942,7 @@ internal sealed class Lab : IAsyncDisposable
                 world.CharacterList.Add(null!);
             }
             world.Stop();
+            if (profile == "script-load") Scenarios.RestartScripts(world, report);
             if (profile is "names" or "resume-node") Scenarios.InspectNames(world, report);
             if (profile is "sessions" or "resume-node") Scenarios.InspectSessionRoster(world, report);
             if (profile.StartsWith("archive-", StringComparison.Ordinal) || profile == "resume-node")

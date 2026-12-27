@@ -3401,6 +3401,10 @@ namespace Server.MirEnvir
             StartPoints.Clear();
             StartItems.Clear();
             MapList.Clear();
+            NPCs.Clear();
+            Scripts.Clear();
+            DefaultNPC = MonsterNPC = RobotNPC = QuestMissionNPC = null;
+            Robot.Clear();
             GTMapList.Clear();
             GameshopLog.Clear();
             CustomCommands.Clear();
@@ -3498,7 +3502,6 @@ namespace Server.MirEnvir
             RobotNPC = NPCScript.GetOrAdd((uint)Random.Next(3000000, 3999999), Settings.RobotNPCFilename, NPCScriptType.Robot);
             try { _robotSchedules.Reload(RobotNPC, Now); }
             catch (Exception error) { MessageQueue.Enqueue($"读取 Robot 定时脚本失败：{error.Message}"); }
-            if (QuestMissionNPC != null) Scripts.Remove(QuestMissionNPC.ScriptID);
             QuestMissionNPC = NPCScript.GetOrAdd(DefaultNPC.LoadedObjectID, "Market_Def/QMission-0", NPCScriptType.QuestMission);
             try { QuestMissionNPC.ReloadQuestMission(); }
             catch (Exception error) { MessageQueue.Enqueue($"读取 QMission 任务脚本失败：{error.Message}"); }
@@ -5523,16 +5526,20 @@ namespace Server.MirEnvir
                 return;
             }
 
-            Robot.Clear();
-
-            var keys = Scripts.Keys;
-
-            foreach (var key in keys)
+            int failed = 0;
+            // 新增的 CALL 目标在登记时已经加载，本轮只处理开始时的脚本。
+            foreach (var script in Scripts.Values.ToArray())
             {
-                Scripts[key].Load();
+                try { script.Load(); }
+                catch (Exception ex)
+                {
+                    failed++;
+                    MessageQueue.Enqueue($"脚本重载失败｜{script.FileName}.txt｜已保留原脚本｜{ex.Message}");
+                }
             }
-
-            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NpcScriptsReloaded));
+            MessageQueue.Enqueue(failed == 0
+                ? GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NpcScriptsReloaded)
+                : $"NPC 脚本重载完成，{failed} 份失败并保留原内容。");
         }
 
         public void ReloadDrops()

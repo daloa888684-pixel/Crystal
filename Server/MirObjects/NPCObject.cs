@@ -77,7 +77,7 @@ namespace Server.MirObjects
                 catch
                 {
                     if (Node != null) Despawn();
-                    dynamicMap.RemoveObject(this);
+                    if (dynamicMap.NPCs.Contains(this)) dynamicMap.RemoveObject(this);
                     Envir.NPCs.Remove(this);
                     Envir.Scripts.Remove(ScriptID);
                     throw;

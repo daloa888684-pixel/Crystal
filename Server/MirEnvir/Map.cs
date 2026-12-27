@@ -494,8 +494,16 @@ namespace Server.MirEnvir
                     {
                         NPCInfo info = Info.NPCs[i];
                         if (!ValidPoint(info.Location)) continue;
-
-                        AddObject(new NPCObject(info) { CurrentMap = this });
+                        try
+                        {
+                            // 和动态 NPC 共用登记及撤销逻辑，构造失败不留全局对象。
+                            _ = new NPCObject(info, this);
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageQueue.Enqueue($"脚本报错｜{info.FileName}.txt｜地图 {Info.FileName}（{info.Location.X},{info.Location.Y}）" +
+                                $"｜NPC {info.Name}（编号 {info.Index}）载入失败，已跳过｜{ex.Message}");
+                        }
                     }
 
                     for (int i = 0; i < Info.SafeZones.Count; i++)
