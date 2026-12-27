@@ -517,7 +517,14 @@ namespace Server
                 RebirthNameColourInterval = Reader.ReadBoundedInt("Client", "RebirthNameColourInterval",
                     panelDefaults.RebirthNameColourInterval, ServerPackets.ClientDisplayOptions.MinimumRebirthNameColourInterval,
                     ServerPackets.ClientDisplayOptions.MaximumRebirthNameColourInterval),
+                PlayerBagLayout = Reader.ReadBoolean("Client", "PlayerInventoryLayout", false, false),
             };
+            // 旧配置没有 InventoryLayout，按原来的单页或两页认，不替用户改
+            int bagLayout = Reader.ReadInt32("Client", "InventoryLayout", (int)ClientDisplay.BagLayout, false);
+            if (Reader.ReadExisting("Client", "InventoryLayout") == null)
+                ClientDisplay = ClientDisplay.WithBagLayout(ClientDisplay.SinglePageInventory ? BagLayoutKind.Tall : BagLayoutKind.TwoPages);
+            else if (BagLayouts.IsKnown(bagLayout)) ClientDisplay = ClientDisplay.WithBagLayout((BagLayoutKind)bagLayout);
+            else Reader.ReportInvalid("Client", "InventoryLayout", $"背包排列只有 0 到 {BagLayouts.Count - 1}，沿用原来的显示方式");
 
             TryNormalizeM2HintBackground(Reader.ReadString("M2Appearance", "HintBackground", string.Empty, false),
                 out M2HintBackground);
@@ -899,6 +906,8 @@ namespace Server
             Reader.Write("Client", "ExtraEquipButtonX", panel.ExtraButtonX);
             Reader.Write("Client", "ExtraEquipButtonY", panel.ExtraButtonY);
             Reader.Write("Client", "SinglePageInventory", panel.SinglePageInventory);
+            Reader.Write("Client", "InventoryLayout", (int)panel.BagLayout);
+            Reader.Write("Client", "PlayerInventoryLayout", panel.PlayerBagLayout);
             Reader.Write("Client", "CycleRebirthNameColour", panel.CycleRebirthNameColour);
             Reader.Write("Client", "RebirthNameColourInterval", panel.RebirthNameColourInterval);
 

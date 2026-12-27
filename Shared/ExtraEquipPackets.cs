@@ -50,6 +50,37 @@ namespace ServerPackets
         bool ExperienceInChat = false, bool LockVolumeControls = false)
     {
         public PickupPanelOptions Pickup { get; init; }
+        /// <summary>SinglePageInventory 分不清的新排列才记在这里，旧客户端看不懂也能照单页或两页显示。</summary>
+        private byte ExtraBagLayout { get; init; }
+        /// <summary>允许玩家自己在背包上换排列。</summary>
+        public bool PlayerBagLayout { get; init; }
+
+        public BagLayoutKind BagLayout => ExtraBagLayout > 0 ? (BagLayoutKind)ExtraBagLayout :
+            SinglePageInventory ? BagLayoutKind.Tall : BagLayoutKind.TwoPages;
+
+        public ClientDisplayOptions WithBagLayout(BagLayoutKind kind) => this with
+        {
+            SinglePageInventory = kind is BagLayoutKind.Tall or BagLayoutKind.Square or BagLayoutKind.Wide,
+            ExtraBagLayout = kind > BagLayoutKind.Tall ? (byte)kind : (byte)0,
+        };
+
+        internal bool HasBagTail => ExtraBagLayout > 0 || PlayerBagLayout;
+
+        internal void WriteBagTail(BinaryWriter writer)
+        {
+            writer.Write((byte)1);
+            writer.Write((byte)BagLayout);
+            writer.Write((byte)(PlayerBagLayout ? 1 : 0));
+        }
+
+        internal ClientDisplayOptions ReadBagTail(BinaryReader reader)
+        {
+            if (reader.BaseStream.Length - reader.BaseStream.Position < 3 || reader.ReadByte() != 1) return this;
+            byte kind = reader.ReadByte(), flags = reader.ReadByte();
+            var options = BagLayouts.IsKnown(kind) ? WithBagLayout((BagLayoutKind)kind) : this;
+            return options with { PlayerBagLayout = (flags & 1) != 0 };
+        }
+
         public const int MaximumCoordinate = 1024;
         public const int DefaultCreditOverlayX = 12;
         public const int DefaultCreditOverlayY = 96;
@@ -137,10 +168,21 @@ namespace ServerPackets
                         CreditOverlayX = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
                         CreditOverlayY = Math.Clamp(reader.ReadInt32(), 0, ClientDisplayOptions.MaximumOverlayCoordinate),
                     };
-                    Tooltip = ItemTipOptions.Read(reader);
-                    Display = Display with { Pickup = PickupPanelOptions.Read(reader) };
+                    Tooltip = Missing(reader) ? null : ItemTipOptions.Read(reader);
+                    Display = Display with { Pickup = Missing(reader) ? null : PickupPanelOptions.Read(reader) };
+                    Display = Display.ReadBagTail(reader);
                 }
             }
+        }
+
+        /// <summary>占位的 0 表示这一块没下发，跳过它才能读到后面追加的内容。</summary>
+        private static bool Missing(BinaryReader reader)
+        {
+            var stream = reader.BaseStream;
+            if (stream.Position >= stream.Length) return true;
+            if (reader.ReadByte() == 0) return true;
+            stream.Position--;
+            return false;
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -155,15 +197,17 @@ namespace ServerPackets
             writer.Write(Display.AllowMiniMapPath);
             byte flags = (byte)((Display.ShowCreditOverlay ? 1 : 0) |
                 (Display.ExperienceInChat ? 2 : 0) | (Display.LockVolumeControls ? 4 : 0));
-            if (Display.Pickup != null || Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
+            if (Display.HasBagTail || Display.Pickup != null || Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
                 Display.CreditOverlayY != ClientDisplayOptions.DefaultCreditOverlayY)
             {
                 writer.Write(flags);
                 writer.Write(Display.CreditOverlayX);
                 writer.Write(Display.CreditOverlayY);
                 if (Tooltip != null) Tooltip.Write(writer);
-                else if (Display.Pickup != null) writer.Write((byte)0);
-                Display.Pickup?.Write(writer);
+                else if (Display.Pickup != null || Display.HasBagTail) writer.Write((byte)0);
+                if (Display.Pickup != null) Display.Pickup.Write(writer);
+                else if (Display.HasBagTail) writer.Write((byte)0);
+                if (Display.HasBagTail) Display.WriteBagTail(writer);
             }
         }
     }
