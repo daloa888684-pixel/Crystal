@@ -637,13 +637,15 @@ namespace Server.MirEnvir
 
         public Cell GetCell(Point location)
         {
-            return Cells[location.X, location.Y];
+            return GetCell(location.X, location.Y);
         }
 
         public Cell GetCell(int x, int y)
         {
-            return Cells[x, y];
+            return Contains(x, y) ? Cells[x, y] : Cell.HighWall; //地图外面按墙处理
         }
+
+        private bool Contains(int x, int y) => x >= 0 && x < Width && y >= 0 && y < Height;
 
         public bool ValidPoint(Point location)
         {
@@ -836,6 +838,7 @@ namespace Server.MirEnvir
                         case ObjectType.Spell:
                             {
                                 SpellObject spell = (SpellObject)action.Params[0];
+                                if (!Contains(spell.CurrentLocation.X, spell.CurrentLocation.Y)) break;
                                 AddObject(spell);
                                 spell.Spawned();
                             }
@@ -884,7 +887,7 @@ namespace Server.MirEnvir
             HumanObject player = (HumanObject)data[0];
             UserMagic magic = (UserMagic)data[1];
 
-            if (player == null || player.Info == null || player.Node == null) return;
+            if (player == null || player.Info == null || player.Node == null || magic == null) return;
 
             using var skillDamage = ScriptCombatState.EnterSkill(player, magic.Spell);
             int value, value2;
@@ -1835,8 +1838,7 @@ namespace Server.MirEnvir
                         {
                             MirDirection spawndirection = i == 0 || i == 4 ? MirDirection.Right : MirDirection.Up;
                             Point spawnpoint = Functions.PointMove(startpoint, spawndirection + j, 1);
-                            if (spawnpoint.X <= 0 || spawnpoint.X > centerTarget.CurrentMap.Width) continue;
-                            if (spawnpoint.Y <= 0 || spawnpoint.Y > centerTarget.CurrentMap.Height) continue;
+                            if (!centerTarget.CurrentMap.Contains(spawnpoint.X, spawnpoint.Y)) continue;
                             SpellObject ob = new SpellObject
                             {
                                 Spell = Spell.TrapHexagon,
@@ -1956,7 +1958,7 @@ namespace Server.MirEnvir
 
                             for (int i = 0; i <= 2; i++)
                             {
-                                bool skip = false;
+                                bool skip = !Contains(traps[i].X, traps[i].Y);
                                 //for the extra spots make sure to not overlap new traps with old ones since it creates invisible double/tripple /... trap spots
                                 if (i > 0)
                                 {

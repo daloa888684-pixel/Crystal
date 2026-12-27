@@ -5179,6 +5179,7 @@ namespace Server.MirObjects
         public bool TeleportEscape(int attempts)
         {
             Map temp = Envir.GetMap(BindMapIndex);
+            if (temp == null) return false;
 
             for (int i = 0; i < attempts; i++)
             {
@@ -5193,6 +5194,7 @@ namespace Server.MirObjects
         public override bool MagicTeleport(UserMagic magic)
         {
             Map temp = Envir.GetMap(BindMapIndex);
+            if (temp == null) return false;
             int mapSizeX = temp.Width / (magic.Level + 1);
             int mapSizeY = temp.Height / (magic.Level + 1);
 

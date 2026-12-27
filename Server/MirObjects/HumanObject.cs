@@ -3189,13 +3189,11 @@ namespace Server.MirObjects
             switch (spell)
             {
                 case Spell.Slaying:
-                    if (!Slaying)
+                    magic = GetMagic(Spell.Slaying);
+                    if (!Slaying || magic == null)
                         spell = Spell.None;
                     else
-                    {
-                        magic = GetMagic(Spell.Slaying);
                         level = magic.Level;
-                    }
 
                     Slaying = false;
                     break;

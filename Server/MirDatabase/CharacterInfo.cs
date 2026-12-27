@@ -684,7 +684,7 @@ namespace Server.MirDatabase
 
         public bool CanRide
         {
-            get { return HasMount && Slots[(int)MountSlot.Saddle] != null; }
+            get { return HasMount && Slot(MountSlot.Saddle) != null; }
         }
         public bool CanMapRide
         {
@@ -692,15 +692,15 @@ namespace Server.MirDatabase
         }
         public bool CanDungeonRide
         {
-            get { return HasMount && CanMapRide && (!Player.CurrentMap.Info.NeedBridle || Slots[(int)MountSlot.Reins] != null); }
+            get { return HasMount && CanMapRide && (!Player.CurrentMap.Info.NeedBridle || Slot(MountSlot.Reins) != null); }
         }
         public bool CanAttack
         {
-            get { return HasMount && Slots[(int)MountSlot.Bells] != null || !RidingMount; }
+            get { return HasMount && Slot(MountSlot.Bells) != null || !RidingMount; }
         }
         public bool SlowLoyalty
         {
-            get { return HasMount && Slots[(int)MountSlot.Ribbon] != null; }
+            get { return HasMount && Slot(MountSlot.Ribbon) != null; }
         }
 
         public bool HasMount
@@ -718,6 +718,8 @@ namespace Server.MirDatabase
         {
             get { return Player.Info.Equipment[(int)EquipmentSlot.Mount].Slots; }
         }
+
+        private UserItem Slot(MountSlot slot) => (int)slot < Slots.Length ? Slots[(int)slot] : null;
 
 
         public MountInfo(HumanObject ob)
