@@ -506,6 +506,11 @@ namespace Server.MirEnvir
         private static Dictionary<int, CharacterExtra> _data = new Dictionary<int, CharacterExtra>();
         private static readonly object Lock = new object();
 
+        internal static bool HasOpenStall(int role)
+        {
+            lock (Lock) return _data.TryGetValue(role, out var record) && record.PersonalStallOpen;
+        }
+
         internal static bool IsStallNameTaken(string title)
         {
             if (string.IsNullOrWhiteSpace(title)) return false;

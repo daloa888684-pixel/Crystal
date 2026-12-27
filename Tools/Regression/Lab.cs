@@ -859,6 +859,8 @@ internal sealed class Lab : IAsyncDisposable
                 world.CharacterList.Add(null!);
             }
             world.Stop();
+            if (profile.StartsWith("archive-", StringComparison.Ordinal) || profile == "resume-node")
+                Scenarios.InspectRoleProbe(world, report);
             if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
                 typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) is "")
                 Console.WriteLine("QA-STOP-OK");

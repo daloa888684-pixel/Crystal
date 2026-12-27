@@ -917,6 +917,7 @@ namespace Server.MirObjects
 
                             continue;
                         }
+                        if (item.RentalInformation is { RentalLocked: false }) continue;
 
                         if (!DropDeathEquipment(item, item))
                             continue;
@@ -971,6 +972,7 @@ namespace Server.MirObjects
 
                     continue;
                 }
+                if (item.RentalInformation is { RentalLocked: false }) continue;
 
                 if (!DropItem(item, Settings.DropRange, true))
                     continue;
@@ -1096,8 +1098,8 @@ namespace Server.MirObjects
             {
                 if (HasBuff(BuffType.Lover, out Buff buff))
                 {
-                    CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
-                    PlayerObject loverPlayer = Envir.GetPlayer(lover.Name);
+                    CharacterInfo lover = Envir.Partner(Info, mentor: false);
+                    PlayerObject loverPlayer = Envir.GetPlayer(lover?.Name);
                     if (loverPlayer != null && loverPlayer.CurrentMap == CurrentMap && Functions.InRange(loverPlayer.CurrentLocation, CurrentLocation, Globals.DataRange) && !loverPlayer.Dead)
                     {
                         amount += (uint)Math.Max(0, (amount * Stats[Stat.LoverExpRatePercent]) / 100);
@@ -1109,8 +1111,8 @@ namespace Server.MirObjects
             {
                 if (HasBuff(BuffType.Mentee, out _))
                 {
-                    CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
-                    PlayerObject mentorPlayer = Envir.GetPlayer(mentor.Name);
+                    CharacterInfo mentor = Envir.Partner(Info, mentor: true);
+                    PlayerObject mentorPlayer = Envir.GetPlayer(mentor?.Name);
                     if (mentorPlayer != null && mentorPlayer.CurrentMap == CurrentMap && Functions.InRange(mentorPlayer.CurrentLocation, CurrentLocation, Globals.DataRange) && !mentorPlayer.Dead)
                     {
                         if (GroupMembers != null && GroupMembers.Contains(mentorPlayer))
@@ -1192,7 +1194,7 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0 && !Info.IsMentor)
             {
-                CharacterInfo Mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo Mentor = Envir.Partner(Info, mentor: true);
                 if ((Mentor != null) && ((Info.Level + Settings.MentorLevelGap) > Mentor.Level))
                     MentorBreak();
             }
@@ -2361,7 +2363,8 @@ namespace Server.MirObjects
 
                 if (Info.Mentor == 0) return;
 
-                CharacterInfo Mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo Mentor = Envir.Partner(Info, mentor: true);
+                if (Mentor == null) return;
                 PlayerObject player = Envir.GetPlayer(Mentor.Name);
 
                 if (player == null)
@@ -2454,7 +2457,8 @@ namespace Server.MirObjects
 
                 if (Info.Married == 0) return;
 
-                CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                CharacterInfo Lover = Envir.Partner(Info, mentor: false);
+                if (Lover == null) return;
                 PlayerObject player = Envir.GetPlayer(Lover.Name);
 
                 if (player == null)
@@ -2979,7 +2983,7 @@ namespace Server.MirObjects
 
                         if (Info.Equipment[(int)EquipmentSlot.RingL].WeddingRing == Info.Married)
                         {
-                            CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                            CharacterInfo Lover = Envir.Partner(Info, mentor: false);
 
                             if (Lover == null) return;
 
@@ -3082,7 +3086,11 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            Envir.SaveArchivedCharacter(info);
+                            if (!Envir.TryBackupRole(info))
+                            {
+                                ReceiveChat($"角色 {info.Name} 备份未完成，原资料保留，请检查服务端日志。", ChatType.System);
+                                return;
+                            }
 
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasBeenBackedUp), info.Name), ChatType.System);
                             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerBackedUpBy), info.Name, Name));
@@ -3115,10 +3123,11 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            Envir.SaveArchivedCharacter(data);
-
-                            Envir.CharacterList.Remove(data);
-                            account.Characters.Remove(data);
+                            if (!Envir.TryArchiveRole(data))
+                            {
+                                ReceiveChat($"角色 {data.Name} 未归档，请检查在线状态、未结资产和服务端日志。", ChatType.System);
+                                return;
+                            }
 
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerHasBeenArchived), data.Name), ChatType.System);
                             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerArchivedBy), data.Name, Name));
@@ -3197,10 +3206,18 @@ namespace Server.MirObjects
                                         return;
                                     }
 
+                                    if (Envir.ReservedRole(data.Index))
+                                    {
+                                        string warning = $"角色 {data.Name}（{data.Index}）有关联资料待核对，暂不恢复。";
+                                        MessageQueue.Enqueue($"【角色资料】{warning}");
+                                        ReceiveChat(warning, ChatType.System);
+                                        return;
+                                    }
                                     data.AccountInfo = account;
 
                                     account.Characters.Add(data);
                                     Envir.CharacterList.Add(data);
+                                    Envir.CheckRestoredPartners(data);
 
                                     data.Deleted = false;
                                     data.DeleteDate = DateTime.MinValue;
@@ -5070,8 +5087,8 @@ namespace Server.MirObjects
             // Relationship & conquest hooks
             if (Info.Married != 0)
             {
-                CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
-                PlayerObject ply = Envir.GetPlayer(lover.Name);
+                CharacterInfo lover = Envir.Partner(Info, mentor: false);
+                PlayerObject ply = Envir.GetPlayer(lover?.Name);
                 if (ply != null) ply.GetRelationship(false);
             }
 
@@ -8435,7 +8452,7 @@ namespace Server.MirObjects
         private void RecallMentorPartner()
         {
             if (Dead || Info.Mentor <= 0 || Envir.Time < LastRecallTime) return;
-            var related = Envir.GetCharacterInfo(Info.Mentor);
+            var related = Envir.Partner(Info, mentor: true);
             if (related == null) return;
             var mentor = Envir.GetPlayer(related.Name);
             if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
@@ -14077,7 +14094,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
+            CharacterInfo lover = Envir.Partner(Info, mentor: false);
+            if (lover == null) return;
             PlayerObject player = Envir.GetPlayer(lover.Name);
 
             Info.Married = 0;
@@ -14501,7 +14519,8 @@ namespace Server.MirObjects
             }
             else
             {
-                CharacterInfo Lover = Envir.GetCharacterInfo(Info.Married);
+                CharacterInfo Lover = Envir.Partner(Info, mentor: false);
+                if (Lover == null) return;
 
                 PlayerObject player = Envir.GetPlayer(Lover.Name);
 
@@ -14521,13 +14540,9 @@ namespace Server.MirObjects
         public void LogoutRelationship()
         {
             if (Info.Married == 0) return;
-            CharacterInfo lover = Envir.GetCharacterInfo(Info.Married);
+            CharacterInfo lover = Envir.Partner(Info, mentor: false);
 
-            if (lover == null)
-            {
-                MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerMarriedIdNotFound), Name, Info.Married));
-                return;
-            }
+            if (lover == null) return;
 
             PlayerObject player = Envir.GetPlayer(lover.Name);
             if (player != null)
@@ -14549,7 +14564,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            CharacterInfo partner = Envir.GetCharacterInfo(Info.Mentor);
+            CharacterInfo partner = Envir.Partner(Info, mentor: true);
+            if (partner == null) return;
             PlayerObject partnerP = Envir.GetPlayer(partner.Name);
 
             if (force)
@@ -14750,7 +14766,8 @@ namespace Server.MirObjects
             }
             else
             {
-                CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
+                CharacterInfo mentor = Envir.Partner(Info, mentor: true);
+                if (mentor == null) return;
 
                 PlayerObject player = Envir.GetPlayer(mentor.Name);
 
@@ -14768,13 +14785,9 @@ namespace Server.MirObjects
         {
             if (Info.Mentor == 0) return;
 
-            CharacterInfo mentor = Envir.GetCharacterInfo(Info.Mentor);
+            CharacterInfo mentor = Envir.Partner(Info, mentor: true);
 
-            if (mentor == null)
-            {
-                MessageQueue.EnqueueDebugging(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerMentorIdNotFound), Name, Info.Mentor));
-                return;
-            }
+            if (mentor == null) return;
 
             PlayerObject player = Envir.GetPlayer(mentor.Name);
 
