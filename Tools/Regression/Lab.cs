@@ -603,6 +603,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine(action == "balance-edit" ? "QA-BALANCE-EDITED" : "QA-BALANCE-REOPENED");
                         continue;
                     }
+                    if (profile == "smith-quest" && action.StartsWith("quest-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectQuestPets(world, report, action[6..]);
+                        Console.WriteLine("QA-QUEST-OK-" + action[6..]);
+                        continue;
+                    }
                     if (action == "castle-overview-save" && profile == "castle-overview" ||
                         action == "castle-overview-reopen" && profile == "resume-node")
                     {
