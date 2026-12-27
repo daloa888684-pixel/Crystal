@@ -97,10 +97,8 @@ public partial class NPCSegment
             }
             finally { RenamesUnderWay.Remove(name); }
             if (player.Name != name) { ScriptTriggers.NameEvent(player, "ChangeHumNameFail", name); call.Stop(); return; }
-            var renamed = new S.ObjectName { ObjectID = player.ObjectID, Name = name };
-            player.Enqueue(renamed);
-            player.Broadcast(renamed);
-            player.ReceiveChat($"改名成功，现在叫「{name}」。行会、好友这些窗口重新登录后会刷新。", ChatType.System);
+            NameRefresh.Send(Envir, player.Info);
+            player.ReceiveChat($"改名成功，现在叫「{name}」。", ChatType.System);
         });
 
         table["CHANGEHUMNAMEFILE"] = new(@"CHANGEHUMNAMEFILE ..\QuestDiary\会员名称.txt", a => ClassicGomCount(a, 1, 1), FreeText: true, Act: call =>

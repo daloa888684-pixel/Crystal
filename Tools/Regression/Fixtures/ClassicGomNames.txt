@@ -1,0 +1,13 @@
+[@Main]
+#SAY
+<带一只/@Pet> <改名/@Rename>
+
+[@Pet]
+#ACT
+GIVEPET RegressionHen 1 2
+LOCALMESSAGE "QA-OLD:带上了" System
+
+[@Rename]
+#ACT
+CHANGEHUMNAME 甲的新名
+LOCALMESSAGE "QA-OLD:改完 <$USERNAME>" System
