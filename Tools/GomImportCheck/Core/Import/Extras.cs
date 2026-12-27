@@ -15,7 +15,7 @@ public sealed record FileEdit(string Path, Func<string, string> Change);
 /// <summary>一项 GOM 功能搬得怎么样，报告里列成一张表。</summary>
 public sealed record Feature(string Name, string Source, string State, string Text);
 
-/// <summary>商铺、限爆、拆包、打造、经验、沙城、怪物说话、常用参数、套装。引擎有对应功能的搬过去，没有的说清楚。</summary>
+/// <summary>商铺、限爆、拆包、打造、经验、沙城、怪物说话、常用参数、套装、按编号写的触发页。引擎有对应功能的搬过去，没有的说清楚。</summary>
 public sealed partial class Importer
 {
     public const string Moved = "搬了", Partly = "搬了一部分", NotThere = "引擎没有", Unknown = "格式没把握，没搬";
@@ -92,6 +92,7 @@ public sealed partial class Importer
         Speech();
         Parameters();
         Suits();
+        Numbers();
         if (_scan.Version.Files.Any(f => f.Name.StartsWith("MonUseItems/", StringComparison.OrdinalIgnoreCase))) Tell("人形怪的装备", "MonUseItems", NotThere, "引擎的怪物没有“穿装备”这一说，人形怪搬过来是普通怪物，外观要自己找一个像的");
         foreach (var (file, what) in new[] { ("CheckItemList.txt", "物品规则（禁止丢、卖、存、修）"), ("FoundryList.txt", "物品合成表"), ("RefineItem.txt", "淬炼表"), ("BoxList.txt", "宝箱") })
             if ((_scan.Version.Find(file) ?? Outside(file)) is { } path && Rows(path, file).Count() is > 0 and var rows) Tell(what, file, Unknown, $"有 {rows:N0} 行。引擎有相近的功能，但这个文件每一列的意思没有可靠的资料，不猜。把这个文件发给 Claude 就能补上");
@@ -470,17 +471,77 @@ public sealed partial class Importer
     {
         string? path = _scan.Version.Find("SuitItemList.txt") ?? _scan.Version.Find("GroupItemList.txt");
         if (path == null) return;
+        string source = Path.GetFileName(path);
         int line = 0;
-        foreach (string raw in Lines(path, Path.GetFileName(path)) ?? [])
+        // 每一列的意思各版本说法不一：物品和名字认得出来就填好，编号、件数、属性要人看过才能生效，所以行首都留着分号
+        var draft = new List<string> { $"; 从 GOM 版本的 {source} 搬来的草稿。对一下编号、件数，把“无”换成属性，再去掉行首的分号就生效。每一套上面是版本里原来的那一行。" };
+        foreach (string raw in Lines(path, source) ?? [])
         {
             line++;
             if (TextFile.Skip(raw)) continue;
-            var items = raw.Split([' ', '\t', ',', '|', '/', ';', '=', ':'], StringSplitOptions.RemoveEmptyEntries).Where(w => !int.TryParse(w, out _)).Select(ItemNamed).OfType<ItemInfo>().Select(i => i.Name).Distinct().ToList();
+            var words = raw.Split([' ', '\t', ',', '|', '/', ';', '=', ':'], StringSplitOptions.RemoveEmptyEntries).Where(w => !double.TryParse(w, NumberStyles.Any, CultureInfo.InvariantCulture, out _)).ToList();
+            var worn = words.Select(ItemNamed).OfType<ItemInfo>().Select(i => i.Name).ToList();
+            var items = worn.Distinct().ToList();
+            var strange = words.Where(w => ItemNamed(w) == null).ToList();
+            string name = strange.FirstOrDefault() ?? $"套装{_result.Suits.Count}";
+            draft.Add($"; 第 {line} 行：{raw.Trim()}");
+            if (strange.Count > 1) draft.Add($"; 上面这几个字没认出来：{string.Join("、", strange.Skip(1))}。要是装备，数据库里没有它，补上以后件数也要加");
+            draft.Add(items.Count == 0 ? "; 这一行里一件认得的装备都没有" : $";{_result.Suits.Count}\t{name}\t{worn.Count}\t{string.Join('|', items)}\t无");
             _result.Suits.Add(new(line, items, raw.Trim()));
         }
         if (_result.Suits.Count == 0) return;
         int pages = _scan.Output.Values.Sum(t => Regex.Count(t, @"(?im)^\[@GroupItemO(n|ff)\d+\]"));
-        Tell("套装", Path.GetFileName(path), NotThere, $"{_result.Suits.Count:N0} 套。引擎的套装是写死的那几十种，不能自己定“哪几件算一套、加什么属性”，单件都搬了，凑齐没有加成。" + (pages > 0 ? $"脚本里有 {pages} 个凑齐触发也不会响。" : "") + "每一套在“明细\\套装.csv”。");
+        Edit("Configs/CustomSets.txt", old => (old.Length > 0 ? old.TrimEnd() + "\r\n;\r\n" : "") + string.Join("\r\n", draft) + "\r\n");
+        int ready = _result.Suits.Count(s => s.Items.Count > 0);
+        Tell("套装", source, Partly, $"{ready:N0} 套的名字和装备已经填进测试服的 Configs\\CustomSets.txt，还没生效。这个文件每一列是什么意思各版本不一样，属性不猜：打开它，照上面那一行原文把编号、件数、属性填对，去掉行首的分号。" + (pages > 0 ? $"脚本里有 {pages} 个凑齐、拆散触发页，编号要和它们对上。" : "") + "全部在“明细\\套装.csv”。");
+    }
+
+    // ---------- 技能号、物品号 ----------
+
+    /// <summary>GOM 按编号写的触发页：技能号写进对照表；扔物品的号也写进去；捡物品的页直接换成引擎的编号。</summary>
+    private void Numbers()
+    {
+        var used = new Dictionary<string, SortedSet<int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (string text in _scan.Output.Where(o => o.Key.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).Select(o => o.Value))
+            foreach (Match m in Regex.Matches(text, @"(?im)^\s*\[@(MagSelfFunc|MagTagFuncEx|MagTagFunc|MagMonFunc|DropItem|PickUpItem)(\d{1,8})\]"))
+            {
+                string kind = m.Groups[1].Value.StartsWith("Mag", StringComparison.OrdinalIgnoreCase) ? "技能" : m.Groups[1].Value;
+                (used.TryGetValue(kind, out var set) ? set : used[kind] = []).Add(int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+            }
+        if (used.Count == 0) return;
+
+        var items = new Dictionary<int, ItemInfo>();
+        foreach (var table in _scan.Database.ItemTables)
+            foreach (var row in table.Rows.Select(cells => new Row(table, cells)).Where(r => r.Has("Idx") && r.Text("Idx").Length > 0))
+                if (ItemNamed(FirstText(row, "Name", "ItemName", "名称", "物品名称", "名字")) is { } item) items.TryAdd((int)Math.Clamp(row.Number("Idx"), -1, int.MaxValue), item);
+        var spells = new Dictionary<int, (string Name, Spell Spell)>();
+        foreach (var table in _scan.Database.MagicTables)
+            foreach (var row in table.Rows.Select(cells => new Row(table, cells)).Where(r => r.Has("MagID") && r.Text("MagID").Length > 0))
+            {
+                string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
+                spells.TryAdd((int)Math.Clamp(row.Number("MagID"), -1, int.MaxValue), (name, FindSpell(name)));
+            }
+
+        var rows = new List<string>();
+        int lost = 0;
+        foreach (int id in used.GetValueOrDefault("技能") ?? [])
+            if (spells.TryGetValue(id, out var magic) && magic.Spell != Spell.None) rows.Add($"; {id} 号是“{magic.Name}”\r\n技能 {id} {magic.Spell}");
+            else if (id > 33) Lost($"技能 {id}", magic.Name is { Length: > 0 } name ? $"版本里叫“{name}”，引擎里没有这个技能，它的触发页不会响" : "技能表里没有这个号，它的触发页不会响");
+        foreach (int id in used.GetValueOrDefault("DropItem") ?? [])
+            if (items.TryGetValue(id, out var item) && id > 0) rows.Add($"物品 {id} {item.Name}");
+            else if (id > 0) Lost($"物品 {id}", "物品表里没有这个号，[@DropItem] 这一页不会响");
+        foreach (int id in (used.GetValueOrDefault("PickUpItem") ?? []).Where(id => id > 0 && !items.ContainsKey(id))) Lost($"物品 {id}", "物品表里没有这个号，[@PickUpItem] 这一页可能对到别的物品上，检查一下");
+
+        // 0 号页是“捡任何东西都触发”，不是物品表里的第 0 件
+        int moved = used.GetValueOrDefault("PickUpItem")?.Count(id => id > 0 && items.ContainsKey(id)) ?? 0;
+        if (moved > 0)
+            foreach (string name in _scan.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList())
+                _scan.Output[name] = Regex.Replace(_scan.Output[name], @"(?i)(@PickUpItem)(\d{1,8})\b", m => int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) is > 0 and var id && items.TryGetValue(id, out var item) ? m.Groups[1].Value + item.Index : m.Value);
+        if (rows.Count > 0)
+            Edit("Configs/GomIds.txt", old => (old.Length > 0 ? old.TrimEnd() + "\r\n;\r\n" : "") + "; 从 GOM 版本搬来的，脚本里用到的号都在这里\r\n" + string.Join("\r\n", rows) + "\r\n");
+        Tell("编号触发", "Magic.DB、StdItems.DB", lost > 0 ? Partly : Moved, $"脚本里按技能号、物品号写的触发页：{rows.Count:N0} 个号写进测试服的 Configs\\GomIds.txt" + (moved > 0 ? $"，{moved:N0} 个捡物品的页换成了引擎的物品编号" : "") + (lost > 0 ? $"，{lost:N0} 个号对不上，见“明细”" : "") + "。");
+
+        void Lost(string name, string why) { lost++; Note("编号触发", name, why, true); }
     }
 }
 

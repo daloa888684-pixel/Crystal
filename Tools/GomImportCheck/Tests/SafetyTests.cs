@@ -326,7 +326,7 @@ internal static partial class SafetyTests
                 File.WriteAllText(target, File.ReadAllText(file).Replace("SystemScripts\\00Default\\", "SystemScripts/00Default/"));
             }
             var (pages, messages) = box.Load("00Default", true);
-            Check("合好的全局脚本引擎收", pages >= 2 && messages.Count == 0, $"{pages} {string.Join("；", messages)}");
+            Check("合好的全局脚本引擎收", pages >= 2 && messages.All(m => m.Contains("GomIds.txt")), $"{pages} {string.Join("；", messages)}");
         }
     }
 }
