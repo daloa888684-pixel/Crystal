@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace ScriptCheckup;
+
+public sealed class ScanResult
+{
+    public required string Server { get; init; }
+    public required string Envir { get; init; }
+    public required List<Finding> Findings { get; init; }
+    public int Files { get; init; }
+    public int Lines { get; init; }
+    public int Pages { get; init; }
+    public int Items { get; init; }
+    /// <summary>有些地方没查成，写在报告最上面。</summary>
+    public List<string> Notes { get; } = [];
+    /// <summary>没有哪个 NPC 用的脚本文件，没有查。</summary>
+    public List<string> Unused { get; } = [];
+    public TimeSpan Took { get; init; }
+    public DateTime When { get; } = DateTime.Now;
+    public int Count(Severity severity) => Findings.Count(f => f.Severity == severity);
+}
+
+public static class Scanner
+{
+    private static readonly object Gate = new();
+
+    /// <summary>path 可以是服务端文件夹、Envir，或者装着 NPCs 的文件夹。只读，不改任何东西。</summary>
+    public static ScanResult Scan(string path, Action<string>? progress = null)
+    {
+        lock (Gate)
+        {
+            progress ??= _ => { };
+            var watch = Stopwatch.StartNew();
+            if (!Directory.Exists(path.Trim().Trim('"')) && !File.Exists(path.Trim().Trim('"'))) throw new UserException("找不到这个文件夹：" + path);
+            var (server, envir) = Loader.Locate(path) ?? throw new UserException("这里面没有找到脚本。要选服务端文件夹，就是里面有 Envir 的那个。");
+            var notes = new List<string>();
+            using var engine = new EngineHost();
+            var loader = new Loader(engine, server, envir);
+            string database = Path.Combine(server, "Server.MirDB");
+            if (File.Exists(database))
+            {
+                progress("读物品、怪物和地图的名字…");
+                if (engine.LoadDatabase(database) is { } why) notes.Add("数据库没有读成，物品名、怪物名、地图名写得对不对没有查。原因：" + why);
+            }
+            else notes.Add("没有找到 Server.MirDB，物品名、怪物名、地图名写得对不对没有查。");
+            loader.Load(progress);
+            engine.LoadSettings(server);
+            if (loader.Scripts.Count == 0 && loader.Findings.Count == 0) throw new UserException("NPCs 文件夹里没有脚本。");
+
+            var rules = new Rules(engine, loader.Files, loader.Scripts);
+            var found = new List<Finding>(loader.Findings);
+            int done = 0;
+            foreach (var script in loader.Scripts)
+            {
+                if (++done % 100 == 0) progress($"找毛病…　{done} / {loader.Scripts.Count}");
+                found.AddRange(rules.Check(script));
+            }
+            // 公共文件会被很多脚本引用，同一行同一个毛病只留一条，留要紧的那条
+            var single = found.GroupBy(f => (f.Id, f.File, f.Line)).Select(g => g.OrderBy(f => f.Severity).First())
+                .OrderBy(f => f.Severity).ThenBy(f => f.Id, StringComparer.Ordinal).ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Line).ToList();
+            var result = new ScanResult
+            {
+                Server = server, Envir = envir, Findings = single, Took = watch.Elapsed, Lines = loader.LineCount, Items = engine.HasDatabase ? engine.ItemCount : 0,
+                Files = loader.Scripts.SelectMany(s => s.Lines).Select(l => l.File).Distinct(StringComparer.OrdinalIgnoreCase).Count(), Pages = loader.Scripts.Sum(s => s.Pages.Count),
+            };
+            result.Notes.AddRange(notes);
+            result.Unused.AddRange(loader.Unused);
+            return result;
+        }
+    }
+}
