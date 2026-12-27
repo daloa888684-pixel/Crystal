@@ -195,7 +195,12 @@ namespace Server.MirEnvir
             equipped = false;
             if (player == null) return null;
 
-            if (TryGetBoxSlot(slotText, out int boxSlot)) return GetBoxItem(player, boxSlot);
+            if (TryGetBoxSlot(slotText, out int boxSlot))
+            {
+                //LINKGIVEITEM、LINKBAGITEM 之后 -1 是关联的那件（claude/gom-cmd3-triggers）
+                if (boxSlot == 0 && ScriptTriggers.LinkedByScript(player, out bool linked) is var item && linked) return item;
+                return GetBoxItem(player, boxSlot);
+            }
 
             int slot = StrengthenSystem.ParseSlot(slotText);
             if (slot < 0 || slot >= player.Info.Equipment.Length) return null;

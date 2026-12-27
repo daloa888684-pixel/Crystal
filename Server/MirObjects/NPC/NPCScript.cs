@@ -908,6 +908,7 @@ namespace Server.MirObjects
 
             if (!player.NPCDelayed)
             {
+                ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算（claude/gom-cmd3-triggers）
                 if (key != MainKey)
                 {
                     if (player.NPCObjectID != objectID || player.NPCPage == null) return;

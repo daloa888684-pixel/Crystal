@@ -30,7 +30,7 @@ public static partial class ScriptTriggers
     /// <summary>00Default.txt 里这些页要载入。技能号不认识也载入，但写日志。</summary>
     internal static bool IsClassicGomPage(string name)
     {
-        if (CombatPages.Contains(name, StringComparer.OrdinalIgnoreCase)) return true;
+        if (CombatPages.Contains(name, StringComparer.OrdinalIgnoreCase) || EventPages.Contains(name, StringComparer.OrdinalIgnoreCase)) return true;
         if (!MagicPage.IsMatch(name)) return false;
         if (!GomServerInfo.KnowsSpell(int.Parse(name.AsSpan(5), CultureInfo.InvariantCulture)))
             MessageQueue.Instance.Enqueue($"脚本触发：不知道 GOM 的 {name[5..]} 号是哪个技能，[@{name}] 不会响。在 Configs\\GomIds.txt 加一行：技能 {name[5..]} 技能名");

@@ -135,6 +135,7 @@ public partial class NPCSegment
         if (ClassicGomSkill(call, 0) is not { } from || ClassicGomSkill(call, 1) is not { } to || from == to) return;
         var player = call.Player;
         if (player.Info.Magics.Find(magic => magic.Spell == from) is not { } old) return; // 没学过，GOM 也不做事
+        if (old.IsTempSpell) return; // 戴装备临时有的，换了等于白学一个
         if (player.Info.Magics.Any(magic => magic.Spell == to)) return; // 已经会了，不重复换
         var changed = new UserMagic(to) { Key = old.Key, CastTime = old.CastTime };
         if (changed.Info == null) { call.Fail($"数据库里没有技能「{call.Text(1)}」"); return; }

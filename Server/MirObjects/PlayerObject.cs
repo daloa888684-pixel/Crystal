@@ -738,7 +738,8 @@ namespace Server.MirObjects
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
-                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0) //红名PK规则：[PK] WeaponCurseRate
+                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0 && //红名PK规则：[PK] WeaponCurseRate
+                        ScriptTriggers.BeforeWeaponCurse(hitter, weapon)) //[@BeginWeaponUnlock]（claude/gom-cmd3-triggers）
                     {
                         weapon.AddedStats[Stat.Luck]--;
                         hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.WeaponHasBeenCursed), ChatType.System);
@@ -14024,6 +14025,7 @@ namespace Server.MirObjects
                 ReceiveChat("升级已过期，原武器已返还。", ChatType.System);
             }
             GainItem(Info.CurrentRefine);
+            ScriptTriggers.WeaponEvent(this, "GetBackupgWeapon", Info.CurrentRefine); //claude/gom-cmd3-triggers
 
             Info.CurrentRefine = null;
             Info.CollectTime = 0;
@@ -14098,6 +14100,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            bool improved = increase > 0 && result != RefinedValue.None;
             switch (result)
             {
                 case RefinedValue.DC when increase > 0:
@@ -14121,6 +14124,7 @@ namespace Server.MirObjects
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
                             Enqueue(new S.RefineItem { UniqueID = uniqueID });
                             Info.Inventory[index] = null;
+                            ScriptTriggers.WeaponEvent(this, "WeaponRefineBroke", item);
                             return;
                         }
 
@@ -14134,6 +14138,7 @@ namespace Server.MirObjects
             }
 
             Enqueue(new S.ItemUpgraded { Item = item });
+            ScriptTriggers.WeaponEvent(this, improved ? "WeaponRefineSuccess" : "WeaponRefineFail", item);
         }
 
         #endregion
