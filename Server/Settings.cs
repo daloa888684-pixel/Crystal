@@ -482,10 +482,10 @@ namespace Server
             //Paths
             IPAddress = Reader.ReadString("Network", "IPAddress", IPAddress);
             Port = Reader.ReadUInt16("Network", "Port", Port);
-            TimeOut = Reader.ReadUInt16("Network", "TimeOut", TimeOut);
-            MaxUser = Reader.ReadUInt16("Network", "MaxUser", MaxUser);
-            MaxIP = Reader.ReadUInt16("Network", "MaxIP", MaxIP);
-            MaxPacket = Reader.ReadUInt16("Network", "MaxPacket", MaxPacket);
+            TimeOut = ReadLimit("TimeOut", TimeOut);
+            MaxUser = ReadLimit("MaxUser", MaxUser);
+            MaxIP = ReadLimit("MaxIP", MaxIP);
+            MaxPacket = ReadLimit("MaxPacket", MaxPacket);
             IPBlockSeconds = Reader.ReadInt32("Network", "IPBlockSeconds", 5, false);
 
             //HTTP
@@ -678,6 +678,15 @@ namespace Server
             int value = Reader.ReadInt32(section, key, fallback);
             if (value > 0) return value;
             Reader.ReportInvalid(section, key, $"必须大于 0，已按默认值 {fallback} 处理");
+            return fallback;
+        }
+
+        // 这几项是 0 时谁都进不来，按默认值算并报出来。
+        private static ushort ReadLimit(string key, ushort fallback)
+        {
+            ushort value = Reader.ReadUInt16("Network", key, fallback);
+            if (value > 0) return value;
+            Reader.ReportInvalid("Network", key, $"不能填 0，已按默认值 {fallback} 处理");
             return fallback;
         }
 

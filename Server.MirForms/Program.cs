@@ -23,6 +23,7 @@ namespace Server.MirForms
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                WindowErrors.Handle("雄哥引擎服务端");
                 Application.Run(new SMain());
 
                 SaveOnExit();

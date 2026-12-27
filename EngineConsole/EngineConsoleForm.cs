@@ -640,13 +640,7 @@ internal sealed partial class EngineConsoleForm : Form
 
     private void Write(string text, Color color, bool timestamp = true)
     {
-        if (log.TextLength > 180000)
-        {
-            string existing = log.Text;
-            int boundary = existing.IndexOf('\n', 40000);
-            log.Select(0, boundary < 0 ? 40000 : boundary + 1);
-            log.SelectedText = "";
-        }
+        LogViewer.Trim(log, 180000, 40000);
         log.SelectionStart = log.TextLength;
         log.SelectionColor = color;
         log.AppendText((timestamp ? $"{DateTime.Now:HH:mm:ss}  " : "") + text + Environment.NewLine);

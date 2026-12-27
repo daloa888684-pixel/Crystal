@@ -188,14 +188,26 @@ namespace Server
             Envir.Start();
         }
 
+        // 开着服时先问一句。默认选「否」，误点不会停服。
+        private bool ConfirmStop(string action) => !Envir.Running ||
+            MessageBox.Show(this, $"当前在线 {Envir.Players.Count} 人，确定{action}？", Text, MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
         private void stopServerToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (!ConfirmStop("停止服务端")) return;
             Envir.Stop();
             Envir.MonsterCount = 0;
         }
 
         private void SMain_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // 系统关机、注销时不问，直接存盘停服。
+            if (e.CloseReason == CloseReason.UserClosing && !ConfirmStop("停止服务端并退出"))
+            {
+                e.Cancel = true;
+                return;
+            }
             Envir.Stop();
         }
 
@@ -426,7 +438,7 @@ namespace Server
 
         private void rebootServerToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Envir.Reboot();
+            if (ConfirmStop("重启服务端")) Envir.Reboot();
         }
 
         private void respawnsToolStripMenuItem_Click(object sender, EventArgs e)
