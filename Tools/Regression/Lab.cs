@@ -231,6 +231,8 @@ internal sealed class Lab : IAsyncDisposable
         }
         else Fixture.Build(port, profile);
         var world = Envir.Main;
+        if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
+            Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
         if (profile == "runtime-exit")
         {
@@ -773,6 +775,14 @@ internal sealed class Lab : IAsyncDisposable
         finally
         {
             world.Stop();
+            if (profile == "worker-fresh")
+            {
+                Settings.ApplySetup(() => { Settings.Multithreaded = true; Settings.ThreadLimit = 2; });
+                File.WriteAllText("QaWorkerSettings", "scheduled");
+                File.AppendAllText(Path.Combine(report, "检查.txt"),
+                    (File.ReadAllLines("Configs/Setup.ini").Any(s => s.Trim().Equals("Multithreaded=True",
+                        StringComparison.OrdinalIgnoreCase)) ? "通过 " : "失败 ") + "保存" + Environment.NewLine);
+            }
             while (MessageQueue.Instance.MessageLog.TryDequeue(out var message)) Console.Write(message);
             var accounts = world.AccountList.OrderBy(account => account.AccountID).Select(account => new
             {

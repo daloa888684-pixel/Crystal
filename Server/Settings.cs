@@ -43,7 +43,7 @@ namespace Server
         public static bool CheckVersion = true;
         public static List<byte[]> VersionHashes;
         public static string GMPassword = "C#Mir 4.0";
-        public static bool Multithreaded = true;
+        public static bool Multithreaded = false;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
         public static ushort TestStartLevel = 1;
@@ -452,7 +452,7 @@ namespace Server
             CheckVersion = Reader.ReadBoolean("General", "CheckVersion", CheckVersion);
             RelogDelay = Reader.ReadUInt16("General", "RelogDelay", RelogDelay);
             GMPassword = Reader.ReadString("General", "GMPassword", GMPassword);
-            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", Multithreaded);
+            Multithreaded = Reader.ReadBoolean("General", "Multithreaded", false);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
             TestStartLevel = Reader.ReadPositiveUInt16("General", "TestStartLevel", 1, false);

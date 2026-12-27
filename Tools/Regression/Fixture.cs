@@ -122,7 +122,7 @@ internal static class Fixture
             TestServer=True
             TestStartLevel={startLevel}
             TestStartGold={startGold}
-            Multithreaded=True
+            {(profile == "worker-fresh" ? "" : "Multithreaded=True")}
             Language=Chinese
             [Network]
             IPAddress={Lab.Address(port)}

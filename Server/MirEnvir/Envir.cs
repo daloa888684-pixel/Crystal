@@ -24,7 +24,20 @@ namespace Server.MirEnvir
         public long EndTime = 0;
         public LinkedList<MapObject> ObjectsList = new LinkedList<MapObject>();
         public LinkedListNode<MapObject> _current = null;
-        public volatile bool Stop;
+        public volatile bool Stop = true;
+        internal volatile bool Exited;
+        private readonly ConcurrentQueue<LinkedListNode<MapObject>> retired = new();
+
+        internal void Collect(Envir world)
+        {
+            while (retired.TryDequeue(out var failed))
+            {
+                // 撤场只由主线程做，且必须仍是出错时的那一次入场。
+                var monster = failed.Value;
+                if (failed.List == ObjectsList && monster.NodeThreaded == failed && monster.Node?.List == world.Objects)
+                    world.RetireActor(monster);
+            }
+        }
 
         public void ProcessNext(long time)
         {
@@ -48,9 +61,22 @@ namespace Server.MirEnvir
             var monster = node.Value;
             if (monster.Node != null && monster.NodeThreaded == node && monster.Master == null && time > monster.OperateTime)
             {
-                monster.Process();
-                if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
-                    monster.SetOperateTime();
+                try
+                {
+                    monster.Process();
+                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
+                        monster.SetOperateTime();
+                }
+                catch (ThreadInterruptedException) when (!Envir.Main.Running) { throw; }
+                catch (Exception error)
+                {
+                    RuntimeGuard.Report("怪物调度", error, monster);
+                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
+                    {
+                        monster.OperateTime = long.MaxValue;
+                        retired.Enqueue(node);
+                    }
+                }
             }
 
             // 单节点时 next 指向自己。当前动作也可能同时撤走下一个节点。
@@ -2144,23 +2170,7 @@ namespace Server.MirEnvir
                             startTime = Time;
                         }
 
-                        if (Settings.Multithreaded)
-                        {
-                            for (var j = 1; j < MobThreads.Length; j++)
-                            {
-                                var Info = MobThreads[j];
-
-                                if (!Info.Stop) continue;
-                                Info.EndTime = Time + 10;
-                                Info.Stop = false;
-                            }
-                            lock (_locker)
-                            {
-                                Monitor.PulseAll(_locker); //changing a blocking condition. (this makes the threads wake up!)
-                            }
-                            //run the first loop in the main thread so the main thread automaticaly 'halts' until the other threads are finished
-                            ThreadLoop(MobThreads[0]);
-                        }
+                        if (Settings.Multithreaded) RunMonsterRound();
 
                         var TheEnd = false;
                         var Start = Stopwatch.ElapsedMilliseconds;
@@ -2262,6 +2272,7 @@ namespace Server.MirEnvir
                     }
                 }
 
+                RuntimeGuard.Run("结束怪物调度", FinishMonsterWorkers);
                 StopNetwork();
                 StopEnvir();
                 SaveAccounts();
@@ -2278,7 +2289,7 @@ namespace Server.MirEnvir
                 Running = false;
                 try
                 {
-                    RuntimeGuard.Run("停止后台处理", SignalStop);
+                    RuntimeGuard.Run("停止后台处理", FinishMonsterWorkers);
                     RuntimeGuard.Run("停止游戏监听", () => _listener?.Stop());
                     RuntimeGuard.Run("停止状态监听", () => _StatusPort?.Stop());
                     RuntimeGuard.Run("停止管理服务", () => http?.Stop());
@@ -2288,46 +2299,92 @@ namespace Server.MirEnvir
             }
         }
 
-        private void ThreadLoop(MobThread Info)
+        private void RunMonsterRound()
         {
-            Info.Stop = false;
+            lock (_locker)
+            {
+                for (int i = 1; i < MobThreads.Length; i++)
+                {
+                    var worker = MobThreads[i];
+                    if (!worker.Stop || worker.Exited) continue;
+                    worker.EndTime = Time + 10;
+                    worker.Stop = false;
+                    // 与异常退出交错时，不能把已退出的队列重新标为忙碌。
+                    if (worker.Exited) worker.Stop = true;
+                }
+                Monitor.PulseAll(_locker);
+            }
 
+            ThreadLoop(MobThreads[0]);
+            if (Running) CollectWorkerResults();
+        }
+
+        private void CollectWorkerResults()
+        {
+            foreach (var worker in MobThreads)
+            {
+                // 退出的后台线程不再唤醒。由主线程接续该队列，不漏掉正常怪物。
+                if (worker.Exited && Running) worker.ProcessNext(Time);
+                worker.Collect(this);
+            }
+        }
+
+        private void ThreadLoop(MobThread info)
+        {
             try
             {
+                if (info.Id == 0)
+                {
+                    info.Stop = false;
+                    while (Running)
+                    {
+                        info.ProcessNext(Time);
+                        bool idle = true;
+                        for (int i = 1; i < MobThreads.Length; i++)
+                        {
+                            if (MobThreads[i].Stop || MobThreads[i].Exited) continue;
+                            idle = false;
+                            break;
+                        }
+                        if (idle) return;
+                    }
+                    return;
+                }
+
                 while (Running)
                 {
-                    Info.ProcessNext(Time);
-
-                    //if it's the main thread > make it loop till the subthreads are done, else make it stop after 'endtime'
-                    if (Info.Id == 0)
-                    {
-                        bool stopping = true;
-                        for (var x = 1; x < MobThreads.Length; x++)
-                        {
-                            if (MobThreads[x].Stop == false)
-                            {
-                                stopping = false;
-                            }
-                        }
-                        if (!stopping) continue;
-                        Info.Stop = stopping;
-                        return;
-                    }
-
-                    if (Stopwatch.ElapsedMilliseconds <= Info.EndTime || !Running) continue;
-                    Info.Stop = true;
                     lock (_locker)
                     {
-                        while (Info.Stop) Monitor.Wait(_locker);
+                        while (Running && info.Stop) Monitor.Wait(_locker);
+                        if (!Running) return;
                     }
+                    do { info.ProcessNext(Time); }
+                    while (Running && Stopwatch.ElapsedMilliseconds <= info.EndTime);
+                    info.Stop = true;
                 }
             }
-            catch (Exception ex)
+            catch (ThreadInterruptedException) when (!Running) { return; }
+            catch (Exception error)
             {
-                if (ex is ThreadInterruptedException) return;
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ThreadLoopError), ex));
+                RuntimeGuard.Report("怪物任务线程", error, info);
             }
+            finally
+            {
+                if (info.Id != 0) info.Exited = true;
+                info.Stop = true;
+            }
+        }
+
+        private void FinishMonsterWorkers()
+        {
+            SignalStop();
+            for (int i = 1; i < MobThreading.Length; i++)
+            {
+                var worker = MobThreading[i];
+                if (worker == null || worker == Thread.CurrentThread || !worker.IsAlive) continue;
+                RuntimeGuard.Run("等待怪物调度结束", worker, static thread => thread.Join());
+            }
+            foreach (var worker in MobThreads) worker?.Collect(this);
         }
 
         private void AdjustLights()
