@@ -29,11 +29,11 @@ internal sealed class OldGomStatesProfile : FixtureProfile
         DefaultScript("[@ChangeSPTimeOut22]\n#ACT\nLOCALMESSAGE \"响-能说话了\" System\n");
         (string, string, string, string) Act(string name, string act, string say = "OK") => (name, "", act, say);
         GuideScript(OldGomPages.Script(
-            Act("攻", "CHANGEMODEEX 5 60 20", "<$MAXDC>"), Act("猛攻", "CHANGEMODEEX 5 60 1000000000"), Act("攻停", "CHANGEMODEEX 5 0", "<$MAXDC>"), Act("看攻", "", "<$MAXDC>"), Act("血", "CHANGEMODEEX 3 60 100"),
-            Act("定", "CHANGEMODEEX 25 3"), Act("禁攻", "CHANGEMODEEX 9 60"), Act("许攻", "CHANGEMODEEX 9 0"),
-            Act("冻", "CHANGEMODEEX 12 60 1 2"), Act("停冻", "CHANGEMODEEX 12 0"), Act("防冻", "CHANGEMODEEX 16 60"), Act("麻", "CHANGEMODEEX 18 60 1 2"), Act("停麻", "CHANGEMODEEX 18 0"),
-            Act("防麻", "CHANGESP 3 1"), Act("吸血", "CHANGEMODEEX 20 60 100 1000"), Act("停吸", "CHANGEMODEEX 20 0"),
-            Act("无敌", "CHANGEMODEEX 1 60"), Act("停无敌", "CHANGEMODEEX 1 0"), Act("一成血", "ADDHPPER -90", "<$HP>/<$MAXHP>"), Act("看血", "", "<$HP>/<$MAXHP>"), Act("活", "CHANGEMODEEX 23 60 1"),
+            Act("攻", "CHANGEMODEEX 5 600 20", "<$MAXDC>"), Act("猛攻", "CHANGEMODEEX 5 600 1000000000"), Act("攻停", "CHANGEMODEEX 5 0", "<$MAXDC>"), Act("看攻", "", "<$MAXDC>"), Act("血", "CHANGEMODEEX 3 600 100"),
+            Act("定", "CHANGEMODEEX 25 3"), Act("禁攻", "CHANGEMODEEX 9 600"), Act("许攻", "CHANGEMODEEX 9 0"),
+            Act("冻", "CHANGEMODEEX 12 600 1 2"), Act("停冻", "CHANGEMODEEX 12 0"), Act("防冻", "CHANGEMODEEX 16 600"), Act("麻", "CHANGEMODEEX 18 600 1 2"), Act("停麻", "CHANGEMODEEX 18 0"),
+            Act("防麻", "CHANGESP 3 1"), Act("吸血", "CHANGEMODEEX 20 600 100 1000"), Act("停吸", "CHANGEMODEEX 20 0"),
+            Act("无敌", "CHANGEMODEEX 1 600"), Act("停无敌", "CHANGEMODEEX 1 0"), Act("一成血", "ADDHPPER -90", "<$HP>/<$MAXHP>"), Act("看血", "", "<$HP>/<$MAXHP>"), Act("活", "CHANGEMODEEX 23 600 1"),
             Act("哑", "CHANGESP 22 1 3"), Act("禁扔", "CHANGESP 24 1"), Act("许扔", "CHANGESP 24 0"), Act("禁用", "CHANGESP 25 1"), Act("禁交", "CHANGESP 23 1"),
             Act("重", "ADDMAXWEIGHT = 0\nADDMAXWEIGHT + 100", "<$ADDMAXBW>"), Act("减重", "ADDMAXWEIGHT - 30", "<$ADDMAXBW>"), Act("看重", "", "<$ADDMAXBW>"),
             Act("错一", "CHANGEMODEEX 11 10 3"), Act("错二", "CHANGEMODEEX 40 10"), Act("错三", "CHANGEMODEEX 1"), Act("错四", "CHANGESP 0 1"), Act("错五", "CHANGESP 2 5"), Act("错六", "ADDMAXWEIGHT * 5"), Act("错七", "CHANGESP 12 300")));
@@ -111,12 +111,13 @@ internal static partial class Scenarios
             await Say(one, "一成血", "78/774");
             await Say(one, "攻", "28");
             await Say(one, "吸血");
-            await Hit(8);
+            await Full("吸血没有回到满");
             await Say(one, "看血", "774/774");
             //攻击高得离谱，吸血也只回到满，不会把自己吸死
             await Say(two, "无敌");
             await Say(one, "猛攻");
-            await Hit(2);
+            await Say(one, "一成血", "78/774");
+            await Full("攻击特别高时，吸血没有回到满");
             await Say(one, "看血", "774/774");
             await Say(one, "停吸");
             await Say(one, "攻停", "8");
@@ -205,8 +206,14 @@ internal static partial class Scenarios
             bool Sick(PoisonType type) => two.HasBuffered<S.Poisoned>(p => p.Poison.HasFlag(type));
             async Task Until(Func<bool> done, string problem)
             {
-                for (int i = 0; i < 12 && !done(); i++) await Hit();
+                for (int i = 0; i < 20 && !done(); i++) await Hit();
                 Check.That(done(), problem + $" 出手 {two.HasBuffered<S.ObjectAttack>(p => p.ObjectID == one.ObjectId)} 挨打 {two.HasBuffered<S.Struck>(_ => true)} 闪 {one.HasBuffered<S.DamageIndicator>(p => p.Type == DamageType.Miss)} 模式 {one.HasBuffered<S.ChangeAMode>(p => p.Mode == AttackMode.All)}");
+            }
+            //新手常常砍不中，不数刀，砍到血满为止
+            async Task Full(string problem)
+            {
+                for (int i = 0; i < 20 && one.Health < 774; i++) await Hit();
+                Check.That(one.Health == 774, $"{problem}，血 {one.Health}");
             }
             async Task Healthy()
             {
