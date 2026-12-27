@@ -43,6 +43,21 @@ namespace Server
         public static bool CheckVersion = true;
         public static List<byte[]> VersionHashes;
         public static string GMPassword = "C#Mir 4.0";
+        private static readonly string OriginalGmPassword = GMPassword;
+
+        internal static bool CanUseGmLogin(string value) =>
+            !string.IsNullOrWhiteSpace(value) &&
+            !string.Equals(value.Trim(), OriginalGmPassword, StringComparison.Ordinal);
+
+        internal static void CheckGmLoginSetting()
+        {
+            if (CanUseGmLogin(GMPassword)) return;
+            int line = Reader.SourceLine("General", "GMPassword");
+            string location = line > 0 ? $"第 {line} 行" : "未设置";
+            MessageQueue.StartupWarning($"【管理配置】Configs\\Setup.ini｜{location}｜[General] GMPassword｜" +
+                "未指定独立口令或仍为默认值，已禁用 GM 口令登录。请管理员停服检查配置。");
+        }
+
         public static bool Multithreaded = false;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
@@ -453,7 +468,7 @@ namespace Server
             VersionPath = Reader.ReadString("General", "VersionPath", VersionPath);
             CheckVersion = Reader.ReadBoolean("General", "CheckVersion", CheckVersion);
             RelogDelay = Reader.ReadUInt16("General", "RelogDelay", RelogDelay);
-            GMPassword = Reader.ReadString("General", "GMPassword", GMPassword);
+            GMPassword = Reader.ReadString("General", "GMPassword", OriginalGmPassword, false);
             Multithreaded = Reader.ReadBoolean("General", "Multithreaded", false);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);

@@ -15,7 +15,6 @@ namespace Server.MirObjects
         private long NextGroupInviteTime;
 
         public bool GlobalFastRun { get; } = Settings.GlobalFastRun;
-        public string GMPassword = Settings.GMPassword;
         public bool GMLogin, EnableGroupRecall, EnableGuildInvite, AllowMarriage, AllowLoverRecall, AllowMentor, HasMapShout, HasServerShout; //TODO - Remove        
 
         public long LastRecallTime, LastTeleportTime, LastProbeTime;
@@ -287,6 +286,7 @@ namespace Server.MirObjects
 
         public void StopGame(byte reason)
         {
+            GMLogin = false;
             PendingGuildInvite = null;
             if (Node == null) return;
 
@@ -2253,13 +2253,17 @@ namespace Server.MirObjects
 
         public void Chat(string message, List<ChatItem> linkedItems = null)
         {
-            if (string.IsNullOrEmpty(message)) return;
-            if (CrossSiege.HandleCommand(this, message)) return;
-            if (CrossSiege.IsCenter) return;
-
             if (GMLogin)
             {
-                if (message == GMPassword)
+                // 确认输入只交给当前会话，不能再作为聊天或其他指令处理。
+                GMLogin = false;
+                string configured = Settings.GMPassword;
+                if (CrossSiege.IsCenter || !Settings.CanUseGmLogin(configured))
+                {
+                    ReceiveChat("本区已禁用 GM 口令登录。", ChatType.System);
+                    return;
+                }
+                if (string.Equals(message, configured, StringComparison.Ordinal))
                 {
                     IsGM = true;
                     UpdateGMBuff();
@@ -2272,10 +2276,12 @@ namespace Server.MirObjects
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AttemptedGmLogin), Name));
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.LoginPasswordInvalid), ChatType.System);
                 }
-                GMLogin = false;
                 return;
             }
 
+            if (string.IsNullOrEmpty(message)) return;
+            if (CrossSiege.HandleCommand(this, message)) return;
+            if (CrossSiege.IsCenter) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
             if (!CanSendChatNow()) return;
@@ -2598,6 +2604,12 @@ namespace Server.MirObjects
                         break;
 
                     case "LOGIN":
+                        if (_gomExecutingCommand) return;
+                        if (!Settings.CanUseGmLogin(Settings.GMPassword))
+                        {
+                            ReceiveChat("本区已禁用 GM 口令登录。", ChatType.System);
+                            return;
+                        }
                         GMLogin = true;
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnterGmPassword), ChatType.Hint);
                         return;

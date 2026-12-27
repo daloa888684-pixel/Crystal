@@ -2089,6 +2089,7 @@ namespace Server.MirEnvir
                 }
 
                 StartEnvir();
+                Settings.CheckGmLoginSetting();
                 GmCommandConfig.Load(CustomCommands, out string commandConfigMessage);
                 MessageQueue.Enqueue(commandConfigMessage);
                 GameShopDescriptions.Load();
