@@ -17,6 +17,7 @@ namespace Client.MirScenes.Dialogs
         private NpcLayoutTag _layoutWindow;
         private string _layoutPlaced;
         private bool _layoutPlacePending;
+        private Point _layoutPlacedAt; //上次自动摆到哪里；还在那里就是玩家没拖过
 
         // 按钮先做事再 GOTO 回来时，服务端会先发一页空的，窗口关一下又开。这一小会儿里算没关过。
         private const long LayoutKeepTime = 1000;
@@ -80,7 +81,8 @@ namespace Client.MirScenes.Dialogs
 
             if (_layoutPlaced == null) return;
             var screen = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
-            if (_layoutPlacePending) Location = _layoutWindow.WindowPosition(Size, screen) ?? Point.Empty;
+            if (_layoutPlacePending || Location == _layoutPlacedAt) //没拖过的，换到大小不同的页也重新摆
+                _layoutPlacedAt = Location = _layoutWindow.WindowPosition(Size, screen) ?? Point.Empty;
             else Location = NpcLayoutExtras.Inside(Location, Size, screen);
             _layoutPlacePending = false;
         }
