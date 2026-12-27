@@ -7,6 +7,8 @@
     <RootNamespace>StatTool</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- M2 开着服务端时占住的那把锁，写的时候也占住它 -->
+    <Compile Include="..\..\..\Server.MirForms\ServerInstallLease.cs" Link="ServerInstallLease.cs" />
     <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
     <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
   </ItemGroup>

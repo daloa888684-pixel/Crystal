@@ -61,14 +61,18 @@ public static class Jobs
                     break;
                 case "--写入":
                     Say("核对、备份、写入…");
+                    using (ServerFolder.Hold(server))
+                    {
+                    if (Store.Unfinished(server) is { } half) throw new UserException($"上次没写完就断了：{half.Title}。先到「退回」里退掉那一次，再来写。");
                     var expected = file != null && File.Exists(file) ? Read(file).Difference?.Changes : null;
                     var (backup, written) = Exchange.Apply(server, other, expected);
                     reply = new Reply { Difference = written, Message = backup == null ? "表格和数据库一样，没有要写的。" : $"写好了，{backup.Title}。引擎重新读过，每一格都对，别的没动。" };
+                    }
                     break;
                 case "--退回":
                     Say("核对备份，退回…");
                     var chosen = Store.List(server).Find(b => Path.GetFullPath(b.Folder) == other) ?? throw new UserException("找不到这次备份：" + other);
-                    reply = new Reply { Message = Store.Undo(server, chosen).Title + "，好了。" };
+                    using (ServerFolder.Hold(server)) reply = new Reply { Message = Store.Undo(server, chosen).Title + "，好了。" };
                     break;
                 case "--体检":
                     var result = Checkup.Run(server, Say);

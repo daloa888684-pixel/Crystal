@@ -277,6 +277,9 @@ public static class Xlsx
     private static string Unescape(string text) => text.Contains("_x")
         ? System.Text.RegularExpressions.Regex.Replace(text, "_x([0-9A-Fa-f]{4})_", m => ((char)int.Parse(m.Groups[1].Value, NumberStyles.HexNumber)).ToString()) : text;
 
+    /// <summary>这一格是算式，可是文件里没有存算好的结果（有的软件存表时不算）。</summary>
+    public const string Unsolved = "\u0001算式没有结果";
+
     private static List<Dictionary<int, string>> Cells(ZipArchiveEntry part, List<string> shared)
     {
         var rows = new List<Dictionary<int, string>>();
@@ -298,11 +301,15 @@ public static class Xlsx
                     column = reader.GetAttribute("r") is { } place ? Index(place) : column + 1;
                     type = reader.GetAttribute("t") ?? "";
                     break;
+                case "f":
+                    rows[^1][column] = Unsolved; // 后面有结果就换成结果
+                    break;
                 case "is":
                     rows[^1][column] = Text(reader);
                     break;
                 case "v":
                     string value = reader.IsEmptyElement ? "" : reader.ReadElementContentAsString();
+                    if (value.Length == 0 && type != "str" && rows[^1].GetValueOrDefault(column) == Unsolved) break;
                     if (type == "s") value = int.TryParse(value, out int at) && at >= 0 && at < shared.Count ? shared[at] : throw new InvalidDataException("文字编号不对");
                     else if (type == "b") value = value == "1" ? "是" : "否";
                     else if (type == "str") value = Unescape(value);

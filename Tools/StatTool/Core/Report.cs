@@ -24,7 +24,7 @@ public static class Report
         (Checkup.Jump, "比低一档最好的装备强太多，拿到的人一下子甩开别人。"),
         (Checkup.Price, "等级更高、哪样都不差的装备，反而比低级的便宜。"),
         (Checkup.Slow, "升级时间突然变长，玩家容易在这里不玩了。"),
-        (Checkup.Swapped, "下限和上限写颠倒了。人物总属性里引擎会把下限压到不超过上限，等于少给了。"),
+        (Checkup.Swapped, "下限和上限写颠倒了。装备上的，等于少给了；怪物的，有的放技能时会让服务端停掉，要先改。"),
         (Checkup.Loop, "从商店买来再卖回去就能赚钱。"),
     ];
 

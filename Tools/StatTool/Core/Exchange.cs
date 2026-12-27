@@ -11,6 +11,8 @@ namespace StatTool;
 public sealed record Change(string Table, string Key, string Who, string Field, string Old, string New, int Row, string Note = "")
 {
     public bool IsNew { get; init; }
+    /// <summary>可能让服务端停掉的数，标红。</summary>
+    public bool Danger { get; init; }
 }
 
 /// <summary>表格和数据库对下来的结果。Errors 不空就不许写。</summary>
@@ -37,7 +39,7 @@ public static class Exchange
         {
             "只改白底的格子，改完存盘（还是 .xlsx），回到工具里点「看差别」。没改过的格子不会写。",
             "灰底的列是给你认的，改了不算。编号、技能、等级这些第一列是用来对号的，不要改。",
-            "属性的空格子就是 0。别的数字空着会报错。",
+            "属性的空格子就是 0。别的数字空着就当没改。",
             "删掉一行不会删数据库里的东西，只是这次不管它。",
             "要加新物品、新怪物：在最下面加一行，编号空着，内部名填一个没用过的。照着抄一行再改最省事。",
             "不常用、又没有哪一行用到的属性列先藏起来了。选中两边的列，右键「取消隐藏」就能填。",
@@ -88,7 +90,7 @@ public static class Exchange
     }
 
     /// <summary>只对差别，不写。引擎要先读好数据库。</summary>
-    private static Difference Compare(List<Table> tables, string path)
+    private static Difference Compare(List<Table> tables, string path, string server)
     {
         var sheets = Xlsx.Read(path);
         var changes = new List<Change>();
@@ -96,6 +98,7 @@ public static class Exchange
         var notes = new List<string>();
         var undoes = new Dictionary<Change, Action<object>>();
         var memory = ReadMemory(sheets, notes, out string stamp);
+        var covered = Safety.Covered();
         if (!tables.Any(t => sheets.ContainsKey(t.Name))) throw new UserException("这个表格里没有「物品」「怪物」「技能」「升级经验」任何一页。要用这个工具导出的表格来改。");
         foreach (var table in tables)
         {
@@ -175,18 +178,23 @@ public static class Exchange
                     field.Set!(target, text);
                     string read = field.Get(target);
                     if (read == now) { undo(target); return; } // 换了个写法，意思一样，数据库里原来怎么存的还怎么存
-                    var change = new Change(t.Name, key, who, field.Title, now, read, line, note) { IsNew = made };
+                    string risk = Safety.Risk(t, field, read);
+                    if (covered.TryGetValue((t.Name, key, field.Title), out int fixedAt)) note = Join($"Configs\\NewStats.ini 里给它写了 {fixedAt}，开服时会盖掉这里的，要去那个文件里改", note);
+                    var change = new Change(t.Name, key, who, field.Title, now, read, line, Join(risk, note)) { IsNew = made, Danger = risk.Length > 0 };
                     changes.Add(change);
                     undoes[change] = undo;
                 }
                 catch (UserException error) { errors.Add($"「{t.Name}」页第 {line} 行 {who} 的「{field.Title}」：{error.Message}"); }
             }
         }
-        Pairs(tables, changes, notes);
+        Safety.Rows(tables, changes, errors, notes, server);
         return new Difference(changes, errors, notes, stamp) { Undo = undoes };
+
+        static string Join(string a, string b) => a.Length > 0 && b.Length > 0 ? a + "；" + b : a + b;
 
         static string Read(Field field, string text, string otherwise)
         {
+            if (text == Xlsx.Unsolved) throw new UserException("这一格是算式，表格里没有存算好的结果。用 Excel 打开存一次再来，或者直接填数");
             text = field.Normal(text);
             if (text.Length > 0 || !field.Number && field.Options.Length == 0) return text;
             return field.Number || field.Options.Length > 0 ? otherwise : text; // 数字和选项空着，当作没改
@@ -194,20 +202,6 @@ public static class Exchange
     }
 
     private static string Say(string text) => text.Length == 0 ? "空" : text;
-
-    /// <summary>改完以后下限比上限大的，引擎会按上限算，多半是手误，提醒一声。</summary>
-    private static void Pairs(List<Table> tables, List<Change> changes, List<string> notes)
-    {
-        foreach (var table in tables.Where(t => t.Name is "物品" or "怪物"))
-        {
-            var touched = changes.Where(c => c.Table == table.Name && (c.Field.EndsWith("上限") || c.Field.EndsWith("下限"))).Select(c => (c.Key, Kind: c.Field[..^2])).ToHashSet();
-            if (touched.Count == 0) continue;
-            var rows = table.ByKey();
-            foreach (var (key, kind) in touched)
-                if (table.Find(kind + "下限") is { } low && table.Find(kind + "上限") is { } high && long.Parse(low.Get(rows[key])) > long.Parse(high.Get(rows[key])))
-                    notes.Add($"「{table.Name}」{table.Call(rows[key])}：{kind}下限比上限还大，请看看是不是填错了");
-        }
-    }
 
     private static Dictionary<string, Dictionary<string, Dictionary<string, string>>> ReadMemory(Dictionary<string, List<Dictionary<int, string>>> sheets, List<string> notes, out string stamp)
     {
@@ -238,7 +232,7 @@ public static class Exchange
     public static Difference Preview(string server, string path)
     {
         EngineHost.Start(server);
-        var difference = Compare(Tables.All(), path);
+        var difference = Compare(Tables.All(), path, server);
         CheckFormat(difference.Notes, false);
         return difference;
     }
@@ -267,7 +261,7 @@ public static class Exchange
         EngineHost.Load(plain);
         var (items, monsters) = (Envir.Main.ItemIndex, Envir.Main.MonsterIndex);
 
-        var difference = Compare(Tables.All(), path);
+        var difference = Compare(Tables.All(), path, server);
         if (difference.Errors.Count > 0) throw new UserException("表格里有填错的，什么都没写：\n" + string.Join("\n", difference.Errors.Take(20)));
         if (expected != null && !expected.SequenceEqual(difference.Changes)) throw new UserException("和刚才看到的差别不一样了，表格或者数据库在中间被改过。重新点「看差别」，什么都没写。");
         if (difference.Changes.Count == 0) return (null, difference);

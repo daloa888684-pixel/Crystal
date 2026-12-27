@@ -35,7 +35,7 @@ internal sealed class MainForm : Form
 
         _changes = new Grid<Change>(("哪张表", 80, c => c.Table, null), ("编号", 80, c => c.Key, c => long.TryParse(c.Key, out long n) ? n.ToString("D12") : c.Key), ("是谁", 170, c => c.Who, null), ("哪一列", 150, c => c.Field, null),
             ("现在", 130, c => c.Old, null), ("改成", 130, c => c.New, null), ("提醒", 170, c => c.Note, null), ("表格第几行", 80, c => c.Row.ToString(), c => c.Row))
-        { Colour = c => c.IsNew ? Color.SeaGreen : c.Note.Length > 0 ? Ui.Orange : null };
+        { Colour = c => c.Danger ? Color.Firebrick : c.IsNew ? Color.SeaGreen : c.Note.Length > 0 ? Ui.Orange : null };
         _backups = new Grid<Backup>(("什么时候", 150, b => b.Time.ToString("yyyy-MM-dd HH:mm:ss"), b => b.Time), ("改了什么", 480, b => b.Title, null), ("备份在", 400, b => b.Folder, null)) { MultiSelect = false };
         _write = Ui.Button("③ 写进服务端", async (_, _) => await WriteAsync(), true);
         _write.Enabled = false;
@@ -140,6 +140,8 @@ internal sealed class MainForm : Form
             _server = _folder.Text = server;
             FillBackups();
             Say(ServerFolder.IsRunning(server) ? "这个服务端正开着。能导出、能体检，要写得先把它关了。" : "可以开始了。正式服请先在测试服上试好。");
+            if (!quiet && ServerFolder.Elsewhere(folder, server) is { Length: > 0 } where) MessageBox.Show(this, where, Program.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!quiet && Store.Unfinished(server) is { } half) BeginInvoke(async () => await AskUnfinishedAsync(half));
             return true;
         }
         catch (UserException error)
@@ -149,6 +151,16 @@ internal sealed class MainForm : Form
             if (!quiet) Program.ShowError(this, error.Message, false);
             return false;
         }
+    }
+
+    /// <summary>上次写到一半断了（断电、强行关掉），数据库和经验表一个新一个旧，先问要不要退回去。</summary>
+    private async Task AskUnfinishedAsync(Backup half)
+    {
+        if (MessageBox.Show(this, $"上次没写完就断了：{half.Title}\n数据库和升级经验只写进去一样。\n\n要不要先退回到改之前？点「是」退回，再重新写一次。", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) { Store.Settle(half); return; }
+        if (await DoAsync("--退回", half.Folder, writing: true) is not { } reply) return;
+        Forget();
+        FillBackups();
+        Say(reply.Message);
     }
 
     /// <summary>表格或者服务端换了，刚才看的差别不算数了。</summary>
@@ -261,7 +273,8 @@ internal sealed class MainForm : Form
     {
         if (_backups.Picked.FirstOrDefault() is not { } backup) { Say(_backups.Rows.Count == 0 ? "还没有写过，没有可以退的。" : "先在表里点一行。"); return; }
         var changed = Store.ChangedSince(_server!, backup);
-        string text = $"变回 {backup.Time:MM-dd HH:mm:ss} 改之前的样子？\n那次是：{backup.Title}" + (changed.Count > 0 ? "\n\n注意：那次以后数据库又改过，退回会把后来的改动也一起去掉。" : "");
+        string text = $"变回 {backup.Time:MM-dd HH:mm:ss} 改之前的样子？\n那次是：{backup.Title}" + (changed.Count > 0 ? "\n\n注意：那次以后数据库又改过，退回会把后来的改动也一起去掉。" : "")
+            + (!backup.Title.StartsWith("退回") && backup.Title.Contains("加了") ? "\n\n注意：那次新加的东西会没掉。要是开过服、已经发到玩家手里，就别退：以后再加新的会用回同一个编号，玩家手里的会变成别的东西。" : "");
         if (MessageBox.Show(this, text, Program.Title, MessageBoxButtons.YesNo, changed.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes) return;
         if (await DoAsync("--退回", backup.Folder, writing: true) is not { } reply) return;
         Forget();

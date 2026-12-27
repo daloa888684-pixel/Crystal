@@ -30,6 +30,7 @@ public sealed class Book(string path)
             string page = new[] { "物品", "怪物", "技能", "升级经验" }[random.Next(4)];
             int line = random.Next(1, _pages[page].Count), column = _pages[page][0].Keys.ElementAt(random.Next(1, _pages[page][0].Count));
             string title = _pages[page][0][column], old = _pages[page][line].GetValueOrDefault(column) ?? "", value;
+            if (page == "怪物" && title.EndsWith("上限")) continue; // 随便改容易比下限还小，那样会被拦下来，另外测
             if (title is Tables.Inner or Tables.Shown || !done.Add((page, line, column))) continue;
             if (flags.Contains(title)) value = old == "是" ? "否" : "是";
             else if (title == "类型") value = old == "药水" ? "卷轴" : "药水";

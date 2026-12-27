@@ -107,7 +107,7 @@ public static class Tables
         {
             foreach (var (value, name) in names) if (name == text) { set((TRow)row, value); return; }
             // 引擎以后加了新选项、这里还没有中文名的，表里写的是编号，原样填回来也认
-            if (long.TryParse(text, out long number) && Enum.ToObject(typeof(T), number) is T raw && Convert.ToInt64(raw) == number) { set((TRow)row, raw); return; }
+            if (long.TryParse(text, out long number) && Enum.ToObject(typeof(T), number) is T raw && Convert.ToInt64(raw) == number && Enum.IsDefined(raw) && !names.ContainsKey(raw)) { set((TRow)row, raw); return; }
             throw new UserException($"{title}没有「{text}」这一项，能填的有：{string.Join("、", names.Values)}");
         },
     };
@@ -128,7 +128,13 @@ public static class Tables
             long value = 0;
             if (text.Length == 0) throw new UserException($"{title}不能空着");
             if (all.Length > 0 && text == all) value = names.Aggregate(0L, (sum, n) => sum | Convert.ToInt64(n.Value));
-            else if (long.TryParse(text, out long number)) value = number;
+            else if (long.TryParse(text, out long number))
+            {
+                // 只认工具自己写出来的那种编号：里面有引擎认得、这里还没有中文名的一项
+                long known = Enum.GetValues<T>().Aggregate(0L, (sum, one) => sum | Convert.ToInt64(one)), named = names.Aggregate(0L, (sum, n) => sum | Convert.ToInt64(n.Value));
+                if ((number & ~known) != 0 || (number & ~named) == 0) throw new UserException($"{title}要写名字，不能写编号「{text}」，能填的有：{string.Join("、", names.Select(n => n.Name))}");
+                value = number;
+            }
             else if (text != none)
                 foreach (string part in text.Split(['、', ',', '，', '/', ' ', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
@@ -171,6 +177,7 @@ public static class Tables
         Create = name =>
         {
             Fresh(name, Envir.Main.ItemInfoList.Select(i => i.Name));
+            if (name.StartsWith("GROUP", StringComparison.OrdinalIgnoreCase) || name.Equals("Gold", StringComparison.OrdinalIgnoreCase)) throw new UserException($"内部名「{name}」写进爆率会被引擎当成组或者金币，要换一个");
             var item = new ItemInfo { Index = Envir.Main.ItemIndex = Math.Max(Envir.Main.ItemIndex, Envir.Main.ItemInfoList.Max(i => (int?)i.Index) ?? 0) + 1, Name = name };
             Envir.Main.ItemInfoList.Add(item);
             return item;
@@ -222,6 +229,7 @@ public static class Tables
         Create = name =>
         {
             Fresh(name, Envir.Main.MonsterInfoList.Select(i => i.Name));
+            if (name.IndexOfAny(['/', '\\', ':', '*', '?', '<', '>', '|']) >= 0 || name.Contains("..")) throw new UserException($"内部名「{name}」要拿来做爆率文件的名字，不能有 / \\ : * ? < > | 和「..」，不然服务端会开不起来");
             var monster = new MonsterInfo { Index = Envir.Main.MonsterIndex = Math.Max(Envir.Main.MonsterIndex, Envir.Main.MonsterInfoList.Max(i => (int?)i.Index) ?? 0) + 1, Name = name };
             Envir.Main.MonsterInfoList.Add(monster);
             return monster;

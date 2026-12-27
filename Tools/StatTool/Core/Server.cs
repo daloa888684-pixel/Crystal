@@ -22,9 +22,28 @@ public static class ServerFolder
         throw new UserException("这个文件夹里没有 Server.MirDB。请选服务端程序所在的文件夹（里面有 Configs 和 Server.MirDB）。");
     }
 
-    /// <summary>这个文件夹里的程序正开着没有。看不到路径、但是名字一样的，也当作开着。</summary>
+    /// <summary>选的文件夹在别的服务端里面时，说清楚实际打开的是哪一个。选的就是它，或者它的 Envir、Configs，返回空。</summary>
+    public static string Elsewhere(string picked, string server)
+    {
+        string inside = Path.GetRelativePath(server, Path.GetFullPath(picked.Trim().Trim('"'))).Replace('\\', '/');
+        if (inside == "." || inside.Split('/')[0].ToUpperInvariant() is "ENVIR" or "CONFIGS") return "";
+        return $"你选的文件夹里没有 Server.MirDB，打开的是{(inside.StartsWith("..") ? "它里面" : "它外面")}的这个服务端：\n{server}\n\n看清楚是不是你要改的那个。";
+    }
+
+    /// <summary>占住 M2 开服时占的那把锁。占着的时候 M2 打不开这个服务端，M2 开着的时候这里占不到。</summary>
+    public static IDisposable Hold(string server)
+    {
+        try { return global::Server.ServerInstallLease.Acquire(server); }
+        catch (InvalidOperationException) { throw new UserException(Open); }
+    }
+
+    private const string Open = "这个服务端正开着，没有写。\n服务端关的时候会把它内存里的旧数据存回去，把这次改的盖掉。先把服务端（M2）关了再来。";
+
+    /// <summary>这个文件夹里的程序正开着没有，或者别处的 M2 正开着它。看不到路径、但是名字一样的，也当作开着。</summary>
     public static bool IsRunning(string server)
     {
+        try { Hold(server).Dispose(); }
+        catch (UserException) { return true; }
         string home = Path.GetFullPath(server).TrimEnd('\\', '/');
         var names = Directory.EnumerateFiles(home, "*.exe").Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var process in Process.GetProcesses())
@@ -42,7 +61,7 @@ public static class ServerFolder
 
     public static void MustBeClosed(string server)
     {
-        if (IsRunning(server)) throw new UserException("这个服务端正开着，没有写。\n服务端关的时候会把它内存里的旧数据存回去，把这次改的盖掉。先把服务端（M2）关了再来。");
+        if (IsRunning(server)) throw new UserException(Open);
     }
 }
 
@@ -51,6 +70,8 @@ public sealed record BackupFile(string Name, string? Before, string? After);
 public sealed record Backup(DateTime Time, string Title, List<BackupFile> Files)
 {
     [System.Text.Json.Serialization.JsonIgnore] public string Folder { get; init; } = "";
+    /// <summary>写之前先记「正在写」，全部写完再去掉。打开时还是「正在写」，就是上次写到一半断了。</summary>
+    public string State { get; init; } = "";
 }
 
 /// <summary>写文件：先备份，再一个个换。中途出错就全部换回来。</summary>
@@ -80,6 +101,25 @@ public static class Store
             }
             catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
         return list.OrderByDescending(b => b.Time).ThenByDescending(b => b.Folder, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>最近一次是不是写到一半断了：清单还是「正在写」，而且有的文件换了、有的没换。</summary>
+    public static Backup? Unfinished(string server)
+    {
+        if (List(server).FirstOrDefault() is not { State: Writing } last) return null;
+        int left = ChangedSince(server, last).Count;
+        return left > 0 && left < last.Files.Count ? last : null;
+    }
+
+    /// <summary>用户说不退，以后不再问。</summary>
+    public static void Settle(Backup backup) => Mark(backup, "用户说不退");
+
+    private const string Writing = "正在写";
+
+    private static void Mark(Backup backup, string state)
+    {
+        try { Put(Path.Combine(backup.Folder, ListName), JsonSerializer.SerializeToUtf8Bytes(backup with { State = state }, Json)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } // 记不上也没关系，打开时还会看文件本身换全了没有
     }
 
     /// <summary>那次改完以后又被动过的文件。</summary>
@@ -115,7 +155,7 @@ public static class Store
         var time = DateTime.Now;
         string folder = Path.Combine(server, FolderName, time.ToString("yyyy-MM-dd HH.mm.ss"));
         for (int n = 2; Directory.Exists(folder); n++) folder = Path.Combine(server, FolderName, $"{time:yyyy-MM-dd HH.mm.ss} ({n})");
-        var backup = new Backup(time, title, files.Select(f => new BackupFile(f.Key, before[f.Key] is { } old ? HashOf(old) : null, f.Value == null ? null : HashOf(f.Value))).ToList()) { Folder = folder };
+        var backup = new Backup(time, title, files.Select(f => new BackupFile(f.Key, before[f.Key] is { } old ? HashOf(old) : null, f.Value == null ? null : HashOf(f.Value))).ToList()) { Folder = folder, State = Writing };
         try
         {
             Directory.CreateDirectory(folder);
@@ -147,9 +187,11 @@ public static class Store
             foreach (string name in done)
                 try { if (!(Now(server, name) ?? []).AsSpan().SequenceEqual(before[name] ?? [])) Put(PathOf(server, name), before[name]); }
                 catch (Exception again) when (again is IOException or UnauthorizedAccessException or UserException) { stuck.Add(name); }
+            if (stuck.Count == 0) Mark(backup, "没写成，换回来了");
             throw new UserException($"{done[^1]} 写不进去：{error.Message}\n" + (stuck.Count == 0 ? "已经写的都换回来了，等于没改。" : $"这几个没换回来，备份在 {folder}：{string.Join("、", stuck)}"));
         }
-        return backup;
+        Mark(backup, "");
+        return backup with { State = "" };
     }
 
     /// <summary>先写到旁边的临时文件，再一下子换过去，中途断电也不会只剩半个文件。</summary>

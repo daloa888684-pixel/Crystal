@@ -80,6 +80,7 @@ public static class Samples
         var exp = new StringBuilder("; 我的经验表，别弄丢这行注释\r\n[Exp]\r\n");
         for (int i = 1; i <= 40; i++) exp.Append($"Level{i}={(i == 20 ? 40000000 : 100 * i * i)}\r\n"); // 20 级卡一下
         Write("Configs/ExpList.ini", exp + "\r\n[别的]\r\nLevel3=7\r\n");
+        Write("Configs/NewStats.ini", "[物品属性]\r\n藏起来的戒指=切割:7\r\n");
         Write("Envir/NPCs/杂货店.txt", "[@MAIN]\r\n#SAY\r\n你好\r\n\r\n[Trade]\r\n练习木剑\r\n青石剑\r\n寒铁剑\r\n贱卖剑\r\n神威剑\r\n粗布衣\r\n皮甲\r\n写反的甲\r\n小红药 20\r\n护身符\r\n");
         Write("Envir/NPCs/GM/神装店.txt", "[Trade]\r\n藏起来的戒指\r\n");
         Write("Envir/Drops/山里/带路径的怪.txt", "1/2 山里的盾\r\n");

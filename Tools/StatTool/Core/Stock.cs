@@ -40,7 +40,15 @@ public sealed class Stock
         EngineHost.CopyFolder(Path.Combine(server, "Envir", "Drops"), Settings.DropPath);
         // 数据库里的爆率路径是 Windows 的写法，别的系统上要换一下才找得到文件（体检只看不存，换了没事）
         if (Path.DirectorySeparatorChar != '\\') foreach (var monster in envir.MonsterInfoList) monster.DropPath = monster.DropPath.Replace('\\', '/');
-        envir.ReloadDrops();
+        try { envir.ReloadDrops(); }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+        {
+            string drops = Path.Combine(server, "Envir", "Drops");
+            var wrong = envir.MonsterInfoList.Select(m => (Monster: m, Trouble: Safety.DropTrouble(m, drops, out _))).Where(p => p.Trouble.Length > 0).ToList();
+            throw new UserException("引擎读爆率时出错停下了，服务端这样也开不起来，先改好再体检。\n" + (wrong.Count > 0
+                ? string.Join("\n", wrong.Take(10).Select(p => $"怪物 {p.Monster.Index} {Names.Monster(p.Monster)}：{p.Trouble}"))
+                : "多半是哪个爆率文件里有写错的行，用「爆率工具」打开这个服务端，看「检查」最上面几条。"));
+        }
         EngineHost.Drain();
         foreach (var (monster, spawns) in stock.Spawns)
             foreach (var (item, chance) in Chances(monster.Drops, 1)) stock.Add(item, chance * spawns.PerHour * 24, "怪物掉");

@@ -23,7 +23,7 @@ try
     Check(Self("造", server) == 0, "造测试服");
     byte[] database = File.ReadAllBytes(Path.Combine(server, "Server.MirDB")), exp = File.ReadAllBytes(Path.Combine(server, "Configs", "ExpList.ini"));
     // 几组互不相干的一起跑
-    var parts = new[] { Task.Run(() => Self("打", Copy("打架"))), Task.Run(() => Checkups(Copy("体检"))) };
+    var parts = new[] { Task.Run(() => Self("打", Copy("打架"))), Task.Run(() => Checkups(Copy("体检"))), Task.Run(() => Dangers(Copy("危险"))) };
     ExpFiles();
     Tables();
     foreach (var part in parts) Check(part.Result == 0, "分出去跑的那一组有不对的，看上面");
@@ -146,6 +146,91 @@ try
         Check(Job("--退回", server, backups[1].Folder, out var spoiled) == 2 && spoiled.Error.Contains("被改过") && Same(server), "备份坏了不退");
 
         string Export(string name) { string path = Path.Combine(root, name); Check(Job("--导出", server, path, out _) == 0, "导出 " + name); return path; }
+    }
+
+    // 写得进去、可是会让服务端开不起来或者停掉的，要拦住
+    int Dangers(string place)
+    {
+        int bad = 0;
+        void Expect(bool good, string what) { lock (output) if (good) passed++; else { bad++; Console.WriteLine("不对：" + what); } }
+        string folder = Path.Combine(root, "危险的表"), file = Path.Combine(folder, "表.xlsx");
+        Directory.CreateDirectory(folder);
+        Expect(Job("--导出", place, file, out _) == 0, "导出");
+        (int Code, Reply Reply) Look(Action<Book> change)
+        {
+            var book = new Book(file);
+            change(book);
+            return (Job("--看差别", place, book.Save("改.xlsx"), out var reply), reply);
+        }
+        void Stops(string what, string expect, Action<Book> change)
+        {
+            var (code, reply) = Look(change);
+            Expect(code == 1 && reply.Difference!.Errors.Any(e => e.Contains(expect)), $"{what} 要拦住并说「{expect}」，实际：{string.Join("；", reply.Difference?.Errors ?? [reply.Error])}");
+            Expect(Job("--写入", place, Path.Combine(folder, "改.xlsx"), out _) == 2 && Same(place), what + " 不许写");
+        }
+        void Warns(string what, string expect, bool red, Action<Book> change)
+        {
+            var (code, reply) = Look(change);
+            Expect(code == 0 && (reply.Difference!.Notes.Any(n => n.Contains(expect)) || reply.Difference.Changes.Any(c => c.Note.Contains(expect) && c.Danger == red)), $"{what} 要提醒「{expect}」，实际：{string.Join("；", reply.Difference?.Notes.Concat(reply.Difference.Errors).Concat(reply.Difference.Changes.Select(c => c.Note)) ?? [reply.Error])}");
+        }
+        void New(Book b, string name, params (string, string)[] more) => b.Add("怪物", "3", [("编号", ""), (StatTool.Tables.Inner, name), ("爆率文件", ""), .. more]);
+        Stops("爆率文件指到没有的文件夹", "没有，服务端会开不起来", b => b.Set("怪物", "3", "爆率文件", "没有的文件夹\\某怪"));
+        Stops("爆率文件里有星号", "不能做文件名", b => b.Set("怪物", "3", "爆率文件", "某*怪"));
+        Stops("爆率文件往上指", "「..」", b => b.Set("怪物", "3", "爆率文件", "山里\\..\\..\\别处"));
+        Stops("爆率文件用斜杠开头", "斜杠开头", b => b.Set("怪物", "3", "爆率文件", "\\某怪"));
+        Stops("新怪名字带斜杠", "不能有", b => New(b, "冰/火王"));
+        Stops("新怪名字带冒号", "不能有", b => New(b, "冰:火王"));
+        Stops("新怪没有血", "生命要大于 0", b => New(b, "没血的怪", ("生命", "")));
+        Stops("怪物生命 0", "生命要大于 0", b => b.Set("怪物", "3", "生命", "0"));
+        Stops("怪物上下限填反", "填反", b => b.Set("怪物", "3", "攻击下限", "500"));
+        Stops("攻击填满", "太大", b => { b.Set("怪物", "3", "攻击下限", "2147483647"); b.Set("怪物", "3", "攻击上限", "2147483647"); });
+        Stops("物品防御填满", "太大", b => b.Set("物品", "2", "防御上限", "2147483647"));
+        Stops("叠加数量 0", "叠加数量至少是 1", b => b.Set("物品", "10", "叠加数量", "0"));
+        Stops("类型填没有的编号", "没有「99」这一项", b => b.Set("物品", "2", "类型", "99"));
+        Stops("类型填编号", "没有「5」这一项", b => b.Set("物品", "2", "类型", "5"));
+        Stops("性别填编号", "这一项", b => b.Set("物品", "2", "性别", "77"));
+        Stops("职业填编号", "不能写编号", b => b.Set("物品", "2", "职业", "3"));
+        Stops("绑定填编号", "不能写编号", b => b.Set("物品", "2", "绑定", "4"));
+        Stops("新物品叫 GROUP", "当成组", b => b.Add("物品", "1", ("编号", ""), (StatTool.Tables.Inner, "Group礼包")));
+        Stops("算式没有结果", "是算式", b => b.Set("物品", "2", "攻击上限", Xlsx.Unsolved));
+        Warns("超过 1 亿", "超过 1 亿", true, b => b.Set("怪物", "3", "生命", "200000000"));
+        Warns("敏捷是负数", "负数", true, b => b.Set("怪物", "3", "敏捷", "-3"));
+        Warns("物品上下限填反", "填反", false, b => b.Set("物品", "2", "攻击下限", "50"));
+        Warns("新的爆率文件", "新建一个空的", false, b => b.Set("怪物", "3", "爆率文件", "山里\\还没有的"));
+        Warns("NewStats.ini 里写了的", "NewStats.ini 里给它写了 7", false, b => b.Set("物品", "9", "切割", "3"));
+        Expect(Look(b => b.Set("怪物", "5", "经验", "9")).Reply.Difference!.Notes.Count == 0, "正常改动不啰嗦");
+        Expect(Look(b => { b.Set("怪物", "3", "爆率文件", "山里\\带路径的怪"); New(b, "正常的新怪"); }) is (0, { Difference.Notes.Count: 0 }), "已经有的爆率文件、正常的新怪放行");
+        Expect(Look(b => b.Set("物品", "8", "价格", "9")).Code == 0, "本来就填反的，这次没碰就不拦");
+
+        // 数据库里已经有会出错的怪：体检要说中文，不能甩一堆英文
+        Directory.Move(Path.Combine(place, "Envir", "Drops", "山里"), Path.Combine(place, "Envir", "Drops", "搬走了"));
+        Expect(Job("--体检", place, Path.Combine(folder, "报告"), out var said) == 2 && !said.Crashed && said.Error.Contains("怪物 5 ") && said.Error.Contains("开不起来"), "爆率文件夹没了，体检说清楚：" + said.Error);
+        Directory.Move(Path.Combine(place, "Envir", "Drops", "搬走了"), Path.Combine(place, "Envir", "Drops", "山里"));
+        File.WriteAllText(Path.Combine(place, "Envir", "Drops", "野怪1.txt"), "#INSERT [没有.txt]\r\n");
+        Expect(Job("--体检", place, Path.Combine(folder, "报告"), out said) == 2 && !said.Crashed && said.Error.Contains("爆率工具"), "爆率文件写错，体检说清楚：" + said.Error);
+
+        // M2 从别的地方启动、占着锁：写和退回都不行，看差别可以
+        var good = new Book(file);
+        good.Set("怪物", "3", "经验", "77");
+        good.Set("升级经验", "5", "升到下一级要多少经验", "4321");
+        string ready = good.Save("好.xlsx");
+        using (ServerFolder.Hold(place))
+        {
+            Expect(Job("--写入", place, ready, out var held) == 2 && held.Error.Contains("正开着") && Same(place), "别处的 M2 开着也不写");
+            Expect(Job("--看差别", place, ready, out _) == 0, "别处的 M2 开着能看差别");
+        }
+        Expect(Job("--写入", place, ready, out var wrote) == 0 && Store.Unfinished(place) == null, "放开以后能写：" + wrote.Error);
+        // 写到一半断电：数据库换了，经验表还是旧的
+        var last = Store.List(place)[0];
+        string list = Path.Combine(last.Folder, "清单.json");
+        File.WriteAllText(list, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(list), "\"State\": \"[^\"]*\"", "\"State\": \"正在写\""));
+        Expect(Store.Unfinished(place) == null, "只差最后记一笔的算写完");
+        File.WriteAllBytes(Path.Combine(place, "Configs", "ExpList.ini"), exp);
+        Expect(Store.Unfinished(place)?.Folder == last.Folder, "写到一半的认得出");
+        Expect(Job("--写入", place, ready, out var stopped) == 2 && stopped.Error.Contains("没写完"), "没写完的先退回再写");
+        Expect(Job("--退回", place, last.Folder, out _) == 0 && Same(place) && Store.Unfinished(place) == null, "退回以后一个字节不差");
+        Expect(ServerFolder.Elsewhere(place, place) == "" && ServerFolder.Elsewhere(Path.Combine(place, "Envir"), place) == "" && ServerFolder.Elsewhere(Path.Combine(place, "备份"), place).Contains("外面"), "打开的是别的服务端要说");
+        return bad;
     }
 
     int Checkups(string place)

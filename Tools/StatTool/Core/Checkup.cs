@@ -367,7 +367,7 @@ public static class Checkup
         result.Findings.RemoveAll(extra.Contains);
     }
 
-    /// <summary>下限比上限还大。引擎会把下限压到和上限一样，等于白填。</summary>
+    /// <summary>下限比上限还大。装备上的，引擎会把人物的下限压到和上限一样；怪物的，有的放技能时会让服务端停掉。</summary>
     private static void Swaps(CheckupResult result)
     {
         foreach (var (table, index, who, stats, near) in Envir.Main.ItemInfoList.Where(i => Outfit.IsGear(i.Type)).Select(i => ("物品", i.Index, Names.Item(i), i.Stats, result.Stock.PerDay.ContainsKey(i)))
@@ -375,7 +375,7 @@ public static class Checkup
             foreach (var (name, low, high) in Power)
                 // 只加下限、上限是 0 的，有的版本是故意这样写的，不算
                 if (stats[low] > stats[high] && stats[high] > 0)
-                    result.Findings.Add(new Finding(Swapped, table, index, who, $"{name} {stats[low]}-{stats[high]}，下限比上限还大，多半是填反了", $"{name}下限 / {name}上限", $"{stats[low]} / {stats[high]}", $"{stats[high]} / {stats[low]}") { Weight = stats[low] - stats[high] + (near ? 1000 : 0) });
+                    result.Findings.Add(new Finding(Swapped, table, index, who, $"{name} {stats[low]}-{stats[high]}，下限比上限还大，多半是填反了{(table == "怪物" ? "。有的怪放技能时会让服务端停掉，要先改" : "")}", $"{name}下限 / {name}上限", $"{stats[low]} / {stats[high]}", $"{stats[high]} / {stats[low]}") { Weight = stats[low] - stats[high] + (near ? 1000 : 0) });
     }
 
     private static void Prices(CheckupResult result)
