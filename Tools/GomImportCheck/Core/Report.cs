@@ -30,6 +30,8 @@ public static class Report
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, text, new UTF8Encoding(false));
             }
+            if (result.Pictures.Source.Length > 0) result.Pictures.Write(Path.Combine(output, "改好的", "客户端", "Data", "NpcUI"));
+            if (result.Pictures.Uses.Count > 0) File.WriteAllText(Path.Combine(output, "要导出的图.txt"), PictureList(result), new UTF8Encoding(true));
             WriteTables(result, Path.Combine(output, "明细"));
             string report = Path.Combine(output, "报告.html");
             File.WriteAllText(report, Html(result), new UTF8Encoding(true));
@@ -70,10 +72,63 @@ public static class Report
         Csv(folder, "改动清单.csv", ["原文件", "行号", "原来", "改成", "说明", "要看一眼"],
             r.Changes.Select(c => new object[] { c.Source, c.Line, c.Before, c.After, c.Note, c.Confirm ? "是" : "" }));
         Csv(folder, "停用的页面.csv", ["文件", "页面", "行号", "停了多少", "为什么"], r.Stopped.Select(s => new object[] { s.File, s.Page, s.Line, s.HowMuch, s.Why }));
+        if (r.Pictures.Uses.Count > 0) Csv(folder, "要导出的图.csv", ["图库", "编号", "做什么用", "哪个窗口", "哪一页", "行号", "有没有图"],
+            r.Pictures.Uses.Distinct().OrderBy(u => u.Library, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Index).Select(u => new object[] { u.Library, u.Index, u.For, u.File, u.Page, u.Line, r.Pictures.Has(u.Library, u.Index) ? "有" : "" }));
+        if (r.Windows.Count > 0) Csv(folder, "窗口里转不了的.csv", ["什么", "文件", "页面", "行号", "原来的写法", "说明"], r.Windows.Select(w => new object[] { w.What, w.File, w.Page, w.Line, w.Text, w.Note }));
         Csv(folder, "能跑但有坑的写法.csv", ["哪种", "改好的文件", "页面", "写法", "建议"], r.Pitfalls.Select(p => new object[] { p.What, p.File, p.Page, p.Text, p.Advice }));
         Csv(folder, "找不到的东西.csv", ["种类", "名字", "哪个文件用到", "行号", "说明"], r.Missing.Select(m => new object[] { m.Kind, m.Name, m.File, m.Line, m.Detail }));
         Csv(folder, "爆率刷怪地图里读不了的行.csv", ["哪一类", "文件", "行号", "原来的写法", "原因"], r.BadLines.Select(b => new object[] { b.Title, b.File, b.Line, b.Text, b.Reason }));
         Csv(folder, "加密和打不开的文件.csv", ["文件", "原因"], r.Encrypted.Concat(r.Unreadable).Select(f => new object[] { f.Name, f.Reason }));
+    }
+
+    // ---------- NPC 窗口的图 ----------
+
+    /// <summary>按图库合在一起：大雄照着在补丁工具里导。</summary>
+    private static string PictureList(ScanResult r)
+    {
+        var text = new StringBuilder("NPC 窗口用到的图。用你平时的补丁工具，按图库和编号导成 PNG。\r\n放法：一个图库一个文件夹，文件夹名就是图库名，图片名就是编号，例如 ui_n\\122.png。\r\n放好以后回到工具，在“导出的图片”那一栏选中这个大文件夹，再检查一次，窗口就换成真的图，大小也对得上。\r\n\r\n");
+        foreach (var library in Libraries(r))
+        {
+            text.Append($"【{library.Key}】一共 {library.Count()} 张");
+            var need = library.Where(p => !r.Pictures.Has(p.Library, p.Index)).Select(p => p.Index).ToList();
+            text.Append(need.Count == 0 ? "，都有了\r\n" : need.Count == library.Count() ? "\r\n" : $"，还差 {need.Count} 张\r\n");
+            if (need.Count > 0) text.Append("要导的编号：").Append(PatchConverter.Ranges.Text(need)).Append("\r\n");
+            text.Append("\r\n");
+        }
+        if (!r.Pictures.HasList) text.Append($"版本里没有 {DialogPictures.ListFile}，不知道第几号图库叫什么名字。在 M2 里看：查看 → 列表信息二 → WIL资源，从 0 开始数。\r\n");
+        return text.ToString();
+    }
+
+    private static List<IGrouping<string, PictureUse>> Libraries(ScanResult r) =>
+        r.Pictures.Uses.DistinctBy(u => (u.Library.ToLowerInvariant(), u.Index)).GroupBy(u => u.Library, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+
+    private static void Windows(ScanResult r, StringBuilder h)
+    {
+        if (r.LaidPages.Count == 0) return;
+        int big = r.LaidPages.Count(p => p.Big), all = Libraries(r).Sum(l => l.Count()), have = Libraries(r).Sum(l => l.Count(p => r.Pictures.Has(p.Library, p.Index)));
+        h.Append($"<h2>NPC 窗口排版</h2><div class=\"card\">有 {r.LaidPages.Count:N0} 页带图片或者坐标，已经换成引擎的排版标签，其中 {big:N0} 页是大对话框。字色、字号、位置照 GOM 的换算。");
+        if (all > 0) h.Append(have == all ? $"用到的 {all:N0} 张图都有了，在“改好的\\客户端”里，把里面的 Data 文件夹复制到客户端。"
+            : $"用到 {all:N0} 张图，{(have > 0 ? $"还差 {all - have:N0} 张" : "还没有导出来")}。没有图的窗口先用引擎自己画的框，按钮上写着字，能点能用。");
+        h.Append("<br><span class=\"mute\">普通文字的起点和行高，GOM 说明书没写，用的是老客户端公开源码里的数（左 30、上 20、每行 16），第一次进游戏对着原版看一眼。</span></div>");
+        if (all > 0)
+        {
+            h.Append("<h3>要导出的图</h3><p>用你平时的补丁工具按下面的编号导成 PNG，一个图库一个文件夹，放好以后在工具里选“导出的图片”，再检查一次。</p><div class=\"wrap\"><table><tr><th>图库</th><th>张数</th><th>还差的编号</th><th>哪个窗口用</th></tr>");
+            foreach (var library in Libraries(r))
+            {
+                var need = library.Where(p => !r.Pictures.Has(p.Library, p.Index)).Select(p => p.Index).ToList();
+                var where = r.Pictures.Uses.Where(u => u.Library.Equals(library.Key, StringComparison.OrdinalIgnoreCase)).Select(u => $"{Path.GetFileNameWithoutExtension(u.File)} {u.Page}").Distinct().ToList();
+                h.Append($"<tr><td>{E(library.Key)}</td><td class=\"n\">{library.Count():N0}</td><td><code>{(need.Count == 0 ? "都有了" : E(Short(PatchConverter.Ranges.Text(need), 400)))}</code></td><td>{E(string.Join("、", where.Take(4)))}{(where.Count > 4 ? $" 等 {where.Count} 页" : "")}</td></tr>");
+            }
+            h.Append("</table></div><p class=\"mute\">每一张在哪个窗口的哪一页用，在“明细\\要导出的图.csv”。只列编号的在“要导出的图.txt”。</p>");
+        }
+        if (r.Windows.Count == 0) return;
+        h.Append("<h3>窗口里转不了，或者转了少点东西的</h3><div class=\"wrap\"><table><tr><th>什么</th><th>处数</th><th>说明</th><th>在哪一页</th></tr>");
+        foreach (var g in r.Windows.GroupBy(w => w.What).OrderByDescending(g => g.Count()))
+        {
+            var pages = g.Select(w => $"{Path.GetFileNameWithoutExtension(w.File)} {w.Page}").Distinct().ToList();
+            h.Append($"<tr><td>{E(g.Key)}</td><td class=\"n\">{g.Count():N0}</td><td>{E(Short(g.First().Note, 160))}</td><td>{E(string.Join("、", pages.Take(6)))}{(pages.Count > 6 ? $" 等 {pages.Count} 页" : "")}</td></tr>");
+        }
+        h.Append("</table></div><p class=\"mute\">每一处的行号和原来的写法，在“明细\\窗口里转不了的.csv”。</p>");
     }
 
     // ---------- 结论 ----------
@@ -139,7 +194,7 @@ public static class Report
         :root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--ink:#22211d;--mute:#6b675d;--line:#dedad0;--ok:#2f7d4f;--auto:#b7791f;--no:#b3392f}
         @media(prefers-color-scheme:dark){:root{--bg:#1b1a17;--card:#25241f;--ink:#ece8dd;--mute:#a49f92;--line:#3a3831;--ok:#63b883;--auto:#dba548;--no:#e2776d}}
         *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif}
-        main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}h1{font-size:22px;margin:0}h2{font-size:18px;margin:34px 0 10px}
+        main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}h1{font-size:22px;margin:0}h2{font-size:18px;margin:34px 0 10px}h3{font-size:15px;margin:20px 0 6px}
         .mute{color:var(--mute)}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin:14px 0}
         .top{display:flex;gap:26px;align-items:center;flex-wrap:wrap}.score{font-size:58px;line-height:1;font-weight:700}.score small{font-size:22px;font-weight:400}
         .top>div:last-child{flex:1 1 340px}.verdict{font-size:20px;font-weight:700;margin-bottom:4px}
@@ -178,6 +233,7 @@ public static class Report
             foreach (var s in r.Stopped.OrderByDescending(s => s.Door).Take(80)) h.Append($"<tr><td>{E(s.File)}</td><td><code>{E(s.Page)}</code></td><td>{E(s.HowMuch)}</td><td>{E(Short(s.Why, 160))}</td></tr>");
             h.Append("</table></div>").Append(More(r.Stopped.Count, 80, "停用的页面.csv"));
         }
+        Windows(r, h);
         if (r.Pitfalls.Count > 0)
         {
             h.Append("<h2>能跑，但有已知的坑</h2><p>按写法找出来的，不一定每处都有问题。没有替你改，看一眼再决定。</p><div class=\"wrap\"><table><tr><th>哪种</th><th>次数</th><th>建议</th><th>例子</th></tr>");
@@ -266,7 +322,7 @@ public static class Report
         h.Append("<h2>这次扫了什么</h2><div class=\"card\">");
         h.Append($"脚本 {r.ScriptFiles:N0} 个。").Append(r.Encodings.Count == 0 ? "" : $"文字编码：{E(string.Join("，", r.Encodings.OrderByDescending(e => e.Value).Select(e => $"{e.Key} {e.Value} 个")))}。改好的副本统一是 UTF-8。");
         if (r.NotChecked.Count > 0) h.Append($"<br>看到了但没有检查的：{E(string.Join("、", r.NotChecked.Distinct()))}。这些要在引擎的服务端界面里另外设。");
-        foreach (string warning in r.Warnings.Take(30)) h.Append($"<br>提醒：{E(warning)}。");
+        foreach (string warning in r.Pictures.Problems.Concat(r.Warnings).Take(30)) h.Append($"<br>提醒：{E(warning)}。");
         h.Append("</div></main></body></html>");
         return h.ToString();
 

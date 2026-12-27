@@ -181,6 +181,9 @@ public sealed partial class ScriptConverter
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         NameCalls();
+        ReadMetrics();
+        SpreadWindows();
+        Measure();
 
         var bodies = new Dictionary<ScriptDoc, List<(ScriptPage Page, string Label, List<string> Lines)>>();
         foreach (var doc in _docs.Values)
@@ -379,11 +382,13 @@ public sealed partial class ScriptConverter
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
         bool robot = doc.Kind == ScriptKind.Robot, broke = false;
+        // 要按坐标排的页，先整页排好
+        var plan = Plan(doc, page);
 
         void FlushSay()
         {
             if (say.Count == 0) return;
-            output.AddRange(Dialog(doc, say));
+            output.AddRange(plan != null && plan.TryGetValue(say[0].Line, out var laid) ? laid : Dialog(doc, say));
             say.Clear();
         }
 
@@ -571,6 +576,7 @@ public sealed partial class ScriptConverter
 
         void Command(string line, int number, bool check)
         {
+            if (!check && !robot && WindowCommand(doc, page, line, number, output)) return;
             if (!Regex.IsMatch(line, @"^(NOT\s+|!)?[A-Za-z][\w.]*(\s|$|\[|"")", RegexOptions.IgnoreCase) && _rewriter.Line(line, check).Outcome == Outcome.No)
             {
                 // 分隔线、说明文字，GOM 自己也不会执行
@@ -697,7 +703,6 @@ public sealed partial class ScriptConverter
     private static readonly Regex Inline = new(@"\{([^{}|]+)/(?:F|S)COLOR=([^{}/;]+)[^{}]*\}|<([^<>/@|]+)/(?:F|S)COLOR=([^<>/;]+)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex AutoColour = new(@"[\{<]([^{}<>|/]+)/AUTOCOLOR=(\d+)[^{}<>]*[\}>]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex OldColour = new(@"\{([^{}|/]+)\|(\d{1,3})(?::(\d{1,3}))?(?::([01]))?\}", RegexOptions.Compiled);
-    private static readonly Regex TextTag = new(@"<Text:((?:<\$[^<>]*>|[^<>:])*):(-?\d+):(-?\d+)(?:\{([^{}]*)\})?(?:/(@[^<>]+))?>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex OtherTag = new(@"<([A-Za-z&][A-Za-z]*):((?:<\$[^<>]*>|[^<>])*)>", RegexOptions.Compiled);
 
     private List<string> Dialog(ScriptDoc doc, List<(int Line, string Text)> source)
@@ -734,6 +739,7 @@ public sealed partial class ScriptConverter
         return output;
     }
 
+    /// <summary>不用按坐标排的页：一行里的颜色和标签。带坐标和图片的页在 Scripts.Dialogs.cs 里整页排。</summary>
     private string Tags(ScriptDoc doc, int number, string line)
     {
         // 按钮里外套着颜色，引擎拆不开，客户端也会乱：按钮上的颜色都去掉
@@ -745,13 +751,6 @@ public sealed partial class ScriptConverter
         line = AutoColour.Replace(line, m => $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}");
         line = Inline.Replace(line, m => m.Groups[1].Success ? $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}" : $"{{{m.Groups[3].Value}/{ColourName(m.Groups[4].Value)}}}");
         line = OldColour.Replace(line, m => $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}");
-        line = TextTag.Replace(line, m =>
-        {
-            string text = m.Groups[1].Value.Split('|')[0], style = m.Groups[4].Value;
-            string colour = Regex.Match(style, @"(?:F|AUTO)COLOR=(\d+)", RegexOptions.IgnoreCase).Groups[1].Value, size = Regex.Match(style, @"FSIZE=(\d+)", RegexOptions.IgnoreCase).Groups[1].Value;
-            return $"<Text|x={m.Groups[2].Value}|y={m.Groups[3].Value}" + (colour.Length > 0 ? "|color=" + colour : "") + (size.Length > 0 ? "|size=" + size : "") +
-                   $"|text={text}" + (m.Groups[5].Success ? "|link=" + m.Groups[5].Value : "") + ">";
-        });
         return OtherTag.Replace(line, m =>
         {
             string tag = m.Groups[1].Value;
