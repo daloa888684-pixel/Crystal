@@ -6106,18 +6106,17 @@ namespace Client.MirScenes
             MirInputBox inputBox = new MirInputBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.EnterGuildNameLengthLimit));
             inputBox.InputTextBox.TextBox.KeyPress += (o, e) =>
             {
-                string Allowed = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-                if (!Allowed.Contains(e.KeyChar) && e.KeyChar != (char)Keys.Back)
+                if (!ClientText.GuildLetter(e.KeyChar) && !char.IsControl(e.KeyChar))
                     e.Handled = true;
             };
             inputBox.OKButton.Click += (o, e) =>
             {
-                if (inputBox.InputTextBox.Text.Contains('\\'))
+                if (!ClientText.GuildName(inputBox.InputTextBox.Text))
                 {
-                    ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotUseBackslashInGuildName), ChatType.System);
-                    inputBox.InputTextBox.Text = "";
+                    ChatDialog.ReceiveChat("行会名要 3 到 20 个字，只能用中文、英文、数字、下划线和横线。", ChatType.System);
+                    return;
                 }
-                Network.Enqueue(new C.GuildNameReturn { Name = inputBox.InputTextBox.Text });
+                Network.Enqueue(new C.GuildNameReturn { Name = inputBox.InputTextBox.Text.Trim() });
                 inputBox.Dispose();
             };
             inputBox.Show();
@@ -10127,7 +10126,7 @@ namespace Client.MirScenes
                     Location = new Point(4, ItemLabel.DisplayRectangle.Bottom),
                     OutLine = true,
                     Parent = ItemLabel,
-                    Text = HoverItem.Info.ToolTip
+                    Text = TipText(HoverItem.Info.ToolTip)
                 };
 
                 ItemLabel.Size = new Size(Math.Max(ItemLabel.Size.Width, TOOLTIPLabel.DisplayRectangle.Right + 4),
@@ -10283,6 +10282,7 @@ namespace Client.MirScenes
             }
 
             StyleItemTip(item, outlines, hideDura);
+            SplitTallTip(outlines);
         }
         public void CreateMailLabel(ClientMail mail)
         {

@@ -18,6 +18,7 @@
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
     <Compile Include="../../Client/MirSounds/SoundRetry.cs" Link="Client/SoundRetry.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
+    <Compile Include="../../Client/MirScenes/ClientText.cs" Link="Client/ClientText.cs" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
