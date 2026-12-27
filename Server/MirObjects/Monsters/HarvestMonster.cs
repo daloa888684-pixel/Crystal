@@ -66,7 +66,7 @@ namespace Server.MirObjects.Monsters
                 DropInfo drop = Info.Drops[i];
 
                 var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0,
-                    EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0, Server.MirEnvir.MapParameters.DropMultiplier(CurrentMap));
+                    EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0, Server.MirEnvir.MapParameters.DropMultiplier(CurrentMap), EXPOwner as PlayerObject, this);
 
                 if (reward != null)
                 {

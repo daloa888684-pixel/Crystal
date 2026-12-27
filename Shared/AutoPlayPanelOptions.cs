@@ -1,6 +1,6 @@
 namespace ServerPackets;
 
-public enum AutoPlayWindowRequest : byte { None, Show, Hide, Hunt }
+public enum AutoPlayWindowRequest : byte { None, Show, Hide, Hunt, Start }
 
 /// <summary>内挂控制页的可选尾部。零值保留原按键、动作和界面。</summary>
 public readonly record struct AutoPlayPanelOptions(
@@ -30,7 +30,7 @@ public readonly record struct AutoPlayPanelOptions(
             Interval(reader.ReadUInt16()), Interval(reader.ReadUInt16()), Interval(reader.ReadUInt16()),
             (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0);
         var action = (AutoPlayWindowRequest)reader.ReadByte();
-        request = result.AllowWindow && Enum.IsDefined(action) ? action : AutoPlayWindowRequest.None;
+        request = (result.AllowWindow || action == AutoPlayWindowRequest.Start) && Enum.IsDefined(action) ? action : AutoPlayWindowRequest.None;
         return result;
     }
 }

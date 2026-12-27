@@ -1,0 +1,207 @@
+[@Main]
+#SAY
+<查重名/@Taken> <查怪字/@Odd> <查太短/@Short> <查能用/@Free> <改成重名/@RenameTaken> <改名/@Rename> <我是谁/@Who> <旧名字/@Old> <名单/@Lists>\
+<挂机/@Leave> <没挂满/@Offline> <开挂/@Hunt> <停挂/@Halt> <在挂吗/@Hunting>\
+<建店/@Shop> <开摊/@Stall> <上架/@Add> <不够/@AddMore> <几件/@Count> <下架/@Down> <删掉/@Burn> <改店名/@Title> <看店/@See> <停业/@Close> <营业/@Reopen> <药/@Potions>\
+<开关一/@Set1> <开关二/@Set2> <开关三/@Set3> <写错/@Bad>
+
+[@Taken]
+#ACT
+QUERYHUMNAMEEXIST QaRole002
+
+[@Odd]
+#ACT
+QUERYHUMNAMEEXIST 有*星号
+
+[@Short]
+#ACT
+QUERYHUMNAMEEXIST 短
+
+[@Free]
+#ACT
+MOV S1 新名字一
+QUERYHUMNAMEEXIST S1
+
+[@RenameTaken]
+#ACT
+CHANGEHUMNAME QaRole002
+LOCALMESSAGE "QA-OLD:不该到这里" System
+
+[@Rename]
+#ACT
+MOV S2 新名字一
+CHANGEHUMNAME S2
+LOCALMESSAGE "QA-OLD:改完 <$USERNAME>" System
+
+[@Who]
+#ACT
+LOCALMESSAGE "QA-OLD:我是 <$USERNAME>" System
+
+[@Old]
+#ACT
+QUERYHUMNAMEEXIST QaRole001
+
+[@Lists]
+#IF
+CHECKNAMELIST QaNames.txt
+CHECKTEXTLIST ..\QuestDiary\QaVip.txt "新名字一"
+CHECKTEXTLIST ..\QuestDiary\QaVip.txt "[新名字一]"
+CHECKTEXTLIST ..\QuestDiary\QaVip.txt "新名字一 30"
+CHECKTEXTLIST ..\QuestDiary\QaVip.txt "QaRole0012"
+NOT CHECKTEXTLIST ..\QuestDiary\QaVip.txt "QaRole001"
+#ACT
+LOCALMESSAGE "QA-OLD:名单都换了" System
+
+[@Leave]
+#ACT
+OFFLINEPLAY 100 500 ;100 分钟
+
+[@Offline]
+#ACT
+OFFLINE 60 2000
+
+[@Hunt]
+#ACT
+STARTAUTOPLAYGAME 100 60 1
+LOCALMESSAGE "QA-OLD:叫他挂" System
+
+[@Halt]
+#ACT
+STOPAUTOPLAYGAME
+LOCALMESSAGE "QA-OLD:叫他停" System
+
+[@Hunting]
+#IF
+CHECKAUTOPLAYGAME
+#ACT
+LOCALMESSAGE "QA-OLD:在挂" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:没挂" System
+
+[@Shop]
+#ACT
+CREATEMYSHOP 一号店
+LOCALMESSAGE "QA-OLD:店 <$SHOPNAME>" System
+
+[@Stall]
+#ACT
+SHOPSTALL
+#IF
+CHECKSHOPSTALLSTATUS
+#ACT
+LOCALMESSAGE "QA-OLD:开着" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:关着" System
+
+[@Add]
+#ACT
+ADDSHOPITEM 验收药 3 2 100 1
+LOCALMESSAGE "QA-OLD:上了" System
+
+[@AddMore]
+#ACT
+ADDSHOPITEM 验收药 11 2 100
+LOCALMESSAGE "QA-OLD:不该到这里" System
+
+[@Count]
+#ACT
+GETSHOPITEMCOUNT 0 N0
+LOCALMESSAGE "QA-OLD:摊上 <$STR(N0)>" System
+
+[@Down]
+#ACT
+DELSHOPITEM 验收药 3 0 1
+LOCALMESSAGE "QA-OLD:下了" System
+
+[@Burn]
+#ACT
+DELSHOPITEM 验收药 3 1
+LOCALMESSAGE "QA-OLD:下了" System
+
+[@Title]
+#ACT
+SETSHOPNAME 【极品摊位】
+LOCALMESSAGE "QA-OLD:店 <$SHOPNAME>" System
+
+[@See]
+#ACT
+OPENSHOPDLG 0
+OPENSHOPDLG 1
+LOCALMESSAGE "QA-OLD:看了" System
+
+[@Close]
+#ACT
+SETUSERSHOPBUSINESS <$USERNAME> 0
+LOCALMESSAGE "QA-OLD:停了" System
+
+[@Reopen]
+#ACT
+SETUSERSHOPBUSINESS <$USERNAME> 1
+LOCALMESSAGE "QA-OLD:恢复了" System
+
+[@Potions]
+#IF
+CHECKITEM 验收药 10
+#ACT
+LOCALMESSAGE "QA-OLD:药 10" System
+BREAK
+#IF
+CHECKITEM 验收药 7
+#ACT
+LOCALMESSAGE "QA-OLD:药 7" System
+BREAK
+#IF
+CHECKITEM 验收药 3
+#ACT
+LOCALMESSAGE "QA-OLD:药 3" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:没药" System
+
+[@Set1]
+#ACT
+SET [81] 1
+LOCALMESSAGE "QA-OLD:一开" System
+
+[@Set2]
+#ACT
+SET [82] 1
+LOCALMESSAGE "QA-OLD:二开" System
+
+[@Set3]
+#ACT
+SET [83] 1
+LOCALMESSAGE "QA-OLD:三开" System
+
+[@Bad]
+#IF
+;错
+CHECKAUTOPLAYGAME 1
+;完
+#ACT
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+QUERYHUMNAMEEXIST
+CHANGEHUMNAME
+OFFLINEPLAY 0
+OFFLINEPLAY 99999 1
+OFFLINE 60
+STARTAUTOPLAYGAME 100 60 3
+SETSHOPNAME
+SETUSERSHOPBUSINESS 甲 2
+ADDSHOPITEM 验收药 1 0 100
+ADDSHOPITEM 验收药 0 2 100
+ADDSHOPITEM 验收药 1 2 0
+DELSHOPITEM 验收药 1
+CONFIRMSHOPITEMUP
+GETSHOPITEMCOUNT 0
+;完
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:报完" System
+#IF
+#ACT
+;错
+STOPOP
+;完

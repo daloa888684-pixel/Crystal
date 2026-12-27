@@ -26,6 +26,7 @@
 怪物	RedThunderZuma	54	3000	0	5000
 怪物	ZumaTaurus	60	12000	17	12000
 怪物	WoomaTaurus	60	3000	11	6000
+怪物	BoneFighter	20	300	0	50	40
 地图	0	BichonProvince	700	288	616
 地图	D001	OmaCave_1F	200
 地图	D002	OmaCave_2F	200
