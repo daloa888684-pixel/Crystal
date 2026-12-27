@@ -14,9 +14,8 @@ public partial class NPCSegment
     /// <param name="Parse">载入时检查和整理参数（不含命令名）。返回 null = 没问题，PassOn = 不是这里管的写法，交回原来的代码，其他 = 哪里不对。</param>
     /// <param name="World">没有玩家（机器人定时脚本）也能用。</param>
     /// <param name="Page">这条命令之后会跑的页面，登记了才会载入。</param>
-    /// <param name="Clicked">这个页面由客户端来点（骰子动画放完）；不写就是引擎自己跑，玩家点不了。</param>
     private sealed record ClassicGomCommand(string Usage, Func<List<string>, string> Parse,
-        Func<ClassicGomCall, bool> Check = null, Action<ClassicGomCall> Act = null, bool World = false, bool FreeText = false, Func<List<string>, string> Page = null, bool Clicked = false);
+        Func<ClassicGomCall, bool> Check = null, Action<ClassicGomCall> Act = null, bool World = false, bool FreeText = false, Func<List<string>, string> Page = null);
 
     private const string ClassicGomPassOn = "\0", ClassicGomInvalid = "INVALID";
     private static readonly Dictionary<string, ClassicGomCommand> ClassicGomCommands = CollectClassicGomCommands();
@@ -86,12 +85,7 @@ public partial class NPCSegment
             return true;
         }
 
-        if (command.Page != null)
-        {
-            string page = $"[{command.Page(args)}]".ToUpperInvariant();
-            if (!command.Clicked) Page.ExternalCallbacks.Add(page);
-            else (acts == ElseActList ? ElseButtons : Buttons).Add(page); // 哪一支掷的骰子，哪一支才能点
-        }
+        if (command.Page != null) Page.ExternalCallbacks.Add($"[{command.Page(args)}]".ToUpperInvariant());
         string[] stored = [name, .. args];
         if (check) CheckList.Add(new NPCChecks(command.World ? CheckType.ClassicGomWorld : CheckType.ClassicGom, stored));
         else acts.Add(new NPCActions(command.World ? ActionType.ClassicGomWorld : ActionType.ClassicGom, stored));

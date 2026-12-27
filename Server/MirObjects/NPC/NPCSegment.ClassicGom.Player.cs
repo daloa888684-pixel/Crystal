@@ -29,11 +29,22 @@ public partial class NPCSegment
         table["PLAYDICE"] = new("PLAYDICE 1 @结果",
             a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 1, 10, "骰子个数"),
                 a.Count == 2 && !a[1].StartsWith('@') ? $"跳转的页面「{a[1]}」要用 @ 开头" : null),
-            Act: PlayClassicGomDice, Page: a => a[1], Clicked: true);
+            Act: PlayClassicGomDice, Page: a => a[1]);
 
         table["OPENUPGRADEDLG"] = new("OPENUPGRADEDLG 请放入装备", a => null,
             Act: call => ItemBoxSystem.Open(call.Player, ClassicGomBoxPage, call.TextFrom(0), string.Empty), Page: _ => ClassicGomBoxPage);
         table["RECLAIMITEM"] = new("RECLAIMITEM", a => ClassicGomCount(a, 0, 0), Act: call => ItemBoxSystem.ReturnItem(call.Player));
+
+        table["TAKEDLGITEM"] = new("TAKEDLGITEM", a => ClassicGomCount(a, 0, 0), Act: call =>
+        {
+            if (ItemBoxSystem.GetBoxItem(call.Player) is { } item && PlayerObject.CanDeleteEtItem(item) && ItemBoxSystem.TakeItem(call.Player, call.Segment.Key))
+            {
+                ItemInstanceStore.RemoveLostDrop(item);
+                return;
+            }
+            call.Player.ReceiveChat("窗口里的东西收不了。", ChatType.System);
+            call.Stop(); // 没收到就不能照给
+        });
 
         table["REPAIRALL"] = new("REPAIRALL（写在 #IF 下面，会扣钱；不扣钱的是 #ACT 下面的 ACTREPAIRALL）",
             a => ClassicGomCount(a, 0, 0), Check: call => RepairClassicGomEquipment(call.Player, charge: true));
@@ -45,6 +56,11 @@ public partial class NPCSegment
             Act: call =>
             {
                 if (!call.Number(0, 0, 1, "类型", out long type) || !call.Number(2, 0, int.MaxValue, "数值", out long value)) return;
+                if (!ScriptTriggers.TryGetInterceptArgs(call.Player, out var damage) || !damage.ContainsKey("DAMAGE"))
+                {
+                    call.Fail("只能写在 [@_AttackDamage] 和 [@_StruckDamage] 里");
+                    return;
+                }
                 string sign = call.Text(1);
                 string[] change = type == 0
                     ? sign == "=" ? ["SET", $"{value}"] : ["ADD", sign == "-" ? $"-{value}" : $"{value}"]
@@ -58,6 +74,12 @@ public partial class NPCSegment
             {
                 if (!call.Number(1, 0, BonusPoints.Most, "点数", out long value)) return;
                 long now = BonusPoints.Left(call.Player);
+                if (call.Text(0) == "-" && value > now)
+                {
+                    call.Player.ReceiveChat($"属性点不够，要 {value} 点，只剩 {now} 点。", ChatType.System);
+                    call.Stop();
+                    return;
+                }
                 BonusPoints.SetLeft(call.Player, call.Text(0) switch { "+" => now + value, "-" => now - value, _ => value });
             });
         table["USEBONUSPOINT"] = new("USEBONUSPOINT 1 + 20（位置 1 到 14，符号 + - =，点数）",
@@ -93,7 +115,7 @@ public partial class NPCSegment
     #region 骰子
 
     /// <summary>
-    /// GOM 只管把 D0 到 D9 里的点数演出来，点数由脚本先 MOVR 好。脚本里根本没写过这个变量时才由引擎掷，掷完写回去。
+    /// GOM 只管把 D0 到 D9 里的点数演出来，点数由脚本先 MOVR 好。上次掷完以后脚本没有写过这个变量，就由引擎掷，掷完写回去。
     /// 客户端一次只能演一个骰子，掷几个时演第一个，每个的点数写在聊天栏。
     /// </summary>
     private static void PlayClassicGomDice(ClassicGomCall call)
@@ -110,25 +132,16 @@ public partial class NPCSegment
         }
         if (count > 1) player.ReceiveChat($"骰子点数：{string.Join("、", points)}，一共 {points.Sum()} 点。", ChatType.System);
         player.NPCData["NPCRollResult"] = points.Sum();
+        ClassicGomDice.Rolled(player, $"[{call.Name(1)}]");
         player.Enqueue(new S.Roll { Type = 0, Page = call.Name(1), AutoRoll = true, Result = points[0] });
     }
 
-    private static long ScriptDice(ClassicGomCall call, int index)
+    private static long ScriptDice(ClassicGomCall call, int index) => ClassicGomDice.WrittenAs(call.Player, index) switch
     {
-        string plain = $"D{index}", imported = $"{ScriptVars.PlayerIntLetter}{ClassicGomImported['D'].Personal + index}";
-        var pages = NPCScript.Get(call.Player.NPCScriptID)?.NPCPages.AsEnumerable() ?? [];
-        var written = pages.Append(call.Segment.Page).SelectMany(page => page.SegmentList)
-            .SelectMany(segment => segment.ActList.Concat(segment.ElseActList))
-            .Select(act => act.Params.Find(word => ScriptVars.TryParseVar(word, out _) || ClassicGomTempVar.IsMatch(word))); // 第一个变量是被写的那个
-        foreach (string name in written)
-        {
-            bool isPlain = string.Equals(name, plain, StringComparison.OrdinalIgnoreCase);
-            if (!isPlain && !string.Equals(name, imported, StringComparison.OrdinalIgnoreCase)) continue;
-            if (ScriptVars.TryParseVar(name, out var lasting)) return ScriptVars.GetInt(call.Player, lasting);
-            return long.TryParse(call.Player.NPCVar.Find(pair => pair.Key.Equals(plain, StringComparison.OrdinalIgnoreCase)).Value, out long value) ? value : 0;
-        }
-        return 0;
-    }
+        ClassicGomDice.Imported => ScriptVars.TryParseVar($"{ScriptVars.PlayerIntLetter}{ClassicGomImported['D'].Personal + index}", out var lasting) ? ScriptVars.GetInt(call.Player, lasting) : 0,
+        ClassicGomDice.Plain => long.TryParse(call.Player.NPCVar.Find(pair => pair.Key.Equals("D" + index, StringComparison.OrdinalIgnoreCase)).Value, out long value) ? value : 0,
+        _ => 0,
+    };
 
     #endregion
 
@@ -174,5 +187,59 @@ public partial class NPCSegment
         }
         player.RefreshStats(); // 持久为 0 的装备修好后属性要回来
         return true;
+    }
+}
+
+/// <summary>骰子要记的两件事：脚本写过哪几个点数变量，还有结果页能不能进。</summary>
+internal static class ClassicGomDice
+{
+    internal const int Plain = 1, Imported = 2; // D0，和导入工具换成的 U3000
+    private const int ImportedFrom = 3000;
+
+    private sealed class State
+    {
+        public readonly int[] Written = new int[10];
+        public string Result;
+        public uint Npc;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlayerObject, State> States = new();
+
+    /// <summary>变量被写时调用。</summary>
+    internal static void Wrote(MapObject target, string name)
+    {
+        if (name is not { Length: 2 or 5 } || target is not PlayerObject player) return;
+        if (name.Length == 2)
+        {
+            if (name[0] is 'D' or 'd' && char.IsAsciiDigit(name[1])) States.GetOrCreateValue(player).Written[name[1] - '0'] = Plain;
+        }
+        else if (char.ToUpperInvariant(name[0]) == ScriptVars.PlayerIntLetter && int.TryParse(name.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
+            number - ImportedFrom is >= 0 and < 10 and var index)
+            States.GetOrCreateValue(player).Written[index] = Imported;
+    }
+
+    internal static int WrittenAs(PlayerObject player, int index) => States.TryGetValue(player, out var state) ? state.Written[index] : 0;
+
+    /// <summary>真的掷了，结果页能进一次；写过的点数用掉了，下次要重新写。</summary>
+    internal static void Rolled(PlayerObject player, string page)
+    {
+        var state = States.GetOrCreateValue(player);
+        Array.Clear(state.Written);
+        (state.Result, state.Npc) = (page, player.NPCObjectID);
+    }
+
+    /// <summary>玩家点了一页：是掷出来的结果页就放行一次。点了别的页，结果页也作废。</summary>
+    internal static bool Enter(PlayerObject player, uint npc, string page)
+    {
+        if (!States.TryGetValue(player, out var state) || state.Result == null) return false;
+        bool result = state.Npc == npc && state.Result.Equals(page, StringComparison.OrdinalIgnoreCase);
+        state.Result = null;
+        return result;
+    }
+
+    /// <summary>结果页跑完了：在那里改过的点数不留到下一次。</summary>
+    internal static void Left(PlayerObject player)
+    {
+        if (States.TryGetValue(player, out var state)) Array.Clear(state.Written);
     }
 }

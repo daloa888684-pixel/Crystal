@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <开始/@Siege> <查看/@Look> <散怪/@Stray> <清场/@Clear>
-<记录/@Tag> <记过/@Tagged> <空位/@Empty> <传送/@Go>
+<记录/@Tag> <记过/@Tagged> <空位/@Empty> <传送/@Go> <进/@Locked> <出/@Unlock>
 <泡点/@Exp> <到处/@Anywhere> <停/@Stop> <写错/@Bad>
 
 [@Siege]
@@ -46,6 +46,16 @@ LOCALMESSAGE "QA-OLD:<$TAGMAPNAME2>:<$TAGX2>:<$TAGY2>" System
 #ACT
 TAGMAPMOVE 3
 LOCALMESSAGE "QA-OLD:没动" System
+
+[@Locked]
+#ACT
+MOVE regression-locked 20 20
+LOCALMESSAGE "QA-OLD:进去了" System
+
+[@Unlock]
+#ACT
+MOVE regression 18 20
+LOCALMESSAGE "QA-OLD:出来了" System
 
 [@Go]
 #ACT

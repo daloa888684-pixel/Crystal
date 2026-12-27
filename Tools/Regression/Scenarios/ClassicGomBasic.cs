@@ -40,7 +40,7 @@ internal static partial class Scenarios
                 mana[8] == mana[9], "加减魔法结果 " + string.Join(':', mana));
             await ClassicGomPage(second, "@Text", token, "5:5", "9999999:9999999", "甲:乙::丁::旧:4", "一:二", "甲:A9:丙 丁::A9:");
             await ClassicGomPage(second, "@Time", token, "0天0小时48分0秒:48分0秒:0天0小时0分0秒:0秒:1天1小时1分1秒",
-                "2022/11/29 14:59:27:2022-11-29-14-59-27", "365:365:0:86401:-86400");
+                "2022/11/29 14:59:27:2022-11-29-14-59-27", "365:365:0:86401:-86400:3:-60:0");
             await ClassicGomPage(second, "@Sum", token, "19:10:0:0:3:[]:乙:[]:0");
             await ClassicGomPage(first, "@Bad", token, "都没放行");
             await ClassicGomPage(first, "@Bag", token, "有空位");

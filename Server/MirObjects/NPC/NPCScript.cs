@@ -1045,6 +1045,7 @@ namespace Server.MirObjects
         private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
             string rawKey = key;
+            bool diceResult = false;
             key = key.ToUpper();
 
             if (!player.NPCDelayed && player.RequiresNpcForm(objectID, ScriptID, key)) return;
@@ -1070,7 +1071,9 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (!found)
+                    bool rolled = ClassicGomDice.Enter(player, objectID, key); //真掷了骰子，结果页能进一次（claude/gom-cmd2-player）
+                    if (rolled) diceResult = true;
+                    if (!found && !rolled)
                     {
                         var npc = NPCObject.Get(objectID);
                         string npcName = npc?.Info?.GameName ?? npc?.Name ?? "Unknown";
@@ -1133,6 +1136,7 @@ namespace Server.MirObjects
             }
 
             player.NPCData.Remove("NPCInputStr");
+            if (diceResult) ClassicGomDice.Left(player);
         }
 
         private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)

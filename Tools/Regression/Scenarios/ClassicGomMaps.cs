@@ -18,6 +18,9 @@ internal sealed class ClassicGomMapsProfile() : ClassicGomProfile("Maps")
             monster.Stats[Stat.MinDC] = monster.Stats[Stat.MaxDC] = 5;
             world.MonsterInfoList.Add(monster);
         }
+        world.MapInfoList.Add(new MapInfo { Index = 2, FileName = "regression-locked", Title = "验收禁传", NoTeleport = true });
+        world.MapIndex = 2;
+        world.NPCInfoList.Add(new NPCInfo { Index = ++world.NPCIndex, MapIndex = 2, FileName = "RegressionGuide", Name = Fixture.Guide, Location = new Point(20, 18) });
         File.WriteAllText(Path.Combine(Settings.ConfigPath, "SafeZoneRewards.json"), """{"regression":{"Seconds":1,"Experience":3,"Points":0}}""");
     }
 
@@ -30,6 +33,7 @@ internal sealed class ClassicGomMapsProfile() : ClassicGomProfile("Maps")
         int height = BitConverter.ToInt16(map, 2);
         for (int y = 45; y <= 75; y++) map[52 + (50 * height + y) * 12 + 1] = 0x80;
         File.WriteAllBytes(path, map);
+        File.WriteAllBytes(Path.Combine(Settings.MapPath, "regression-locked.map"), map);
     }
 }
 
@@ -67,10 +71,19 @@ internal static partial class Scenarios
             string title = first.MapTitle;
             await ClassicGomPage(first, "@Tag", token, $"{title}:30:31:[]");
             await Place(first, 18, 20, token);
-            await ClassicGomPage(first, "@Empty", token, "没动");
+            await Told(first, "@Empty", "第 3 个位置还没有记录。");
             Check.That(first.Location == new Point(18, 20), "没记录的位置也传送了");
             await ClassicGomPage(first, "@Go", token, "到了");
             await first.Until(() => first.Location == new Point(30, 31), token);
+
+            // 禁止传送的图：记不了，也传不出来，后面的动作停下。
+            await ClassicGomPage(first, "@Locked", token, "进去了");
+            await first.Until(() => first.MapTitle == "验收禁传", token);
+            await Told(first, "@Tag", "这里不能记录位置。");
+            await Told(first, "@Go", "这里不能传送。");
+            Check.That(first.MapTitle == "验收禁传", "从禁止传送的地图里传走了");
+            await ClassicGomPage(first, "@Unlock", token, "出来了");
+            await first.Until(() => first.MapTitle == title, token);
         }
         using (var second = await Join(2, Lab.FirstPort, true, token))
         {
@@ -102,6 +115,15 @@ internal static partial class Scenarios
         await Place(resting, 22, 20, token);
         await Rewards(resting, null);
         return "开服脚本能刷攻城怪；四只绕过整道墙到齐、不跑回去，守卫只打旁边的散怪；记忆传送重启后还在；脚本泡点和安全区泡点只给一份，下线失效；" + errors;
+
+        async Task Told(Bot bot, string page, string text)
+        {
+            await Task.Delay(400, token);
+            await bot.Select(await OpenGuide(bot, token), page, token);
+            await bot.Expect<S.Chat>(token, chat => chat.Message == text);
+            await bot.Ping(token);
+            Check.That(!bot.HasBuffered<S.Chat>(chat => chat.Message.StartsWith("QA-OLD:")), page + " 没做成，后面的动作还是跑了");
+        }
 
         async Task<int[]> Look(Bot bot) => (await ClassicGomPage(bot, "@Look", token))[0].Split(':').Select(int.Parse).ToArray();
 

@@ -13,8 +13,8 @@ public partial class MonsterObject
     private int _siegeStep;
     private long _siegeStalledAt, _siegeSteppedAt;
 
-    /// <summary>用 MOBPLACE 刷出来的，守卫不打。</summary>
-    internal bool OnSiege => _siegePath != null;
+    /// <summary>用 MOBPLACE 刷出来的，守卫不打。被人收服以后就跟主人走。</summary>
+    internal bool OnSiege => _siegePath != null && Master == null;
 
     internal void StartSiege(Point[] path)
     {

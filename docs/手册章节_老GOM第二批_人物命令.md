@@ -7,9 +7,9 @@
 `PLAYDICE 个数 @页面`：掷 1 到 10 个骰子，动画放完跳到这一页。
 
 - 点数在 `D0` 到 `D9`，总点数是 `<$ROLLRESULT>`。
-- 脚本里先写好了 `D0`，就演你写的点数；从来没写过，由引擎掷 1 到 6。
+- `PLAYDICE` 前面写好了 `D0`（`MOV`、`MOVR` 这些），就演你写的点数；没写，由引擎掷 1 到 6。写一次只管一次，下次要重新写。
 - 客户端一次只能演一个骰子。掷几个时演第一个，每个的点数写在聊天栏。
-- 结果页玩家自己点不开，掷一次只能进一次。
+- 结果页玩家自己点不开，真的掷了才能进一次。前面的动作没做成、骰子没掷，也进不去。
 - 押金要在 `PLAYDICE` **前面**收，不要放在输了的那一支里收，玩家可以关掉窗口不看结果。
 
 ```text
@@ -38,10 +38,26 @@ LOCALMESSAGE "掷了 <$ROLLRESULT> 点，下次再来" System
 | --- | --- |
 | `OPENUPGRADEDLG 请放入要升级的装备` | 打开窗口。玩家放进东西就跑 `[@UPGRADEDLGITEM]` 这一页 |
 | `RECLAIMITEM` | 把窗口里的东西退回去 |
-| `TAKEDLGITEM` | 收走窗口里的东西（原来就有） |
+| `TAKEDLGITEM` | 收走窗口里的东西。没收到（窗口是空的，或者婚戒这种不能收的），这一段后面的动作停下 |
 | `<$DLGITEM.NAME>` `<$DLGITEM.STDMODE>` `<$DLGITEM.DURA>` `<$DLGITEM.DURAMAX>` | 窗口里那件的名字、GOM 物品类型号、持久、最大持久 |
 
 东西一直在玩家背包里，窗口只是选中它，关掉窗口不会丢。放一次就会跑一次页面，收钱、给属性以前要先查够不够。
+
+先看清楚是什么，再收，再给：
+
+```text
+[@UPGRADEDLGITEM]
+#IF
+EQUAL <$DLGITEM.NAME> 屠龙
+CHECKGOLD >= 100000
+#ACT
+TAKEDLGITEM
+TAKEGOLD 100000
+GIVEITEM 屠龙之刃 1
+#ELSEACT
+RECLAIMITEM
+LOCALMESSAGE "要放屠龙，还要 10 万金币" System
+```
 
 ## 一键特修
 
@@ -51,7 +67,7 @@ LOCALMESSAGE "掷了 <$ROLLRESULT> 点，下次再来" System
 | `ACTREPAIRALL` | `#ACT` 下 | 特修身上全部装备，不扣钱 |
 
 - `REPAIRALL` 钱不够、或者坏的那几件都不能特修，就不成立，一分钱不扣。没有坏的算成立，也不扣钱。
-- `REPAIRALL` 判断的时候就会扣钱，所以**写在最后一条判断**，不然后面的条件不满足，钱已经花了。
+- `REPAIRALL` 判断的时候就会扣钱，所以**写在最后一条判断**，不然后面的条件不满足，钱已经花了。前面加 `NOT` 也一样会扣钱修好。
 - 不能修理、不能特修的装备跳过。
 
 ```text
@@ -66,7 +82,7 @@ LOCALMESSAGE "没有修，看看上面的提示" System
 
 ## 改伤害
 
-`CHANGEDAMAGEVALUE 类型 符号 数`，只能写在系统脚本的 `[@_AttackDamage]`（自己打别人）和 `[@_StruckDamage]`（自己挨打）里。
+`CHANGEDAMAGEVALUE 类型 符号 数`，只能写在系统脚本的 `[@_AttackDamage]`（自己打别人）和 `[@_StruckDamage]`（自己挨打）里，写在别的页面会报错，后面的动作停下。
 
 | 写法 | 意思 |
 | --- | --- |
@@ -80,7 +96,7 @@ GOM 的 `[@AttackDamage]`、`[@StruckDamage]` 对应这里带下划线的两页�
 
 | 命令 | 意思 |
 | --- | --- |
-| `BONUSPOINT + 5` | 给 5 个属性点。`-` 是收回，`=` 是改成 |
+| `BONUSPOINT + 5` | 给 5 个属性点。`-` 是收回，不够就一点不收，这一段后面的动作停下。`=` 是改成 |
 | `CHECKBONUSPOINT > 0` | 还有没有没用掉的点（写在 `#IF` 下） |
 | `USEBONUSPOINT 1 + 5` | 用掉 5 点加到 1 号属性。`-` 是退回，点数也退 |
 | `RESTBONUSPOINT` | 加过的全部退掉，点数退回来 |

@@ -67,7 +67,7 @@ internal static partial class Scenarios
 
             // 骰子：脚本写好的点数照演；没写过的由引擎掷。
             Check.That(await Dice(bot, "@Dice", "@DiceEnd") is [4, 4], "没有演脚本写好的点数");
-            Check.That(await Dice(bot, "@DiceElse", "@DiceEnd") is [4, 4], "写在 #ELSEACT 里的骰子没有跳页");
+            Check.That(await Dice(bot, "@DiceElse", "@DiceEnd") is [>= 1 and <= 6 and var one, var total] && one == total, "写在 #ELSEACT 里的骰子没有跳页");
             for (int i = 0; i < 3; i++)
             {
                 int[] rolled = await Dice(bot, "@Dices", "@DicesEnd");
@@ -76,7 +76,17 @@ internal static partial class Scenarios
             }
             await bot.Select(await OpenGuide(bot, token), "@Roll", token);
             await bot.Expect<S.Roll>(token);
-            await bot.Expect<S.Chat>(token, chat => chat.Message.StartsWith("骰子点数：4、6、") && chat.Message.Count(letter => letter == '、') == 9);
+            await bot.Expect<S.Chat>(token, chat => chat.Message.StartsWith("骰子点数：") && chat.Message.Count(letter => letter == '、') == 9);
+
+            // 引擎掷的点数每次重掷，结果页里读过、改过也一样；没掷成的，结果页进不去。
+            var luck = new List<int>();
+            for (int i = 0; i < 10; i++) luck.Add((await Dice(bot, "@Luck", "@LuckEnd"))[0]);
+            Check.That(luck.Distinct().Count() > 1, "骰子每次都一样 " + string.Join(',', luck));
+            await Nothing(bot, "@Cheat", "属性点不够，要 9999 点，只剩 0 点。");
+            await Refused(bot, await OpenGuide(bot, token), "@LuckEnd");
+            await ClassicGomPage(bot, "@Broke", token, "3");
+            await Nothing(bot, "@TakeNone", "窗口里的东西收不了。");
+            await Nothing(bot, "@Outside", null);
 
             // 属性点：先扣后加，不够一点也不加，减了退点数，同一项属性的两个位置合起来算。
             int[] before = await Numbers(bot, "@Show");
@@ -128,6 +138,15 @@ internal static partial class Scenarios
                 await Swing(bot, Functions.DirectionFromPoint(bot.Location, hen.Location), token);
                 return;
             }
+        }
+
+        async Task Nothing(Bot bot, string page, string? told)
+        {
+            await Task.Delay(400, token);
+            await bot.Select(await OpenGuide(bot, token), page, token);
+            if (told != null) await bot.Expect<S.Chat>(token, chat => chat.Message == told);
+            await bot.Ping(token);
+            Check.That(!bot.HasBuffered<S.Chat>(chat => chat.Message.StartsWith("QA-OLD:")), page + " 没做成，后面的动作还是跑了");
         }
 
         async Task Message(Bot bot, string text) => await bot.Expect<S.Chat>(token, chat => chat.Message == "QA-OLD:" + text);
