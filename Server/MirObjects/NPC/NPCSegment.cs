@@ -2356,6 +2356,7 @@ namespace Server.MirObjects
                     }
                 }
 
+                using var filled = new ScriptVars.FilledScope(check.Params, param);
                 uint tempUint;
                 int tempInt;
                 int tempInt2;
@@ -3506,6 +3507,7 @@ namespace Server.MirObjects
                     }
                 }
 
+                using var filled = new ScriptVars.FilledScope(act.Params, param);
                 if (act.Type == ActionType.ScriptVisual)
                 {
                     RunVisualAct(player, param);

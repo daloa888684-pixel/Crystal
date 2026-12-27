@@ -2410,7 +2410,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
             if (GameValidation.TryReply(Player, p) || Player.TryCompleteEtNpcInput(p)) return;
 
-            Player.NPCData["NPCInputStr"] = p.Value;
+            Player.NPCData["NPCInputStr"] = NPCScript.CleanInput(p.Value);
 
             if (p.NPCID == Envir.DefaultNPC.LoadedObjectID && Player.NPCObjectID == Envir.DefaultNPC.LoadedObjectID)
             {

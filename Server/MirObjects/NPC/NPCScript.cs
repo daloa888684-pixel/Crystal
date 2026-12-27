@@ -909,6 +909,13 @@ namespace Server.MirObjects
 
         public void Call(PlayerObject player, uint objectID, string key) => Call(player, objectID, key, true);
 
+        /// <summary>玩家在输入框里填的字：去掉换行这类看不见的字符，最多 128 个字。</summary>
+        internal static string CleanInput(string text)
+        {
+            text = new string((text ?? string.Empty).Where(letter => !char.IsControl(letter) && letter is not ('\u2028' or '\u2029')).ToArray());
+            return text.Length > 128 ? text[..128] : text;
+        }
+
         // 玩家身上的对话状态。脚本出错时退回打开这页以前的样子，已经看到的旧页还能接着点。
         private sealed class DialogState(PlayerObject player)
         {

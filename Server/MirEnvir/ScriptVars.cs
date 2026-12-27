@@ -357,11 +357,33 @@ namespace Server.MirEnvir
             }
         }
 
+        [ThreadStatic] private static HashSet<string> _filled;
+
+        /// <summary>这一条命令里已经换成内容的参数（角色名、玩家输入的字、别的变量的值）。内容碰巧叫 A9 也照字面用，不再当变量读。</summary>
+        internal readonly struct FilledScope : IDisposable
+        {
+            private readonly HashSet<string> _previous;
+
+            internal FilledScope(IReadOnlyList<string> written, IReadOnlyList<string> values)
+            {
+                _previous = _filled;
+                _filled = null;
+                for (int i = 0; i < values.Count && i < written.Count; i++)
+                    if (!string.Equals(written[i], values[i], StringComparison.Ordinal))
+                        (_filled ??= new HashSet<string>(ReferenceEqualityComparer.Instance)).Add(values[i]);
+            }
+
+            public void Dispose() => _filled = _previous;
+        }
+
+        internal static bool IsFilled(string value) => _filled != null && _filled.Contains(value);
+
         /// <summary>值里如果是变量名（U2、G3、%A0 已在外面换过），换成变量的值。引号里的文字原样用。</summary>
         public static string ResolveValue(PlayerObject player, string value)
         {
             if (value == null) return string.Empty;
             if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"') return value.Substring(1, value.Length - 2);
+            if (IsFilled(value)) return value;
             if (TryParseVar(value, out VarRef other)) return GetString(player, other);
             return value;
         }
