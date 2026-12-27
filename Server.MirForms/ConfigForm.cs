@@ -352,7 +352,7 @@ namespace Server
         private Envir Envir => SMain.EditEnvir;
         private void ProcessFiles(RequiredClass targetClass, bool comment)
         {
-            string dropPath = Path.Combine(Application.StartupPath, "Envir", "Drops");
+            string dropPath = Settings.DropPath;
 
             if (!Directory.Exists(dropPath))
             {
@@ -371,16 +371,20 @@ namespace Server
 
                 foreach (string filePath in Directory.GetFiles(dropPath, "*.txt", SearchOption.AllDirectories))
                 {
-                    var lines = File.ReadAllLines(filePath);
+                    // 爆率文件有 UTF-8 也有 GBK，存回去要保持原来的编码。
+                    var lines = GomTextFiles.ReadLines(filePath, out string error) ?? throw new IOException(error);
                     bool modified = false;
 
-                    for (int i = 0; i < lines.Length; i++)
+                    for (int i = 0; i < lines.Count; i++)
                     {
                         string originalLine = lines[i].Trim();
                         if (string.IsNullOrWhiteSpace(originalLine)) continue;
 
                         bool isCommented = originalLine.StartsWith(";");
                         string workingLine = isCommented ? originalLine.Substring(1).TrimStart() : originalLine;
+
+                        // 只动「1/100 物品名」这样的行，别把写着物品名的说明文字放开。
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(workingLine, @"^\d+/\d+\s")) continue;
 
                         string itemName = workingLine.Split()
                             .Select(part => part.Trim())
@@ -390,8 +394,8 @@ namespace Server
 
                         foreach (ItemInfo item in itemLookup[itemName])
                         {
-                            if (item.RequiredClass == RequiredClass.None) continue;
-                            if (!item.RequiredClass.HasFlag(targetClass)) continue;
+                            // 别的职业也能用的不动。
+                            if (item.RequiredClass != targetClass) continue;
 
                             if (comment && !isCommented)
                             {
@@ -411,7 +415,7 @@ namespace Server
 
                     if (modified)
                     {
-                        File.WriteAllLines(filePath, lines);
+                        if (!GomTextFiles.WriteLines(filePath, lines, out error, atomic: true)) throw new IOException(error);
                     }
                 }
 
