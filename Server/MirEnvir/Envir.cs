@@ -2615,6 +2615,15 @@ namespace Server.MirEnvir
 
         private void WriteDatabaseContents(BinaryWriter writer)
         {
+            WriteWorldTemplate(writer, RespawnTick.CurrentTickcounter);
+
+            writer.Write(GTMapList.Count);
+            for (var i = 0; i < GTMapList.Count; i++)
+                GTMapList[i].Save(writer);
+        }
+
+        private void WriteWorldTemplate(BinaryWriter writer, ulong respawnTicks)
+        {
             writer.Write(Version);
             writer.Write(CustomVersion);
             writer.Write(MapIndex);
@@ -2659,11 +2668,7 @@ namespace Server.MirEnvir
             for (var i = 0; i < ConquestInfoList.Count; i++)
                 ConquestInfoList[i].Save(writer);
 
-            RespawnTick.Save(writer);
-
-            writer.Write(GTMapList.Count);
-            for (var i = 0; i < GTMapList.Count; i++)
-                GTMapList[i].Save(writer);
+            RespawnTick.Save(writer, respawnTicks);
         }
 
 
@@ -3558,6 +3563,7 @@ namespace Server.MirEnvir
             ShutdownStep("重载请求", CancelDatabaseReload);
             ShutdownStep("城堡请求", CancelCastleOverview);
             ShutdownStep("账户请求", CancelM2Balances);
+            ShutdownStep("跨服节点", CrossSiege.ReleaseNode);
 
             MapList.Clear();
             StartPoints.Clear();

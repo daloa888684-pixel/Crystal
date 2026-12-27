@@ -15,6 +15,7 @@ internal sealed class ZoneData
     internal Dictionary<int, int> ShopSales { get; } = new();
     internal Dictionary<int, RespawnSave> Respawns { get; } = new();
     internal HashSet<string> Claims { get; } = new(StringComparer.Ordinal);
+    internal string WorldTemplate { get; private set; }
     internal int AccountCeiling, RoleCeiling, HeroCeiling, GuildCeiling;
     internal ulong ItemCeiling, MailCeiling, AuctionCeiling;
     internal IEnumerable<CharacterInfo> Roles => Accounts.SelectMany(account => account.Characters);
@@ -51,8 +52,10 @@ internal sealed class ZoneData
     {
         var zone = new ZoneData();
         using (BinaryReader world = Open(root, "Server.MirDB")) CurrentVersion(world);
+        Envir.Main.MagicInfoList.Clear(); // 读库只补缺少的技能，不清空会留下上一份库的数值。
         if (!Envir.Main.LoadMergeDatabase(Path.Combine(root, "Server.MirDB")))
             throw new InvalidDataException("无法加载世界模板。");
+        zone.WorldTemplate = Envir.Main.WorldTemplateHash();
         using (BinaryReader reader = Open(root, "Server.MirADB"))
         {
             CurrentVersion(reader);
