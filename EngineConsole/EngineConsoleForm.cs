@@ -34,7 +34,7 @@ internal sealed partial class EngineConsoleForm : Form
     private readonly NumericUpDown retention = new() { Minimum = 1, Maximum = 365, Width = 72, Value = 30 };
     private readonly CheckBox basic = new() { Text = "基本配置（Setup.ini）", AutoSize = true, Checked = true };
     private readonly CheckBox features = new() { Text = "其他功能配置", AutoSize = true };
-    private readonly CheckBox accounts = new() { Text = "账号与角色", AutoSize = true, Checked = true };
+    private readonly CheckBox accounts = new() { Text = "账号与运行数据（整套）", AutoSize = true, Checked = true };
     private readonly CheckBox world = new() { Text = "底板数据库", AutoSize = true, Checked = true };
     private readonly CheckBox runtime = new() { Text = "常用运行数据", AutoSize = true };
     private readonly ListBox cleanFiles = new() { Name = "CleanupPreview", Dock = DockStyle.Fill, HorizontalScrollbar = true };
@@ -222,7 +222,7 @@ internal sealed partial class EngineConsoleForm : Form
         });
         offlineButtons.AddRange([create, restore]);
         var content = DataBlocks(DockStyle.Top,
-            DataGroup("备份范围", 3, basic, features, accounts, world, runtime),
+            DataGroup("备份范围", 3, basic, features, accounts, world),
             DataGroup("保存位置", 1, new TextBox { ReadOnly = true, Text = data.ArchiveDirectory, Dock = DockStyle.Fill }),
             BuildBackupSchedule(),
             Row(create, restore));

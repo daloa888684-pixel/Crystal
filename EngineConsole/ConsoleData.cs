@@ -7,18 +7,21 @@ namespace EngineConsole;
 internal sealed class ConsoleData(string root)
 {
     private const string ManifestName = "SHA256.json";
+    private const string AccountFile = "Server.MirADB";
     private const string BackupFolder = "控制台备份";
     private const string QuarantinePrefix = "清理暂存-";
     internal static readonly IReadOnlyList<(string Directory, string Caption)> LogCategories =
     [
         ("Server", "服务端"), ("Chat", "聊天"), ("Spawn", "刷怪"), ("Player", "玩家"), ("Debug", "调试")
     ];
-    private static readonly string[] RuntimeFiles =
+    // 开区以后一起变的那些文件。账号和行会、沙城、二手货、绑定记录互相引用，要备一起备，要还一起还。
+    private static readonly (string Folder, string Tail)[] RuntimeFolders =
     [
-        "Server.MirExtra.json", "Server.MirGomRates.json", "Server.MirPlayerAttr.json",
-        "Server.MirScriptVars.json", "Server.MirDB", "Server.MirADB"
+        ("Guilds", ".mgd"), ("Conquests", ".mcd"), ("Conquests", ".script-war.json"),
+        ("Envir/Goods", ".msd"), ("Envir/RecyclePlayers", ".ini")
     ];
     private sealed record Entry(string Path, long Size, string SHA256);
+    private sealed record Manifest(bool Full, List<Entry> Files);
 
     public string ArchiveDirectory => LocalPath(BackupFolder);
 
@@ -27,11 +30,27 @@ internal sealed class ConsoleData(string root)
         var files = new List<string>();
         if (basic) files.Add("Configs/Setup.ini");
         if (features)
-            files.AddRange(RegularFiles("Configs", "*.ini").Where(file => !file.Equals("Configs/Setup.ini", StringComparison.OrdinalIgnoreCase)));
-        if (accounts) files.Add("Server.MirADB");
+            files.AddRange(RegularFiles("Configs", "*.ini").Concat(RegularFiles("Configs", "*.json"))
+                .Where(file => !file.Equals("Configs/Setup.ini", StringComparison.OrdinalIgnoreCase)));
+        if (accounts || runtime) files.AddRange(RunningFiles());
         if (world) files.Add("Server.MirDB");
-        if (runtime) files.AddRange(RuntimeFiles.Take(4));
         return files.Where(file => File.Exists(LocalPath(file))).ToArray();
+    }
+
+    private string[] RunningFiles() => Directory.EnumerateFiles(root, "Server.Mir*")
+        .Where(file => (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0).Select(file => Path.GetFileName(file))
+        .Concat(RuntimeFolders.SelectMany(group => RegularFiles(group.Folder, "*" + group.Tail)))
+        .Where(IsRunningFile).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private static bool IsRunningFile(string path)
+    {
+        if (!path.Contains('/'))
+            return path.Equals(AccountFile, StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("Server.Mir", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                path.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+        return RuntimeFolders.Any(group => path.StartsWith(group.Folder + "/", StringComparison.OrdinalIgnoreCase) &&
+            path.EndsWith(group.Tail, StringComparison.OrdinalIgnoreCase) && path.Length > group.Folder.Length + 1 + group.Tail.Length &&
+            path[(group.Folder.Length + 1)..^group.Tail.Length].All(char.IsAsciiDigit));
     }
 
     public string CreateArchive(IReadOnlyList<string> files)
@@ -55,7 +74,7 @@ internal sealed class ConsoleData(string root)
                 }
 
                 using var output = zip.CreateEntry(ManifestName).Open();
-                JsonSerializer.Serialize(output, manifest);
+                JsonSerializer.Serialize(output, new Manifest(files.Contains(AccountFile, StringComparer.OrdinalIgnoreCase), manifest));
             }
             File.Move(temporary, archive);
             return archive;
@@ -69,13 +88,16 @@ internal sealed class ConsoleData(string root)
     public IReadOnlyList<string> ReadArchivePaths(string archive)
     {
         using var zip = ZipFile.OpenRead(archive);
-        return ReadManifest(zip).Select(file => file.Path).ToArray();
+        return ReadManifest(zip).Files.Select(file => file.Path).ToArray();
     }
 
     public string? RestoreArchive(string archive)
     {
         using var zip = ZipFile.OpenRead(archive);
-        var files = ReadManifest(zip);
+        var (full, files) = ReadManifest(zip);
+        // 整套还原时，备份之后才有的行会、二手货等文件要一起拿走，否则和还原回来的账号对不上。它们先进还原前备份。
+        var names = files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string[] extras = full ? RunningFiles().Where(file => !names.Contains(file)).ToArray() : [];
         var changes = new List<(Entry Entry, string Target, string Temp)>();
         string? rollback = null;
         try
@@ -84,6 +106,7 @@ internal sealed class ConsoleData(string root)
             {
                 string target = LocalPath(file.Path);
                 string temporary = target + "." + Guid.NewGuid().ToString("N") + ".restore";
+                if (IsRunningFile(file.Path)) Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 if (!Directory.Exists(Path.GetDirectoryName(target))) throw new IOException($"找不到还原目录：{file.Path}");
                 changes.Add((file, target, temporary));
                 using (var source = zip.GetEntry(file.Path)!.Open())
@@ -94,15 +117,20 @@ internal sealed class ConsoleData(string root)
                     throw new IOException($"备份校验失败：{file.Path}");
             }
 
-            rollback = CreateRollback(changes.Where(change => File.Exists(change.Target)).Select(change => change.Entry.Path).ToArray());
-            var replaced = new List<(Entry Entry, string Target, bool Existed)>();
+            rollback = CreateRollback(changes.Where(change => File.Exists(change.Target)).Select(change => change.Entry.Path).Concat(extras).ToArray());
+            var replaced = new List<(string Path, string Target, bool Existed)>();
             try
             {
                 foreach (var change in changes)
                 {
                     bool existed = File.Exists(change.Target);
                     File.Move(change.Temp, change.Target, true);
-                    replaced.Add((change.Entry, change.Target, existed));
+                    replaced.Add((change.Entry.Path, change.Target, existed));
+                }
+                foreach (string extra in extras)
+                {
+                    File.Delete(LocalPath(extra));
+                    replaced.Add((extra, LocalPath(extra), true));
                 }
             }
             catch (Exception error)
@@ -115,7 +143,7 @@ internal sealed class ConsoleData(string root)
                         if (!change.Existed)
                             File.Delete(change.Target);
                         else
-                            before!.GetEntry(change.Entry.Path)!.ExtractToFile(change.Target, true);
+                            before!.GetEntry(change.Path)!.ExtractToFile(change.Target, true);
                     }
                 }
                 catch (Exception rollbackError)
@@ -229,12 +257,16 @@ internal sealed class ConsoleData(string root)
 
     private string? CreateRollback(IReadOnlyList<string> files) => files.Count == 0 ? null : CreateArchive(files);
 
-    private static List<Entry> ReadManifest(ZipArchive zip)
+    private static Manifest ReadManifest(ZipArchive zip)
     {
         var manifest = zip.GetEntry(ManifestName);
         if (manifest is null || manifest.Length > 1024 * 1024) throw new IOException("无法读取备份清单。");
         using var stream = manifest.Open();
-        var files = JsonSerializer.Deserialize<List<Entry>>(stream) ?? [];
+        using var json = JsonDocument.Parse(stream);
+        // 旧版控制台的备份只有文件列表，按原来的办法逐个还原。
+        bool old = json.RootElement.ValueKind == JsonValueKind.Array;
+        var files = (old ? json.RootElement.Deserialize<List<Entry>>() : json.RootElement.Deserialize<Manifest>()?.Files) ?? [];
+        bool full = !old && json.RootElement.Deserialize<Manifest>()!.Full;
         if (files.Count == 0 || zip.Entries.Count != files.Count + 1 ||
             files.DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).Count() != files.Count)
             throw new IOException("备份清单与文件数量不一致。");
@@ -244,16 +276,16 @@ internal sealed class ConsoleData(string root)
                 zip.GetEntry(file.Path)?.Length != file.Size)
                 throw new IOException($"备份含无效文件：{file.Path}");
         }
-        return files;
+        return new Manifest(full, files);
     }
 
     private static bool IsBackupPath(string? path)
     {
         if (path is null) return false;
-        if (RuntimeFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) return true;
+        if (path.Equals("Server.MirDB", StringComparison.OrdinalIgnoreCase) || IsRunningFile(path)) return true;
         if (!path.StartsWith("Configs/", StringComparison.OrdinalIgnoreCase)) return false;
         string name = path["Configs/".Length..];
-        return name.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)
+        return (name.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
     }
 

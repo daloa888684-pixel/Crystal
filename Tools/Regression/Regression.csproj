@@ -9,6 +9,7 @@
     <ProjectReference Include="../../Server/Server.Library.csproj" />
     <ProjectReference Include="../../Shared/Shared.csproj" />
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />
+    <Compile Include="../../EngineConsole/ConsoleData.cs" Link="EngineConsole/ConsoleData.cs" />
     <Compile Include="../../Client/MirScenes/ClientPageLayout.cs" Link="Client/ClientPageLayout.cs" />
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
