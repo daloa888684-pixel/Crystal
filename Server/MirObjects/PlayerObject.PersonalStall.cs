@@ -177,7 +177,7 @@ public partial class PlayerObject
 
         UserItem item = Info.Inventory[slot];
         if (!ScriptTriggers.BeforeStall(this, "ConfirmShopItemUp", item, price)) return false;
-        if (Info.Inventory[slot] != item || !Extra.PersonalStallOpen || !CanListMarketItem(item) || count > item.Count) //脚本里动过背包
+        if (Info.Inventory[slot] != item || !Extra.PersonalStallOpen || !CanListMarketItem(item) || count > item.Count || Account.Auctions.Count(IsStallItem) >= PersonalStallRules.MaximumListings) //脚本里动过背包
         {
             StallNotice("物品变了，没有上架。");
             return false;
@@ -235,7 +235,7 @@ public partial class PlayerObject
             return;
         }
         if (!ScriptTriggers.BeforeStall(this, "BeginBuyUserItem", listing.Item, listing.Price, seller.Name, Name)) return;
-        if (!sellerAccount.Auctions.Contains(listing)) return;
+        if (!sellerAccount.Auctions.Contains(listing) || !CharacterExtraStore.Get(seller).PersonalStallOpen) return; //脚本里撤了单或者封了店
         if (listing.Price > Account.Gold)
         {
             StallNotice("金币不足。");
