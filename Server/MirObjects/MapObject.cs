@@ -453,6 +453,7 @@ namespace Server.MirObjects
         {
             if (p == null || CurrentMap == null) return;
 
+            p.ShareBytes(); //一个动作发给同屏所有人，只打一次包
             for (int i = CurrentMap.Players.Count - 1; i >= 0; i--)
             {
                 PlayerObject player = CurrentMap.Players[i];
