@@ -154,6 +154,7 @@ public sealed partial class Importer
     /// <summary>这几个文件少一个，版本就不算搬过来。</summary>
     private void FindBroken()
     {
+        foreach (var list in _scan.BrokenLists) _result.Broken.Add($"名单 {list.Name} {list.Reason}，用到它的页面都停用了");
         foreach (var (name, what) in new[] { ("QManage.txt", "上线、每天这些全局功能"), ("QFunction-0.txt", "双击物品、自定义命令这些全局功能"), ("MapInfo.txt", "地图"), ("MonGen.txt", "刷怪"), ("Merchant.txt", "NPC") })
         {
             if (_scan.Encrypted.Concat(_scan.Unreadable).FirstOrDefault(f => Path.GetFileName(f.Name).Equals(name, StringComparison.OrdinalIgnoreCase) && (ScanResult.IsGlobal(f.Name) || !f.Name.Contains('/'))) is { } file)

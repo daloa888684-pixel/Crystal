@@ -317,7 +317,7 @@ public static class TextTable
     }
 }
 
-public sealed record GomItem(string Name, int StdMode, int Shape);
+public sealed record GomItem(string Name, int StdMode, int Shape, int AniCount = -1);
 
 /// <summary>物品、怪物、技能三张表。</summary>
 public sealed class GomDatabase
@@ -402,7 +402,7 @@ public sealed class GomDatabase
         int kind = Kind(table.Name), name = kind == 3 ? table.Column("MagName", "Name", "名称", "技能名称") : table.Column("Name", "ItemName", "MonName", "名称", "物品名称", "怪物名称", "名字");
         if (kind == 0 || name < 0) return null;
         (kind == 1 ? ItemTables : kind == 2 ? MonsterTables : MagicTables).Add(table);
-        int mode = table.Column("StdMode"), shape = table.Column("Shape"), count = 0;
+        int mode = table.Column("StdMode"), shape = table.Column("Shape"), use = table.Column("AniCount"), count = 0;
         var own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in table.Rows)
         {
@@ -411,7 +411,7 @@ public sealed class GomDatabase
             count++;
             if (kind == 1)
             {
-                if (ItemNames.Add(text)) Items.Add(new(text, Number(row, mode), Number(row, shape)));
+                if (ItemNames.Add(text)) Items.Add(new(text, Number(row, mode), Number(row, shape), Number(row, use)));
                 if (!own.Add(text)) Duplicates.Add(text);
             }
             else (kind == 2 ? Monsters : Magics).Add(text);

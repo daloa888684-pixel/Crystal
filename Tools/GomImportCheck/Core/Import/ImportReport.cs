@@ -138,6 +138,8 @@ public static class ImportReport
     private static List<string> First(ImportResult r)
     {
         var list = r.Broken.Select(b => b + "。").ToList();
+        var doors = Report.Doors(r.Scan);
+        if (doors.Count > 0) list.Add($"有 {doors.Count} 个 NPC 的第一页就停用了，点开什么都没有：{string.Join("、", doors.Take(12))}{(doors.Count > 12 ? " 等" : "")}。");
         if (r.Scan.Stopped.Count > 0) list.Add($"有 {r.Scan.Stopped.Count} 个脚本页面停用了，玩家点了会看到“{ScriptConverter.StoppedMessage}”。是哪些、为什么，看“导入检查”那份报告。");
         foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains("出生点的地图") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
         var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).GroupBy(e => e.Kind).OrderByDescending(g => g.Sum(e => e.Users.Count)).ToList();

@@ -42,7 +42,7 @@ public sealed class ScriptDoc
 }
 
 /// <summary>整个版本的脚本检查和改写。</summary>
-public sealed class ScriptConverter
+public sealed partial class ScriptConverter
 {
     private readonly Engine _engine;
     private readonly Rewriter _rewriter;
@@ -59,14 +59,15 @@ public sealed class ScriptConverter
     /// <summary>这一页里认不出、又会影响后面的地方。</summary>
     private readonly Dictionary<(string File, string Label), List<Stop>> _stops = new();
     /// <summary>这一页在哪里 #CALL 了谁：那一页停用了，这里也不能往下走。</summary>
-    private readonly Dictionary<(string File, string Label), List<(int Line, int At, (string File, string Label) Target)>> _callSites = new();
+    private readonly Dictionary<(string File, string Label), List<(int Line, int At, (string File, string Label) Target, bool Jump)>> _callSites = new();
     /// <summary>不带页名的 TIMERECALL 要补一个空页。</summary>
     private readonly HashSet<string> _needBlank = new(StringComparer.OrdinalIgnoreCase);
     private const string BlankPage = "[@到点]";
 
     /// <param name="At">所在的 #IF 段在输出里从哪一行开始。</param>
     /// <param name="Whole">扣东西的认不出，整页都不能留。</param>
-    private sealed record Stop(int Line, string Text, string Why, bool Whole, int At);
+    /// <param name="Check">认不出的是条件。只说话的页可以光去掉这一段。</param>
+    private sealed record Stop(int Line, string Text, string Why, bool Whole, int At, bool Check = false);
     private readonly Dictionary<string, string> _userCommands = new();
     private readonly Dictionary<string, int> _notes = [];
 
@@ -282,9 +283,11 @@ public sealed class ScriptConverter
 
     private static (string, string) Key(ScriptDoc doc, ScriptPage page) => (doc.Name, Bare(page.Label).ToLowerInvariant());
 
-    /// <summary>等引擎触发的页，不是玩家点进来的。</summary>
+    /// <summary>等引擎触发的页，不是玩家点进来的。双击物品和自定义命令是玩家自己要做的事，按点进来的算。</summary>
     private static bool IsTrigger(ScriptDoc doc, ScriptPage page, HashSet<string> links) =>
-        doc.Kind == ScriptKind.Robot || doc.Kind == ScriptKind.Global && !links.Contains(Bare(page.Label));
+        doc.Kind == ScriptKind.Robot || doc.Kind == ScriptKind.Global && !links.Contains(Bare(page.Label)) && !Asked.IsMatch(page.Label);
+
+    private static readonly Regex Asked = new(@"^\[@(StdModeFunc\d|UserCmd\d|_UseItem\(|_CustomCommand\()", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private List<string> Checked(ScriptDoc doc, ScriptPage page, HashSet<string> links)
     {
@@ -295,18 +298,25 @@ public sealed class ScriptConverter
         return lines;
     }
 
-    /// <summary>调用的那一页停用了，调用它的页也跟着停用，一层层往上。</summary>
+    /// <summary>
+    /// 调用的、跳去的那一页停用了，这一页也跟着停用，一层层往上。
+    /// 自己不收不给、点进去也没有白给的页，照开：停用的那一页自己会说“还没搬好”。
+    /// </summary>
     private void SpreadStops()
     {
         for (bool more = true; more;)
         {
             more = false;
+            // 隔着几层调用、跳转才到停用的页，也算没做成
+            var lost = _stops.Keys.ToHashSet();
+            while (_callSites.Any(c => !lost.Contains(c.Key) && c.Value.Any(s => lost.Contains(s.Target)) && lost.Add(c.Key))) { }
             foreach (var (caller, sites) in _callSites)
-                foreach (var (line, at, target) in sites)
-                    if (_stops.ContainsKey(target) && !_stops.GetValueOrDefault(caller, []).Any(s => s.Line == line))
+                foreach (var (line, at, target, jump) in sites)
+                    if (lost.Contains(target) && !_stops.GetValueOrDefault(caller, []).Any(s => s.Line == line) && PageAt(caller) is { } page &&
+                        (HasStakes(page) || !jump && (sites.Any(s => s.Target != target && PageAt(s.Target) is { } other && HasStakes(other)) || LeadsToGift(caller))))
                     {
                         if (!_stops.TryGetValue(caller, out var list)) _stops[caller] = list = [];
-                        list.Add(new(line, "#CALL " + target.Label, $"它调用的 {target.File} 的 [{target.Label}] 停用了", false, at));
+                        list.Add(new(line, (jump ? "跳到 " : "#CALL ") + target.Label, jump ? $"它要跳去的 [{target.Label}] 停用了，或者里面有一步停用了" : $"它调用的 {target.File} 的 [{target.Label}] 停用了，或者里面有一步停用了", false, at));
                         more = true;
                     }
         }
@@ -321,19 +331,35 @@ public sealed class ScriptConverter
         int cut = !trigger || stops.Any(s => s.Whole) ? 0 : Math.Min(lines.Count, stops.Min(s => s.At));
         var first = stops.OrderBy(s => s.Line).First();
         string why = $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "");
-        if (report) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, cut > 0, why));
         List<string> output = [.. lines[..cut]];
         if (!trigger) output.AddRange(["#ACT", $"LOCALMESSAGE \"{StoppedMessage}\" System"]);
+        // 双击的物品引擎用掉就没了，停用的时候要退
+        if (Regex.Match(page.Label, @"^\[@(?:StdModeFunc(\d+)|_UseItem\((\d+)\))\]", RegexOptions.IgnoreCase) is { Success: true } use && !Links(doc).Contains(Bare(page.Label)))
+        {
+            int number = int.Parse(use.Groups[1].Success ? use.Groups[1].Value : use.Groups[2].Value, CultureInfo.InvariantCulture);
+            var used = _result.Database.Items.Where(i => i.StdMode is 2 or 31 && i.AniCount == number).Select(i => i.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (used is [var one]) output.Add($"GIVE {one} 1");
+            else why += used.Count == 0 ? "。双击的物品用掉就没了，不知道是哪一件，退不了" : $"。双击的物品用掉就没了，{string.Join("、", used.Take(4))}{(used.Count > 4 ? " 这些" : "")}都用这一页，分不清退哪一件，先别发给玩家";
+        }
         output.Add($"; ---- {(cut > 0 ? "从这里往后停用" : "整页停用")}：{why}。补好以后去掉每行开头的分号 ----");
         output.AddRange(lines[cut..].Select(l => l.StartsWith(';') ? l : "; " + l));
+        if (report) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, cut > 0 ? Stopping.Rest : Stopping.Whole, why));
+        // 垫在最后的空段也被停用了，留下的前半截里有 BREAK 就要再垫一个
+        if (cut > 0) Pad(output);
         return output;
     }
 
+    /// <summary>引擎的老毛病：最后一段执行了 BREAK，这一页下一次会整页不跑。后面垫一个空段就好了。</summary>
+    private static void Pad(List<string> lines)
+    {
+        if (lines.Any(l => Regex.IsMatch(l, @"^(BREAK|TAKEW|TAKEDLGITEM)\b", RegexOptions.IgnoreCase))) lines.AddRange(["#IF", "#ACT"]);
+    }
+
     public const string StoppedMessage = "这个功能还没搬好";
+    public const string PartMessage = "这里有一部分还没搬好";
 
     /// <summary>这些命令认不出时，后面的判断和奖励会用错的数，或者走到不该走的地方。</summary>
     private static readonly Regex Risky = new(@"^(?!CLEARDELAYGOTO)(H\.)?(MOV|MOVR|MOVEX|INC|DEC|SUM|MUL|DIV|MOD|PERCENT|CALC\w*|FORMULA\w*|SET|SETFLAG|SETVAR|SETRANDOM\w*|SETSTRING|RESET\w*|CLEARVAR|GET\w*|READ\w*|WRITE\w*|QUERY\w*|\w*VAR|(ADD|DEL|CLEAR|SAVE|SORT)\w*(LIST|DATE|TEXT|FILE)\w*|CREATEFILE|\w*GOTO\w*|GOTOLABEL\w*|BREAK\w*|EXIT|RETURN|WHILE|END\w*|LOCK\w*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex Gives = new(@"^(H\.)?(GIVE\w*|ADDSKILL|CONFERTITLE)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private enum Section { Say, If, Or, Act, ElseAct, ElseSay }
 
@@ -341,11 +367,15 @@ public sealed class ScriptConverter
     {
         int block = 0;
         bool pays = false;
-        var unpaid = new List<Stop>();
+        // 给不出来的东西：前面收了钱才要停。认不出的动作：旁边有收有给才要停
+        List<Stop> unpaid = [], unknown = [];
+        List<int> blocks = [0];
+        // 有收有给的段；做了说话以外的事的段；挡人的段
+        HashSet<int> stakes = [], heavy = [], guards = [];
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
-        bool robot = doc.Kind == ScriptKind.Robot, joined = false;
+        bool robot = doc.Kind == ScriptKind.Robot;
 
         void FlushSay()
         {
@@ -389,9 +419,27 @@ public sealed class ScriptConverter
         FlushSay();
         // 钱收了，东西却发不出来，也不行
         if (pays) stops.AddRange(unpaid);
-        // 引擎的老毛病：最后一段执行了 BREAK，这一页下一次会整页不跑。后面垫一个空段就好了
-        if (output.Any(l => l.Equals("BREAK", StringComparison.OrdinalIgnoreCase))) output.AddRange(["#IF", "#ACT"]);
+        // 转生、改名这类没做成，旁边的奖励却照给，也不行。触发页里几段互不相干，只看同一段
+        stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? stakes.Contains(s.At) : stakes.Count > 0));
+        if (!trigger && stops.Count > 0 && stops.All(s => s.Check) && stakes.Count == 0 && !stops.Any(s => heavy.Contains(s.At)) &&
+            !(stops.Any(s => guards.Contains(s.At)) && (doc.Kind == ScriptKind.Diary || LeadsToGift(Key(doc, page))))) output = Part(output);
+        Pad(output);
         return output;
+
+        // 这一页只说话，不收不给：去掉认不出条件的那几段，别的照开
+        List<string> Part(List<string> lines)
+        {
+            var first = stops[0];
+            bool guard = stops.Any(s => guards.Contains(s.At));
+            foreach (int at in stops.Select(s => s.At).Distinct().OrderDescending())
+            {
+                int end = blocks.Where(b => b > at).DefaultIfEmpty(lines.Count).Min();
+                lines = [.. lines[..at], "#IF", "#ACT", $"LOCALMESSAGE \"{PartMessage}\" Hint", "; ---- 这一段停用：条件认不出。补好以后去掉每行开头的分号 ----", .. lines[at..end].Select(l => l.StartsWith(';') ? l : "; " + l), .. lines[end..]];
+            }
+            if (!_again) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, Stopping.Part, $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "") + "。这一页只有对话，不收也不给，别的段照开" + (guard ? "。停的那段是用来挡人的，现在谁都能往下点，传送这类先看一眼" : "")));
+            stops.Clear();
+            return lines;
+        }
 
         bool OrFollows(int from)
         {
@@ -406,7 +454,9 @@ public sealed class ScriptConverter
             return false;
         }
 
-        void Halt(int number, string text, string why, bool whole = false) => stops.Add(new(number, text, why, whole, block));
+        void Halt(int number, string text, string why, bool whole = false, bool check = false) => stops.Add(new(number, text, why, whole, block, check));
+
+        void Start() { block = output.Count; blocks.Add(block); }
 
         void Directive(string line, int number, int index)
         {
@@ -415,7 +465,8 @@ public sealed class ScriptConverter
             switch (word)
             {
                 case "#IF":
-                    block = output.Count;
+                    if (section == Section.Or) Halt(number, line, "前面 #OR 的条件还没接上 #ACT，又写了一个 #IF，不知道算不算在一起");
+                    Start();
                     section = Section.If;
                     bool some = Regex.IsMatch(upper, @"^#IF\s*\(\d+\)");
                     if (OrFollows(index))
@@ -423,7 +474,6 @@ public sealed class ScriptConverter
                         // 引擎里 #IF 后面直接跟 #OR，#IF 的条件会丢掉。合成一个 #OR 段，前后的条件任意一个成立就行
                         if (some) Halt(number, line, "后面直接跟着 #OR，引擎没有这种写法");
                         section = Section.Or;
-                        joined = true;
                         output.Add("#OR");
                         Report("段落", "#IF 后面跟 #OR", some ? Outcome.No : Outcome.Auto, doc.Name, number, line, some ? "" : "#OR", some ? "引擎没有这种写法" : "合成一个 #OR 段：前后的条件任意一个成立就行", true);
                         return;
@@ -431,8 +481,9 @@ public sealed class ScriptConverter
                     output.Add(some ? Regex.Replace(TextFile.StripComment(upper), @"\s", "") : "#IF");
                     return;
                 case "#OR":
-                    if (joined) { joined = false; return; }
-                    if (section is not (Section.If or Section.Or)) block = output.Count;
+                    // 引擎每碰到一个 #OR 就另开一段，前面的条件会丢。连着写几个 #OR 的，条件都放进同一段
+                    if (section == Section.Or) return;
+                    Start();
                     section = Section.Or;
                     output.Add("#OR");
                     return;
@@ -441,7 +492,7 @@ public sealed class ScriptConverter
                 case "#ELSEACT": section = Section.ElseAct; output.Add("#ELSEACT"); return;
                 case "#ELSESAY": section = Section.ElseSay; output.Add("#ELSESAY"); return;
                 case "#DEFINE": output.Add("; 常量已经直接换进脚本：" + line); return;
-                case "#CALL" or "#CALLEX": Call(line, number); return;
+                case "#CALL" or "#CALLEX": Call(line, number, index); return;
                 case "#AUTORUN" when robot: return;
                 case "#INCLUDE" when line.Contains(".ini", StringComparison.OrdinalIgnoreCase): output.Add("; 常量已经直接换进脚本：" + line); return;
                 default:
@@ -452,7 +503,7 @@ public sealed class ScriptConverter
             }
         }
 
-        void Call(string line, int number)
+        void Call(string line, int number, int index)
         {
             var target = CallTarget(line);
             if (target == null || !_docs.TryGetValue(target.Value.File, out var called) || !called.Pages.Any(p => Bare(p.Label).Equals(target.Value.Label, StringComparison.OrdinalIgnoreCase)))
@@ -475,14 +526,22 @@ public sealed class ScriptConverter
             string go = $"LOOPGOTO {name} 1";
             // 定时脚本没有玩家，引擎的 LOOPGOTO 用不了
             bool late = robot && !_engine.Probe(go, false).WithoutPlayer;
-            if (late) go = "GOTO " + name;
+            // 引擎只认当前这一页的按钮，LOOPGOTO 进来的点不动。那一页有话要说、本页又没有别的事了，就跳过去
+            var body = PageAt(key)!;
+            bool dialog = !robot && HasDialog(body), jump = dialog && (LastThing(page, index) || OnlyTalks(body));
+            if (late || jump) go = "GOTO " + name;
             output.Add(go);
+            if (HasStakes(body)) stakes.Add(block);
+            if (!OnlyTalks(body)) heavy.Add(block);
+            if (jump) guards.Add(block);
+            if (!robot && !jump && !_again && Depth(key) > MaxDepth) Halt(number, line, $"一层套一层超过 {MaxDepth} 层，引擎不跑后面的");
             if (!_again)
             {
                 if (!_callSites.TryGetValue(from, out var sites)) _callSites[from] = sites = [];
-                sites.Add((number, block, key));
+                sites.Add((number, block, key, false));
             }
-            Report("脚本调用", "#CALL", Outcome.Auto, doc.Name, number, line, $"{go}（页面从 {called.Name} 引进来）", late ? "引擎的定时脚本要等这一页跑完才去那一页，看一眼先后要不要紧" : "引擎用 #INCLUDE 引用文件", late);
+            Report("脚本调用", "#CALL", Outcome.Auto, doc.Name, number, line, $"{go}（页面从 {called.Name} 引进来）", late ? "引擎的定时脚本要等这一页跑完才去那一页，看一眼先后要不要紧"
+                : dialog && !jump ? "那一页里有对话，本页后面还有别的事。对话看得到，里面的按钮可能点不动，进游戏点一下" : "引擎用 #INCLUDE 引用文件", late || dialog && !jump);
         }
 
         void Command(string line, int number, bool check)
@@ -503,17 +562,39 @@ public sealed class ScriptConverter
             foreach (Match token in Regex.Matches(line, @"<\$[^<>]+>")) Token(doc, number, token.Value, line);
             string note = rewrite.Note;
             string category = check ? "检测" : "命令";
-            if (rewrite.Outcome == Outcome.No)
+            string trouble = rewrite.Outcome == Outcome.No ? "" : Trouble(line, check);
+            if (!check)
             {
-                Report(category, rewrite.Name, Outcome.No, doc.Name, number, line, "", note);
+                if (!Talk.IsMatch(rewrite.Name) && !Harmless.IsMatch(rewrite.Name)) heavy.Add(block);
+                if (Regex.IsMatch(rewrite.Name, "^(BREAK|EXIT|CLOSE)$", RegexOptions.IgnoreCase) || Jump.IsMatch(line)) guards.Add(block);
+            }
+            if (rewrite.Outcome == Outcome.No || trouble.Length > 0)
+            {
+                Report(category, rewrite.Name, Outcome.No, doc.Name, number, line, "", trouble.Length > 0 ? trouble : note);
                 output.Add($"; [不支持] {line}");
-                if (check) Halt(number, line, "这个条件认不出，成不成立不知道");
-                else if (Deducts(rewrite.Name, line)) Halt(number, line, "是扣东西的，认不出就没扣", true);
-                else if (Risky.IsMatch(rewrite.Name)) Halt(number, line, "认不出，后面会用错的数或者走错地方");
-                else if (Gives.IsMatch(rewrite.Name)) unpaid.Add(new(number, line, "这样东西发不出来，前面的钱已经收了", false, block));
+                if (check) Halt(number, line, trouble.Length > 0 ? trouble : "这个条件认不出，成不成立不知道", check: true);
+                else if (Deducts(rewrite.Name, line)) Halt(number, line, trouble.Length > 0 ? trouble : "是扣东西的，认不出就没扣", true);
+                else if (Risky.IsMatch(rewrite.Name)) Halt(number, line, trouble.Length > 0 ? trouble : "认不出，后面会用错的数或者走错地方");
+                else if (!Harmless.IsMatch(rewrite.Name)) unknown.Add(new(number, line, "认不出，这件事没做成，旁边的东西却照收照给", false, block));
                 return;
             }
-            pays |= !check && Deducts(rewrite.Name, line);
+            if (!check)
+            {
+                bool deducts = Deducts(rewrite.Name, line);
+                pays |= deducts;
+                if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
+                if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
+                    unpaid.Add(new(number, line, $"数据库里没有“{item.Groups[3].Value}”，发不出来，前面的已经收了", false, block));
+                if (AutoJump.IsMatch(line))
+                    foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])@[^\s:|<>()]+"))
+                        if (Sibling(doc.Name, link.Value) is { } target && target != Key(doc, page) && PageAt(target) is { } there)
+                        {
+                            if (HasStakes(there)) stakes.Add(block);
+                            if (_again) continue;
+                            if (!_callSites.TryGetValue(Key(doc, page), out var sites)) _callSites[Key(doc, page)] = sites = [];
+                            sites.Add((number, block, target, true));
+                        }
+            }
             string after = string.Join(" ⏎ ", rewrite.Lines);
             Report(category, rewrite.Name, rewrite.Outcome, doc.Name, number, line, rewrite.Outcome == Outcome.Ok ? "" : after, note, rewrite.Confirm);
             output.AddRange(rewrite.Lines);
@@ -521,7 +602,7 @@ public sealed class ScriptConverter
     }
 
     public static bool Deducts(string name, string line) =>
-        Regex.IsMatch(name, @"^(H\.)?(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM)", RegexOptions.IgnoreCase) || Regex.IsMatch(line, @"^\S+\s+-\s+\S");
+        Regex.IsMatch(name, @"^(H\.)?(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM)", RegexOptions.IgnoreCase) || Regex.IsMatch(line, @"^\S+\s+-\s*\S");
 
     private string FixLinks(string line) => Regex.Replace(line, @"(?<=\s)~?@[A-Za-z_]\w*(?=\s|$)", m => PageLink(m.Value));
 
@@ -940,6 +1021,11 @@ public sealed class ScriptConverter
             if (_result.Output.TryGetValue("Envir/" + name, out string? ready)) text = ready;
             else if (_version.Find(name) is { } path)
             {
+                if (ListFile(name) is { State: not FileState.Normal } bad)
+                {
+                    if (!_result.BrokenLists.Any(b => b.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) _result.BrokenLists.Add(bad);
+                    continue;
+                }
                 if (Open(name, path, false) is not { } file) continue;
                 text = string.Join("\r\n", file.Lines);
             }

@@ -5,7 +5,6 @@ using Server.WorldMerge;
 using Server.MirEnvir;
 using Server.MirNetwork;
 using S = ServerPackets;
-using System.Text.RegularExpressions;
 using Timer = Server.MirEnvir.Timer;
 
 namespace Server.MirObjects
@@ -276,6 +275,16 @@ namespace Server.MirObjects
             Info.LastLoginDate = Envir.Now;
         }
 
+        // 保留登记时的职业槽位。正常登出与异常清理共用一次注销。
+        private int registeredRankSlot;
+        internal void UnregisterOnlineRank()
+        {
+            int slot = Interlocked.Exchange(ref registeredRankSlot, 0);
+            if (slot == 0) return;
+            Envir.OnlineRankingCount[0]--;
+            Envir.OnlineRankingCount[slot]--;
+        }
+
         public void StopGame(byte reason)
         {
             if (Node == null) return;
@@ -447,12 +456,7 @@ namespace Server.MirObjects
             Report.Disconnected(logReason);
             Connection.WorldMapSetupSent = false;
 
-            if (!IsGM)
-            {
-                Envir.OnlineRankingCount[0]--;
-                Envir.OnlineRankingCount[(int)Class + 1]--;
-            }
-
+            UnregisterOnlineRank();
             CleanUp();
         }
         private string LogOutReason(byte reason)
@@ -1257,6 +1261,7 @@ namespace Server.MirObjects
         }
         public void CheckMapInfo(MapInfo mapInfo)
         {
+            if (mapInfo == null) return;
             if (!Connection.WorldMapSetupSent)
             {
                 Enqueue(new S.WorldMapSetupInfo { Setup = Settings.WorldMapSetup, TeleportToNPCCost = Settings.TeleportToNPCCost });
@@ -1619,8 +1624,13 @@ namespace Server.MirObjects
             {
                 LastRankUpdate = Envir.Time;
                 Envir.CheckRankUpdate(Info);
-                Envir.OnlineRankingCount[0]++;
-                Envir.OnlineRankingCount[(int)Class + 1]++;
+                int slot = (int)Class + 1;
+                if (registeredRankSlot == 0 && slot > 0 && slot < Envir.OnlineRankingCount.Length)
+                {
+                    Envir.OnlineRankingCount[0]++;
+                    Envir.OnlineRankingCount[slot]++;
+                    registeredRankSlot = slot;
+                }
             }
         }
 
@@ -4613,9 +4623,10 @@ namespace Server.MirObjects
 
             foreach (var chatItem in chatItems)
             {
-                Regex r = new Regex(chatItem.RegexInternalName, RegexOptions.IgnoreCase);
-
-                text = r.Replace(text, chatItem.InternalName, 1);
+                if (chatItem == null || string.IsNullOrEmpty(chatItem.Title) || chatItem.Title.Length > Globals.MaxChatLength) continue;
+                string marker = $"<{chatItem.Title}>";
+                int start = text.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (start < 0) continue;
 
                 UserItem[] array;
 
@@ -4637,17 +4648,12 @@ namespace Server.MirObjects
                         continue;
                 }
 
-                UserItem item = null;
-
-                for (int i = 0; i < array.Length; i++)
+                UserItem item = array?.FirstOrDefault(candidate => candidate != null && candidate.UniqueID == chatItem.UniqueID);
+                if (item?.Info != null)
                 {
-                    item = array[i];
-                    if (item == null || item.UniqueID != chatItem.UniqueID) continue;
-                    break;
-                }
-
-                if (item != null)
-                {
+                    string replacement = $"<{item.FriendlyName}/{item.UniqueID}>";
+                    if (text.Length - marker.Length + replacement.Length > 16000) continue;
+                    text = text.Remove(start, marker.Length).Insert(start, replacement);
                     if (recipients == null)
                     {
                         for (int i = CurrentMap.Players.Count - 1; i >= 0; i--)
@@ -4867,6 +4873,7 @@ namespace Server.MirObjects
             UserItem item = Info.Equipment[(int)EquipmentSlot.Weapon];
             if (item == null || item.Info.Type != ItemType.Weapon || !item.Info.IsFishingRod) return null;
 
+            if (item.Slots == null || (uint)type >= (uint)item.Slots.Length) return null;
             UserItem fishingItem = item.Slots[(int)type];
 
             if (fishingItem == null) return null;
@@ -8385,7 +8392,7 @@ namespace Server.MirObjects
         public void RequestMapInfo(int mapIndex)
         {
             var info = Envir.GetMapInfo(mapIndex);
-            CheckMapInfo(info);
+            if (info != null) CheckMapInfo(info);
         }
         public void TeleportToNPC(uint objectID)
         {
@@ -9197,7 +9204,9 @@ namespace Server.MirObjects
 
         public void MarketPage(int page)
         {
-            if (Dead || Envir.Time < SearchTime) return;
+            if (Dead || Envir.Time < SearchTime || page < 0) return;
+            long start = (long)page * 10;
+            if (start != 0 && start >= Search.Count) return;
 
             if (MarketPanelType != MarketPanelType.GameShop)
             {
@@ -9224,11 +9233,8 @@ namespace Server.MirObjects
             List<AuctionInfo> listings = new List<AuctionInfo>();
             List<ClientAuction> clientListings = new List<ClientAuction>();
 
-            for (int i = 0; i < 10; i++)
-            {
-                if (i + page * 10 >= Search.Count) break;
-                listings.Add(Search[i + page * 10]);
-            }
+            for (long i = start; i < start + 10 && i < Search.Count; i++)
+                listings.Add(Search[(int)i]);
 
             foreach (var listing in listings)
             {
@@ -9926,23 +9932,16 @@ namespace Server.MirObjects
                 {
                     if (item.UniqueID == UniqueID)
                     {
-                        Awake awake = item.Awake;
+                        if (item.Info == null || item.Awake == null) return;
+                        int grade = (int)item.Info.Grade - 1;
+                        var recipe = Awake.AwakeMaterials[(int)type - 1];
+                        if (recipe == null || recipe.Length > 2 || (uint)grade >= (uint)Awake.AwakeMaterialRate.Length ||
+                            recipe.Any(row => row == null || grade >= row.Count)) return;
 
                         byte[] materialCount = new byte[2];
-                        int idx = 0;
-
-                        if (Awake.AwakeMaterialRate.Length < (int)item.Info.Grade)
-                        {
-                            continue;
-                        }
-
-                        foreach (List<byte> material in Awake.AwakeMaterials[(int)type - 1])
-                        {
-                            byte materialRate = (byte)(Awake.AwakeMaterialRate[(int)item.Info.Grade - 1] * (float)awake.GetAwakeLevel());
-                            materialCount[idx] = material[(int)item.Info.Grade - 1];
-                            materialCount[idx] += materialRate;
-                            idx++;
-                        }
+                        byte rate = (byte)(Awake.AwakeMaterialRate[grade] * (float)item.Awake.GetAwakeLevel());
+                        for (int i = 0; i < recipe.Length; i++)
+                            materialCount[i] = (byte)(recipe[i][grade] + rate);
 
                         ItemInfo[] materials = new ItemInfo[2];
 
@@ -10579,7 +10578,7 @@ namespace Server.MirObjects
 
         public void ChangeHero(int index)
         {
-            if (Info.Heroes.Length <= index) return;
+            if (index < 1 || Info.Heroes == null || index >= Info.Heroes.Length) return;
             bool respawn = Info.HeroSpawned;
 
             if (Hero != null)
@@ -10873,9 +10872,14 @@ namespace Server.MirObjects
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNoticeChangeNotAllowed), ChatType.System);
                 return;
             }
-            if (notice.Count > 200)
+            if (notice == null || notice.Count > Globals.MaxGuildNoticeLines)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNoticeMaxLines), ChatType.System);
+                return;
+            }
+            if (notice.Any(row => row == null || row.Length > Globals.MaxGuildNoticeLineLength))
+            {
+                ReceiveChat($"行会公告每行最多 {Globals.MaxGuildNoticeLineLength} 字，请分行后再保存。", ChatType.System);
                 return;
             }
             MyGuild.NewNotice(notice);
@@ -11361,11 +11365,10 @@ namespace Server.MirObjects
 
             if (page < 0) return;
 
-            var max = Math.Min(Envir.GTMapList.Count, (page + 1) * 7);
-            for (int i = page * 7; i < max; i++)
-            {
-                tempList.Add(Envir.GTMapList[i].ToClientGTMap());
-            }
+            long first = (long)page * 7;
+            var max = Math.Min(Envir.GTMapList.Count, first + 7);
+            for (long i = first; i < max; i++)
+                tempList.Add(Envir.GTMapList[(int)i].ToClientGTMap());
 
             Enqueue(new S.GuildTerritoryPage { Listings = tempList, length = Envir.GTMapList.Count });
         }
@@ -11955,7 +11958,8 @@ namespace Server.MirObjects
 
             Point fishingPoint = Functions.PointMove(CurrentLocation, Direction, 3);
 
-            if (fishingPoint.X < 0 || fishingPoint.Y < 0 || CurrentMap.Width < fishingPoint.X || CurrentMap.Height < fishingPoint.Y)
+            if (CurrentMap == null || fishingPoint.X < 0 || fishingPoint.Y < 0 ||
+                fishingPoint.X >= CurrentMap.Width || fishingPoint.Y >= CurrentMap.Height)
             {
                 Fishing = false;
                 return;
@@ -11977,7 +11981,12 @@ namespace Server.MirObjects
                 DamageItem(rod, 1, true);
             }
 
-            UserItem hook = rod.Slots[(int)FishingSlot.Hook];
+            if (GetFishingItem(FishingSlot.Reel) is not { CurrentDura: > 0 })
+            {
+                FishingAutocast = false;
+                FishingAutoReelChance = 0;
+            }
+            UserItem hook = GetFishingItem(FishingSlot.Hook);
 
             if (hook == null)
             {
@@ -12085,7 +12094,7 @@ namespace Server.MirObjects
                         FishingChanceCounter = 0;
 
                         UserItem dropItem = null;
-                        UserItem reel = rod.Slots[(int)FishingSlot.Reel];
+                        UserItem reel = GetFishingItem(FishingSlot.Reel);
 
                         foreach (DropInfo drop in Envir.FishingDrops.Where(x => x.Type == fishingCell.FishingAttribute))
                         {
@@ -12127,8 +12136,9 @@ namespace Server.MirObjects
 
                         DamagedFishingItem(FishingSlot.Reel, 1);
 
-                        if (!FishingAutocast || (FishingAutocast && reel.CurrentDura == 0))
+                        if (!FishingAutocast || reel == null || reel.CurrentDura == 0)
                         {
+                            FishingAutocast = false;
                             cancel = true;
                         }
                     }
@@ -12162,7 +12172,7 @@ namespace Server.MirObjects
 
             if (rod == null || !rod.Info.IsFishingRod) return;
 
-            UserItem reel = rod.Slots[(int)FishingSlot.Reel];
+            UserItem reel = GetFishingItem(FishingSlot.Reel);
 
             if (reel == null)
             {

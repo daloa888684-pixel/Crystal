@@ -46,8 +46,9 @@ internal static partial class Scenarios
             bound = received.Single(i => i.SoulBoundId >= 0);
             free = received.Single(i => i.SoulBoundId == -1);
             Check.That(bound.ExpireInfo != null && free.ExpireInfo != null &&
+                bound.ExpireInfo.ExpiryDate.Kind == DateTimeKind.Utc && free.ExpireInfo.ExpiryDate.Kind == DateTimeKind.Utc &&
                 Math.Abs((free.ExpireInfo.ExpiryDate - bound.ExpireInfo.ExpiryDate).TotalSeconds - 6000) < 2 &&
-                Math.Abs((bound.ExpireInfo.ExpiryDate - DateTime.Now).TotalMinutes - 20) < 2,
+                Math.Abs((bound.ExpireInfo.ExpiryDate - DateTime.UtcNow).TotalMinutes - 20) < 2,
                 "绑定、分钟或秒到期不符");
             await Page(b, "@Count", "COUNT");
             Check.That(!b.HasBuffered<S.Chat>(p => p.Message == "QA-AMT:TOO-HIGH"), "低于持久门槛仍匹配");

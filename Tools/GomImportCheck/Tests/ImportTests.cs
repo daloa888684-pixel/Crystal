@@ -191,8 +191,12 @@ internal static class ImportTests
         // ---------- 真的开服 ----------
         var start = TrialStart.Run(test, self, _ => { });
         Check("试开服", start is { Started: true, Maps: 4, Npcs: 2, StartPoints: 1 } && start.Monsters == start.ExpectedMonsters && start is { Shop: 3, Recipes: 1, Castles: 1, CastleUnits: 3 } && start.Problems.Any(p => p.Contains("没文件的图")), start.ToString() + string.Join("；", start.Problems));
+        // 引用文件里的反斜杠只有 Windows 认；在 Linux 上跑测试时换一下
+        if (Path.DirectorySeparatorChar == '/')
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(test, "Envir", "NPCs"), "*.txt", SearchOption.AllDirectories))
+                File.WriteAllLines(file, File.ReadAllLines(file).Select(l => l.StartsWith("#INCLUDE") ? l.Replace('\\', '/') : l));
         var walk = await Walk.Run(test, self, "样例掌柜", "样例药", "样例鸡", "样例药", "样例捆药", "样例匕首", new() { ["样例铁"] = 2, ["样例矿渣"] = 3 });
-        Check("机器人出生、买药、拆捆装、打造、打怪、捡掉落、用药", walk.Count == 8 && walk[0].Contains("样例土城") && walk[^1].StartsWith("用掉"), string.Join(" → ", walk));
+        Check("机器人出生、买药、拆捆装、打造、打怪、捡掉落、用药", walk.Count == 9 && walk[0].Contains("样例土城") && walk[^1].StartsWith("用掉"), string.Join(" → ", walk));
         Console.WriteLine("机器人：" + string.Join(" → ", walk));
     }
 }

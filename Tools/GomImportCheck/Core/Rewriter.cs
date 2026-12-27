@@ -183,6 +183,7 @@ public sealed class Rewriter
     {
         _robot = robot;
         string line = Tidy(TextFile.StripComment(original));
+        if (!Message.IsMatch(Regex.Match(line, @"^\S+").Value)) line = TextFile.StripTight(line);
         string first = Regex.Match(line, @"^\S+").Value;
         string prefix = "";
         if (check && first.Equals("NOT", StringComparison.OrdinalIgnoreCase)) { prefix = "NOT "; line = line[3..].Trim(); }
@@ -190,6 +191,7 @@ public sealed class Rewriter
         string name = Regex.Match(line, @"^\S+").Value.ToUpperInvariant();
         if (name.Length == 0) return new(Outcome.No, "（空条件）", [], "只写了 NOT，没有写条件");
         if (HardPath.IsMatch(line) && !Message.IsMatch(name)) return new(Outcome.No, name, [], "写的是硬盘上的完整路径，引擎只能读 Envir 里面的文件");
+        if (BadNumber(name, line) is { Length: > 0 } number) return new(Outcome.No, name, [], number);
         line = Compares(line, check, out bool compared, out string wrong);
         if (wrong.Length > 0) return new(Outcome.No, name, [], $"不认识的比较符“{wrong}”，照搬进引擎会出大错");
 
@@ -230,6 +232,31 @@ public sealed class Rewriter
         }
         return best!;
     }
+
+    /// <summary>
+    /// 数量、价钱写得不对，引擎不报错，但会当成 0 或者 1：“1个”、小数、除以 0。
+    /// </summary>
+    private static string BadNumber(string name, string line)
+    {
+        string[] p = Spaces.Split(line)[1..];
+        int at = CountSecond.IsMatch(name) ? 1 : CountFirst.IsMatch(name) ? 0 : -1;
+        if (at >= 0 && p.Length > at)
+        {
+            string count = p[at];
+            if (at == 0 && p.Length > 1 && Regex.IsMatch(count, @"^[<>=!?？＝＞＜+\-]+$")) count = p[1];
+            if (!Regex.IsMatch(count, @"^[+-]?\d+$|^[A-Za-z]\$?\w*$|^<\$|^%")) return $"数量“{count}”不是整数，引擎会当成别的数";
+        }
+        if (Sums.IsMatch(name) && p.Length > 1 && !Regex.IsMatch(p[0], @"^[STA]\d|^S\$|^<\$STR\([STA]", RegexOptions.IgnoreCase))
+        {
+            if (p[1..].FirstOrDefault(v => Regex.IsMatch(v, @"^[+-]?\d*\.\d+$")) is { } part) return $"引擎算数只能用整数，“{part}”会算成 0";
+            if (name is "DIV" or "MOD" && Regex.IsMatch(p[^1], @"^[+-]?0+$")) return "除以 0，算不出来";
+        }
+        return "";
+    }
+
+    private static readonly Regex CountSecond = new(@"^(TAKE|TAKEW|GIVE|CHECKITEM|CHECKITEMW)$", RegexOptions.Compiled);
+    private static readonly Regex CountFirst = new(@"^(CHECK|TAKE|GIVE)(GOLD|CREDIT|GAMEGOLD|EXP)$|^CHECKLEVEL(EX)?$|^GAMEGOLD$", RegexOptions.Compiled);
+    private static readonly Regex Sums = new(@"^(MOV|INC|DEC|MUL|DIV|MOD|SUM|PERCENT|CALCPER|EQUAL|LARGE|SMALL)$", RegexOptions.Compiled);
 
     // ---------- 改写规则 ----------
 
@@ -300,8 +327,16 @@ public sealed class Rewriter
             "声望" or "荣誉" or "经验" => No($"引擎不能这样收{p[0]}，照搬会去找一件叫“{p[0]}”的物品，等于没收"),
             _ => null,
         };
-        rules["MUL"] = rules["DIV"] = rules["PERCENT"] = (p, line) => p.Length == 2
+        rules["MUL"] = rules["DIV"] = (p, line) => p.Length == 2
             ? new([$"{Regex.Match(line, @"^\S+").Value} {p[0]} <$STR({p[0]})> {p[1]}"], "引擎要写三个：结果 数1 数2") : null;
+        rules["PERCENT"] = (p, line) => p.Length == 2
+            ? new([$"PERCENT {p[0]} <$STR({p[0]})> {p[1]}"], "按“第一个数占第二个数的百分之几”改的。这种写法各个 GOM 版本说法不一，进游戏对一下得数", true) : null;
+        rules["RENEWLEVEL"] = (p, line) => p switch
+        {
+            [var times] when IsValue(times) => new([$"RENEWLEVEL {times} 0 0"], "引擎要写三个数：转几次、转完几级、属性点。后两个补成 0，等级不变"),
+            [var times, var level] when IsValue(times) && IsValue(level) => new([$"RENEWLEVEL {times} {level} 0"], "引擎没有属性点，补成 0"),
+            _ => null,
+        };
         rules["SUM"] = (p, line) => _engine.Probe(line, false).Verdict == Verdict.Ok ? null : No("SUM 把结果放在哪个变量，各个 GOM 版本不一样，不敢猜。改成 MOV 和 INC 就行");
         rules["GAMEGOLD"] = (p, line) => p is not [var op, var value, ..] || !IsValue(value) ? null : op switch
         {
@@ -413,6 +448,7 @@ public sealed class Rewriter
             "声望" or "荣誉" or "经验" => No($"引擎不能这样查{p[0]}，照搬会去找一件叫“{p[0]}”的物品"),
             _ => null,
         };
+        rules["CHECKBAGGAGE"] = (p, line) => new(["HASBAGSPACE >= 1"], "查背包还有没有空位用 HASBAGSPACE");
         rules["HAVEGUILD"] = (p, line) => new(["INGUILD"], "查行会用 INGUILD");
         rules["HOUR"] = (p, line) => p is [var from, var to, ..] && Number(from, out int a) && Number(to, out int b) && a is >= 0 and < 24 && b is >= 0 and < 24
             ? new([$"CHKTIME {a}:00 {b}:59"], "引擎的 HOUR 只能写一个数，时间段用 CHKTIME")
