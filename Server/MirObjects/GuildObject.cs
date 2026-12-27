@@ -751,6 +751,7 @@ namespace Server.MirObjects
             }
 
             Envir.GuildsAtWar.Add(new GuildAtWar(this, enemyGuild));
+            GuildWarStore.Save(Envir);
             UpdatePlayersColours();
             enemyGuild.UpdatePlayersColours();
             return true;
@@ -1077,10 +1078,15 @@ namespace Server.MirObjects
             TimeRemaining = Settings.Minute * Settings.Guild_WarTime;
         }
 
-        public void EndWar()
+        internal void Forget()
         {
             GuildA.WarringGuilds.Remove(GuildB);
             GuildB.WarringGuilds.Remove(GuildA);
+        }
+
+        public void EndWar()
+        {
+            Forget();
 
             GuildA.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarEndedWithGuild), GuildB.Name), ChatType.Guild);
             GuildB.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarEndedWithGuild), GuildA.Name), ChatType.Guild);
