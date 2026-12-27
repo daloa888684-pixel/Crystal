@@ -115,9 +115,9 @@ namespace Server.MirObjects
         }        
 
         public Reporting Report;
-        private bool AllowedByNormalParalysis(ParalysisActions action) =>
-            !CurrentPoison.HasFlag(PoisonType.Paralysis) ||
-            (this is PlayerObject && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && StatusControlRules.Allows(action));
+        private bool AllowedByNormalParalysis(ParalysisActions action) => ScriptLets(action) && //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
+            (!CurrentPoison.HasFlag(PoisonType.Paralysis) ||
+            (this is PlayerObject && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && StatusControlRules.Allows(action)));
 
         private bool CanMoveWithRules(ParalysisActions action) =>
             !Dead && Envir.Time >= ActionTime && AllowedByNormalParalysis(action) &&
@@ -486,7 +486,7 @@ namespace Server.MirObjects
                     case BuffType.ClearRing:
                         if (!HasAnyBuffs(buff.Type, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = this is PlayerObject { GomModeInvisible: true };
+                            Hidden = this is PlayerObject { GomModeInvisible: true } or PlayerObject { ScriptInvisible: true };
                         }
                         if (buff.Type == BuffType.MoonLight || buff.Type == BuffType.DarkBody)
                         {
@@ -903,7 +903,7 @@ namespace Server.MirObjects
             if (HP == amount) return;
 
             HP = amount <= Stats[Stat.HP] ? amount : Stats[Stat.HP];
-            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0) Die();
 
@@ -943,7 +943,7 @@ namespace Server.MirObjects
             if (amount == 0) return;
 
             HP += amount;
-            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
 
             if (HP < 0) HP = 0;
 
@@ -2669,7 +2669,7 @@ namespace Server.MirObjects
             bool canWalk = this is PlayerObject player && CurrentPoison.HasFlag(PoisonType.Paralysis) &&
                 StatusControlRules.Allows(ParalysisActions.Walk)
                 ? !player.Fishing && CanWalkWithRules(ParalysisActions.Walk) : CanMove && CanWalk;
-            if (!canWalk)
+            if (!canWalk || !ScriptLets(ParalysisActions.Walk))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -2797,7 +2797,7 @@ namespace Server.MirObjects
                 StatusControlRules.Allows(ParalysisActions.Run)
                 ? !player.Fishing && CanWalkWithRules(ParalysisActions.Run) && CanRunWithRules(ParalysisActions.Run)
                 : CanMove && CanWalk && CanRun;
-            if (!canRun)
+            if (!canRun || !ScriptLets(ParalysisActions.Run))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -3028,6 +3028,7 @@ namespace Server.MirObjects
 
         public void RangeAttack(MirDirection dir, Point location, uint targetID)
         {
+            if (!ScriptLets(ParalysisActions.Attack)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
             LogTime = Envir.Time + Globals.LogDelay;
 
             if (Info.Equipment[(int)EquipmentSlot.Weapon] == null) return;
@@ -7515,6 +7516,7 @@ namespace Server.MirObjects
                 AddBuff(BuffType.ElementalBarrier, this, duration, null);
             }
 
+            if (damageWeapon) attacker.ScriptHit(this, damage - armour); //CHANGEMODEEX（claude/gom-old-states）
             if (attacker.Stats[Stat.HPDrainRatePercent] > 0 && damageWeapon)
             {
                 attacker.HpDrain += Math.Max(0, ((float)(damage - armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
