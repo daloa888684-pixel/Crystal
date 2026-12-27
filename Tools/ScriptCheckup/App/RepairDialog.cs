@@ -17,9 +17,9 @@ internal sealed class RepairDialog : Form
 
         var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable };
         foreach (var (title, width) in new[] { ("文件", 260), ("行", 50), ("原来", 230), ("改成", 230) }) list.Columns.Add(title, LogicalToDeviceUnits(width));
-        list.Items.AddRange(changes.Select(c => new ListViewItem([c.File, c.Line > 0 ? c.Line.ToString() : "", Seen(c.Before), Seen(c.After)])).ToArray());
+        list.Items.AddRange(changes.Select(c => new ListViewItem([c.File, c.Line > 0 ? c.Line.ToString() : "", (c.Example ? "现在读成：" : "") + Seen(c.Before), (c.Example ? "转完是：" : "") + Seen(c.After)])).ToArray());
 
-        var label = new Label { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 8), Text = $"会改下面这 {changes.Count} 处，只动空格、#IF 的大小写和文件编码，命令和数字不碰。改以前会先备份到服务端文件夹里。" };
+        var label = new Label { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 8), Text = $"会改下面这 {changes.Count(c => !c.Example)} 处，只动空格、#IF 的大小写和文件编码，命令和数字不碰。改以前会先备份到服务端文件夹里。" + (changes.Any(c => c.Example) ? "\n转编码的文件挑了几行中文，看一眼「转完是」后面的字对不对，不对就点「先不改」。" : "") };
         var yes = new Button { Text = "备份并改好", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(110, 30) };
         var no = new Button { Text = "先不改", DialogResult = DialogResult.Cancel, AutoSize = true, MinimumSize = new Size(96, 30) };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };

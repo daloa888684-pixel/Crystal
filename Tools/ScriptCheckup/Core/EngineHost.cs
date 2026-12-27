@@ -157,7 +157,7 @@ public sealed class EngineHost : IDisposable
     public ParsedPage Parse(IReadOnlyList<string> lines)
     {
         Drain();
-        var copy = lines.ToList();
+        var copy = lines.Select(StayInside).ToList();
         copy.Add("[@体检_到此为止]");
         var page = (NPCPage)Invoke(_parsePage, _reader, copy, copy[0], true)!;
         var result = new ParsedPage { Segments = page.SegmentList.Count };
@@ -167,7 +167,7 @@ public sealed class EngineHost : IDisposable
             foreach (var act in segment.ActList.Concat(segment.ElseActList)) Add(_actSource.GetValue(act)!, act.Type.ToString(), act.Params);
         }
         var (located, others) = Sort(Drain());
-        foreach (var complaint in located) result.Complaints[complaint.Number - 1] = Tidy(complaint.Text);
+        foreach (var complaint in located) result.Complaints[complaint.Number - 1] = Original(Tidy(complaint.Text), complaint.Number <= lines.Count ? lines[complaint.Number - 1] : "");
         result.Loose.AddRange(others);
         result.Targets.AddRange(page.Buttons.Concat((IEnumerable<string>)_externalCallbacks.GetValue(page)!).Concat((IEnumerable<string>)_progressPages.GetValue(page)!));
         return result;
@@ -206,13 +206,48 @@ public sealed class EngineHost : IDisposable
         Drain();
         var segment = Blank();
         var acts = new List<NPCActions>();
-        try { if (check) segment.ParseCheck(line); else segment.ParseAct(acts, line); }
+        string inside = StayInside(line);
+        try { if (check) segment.ParseCheck(inside); else segment.ParseAct(acts, inside); }
         catch (Exception error) { Drain(); return (false, "引擎读这一行会出错：" + error.Message); }
-        return ((check ? segment.CheckList.Count : acts.Count) > 0, string.Join("；", Drain().Select(m => Tidy(Located.Match(m) is { Success: true } l ? l.Groups["why"].Value : m)).Distinct()));
+        return ((check ? segment.CheckList.Count : acts.Count) > 0, Original(string.Join("；", Drain().Select(m => Tidy(Located.Match(m) is { Success: true } l ? l.Groups["why"].Value : m)).Distinct()), line));
     }
 
     /// <summary>引擎的提示里带着页名和整行原文，报告里已经有了，去掉。</summary>
     private static string Tidy(string message) => Regex.Replace(message, @"（(页面 [^）]*|[^（）]*，页面 [^）]*|)）", "").Trim().TrimEnd('。');
+
+    // ---------------- 不碰外面的文件 ----------------
+
+    private const string Placeholder = "工具占位.txt";
+    private static readonly Regex Piece = new("\"[^\"]*\"|[^\\s\"(),\\[\\]]+", RegexOptions.Compiled);
+
+    /// <summary>
+    /// 引擎读到名单、存数值这一类命令，会当场把文件和文件夹建出来，临时文件夹只挡得住普通写法。
+    /// 写成盘符、斜杠开头，或者用 .. 跳出 Envir 的，交给引擎以前先换成占位的名字。
+    /// 没有要换的就原样返回同一个字符串。报告里写的还是用户的原文。
+    /// </summary>
+    internal static string StayInside(string line) => line.IndexOfAny(['\\', '/', ':']) < 0 || !Piece.Matches(line).Any(m => Leaves(m.Value)) ? line
+        : Piece.Replace(line, m => !Leaves(m.Value) ? m.Value : m.Value[0] == '"' ? $"\"{Placeholder}\"" : Placeholder);
+
+    private static bool Leaves(string piece)
+    {
+        string path = piece.Trim('"').Trim();
+        // “/@页”是按钮，不是路径
+        if (path is [(>= 'A' and <= 'Z') or (>= 'a' and <= 'z'), ':', ..] or ['\\' or '/', not '@', ..]) return true;
+        int depth = 0;
+        foreach (string part in path.Split('\\', '/'))
+        {
+            // Windows 会去掉文件夹名后面的点和空格，“.. ”也是往上跳
+            string name = part.Trim();
+            if (name.Length == 0 || name == ".") continue;
+            if (name.All(c => c is '.' or ' ')) depth--; else depth++;
+            // 名单、数值都放在 Envir 下面一层，往上跳一层还在 Envir 里
+            if (depth < -1) return true;
+        }
+        return false;
+    }
+
+    private static string Original(string message, string line) => !message.Contains(Placeholder) ? message
+        : message.Replace(Placeholder, Piece.Matches(line).Select(m => m.Value).First(Leaves).Trim('"'));
 
     internal static NPCSegment Blank() => new(new NPCPage("[@体检]"), [], [], [], [], []);
 
@@ -221,7 +256,7 @@ public sealed class EngineHost : IDisposable
     {
         if (_badSections.TryGetValue(line, out var fate)) return fate;
         Drain();
-        try { Invoke(_parsePage, _reader, new List<string> { "[@段落]", line, "" }, "[@段落]", true); }
+        try { Invoke(_parsePage, _reader, new List<string> { "[@段落]", StayInside(line), "" }, "[@段落]", true); }
         catch (InvalidDataException) { fate = SectionFate.Stops; }
         catch (Exception) { }
         if (fate == SectionFate.Fine && Drain().Any(m => m.Contains("段落"))) fate = SectionFate.Skipped;
@@ -252,7 +287,7 @@ public sealed class EngineHost : IDisposable
     {
         string name = "体检_" + ++_serial;
         string path = Path.Combine(Envir, "NPCs", name + ".txt");
-        File.WriteAllLines(path, lines);
+        File.WriteAllLines(path, lines.Select(StayInside));
         try
         {
             return NPCScript.GetOrAdd(0, name, kind == ScriptKind.Default ? NPCScriptType.AutoPlayer : NPCScriptType.Normal).NPCPages
@@ -371,7 +406,8 @@ public sealed class EngineHost : IDisposable
         string copy = Path.Combine(_home, "数据库副本.MirDB");
         try
         {
-            File.Copy(database, copy, true);
+            if (TextFile.Bytes(database) is not { } bytes) return "文件正被别的程序占着，或者没有权限";
+            File.WriteAllBytes(copy, bytes);
             bool loaded = (bool)Invoke(Member(typeof(Envir).GetMethod("LoadMergeDatabase", Any), "Envir.LoadMergeDatabase"), Server.MirEnvir.Envir.Main, copy)!;
             string why = string.Join("；", Drain());
             HasDatabase = loaded && Server.MirEnvir.Envir.Main.ItemInfoList.Count > 0;
@@ -433,7 +469,7 @@ public sealed class EngineHost : IDisposable
         player.Account.Gold = gold;
         try
         {
-            var page = (NPCPage)Invoke(_parsePage, _reader, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+            var page = (NPCPage)Invoke(_parsePage, _reader, new List<string>(["[@演练]", .. body.Select(StayInside), ""]), "[@演练]", true)!;
             foreach (var segment in page.SegmentList)
             {
                 if (page.BreakFromSegments) break;
@@ -446,7 +482,7 @@ public sealed class EngineHost : IDisposable
     }
 
     /// <summary>让假玩家连点几次，看金币和元宝剩多少。测试里用来核对规则说得对不对。</summary>
-    internal NPCPage Prepare(IReadOnlyList<string> body) => (NPCPage)Invoke(_parsePage, _reader, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+    internal NPCPage Prepare(IReadOnlyList<string> body) => (NPCPage)Invoke(_parsePage, _reader, new List<string>(["[@演练]", .. body.Select(StayInside), ""]), "[@演练]", true)!;
     internal (uint Gold, uint Credit) Rehearse(NPCPage page, uint gold, uint credit, int times, bool fresh = true)
     {
         var player = _dummy ??= MakeDummy();

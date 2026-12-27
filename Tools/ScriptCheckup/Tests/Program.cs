@@ -10,7 +10,7 @@ using ScriptCheckup.Tests;
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 if (args is ["--扫", var path, ..])
 {
-    var r = Scanner.Scan(path);
+    var r = Scanner.Scan(path, s => Console.Error.WriteLine($"{DateTime.Now:ss.f} {s}"));
     foreach (var n in r.Notes) Console.WriteLine("! " + n);
     foreach (var g in r.Findings.GroupBy(f => (f.Severity, f.Id, f.Title)).OrderBy(g => g.Key.Severity).ThenByDescending(g => g.Count()))
     {

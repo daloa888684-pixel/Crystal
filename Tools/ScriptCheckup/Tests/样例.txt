@@ -752,6 +752,143 @@ GIVEGOLD 100
 GIVEGOLD 100
 MOVE 0 330 330
 
+=== 224 会报
+[@MAIN]
+#ACT
+UIWINDOW 1 0 0 320 200 0 "奖励"
+UIBUTTON 1 1 20 60 90 30 "领取" @领奖
+UISHOW 1
+[@领奖]
+#ACT
+GIVEGOLD 5000
+=== 224 不该报
+[@MAIN]
+#ACT
+UIWINDOW 1 0 0 320 200 0 "奖励"
+UIBUTTON 1 1 20 60 90 30 "领取" @领奖
+UISHOW 1
+[@领奖]
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+GIVEGOLD 5000
+=== 224 会报
+@文件 NPCs\00Default.txt
+[@_CUSTOMCOMMAND(领钱)]
+#ACT
+GIVEGOLD 5000
+=== 224 会报
+@文件 NPCs\00Default.txt
+[@_LOGIN]
+#ACT
+UIHUD 10 200 60 1 0 0
+UIICON 10 1 4 4 40 40 Prguse2/361 @点图标
+UISHOW 10
+[@点图标]
+#ACT
+GIVEGOLD 5000
+=== 224 不该报
+@文件 NPCs\00Default.txt
+[@_LOGIN]
+#ACT
+LOCALMESSAGE "你好" System
+[@_UseItem(1)]
+#ACT
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHKVAR HUMAN 领过 == 0
+#ACT
+LOCALMESSAGE "第一次来" System
+#IF
+#ACT
+CALCVAR HUMAN 领过 = 1
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECKNAMELIST 领过.txt
+#ACT
+LOCALMESSAGE "又来了" System
+#IF
+#ACT
+ADDNAMELIST 领过.txt
+GIVEGOLD 5000
+@文件 NameLists\领过.txt
+=== 224 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHKVAR HUMAN 领过 == 0
+#ACT
+CALCVAR HUMAN 领过 = 1
+GIVEGOLD 5000
+#ELSEACT
+LOCALMESSAGE "领过了" System
+=== 224 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+NOT CHKVAR HUMAN 次数 < 3
+#ACT
+LOCALMESSAGE "三次都领完了" System
+BREAK
+#IF
+#ACT
+CALCVAR HUMAN 次数 + 1
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+DELAYGOTO 3 @给
+[@给]
+#ACT
+GIVEGOLD 5000
+=== 225 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+CALL 公共收钱
+GIVEGOLD 5000
+@文件 NPCs\公共收钱.txt
+[@MAIN]
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+=== 225 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+CALL 公共说话
+GIVEGOLD 50
+@文件 NPCs\公共说话.txt
+[@MAIN]
+#ACT
+LOCALMESSAGE "你好" System
+
 === 301 会报
 #IF
 CHECKGOLD >= 500

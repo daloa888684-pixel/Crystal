@@ -236,7 +236,7 @@ internal sealed class MainForm : Form
             using var ask = new RepairDialog(changes);
             if (ask.ShowDialog(this) != DialogResult.OK) return;
             string backup = Fixer.Apply(_result);
-            MessageBox.Show(this, $"改好了 {changes.Count} 处。原来的文件备份在：\n{backup}\n\n到 M2 里重新加载脚本才会生效。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, $"改好了 {changes.Count(c => !c.Example)} 处。原来的文件备份在：\n{backup}\n\n到 M2 里重新加载脚本才会生效。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             await ScanAsync(_source.Text);
         }
         catch (UserException error) { MessageBox.Show(this, error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }

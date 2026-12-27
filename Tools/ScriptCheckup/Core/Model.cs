@@ -24,6 +24,8 @@ public sealed record Finding(Severity Severity, string Id, string Title, string 
 {
     /// <summary>在哪一页，比如 [@兑换]。</summary>
     public string Page { get; init; } = "";
+    /// <summary>这个文件的编码混着或者认不准，不自动改。</summary>
+    public bool Untouchable { get; init; }
 }
 
 /// <summary>要直接给用户看的话，不带程序错误的细节。</summary>
@@ -91,6 +93,8 @@ public sealed class Page
     public bool Reachable { get; set; }
     /// <summary>不用别的页指过来，引擎自己会从这一页开始。</summary>
     public bool Entry { get; set; }
+    /// <summary>Entry，加上别的脚本用 CALLEX 直接叫到的页。</summary>
+    public bool Door { get; set; }
     /// <summary>引擎载入了几份。多于一份的，走到这一页就会执行几遍。</summary>
     public int Copies { get; set; }
     public string Name => Key.Trim('[', ']');

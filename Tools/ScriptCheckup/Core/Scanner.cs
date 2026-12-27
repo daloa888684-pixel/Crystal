@@ -47,7 +47,9 @@ public static class Scanner
             else notes.Add("没有找到 Server.MirDB，物品名、怪物名、地图名写得对不对没有查。");
             loader.Load(progress);
             engine.LoadSettings(server);
-            if (loader.Scripts.Count == 0 && loader.Findings.Count == 0) throw new UserException("NPCs 文件夹里没有脚本。");
+            if (loader.Unread.Count > 0) notes.Insert(0, $"有 {loader.Unread.Count} 个文件读不了，没有查：{Names(loader.Unread)}。多半是服务端正开着，在用它们。关掉服务端再查一次。");
+            if (loader.TooBig.Count > 0) notes.Insert(0, $"有 {loader.TooBig.Count} 个文件超过 20 兆，没有查：{Names(loader.TooBig)}。");
+            if (loader.Scripts.Count == 0 && loader.Findings.Count == 0 && loader.Unread.Count + loader.TooBig.Count == 0) throw new UserException("NPCs 文件夹里没有脚本。");
 
             var rules = new Rules(engine, loader.Files, loader.Scripts);
             var found = new List<Finding>(loader.Findings);
@@ -64,6 +66,7 @@ public static class Scanner
                 notes.Insert(0, $"有 {strange} 处中文物品名在数据库里找不到。服务端里没有 Localization\\Chinese 这个中文对照表：物品库里存的是英文名的话，把它从引擎文件夹拷过来再查一次，这几处可能就没有了。");
             // 公共文件会被很多脚本引用，同一行同一个毛病只留一条，留要紧的那条
             var single = found.GroupBy(f => (f.Id, f.File, f.Line)).Select(g => g.OrderBy(f => f.Severity).First())
+                .Select(f => loader.Untouchable.Contains(f.File) ? f with { Untouchable = true } : f)
                 .OrderBy(f => f.Severity).ThenBy(f => f.Id, StringComparer.Ordinal).ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Line).ToList();
             var result = new ScanResult
             {
@@ -75,4 +78,6 @@ public static class Scanner
             return result;
         }
     }
+
+    private static string Names(List<string> files) => string.Join("、", files.Take(5)) + (files.Count > 5 ? " 这些" : "");
 }

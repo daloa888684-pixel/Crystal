@@ -7,15 +7,6 @@ namespace ScriptCheckup;
 /// <summary>找到服务端里的脚本，抄一份到临时文件夹，让引擎读，再按引擎的规则分成页和段。</summary>
 public sealed class Loader
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    private static readonly Encoding Gbk;
-
-    static Loader()
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        Gbk = Encoding.GetEncoding(936);
-    }
-
     private readonly EngineHost _engine;
     private readonly string _server, _envir;
     /// <summary>抄进来的文件：相对 Envir 的路径（正斜杠）→ 原样的行。</summary>
@@ -27,6 +18,11 @@ public sealed class Loader
     public List<string> Unused { get; } = [];
     public IReadOnlyDictionary<string, string[]> Files => _files;
     public int LineCount { get; private set; }
+    /// <summary>读不了、太大，没有看的文件。</summary>
+    public List<string> Unread { get; } = [];
+    public List<string> TooBig { get; } = [];
+    /// <summary>编码混着或者认不准，不能自动改的文件。</summary>
+    public HashSet<string> Untouchable { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public Loader(EngineHost engine, string server, string envir)
     {
@@ -70,7 +66,9 @@ public sealed class Loader
         var npcs = _engine.HasDatabase ? _engine.NpcFiles.Select(n => "NPCs/" + n.Replace('\\', '/') + ".txt").ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
         // 又被别的脚本引用、自己也是 NPC 的，两边都要查
         bool Npc(string file) => npcs != null ? npcs.Contains(file) : _external.ContainsKey(file) && _files[file].Any(l => l.Trim().Equals("[@MAIN]", StringComparison.OrdinalIgnoreCase));
-        foreach (string file in scripts.Where(f => !referenced.Contains(f) || Npc(f)))
+        var heads = scripts.Where(f => !referenced.Contains(f) || Npc(f)).ToList();
+        AddCircles(heads, scripts);
+        foreach (string file in heads)
         {
             var (lines, complaints) = _engine.Read(Path.Combine(".", "Envir", file.Replace('/', Path.DirectorySeparatorChar)));
             expanded[file] = lines.Select(l => l with { File = Shown(l.File) }).ToList();
@@ -80,6 +78,10 @@ public sealed class Loader
 
         // 脚本都读进内存了。把临时文件夹里的换成空的：后面引擎碰到 CALL 会去载入那个文件，互相调用的会把它拖垮
         foreach (string file in scripts) File.WriteAllText(Path.Combine(_engine.Envir, file.Replace('/', Path.DirectorySeparatorChar)), "");
+        // 别的文件夹里的也可能被 CALL 到，里面的路径同样不能指到外面去
+        foreach (var (file, lines) in _files)
+            if (!file.StartsWith("NPCs/", StringComparison.OrdinalIgnoreCase) && lines.Any(l => !ReferenceEquals(EngineHost.StayInside(l), l)))
+                File.WriteAllLines(Path.Combine(_engine.Envir, file.Replace('/', Path.DirectorySeparatorChar)), lines.Select(EngineHost.StayInside));
 
         int done = 0;
         foreach (var (file, lines) in expanded)
@@ -101,6 +103,17 @@ public sealed class Loader
         }
         OtherScripts(progress);
         LineCount = Scripts.SelectMany(s => s.Lines).Select(l => (l.File, l.Number)).Distinct().Count();
+    }
+
+    /// <summary>几个文件用 #INSERT 绕成一圈的，每个都“被别人引用”，挑第一个当头，不然一个都查不到。</summary>
+    private void AddCircles(List<string> heads, List<string> scripts)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Mark(string file) { if (seen.Add(file)) foreach (var to in _inserts[file]) Mark(to); }
+        foreach (string file in heads) Mark(file);
+        foreach (string file in _external.Keys) Mark(file);
+        foreach (string file in scripts.Where(f => !seen.Contains(f)).Order(StringComparer.OrdinalIgnoreCase).ToList())
+            if (!seen.Contains(file)) { heads.Add(file); Mark(file); }
     }
 
     internal const string RobotManage = "Robot_def/RobotManage.txt", QuestMission = "Market_Def/QMission-0.txt";
@@ -137,31 +150,24 @@ public sealed class Loader
         {
             string relative = Path.GetRelativePath(_envir, path).Replace('\\', '/');
             if (Skipped.Contains(relative.Split('/')[0], StringComparer.OrdinalIgnoreCase)) continue;
-            if (!relative.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || new FileInfo(path).Length > 20_000_000) continue;
+            if (!relative.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) continue;
             bool script = IsScript(relative);
-            byte[] bytes = File.ReadAllBytes(path);
-            string text = Decode(bytes, out bool old);
+            if (new FileInfo(path).Length > 20_000_000) { TooBig.Add(Shown("Envir/" + relative)); continue; }
+            if (TextFile.Bytes(path) is not { } bytes) { Unread.Add(Shown("Envir/" + relative)); continue; }
+            var read = TextFile.Read(bytes);
             // 名单文件引擎会自己认老编码，只有脚本不行
-            if (old && script) Findings.Add(WrongEncoding(relative, bytes));
+            if (read.Coding != Coding.Fine && script) Findings.Add(WrongEncoding(relative, bytes, read));
+            if (read.Coding is Coding.Mixed or Coding.Unsure) Untouchable.Add(Shown("Envir/" + relative));
             string target = Path.Combine(_engine.Envir, relative.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            string[] lines = Lines(text);
+            string[] lines = Lines(read.Text);
             // 在 Linux 上跑测试时，引用路径里的反斜杠要换一下
             if (script && Path.DirectorySeparatorChar == '/') lines = lines.Select(l => l.StartsWith("#IN", StringComparison.OrdinalIgnoreCase) || l.StartsWith("CALL ", StringComparison.OrdinalIgnoreCase) ? l.Replace('\\', '/') : l).ToArray();
-            File.WriteAllLines(target, lines);
-            if (script || relative.StartsWith("NameLists/", StringComparison.OrdinalIgnoreCase) || lines.Length < 5000) _files[relative] = lines;
+            bool keep = script || relative.StartsWith("NameLists/", StringComparison.OrdinalIgnoreCase) || lines.Length < 5000;
+            File.WriteAllLines(target, keep ? lines : lines.Select(EngineHost.StayInside));
+            if (keep) _files[relative] = lines;
         }
         CopyConfigs();
-    }
-
-    /// <summary>老编码（ANSI / GBK）的照中文读出来。</summary>
-    internal static string Decode(byte[] bytes, out bool old)
-    {
-        old = false;
-        if (bytes is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..]) return new StreamReader(new MemoryStream(bytes), true).ReadToEnd();
-        int start = bytes is [0xEF, 0xBB, 0xBF, ..] ? 3 : 0;
-        try { return StrictUtf8.GetString(bytes, start, bytes.Length - start); }
-        catch (DecoderFallbackException) { old = true; return Gbk.GetString(bytes); }
     }
 
     private static string[] Lines(string text)
@@ -176,13 +182,21 @@ public sealed class Loader
         relative.StartsWith("NPCs/", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("SystemScripts/", StringComparison.OrdinalIgnoreCase) ||
         relative.Equals(RobotManage, StringComparison.OrdinalIgnoreCase) || relative.Equals(QuestMission, StringComparison.OrdinalIgnoreCase);
 
-    private static Finding WrongEncoding(string relative, byte[] bytes)
+    /// <summary>认得准的才说这个工具能改。</summary>
+    internal const string EncodingFix = "用 Notepad++ 打开，菜单「编码」→「转为 UTF-8 编码」再保存。注意是「转为」，不是「使用」。这个工具的「改格式毛病…」也能改。";
+
+    private static Finding WrongEncoding(string relative, byte[] bytes, TextFile read)
     {
-        int line = 1, at = 0;
-        foreach (byte b in bytes) { if (b == '\n') line++; if (b >= 0x80) break; at++; }
         string file = Shown("Envir/" + relative);
-        return new Finding(Severity.重要, "101", "文件编码不对，中文会变乱码", file, at < bytes.Length ? line : 0, "", "引擎只按 UTF-8 读脚本，这个文件是老编码（ANSI / GBK）。对话是乱码，带中文的按钮点不动，中文的物品名也找不到。",
-            "用 Notepad++ 打开，菜单「编码」→「转为 UTF-8 编码」再保存。注意是「转为」，不是「使用」。这个工具的「改格式毛病…」也能改。");
+        int line = read.OldLines.Count > 0 ? read.OldLines[0] : 1 + bytes.TakeWhile(b => b < 0x80).Count(b => b == '\n');
+        return read.Coding switch
+        {
+            Coding.Mixed => new Finding(Severity.重要, "101", "文件编码不对，中文会变乱码", file, line, "", $"这个文件大部分是 UTF-8，{TextFile.Rows(read.OldLines)}是老编码（ANSI / GBK），多半是从别处粘过来的。这几行在游戏里是乱码，带中文的按钮点不动。",
+                "整个文件不要转编码，转了别的行会变乱码。把这几行的中文重新打一遍再保存。这个工具不替你改这个文件。"),
+            Coding.Unsure => new Finding(Severity.重要, "101", "文件编码不对，中文会变乱码", file, line, "", "引擎只按 UTF-8 读脚本，这个文件不是。可能是简体的老编码，也可能是繁体（BIG5）、别的语言，工具认不准。",
+                "先另存一份。用 Notepad++ 打开，菜单「编码」→「字符集」里试简体、繁体，看哪一种中文是对的，再「转为 UTF-8 编码」保存。这个工具不替你改这个文件。"),
+            _ => new Finding(Severity.重要, "101", "文件编码不对，中文会变乱码", file, line, "", "引擎只按 UTF-8 读脚本，这个文件是老编码（ANSI / GBK）。对话是乱码，带中文的按钮点不动，中文的物品名也找不到。", EncodingFix),
+        };
     }
 
     /// <summary>只抄脚本认变量、认货币、认名字要用的几份，别的配置里可能有密码，不碰。</summary>
@@ -191,7 +205,8 @@ public sealed class Loader
         if (Child(_server, "Configs") is not { } configs) return;
         foreach (string path in Directory.EnumerateFiles(configs))
             if (Path.GetFileName(path).ToLowerInvariant() is "scriptvars.ini" or "scriptlang.ini" or "gomscript.ini" or "gmdatabasenamealiases.json")
-                File.Copy(path, Path.Combine(_engine.Home, "Configs", Path.GetFileName(path)), true);
+                if (TextFile.Bytes(path) is { } bytes) File.WriteAllBytes(Path.Combine(_engine.Home, "Configs", Path.GetFileName(path)), bytes);
+                else Unread.Add("Configs\\" + Path.GetFileName(path));
     }
 
     // ---------------- 谁引用谁 ----------------
@@ -199,6 +214,9 @@ public sealed class Loader
     private static readonly Regex Reference = new(@"^#(?:INSERT|INCLUDE)\s+\[?\\?(?<path>[^\]]+)\]?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly List<(string From, int Line, string Text, string To)> _calls = [];
+    private readonly List<(string From, string To)> _insertions = [];
+    private ILookup<string, string> _inserts => _insertLookup ??= _insertions.ToLookup(i => i.From, i => i.To, StringComparer.OrdinalIgnoreCase);
+    private ILookup<string, string>? _insertLookup;
 
     private void FindReferences(string file, HashSet<string> referenced, HashSet<string> called)
     {
@@ -208,7 +226,7 @@ public sealed class Loader
         {
             string line = lines[i];
             if (line.Length == 0 || line[0] == ';') continue;
-            if (Reference.Match(line) is { Success: true } m) referenced.Add(Clean(m.Groups["path"].Value));
+            if (Reference.Match(line) is { Success: true } m) { string to = Clean(m.Groups["path"].Value); referenced.Add(to); _insertions.Add((file, to)); }
             else if (line.AsSpan().TrimStart().StartsWith("CALL ", StringComparison.OrdinalIgnoreCase))
             {
                 string[] parts = EngineHost.Tokens(line.Trim());
@@ -240,11 +258,13 @@ public sealed class Loader
     private void ReferenceProblem(string root, EngineHost.Complaint complaint)
     {
         string text = _files.TryGetValue(complaint.File.Replace("Envir/", "", StringComparison.OrdinalIgnoreCase), out var lines) && complaint.Number <= lines.Length ? lines[complaint.Number - 1].Trim() : "";
-        bool include = text.StartsWith("#INCLUDE", StringComparison.OrdinalIgnoreCase), missing = complaint.Text.Contains("不存在");
+        bool include = text.StartsWith("#INCLUDE", StringComparison.OrdinalIgnoreCase), missing = complaint.Text.Contains("不存在"), circle = complaint.Text.Contains("循环引用");
+        // 有这个文件，只是工具没能读它，不能说成没有
+        if (missing && Unread.Concat(TooBig).Any(u => complaint.Text.Replace('/', '\\').Contains(u, StringComparison.OrdinalIgnoreCase))) return;
         string what = Regex.Replace(complaint.Text, @"\.[\\/]Envir[\\/]", "Envir\\") + "。" + (include && missing ? $"引擎读到这里就放弃，用它的 {Path.GetFileName(root)} 整个 NPC 所有页都是空的，点了没反应。" : "这一行引用的内容不会进来。");
         if (Findings.Any(f => f.File == Shown(complaint.File) && f.Line == complaint.Number && f.Id == "102")) return;
         Findings.Add(new Finding(include && missing ? Severity.重要 : Severity.一般, "102", "引用的文件有问题", Shown(complaint.File), complaint.Number, text, what,
-            missing ? "核对文件名和文件夹，路径从 Envir 算起。文件还没做好就先把这一行删掉。" : "被 #INCLUDE 引用的页要用一对花括号包起来，{ 和 } 各占一行。"));
+            circle ? "几个文件绕了一圈又引用回来，把其中一行引用删掉。两边都要用的内容单独放一个文件。" : missing ? "核对文件名和文件夹，路径从 Envir 算起。文件还没做好就先把这一行删掉。" : "被 #INCLUDE 引用的页要用一对花括号包起来，{ 和 } 各占一行。"));
     }
 
     /// <summary>文件之间用 CALL 互相叫，引擎读的时候没有尽头。</summary>
@@ -390,6 +410,7 @@ public sealed class Loader
         if (entries == null) foreach (string key in _engine.SelfLoaded(script.Pages.Select(p => p.Key).Distinct(StringComparer.OrdinalIgnoreCase), script.Kind)) if (!key.Equals("[@Main]", StringComparison.OrdinalIgnoreCase)) Visit(key);
         foreach (var page in queue) page.Entry = true;
         foreach (string key in called ?? []) Visit(key);
+        foreach (var page in queue) page.Door = true;
         while (queue.TryDequeue(out var page))
             foreach (string target in page.Targets) Visit(target);
     }
