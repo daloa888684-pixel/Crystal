@@ -5398,6 +5398,15 @@ namespace Server.MirObjects
                 return;
             }
 
+            //装上去就要跟着归还，只放行钓鱼用的耗材
+            bool rented = item.RentalInformation?.BindingFlags.HasFlag(BindMode.DontUpgrade) == true;
+            if (rented && gridTo != MirGridType.Fishing)
+            {
+                ReceiveChat("租来的装备不能往里镶东西。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
+
             UserItem[] array;
             switch (grid)
             {
@@ -5488,8 +5497,7 @@ namespace Server.MirObjects
                 temp == item || temp.RentalInformation != null ||
                 (gridTo == MirGridType.Socket && (item.Info.IsFishingRod || item.Info.Type == ItemType.Mount ||
                  (byte)item.Info.Type < 1 || (byte)item.Info.Type > (byte)ItemType.Torch ||
-                 item.Info.Bind.HasFlag(BindMode.DontUpgrade) ||
-                 (item.RentalInformation != null && item.RentalInformation.BindingFlags.HasFlag(BindMode.DontUpgrade)))))
+                 item.Info.Bind.HasFlag(BindMode.DontUpgrade))))
             {
                 Enqueue(p);
                 return;
@@ -5561,6 +5569,7 @@ namespace Server.MirObjects
                 p.Success = true;
                 Enqueue(p);
                 RefreshStats();
+                if (rented) ReceiveChat("鱼竿是租来的，装上的配件到期一起归物主。", ChatType.System);
 
                 Report.ItemMoved(temp, grid, gridTo, index, to);
 

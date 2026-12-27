@@ -107,6 +107,32 @@ internal static partial class Scenarios
                 a.RemoveSlotItem(MirGridType.Socket, gem, 5, MirGridType.Inventory, item.UniqueID);
                 Check.That(item.Slots[0] == null && one.Inventory[5]?.UniqueID == gem, "自己的装备拆不下来");
             });
+            Run("往租来的装备里装东西", () =>
+            {
+                Array.Clear(one.Equipment);
+                var lent = new RentalInformation { OwnerName = two.Name, ExpiryDate = world.Now.AddDays(1), BindingFlags = BindMode.DontUpgrade | BindMode.DontTrade };
+                var item = New(ring); item.Slots = [null];
+                var mount = New(Info("QaMount", ItemType.Mount)); mount.Slots = new UserItem[5];
+                var rod = New(Info("QaRod", ItemType.Weapon, 49)); rod.Slots = new UserItem[5];
+                var gem = New(free); var saddle = New(Info("QaSaddle", ItemType.Saddle)); var hook = New(Info("QaHook", ItemType.Hook));
+                Check.That(rod.Info.IsFishingRod, "测试用的鱼竿不对");
+                Bag(item, gem, saddle, hook);
+                one.Equipment[(int)EquipmentSlot.Mount] = mount; one.Equipment[(int)EquipmentSlot.Weapon] = rod;
+                item.RentalInformation = mount.RentalInformation = rod.RentalInformation = lent;
+                void Put()
+                {
+                    a.EquipSlotItem(MirGridType.Inventory, gem.UniqueID, 0, MirGridType.Socket, item.UniqueID);
+                    a.EquipSlotItem(MirGridType.Inventory, saddle.UniqueID, (int)MountSlot.Saddle, MirGridType.Mount, mount.UniqueID);
+                    a.EquipSlotItem(MirGridType.Inventory, hook.UniqueID, (int)FishingSlot.Hook, MirGridType.Fishing, rod.UniqueID);
+                }
+                Put();
+                Check.That(item.Slots[0] == null && one.Inventory[1] == gem && mount.Slots.All(slot => slot == null) && one.Inventory[2] == saddle, "装进去就拿不回来了");
+                Check.That(rod.Slots[(int)FishingSlot.Hook] == hook && one.Inventory[3] == null, "租来的鱼竿装不了鱼钩");
+                item.RentalInformation = mount.RentalInformation = rod.RentalInformation = null;
+                Put();
+                Check.That(item.Slots[0] == gem && mount.Slots[(int)MountSlot.Saddle] == saddle, "自己的装备装不上");
+                Array.Clear(one.Equipment);
+            });
             Run("锁定以后不能换", () =>
             {
                 var item = New(ring);
