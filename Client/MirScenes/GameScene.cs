@@ -3578,6 +3578,7 @@ namespace Client.MirScenes
         private void LoseGold(S.LoseGold p)
         {
             Gold -= p.Gold;
+            TradeDialog.GoldTaken(p.Gold);
             SoundManager.PlaySound(SoundList.Gold);
         }
         private void GainedCredit(S.GainedCredit p)
@@ -4760,6 +4761,7 @@ namespace Client.MirScenes
             if (item == null) return;
 
             item.SetSlotSize(p.SlotSize);
+            SocketDialog.ItemChanged(item);
         }
 
         private void ItemSealChanged(S.ItemSealChanged p)
@@ -5689,6 +5691,7 @@ namespace Client.MirScenes
         private void RefreshItem(S.RefreshItem p)
         {
             Bind(p.Item);
+            SocketDialog.ItemChanged(p.Item);
 
             if (SelectedCell?.Item != null && SelectedCell.Item.UniqueID == p.Item.UniqueID)
                 SelectedCell = null;
@@ -5988,6 +5991,9 @@ namespace Client.MirScenes
         }
         private void ConsignItem(S.ConsignItem p)
         {
+            if (!p.Success)
+                ChatDialog.ReceiveChat("没有挂上，东西还在背包里。手续费不够、价钱超出范围、或者这件不能寄售，都会这样。", ChatType.System);
+
             MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);
 
             if (cell == null) return;
@@ -6720,7 +6726,7 @@ namespace Client.MirScenes
 
             InventoryDialog.Location = new Point(0, 0);
 
-            MirItemCell cell = InventoryDialog.GetCell((ulong)p.removeID);
+            MirItemCell cell = InventoryDialog.GetCell((ulong)p.removeID) ?? BeltDialog.GetCell((ulong)p.removeID);
             if (cell != null)
             {
                 cell.Locked = false;
@@ -6739,6 +6745,8 @@ namespace Client.MirScenes
                     //}
                 }
             }
+
+            foreach (MirItemCell belt in BeltDialog.Grid) belt.Locked = false;
 
             for (int i = 0; i < NPCAwakeDialog.ItemsIdx.Length; i++)
             {

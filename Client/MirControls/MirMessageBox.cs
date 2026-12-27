@@ -222,7 +222,12 @@ namespace Client.MirControls
         {
             MirMessageBox box = new MirMessageBox(message);
 
-            if (close) box.OKButton.Click += (o, e) => Program.Form.Close();
+            if (close)
+            {
+                // 小退等回话时整个画面是点不动的，这时断线，不放开就连确定都点不到
+                if (MirScene.ActiveScene != null) MirScene.ActiveScene.Enabled = true;
+                box.OKButton.Click += (o, e) => Program.Form.Close();
+            }
 
             box.Show();
         }
