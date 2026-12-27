@@ -267,7 +267,7 @@ public static class More
         string page = Report.Html(clean);
         check("报告里写明查不到什么", Limits.All.All(l => page.Contains(l.What)), "");
 
-        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
+        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 10", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
         var found = Scanner.Scan(server);
         string file = Report.Write(found, Path.Combine(root, "结果", "报告"));
         string html = File.ReadAllText(file);
