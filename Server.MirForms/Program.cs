@@ -47,6 +47,7 @@ namespace Server.MirForms
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Logger.GetLogger().Error(ex);
+                if (!SMain.ClosedByPerson) return; // 没有人在看，写日志就行，不能停在提示框上
                 MessageBox.Show($"关闭时没有写配置：{ex.Message}", "雄哥引擎服务端",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }

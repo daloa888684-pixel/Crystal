@@ -200,10 +200,13 @@ namespace Server
             Envir.MonsterCount = 0;
         }
 
+        internal static bool ClosedByPerson { get; private set; } = true;
+
         private void SMain_FormClosing(object sender, FormClosingEventArgs e)
         {
-            // 系统关机、注销时不问，直接存盘停服。
-            if (e.CloseReason == CloseReason.UserClosing && !ConfirmStop("停止服务端并退出"))
+            // 只有人点关闭才问（UserClosing）。系统关机、更新脚本、看门程序请窗口关闭时是别的原因，直接存盘停服。
+            ClosedByPerson = e.CloseReason == CloseReason.UserClosing;
+            if (ClosedByPerson && !ConfirmStop("停止服务端并退出"))
             {
                 e.Cancel = true;
                 return;
