@@ -3755,7 +3755,7 @@ namespace Server.MirObjects
                         RunGomPlayerAct(player, param, act.Params);
                         break;
                     case ActionType.OldGom: //老 GOM 命令（claude/gom-old-commands）
-                        RunOldGomAct(player, param, act.Params);
+                        if (!RunOldGomAct(player, param, act.Params)) i = acts.Count; //没收到东西就到此为止
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);

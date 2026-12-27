@@ -75,19 +75,22 @@ namespace Server.MirObjects
 
         #region 身上装备
 
-        [OldGomCommand("TAKEW", 1, 2, "TAKEW 物品 [数量]")]
+        [OldGomCommand("TAKEW", 1, 2, "TAKEW 物品 [数量]", Takes = true)]
         private void OldGomTakeWorn(PlayerObject player, string[] p, string[] raw)
         {
             int count = 1;
             if (p.Length > 2 && (!int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out count) || count < 1))
             {
-                ScriptPoint.Reject($"数量要写大于 0 的整数，现在是“{p[2]}”");
+                OldGomFail($"数量要写大于 0 的整数，现在是“{p[2]}”");
                 return;
             }
-            if (FindGomItemInfo(p[1]) is not { } info) return;
-            if (!player.TakeWornItems(info, count))
-                ScriptPoint.Reject($"身上穿的“{p[1]}”不够 {count} 件，一件都没收");
+            if (Envir.GetItemInfo(p[1].Trim('"'), out int same) == null && same < 2) OldGomFail($"找不到物品「{p[1]}」");
+            else if (!player.TakeWornItems(item => GomItemNameMatch(item, p[1]), count))
+                OldGomFail($"身上穿的“{p[1]}”不够 {count} 件，一件都没收，这一页后面的动作没有执行");
         }
+
+        /// <summary>同一段里要用 TAKEW 收的，CHECKITEMW 只数收得走的那些，两边对得上。</summary>
+        private bool TakesWorn() => ActList.Exists(act => act.Type == ActionType.OldGom && act.Params[0].Equals("TAKEW", StringComparison.OrdinalIgnoreCase));
 
         [OldGomCommand("TAKEON", 2, 2, "TAKEON 物品 位置")]
         [OldGomCommand("AUTOTAKEONITEM", 2, 2, "AUTOTAKEONITEM 物品 位置", Shared = true)]
