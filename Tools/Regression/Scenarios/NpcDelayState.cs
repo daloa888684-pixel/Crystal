@@ -108,7 +108,9 @@ internal static partial class Scenarios
         await bot.Ping(token);
         Check.That(bot.Health == 0 && bot.Location == place, $"死后生命 {bot.Health}，位置 {bot.Location}，原来 {place}");
         Check.That(!bot.HasBuffered<S.Chat>(IsMark), "死后到点的页还在执行");
-        return "限时返回只留最后一个；没有文字的延时页不换掉开着的窗口，有文字的照样弹出；死后到点的页、加生命和移动都不执行，死亡页的其他动作照常";
+        await bot.Send(new ClientPackets.TownRevive(), token);
+        await Mark("QA-DELAY:礼");
+        return "限时返回只留最后一个；没有文字的延时页不换掉开着的窗口，有文字的照样弹出；死后加生命和移动不执行，到点的页等复活以后再执行，死亡页的其他动作照常";
 
         static bool IsMark(S.Chat chat) => chat.Message.StartsWith("QA-DELAY:", StringComparison.Ordinal);
 

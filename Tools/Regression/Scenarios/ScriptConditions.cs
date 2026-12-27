@@ -21,7 +21,7 @@ internal static partial class Scenarios
         string[] right =
         [
             "CHECKGOLD >= 1", "LEVEL >= 1", "HASBAGSPACE >= 1", "PETCOUNT == 0", "NOT CHECKGOLD < 1", "NOT CHECKNAMELIST QaNoSuchList.txt",
-            "CHECKHUM >= 1 regression 1", "NOT HASGT", "CHECKTIMER QaNone == 0", "CHECKTIMER QaWait > 100", "CHECKTIMER QaWait <= 500", "CHECKTIMER QaWorld > 100",
+            "CHECKHUM >= 1 regression 1", "NOT HASGT", "CHECKTIMER QaNone == 0", "CHECKTIMER QaWait > 100", "CHECKTIMER QaWait <= 500", "CHECKTIMER QaWorld > 100", "//说明\n;说明\nLEVEL >= 1",
         ];
         string[] all = [.. broken, .. right];
         var pages = all.Select((line, i) =>
