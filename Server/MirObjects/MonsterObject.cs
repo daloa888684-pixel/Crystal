@@ -2799,8 +2799,8 @@ namespace Server.MirObjects
                 attacker.HpDrain += Math.Max(0, ((damage - (float)armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
                 if (attacker.HpDrain > 2)
                 {
-                    int hpGain = (int)Math.Min(int.MaxValue, Math.Floor((double)attacker.HpDrain));
-                    attacker.ChangeHP(hpGain);
+                    float hpGain = MathF.Floor(attacker.HpDrain);
+                    attacker.ChangeHP((int)Math.Min(Math.Max(0, attacker.Stats[Stat.HP]), (double)hpGain)); //回血最多回满
                     attacker.HpDrain -= hpGain;
                 }
             }
