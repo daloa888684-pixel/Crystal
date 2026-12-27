@@ -259,19 +259,20 @@ namespace Server.MirObjects
                 colour = parsed;
             }
 
+            var spots = new SpawnSpots(map, pos, radius);
             for (int i = 0; i < count; i++)
             {
-                for (int attempt = 0; attempt < 16; attempt++)
+                if (!spots.TryNext(avoidBlockers: true, out Point location))
                 {
-                    var location = new Point(pos.X + Envir.Random.Next(-radius, radius + 1), pos.Y + Envir.Random.Next(-radius, radius + 1));
-                    if (!IsScriptWalkable(map, location)) continue;
-                    MonsterObject monster = MonsterObject.GetMonster(info);
-                    if (monster == null) return;
-                    monster.ScriptMapMarker = (byte)marker;
-                    monster.ScriptMapNameColour = colour;
-                    if (colour.HasValue) monster.NameColour = colour.Value;
-                    if (monster.Spawn(map, location)) break;
+                    if (spots.NoGround) ScriptPoint.Current.Report($"{map.Info.FileName} 的 {pos.X},{pos.Y} 周围 {radius} 格没有能站的地方，一只也没刷出来");
+                    return;
                 }
+                MonsterObject monster = MonsterObject.GetMonster(info);
+                if (monster == null) return;
+                monster.ScriptMapMarker = (byte)marker;
+                monster.ScriptMapNameColour = colour;
+                if (colour.HasValue) monster.NameColour = colour.Value;
+                monster.Spawn(map, location);
             }
         }
 

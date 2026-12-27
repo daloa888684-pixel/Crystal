@@ -764,9 +764,9 @@ namespace Server.MirEnvir
         {
             if (EtSpawnControl.PauseNatural) return;
 
-            bool Success = true;
             for (int i = 0; i < Respawns.Count; i++)
             {
+                bool Success = true; // 每个刷怪点各算各的，前一个刷不出来不能连累后面的
                 MapRespawn respawn = Respawns[i];
                 if (SpawnOnce && respawn.SpawnedOnce) continue; //副本：只刷一次
                 if ((respawn.Info.RespawnTicks != 0) && (Envir.RespawnTick.CurrentTickcounter < respawn.NextSpawnTick)) continue;

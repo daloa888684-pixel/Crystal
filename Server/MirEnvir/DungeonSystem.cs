@@ -595,19 +595,15 @@ namespace Server.MirEnvir
                         continue;
                     }
 
+                    var spots = new SpawnSpots(map, spawn.Location, spawn.Spread);
                     for (int i = 0; i < spawn.Count; i++)
                     {
-                        MonsterObject mob = MonsterObject.GetMonster(mi);
-                        if (mob == null) continue;
-
-                        bool ok = false;
-                        for (int t = 0; t < 20 && !ok; t++)
+                        if (!spots.TryNext(avoidBlockers: false, out Point p))
                         {
-                            Point p = spawn.Spread <= 0 ? spawn.Location
-                                : new Point(spawn.Location.X + Envir.Random.Next(-spawn.Spread, spawn.Spread + 1),
-                                            spawn.Location.Y + Envir.Random.Next(-spawn.Spread, spawn.Spread + 1));
-                            ok = map.ValidPoint(p) && mob.Spawn(map, p);
+                            MessageQueue.Enqueue($"副本【{info.Name}】额外刷怪：{spawn.Location.X},{spawn.Location.Y} 周围 {Math.Max(0, spawn.Spread)} 格没有能站的地方，{spawn.Monster} 一只也没刷出来");
+                            break;
                         }
+                        MonsterObject.GetMonster(mi)?.Spawn(map, p);
                     }
                 }
 

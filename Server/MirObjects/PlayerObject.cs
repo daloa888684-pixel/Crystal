@@ -3455,6 +3455,7 @@ namespace Server.MirObjects
                         }
 
                         uint spawned = 0;
+                        var spots = new SpawnSpots(CurrentMap, CurrentLocation, spread);
                         for (uint i = 0; i < count; i++)
                         {
                             MonsterObject monster = MonsterObject.GetMonster(mInfo);
@@ -3471,9 +3472,8 @@ namespace Server.MirObjects
                             }
 
                             monster.GMMade = true;
-                            bool success = spread == 0 && monster.Spawn(CurrentMap, Front);
-                            for (int attempt = 0; spread > 0 && !success && attempt < 20; attempt++)
-                                success = monster.Spawn(CurrentMap, CurrentLocation.Add(Envir.Random.Next(-spread, spread + 1), Envir.Random.Next(-spread, spread + 1)));
+                            bool success = spread == 0 ? monster.Spawn(CurrentMap, Front)
+                                : spots.TryNext(avoidBlockers: false, out Point spot) && monster.Spawn(CurrentMap, spot);
 
                             if (success) spawned++;
                         }
