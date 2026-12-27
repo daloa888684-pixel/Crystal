@@ -51,6 +51,9 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
         Reject(reason);
     }
 
+    /// <summary>按规矩没有执行，不算脚本写错。</summary>
+    public void Skip(string reason) => MessageQueue.Instance.Enqueue($"脚本跳过｜{File}｜{Command}｜{reason}");
+
     public void Report(string reason)
     {
         string message = $"脚本报错｜{File}｜第 {Number} 行｜{Command}｜{reason}";

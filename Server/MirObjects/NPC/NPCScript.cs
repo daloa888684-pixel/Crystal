@@ -1013,7 +1013,9 @@ namespace Server.MirObjects
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
                     RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
-                    Response(player, page, invokeSpecial, state);
+                    // 到点的延时页没有文字：玩家正开着别的窗口，跑完把它还回去。
+                    if (ScriptRun.Background && player.NPCSpeech.Count == 0 && !IsServicePage(page.Key)) state.Restore();
+                    else Response(player, page, invokeSpecial, state);
                 }
 
                 if (frame == null) Render();
@@ -1055,6 +1057,17 @@ namespace Server.MirObjects
         {
             segment.Check();
         }
+
+        // 不写文字也会开窗口的页，和 ProcessSpecial 一一对应。
+        private static readonly HashSet<string> ServicePages = new(StringComparer.OrdinalIgnoreCase)
+        {
+            BuyKey, BuySellKey, BuyNewKey, BuySellNewKey, SellKey, RepairKey, SRepairKey, CraftKey, RefineKey, RefineCheckKey,
+            Server.MirEnvir.StrengthenSystem.NpcKey, RefineCollectKey, ReplaceWedRingKey, StorageKey, BuyBackKey, BuyUsedKey,
+            ConsignKey, MarketKey, GuildCreateKey, RequestWarKey, SendParcelKey, CollectParcelKey, AwakeningKey, DisassembleKey,
+            DowngradeKey, ResetKey, PearlBuyKey, HeroCreateKey, HeroManageKey, GuildTerritoryKey,
+        };
+
+        private static bool IsServicePage(string key) => ServicePages.Contains(key);
 
         private void ProcessSpecial(PlayerObject player, NPCPage page)
         {
