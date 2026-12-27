@@ -132,7 +132,7 @@ public partial class NPCSegment
     }
 
     private static string ClassicGomSpellAt(List<string> args, int index) =>
-        index >= args.Count ? "少写了技能" : args[index].Contains("<$") || args[index].Contains('%') || ScriptVars.TryParseVar(args[index], out _) || ClassicGomTempVar.IsMatch(args[index]) ||
+        index >= args.Count ? "少写了技能" : args[index].Contains("<$") || args[index].Contains('%') || ScriptVars.TryParseVar(args[index], out _) || ClassicGomTempVar.IsMatch(args[index]) || Envir.MagicInfoList.Count == 0 ||
             GomServerInfo.FindSpell(args[index].Trim('"')) != null ? null : $"没有技能「{args[index]}」";
 
     private static void ChangeClassicGomBag(ClassicGomCall call)
