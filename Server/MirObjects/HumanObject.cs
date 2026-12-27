@@ -7227,7 +7227,7 @@ namespace Server.MirObjects
             if (magic.IsScriptCast) return;
             byte exp = (byte)(Envir.Random.Next(3) + 1);
 
-            if (Settings.MentorSkillBoost && Info.Mentor != 0 && Info.IsMentor)
+            if (Settings.MentorSkillBoost && Info.Mentor != 0 && !Info.IsMentor)
             {
                 if (HasBuff(BuffType.Mentee, out _))
                 {

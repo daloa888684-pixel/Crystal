@@ -1010,13 +1010,16 @@ namespace Server.MirObjects
 
             if (GroupMembers != null)
             {
+                // 算总等级、人数和发经验用同一个条件，隔着地图和死了的都不算。
+                bool Shares(PlayerObject player) => player.CurrentMap == CurrentMap && !player.Dead &&
+                    Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange);
                 int sumLevel = 0;
                 int nearCount = 0;
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
 
-                    if (Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange))
+                    if (Shares(player))
                     {
                         sumLevel += player.Level;
                         nearCount++;
@@ -1028,8 +1031,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < GroupMembers.Count; i++)
                 {
                     PlayerObject player = GroupMembers[i];
-                    if (player.CurrentMap == CurrentMap &&
-                        Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) && !player.Dead)
+                    if (Shares(player))
                     {
                         uint Share(int points) => (uint)((float)points * partyExpRate[nearCount - 1] * player.Level / sumLevel);
                         player.AwardExperience(GomAdminRates.ApplyMemberExp(this, player, Share(expPoint)), Share(basis));
@@ -14624,11 +14626,9 @@ namespace Server.MirObjects
             }
             else
             {
-                if (partnerP != null)
-                {
-                    partner.MentorExp += MenteeEXP;
-                    MenteeEXP = 0;
-                }
+                // 师父不在线也照样记给他。
+                partner.MentorExp += MenteeEXP;
+                MenteeEXP = 0;
             }
 
             Info.Mentor = 0;
@@ -14695,7 +14695,12 @@ namespace Server.MirObjects
             }
             else
             {
-                mentor.MentorRequest = null;
+                // 他正在考虑别人的申请，不去顶掉。
+                if (mentor.MentorRequest != null && mentor.MentorRequest != this && mentor.MentorRequest.Node != null)
+                {
+                    ReceiveChat($"{mentor.Info.Name} 正在考虑别人的拜师申请，等一下再试。", ChatType.System);
+                    return;
+                }
 
                 if (!mentor.AllowMentor)
                 {
@@ -14750,16 +14755,18 @@ namespace Server.MirObjects
 
             if (Info.Mentor != 0)
             {
+                MentorRequest = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAlreadyHaveStudent), ChatType.System);
                 return;
             }
 
-            PlayerObject student = Envir.GetPlayer(MentorRequest.Info.Name);
+            string studentName = MentorRequest.Info.Name;
+            PlayerObject student = Envir.GetPlayer(studentName);
             MentorRequest = null;
 
             if (student == null)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), student.Name), ChatType.System);
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), studentName), ChatType.System);
                 return;
             }
             else
