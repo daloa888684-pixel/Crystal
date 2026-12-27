@@ -3467,7 +3467,9 @@ namespace Server.MirEnvir
                          .Select(path => Path.GetFileNameWithoutExtension(path))
                          .ToArray())
             {
-                RecipeInfoList.Add(new RecipeInfo(recipe));
+                var info = new RecipeInfo(recipe);
+                if (info.Problem == null) RecipeInfoList.Add(info);
+                else MessageQueue.Enqueue($"配方 {recipe}.txt 没有加载：{info.Problem}");
             }
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.RecipesLoaded), RecipeInfoList.Count));

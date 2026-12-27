@@ -14,6 +14,7 @@ namespace Server.Database
         private bool refreshingRecipeList;
         private bool isModified = false;
         private bool _ignoreItemSelectionEvent = false;
+        private bool creating; // 点了新建，还没选成品
 
         public RecipeInfoForm()
         {
@@ -152,7 +153,10 @@ namespace Server.Database
                 currentFilePath = file;
                 document = loaded;
                 isModified = false;
-                Text = $"配方信息 · {DatabaseEditorText.Item(recipeName)}";
+                creating = false;
+                SetFieldsEnabled(true);
+                Text = $"配方信息 · {DatabaseEditorText.Item(recipeName)}" +
+                    (SMain.EditEnvir.GetItemInfo(recipeName) != null ? "" : "（物品表里没有它，开服不会加载）");
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
@@ -202,9 +206,56 @@ namespace Server.Database
 
         private bool SavePendingRecipe() => document == null || !isModified || SaveRecipe(false);
 
+        // 填错的数字存进去，下次开服这份配方就加载不了。
+        private bool CheckNumbers()
+        {
+            var fields = new List<(TextBox Box, string Name, uint Least, uint Most)>
+            {
+                (CraftAmountTextBox, "成品数量", 1, ushort.MaxValue), (ChanceTextBox, "成功率", 0, 100), (GoldTextBox, "金币", 0, uint.MaxValue),
+            };
+            int number = 0;
+            foreach (var (name, amount, durability) in IngredientFields())
+            {
+                number++;
+                if (SelectedName(name) == null) continue;
+                fields.Add((amount, $"第 {number} 种材料的数量", 1, ushort.MaxValue));
+                fields.Add((durability, $"第 {number} 种材料的持久", 0, ushort.MaxValue));
+                if (amount.Text.Trim().Length == 0 && durability.Text.Trim().Length != 0)
+                    return Refuse(amount, $"第 {number} 种材料填了持久，数量也要填。");
+            }
+            foreach (var (box, name, least, most) in fields)
+            {
+                string text = box.Text.Trim();
+                if (text.Length != 0 && (!uint.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint value) || value < least || value > most))
+                    return Refuse(box, $"{name}「{text}」填错了，要填 {least} 到 {most} 的整数。配方没有保存。");
+            }
+            return true;
+
+            bool Refuse(TextBox box, string text)
+            {
+                MessageBox.Show(this, text, "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                box.Focus();
+                box.SelectAll();
+                return false;
+            }
+        }
+
+        // 还没选成品的新配方只在窗口里，不写文件。
+        private void SetFieldsEnabled(bool enabled)
+        {
+            foreach (Control field in ToolFields().Cast<Control>().Concat([CraftAmountTextBox, ChanceTextBox, GoldTextBox])
+                         .Concat(IngredientFields().SelectMany(row => new Control[] { row.Name, row.Amount, row.Durability })))
+                field.Enabled = enabled;
+        }
+
         private bool SaveRecipe(bool showSuccess)
         {
-            if (document == null) return !isModified;
+            if (document == null)
+            {
+                if (showSuccess) MessageBox.Show(this, "先选一个成品，或者在左边选一份配方。", "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return !isModified;
+            }
+            if (!CheckNumbers()) return false;
             try
             {
                 var tools = ToolFields().Select(SelectedName).Where(name => name != null).ToArray();
@@ -241,17 +292,26 @@ namespace Server.Database
             string directory = Settings.RecipePath;
             if (!Directory.Exists(directory)) return;
 
-            int index = 0;
-            string name, path;
-            do
-            {
-                name = index == 0 ? "NewRecipe" : $"NewRecipe{index}";
-                path = Path.Combine(directory, name + ".txt");
-                index++;
-            } while (File.Exists(path));
+            currentFilePath = null;
+            document = null;
+            _ignoreItemSelectionEvent = true;
+            try { ClearForm(); }
+            finally { _ignoreItemSelectionEvent = false; }
+            isModified = false;
+            creating = true;
+            SetFieldsEnabled(false);
+            Text = "配方信息 · 新配方，先选成品";
+            ItemComboBox.Focus();
+        }
 
+        private void CreateRecipe(string name)
+        {
             try
             {
+                if (SMain.EditEnvir.ItemInfoList.All(item => item.Name != name)) throw new IOException($"物品表里没有「{name}」。");
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new IOException("成品内部名含有文件名不支持的字符。");
+                string path = Path.Combine(Settings.RecipePath, name + ".txt");
+                if (File.Exists(path)) throw new IOException($"「{DatabaseEditorText.Item(name)}」已经有配方了，在左边选它来改。");
                 using (var stream = new FileStream(path, FileMode.CreateNew))
                 using (var writer = new StreamWriter(stream))
                     writer.WriteLine("[Recipe]\r\n\r\n[Tools]\r\n\r\n[Ingredients]");
@@ -261,6 +321,9 @@ namespace Server.Database
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                _ignoreItemSelectionEvent = true;
+                try { ItemComboBox.SelectedIndex = -1; }
+                finally { _ignoreItemSelectionEvent = false; }
                 MessageBox.Show(this, ex.Message, "新建配方失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -268,7 +331,9 @@ namespace Server.Database
 
         private void ItemComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_ignoreItemSelectionEvent || currentFilePath == null || ItemComboBox.SelectedItem is not string newName) return;
+            if (_ignoreItemSelectionEvent || ItemComboBox.SelectedItem is not string newName) return;
+            if (creating) { CreateRecipe(newName); return; }
+            if (currentFilePath == null) return;
             string oldName = Path.GetFileNameWithoutExtension(currentFilePath);
             if (oldName.Equals(newName, StringComparison.OrdinalIgnoreCase)) return;
 
