@@ -12,38 +12,38 @@ internal static partial class Scenarios
         var mate = bench[1];
 
         // 06 材料兑换
-        const string swap = "06_材料兑换", sword = "@换,祖玛头像,3,5000,屠龙,1";
-        await bench.Set(hero, 5000, ("祖玛头像", 2));
+        const string swap = "06_材料兑换", sword = "@换,骨头,100,30000,屠龙,1";
+        await bench.Set(hero, 30000, ("骨头", 99));
         Has(await bench.Pick(swap, sword), "不够", "06 材料不够");
-        await bench.Set(hero, 4999, ("祖玛头像", 3));
+        await bench.Set(hero, 29999, ("骨头", 100));
         Has(await bench.Pick(swap, sword), "金币不够", "06 金币不够");
-        Same((await bench.See()).Has("祖玛头像"), 3, "06 金币不够不收材料");
-        await bench.Do("钱", hero, 20000);
+        Same((await bench.See()).Has("骨头"), 100, "06 金币不够不收材料");
+        await bench.Do("钱", hero, 40000);
         await bench.Fill(hero, 0);
         Has(await bench.Pick(swap, sword), "空出", "06 背包满");
-        Same((await bench.See()).Has("祖玛头像"), 3, "06 背包满不收材料");
-        await bench.Set(hero, 20000, ("祖玛头像", 7));
+        Same((await bench.See()).Has("骨头"), 100, "06 背包满不收材料");
+        await bench.Set(hero, 100000, ("骨头", 230));
         await bench.Hammer(swap, sword, 10);
         var look = await bench.See();
-        Same((look.Has("祖玛头像"), look.Has("屠龙"), look.Gold), (1, 2, 10000u), "06 连点只按材料给");
+        Same((look.Has("骨头"), look.Has("屠龙"), look.Gold), (30, 2, 40000u), "06 连点只按材料给");
 
         // 07 积分商店
-        const string points = "07_积分商店", potion = "@换,强效太阳水,10,20";
+        const string points = "07_积分商店", potion = "@换,强效太阳水,10,100";
         await bench.Set(hero, 0);
-        await bench.SetVar("样例积分", 19);
-        Has(await bench.Pick(points, potion), "只有 19", "07 积分不够");
-        Same(await bench.Var("样例积分"), 19, "07 不够不扣");
-        await bench.SetVar("样例积分", 50);
+        await bench.SetVar("样例积分", 99);
+        Has(await bench.Pick(points, potion), "只有 99", "07 积分不够");
+        Same(await bench.Var("样例积分"), 99, "07 不够不扣");
+        await bench.SetVar("样例积分", 250);
         await bench.Fill(hero, 9);
         Has(await bench.Pick(points, potion), "空出", "07 背包满");
-        Same(await bench.Var("样例积分"), 50, "07 背包满不扣");
+        Same(await bench.Var("样例积分"), 250, "07 背包满不扣");
         await bench.Set(hero, 0);
         await bench.Hammer(points, potion, 6);
-        Same((await bench.Var("样例积分"), (await bench.See()).Has("强效太阳水")), (10L, 20), "07 连点只够两次");
+        Same((await bench.Var("样例积分"), (await bench.See()).Has("强效太阳水")), (50L, 20), "07 连点只够两次");
 
         // 08 限购商店
-        const string limited = "08_限购商店", oil = "@买,1,祝福油,2000,3,5";
-        await bench.Set(hero, 1999);
+        const string limited = "08_限购商店", oil = "@买,1,祝福油,8000,3,5";
+        await bench.Set(hero, 7999);
         Has(await bench.Pick(limited, oil), "金币不够", "08 金币不够");
         await bench.Do("钱", hero, 100000);
         await bench.Fill(hero, 0);
@@ -52,7 +52,7 @@ internal static partial class Scenarios
         await bench.Set(hero, 100000);
         await bench.Hammer(limited, oil, 6);
         look = await bench.See();
-        Same((look.Has("祝福油"), look.Gold), (3, 94000u), "08 每人三个");
+        Same((look.Has("祝福油"), look.Gold), (3, 76000u), "08 每人三个");
         await bench.Set(mate, 100000);
         Has(await bench.Pick(limited, oil), "买够 3", "08 个人上限");
         await bench.Hammer(limited, oil, 6, mate);

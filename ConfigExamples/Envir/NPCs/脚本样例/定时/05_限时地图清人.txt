@@ -15,4 +15,4 @@ CHKTIME 20:00 22:00
 #ACT
 #ELSEACT
 ; ★ 清哪张图，送到哪
-MoveMapPlay D001 3 330 330
+MoveMapPlay D011 3 330 330

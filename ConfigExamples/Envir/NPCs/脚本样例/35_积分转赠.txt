@@ -39,6 +39,13 @@ LEVEL < <$STR(N$样35_级)>
 #ACT
 BREAK
 #IF
+CHKSTR <$STR(S$样35_谁)> 包含 " "
+#SAY
+名字里不能有空格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
 CHKSTR <$STR(S$样35_谁)> 忽略大小写等于 <$USERNAME>
 #SAY
 不能送给自己。
@@ -94,8 +101,8 @@ MOV N$样35_到 N$样35_送
 DEC N$样35_到 N$样35_扣
 DEC N$样例积分 N$样35_送
 CALCHUMVAR <$STR(S$样35_谁)> N$样例积分 + <$STR(N$样35_到)>
-#SAY
-送出 <$STR(N$样35_送)>，<$STR(S$样35_谁)> 收到 <$STR(N$样35_到)>。
-<返回/@MAIN>
-#ACT
+MOV S$样35_送给 S$样35_谁
 MOV S$样35_谁 ""
+#SAY
+送出 <$STR(N$样35_送)>，<$STR(S$样35_送给)> 收到 <$STR(N$样35_到)>。
+<返回/@MAIN>

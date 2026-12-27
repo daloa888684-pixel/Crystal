@@ -190,13 +190,23 @@ internal static partial class Scenarios
         await bench.Pick(single, "@放");
         Has(await bench.Put("裁决之杖"), "15000 金币", "18 有附加属性多给");
 
+        // 店里几十块的木剑不收，不然买来就能赚
+        await bench.Set(hero, 0, ("木剑", 1));
+        await bench.Pick(single, "@放");
+        Has(await bench.Put("木剑"), "不收", "18 不值钱的不收");
+        await bench.Pick(single, "@放");
+        await bench.Put("木剑");
+        await hero.Select(await bench.Npc(single), "@卖", token);
+        await bench.Settle();
+        Same(((await bench.See()).Gold, (await bench.See()).Has("木剑")), (0u, 1), "18 硬点也不收");
+
         // 19 名单回收
         const string batch = "19_名单回收";
         await bench.Set(hero, 0, ("木剑", 3), ("铁剑", 2), ("屠龙", 1), ("修罗", 1), ("凝霜", 2));
         await bench.Do("给", hero, "铁剑", 1, "MaxDC", 2);
-        Has(await bench.Pick(batch, "@收"), "收了 8 件，给你 6750", "19 一键回收");
+        Has(await bench.Pick(batch, "@收"), "收了 8 件，给你 6660", "19 一键回收");
         look = await bench.See();
-        Same((look.Has("木剑"), look.Has("铁剑"), look.Has("屠龙"), look.Has("修罗") + look.Has("凝霜"), look.Gold), (0, 1, 1, 0, 6750u), "19 极品和名单外的不动");
+        Same((look.Has("木剑"), look.Has("铁剑"), look.Has("屠龙"), look.Has("修罗") + look.Has("凝霜"), look.Gold), (0, 1, 1, 0, 6660u), "19 极品和名单外的不动");
         Has(await bench.Pick(batch, "@收"), "没有能收的", "19 再点一次");
 
         // 20 装备分解
@@ -204,14 +214,18 @@ internal static partial class Scenarios
         await bench.Set(hero, 0, ("沃玛之心", 1));
         await bench.Pick(split, "@放");
         Has(await bench.Put("沃玛之心"), "只收装备", "20 放别的");
+        await bench.Set(hero, 0, ("木剑", 1));
+        await bench.Pick(split, "@放");
+        Has(await bench.Put("木剑"), "拆不出", "20 没有附加属性的不拆");
+        await bench.Set(hero, 0);
         await bench.Do("给", hero, "铁剑", 1, "MaxDC", 2);
         await bench.Fill(hero, 0);
         await bench.Pick(split, "@放");
-        Has(await bench.Put("铁剑"), "骨头 6 个", "20 能拆多少");
+        Has(await bench.Put("铁剑"), "骨头 5 个", "20 能拆多少");
         for (int count = 0; count < 5; count++) await hero.Select(await bench.Npc(split), "@拆", token);
         await bench.Settle();
         look = await bench.See();
-        Same((look.Has("铁剑"), look.Has("骨头")), (0, 6), "20 背包满也能拆，连点只拆一次");
+        Same((look.Has("铁剑"), look.Has("骨头")), (0, 5), "20 背包满也能拆，连点只拆一次");
         return "单件回收、名单回收、装备分解";
     }
 }

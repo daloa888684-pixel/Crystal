@@ -73,21 +73,25 @@ internal static partial class Scenarios
         Same(await bench.Do("邮件", hero, "金条"), "1", "23 邮件里有金条");
         await Kill("WhiteBoar");
         Same((await bench.See()).Gold, 100000u, "23 别的怪没有");
+        await bench.Set(hero, 0);
+        await Kill("WoomaTaurus");
+        Has(await Kill("WoomaTaurus"), "拿满了", "23 每天三次");
+        Same(((await bench.See()).Gold, (await bench.See()).Has("金条")), (50000u, 1), "23 第四次没有");
 
         // 24 召唤BOSS
         const string summon = "24_召唤BOSS";
         await bench.Set(hero, 0);
         Has(await bench.Pick(summon, "@召唤"), "不够", "24 没材料");
-        await bench.Set(hero, 0, ("祖玛头像", 5));
+        await bench.Set(hero, 0, ("沃玛之心", 9));
         await bench.Hammer(summon, "@召唤", 5);
-        Same(((await bench.See()).Has("祖玛头像"), await bench.Do("数怪", "DYMine4Boss", "WoomaTaurus")), (4, "1"), "24 连点只召一只收一个");
+        Same(((await bench.See()).Has("沃玛之心"), await bench.Do("数怪", "DYMine4Boss", "RedThunderZuma")), (6, "1"), "24 连点只召一只收一份");
         Has(await bench.Pick(mate, summon, "@召唤"), "还在", "24 上一只没死");
         await bench.Do("去", hero, "DYMine4Boss", 81, 58);
-        await bench.Do("清怪", hero, "WoomaTaurus");
+        await bench.Do("清怪", hero, "RedThunderZuma");
         await bench.Do("去", hero, "0", 288, 616);
         await Task.Delay(400, token);
         Has(await bench.Pick(summon, "@召唤"), "还要等", "24 冷却");
-        Same((await bench.See()).Has("祖玛头像"), 4, "24 冷却时不收材料");
+        Same((await bench.See()).Has("沃玛之心"), 6, "24 冷却时不收材料");
         await bench.SetWorld("样24_下次", 0);
         Has(await bench.Pick(summon, "@召唤"), "快去", "24 冷却到了");
 
@@ -115,6 +119,12 @@ internal static partial class Scenarios
         await Slay();
         Has(await bench.Settle(mate), "三连杀", "25 公告");
         Same((await bench.Var("样25_连杀"), await bench.Var("样例积分")), (3L, 10L), "25 三连杀给分");
+        // 两个小号轮着杀也有每天的上限
+        await bench.SetVar("样25_今得", 200);
+        await bench.SetVar("样25_连杀", 4);
+        await bench.SetVar("样25_上次", 1);
+        await Slay();
+        Same((await bench.Var("样25_连杀"), await bench.Var("样例积分")), (5L, 10L), "25 今天得满了不加分");
         await bench.Do("死", hero);
         await Task.Delay(250, token);
         await bench.Do("复活", hero);

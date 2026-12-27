@@ -346,6 +346,19 @@ internal static class SampleRig
                     var targets = Beasts(player.CurrentMap, order[2]).ToArray();
                     foreach (var prey in targets) Slay(player, prey);
                     return targets.Length.ToString();
+                case "碰怪":
+                    foreach (var prey in Beasts(player.CurrentMap, order[2]).ToArray())
+                    {
+                        (prey.EXPOwner, prey.EXPOwnerTime) = (player, World.Time + 5000);
+                        prey.LastHitter = player;
+                    }
+                    return "";
+                case "宝宝":
+                    var pet = MonsterObject.GetMonster(Monster(order[2]));
+                    pet.Master = player;
+                    Check.That(pet.Spawn(player.CurrentMap, player.CurrentLocation), "宝宝放不下");
+                    player.Pets.Add(pet);
+                    return "";
                 case "杀人":
                     var victim = World.GetPlayer(order[2]);
                     victim.LastHitter = player;

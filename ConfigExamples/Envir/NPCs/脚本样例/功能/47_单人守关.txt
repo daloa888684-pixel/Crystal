@@ -41,7 +41,7 @@ MOVE <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)>
 #IF
 CHECKMAP <$STR(S$样47_图)>
 #ACT
-MONCLEAR <$STR(S$样47_图)>
+CLEARMAPMON <$STR(S$样47_图)>
 GETTIME GLOBAL 样47_报到
 MOV N$样47_波 1
 SETONTIMER 244 2
@@ -52,7 +52,8 @@ LOCALMESSAGE "没传过去，没有收门票" System
 [@样47_刷]
 #ACT
 LOCALMESSAGE "第 <$STR(N$样47_波)> 波来了！" Hint
-; ★ 每波一段：MONGENEX 地图 X Y 怪 范围 几只（怪写英文名，Oma 半兽人，WhiteBoar 白野猪，WoomaTaurus 沃玛教主）
+; ★ 每波一段：MONGENEX 地图 X Y 怪 范围 几只（怪写英文名，Oma 半兽人，WhiteBoar 白野猪，RedThunderZuma 祖玛统领）。
+; 别放 23 里有额外奖的 BOSS，不然能反复刷
 #IF
 CHKVAR N$样47_波 = 1
 #ACT
@@ -64,11 +65,12 @@ MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> WhiteBoar 5 5
 #IF
 CHKVAR N$样47_波 = 3
 #ACT
-MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> WoomaTaurus 3 1
+MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> RedThunderZuma 3 1
 
 [@OnTimer244]
 #ACT
 CALLEX @样47_设置
+; 清场用 CLEARMAPMON，怪是直接拿走的。别换成 MONCLEAR，那个算玩家打死的，碰一下首领就跑也给奖
 ; 人不在图里、死了，都算输
 #OR
 NOT CHECKMAP <$STR(S$样47_图)>
@@ -81,7 +83,8 @@ BREAK
 #ACT
 GETTIME GLOBAL 样47_报到
 #IF
-CHECKMON > 0 <$STR(S$样47_图)>
+; 只数野怪，不数宝宝
+CHECKMONMAP <$STR(S$样47_图)> 0
 #ACT
 BREAK
 #IF
@@ -109,7 +112,7 @@ ADDMAILITEM 祝福油 3
 SENDMAIL
 #IF
 #ACT
-GIVEGOLD 100000
+GIVEGOLD 60000
 GLOBALMESSAGE "<$USERNAME> 守住了全部 <$STR(N$样47_几波)> 波！" Announcement
 MOVE <$STR(S$样47_城)> <$STR(N$样47_城X)> <$STR(N$样47_城Y)>
 
@@ -118,7 +121,7 @@ MOVE <$STR(S$样47_城)> <$STR(N$样47_城X)> <$STR(N$样47_城Y)>
 SETOFFTIMER 244
 MOV N$样47_波 0
 CALCVAR GLOBAL 样47_报到 = 0
-MONCLEAR <$STR(S$样47_图)>
+CLEARMAPMON <$STR(S$样47_图)>
 
 [@样47_上线]
 ; 守到一半小退的，上线时人还在图里就送回城

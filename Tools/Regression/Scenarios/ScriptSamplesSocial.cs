@@ -38,6 +38,9 @@ internal static partial class Scenarios
         await bench.Fill(hero, 0);
         Has(await bench.Pick(guild, "@领福利"), "背包满", "34 背包满");
         await bench.Set(hero, 0);
+        await bench.SetVar("样34_捐了", 0);
+        Has(await bench.Pick(guild, "@领福利"), "捐过一次", "34 今天没捐的不能领");
+        await bench.SetVar("样34_捐了", 1);
         await bench.Hammer(guild, "@领福利", 5);
         var look = await bench.See();
         Same((look.Has("祝福油"), look.Gold), (1, 2000u), "34 福利一天一次");
@@ -50,6 +53,7 @@ internal static partial class Scenarios
         await bench.SetVar("样例积分", 0, mate);
         Has(await Fill(hero, give, "@@谁", "没有这个人"), "没有叫这个名字", "35 名字不存在");
         Has(await Fill(hero, give, "@@谁", "qarole001"), "不能送给自己", "35 送自己");
+        Has(await Fill(hero, give, "@@谁", "QaRole001 "), "空格", "35 名字后面多打空格");
         await bench.Leave(2);
         uint clerk = await bench.Npc(give);
         foreach (string bad in new[] { "0", "-5", "abc", "9", "" })
@@ -60,7 +64,7 @@ internal static partial class Scenarios
         await Fill(hero, give, "@@谁", "QaRole002");
         Has(await bench.Answer(hero, clerk, "@@多少", "151"), "没有这么多", "35 送太多");
         await Fill(hero, give, "@@谁", "QaRole002");
-        Has(await bench.Answer(hero, clerk, "@@多少", "100"), "收到 90", "35 对方不在线也能送");
+        Has(await bench.Answer(hero, clerk, "@@多少", "100"), "QaRole002 收到 90", "35 对方不在线也能送");
         Same(await bench.Var("样例积分"), 50, "35 自己少一百");
         mate = await bench.Join(2);
         Same(await bench.Var("样例积分", mate), 90, "35 对方上线多九十");
@@ -90,6 +94,7 @@ internal static partial class Scenarios
         Has(await Fill(hero, invite, "@@填", "QaRole002"), "级以下能填", "37 不是新人");
         await bench.Do("等级", mate, 20);
         Has(await Fill(mate, invite, "@@填", "QaRole002"), "不能填自己", "37 填自己");
+        Has(await Fill(mate, invite, "@@填", "QaRole002 "), "空格", "37 名字后面多打空格");
         Has(await Fill(mate, invite, "@@填", "谁啊"), "没有叫这个名字", "37 名字不存在");
         Has(await Fill(mate, invite, "@@填", "QaRole001"), "记下了", "37 填对了");
         Has(await Fill(mate, invite, "@@填", "QaRole003"), "填过了", "37 只能一次");
@@ -135,6 +140,7 @@ internal static partial class Scenarios
         // 39 悬赏
         const string bounty = "39_悬赏";
         Has(await Fill(hero, bounty, "@@挑人", "QaRole001"), "不能悬赏自己", "39 悬赏自己");
+        Has(await Fill(hero, bounty, "@@挑人", "QaRole001 "), "空格", "39 名字后面多打空格");
         Has(await Fill(hero, bounty, "@@挑人", "谁啊"), "没有叫这个名字", "39 名字不存在");
         await bench.Do("钱", hero, 109999);
         await Fill(hero, bounty, "@@挑人", "QaRole003");

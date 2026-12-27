@@ -71,6 +71,13 @@ internal static partial class Scenarios
         Same((await bench.See()).Map, "3", "03 下线过点，上线送回");
         await Home(hero);
 
+        foreach (var (map, x, y) in new[] { ("D001", 91, 84), ("D002", 92, 145), ("D011", 240, 269), ("DYMine25", 32, 81), ("DYMine4Boss", 81, 58) })
+        {
+            await bench.Do("去", hero, map, x, y);
+            Has(await bench.Say("@记位置"), "不能记", "02 收费的图不让记 " + map);
+        }
+        await Home(hero);
+
         // 04 组队进图
         const string squad = "04_组队进图";
         await bench.Do("钱", hero, 10000);
@@ -79,7 +86,7 @@ internal static partial class Scenarios
         await bench.Do("组队", hero, mate);
         Has(await bench.Pick(mate, squad, "@出发"), "队长", "04 队员点");
         await bench.Pick(squad, "@出发");
-        Same(((await bench.See()).Map, (await bench.See(mate)).Map), ("D001", "0"), "04 队员等级不够，留在原地");
+        Same(((await bench.See()).Map, (await bench.See(mate)).Map), ("D002", "0"), "04 队员等级不够，留在原地");
         await Home(hero);
         await bench.SetVar("样04_已进", 0);
         await bench.Do("等级", mate, 20);
@@ -93,7 +100,7 @@ internal static partial class Scenarios
         for (int round = 1; round <= 3; round++)
         {
             await bench.Hammer(squad, "@出发", 3);
-            Same(((await bench.See()).Map, (await bench.See(mate)).Map), ("D001", "D001"), "04 一起进图");
+            Same(((await bench.See()).Map, (await bench.See(mate)).Map), ("D002", "D002"), "04 一起进图");
             Same((await bench.See()).Gold, (uint)(10000 - 3000 * round), "04 只收一次门票");
             await Home(hero);
             await Home(mate);
@@ -102,7 +109,7 @@ internal static partial class Scenarios
         await bench.SetVar("样04_日子", 20200101);
         await bench.Do("钱", hero, 3000);
         await bench.Pick(squad, "@出发");
-        Same((await bench.See()).Map, "D001", "04 换天后又能进");
+        Same((await bench.See()).Map, "D002", "04 换天后又能进");
         return "传送员、记忆传送、计时练级房、组队进图";
     }
 
@@ -119,13 +126,13 @@ internal static partial class Scenarios
             string seen = await bench.Pick("05_限时地图", "@进");
             if (open)
             {
-                Same((await bench.See()).Map, "D001", "05 开放时能进");
+                Same((await bench.See()).Map, "D011", "05 开放时能进");
                 await Task.Delay(5000, token);
-                Same((await bench.See()).Map, "D001", "05 开放时不清人");
+                Same((await bench.See()).Map, "D011", "05 开放时不清人");
                 continue;
             }
             Has(seen, "没开放", "05 没到点");
-            await bench.Do("去", bench.Hero, "D001", 91, 84);
+            await bench.Do("去", bench.Hero, "D011", 240, 269);
             await Task.Delay(5000, token);
             Same((await bench.See()).Map, "3", "05 过点清人");
         }

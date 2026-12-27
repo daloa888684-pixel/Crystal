@@ -47,6 +47,13 @@ LEVEL >= <$STR(N$样37_新人)>
 #ACT
 BREAK
 #IF
+CHKSTR <$STR(S$样37_谁)> 包含 " "
+#SAY
+名字里不能有空格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
 CHKSTR <$STR(S$样37_谁)> 忽略大小写等于 <$USERNAME>
 #SAY
 不能填自己。

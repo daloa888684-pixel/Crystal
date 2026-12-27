@@ -135,11 +135,10 @@ internal static partial class Scenarios
         await bench.Do("清怪", hero, "WhiteBoar");
         await bench.Hear("第 3 波");
         await bench.Do("回血", hero);
-        await bench.Do("清怪", hero, "WoomaTaurus");
+        await bench.Do("清怪", hero, "RedThunderZuma");
         await bench.Hear("守住了", mate);
         look = await bench.See();
-        // 80000 + 大奖 100000 + 打沃玛教主的额外奖 50000（样例 23）
-        Same((look.Map, look.Has("祝福油"), look.Gold), ("3", 3, 230000u), "47 全清给大奖送回城");
+        Same((look.Map, look.Has("祝福油"), look.Gold), ("3", 3, 140000u), "47 全清给大奖送回城");
 
         // 中途小退
         await bench.Do("去", hero, "0", 288, 616);
@@ -147,6 +146,8 @@ internal static partial class Scenarios
         hero = await bench.Rejoin(1);
         await bench.Hear("算失败");
         Same((await bench.See()).Map, "3", "47 小退回来送回城");
+        await bench.Do("去", hero, "0", 288, 616);
+        Has(await bench.Pick(gate, "@进"), "明天", "47 一天两次");
         await Task.Delay(9000, token);
         await bench.Do("等级", mate, 60);
         await bench.Pick(mate, gate, "@进");
@@ -155,11 +156,31 @@ internal static partial class Scenarios
         await bench.Do("去", mate, "0", 288, 616);
         await bench.Hear("守关失败", mate);
         Same(await bench.Do("数怪", arena, "Oma"), "0", "47 跑了算输，怪清掉");
+        // 带着宝宝也能出下一波；第三波碰一下首领就跑，什么都没有
+        await bench.SetVar("样47_进过", 0, mate);
         await bench.Do("去", mate, "0", 288, 616);
+        await bench.Pick(mate, gate, "@进");
+        await bench.Do("宝宝", mate, "Deer");
+        await bench.Do("回血", mate);
+        await bench.Do("清怪", mate, "Oma");
+        await bench.Hear("第 2 波", mate);
+        await bench.Do("回血", mate);
+        await bench.Do("清怪", mate, "WhiteBoar");
+        await bench.Hear("第 3 波", mate);
+        var before = await bench.See(mate);
+        long hunted = await bench.Var("样46_周杀", mate);
+        await bench.Do("碰怪", mate, "RedThunderZuma");
+        await bench.Do("去", mate, "0", 288, 616);
+        await bench.Hear("守关失败", mate);
+        await Task.Delay(500, token);
+        look = await bench.See(mate);
+        Same((look.Gold, look.Exp, await bench.Var("样46_周杀", mate), await bench.Do("数怪", arena, "RedThunderZuma")),
+            (before.Gold, before.Exp, hunted, "0"), "47 碰一下就跑，不算打死");
+        await bench.SetVar("样47_进过", 0, mate);
         await bench.Pick(mate, gate, "@进");
         await bench.Do("死", mate);
         await bench.Hear("守关失败", mate);
-        return "单人守关：门票、连点、占用、三波、大奖、小退、逃跑、死亡";
+        return "单人守关：门票、连点、占用、三波、大奖、小退、带宝宝、逃跑、死亡、每天次数";
     }
 
     [Scenario(911, "样例库 定时快跑")]

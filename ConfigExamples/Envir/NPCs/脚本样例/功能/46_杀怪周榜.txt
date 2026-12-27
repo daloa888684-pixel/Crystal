@@ -18,17 +18,17 @@ INC N$样46_周杀 1
 
 [@样46_换周]
 #ACT
-VAR String GLOBAL 样46_冠1 "没有"
-VAR String GLOBAL 样46_冠2 "没有"
-VAR String GLOBAL 样46_冠3 "没有"
+VAR String GLOBAL 样46_冠1 "（空）"
+VAR String GLOBAL 样46_冠2 "（空）"
+VAR String GLOBAL 样46_冠3 "（空）"
 GETTIME N$样46_本周 本周
 #IF
 CHKVAR GLOBAL 样46_周 != <$STR(N$样46_本周)>
 #ACT
 CALCVAR GLOBAL 样46_周 = <$STR(N$样46_本周)>
-CALCVAR GLOBAL 样46_冠1 = "没有"
-CALCVAR GLOBAL 样46_冠2 = "没有"
-CALCVAR GLOBAL 样46_冠3 = "没有"
+CALCVAR GLOBAL 样46_冠1 = "（空）"
+CALCVAR GLOBAL 样46_冠2 = "（空）"
+CALCVAR GLOBAL 样46_冠3 = "（空）"
 MOV G8110 0
 SORTVAR N$样46_周杀 3 A8111 G8111 G8110
 RESETVAR N$样46_周杀
