@@ -4887,6 +4887,7 @@ namespace Server.MirObjects
             if (Dead && action?.ScriptOrigin != null)
             {
                 action.Time = Envir.Time + 1000; // 先留着，复活以后再跑
+                action.FlaggedToRemove = false;
                 ActionList.Add(action);
                 return;
             }
