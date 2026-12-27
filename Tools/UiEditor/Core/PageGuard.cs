@@ -136,6 +136,7 @@ public static class PageGuard
             Put(target, action);
         }
         if (check != null) Explain(lines, Here());
+        Settle(lines);
         return (lines, Math.Clamp(target >= 0 ? target : row, 0, lines.Count - 1));
     }
 
@@ -189,11 +190,35 @@ public static class PageGuard
         if (part.ElseActs.Count > 0)
         {
             // 话是人写的，不动。可是不停下来，后面的段会接着跑
-            if (!part.ElseActs.Any(a => Is(a.Tokens, "BREAK"))) lines.Insert(part.ElseActs[^1].Line + 1, "BREAK");
+            if (part.End < lines.Count && !part.ElseActs.Any(a => Is(a.Tokens, "BREAK"))) lines.Insert(part.ElseActs[^1].Line + 1, "BREAK");
             return;
         }
-        if (part.Else >= 0) lines.InsertRange(part.Else + 1, [message, "BREAK"]);
-        else lines.InsertRange(Trim(lines, part), ["#ELSEACT", message, "BREAK"]);
+        if (part.Else >= 0) lines.InsertRange(part.Else + 1, [message]);
+        else lines.InsertRange(Trim(lines, part), ["#ELSEACT", message]);
+    }
+
+    /// <summary>
+    /// 工具写的「不行，要：…」后面有别的段才写 BREAK。停下的记号引擎要到下一段才清，
+    /// 写在最后一段就留在这一页上，下一个人点了没反应。
+    /// </summary>
+    public static List<string> Tidy(IReadOnlyList<string> body)
+    {
+        var lines = body.ToList();
+        Settle(lines);
+        return lines;
+    }
+
+    private static void Settle(List<string> lines)
+    {
+        var parts = Split(lines);
+        for (int i = parts.Count - 1; i >= 0; i--)
+        {
+            var acts = parts[i].ElseActs;
+            if (!acts.Any(a => lines[a.Line].StartsWith(AutoMessage))) continue;
+            bool stops = acts.Any(a => Is(a.Tokens, "BREAK"));
+            if (i < parts.Count - 1 && !stops) lines.Insert(acts[^1].Line + 1, "BREAK");
+            else if (i == parts.Count - 1 && Is(acts[^1].Tokens, "BREAK")) lines.RemoveAt(acts[^1].Line);
+        }
     }
 
     // ---------------- 检查 ----------------
@@ -330,6 +355,8 @@ public static class PageGuard
                     ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚"
                     : "这里给了东西，可是有一种情况没扣也没记「领过了」就能走到，玩家可以一直点一直拿。用「条件」里的「每人只领一次」，或者加一样要扣的。不够的那一边记得 BREAK");
         }
+        if (Real(body).LastOrDefault() is { } final && final.AllActs.LastOrDefault(a => Is(a.Tokens, "BREAK")) is { Tokens: not null } stop)
+            Warn(stop.Line, "最后一段不要写 BREAK。停下的记号会留在这一页上，下一个人点了没反应。删掉这一行就行，后面没有别的段，本来就会停", false);
         if (unseen.Count > 0) problems.TryAdd((-1, ""), new Problem(Level.Info, Math.Max(0, unseen.Select(Find).Max()), $"跳去的 {string.Join("、", unseen.Distinct())} 不在这个文件里，那边给什么、扣没扣，没有一起算"));
         if (variable) problems.TryAdd((-2, ""), new Problem(Level.Info, 0, "有的数字写成了变量，够不够扣看不出来，要自己核一遍"));
         if (tooMany) Warn(0, "这一页的条件太多，走不完每一种情况，会不会白送没有查完", false);

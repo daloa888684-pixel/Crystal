@@ -332,6 +332,9 @@ internal sealed class ActionDialog : Form
         FormClosing += (_, e) =>
         {
             if (DialogResult != DialogResult.OK) return;
+            // 后来自己在下面又写了一段的，把停下补上
+            var tidy = PageGuard.Tidy(_text.Lines);
+            if (!tidy.SequenceEqual(_text.Lines)) _text.Lines = tidy.ToArray();
             Check();
             if (_found.FirstOrDefault(p => p.Leak || p.Fatal) is { } bad &&
                 MessageBox.Show(this, $"{bad}\n\n照样用吗？", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;

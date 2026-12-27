@@ -432,6 +432,29 @@ Test("写动作：同一样扣两次，要查的数跟着加；收物品也一�
     Same((10000u, 0u, 1), EngineHost.Instance.Rehearse(page, 0, 0, items: 3), "有三件");
 });
 
+Test("写动作：钱不够的人点完，下一个人点照样有反应", () =>
+{
+    foreach (string[] names in new[] { new[] { "扣金币", "给元宝" }, ["给元宝", "扣金币"] })
+        Same("5,5000", string.Join(",", EngineHost.Instance.Clicks(Build(fresh, names), 5, 15000)), string.Join("、", names));
+    Same("5,15000", string.Join(",", EngineHost.Instance.Clicks(["#IF", "CHECKGOLD >= 10000", "#ACT", "TAKEGOLD 10000", "#ELSEACT", "BREAK"], 5, 15000)), "引擎把停下的记号留给下一个人");
+    Check(PageGuard.Check(["#IF", "CHECKGOLD >= 10000", "#ACT", "TAKEGOLD 10000", "#ELSEACT", "BREAK"]).Any(p => p.Line == 5 && p.Text.Contains("最后一段")), "手写的要提醒");
+    Same(0, PageGuard.Check([]).Count + PageGuard.Check([""]).Count + PageGuard.Tidy([]).Count, "清空了的页");
+    Same(0, PageGuard.Check(["#IF", "CHECKGOLD >= 10000", "#ACT", "TAKEGOLD 10000", "#ELSEACT", "BREAK", "#IF", "#ACT", "GIVEGOLD 5"]).Count, "后面还有段的不提醒");
+});
+
+Test("安全：查脚本的时候，不在用户的硬盘上建任何文件", () =>
+{
+    string outside = Path.Combine(Path.GetTempPath(), "界面编辑器外面_" + Guid.NewGuid().ToString("N"));
+    string up = string.Concat(Enumerable.Repeat("../", 30)) + outside.TrimStart('/');
+    string[] lines = [$"ADDNAMELIST {outside}/一.txt", $"ADDNAMELIST \"{outside}/二.txt\"", $"ADDNAMELIST {up}/三.txt", $"LOADVALUE A1 \"{outside}/四.txt\" a b", $"SAVEVALUE \"{outside}/五.txt\" a b 1"];
+    foreach (string line in lines) EngineHost.Instance.Understand(line, true);
+    EngineHost.Instance.Understand($"CHECKNAMELIST {outside}/六.txt", false);
+    Analyzer.Read(ScriptDocument.FromText("[@A]\n#ACT\nUIWINDOW 1 400 300 CENTER 0 0 \"窗口\"\nUIBUTTON 1 1 10 40 90 24 \"按钮\" @B\n" + string.Join("\n", lines) + "\nUISHOW 1\n\n[@B]\n#ACT\n" + string.Join("\n", lines) + "\n"));
+    Check(!Directory.Exists(outside), "建到外面去了");
+    Same("ADDNAMELIST 工具占位.txt", EngineHost.StayInside("ADDNAMELIST D:\\服务端\\Envir\\a.txt"), "盘符");
+    Same("ADDNAMELIST 领奖\\名单.txt", EngineHost.StayInside("ADDNAMELIST 领奖\\名单.txt"), "正常的不动");
+});
+
 Test("写动作：每人只领一次，连点也只给一次", () =>
 {
     var page = Build(fresh, "给金币", "每人只领一次");
@@ -442,6 +465,7 @@ Test("写动作：每人只领一次，连点也只给一次", () =>
 Test("写动作：不够的时候停下，后面别的段也不会跑", () =>
 {
     var page = Build(fresh, "扣金币", "给一件物品").Concat(["#IF", "#ACT", "GIVEGOLD 5"]).ToList();
+    page = PageGuard.Tidy(page);
     Same((3u, 0u, 0), EngineHost.Instance.Rehearse(page, 3, 0), "金币不够");
 });
 
@@ -559,7 +583,7 @@ Test("写动作：两个 NPC 同名的页，各领各的；同一页再插一次
 
 Test("写动作：跳到本文件别的页接着算，跳到别的文件说清楚", () =>
 {
-    List<string> file = ["[@A]", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "GOTO @发货", "#ELSEACT", "BREAK", "", "[@B]", "#ACT", "GOTO @发货", "", "[@发货]", "#ACT", "GIVEGOLD 5"];
+    List<string> file = ["[@A]", "#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "GOTO @发货", "", "[@B]", "#ACT", "GOTO @发货", "", "[@发货]", "#ACT", "GIVEGOLD 5"];
     IReadOnlyList<string>? Page(string page) => PageActions.Body(file, page);
     Same("", string.Join(" / ", PageGuard.Check(Page("@A")!, Page)), "扣了才跳");
     Same("1", string.Join(",", PageGuard.Check(Page("@B")!, Page).Where(p => p.Leak).Select(p => p.Line)), "没扣就跳");

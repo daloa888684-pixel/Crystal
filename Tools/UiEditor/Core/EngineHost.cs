@@ -144,7 +144,7 @@ public sealed class EngineHost
     public List<EnginePage> Read(IReadOnlyList<string> lines, bool defaultNpc, Func<int, bool> wanted, IEnumerable<string> otherPages)
     {
         var script = defaultNpc ? _defaultScript : _npcScript;
-        var copy = lines.ToList();
+        var copy = lines.Select(StayInside).ToList();
         var pages = new List<EnginePage>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < copy.Count; i++)
@@ -189,6 +189,7 @@ public sealed class EngineHost
     /// <summary>只问引擎认不认这一行，不执行。认就返回 null，不认就返回原因。</summary>
     public string? Understand(string line, bool action)
     {
+        line = StayInside(line);
         lock (this)
         {
             GoHome();
@@ -213,6 +214,15 @@ public sealed class EngineHost
             return action ? $"{word} 引擎不认识，或者后面少写了东西" : $"{word} 不是引擎认识的条件，或者后面少写了东西";
         }
     }
+
+    /// <summary>
+    /// 引擎读到名单、存数值这一类命令，会当场把文件和文件夹建出来。写成绝对路径或者用 .. 往上跳的，
+    /// 就建到用户的硬盘上去了，所以交给引擎以前先换掉。只影响查对错，用户的脚本不变。
+    /// </summary>
+    internal static string StayInside(string line) =>
+        line.IndexOfAny(['\\', '/', ':']) < 0 || line.TrimStart() is not [(>= 'A' and <= 'Z') or (>= 'a' and <= 'z'), ..] text || text.StartsWith("UI", StringComparison.OrdinalIgnoreCase) ? line
+            : Outside.Replace(line, "${1}工具占位.txt");
+    private static readonly Regex Outside = new(@"((?:^|\s)""?)(?:[A-Za-z]:|[\\/]|[^\s""]*\.\.[\\/])[^\s""]*", RegexOptions.Compiled);
 
     /// <summary># 开头的一行，引擎读到会不会当场停下。</summary>
     public bool BadSection(string line)
@@ -242,7 +252,7 @@ public sealed class EngineHost
         for (int i = 0; !resume && i < _player.Info.Inventory.Length; i++) _player.Info.Inventory[i] = i < items ? new UserItem(_placeholderItem) { Count = 1 } : full ? new UserItem(filler) { Count = 1 } : null;
         for (int n = 0; n < times; n++)
         {
-            var page = (NPCPage)Invoke(_parsePage, _npcScript, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+            var page = (NPCPage)Invoke(_parsePage, _npcScript, new List<string>(["[@演练]", .. body.Select(StayInside), ""]), "[@演练]", true)!;
             foreach (var segment in page.SegmentList)
             {
                 segment.Check(_player);
@@ -252,6 +262,25 @@ public sealed class EngineHost
         Drain();
         TakePackets();
         return (_player.Account.Gold, _player.Account.Credit, _player.Info.Inventory.Count(i => i?.Info == _placeholderItem));
+    }
+
+    /// <summary>几个人轮流点同一个按钮，每人带的金币不同，返回每人点完剩多少。停下的记号留在页上，和引擎一样。测试用。</summary>
+    internal uint[] Clicks(IReadOnlyList<string> body, params uint[] golds)
+    {
+        var page = (NPCPage)Invoke(_parsePage, _npcScript, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+        for (int n = 0; n < golds.Length; n++)
+        {
+            _player.Account.Gold = golds[n];
+            foreach (var segment in page.SegmentList)
+            {
+                if (page.BreakFromSegments) { page.BreakFromSegments = false; break; }
+                segment.Check(_player);
+            }
+            golds[n] = _player.Account.Gold;
+        }
+        Drain();
+        TakePackets();
+        return golds;
     }
 
     // ---------------- 跑命令 ----------------
