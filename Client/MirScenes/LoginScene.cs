@@ -71,7 +71,10 @@ namespace Client.MirScenes
                 Location = new Point(5, Settings.ScreenHeight - 20),
                 Parent = _background,
                 Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ClientBuildInfo,
-                    Globals.ProductDisplayName, Settings.UseTestConfig ? "Debug" : "Release", Application.ProductVersion),
+                    Globals.ProductDisplayName,
+                    GameLanguage.ClientTextMap.GetLocalization(Settings.UseTestConfig
+                        ? ClientTextKeys.LauncherBuildDebug : ClientTextKeys.LauncherBuildRelease),
+                    Application.ProductVersion),
             };
 
             TestLabel = new MirImageControl
@@ -1129,7 +1132,7 @@ namespace Client.MirScenes
             {
                 Description.Visible = true;
                 Description.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.BirthDateDescription),
-                                  Thread.CurrentThread.CurrentCulture.DateTimeFormat.ShortDatePattern.ToUpper());
+                                  new DateTime(2000, 1, 2).ToShortDateString());
             }
             private void QuestionTextBox_GotFocus(object sender, EventArgs e)
             {

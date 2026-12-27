@@ -63,9 +63,28 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             Edits(building);
             Maps(building);
             MapTitles(building);
+            SwitchOff(building);
+            GameVersion.Mark(building);
             Directory.Move(building, _target);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"测试服没写完：{error.Message}。写了一半的在 {building}，可以删掉。正式服没有动。"); }
+    }
+
+    /// <summary>测试服不能替正式服收充值，也不能占着跨服的共享文件夹。</summary>
+    private void SwitchOff(string root)
+    {
+        foreach (var (name, what) in new[] { ("Recharge.ini", "充值接口"), ("CrossSiege.ini", "跨服沙城") })
+        {
+            string path = Path.Combine(root, "Configs", name);
+            if (!File.Exists(path)) continue;
+            byte[] data = File.ReadAllBytes(path);
+            // 只动等号后面的字，用单字节读写，别的字节（不管什么编码）都不变
+            var encoding = data.Length > 1 && data[0] == 0xFF && data[1] == 0xFE ? Encoding.Unicode : Encoding.Latin1;
+            string text = encoding.GetString(data), off = Regex.Replace(text, @"(?im)^(\s*Enabled\s*=)[ \t]*(true|1|yes)\b", "$1False");
+            if (off == text) continue;
+            File.WriteAllBytes(path, encoding.GetBytes(off));
+            result.Remarks.Add(new("设置", name, $"测试服里关掉了{what}，免得和正式服抢。真要在测试服里试，把 Enabled 改回 True", false));
+        }
     }
 
     private static void Copy(string from, string to)
@@ -97,7 +116,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             {
                 var file = TextFile.Read(path, name);
                 if (file.State != FileState.Normal) { Skip("引擎原来的这个文件读不出来，没有合并"); continue; }
-                Put(path, Merge(string.Join("\r\n", file.Lines), text, result.SharedPages));
+                Put(path, MergeAll(root, string.Join("\r\n", file.Lines), text));
                 continue;
             }
             // 怪物用引擎原来的，爆率也就用引擎原来的
@@ -137,11 +156,43 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
         }
     }
 
+    /// <summary>
+    /// 引擎的 00Default 可以只写几行 #INSERT，页面都在别的文件里。同名页面在哪个文件，就接到哪个文件里，
+    /// 顺序和引擎读的一样：先是本文件，再是引用的，引用里还有引用的接在最后。
+    /// </summary>
+    private string MergeAll(string root, string engine, string gom)
+    {
+        var inserted = new List<(string Path, string Text)>();
+        var queue = new Queue<string>([engine]);
+        while (queue.TryDequeue(out string? text))
+            foreach (Match m in Regex.Matches(text, @"(?im)^\s*#INSERT\s+\[([^\]\r\n]+)\]"))
+            {
+                string file = Path.GetFullPath(Path.Combine(root, "Envir", m.Groups[1].Value.Replace('\\', Path.DirectorySeparatorChar)));
+                if (!FolderTools.Inside(file, root) || !File.Exists(file) || inserted.Any(i => i.Path.Equals(file, StringComparison.OrdinalIgnoreCase))) continue;
+                if (TextFile.Read(file, Path.GetFileName(file)) is not { State: FileState.Normal } read) continue;
+                inserted.Add((file, string.Join("\r\n", read.Lines)));
+                queue.Enqueue(inserted[^1].Text);
+            }
+        var own = Pages(engine).Pages.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var (head, extras) = Pages(gom);
+        foreach (var (file, text) in inserted)
+        {
+            var there = Pages(text).Pages.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var here = extras.Where(e => there.Contains(e.Name) && !own.Contains(e.Name)).ToList();
+            if (here.Count == 0) continue;
+            extras.RemoveAll(here.Contains);
+            string mine = string.Join("\r\n", here.SelectMany(p => p.Lines.Prepend(p.Name)));
+            Put(file, Merge(text, mine, result.SharedPages));
+        }
+        return Merge(engine, string.Join("\r\n", head.Concat(extras.SelectMany(p => p.Lines.Prepend(p.Name)))), result.SharedPages);
+    }
+
     /// <summary>两边都有的触发页面：引擎原来的先执行，GOM 的接在后面；只有一边有的直接放进去。</summary>
     public static string Merge(string engine, string gom, List<string> shared)
     {
         var (head, pages) = Pages(engine);
         var (extraHead, extras) = Pages(gom);
+        var extraPages = new List<(string, List<string>)>();
         foreach (string line in extraHead)
             if (!line.StartsWith(';') && line.Trim().Length > 0 && !head.Contains(line)) head.Add(line);
         foreach (var (name, lines) in extras)
@@ -153,6 +204,14 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             if (name.Equals("[@Main]", StringComparison.OrdinalIgnoreCase)) continue;
             shared.Add(name);
             var old = pages[at].Lines;
+            if (old.Any(l => l.Trim().Equals("BREAK", StringComparison.OrdinalIgnoreCase)))
+            {
+                // 引擎那一页有 BREAK，接在后面会被它挡住。另放一页，最先跑它，两边谁停都不碍着谁
+                string apart = name.TrimEnd(']') + "_版本]";
+                pages[at].Lines.InsertRange(0, ["; ---- 从 GOM 版本搬进来的，内容在后面那一页 ----", "#IF", "#ACT", $"LOOPGOTO {apart.Trim('[', ']')} 1", .. old.FirstOrDefault(l => l.Trim().Length > 0 && !l.Trim().StartsWith(';')) is { } next && next.Trim().StartsWith('#') ? Array.Empty<string>() : ["#IF", "#SAY"]]);
+                extraPages.Add((apart, [.. body, ""]));
+                continue;
+            }
             while (old.Count > 0 && old[^1].Trim().Length == 0) old.RemoveAt(old.Count - 1);
             old.Add("; ---- 下面是从 GOM 版本搬进来的 ----");
             // 没有 #IF 开头的话会接到上一段的条件里去
@@ -160,18 +219,19 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             old.AddRange(body);
             old.Add("");
         }
+        pages.AddRange(extraPages);
         return string.Join("\r\n", head.Concat(pages.SelectMany(p => p.Lines.Prepend(p.Name))));
+    }
 
-        static (List<string> Head, List<(string Name, List<string> Lines)> Pages) Pages(string text)
-        {
-            var head = new List<string>();
-            var pages = new List<(string, List<string>)>();
-            foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
-                if (Regex.IsMatch(line, @"^\s*\[.+\]\s*$")) pages.Add((line.Trim(), []));
-                else if (pages.Count == 0) head.Add(line);
-                else pages[^1].Item2.Add(line);
-            return (head, pages);
-        }
+    private static (List<string> Head, List<(string Name, List<string> Lines)> Pages) Pages(string text)
+    {
+        var head = new List<string>();
+        var pages = new List<(string, List<string>)>();
+        foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
+            if (Regex.IsMatch(line, @"^\s*\[.+\]\s*$")) pages.Add((line.Trim(), []));
+            else if (pages.Count == 0) head.Add(line);
+            else pages[^1].Item2.Add(line);
+        return (head, pages);
     }
 
     private void Maps(string root)
@@ -190,7 +250,12 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             }
             Copy(file, path);
             string copy = Path.Combine(client, map + ".map");
-            if (!File.Exists(copy)) Copy(file, copy);
+            if (File.Exists(copy) && File.ReadAllBytes(copy).AsSpan().SequenceEqual(File.ReadAllBytes(file))) continue;
+            // 上次的旧图、写了一半的图：先写成临时名，写完再换
+            string half = copy + ".没写完";
+            if (File.Exists(half)) File.Delete(half);
+            Copy(file, half);
+            File.Move(half, copy, true);
         }
     }
 

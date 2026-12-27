@@ -9,7 +9,7 @@ public static class Report
     /// <summary>默认放在版本文件夹旁边，不放进去。</summary>
     public static string DefaultOutput(string version)
     {
-        version = Path.TrimEndingDirectorySeparator(Path.GetFullPath(version.Trim().Trim('"')));
+        version = GameVersion.Whole(version);
         string name = Path.GetFileName(version) is { Length: > 0 } last ? last : "版本";
         return Path.Combine(Path.GetDirectoryName(version) ?? Path.GetTempPath(), $"{name}_导入检查_{DateTime.Now:yyyyMMdd_HHmmss}");
     }
@@ -22,7 +22,7 @@ public static class Report
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any()) throw new UserException("结果文件夹里已经有东西了，换一个空的：" + output);
         try
         {
-            Directory.CreateDirectory(output);
+            GameVersion.Mark(output);
             foreach (var (name, text) in result.Output)
             {
                 string path = Path.GetFullPath(Path.Combine(output, "改好的", name.Replace('/', Path.DirectorySeparatorChar)));
@@ -69,6 +69,8 @@ public static class Report
             r.Findings.Where(f => f.Outcome == Outcome.No).Select(f => new object[] { f.File, f.Line, f.Category, f.Name, f.Before, f.Note }));
         Csv(folder, "改动清单.csv", ["原文件", "行号", "原来", "改成", "说明", "要看一眼"],
             r.Changes.Select(c => new object[] { c.Source, c.Line, c.Before, c.After, c.Note, c.Confirm ? "是" : "" }));
+        Csv(folder, "停用的页面.csv", ["文件", "页面", "行号", "停了多少", "为什么"], r.Stopped.Select(s => new object[] { s.File, s.Page, s.Line, s.Partial ? "后半截" : "整页", s.Why }));
+        Csv(folder, "能跑但有坑的写法.csv", ["哪种", "改好的文件", "页面", "写法", "建议"], r.Pitfalls.Select(p => new object[] { p.What, p.File, p.Page, p.Text, p.Advice }));
         Csv(folder, "找不到的东西.csv", ["种类", "名字", "哪个文件用到", "行号", "说明"], r.Missing.Select(m => new object[] { m.Kind, m.Name, m.File, m.Line, m.Detail }));
         Csv(folder, "爆率刷怪地图里读不了的行.csv", ["哪一类", "文件", "行号", "原来的写法", "原因"], r.BadLines.Select(b => new object[] { b.Title, b.File, b.Line, b.Text, b.Reason }));
         Csv(folder, "加密和打不开的文件.csv", ["文件", "原因"], r.Encrypted.Concat(r.Unreadable).Select(f => new object[] { f.Name, f.Reason }));
@@ -103,8 +105,8 @@ public static class Report
         if (r.Database.ItemNames.Count == 0) list.Add("没读到物品数据库，物品名对不对查不了。" + GomDatabase.HowToExport);
         foreach (var g in r.Groups.Where(g => g.Outcome == Outcome.No).Take(6))
             list.Add($"{Title(g)}：{g.Count} 处，在 {g.Files} 个文件里。{g.Note}。");
-        int free = r.Findings.Count(f => f.Outcome == Outcome.No && f.Category == "命令" && ScriptConverter.Deducts(f.Name, f.Before));
-        if (free > 0) list.Add($"有 {free} 处是扣东西的命令引擎不支持。改好的脚本会在那里停住，不会白送奖励，但功能也用不了，要换个写法。");
+        if (r.Stopped.Count > 0) list.Add($"有 {r.Stopped.Count} 个页面停用了：里面有认不出的条件或者扣东西的命令，照搬会白送东西。玩家点了会看到“{ScriptConverter.StoppedMessage}”，补好才能用。");
+        if (r.Pitfalls.Count > 0) list.Add($"有 {r.Pitfalls.Count} 处能跑，但容易出事，开区前看一遍“能跑，但有已知的坑”。");
         foreach (string kind in new[] { "脚本文件", "物品", "怪物", "地图" })
         {
             var names = r.Missing.Where(m => m.Kind == kind).Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -162,8 +164,24 @@ public static class Report
         var first = Priorities(r);
         if (first.Count > 0) h.Append("<h2>先处理这几项</h2><div class=\"card\"><ol>").Append(string.Concat(first.Select(f => $"<li>{E(f)}</li>"))).Append("</ol></div>");
 
-        Groups("不支持的命令", "改好的脚本里，这些行前面加了“; [不支持]”停用了。认不出的条件一律当作不成立，认不出的扣除会停在那里，免得白送东西。",
+        Groups("不支持的命令", "改好的脚本里，这些行前面加了“; [不支持]”停用了。认不出的是条件，或者是扣东西、算数、跳转的，那一页整页停用，免得白送东西。",
             r.Groups.Where(g => g.Outcome == Outcome.No).ToList(), 60, false);
+        if (r.Stopped.Count > 0)
+        {
+            h.Append($"<h2>停用的页面</h2><p>玩家点进来会看到“{ScriptConverter.StoppedMessage}”，不收也不给。上线、杀怪这类自动触发的页面，前面不相干的几段照样跑，只停后面。原来的内容都在，每行前面加了分号。</p><div class=\"wrap\"><table><tr><th>文件</th><th>页面</th><th>停了多少</th><th>为什么</th></tr>");
+            foreach (var s in r.Stopped.Take(80)) h.Append($"<tr><td>{E(s.File)}</td><td><code>{E(s.Page)}</code></td><td>{(s.Partial ? "后半截" : "整页")}</td><td>{E(Short(s.Why, 160))}</td></tr>");
+            h.Append("</table></div>").Append(More(r.Stopped.Count, 80, "停用的页面.csv"));
+        }
+        if (r.Pitfalls.Count > 0)
+        {
+            h.Append("<h2>能跑，但有已知的坑</h2><p>按写法找出来的，不一定每处都有问题。没有替你改，看一眼再决定。</p><div class=\"wrap\"><table><tr><th>哪种</th><th>次数</th><th>建议</th><th>例子</th></tr>");
+            foreach (var g in r.Pitfalls.GroupBy(p => p.What).OrderByDescending(g => g.Count()))
+            {
+                var p = g.First();
+                h.Append($"<tr><td>{E(p.What)}</td><td class=\"n\">{g.Count():N0}</td><td>{E(p.Advice)}</td><td><code>{E(Short(p.Text))}</code><br><span class=\"mute\">{E(p.File)} {E(p.Page)}</span></td></tr>");
+            }
+            h.Append("</table></div><p class=\"mute\">每一处都在“明细\\能跑但有坑的写法.csv”。</p>");
+        }
         Groups("已经自动改好的", "例子里上面是 GOM 的写法，箭头后面是改成的写法。每一行改完都交给引擎的脚本解析器试过，认得才算数。",
             r.Groups.Where(g => g.Outcome == Outcome.Auto).ToList(), 40, true);
 

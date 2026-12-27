@@ -128,7 +128,7 @@ public sealed partial class Importer
             if (ItemNamed(c[1]) is not { } item) { Skip($"数据库里没有物品“{c[1]}”"); continue; }
             if (cost == 0) { Skip("价格是 0，引擎里会变成白送"); continue; }
             if (price.Length > 1 && price[1] is not ("" or "0")) { odd++; Note("商铺", c[1], $"价格写的是 {c[at]}，竖线后面的 {price[1]} 各家说法不一样（数量或者货币），先按元宝 {cost} 卖"); }
-            var entry = new GameShopItem { GIndex = ++world.GameshopIndex, ItemIndex = item.Index, Info = item, GoldPrice = 0, CreditPrice = cost, CanBuyCredit = true, CanBuyGold = false, Count = 1, Class = "All", Category = tab >= 0 && tab < ShopTabs.Length ? ShopTabs[tab] : "其他", Date = date };
+            var entry = new GameShopItem { GIndex = ++world.GameshopIndex, ItemIndex = item.Index, Info = item, GoldPrice = 0, CreditPrice = cost, CanBuyCredit = true, CanBuyGold = false, Count = (ushort)Sheets(item), Class = "All", Category = tab >= 0 && tab < ShopTabs.Length ? ShopTabs[tab] : "其他", Date = date };
             world.GameShopList.Add(entry);
             Count("商铺")[0]++;
             string text = string.Join("\n", string.Join(' ', c.Skip(at + (buy ? 4 : 3))).Split('|', '\\').Select(t => t.Trim()).Where(t => t.Length > 0));
@@ -180,26 +180,45 @@ public sealed partial class Importer
 
     // ---------- 捆装拆包 ----------
 
-    private readonly Dictionary<int, List<string>> _packs = [];
+    /// <summary>引擎里的双击编号 → 捆装的名字，和它在拆包表里的编号。</summary>
+    private readonly Dictionary<int, (string Name, int Shape)> _packs = [];
+    private int _sparePack = UnbindBase + 12000;
+
+    /// <summary>几种捆装用同一个拆包编号时，各给各的：拆不开要退回，不能把便宜的退成贵的。</summary>
+    private void Pack(ItemInfo item)
+    {
+        int shape = item.Shape - UnbindBase;
+        if (_packs.ContainsKey(item.Shape))
+        {
+            if (_sparePack >= short.MaxValue) { item.Type = ItemType.Nothing; item.Shape = 0; Note("拆包", item.Name, "同一个拆包编号的捆装太多，引擎的编号不够用，这个搬成了普通物品"); return; }
+            item.Shape = (short)++_sparePack;
+        }
+        _packs[item.Shape] = (item.Name, shape);
+    }
+
+    /// <summary>护身符这类 GOM 按包、引擎按张的，一包是几张。</summary>
+    private readonly Dictionary<string, int> _sheets = new(StringComparer.OrdinalIgnoreCase);
+    private int Sheets(ItemInfo item) => _sheets.GetValueOrDefault(item.Name.Replace(" ", ""), 1);
 
     private void Unbind()
     {
         if (_unbind.Count == 0) return;
         var pages = new StringBuilder();
         int done = 0;
-        foreach (var (shape, users) in _packs.OrderBy(p => p.Key))
+        foreach (var (use, (pack, shape)) in _packs.OrderBy(p => p.Key))
         {
             var (name, count) = _unbind[shape];
-            if (ItemNamed(name) is not { } item) { Note("拆包", string.Join("、", users), $"要拆出来的“{name}”数据库里没有，双击只会提示", true); pages.Append(Page(shape, $"#IF\r\n#ACT\r\nGIVEITEM {users[0]} 1\r\nLOCALMESSAGE \"拆不开：少了{name}\" System\r\n")); continue; }
+            if (ItemNamed(name) is not { } item) { Note("拆包", pack, $"要拆出来的“{name}”数据库里没有，双击只会提示", true); pages.Append(Page(use, $"#IF\r\n#ACT\r\nGIVEITEM {pack} 1\r\nLOCALMESSAGE \"拆不开：少了{name}\" System\r\n")); continue; }
+            count = Math.Min(count * Sheets(item), ushort.MaxValue);
             int slots = (count + Math.Max(1, (int)item.StackSize) - 1) / Math.Max(1, (int)item.StackSize);
-            pages.Append(Page(shape, $"#IF\r\nHASBAGSPACE >= {slots}\r\n#ACT\r\nGIVEITEM {item.Name} {count}\r\n#ELSEACT\r\nGIVEITEM {users[0]} 1\r\nLOCALMESSAGE \"背包满了，先腾出 {slots} 格再拆\" System\r\n"));
-            done += users.Count;
+            pages.Append(Page(use, $"#IF\r\nHASBAGSPACE >= {slots}\r\n#ACT\r\nGIVEITEM {item.Name} {count}\r\n#ELSEACT\r\nGIVEITEM {pack} 1\r\nLOCALMESSAGE \"背包满了，先腾出 {slots} 格再拆\" System\r\n"));
+            done++;
         }
         if (pages.Length > 0) Edit("Envir/NPCs/00Default.txt", old => ServerWriter.Merge(old, pages.ToString(), _result.SharedPages));
-        int idle = _unbind.Keys.Count(k => !_packs.ContainsKey(k));
+        int idle = _unbind.Keys.Count(k => !_packs.Values.Any(p => p.Shape == k));
         Tell("捆装拆包", "UnbindList.txt", Moved, $"{done:N0} 种捆装，双击拆开，做成了 00Default 里的脚本。药吃完自动拆下一捆是 GOM 内挂的功能，引擎没有。" + (idle > 0 ? $"表里另外 {idle:N0} 行没有对应的捆装物品。" : ""));
 
-        static string Page(int shape, string body) => $"[@_UseItem({UnbindBase + shape})]\r\n{body}\r\n";
+        static string Page(int use, string body) => $"[@_UseItem({use})]\r\n{body}\r\n";
     }
 
     // ---------- 打造 ----------
@@ -228,10 +247,10 @@ public sealed partial class Importer
             {
                 // 引擎一格只认一叠；不能叠加的材料，要几个就占几格
                 var item = ItemNamed(part.Name)!;
-                for (int left = part.Count, stack = Math.Max(1, (int)item.StackSize); left > 0; left -= stack) rows.Add($"{item.Name} {Math.Min(left, stack)}");
+                for (int left = part.Count * Sheets(item), stack = Math.Max(1, (int)item.StackSize); left > 0; left -= stack) rows.Add($"{item.Name} {Math.Min(left, stack)}");
             }
             if (rows.Count > 6) { Fail(name, $"材料要占 {rows.Count} 格，引擎的打造窗口只有 6 格。可以在 NPC 脚本里用 CHECKITEM、TAKE、GIVE 写"); continue; }
-            string text = $"[Recipe]\r\nAmount 1\r\nChance 100\r\nGold {gold}\r\n\r\n[Ingredients]\r\n{string.Join("\r\n", rows)}\r\n";
+            string text = $"[Recipe]\r\nAmount {Sheets(made)}\r\nChance 100\r\nGold {gold}\r\n\r\n[Ingredients]\r\n{string.Join("\r\n", rows)}\r\n";
             if (!_result.Recipes.Add(made.Name)) { Fail(name, "前面已经有一份配方，用前面的"); continue; }
             Edit($"Envir/Recipe/{made.Name}.txt", old => { if (old.Length > 0) Note("打造", made.Name, "引擎里已经有这份配方，测试服里换成了版本的"); return text; });
         }

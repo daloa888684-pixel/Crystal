@@ -1,0 +1,28 @@
+Index	X	Y	Width	Height	Style	Text	Original	Opaque
+50	47	10	254	29	embedded	修改密码	CHANGE PASSWORD	False
+50	18	73	142	21	field	账号	ACCOUNT(ID)	False
+50	18	111	142	21	field	当前密码	CURRENT PASSWORD	False
+50	18	149	142	21	field	新密码	NEW PASSWORD	False
+50	18	187	142	21	field	确认新密码	CONFIRM NEW PASS	False
+63	170	9	247	32	embedded	注册账号	NEW ACCOUNT	False
+63	103	101	117	22	field	账号	ACCOUNT (ID)	False
+63	103	127	117	22	field	密码	PASSWORD	False
+63	103	153	117	22	field	确认密码	CONFIRM	False
+63	103	187	117	22	field	真实姓名	REAL NAME	False
+63	103	213	117	22	field	出生日期	DATE OF BIRTH	False
+63	103	247	117	22	field	密保问题	SECRET QUESTION	False
+63	103	273	117	22	field	密保答案	ANSWER	False
+63	103	309	117	22	field	电子邮箱	EMAIL ADDRESS	False
+63	142	430	61	15	normal	确定	OK	False
+63	418	430	61	15	normal	取消	CANCEL	False
+79	0	0	100	117	mode	测试模式	TEST MODE	False
+940	0	0	92	20	loading	加载中…	Loading...	True
+941	0	0	92	20	loading	加载中…	Loading...	True
+942	0	0	92	20	loading	加载中…	Loading...	True
+943	0	0	92	20	loading	加载中…	Loading...	True
+944	0	0	92	20	loading	加载中…	Loading...	True
+945	0	0	92	20	loading	加载中…	Loading...	True
+946	0	0	92	20	loading	加载中…	Loading...	True
+947	0	0	92	20	loading	加载中…	Loading...	True
+948	0	0	92	20	loading	加载中…	Loading...	True
+949	0	0	92	20	loading	加载中…	Loading...	True

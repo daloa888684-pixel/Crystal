@@ -20,6 +20,9 @@ public sealed record Change(string File, string Source, int Line, string Before,
 /// <summary>同一个命令合在一起。</summary>
 public sealed record Group(string Category, string Name, Outcome Outcome, int Count, int Files, string Purpose, string Note, string Example, string ExampleAfter, bool Confirm, int Impact, IReadOnlyList<string> FileList);
 
+/// <summary>因为有认不出的条件或扣除，停用的页面。Partial：触发页只停后半截。</summary>
+public sealed record StoppedPage(string File, string Page, int Line, bool Partial, string Why);
+
 public sealed class ScanResult
 {
     public required GameVersion Version { get; init; }
@@ -29,6 +32,8 @@ public sealed class ScanResult
     public List<DataFile> Data { get; } = [];
     public List<BadLine> BadLines { get; } = [];
     public List<Change> Changes { get; } = [];
+    public List<StoppedPage> Stopped { get; } = [];
+    public List<Pitfall> Pitfalls { get; set; } = [];
     public List<TextFile> Encrypted { get; } = [];
     public List<TextFile> Unreadable { get; } = [];
     public List<string> Warnings { get; } = [];
