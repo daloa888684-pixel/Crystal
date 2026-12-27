@@ -405,8 +405,8 @@ internal static partial class Scenarios
                             "Wall" => saved.WallList.Single().Health == 500,
                             "Archer" => saved.ArcherList.Single().Alive,
                             "Schedule" => saved.AttackerID == b.MyGuild.Guildindex,
-                            "start" => main.WarIsOn && saved.AttackerID == a.MyGuild.Guildindex,
-                            _ => !main.WarIsOn && saved.AttackerID == -1
+                            "start" => main.WarIsOn && saved.AttackerID == b.MyGuild.Guildindex,
+                            _ => !main.WarIsOn && saved.AttackerID == b.MyGuild.Guildindex
                         };
                         Check.That(dirty && correct && !info.NeedSave, "未更新到普通存盘");
                     });

@@ -2782,6 +2782,7 @@ namespace Server.MirObjects
                 }
             }
 
+            ScriptTriggers.Stepped(this, running: false); //[@Walk]（claude/gom-cmd3-triggers）
             return true;
         }
         public bool Run(MirDirection dir)
@@ -2925,6 +2926,7 @@ namespace Server.MirObjects
                 }
             }
 
+            ScriptTriggers.Stepped(this, running: true); //[@Run]（claude/gom-cmd3-triggers）
             return true;
         }
         protected virtual void Moved()
@@ -7234,7 +7236,7 @@ namespace Server.MirObjects
             if (magic.IsScriptCast) return;
             byte exp = (byte)(Envir.Random.Next(3) + 1);
 
-            if (Settings.MentorSkillBoost && Info.Mentor != 0 && Info.IsMentor)
+            if (Settings.MentorSkillBoost && Info.Mentor != 0 && !Info.IsMentor)
             {
                 if (HasBuff(BuffType.Mentee, out _))
                 {
@@ -7565,7 +7567,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage, scriptAttacker as PlayerObject);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
@@ -7677,7 +7679,7 @@ namespace Server.MirObjects
 
             ChangeHP(armour - damage, attacker);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
         public override int Struck(int damage, DefenceType type = DefenceType.ACAgility)

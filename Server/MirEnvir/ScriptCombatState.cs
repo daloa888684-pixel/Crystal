@@ -93,6 +93,9 @@ internal sealed class ScriptCombatState
         }
     }
 
+    /// <summary>这个人正在结算的技能；普通攻击是 None（claude/gom-cmd3-combat）。</summary>
+    internal static Spell ActiveSpell(HumanObject attacker) => activeSkill.Attacker == attacker ? activeSkill.Spell : Spell.None;
+
     internal static SkillScope EnterSkill(HumanObject caster, Spell spell)
     {
         return new SkillScope(caster, spell);

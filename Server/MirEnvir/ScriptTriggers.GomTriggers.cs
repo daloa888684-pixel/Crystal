@@ -168,6 +168,7 @@ namespace Server.MirEnvir
                 ["KILLEDY"] = victim.CurrentLocation.Y.ToString(),
                 ["KILLEDRED"] = PKRules.IsRed(victim.PKPoints) ? "1" : "0",
                 ["KILLTYPE"] = how,
+                [CurrentTargetKey] = victim.ObjectID.ToString(), //<$C.USERNAME> 等（claude/gom-cmd3-combat）
             });
         }
 

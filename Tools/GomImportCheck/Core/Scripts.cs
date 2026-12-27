@@ -86,7 +86,6 @@ public sealed partial class ScriptConverter
         ["Login"] = ("_Login", "上线触发", false),
         ["OnKillMob"] = ("_KillMob", "杀怪触发", false), ["KillMon"] = ("_KillMob", "杀怪触发", false),
         ["AttackDamage"] = ("_AttackDamage", "攻击伤害触发", true), ["StruckDamage"] = ("_StruckDamage", "被攻击伤害触发", true),
-        ["Attack"] = ("_Attack", "攻击触发", true),
         ["BeginTakeOn"] = ("_TakeOnBefore", "穿装备前触发", false), ["BeginTakeOff"] = ("_TakeOffBefore", "脱装备前触发", false),
         ["TakeOnEx"] = ("_Equip", "穿上装备触发", false), ["TakeOffEx"] = ("_Unequip", "脱下装备触发", false),
     };
@@ -232,6 +231,11 @@ public sealed partial class ScriptConverter
         return found;
     }
 
+    private HashSet<string>? _dropPages;
+    /// <summary>爆率文件里“物品|@页面”指过来的页面（claude/gom-cmd5-small）。</summary>
+    private HashSet<string> DropPages => _dropPages ??= _version.TextsIn("MonItems").SelectMany(text => TextFile.Read(text.Path, text.Name).Lines)
+        .Select(line => Regex.Match(line, @"^\s*\d+/\d+\s+[^|\s]+\|(@[^|@\s\[\]]+)")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     private static string Bare(string label) => label.Trim('[', ']', '~').Trim();
 
     private string PageLink(string page)
@@ -268,6 +272,11 @@ public sealed partial class ScriptConverter
             return page.Label;
         }
         if (linked) return page.Label;
+        if (DropPages.Contains(bare))
+        {
+            Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
+            return page.Label;
+        }
         Report("触发点", bare, Outcome.No, doc.Name, page.Line, page.Label, "", "引擎没有这个触发点，也没有别的页面跳到这里，不会执行");
         return page.Label;
 
@@ -355,6 +364,7 @@ public sealed partial class ScriptConverter
         if (lines.Any(l => Regex.IsMatch(l, @"^(BREAK|TAKEW|TAKEDLGITEM)\b", RegexOptions.IgnoreCase))) lines.AddRange(["#IF", "#ACT"]);
     }
 
+    private const string AfterBreak = "写在 BREAK 后面，引擎照样会跑，GOM 跑不跑拿不准";
     public const string StoppedMessage = "这个功能还没搬好";
     public const string PartMessage = "这里有一部分还没搬好";
 
@@ -377,7 +387,7 @@ public sealed partial class ScriptConverter
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
-        bool robot = doc.Kind == ScriptKind.Robot;
+        bool robot = doc.Kind == ScriptKind.Robot, broke = false;
 
         void FlushSay()
         {
@@ -459,6 +469,21 @@ public sealed partial class ScriptConverter
             return false;
         }
 
+        // 转满以后引擎转不动，钱却照收：在这一段的条件里加一条“还没转满”
+        bool LeaveRoom()
+        {
+            if (section != Section.Act) return false;
+            if (block >= output.Count || output[block] != "#IF")
+            {
+                // 没写 #IF，直接 #ACT 的
+                int act = output.LastIndexOf("#ACT");
+                if (act < block || output.Skip(block).Any(l => l.StartsWith("#IF") || l == "#OR")) return false;
+                output.InsertRange(act, ["#IF", Rewriter.RebirthRoom]);
+            }
+            else if (!output.Skip(block).Contains(Rewriter.RebirthRoom)) output.Insert(block + 1, Rewriter.RebirthRoom);
+            return _rewriter.CapsRebirth = true;
+        }
+
         void Halt(int number, string text, string why, bool whole = false, bool check = false) => stops.Add(new(number, text, why, whole, block, check));
 
         void Start() { block = output.Count; blocks.Add(block); }
@@ -467,6 +492,7 @@ public sealed partial class ScriptConverter
         {
             string upper = Regex.Replace(line.ToUpperInvariant(), @"^#\s+", "#");
             string word = Regex.Match(upper, @"^#[A-Z]*").Value;
+            broke &= word is "#CALL" or "#CALLEX";
             switch (word)
             {
                 case "#IF":
@@ -536,6 +562,7 @@ public sealed partial class ScriptConverter
             bool dialog = !robot && HasDialog(body), jump = dialog && (LastThing(page, index) || OnlyTalks(body));
             if (late || jump) go = "GOTO " + name;
             output.Add(go);
+            if (broke && Arrives(key)) Halt(number, line, AfterBreak);
             if (HasStakes(body)) stakes.Add(block);
             if (DoesThings(body)) done.Add(block);
             marks.AddRange(Marks(body).Select(m => (block, m)));
@@ -590,6 +617,8 @@ public sealed partial class ScriptConverter
                 bool deducts = Deducts(rewrite.Name, line);
                 pays |= deducts;
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
+                if (broke && (deducts || Stake.IsMatch(rewrite.Name))) Halt(number, line, AfterBreak);
+                broke |= rewrite.Name.Equals("BREAK", StringComparison.OrdinalIgnoreCase);
                 if (Works(line)) done.Add(block);
                 if (Mark(line) is { } mark) marks.Add((block, mark));
                 if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
@@ -598,6 +627,7 @@ public sealed partial class ScriptConverter
                     foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])@[^\s:|<>()]+"))
                         if (Sibling(doc.Name, link.Value) is { } target && target != Key(doc, page) && PageAt(target) is { } there)
                         {
+                            if (broke && Arrives(target)) Halt(number, line, AfterBreak);
                             if (HasStakes(there)) stakes.Add(block);
                             if (DoesThings(there)) done.Add(block);
                             marks.AddRange(Marks(there).Select(m => (block, m)));
@@ -607,6 +637,7 @@ public sealed partial class ScriptConverter
                         }
             }
             string after = string.Join(" ⏎ ", rewrite.Lines);
+            if (rewrite.Name == "RENEWLEVEL" && rewrite.Lines.Count > 1 && !LeaveRoom()) (note, rewrite) = (note + "。这一段加不了“没转满”的判断，转满以后还会照收，要自己加", rewrite with { Confirm = true });
             Report(category, rewrite.Name, rewrite.Outcome, doc.Name, number, line, rewrite.Outcome == Outcome.Ok ? "" : after, note, rewrite.Confirm);
             output.AddRange(rewrite.Lines);
         }
@@ -717,8 +748,6 @@ public sealed partial class ScriptConverter
         // 按钮里外套着颜色，引擎拆不开，客户端也会乱：按钮上的颜色都去掉
         line = Regex.Replace(line, @"\{(<(?!\$)[^<>]*/~?@[^<>]*>)[|/][^{}]*\}", "$1");
         line = Regex.Replace(line, @"<(?!\$)[^<>]*/~?@[^<>]*>", m => Regex.Replace(m.Value, @"\{([^{}|/]*)[|/][^{}]*\}", "$1"));
-        if (Regex.Match(line, @"@@InputInteger\d*", RegexOptions.IgnoreCase) is { Success: true } integer)
-            Report("对话标签", "@@InputInteger", Outcome.No, doc.Name, number, integer.Value, "", "引擎没有只能填数字的输入框，改用 @@InputString，再用 CHKSTR 一类查填的是不是数字");
         line = Regex.Replace(line, @"(/@[^<>/]+)/(?:F|S|AUTO)COLOR=[^<>]*>", "$1>", RegexOptions.IgnoreCase);
         line = AutoColour.Replace(line, m => $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}");
         line = Inline.Replace(line, m => m.Groups[1].Success ? $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}" : $"{{{m.Groups[3].Value}/{ColourName(m.Groups[4].Value)}}}");
@@ -922,6 +951,9 @@ public sealed partial class ScriptConverter
             lines = [.. head, "#ACT", .. lines];
             add(page, lines, true);
         }
+        // 要放在上线页最前面，后面的“新人”判断才对
+        if (_rewriter.CapsRebirth) add("[@Startup]", ["; 引擎最多转几次。改了 Configs\\RebirthTitle.ini 的 MaxRebirth，这个数也要改成一样", "#ACT", $"MOV {Rewriter.RebirthLimit} {Rewriter.DefaultRebirths}"], true);
+        if (_rewriter.CountsLogins) add("[@_Login]", ["; 数上线次数，第一次上线的算新人", "#ACT", $"INC {Rewriter.LoginCount} 1"], true);
     }
 
     /// <summary>J 变量上次是哪天清的。</summary>
@@ -936,13 +968,22 @@ public sealed partial class ScriptConverter
     /// </summary>
     private List<string> ClearOnOpen(ScriptDoc doc, ScriptPage page, List<string> lines)
     {
+        // 数字输入框填的在 N 变量里，页面里的 N 都换成了 U，进来先抄过去
+        if (Regex.Match(Bare(page.Label), @"^@InputInteger(\d{1,2})$", RegexOptions.IgnoreCase) is { Success: true } asked &&
+            _rewriter.Variables.TryGetValue("N" + int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture), out string? copy))
+            return ["; 玩家填的数字在 N 变量里，抄到换过名的变量", "#ACT", $"MOV {copy} <$STR(N{int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture)})>", .. Joined(lines), .. lines];
         if (doc.Kind != ScriptKind.Npc || !Bare(page.Label).Equals("@main", StringComparison.OrdinalIgnoreCase)) return lines;
         string file = string.Join('\n', doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)), main = string.Join('\n', page.Lines.Select(l => l.Text));
         var used = _rewriter.Variables.Where(v => v.Key[0] == 'P' && Uses(file, v.Key)).ToList();
         if (used.Count == 0 || used.Any(v => Uses(main, v.Key))) return lines;
-        string? head = lines.FirstOrDefault(l => !l.StartsWith(';'));
-        string[] join = head == null || head.StartsWith("#IF") || head == "#OR" ? [] : head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"];
-        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. join, .. lines];
+        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. Joined(lines), .. lines];
+
+        static string[] Joined(List<string> lines) => lines.FirstOrDefault(l => !l.StartsWith(';')) switch
+        {
+            null or "#OR" => [],
+            var head when head.StartsWith("#IF") => [],
+            var head => head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"],
+        };
 
         static bool Uses(string text, string variable) => Regex.IsMatch(text, $@"(?<![A-Za-z0-9_\$]){variable}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase);
     }

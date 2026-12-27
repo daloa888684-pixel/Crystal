@@ -1219,7 +1219,7 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier);
+                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier, EXPOwner as PlayerObject, this);
 
                 if (reward != null)
                 {
@@ -1255,12 +1255,13 @@ namespace Server.MirObjects
                         EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Monster);
                         var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
                             ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
-                        if (result == DropVisibility.DropResult.Failed) return;
+                        if (result == DropVisibility.DropResult.Failed) continue;
                         if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate)
                             ScriptTriggers.OnMonsterItemDropped(this, item);
                     }
                 }
             }
+            ReportUnplacedLoot();
         }
 
         private MapObject _itemDropKiller;
@@ -1287,7 +1288,12 @@ namespace Server.MirObjects
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            if (!ob.Drop(Settings.DropRange)) return false;
+            if (!LootSpread.Drop(ob))
+            {
+                NoteUnplacedLoot(item.FriendlyName);
+                if (!_scriptLootTemplate) ItemInstanceStore.RemoveLostDrop(item);
+                return false;
+            }
             DropVisibility.RareMonsterDrop(this, item, ob.CurrentLocation);
             return true;
         }
@@ -1309,7 +1315,7 @@ namespace Server.MirObjects
                     OwnerTime = Envir.Time + Settings.Minute,
                 };
 
-                ob.Drop(Settings.DropRange);
+                if (!LootSpread.Drop(ob)) NoteUnplacedLoot($"金币 {ob.Gold}");
             }
 
             return true;
@@ -2813,7 +2819,7 @@ namespace Server.MirObjects
                     PlayerObject player = Envir.GetPlayer(mentee?.Name);
                     if (player != null && player.CurrentMap == attacker.CurrentMap && Functions.InRange(player.CurrentLocation, attacker.CurrentLocation, Globals.DataRange) && !player.Dead)
                     {
-                        if (GroupMembers != null && GroupMembers.Contains(player))
+                        if (attacker.GroupMembers != null && attacker.GroupMembers.Contains(player))
                             damage += (int)Math.Round((double)(damage * attacker.Stats[Stat.MentorDamageRatePercent]) / 100);
                     }
                 }
@@ -2838,10 +2844,11 @@ namespace Server.MirObjects
 
             if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             bool wasAlive = !Dead;
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker));
             if (wasAlive && Dead && GetAttacker(attacker) is PlayerObject finisher) finisher.GomLastKilledMonster = Info;
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 
@@ -2915,9 +2922,10 @@ namespace Server.MirObjects
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 

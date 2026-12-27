@@ -101,12 +101,21 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
         File.WriteAllText(path, text, new UTF8Encoding(false));
     }
 
+    /// <summary>脚本里记的“最多转几次”，跟着这个服务端自己的设置。</summary>
+    internal static string Rebirths(string root, string text)
+    {
+        string line = $"MOV {Rewriter.RebirthLimit} ", path = Path.Combine(root, "Configs", "RebirthTitle.ini");
+        if (!text.Contains(line) || !File.Exists(path)) return text;
+        var set = Regex.Match(File.ReadAllText(path), @"^\s*MaxRebirth\s*=\s*(\d{1,4})", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        return set.Success ? text.Replace(line + Rewriter.DefaultRebirths, line + Math.Min(250, int.Parse(set.Groups[1].Value))) : text;
+    }
+
     private void Scripts(string root)
     {
         var skipped = result.SameNames.Where(s => s.Kind == "怪物" && !s.UseGom).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, converted) in result.Scan.Output)
         {
-            string text = name.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase) ? Craft(name, converted) : converted;
+            string text = name.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase) ? Craft(name, Rebirths(root, converted)) : converted;
             if (!name.StartsWith("Envir/", StringComparison.Ordinal)) continue;
             string path = Path.GetFullPath(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)));
             if (!FolderTools.Inside(path, root)) continue;

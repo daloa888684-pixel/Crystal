@@ -16,14 +16,14 @@ internal static partial class Scenarios
         const int port = Lab.FirstPort;
         string path = Path.Combine(evidence, "绑定装备");
         await using (var sample = new Lab(root, path))
-            await sample.Start(port, token, "storage-bound-gear");
+            await sample.Start(port, token, "storage-BoundGear");
         var rows = File.ReadAllLines(Path.Combine(path, "绑定.txt"));
         var failed = rows.Where(row => row.StartsWith("失败 ")).ToArray();
         Check.That(rows.Length > 0 && failed.Length == 0, string.Join("；", failed));
         return "白名死亡时绑定的装备和背包物品都留着，没绑定的照常掉；重置附加属性后强化等级和来历不变";
     }
 
-    internal static void CheckBoundGear(Envir world, string report)
+    internal static void RulesBoundGear(Envir world, string report)
     {
         const int size = 40;
         var rows = new List<string>();

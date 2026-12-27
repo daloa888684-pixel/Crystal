@@ -11,6 +11,7 @@ namespace Server.MirObjects.Monsters
         protected override bool CanRegen { get { return false; } }
 
         private byte _stage = 0;
+        internal bool Vulnerable => _stage >= 4; //切割也要到这个阶段（claude/gom-cmd3-combat）
         private bool _begin = false;
 
         private bool _raged = false;
