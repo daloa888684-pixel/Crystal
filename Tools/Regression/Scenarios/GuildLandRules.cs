@@ -17,7 +17,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-GuildLand");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 9 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 11 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         return $"{rows.Length} 项通过，核对领地地图不在时的处理、卖家、挂牌价和倒计时";
     }
 
@@ -100,6 +100,27 @@ internal static partial class Scenarios
             home.Process();
             var land = world.GTMapList[0];
             Check.That(land.Owner == "None" && land.Price == Settings.BuyGTGold && land.Leader2 == "" && home.GTPrice == 0, "没有收干净");
+        });
+        Run("客户端每一种包服务端都认得", () =>
+        {
+            var make = typeof(Packet).GetMethod("GetClientPacket", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var lost = Enum.GetValues<ClientPacketIds>().Where(id => (make.Invoke(null, [(short)id]) as Packet)?.Index != (short)id).ToList();
+            Check.That(lost.Count == 0, $"不认得 {string.Join("、", lost)}");
+        });
+        Run("点购买按钮，领地能买到", () =>
+        {
+            Reset();
+            var land = Land(5, "验收甲会", 0);
+            home.GTIndex = 5; home.GTRent = world.Now.AddDays(5); home.Gold = 100;
+            buyer.EndGT();
+            buyer.Gold = 9000;
+            home.GTForSale(null, 3000);
+            byte[] wire = [.. new ClientPackets.PurchaseGuildTerritory { Owner = "验收甲会" }.GetPacketBytes()];
+            var got = Packet.ReceivePacket(wire, out byte[] rest);
+            Check.That(got is ClientPackets.PurchaseGuildTerritory && rest.Length == 0, "包没读出来");
+            (line.Stage, line.Player) = (GameStage.Game, chief);
+            typeof(MirConnection).GetMethod("ProcessPacket", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(line, [got]);
+            Check.That(land.Owner == "验收乙会" && buyer.Gold == 6000 && home.Gold == 3100, $"主人 {land.Owner}，买家 {buyer.Gold}，卖家 {home.Gold}");
         });
         // 存到盘上再读回来，等于突然断电重开
         world.GuildRefreshNeeded = false;

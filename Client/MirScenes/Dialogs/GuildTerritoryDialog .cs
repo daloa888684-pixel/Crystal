@@ -188,6 +188,7 @@ namespace Client.MirScenes.Dialogs
                 if (GT.Status.Text != GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ForSale)) return;
 
                 Network.Enqueue(new C.PurchaseGuildTerritory { Owner = GT.GuildOwner.Text });
+                Network.Enqueue(new C.GuildTerritoryPage { Page = Page }); // 买完刷新这一页
             };
 
             #endregion
