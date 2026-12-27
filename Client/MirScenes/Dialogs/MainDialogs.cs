@@ -563,7 +563,9 @@ namespace Client.MirScenes.Dialogs
     public sealed class ChatDialog : MirImageControl
     {
         public List<ChatHistory> FullHistory = new List<ChatHistory>();
+        private const int MaxChatMessages = 500;
         private readonly List<ChatHistory> _chatMessages = new();
+        private readonly Queue<int> _chatRows = new(); //每条消息占几行，和上面一一对应
         private List<string> _chatFontChoices;
         public List<ChatHistory> History = new List<ChatHistory>();
         public List<MirLabel> ChatLines = new List<MirLabel>();
@@ -913,8 +915,13 @@ namespace Client.MirScenes.Dialogs
 
             bool keepNewest = StartIndex >= Math.Max(0, History.Count - LineCount);
             FullHistory.Clear();
+            _chatRows.Clear();
             foreach (ChatHistory message in _chatMessages)
-                FullHistory.AddRange(WrapChat(message));
+            {
+                List<ChatHistory> lines = WrapChat(message).ToList();
+                _chatRows.Enqueue(lines.Count);
+                FullHistory.AddRange(lines);
+            }
             Update(keepNewest);
         }
 
@@ -925,7 +932,24 @@ namespace Client.MirScenes.Dialogs
             List<ChatHistory> lines = WrapChat(message).ToList();
             if (StartIndex == History.Count - LineCount) StartIndex += lines.Count;
             FullHistory.AddRange(lines);
+            _chatRows.Enqueue(lines.Count);
+            TrimChat();
             Update();
+        }
+
+        // 只留最近的消息。往上翻着看的时候，画面停在原来那几行。
+        private void TrimChat()
+        {
+            while (_chatMessages.Count > MaxChatMessages)
+            {
+                int rows = _chatRows.Dequeue();
+                int shown = 0;
+                while (shown < rows && shown < History.Count && History[shown] == FullHistory[shown]) shown++;
+                _chatMessages.RemoveAt(0);
+                FullHistory.RemoveRange(0, rows);
+                History.RemoveRange(0, shown);
+                StartIndex = Math.Max(0, StartIndex - shown);
+            }
         }
 
         private IEnumerable<ChatHistory> WrapChat(ChatHistory message)

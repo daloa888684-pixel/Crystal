@@ -261,10 +261,10 @@ namespace Client.MirObjects
             switch (BaseImage)
             {
                 case Monster.GreatFoxSpirit:
-                    Frames = FrameSet.GreatFoxSpirit[Stage];
+                    Frames = FrameFallback.At(FrameSet.GreatFoxSpirit, Stage);
                     break;
                 case Monster.DragonStatue:
-                    Frames = FrameSet.DragonStatue[(byte)Direction];
+                    Frames = FrameFallback.At(FrameSet.DragonStatue, (byte)Direction);
                     break;
                 case Monster.HellBomb1:
                 case Monster.HellBomb2:
@@ -272,7 +272,7 @@ namespace Client.MirObjects
                     Frames = FrameSet.HellBomb[((ushort)BaseImage) - 903];
                     break;
                 case Monster.CaveStatue:
-                    Frames = FrameSet.CaveStatue[(byte)Direction];
+                    Frames = FrameFallback.At(FrameSet.CaveStatue, (byte)Direction);
                     break;
                 default:
                     if (BodyLibrary != null)
@@ -512,7 +512,7 @@ namespace Client.MirObjects
                 CurrentAction = Stoned ? MirAction.Stoned : MirAction.Standing;
                 if (CurrentAction == MirAction.Standing) CurrentAction = SitDown ? MirAction.SitDown : MirAction.Standing;
 
-                Frames.TryGetValue(CurrentAction, out Frame);
+                Frame = FrameFallback.Pick(Frames, CurrentAction, "怪物图 " + BaseImage, CMain.SaveError);
 
                 if (MapLocation != CurrentLocation)
                 {
@@ -638,6 +638,7 @@ namespace Client.MirObjects
                         break;
 
                 }
+                Frame ??= FrameFallback.Pick(Frames, CurrentAction, "怪物图 " + BaseImage, CMain.SaveError);
 
                 FrameIndex = 0;
 
@@ -4299,10 +4300,10 @@ namespace Client.MirObjects
         {
             DrawBehindEffects(Settings.Effect);
 
+            if (BodyLibrary == null || Frame == null) return;
+
             float oldOpacity = DXManager.Opacity;
             if (Hidden && !DXManager.Blending) DXManager.SetOpacity(0.5F);
-
-            if (BodyLibrary == null || Frame == null) return;
 
             bool oldGrayScale = DXManager.GrayScale;
             Color drawColour = ApplyDrawColour();

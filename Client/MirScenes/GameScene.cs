@@ -4206,6 +4206,7 @@ namespace Client.MirScenes
         private void MapChanged(S.MapChanged p)
         {
             var isCurrentMap = (MapControl.Index == p.MapIndex);
+            AutoPlay.OnMapChanged(isCurrentMap, p.Location);
 
             if (isCurrentMap)
                 MapControl.ResetMap();
@@ -4840,6 +4841,7 @@ namespace Client.MirScenes
 
         private void RemoveMagic(S.RemoveMagic p)
         {
+            if (p.PlaceId < 0 || p.PlaceId >= User.Magics.Count) return;
             User.Magics.RemoveAt(p.PlaceId);
             User.RefreshStats();
             foreach (SkillBarDialog Bar in SkillBarDialogs)
@@ -4879,7 +4881,7 @@ namespace Client.MirScenes
             if (!p.Cast) return;
 
             ClientMagic magic = User.GetMagic(p.Spell);
-            magic.CastTime = CMain.Time;
+            if (magic != null) magic.CastTime = CMain.Time;
         }
 
         private void MagicDelay(S.MagicDelay p)
@@ -4889,13 +4891,13 @@ namespace Client.MirScenes
                 magic = Hero.GetMagic(p.Spell);
             else
                 magic = User.GetMagic(p.Spell);
-            magic.Delay = p.Delay;
+            if (magic != null) magic.Delay = p.Delay;
         }
 
         private void MagicCast(S.MagicCast p)
         {
             ClientMagic magic = User.GetMagic(p.Spell);
-            magic.CastTime = CMain.Time;
+            if (magic != null) magic.CastTime = CMain.Time;
         }
 
         private void ObjectMagic(S.ObjectMagic p)
@@ -4905,7 +4907,7 @@ namespace Client.MirScenes
             if (p.ObjectID == Hero?.ObjectID && p.Cast)
             {
                 ClientMagic magic = Hero.GetMagic(p.Spell);
-                magic.CastTime = CMain.Time;
+                if (magic != null) magic.CastTime = CMain.Time;
             }
 
             if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob))
@@ -10782,6 +10784,7 @@ namespace Client.MirScenes
         public void LoadMap()
         {
             ResetMap();
+            MapObject.ClearLabels();
 
             MapObject.MouseObjectID = 0;
             MapObject.TargetObjectID = 0;
