@@ -12,10 +12,16 @@ namespace Server.MirEnvir;
 public static partial class ScriptTriggers
 {
     private const string DropMark = "CLASSICDROP";
+    private static readonly object DropGate = new(); // 被毒死的怪在怪物线程里掉东西，一次只问一页，限量才数得准
     private static readonly Dictionary<string, long> MissingDropPages = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>这件东西已经中了几率，问脚本掉不掉。</summary>
     internal static bool AllowDrop(PlayerObject killer, DropInfo drop, MapObject from)
+    {
+        lock (DropGate) return AskDropPage(killer, drop, from);
+    }
+
+    private static bool AskDropPage(PlayerObject killer, DropInfo drop, MapObject from)
     {
         if (killer?.Node == null) return false;
         string key = $"[{drop.Page}]";

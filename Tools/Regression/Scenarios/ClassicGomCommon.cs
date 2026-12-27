@@ -14,15 +14,16 @@ internal sealed class ClassicGomCommonProfile() : ClassicGomProfile("Common")
         foreach (string name in new[] { "验收杂物", "验收矿", "验收木料", "验收石头" }) Item(world, name, ItemType.Nothing);
         ItemInfo blade = Item(world, "验收重剑", ItemType.Weapon, item => { item.RequiredAmount = 20; item.Stats[Stat.Accuracy] = 200; });
         ItemInfo ring = Item(world, "验收复活戒指", ItemType.Ring, item => item.Unique = SpecialItemMode.Revival);
-        foreach (var (name, hp) in new[] { ("验收木桩", 10_000), ("验收鸡", 50) })
+        foreach (var (name, hp) in new[] { ("验收木桩", 10_000), ("验收首领", 20_000_000), ("验收鸡", 50) })
         {
             var info = new MonsterInfo { Index = ++world.MonsterIndex, Name = name, Image = Monster.Hen, Level = 1, ViewRange = 1, MoveSpeed = ushort.MaxValue, AttackSpeed = ushort.MaxValue };
             info.Stats[Stat.HP] = hp;
             world.MonsterInfoList.Add(info);
         }
+        ItemInfo box = Item(world, "验收宝箱", ItemType.Pets, item => item.Shape = 25);
         for (int id = 1; id <= 2; id++)
         {
-            CharacterInfo role = Role(world, id, true, 40, blade);
+            CharacterInfo role = Role(world, id, true, 40, blade, box);
             role.CurrentLocation = role.BindLocation = new Point(18 + id, 18);
             role.Direction = id == 1 ? MirDirection.Right : MirDirection.Left;
             role.Equipment[(int)EquipmentSlot.Weapon] = world.CreateFreshItem(blade);
@@ -35,6 +36,8 @@ internal sealed class ClassicGomCommonProfile() : ClassicGomProfile("Common")
     {
         base.Scripts();
         File.WriteAllText(Path.Combine(Settings.DropPath, "验收鸡.txt"), "1/1 验收杂物|@给掉\n1/1 验收矿|@不给掉\n1/1 验收重剑|@没写这一页\n1/1 验收木料\n1/1 GROUP\n{\n1/1 验收石头|@给掉\n1/1 验收矿|@不给掉\n}\n");
+        foreach (string name in new[] { Settings.StrongboxDropFilename, Settings.BlackstoneDropFilename, Settings.AwakeningDropFilename })
+            File.WriteAllText(Path.Combine(Settings.DropPath, name + ".txt"), "1/1 验收矿|@不给掉\n1/1000 验收木料\n");
         Directory.CreateDirectory(Settings.ConfigPath);
         File.WriteAllText(Path.Combine(Settings.ConfigPath, "GomSounds.txt"), "; 测试\n100.mp3 19000\n");
     }
@@ -106,6 +109,18 @@ internal static partial class Scenarios
             await Said(one, "剩四成");
             await Said(one, "满了");
 
+            // 两千万血的首领也一样扣得动、加得满。
+            await ClassicGomPage(two, "@Boss", token, "首领");
+            await two.Until(() => two.Monsters.Values.Any(mob => mob.Name == "验收首领"), token);
+            await two.Send(new C.Attack { Direction = MirDirection.Right, Spell = Spell.None }, token);
+            await Said(two, "首领剩三成");
+            await Said(two, "首领满了");
+
+            // 宝箱的爆率不问页面，带页面的那一行不用，不能照给。
+            await one.Send(new C.UseItem { UniqueID = one.InitialInventory[1]!.UniqueID, Grid = MirGridType.Inventory }, token);
+            var prize = await one.Expect<S.GainedItem>(token);
+            Check.That(one.Items[prize.Item.ItemIndex].Name == "验收木料", "宝箱给了带页面的那一行：" + one.Items[prize.Item.ItemIndex].Name);
+
             // 精准爆率：页面说掉才掉，没写页面的不掉，不带页面的照掉。
             await one.Select(await OpenGuide(one, token), "@Hen", token);
             await Said(one, "杀了鸡");
@@ -176,13 +191,17 @@ internal static partial class Scenarios
         await lab.Stop();
         errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomCommon.txt", "@TooMany", "@FrontStop", "@Offline", "@NoMusic");
 
+        string log = string.Join('\n', Directory.GetFiles(report, "*.log", SearchOption.AllDirectories).Select(File.ReadAllText));
+        foreach (string name in new[] { Settings.StrongboxDropFilename, Settings.BlackstoneDropFilename, Settings.AwakeningDropFilename })
+            Check.That(log.Contains($"爆率文件 {name}.txt：「验收矿|@不给掉」不能带页面"), name + " 带页面没报错");
+
         // 下线再上线：权限按账号来，盾和毒不会凭空多出来，行会关系还在。
         await lab.Start(Lab.FirstPort, token, "resume-node");
         using var again = await Join(1, Lab.FirstPort, false, token);
         await ClassicGomPage(again, "@NoState", token, "没状态 0");
         using var back = await Join(2, Lab.FirstPort, false, token);
         await ClassicGomPage(back, "@Revive", token, "能复活 0");
-        return "临时变量能加减；状态有没有、剩几秒对，消失时跑页；敌对和同盟行会分得清；对着对面的人或变量里的名字跑命令，没人、不在线、没做成都停；按比例看怪物血、加血、扣血对；爆率里带页面的，页面说掉才掉；抽字、放声音、数字框、收回权限、放开禁言都对；" + errors;
+        return "临时变量能加减；状态有没有、剩几秒对，消失时跑页；敌对和同盟行会分得清；对着对面的人或变量里的名字跑命令，没人、不在线、没做成都停；按比例看怪物血、加血、扣血对；爆率里带页面的，页面说掉才掉，宝箱这些不收带页面的行；抽字、放声音、数字框、收回权限、放开禁言都对；" + errors;
 
         async Task Said(Bot bot, string text) => await bot.Expect<S.Chat>(token, chat => chat.Message == "QA-OLD:" + text);
     }
