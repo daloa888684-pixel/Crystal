@@ -175,7 +175,7 @@ public sealed class ScriptConverter
     {
         // 输入框：引擎把玩家填的字放进同号的 S 变量
         foreach (var (_, text) in _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines))
-            foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
+            foreach (Match m in Regex.Matches(text, @"@@Input(String|Integer)(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add((m.Groups[1].Length == 6 ? "S" : "N") + int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         NameCalls();
@@ -230,6 +230,11 @@ public sealed class ScriptConverter
         return found;
     }
 
+    private HashSet<string>? _dropPages;
+    /// <summary>爆率文件里“物品|@页面”指过来的页面（claude/gom-cmd5-common）。</summary>
+    private HashSet<string> DropPages => _dropPages ??= _version.TextsIn("MonItems").SelectMany(text => TextFile.Read(text.Path, text.Name).Lines)
+        .Select(line => Regex.Match(line, @"^\s*\d+/\d+\s+[^|\s]+\|(@[^|@\s\[\]]+)")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     private static string Bare(string label) => label.Trim('[', ']', '~').Trim();
 
     private string PageLink(string page)
@@ -266,6 +271,11 @@ public sealed class ScriptConverter
             return page.Label;
         }
         if (linked) return page.Label;
+        if (DropPages.Contains(bare))
+        {
+            Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
+            return page.Label;
+        }
         Report("触发点", bare, Outcome.No, doc.Name, page.Line, page.Label, "", "引擎没有这个触发点，也没有别的页面跳到这里，不会执行");
         return page.Label;
 
@@ -624,8 +634,6 @@ public sealed class ScriptConverter
         // 按钮里外套着颜色，引擎拆不开，客户端也会乱：按钮上的颜色都去掉
         line = Regex.Replace(line, @"\{(<(?!\$)[^<>]*/~?@[^<>]*>)[|/][^{}]*\}", "$1");
         line = Regex.Replace(line, @"<(?!\$)[^<>]*/~?@[^<>]*>", m => Regex.Replace(m.Value, @"\{([^{}|/]*)[|/][^{}]*\}", "$1"));
-        if (Regex.Match(line, @"@@InputInteger\d*", RegexOptions.IgnoreCase) is { Success: true } integer)
-            Report("对话标签", "@@InputInteger", Outcome.No, doc.Name, number, integer.Value, "", "引擎没有只能填数字的输入框，改用 @@InputString，再用 CHKSTR 一类查填的是不是数字");
         line = Regex.Replace(line, @"(/@[^<>/]+)/(?:F|S|AUTO)COLOR=[^<>]*>", "$1>", RegexOptions.IgnoreCase);
         line = AutoColour.Replace(line, m => $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}");
         line = Inline.Replace(line, m => m.Groups[1].Success ? $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}" : $"{{{m.Groups[3].Value}/{ColourName(m.Groups[4].Value)}}}");

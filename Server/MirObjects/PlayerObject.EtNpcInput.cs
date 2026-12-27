@@ -40,6 +40,15 @@ public partial class PlayerObject
             return true;
 
         string value = CleanInput(packet.Value);
+        if (request.Variable[0] == 'N') // [@InputInteger1]：只收 0 以上的整数，负数拿去扣钱会变成加钱
+        {
+            if (!int.TryParse(value.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number))
+            {
+                ReceiveChat("只能填数字", ChatType.System);
+                return true;
+            }
+            value = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         ScriptExternalData.SetOutput(this, request.Variable, value);
         NPCData["NPCInputStr"] = value;
         NPCDelayed = true;

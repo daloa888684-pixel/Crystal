@@ -1219,7 +1219,7 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier);
+                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier, EXPOwner as PlayerObject, this);
 
                 if (reward != null)
                 {
