@@ -8119,6 +8119,7 @@ namespace Server.MirObjects
         }
         public void DropGold(uint gold)
         {
+            if (ScriptForbids(ScriptBan.Drop)) return;
             if (Settings.ManualDropGoldLimit != 0 && gold > Settings.ManualDropGoldLimit)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ManualDropGoldLimited, Settings.ManualDropGoldLimit), ChatType.System);
@@ -11636,6 +11637,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (accept && ScriptForbids(ScriptBan.Trade)) accept = false;
             if (!accept)
             {
                 TradeInvitation.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerRefusedTrade), Info.Name), ChatType.System);
@@ -11718,6 +11720,12 @@ namespace Server.MirObjects
             if (!confirm)
             {
                 TradeLocked = false;
+                return;
+            }
+
+            if (TradePartner != null && ScriptForbids(ScriptBan.Trade))
+            {
+                TradeCancel();
                 return;
             }
 

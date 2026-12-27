@@ -123,6 +123,9 @@ internal static partial class Scenarios
             await Say(one, "禁扔");
             await one.Send(new C.DropItem { UniqueID = stone, Count = 1 }, token);
             await one.Expect<S.DropItem>(token, p => p.UniqueID == stone && !p.Success);
+            await one.Send(new C.DropGold { Amount = 1 }, token);
+            await one.Expect<S.Chat>(token, c => c.Message == "你现在不能扔东西。");
+            await one.Expect<S.Chat>(token, c => c.Message == "你现在不能扔东西。");
             await Say(one, "许扔");
             await one.Send(new C.DropItem { UniqueID = stone, Count = 1 }, token);
             await one.Expect<S.DropItem>(token, p => p.UniqueID == stone && p.Success);
@@ -134,6 +137,20 @@ internal static partial class Scenarios
             await Say(one, "禁交");
             await one.Send(new C.TradeRequest(), token);
             await one.Expect<S.Chat>(token, c => c.Message == "你现在不能交易。");
+            //别人来找他交易，点同意也不行
+            await two.Send(new C.Turn { Direction = MirDirection.Left }, token);
+            await two.Ping(token);
+            await one.Send(new C.Turn { Direction = MirDirection.Right }, token);
+            await one.Ping(token);
+            await Task.Delay(500, token);
+            await one.Send(new C.ChangeTrade { AllowTrade = true }, token);
+            await one.Ping(token);
+            await two.Send(new C.TradeRequest(), token);
+            await one.Expect<S.TradeRequest>(token);
+            await one.Send(new C.TradeReply { AcceptInvite = true }, token);
+            await one.Expect<S.Chat>(token, c => c.Message == "你现在不能交易。");
+            await two.Ping(token);
+            Check.That(!two.HasBuffered<S.TradeAccept>(_ => true), "禁止交易的人点同意，交易还是开了");
 
             foreach (string wrong in new[] { "错一", "错二", "错三", "错四", "错五", "错六", "错七" }) await Say(one, wrong);
 
