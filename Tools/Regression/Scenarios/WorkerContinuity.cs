@@ -35,8 +35,8 @@ internal static partial class Scenarios
         }
         await lab.Stop();
         string[] lines = File.ReadAllLines(Path.Combine(path, "检查.txt"));
-        Check.That(lines.Length == 6 && lines.All(line => line.StartsWith("通过 ")), "未通过调度核对，详见本机检查记录");
-        return "新旧配置、保存重启、线程退出、单对象隔离与双角色再次进图均通过";
+        Check.That(lines.Length == 7 && lines.All(line => line.StartsWith("通过 ")), "未通过调度核对，详见本机检查记录");
+        return "新旧配置、读回、连续计数与重试、独立日志、线程退出接管和双角色重登通过";
     }
 
     internal static void CheckWorkerStart(Envir world, string report, bool first)
@@ -61,6 +61,7 @@ internal static partial class Scenarios
         });
         RecordContinuity(results, "调度一", () => CheckWorkerRound(world, invoke, false));
         RecordContinuity(results, "调度二", () => CheckWorkerRound(world, invoke, true));
+        RecordContinuity(results, "重新入场", () => CheckReentry(world));
         File.AppendAllLines(Path.Combine(report, "检查.txt"), results);
     }
 
@@ -71,14 +72,55 @@ internal static partial class Scenarios
         public override void Process()
         {
             Calls++;
-            if (fail && !late) throw new InvalidOperationException("QaWorkerProcess");
+            if (fail && !late && Calls != 3) throw new InvalidOperationException("QaWorkerProcess");
         }
 
         public override void SetOperateTime()
         {
-            if (fail && late && Calls != 0) throw new InvalidOperationException("QaWorkerFinish");
-            OperateTime = long.MaxValue;
+            if (fail && late && Calls is not (0 or 3)) throw new InvalidOperationException("QaWorkerFinish");
+            OperateTime = fail && Calls == 3 ? Envir.Time + 1000 : long.MaxValue;
         }
+    }
+
+    private static void CheckReentry(Envir world)
+    {
+        int count = world.MonsterCount;
+        var saved = world.MobThreads;
+        var runner = new MobThread();
+        var map = new Map(new MapInfo { Index = 97, FileName = "qa-return" })
+        {
+            Thread = 0, Width = 5, Height = 5, Cells = new Cell[5, 5], DoorIndex = new Door[5, 5]
+        };
+        for (int x = 0; x < 5; x++)
+        for (int y = 0; y < 5; y++) map.Cells[x, y] = new Cell { Attribute = CellAttribute.Walk };
+        var mob = new WorkerSample(true, false);
+        world.MobThreads = [runner];
+        void Leave()
+        {
+            if (mob.Node == null) return;
+            map.RemoveObject(mob);
+            mob.Despawn();
+            map.MonsterCount--;
+            world.MonsterCount--;
+        }
+        try
+        {
+            Check.That(mob.Spawn(map, new Point(2, 2)), "入场失败");
+            mob.OperateTime = -1;
+            for (int n = 0; n < 6; ++n) runner.ProcessNext(world.Time + 1001 * n);
+            Check.That(mob.Calls == 6 && mob.OperateTime == long.MaxValue && mob.Node != null, "未在主线程收集前暂停调度");
+            Leave();
+            Check.That(mob.Spawn(map, new Point(3, 2)), "重新入场失败");
+            var current = mob.NodeThreaded;
+            mob.OperateTime = -1;
+            runner.ProcessNext(world.Time + 7007);
+            typeof(MobThread).GetMethod("Collect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(runner, [world]);
+            Check.That(mob.Node != null && current != null && mob.NodeThreaded == current && mob.Calls == 7 &&
+                mob.OperateTime != long.MaxValue && world.MonsterCount == count + 1 && map.MonsterCount == 1 &&
+                !MessageQueue.Instance.MessageLog.Any(line => line.Contains("对象撤下｜") && line.Contains("qa-return")),
+                "旧记录影响了重新入场的对象");
+        }
+        finally { Leave(); world.MobThreads = saved; }
     }
 
     // 在未监听的隔离服中用真实调度线程检查交接。退出后恢复现场，再走正常开服和双端登录。
@@ -91,6 +133,7 @@ internal static partial class Scenarios
         for (int x = 0; x < 6; x++)
         for (int y = 0; y < 6; y++) map.Cells[x, y] = new Cell { Attribute = CellAttribute.Walk };
         int initial = world.MonsterCount;
+        long originalTime = world.Time;
         var broken = new WorkerSample(true, late);
         var healthy = new WorkerSample(false, late);
         var original = world.MobThreads;
@@ -109,17 +152,46 @@ internal static partial class Scenarios
                 "调度样本未就绪");
             broken.OperateTime = healthy.OperateTime = -1;
             running.SetValue(world, true);
-            runner.EndTime = world.Stopwatch.ElapsedMilliseconds + 100;
-            thread.Start();
-            Check.That(SpinWait.SpinUntil(() => runner.Stop || !thread.IsAlive, TimeSpan.FromSeconds(4)),
-                "工作阶段未结束");
-            Check.That(runner.Stop && thread.IsAlive && broken.Calls == 1 && healthy.Calls == 1,
-                $"正常任务未完成，已处理 {broken.Calls}/{healthy.Calls}，空闲 {runner.Stop}");
-            typeof(Envir).GetMethod("CollectWorkerResults", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.Invoke(world, null);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var sync = typeof(Envir).GetField("_locker", hidden)!.GetValue(world)!;
+            var collect = typeof(Envir).GetMethod("CollectWorkerResults", hidden)!;
+            var clock = typeof(Envir).GetProperty(nameof(Envir.Time))!;
+            void Round(bool first = false)
+            {
+                runner.EndTime = world.Stopwatch.ElapsedMilliseconds + 40;
+                if (first) thread.Start();
+                else lock (sync)
+                {
+                    runner.Stop = false;
+                    Monitor.PulseAll(sync);
+                }
+                Check.That(SpinWait.SpinUntil(() => runner.Stop || !thread.IsAlive, TimeSpan.FromSeconds(4)),
+                    "工作阶段未结束");
+                Check.That(runner.Stop && thread.IsAlive && healthy.Calls == 1, "其他调度受影响");
+                collect.Invoke(world, null);
+            }
+            uint id = broken.ObjectID;
+            for (int i = 1; i <= 6; i++)
+            {
+                if (i > 1) clock.SetValue(world, world.Time + 1001);
+                Round(i == 1);
+                Check.That(broken.Calls == i && healthy.Node != null, $"调度次数不符 {broken.Calls}/{i}");
+                if (i == 6) break;
+                Check.That(broken.Node != null && broken.NodeThreaded != null && runner.ObjectsList.Count == 2 &&
+                    world.MonsterCount == initial + 2 && map.MonsterCount == 2, $"第 {i} 次后提前撤场");
+                if (i == 3) continue;
+                Check.That(broken.OperateTime == world.Time + 1000, "未延后重试");
+                Round();
+                Check.That(broken.Calls == i, "同一时间再次处理了失败对象");
+            }
             Check.That(broken.Node == null && broken.NodeThreaded == null && !broken.Dead && healthy.Node != null &&
                 runner.ObjectsList.Count == 1 && world.MonsterCount == initial + 1 && map.MonsterCount == 1,
                 "从调度表撤下后活动状态不符");
+            string cause = late ? "QaWorkerFinish" : "QaWorkerProcess";
+            Check.That(MessageQueue.Instance.MessageLog.Count(line => line.Contains("对象撤下｜") &&
+                line.Contains($"对象 {id}｜") && line.Contains("QaWorker") && line.Contains("qa-schedule") &&
+                line.Contains("坐标 2,2") && line.Contains(cause) && line.Contains("连续三次")) == 1,
+                "后台记录缺少出错对象、地点或撤下原因");
 
             // 停止后台线程，再按主循环流程派发一次，剩余对象必须由主线程接手。
             running.SetValue(world, false);
@@ -145,6 +217,7 @@ internal static partial class Scenarios
                 map.MonsterCount--; world.MonsterCount--;
             }
             world.MobThreads = original;
+            typeof(Envir).GetProperty(nameof(Envir.Time))!.SetValue(world, originalTime);
         }
         Check.That(unexpected == null && runner.Stop && world.MonsterCount == initial && map.MonsterCount == 0,
             "退出后未恢复空闲状态或计数不符");
