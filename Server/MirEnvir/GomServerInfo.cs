@@ -191,7 +191,7 @@ namespace Server.MirEnvir
             return error == null;
         }
 
-        private static Spell? FindSpell(string name)
+        internal static Spell? FindSpell(string name)
         {
             foreach (var magic in Envir.Main.MagicInfoList)
                 if (name.Equals(magic.Name, StringComparison.OrdinalIgnoreCase) || name.Equals(DisplayNames.Magic(magic.Name), StringComparison.OrdinalIgnoreCase)) return magic.Spell;
