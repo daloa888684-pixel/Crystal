@@ -735,11 +735,15 @@ namespace Server.MirEnvir
                 }
             }
 
-            for (int i = 0; i < ActionList.Count; i++)
+            // 先取走到期项再执行。单项出错不能重放已执行的部分，新加入的动作下轮再检查。
+            int remaining = ActionList.Count;
+            for (int i = 0; remaining-- > 0 && i < ActionList.Count;)
             {
-                if (Envir.Time < ActionList[i].Time) continue;
-                Process(ActionList[i]);
+                var action = ActionList[i];
+                if (action != null && Envir.Time < action.Time) { i++; continue; }
                 ActionList.RemoveAt(i);
+                try { Process(action); }
+                catch (Exception error) { RuntimeGuard.Report("地图延迟动作", error, this); }
             }
         }
 

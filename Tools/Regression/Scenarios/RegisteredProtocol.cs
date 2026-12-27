@@ -85,6 +85,11 @@ internal static partial class Scenarios
             case C.UpdateIntelligentCreature message:
                 message.Creature = TestCreature();
                 break;
+            case S.ListPart part:
+                part.Kind = (short)ServerPacketIds.ReceiveMail;
+                part.Total = S.ListPart.BlockSize + 8192;
+                part.Block = new byte[S.ListPart.BlockSize];
+                break;
             case S.NewIntelligentCreature message:
                 message.Creature = TestCreature();
                 break;

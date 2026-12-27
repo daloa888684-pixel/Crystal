@@ -21,6 +21,7 @@ namespace Client.MirNetwork
         private static byte[] _readBuffer;
         private static byte[] _pendingData = Array.Empty<byte>();
         private static readonly Queue<Packet> SendQueue = new();
+        private static readonly ServerListReader Lists = new();
         private static bool _retry;
         private static long _retryTime;
         private static long _handshakeDeadline;
@@ -68,6 +69,7 @@ namespace Client.MirNetwork
             _writing = null;
             _readBuffer = null;
             _pendingData = Array.Empty<byte>();
+            Lists.Reset();
             SendQueue.Clear();
         }
 
@@ -142,6 +144,11 @@ namespace Client.MirNetwork
 
                 ProcessOutgoing();
             }
+            catch (InvalidDataException error)
+            {
+                CMain.SaveError($"读取服务端数据失败，已关闭连接。{error}");
+                TransportClosed();
+            }
             catch (Exception error) when (error is SocketException or IOException)
             {
                 TransportClosed();
@@ -172,7 +179,9 @@ namespace Client.MirNetwork
 
             while (Packet.ReceivePacket(_pendingData, out _pendingData) is Packet packet)
             {
-                MirScene.ActiveScene?.ProcessPacket(packet);
+                var complete = Lists.Accept(packet);
+                if (complete == null) continue;
+                MirScene.ActiveScene?.ProcessPacket(complete);
                 if (_stream != stream) return;
             }
 

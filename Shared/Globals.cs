@@ -19,6 +19,8 @@
         MaxCharacterCount = 4,
 
         MaxChatLength = 80,
+        MaxGuildNoticeLines = 200,
+        MaxGuildNoticeLineLength = 100,
 
         StorageGridSize = 80,
 

@@ -70,7 +70,7 @@ public static class Functions
     }
     public static bool InRange(Point a, Point b, int i)
     {
-        return Math.Abs(a.X - b.X) <= i && Math.Abs(a.Y - b.Y) <= i;
+        return Math.Abs((long)a.X - b.X) <= i && Math.Abs((long)a.Y - b.Y) <= i;
     }
 
     public static bool FacingEachOther(MirDirection dirA, Point pointA, MirDirection dirB, Point pointB)
@@ -311,7 +311,8 @@ public static class Functions
 
     public static int MaxDistance(Point p1, Point p2)
     {
-        return Math.Max(Math.Abs(p1.X - p2.X), Math.Abs(p1.Y - p2.Y));
+        long distance = Math.Max(Math.Abs((long)p1.X - p2.X), Math.Abs((long)p1.Y - p2.Y));
+        return (int)Math.Min(int.MaxValue, distance);
 
     }
 

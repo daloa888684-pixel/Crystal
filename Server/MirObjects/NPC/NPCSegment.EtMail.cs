@@ -101,15 +101,16 @@ public partial class NPCSegment
                 mail.Items.Add(item);
             }
 
-            // 整个可见邮箱必须能在一个原生封包中传输。先确认容量，再登记物品规则和邮件。
+            // 使用收件人协商的传输能力验证可见邮箱，验证后再登记奖励。
+            bool split = player.Connection?.SupportsListParts == true;
             try
             {
                 var trial = new S.ReceiveMail { Mail = inbox.Append(mail).Select(m => m.CreateClientMail(true)).ToList() };
-                _ = trial.GetPacketBytes();
+                _ = trial.GetDeliveryBytes(split);
                 if (trial.Mail.Any(m => m.Credit > 0))
                 {
                     trial.Mail = inbox.Append(mail).Select(m => m.CreateClientMail()).ToList();
-                    _ = trial.GetPacketBytes();
+                    _ = trial.GetDeliveryBytes(split);
                 }
             }
             catch (InvalidDataException)
