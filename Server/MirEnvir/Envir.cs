@@ -2434,6 +2434,7 @@ namespace Server.MirEnvir
                     }
                     catch (Exception error) { RuntimeGuard.Report("行会战", error); }
                 }
+                GuildWarStore.Save(this);
             }
 
             if (Time >= guildTime)
@@ -3203,6 +3204,7 @@ namespace Server.MirEnvir
                     gt.Days = (Now - Guild.GTRent).Days;
                 }
             }
+            if (ReferenceEquals(this, Main)) GuildWarStore.Load(this);
         }
 
         public void LoadDisabledChars()
