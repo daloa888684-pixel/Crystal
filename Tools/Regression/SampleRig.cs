@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Buffers.Binary;
 using System.Drawing;
 using System.Runtime.CompilerServices;
@@ -53,6 +54,12 @@ internal static class SampleRig
         File.WriteAllText("Configs/MonsterRarity.ini", "[General]\nEnabled=False\n"); // 不随机变异，经验好对
         // 死亡掉落调成必掉，新手保护有没有挡住一眼就能看出来。
         File.WriteAllText("Configs/PKRules.ini", "[RedDeathDrop]\nEquipDropRate=1\nBagDropRate=1\nDropInSafeZone=1\n[PK]\nDecayIntervalSeconds=600\n");
+        if (Environment.GetEnvironmentVariable("ENGINE_SAMPLE_PAGES") is { Length: > 0 })
+        {
+            File.WriteAllText("Configs/CustomBuffs.ini", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "PlayerAttrBuffConfig.txt"))
+                .Replace("BUFF结束触发=0", "BUFF结束触发=1", StringComparison.Ordinal));
+            File.WriteAllText("Configs/ScriptVars.ini", "[Triggers]\nAttack=True\nMagic=True\n"); // 这两个默认关着
+        }
         CopyTree(Path.Combine(Samples, "Localization"), Path.Combine("Localization", "Chinese"));
         CopyTree(Path.Combine(Samples, "Configs"), "Configs");
         // 引擎里对照表的路径写成 .\Localization\，Linux 会当成一个带反斜杠的名字，照那个名字也放一份。
@@ -175,6 +182,12 @@ internal static class SampleRig
         }
         if (extra.Length > 0) pages.AppendLine(File.ReadAllText(extra));
         string main = Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt");
+        if (extra.Length > 0)
+        {
+            File.WriteAllText(Path.Combine(Settings.EnvirPath, "QuestDiary", "对照名单.txt"), "", Utf8); // 名单文件要在载脚本以前就有
+            Directory.CreateDirectory(Path.Combine(Settings.NPCPath, "功能"));
+            File.WriteAllText(Path.Combine(Settings.NPCPath, "功能", "a.txt"), "[@页]\n#IF\n#ACT\nINC N$对照乙 1\n", Utf8);
+        }
         File.WriteAllText(main, pages + string.Join(Environment.NewLine, inserts) + Environment.NewLine, Utf8);
 
         // 定时页引擎只认写在 RobotManage.txt 里面的，不认 #INSERT，#AutoRun 还得排在所有页前面。
@@ -241,6 +254,21 @@ internal static class SampleRig
                 await Task.Delay(5);
             }
         });
+    }
+
+    /// <summary>写在这一件上的名字、颜色。存它的类只在服务端里面用，测试从外面读。</summary>
+    private static object? Written(UserItem? item, string field)
+    {
+        var store = typeof(Envir).Assembly.GetTypes().First(type => type.Name == "ItemInstanceStore");
+        object? details = item == null ? null : store.GetMethod("Read", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, [typeof(UserItem)])!.Invoke(null, [item]);
+        return details?.GetType().GetProperty(field)!.GetValue(details);
+    }
+
+    private static string Quicker(PlayerObject player, int type)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object? state = typeof(HumanObject).GetProperty("ScriptCombat", any)!.GetValue(player);
+        return state != null && (long)state.GetType().GetMethod("GetDelay", any)!.Invoke(state, [type, 1000L])! < 1000 ? "1" : "0";
     }
 
     /// <summary>挂在世界主循环上的看守，所有动作都在主线程里做，和脚本不会抢。</summary>
@@ -320,6 +348,30 @@ internal static class SampleRig
                     return "";
                 case "清包":
                     Array.Clear(bag);
+                    return "";
+                case "查": // 对话里显示不出来的，直接看角色身上
+                    var held = player.Info.Equipment[(int)EquipmentSlot.Weapon];
+                    return order[2] switch
+                    {
+                        "武器名" => Written(held, "Name")?.ToString() ?? "",
+                        "武器改了颜色" => Written(held, "Color") is int and not 0 ? "1" : "0",
+                        "武器持久" => (held?.CurrentDura ?? 0).ToString(),
+                        "发型" => player.Info.Hair.ToString(),
+                        "死了" => player.Dead ? "1" : "0",
+                        "中毒" => string.Join(",", player.PoisonList.Select(poison => poison.PType)),
+                        "变身" => player.HasBuff(BuffType.Transform, out _) ? "1" : "0",
+                        "宝宝等级" => string.Join(",", player.Pets.Where(pet => !pet.Dead).Select(pet => pet.PetLevel)),
+                        "宝宝离我" => player.Pets.Where(pet => !pet.Dead).Select(pet => Functions.MaxDistance(pet.CurrentLocation, player.CurrentLocation)).DefaultIfEmpty(-1).Max().ToString(),
+                        "图名" => GomMovePet.MapTitleOverride(player.CurrentMap.Info) ?? "",
+                        "信" => player.Info.Mail.Count.ToString(),
+                        "跑步快了" => Quicker(player, 1),
+                        "名字颜色" => (player.NameColour.ToArgb() & 0xFFFFFF).ToString("X6"),
+                        "地上" => player.CurrentMap.GetCell(player.CurrentLocation) == null ? "0" : World.Objects.OfType<ItemObject>().Count(thing => thing.CurrentMap == player.CurrentMap).ToString(),
+                        _ => throw new InvalidOperationException("不会查 " + order[2]),
+                    };
+                case "清身":
+                    Array.Clear(player.Info.Equipment);
+                    player.RefreshStats();
                     return "";
                 case "塞满":
                     int keep = int.Parse(order[2]);

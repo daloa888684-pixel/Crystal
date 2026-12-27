@@ -2,9 +2,9 @@
 
 写了多年 GOM 的人按老习惯查这一章。左边是 GOM 写法，中间说能不能照抄，右边是这里该写什么。能搜索的网页版在 `老GOM写法对照.html`，内容一样，还多收了三百多个不常用命令，标明认不认。
 
-一共 431 条，按已经合进引擎的代码核对，其中 213 条在隔离服里实际跑过，其余对着代码看过。标「等合并」的，那几批更新还没合进引擎。
+一共 431 条，按已经合进引擎的代码核对，其中 324 条在隔离服里实际跑过，其余对着代码看过。标「等合并」的，那几批更新还没合进引擎。
 
-## 最容易写错的 9 处
+## 最容易写错的 12 处
 
 1. **判断少写符号，等于没写。** `CHECKGOLD 10000` 谁都能过，要写 `CHECKGOLD >= 10000`。红名、地图人数也一样。
 2. **不认的判断，也等于没写。** 不会报错，直接往下给东西。改完版本先用脚本体检工具扫一遍。
@@ -15,6 +15,9 @@
 7. **`DELAYGOTO` 写秒，不是毫秒。** 照抄 5000 会等 83 分钟。
 8. **`[@Login]` 要写成 `[@_Login]`。** 升级、杀怪、穿脱装备这几个也要换名字。
 9. **刷怪、给宝宝只认数据库里的怪名。** 底板的怪是英文名，写中文刷不出来。
+10. **装备位置写中文名，别写数字。** 有的命令 1 是武器，有的 1 是衣服，写「武器」才不会错。
+11. **`RANDOMGOTO` 最后一页写满 100。** 这里一个一个单独抽，写 30 和 70 有五分之一的机会哪也不去，前面扣了钱就白扣。
+12. **先查再给。** `TAKE` 收不到也不会停，后面照给；`BREAK` 只管后面几段，同一段里它下面的行照跑。收东西前用 `CHECKITEM` 查，`BREAK` 写在一段的最后一行。
 
 
 ## 判断：人物
@@ -50,13 +53,13 @@
 | 有没有称号 | `CHECKTITLE 称号名` | 能用 | 同左 | 称号先在 Configs 里配好，写称号名或编号。 |
 | 在不在这一圈里 | `CHECKHUMINRANGE 3 330 330 10` | 要改写 | `CHECKMAP 3` <br> `CHECKRANGE 330 330 10` | 拆成两行：先查地图，再查坐标。照抄等于没写这一行，谁都能过。更新 #398 合并后照抄也行。 |
 | 在不在安全区 | `INSAFEZONE` | 能用 | 同左 |  |
-| 骑没骑马 | `CHECKONHORSE` | 没有 | — | 没有这个判断。上马下马会跑 [@OnHorse]，可以在那里记变量。照抄等于没写这一行，谁都能过。 |
+| 骑没骑马 | `CHECKONHORSE` | 等合并 | — | 没有这个判断。上马下马会跑 [@OnHorse]，可以在那里记变量。照抄等于没写这一行，谁都能过。在更新 #414 里。 |
 | 登录 IP 在不在名单 | `CHECKIPLIST ..\QuestDiary\IP.txt` | 能用 | 同左 |  |
 | 账号在不在名单 | `CHECKACCOUNTLIST ..\QuestDiary\帐号.txt` | 能用 | 同左 |  |
 | 名字在不在名单 | `CHECKNAMELIST ..\QuestDiary\名单.txt` | 认得，意思不一样 | 同左 | 名单文件不存在时，这一行会被悄悄扔掉，等于人人都在名单里。先把空文件建好再载脚本。 |
 | 名字在名单第几行 | `CHECKNAMELISTPOSITION ..\QuestDiary\名单.txt < 10 P0` | 等合并 | — | 照抄等于没写这一行，谁都能过。在更新 #398 里。 |
 | 名单里的到期时间 | `CHECKNAMEDATETIMELIST ..\QuestDiary\会员.txt > 0` | 能用 | 同左 | 按天算，到期当天是 0。 |
-| 验证码 | `CHECKRANDOMNO 123` | 没有 | — | 用 MOVR 生成一个数，让玩家在 @@ 输入框里填，再比对。照抄等于没写这一行，谁都能过。 |
+| 验证码 | `CHECKRANDOMNO` | 等合并 | — | 现在用 MOVR 生成一个数，让玩家在 @@ 输入框里填，再比对。合并后先写 SETRANDOMNO 出数，再写 CHECKRANDOMNO，后面不带数。照抄等于没写这一行，谁都能过。在更新 #413 里。 |
 
 ## 判断：物品和钱
 
@@ -75,8 +78,8 @@
 | 背包空几格 | `CHECKBAGSIZE 5` | 能用 | 同左 | 也能写 HASBAGSPACE >= 5。 |
 | 背包还有没有空位 | `CHECKBAGGAGE` | 要改写 | `CHECKBAGSIZE 1` | 照抄等于没写这一行，谁都能过。更新 #398 合并后照抄也行。 |
 | 装备附加属性 | `CHECKITEMADDVALUE 1 0 > 5` | 认得，意思不一样 | `CHECKITEMADDVALUE 武器 攻击 > 5` | 照抄不会报错，但位置号和属性号都和 GOM 不一样，1 在这里是衣服。写中文名才不会错。 |
-| 装备有没有绑定 | `CHECKITEMBIND 1` | 能用 | 同左 |  |
-| 查矿石纯度 | `CHECKMINE 黑铁矿石 5 = 20` | 没有 | — | 用 CHECKITEM 黑铁矿石 5 20，能查到最低持久，查不了刚好等于。照抄等于没写这一行，谁都能过。 |
+| 装备有没有绑定 | `CHECKITEMBIND 1` | 认得，意思不一样 | `CHECKITEMBIND 武器 1` | 位置号和 GOM 不一样，1 在这里是衣服。写中文名。最后的 1 是绑了，写 0 是没绑。 |
+| 查矿石纯度 | `CHECKMINE 黑铁矿石 5 = 20` | 等合并 | — | 用 CHECKITEM 黑铁矿石 5 20，能查到最低持久，查不了刚好等于。照抄等于没写这一行，谁都能过。在更新 #415 里。 |
 | 死亡不掉次数 | `CHECKNOTDROPITEMCOUNT > 0` | 能用 | 同左 |  |
 | 格子里有没有东西 | `CHECKBOXITEMCOUNT 0 1` | 要改写 | `CHECKOKITEM` | 查单格物品框里放没放东西，后面能跟物品名。照抄等于没写这一行，谁都能过。 |
 
@@ -97,7 +100,7 @@
 | 星期几 | `DAYOFWEEK MON` | 认得，意思不一样 | `CHKWEEKDAY 1` | 照抄按世界时算，半夜到早上 8 点会错一天。CHKWEEKDAY 按北京时间，1 到 7 是周一到周日。 |
 | 几号 | `DAYOFMONTH > 15` | 认得，意思不一样 | `DAYOFMONTH 16 31` | 带符号的照抄不报错，但永远不成立。写从几号到几号。 |
 | 几月 | `MONTHOFYEAR = 10` | 认得，意思不一样 | `MONTHOFYEAR 10 10` | 同上，写从几月到几月。 |
-| 白天黑夜 | `DAYTIME SUNRAISE` | 要改写 | `CHKTIME 06:00 18:00` | 用时间段代替。照抄等于没写这一行，谁都能过。 |
+| 白天黑夜 | `DAYTIME SUNRAISE` | 要改写 | `CHKTIME 06:00 18:00` | 用时间段代替。照抄等于没写这一行，谁都能过。更新 #414 合并后照抄也行。 |
 | 十分之一几率 | `RANDOM 10` | 能用 | 同左 | 一样。变量里是 0 会出错，先查大于 0。 |
 | 几率（子母写法） | `RANDOMEX 10 10` | 能用 | 同左 | 前面是子，后面是母。 |
 
@@ -108,7 +111,7 @@
 | 组队人数 | `CHECKGROUPCOUNT 3` | 要改写 | `CHECKGROUPMEMBERCOUNT >= 3` | 没组队按 0 人算。照抄等于没写这一行，谁都能过。 |
 | 是不是队长 | `ISGROUPMASTER` | 能用 | 同左 |  |
 | 有没有行会 | `HAVEGUILD` | 要改写 | `INGUILD` | 照抄等于没写这一行，谁都能过。 |
-| 是不是会长 | `ISGUILDMASTER` | 要改写 | `CHKSTR <$RANKNAME> = 会长` | 比的是封号，行会改了封号名就要跟着改。照抄等于没写这一行，谁都能过。更新 #391 合并后照抄也行。 |
+| 是不是会长 | `ISGUILDMASTER` | 要改写 | `CHKSTR <$RANKNAME> = Leader` | 比的是封号。新建行会的会长，封号是英文 Leader，会长改过封号就跟着改。照抄等于没写这一行，谁都能过。更新 #391 合并后照抄也行。 |
 | 是不是某行会的人 | `CHECKOFGUILD 天下行会` | 能用 | 同左 |  |
 | 行会人数 | `CHECKGUILDMEMBERCOUNT > 10` | 能用 | 同左 |  |
 | 行会在不在名单 | `CHECKGUILDLIST ..\QuestDiary\行会.txt` | 能用 | 同左 |  |
@@ -119,7 +122,7 @@
 | 离上次攻城几天 | `CASTLEWARDAY > 3` | 要改写 | `CASTLEWARAY > 3` | 引擎认的是说明书里少一个 D 的拼法。照抄等于没写这一行，谁都能过。 |
 | 是不是在攻城 | `CHECKUNDERWAR` | 能用 | 同左 |  |
 | 人在不在攻城区 | `CHECKINWARAREA` | 能用 | 同左 | 也能写 CHECKCASTLEWARAREA。 |
-| 沙城金币 | `CHECKCASTLEGOLD > 10000` | 没有 | — | 对话里能用 `<$CASTLEGOLD>` 显示。照抄等于没写这一行，谁都能过。 |
+| 沙城金币 | `CHECKCASTLEGOLD > 10000` | 等合并 | — | 对话里能用 `<$CASTLEGOLD>` 显示。照抄等于没写这一行，谁都能过。在更新 #415 里。 |
 
 ## 判断：婚姻师徒和对面
 
@@ -165,46 +168,46 @@
 | 文字长度 | `CHECKSTRINGLENGTH S1 > 5` | 认得，意思不一样 | `CHECKSTRINGLENGTH <$STR(S$话)> > 5` | 同上，要写成 `<$STR(…)>`。一个汉字算 2。 |
 | 文本里有没有这一行 | `CHECKTEXTLIST ..\QuestDiary\对照试.txt 你好` | 能用 | 同左 |  |
 | 文件在不在 | `FILEEXISTS ..\QuestDiary\没有这个.txt` | 能用 | 同左 |  |
-| 点按钮带来的参数 | `CHECKSCRIPTPARAM 1,2,3` | 要改写 | `CHKSTR <$PARAM1> = 1` | 链接写 `<点我/@页,1,2>`，目标页用 `<$PARAM1>`、`<$PARAM2>` 取。照抄等于没写这一行，谁都能过。 |
+| 点按钮带来的参数 | `CHECKSCRIPTPARAM 1,2,3` | 要改写 | `CHKSTR <$PARAM1> = 1` | 链接写 `<点我/@页,1,2>`，目标页用 `<$PARAM1>`、`<$PARAM2>` 取。照抄等于没写这一行，谁都能过。更新 #413 合并后照抄也行。 |
 | 定时器在不在 | `CHECKTIMER` | 没有 | — | 引擎有同名判断，但没有定时器时也算成立，别用它当冷却。冷却用 GETTIME 记时间。照抄等于没写这一行，谁都能过。 |
 
 ## 动作：物品和钱
 
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
-| 给物品 | `GIVE 骨头 3` | 能用 | 同左 | 背包放不下的会丢掉，不会退。给之前先查 HASBAGSPACE。 |
+| 给物品 | `GIVE 骨头 3` | 能用 | 同左 | 背包放不下时要看数量：比背包总格子还多，一件都不给；放得下一部分的，多出来的会丢掉。给之前先查 HASBAGSPACE。 |
 | 给绑定的物品 | `GIVE 木剑 1 1` | 认得，意思不一样 | `GIVE 木剑 1 BIND=1` | 第三个数不认，照抄东西发不出来。还能写 EXPIRE=7d 限时。 |
 | 给金币 | `GIVE 金币 10000` | 认得，意思不一样 | `GIVEGOLD 10000` | 金币不是物品，照抄会去找一件叫「金币」的东西，什么都不给。 |
-| 给经验 | `GIVE 经验 10000` | 认得，意思不一样 | `GIVEEXP 10` | 同上。 |
+| 给经验 | `GIVE 经验 10000` | 认得，意思不一样 | `GIVEEXP 10000` | 同上。 |
 | 收物品 | `TAKE 骨头 2` | 能用 | 同左 | 收之前先用 CHECKITEM 查够不够。 |
 | 收金币 | `TAKE 金币 10000` | 认得，意思不一样 | `TAKEGOLD 10000` | 同上，照抄一分钱都不收。 |
-| 收身上穿的 | `TAKEW 屠龙 1` | 要改写 | `UNEQUIPITEM Weapon` <br> `TAKE 屠龙 1` | 现在要先脱下来再收，背包得有空格。照抄这一步不会做，也不报错。更新 #391 合并后照抄也行。 |
-| 脱下装备 | `TAKEOFFITEM 1` | 要改写 | `UNEQUIPITEM Weapon` | 写部位英文名。照抄这一步不会做，也不报错。 |
+| 收身上穿的 | `TAKEW 屠龙 1` | 要改写 | `UNEQUIPITEM Weapon` <br> `#IF` <br> `CHECKITEM 屠龙 1` <br> `#ACT` <br> `TAKE 屠龙 1` <br> `给奖励` | 先脱下来，再查一遍包里有没有，有才收、才给奖励。背包满了或者装备脱不下来时，东西还在身上，不查就等于白送。照抄这一步不会做，也不报错。更新 #391 合并后照抄也行。 |
+| 脱下装备 | `TAKEOFFITEM 1` | 要改写 | `UNEQUIPITEM Weapon` | 写部位英文名。背包满了脱不下来，要靠它收东西就再查一遍。照抄这一步不会做，也不报错。 |
 | 脱下装备（扩展） | `TAKEEX 1` | 认得，意思不一样 | `TAKEEX 武器` | 位置号和 GOM 不一样，1 在这里是衣服，写中文名。脱到背包里，背包满了不脱。 |
 | 穿上装备 | `TAKEON 屠龙 1` | 要改写 | `TAKEONITEM 屠龙 武器` | 背包里要有这件，等级职业要够。照抄这一步不会做，也不报错。更新 #391 合并后照抄也行。 |
 | 一键回收 | `TAKEBAGITEM 回收.txt` | 要改写 | `TAKEBAGITEM 木剑\|铁剑 100 0 20 0 0 N$收了 0 2` | 写法不一样：名单、最多几件，每件给多少元宝、金币、泡点、经验，记数变量，最后写 0 2（带附加属性的不收）。整套看样例 19。照抄日志会报错，这一步不做。 |
 | 加元宝 | `GAMEGOLD + 100` | 要改写 | `GIVECREDIT 100` | 照抄整行被悄悄扔掉，钱没给。 |
 | 扣元宝 | `GAMEGOLD - 100` | 要改写 | `TAKECREDIT 100` | 照抄整行被悄悄扔掉，东西就白给了。 |
 | 设元宝 | `GAMEGOLD = 100` | 要改写 | `TAKECREDIT <$CREDIT>` <br> `GIVECREDIT 100` | 先清零再给。照抄这一步不会做，也不报错。 |
-| 加泡点 | `GAMEPOINT + 100` | 能用 | 同左 | 金刚石 GAMEDIAMOND、灵符 GAMEGIRD、荣誉 GAMEGLORY、声望 CREDITPOINT 一样。 |
+| 加泡点 | `GAMEPOINT + 100` | 能用 | 同左 | 金刚石 GAMEDIAMOND、灵符 GAMEGIRD、荣誉 GAMEGLORY、声望 CREDITPOINT 一样。扣的时候不够，就一点都不扣，后面的行照跑，所以先查够不够。 |
 | 定时加元宝 | `AUTOADDGAMEGOLD START 60 1` | 要改写 | `SETONTIMER 9 60` | 开个 60 秒的定时器，在 [@OnTimer9] 里写 GIVECREDIT 1。停用 SETOFFTIMER 9。照抄这一步不会做，也不报错。 |
 | 收刚查的那件 | `TAKECHECKITEM` | 没有 | — | 再写一遍物品名去收。照抄这一步不会做，也不报错。 |
 | 改装备附加属性 | `CHANGEITEMADDVALUE 1 0 + 5` | 认得，意思不一样 | `CHANGEITEMADDVALUE 武器 攻击 + 5` | 照抄不报错，但会改到别的部位、别的属性。位置和属性写中文名。 |
-| 装备改名 | `CHANGEITEMNAME 1 我的屠龙` | 能用 | 同左 | 位置号和 GOM 一样。 |
+| 装备改名 | `CHANGEITEMNAME 1 我的屠龙` | 认得，意思不一样 | `CHANGEITEMNAME 武器 我的屠龙` | 照抄不报错，但 1 在这里是衣服，改到衣服上去了。写中文名。 |
 | 改名字颜色 | `CHANGEITEMNAMECOLOR 1 250` | 能用 | 同左 |  |
-| 改装备持久 | `CHANGEITEMDURA 1 + 1000` | 要改写 | `CHANGEITEMDURA 武器 CURRENT + 1000` | 中间多一个词：CURRENT 当前持久，MAX 最大持久。照抄日志会报错，这一步不做。 |
-| 特修身上装备 | `REPAIRALL` | 没有 | — | 让玩家点 `<特修/@SREPAIR>`。照抄这一步不会做，也不报错。 |
+| 改装备持久 | `CHANGEITEMDURA 1 + 1000` | 要改写 | `CHANGEITEMDURA 武器 CURRENT + 1000` | 中间多一个词：CURRENT 当前持久，MAX 最大持久。照抄日志会报错，这一步不做。更新 #414 合并后照抄也行。 |
+| 特修身上装备 | `REPAIRALL` | 等合并 | — | 现在让玩家点 `<特修/@SREPAIR>`。合并后 REPAIRALL 写在 #IF 的最后一条，成立就扣钱修好；不扣钱的写 ACTREPAIRALL。照抄这一步不会做，也不报错。在更新 #400 里。 |
 | 装备升级 | `UPGRADEITEMEX 1 0 10 100 1` | 要改写 | `UPGRADEITEMEX 武器 MaxDC 2 50 N$成没成` | 写法不一样：部位、属性、加几点、百分之几、结果变量。成功写 1，没成功写 0，失败不会碎。照抄日志会报错，这一步不做。 |
 | 打开放装备的框 | `OPENUPGRADEDLG 装备升级` | 要改写 | `OPENITEMBOX @放好了 放入装备` | 玩家点确定后跳到 [@放好了]。照抄这一步不会做，也不报错。更新 #400 合并后照抄也行。 |
 | 框里的东西退回去 | `RECLAIMITEM` | 要改写 | `RETURNOKITEM` | 照抄这一步不会做，也不报错。更新 #400 合并后照抄也行。 |
 | 收走框里的东西 | `TAKEDLGITEM` | 能用 | 同左 | TAKEOKITEM 也一样。 |
 | 地上撒东西 | `THROWITEM 3 330 330 10 回城卷 5 60 1` | 认得，意思不一样 | `THROWITEM 3 330 330 10 回城卷 5\|60 1 1` | 数量和秒数中间用竖线，照抄时秒数不起作用。撒金币一行最多 500，要多撒就多写几行。 |
 | 清地上的东西 | `CLEARITEMMAP 3 330 330 10 金币` | 能用 | 同左 |  |
-| 爆背包 | `SCATTERBAGITEMS` | 能用 | 同左 |  |
+| 爆背包 | `SCATTERBAGITEMS` | 没有 | — | 不带参数什么都不做。后面写怪名，是在脚下撒一份那只怪的爆率，也不动背包。 |
 | 刷新背包 | `REFRESHBAG` | 没有 | — | 不用写，东西变了客户端自己会刷新。照抄这一步不会做，也不报错。 |
 | 加背包格子 | `CHANGEBAGCOUNT + 6` | 没有 | — | 照抄这一步不会做，也不报错。 |
 | 加负重 | `ADDMAXWEIGHT + 100` | 要改写 | `ADDHUMSTAT 负重 BagWeight 100` | 第一个词是来源名字，自己起。下线就没了，上线时再加一遍。照抄这一步不会做，也不报错。更新 #406 合并后照抄也行。 |
-| 加死亡不掉次数 | `NOTDROPITEMCOUNT = 3` | 能用 | 同左 | 只保到下线。 |
+| 加死亡不掉次数 | `NOTDROPITEMCOUNT = 3` | 能用 | 同左 | 加写 >，减写 <，像 NOTDROPITEMCOUNT > 1。写成 + 和 - 不动，也不报错。只保到下线。 |
 | 加进名单 | `ADDNAMELIST ..\QuestDiary\名单.txt` | 能用 | 同左 | 删是 DELNAMELIST，清空是 CLEARNAMELIST。名单按名字认人，防重复领改用 [编号] 标记更稳。 |
 | 行会加进名单 | `ADDGUILDLIST ..\QuestDiary\行会.txt` | 能用 | 同左 | 删是 DELGUILDLIST。 |
 | 加会员到期时间 | `ADDUSERDATE ..\QuestDiary\会员.txt` | 等合并 | — | 照抄这一步不会做，也不报错。在更新 #391 里。 |
@@ -240,10 +243,10 @@
 | 删全部技能 | `CLEARSKILL` | 能用 | 同左 | 只删别的职业的：DELNOJOBSKILL。 |
 | 改技能等级 | `SKILLLEVEL 烈火剑法 = 3` | 能用 | 同左 | 加一级写 SKILLLEVEL 烈火剑法 + 1。 |
 | 清技能冷却 | `CLEARSKILLWAITTIME 烈火剑法` | 能用 | 同左 |  |
-| 换技能 | `CONVERTSKILL 野蛮冲撞 烈火剑法` | 要改写 | `REMOVESKILL ShoulderDash` <br> `GIVESKILL FlamingSword 0` | 删一个学一个。照抄这一步不会做，也不报错。 |
+| 换技能 | `CONVERTSKILL 野蛮冲撞 烈火剑法` | 要改写 | `REMOVESKILL ShoulderDash` <br> `GIVESKILL FlamingSword 0` | 删一个学一个。照抄这一步不会做，也不报错。更新 #414 合并后照抄也行。 |
 | 换发型 | `HAIRSTYLE 2` | 要改写 | `CHANGEHAIR 2` | 0 到 9。照抄这一步不会做，也不报错。 |
 | 名字前后加称号 | `SETRANKLEVELNAME [王者]%s` | 要改写 | `CONFERTITLE 称号名` | 改用称号，先在 Configs 里配好。照抄这一步不会做，也不报错。 |
-| 改名字颜色 | `CHANGENAMECOLOR 250` | 认得，意思不一样 | `CHANGENAMECOLOR #00FF00` | 颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 |
+| 改人名颜色 | `CHANGENAMECOLOR 250` | 认得，意思不一样 | `CHANGENAMECOLOR #00FF00` | 颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 |
 | 给称号 | `CONFERTITLE 称号名` | 能用 | 同左 | 收称号 DEPRIVETITLE，全收写 DEPRIVETITLE ALL。 |
 | 人物改名 | `CHANGEHUMNAME 新名字` | 没有 | — | 照抄这一步不会做，也不报错。 |
 | 设会员等级 | `SETMEMBERLEVEL = 1` | 要改写 | `CALCVAR HUMAN 会员等级 = 1` | 类型一样：CALCVAR HUMAN 会员类型 = 1。照抄这一步不会做，也不报错。更新 #391 合并后照抄也行。 |
@@ -252,7 +255,7 @@
 | 改管理权限 | `CHANGEPERMISSION 10` | 没有 | — | 不做，太危险。照抄这一步不会做，也不报错。 |
 | 清仓库密码 | `CLEARPASSWORD` | 没有 | — | 照抄这一步不会做，也不报错。 |
 | 杀怪经验倍数 | `KILLMONEXPRATE 200 3600` | 能用 | 同左 | 一样，200 是两倍。攻击 POWERRATE、爆率 KILLMONBURSTRATE 也一样。 |
-| 改速度 | `CHANGESPEED 0 3` | 能用 | 同左 |  |
+| 改速度 | `CHANGESPEED 0 3` | 要改写 | `CHANGESPEED 1 3` | 第一个数写 1 到 3，1 跑步、2 攻击、3 施法。写 0 没反应。 |
 | 强制攻击模式 | `SETHUMATTACKMODE 1` | 认得，意思不一样 | `SETHUMATTACKMODE 全体` | 照抄不报错，但数字和 GOM 不一样，1 在这里是组队。写中文。 |
 | 在线泡经验 | `SETAUTOGETEXP 60 100 1 3` | 要改写 | `SETONTIMER 8 60` | 开个定时器，在 [@OnTimer8] 里查 INSAFEZONE 再给经验。照抄这一步不会做，也不报错。更新 #399 合并后照抄也行。 |
 | 右上角 BUFF 图标 | `SETCLIENTBUFF 1 100 60 1 0` | 要改写 | `ADDCUSTOMBUFF 名字 60` | 图标、名字、属性都在 Configs\CustomBuffs.ini 里配。照抄这一步不会做，也不报错。 |
@@ -273,8 +276,8 @@
 | 一张图的人全传走 | `MOVEMAPPLAY 3 0 330 330` | 能用 | 同左 |  |
 | 记住这里 | `TAGMAPINFO 1` | 要改写 | `MOV S$记图 <$MAP>` <br> `MOV N$记X <$X_COORD>` <br> `MOV N$记Y <$Y_COORD>` | 用三个变量记。整套写法看样例 02。照抄这一步不会做，也不报错。更新 #399 合并后照抄也行。 |
 | 回到记住的地方 | `TAGMAPMOVE 1` | 要改写 | `MOVE <$STR(S$记图)> <$STR(N$记X)> <$STR(N$记Y)>` | 同上。照抄这一步不会做，也不报错。更新 #399 合并后照抄也行。 |
-| 批量传送 | `BATCHMOVE 3 5 @页` | 没有 | — | 用 DELAYGOTO 一页接一页写。照抄这一步不会做，也不报错。 |
-| 改地图名 | `CHANGEMAPDESC 3 新名字` | 能用 | 同左 |  |
+| 批量传送 | `BATCHMOVE 3 5 @页` | 等合并 | — | 用 DELAYGOTO 一页接一页写。照抄这一步不会做，也不报错。在更新 #415 里。 |
+| 改地图名 | `CHANGEMAPDESC 新名字 1` | 能用 | 同左 | 改的是自己站的这张图。1 是重启后还在，0 是临时。后面再写地图编号，就改那一张。名字写 * 恢复原名。 |
 | 地图特效 | `MAPEFFECT 330 330 1` | 认得，意思不一样 | 同左 | 参数比 GOM 多，亮度最多写 4，不然天黑时玩家会掉线。写之前看手册「脚本特效」。 |
 | 个人定时器 | `SETONTIMER 1 60` | 能用 | 同左 | 每 60 秒跑一次 [@OnTimer1]，写在 00Default.txt。停是 SETOFFTIMER 1。下线就没了，上线要重新开。 |
 | 地图经验倍数 | `MAPKILLMONEXPRATE 3 200` | 能用 | 同左 | 200 是两倍。 |
@@ -316,7 +319,7 @@
 | 掷骰子 | `PLAYDICE 1 @页` | 要改写 | `MOVR N$骰子 1 6` | 没有动画，直接出点数。照抄这一步不会做，也不报错。更新 #400 合并后照抄也行。 |
 | 替玩家说话 | `ENABLESENDSAY 你好` | 没有 | — | 照抄这一步不会做，也不报错。 |
 | 执行 GM 命令 | `GMEXECUTE @make 木剑` | 认得，意思不一样 | 同左 | 要点的人自己是管理员才行，普通玩家点了没反应。 |
-| 发邮件 | `SENDMAIL 张三 标题 内容` | 认得，意思不一样 | 同左 | 收件人能收到信，标题和内容里有空格要加双引号。带东西的看手册「邮件命令」。 |
+| 发邮件 | `SENDMAIL 标题 内容 3 张三` | 能用 | 同左 | 3 是寄给后面写的人。0 或者不写是自己，1 是在线的人，2 是所有人。标题和内容有空格要加双引号。带东西的看手册「邮件命令」。 |
 
 ## 动作：行会沙城婚姻
 
@@ -335,12 +338,12 @@
 
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
-| 跳页 | `GOTO @页` | 能用 | 同左 | 触发页里别用，一次触发会跑好几遍，改用 CALLEX。 |
-| 停下 | `BREAK` | 能用 | 同左 |  |
-| 过一会儿跳页 | `DELAYGOTO 5000 @页` | 认得，意思不一样 | `DELAYGOTO 5 @页` | GOM 写毫秒，这里写秒，照抄 5 秒会变成 83 分钟。要写毫秒用 DELAYCALL 5000 @页。 |
+| 跳页 | `GOTO @页` | 能用 | 同左 | 写在 00Default.txt 里，有几页都跳到同一页时，那一页会跑好几遍，改用 CALLEX。这一页剩下的行会先跑完才跳，后面的行要用到那一页结果的，也写 CALLEX。 |
+| 停下 | `BREAK` | 认得，意思不一样 | 同左 | 这里只是后面几段不再跑，同一个 #ACT 里 BREAK 下面的行照样跑。BREAK 要写在这一段的最后一行。 |
+| 过一会儿跳页 | `DELAYGOTO 5000 @页` | 认得，意思不一样 | `DELAYGOTO 5 @页` | GOM 写毫秒，这里写秒，照抄 5 秒会变成 83 分钟。要写毫秒用 DELAYCALL 5000 @页。写在 00Default.txt 里，有几页都跳到同一页时，那一页会跑好几遍，改用 CALLEX。 |
 | 取消延时跳页 | `CLEARDELAYGOTO` | 能用 | 同左 |  |
 | 循环跳页 | `LOOPGOTO @页 10` | 能用 | 同左 | 次数写 0 也会跑一次。 |
-| 随机跳页 | `RANDOMGOTO 100 30:@甲 70:@乙` | 能用 | 同左 | 几个页面中间用空格或竖线都行。 |
+| 随机跳页 | `RANDOMGOTO 100 30:@甲 70:@乙` | 认得，意思不一样 | `RANDOMGOTO 100 30:@甲 100:@乙` | 这里是一个一个单独抽，不是合起来一百。照抄时五次里有一次哪一页也不去，前面扣了钱就白扣。最后一页写满 100，保证总有一页会跑。 |
 | 调用一页 | `CALLEX @页` | 能用 | 同左 | 跑完那一页再回来接着往下。 |
 | 调用别的文件 | `#CALL [\功能\a.txt] @页` | 要改写 | `CALLEX NPCs/功能/a.txt @页` | #CALL 写在脚本里，整个文件都载不进去。要么这样改，要么文件末尾 #INSERT [NPCs\功能\a.txt]。 |
 | 设标记 | `SET [100] 1` | 能用 | 同左 |  |
@@ -370,13 +373,13 @@
 
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
-| 随机取一行 | `GETRANDOMLINETEXT ..\QuestDiary\文本.txt S1` | 要改写 | `GETRANDOMTEXT ..\QuestDiary\对照试.txt S1` | 结果只能放 S1 这类临时变量，写 S$名字、T1 都拿不到。照抄这一步不会做，也不报错。 |
+| 随机取一行 | `GETRANDOMLINETEXT ..\QuestDiary\文本.txt S1` | 要改写 | `GETRANDOMTEXT ..\QuestDiary\对照试.txt S1` | 结果只能放 S1 这类临时变量，写 S$名字、T1 都拿不到。照抄这一步不会做，也不报错。更新 #413 合并后照抄也行。 |
 | 取第几行 | `GETLISTSTRING ..\QuestDiary\文本.txt 0 S1` | 要改写 | `GETLISTSTRING ..\QuestDiary\对照试.txt 0 S$一句` | 从 0 开始数。照抄日志会报错，这一步不做。 |
 | 文本加一行 | `ADDTEXTLIST ..\QuestDiary\文本.txt 你好` | 能用 | 同左 | 删是 DELTEXTLIST。 |
 | 读 ini | `READINIVALUE ..\QuestDiary\a.ini 段 键 S1` | 要改写 | `READCONFIGFILEITEM ..\QuestDiary\对照试.ini 段 键 S$值` | 名字不同，顺序一样。照抄这一步不会做，也不报错。 |
 | 写 ini | `WRITEINIVALUE ..\QuestDiary\a.ini 段 键 值` | 要改写 | `WRITECONFIGFILEITEM ..\QuestDiary\a.ini 段 键 值` | 照抄这一步不会做，也不报错。 |
 | 建文件 | `CREATEFILE ..\QuestDiary\a.txt` | 能用 | 同左 |  |
-| 删文件 | `DELETEFILE ..\QuestDiary\a.txt` | 没有 | — | 清空内容用 CLEARNAMELIST。照抄这一步不会做，也不报错。 |
+| 删文件 | `DELETEFILE ..\QuestDiary\a.txt` | 等合并 | — | 清空内容用 CLEARNAMELIST。照抄这一步不会做，也不报错。在更新 #415 里。 |
 | 文字长度 | `TEXTLENGTH 你好 N1` | 认得，意思不一样 | `TEXTLENGTH 你好 N$长` | 照抄能取到数，但 N1 后面没法比大小。一个汉字算 2。 |
 | 分割文字 | `TEXTSPLIT / a/b/c S1` | 要改写 | `STRSPLIT N$段数 a/b/c / T9001` | 先写放段数的变量，再写文字、分隔符。分开的字依次放进 T9001、T9002……照抄这一步不会做，也不报错。更新 #398 合并后照抄也行。 |
 | 分割文字（老写法） | `EXTRACTSTRING : a:b S1 S2` | 要改写 | `STRSPLIT N$段数 a:b : T9001` | 同上。照抄这一步不会做，也不报错。更新 #398 合并后照抄也行。 |
@@ -451,7 +454,7 @@
 |---|---|---|---|---|
 | 进地图 | `[@EnterMap]` | 能用 | 同左 | 只管一张图写 [@_MapEnter(3)]。 |
 | 走到某一格 | `MapQuest 地图事件` | 要改写 | `[@_MapCoord(3,331,330)]` | 不用 MapQuest.txt，页名里直接写地图和坐标。 |
-| 走路跑步 | `[@Walk]` | 没有 | — | 每走一步都跑的触发没有。照抄这一页不会跑，也不报错。 |
+| 走路跑步 | `[@Walk]` | 等合并 | — | 现在没有每走一步都跑的触发。合并后走一步跑 [@Walk]，跑一步跑 [@Run]。照抄这一页不会跑，也不报错。在更新 #417 里。 |
 | 上马下马 | `[@OnHorse]` | 能用 | 同左 | `<$MOUNTED>` 是 1 就是上马，0 是下马。 |
 | 建队伍 | `[@GroupCreate]` | 能用 | 同左 | 进人 [@GroupAddMember]，退队 [@GroupDelMember]。 |
 | 加入行会 | `[@GuildAddMember]` | 能用 | 同左 | 退会 [@GuildDelMember]。 |
@@ -459,7 +462,7 @@
 | 开始攻城 | `[@BeginCastle]` | 能用 | 同左 | 结束 [@EndCastle]。 |
 | 占领沙城 | `[@GetCastle0]` | 能用 | 同左 | 不分城写 [@BattleCastle]。[@GetCastle] 不带数字的不认。 |
 | 结婚 | `[@Marry]` | 没有 | — | 照抄这一页不会跑，也不报错。 |
-| 武器升级成功 | `[@WeaponRefineSuccess]` | 没有 | — | 照抄这一页不会跑，也不报错。 |
+| 武器升级成功 | `[@WeaponRefineSuccess]` | 等合并 | — | 照抄这一页不会跑，也不报错。在更新 #417 里。 |
 | 传送前 | `[@ConfirmMove]` | 能用 | 同左 | 写 CANCELTRIGGER 不让传。夫妻传送是 [@ConfirmDearRecall]。用卷轴、点 NPC 传送时才跑，脚本里的 MOVE 不跑。 |
 | 聊天 | `[@Triggerchat]` | 能用 | 同左 | `<$CHATMSG>` 是说的话，写 CANCELTRIGGER 不让发。 |
 | 看别人装备 | `[@QueryUserState]` | 能用 | 同左 |  |
@@ -485,7 +488,7 @@
 | 在线多久 | `<$ONLINEMIN>` | 要改写 | `<$LOGINLONG>` | 单位是秒，从这次上线算起。照抄会原样显示出来。 |
 | 宝宝数量 | `<$SLAVECOUNT>` | 能用 | 同左 |  |
 | 队伍人数 | `<$GROUPMEMBERCOUNT>` | 能用 | 同左 |  |
-| 配偶名字 | `<$DEARNAME>` | 没有 | — | 照抄会原样显示出来。 |
+| 配偶名字 | `<$DEARNAME>` | 等合并 | — | 照抄会原样显示出来。在更新 #413 里。 |
 | 师父名字 | `<$MASTERNAME>` | 没有 | — | 照抄会原样显示出来。 |
 | 机器码 | `<$MACHINEID>` | 没有 | — | 照抄会原样显示出来。 |
 
@@ -502,7 +505,7 @@
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
 | 地图编号 | `<$MAP>` | 能用 | 同左 |  |
-| 地图名字 | `<$MAPNAME>` | 没有 | — | 只有编号，名字要自己写。照抄会原样显示出来。 |
+| 地图名字 | `<$MAPNAME>` | 等合并 | — | 只有编号，名字要自己写。照抄会原样显示出来。在更新 #413 里。 |
 | 坐标 | `<$X>` | 要改写 | `<$X_COORD>` | 纵坐标 `<$Y_COORD>`。`<$X>`、`<$Y>` 不认，会原样显示。照抄会原样显示出来。 |
 | 现在时间 | `<$DATETIME>` | 要改写 | `<$TIME(yyyy-MM-dd-HH:mm)>` | 括号里写想要的样子，按北京时间。中间要空格就整段加双引号，不然会原样显示。照抄会原样显示出来。 |
 | 年月日 | `<$YEAR>` | 能用 | 同左 | `<$MONTH>`、`<$DAY>`、`<$MINUTE>` 也认。 |
@@ -514,7 +517,7 @@
 
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
-| 行会名 | `<$GUILDNAME>` | 能用 | 同左 |  |
+| 行会名 | `<$GUILDNAME>` | 认得，意思不一样 | 同左 | 名字后面会多带一个空格和「行会」两个字，拿来比较永远不相等。查是不是某行会的人用 CHECKOFGUILD。 |
 | 封号 | `<$RANKNAME>` | 能用 | 同左 |  |
 | 沙城名 | `<$CASTLENAME>` | 能用 | 同左 |  |
 | 占沙行会 | `<$OWNERGUILD>` | 要改写 | `<$CONQUESTOWNER(1)>` | 括号里是城堡编号。照抄会原样显示出来。更新 #393 合并后照抄也行。 |
@@ -536,7 +539,7 @@
 | 杀的怪 | `<$KILLMONNAME>` | 能用 | 同左 | 在 [@_KillMob] 里也能写 `<$MONNAME>`，怪物等级 `<$MONLEVEL>`。 |
 | 谁杀了我 | `<$KILLER>` | 能用 | 同左 |  |
 | 按钮带的参数 | `<$SCRIPTPARAM1>` | 能用 | 同左 | 写 `<$PARAM1>` 也行。链接写 `<点我/@页,第一个,第二个>`，斜杠后面整段最多 30 个字符。 |
-| 命令后面的字 | `<$PARAM(0)>` | 能用 | 同左 |  |
+| 命令后面的字 | `<$PARAM(0)>` | 没有 | — | 命令只认名字，后面的字拿不到，照抄会原样显示出来。要让玩家填字，用 @@ 输入框。 |
 | 改伤害里的伤害 | `<$DAMAGEVALUE>` | 要改写 | `<$DAMAGE>` | 用在 [@_AttackDamage] 里。照抄会原样显示出来。更新 #400 合并后照抄也行。 |
 
 ## 变量文字：自己存的
@@ -564,7 +567,7 @@
 | 彩色字（另一种） | `{红字/FCOLOR=249}` | 要改写 | `{红字/Red}` | 同上。 |
 | 自动换色 | `<字/AUTOCOLOR=249,250>` | 要改写 | `{字/Red}` | 只能一种颜色，不会变。 |
 | 让玩家填字 | `<填名字/@@InputString1>` | 能用 | 同左 | 目标页写 [@InputString1]，填的字用 `<$STR(S1)>` 取。 |
-| 让玩家填数 | `<填数量/@@InputInteger1>` | 要改写 | `<填数量/@@数量>` | 目标页写 [@@数量]，填的内容用 %INPUTSTR 取。先查是不是数字、有没有超过上限。 |
+| 让玩家填数 | `<填数量/@@InputInteger1>` | 要改写 | `<填数量/@@数量>` | 目标页写 [@@数量]，填的内容在判断和动作里用 %INPUTSTR 取，直接写在 #SAY 里会原样显示，要显示先 MOV 到变量。先查是不是数字、有没有超过上限。 |
 | 物品图片 | `<ITEM:屠龙:10:10>` | 要改写 | `<ItemShow\|…>` | 排版标签的写法不一样，看手册第二十二章。 |
 | 图片 | `<IMG:100:1:10:10>` | 要改写 | `<Img\|…>` | 同上。 |
 | 绝对位置的字 | `<TEXT:字:10:20>` | 要改写 | `<Text\|x=10\|y=20\|text=字>` |  |
@@ -605,4 +608,4 @@
 
 ## 怎么验的
 
-`Tools/Regression` 里的「GOM 写法对照」和「GOM 触发对照」两个场景，照着 `Fixtures/GomReference.txt` 一条条跑：这里的写法结果要对，照抄会怎样也要和表里说的一样。引擎改了哪条，对应那一行就会报出来。只在 Linux 上用没有画面的客户端跑过，没有在真的 GOM 引擎上对过；GOM 那边的意思按老说明书和多年通用的写法。
+`Tools/Regression` 里的「GOM 写法对照」和「GOM 触发对照」两个场景，照着 `Fixtures/GomReference.txt` 一条条跑：这里的写法结果不对就算不过。老写法照抄会怎样也一起跑，以后引擎认了哪条，场景照样过，会把那几条列出来，照着改表。只在 Linux 上用没有画面的客户端跑过，没有在真的 GOM 引擎上对过；GOM 那边的意思按老说明书和多年通用的写法。
