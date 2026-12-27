@@ -15,7 +15,7 @@ public static partial class RecycleSystem
     private static bool IsAddedRewardItem(UserItem item) =>
         item.AddedStats.Values.Values.Any(value => value != 0) || item.Slots.Length > item.Info.Slots || item.RefineAdded > 0;
 
-    internal static int TakeFromBag(PlayerObject player, HashSet<int> indices, int limit, int rule, BagReward unit)
+    internal static int TakeFromBag(PlayerObject player, HashSet<int> indices, int limit, int rule, BagReward unit, Func<UserItem, bool> filter = null)
     {
         if (!Enabled || player.Dead || player.Account == null) return 0;
 
@@ -26,7 +26,7 @@ public static partial class RecycleSystem
         {
             UserItem item = bag[i];
             if (!PlayerObject.CanDeleteEtItem(item) || !indices.Contains(item.Info.Index) ||
-                !CanRecycle(player, item, ScriptOptions)) continue;
+                !CanRecycle(player, item, ScriptOptions) || filter?.Invoke(item) == false) continue;
             bool added = IsAddedRewardItem(item);
             if (rule == 2 && added || rule == 3 && !added ||
                 rule == 1 && ProtectImprovement(player, item)) continue;

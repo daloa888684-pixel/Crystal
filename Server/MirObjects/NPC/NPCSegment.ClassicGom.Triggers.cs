@@ -46,9 +46,13 @@ public partial class NPCSegment
             else if (!PlayerObject.CanDeleteEtItem(item) || !call.Player.GomTakeItems(entry => ReferenceEquals(entry, item), count == 0 ? item.Count : (int)count, false))
                 call.Fail("关联的物品不在背包里、数量不够，或者是租来的、封印的、婚戒，不能删");
         });
-        table["SENDUPGRADEITEM"] = table["UPDATEBOXITEM"] = new("SENDUPGRADEITEM [-1]", a => a.Count == 0 || a.Count == 1 && a[0] == "-1" ? null : "只能不写参数，或者写 -1", Act: call =>
+        table["SENDUPGRADEITEM"] = table["UPDATEBOXITEM"] = new("SENDUPGRADEITEM [-1]，UPDATEBOXITEM 0 是刷新自定义 OK 框的 0 号格子",
+            a => ClassicGomFirstError(ClassicGomCount(a, 0, 1), a.Count > 0 ? ClassicGomNumberAt(a, 0, -1, ClassicGomLastBox, "格子") : null), Act: call =>
         {
-            var item = ItemBoxSystem.GetItem(call.Player, "-1", out _);
+            long slot = -1;
+            if (call.Count > 0 && !call.Number(0, -1, ClassicGomLastBox, "格子", out slot)) return;
+            var item = slot < 0 ? ItemBoxSystem.GetItem(call.Player, "-1", out _) : ItemBoxSystem.GetBoxItem(call.Player, (int)slot);
+            if (slot >= 0) ScriptTriggers.LinkItem(call.Player, 0); // 和 GOM 一样，刷新格子以后不再关联
             if (item == null) return;
             call.Player.Enqueue(new S.RefreshItem { Item = item });
             call.Player.Connection?.SendItemInstanceDetails(item, force: true);

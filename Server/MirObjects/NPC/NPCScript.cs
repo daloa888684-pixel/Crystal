@@ -593,6 +593,7 @@ namespace Server.MirObjects
                     Page.SegmentList.Add(segment);
                 }                
 
+                AddItemBoxPages(Page, lines); //claude/gom-cmd4-bag
                 return Page;
             }
 
@@ -1144,6 +1145,7 @@ namespace Server.MirObjects
 
         private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)
         {
+            player.NPCSpeech = Server.MirEnvir.ItemBoxSystem.OpenTags(player, player.NPCSpeech); //<ITEMBOX:…>（claude/gom-cmd4-bag）
             var response = new S.NPCResponse { Page = player.NPCSpeech };
             player.SendNpcFormPage(response);
             player.Enqueue(response);

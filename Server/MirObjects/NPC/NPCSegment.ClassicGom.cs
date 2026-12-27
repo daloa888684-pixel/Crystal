@@ -33,6 +33,7 @@ public partial class NPCSegment
         AddClassicGomState(table);
         AddClassicGomPlaces(table);
         AddClassicGomTriggers(table);
+        AddClassicGomBag(table);
         return table;
     }
 
@@ -57,6 +58,7 @@ public partial class NPCSegment
     static partial void AddClassicGomState(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomPlaces(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomTriggers(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomBag(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
@@ -279,6 +281,7 @@ public partial class NPCSegment
     private static string ReplaceClassicGomTokens(PlayerObject player, string text)
     {
         if (ClassicGomTokens.Count == 0 || !text.Contains("<$", StringComparison.Ordinal)) return text;
+        if (text.Contains("<$BOXITEM[", StringComparison.OrdinalIgnoreCase)) text = ReplaceClassicGomBox(player, text);
         return ClassicGomToken.Replace(text, match =>
         {
             if (!ClassicGomTokens.TryGetValue(match.Groups[1].Value, out var read)) return match.Value;

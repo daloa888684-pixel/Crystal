@@ -21,7 +21,7 @@ namespace Server.MirEnvir
     /// 配置：Configs\ItemBox.ini（不存在时自动生成）。GM 命令 @重载物品框、@看附加 位置。
     /// 脚本命令写在 Server/MirObjects/NPC/NPCSegment.ItemBox.cs。
     /// </summary>
-    public static class ItemBoxSystem
+    public static partial class ItemBoxSystem
     {
         private static Envir Envir => Envir.Main;
         private static MessageQueue MessageQueue => MessageQueue.Instance;
@@ -295,15 +295,19 @@ namespace Server.MirEnvir
             if ((uint)slot >= (uint)state.Items.Length) return;
             if (uniqueID == 0)
             {
+                bool taken = state.Items[slot] != 0;
                 ReturnItem(player, slot);
+                if (taken) TagEvent(player, state, slot, put: false);
                 return;
             }
 
             UserItem item = FindInInventory(player, uniqueID, out _);
             string refuse = null;
+            string tag = item == null ? null : TagRefusal(player, state, slot, item); //对话标签 <ITEMBOX:…> 开的框（claude/gom-cmd4-bag）
             if (item == null) refuse = "只能放背包里的物品。";
+            else if (!string.IsNullOrEmpty(tag)) refuse = tag;
             else if (!AllowBound && item.SoulBoundId != -1) refuse = "绑定的物品不能放进来。";
-            else if (!AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
+            else if (tag == null && !AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
             else if (state.Items[slot] != uniqueID && Array.IndexOf(state.Items, uniqueID) >= 0)
                 refuse = "这件物品已在其他格。";
 
@@ -315,6 +319,8 @@ namespace Server.MirEnvir
 
             state.Items[slot] = uniqueID;
             SendState(player, state, 2);
+
+            TagEvent(player, state, slot, put: true);
 
             // 单格脚本直接跑原页面。多格由 NPC 对话中的确认链接统一执行。
             if (state.Page.Length > 0)
