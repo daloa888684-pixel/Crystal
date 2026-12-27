@@ -1,0 +1,130 @@
+; 【15 武器淬炼】把武器放进框里，一次加 1 点攻击，越往上越难。没成功掉 1 点，不会碎。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/15_武器淬炼
+; 【能改的】@设置 里带 ★ 的材料、金币、最高几点；@算成功率 里带 ★ 的那一行。
+; 【怎么验收】1 放一件衣服，提示只收武器。2 没材料、没金币，提示，武器不变。3 淬到最高点，提示到顶。
+;     4 成功加 1，没成功减 1，最低减到 0。5 淬完小退再上来，加的点还在。
+
+[@设置]
+#ACT
+; ★ 每次要什么材料、几个、多少金币
+MOV S$样15_料 祝福油
+MOV N$样15_几个 1
+MOV N$样15_金 10000
+; ★ 最多加到几点
+MOV N$样15_最高 7
+
+[@算成功率]
+#ACT
+GETITEMADDVALUE -1 攻击上限 N$样15_现在
+; ★ 第一次 90%，每加 1 点少 12%
+MUL N$样15_率 N$样15_现在 12
+MOV N$样15_满 90
+DEC N$样15_满 N$样15_率
+MOV N$样15_率 N$样15_满
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+一次加 1 点攻击，最多 <$STR(N$样15_最高)> 点，没成功掉 1 点，不会碎。
+每次要 <$STR(S$样15_料)> <$STR(N$样15_几个)> 个，<$STR(N$样15_金)> 金币。
+<放武器/@放>
+<关闭/@EXIT>
+
+[@放]
+#ACT
+OPENITEMBOX @放好了 武器淬炼 把要淬炼的武器放进来
+#SAY
+把武器从背包放进框里。
+<返回/@收起>
+
+[@收起]
+#ACT
+CLOSEITEMBOX
+GOTO @MAIN
+
+[@放好了]
+#IF
+CHECKOKITEMTYPE 武器
+#ACT
+CALLEX @设置
+CALLEX @算成功率
+#SAY
+<$OKITEMNAME>，现在多 <$STR(N$样15_现在)> 点，这次成功率 <$STR(N$样15_率)>%。
+<淬炼/@淬>
+<不淬了/@收起>
+#ELSESAY
+这里只收武器。
+<返回/@收起>
+#ELSEACT
+RETURNOKITEM
+
+[@淬]
+#ACT
+CALLEX @设置
+CALLEX @算成功率
+#IF
+NOT CHECKOKITEMTYPE 武器
+#SAY
+先把武器放进框里。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+CHKVAR N$样15_现在 >= <$STR(N$样15_最高)>
+#SAY
+已经到顶了，不能再淬。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+NOT CHECKITEM <$STR(S$样15_料)> <$STR(N$样15_几个)>
+#SAY
+<$STR(S$样15_料)> 不够，要 <$STR(N$样15_几个)> 个。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样15_金)>
+#SAY
+金币不够，要 <$STR(N$样15_金)>。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+GETITEMSNUMBER <$STR(S$样15_料)> N$样15_收到
+TAKE <$STR(S$样15_料)> <$STR(N$样15_几个)>
+GETITEMSNUMBER <$STR(S$样15_料)> N$样15_剩下
+DEC N$样15_收到 N$样15_剩下
+#IF
+CHKVAR N$样15_收到 != <$STR(N$样15_几个)>
+#SAY
+材料没收上来，这次不淬。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$STR(N$样15_金)>
+RANDOMNUM N$样15_点 1 100
+#IF
+CHKVAR N$样15_点 <= <$STR(N$样15_率)>
+#ACT
+CHANGEITEMADDVALUE -1 攻击上限 + 1
+#SAY
+成功！攻击多了 1 点。
+#ELSESAY
+没成功。
+#IF
+CHKVAR N$样15_点 > <$STR(N$样15_率)>
+CHKVAR N$样15_现在 > 0
+#ACT
+CHANGEITEMADDVALUE -1 攻击上限 - 1
+#SAY
+掉了 1 点。
+#IF
+#SAY
+<$OKITEMNAME> 现在多 <$ITEMADDVALUE(-1,攻击上限)> 点。
+<再淬一次/@淬>
+<不淬了/@收起>

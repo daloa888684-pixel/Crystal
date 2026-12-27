@@ -1,0 +1,103 @@
+; 【20 装备分解】不要的极品拆成材料：每条附加属性拆出几个材料，没有附加属性的不拆。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/20_装备分解
+; 【能改的】@设置 里带 ★ 的材料和个数。拆出来的材料可以接 14（打造）用。绑定的装备也能拆。
+; 【怎么验收】1 放一把有 1 条附加属性的铁剑，提示拆出 5 个骨头。2 点拆，铁剑没了，骨头多 5 个。
+;     3 背包满也能拆（拆掉的那格正好放材料）。4 放一个沃玛之心，提示只收装备。5 放没有附加属性的木剑，提示拆不出东西。
+
+[@设置]
+#ACT
+; ★ 拆出什么
+MOV S$样20_料 骨头
+; 没有附加属性的不拆：店里几十块的木剑要是也能拆，拆出来的骨头卖给店就赚了
+; ★ 每条附加属性多给几个
+MOV N$样20_条 5
+
+[@算数]
+#ACT
+CALLEX @设置
+MOV N$样20_几条 0
+GETITEMADDCOUNT -1 N$样20_几条
+MUL N$样20_给 N$样20_几条 N$样20_条
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+带附加属性的装备能拆成 <$STR(S$样20_料)>，条数越多拆得越多。拆了就没了。
+<放装备/@放>
+<关闭/@EXIT>
+
+[@放]
+#ACT
+OPENITEMBOX @看看 装备分解 把要拆的装备放进来
+#SAY
+把装备从背包放进框里。
+<返回/@收起>
+
+[@收起]
+#ACT
+CLOSEITEMBOX
+GOTO @MAIN
+
+[@看看]
+#IF
+NOT CHECKOKITEMTYPE 装备
+#SAY
+这里只收装备。
+<返回/@收起>
+#ACT
+RETURNOKITEM
+BREAK
+#IF
+#ACT
+CALLEX @算数
+#IF
+CHKVAR N$样20_给 <= 0
+#SAY
+<$OKITEMNAME> 没有附加属性，拆不出东西。
+<返回/@收起>
+#ACT
+RETURNOKITEM
+BREAK
+#IF
+#SAY
+<$OKITEMNAME> 能拆出 <$STR(S$样20_料)> <$STR(N$样20_给)> 个。
+<拆/@拆>
+<不拆/@收起>
+
+[@拆]
+#IF
+NOT CHECKOKITEMTYPE 装备
+#SAY
+先把装备放进框里。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+CALLEX @算数
+#IF
+CHKVAR N$样20_给 <= 0
+#SAY
+这件没有附加属性，拆不出东西。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+ETGETITEMFIELDVALUE -1 Name S$样20_名
+GETITEMSNUMBER <$STR(S$样20_名)> N$样20_收到
+TAKEOKITEM
+GETITEMSNUMBER <$STR(S$样20_名)> N$样20_剩下
+DEC N$样20_收到 N$样20_剩下
+#IF
+CHKVAR N$样20_收到 = 1
+#ACT
+GIVE <$STR(S$样20_料)> <$STR(N$样20_给)>
+#SAY
+拆出 <$STR(S$样20_料)> <$STR(N$样20_给)> 个。
+<再拆一件/@放>
+<返回/@收起>
+#ELSESAY
+这件拆不了。
+<返回/@收起>

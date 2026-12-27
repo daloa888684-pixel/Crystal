@@ -1582,7 +1582,7 @@ namespace Client.MirScenes
                     if (DisplayOptions.Pickup != equipment.Display.Pickup) TickPickup(true);
                     DisplayOptions = equipment.Display;
                     ApplyItemTip(equipment.Tooltip);
-                    InventoryDialog.SetSinglePage(DisplayOptions.SinglePageInventory);
+                    InventoryDialog.SetLayout(DisplayOptions.BagLayout, DisplayOptions.PlayerBagLayout);
                     RefreshCreditOverlay();
                     CombatPowerUI.RefreshAppearance();
                     break;

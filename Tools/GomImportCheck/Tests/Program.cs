@@ -22,10 +22,18 @@ if (args is ["--扫描", var version, ..])
 }
 
 // --搬入 版本文件夹 服务端文件夹 结果文件夹 [正式] [加进现有]：不开窗口搬一次。
+// --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
 if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
 var self = (Environment.ProcessPath!, Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet" ? new[] { typeof(Samples).Assembly.Location } : []);
+if (args is ["--压测", var bigRoot, var bigScripts, var bigMonsters, var bigDrops])
+{
+    int wrong = 0;
+    Stress.Run(Path.Combine(bigRoot, "压测版本"), int.Parse(bigScripts), int.Parse(bigMonsters), int.Parse(bigDrops), 600, (what, good, detail) => { if (!good) { wrong++; Console.WriteLine($"不对：{what}　{detail}"); } });
+    return wrong;
+}
+if (args is ["--扫", var only]) { var one = Scanner.Scan(only, t => Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} {t}")); Console.WriteLine($"{one.ScriptFiles} 个脚本，{one.Findings.Count} 处"); return 0; }
 if (args is ["--搬入样例", var sampleRoot]) { ImportSamples.Version(Path.Combine(sampleRoot, "样例版本")); ImportSamples.Server(Path.Combine(sampleRoot, "样例服务端")); return 0; }
 if (args is ["--搬入", var from, var server, var output, ..])
 {
@@ -39,6 +47,7 @@ if (args is ["--搬入", var from, var server, var output, ..])
 if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
 
 int passed = 0, failed = 0;
+bool clicks = args is ["--点按钮"];
 void Check(string what, bool good, string detail = "")
 {
     if (good) { passed++; return; }
@@ -51,12 +60,17 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();
     Rules();
     Databases();
     Whole();
+    SafetyTests.Run(work, Check);
+    SafetyTests.Again(work, Check);
     Folders();
+    Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
+    await Clicks.Run(work, self, Check);
 }
 finally { Directory.Delete(work, true); }
 Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
@@ -111,7 +125,7 @@ void Rules()
 
     foreach (string line in new[] { "GIVE 屠龙 1", "TAKE 屠龙 1", "SET [100] 1", "MAPMOVE 3 330 330", "BREAK", "GOTO @页", "MONGENEX 3 330 330 祖玛教主 3 1", "INC U1 1", "MOV T1 你好", "KICK" }) Line(line, Outcome.Ok, line);
     foreach (string line in new[] { "CHECKITEM 屠龙 1", "CHECK [100] 1", "RANDOM 5", "LEVEL > 40", "NOT LEVEL > 40", "CHECKBAGSIZE 5", "EQUAL U1 3", "INSAFEZONE" }) If(line, Outcome.Ok, line);
-    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "MARRY" }) Line(line, Outcome.No);
+    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
     If("THISISNOTACHECK 1", Outcome.No);
 
     Line("SENDMSG 6 你好 %s", Outcome.Auto, "LOCALMESSAGE \"你好 <$USERNAME>\" Hint");
@@ -122,7 +136,7 @@ void Rules()
     Line("GAMEGOLD - 5", Outcome.Auto, "TAKECREDIT 5");
     Line("GAMEGOLD = 5", Outcome.Auto, "TAKECREDIT <$CREDIT> / GIVECREDIT 5");
     Line("DELAYGOTO 2500 @页", Outcome.Auto, "DELAYGOTO 3 @页");
-    Line("TIMERECALL 5", Outcome.Auto, "TIMERECALL 300");
+    Line("TIMERECALL 5", Outcome.Auto, "TIMERECALL 300 @到点");
     Line("CHANGELEVEL = 40", Outcome.Auto, "CHANGELEVEL 40");
     Line("CHANGELEVEL - 1", Outcome.Auto, "MOV U9999 <$LEVEL> / DEC U9999 1 / CHANGELEVEL <$STR(U9999)>");
     Line("HUMANHP + 100", Outcome.Auto, "GIVEHP 100");
@@ -133,6 +147,16 @@ void Rules()
     Line("CHANGEPKPOINT - 100", Outcome.Auto, "REDUCEPKPOINT 100");
     Line("KILLSLAVE", Outcome.Auto, "CLEARPETS");
 
+    Line("WEBBROWSER http://a.b", Outcome.Auto, "OPENBROWSER http://a.b");
+    Line("RESTRENEWLEVEL", Outcome.Auto, "SETREBIRTH 0");
+    Line("TAKEOFFITEM 1", Outcome.Auto, "UNEQUIPITEM Weapon");
+    Line("GETRANDOMLINETEXT ..\\QuestDiary\\名单.txt S1", Outcome.Auto, "GETRANDOMTEXT ..\\QuestDiary\\名单.txt T5001");
+    If("GENDERMAN", Outcome.Auto, "CHECKGENDER Male");
+    If("CHECKMAGIC 雷电术", Outcome.Auto, "CHECKSKILL 雷电术");
+    If("ISSYSOP", Outcome.Auto, "ISADMIN");
+    If("CHECKSLAVENAME 神兽", Outcome.Auto, "CHECKPET 神兽");
+    If("CHECKMONMAP 3 = 0", Outcome.Auto, "CHECKMON = 0 3");
+
     If("CHECKLEVELEX > 40", Outcome.Auto, "LEVEL > 40");
     If("CHECKLEVEL 40", Outcome.Auto, "LEVEL >= 40");
     If("NOT CHECKJOB Wizard", Outcome.Auto, "NOT CHECKCLASS Wizard");
@@ -142,10 +166,11 @@ void Rules()
     If("CHECKGAMEGOLD > 100", Outcome.Auto, "CHECKCREDIT > 100");
     If("CHECKPKPOINT 2", Outcome.Auto, "CHECKPKPOINT >= 200");
     If("HOUR 8 20", Outcome.Auto, "CHKTIME 8:00 20:59");
-    If("HOUR 8", Outcome.Ok, "HOUR 8");
+    If("HOUR 8", Outcome.Auto, "CHKTIME 8:00 8:59");
     If("MIN 0 30", Outcome.Auto, "CHECKCALC <$TIME(mm)> >= 0 / CHECKCALC <$TIME(mm)> <= 30");
     Line("MIN 0 30", Outcome.No, check: true, any: true);
-    If("DAYOFWEEK Sat", Outcome.Auto, "DAYOFWEEK SATURDAY");
+    If("DAYOFWEEK Sat", Outcome.Auto, "CHKWEEKDAY 6");
+    If("DAYOFWEEK Sun Mon", Outcome.Auto, "CHKWEEKDAY 7 1");
     If("CHECKHUM 3 10", Outcome.Auto, "CHECKHUM >= 10 3");
     If("CHECKMONMAP 3 10", Outcome.Auto, "CHECKMON >= 10 3");
     If("EQUAL <$MAP> 3", Outcome.Auto, "CHKSTR <$MAP> = 3");
@@ -219,8 +244,7 @@ void Whole()
     Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
 
     string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
-    Check("认不出的条件当不成立", shop.Contains("; [不支持] CHECKSOMETHINGNEW 3\r\nCHECKCALC 1 = 2\r\n"));
-    Check("认不出的扣除停在那里", shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\nBREAK\r\nGIVE 样例药 5"));
+    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
     Check("换行拆开", shop.Contains("元宝\r\n \r\n<买东西/@buy>") && !shop.Contains('\\' + "\r\n"));
     Check("颜色换了", shop.Contains("{今日特价/Red}"));
     Check("功能页面换名", shop.Contains("<特殊修理/@SREPAIR>") && shop.Contains("<仓库/@STORAGE>"));
@@ -229,14 +253,14 @@ void Whole()
     Check("临时变量补清零", all.Contains("MOV U5001 0") && all.Contains("MOV T5001 \"\"") && all.Contains("[@_Daily]") && all.Contains("[@Startup]"));
     Check("两处上线触发接起来", all.Split("[@_Login]").Length == 2 && all.Contains("SETONTIMER 1 60\r\n#IF\r\n#SAY\r\n欢迎回来。"));
     Check("自定义命令触发", all.Contains("[@_CustomCommand(回城)]"));
-    Check("每天几点拆成七条", Enumerable.Range(1, 7).All(d => robot.Contains($"RUNONWEEK {d}:20:00 @攻城")) && !robot.Contains("@没这页"));
+    Check("每天几点拆成七条", Enumerable.Range(1, 7).All(d => robot.Contains($"RUNONWEEK {d}:12:00 @攻城")) && !robot.Contains("@没这页"));
     Check("机器人里不用引用", !robot.Contains("#INCLUDE") && robot.Contains("[@收尾]"));
     Check("改好的脚本引擎全收", r.LoadProblems.Count == 0 && r.LoadedScripts == 2, string.Join("；", r.LoadProblems.Select(p => p.File + "：" + p.Message)));
 
     Check("地图导入文件", r.Output["导入用/MapInfo.txt"].Contains("[D001 样例矿洞] DARK MINE(1) NORANDOMMOVE LIGHTNING(20)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("[3 样例土城] MINIMAP(103)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("STARTZONE(3,15,330,330)"));
     Check("刷怪导入文件", r.Output["导入用/MonGen.txt"].Contains("D001,50,50,样例鹿,30,20,5,0\r\n") && r.Output["导入用/MonGen.txt"].Contains("D001,70,70,样例鹿") && r.Output["导入用/MonGen.txt"].Contains("3,330,330,样例卫士,0,1,1,4"));
     Check("NPC 导入文件", r.Output["导入用/NPC.csv"].Contains(",样例店-3,3,330,335,样例掌柜,12,120,") && !r.Output["导入用/NPC.csv"].Contains("X99"));
-    Check("数据库", r.Database.ItemNames.Count == 4 && r.Database.Monsters.Count == 3 && r.Database.Magics.Contains("火球术") && r.Database.Items.Single(i => i.Name == "样例卷") == new GomItem("样例卷", 31, 3));
+    Check("数据库", r.Database.ItemNames.Count == 4 && r.Database.Monsters.Count == 3 && r.Database.Magics.Contains("火球术") && r.Database.Items.Single(i => i.Name == "样例卷") == new GomItem("样例卷", 31, 3, r.Database.Items.Single(i => i.Name == "样例卷").AniCount));
 
     // 改好的爆率交给引擎自己的爆率读取
     using (var engine = new Engine())
@@ -270,7 +294,7 @@ void Whole()
     string report = Report.Write(r, output);
     string html = File.ReadAllText(report);
     Check("报告内容", html.Contains("CHECKSOMETHINGNEW") && html.Contains("加密店") && html.Contains($"{r.Score}<small>%") && !html.Contains("<text:"));
-    Check("明细齐全", Directory.GetFiles(Path.Combine(output, "明细"), "*.csv").Length == 6);
+    Check("明细齐全", Directory.GetFiles(Path.Combine(output, "明细"), "*.csv").Length == 8);
     Check("改好的是 UTF-8", File.ReadAllText(Path.Combine(output, "改好的", "Envir", "NPCs", "样例店-3.txt"), Samples.Utf8) == shop);
     Check("结果不肯放进版本里", Throws(() => Report.Write(r, Path.Combine(root, "结果"))).Contains("不能放在版本文件夹里面"));
     Check("不盖掉已有的结果", Throws(() => Report.Write(r, output)).Contains("已经有东西"));

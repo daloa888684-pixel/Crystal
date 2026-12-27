@@ -11,10 +11,14 @@
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />
     <Compile Include="../../Client/MirScenes/ClientPageLayout.cs" Link="Client/ClientPageLayout.cs" />
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
+    <ProjectReference Include="../TrialStart/TrialStart.csproj" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/CompareOperatorsExample.txt"
           Link="Fixtures/CompareOperatorsExample.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ConfigExamples/Envir/NPCs/脚本样例/**/*.txt" LinkBase="Samples/NPCs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ConfigExamples/Envir/QuestDiary/脚本样例/**/*.*" LinkBase="Samples/QuestDiary" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Server.MirForms/Localization/Chinese/*.txt" LinkBase="Samples/Localization" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

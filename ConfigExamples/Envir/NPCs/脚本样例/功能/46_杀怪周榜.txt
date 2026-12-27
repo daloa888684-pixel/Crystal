@@ -1,0 +1,52 @@
+; 【46 杀怪周榜·功能部分】数每个人这周杀了多少只；换周后第一个动手的人触发结算。和 NPC 脚本 46_杀怪周榜 配着用。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\46_杀怪周榜.txt]
+;     2 在 00Default.txt 的 [@_KillMob] 页里加一行（写法见目录网页）：
+; 接线：[@_KillMob] → CALLEX @样46_数怪
+; 【能改的】带 ★ 的几级以上的怪才算。
+; 【怎么验收】见 NPC 脚本 46_杀怪周榜 的开头。
+
+[@样46_数怪]
+#ACT
+CALLEX @样46_换周
+MOV N$样46_怪级 <$MONLEVEL>
+; ★ 几级以上的怪才算
+#IF
+CHKVAR N$样46_怪级 >= 10
+#ACT
+INC N$样46_周杀 1
+
+[@样46_换周]
+#ACT
+VAR String GLOBAL 样46_冠1 "（空）"
+VAR String GLOBAL 样46_冠2 "（空）"
+VAR String GLOBAL 样46_冠3 "（空）"
+GETTIME N$样46_本周 本周
+#IF
+CHKVAR GLOBAL 样46_周 != <$STR(N$样46_本周)>
+#ACT
+CALCVAR GLOBAL 样46_周 = <$STR(N$样46_本周)>
+CALCVAR GLOBAL 样46_冠1 = "（空）"
+CALCVAR GLOBAL 样46_冠2 = "（空）"
+CALCVAR GLOBAL 样46_冠3 = "（空）"
+MOV G8110 0
+SORTVAR N$样46_周杀 3 A8111 G8111 G8110
+RESETVAR N$样46_周杀
+MOV N$样46_刚换 1
+#ELSEACT
+MOV N$样46_刚换 0
+#IF
+CHKVAR N$样46_刚换 = 1
+CHKVAR G8110 >= 1
+#ACT
+CALCVAR GLOBAL 样46_冠1 = "<$STR(A8111)>"
+#IF
+CHKVAR N$样46_刚换 = 1
+CHKVAR G8110 >= 2
+#ACT
+CALCVAR GLOBAL 样46_冠2 = "<$STR(A8112)>"
+#IF
+CHKVAR N$样46_刚换 = 1
+CHKVAR G8110 >= 3
+#ACT
+CALCVAR GLOBAL 样46_冠3 = "<$STR(A8113)>"

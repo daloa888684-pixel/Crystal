@@ -1,0 +1,64 @@
+; 【03 计时练级房·功能部分】每 2 秒看一次在房间里的人，到点送回城。和 NPC 脚本 03_计时练级房 配着用。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\03_计时练级房.txt]
+;     2 在 00Default.txt 的 [@_Login] 页里加一行（写法见目录网页）：
+; 接线：[@_Login] → CALLEX @样03_上线
+; 【能改的】@样03_设置 里带 ★ 的几行。用了个人定时器 242 号，和别的脚本撞了就两处一起改。
+; 【怎么验收】见 NPC 脚本 03_计时练级房 的开头。
+
+[@样03_设置]
+#ACT
+; ★ 房间是哪张图，进去站哪。D001 是兽人古墓一层，它还有别的门，走门进去的不收费，正式用要挑没有门的图
+MOV S$样03_房间 D001
+MOV N$样03_X 91
+MOV N$样03_Y 84
+; ★ 时间到送回哪
+MOV S$样03_城 3
+MOV N$样03_城X 330
+MOV N$样03_城Y 330
+
+[@样03_算剩余]
+#ACT
+GETTIME N$样03_现在
+MOV N$样03_剩余 N$样03_到期
+DEC N$样03_剩余 N$样03_现在
+#IF
+CHKVAR N$样03_剩余 <= 0
+#ACT
+MOV N$样03_剩余 0
+MOV S$样03_剩余字 0秒
+#ELSEACT
+SECTOSTR S$样03_剩余字 N$样03_剩余
+
+[@样03_开表]
+#ACT
+CALLEX @样03_设置
+CALLEX @样03_算剩余
+#IF
+CHECKMAP <$STR(S$样03_房间)>
+#ACT
+SETTIMER 练级房 <$STR(N$样03_剩余)> 0
+SETONTIMER 242 2
+
+[@样03_上线]
+#ACT
+CALLEX @样03_开表
+
+[@OnTimer242]
+#ACT
+CALLEX @样03_设置
+CALLEX @样03_算剩余
+; 自己走出去了，表就停
+#IF
+NOT CHECKMAP <$STR(S$样03_房间)>
+#ACT
+SETOFFTIMER 242
+EXPIRETIMER 练级房
+BREAK
+#IF
+CHKVAR N$样03_剩余 <= 0
+#ACT
+SETOFFTIMER 242
+EXPIRETIMER 练级房
+LOCALMESSAGE "练级时间用完了，送你回城" System
+MOVE <$STR(S$样03_城)> <$STR(N$样03_城X)> <$STR(N$样03_城Y)>

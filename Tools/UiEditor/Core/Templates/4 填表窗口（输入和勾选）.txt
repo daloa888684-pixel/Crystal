@@ -1,0 +1,16 @@
+; 填表窗口：输入框、勾选框，点提交后在下一页里取。
+[@MAIN]
+#ACT
+UIWINDOW 1 420 260 CENTER 0 0 "填写登记"
+UIOPTIONS 1 0 1 1
+UITEXT 1 1 30 54 80 20 "你的留言"
+UIINPUT 1 2 116 50 270 26 20 " "
+UICHECK 1 3 116 92 270 26 0 "我要参加"
+UITEXT 1 4 30 140 360 40 "填好以后点提交"
+UIBUTTON 1 5 145 204 130 32 "提交" @提交
+UISHOW 1
+
+[@提交]
+#ACT
+; UIFIELD 里写控件号，勾了是 1，没勾是 0
+UISETTEXT 1 4 "收到：<$UIFIELD(2)>，参加 <$UIFIELD(3)>"

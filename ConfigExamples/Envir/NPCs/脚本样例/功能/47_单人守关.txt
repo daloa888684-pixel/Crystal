@@ -1,0 +1,137 @@
+; 【47 单人守关·功能部分】每 2 秒看一次：人还在不在图里、怪清完没有。和 NPC 脚本 47_单人守关 配着用。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\47_单人守关.txt]
+;     2 在 00Default.txt 的 [@_Login] 页里加一行（写法见目录网页）：
+; 接线：[@_Login] → CALLEX @样47_上线
+; 【能改的】@样47_设置 里带 ★ 的地图和波数；@样47_刷 里带 ★ 的每波刷什么；@样47_赢 里带 ★ 的奖励。
+;     用了个人定时器 244 号，和别的脚本撞了就一起改。这张图别放别的怪，也别给别的脚本用。
+; 【怎么验收】见 NPC 脚本 47_单人守关 的开头。
+
+[@样47_设置]
+#ACT
+; ★ 在哪张图，站哪（DYMine25 是道窑矿区2-5，底板里没有怪也没有门）
+MOV S$样47_图 DYMine25
+MOV N$样47_X 32
+MOV N$样47_Y 81
+; ★ 一共几波
+MOV N$样47_几波 3
+; ★ 完了送回哪
+MOV S$样47_城 3
+MOV N$样47_城X 330
+MOV N$样47_城Y 330
+
+[@样47_看占用]
+#ACT
+; 里面的人每 2 秒报一次到，10 秒没报到就当人不在了
+GETTIME N$样47_现在
+MOV N$样47_报到 <$GLOBAL(样47_报到)>
+MOV N$样47_过了 N$样47_现在
+DEC N$样47_过了 N$样47_报到
+MOV N$样47_有人 0
+#IF
+CHKVAR N$样47_过了 < 10
+#ACT
+MOV N$样47_有人 1
+
+[@样47_开始]
+#ACT
+CALLEX @样47_设置
+MOV N$样47_波 0
+MOVE <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)>
+#IF
+CHECKMAP <$STR(S$样47_图)>
+#ACT
+CLEARMAPMON <$STR(S$样47_图)>
+GETTIME GLOBAL 样47_报到
+MOV N$样47_波 1
+SETONTIMER 244 2
+CALLEX @样47_刷
+#ELSEACT
+LOCALMESSAGE "没传过去，没有收门票" System
+
+[@样47_刷]
+#ACT
+LOCALMESSAGE "第 <$STR(N$样47_波)> 波来了！" Hint
+; ★ 每波一段：MONGENEX 地图 X Y 怪 范围 几只（怪写英文名，Oma 半兽人，WhiteBoar 白野猪，RedThunderZuma 祖玛统领）。
+; 别放 23 里有额外奖的 BOSS，不然能反复刷
+#IF
+CHKVAR N$样47_波 = 1
+#ACT
+MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> Oma 5 10
+#IF
+CHKVAR N$样47_波 = 2
+#ACT
+MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> WhiteBoar 5 5
+#IF
+CHKVAR N$样47_波 = 3
+#ACT
+MONGENEX <$STR(S$样47_图)> <$STR(N$样47_X)> <$STR(N$样47_Y)> RedThunderZuma 3 1
+
+[@OnTimer244]
+#ACT
+CALLEX @样47_设置
+; 清场用 CLEARMAPMON，怪是直接拿走的。别换成 MONCLEAR，那个算玩家打死的，碰一下首领就跑也给奖
+; 人不在图里、死了，都算输
+#OR
+NOT CHECKMAP <$STR(S$样47_图)>
+CHECKHP <= 0
+#ACT
+CALLEX @样47_收场
+LOCALMESSAGE "守关失败，下次再来" System
+BREAK
+#IF
+#ACT
+GETTIME GLOBAL 样47_报到
+#IF
+; 只数野怪，不数宝宝
+CHECKMONMAP <$STR(S$样47_图)> 0
+#ACT
+BREAK
+#IF
+CHKVAR N$样47_波 >= <$STR(N$样47_几波)>
+#ACT
+CALLEX @样47_赢
+BREAK
+#IF
+CHKVAR N$样47_波 > 0
+#ACT
+INC N$样47_波 1
+CALLEX @样47_刷
+
+[@样47_赢]
+#ACT
+CALLEX @样47_收场
+; ★ 大奖。背包满了走邮件
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 祝福油 3
+#ELSEACT
+COMPOSEMAIL "背包满了，守关奖励放在邮件里" 系统
+ADDMAILITEM 祝福油 3
+SENDMAIL
+#IF
+#ACT
+GIVEGOLD 60000
+GLOBALMESSAGE "<$USERNAME> 守住了全部 <$STR(N$样47_几波)> 波！" Announcement
+MOVE <$STR(S$样47_城)> <$STR(N$样47_城X)> <$STR(N$样47_城Y)>
+
+[@样47_收场]
+#ACT
+SETOFFTIMER 244
+MOV N$样47_波 0
+CALCVAR GLOBAL 样47_报到 = 0
+CLEARMAPMON <$STR(S$样47_图)>
+
+[@样47_上线]
+; 守到一半小退的，上线时人还在图里就送回城
+#IF
+CHKVAR N$样47_波 > 0
+#ACT
+CALLEX @样47_设置
+MOV N$样47_波 0
+LOCALMESSAGE "上次守关中途下线，算失败" System
+#IF
+CHECKMAP <$STR(S$样47_图)>
+#ACT
+MOVE <$STR(S$样47_城)> <$STR(N$样47_城X)> <$STR(N$样47_城Y)>

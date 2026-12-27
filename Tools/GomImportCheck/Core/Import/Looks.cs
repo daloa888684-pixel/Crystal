@@ -109,7 +109,8 @@ public sealed class LookBook
 
     public void Write(string path) => Csv.Write(path, ["种类", "GOM 编号", "现在用的引擎编号", "我填的引擎编号", "依据", "说明", "用在几个上", "例子"],
         _entries.Values.OrderBy(e => e.Kind, StringComparer.Ordinal).ThenByDescending(e => e.Basis).ThenByDescending(e => e.Users.Count)
-            .Select(e => new object[] { e.Kind, e.Number, e.Target, e.Filled, Word(e.Basis), e.Detail, e.Users.Count, string.Join("、", e.Users.Distinct().Take(4)) }));
+            .Select(e => new object[] { e.Kind, e.Number, e.Target, e.Filled, Word(e.Basis), e.Detail, e.Users.Count, string.Join("、", e.Users.Distinct().Take(4)) })
+            .Concat(_filled.Where(f => !_entries.ContainsKey(f.Key)).Select(f => new object[] { f.Key.Item1, f.Key.Item2, f.Value, f.Value, Word(LookBasis.Filled), "这次没用到，先留着", 0, "" })));
 }
 
 /// <summary>引擎现有的物品和怪物，按内部名、中文显示名都能找到。只在搬入之前建一次，不含新搬进来的。</summary>
