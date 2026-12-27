@@ -46,14 +46,16 @@ namespace Server.MirObjects
         internal Stats GomAbilityTotal()
         {
             var total = new Stats();
+            AddScriptStates(total);
             foreach (var group in _gomAbilities.GroupBy(a => a.Stat))
-                total[group.Key] = (int)Math.Clamp(group.Sum(a => a.Value), -MaxAbility, MaxAbility);
+                total[group.Key] = (int)Math.Clamp(total[group.Key] + group.Sum(a => a.Value), -MaxAbility, MaxAbility);
             return total;
         }
 
         /// <summary>每次循环看一眼有没有到期的。</summary>
         internal void ExpireGomAbilities()
         {
+            ExpireScriptStates();
             if (_gomAbilities.Count == 0 || _gomAbilities.RemoveAll(a => a.Until > 0 && Envir.Time >= a.Until) == 0) return;
             RefreshStats();
             PlayerAttrSystem.SendState(this);

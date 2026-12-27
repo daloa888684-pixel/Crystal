@@ -217,6 +217,7 @@ internal sealed class Lab : IAsyncDisposable
         Packet.IsServer = true;
         if (openMerge || reopen)
         {
+            LinuxPaths.ShareLocalization();
             Settings.Load();
             Settings.IPAddress = Address(port).ToString();
             Settings.Port = (ushort)port;

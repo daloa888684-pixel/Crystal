@@ -15,6 +15,7 @@ namespace Server.MirObjects
             Stats.AddCapped(PlayerAttrSystem.GetTotalStats(this));
             Stats.AddCapped(GomAbilityTotal()); //CHANGEHUMABILITY（claude/gom-old-commands）
             RefreshEtTimedElements();
+            ApplyScriptStates(); //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
         }
     }
 }

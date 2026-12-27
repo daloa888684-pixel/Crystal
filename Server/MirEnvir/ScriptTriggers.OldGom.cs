@@ -17,7 +17,7 @@ namespace Server.MirEnvir
     /// </summary>
     public static partial class ScriptTriggers
     {
-        private static readonly Regex OldGomPage = new(@"^(?:(Mag(?:SelfFunc|TagFuncEx|TagFunc|MonFunc))(\d{1,5})|DropItem\d{1,9}|HumDropItem|ItemDamage(?:1[0-6]|\d))$",
+        private static readonly Regex OldGomPage = new(@"^(?:(Mag(?:SelfFunc|TagFuncEx|TagFunc|MonFunc))(\d{1,5})|DropItem\d{1,9}|HumDropItem|ChangeSPTimeOut(?:[12]?\d|30)|ItemDamage(?:1[0-6]|\d))$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         /// <summary>00Default.txt 里这些页要载入。技能号不认识也载入，但写日志，不悄悄当没看见。</summary>
@@ -102,6 +102,13 @@ namespace Server.MirEnvir
         };
 
         #endregion
+
+        /// <summary>CHANGESP 开的特殊属性到时间了。</summary>
+        internal static void OnSpecialTimeOut(PlayerObject player, int number)
+        {
+            string page = $"[@ChangeSPTimeOut{number}]";
+            if (HasPage(page)) Enqueue(player, new[] { page }, new Dictionary<string, string>());
+        }
 
         #region 物品
 
