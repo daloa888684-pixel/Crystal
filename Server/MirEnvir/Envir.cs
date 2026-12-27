@@ -2996,7 +2996,7 @@ namespace Server.MirEnvir
                         var auction = new AuctionInfo(reader, LoadVersion, LoadCustomVersion);
 
                         bool linked = BindCharacter(auction);
-                        if (!BindItem(auction.Item))
+                        if (!BindHeldItem(auction.Item))
                         {
                             RoleNotice($"交易 {auction.AuctionID} 的物品 {auction.Item.UniqueID}（模板 {auction.Item.ItemIndex}）或镶嵌物品找不到模板，已保留原记录并暂停结算。");
                             linked = false;
@@ -4604,6 +4604,7 @@ namespace Server.MirEnvir
                 return BindSlotItems(item);
             }
             if (ReadingMergeData) throw new InvalidDataException($"物品实例 {item.UniqueID} 引用了不存在的模板 {item.ItemIndex}。");
+            NoteMissingTemplate(item.ItemIndex);
             return false;
         }
 
