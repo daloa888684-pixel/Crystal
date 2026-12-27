@@ -232,6 +232,12 @@ internal static partial class Scenarios
                     npc.BuyBack["核对"] = [New(free), New(free)];
                     npc.ProcessGoods(true);
                     Check.That(npc.UsedGoods.Count == 1, $"留下 {npc.UsedGoods.Count} 件");
+                    var other = New(ring);
+                    var last = New(free);
+                    npc.UsedGoods.Insert(0, other);
+                    npc.BuyBack["核对"] = [last];
+                    npc.ProcessGoods(true);
+                    Check.That(npc.UsedGoods.Count == 2 && npc.UsedGoods.Contains(other) && npc.UsedGoods.Contains(last), "挤掉了别的东西");
                 }
                 finally { (Settings.GoodsOn, Settings.GoodsMaxStored) = (on, kept); npc.UsedGoods.Clear(); npc.BuyBack.Remove("核对"); }
             });
