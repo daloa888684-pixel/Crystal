@@ -23,6 +23,7 @@ internal sealed class ClassicGomValuesProfile() : ClassicGomProfile("Values")
         Directory.CreateDirectory(diary);
         File.WriteAllText(Path.Combine(diary, "qa-cut.txt"), "; 切割\nRegressionSword\n100\n没有的\n20\n");
         File.WriteAllText(Path.Combine(diary, "qa-bad.txt"), "RegressionSword\n一百\n");
+        File.WriteAllText(Path.Combine(Settings.NPCPath, "qa-old.txt"), "放在 NPCs 里的");
         File.WriteAllText(Path.Combine(diary, "qa-one.txt"), "; 说明\n\n只有这行\n");
     }
 }
@@ -66,6 +67,7 @@ internal static partial class Scenarios
             // 装备：穿上、身上的资料、文件加成、脱下
             ulong sword = first.Bag.Values.First(item => item.ItemIndex == Fixture.Sword).UniqueID;
             await ClassicGomPage(first, "@File", token, "1000:只有这行::[]");
+            await ClassicGomPage(first, "@OldFile", token, "旧写法 放在 NPCs 里的"); // 引擎原来的写法，从 NPCs 目录算
             await ClassicGomPage(first, "@Worn", token,
                 $"{sword}:{sword}:0:RegressionSword:5:50000:[]:0:RegressionSword:[]:验收木剑:[]:验收木剑:[]:[]:0:0", "穿 验收木剑:5:0:50000:1");
             await ClassicGomPage(first, "@File", token, "1100:只有这行::[]");
