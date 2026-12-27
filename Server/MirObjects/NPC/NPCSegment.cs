@@ -4963,6 +4963,7 @@ namespace Server.MirObjects
                             if (player.MyGuild != null && player.MyGuild.Guildindex != conquest.GuildInfo.Owner && !conquest.WarIsOn)
                             {
                                 conquest.GuildInfo.AttackerID = player.MyGuild.Guildindex;
+                                conquest.GuildInfo.NeedSave = true;
                             }
                         }
                         break;

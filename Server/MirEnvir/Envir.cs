@@ -5636,6 +5636,8 @@ namespace Server.MirEnvir
         {
             Guilds.Remove(guild);
             GuildList.Remove(guild.Info);
+            foreach (var player in Players)
+                if (player.PendingGuildInvite == guild) player.PendingGuildInvite = null;
 
             GuildRefreshNeeded = true;
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildWillBeDeletedFromServer), guild.Info.Name));

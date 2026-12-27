@@ -293,10 +293,16 @@ internal sealed class Lab : IAsyncDisposable
             Settings.StartHTTPService = false;
             Settings.IPBlockSeconds = 0;
         }
-        else Fixture.Build(port, profile == "names" ? "et-guild-list" : profile);
+        else Fixture.Build(port, profile switch
+        {
+            "names" => "et-guild-list",
+            "castle-records" => "castle-overview",
+            _ => profile
+        });
         var world = Envir.Main;
         if (profile == "names") Scenarios.PrepareNames(world);
         if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
+        if (profile == "castle-records") Scenarios.PrepareCastleRecords(world);
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile.StartsWith("storage-", StringComparison.Ordinal))
@@ -305,6 +311,7 @@ internal sealed class Lab : IAsyncDisposable
             {
                 if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
+                else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
                 else Scenarios.StorageChecks(world, report, profile);
             }
             finally { errorLog.Close(); }
@@ -338,6 +345,13 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (action.StartsWith("fort-", StringComparison.Ordinal) &&
+                        (profile == "castle-records" || (profile == "resume-node" && action == "fort-reopen")))
+                    {
+                        Scenarios.InspectCastleRecords(world, report, action[5..]);
+                        Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
                     if (profile == "persist-live" && action == "qa-save")
                     {
                         Check.That(Settings.SaveDelay == 5 && world.Players.Count == 2 && !world.Saving,
