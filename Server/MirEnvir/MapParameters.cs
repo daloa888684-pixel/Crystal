@@ -267,17 +267,18 @@ namespace Server.MirEnvir
         private static void Pay(PlayerObject player, MapParameterRule rule)
         {
             string currency = rule.Currency.Trim();
+            uint amount = (uint)Math.Clamp(Balance(player, currency), 0, rule.CurrencyAmount); //离开原图的触发页可能刚花过钱，不能扣成负数
             switch (currency.ToUpperInvariant())
             {
                 case "GOLD":
                 case "金币":
-                    player.Account.Gold -= (uint)rule.CurrencyAmount;
-                    player.Enqueue(new ServerPackets.LoseGold { Gold = (uint)rule.CurrencyAmount });
+                    player.Account.Gold -= amount;
+                    player.Enqueue(new ServerPackets.LoseGold { Gold = amount });
                     return;
                 case "CREDIT":
                 case "元宝":
-                    player.Account.Credit -= (uint)rule.CurrencyAmount;
-                    player.Enqueue(new ServerPackets.LoseCredit { Credit = (uint)rule.CurrencyAmount });
+                    player.Account.Credit -= amount;
+                    player.Enqueue(new ServerPackets.LoseCredit { Credit = amount });
                     return;
             }
             if (CurrencySystem.TrySlot(currency, out int slot)) CurrencySystem.Change(player, slot, "-", rule.CurrencyAmount);

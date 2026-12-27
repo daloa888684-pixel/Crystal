@@ -357,11 +357,47 @@ namespace Server.MirEnvir
             }
         }
 
+        [ThreadStatic] private static HashSet<string> _filled;
+
+        /// <summary>这一条命令里已经换成内容的参数（角色名、玩家输入的字、别的变量的值）。内容碰巧叫 A9 也照字面用，不再当变量读。</summary>
+        internal readonly struct FilledScope : IDisposable
+        {
+            private readonly HashSet<string> _previous;
+
+            internal FilledScope(IReadOnlyList<string> written, IReadOnlyList<string> values)
+            {
+                _previous = _filled;
+                _filled = null;
+                for (int i = 0; i < values.Count && i < written.Count; i++)
+                    if (!string.Equals(written[i], values[i], StringComparison.Ordinal) && IsWhole(written[i]))
+                        (_filled ??= new HashSet<string>(ReferenceEqualityComparer.Instance)).Add(values[i]);
+            }
+
+            public void Dispose() => _filled = _previous;
+
+            /// <summary>整个参数就是一个 &lt;$…&gt; 或 %… 才算。U&lt;$STR(N1)&gt; 是作者自己拼的变量名，照旧取值。</summary>
+            private static bool IsWhole(string text)
+            {
+                if (text.StartsWith('%')) return text.Skip(1).All(letter => letter == '_' || char.IsLetterOrDigit(letter));
+                if (!text.StartsWith("<$", StringComparison.Ordinal)) return false;
+                int depth = 0;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    if (text[i] == '<') depth++;
+                    else if (text[i] == '>' && --depth == 0) return i == text.Length - 1;
+                }
+                return false;
+            }
+        }
+
+        internal static bool IsFilled(string value) => _filled != null && _filled.Contains(value);
+
         /// <summary>值里如果是变量名（U2、G3、%A0 已在外面换过），换成变量的值。引号里的文字原样用。</summary>
         public static string ResolveValue(PlayerObject player, string value)
         {
             if (value == null) return string.Empty;
             if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"') return value.Substring(1, value.Length - 2);
+            if (IsFilled(value)) return value;
             if (TryParseVar(value, out VarRef other)) return GetString(player, other);
             return value;
         }
@@ -507,6 +543,8 @@ namespace Server.MirEnvir
                 {
                     long.TryParse(current, out long sl);
                     try { SetString(player, var, Calculate(op, sl, sr).ToString(CultureInfo.InvariantCulture)); }
+                    catch (OverflowException) { ScriptPoint.RejectNumber(TooLarge); }
+                    catch (DivideByZeroException) { ScriptPoint.RejectNumber(DividedByZero); }
                     catch (Exception) { MessageQueue.Enqueue(string.Format("脚本变量：{0} 不能做 {1} 运算（页面 {2}）", var.Display, op, pageKey)); }
                     return;
                 }
@@ -532,9 +570,13 @@ namespace Server.MirEnvir
             {
                 SetInt(player, var, Calculate(op, GetInt(player, var), right));
             }
+            catch (OverflowException)
+            {
+                ScriptPoint.RejectNumber(TooLarge);
+            }
             catch (DivideByZeroException)
             {
-                MessageQueue.Enqueue(string.Format("脚本变量：{0} 除以 0（页面 {1}）", var.Display, pageKey));
+                ScriptPoint.RejectNumber(DividedByZero);
             }
             catch (ArgumentException)
             {
@@ -542,13 +584,16 @@ namespace Server.MirEnvir
             }
         }
 
+        internal const string DividedByZero = "除数是 0，算不出来。这一段停在这里，变量没有改";
+        internal const string TooLarge = "算出来的数太大，存不下。这一段停在这里，变量没有改";
+
         public static long Calculate(string op, long left, long right)
         {
             switch (op)
             {
-                case "+": return left + right;
-                case "-": return left - right;
-                case "*": return left * right;
+                case "+": return checked(left + right);
+                case "-": return checked(left - right);
+                case "*": return checked(left * right);
                 case "/": return left / right;
                 case "%": return left % right;
             }

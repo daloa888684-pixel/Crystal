@@ -41,7 +41,12 @@ public sealed record RobotScheduleSettings(bool Enabled, string Script)
     {
         internal DateTime NextAfter(DateTime now)
         {
-            if (!Day.HasValue) return now + Interval;
+            if (Interval > TimeSpan.Zero) return now + Interval;
+            if (!Day.HasValue)
+            {
+                DateTime today = now.Date.Add(Time.ToTimeSpan());
+                return today <= now ? today.AddDays(1) : today;
+            }
             int until = ((int)Day.Value - (int)now.DayOfWeek + 7) % 7;
             DateTime next = now.Date.AddDays(until).Add(Time.ToTimeSpan());
             return next <= now ? next.AddDays(7) : next;
@@ -75,7 +80,12 @@ public sealed record RobotScheduleSettings(bool Enabled, string Script)
 
     private static Rule ParseRule(string page, string unit, string raw, int row)
     {
-        if (unit == "RUNONWEEK")
+        if (unit == "RUNONDAY")
+        {
+            if (TimeOnly.TryParseExact(raw, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var daily))
+                return new(page, TimeSpan.Zero, null, daily);
+        }
+        else if (unit == "RUNONWEEK")
         {
             int separator = raw.IndexOf(':');
             if (separator > 0 && int.TryParse(raw.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out int day) &&
@@ -90,6 +100,6 @@ public sealed record RobotScheduleSettings(bool Enabled, string Script)
                 count > 0 && (long)count * seconds <= 365L * 86400)
                 return new(page, TimeSpan.FromSeconds((long)count * seconds), null, default);
         }
-        throw new FormatException($"Robot 第 {row} 行时间无效。周期最长 365 天，周任务用星期 1–7:小时:分。");
+        throw new FormatException($"Robot 第 {row} 行时间无效。周期最长 365 天，每天用 RUNONDAY 小时:分，每周用 RUNONWEEK 星期 1–7:小时:分。");
     }
 }

@@ -225,7 +225,7 @@ namespace Server.MirObjects
                         {
                             string page = "[" + label + "]";
                             foreach (PlayerObject m in moved)
-                                m.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, player.NPCObjectID, player.NPCScriptID, page));
+                                ScriptRun.Queue(m, new DelayedAction(DelayedType.NPC, Envir.Time, player.NPCObjectID, player.NPCScriptID, page), Page);
                         }
                         return;
                     }

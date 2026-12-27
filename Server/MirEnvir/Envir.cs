@@ -2488,7 +2488,7 @@ namespace Server.MirEnvir
 
             if (Time >= robotTime)
             {
-                robotTime = Time + Settings.Minute;
+                robotTime = Time + Settings.Second;
                 RuntimeGuard.Run("机器人脚本", this, static world => Robot.Process(world.RobotNPC));
             }
 

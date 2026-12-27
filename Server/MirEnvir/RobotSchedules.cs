@@ -32,21 +32,14 @@ internal sealed class RobotSchedules
         foreach (var (rule, job) in jobs.Where(entry => entry.Value.Due <= now).ToArray())
         {
             jobs[rule] = job with { Due = rule.NextAfter(now) };
+            using var run = ScriptRun.Begin();
             try
             {
-                foreach (var segment in job.Page.SegmentList)
-                {
-                    segment.Check();
-                    if (job.Page.BreakFromSegments) break;
-                }
+                NPCScript.RunSegments(job.Page, segment => segment.Check());
             }
-            catch (Exception error)
+            catch (Exception error) when (ScriptRun.Locate())
             {
-                MessageQueue.Instance.Enqueue($"Robot 定时脚本 {rule.Page} 执行失败：{error.Message}");
-            }
-            finally
-            {
-                job.Page.BreakFromSegments = false;
+                ScriptRun.Report(error, null, rule.Page, "没有人物");
             }
         }
     }

@@ -122,7 +122,7 @@ internal static partial class Scenarios
             Collect();
             Later();
             action.FlaggedToRemove = true;
-            typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [action.Params]);
+            typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [action.Params, null]);
             Check.That(teacher.Account.Gold == gold + 700, $"到手 {teacher.Account.Gold - gold}");
             teacher.NPCScriptID = 0;
             Later();
@@ -143,7 +143,7 @@ internal static partial class Scenarios
             teacher.ActionList.Remove(action);
         });
         Run("脚本收走后，延时页到点就跳过", () =>
-            typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [new object[] { 1u, 987654, "[@MAIN]" }]));
+            typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [new object[] { 1u, 987654, "[@MAIN]" }, null]));
         File.WriteAllLines(Path.Combine(report, "核对.txt"), rows);
     }
 }

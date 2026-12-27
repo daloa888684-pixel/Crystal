@@ -35,5 +35,5 @@ GOMHashTableLoad ..\QuestDiary\首爆名单.txt 已记录
 GOMHashTableContainsKey 木剑
 #ACT
 GOMHashTableGet 木剑 <$STR(T10)>
-SENDMSG 6 木剑首爆状态：<$STR(T10)>
+LOCALMESSAGE "木剑首爆状态：<$STR(T10)>" Hint
 ```

@@ -18,27 +18,25 @@ public partial class NPCScript
         var page = NPCPages.FirstOrDefault(entry => string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase));
         if (page == null || player.NPCObjectID != objectId || player.NPCScriptID != ScriptID) return;
 
-        var (origin, speech, success) = (player.NPCPage, player.NPCSpeech, new Dictionary<NPCSegment, bool>(player.NPCSuccess));
+        using var run = ScriptRun.Begin();
+        var state = new DialogState(player);
         player.NPCSpeech = [];
         player.NPCSuccess.Clear();
         ScriptTriggers.ForgetLinks(player);
-        page.BreakFromSegments = false;
-        foreach (var segment in page.SegmentList)
+        try { RunSegments(page, segment => ProcessSegment(player, page, segment, objectId)); }
+        catch (Exception error) when (ScriptRun.Locate())
         {
-            if (page.BreakFromSegments) break;
-            ProcessSegment(player, page, segment, objectId);
+            ScriptRun.Report(error, this, key, "角色 " + player.Name);
+            state.Restore();
+            return;
         }
-        page.BreakFromSegments = false;
-        ScriptTriggers.ForgetLinks(player);
+        finally { ScriptTriggers.ForgetLinks(player); }
 
         if (player.NPCSpeech.Count > 0)
         {
-            Response(player, page);
+            Response(player, page, true, state);
             return;
         }
-        player.NPCPage = origin;
-        player.NPCSpeech = speech;
-        player.NPCSuccess.Clear();
-        foreach (var pair in success) player.NPCSuccess[pair.Key] = pair.Value;
+        state.Restore();
     }
 }

@@ -35,6 +35,10 @@ public partial class NPCSegment
         return path;
     }
 
+    /// <summary>RANDOM n：n 次里中一次。0 照旧算中，负数按不成立。</summary>
+    private static bool DrawOne(int sides) =>
+        sides < 0 ? ScriptPoint.Reject("RANDOM 后面不能是负数") : Envir.Random.Next(0, sides) == 0;
+
     private static bool CheckCalculation(List<string> parts)
     {
         const NumberStyles number = NumberStyles.AllowDecimalPoint | NumberStyles.Integer;

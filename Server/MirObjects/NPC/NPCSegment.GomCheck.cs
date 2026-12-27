@@ -669,7 +669,7 @@ namespace Server.MirObjects
                             if (chance < total && Envir.Random.Next(0, (int)Math.Min(total, int.MaxValue)) >= chance) continue;
 
                             string page = p[k + 1];
-                            player.ActionList.Add(new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + page + "]"));
+                            ScriptRun.Queue(player, new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, player.NPCScriptID, "[" + page + "]"));
                             break;
                         }
                     }
@@ -754,7 +754,8 @@ namespace Server.MirObjects
         {
             GomEnsureConfig();
 
-            if (!GomLong(countText, out long count) || count <= 0) count = 1;
+            if (!GomLong(countText, out long count) || et && count <= 0) count = 1;
+            if (count <= 0) return; //写了 0 或负数就是一次也不跑
             if (count > _gomLoopLimit)
             {
                 GomParseError("Loopgoto 次数 " + count + " 超过上限 " + _gomLoopLimit + "，只跑 " + _gomLoopLimit + " 次（上限在 Configs/GomScript.ini 的 LoopGotoLimit）");
@@ -791,6 +792,7 @@ namespace Server.MirObjects
             {
                 for (long n = 0; n < count; n++)
                 {
+                    ScriptRun.Step(); // 空页转圈也要数
                     NPCScript.RunSegments(page, segment => segment.Check(player));
 
                     if (player.NPCData.ContainsKey(endKey)) break;

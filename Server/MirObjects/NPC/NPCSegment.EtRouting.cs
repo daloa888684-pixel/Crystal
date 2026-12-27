@@ -72,7 +72,10 @@ public partial class NPCSegment
         if (script?.FindEtFlowPage(key) == null && args[0] == "HCALL")
             script = Envir.DefaultNPC;
         if (script?.FindEtFlowPage(key) == null) return;
-        ScriptTriggers.QueueEtRoutedPage(player, script, key, recipients);
+        // 发给几个人就算几步，套在循环里也有个头。
+        var targets = recipients.ToArray();
+        foreach (var _ in targets) ScriptRun.Step();
+        ScriptTriggers.QueueEtRoutedPage(player, script, key, targets);
     }
 
     private static IEnumerable<PlayerObject> EtGuildMembers(PlayerObject player) =>

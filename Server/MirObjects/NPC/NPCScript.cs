@@ -854,6 +854,7 @@ namespace Server.MirObjects
                 foreach (NPCSegment segment in page.SegmentList)
                 {
                     if (page.BreakFromSegments || finished?.Invoke() == true) break;
+                    ScriptRun.Step();
                     run(segment);
                 }
             }
@@ -863,25 +864,36 @@ namespace Server.MirObjects
         public void Call(MonsterObject monster, string key)
         {
             key = key.ToUpper();
+            int limit = key.StartsWith("[@_SPAWN", StringComparison.Ordinal) ? ScriptRun.SpawnDepth : ScriptRun.DeathDepth;
+            using var run = ScriptRun.BeginMonster(limit, out bool allowed);
+            if (!allowed)
+            {
+                ScriptRun.Write(new ScriptPoint(FileName + ".txt", 0, key),
+                    $"怪物「{monster.Info?.Name}」的事件页套了超过 {limit} 层，这只照常出现或死亡，不再执行它的页");
+                return;
+            }
 
             for (int i = 0; i < NPCPages.Count; i++)
             {
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                RunSegments(page, segment => ProcessSegment(monster, page, segment));
+                try { RunSegments(page, segment => ProcessSegment(monster, page, segment)); }
+                catch (Exception error) when (ScriptRun.Locate()) { ScriptRun.Report(error, this, page.Key, "怪物 " + monster.Info?.Name); }
             }
         }
         public void Call(string key)
         {
             key = key.ToUpper();
+            using var run = ScriptRun.Begin();
 
             for (int i = 0; i < NPCPages.Count; i++)
             {
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                RunSegments(page, segment => ProcessSegment(page, segment));
+                try { RunSegments(page, segment => ProcessSegment(page, segment)); }
+                catch (Exception error) when (ScriptRun.Locate()) { ScriptRun.Report(error, this, page.Key, "没有人物"); }
             }
         }
         internal sealed record EtDelay(string Argument, bool ScriptOnly);
@@ -897,7 +909,50 @@ namespace Server.MirObjects
 
         public void Call(PlayerObject player, uint objectID, string key) => Call(player, objectID, key, true);
 
+        /// <summary>玩家在输入框里填的字：去掉换行这类看不见的字符，最多 128 个字。</summary>
+        internal static string CleanInput(string text)
+        {
+            text = new string((text ?? string.Empty).Where(letter => !char.IsControl(letter) && letter is not ('\u2028' or '\u2029')).ToArray());
+            return text.Length > 128 ? text[..128] : text;
+        }
+
+        // 玩家身上的对话状态。脚本出错时退回打开这页以前的样子，已经看到的旧页还能接着点。
+        private sealed class DialogState(PlayerObject player)
+        {
+            private readonly uint npc = player.NPCObjectID;
+            private readonly int script = player.NPCScriptID;
+            private readonly NPCPage page = player.NPCPage;
+            private readonly List<string> speech = player.NPCSpeech;
+            private readonly Dictionary<NPCSegment, bool> success = new(player.NPCSuccess);
+            public bool Shown;
+
+            public void Restore()
+            {
+                player.NPCObjectID = npc;
+                player.NPCScriptID = script;
+                player.NPCPage = page;
+                player.NPCSpeech = speech;
+                player.NPCSuccess.Clear();
+                foreach (var pair in success) player.NPCSuccess[pair.Key] = pair.Value;
+            }
+        }
+
         private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
+        {
+            using var run = ScriptRun.Begin();
+            var state = new DialogState(player);
+            try { CallPage(player, objectID, key, invokeSpecial, state); }
+            catch (Exception error) when (ScriptRun.Locate())
+            {
+                if (!state.Shown) state.Restore();
+                player.NPCData.Remove("NPCInputStr");
+                if (ScriptRun.Report(error, this, key, "角色 " + player.Name))
+                    player.ReceiveChat("这段对话没有执行完，请联系管理员。", ChatType.System);
+            }
+            finally { player.NPCDelayed = false; }
+        }
+
+        private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial, DialogState state)
         {
             string rawKey = key;
             bool diceResult = false;
@@ -972,7 +1027,9 @@ namespace Server.MirObjects
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
                     RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
-                    Response(player, page, invokeSpecial);
+                    // 到点的延时页没有文字：玩家正开着别的窗口，跑完把它还回去。
+                    if (ScriptRun.Background && player.NPCSpeech.Count == 0 && !IsServicePage(page.Key)) state.Restore();
+                    else Response(player, page, invokeSpecial, state);
                 }
 
                 if (frame == null) Render();
@@ -987,12 +1044,13 @@ namespace Server.MirObjects
             if (diceResult) ClassicGomDice.Left(player);
         }
 
-        private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)
+        private void Response(PlayerObject player, NPCPage page, bool invokeSpecial, DialogState state)
         {
             player.NPCSpeech = Server.MirEnvir.ItemBoxSystem.OpenTags(player, player.NPCSpeech); //<ITEMBOX:…>（claude/gom-cmd4-bag）
             var response = new S.NPCResponse { Page = player.NPCSpeech };
             player.SendNpcFormPage(response);
             player.Enqueue(response);
+            state.Shown = true;
 
             if (invokeSpecial) ProcessSpecial(player, page);
         }
@@ -1015,6 +1073,17 @@ namespace Server.MirObjects
         {
             segment.Check();
         }
+
+        // 不写文字也会开窗口的页，和 ProcessSpecial 一一对应。
+        private static readonly HashSet<string> ServicePages = new(StringComparer.OrdinalIgnoreCase)
+        {
+            BuyKey, BuySellKey, BuyNewKey, BuySellNewKey, SellKey, RepairKey, SRepairKey, CraftKey, RefineKey, RefineCheckKey,
+            Server.MirEnvir.StrengthenSystem.NpcKey, RefineCollectKey, ReplaceWedRingKey, StorageKey, BuyBackKey, BuyUsedKey,
+            ConsignKey, MarketKey, GuildCreateKey, RequestWarKey, SendParcelKey, CollectParcelKey, AwakeningKey, DisassembleKey,
+            DowngradeKey, ResetKey, PearlBuyKey, HeroCreateKey, HeroManageKey, GuildTerritoryKey,
+        };
+
+        private static bool IsServicePage(string key) => ServicePages.Contains(key);
 
         private void ProcessSpecial(PlayerObject player, NPCPage page)
         {
@@ -1039,9 +1108,10 @@ namespace Server.MirObjects
                         {
                             for (int i = 0; i < callingNPC.UsedGoods.Count; i++)
                                 player.CheckItem(callingNPC.UsedGoods[i]);
-                        }
 
-                        sentGoods.AddRange(callingNPC.UsedGoods);
+                            // 默认脚本里打开的商店没有对应的 NPC，也就没有二手货。
+                            sentGoods.AddRange(callingNPC.UsedGoods);
+                        }
                     }
 
                     player.SendNPCGoods(sentGoods, GoldShopRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);

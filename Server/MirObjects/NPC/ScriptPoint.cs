@@ -9,6 +9,8 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
     [ThreadStatic] private static bool _rejected;
     [ThreadStatic] private static bool _costFailed;
     public static bool CostFailed => _costFailed;
+    [ThreadStatic] private static bool _numberFailed;
+    public static string StopTip => _numberFailed ? "这个数目算不出来，请换一个再试。本段操作已停止。" : "收取失败，请核对可用物品和余额。本段操作已停止。";
     public static ScriptPoint Current => _current;
     public static bool Rejected => _rejected;
 
@@ -40,7 +42,11 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
 
     public static bool Reject(string reason)
     {
-        if (!_rejected || _current.Number <= 0) _current.Report(reason);
+        if (!_rejected || _current.Number <= 0)
+        {
+            if (ScriptRun.InMonsterPage) ScriptRun.Write(_current, reason); //怪物页跑得勤，同一处同一种错一分钟记一次
+            else _current.Report(reason);
+        }
         _rejected = true;
         return false;
     }
@@ -48,8 +54,19 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
     public static void RejectCost(string reason)
     {
         _costFailed = true;
+        _numberFailed = false;
         Reject(reason);
     }
+
+    /// <summary>算不出结果时和收取失败一样停下本段，免得后面拿旧数去收钱。</summary>
+    public static void RejectNumber(string reason)
+    {
+        RejectCost(reason);
+        _numberFailed = true;
+    }
+
+    /// <summary>按规矩没有执行，不算脚本写错。</summary>
+    public void Skip(string reason) => MessageQueue.Instance.Enqueue($"脚本跳过｜{File}｜{Command}｜{reason}");
 
     public void Report(string reason)
     {
