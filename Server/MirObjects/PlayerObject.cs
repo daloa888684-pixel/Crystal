@@ -4868,10 +4868,16 @@ namespace Server.MirObjects
         }
         private void CompleteNPC(IList<object> data, DelayedAction action = null)
         {
-            using var run = ScriptRun.Resume(action);
+            using var run = ScriptRun.Resume(this, action);
             uint npcid = (uint)data[0];
             int scriptid = (int)data[1];
             string page = (string)data[2];
+
+            if (Dead && action?.ScriptOrigin != null)
+            {
+                new ScriptPoint(action.ScriptOrigin.Key, 0, page).Skip($"角色 {Name} 已经死亡，到点的这一页不执行");
+                return;
+            }
 
             if (data.Count == 5)
             {

@@ -3655,6 +3655,7 @@ namespace Server.MirObjects
 
                     case ActionType.Move:
                         {
+                            if (RefuseDead(player)) break;
                             Map targetmap = Envir.GetMapByNameAndInstance(param[0]);
                             if (targetmap == null) return;
 
@@ -3669,6 +3670,7 @@ namespace Server.MirObjects
 
                     case ActionType.InstanceMove:
                         {
+                            if (RefuseDead(player)) break;
                             if (!int.TryParse(param[1], out int instanceId)) return;
                             if (!int.TryParse(param[2], out int x)) return;
                             if (!int.TryParse(param[3], out int y)) return;
@@ -4046,6 +4048,7 @@ namespace Server.MirObjects
 
                     case ActionType.GiveHP:
                         {
+                            if (RefuseDead(player)) break;
                             if (!int.TryParse(param[0], out int tempInt)) return;
                             player.ChangeHP(tempInt);
                         }
@@ -4312,7 +4315,7 @@ namespace Server.MirObjects
                             Point tempPoint = player.CurrentLocation;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, tempMap, tempPoint);
-                            ScriptRun.Queue(player, action);
+                            ReplaceTimeRecall(player, action);
                         }
                         break;
 
@@ -4328,7 +4331,7 @@ namespace Server.MirObjects
                                 var groupMember = player.GroupMembers[j];
 
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, tempString, player.CurrentMap, player.CurrentLocation);
-                                ScriptRun.Queue(groupMember, action);
+                                ReplaceTimeRecall(groupMember, action);
                             }
                         }
                         break;
@@ -4347,7 +4350,7 @@ namespace Server.MirObjects
                             if (!long.TryParse(param[0], out long tempLong)) return;
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, "[" + param[1] + "]", new NPCScript.EtDelay(null, false));
-                            ScriptRun.Queue(player, action);
+                            ScriptRun.Queue(player, action, Page);
                         }
                         break;
 
@@ -4571,7 +4574,7 @@ namespace Server.MirObjects
                             for (int j = 0; j < player.GroupMembers.Count(); j++)
                             {
                                 var action = new DelayedAction(DelayedType.NPC, Envir.Time, player.NPCObjectID, player.NPCScriptID, "[" + param[0] + "]");
-                                ScriptRun.Queue(player.GroupMembers[j], action);
+                                ScriptRun.Queue(player.GroupMembers[j], action, Page);
                             }
                         }
                         break;
@@ -5530,6 +5533,18 @@ namespace Server.MirObjects
                 if (ScriptPoint.CostFailed) return;
             }
         }
+
+        /// <summary>同一个人只留一个限时返回，新的盖掉旧的。</summary>
+        private void ReplaceTimeRecall(PlayerObject player, DelayedAction action)
+        {
+            foreach (var old in player.ActionList)
+                if (old.Type == DelayedType.NPC && old.Params.Length == 5) old.FlaggedToRemove = true;
+            ScriptRun.Queue(player, action, Page);
+        }
+
+        /// <summary>加生命、移动只对活人有效。</summary>
+        private static bool RefuseDead(PlayerObject player) =>
+            player.Dead && !ScriptPoint.Reject("角色已经死亡，这一条不执行");
 
         private void Success(PlayerObject player, out bool costFailed)
         {
