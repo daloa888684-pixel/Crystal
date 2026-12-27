@@ -4,7 +4,7 @@ namespace Server.MirEnvir;
 
 public partial class Envir
 {
-    // 开着服在 M2 里改过并保存的世界库：主循环手里还是旧的一份，自动存盘只更新刷怪计数，不整库写回去。
+    // 在 M2 里改过并保存的世界库：运行的那一份还是旧的，停服以后也一样，自动存盘只更新刷怪计数，不整库写回去。
     // 重新开服读库以后清掉。以下两个字段都在 DatabaseWriteLock 里读写。
     private static byte[] editedWorldTail;
     private static bool WorldEditedLive => editedWorldTail != null;
@@ -13,14 +13,14 @@ public partial class Envir
     {
         if (this == Edit)
         {
-            // 赤龙设置的窗口改的是运行中的那一份，跟着一起存。
-            if (Main.Running && Main.DragonInfo != null) DragonInfo = Main.DragonInfo;
+            // 赤龙设置的窗口改的是运行的那一份，停服以后也是，跟着一起存。
+            if ((Main.Running || Main.databaseState == ReadState.Complete) && Main.DragonInfo != null) DragonInfo = Main.DragonInfo;
             RespawnTick.CurrentTickcounter = Math.Max(RespawnTick.CurrentTickcounter, Main.RespawnTick.CurrentTickcounter);
             if (!SaveDatabase()) return false;
-            if (Main.Running) editedWorldTail = WorldTail();
+            editedWorldTail = WorldTail();
             return true;
         }
-        // 界面要求存运行中的那一份时，编辑区里改过的也要留住。怪物调整窗口已经把改动抄给编辑区。
+        // 界面要求存运行的那一份时，编辑区里改过的也要留住。怪物调整窗口已经把改动抄给编辑区。
         return this == Main && WorldEditedLive ? Edit.SaveWorld() : SaveDatabase();
     }
 
