@@ -57,6 +57,11 @@ public static class Scanner
                 if (++done % 100 == 0) progress($"找毛病…　{done} / {loader.Scripts.Count}");
                 found.AddRange(rules.Check(script));
             }
+            // 同一页从别的脚本那边进得来，就不算没有入口
+            var used = loader.Scripts.SelectMany(s => s.Pages).Where(p => p.Reachable).Select(p => (p.Header.File, p.Header.Number)).ToHashSet();
+            found.RemoveAll(f => f.Id == "505" && used.Contains((f.File, f.Line)));
+            if (engine.HasDatabase && !Directory.Exists(Path.Combine(server, "Localization", "Chinese")) && found.Count(f => f.Id == "214" && f.Text.Any(c => c > 0x2E80)) is > 0 and var strange)
+                notes.Insert(0, $"有 {strange} 处中文物品名在数据库里找不到。服务端里没有 Localization\\Chinese 这个中文对照表：物品库里存的是英文名的话，把它从引擎文件夹拷过来再查一次，这几处可能就没有了。");
             // 公共文件会被很多脚本引用，同一行同一个毛病只留一条，留要紧的那条
             var single = found.GroupBy(f => (f.Id, f.File, f.Line)).Select(g => g.OrderBy(f => f.Severity).First())
                 .OrderBy(f => f.Severity).ThenBy(f => f.Id, StringComparer.Ordinal).ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Line).ToList();

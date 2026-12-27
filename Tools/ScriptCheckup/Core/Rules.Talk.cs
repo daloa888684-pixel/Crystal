@@ -63,6 +63,8 @@ public sealed partial class Rules
     private void Token(Page page, SourceLine line, string token)
     {
         string name = Regex.Match(token, @"^<\$([^(>]*)").Groups[1].Value;
+        // 带参数点进来的页，第几个参数都认
+        if (Regex.IsMatch(name, @"^(SCRIPT)?PARAM[1-9]\d?$", RegexOptions.IgnoreCase)) return;
         if (name.Length == 0 || _engine.SupportsToken(token) || !_toldTokens.Add(line.File + line.Number + token)) return;
         Report(Severity.一般, "519", "引擎不认识这个标记", line, $"{token} 不会换成内容，玩家看到的就是这几个字。", name.ToUpperInvariant() switch
         {

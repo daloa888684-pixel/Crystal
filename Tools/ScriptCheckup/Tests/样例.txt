@@ -1283,6 +1283,32 @@ GOTO @看
 === 519 会报
 #SAY
 你有 <$GOLDCOUNT> 金币
+=== 505 不该报
+[@MAIN]
+#SAY
+<比奇省（免费）/@去,0,288,616,1,0>
+[@去]
+#ACT
+MOVE <$PARAM1> <$PARAM2> <$PARAM3>
+=== 505 不该报
+#ACT
+CALLEX NPCs/公用/房间.txt @算剩余
+@文件 NPCs\00Default.txt
+#INSERT [NPCs\公用\房间.txt]
+@文件 NPCs\公用\房间.txt
+[@_Login]
+#ACT
+LOCALMESSAGE "进房间" System
+[@算剩余]
+#ACT
+LOCALMESSAGE "还有 10 分钟" System
+=== 519 不该报
+[@MAIN]
+#SAY
+<比奇省（免费）/@去,0,288,616,1,0>
+[@去]
+#SAY
+要 <$PARAM5> 金币，<$PARAM4> 级。
 === 519 不该报
 #SAY
 <$USERNAME>，你有 <$GAMEGOLD> 金币，积分 <$STR(U1)>

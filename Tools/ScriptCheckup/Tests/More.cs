@@ -14,6 +14,12 @@ public static class More
         Repair(Path.Combine(work, "改格式"), work, check);
         Reports(Path.Combine(work, "报告"), work, check);
         Clicking(work, check);
+        // 自己是 NPC、又有一页被别的脚本叫的，两边都要查
+        string both = Path.Combine(work, "两边用");
+        Samples.Write(both, "NPCs\\商人.txt", ["[@换天]", "#ACT", "LOCALMESSAGE \"换天\" System", "[@MAIN]", "#SAY", "<买/@买,100>", "[@买]", "#ACT", "TAKEGOLD <$PARAM1>", "GIVEEXP 100"]);
+        Samples.Write(both, "NPCs\\00Default.txt", ["[@_Login]", "#ACT", "CALLEX NPCs/商人.txt @换天"]);
+        var shared = Scanner.Scan(both).Findings;
+        check("又是 NPC 又被别人叫的也查到", shared.Any(f => f.Id == "216" && f.Severity == Severity.严重 && !f.What.Contains("没有入口")) && shared.All(f => f.Id != "505"), string.Join("；", shared.Select(f => f.Id + f.What)));
     }
 
     /// <summary>

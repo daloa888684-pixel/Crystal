@@ -67,7 +67,10 @@ public sealed class Loader
         var called = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var scripts = _files.Keys.Where(f => f.StartsWith("NPCs/", StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (string file in _files.Keys) FindReferences(file, referenced, called);
-        foreach (string file in scripts.Where(f => !referenced.Contains(f)))
+        var npcs = _engine.HasDatabase ? _engine.NpcFiles.Select(n => "NPCs/" + n.Replace('\\', '/') + ".txt").ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+        // 又被别的脚本引用、自己也是 NPC 的，两边都要查
+        bool Npc(string file) => npcs != null ? npcs.Contains(file) : _external.ContainsKey(file) && _files[file].Any(l => l.Trim().Equals("[@MAIN]", StringComparison.OrdinalIgnoreCase));
+        foreach (string file in scripts.Where(f => !referenced.Contains(f) || Npc(f)))
         {
             var (lines, complaints) = _engine.Read(Path.Combine(".", "Envir", file.Replace('/', Path.DirectorySeparatorChar)));
             expanded[file] = lines.Select(l => l with { File = Shown(l.File) }).ToList();
@@ -78,7 +81,6 @@ public sealed class Loader
         // 脚本都读进内存了。把临时文件夹里的换成空的：后面引擎碰到 CALL 会去载入那个文件，互相调用的会把它拖垮
         foreach (string file in scripts) File.WriteAllText(Path.Combine(_engine.Envir, file.Replace('/', Path.DirectorySeparatorChar)), "");
 
-        var npcs = _engine.HasDatabase ? _engine.NpcFiles.Select(n => "NPCs/" + n.Replace('\\', '/') + ".txt").ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
         int done = 0;
         foreach (var (file, lines) in expanded)
         {
@@ -95,7 +97,7 @@ public sealed class Loader
                 Unused.Add(Shown("Envir/" + file));
                 continue;
             }
-            Scripts.Add(Build(file, kind, lines));
+            Scripts.Add(Build(file, kind, lines, null, _external.GetValueOrDefault(file)));
         }
         OtherScripts(progress);
         LineCount = Scripts.SelectMany(s => s.Lines).Select(l => (l.File, l.Number)).Distinct().Count();
@@ -275,8 +277,8 @@ public sealed class Loader
     /// <summary>引擎认页名的规则：[ 开头，] 结尾，后面多一个空格都不算。</summary>
     internal static bool IsHeader(string line) => line.StartsWith('[') && line.EndsWith(']');
 
-    /// <summary>entries 是知道从哪几页进来的脚本；不写就由引擎说它自己会载入哪几页。</summary>
-    private Script Build(string file, ScriptKind kind, List<SourceLine> lines, IEnumerable<string>? entries = null)
+    /// <summary>entries 是知道从哪几页进来的脚本；不写就由引擎说它自己会载入哪几页。called 是别的脚本用 CALLEX 叫的页。</summary>
+    private Script Build(string file, ScriptKind kind, List<SourceLine> lines, IEnumerable<string>? entries = null, IEnumerable<string>? called = null)
     {
         var script = new Script { File = Shown("Envir/" + file), Kind = kind };
         // 引擎分页以前先丢掉空行
@@ -295,7 +297,7 @@ public sealed class Loader
             else page?.Lines.Add(line);
         }
         foreach (var each in script.Pages) Parse(each);
-        MarkReachable(script, entries);
+        MarkReachable(script, entries, called);
         if (entries == null && kind is ScriptKind.Npc or ScriptKind.Default && script.Pages.Count(p => p.Entry) > 1)
         {
             var copies = _engine.Copies(script.Lines.Select(l => l.Text.StartsWith('#') && _engine.BadSection(l.Text) != SectionFate.Fine ? ";" : l.Text), kind);
@@ -371,11 +373,13 @@ public sealed class Loader
         _asked.TryGetValue((line, check), out var answer) ? answer : _asked[(line, check)] = _engine.Probe(line, check);
 
     /// <summary>从引擎自己会载入的页开始，顺着按钮和跳转走一遍。走不到的页引擎根本不读。</summary>
-    private void MarkReachable(Script script, IEnumerable<string>? entries)
+    private void MarkReachable(Script script, IEnumerable<string>? entries, IEnumerable<string>? called)
     {
         var queue = new Queue<Page>();
         void Visit(string key)
         {
+            // <字/@页,1,2> 逗号后面是带过去的参数，页名只到第一个逗号
+            if (key.Contains(',') && !key.Contains('(') && script.Find(key) == null) key = key.Split(',')[0].TrimEnd() + "]";
             var page = script.Find(key) ?? (key.Contains('(') ? script.Pages.FirstOrDefault(p => p.Key.StartsWith(key.Split('(')[0] + "(", StringComparison.OrdinalIgnoreCase)) ?? script.Find(key.Split('(')[0] + "]") : null);
             if (page == null || page.Reachable) return;
             page.Reachable = true;
@@ -385,6 +389,7 @@ public sealed class Loader
         else if (script.Kind is ScriptKind.Npc or ScriptKind.Called) Visit("[@Main]");
         if (entries == null) foreach (string key in _engine.SelfLoaded(script.Pages.Select(p => p.Key).Distinct(StringComparer.OrdinalIgnoreCase), script.Kind)) if (!key.Equals("[@Main]", StringComparison.OrdinalIgnoreCase)) Visit(key);
         foreach (var page in queue) page.Entry = true;
+        foreach (string key in called ?? []) Visit(key);
         while (queue.TryDequeue(out var page))
             foreach (string target in page.Targets) Visit(target);
     }
