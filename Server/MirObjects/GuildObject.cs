@@ -522,6 +522,11 @@ namespace Server.MirObjects
             return true;
 
         LeaderOk:
+            if (Gold > 0 || StoredItems.Any(stored => stored?.Item != null))
+            {
+                Kicker.ReceiveChat("行会仓库里还有东西或金币，请先全部取出来，再解散行会。", ChatType.System);
+                return false;
+            }
             MemberDeleted(membername, (PlayerObject)Member.Player, Member.Name == Kicker.Info.Name);
 
             if (Member.Player != null)

@@ -2732,6 +2732,7 @@ namespace Server.MirEnvir
             writer.Write(NextCharacterID);
             writer.Write(NextUserItemID);
             writer.Write(NextHeroID);
+            using var held = HeldGoods.Park(this);
 
             writer.Write(GuildList.Count);
             writer.Write(NextGuildID);
