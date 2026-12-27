@@ -38,7 +38,7 @@ namespace Client.MirObjects
             get => targetObjectID;
             set
             {
-                if (targetObjectID == value) return;
+                if (!ClientRules.TargetStale(targetObjectID, value, TargetObject != null)) return;
                 lastTargetObjectId = value;
                 targetObjectID = value;
                 TargetObject = MapControl.Objects.TryGetValue(value, out var obj) ? obj : null;
@@ -51,7 +51,7 @@ namespace Client.MirObjects
             get => magicObjectID;
             set
             {
-                if (magicObjectID == value) return;
+                if (!ClientRules.TargetStale(magicObjectID, value, MagicObject != null)) return;
                 magicObjectID = value;
                 MagicObject = MapControl.Objects.TryGetValue(value, out var obj) ? obj : null;
             }

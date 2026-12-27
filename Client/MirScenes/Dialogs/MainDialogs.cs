@@ -474,7 +474,7 @@ namespace Client.MirScenes.Dialogs
 
         private void HealthOrb_BeforeDraw(object sender, EventArgs e)
         {
-            if (Libraries.Prguse == null) return;
+            if (MapObject.User == null || Libraries.Prguse == null) return;
 
             int height;
             if (User != null && User.HP != User.Stats[Stat.HP])
@@ -514,7 +514,7 @@ namespace Client.MirScenes.Dialogs
 
         private void ExperienceBar_BeforeDraw(object sender, EventArgs e)
         {
-            if (ExperienceBar.Library == null) return;
+            if (MapObject.User == null || ExperienceBar.Library == null) return;
 
             double percent = MapObject.User.MaxExperience > 0 ? MapObject.User.Experience / (double)MapObject.User.MaxExperience : 1;
             if (percent > 1) percent = 1;
@@ -530,7 +530,7 @@ namespace Client.MirScenes.Dialogs
 
         private void WeightBar_BeforeDraw(object sender, EventArgs e)
         {
-            if (WeightBar.Library == null) return;
+            if (MapObject.User == null || WeightBar.Library == null) return;
             double percent = MapObject.User.CurrentBagWeight / (double)MapObject.User.Stats[Stat.BagWeight];
             if (percent > 1) percent = 1;
             if (percent <= 0) return;

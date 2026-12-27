@@ -2619,7 +2619,13 @@ namespace Client.MirScenes.Dialogs
             CraftButton.Enabled = true;
             CraftButton.GrayScale = false;
 
-            Recipe = GameScene.RecipeInfoList.SingleOrDefault(x => x.Item.ItemIndex == selectedItem.ItemIndex);
+            Recipe = selectedItem == null ? null : GameScene.RecipeInfoList.FirstOrDefault(x => x.Item.ItemIndex == selectedItem.ItemIndex);
+            if (Recipe == null) //配方资料还没到，先不让点合成
+            {
+                CraftButton.Enabled = false;
+                CraftButton.GrayScale = true;
+                return;
+            }
 
             RecipeLabel.Text = Recipe.Item.FriendlyName;
             PossibilityLabel.Text = (UserObject.User.Stats[Stat.CraftRatePercent] > 0 ? $"{Math.Min(100, Recipe.Chance + UserObject.User.Stats[Stat.CraftRatePercent])}% (+{UserObject.User.Stats[Stat.CraftRatePercent]}%)" : $"{Recipe.Chance}%") + " Chance of Success";

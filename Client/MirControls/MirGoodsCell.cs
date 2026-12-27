@@ -76,9 +76,9 @@ namespace Client.MirControls
             }
             else if (Recipe)
             {
-                ClientRecipeInfo recipe = GameScene.RecipeInfoList.SingleOrDefault(x => x.Item.ItemIndex == Item.ItemIndex);
+                ClientRecipeInfo recipe = GameScene.RecipeInfoList.FirstOrDefault(x => x.Item.ItemIndex == Item.ItemIndex);
 
-                PriceLabel.Text = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.PriceGold), (uint)(recipe.Gold * GameScene.NPCRate));
+                PriceLabel.Text = recipe == null ? string.Empty : GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.PriceGold), (uint)(recipe.Gold * GameScene.NPCRate));
             }
             else
             {

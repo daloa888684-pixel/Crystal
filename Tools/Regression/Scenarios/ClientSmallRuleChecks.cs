@@ -24,9 +24,11 @@ internal static partial class Scenarios
                    !ClientRules.Price("", out _) && !ClientRules.Price("元宝", out _), "价格读得不对");
         Check.That(ClientRules.MailWait(5000, 0) == 0 && ClientRules.MailWait(5000, 5000) == 11 && ClientRules.MailWait(15400, 5000) == 1 &&
                    ClientRules.MailWait(15500, 5000) == 0 && ClientRules.MailWait(100, 5000) == 0, "寄信间隔算得不对");
+        Check.That(!ClientRules.TargetStale(5, 5, true) && !ClientRules.TargetStale(0, 0, false) && ClientRules.TargetStale(5, 6, true) && ClientRules.TargetStale(5, 0, true) &&
+                   ClientRules.TargetStale(5, 5, false) && ClientRules.TargetStale(0, 0, true), "目标编号和手里的对象对不上时没有重新认");
         string[] list = ["甲", null];
         Check.That(ClientRules.Pick(list, 0) == "甲" && ClientRules.Pick(list, 1) == null && ClientRules.Pick(list, 2) == null &&
                    ClientRules.Pick(list, -1) == null && ClientRules.Pick<string>(null, 0) == null, "按编号取东西越了界");
-        return Task.FromResult("括号名字、聊天点名、脱装备找空格、滚动条、价格、寄信间隔和按编号取图都对");
+        return Task.FromResult("括号名字、聊天点名、脱装备找空格、滚动条、价格、寄信间隔、选中的目标和按编号取图都对");
     }
 }

@@ -69,7 +69,7 @@ public sealed partial class GameScene
         }
 
         MapControl.AutoRun = false;
-        MapObject.TargetObject = null;
+        MapObject.TargetObjectID = 0;
         MapControl.CurrentPath = route;
         MapControl.AutoPath = true;
         return true;

@@ -636,6 +636,8 @@ namespace Client.MirScenes.Dialogs
             }
             else
             {
+                MapControl.AutoRun = false;
+                MapObject.TargetObjectID = 0; //要走了就不再追着打，和点小地图一样
                 GameScene.Scene.MapControl.CurrentPath = path;
                 GameScene.Scene.MapControl.AutoPath = true;
             }
