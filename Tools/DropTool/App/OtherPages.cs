@@ -11,7 +11,7 @@ internal sealed partial class MainForm
 
     private readonly TextBox _fItem = Ui.Box(170, "空着就是全部"), _fMonster = Ui.Box(170, "空着就是全部"), _fMap = Ui.Box(150, "空着就是全部");
     private readonly CheckBox _fWhole = new() { Text = "名字要一模一样", AutoSize = true, Margin = new Padding(6, 6, 3, 3) };
-    private readonly ComboBox _fType = Ui.Pick(110, "全部"), _fGrade = Ui.Pick(80, "全部"), _fBoss = Ui.Pick(110, "全部", "只要首领", "不要首领"), _fPaged = Ui.Pick(130, "全部", "只要带脚本页的", "不要带脚本页的"), _eKind = Ui.Pick(140, Enum.GetValues<EditKind>().Cast<object>().ToArray());
+    private readonly ComboBox _fType = Ui.Pick(110, "全部"), _fGrade = Ui.Pick(80, "全部"), _fBoss = Ui.Pick(110, "全部", "只要首领", "不要首领"), _fPaged = Ui.Pick(90, "全部", "只要带的", "不要带的"), _eKind = Ui.Pick(140, Enum.GetValues<EditKind>().Cast<object>().ToArray());
     private readonly NumericUpDown _fItemLow = Ui.Number(0, 0, 255, 60), _fItemHigh = Ui.Number(255, 0, 255, 60), _fLow = Ui.Number(0, 0, 65535, 70), _fHigh = Ui.Number(65535, 0, 65535, 70),
         _fChanceLow = Ui.Number(1, 0, 99_999_999, 100), _fChanceHigh = Ui.Number(99_999_999, 0, 99_999_999, 100), _eNumber = Ui.Number(2, 0.01M, int.MaxValue, 130, 2);
     private readonly ItemBox _eItem = new(null) { Width = 240 };
@@ -27,7 +27,7 @@ internal sealed partial class MainForm
         _batch = new Grid<Found>(("在哪", 230, f => f.Where, null), ("物品", 230, f => f.Node.Kind, null), ("爆率写法", 170, f => f.Node.Odds, f => f.Node.Chance), ("实际大约", 170, f => f.Table.Kind == TableKind.Monster ? f.Node.Say(f.PerKill) : "", f => -f.PerKill),
             ("文件", 260, f => f.Node == Nothing ? f.Table.File : $"{f.Node.File} 第 {f.Node.Line + 1} 行", null));
 
-        _which = Ui.Row(Ui.Label("哪些东西：名字带"), _fItem, _fWhole, Ui.Label("类型"), _fType, Ui.Label("等级"), _fItemLow, Ui.Label("到"), _fItemHigh, Ui.Label("品质"), _fGrade, Ui.Label("限量"), _fPaged);
+        _which = Ui.Row(Ui.Label("哪些东西：名字带"), _fItem, _fWhole, Ui.Label("类型"), _fType, Ui.Label("等级"), _fItemLow, Ui.Label("到"), _fItemHigh, Ui.Label("品质"), _fGrade, Ui.Label("脚本页"), _fPaged);
         var chance = Ui.Row(Ui.Label("现在是 1/"), _fChanceLow, Ui.Label("到 1/"), _fChanceHigh, Ui.Note("只改这个范围里的。1/1 到 1/50 就是现在比较容易爆的，组里的按「组 × 自己」算"));
         var monsters = Ui.Row(Ui.Label("哪些怪：名字带"), _fMonster, Ui.Label("等级"), _fLow, Ui.Label("到"), _fHigh, _fBoss, Ui.Label("刷在地图"), _fMap);
         var numbers = Ui.Row(Ui.Label("数字"), _eNumber, _eUnit);
@@ -98,7 +98,7 @@ internal sealed partial class MainForm
     private Control SimulatePage()
     {
         _sRows = new Grid<SimRow>(("物品", 280, r => r.Name + (r.Quest ? "　（接了任务才有）" : "") + PageWords(r.Page), null), ("这次掉了", 100, r => r.Got.ToString("N0"), r => r.Got), ("平均应该掉", 110, r => double.IsNaN(r.Expected) ? "几条抢名额" : r.Expected.ToString(r.Expected < 100 ? "0.##" : "N0"), r => r.Expected),
-            ("平均多少只中 1 次", 140, r => Odds.Plain(r.PerKill), r => -r.PerKill), ("杀这么多九成能见到", 150, r => Odds.KillsFor90(r.PerKill) is var kills && double.IsInfinity(kills) ? "" : $"{kills:N0} 只", r => -r.PerKill),
+            ("平均多少只中 1 次", 140, r => Odds.Plain(r.PerKill).Replace("出 1 件", "中 1 次"), r => -r.PerKill), ("杀这么多九成能见到", 150, r => Odds.KillsFor90(r.PerKill) is var kills && double.IsInfinity(kills) ? "" : $"{kills:N0} 只", r => -r.PerKill),
             ("被限爆挡掉", 100, r => r.Blocked > 0 ? r.Blocked.ToString("N0") : "", r => r.Blocked), ("脚本没放行", 100, r => r.Refused > 0 ? r.Refused.ToString("N0") : "", r => r.Refused));
         _sGo = Ui.Button("开杀", async (_, _) => await SimulateAsync(), true);
         var page = Ui.Stack(_sRows, Ui.Row(Ui.Label("怪物"), _sMonster, Ui.Label("杀"), _sKills, Ui.Label("只"), _sLimits, _sAllow, _sGo), _sResult, _sRows);

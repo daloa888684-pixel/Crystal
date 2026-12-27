@@ -20,8 +20,8 @@ internal sealed partial class MainForm
     {
         _names = new Grid<Entry>(("名字", 170, n => n.Text, null), ("", 70, n => n.Extra, null)) { MultiSelect = false };
         _found = new Grid<Found>(
-            ("在哪", 170, f => f.Where, null), ("爆率写法", 150, f => f.Node.Odds, f => f.Node.Chance), ("实际大约", 170, f => f.Node.Top.Quest ? "接了任务才掉" : f.Table.Kind == TableKind.Monster ? f.Node.Say(f.PerKill) : "", f => -f.PerKill),
-            ("在哪些地图刷", 205, f => f.Maps, null), ("文件", 155, f => $"{f.Node.File} 第 {f.Node.Line + 1} 行", null));
+            ("在哪", 150, f => f.Where, null), ("爆率写法", 135, f => f.Node.Odds, f => f.Node.Chance), ("实际大约", 165, f => f.Node.Top.Quest ? "接了任务才掉" : f.Table.Kind == TableKind.Monster ? f.Node.Say(f.PerKill) : "", f => -f.PerKill),
+            ("在哪些地图刷", 185, f => f.Maps, null), ("文件", 145, f => $"{f.Node.File} 第 {f.Node.Line + 1} 行", null));
         _names.SelectedIndexChanged += (_, _) => { if (_names.Picked.FirstOrDefault() is { } name && name != _current) { _current = name; ShowFound(); } };
         _search.TextChanged += (_, _) => FillNames();
         _byItem.CheckedChanged += (_, _) => FillNames();
