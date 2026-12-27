@@ -18,6 +18,8 @@ public sealed class Stock
     public Dictionary<ItemInfo, double> PerDay { get; } = [];
     public Dictionary<ItemInfo, string> From { get; } = [];
     public Dictionary<MonsterInfo, Spawns> Spawns { get; } = [];
+    /// <summary>读的时候引擎跳过了什么。</summary>
+    public List<string> Notes { get; } = [];
     /// <summary>一天出不到这么多件的，不算“常见”。</summary>
     public const double CommonPerDay = 10;
 
@@ -40,6 +42,7 @@ public sealed class Stock
         EngineHost.CopyFolder(Path.Combine(server, "Envir", "Drops"), Settings.DropPath);
         // 数据库里的爆率路径是 Windows 的写法，别的系统上要换一下才找得到文件（体检只看不存，换了没事）
         if (Path.DirectorySeparatorChar != '\\') foreach (var monster in envir.MonsterInfoList) monster.DropPath = monster.DropPath.Replace('\\', '/');
+        EngineHost.Drain();
         try { envir.ReloadDrops(); }
         catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -49,7 +52,11 @@ public sealed class Stock
                 ? string.Join("\n", wrong.Take(10).Select(p => $"怪物 {p.Monster.Index} {Names.Monster(p.Monster)}：{p.Trouble}"))
                 : "多半是哪个爆率文件里有写错的行，用「爆率工具」打开这个服务端，看「检查」最上面几条。"));
         }
-        EngineHost.Drain();
+        // 写错的行引擎跳过不用，服务端照样开得起来，可是东西就不掉了，要告诉用的人
+        string done = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.DropsLoaded);
+        var skipped = EngineHost.Drain().Where(line => line.Length > 0 && line != done).Distinct().Select(line => line.StartsWith("爆率文件") ? line : "爆率文件里有一行引擎读不了，不会掉：" + line).ToList();
+        stock.Notes.AddRange(skipped.Take(10));
+        if (skipped.Count > 10) stock.Notes.Add($"爆率文件里还有 {skipped.Count - 10} 处写错的，用「爆率工具」打开这个服务端看「检查」。");
         foreach (var (monster, spawns) in stock.Spawns)
             foreach (var (item, chance) in Chances(monster.Drops, 1)) stock.Add(item, chance * spawns.PerHour * 24, "怪物掉");
 
