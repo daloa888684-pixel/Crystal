@@ -1,6 +1,6 @@
 [@Main]
 #SAY
-<框/@Box> <没框/@Plain> <一格/@One> <没钱了/@Rich> <挑一件/@Pick> <普通/@Plenty> <编号/@Index> <编号二/@Index2> <颜色/@Colour> <白的/@White> <老写法/@Old> <写错/@Bad>
+<框/@Box> <没框/@Plain> <一格/@One> <没钱了/@Rich> <挑一件/@Pick> <普通/@Plenty> <编号/@Index> <编号二/@Index2> <颜色/@Colour> <白的/@White> <老写法/@Old> <都收/@Loose> <比/@Compare> <写错/@Bad>
 
 [@Box]
 #SAY
@@ -101,6 +101,49 @@ LOCALMESSAGE "QA-OLD:退了" System
 #ACT
 GOTO @Box
 
+[@Loose]
+#SAY
+什么都收<ITEMBOX:0:2:117:20:10:76:76:*><ITEMBOX:1:2:117:96:10:76:76>\
+<换到只收武器的一页/@Box>
+
+[@Compare]
+#ACT
+MOV N1 5
+MOV S1 祝福油
+MOV S$长名字 "便宜 药水"
+MOV U41 0
+#IF
+EQUAL N1 5
+EQUAL N1 5.0 ;说明
+NOT EQUAL N1 6
+NOT EQUAL N7 6
+EQUAL N7 0
+EQUAL <$STR(S1)> 祝福油
+NOT EQUAL <$STR(S1)> 药水
+NOT EQUAL S1 药水
+NOT EQUAL S8 药水
+EQUAL <$STR(S8)>
+NOT EQUAL <$STR(S1)>
+EQUAL <$STR(S$长名字)> 便宜 药水
+EQUAL <$STR(S$长名字)> "便宜 药水"
+LARGE <$LEVEL> 39
+NOT LARGE <$LEVEL> 40
+SMALL <$LEVEL> 41
+NOT SMALL N1 5
+LARGE N1 <$STR(U41)>
+#ACT
+LOCALMESSAGE "QA-OLD:比得对" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:比错了" System
+#IF
+EQUAL <$STR(S1)> 药水
+#ACT
+LOCALMESSAGE "QA-OLD:比错了" System
+#IF
+EQUAL <$USERNAME> 不是我
+#ACT
+LOCALMESSAGE "QA-OLD:比错了" System
+
 [@Plain]
 #SAY
 没有格子的一页。
@@ -150,10 +193,15 @@ TAKEBAGITEM QaMat 1 0 1 0 0 U41
 LOCALMESSAGE "QA-OLD:收了 <$STR(U41)>" System
 
 [@Bad]
-#IF
+#ACT
+MOV S1 文字
+#IF(1)
 ;错
 CHECKBOXITEMCOUNT 6
 CHECKBAITEMCOUNTEX
+EQUAL 祝福油 祝福油
+LARGE N1
+LARGE S1 5
 ;完
 #ACT
 LOCALMESSAGE "QA-OLD:错" System
