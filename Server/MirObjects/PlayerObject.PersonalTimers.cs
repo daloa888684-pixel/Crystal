@@ -24,6 +24,12 @@ public partial class PlayerObject
                 action.FlaggedToRemove = true;
     }
 
+    /// <summary>还有没有等着跑的延时页、定时器，或者正开着的对话用到这份脚本。</summary>
+    internal bool WaitsForScript(int scriptId) => NPCScriptID == scriptId ||
+        personalTimers.Values.Any(timer => timer.ScriptId == scriptId) ||
+        ActionList.Any(action => action.Type == DelayedType.NPC && !action.FlaggedToRemove &&
+            action.Params.Length > 1 && action.Params[1] is int id && id == scriptId);
+
     private void CompletePersonalTimer(DelayedAction action)
     {
         var timer = (PersonalTimer)action.Params[0];

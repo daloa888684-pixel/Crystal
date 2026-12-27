@@ -18,7 +18,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-DungeonRecall");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 5 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 7 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         return $"{rows.Length} 项通过，核对师徒召唤、副本名单、死亡命令，以及 NPC 收走后脚本和延时页的处理";
     }
 
@@ -100,6 +100,47 @@ internal static partial class Scenarios
                 typeof(DungeonSystem).GetMethod("ClearTransientMapObjects", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [cave]);
             }
             Check.That(world.Scripts.Count == before, $"脚本从 {before} 份变成 {world.Scripts.Count} 份");
+        });
+        NPCObject Stand(string file)
+        {
+            return (NPCObject)Activator.CreateInstance(typeof(NPCObject), inner, null, [new NPCInfo { Index = 9950, Name = "验收人", FileName = file, Location = new Point(5, 5) }, cave], null)!;
+        }
+        void Collect() => typeof(DungeonSystem).GetMethod("ClearTransientMapObjects", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [cave]);
+        void Later()
+        {
+            typeof(Envir).GetProperty("Time", inner | BindingFlags.Static)?.SetValue(world, world.Time + 6000);
+            DungeonSystem.Process();
+        }
+        Run("出了副本，延时发的东西照样给", () =>
+        {
+            File.WriteAllText(Path.Combine(Settings.NPCPath, "QaLater.txt"), "[@MAIN]\r\n#SAY\r\n<买/@PAY>\r\n[@PAY]\r\n#ACT\r\nGIVEGOLD 700\r\n");
+            var npc = Stand("QaLater");
+            int id = npc.ScriptID;
+            uint gold = teacher.Account.Gold;
+            var action = new DelayedAction(DelayedType.NPC, world.Time + 9000, npc.ObjectID, id, "[@PAY]");
+            teacher.ActionList.Add(action);
+            Collect();
+            Later();
+            action.FlaggedToRemove = true;
+            typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [action.Params]);
+            Check.That(teacher.Account.Gold == gold + 700, $"到手 {teacher.Account.Gold - gold}");
+            teacher.NPCScriptID = 0;
+            Later();
+            Check.That(!world.Scripts.ContainsKey(id), "跑完了脚本还留着");
+        });
+        Run("人下线了就不再留着", () =>
+        {
+            var npc = Stand("QaLater");
+            int id = npc.ScriptID;
+            var action = new DelayedAction(DelayedType.NPC, world.Time + 900000, npc.ObjectID, id, "[@PAY]");
+            teacher.ActionList.Add(action);
+            Collect();
+            Check.That(world.Scripts.ContainsKey(id), "还有人等着就删了");
+            world.Players.Remove(teacher);
+            Later();
+            Check.That(!world.Scripts.ContainsKey(id), "脚本还留着");
+            world.Players.Add(teacher);
+            teacher.ActionList.Remove(action);
         });
         Run("脚本收走后，延时页到点就跳过", () =>
             typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [new object[] { 1u, 987654, "[@MAIN]" }]));

@@ -634,6 +634,7 @@ namespace Server.MirEnvir
         /// <summary>Envir.Process 每帧调用。</summary>
         public static void Process()
         {
+            RetireScripts();
             if (Runs.Count == 0) return;
             if (Envir.Time < _nextProcess) return;
             _nextProcess = Envir.Time + 500;
@@ -1036,6 +1037,30 @@ namespace Server.MirEnvir
             Envir.MapList.Remove(map);
         }
 
+        // NPC 已经收走、但还有人等着它的延时页或定时器的脚本。等没人用了再删
+        private static readonly List<NPCScript> _retiring = new List<NPCScript>();
+        private static long _nextRetire;
+
+        private static void RetireScript(int id)
+        {
+            if (!Envir.Scripts.TryGetValue(id, out NPCScript script)) return;
+            if (Envir.Players.Any(player => player.WaitsForScript(id))) _retiring.Add(script);
+            else Envir.Scripts.Remove(id);
+        }
+
+        private static void RetireScripts()
+        {
+            if (_retiring.Count == 0 || Envir.Time < _nextRetire) return;
+            _nextRetire = Envir.Time + 5000;
+            _retiring.RemoveAll(script =>
+            {
+                if (Envir.Scripts.GetValueOrDefault(script.ScriptID) != script) return true;
+                if (Envir.Players.Any(player => player.WaitsForScript(script.ScriptID))) return false;
+                Envir.Scripts.Remove(script.ScriptID);
+                return true;
+            });
+        }
+
         internal static void ClearTransientMapObjects(Map map)
         {
             foreach (Cell cell in map.Cells)
@@ -1062,7 +1087,7 @@ namespace Server.MirEnvir
                             map.RemoveObject(npc);
                             if (npc.Node != null) npc.Despawn();
                             Envir.NPCs.Remove(npc);
-                            Envir.Scripts.Remove(npc.ScriptID); // 复制出来的 NPC 各有一份脚本，跟着收走
+                            RetireScript(npc.ScriptID); // 复制出来的 NPC 各有一份脚本，跟着收走
                             break;
                     }
                 }
