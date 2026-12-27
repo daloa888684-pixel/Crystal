@@ -8,8 +8,8 @@ namespace DropTool;
 /// <summary>爆率里「物品|@页面」的那一页，中了几率以后说什么。</summary>
 public enum Gate { 没有这一页, 从不放行, 总是放行, 限量, 看脚本 }
 
-/// <summary>Most 是限量几件，Var 是记件数的变量（几页用同一个变量，名额就是一起算的）。Why 是给检查用的话。</summary>
-public sealed record PageRule(string Page, Gate Gate, int Most = 0, string Var = "", bool EachPlayer = false, string Why = "")
+/// <summary>Most 是限量几件，Var 是记件数的变量（几页用同一个变量，名额就是一起算的），Elsewhere 是别处的脚本也会改这个变量。Why 是给检查用的话。</summary>
+public sealed record PageRule(string Page, Gate Gate, int Most = 0, string Var = "", bool EachPlayer = false, string Why = "", bool Elsewhere = false)
 {
     /// <summary>写在这里的东西肯定掉不出来。</summary>
     public bool Shut => Gate is Gate.没有这一页 or Gate.从不放行;
@@ -17,7 +17,7 @@ public sealed record PageRule(string Page, Gate Gate, int Most = 0, string Var =
     /// <summary>接在几率后面的半句话。</summary>
     public string Words => Gate switch
     {
-        Gate.限量 => $"，{(EachPlayer ? "每人" : "全服")}最多 {Most:N0} 件",
+        Gate.限量 => $"，{(EachPlayer ? "每人" : "全服")}最多 {Most:N0} 件{(Elsewhere ? "，别处会改" : "")}",
         Gate.看脚本 => "，还要看脚本",
         _ => "",
     };
@@ -33,6 +33,10 @@ public sealed partial class DropPages
     private readonly Dictionary<string, PageRule> _rules = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>有 #INCLUDE 或者打不开的引用，找不到的页也许在那里面。</summary>
     private readonly bool _more;
+    private readonly string _envir = "";
+    /// <summary>_lines 里每一行是哪个文件的第几行。</summary>
+    private readonly List<(string File, int Line)> _from = [];
+    private Dictionary<string, List<(string File, int Line)>>? _changes;
 
     [GeneratedRegex(@"^<\$STR\(([^()<>]+)\)>$", RegexOptions.IgnoreCase)] private static partial Regex Shown();
     // 会跳到别的页、或者停在半路的命令。用了这些就不能只看这一页
@@ -45,7 +49,8 @@ public sealed partial class DropPages
     {
         string file = Path.Combine(envir, "NPCs", Server.Settings.DefaultNPCFilename + ".txt");
         if (!File.Exists(file)) return;
-        _lines.AddRange(File.ReadLines(file, Encoding.UTF8));
+        _envir = envir;
+        Add(file);
         var asked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < _lines.Count; i++)
         {
@@ -53,8 +58,41 @@ public sealed partial class DropPages
             if (!_lines[i].StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase)) continue;
             string path = _lines[i].Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, { Length: > 2 } name, ..] ? Path.Combine(envir, name[1..^1].Replace('\\', Path.DirectorySeparatorChar)) : "";
             if (!File.Exists(path)) _more = true;
-            else if (asked.Add(path)) _lines.AddRange(File.ReadLines(path, Encoding.UTF8));
+            else if (asked.Add(path)) Add(path);
         }
+
+        void Add(string path)
+        {
+            path = Path.GetFullPath(path); // 引用里斜杠怎么写都行，和下面翻出来的才对得上
+            foreach (string line in File.ReadLines(path, Encoding.UTF8)) { _from.Add((path, _from.Count > 0 && _from[^1].File == path ? _from[^1].Line + 1 : 0)); _lines.Add(line); }
+        }
+    }
+
+    /// <summary>整个 Envir 的脚本里，哪些行会改这个变量。只拿来问的行（SMALL、EQUAL 这些）不算。</summary>
+    private List<(string File, int Line)> Changes(string key)
+    {
+        if (_changes == null)
+        {
+            _changes = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in Directory.EnumerateFiles(Path.GetFullPath(_envir), "*.txt", SearchOption.AllDirectories))
+            {
+                if (Path.GetRelativePath(Path.GetFullPath(_envir), file).Replace('\\', '/').StartsWith("Drops/", StringComparison.OrdinalIgnoreCase)) continue;
+                int number = -1;
+                foreach (string line in File.ReadLines(file, Encoding.UTF8))
+                {
+                    number++;
+                    var words = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                    if (words.Length < 2 || words[0][0] is ';' or '#' or '[' || words[0].ToUpperInvariant() is "SMALL" or "LARGE" or "EQUAL" or "CHKVAR" or "CHECKVAR") continue;
+                    foreach (string word in words.Skip(1))
+                        if (word.Length is > 1 and < 8 && ScriptVars.TryParseVar(word, out var var) && !var.IsString)
+                        {
+                            if (!_changes.TryGetValue(var.Key, out var list)) _changes[var.Key] = list = [];
+                            list.Add((file, number));
+                        }
+                }
+            }
+        }
+        return _changes.GetValueOrDefault(key) ?? [];
     }
 
     public PageRule Rule(string page) => _rules.TryGetValue(page, out var rule) ? rule : _rules[page] = Read(page);
@@ -71,7 +109,8 @@ public sealed partial class DropPages
         var parts = new List<(List<string[]> If, List<string[]> Act, List<string[]> Else)>();
         bool hard = false;
         string part = "";
-        for (int i = at + 1; i < _lines.Count; i++)
+        int end = at + 1;
+        for (int i = at + 1; i < _lines.Count; i++, end = i)
         {
             string raw = _lines[i], line = raw.Trim();
             if (raw.StartsWith('[') && raw.EndsWith(']')) break;
@@ -108,7 +147,11 @@ public sealed partial class DropPages
         var touched = acts.Where(a => a.Skip(1).Any(w => ScriptVars.TryParseVar(w, out var other) && other.Key == var.Key || w.Contains(var.Key, StringComparison.OrdinalIgnoreCase) && !w.Contains($"<$STR({var.Key})>", StringComparison.OrdinalIgnoreCase))).ToList();
         if (touched is not [([_, _] or [_, _, "1"]) and var add] || !add[0].Equals("INC", StringComparison.OrdinalIgnoreCase) || !only.Act.Contains(add)) return script;
         if (limit <= 0) return new(page, Gate.从不放行, Why: $"[{page}] 这一页限量写的是 {limit}，这件东西永远不掉");
-        return new(page, Gate.限量, limit, var.Key, var.Scope == ScriptVars.VarScope.Player);
+        // 每天清零、别处也给它加数，都会让实际件数不是这么多
+        var own = _from.GetRange(at, Math.Min(end, _from.Count) - at).Select(f => (f.File.ToLowerInvariant(), f.Line)).ToHashSet();
+        var other = Changes(var.Key).Where(c => !own.Contains((c.File.ToLowerInvariant(), c.Line))).ToList();
+        string why = other.Count == 0 ? "" : $"[{page}] 数到 {limit:N0} 件为止，可是别处的脚本也会改 {var.Key}（{Path.GetRelativePath(Path.GetFullPath(_envir), other[0].File).Replace('\\', '/')} 第 {other[0].Line + 1} 行{(other.Count > 1 ? $"等 {other.Count} 处" : "")}），实际不一定是这么多件。比如每天清零，就是每天 {limit:N0} 件。自己看一眼";
+        return new(page, Gate.限量, limit, var.Key, var.Scope == ScriptVars.VarScope.Player, why, other.Count > 0);
 
         static bool IsAllow(string[] words) => words[0].Equals("ALLOWDROP", StringComparison.OrdinalIgnoreCase);
         static bool IsYes(string[] words) => IsAllow(words) && words is [_, "1"];

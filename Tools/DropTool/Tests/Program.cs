@@ -415,7 +415,7 @@ try
             + "[@看等级]\n#IF\nLEVEL > 50\n#ACT\nALLOWDROP 1\n[@等级不够]\n#IF\nLEVEL > 99\n#ACT\nALLOWDROP 1\n"
             + "[@零件]\n#IF\nSMALL G62 0\n#ACT\nINC G62 1\nALLOWDROP 1\n[@两段]\n#IF\nSMALL G63 2\n#ACT\nINC G63 1\nALLOWDROP 1\n#IF\nLEVEL > 50\n#ACT\nMOV G63 0\n"
             + "[@加二]\n#IF\nSMALL G64 4\n#ACT\nINC G64 2\nALLOWDROP 1\n[@跳走]\n#ACT\nGOTO @总给\n[@两条件]\n#IF\nSMALL G65 4\nLEVEL > 1\n#ACT\nINC G65 1\nALLOWDROP 1\n[@缩进]\n\t#ACT\n\tALLOWDROP 1\n");
-        Write("SystemScripts/限量.txt", "[@外面的]\n#ACT\nALLOWDROP 1\n");
+        Write("SystemScripts/限量.txt", "[@外面的]\n#ACT\nALLOWDROP 1\n[@外面限二]\n#IF\nSMALL G66 2\n#ACT\nINC G66 1\nALLOWDROP 1\n");
         const string drops = "1/10 月光戒指|@限三\n1/4 小红药|@总给\n1/5 小蓝药|@没这页\n1/3 RedHerb|@不给 ;停了\n1/6 青石剑|@看等级 Q\n1/6 青石剑|@看等级\n1/8 铜戒指|@限三\n1/20 铜戒指\n1/2 GROUP*\n{\n1/1 苍雷刀|@限五\n1/1 回城石\n\t\n}\n"
             + "1/2 GROUP^\n{\n1/2 星河战甲|@不给\n1/1 练习木剑\n}\n1/2 Gold 100\n";
         Write("Drops/试验怪.txt", drops);
@@ -524,6 +524,16 @@ try
         plan = Planner.Batch(world, new Filter { Paged = false }, new Edit(EditKind.更难爆, 2), plain);
         Check("批量可以不动带脚本页的", plan.Rows.Any(r => r.File == "试验怪.txt") && !plan.Rows.Any(r => r.File == "试验怪.txt" && r.Old.Contains("|@")));
         Check("也可以只挑带脚本页的", Planner.Batch(world, new Filter { Paged = true }, new Edit(EditKind.更难爆, 2), plain).Rows is { Count: > 5 } only && only.All(r => r.New.Contains("|@")));
+
+        // 别的脚本也动这个变量（每天清零最常见），就不说死「最多 3 件」
+        Check("没别处改的不提醒", world.Pages.Rule("@限三") is { Elsewhere: false, Why: "" } && world.Pages.Rule("@限五") is { Elsewhere: false } && world.Pages.Rule("@外面限二") is { Most: 2, Elsewhere: false });
+        Write("Robot/每天.txt", "[@问一下]\n#IF\nLARGE G61 2\n#ACT\nLOCALMESSAGE <$STR(G61)> Hint\n;MOV G61 0\nMOV G610 0\n");
+        world = World.Load(place);
+        Check("只看不改、注释、别的变量都不算", world.Pages.Rule("@限三") is { Elsewhere: false });
+        Write("Robot/每天.txt", "[@零点]\n#ACT\nMOV G61 0\n");
+        world = World.Load(place);
+        Check("每天清零的提醒一句", world.Pages.Rule("@限三") is { Elsewhere: true, Most: 3, Words: "，全服最多 3 件，别处会改" } && Checker.Run(world, new HighOdds(), plain).Any(i => i is { Kind: "爆率页", Level: Level.看一眼, File: "试验怪.txt", Line: 0 } && i.Message.Contains("Robot/每天.txt 第 3 行") && i.Message.Contains("每天 3 件")), world.Pages.Rule("@限三"));
+        Check("别的变量不受牵连", world.Pages.Rule("@限五") is { Elsewhere: false });
 
         // 引用了工具看不全的东西，就不说死
         Write("NPCs/00Default.txt", "[@_LOGIN]\n#INCLUDE [SystemScripts/别处.txt] @片段\n");
