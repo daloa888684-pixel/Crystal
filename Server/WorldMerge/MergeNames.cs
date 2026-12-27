@@ -19,7 +19,7 @@ internal sealed class MergeNamesDocument
     public Dictionary<int, MergeNameClaim> Guilds { get; set; } = new();
 }
 
-internal static class MergeNames
+internal static partial class MergeNames
 {
     private static string PathName => Sidecars.NameClaims;
     internal static bool IsMergedWorld => File.Exists(PathName);
@@ -132,6 +132,7 @@ internal static class MergeNames
             foreach (ItemRentalInformation rented in character.RentedItems)
                 if (Names.Equals(rented.RentingPlayerName, original)) rented.RentingPlayerName = name;
         }
+        RenameElsewhere(world, role, original, name); //（claude/gom-cmd5-life）
         RewriteLists(original, name, "角色");
     }
 

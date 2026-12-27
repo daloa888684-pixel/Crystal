@@ -6,15 +6,16 @@ public partial class NPCScript
 {
     internal static bool TryEtInputPage(string label, out string page, out string variable)
     {
-        const string prefix = "@@InputString";
+        const string text = "@@InputString", number = "@@InputInteger"; // 数字框的内容放进 N 变量（claude/gom-cmd5-small）
         page = variable = null;
         if (label.StartsWith('[') && label.EndsWith(']')) label = label[1..^1];
-        if (!label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
-        string suffix = label[prefix.Length..];
+        bool digits = label.StartsWith(number, StringComparison.OrdinalIgnoreCase);
+        if (!digits && !label.StartsWith(text, StringComparison.OrdinalIgnoreCase)) return false;
+        string suffix = label[(digits ? number : text).Length..];
         if (suffix.Length is < 1 or > 2 ||
             !int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out int id)) return false;
-        page = "[@INPUTSTRING" + suffix + "]";
-        variable = "S" + id.ToString(CultureInfo.InvariantCulture);
+        page = (digits ? "[@INPUTINTEGER" : "[@INPUTSTRING") + suffix + "]";
+        variable = (digits ? "N" : "S") + id.ToString(CultureInfo.InvariantCulture);
         return true;
     }
 

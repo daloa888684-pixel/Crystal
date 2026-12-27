@@ -23,7 +23,7 @@ namespace Server.MirObjects
         [OldGomCommand("ISGUILDMASTER", 0, 0, "ISGUILDMASTER")]
         private bool OldGomIsGuildMaster(PlayerObject player, string[] p, string[] raw) => LeadsGuild(player);
 
-        [OldGomCommand("ADDGUILDMEMBER", 1, 1, "ADDGUILDMEMBER 行会名")]
+        [OldGomCommand("ADDGUILDMEMBER", 1, 1, "ADDGUILDMEMBER 行会名", Shared = true)] //带人名的在 ClassicGom.Misc（claude/gom-cmd4-misc）
         private void OldGomAddGuildMember(PlayerObject player, string[] p, string[] raw)
         {
             if (player.MyGuild != null)

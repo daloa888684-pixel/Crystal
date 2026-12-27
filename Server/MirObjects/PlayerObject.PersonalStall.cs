@@ -105,6 +105,8 @@ public partial class PlayerObject
 
     private void SetPersonalStallOpen(bool open)
     {
+        if (open && Extra.PersonalStallBanned) { StallNotice("你的个人商店被停业了。"); return; } //SETUSERSHOPBUSINESS（claude/gom-cmd5-life）
+        if (open && !Extra.PersonalStallOpen && !ScriptTriggers.BeforeStall(this, "StartMyShop")) return;
         if (open || HasPersonalStall) Extra.PersonalStallName ??= string.Empty;
         Extra.PersonalStallOpen = open;
         StallNotice(open ? "摊位已开张。" : "已收摊，未售物品可下架取回。");
@@ -153,27 +155,47 @@ public partial class PlayerObject
             StallNotice($"挂单 {listing.AuctionID}：{listing.Item.FriendlyName} ×{listing.Item.Count}，{listing.Price:N0} 金币");
     }
 
-    private void ListPersonalStallItem(ulong id, uint price)
+    private bool ListPersonalStallItem(ulong id, uint price, ushort count = 0)
     {
         if (!Extra.PersonalStallOpen || price == 0)
         {
             StallNotice("请先开张并填写正数金币价格。");
-            return;
+            return false;
         }
         if (Account.Auctions.Count(IsStallItem) >= PersonalStallRules.MaximumListings)
         {
             StallNotice("已到摊位挂单上限。");
-            return;
+            return false;
         }
 
         int slot = Array.FindIndex(Info.Inventory, item => item != null && item.UniqueID == id);
         if (slot < 0 || !CanListMarketItem(Info.Inventory[slot]))
         {
             StallNotice("物品不在背包或禁止交易。");
-            return;
+            return false;
         }
 
         UserItem item = Info.Inventory[slot];
+        if (!ScriptTriggers.BeforeStall(this, "ConfirmShopItemUp", item, price)) return false;
+        if (Info.Inventory[slot] != item || !Extra.PersonalStallOpen || !CanListMarketItem(item) || count > item.Count || Account.Auctions.Count(IsStallItem) >= PersonalStallRules.MaximumListings) //脚本里动过背包
+        {
+            StallNotice("物品变了，没有上架。");
+            return false;
+        }
+        if (count > 0 && count < item.Count) //只上架一部分（claude/gom-cmd5-life）
+        {
+            UserItem part = item.Clone();
+            part.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
+            ItemInstanceStore.Copy(item, part);
+            (part.Count, item.Count) = (count, (ushort)(item.Count - count));
+            var portion = new AuctionInfo(Info, part, price, MarketItemType.PersonalStall);
+            Account.Auctions.AddLast(portion);
+            Envir.Auctions.AddFirst(portion);
+            Enqueue(new S.DeleteItem { UniqueID = id, Count = count });
+            RefreshBagWeight();
+            StallNotice($"摊位上架成功，挂单 {portion.AuctionID}。");
+            return true;
+        }
         var listing = new AuctionInfo(Info, item, price, MarketItemType.PersonalStall);
         Account.Auctions.AddLast(listing);
         Envir.Auctions.AddFirst(listing);
@@ -181,21 +203,24 @@ public partial class PlayerObject
         Enqueue(new S.DeleteItem { UniqueID = id, Count = item.Count });
         RefreshBagWeight();
         StallNotice($"摊位上架成功，挂单 {listing.AuctionID}。");
+        return true;
     }
 
-    private void UnlistPersonalStallItem(ulong id)
+    private bool UnlistPersonalStallItem(ulong id, bool destroy = false)
     {
         var listing = Account.Auctions.FirstOrDefault(entry => IsStallItem(entry) && entry.AuctionID == id && entry.SellerIndex == Info.Index);
         if (listing == null)
         {
             StallNotice("没有可取回的本人挂单。");
-            return;
+            return false;
         }
-        if (!ReceiveDelivery([listing.Item])) return;
+        if (!ScriptTriggers.BeforeStall(this, "ConfirmShopItemDown", listing.Item, listing.Price) || !Account.Auctions.Contains(listing)) return false;
+        if (!destroy && !ReceiveDelivery([listing.Item])) return false;
 
         Account.Auctions.Remove(listing);
         Envir.Auctions.Remove(listing);
-        StallNotice("挂单已下架，物品已退回。");
+        StallNotice(destroy ? "挂单已下架，物品没有了。" : "挂单已下架，物品已退回。");
+        return true;
     }
 
     private void BuyPersonalStallItem(ulong id)
@@ -209,6 +234,8 @@ public partial class PlayerObject
             StallNotice("挂单已撤销、售出或摊位未开放。");
             return;
         }
+        if (!ScriptTriggers.BeforeStall(this, "BeginBuyUserItem", listing.Item, listing.Price, seller.Name, Name)) return;
+        if (!sellerAccount.Auctions.Contains(listing) || !CharacterExtraStore.Get(seller).PersonalStallOpen) return; //脚本里撤了单或者封了店
         if (listing.Price > Account.Gold)
         {
             StallNotice("金币不足。");
@@ -235,5 +262,7 @@ public partial class PlayerObject
         MessageQueue.Enqueue($"摊位成交 {id}：{seller.Name} → {Name}，物品 {listing.Item.UniqueID}，金币 {listing.Price}，手续费 {fee}。");
         onlineSeller?.StallNotice($"摊位成交 {listing.Item.FriendlyName}，入账 {earnings:N0} 金币，手续费 {fee:N0}。");
         StallNotice($"摊位购买成功，支付 {listing.Price:N0} 金币。");
+        ScriptTriggers.AfterStall(this, "BuyUserShopItem", listing.Item, listing.Price, seller.Name, Name);
+        ScriptTriggers.AfterStall(onlineSeller, "GetUserShopItemMoney", listing.Item, listing.Price, seller.Name, Name);
     }
 }

@@ -187,6 +187,10 @@ internal sealed class DynamicNpcRoutes
         return true;
     }
 
+    /// <summary>这个编号是不是从这张图通到那里。到期还没清掉的也算（claude/gom-cmd3-places）。</summary>
+    internal bool LeadsTo(int id, string map, MapPoint destination) =>
+        routes.TryGetValue(id, out RouteEntry route) && route.Source.Map == map && route.Destination == destination;
+
     public MapPoint GetPoint(int id, bool source)
     {
         if (routes.TryGetValue(id, out RouteEntry route) && !Expired(route.Expires))

@@ -1,0 +1,12 @@
+[@OnHorse]
+#ACT
+LOCALMESSAGE "QA-OLD:上马" System
+#IF
+CHECK [77] 1
+#ACT
+HORSERIDINGBAN
+LOCALMESSAGE "QA-OLD:不让骑" System
+
+[@OffHorse]
+#ACT
+LOCALMESSAGE "QA-OLD:下马" System

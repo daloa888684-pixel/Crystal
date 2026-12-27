@@ -202,9 +202,10 @@ internal static partial class ScriptExternalData
         return LegacyDestination.IsMatch(variable) || ScriptVars.TryParseVar(variable, out var parsed) && parsed.IsString;
     }
 
-    internal static bool SetOutput(PlayerObject player, string variable, string value)
+    /// <param name="number">变量是 @@InputInteger 的 N1 这种，和 S1 存在一起（claude/gom-cmd5-small）。</param>
+    internal static bool SetOutput(PlayerObject player, string variable, string value, bool number = false)
     {
-        if (LegacyDestination.IsMatch(variable))
+        if (number || LegacyDestination.IsMatch(variable))
         {
             string key = variable.ToUpperInvariant();
             int existing = player.NPCVar.FindIndex(entry => entry.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
