@@ -220,7 +220,7 @@ public partial class NPCSegment
         if (state.PickupUntil != 0 && Envir.Time >= state.PickupUntil)
         {
             state.PickupUntil = 0;
-            player.AutoPickupOverride = false;
+            player.AutoPickupOverride = null; // 到点了回到 M2 的设置，不是关掉
             player.ReceiveChat("自动捡取的时间到了。", ChatType.System);
         }
         if (state.Tour == null || Envir.Time < state.NextMove) return;

@@ -29,15 +29,25 @@ LOCALMESSAGE "这一格只收祝福油" System
 CHECKBOXITEMCOUNT 0
 CHECKBOXITEMCOUNT 1
 #ACT
-DELBOXITEM 1 1
 SETUPGRADEITEM 0
+#ELSEACT
+LOCALMESSAGE "东西没放齐" System
+BREAK
+#IF
+CHECKITEMADDVALUE -1 MaxDC < 5
+CHECKGOLD >= 100000
+#ACT
+TAKEGOLD 100000
+DELBOXITEM 1 1
 CHANGEITEMADDVALUE -1 MaxDC + 1
 UPDATEBOXITEM 0
 RETURNBOXITEM 0
 LOCALMESSAGE "升好了" System
 #ELSEACT
-LOCALMESSAGE "东西没放齐" System
+LOCALMESSAGE "已经加到 5 点，或者金币不够 10 万" System
 ```
+
+一定要写上限，像上面的 `CHECKITEMADDVALUE -1 MaxDC < 5`。不写的话，只要有祝福油就能一直加。
 
 - 编号从 0 到 5，最多六格。老 GOM 能到 17，写大了会报错，那一格不开。
 - 标签第八项是能放的 StdMode，逗号隔开，写 `*` 或者不写就什么都能放。坐标、大小、颜色不用管，格子摆在引擎自己的窗口里。
@@ -66,19 +76,21 @@ LOCALMESSAGE "东西没放齐" System
 ```text
 [@回收]
 #ACT
-TAKEBAGITEM 木剑|布衣(男)|布衣(女) 46 0 0 0 10000 N1 0 * *
+TAKEBAGITEM 炼狱|魔杖|银蛇 46 0 5000 0 0 N1 0 * *
 LOCALMESSAGE "回收了 <$STR(N1)> 件，不收极品" System
 
 [@按编号回收]
 #ACT
-TAKEBAGITEMEX 201|205|300-320 46 0 100 0 0 N1
+TAKEBAGITEMEX 201|205|300-320 46 0 1000 0 0 N1
 LOCALMESSAGE "回收了 <$STR(N1)> 件" System
 
 [@按颜色回收]
 #ACT
-TAKEBAGITEMCOLOR 250|251 46 0 100 0 0 N1
+TAKEBAGITEMCOLOR 250|251 46 0 1000 0 0 N1
 LOCALMESSAGE "回收了 <$STR(N1)> 件" System
 ```
+
+给多少要比商店里买来的价钱低，商店有卖的东西也别给经验和元宝，不然买了就回收，能一直刷。按编号、按颜色收的时候，把范围里的东西都对一遍。
 
 后面几项三条命令都一样，依次是：最多收几件、每件给的元宝、金币、泡点、经验、收结果的变量、聚灵珠（写 0）、标识、颜色。
 
