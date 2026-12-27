@@ -880,6 +880,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-RENT-OK-" + action[5..]);
                         continue;
                     }
+                    if (profile == "smith-rent" && action == "goods-live")
+                    {
+                        Scenarios.InspectGoods(world, report);
+                        Console.WriteLine("QA-GOODS-OK-live");
+                        continue;
+                    }
                     if (action == "shop-description-save" && profile == "shop-description")
                     {
                         var first = world.GameShopList.Single(item => item.GIndex == 1);

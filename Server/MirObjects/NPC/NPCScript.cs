@@ -1352,6 +1352,11 @@ namespace Server.MirObjects
             }
 
             if (goods == null || count == 0 || count > goods.Info.StackSize) return;
+            if (PlayerObject.PastExpiry(goods))
+            {
+                player.ReceiveChat("这件东西已经到期，不能买了。", ChatType.System);
+                return;
+            }
 
             if (isBuyBack || isUsed)
                 count = Math.Min(count, goods.Count);
@@ -1379,11 +1384,19 @@ namespace Server.MirObjects
             else if (cost > player.Account.Gold) return;
 
             UserItem item = (isBuyBack || isUsed) ? pricedItem : Envir.CreateFreshItem(goods.Info);
-            if ((isBuyBack || isUsed) && count < goods.Count)
+            bool split = (isBuyBack || isUsed) && count < goods.Count;
+            if (split)
+            {
                 item.UniqueID = Envir.CreateFreshItem(goods.Info).UniqueID;
+                ItemInstanceStore.Copy(goods, item); // 限制、名字跟着分出去的那份
+            }
             item.Count = count;
 
-            if (!player.CanGainItem(item)) return;
+            if (!player.CanGainItem(item))
+            {
+                if (split) ItemInstanceStore.RemoveLostDrop(item);
+                return;
+            }
 
             if (pearl)
             {
