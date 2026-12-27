@@ -235,35 +235,14 @@ namespace Server.MirNetwork
 
             BeginReceive();
         }
-        private readonly object sendLock = new();
-        private Task<bool> lastSend = Task.FromResult(true);
+        private readonly List<byte> sendBuffer = new();
 
         private void BeginSend(List<byte> data)
         {
             if (!Connected || transportClosed || data.Count == 0) return;
-            lock (sendLock)
-                lastSend = WriteInOrder(lastSend, _client, data.ToArray());
+            PostToOutbox(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(data));
         }
 
-        private async Task<bool> WriteInOrder(Task<bool> previous, TcpClient client, byte[] data)
-        {
-            try
-            {
-                // 发送流失败后停止后续写入。正常退出时仍允许按序写出最后的通知。
-                if (!await previous.ConfigureAwait(false) || !Connected || transportClosed ||
-                    client == null || client != _client || !client.Connected)
-                    return false;
-                await client.GetStream().WriteAsync(data.AsMemory()).ConfigureAwait(false);
-                Interlocked.Add(ref sentBytes, data.Length);
-                return true;
-            }
-            catch (Exception error)
-            {
-                EndTransport("发送数据", error);
-                return false;
-            }
-        }
-        
         public void Enqueue(Packet p)
         {
             if (p == null) return;
@@ -316,7 +295,8 @@ namespace Server.MirNetwork
 
             if (_sendList == null || _sendList.Count <= 0) return;
 
-            List<byte> data = new List<byte>();
+            List<byte> data = sendBuffer;
+            data.Clear();
 
             while (!_sendList.IsEmpty)
             {
