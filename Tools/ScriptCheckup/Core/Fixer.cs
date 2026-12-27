@@ -100,7 +100,7 @@ public static class Fixer
                 if (at < 0 || at >= parts.Length) continue;
                 string before = parts[at], after = Repair(before, finding);
                 // 和扫的时候不一样了就不动
-                if (before.Trim() != finding.Text && before.Trim().Replace('\\', Path.DirectorySeparatorChar) != finding.Text || after == before) continue;
+                if (Gaps(before) != Gaps(finding.Text) && Gaps(before.Replace('\\', Path.DirectorySeparatorChar)) != Gaps(finding.Text) || after == before) continue;
                 parts[at] = after;
                 changes.Add(new Change(finding.File, finding.Line, before, after));
             }
@@ -120,6 +120,9 @@ public static class Fixer
         var rows = Enumerable.Range(0, (parts.Length + 1) / 2).Where(i => i < seen.Length && parts[i * 2].Any(c => c >= 0x4E00)).ToList();
         foreach (int i in rows.OrderByDescending(i => parts[i * 2].Count(c => c >= 0x4E00)).Take(4).Order()) yield return new Change(file, i + 1, seen[i].Trim(), parts[i * 2].Trim(), true);
     }
+
+    /// <summary>引擎读进来会把 Tab 换成空格，比的时候当成一样。</summary>
+    private static string Gaps(string text) => Regex.Replace(text, "[ \t]+", " ").Trim();
 
     private static string Bare(string text) => Regex.Replace(text, "[ \t\u3000]+", "").Replace("#if", "#IF", StringComparison.OrdinalIgnoreCase);
 

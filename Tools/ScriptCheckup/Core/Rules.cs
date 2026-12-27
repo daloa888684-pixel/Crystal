@@ -122,7 +122,7 @@ public sealed partial class Rules
 
             bool section = Regex.IsMatch(trimmed, @"^#(IF|OR|ACT|SAY|ELSESAY|ELSEACT)\b", RegexOptions.IgnoreCase);
             if (section && text[0] != '#')
-                Report(Severity.重要, "107", "# 前面多了空格", line, $"{trimmed} 前面有空格，引擎不认得这是新的一段，会把它和下面的命令当成上一段的内容，或者直接显示在对话框里。", $"把 {trimmed} 顶到最前面写。");
+                Report(Severity.重要, "107", "# 前面多了空格", line, $"{trimmed} 前面有全角空格，引擎不认得这是新的一段，会把它和下面的命令当成上一段的内容，或者直接显示在对话框里。", $"把 {trimmed} 顶到最前面写。");
             else if (text.StartsWith("#if", StringComparison.OrdinalIgnoreCase) && !text.StartsWith("#IF") && i > 0 && !ReferenceEquals(_script.Lines[i - 1], header))
                 Report(Severity.重要, "108", "#IF 要用大写", line, "写成小写，引擎不会另开一段，这里会和上面那一段并在一起，两段的条件要同时满足才行。", "改成大写的 #IF。");
             else if (text[0] == '#' && !Regex.IsMatch(text, @"^#(INSERT|INCLUDE)\b", RegexOptions.IgnoreCase) && _engine.BadSection(text) is var fate && fate != SectionFate.Fine)
@@ -267,12 +267,12 @@ public sealed partial class Rules
     private string Dies(string when) => when + (_now.RunsGuarded ? "就报错" : "服务端就停");
     private Severity Fatal => _now.RunsGuarded ? Severity.重要 : Severity.严重;
 
-    internal const string SpaceFix = "把 Tab 和全角空格换成普通空格。";
+    internal const string SpaceFix = "把全角空格换成普通空格。";
 
     private static string? OddSpace(string text)
     {
         string bare = Regex.Replace(text.TrimEnd(), "\"[^\"]*\"", "\"\"");
-        return bare.Contains('\t') ? "命令里有 Tab，引擎只认普通空格" : bare.Contains('\u3000') ? "命令里有全角空格，引擎只认普通空格" : null;
+        return bare.Contains('\u3000') ? "命令里有全角空格，引擎只认普通空格" : null;
     }
 
     private string? NoSuchList(Command c)
@@ -397,7 +397,7 @@ public sealed partial class Rules
     /// <summary>写死的值引擎读不懂时，说清楚哪里不对、怎么改。读得懂返回 null。</summary>
     private (string What, string Fix)? Wrong(string value, Kind kind, Command command)
     {
-        if (value[0] != '"' && value.IndexOfAny(['\t', '\u3000']) >= 0) return ("命令里有 Tab 或者全角空格，引擎只认普通空格，把前后两段当成了一段", SpaceFix);
+        if (value[0] != '"' && value.Contains('\u3000')) return ("命令里有全角空格，引擎不把它当空格，只认普通空格，把前后两段当成了一段", SpaceFix);
         value = value.Trim('"');
         (string, string) Range(string limit) => ($"“{value}”这里要写{limit}", Regex.IsMatch(value, @"^[+\-]$") ? "这里不用写加号减号，直接写最后要变成多少。" : value.StartsWith(';') ? "注释不要写在命令后面，单独占一行，前面加分号。" : $"换成{limit}。");
         switch (kind)

@@ -88,7 +88,7 @@ internal sealed class ScriptLines : List<string>
     public ScriptLines(string path, IEnumerable<string> lines, ScriptParent parent = null)
     {
         string file = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(path));
-        foreach (string text in lines) Append(text, new ScriptPoint(file, Count + 1, Parent: parent));
+        foreach (string text in lines) Append(ScriptLayout.Head(text), new ScriptPoint(file, Count + 1, Parent: parent));
     }
 
     public ScriptLines Reference(int index, string path, bool strict)

@@ -34,7 +34,6 @@
 动	CHANGEJOB	CHANGECLASS Warrior
 动	CHANGEPKPOINT	SETPKPOINT 0、REDUCEPKPOINT 100 或者 INCREASEPKPOINT 100
 动	RESET	一条一条写 SET [100] 0
-动	CLOSE	关窗口不用命令，按钮写成 <关闭/@exit>
 动	EXIT	关窗口不用命令，按钮写成 <关闭/@exit>
 动	RECALLMOB	GIVEPET 怪名 1 7（怪名写数据库里的名字，后面是数量和等级）
 动	KILLSLAVE	CLEARPETS

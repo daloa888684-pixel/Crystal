@@ -165,6 +165,7 @@ namespace Server.MirObjects
             lines.Exclude(line => line.StartsWith("; 底板说明｜", StringComparison.Ordinal));
             for (int i = 0; i < lines.Count; i++)
                 if (lines[i].StartsWith("; 失效引用｜", StringComparison.Ordinal)) lines[i] = string.Empty;
+            ScriptLayout.Align(lines);
             GomFlowFiles.ExpandDefinitions(lines);
             return lines;
         }

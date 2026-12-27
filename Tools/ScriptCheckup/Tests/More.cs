@@ -157,12 +157,12 @@ public static class More
             }
             if (!waits) check("写错的不算进等合并的合计", result.Notes.All(n => !n.Contains("合进来才有用")), string.Join("；", result.Notes));
         }
-        // 数字前面是 Tab、全角空格的，说是空格的事，也能替他改
+        // 数字前面是全角空格的，说是空格的事，也能替他改
         string tab = Path.Combine(server, "空格");
-        Samples.Write(tab, "NPCs\\普通.txt", ["[@MAIN]", "#ACT", "PARAM1 0 0", "PARAM2 10", "PARAM3 10", "MONGEN Hen\t1", "GIVE 屠龙\u30001"]);
+        Samples.Write(tab, "NPCs\\普通.txt", ["[@MAIN]", "#ACT", "PARAM1 0 0", "PARAM2 10", "PARAM3 10", "MONGEN Hen\u30001", "GIVE 屠龙\u30001"]);
         File.Copy(Path.Combine(database, "Server.MirDB"), Path.Combine(tab, "Server.MirDB"));
         var spaces = Scanner.Scan(tab);
-        check("名字和数字中间的 Tab、全角空格说得清楚", spaces.Findings.Count(f => f.What.Contains("Tab 或者全角空格")) == 2, string.Join("；", spaces.Findings.Select(f => f.Text + f.What)));
+        check("名字和数字中间的全角空格说得清楚", spaces.Findings.Count(f => f.What.Contains("命令里有全角空格")) == 2, string.Join("；", spaces.Findings.Select(f => f.Text + f.What)));
         Fixer.Apply(spaces);
         check("改完就认得了", File.ReadAllText(Path.Combine(tab, "Envir", "NPCs", "普通.txt")).Contains("MONGEN Hen 1\r\nGIVE 屠龙 1\r\n") && Scanner.Scan(tab).Findings.All(f => f.Id is not ("301" or "214")), "");
     }
@@ -210,7 +210,7 @@ public static class More
 
     private static void Repair(string server, string database, Action<string, bool, string> check)
     {
-        string[] lines = ["[@MAIN]", "#SAY", "<领奖/@领奖>　这里的全角空格不动", "[@领奖] ", "#IF", "CHECKGOLD\t>=　100", " #ACT", "LOCALMESSAGE \"中间\t和　里面不动\" System", "#if", "LEVEL > 1", "#ACT", "GIVEGOLD 100", "TAKEITEM 祖玛头像"];
+        string[] lines = ["[@MAIN]", "#SAY", "<领奖/@领奖>　这里的全角空格不动", "[@领奖] ", "#IF", "CHECKGOLD\t>=　100", "\u3000#ACT", "LOCALMESSAGE \"中间\t和　里面不动\" System", "#if", "LEVEL > 1", "#ACT", "GIVEGOLD 100", "TAKEITEM 祖玛头像"];
         string[] right = ["[@MAIN]", "#SAY", "<领奖/@领奖>　这里的全角空格不动", "[@领奖]", "#IF", "CHECKGOLD >= 100", "#ACT", "LOCALMESSAGE \"中间\t和　里面不动\" System", "#IF", "LEVEL > 1", "#ACT", "GIVEGOLD 100", "TAKEITEM 祖玛头像"];
         Samples.Write(server, "NPCs\\普通.txt", lines, gbk: true);
         File.Copy(Path.Combine(database, "Server.MirDB"), Path.Combine(server, "Server.MirDB"));
