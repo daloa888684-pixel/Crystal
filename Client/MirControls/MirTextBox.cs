@@ -350,7 +350,7 @@ namespace Client.MirControls
 
         protected unsafe override void CreateTexture()
         {
-            if (Size.IsEmpty)
+            if (!ClientGuards.CanMakeTexture(Size))
                 return;
 
             if (TextureSize != Size)

@@ -99,6 +99,7 @@ namespace Server.MirEnvir
 
                 if (sections.TryGetValue("设置", out var set))
                 {
+                    readingSection = "设置";
                     Enabled = ReadBool(set, "开启", true);
                     TriggerAdd = ReadBool(set, "BUFF增加触发", true);
                     TriggerEnd = ReadBool(set, "BUFF结束触发", true);
@@ -115,6 +116,7 @@ namespace Server.MirEnvir
                     }
 
                     var s = pair.Value;
+                    readingSection = pair.Key;
                     var def = new BuffDef
                     {
                         Id = id,
@@ -251,8 +253,12 @@ namespace Server.MirEnvir
 
         private static string ReadStr(Dictionary<string, string> s, string key, string def) => s.TryGetValue(key, out string v) ? v : def;
 
+        private static string readingSection; //读配置时正在读哪一节，报错用
+
         private static int ReadInt(Dictionary<string, string> s, string key, int def)
-            => s.TryGetValue(key, out string v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : def;
+            => !s.TryGetValue(key, out string v) || string.IsNullOrWhiteSpace(v) ? def :
+                int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r :
+                ConfigReport.Bad(ConfigFile, readingSection, key, ConfigReport.Integer, def);
 
         private static bool ReadBool(Dictionary<string, string> s, string key, bool def)
         {
@@ -261,7 +267,8 @@ namespace Server.MirEnvir
             {
                 case "1": case "true": case "是": case "开": return true;
                 case "0": case "false": case "否": case "关": return false;
-                default: return def;
+                case "": return def;
+                default: return ConfigReport.Bad(ConfigFile, readingSection, key, ConfigReport.Switch, def);
             }
         }
 

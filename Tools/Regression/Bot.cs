@@ -18,6 +18,7 @@ internal sealed class Bot : IDisposable
     public uint ObjectId { get; private set; }
     public Point Location { get; private set; }
     public string MapTitle { get; private set; } = "";
+    public byte? ClosedReason { get; private set; }
     public string MapFile { get; private set; } = "";
     public string Guild { get; private set; } = "";
     public uint Gold { get; private set; }
@@ -201,7 +202,9 @@ internal sealed class Bot : IDisposable
     {
         switch (packet)
         {
-            case S.Disconnect: throw new EndOfStreamException("隔离服主动断开");
+            case S.Disconnect end:
+                ClosedReason = end.Reason;
+                throw new EndOfStreamException("隔离服主动断开");
             case S.MapInformation map: MapTitle = map.Title; MapFile = map.FileName; ClearObjects(); break;
             case S.MapChanged map: MapTitle = map.Title; MapFile = map.FileName; Location = map.Location; ClearObjects(); break;
             case S.UserInformation user:

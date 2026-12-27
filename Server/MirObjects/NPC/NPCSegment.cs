@@ -3853,7 +3853,6 @@ namespace Server.MirObjects
                         player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = (uint)Settings.ExtendGT });
 
                         player.MyGuild.GTRent = player.MyGuild.GTRent.AddDays(Settings.GTDays);
-                        GTmap.Price = 10000000;
                         break;
 
                     case ActionType.GiveGold:
@@ -3869,12 +3868,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakeGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > player.Account.Gold)
+                            if (!uint.TryParse(param[0], out uint gold) || gold > player.Account.Gold)
                             {
-                                ScriptPoint.RejectCost("金币数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("金币数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
+                            if (gold == 0) break; // 0 就是不收，照常往下走
                             player.Account.Gold -= gold;
                             player.Enqueue(new S.LoseGold { Gold = gold });
                         }
@@ -3890,14 +3890,16 @@ namespace Server.MirObjects
                         break;
                     case ActionType.TakeGuildGold:
                         {
+                            bool valid = uint.TryParse(param[0], out uint gold);
+                            if (valid && gold == 0) break;
                             if (player.MyGuild is not { } guild)
                             {
                                 ScriptPoint.RejectCost("角色未加入行会，不能扣除行会资金");
                                 break;
                             }
-                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > guild.Gold)
+                            if (!valid || gold > guild.Gold)
                             {
-                                ScriptPoint.RejectCost("行会资金数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("行会资金数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
                             guild.Gold -= gold;
@@ -3917,12 +3919,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakeCredit:
                         {
-                            if (!uint.TryParse(param[0], out uint credit) || credit == 0 || credit > player.Account.Credit)
+                            if (!uint.TryParse(param[0], out uint credit) || credit > player.Account.Credit)
                             {
-                                ScriptPoint.RejectCost("元宝数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("元宝数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
+                            if (credit == 0) break;
                             player.Account.Credit -= credit;
                             player.Enqueue(new S.LoseCredit { Credit = credit });
                         }
@@ -3941,13 +3944,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakePearls:
                         {
-                            if (!uint.TryParse(param[0], out uint pearls) || pearls == 0 || pearls > player.Info.PearlCount)
+                            if (!uint.TryParse(param[0], out uint pearls) || pearls > player.Info.PearlCount)
                             {
-                                ScriptPoint.RejectCost("珍珠数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("珍珠数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
-                            player.IntelligentCreatureLosePearls((int)pearls);
+                            if (pearls > 0) player.IntelligentCreatureLosePearls((int)pearls);
                         }
                         break;
 
@@ -3957,6 +3960,7 @@ namespace Server.MirObjects
 
                     case ActionType.TakeItem:
                         {
+                            if (NoItemNeeded(param[1]) && FindGomItemInfo(param[0]) != null) break;
                             if (!TryItemAmount(param, out ushort count, out ushort dura) ||
                                 FindGomItemInfo(param[0]) is not { } info ||
                                 !player.GomTakeItems(item => item.Info.Index == info.Index &&
@@ -4499,7 +4503,7 @@ namespace Server.MirObjects
                             bool.TryParse(param[3], out bool visible);
                             bool.TryParse(param[4], out bool stackable);
 
-                            player.AddBuff((BuffType)(byte)Enum.Parse(typeof(BuffType), param[0], true), player, Settings.Second * duration, new Stats(), visible);
+                            player.AddBuff((BuffType)(byte)Enum.Parse(typeof(BuffType), param[0], true), player, (long)Settings.Second * duration, new Stats(), visible);
                         }
                         break;
 
@@ -5157,6 +5161,11 @@ namespace Server.MirObjects
                                         if (player.CanGainItem(item))
                                         {
                                             player.GainItem(item);
+                                        }
+                                        else if (player is PlayerObject receiver)
+                                        {
+                                            receiver.GainItemMail(item, 1);
+                                            receiver.ReceiveChat("背包放不下，东西寄到邮箱了。", ChatType.System);
                                         }
                                     }
                                 }

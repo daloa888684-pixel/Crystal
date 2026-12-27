@@ -34,8 +34,7 @@ namespace Server
 
         private void GuildInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            if (GuildsChanged)
-                Settings.SaveGuildSettings();
+            SettingsSaver.Run(this, Text, (GuildsChanged, Settings.SaveGuildSettings));
         }
 
         private void UpdateGuildInterface()
@@ -68,6 +67,8 @@ namespace Server
             }
             else
             {
+                if (ActiveControl != GuildAmounttextBox)
+                    GuildAmounttextBox.Text = Settings.Guild_CreationCostList[GuildCreateListcomboBox.SelectedIndex].Amount.ToString();
                 if (Settings.Guild_CreationCostList[GuildCreateListcomboBox.SelectedIndex].Item == null)
                     GuildItemNamecomboBox.SelectedIndex = 0;
                 else
@@ -218,7 +219,7 @@ namespace Server
         private void GuildAddCreatItembutton_Click(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
-            Settings.Guild_CreationCostList.Add(new GuildItemVolume());
+            Settings.Guild_CreationCostList.Add(new GuildItemVolume { Amount = 1 }); // 数量 0 在读取时表示列表结束
             GuildCreateListcomboBox.Items.Add(Settings.Guild_CreationCostList.Count - 1);
             GuildCreateListcomboBox.SelectedIndex = Settings.Guild_CreationCostList.Count - 1;
             UpdateGuildInterface();
@@ -227,7 +228,7 @@ namespace Server
 
         private void GuildDeleteCreateItembutton_Click(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || Settings.Guild_CreationCostList.Count == 0) return;
             if (MessageBox.Show("Are you sure you want to delete the last index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             GuildCreateListcomboBox.Items.RemoveAt(Settings.Guild_CreationCostList.Count - 1);
@@ -238,8 +239,7 @@ namespace Server
 
         private void GuildItemNamecomboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
-            //if (GuildLevelListcomboBox.SelectedItem == null) return;
+            if (ActiveControl != sender || GuildCreateListcomboBox.SelectedItem == null) return;
 
             if (GuildItemNamecomboBox.SelectedIndex == 0)
             {
@@ -258,9 +258,9 @@ namespace Server
         private void GuildAmounttextBox_TextChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
-            if (GuildLevelListcomboBox.SelectedItem == null) return;
+            if (GuildCreateListcomboBox.SelectedItem == null) return;
 
-            if (!uint.TryParse(ActiveControl.Text, out uint temp))
+            if (!uint.TryParse(ActiveControl.Text, out uint temp) || temp == 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -291,7 +291,7 @@ namespace Server
 
         private void GuildDeleteLevelbutton_Click(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || Settings.Guild_ExperienceList.Count == 0) return;
             if (MessageBox.Show("Are you sure you want to delete the last index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             GuildLevelListcomboBox.Items.RemoveAt(Settings.Guild_ExperienceList.Count - 1);

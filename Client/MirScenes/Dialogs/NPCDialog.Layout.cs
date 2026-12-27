@@ -11,6 +11,7 @@ namespace Client.MirScenes.Dialogs
     ///   &lt;Button|x=..|y=..|nimg=..|pimg=..|mimg=..|text=..|color=..|size=..|link=@页面&gt;（不写 nimg 就画一个深色金边按钮）
     ///   &lt;Layout|x=..|y=..|width=..|height=..|link=@页面&gt; 透明点击区
     ///   &lt;Panel|width=600|height=400|color=..|bcolor=..&gt; 把对话框改成自定大小（雄哥引擎加的）
+    /// 补充属性（提示、物品、窗口位置、动画、滚动区、进度条、九宫格）在 NPCDialog.LayoutExtras.cs。
     /// 坐标都是相对对话框左上角。标签拿掉后剩下的文字照原来的方式一行行显示，原来的 &lt;文字/@页面&gt; 等写法不受影响。
     /// </summary>
     public sealed partial class NPCDialog
@@ -30,6 +31,7 @@ namespace Client.MirScenes.Dialogs
 
         private void LayoutClear()
         {
+            LayoutWindowReset();
             for (int i = 0; i < _layoutControls.Count; i++)
                 if (_layoutControls[i] != null && !_layoutControls[i].IsDisposed)
                     _layoutControls[i].Dispose();
@@ -43,13 +45,18 @@ namespace Client.MirScenes.Dialogs
             MaximumLines = DefaultMaximumLines;
             CloseButton.Location = DefaultClosePos;
             HelpButton.Visible = true;
+            NameLabel.Visible = true;
         }
 
         /// <summary>新页面进来时调用：把排版标签从文字里拿出来，建好控件。只剩标签的行直接去掉，不占文字行。</summary>
         private void LayoutBegin(List<string> lines)
         {
             LayoutClear();
-            if (lines == null) return;
+            if (lines == null || lines.Count == 0)
+            {
+                LayoutWindowBegin(true);
+                return;
+            }
 
             for (int i = lines.Count - 1; i >= 0; i--)
             {
@@ -66,6 +73,7 @@ namespace Client.MirScenes.Dialogs
                     lines[i] = rest;
             }
 
+            LayoutWindowBegin(false);
             if (_layoutTags.Count == 0) return;
 
             //先定面板大小：Panel 或 Img bg=1，后写的算数
@@ -86,17 +94,19 @@ namespace Client.MirScenes.Dialogs
             if (HasCustomPanel)
             {
                 DrawImage = false;
+                NameLabel.Visible = false; //自己画的窗口自己写标题，不再叠一个 NPC 名字
                 MaximumLines = Math.Max(1, (_layoutPanelSize.Height - 34 - 10) / 18);
             }
 
             int backIndex = 0;
+            LayoutListsBegin();
             foreach (NpcLayoutTag tag in _layoutTags)
             {
                 try
                 {
                     MirControl control = CreateLayoutControl(tag, ref backIndex);
                     if (control == null) continue;
-                    control.MouseWheel += NPCDialog_MouseWheel;
+                    if (!LayoutHook(control, tag)) control.MouseWheel += NPCDialog_MouseWheel;
                     _layoutControls.Add(control);
                 }
                 catch
@@ -104,6 +114,7 @@ namespace Client.MirScenes.Dialogs
                     //写错的标签直接跳过，不让整页出不来
                 }
             }
+            LayoutListsEnd();
         }
 
         /// <summary>每次 NewText 最后调用（翻页、滚动也调），把自定面板的大小和按钮位置摆好。</summary>
@@ -131,6 +142,8 @@ namespace Client.MirScenes.Dialogs
             }
             else
                 Size = _layoutPanelSize;
+
+            LayoutWindowApply();
         }
 
         private static Size ClampPanel(Size s)
@@ -189,7 +202,7 @@ namespace Client.MirScenes.Dialogs
 
                 case "IMG":
                     {
-                        NpcImageRef image = NpcImageRef.Parse(tag.Get("img"));
+                        NpcImageRef image = NpcImageRef.Parse(tag.Get("img")) ?? LayoutItemImage(tag);
                         if (image == null) return null;
 
                         bool bg = tag.GetBool("bg");
@@ -199,6 +212,7 @@ namespace Client.MirScenes.Dialogs
                             Normal = image,
                             Location = bg ? Point.Empty : new Point(x, y),
                             Size = new Size(tag.GetInt("width", size.Width), tag.GetInt("height", size.Height)),
+                            Extra = tag,
                         };
 
                         if (bg)
@@ -270,6 +284,7 @@ namespace Client.MirScenes.Dialogs
                                 Hover = NpcImageRef.Parse(tag.Get("mimg")),
                                 Pressed = NpcImageRef.Parse(tag.Get("pimg")),
                                 Size = new Size(tag.GetInt("width", size.Width), tag.GetInt("height", size.Height)),
+                                Extra = tag,
                             };
                         }
                         else
@@ -317,7 +332,8 @@ namespace Client.MirScenes.Dialogs
 
                 case "LAYOUT":
                     {
-                        if (link == null) return null;
+                        if (tag.ListName() != null) return CreateLayoutList(tag);
+                        if (link == null && tag.Tip() == null && tag.ItemIndex() == 0) return null;
                         MirControl area = new MirControl
                         {
                             Parent = this,

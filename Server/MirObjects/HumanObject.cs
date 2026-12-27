@@ -292,16 +292,12 @@ namespace Server.MirObjects
 
             if (ReincarnationReady && Envir.Time >= ReincarnationExpireTime)
             {
-                ReincarnationReady = false;
-                ActiveReincarnation = false;
-                ReincarnationTarget = null;
+                EndReincarnation();
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ReincarnationFailed), ChatType.System);
             }
             if ((ReincarnationReady || ActiveReincarnation) && (ReincarnationTarget == null || !ReincarnationTarget.Dead))
             {
-                ReincarnationReady = false;
-                ActiveReincarnation = false;
-                ReincarnationTarget = null;
+                EndReincarnation();
             }
 
             if (Envir.Time > RunTime && _runCounter > 0)
@@ -674,15 +670,17 @@ namespace Server.MirObjects
             ArmourRate = 1F;
             DamageRate = 1F;
 
-            for (int i = PoisonList.Count - 1; i >= 0; i--)
+            Poison[] active = PoisonList.Count == 0 ? Array.Empty<Poison>() : PoisonList.ToArray(); //扣血触发的脚本可能改动名单
+            for (int i = active.Length - 1; i >= 0; i--)
             {
                 if (Dead) return;
 
-                Poison poison = PoisonList[i];
+                Poison poison = active[i];
+                if (!PoisonList.Contains(poison)) continue;
 
                 if (poison.Owner != null && poison.Owner.Node == null)
                 {
-                    PoisonList.RemoveAt(i);
+                    PoisonList.Remove(poison);
                     continue;
                 }
 
@@ -693,7 +691,7 @@ namespace Server.MirObjects
 
                     if (poison.Time >= poison.Duration)
                     {
-                        PoisonList.RemoveAt(i);
+                        PoisonList.Remove(poison);
                     }
 
                     if (poison.PType == PoisonType.Green || poison.PType == PoisonType.Bleeding)
@@ -724,7 +722,7 @@ namespace Server.MirObjects
                             ExplosionInflictedStage = 0;
                             ExplosionInflictedTime = 0;
 
-                            PoisonList.RemoveAt(i);
+                            PoisonList.Remove(poison);
                             continue;
                         }
                     }
@@ -902,7 +900,7 @@ namespace Server.MirObjects
         {
             if (HP == amount) return;
 
-            HP = amount <= Stats[Stat.HP] ? amount : Stats[Stat.HP];
+            HP = Math.Clamp(amount, 0, Math.Max(0, Stats[Stat.HP]));
             HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0) Die();
@@ -937,15 +935,11 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (HP + amount > Stats[Stat.HP])
-                amount = Stats[Stat.HP] - HP;
+            int next = (int)Math.Clamp((long)HP + amount, 0, Math.Max(0, Stats[Stat.HP]));
+            if (next == HP && (amount == 0 || next > 0 || Dead)) return;
 
-            if (amount == 0) return;
-
-            HP += amount;
+            HP = next;
             HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
-
-            if (HP < 0) HP = 0;
 
             if (!Dead && HP == 0)
             {
@@ -962,12 +956,10 @@ namespace Server.MirObjects
         }
         public void ChangeMP(int amount)
         {
-            if (MP + amount > Stats[Stat.MP])
-                amount = Stats[Stat.MP] - MP;
+            int next = (int)Math.Clamp((long)MP + amount, 0, Math.Max(0, Stats[Stat.MP]));
+            if (next == MP) return;
 
-            if (amount == 0) return;
-
-            MP += amount;
+            MP = next;
             MP = GMNeverDie ? Stats[Stat.MP] : MP;
 
             if (MP < 0) MP = 0;
@@ -1503,7 +1495,7 @@ namespace Server.MirObjects
                     if (item == null)
                         continue;
 
-                    if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
+                    if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                         continue;
 
                     //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini
@@ -1549,17 +1541,19 @@ namespace Server.MirObjects
                     if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
                         (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
                     // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
-                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (!rate.HasValue && item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 8);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
 
+                        if (count == 0) continue; // 这次一张都不掉
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                        var temp2 = Envir.CreateFreshItem(item.Info);
+                        var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                        temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                         ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
@@ -1626,7 +1620,7 @@ namespace Server.MirObjects
                 if (item == null)
                     continue;
 
-                if (item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
+                if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                     continue;
 
                 if (item.WeddingRing != -1)
@@ -1635,7 +1629,7 @@ namespace Server.MirObjects
                 if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
                     continue;
 
-                if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                if (item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                 {
                     var percent = Envir.RandomomRange(10, 8);
 
@@ -1649,7 +1643,8 @@ namespace Server.MirObjects
 
                     if (ScriptKeepOnDeath(item, i, false, count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                    var temp2 = Envir.CreateFreshItem(item.Info);
+                    var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                    temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                     ItemInstanceStore.Copy(item, temp2);
                     temp2.Count = count;
 
@@ -1914,13 +1909,13 @@ namespace Server.MirObjects
 
             ApplyResourceRate(Stat.HP, Stat.HPRatePercent);
             ApplyResourceRate(Stat.MP, Stat.MPRatePercent);
-            Stats[Stat.MaxAC] += (Stats[Stat.MaxAC] * Stats[Stat.MaxACRatePercent]) / 100;
-            Stats[Stat.MaxMAC] += (Stats[Stat.MaxMAC] * Stats[Stat.MaxMACRatePercent]) / 100;
+            ApplyStatRate(Stat.MaxAC, Stat.MaxACRatePercent);
+            ApplyStatRate(Stat.MaxMAC, Stat.MaxMACRatePercent);
 
-            Stats[Stat.MaxDC] += (Stats[Stat.MaxDC] * Stats[Stat.MaxDCRatePercent]) / 100;
-            Stats[Stat.MaxMC] += (Stats[Stat.MaxMC] * Stats[Stat.MaxMCRatePercent]) / 100;
-            Stats[Stat.MaxSC] += (Stats[Stat.MaxSC] * Stats[Stat.MaxSCRatePercent]) / 100;
-            Stats[Stat.AttackSpeed] += (Stats[Stat.AttackSpeed] * Stats[Stat.AttackSpeedRatePercent]) / 100;
+            ApplyStatRate(Stat.MaxDC, Stat.MaxDCRatePercent);
+            ApplyStatRate(Stat.MaxMC, Stat.MaxMCRatePercent);
+            ApplyStatRate(Stat.MaxSC, Stat.MaxSCRatePercent);
+            ApplyStatRate(Stat.AttackSpeed, Stat.AttackSpeedRatePercent);
 
             RefreshStatCaps();
             KeepStatsUsable(); //属性收边：不出负数、不溢出
@@ -1928,7 +1923,7 @@ namespace Server.MirObjects
             if (HP > Stats[Stat.HP]) SetHP(Stats[Stat.HP]);
             if (MP > Stats[Stat.MP]) SetMP(Stats[Stat.MP]);
 
-            AttackSpeed = 1400 - ((Stats[Stat.AttackSpeed] * 60) + Math.Min(370, (Level * 14)));
+            AttackSpeed = (int)Math.Clamp(1400 - ((Stats[Stat.AttackSpeed] * 60L) + Math.Min(370, (Level * 14))), 0L, int.MaxValue);
 
             if (AttackSpeed < 550) AttackSpeed = 550;
 
@@ -2489,6 +2484,9 @@ namespace Server.MirObjects
                 addBonus(Stat.HandWeight, 17);
             }
         }
+        private void ApplyStatRate(Stat stat, Stat rate) =>
+            Stats[stat] = (int)Math.Clamp(Stats[stat] + (long)Stats[stat] * Stats[rate] / 100, int.MinValue, int.MaxValue);
+
         public void RefreshStatCaps()
         {
             foreach (var cap in Settings.ClassBaseStats[(byte)Class].Caps.Values)
@@ -2513,6 +2511,12 @@ namespace Server.MirObjects
             Stats[Stat.MinDC] = Math.Min(Stats[Stat.MinDC], Stats[Stat.MaxDC]);
             Stats[Stat.MinMC] = Math.Min(Stats[Stat.MinMC], Stats[Stat.MaxMC]);
             Stats[Stat.MinSC] = Math.Min(Stats[Stat.MinSC], Stats[Stat.MaxSC]);
+
+            Stats[Stat.Agility] = Math.Max(0, Stats[Stat.Agility]);
+            Stats[Stat.Accuracy] = Math.Max(0, Stats[Stat.Accuracy]);
+            Stats[Stat.PoisonAttack] = Math.Max(0, Stats[Stat.PoisonAttack]);
+            Stats[Stat.Freezing] = Math.Max(0, Stats[Stat.Freezing]);
+            Stats[Stat.Reflect] = Math.Clamp(Stats[Stat.Reflect], 0, 80);
         }
         #endregion
 
@@ -3185,13 +3189,11 @@ namespace Server.MirObjects
             switch (spell)
             {
                 case Spell.Slaying:
-                    if (!Slaying)
+                    magic = GetMagic(Spell.Slaying);
+                    if (!Slaying || magic == null)
                         spell = Spell.None;
                     else
-                    {
-                        magic = GetMagic(Spell.Slaying);
                         level = magic.Level;
-                    }
 
                     Slaying = false;
                     break;
@@ -3228,13 +3230,12 @@ namespace Server.MirObjects
                     break;
                 case Spell.TwinDrakeBlade:
                     magic = GetMagic(spell);
-                    if (!TwinDrakeBlade || magic == null || magic.Info.BaseCost + magic.Level * magic.Info.LevelCost > MP)
+                    if (!TwinDrakeBlade || magic == null) // 蓝在开启时已经扣过
                     {
                         spell = Spell.None;
                         break;
                     }
                     level = magic.Level;
-                    ChangeMP(-(magic.Info.BaseCost + magic.Level * magic.Info.LevelCost));
                     break;
                 default:
                     spell = Spell.None;
@@ -4081,7 +4082,12 @@ namespace Server.MirObjects
                     Portal(magic, location, out cast);
                     break;
                 case Spell.MeteorShower:
-                    if (!MeteorShower(target, magic)) targetID = 0;
+                    if (!MeteorShower(target, magic))
+                    {
+                        targetID = 0;
+                        break;
+                    }
+                    magic.CastTime = Envir.Time; // 成功时技能包已在里面带着副目标发过
                     return;
                 case Spell.FireBounce:
                     if (!FireBounce(target, magic, this)) targetID = 0;
@@ -4965,6 +4971,20 @@ namespace Server.MirObjects
             ConsumeItem(item, 1);
             cast = true;
         }
+        private long _reincarnationCastEnd;
+        private void EndReincarnation()
+        {
+            if (ReincarnationTarget?.ReincarnationHost == this) ReincarnationTarget.ReincarnationHost = null;
+            ReincarnationReady = false;
+            ActiveReincarnation = false;
+            ReincarnationTarget = null;
+        }
+        private void BreakReincarnation()
+        {
+            // 只打断还在念的；已经念完等对方同意的不受影响。
+            if (ActiveReincarnation && Envir.Time < _reincarnationCastEnd) EndReincarnation();
+            ActiveReincarnation = false;
+        }
         private void Reincarnation(UserMagic magic, PlayerObject target, out bool cast)
         {
             cast = true;
@@ -4980,12 +5000,10 @@ namespace Server.MirObjects
                 cast = false;
                 int CastTime = Math.Abs(((magic.Level + 1) * 1000) - 9000);
                 ExpireTime = Envir.Time + CastTime;
-                ReincarnationReady = true;
                 ActiveReincarnation = true;
                 ReincarnationTarget = target;
                 ReincarnationExpireTime = ExpireTime + 5000;
-
-                target.ReincarnationHost = this;
+                _reincarnationCastEnd = ExpireTime;
 
                 SpellObject ob = new SpellObject
                 {
@@ -6629,8 +6647,11 @@ namespace Server.MirObjects
 
                 case Spell.Reincarnation:
 
-                    if (ReincarnationReady)
+                    // 念完、没被打断、目标还倒着，对方才能同意；早先那次留下的动作不算。
+                    if (ReincarnationTarget is { Dead: true } && Envir.Time >= _reincarnationCastEnd)
                     {
+                        ReincarnationReady = true;
+                        ReincarnationTarget.ReincarnationHost = this;
                         ReincarnationTarget.Enqueue(new S.RequestReincarnation { });
                         LevelMagic(magic);
                     }
@@ -7449,13 +7470,13 @@ namespace Server.MirObjects
             if (damageWeapon)
                 attacker.DamageWeapon();
 
-            damage += attacker.Stats[Stat.AttackBonus];
+            damage = (int)Math.Clamp((long)damage + attacker.Stats[Stat.AttackBonus], int.MinValue, int.MaxValue);
 
-            if (Envir.Random.Next(100) < Stats[Stat.Reflect])
+            if (!reflecting && Envir.Random.Next(100) < Stats[Stat.Reflect])
             {
                 if (attacker.IsAttackTarget(this))
                 {
-                    attacker.Attacked(this, damage, type, false);
+                    ReflectTo(attacker, damage, type);
                     CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Reflect }, CurrentLocation);
                 }
                 return 0;
@@ -7464,7 +7485,7 @@ namespace Server.MirObjects
             //MagicShield, ElementalBarrier
             if (Stats[Stat.DamageReductionPercent] > 0)
             {
-                damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
+                damage = (int)Math.Clamp(damage - (long)damage * Stats[Stat.DamageReductionPercent] / 100, int.MinValue, int.MaxValue);
             }
 
             armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
@@ -7489,7 +7510,7 @@ namespace Server.MirObjects
             {
                 if (Envir.Random.Next(100) < Stats[Stat.EnergyShieldPercent])
                 {
-                    if (HP + (Stats[Stat.EnergyShieldHPGain]) >= Stats[Stat.HP])
+                    if ((long)HP + Stats[Stat.EnergyShieldHPGain] >= Stats[Stat.HP])
                         SetHP(Stats[Stat.HP]);
                     else
                         ChangeHP(Stats[Stat.EnergyShieldHPGain]);
@@ -7508,13 +7529,13 @@ namespace Server.MirObjects
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
-                var duration = (int)Math.Min(int.MaxValue, magicShield.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(magicShield.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.MagicShield, this, duration, null);
             }
 
             if (HasBuff(BuffType.ElementalBarrier, out Buff elementalBarrier))
             {
-                var duration = (int)Math.Min(int.MaxValue, elementalBarrier.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(elementalBarrier.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.ElementalBarrier, this, duration, null);
             }
 
@@ -7555,7 +7576,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
 
             CounterAttackCast(GetMagic(Spell.CounterAttack), LastHitter);
 
@@ -7570,6 +7591,16 @@ namespace Server.MirObjects
             ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
+        [ThreadStatic] private static bool reflecting;
+
+        //弹回去的那一下不再触发对方的反弹
+        private void ReflectTo(MapObject attacker, int damage, DefenceType type)
+        {
+            reflecting = true;
+            try { attacker.Attacked(this, damage, type, false); }
+            finally { reflecting = false; }
+        }
+
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
             if (this is PlayerObject targetPlayer && attacker.Master is PlayerObject ownerPlayer &&
@@ -7585,11 +7616,11 @@ namespace Server.MirObjects
                 return 0;
             }
 
-            if (Envir.Random.Next(100) < Stats[Stat.Reflect])
+            if (!reflecting && Envir.Random.Next(100) < Stats[Stat.Reflect])
             {
                 if (attacker.IsAttackTarget(this))
                 {
-                    attacker.Attacked(this, damage, type, false);
+                    ReflectTo(attacker, damage, type);
                     CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Reflect }, CurrentLocation);
                 }
                 return 0;
@@ -7601,7 +7632,7 @@ namespace Server.MirObjects
             //MagicShield, ElementalBarrier
             if (Stats[Stat.DamageReductionPercent] != 0)
             {
-                damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
+                damage = (int)Math.Clamp(damage - (long)damage * Stats[Stat.DamageReductionPercent] / 100, int.MinValue, int.MaxValue);
             }
 
             armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
@@ -7625,7 +7656,7 @@ namespace Server.MirObjects
             {
                 if (Envir.Random.Next(100) < Stats[Stat.EnergyShieldPercent])
                 {
-                    if (HP + (Stats[Stat.EnergyShieldHPGain]) >= Stats[Stat.HP])
+                    if ((long)HP + Stats[Stat.EnergyShieldHPGain] >= Stats[Stat.HP])
                         SetHP(Stats[Stat.HP]);
                     else
                         ChangeHP(Stats[Stat.EnergyShieldHPGain]);
@@ -7636,13 +7667,13 @@ namespace Server.MirObjects
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
-                var duration = (int)Math.Min(int.MaxValue, magicShield.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(magicShield.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.MagicShield, this, duration, null);
             }
 
             if (HasBuff(BuffType.ElementalBarrier, out Buff elementalBarrier))
             {
-                var duration = (int)Math.Min(int.MaxValue, elementalBarrier.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(elementalBarrier.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.ElementalBarrier, this, duration, null);
             }
 
@@ -7662,7 +7693,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
 
             CounterAttackCast(GetMagic(Spell.CounterAttack), LastHitter);
 
@@ -7716,20 +7747,20 @@ namespace Server.MirObjects
             //MagicShield, ElementalBarrier
             if (Stats[Stat.DamageReductionPercent] != 0)
             {
-                damage -= (damage * Stats[Stat.DamageReductionPercent]) / 100;
+                damage = (int)Math.Clamp(damage - (long)damage * Stats[Stat.DamageReductionPercent] / 100, int.MinValue, int.MaxValue);
             }
 
             if (armour >= damage) return 0;
 
             if (HasBuff(BuffType.MagicShield, out Buff magicShield))
             {
-                var duration = (int)Math.Min(int.MaxValue, magicShield.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(magicShield.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.MagicShield, this, duration, null);
             }
 
             if (HasBuff(BuffType.ElementalBarrier, out Buff elementalBarrier))
             {
-                var duration = (int)Math.Min(int.MaxValue, elementalBarrier.ExpireTime - ((damage - armour) * 60));
+                var duration = (int)Math.Clamp(elementalBarrier.ExpireTime - (((long)damage - armour) * 60), int.MinValue, int.MaxValue);
                 AddBuff(BuffType.ElementalBarrier, this, duration, null);
             }
 
@@ -7738,7 +7769,7 @@ namespace Server.MirObjects
 
             DamageDura();
             ActiveBlizzard = false;
-            ActiveReincarnation = false;
+            BreakReincarnation();
             Enqueue(new S.Struck { AttackerID = 0 });
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = 0, Direction = Direction, Location = CurrentLocation });
 
@@ -7839,8 +7870,18 @@ namespace Server.MirObjects
             PoisonList.Add(p);
         }
 
-        public override Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
+        public override Buff AddBuff(BuffType type, MapObject owner, long duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
+            //这几种状态的样子全看附带的数值，没有数值就不加，免得客户端读不出来
+            if (values.Length == 0 && type is (BuffType.GameMaster or BuffType.MentalState or BuffType.Transform or BuffType.CustomBuff))
+            {
+                MessageQueue.Enqueue($"【脚本状态】{Name} 的状态 {type} 没有给数值，这次没有加上。请换成对应的专用命令。");
+                return HasBuff(type, out Buff current) ? current : new Buff(type) { Stats = stats };
+            }
+
+            // 已经标记要清掉的旧状态不再续用，按新的重新加。
+            if (HasBuff(type, out Buff ending) && ending.FlagForRemoval) Buffs.Remove(ending);
+
             Buff b = base.AddBuff(type, owner, duration, stats, refreshStats, updateOnly, values);
 
             switch (b.Type)

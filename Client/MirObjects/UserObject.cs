@@ -680,7 +680,8 @@ namespace Client.MirObjects
                         break;
                     case BuffType.Transform:
                         if (buff.Paused) continue;
-                        TransformType = (short)buff.Values[0];
+                        TransformType = (short)ClientGuards.BuffValue(buff.Values, 0, -1);
+                        if (TransformType < 0) break; //没带变成什么，当没变身
                         FastRun = true;
                         break;
                 }

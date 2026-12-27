@@ -44,7 +44,7 @@ namespace Server.MirObjects.Monsters
         {
             List<MapObject> targets = FindAllTargets(Info.ViewRange, CurrentLocation);
 
-            if (targets.Count < 2) return;
+            if (Target == null || targets.Count < 2) return;
 
             var newTarget = Target;
 

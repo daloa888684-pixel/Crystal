@@ -19,7 +19,7 @@
             Seconds = seconds;
             Type = type;
 
-            RelativeTime = Envir.Time + (seconds * Settings.Second);
+            RelativeTime = Envir.Time + (long)seconds * Settings.Second;
         }
     }
 }

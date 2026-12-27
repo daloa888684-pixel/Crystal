@@ -185,6 +185,9 @@ internal static class ImportTests
         Directory.CreateDirectory(broken);
         File.WriteAllBytes(Path.Combine(broken, "Server.MirDB"), [117, 0, 0, 0, 2, 0, 0, 0, 9, 9]);
         Check("坏数据库说清楚", Throws(() => Importer.Run(new() { Version = version, Server = broken, Output = Path.Combine(work, "搬入结果四") })).Contains("Server.MirDB 读不出来"));
+        string here = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = server;
+        try { Check("读坏一次以后，再选对的照样能读", Envir.Main.LoadDB()); } finally { Environment.CurrentDirectory = here; }
 
         string mapless = Path.Combine(work, "没地图的版本");
         ImportSamples.Version(mapless);

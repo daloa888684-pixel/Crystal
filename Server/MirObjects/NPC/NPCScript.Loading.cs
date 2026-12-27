@@ -210,15 +210,30 @@ public partial class NPCScript
             segment.CheckList.Add(new NPCChecks(CheckType.Invalid));
     }
 
+    /// <summary>几个触发页跳到同一页时，那一页只登记一份，免得触发一次执行好几遍。</summary>
+    private void AddLinkedPages(IEnumerable<NPCPage> pages)
+    {
+        foreach (NPCPage page in pages)
+            if (!NPCPages.Any(known => string.Equals(known.Key, page.Key, StringComparison.OrdinalIgnoreCase)))
+                NPCPages.Add(page);
+    }
+
     private void ParseDefault(List<string> lines)
     {
+        var headers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var events = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < lines.Count; i++)
         {
-            string header = lines[i];
+            string header = lines[i].TrimEnd();
             if (!header.StartsWith("[@_", StringComparison.Ordinal) &&
                 !header.Trim().StartsWith("[@SoftClose]", StringComparison.OrdinalIgnoreCase)) continue;
             var source = EntrySource(lines, i, header);
             using var location = source.Enter();
+            if (!headers.Add(header))
+            {
+                source.Report("这个触发页前面已经写过，只用前面那一处");
+                continue;
+            }
             try
             {
                 if (!PrepareEvent(header, out var key, out var bind))
@@ -228,7 +243,9 @@ public partial class NPCScript
                 }
                 var pages = ParsePages(lines, header, literalKey: true);
                 pages[0].Key = key;
-                NPCPages.AddRange(pages);
+                // 名字和编号两种写法指同一只怪时，两页都要执行。别的页先跳过来登记过的，不再登记。
+                if (!events.Add(key)) NPCPages.Add(pages[0]);
+                AddLinkedPages(pages);
                 if (bind != null) registrations.Add(bind);
             }
             catch (Exception ex)

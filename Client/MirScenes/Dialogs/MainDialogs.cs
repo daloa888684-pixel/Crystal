@@ -563,7 +563,9 @@ namespace Client.MirScenes.Dialogs
     public sealed class ChatDialog : MirImageControl
     {
         public List<ChatHistory> FullHistory = new List<ChatHistory>();
+        private const int MaxChatMessages = 500;
         private readonly List<ChatHistory> _chatMessages = new();
+        private readonly Queue<int> _chatRows = new(); //每条消息占几行，和上面一一对应
         private List<string> _chatFontChoices;
         public List<ChatHistory> History = new List<ChatHistory>();
         public List<MirLabel> ChatLines = new List<MirLabel>();
@@ -913,8 +915,13 @@ namespace Client.MirScenes.Dialogs
 
             bool keepNewest = StartIndex >= Math.Max(0, History.Count - LineCount);
             FullHistory.Clear();
+            _chatRows.Clear();
             foreach (ChatHistory message in _chatMessages)
-                FullHistory.AddRange(WrapChat(message));
+            {
+                List<ChatHistory> lines = WrapChat(message).ToList();
+                _chatRows.Enqueue(lines.Count);
+                FullHistory.AddRange(lines);
+            }
             Update(keepNewest);
         }
 
@@ -925,7 +932,24 @@ namespace Client.MirScenes.Dialogs
             List<ChatHistory> lines = WrapChat(message).ToList();
             if (StartIndex == History.Count - LineCount) StartIndex += lines.Count;
             FullHistory.AddRange(lines);
+            _chatRows.Enqueue(lines.Count);
+            TrimChat();
             Update();
+        }
+
+        // 只留最近的消息。往上翻着看的时候，画面停在原来那几行。
+        private void TrimChat()
+        {
+            while (_chatMessages.Count > MaxChatMessages)
+            {
+                int rows = _chatRows.Dequeue();
+                int shown = 0;
+                while (shown < rows && shown < History.Count && History[shown] == FullHistory[shown]) shown++;
+                _chatMessages.RemoveAt(0);
+                FullHistory.RemoveRange(0, rows);
+                History.RemoveRange(0, shown);
+                StartIndex = Math.Max(0, StartIndex - shown);
+            }
         }
 
         private IEnumerable<ChatHistory> WrapChat(ChatHistory message)
@@ -1036,12 +1060,10 @@ namespace Client.MirScenes.Dialogs
                 {
                     if (!(o is MirLabel l)) return;
 
-                    string[] parts = l.Text.Split(':', ' ');
-                    if (parts.Length == 0) return;
-
-                    string name = Regex.Replace(parts[0], "[^A-Za-z0-9]", "");
+                    string name = ClientRules.Speaker(l.Text);
 
                     ChatTextBox.SetFocus();
+                    if (name.Length == 0) return;
                     ChatTextBox.Text = string.Format("/{0} ", name);
                     ChatTextBox.Visible = true;
                     ChatTextBox.TextBox.SelectionLength = 0;
@@ -1944,12 +1966,39 @@ namespace Client.MirScenes.Dialogs
 
         private void MiniMap_BeforeDraw(object sender, EventArgs e)
         {
+            _questIconCount = 0;
+            DrawMap();
+            for (int i = QuestIcons.Count - 1; i >= _questIconCount; i--)
+            {
+                QuestIcons[i].Dispose();
+                QuestIcons.RemoveAt(i);
+            }
+        }
 
-            foreach (var icon in QuestIcons)
-                icon.Dispose();
+        private int _questIconCount;
 
-            QuestIcons.Clear();
+        // 上一帧的图标接着用，只改变了的地方。
+        private void ShowQuestIcon(string text, Color color, Point location)
+        {
+            if (_questIconCount == QuestIcons.Count)
+                QuestIcons.Add(new MirLabel
+                {
+                    AutoSize = true,
+                    Parent = GameScene.Scene.MiniMapDialog,
+                    Font = new Font(Settings.FontName, 9f, FontStyle.Bold),
+                    DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
+                    NotControl = true,
+                    Visible = true,
+                    Modal = true
+                });
+            MirLabel icon = QuestIcons[_questIconCount++];
+            if (icon.Text != text) icon.Text = text;
+            if (icon.ForeColour != color) icon.ForeColour = color;
+            if (icon.Location != location) icon.Location = location;
+        }
 
+        private void DrawMap()
+        {
             MapControl map = GameScene.Scene.MapControl;
             if (map == null) return;
 
@@ -2058,19 +2107,7 @@ namespace Client.MirScenes.Dialogs
                             break;
                     }
 
-                    QuestIcons.Add(new MirLabel
-                    {
-                        AutoSize = true,
-                        Parent = GameScene.Scene.MiniMapDialog,
-                        Font = new Font(Settings.FontName, 9f, FontStyle.Bold),
-                        DrawFormat = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter,
-                        Text = text,
-                        ForeColour = color,
-                        Location = new Point((int)(x - Settings.ScreenWidth + GameScene.Scene.MiniMapDialog.Size.Width) - 6, (int)(y) - 10),
-                        NotControl = true,
-                        Visible = true,
-                        Modal = true
-                    });
+                    ShowQuestIcon(text, color, new Point((int)(x - Settings.ScreenWidth + GameScene.Scene.MiniMapDialog.Size.Width) - 6, (int)(y) - 10));
                 }
 
                 #endregion
