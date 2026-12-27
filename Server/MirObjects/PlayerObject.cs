@@ -4364,13 +4364,16 @@ namespace Server.MirObjects
 
                             if (tempConq != null)
                             {
-                                tempConq.StartType = ConquestType.Forced;
-                                tempConq.GuildInfo.AttackerID = tempConq.WarIsOn ? -1 : MyGuild.Guildindex;
-                                tempConq.WarIsOn = !tempConq.WarIsOn;
+                                if (tempConq.WarIsOn) tempConq.WarIsOn = false;
+                                else
+                                {
+                                    tempConq.StartType = ConquestType.Forced;
+                                    tempConq.StartWar(tempConq.Info.Game);
+                                }
                             }
                             else return;
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name), ChatType.System);
-                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name));
+                            MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(
+                                tempConq.WarIsOn ? ServerTextKeys.WarStarted : ServerTextKeys.WarStopped, tempConq.Info.Name));
 
                             foreach (var pl in Envir.Players)
                             {
@@ -15141,8 +15144,16 @@ namespace Server.MirObjects
             }
             else if (CurrentMap.tempConquest != null)
             {
-                if (checkPalace && CurrentMap.Info.Index == CurrentMap.tempConquest.PalaceMap.Info.Index && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                if (checkPalace && CurrentMap == CurrentMap.tempConquest.PalaceMap && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
+                {
                     CurrentMap.tempConquest.TakeConquest(this);
+                    // 占下来就停战了，按停战后的样子重新算一次。
+                    if (CurrentMap.tempConquest == null)
+                    {
+                        CheckConquest();
+                        return;
+                    }
+                }
 
                 EnterSabuk();
             }

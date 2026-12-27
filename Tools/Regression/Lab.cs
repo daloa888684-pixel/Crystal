@@ -318,6 +318,8 @@ internal sealed class Lab : IAsyncDisposable
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
                 else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
+                else if (typeof(Scenarios).GetMethod("Rules" + profile["storage-".Length..],
+                    BindingFlags.Static | BindingFlags.NonPublic) is { } rules) rules.Invoke(null, [world, report]);
                 else Scenarios.StorageChecks(world, report, profile);
             }
             finally { errorLog.Close(); }
