@@ -162,8 +162,8 @@ internal sealed class CustomSetsExtremeProfile : FixtureProfile
 
     public override void Scripts()
     {
-        DefaultScript("[@GroupItemOn3]\n#ACT\nMOV U1 1\n\n[@GroupItemOff3]\n#ACT\nMOV U1 7\n\n");
-        GuideScript("[@Main]\n#SAY\n<看/@Look>\n\n[@Look]\n#ACT\nLOCALMESSAGE \"QA-U1-<$STR(U1)>\" System\n\n");
+        DefaultScript("[@GroupItemOn3]\n#ACT\nMOV U1 1\nINC U2 1\n\n[@GroupItemOff3]\n#ACT\nMOV U1 7\nDEC U2 1\nGOTO @拆奖\n\n[@拆奖]\n#ACT\nINC U3 1\n\n");
+        GuideScript("[@Main]\n#SAY\n<看/@Look> <数/@Count> <清/@Zero>\n\n[@Look]\n#ACT\nLOCALMESSAGE \"QA-U1-<$STR(U1)>\" System\n\n[@Count]\n#ACT\nLOCALMESSAGE \"QA-数-<$STR(U2)>-<$STR(U3)>\" System\n\n[@Zero]\n#ACT\nMOV U2 0\nMOV U3 0\nLOCALMESSAGE \"QA-数-清\" System\n\n");
     }
 }
 
@@ -229,9 +229,31 @@ internal static partial class Scenarios
         }
         using var again = await Join(1, port, false, token);
         await Look(again, 7);
-        await again.Ping(token);
+
+        //一口气脱穿五十次再断线：排了一百多条触发，一条都不能少，跳去的页也要跑
+        const int times = 50;
+        await Tell(again, "@Zero", "清");
+        await again.Send(new C.EquipItem { Grid = MirGridType.Inventory, To = (int)slots[3], UniqueID = ids[3] }, token);
+        for (int i = 0; i < times; i++)
+        {
+            await again.Send(new C.RemoveItem { Grid = MirGridType.Inventory, To = 3, UniqueID = ids[3] }, token);
+            await again.Send(new C.EquipItem { Grid = MirGridType.Inventory, To = (int)slots[3], UniqueID = ids[3] }, token);
+        }
+        await again.Send(new C.RemoveItem { Grid = MirGridType.Inventory, To = 3, UniqueID = ids[3] }, token);
+        await again.Send(new C.Disconnect(), token);
+        await Task.Delay(1000, token);
+        using var last = await Join(1, port, false, token);
+        await Tell(last, "@Count", $"0-{times + 1}");
+        await last.Ping(token);
         await other.Ping(token);
-        return "扣到底时生命上限留 1，穿着重登和挨打都不停服；三十多套叠到顶也不溢出；脱装备和断线同时发，拆散页照样执行";
+        return "扣到底时生命上限留 1，穿着重登和挨打都不停服；三十多套叠到顶也不溢出；脱装备和断线同时发，拆散页照样执行；连着脱穿五十次再断线，一百多条触发和跳去的页一条不少";
+
+        async Task Tell(Bot bot, string page, string expected)
+        {
+            await bot.Select(await OpenGuide(bot, token), page, token);
+            var reply = await bot.Expect<S.Chat>(token, c => c.Message.StartsWith("QA-数-", StringComparison.Ordinal));
+            Check.That(reply.Message == "QA-数-" + expected, $"应为 {expected}，实际 {reply.Message}");
+        }
 
         async Task Look(Bot bot, int expected)
         {

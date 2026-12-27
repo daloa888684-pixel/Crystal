@@ -5,6 +5,7 @@ namespace Server.MirObjects
         //攻防超过这个数，后面再乘倍率、再加一就会超出整数范围
         private const int MaxPowerStat = 1_000_000_000;
         private const int MaxReflect = 80;
+        private const int MaxAttackSpeed = 1000;
 
         private static readonly Stat[] PowerStats =
         {
@@ -24,6 +25,8 @@ namespace Server.MirObjects
                 if (Stats[stat] > MaxPowerStat) Stats[stat] = MaxPowerStat;
             foreach (Stat stat in RollStats)
                 Stats[stat] = Math.Clamp(Stats[stat], 0, MaxPowerStat);
+            //攻速要乘 60 再算出手间隔，太大会绕成负数，反而打不动
+            Stats[Stat.AttackSpeed] = Math.Clamp(Stats[Stat.AttackSpeed], -MaxAttackSpeed, MaxAttackSpeed);
             if (Stats[Stat.Reflect] > MaxReflect) Stats[Stat.Reflect] = MaxReflect;
             //生命上限是 0 的人一进地图就会死在刷属性的半路上
             if (this is PlayerObject && Stats[Stat.HP] < 1) Stats[Stat.HP] = 1;
