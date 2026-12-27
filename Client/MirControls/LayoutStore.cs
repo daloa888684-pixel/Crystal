@@ -67,16 +67,14 @@ namespace Client.MirControls
         /// <summary>
         /// 套用「状态/控件名」这些段，返回套用了几个控件。
         /// codeImages 列出图号由代码随时切换的控件，文件里写了它们的图会报错并忽略。
+        /// pageCells 是一页有几格：一组格子分几页轮流显示时，每页都从起点排起；0 表示不分页。
         /// </summary>
-        public static int Apply(MirControl window, string name, string state, params string[] codeImages)
+        public static int Apply(MirControl window, string name, string state, int pageCells, params string[] codeImages)
         {
             var cached = Open(name, out string path);
             if (cached?.File == null) return 0;
 
-            void Problem(int line, string text)
-            {
-                if (cached.Reported.Add(line + text)) Report(path, line, text);
-            }
+            void Problem(int line, string text) => Once(cached, path, line, text);
 
             int applied = 0;
             string prefix = state + "/";
@@ -101,7 +99,7 @@ namespace Client.MirControls
                     string array = target[..^3];
                     int count = 0;
                     for (; controls.TryGetValue($"{array}[{count}]", out var cell); count++)
-                        Set(cell, section, section.GridOrigin.HasValue ? section.GridCell(count) : section.Location, images, Problem);
+                        Set(cell, section, section.GridOrigin.HasValue ? section.GridCell(pageCells > 0 ? count % pageCells : count) : section.Location, images, Problem);
                     if (count == 0) Problem(section.Line, $"窗口里没有「{array}」这一组，跳过这一段");
                     applied += count;
                 }
@@ -119,9 +117,10 @@ namespace Client.MirControls
                 var changes = Changes.GetOrCreateValue(window);
                 if (section.Images != null)
                 {
-                    if (!allowImages) problem(section.ImageLine, "这个控件的图由程序切换，不能在文件里改");
+                    if (!allowImages || control is MirItemCell) problem(section.ImageLine, "这个控件的图由程序切换，不能在文件里改");
                     else if (control is not MirImageControl image) problem(section.ImageLine, "这个控件不用图，跳过这一项");
                     else if (!FindLibrary(section.Library, out var library)) problem(section.ImageLine, $"没有「{section.Library}」这个图库，这一项用内置的");
+                    else if (Missing(library, section.Images) is { } index) problem(section.ImageLine, $"「{section.Library}」里没有 {index} 号图，这一项用内置的。要是新加的图，看看客户端更新了没有");
                     else SetImage(image, library, section.Images, changes);
                 }
                 if (section.Size is { } size)
@@ -173,11 +172,39 @@ namespace Client.MirControls
             if (indexes.Length > 3) button.DisabledIndex = indexes[3];
         }
 
+        /// <summary>这一段写的图，玩家的客户端里都有。</summary>
+        public static bool HasImages(LayoutSection section) =>
+            section?.Images != null && FindLibrary(section.Library, out var library) && Missing(library, section.Images) == null;
+
+        private static int? Missing(MLibrary library, int[] indexes)
+        {
+            foreach (int index in indexes)
+                if (library.GetSize(index) is not { Width: > 0, Height: > 0 }) return index;
+            return null;
+        }
+
+        /// <summary>窗口自己查出布局不能用时报一次，文件没改就不重复报。</summary>
+        public static void Problem(string name, int line, string text)
+        {
+            if (Open(name, out string path) is { } cached) Once(cached, path, line, text);
+        }
+
+        private static void Once(Cached cached, string path, int line, string text)
+        {
+            if (cached.Reported.Add(line + text)) Report(path, line, text);
+        }
+
         private static bool FindLibrary(string name, out MLibrary library)
         {
-            _libraries ??= typeof(Libraries).GetFields(BindingFlags.Static | BindingFlags.Public)
+            _libraries ??= new Dictionary<string, MLibrary>(typeof(Libraries).GetFields(BindingFlags.Static | BindingFlags.Public)
                 .Where(field => field.FieldType == typeof(MLibrary))
-                .ToDictionary(field => field.Name, field => (MLibrary)field.GetValue(null), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(field => field.Name, field => (MLibrary)field.GetValue(null)), StringComparer.OrdinalIgnoreCase)
+            {
+                // 这三个在代码里的名字和 Data 里的文件名不一样，手册写的是文件名
+                ["StateItem"] = Libraries.StateItems,
+                ["DNItems"] = Libraries.FloorItems,
+                ["MMap"] = Libraries.MiniMap,
+            };
             return _libraries.TryGetValue(name, out library) && library != null;
         }
 

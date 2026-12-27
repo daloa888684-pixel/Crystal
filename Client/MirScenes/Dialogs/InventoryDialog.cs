@@ -26,6 +26,8 @@ namespace Client.MirScenes.Dialogs
         private bool _playerMayChoose, _patchMissing, _stitched;
         private bool _singlePage;
         private bool _expanded;
+        // 现在的样子是照布局文件摆的
+        private bool _fromFile;
         private string _arranged;
         private readonly MirControl[] _slotFrames = new MirControl[80];
         private readonly MirLabel _sortButton, _layoutButton;
@@ -358,7 +360,7 @@ namespace Client.MirScenes.Dialogs
             _layoutButton.Visible = _playerMayChoose;
             if (GameScene.User == null) return;
             // 布局文件可能刚改过，有文件时每次都重新摆
-            if (!changed && _arranged != null && LayoutStore.Find(BagLayouts.File) == null) return;
+            if (!changed && _arranged != null && !_fromFile && LayoutStore.Find(BagLayouts.File) == null) return;
 
             _arranged = null;
             if (_page == BagPage.Quest) ShowQuestItems();
@@ -390,17 +392,53 @@ namespace Client.MirScenes.Dialogs
             bool expanded = _singlePage && !quest;
             string state = quest ? BagLayouts.QuestState : BagLayouts.State(_layout);
             var file = LayoutStore.Find(BagLayouts.File);
-            if (_arranged == state && file == null) return;
+            if (_arranged == state && file == null && !_fromFile) return;
 
             LayoutStore.Restore(this);
             _arranged = state;
             _expanded = expanded;
+            var window = file?.Find(state + "/窗口");
+            bool ownArt = LayoutStore.HasImages(window);
+            Arrange(expanded, ownArt, window?.Size != null, file != null);
+            _fromFile = LayoutStore.Apply(this, BagLayouts.File, state, expanded ? 0 : 40, CodeImages) > 0;
+            if (_fromFile)
+            {
+                if (ownArt && window.Size == null) AutoSize = true;
+                if (Unusable(quest) is { } wrong)
+                {
+                    LayoutStore.Problem(BagLayouts.File, window?.Line ?? 0, $"「{state}」{wrong}，这个排列整个用内置的样子");
+                    LayoutStore.Restore(this);
+                    Arrange(expanded, false, false, false);
+                    _fromFile = false;
+                }
+            }
+            KeepOnScreen();
+        }
+
+        /// <summary>照文件摆完以后还能不能用。能用返回空，不能用返回原因。</summary>
+        private string Unusable(bool quest)
+        {
+            if (Size.Width > Settings.ScreenWidth || Size.Height > Settings.ScreenHeight)
+                return $"的窗口 {Size.Width}×{Size.Height} 比屏幕 {Settings.ScreenWidth}×{Settings.ScreenHeight} 还大";
+
+            var area = new Rectangle(Point.Empty, Size);
+            bool Outside(MirControl control) =>
+                !area.Contains(control.Location.X + control.Size.Width / 2, control.Location.Y + control.Size.Height / 2);
+            var cells = quest ? QuestGrid : Grid;
+            int cell = Array.FindIndex(cells, Outside);
+            if (cell >= 0) return $"的第 {(_expanded ? cell : cell % 40) + 1} 格在窗口（{Size.Width}×{Size.Height}）外面，点不到";
+            foreach (var (name, button) in new[] { ("物品一", ItemButton), ("物品二", ItemButton2), ("任务", QuestButton), ("关闭", CloseButton) })
+                if (Outside(button) && !(_singlePage && button == ItemButton2)) return $"的「{name}」按钮在窗口（{Size.Width}×{Size.Height}）外面，点不到";
+            return null;
+        }
+
+        /// <summary>内置的样子。后三个是布局文件有没有给底图、给大小，有没有布局文件。</summary>
+        private void Arrange(bool expanded, bool ownArt, bool ownSize, bool file)
+        {
             var shape = BagLayouts.Shape(expanded ? _layout : BagLayoutKind.TwoPages);
             // 文件给了整张底图就用它；没给就拿两页的底图拼；两页底图尺寸不对才用程序画
-            var window = file?.Find(state + "/窗口");
-            bool ownArt = window?.Images != null;
             // 自带布局的格子可能挪了地方，拼出来会对不上，所以也用程序画
-            _stitched = expanded && !ownArt && _layout != BagLayoutKind.Patch && window?.Size == null &&
+            _stitched = expanded && !ownArt && !ownSize && !(file && _layout == BagLayoutKind.Patch) &&
                 Settings.StitchBagArt && CanStitch();
             bool painted = expanded && !ownArt && !_stitched;
 
@@ -431,11 +469,10 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = 0; i < LockBar.Length; i++)
                 LockBar[i].Location = new Point(9 + i % 2 * 148, 37 + i / 2 * 33);
-
-            LayoutStore.Apply(this, BagLayouts.File, state, CodeImages);
-            if (ownArt && window.Size == null) AutoSize = true;
-            KeepOnScreen();
         }
+
+        /// <summary>拖动时按这个大小挡在屏幕里。单页的底图是拼的，不能按原来那张图算。</summary>
+        public override Size TrueSize => AutoSize ? base.TrueSize : Size;
 
         #region 底图拼接
         // 两页底图横着分三段、竖着分三段：有格子的部分按一格 37×33 重复，标签和金币那几段原样保留。
