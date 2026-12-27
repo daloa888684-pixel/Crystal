@@ -13,6 +13,16 @@ public partial class PlayerObject
     private int scriptMailed;
     private long scriptMailNotice;
 
+    /// <summary>GIVE 这类命令给东西：进了背包的跑“给东西”触发；LINKGIVEITEM 认最后给的那件，寄走的也认。</summary>
+    internal void GiveFromScript(IReadOnlyList<UserItem> items)
+    {
+        foreach (UserItem item in GainOrMail(items)) ScriptTriggers.OnEtItemGiven(this, item);
+        ScriptTriggers.LinkGiven(this, items[^1]);
+    }
+
+    internal UserItem FindScriptMailItem(ulong id) =>
+        Info.Mail.Where(IsScriptMail).SelectMany(mail => mail.Items).FirstOrDefault(item => item.UniqueID == id);
+
     /// <summary>返回进了背包的那几件。寄走的照样是原来那件，叠放、绑定、期限都不变。</summary>
     internal List<UserItem> GainOrMail(IReadOnlyList<UserItem> items)
     {

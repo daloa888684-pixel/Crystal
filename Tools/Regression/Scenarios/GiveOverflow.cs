@@ -75,9 +75,26 @@ internal static partial class Scenarios
             Check.That(told <= 2, $"提示刷屏了：{told} 条");
         }
 
+        // 只剩一格时连着给两把、各加各的属性：第二把寄走了，也不能加到第一把上。
+        using (var smith = await Join(2, port, true, token))
+        {
+            await ClassicGomPage(smith, "@Nearly", token, "留一格");
+            Check.That(smith.Bag.Count == slots - 1, $"应该只剩一格：{smith.Bag.Count}/{slots}");
+            await ClassicGomPage(smith, "@Link", token, "加了");
+            await ClassicGomPage(smith, "@LinkPile", token, "试过");
+        }
+
         await lab.Stop();
-        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomOverflow.txt", "@TooMany");
+        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomOverflow.txt", "@TooMany", "@LinkPile");
         await lab.Start(port, token, "resume-node");
+        using (var smith = await Join(2, port, false, token))
+        {
+            var mails = (await smith.Expect<S.ReceiveMail>(token, packet => packet.Mail.Any(mail => mail.HasAttachments))).Mail;
+            string Added(IEnumerable<UserItem?> items) => string.Join(",", items.Where(item => item?.ItemIndex == Fixture.Sword)
+                .Select(item => item!.AddedStats[Stat.MaxDC]).Where(value => value != 0));
+            string bag = Added(smith.InitialInventory), sent = Added(mails.SelectMany(mail => mail.Items));
+            Check.That(bag == "2" && sent == "3" && mails.Sum(mail => mail.Items.Count) == 2, $"属性加错了东西：背包里加了 {bag}，邮箱里加了 {sent}");
+        }
         using var again = await Join(1, port, false, token);
         var pending = (await again.Expect<S.ReceiveMail>(token, packet => packet.Mail.Any(mail => mail.HasAttachments))).Mail;
         await ClassicGomPage(again, "@Empty", token, "腾开");

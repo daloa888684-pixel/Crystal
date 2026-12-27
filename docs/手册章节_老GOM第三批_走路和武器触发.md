@@ -100,7 +100,7 @@ LOCALMESSAGE "运气好，多加了一点攻击" System
 
 | 命令 | 做什么 |
 |---|---|
-| `LINKGIVEITEM` | 关联刚用 `GIVE` 给的那件；一次给了几件，是最后一件。写在武器升级成功、取回武器的触发里，就是那件武器 |
+| `LINKGIVEITEM` | 关联刚用 `GIVE` 给的那件；一次给了几件，是最后一件；背包放不下寄到邮箱的也算。写在武器升级成功、取回武器的触发里，就是那件武器 |
 | `LINKBAGITEM 唯一编号`、`LINKITEMBYMAKEINDEX 唯一编号` | 关联背包里的一件，穿在身上的不算 |
 | `DELLINKITEM [数量]` | 删掉关联的那件。不写数量或写 0 是整件，叠着的物品可以只删几个 |
 | `SENDUPGRADEITEM`、`UPDATEBOXITEM -1` | 把改过的样子发给客户端，改完要写 |

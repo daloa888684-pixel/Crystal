@@ -299,7 +299,7 @@ public partial class NPCSegment
             ItemInstanceStore.BindMailReward(item, rules);
             if (name.Length > 0) ItemInstanceStore.Set(item, ItemInstanceStore.Read(item) with { Name = name });
         }
-        foreach (var item in call.Player.GainOrMail(items)) ScriptTriggers.OnEtItemGiven(call.Player, item);
+        call.Player.GiveFromScript(items);
     }
 
     private static int ClassicGomStones(UserItem item, string name) => item?.Slots?.Count(stone => stone?.Info != null &&

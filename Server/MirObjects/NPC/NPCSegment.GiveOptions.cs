@@ -96,8 +96,7 @@ namespace Server.MirObjects
                     ItemInstanceStore.Set(item, new ItemInstanceStore.Details(DropOrigin: origin));
             }
 
-            List<UserItem> gained = player.GainOrMail(items);
-            foreach (UserItem item in gained) ScriptTriggers.OnEtItemGiven(player, item);
+            player.GiveFromScript(items);
 
             if (seconds > 0)
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
