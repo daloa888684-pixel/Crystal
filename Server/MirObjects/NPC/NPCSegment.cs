@@ -1367,6 +1367,7 @@ namespace Server.MirObjects
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
             param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
             param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
+            param = ReplaceOldGomValues(player, param); //<$DRESS> <$BW> <$OWNERGUILD> 等老 GOM 变量（claude/gom-triggers-values）
 
             if (!param.Contains("<$", StringComparison.Ordinal)) return param;
             // 一次只取一个原有占位符。返回值中的文本不再当作下一条指令。
