@@ -10,9 +10,9 @@
     <ProjectReference Include="../../Shared/Shared.csproj" />
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />
     <Compile Include="../../Client/MirScenes/ClientPageLayout.cs" Link="Client/ClientPageLayout.cs" />
-    <Compile Include="../../Client/MirScenes/ClientText.cs" Link="Client/ClientText.cs" />
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
+    <Compile Include="../../Client/MirScenes/ClientText.cs" Link="Client/ClientText.cs" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
