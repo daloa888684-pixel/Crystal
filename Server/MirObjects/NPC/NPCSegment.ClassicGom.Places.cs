@@ -327,7 +327,7 @@ public partial class NPCSegment
         (name is "*" || name.Equals("all", StringComparison.OrdinalIgnoreCase) || stone.Info.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || stone.Info.FriendlyName.Equals(name, StringComparison.OrdinalIgnoreCase))) ?? 0;
 
     private static UserItem ClassicGomItemAt(ClassicGomCall call) =>
-        call.Text(0) == "-1" ? ItemBoxSystem.GetBoxItem(call.Player) : ClassicGomWorn(call.Player, call.Text(0));
+        call.Text(0) == "-1" ? ItemBoxSystem.GetItem(call.Player, "-1", out _) : ClassicGomWorn(call.Player, call.Text(0));
 
     private static Stat? ClassicGomAddedStat(string number) => number switch
     {

@@ -2780,6 +2780,7 @@ namespace Server.MirObjects
                 }
             }
 
+            ScriptTriggers.Stepped(this, running: false); //[@Walk]（claude/gom-cmd3-triggers）
             return true;
         }
         public bool Run(MirDirection dir)
@@ -2923,6 +2924,7 @@ namespace Server.MirObjects
                 }
             }
 
+            ScriptTriggers.Stepped(this, running: true); //[@Run]（claude/gom-cmd3-triggers）
             return true;
         }
         protected virtual void Moved()

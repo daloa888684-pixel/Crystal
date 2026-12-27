@@ -106,7 +106,7 @@ public partial class NPCSegment
                     call.Fail(ClassicGomNoField(field));
                     return;
                 }
-                var item = slot < 0 ? ItemBoxSystem.GetBoxItem(call.Player) : ClassicGomWorn(call.Player, call.Text(0));
+                var item = slot < 0 ? ItemBoxSystem.GetItem(call.Player, "-1", out _) : ClassicGomWorn(call.Player, call.Text(0));
                 call.Set(call.Name(2), item == null ? ClassicGomTextFields.Contains(field) ? string.Empty : "0" : read(item));
             });
 
