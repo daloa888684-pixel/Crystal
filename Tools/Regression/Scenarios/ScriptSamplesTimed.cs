@@ -148,7 +148,7 @@ internal static partial class Scenarios
         Same((await bench.See()).Map, "3", "47 小退回来送回城");
         await bench.Do("去", hero, "0", 288, 616);
         Has(await bench.Pick(gate, "@进"), "明天", "47 一天两次");
-        await Task.Delay(9000, token);
+        await Task.Delay(12000, token);
         await bench.Do("等级", mate, 60);
         await bench.Pick(mate, gate, "@进");
         Same(((await bench.See(mate)).Map, await bench.Do("数怪", arena, "Oma")), (arena, "10"), "47 前一个走了别人能进，旧怪清干净");
