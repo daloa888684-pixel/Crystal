@@ -213,8 +213,8 @@ namespace Server
         private void AddTimeAndFeePage()
         {
             var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, int.MaxValue);
-            var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
-            var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
+            var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 1, Settings.MaximumItemMinutes);
+            var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 1, Settings.MaximumItemMinutes);
             var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);
             var normalRepair = new CheckBox { Name = "NormalRepairLosesDurability", Text = "普通修理扣最大持久", AutoSize = true,
                 Checked = Settings.NormalRepairLosesDurability };
