@@ -34,6 +34,7 @@ public partial class MonsterObject
         CastleGate gate => AtSiege(gate.Conquest, attacker),
         ConquestArcher archer => AtSiege(archer.Conquest, attacker),
         HellLord lord => lord.Vulnerable,
+        BlockingObject => false, // 城门两边占位置的格子，要切就切城门本身
         ThunderElement or GuardianRock or EvilMirBody or Trainer or Guard => false,
         DragonStatue { Sleeping: true } or EvilMir { Sleeping: true } => false,
         _ => true,
