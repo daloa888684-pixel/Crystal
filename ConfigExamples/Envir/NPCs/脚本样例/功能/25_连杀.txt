@@ -1,0 +1,53 @@
+; 【25 连杀】连着杀人不死，杀到 3、5、10 个全服喊一声，给积分。自己死了从头算。反复杀同一个人、杀小号不算。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\25_连杀.txt]
+;     2 在 00Default.txt 的两个页里各加一行（写法见目录网页）：
+; 接线：[@KillPlay] → CALLEX @样25_杀人
+; 接线：[@_Die] → CALLEX @样25_死了
+; 【能改的】带 ★ 的几行。
+; 【怎么验收】1 杀一个人，连杀 1。2 马上再杀他一次，不算。3 杀比自己低 10 级以上的，不算。
+;     4 杀满 3 个，全服公告，积分加 10。5 自己死一次，连杀回到 0。
+
+[@样25_杀人]
+#ACT
+GETTIME N$样25_过了
+DEC N$样25_过了 N$样25_上次
+MOV N$样25_对方级 <$KILLEDLEVEL>
+MOV N$样25_线 <$LEVEL>
+; ★ 对方最多比自己低几级才算
+DEC N$样25_线 10
+#IF
+CHKVAR N$样25_对方级 < <$STR(N$样25_线)>
+#ACT
+BREAK
+; ★ 同一个人隔多少秒再杀才算
+#IF
+CHKSTR <$KILLEDNAME> = <$STR(S$样25_上个)>
+CHKVAR N$样25_过了 < 600
+#ACT
+BREAK
+#IF
+#ACT
+MOV S$样25_上个 <$KILLEDNAME>
+GETTIME N$样25_上次
+INC N$样25_连杀 1
+; ★ 杀到几个给几分，要多一档就抄一段
+#IF
+CHKVAR N$样25_连杀 = 3
+#ACT
+INC N$样例积分 10
+GLOBALMESSAGE "<$USERNAME> 三连杀！" Announcement
+#IF
+CHKVAR N$样25_连杀 = 5
+#ACT
+INC N$样例积分 30
+GLOBALMESSAGE "<$USERNAME> 五连杀，谁来拦住他！" Announcement
+#IF
+CHKVAR N$样25_连杀 = 10
+#ACT
+INC N$样例积分 100
+GLOBALMESSAGE "<$USERNAME> 十连杀，无人能挡！" Announcement
+
+[@样25_死了]
+#ACT
+MOV N$样25_连杀 0

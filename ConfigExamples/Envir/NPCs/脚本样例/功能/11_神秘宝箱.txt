@@ -1,0 +1,50 @@
+; 【11 神秘宝箱】双击箱子随机开出一样东西，出好货全服公告。背包没空位时不开，箱子不会少。
+; 【装在哪】在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\11_神秘宝箱.txt]
+;     箱子用的是底板里现成的「深蓝六角盒」。换别的箱子，只能换类型是「脚本」的物品，两处名字一起改。
+; 【能改的】带 ★ 的奖池。写法是 "编号":份数，份数越大越容易出；下面每个编号写一段给什么。
+; 【怎么验收】1 背包塞满双击，提示腾格子，箱子还在。2 空出一格双击，少一个箱子，多一样东西。
+;     3 连着双击 20 个，正好开掉 20 个。4 把 1 号的份数改成很大，必出屠龙，全服有公告。
+
+[@_UseItemBefore(深蓝六角盒)]
+#ACT
+; 引擎自己不要再用掉这个箱子，由下面的脚本来收
+CANCELTRIGGER
+#IF
+HASBAGSPACE < 1
+#ACT
+LOCALMESSAGE "背包先空出一格再开箱子" System
+BREAK
+#IF
+#ACT
+GETITEMSNUMBER 深蓝六角盒 N$样11_收到
+TAKE 深蓝六角盒 1
+GETITEMSNUMBER 深蓝六角盒 N$样11_剩下
+DEC N$样11_收到 N$样11_剩下
+MOV N$样11_中 0
+#IF
+CHKVAR N$样11_收到 = 1
+#ACT
+; ★ 奖池，份数加起来是 1000，1 号就是千分之一
+RANDOMWEIGHT N$样11_中 "1":1 "2":49 "3":200 "4":750
+; ★ 每个编号给什么
+#IF
+CHKVAR N$样11_中 = 1
+#ACT
+GIVE 屠龙 1
+GLOBALMESSAGE "恭喜 <$USERNAME> 开宝箱得到 屠龙！" Announcement
+#IF
+CHKVAR N$样11_中 = 2
+#ACT
+GIVE 祝福油 1
+LOCALMESSAGE "开出 祝福油" System
+#IF
+CHKVAR N$样11_中 = 3
+#ACT
+GIVEGOLD 5000
+LOCALMESSAGE "开出 5000 金币" System
+#IF
+CHKVAR N$样11_中 = 4
+#ACT
+GIVE 强效太阳水 2
+LOCALMESSAGE "开出 强效太阳水 ×2" System

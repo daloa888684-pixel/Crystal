@@ -31,6 +31,7 @@ internal static class Fixture
     public static void Build(int port, string profile)
     {
         Directory.CreateDirectory("Configs");
+        if (profile == SampleRig.Profile) { SampleRig.Build(port); return; }
         bool cross = profile.StartsWith("cross-", StringComparison.Ordinal);
         bool castleFinance = profile is "castle-finance-default" or "castle-finance-capped" or "castle-overview";
         bool etSetHooks = profile == "equipment-sets-et";

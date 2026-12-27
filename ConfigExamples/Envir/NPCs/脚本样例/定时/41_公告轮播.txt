@@ -1,0 +1,30 @@
+; 【41 公告轮播】隔几分钟全服说一句，几句话轮着来。
+; 【装在哪】都在 Envir\Robot_def\RobotManage.txt 里，分两处放（定时页不能用 #INSERT 引）：
+;     1 下面这行去掉前面的「; 定时：」，放到文件最上面，要在第一个 [@页] 的前面，放后面整个文件都会失效
+; 定时：#AutoRun NPC MIN 10 @样41_轮播
+;     2 从 [@样…] 开始往下，整段贴到文件最后
+;     文件第一行要是 ;!RobotSchedulesEnabled=True，没有就补上。
+; 【能改的】「定时：」那行里的几分钟、带 ★ 的每句说什么。加一句就抄一段，再把「一共几句」加 1。
+; 【怎么验收】把间隔改成 SEC 10，每 10 秒换一句，说完最后一句回到第一句。改回来再开服。
+
+[@样41_轮播]
+#ACT
+CALCVAR GLOBAL 样41_第 + 1
+; ★ 一共几句
+#IF
+CHKVAR GLOBAL 样41_第 > 3
+#ACT
+CALCVAR GLOBAL 样41_第 = 1
+; ★ 每句说什么
+#IF
+CHKVAR GLOBAL 样41_第 = 1
+#ACT
+GLOBALMESSAGE "欢迎来到本区，有问题在群里说" Announcement
+#IF
+CHKVAR GLOBAL 样41_第 = 2
+#ACT
+GLOBALMESSAGE "本区不卖装备，谨防骗子" Announcement
+#IF
+CHKVAR GLOBAL 样41_第 = 3
+#ACT
+GLOBALMESSAGE "每天 12 点、20 点刷 BOSS，记得来" Announcement

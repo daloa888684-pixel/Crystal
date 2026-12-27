@@ -1,0 +1,77 @@
+; 【02 记忆传送】聊天框打 @记位置 记下脚下的点，打 @回位置 收费传回来。副本、BOSS 图不让记。
+; 【装在哪】在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\02_记忆传送.txt]
+; 【能改的】@样02_设置 里带 ★ 的数字；@样02_能不能记 里带 ★ 的地图名，一行一张。
+; 【怎么验收】1 没记过就打 @回位置，提示先记。2 记好后走开，金币不够打 @回位置，人不动、钱不少。
+;     3 金币够，回到原点，扣一次钱。4 马上再打，提示冷却。5 小退再上来，记的点还在。6 在不让记的图里打 @记位置，提示不行。
+
+[@样02_设置]
+#ACT
+; ★ 传一次收多少金币
+MOV N$样02_收费 500
+; ★ 隔多少秒才能再传
+MOV N$样02_冷却 30
+; ★ 几级才能用
+MOV N$样02_等级 10
+
+[@样02_能不能记]
+#ACT
+MOV N$样02_可以 1
+; ★ 不让记的地图，一行一张，写地图文件名
+#OR
+CHECKMAP D515
+CHECKMAP D024
+CHECKMAP 0150
+#ACT
+MOV N$样02_可以 0
+
+[@_CustomCommand(记位置)]
+#ACT
+CALLEX @样02_能不能记
+#IF
+CHKVAR N$样02_可以 = 1
+#ACT
+MOV S$样02_图 <$MAP>
+MOV N$样02_X <$X_COORD>
+MOV N$样02_Y <$Y_COORD>
+LOCALMESSAGE "记住这里了，打 @回位置 就能回来" System
+#ELSEACT
+LOCALMESSAGE "这张图不能记位置" System
+
+[@_CustomCommand(回位置)]
+#ACT
+CALLEX @样02_设置
+GETTIME N$样02_过了
+DEC N$样02_过了 N$样02_上次
+#IF
+CHKVAR N$样02_X = 0
+#ACT
+LOCALMESSAGE "还没记过位置，先打 @记位置" System
+BREAK
+#IF
+LEVEL < <$STR(N$样02_等级)>
+#ACT
+LOCALMESSAGE "要 <$STR(N$样02_等级)> 级才能用" System
+BREAK
+#IF
+CHKVAR N$样02_过了 < <$STR(N$样02_冷却)>
+#ACT
+LOCALMESSAGE "传送还在冷却，<$STR(N$样02_冷却)> 秒一次" System
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样02_收费)>
+#ACT
+LOCALMESSAGE "金币不够，要 <$STR(N$样02_收费)>" System
+BREAK
+#IF
+#ACT
+MOVE <$STR(S$样02_图)> <$STR(N$样02_X)> <$STR(N$样02_Y)>
+#IF
+CHECKMAP <$STR(S$样02_图)>
+CHECKRANGE <$STR(N$样02_X)> <$STR(N$样02_Y)> 5
+#ACT
+TAKEGOLD <$STR(N$样02_收费)>
+GETTIME N$样02_上次
+LOCALMESSAGE "回来了，收 <$STR(N$样02_收费)> 金币" System
+#ELSEACT
+LOCALMESSAGE "没传过去，没有收钱" System
