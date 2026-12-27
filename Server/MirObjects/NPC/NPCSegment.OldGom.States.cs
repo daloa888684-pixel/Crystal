@@ -7,6 +7,7 @@ namespace Server.MirObjects
     public partial class NPCSegment
     {
         private const int MaxStateSeconds = 65535;
+        private const int MaxStateValue = 1_000_000_000;
 
         private static bool OldGomNumber(string[] p, int index, string what, int low, int high, out int value)
         {
@@ -21,7 +22,7 @@ namespace Server.MirObjects
         private void OldGomChangeMode(PlayerObject player, string[] p, string[] raw)
         {
             if (!OldGomNumber(p, 1, "模式", 1, 29, out int mode) || !OldGomNumber(p, 2, "秒数", 0, MaxStateSeconds, out int seconds) ||
-                !OldGomNumber(p, 3, "附加值", 0, int.MaxValue, out int first) || !OldGomNumber(p, 4, "附加值二", 0, int.MaxValue, out int second)) return;
+                !OldGomNumber(p, 3, "附加值", 0, MaxStateValue, out int first) || !OldGomNumber(p, 4, "附加值二", 0, MaxStateValue, out int second)) return;
             if (player.ChangeScriptMode(mode, seconds, first, second) is { } problem) ScriptPoint.Reject(problem);
         }
 
@@ -41,9 +42,9 @@ namespace Server.MirObjects
                 ScriptPoint.Reject($"操作符要写 + - =，现在是“{p[1]}”");
                 return;
             }
-            if (!OldGomNumber(p, 2, "负重", 0, int.MaxValue, out int value)) return;
+            if (!OldGomNumber(p, 2, "负重", 0, MaxStateValue, out int value)) return;
             long next = p[1] switch { "+" => (long)player.ScriptBagWeight + value, "-" => (long)player.ScriptBagWeight - value, _ => value };
-            player.ScriptBagWeight = (int)Math.Clamp(next, -int.MaxValue, int.MaxValue);
+            player.ScriptBagWeight = (int)Math.Clamp(next, -MaxStateValue, MaxStateValue);
         }
     }
 }

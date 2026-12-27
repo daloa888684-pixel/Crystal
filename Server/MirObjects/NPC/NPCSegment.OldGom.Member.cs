@@ -7,7 +7,7 @@ namespace Server.MirObjects
     public partial class NPCSegment
     {
         /// <summary>名单里的一行：谁、什么时间、是不是 ADDUSERDATE 写的加入日期。</summary>
-        private readonly record struct MemberLine(int Row, DateTime Time, bool Joined);
+        private readonly record struct MemberLine(int Row, string Who, DateTime Time, bool Joined);
 
         private const string MemberJoined = "加入";
 
@@ -24,7 +24,12 @@ namespace Server.MirObjects
             if (!GomTextFiles.WriteLines(full, lines, out string error)) ScriptPoint.Reject(error);
         }
 
-        /// <summary>一行写 名字、时间，中间用 | 或制表符或空格隔开。角色名优先，其次是账号。</summary>
+        private const string AccountMark = "账号:";
+
+        /// <summary>
+        /// 一行写 名字、时间，中间用 | 或制表符或空格隔开。只认角色名；要按账号认就明写 账号:xxx。
+        /// 账号和角色名是两回事，混着认会让账号恰好同名的人拿到别人的会员。
+        /// </summary>
         private static MemberLine? FindMember(PlayerObject player, List<string> lines)
         {
             MemberLine? byAccount = null;
@@ -35,18 +40,22 @@ namespace Server.MirObjects
                 char mark = line.Contains('|') ? '|' : line.Contains('\t') ? '\t' : ' ';
                 string[] c = line.Split(mark, mark == ' ' ? 2 : 3, StringSplitOptions.TrimEntries);
                 bool name = c[0].Equals(player.Name, StringComparison.OrdinalIgnoreCase);
-                if (!name && (byAccount != null || !c[0].Equals(player.Account?.AccountID, StringComparison.OrdinalIgnoreCase))) continue;
+                if (!name && (byAccount != null || !IsAccountLine(c[0], player))) continue;
                 if (c.Length < 2 || !ScriptLang.TryParseDateTime(c[1], out DateTime time))
                 {
                     ScriptPoint.Reject($"名单第 {i + 1} 行的时间看不懂，要写成 2026-12-31 或 2026-12-31 20:00");
                     continue;
                 }
-                var found = new MemberLine(i, time, c.Length > 2 && c[2] == MemberJoined);
+                var found = new MemberLine(i, c[0], time, c.Length > 2 && c[2] == MemberJoined);
                 if (name) return found;
                 byAccount = found;
             }
             return byAccount;
         }
+
+        private static bool IsAccountLine(string who, PlayerObject player) =>
+            who.Replace('：', ':').StartsWith(AccountMark, StringComparison.Ordinal) && player.Account != null &&
+            who[AccountMark.Length..].Trim().Equals(player.Account.AccountID, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>把结果写进脚本里写的变量。认 U1、S$名字、P0、N1，也认 &lt;$STR(S$1)&gt; 这种写法。</summary>
         private void SetOldGomResult(PlayerObject player, string target, string value)
@@ -64,9 +73,14 @@ namespace Server.MirObjects
         private void OldGomAddUserDate(PlayerObject player, string[] p, string[] raw)
         {
             if (!OpenMemberList(p[1], out string full, out var lines)) return;
-            if (FindMember(player, lines) is { } old) lines.RemoveAt(old.Row); //再加一次就从今天重新算
+            string who = player.Name;
+            if (FindMember(player, lines) is { } old) //再加一次就从今天重新算
+            {
+                who = old.Who;
+                lines.RemoveAt(old.Row);
+            }
             lines.RemoveAll(string.IsNullOrWhiteSpace);
-            lines.Add($"{player.Name}|{ScriptLang.LocalNow:yyyy-MM-dd}|{MemberJoined}");
+            lines.Add($"{who}|{ScriptLang.LocalNow:yyyy-MM-dd}|{MemberJoined}");
             SaveMemberList(full, lines);
         }
 
@@ -91,9 +105,11 @@ namespace Server.MirObjects
             }
             if (!OpenMemberList(p[1], out string full, out var lines)) return;
             DateTime from = ScriptLang.LocalNow;
+            string who = player.Name;
             if (FindMember(player, lines) is { } old)
             {
                 if (!old.Joined && old.Time > from) from = old.Time; //没到期的往后接
+                who = old.Who; //按账号写的那行，续完还是按账号
                 lines.RemoveAt(old.Row);
             }
             DateTime last = ScriptLang.LocalNow.AddYears(100);
@@ -104,7 +120,7 @@ namespace Server.MirObjects
                 return;
             }
             lines.RemoveAll(string.IsNullOrWhiteSpace);
-            lines.Add($"{player.Name}|{until:yyyy-MM-dd HH:mm:ss}");
+            lines.Add($"{who}|{until:yyyy-MM-dd HH:mm:ss}");
             SaveMemberList(full, lines);
         }
 
@@ -118,7 +134,12 @@ namespace Server.MirObjects
 
             //只写到天数、名单又不是 ADDUSERDATE 加的：引擎原来的用法，比的是到期前还剩几天
             if (p.Length == 4 && member is not { Joined: true })
+            {
+                if (member is { } past && past.Time < ScriptLang.LocalNow && p[2].StartsWith('<'))
+                    ScriptPoint.Current.Report($"名单里“{player.Name}”的日期已经过了，按“还剩几天”算永远小于 {limit}，会一直成立。" +
+                        "名单要是写的加入日期，请改成 CHECKUSERDATE 名单 < 天数 P0 P1，或者在那一行后面加上 |加入");
                 return TryMemberDays(player, p[1], out long left) && GomCompare(p[2], left, limit);
+            }
 
             int used = member is { } line ? Math.Max(0, (ScriptLang.LocalNow.Date - line.Time.Date).Days) : 0;
             if (raw.Length > 4) SetOldGomResult(player, raw[4], Whole(used));

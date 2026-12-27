@@ -100,7 +100,7 @@ public partial class PlayerObject
 
     private void Drain(int chance, int damage, int percent, bool mana)
     {
-        if (damage <= 0 || !EtElementCatalog.Roll(chance)) return;
+        if (Dead || damage <= 0 || !EtElementCatalog.Roll(chance)) return;
         int amount = (int)Math.Min(int.MaxValue, (long)damage * Math.Clamp(percent, 0, 1000) / 100);
         if (amount == 0) return;
         if (mana) ChangeMP(amount);
@@ -196,8 +196,8 @@ public partial class PlayerObject
     {
         foreach (ScriptState state in _scriptStates.Values)
             foreach (var (stat, value) in state.Add)
-                total[stat] = (int)Math.Clamp((long)total[stat] + value, -int.MaxValue, int.MaxValue);
-        if (_scriptBagWeight != 0) total[Stat.BagWeight] = (int)Math.Clamp((long)total[Stat.BagWeight] + _scriptBagWeight, -int.MaxValue, int.MaxValue);
+                total[stat] = (int)Math.Clamp((long)total[stat] + value, -MaxAbility, MaxAbility);
+        if (_scriptBagWeight != 0) total[Stat.BagWeight] = (int)Math.Clamp((long)total[Stat.BagWeight] + _scriptBagWeight, -MaxAbility, MaxAbility);
     }
 
     /// <summary>属性都算完以后：开关特殊功能，压住或者顶替装备上的几项。</summary>

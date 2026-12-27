@@ -104,10 +104,12 @@ internal static partial class Scenarios
             await Say(one, "看血", "774/774");
             await Say(one, "停无敌");
             await Say(one, "一成血", "78/774");
+            await Say(one, "攻", "28");
             await Say(one, "吸血");
-            await Hit(5);
+            await Hit(8);
             await Say(one, "看血", "774/774");
             await Say(one, "停吸");
+            await Say(one, "攻停", "8");
 
             //不能说话、扔、用、交易
             await Say(one, "哑");
