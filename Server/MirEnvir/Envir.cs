@@ -3529,9 +3529,18 @@ namespace Server.MirEnvir
 
             if (StatusPortEnabled)
             {
-                _StatusPort = new TcpListener(IPAddress.Parse(Settings.IPAddress), 3000);
-                _StatusPort.Start();
-                _StatusPort.BeginAcceptTcpClient(StatusConnection, null);
+                //状态端口给登录器看人数用，开不起来不影响开服
+                try
+                {
+                    _StatusPort = new TcpListener(IPAddress.Parse(Settings.IPAddress), 3000);
+                    _StatusPort.Start();
+                    _StatusPort.BeginAcceptTcpClient(StatusConnection, null);
+                }
+                catch (SocketException error)
+                {
+                    _StatusPort = null;
+                    MessageQueue.Enqueue($"【状态端口】3000 端口没有开起来（{error.SocketErrorCode}），登录器看不到在线人数，游戏照常开服。");
+                }
             }
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NetworkStarted));
@@ -3687,9 +3696,6 @@ namespace Server.MirEnvir
             }
             finally
             {
-                while (Running && Connections.Count >= Settings.EffectiveMaxConnections)
-                    Thread.Sleep(1);
-
                 if (Running && _listener.Server.IsBound)
                     _listener.BeginAcceptTcpClient(Connection, null);
             }
@@ -3970,6 +3976,12 @@ namespace Server.MirEnvir
             if (account.RequirePasswordChange)
             {
                 c.Enqueue(new ServerPackets.Login { Result = 5 });
+                return;
+            }
+
+            if (c.ReservedSlot && !account.AdminAccount && ServerFull)
+            {
+                c.SendDisconnect(5); //多出来的一个位置留给管理员
                 return;
             }
 

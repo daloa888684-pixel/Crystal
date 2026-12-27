@@ -76,6 +76,9 @@ namespace Server.MirNetwork
             }
         }
         public readonly long TimeConnected;
+        internal bool ReservedSlot; //名额满了以后多接的那一个，只给管理员
+        private long loginActivity;
+        private long queuedBytes, congestedSince;
         public long TimeDisconnected, TimeOutTime;
 
         byte[] _rawData = new byte[0];
@@ -120,6 +123,7 @@ namespace Server.MirNetwork
 
             TimeConnected = Envir.Time;
             TimeOutTime = TimeConnected + Settings.TimeOut;
+            loginActivity = TimeConnected;
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
@@ -290,6 +294,7 @@ namespace Server.MirNetwork
                 if (!_receiveList.TryDequeue(out p)) continue;
 
                 TimeOutTime = Envir.Time + Settings.TimeOut;
+                if (Stage is not (GameStage.None or GameStage.Login) || p is C.Login or C.NewAccount or C.ChangePassword) loginActivity = Envir.Time;
                 try { ProcessPacket(p); }
                 catch (Exception error)
                 {
@@ -307,7 +312,7 @@ namespace Server.MirNetwork
 
             if (Stage == GameStage.Game) ProcessBufferedPlayerMove();
 
-            if (Envir.Time > TimeOutTime)
+            if (Envir.Time > TimeOutTime || WaitedTooLong() || Congested())
             {
                 Disconnect(21);
                 return;
@@ -341,8 +346,30 @@ namespace Server.MirNetwork
                 }
             }
 
+            queuedBytes += data.Count;
             BeginSend(data);
         }
+
+        // 停在登录界面不动：平时 10 分钟，名额满了 1 分钟；连上以后一直不说自己是谁，30 秒。
+        private bool WaitedTooLong() =>
+            !Disconnecting && Stage is (GameStage.None or GameStage.Login) &&
+            Envir.Time - loginActivity > (Stage == GameStage.None ? 30_000 : Envir.ServerCrowded ? 60_000 : 600_000);
+
+        // 对方一直不收，没发出去的超过 2 MB 满 10 秒，或者超过 16 MB，就断开。
+        private bool Congested()
+        {
+            long waiting = queuedBytes - Interlocked.Read(ref sentBytes);
+            if (waiting <= 2 * 1024 * 1024)
+            {
+                congestedSince = 0;
+                return false;
+            }
+            if (congestedSince == 0) congestedSince = Envir.Time;
+            if (waiting <= 16 * 1024 * 1024 && Envir.Time - congestedSince < 10_000) return false;
+            MessageQueue.Enqueue($"连接收得太慢｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜积压 {waiting / 1024 / 1024} MB，已断开本连接。");
+            return true;
+        }
+
         private void ProcessPacket(Packet p)
         {
             if (p == null || Disconnecting) return;
