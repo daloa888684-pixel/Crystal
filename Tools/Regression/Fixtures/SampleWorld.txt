@@ -1,0 +1,40 @@
+物品	WoodenSword	Weapon	50	1	0	1	4	4000
+物品	IronSword	Weapon	1100	1	2	10	9	10000
+物品	PowerAxe	Weapon	10000	1	14	22	20	25000
+物品	PurifierSword	Weapon	8000	1	15	25	13	20000
+物品	GreatAxe	Weapon	20000	1	16	26	27	25000
+物品	JudgementMace	Weapon	50000	1	21	30	33	32000
+物品	DragonSword	Weapon	30000	1	19	0	22	34000
+物品	DragonSlayer	Weapon	75000	1	29	40	40	33000
+物品	WarMageStaff	Weapon	50000	1	22	30	12	18000
+物品	SoulSabre	Weapon	75000	1	31	40	22	22000
+物品	SunPotion(M)	Potion	2000	20	1	0	0	0
+物品	BenedictionOil	Scroll	10000	5	3	0	0	0
+物品	RandomTeleport	Scroll	100	20	2	0	0	0
+物品	DungeonEscape	Scroll	100	20	0	0	0	0
+物品	TownTeleport	Scroll	1000	20	1	0	0	0
+物品	GoldBar	Nothing	1000000	1	0	0	0	0
+物品	GoldChest	Nothing	10000000	1	0	0	0	0
+物品	WoomaHorn	CraftingMaterial	1000000	1	0	0	0	0
+物品	ZumaRelic	CraftingMaterial	500000	1	0	0	0	0
+物品	Bone	CraftingMaterial	500	100	0	0	0	0
+物品	WoomaHeart	Nothing	500	1	0	0	0	0
+怪物	Hen	2	5	1	9
+怪物	Deer	12	25	2	18
+怪物	Oma	15	30	0	30
+怪物	WhiteBoar	50	2000	0	3600
+怪物	RedThunderZuma	54	3000	0	5000
+怪物	ZumaTaurus	60	12000	17	12000
+怪物	WoomaTaurus	60	3000	11	6000
+地图	0	BichonProvince	700	288	616
+地图	D001	OmaCave_1F	200
+地图	D002	OmaCave_2F	200
+地图	D011	NaturalCave	300
+地图	3	MongchonProvince	700	330	330
+地图	5	PrajnaIsland	700	140	337
+地图	D515	ZumaTaurusHome	100
+物品	BlueOctagonalBox	Script	200	1	7	0	0	0
+物品	RedOctagonalBox	Script	200	1	8	0	0	0
+物品	GreenOctagonalBox	Script	200	1	9	0	0	0
+地图	DYMine4Boss	DogYoMine4Boss	150
+地图	DYMine25	DogYoMine2-5	150

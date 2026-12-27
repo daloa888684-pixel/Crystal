@@ -1,0 +1,57 @@
+;点不动 @甲买
+;期望 @乙买 扣 金币 100 给 样例药 1
+;期望 @确定买 扣 金币 100 给 样例药 1
+[@main]
+#SAY
+菜单后面还有事\\
+<甲/@甲> <乙/@乙> <丙/@丙> <丁/@丁>
+[@甲]
+#IF
+#ACT
+#CALL [\公用\记录.txt] @甲菜单
+#IF
+CHECKLEVELEX > 0
+#ACT
+SENDMSG 6 你打开了菜单
+[@乙]
+#IF
+CHECKLEVELEX > 900
+#ACT
+#CALL [\公用\记录.txt] @甲菜单
+#ELSEACT
+#CALL [\公用\记录.txt] @乙菜单
+[@甲买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+[@乙买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+[@丙]
+#IF
+#ACT
+MOV N17 5
+#CALL [\公用\记录.txt] @丙菜单
+#SAY
+上面一行\\<确定买/@确定买>
+[@确定买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#SAY
+好了\\<返回/@main>
+[@丁]
+#IF
+#ACT
+SENDMSG 6 丁响了
+#IF
+CHECKLEVELEX > 0
+#SAY
+丁的话\\<返回/@main>

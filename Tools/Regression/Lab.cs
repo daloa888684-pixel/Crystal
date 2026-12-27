@@ -287,6 +287,7 @@ internal sealed class Lab : IAsyncDisposable
         Packet.IsServer = true;
         if (openMerge || reopen)
         {
+            LinuxPaths.ShareLocalization();
             Settings.Load();
             Settings.IPAddress = Address(port).ToString();
             Settings.Port = (ushort)port;
@@ -658,6 +659,14 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         Check.That(Settings.M2HintBackground == "#2854AB", "M2 弹出说明颜色重启读回不一致");
                         Console.WriteLine("QA-M2-HINT-RESTARTED");
+                        continue;
+                    }
+
+                    if (action == "bag-layout-wide" && profile == "resume-node")
+                    {
+                        Settings.ApplySetup(() => Settings.ClientDisplay =
+                            Settings.ClientDisplay.WithBagLayout(BagLayoutKind.Wide) with { PlayerBagLayout = false });
+                        Console.WriteLine("QA-BAG-LAYOUT-SAVED");
                         continue;
                     }
 

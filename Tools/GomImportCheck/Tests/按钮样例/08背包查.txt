@@ -1,0 +1,23 @@
+;期望 @查包买 扣 金币 100 给 样例药 1
+;期望 @查包材料 扣 样例石 1 给 样例剑 1
+[@main]
+#SAY
+查背包\<查包买/@查包买> <查包材料/@查包材料>
+[@查包买]
+#IF
+CHECKBAGGAGE
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#ELSESAY
+没钱或者包满了
+[@查包材料]
+#IF
+CHECKBAGGAGE
+CHECKITEM 样例石 1
+#ACT
+TAKE 样例石 1
+GIVE 样例剑 1
+#ELSESAY
+没材料或者包满了

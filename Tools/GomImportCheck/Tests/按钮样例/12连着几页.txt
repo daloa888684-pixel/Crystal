@@ -1,0 +1,141 @@
+;点不动 @先记一下
+;期望 @给完去记 给 样例剑 1 一次
+;期望 @给完调记 给 样例剑 1 一次
+;期望 @会员领 扣 不该给 1 给 样例剑 1
+;期望 @会员领二 扣 不该给 1 给 样例剑 1
+;期望 @或后又如果 给 样例剑 1 一次
+;期望 @门后领 扣 不该给 1 给 样例剑 1
+;期望 @门后领二 扣 不该给 1 给 样例剑 1
+;期望 @双斜杠 扣 金币 100 给 样例剑 1
+;期望 @否则断 扣 金币 100 给 样例剑 1
+;期望 @变量记 给 样例剑 1 一次
+[@main]
+#IF
+#SAY
+连着几页\\
+<给完去记/@给完去记> <给完调记/@给完调记> <开会员/@开会员> <会员领/@会员领> <开会员二/@开会员二> <会员领二/@会员领二>\\
+<或后又如果/@或后又如果> <门/@门> <门二/@门二> <双斜杠/@双斜杠> <否则断/@否则断> <先记一下/@先记一下> <变量记/@变量记>
+[@给完去记]
+#IF
+EQUAL U31 0
+#ACT
+GIVE 样例剑 1
+GOTO @记录
+#ELSESAY
+领过了
+[@记录]
+#IF
+#ACT
+SETNOSUCHMARK 31 1
+[@给完调记]
+#IF
+NOT CHECKNAMELIST ..\QuestDiary\名单\领过.txt
+#ACT
+GIVE 样例剑 1
+#CALL [\公用\记录.txt] @记名单
+#ELSESAY
+领过了
+[@开会员]
+#IF
+CHECKGAMEGOLD > 99
+#ACT
+PAYNOSUCH 元宝 100
+ADDNAMELIST ..\QuestDiary\名单\会员.txt
+#SAY
+开好了
+#ELSESAY
+元宝不够
+[@会员领]
+#IF
+CHECKNAMELIST ..\QuestDiary\名单\会员.txt
+#ACT
+GIVE 样例剑 1
+#ELSESAY
+你不是会员
+[@开会员二]
+#IF
+CHECKGAMEGOLD > 99
+#ACT
+PAYNOSUCH 元宝 100
+MOV U40 1
+#ELSESAY
+元宝不够
+[@会员领二]
+#IF
+EQUAL U40 1
+#ACT
+GIVE 样例剑 1
+#ELSESAY
+你不是会员
+[@或后又如果]
+#IF
+CHECKLEVELEX > 900
+#OR
+EQUAL U33 1
+#IF
+CHECKLEVELEX > 0
+#ACT
+MESSAGEBOX 你不能领
+BREAK
+#IF
+#ACT
+MOV U33 1
+GIVE 样例剑 1
+[@门]
+#IF
+NOT CHECKVIPNOSUCH 1
+#ACT
+MESSAGEBOX 你不是会员
+BREAK
+#IF
+#SAY
+会员房\\<领/@门后领>
+[@门后领]
+#IF
+#ACT
+GIVE 样例剑 1
+[@门二]
+#IF
+NOT CHECKVIPNOSUCH 1
+#ACT
+MOV N16 1
+#IF
+EQUAL N16 1
+#SAY
+你不是会员
+#ELSESAY
+会员房\\<领/@门后领二>
+[@门后领二]
+#IF
+#ACT
+GIVE 样例剑 1
+[@双斜杠]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100 //收钱
+GIVE 样例剑 1 //给剑
+#ELSESAY
+没钱
+[@否则断]
+#IF
+CHECKGOLD 100
+#ELSEACT
+MESSAGEBOX 没钱
+BREAK
+#IF
+#ACT
+TAKE 金币 100
+GIVE 样例剑 1
+[@先记一下]
+#IF
+#ACT
+SETNOSUCHMARK 35 1
+[@变量记]
+#IF
+EQUAL U35 0
+#ACT
+GIVE 样例剑 1
+LOOPGOTO @先记一下 1
+#ELSESAY
+领过了

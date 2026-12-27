@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ScriptCheckup.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="样例.txt" LogicalName="样例.txt" />
+    <EmbeddedResource Include="样例服务端.txt" LogicalName="样例服务端.txt" />
+    <EmbeddedResource Include="..\Core\Rules*.cs;..\Core\Loader.cs" LogicalName="规则/%(Filename)%(Extension)" />
+    <ProjectReference Include="..\Core\ScriptCheckup.Core.csproj" />
+  </ItemGroup>
+</Project>

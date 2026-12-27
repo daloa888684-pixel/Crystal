@@ -43,6 +43,8 @@ public sealed class ImportResult
     public List<Remark> Remarks { get; } = [];
     public List<Tally> Tallies { get; } = [];
     public List<string> Warnings { get; } = [];
+    /// <summary>没读出来、少了它就不算搬成的东西。有一条，结论就是红的。</summary>
+    public List<string> Broken { get; } = [];
     /// <summary>搬进来的每一条，写进明细给用户核对。</summary>
     public List<ItemInfo> Items { get; } = [];
     public List<MonsterInfo> Monsters { get; } = [];
@@ -53,6 +55,16 @@ public sealed class ImportResult
     public List<string> SharedPages { get; } = [];
     /// <summary>测试服文件夹；试搬时是空的。</summary>
     public string TestServer { get; set; } = "";
+    /// <summary>写测试服时要改的配置和脚本。</summary>
+    public List<FileEdit> Edits { get; } = [];
+    public List<Feature> Features { get; } = [];
+    public List<object[]> Parameters { get; } = [];
+    public List<Suit> Suits { get; } = [];
+    /// <summary>有配方的成品。</summary>
+    public HashSet<string> Recipes { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string Report { get; set; } = "";
     public TrialStart? Start { get; set; }
 }
+
+/// <summary>套装表里的一行：引擎没有对应的功能，原样列出来。</summary>
+public sealed record Suit(int Line, List<string> Items, string Text);

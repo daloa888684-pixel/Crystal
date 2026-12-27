@@ -1,0 +1,107 @@
+; 【16 装备刻名】给装备起个自己的名字。有屏蔽词、有长度限制，改了只变显示的名字，属性和脚本都不受影响。
+;     别人能把木剑刻成「屠龙」拿去骗人。不想有这种事，就把好装备的名字也写进屏蔽词。
+; 【装在哪】1 新建一个 NPC，脚本名填 脚本样例/16_装备刻名
+;     2 把 屏蔽词.txt 放到 Envir\QuestDiary\脚本样例\屏蔽词.txt（44 全服喊话也用它）
+; 【能改的】@设置 里带 ★ 的收费；@@刻 里带 ★ 的字数；屏蔽词一行一个，自己往里加。
+; 【怎么验收】1 填屏蔽词、填 9 个字、填 <、/ 这类符号、空着，都提示不行，金币不变。
+;     2 填「大雄的刀」，装备名字变了，金币少一次。3 小退再上来名字还在。4 点「洗掉名字」变回原名。
+
+[@设置]
+#ACT
+; ★ 刻一次多少金币
+MOV N$样16_金 50000
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+刻个名字 <$STR(N$样16_金)> 金币，洗掉不要钱。
+<放装备/@放>
+<关闭/@EXIT>
+
+[@放]
+#ACT
+OPENITEMBOX @放好了 装备刻名 把要刻名的装备放进来
+#SAY
+把装备从背包放进框里。
+<返回/@收起>
+
+[@收起]
+#ACT
+CLOSEITEMBOX
+GOTO @MAIN
+
+[@放好了]
+#IF
+CHECKOKITEMTYPE 装备
+#ACT
+ETGETITEMFIELDVALUE -1 NewName S$样16_显示
+#SAY
+<$STR(S$样16_显示)>，想怎么样？
+<刻名字/@@刻>
+<洗掉名字/@洗>
+<算了/@收起>
+#ELSESAY
+这里只收装备。
+<返回/@收起>
+#ELSEACT
+RETURNOKITEM
+
+[@洗]
+#IF
+CHECKOKITEMTYPE 装备
+#ACT
+CHANGEITEMNAME -1 0
+#SAY
+洗掉了，变回原来的名字。
+<返回/@收起>
+
+[@@刻]
+#ACT
+CALLEX @设置
+MOV S$样16_名 "%INPUTSTR"
+#IF
+NOT CHECKOKITEMTYPE 装备
+#SAY
+先把装备放进框里。
+<返回/@收起>
+#ACT
+BREAK
+; ★ 1 到 8 个字
+#IF
+CHKSTRLEN <$STR(S$样16_名)> >= 1
+CHKSTRLEN <$STR(S$样16_名)> <= 8
+CHKSTR <$STR(S$样16_名)> 不包含 <
+CHKSTR <$STR(S$样16_名)> 不包含 >
+CHKSTR <$STR(S$样16_名)> 不包含 /
+CHKSTR <$STR(S$样16_名)> 不包含 $
+CHKSTR <$STR(S$样16_名)> 不包含 " "
+#ACT
+#ELSESAY
+名字要 1 到 8 个字，不能带空格和 < > / $。
+<重新填/@@刻>
+<返回/@收起>
+#ELSEACT
+BREAK
+#IF
+CHECKCONTAINSTEXTLISTEX ..\QuestDiary\脚本样例\屏蔽词.txt <$STR(S$样16_名)>
+#SAY
+这个名字不能用，换一个。
+<重新填/@@刻>
+<返回/@收起>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样16_金)>
+#SAY
+金币不够，要 <$STR(N$样16_金)>。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+CHANGEITEMNAME -1 "<$STR(S$样16_名)>"
+TAKEGOLD <$STR(N$样16_金)>
+#SAY
+刻好了，现在叫 <$STR(S$样16_名)>。
+<返回/@收起>

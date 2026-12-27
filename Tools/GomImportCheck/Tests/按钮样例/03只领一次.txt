@@ -1,0 +1,107 @@
+;期望 @名单领 给 样例剑 1 一次
+;期望 @名单反 给 样例剑 1 一次
+;期望 @或两段 给 样例剑 1 一次
+;期望 @或三段 给 样例剑 1 一次
+;期望 @或四段 给 样例剑 1 一次
+;期望 @标记领 给 样例剑 1 一次
+;期望 @变量领 给 样例剑 1 一次
+;期望 @每天领 给 样例剑 1 一次
+;期望 @等级礼 给 样例剑 1 一次
+[@main]
+#SAY
+领东西\
+<名单领/@名单领> <名单反/@名单反> <或两段/@或两段> <或三段/@或三段> <或四段/@或四段>\
+<标记领/@标记领> <变量领/@变量领> <每天领/@每天领> <等级礼/@等级礼>
+[@名单领]
+#IF
+CHECKNAMELIST ..\QuestDiary\名单\领过.txt
+#SAY
+你领过了
+#ELSEACT
+ADDNAMELIST ..\QuestDiary\名单\领过.txt
+GIVE 样例剑 1
+[@名单反]
+#IF
+NOT CHECKNAMELIST QuestDiary\名单\领过2.txt
+#ACT
+ADDNAMELIST QuestDiary\名单\领过2.txt
+GIVE 样例剑 1
+#ELSESAY
+你领过了
+[@或两段]
+#IF
+CHECKNAMELIST ..\QuestDiary\名单\或二.txt
+#OR
+CHECKLEVELEX > 900
+#ACT
+MESSAGEBOX 你不能领
+BREAK
+#IF
+#ACT
+ADDNAMELIST ..\QuestDiary\名单\或二.txt
+GIVE 样例剑 1
+[@或三段]
+#IF
+CHECKNAMELIST ..\QuestDiary\名单\或三.txt
+#OR
+CHECKLEVELEX > 900
+#OR
+CHECKPKPOINT 200
+#ACT
+MESSAGEBOX 你不能领
+BREAK
+#IF
+#ACT
+ADDNAMELIST ..\QuestDiary\名单\或三.txt
+GIVE 样例剑 1
+[@或四段]
+#OR
+CHECKLEVELEX > 900
+#OR
+CHECKNAMELIST ..\QuestDiary\名单\或四.txt
+#OR
+CHECKPKPOINT 200
+#OR
+CHECKLEVELEX > 800
+#ACT
+MESSAGEBOX 你不能领
+BREAK
+#IF
+#ACT
+ADDNAMELIST ..\QuestDiary\名单\或四.txt
+GIVE 样例剑 1
+[@标记领]
+#IF
+CHECK [100] 0
+#ACT
+SET [100] 1
+GIVE 样例剑 1
+#ELSESAY
+你领过了
+[@变量领]
+#IF
+EQUAL U10 0
+#ACT
+MOV U10 1
+GIVE 样例剑 1
+#ELSESAY
+你领过了
+[@每天领]
+#IF
+SMALL J5 1
+#ACT
+INC J5 1
+GIVE 样例剑 1
+#ELSESAY
+今天领过了
+[@等级礼]
+#IF
+CHECKLEVELEX > 5
+EQUAL U11 0
+#ACT
+MOV U11 1
+GIVE 样例剑 1
+#SAY
+给你
+#ELSESAY
+不行

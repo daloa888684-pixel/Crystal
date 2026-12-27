@@ -290,6 +290,9 @@ namespace Server.MirObjects
             PendingGuildInvite = null;
             if (Node == null) return;
 
+            ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
+            if (Node == null) return;
+
             safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
@@ -646,6 +649,7 @@ namespace Server.MirObjects
                     CompleteMine(action.Params);
                     break;
                 case DelayedType.NPC:
+                    action.FlaggedToRemove = true; //页里让人下线时，不会把正在跑的这条再跑一遍
                     CompleteNPC(action.Params, action);
                     break;
                 case DelayedType.PersonalNpcTimer:
@@ -683,7 +687,8 @@ namespace Server.MirObjects
         internal void DieFromHit(MapObject hitSource)
         {
             if (ScriptTriggers.TryGetArg(this, ScriptTriggers.EtDeathBeforeMark, out _)) return;
-            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime &&
+            if (ScriptRevive(hitSource)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
+            if (SpecialMode.HasFlag(SpecialItemMode.Revival) && Envir.Time > LastRevivalTime && ScriptChance(10) &&
                 !(hitSource != null && EtElementCatalog.Roll(hitSource.Stats[Stat.EtPreventRevival])))
             {
                 LastRevivalTime = Envir.Time + 300000;
@@ -2283,6 +2288,7 @@ namespace Server.MirObjects
             if (string.IsNullOrEmpty(message)) return;
             if (CrossSiege.HandleCommand(this, message)) return;
             if (CrossSiege.IsCenter) return;
+            if (message[0] != '@' && ScriptForbids(ScriptBan.Chat)) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
             if (!CanSendChatNow()) return;
@@ -2536,6 +2542,7 @@ namespace Server.MirObjects
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
+                if (CustomEquipmentSets.ProcessCommand(this, parts)) return; //GM @重载套装（claude/custom-equipment-sets）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
                 if (DropVisibility.ProcessCommand(this, parts)) return;
@@ -6428,7 +6435,7 @@ namespace Server.MirObjects
                 break;
             }
 
-            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item))
+            if (item == null || index == -1 || ItemInstanceStore.AdditionalBindingMismatch(item, this) || !CanUseItem(item) || ScriptForbids(ScriptBan.UseItem))
             {
                 Enqueue(p);
                 return;
@@ -8026,7 +8033,7 @@ namespace Server.MirObjects
         public void DropItem(ulong id, ushort count, bool isHeroItem)
         {
             S.DropItem p = new S.DropItem { UniqueID = id, Count = count, HeroItem = isHeroItem, Success = false };
-            if (Dead)
+            if (Dead || ScriptForbids(ScriptBan.Drop))
             {
                 Enqueue(p);
                 return;
@@ -8159,6 +8166,7 @@ namespace Server.MirObjects
         }
         public void DropGold(uint gold)
         {
+            if (ScriptForbids(ScriptBan.Drop)) return;
             if (Settings.ManualDropGoldLimit != 0 && gold > Settings.ManualDropGoldLimit)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ManualDropGoldLimited, Settings.ManualDropGoldLimit), ChatType.System);
@@ -11595,7 +11603,7 @@ namespace Server.MirObjects
 
         public void TradeRequest()
         {
-            if (Envir.Time < NextTradeTime) return;
+            if (Envir.Time < NextTradeTime || ScriptForbids(ScriptBan.Trade)) return;
             NextTradeTime = Envir.Time + Settings.TradeDelay;
 
             if (TradePartner != null)
@@ -11688,6 +11696,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (accept && ScriptForbids(ScriptBan.Trade)) accept = false;
             if (!accept)
             {
                 TradeInvitation.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerRefusedTrade), Info.Name), ChatType.System);
@@ -11770,6 +11779,12 @@ namespace Server.MirObjects
             if (!confirm)
             {
                 TradeLocked = false;
+                return;
+            }
+
+            if (TradePartner != null && (ScriptForbids(ScriptBan.Trade) || TradePartner.ScriptForbids(ScriptBan.Trade)))
+            {
+                TradeCancel();
                 return;
             }
 
@@ -14340,7 +14355,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (!player.AllowMarriage)
+                if (!player.AllowMarriage && !ScriptAsks) //脚本仪式在页面里问对方（claude/gom-marry-master）
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ProposalNotAllowed), ChatType.System);
                     return;
@@ -14377,7 +14392,7 @@ namespace Server.MirObjects
                 }
 
                 player.MarriageProposal = this;
-                player.Enqueue(new S.MarriageRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.MarriageRequest { Name = Info.Name });
             }
             else
             {
@@ -14495,7 +14510,7 @@ namespace Server.MirObjects
                 }
 
                 player.DivorceProposal = this;
-                player.Enqueue(new S.DivorceRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.DivorceRequest { Name = Info.Name });
             }
             else
             {
@@ -14700,7 +14715,7 @@ namespace Server.MirObjects
             {
                 mentor.MentorRequest = null;
 
-                if (!mentor.AllowMentor)
+                if (!mentor.AllowMentor && !ScriptAsks)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNotAllowMentorRequests), mentor.Info.Name), ChatType.System);
                     return;
@@ -14730,7 +14745,7 @@ namespace Server.MirObjects
                 }
 
                 mentor.MentorRequest = this;
-                mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
+                if (!ScriptAsks) mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequestSent), ChatType.System);
             }
 

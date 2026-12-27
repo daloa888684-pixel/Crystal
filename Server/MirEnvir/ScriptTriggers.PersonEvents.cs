@@ -110,6 +110,7 @@ namespace Server.MirEnvir
         internal static void PersonItemEvent(HumanObject actor, string name, UserItem item, int slot, string location, int count = 0)
         {
             if (actor is not PlayerObject player || player.Node == null || item?.Info == null) return;
+            if (name == "ItemDamage") OnOldGomBroken(player, item, slot); //[@ItemDamage位置]（claude/gom-triggers-values）
             string[] keys = PersonKeys(name, item.Info.Name, item.Info.FriendlyName);
             if (keys == null && name == "ItemIntoBag")
                 keys = PersonKeys("AddBag", item.Info.Name, item.Info.FriendlyName);
