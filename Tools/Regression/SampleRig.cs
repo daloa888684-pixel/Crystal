@@ -317,6 +317,14 @@ internal static class SampleRig
                 if (order.Length > 2) ScriptVars.SetInt(null, global, long.Parse(order[2]));
                 return ScriptVars.GetString(null, global);
             }
+            if (order[0] == "改怪名") // 底板把怪物名改成中文以后
+            {
+                var beast = Envir.Main.MonsterInfoList.Find(x => x.Name == order[1]);
+                File.WriteAllText(Path.Combine(Settings.ConfigPath, "GmDatabaseNameAliases.json"), JsonSerializer.Serialize(new { Monsters = new[] { new { beast.Index, OriginalName = order[1], CurrentName = order[2] } } }));
+                typeof(Envir).Assembly.GetType("Server.MirEnvir.GmDatabaseNameAliases")!.GetMethod("Load", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null, new object[] { Settings.ConfigPath });
+                beast.Name = order[2];
+                return "好";
+            }
             if (order[0] == "数怪")
             {
                 return Beasts(Place(order[1]), order[2]).Count().ToString();

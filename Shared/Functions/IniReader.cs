@@ -1,7 +1,7 @@
 ﻿using System.Drawing;
 using System.Text;
 
-public class InIReader
+public partial class InIReader
 {
     #region Fields
     private readonly List<string> _contents;
@@ -23,6 +23,12 @@ public class InIReader
         }
 
         _contents = new List<string>();
+        if (MergeOnSave)
+        {
+            OpenForMerge();
+            return;
+        }
+
         Reload();
     }
 
@@ -138,6 +144,12 @@ public class InIReader
     public void Save()
     {
         if (_batching || _unread) return;
+        if (_merge)
+        {
+            SaveMerged();
+            return;
+        }
+
         try
         {
             byte[] text = Encode();

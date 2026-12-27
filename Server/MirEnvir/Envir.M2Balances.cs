@@ -6,9 +6,31 @@ namespace Server.MirEnvir;
 public sealed record M2BalanceRow(PlayerObject Session, int Role, int Slot, string Title, long Amount, long Limit);
 public sealed record M2BalanceEdit(M2BalanceRow Before, long Amount);
 
+/// <summary>资料页打开时框里的字。没改过的框不提交，改过的框先和现在的值比对。</summary>
+public sealed record M2BasicText(string Name, string Level, string Pk, string Gold, string Credit)
+{
+    public static M2BasicText Read(CharacterInfo info) => new(info.Name, info.Level.ToString(), info.PKPoints.ToString(),
+        info.AccountInfo.Gold.ToString("N0"), info.AccountInfo.Credit.ToString("N0"));
+}
+
 /// <summary>资料页全部输入校验通过后再一次写入，避免某个数字不合法时其他资料已被改写。</summary>
 public static class M2BasicProfile
 {
+    public static void Apply(CharacterInfo info, M2BasicText before, M2BasicText after)
+    {
+        if (info?.AccountInfo == null || info.Deleted)
+            throw new InvalidOperationException("角色或账号已失效。");
+        var now = M2BasicText.Read(info);
+        string Pick(string title, string old, string edited, string current)
+        {
+            if (edited == old) return current;
+            return current == old ? edited : throw new InvalidOperationException($"{title}已经从 {old} 变成 {current}，请重新打开再改。");
+        }
+        Apply(info, Pick("角色名", before.Name, after.Name, now.Name), Pick("等级", before.Level, after.Level, now.Level),
+            Pick("PK 点数", before.Pk, after.Pk, now.Pk), Pick("金币", before.Gold, after.Gold, now.Gold),
+            Pick("元宝", before.Credit, after.Credit, now.Credit));
+    }
+
     public static void Apply(CharacterInfo info, string name, string levelText, string pkText, string goldText, string creditText)
     {
         if (info?.AccountInfo == null || info.Deleted)

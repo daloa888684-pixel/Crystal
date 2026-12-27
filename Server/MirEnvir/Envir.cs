@@ -2298,6 +2298,7 @@ namespace Server.MirEnvir
                     RuntimeGuard.Run("连接记录收尾", this, static world => world.FlushAddressWindows(true));
                     RuntimeGuard.Run("停止状态监听", () => _StatusPort?.Stop());
                     RuntimeGuard.Run("停止管理服务", () => http?.Stop());
+                    RuntimeGuard.Run("M2操作收尾", CancelMainLoopJobs);
                     RuntimeGuard.Run("停止充值服务", () => Recharge.RechargeSystem.Stop());
                 }
                 finally { _thread = null; }
@@ -2410,6 +2411,7 @@ namespace Server.MirEnvir
             RuntimeGuard.Run("数据库重载", this, static world => world.ProcessDatabaseReload());
             RuntimeGuard.Run("城堡概况", this, static world => world.ProcessCastleOverview());
             RuntimeGuard.Run("M2余额", this, static world => world.ProcessM2Balances());
+            RuntimeGuard.Run("M2操作", this, static world => world.ProcessMainLoopJobs());
             RuntimeGuard.Run("技能与宠物", static () => GomMovePet.Process()); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
             RuntimeGuard.Run("充值系统", this, static world => Recharge.RechargeSystem.Process(world));
             RuntimeGuard.Run("脚本触发", static () => ScriptTriggers.Process()); //脚本触发（feature-script-vars）
@@ -2571,7 +2573,7 @@ namespace Server.MirEnvir
 
         public void SaveDB()
         {
-            lock (DatabaseWriteLock) SaveDatabase();
+            lock (DatabaseWriteLock) SaveWorld();
         }
 
         public static void SaveMapClimate(int index, LightSetting light, WeatherSetting weather)
@@ -2598,7 +2600,7 @@ namespace Server.MirEnvir
                 }
                 try
                 {
-                    if (!(liveMap == null ? Edit : Main).SaveDatabase())
+                    if (!(liveMap == null ? Edit : Main).SaveWorld())
                         throw new InvalidOperationException("世界库未完整读取，请恢复同批备份并重新打开服务端。");
                 }
                 catch
@@ -2794,6 +2796,7 @@ namespace Server.MirEnvir
                 try
                 {
                     if (!ReadDatabaseContents(path)) return false;
+                    if (this == Main) lock (DatabaseWriteLock) editedWorldTail = null;
                     databaseState = ReadState.Complete;
                     Recovered(Area.世界);
                     return true;
@@ -3567,6 +3570,7 @@ namespace Server.MirEnvir
         {
             ShutdownStep("动态路线", DynamicNpcRoutes.Stop);
             ShutdownStep("外部脚本数据", ScriptExternalData.Stop);
+            ShutdownStep("M2操作", CancelMainLoopJobs);
             ShutdownStep("重载请求", CancelDatabaseReload);
             ShutdownStep("城堡请求", CancelCastleOverview);
             ShutdownStep("账户请求", CancelM2Balances);

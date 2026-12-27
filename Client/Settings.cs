@@ -207,8 +207,8 @@ namespace Client
 
 
         //AutoPatcher
-        public static bool P_Patcher = true;
-        public static string P_Host = @"http://mirfiles.com/mir2/cmir/patch/";
+        public static bool P_Patcher = false;
+        public static string P_Host = string.Empty;
         public static string P_PatchFileName = @"PList.gz";
         public static bool P_NeedLogin = false;
         public static string P_Login = string.Empty;
