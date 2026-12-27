@@ -71,12 +71,12 @@
 动	DIV	DIV N$次数 <$STR(N$次数)> 10（写三个：结果、数一、数二）
 动	PERCENT	PERCENT N$次数 <$STR(N$次数)> 200（写三个：结果、数一、数二）
 动	MOVR	MOVR N$点 1 10（结果、最小、最大）
-动	FORMULATION	FORMULATION (1+2)*3 N$得数（结果不能放 N1，放 U1 或者 N$名字）
+动	FORMULATION	FORMULATION (1+2)*3 N$得数（公式在前，放结果的变量在最后）
 动	GETHUMVAR	GETHUMVAR 张三 N$积分 N$他的积分（变量写 N$名字，不能写 N1）
 动	SETHUMVAR	SETHUMVAR 张三 N$积分 5（变量写 N$名字，不能写 N1）
-动	GETLISTSTRING	GETLISTSTRING ..\QuestDiary\文本.txt 0 S$一句（结果不能放 S1，放 T1 或者 S$名字）
+动	GETLISTSTRING	GETLISTSTRING ..\QuestDiary\文本.txt 0 S$一句（放结果的变量在最后）
 动	READINIVALUE	READCONFIGFILEITEM ..\QuestDiary\a.ini 段 键 S$值
 动	WRITEINIVALUE	WRITECONFIGFILEITEM ..\QuestDiary\a.ini 段 键 值
 动	ANSIREPLACETEXT	STRREPLACE S$话 你好吗 好 坏（结果的变量写在最前面）
-动	GETITEMSNUMBER	GETITEMSNUMBER 骨头 N$有几个（结果不能放 N1，放 U1 或者 N$名字）
+动	GETITEMSNUMBER	GETITEMSNUMBER 骨头 N$有几个（放结果的变量在最后）
 动	GETMAPHUMCOUNT	GETMAPHUMCOUNT 3 0 N$人数（中间多一个 0）

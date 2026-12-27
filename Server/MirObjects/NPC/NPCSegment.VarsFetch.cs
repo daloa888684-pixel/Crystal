@@ -523,7 +523,7 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            if (SLVarRef(player, target, out ScriptVars.VarRef tv) && tv.IsString)
+                            if (SLTarget(player, target, out ScriptVars.VarRef tv) && tv.IsString)
                                 SLSet(player, target, VFFormula.Format(result));
                             else
                                 SLSet(player, target, VFFormula.ToLong(result));
@@ -592,7 +592,7 @@ namespace Server.MirObjects
                             }
 
                             //找不到人：自己变量写成空（整数变量就是 0），免得留着上次的值
-                            if (SLVarRef(player, target, out ScriptVars.VarRef tv) && !tv.IsString && !long.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out _) && value.Length > 0)
+                            if (SLTarget(player, target, out ScriptVars.VarRef tv) && !tv.IsString && !long.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out _) && value.Length > 0)
                             {
                                 MessageQueue.Enqueue(string.Format("取数到变量：GETHUMVAR 取到的 \"{0}\" 不是整数，写不进 {1}（要存文字用 T/A 变量）（页面 {2}）", value, tv.Display, Key));
                                 return;
