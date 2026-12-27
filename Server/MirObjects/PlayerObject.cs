@@ -10080,6 +10080,9 @@ namespace Server.MirObjects
                             newItem.WeddingRing = item.WeddingRing;
                             newItem.Identified = item.Identified;
                             newItem.Cursed = item.Cursed;
+                            newItem.StrengthenLevel = item.StrengthenLevel; //只洗附加属性，强化等级和来历留着
+                            newItem.GMMade = item.GMMade;
+                            newItem.IsShopItem = item.IsShopItem;
 
                             Info.Inventory[i] = newItem;
 
