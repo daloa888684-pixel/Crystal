@@ -16,8 +16,8 @@ namespace Server.MirObjects
         }
 
         private ScriptWarState _scriptWar = new();
-        private bool _scriptWarActive;
-        private string ScriptWarPath => Path.Combine(Settings.ConquestsPath, $"{Info.Index}.script-war.json");
+        private bool _scriptWarActive, _scriptWarChanged;
+        private string ScriptWarPath => DurableStore.SiegeFile(Info.Index);
 
         internal DateTime ScriptLastWar => _scriptWar.LastWar;
         internal DateTime ScriptOwnerSince => _scriptWar.OwnerId == GuildInfo.Owner ? _scriptWar.OwnerSince : default;
@@ -36,22 +36,18 @@ namespace Server.MirObjects
             }
         }
 
-        private bool SaveScriptWar(ScriptWarState state)
+        private void SaveScriptWar(ScriptWarState state)
         {
-            string temporary = ScriptWarPath + ".tmp";
-            try
-            {
-                Directory.CreateDirectory(Settings.ConquestsPath);
-                File.WriteAllText(temporary, JsonSerializer.Serialize(state));
-                File.Move(temporary, ScriptWarPath, overwrite: true);
-                _scriptWar = state;
-                return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                MessageQueue.Instance.Enqueue($"保存攻城脚本记录失败 {ScriptWarPath}：{ex.Message}");
-                return false;
-            }
+            _scriptWar = state;
+            _scriptWarChanged = true;
+        }
+
+        /// <summary>有改动才取，和账号、行会、城堡同一批提交。</summary>
+        internal DurableStore.Extra CaptureScriptWar()
+        {
+            if (!_scriptWarChanged) return null;
+            _scriptWarChanged = false;
+            return new DurableStore.Extra($"siege/{Info.Index}", JsonSerializer.SerializeToUtf8Bytes(_scriptWar));
         }
 
         internal void RegisterScriptWar(IEnumerable<GuildObject> applicants, int days)

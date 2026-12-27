@@ -22,7 +22,7 @@ internal sealed class ClassicGomLifeProfile() : ClassicGomProfile("Life")
             if (id == 3) CharacterExtraStore.Get(role).OfflinePlay = new OfflinePlayRecord { FromUtc = DateTime.UtcNow.AddMinutes(-10), Minutes = 5, ExpPerMinute = 1000 };
         }
         world.SaveAccounts();
-        CharacterExtraStore.Save();
+        CharacterExtraStore.TrySave();
     }
 
     public override void Scripts()

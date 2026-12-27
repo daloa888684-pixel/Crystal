@@ -36,17 +36,11 @@ internal static class GuildWarStore
     private static GuildObject Find(Envir world, int index, string name) =>
         world.Guilds.FirstOrDefault(guild => guild.Guildindex == index && string.Equals(guild.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>有变化才写。写不进去只记日志，这次的行会战照常打。</summary>
-    internal static void Save(Envir world)
+    /// <summary>有变化才取，和账号、行会的钱同一批提交。</summary>
+    internal static DurableStore.Extra Capture(Envir world)
     {
-        try
-        {
-            string text = JsonSerializer.Serialize(world.GuildsAtWar.Where(war => war.TimeRemaining > 0)
-                .Select(war => new Entry(war.GuildA.Guildindex, war.GuildA.Name, war.GuildB.Guildindex, war.GuildB.Name, war.TimeRemaining)));
-            if (text == saved) return;
-            DurableStore.Write(FileName, writer => writer.Write(System.Text.Encoding.UTF8.GetBytes(text)));
-            saved = text;
-        }
-        catch (Exception error) { RuntimeGuard.Report("保存行会战剩余时间", error); }
+        string text = JsonSerializer.Serialize(world.GuildsAtWar.Where(war => war.TimeRemaining > 0)
+            .Select(war => new Entry(war.GuildA.Guildindex, war.GuildA.Name, war.GuildB.Guildindex, war.GuildB.Name, war.TimeRemaining)));
+        return text == saved ? null : new DurableStore.Extra(FileName, System.Text.Encoding.UTF8.GetBytes(text), Published: () => saved = text);
     }
 }

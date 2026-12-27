@@ -778,7 +778,6 @@ namespace Server.MirObjects
             }
 
             Envir.GuildsAtWar.Add(new GuildAtWar(this, enemyGuild));
-            GuildWarStore.Save(Envir);
             UpdatePlayersColours();
             enemyGuild.UpdatePlayersColours();
             return true;

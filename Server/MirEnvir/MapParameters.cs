@@ -147,19 +147,9 @@ namespace Server.MirEnvir
             }
         }
 
-        internal static void SaveVisits()
-        {
-            if (Interlocked.Exchange(ref _dirty, 0) == 0) return;
-            try
-            {
-                WriteFile(VisitPath, Visits.ToArray().ToDictionary(pair => pair.Key, pair => pair.Value));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Interlocked.Exchange(ref _dirty, 1);
-                MessageQueue.Instance.Enqueue($"地图停留记录保存失败：{ex.Message}");
-            }
-        }
+        /// <summary>有改动才取，和账号同一批提交。</summary>
+        internal static DurableStore.Extra CaptureVisits() => Interlocked.Exchange(ref _dirty, 0) == 0 ? null
+            : new DurableStore.Extra(Path.GetFileName(VisitPath), JsonSerializer.SerializeToUtf8Bytes(Visits.ToArray().ToDictionary(pair => pair.Key, pair => pair.Value), Format));
 
         private static void WriteFile<T>(string path, T data)
         {

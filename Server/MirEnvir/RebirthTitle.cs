@@ -502,7 +502,7 @@ namespace Server.MirEnvir
 
     /// <summary>
     /// 角色扩展数据单独存在服务端目录的 Server.MirExtra.json，不改 Server.MirADB 的格式
-    /// （这样以后合并官方新版本不会坏账号库）。和账号库同一时机保存。
+    /// （这样以后合并官方新版本不会坏账号库）。和账号库同一批提交。
     /// </summary>
     public static class CharacterExtraStore
     {
@@ -562,20 +562,25 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        public static void Save() => TrySave();
-
-        internal static bool TrySave()
+        internal static DurableStore.Extra Capture()
         {
-            lock (Lock) return Store.Save(() =>
-            {
-                var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
-                                            (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
-                                            (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue ||
-                                            x.Value.PersonalStallOpen || x.Value.PersonalStallName != null ||
-                                            x.Value.PersonalStallBanned || x.Value.OfflinePlay != null)
-                                .ToDictionary(x => x.Key, x => x.Value);
-                return JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
-            });
+            lock (Lock) return Store.Capture(Serialize);
+        }
+
+        public static bool TrySave()
+        {
+            lock (Lock) return Store.Save(Serialize);
+        }
+
+        private static string Serialize()
+        {
+            var keep = _data.Where(x => x.Value.Rebirth > 0 || (x.Value.Titles?.Count ?? 0) > 0 ||
+                                        (x.Value.Fashions?.Count ?? 0) > 0 || (x.Value.Wings?.Count ?? 0) > 0 ||
+                                        (x.Value.CrossSiegeTitleClaims?.Count ?? 0) > 0 || x.Value.PrayerExpiresUtc.HasValue ||
+                                        x.Value.PersonalStallOpen || x.Value.PersonalStallName != null ||
+                                        x.Value.PersonalStallBanned || x.Value.OfflinePlay != null)
+                            .ToDictionary(x => x.Key, x => x.Value);
+            return JsonSerializer.Serialize(keep, new JsonSerializerOptions { WriteIndented = false });
         }
     }
 }

@@ -122,7 +122,7 @@ internal static partial class Scenarios
             castle.WarIsOn = false;
             Pass(castle, monday.AddHours(20).AddMinutes(5));
             Check.That(!castle.WarIsOn, "停掉以后又开了");
-            string saved = File.ReadAllText(Path.Combine(Settings.ConquestsPath, castle.Info.Index + ".script-war.json"));
+            string saved = ScriptWarRecord(castle);
             Check.That(saved.Contains("\"Applicants\":[]"), "登记名单没有清");
             Pass(castle, monday.AddDays(7).AddHours(20).AddMinutes(1));
             Check.That(!castle.WarIsOn, "没人报名也开了");

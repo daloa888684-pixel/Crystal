@@ -76,37 +76,65 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         return result;
     }
 
+    private (byte[] Next, byte[] Old) Prepare(Func<string> serialize)
+    {
+        if (loaded == false || loaded == null && (Read(path) != null || Read(Backup) != null))
+            throw new InvalidOperationException("尚未完整读入，保留原档，请恢复并重新读取。");
+        byte[] next = Encoding.UTF8.GetBytes(serialize());
+        Decode(next);
+        byte[] old = Read(path);
+        if (old == null || old.AsSpan().SequenceEqual(next)) return (next, old);
+        try { Decode(old); }
+        catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
+        {
+            MessageQueue.Instance.Enqueue($"存档读取｜{path}｜原文件无效，已保留 {Backup}｜{error.Message}");
+            return (next, null);
+        }
+        if (fromBackup)
+        {
+            loaded = false;
+            throw new InvalidOperationException("回退之后发现可用的主档，已保留两份文件，请核对后重新加载。");
+        }
+        return (next, old);
+    }
+
+    private void Published()
+    {
+        fromBackup = false;
+        loaded = true;
+        Envir.Main.Recovered(area);
+    }
+
+    /// <summary>取出这一刻的内容，和账号同一批提交。没有变化或者取不出来返回 null，取不出来会报警并保留原文件。</summary>
+    internal DurableStore.Extra Capture(Func<string> serialize)
+    {
+        try
+        {
+            var (next, old) = Prepare(serialize);
+            if (old == null || !old.AsSpan().SequenceEqual(next))
+                return new DurableStore.Extra(Path.GetFileName(path), next, old != null, Published);
+            Published();
+            return null;
+        }
+        catch (Exception error)
+        {
+            Envir.Main.Alarm(area, path, error, retry: loaded != false);
+            return null;
+        }
+    }
+
+    /// <summary>马上写进文件，给 M2 的修改用。写好以后请主循环尽快补存一次账号，让两边是同一刻的。</summary>
     internal bool Save(Func<string> serialize, bool editor = false)
     {
         try
         {
             if (editor && !Envir.Main.AllowSidecarEdit)
                 throw new InvalidOperationException("账号存档尚未完整读入，已拒绝修改，请先正常开服。");
-            if (loaded == false || loaded == null && (Read(path) != null || Read(Backup) != null))
-                throw new InvalidOperationException("尚未完整读入，保留原档，请恢复并重新读取。");
-            byte[] next = Encoding.UTF8.GetBytes(serialize());
-            Decode(next);
-            byte[] old = Read(path);
-            if (old != null)
-            {
-                bool valid = true;
-                try { Decode(old); }
-                catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
-                {
-                    valid = false;
-                    MessageQueue.Instance.Enqueue($"存档读取｜{path}｜原文件无效，已保留 {Backup}｜{error.Message}");
-                }
-                if (valid && fromBackup)
-                {
-                    loaded = false;
-                    throw new InvalidOperationException("回退之后发现可用的主档，已保留两份文件，请核对后重新加载。");
-                }
-                if (valid) DurableStore.Write(Backup, writer => writer.Write(old));
-            }
+            var (next, old) = Prepare(serialize);
+            if (old != null) DurableStore.Write(Backup, writer => writer.Write(old));
             DurableStore.Write(path, writer => writer.Write(next));
-            fromBackup = false;
-            loaded = true;
-            Envir.Main.Recovered(area);
+            Published();
+            Envir.Main.SaveAccountsSoon();
             return true;
         }
         catch (Exception error)

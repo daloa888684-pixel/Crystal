@@ -161,28 +161,28 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        public static void Save()
+        internal static DurableStore.Extra Capture()
         {
-            lock (Lock) SaveSnapshot(_data.Global, editor: false);
+            lock (Lock) return Store.Capture(() => Serialize(_data.Global, _data.Players));
         }
 
-        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null, bool editor = true)
+        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null) =>
+            Store.Save(() => Serialize(global, players ?? _data.Players), editor: true);
+
+        private static string Serialize(VarBag global, Dictionary<int, VarBag> players)
         {
-            Store.Save(() =>
+            var file = new VarFile
             {
-                var file = new VarFile
-                {
-                    Version = _data.Version,
-                    Global = global,
-                    Players = (players ?? _data.Players).Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
-                };
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-                return JsonSerializer.Serialize(file, options);
-            }, editor);
+                Version = _data.Version,
+                Global = global,
+                Players = players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
+            };
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            };
+            return JsonSerializer.Serialize(file, options);
         }
 
         private static VarBag Bag(PlayerObject player, VarScope scope)
