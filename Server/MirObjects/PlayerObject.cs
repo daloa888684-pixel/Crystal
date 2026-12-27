@@ -4883,7 +4883,8 @@ namespace Server.MirObjects
 
             if (Dead && action?.ScriptOrigin != null)
             {
-                new ScriptPoint(action.ScriptOrigin.Key, 0, page).Skip($"角色 {Name} 已经死亡，到点的这一页不执行");
+                action.Time = Envir.Time + 1000; // 先留着，复活以后再跑
+                ActionList.Add(action);
                 return;
             }
 
