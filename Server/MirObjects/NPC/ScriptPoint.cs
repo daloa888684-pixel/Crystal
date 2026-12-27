@@ -42,7 +42,11 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
 
     public static bool Reject(string reason)
     {
-        if (!_rejected || _current.Number <= 0) _current.Report(reason);
+        if (!_rejected || _current.Number <= 0)
+        {
+            if (ScriptRun.Active) ScriptRun.Write(_current, reason); //执行时同一处同一种错一分钟记一次
+            else _current.Report(reason);
+        }
         _rejected = true;
         return false;
     }

@@ -21,7 +21,7 @@ internal static partial class Scenarios
             ("CalcOk", true, "MOV C1 40000\nCALC C1 * 50000"),
             ("CalcText", true, "MOV C1 甲\nCALC C1 + 乙"),
             ("DivZero", false, "MOV U71 0\nDIV U72 100 <$STR(U71)>"),
-            ("FormulaZero", false, "MOV U71 0\nFORMULATION 100/U71 U72"),
+            ("FormulaZero", true, "MOV U71 0\nMOV U72 5\nFORMULATION 100/U71 U72\n#IF\nEQUAL U72 0\n#ACT"),
             ("FormulaBig", false, "FORMULATION 9223372036854775807*1 U72"),
             ("IncOk", true, "MOV U71 5\nINC U71 7"),
         ];
