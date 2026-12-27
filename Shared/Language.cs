@@ -1197,6 +1197,8 @@ public enum ClientTextKeys
     FireBounceSkillDescription,
     MeteorShowerSkillDescription,
     CatTongueSkillDescription,
+    AccountCreationWindowFull,
+    CharacterCreationWindowFull,
 }
 
 public enum ServerTextKeys
@@ -4142,6 +4144,8 @@ public static class GameLanguage
             { nameof(ClientTextKeys.SecretAnswerNotAcceptable), "Your Secret Answer is not acceptable." },
             { nameof(ClientTextKeys.AccountIdAlreadyExists), "An Account with this ID already exists." },
             { nameof(ClientTextKeys.AccountCreatedSuccessfully), "Your account was created successfully." },
+            { nameof(ClientTextKeys.AccountCreationWindowFull), "此网络一小时内创建的账号数已达上限，请稍后再试。" },
+            { nameof(ClientTextKeys.CharacterCreationWindowFull), "此网络一小时内创建的角色数已达上限，请稍后再试。" },
             { nameof(ClientTextKeys.PasswordChangingDisabled), "Password Changing is currently disabled." },
             { nameof(ClientTextKeys.CurrentPasswordNotAcceptable), "The current Password is not acceptable." },
             { nameof(ClientTextKeys.NewPasswordNotAcceptable), "Your new Password is not acceptable." },

@@ -3695,8 +3695,6 @@ namespace Server.MirEnvir
 
                     if (count >= Settings.MaxIP)
                     {
-                        UpdateIPBlock(ipAddress, TimeSpan.FromSeconds(Settings.IPBlockSeconds));
-
                         MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.IpAddressDisconnectedTooManyConnections), ipAddress));
                     }
                     else
@@ -3752,36 +3750,22 @@ namespace Server.MirEnvir
             }
         }
 
+        // 调用方持有 AccountLock，检查和写入以同一次创建结果为准。
+        private MirConnectionLog RecentCreations(string address)
+        {
+            var log = ConnectionLogs.GetOrAdd(address, key => new MirConnectionLog { IPAddress = key });
+            long cutoff = Time - 60L * 60 * 1000;
+            log.AccountsMade.RemoveAll(t => t <= cutoff);
+            log.CharactersMade.RemoveAll(t => t <= cutoff);
+            return log;
+        }
+
         public void NewAccount(ClientPackets.NewAccount p, MirConnection c)
         {
             if (!Settings.AllowNewAccount)
             {
                 c.Enqueue(new ServerPackets.NewAccount { Result = 0 });
                 return;
-            }
-
-
-            if (ConnectionLogs.TryGetValue(c.IPAddress, out MirConnectionLog currentlog))
-            {
-                if (currentlog.AccountsMade.Count > 2)
-                {
-                    IPBlocks[c.IPAddress] = Now.AddHours(24);
-                    c.Enqueue(new ServerPackets.NewAccount { Result = 0 });
-                    return;
-                }
-                currentlog.AccountsMade.Add(Time);
-                for (int i = 0; i < currentlog.AccountsMade.Count; i++)
-                {
-                    if ((currentlog.AccountsMade[i] + 60 * 60 * 1000) < Time)
-                    {
-                        currentlog.AccountsMade.RemoveAt(i);
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                ConnectionLogs[c.IPAddress] = new MirConnectionLog() { IPAddress = c.IPAddress };
             }
 
 
@@ -3829,9 +3813,14 @@ namespace Server.MirEnvir
                     return;
                 }
 
+                var creations = RecentCreations(c.IPAddress);
+                if (creations.AccountsMade.Count >= 3)
+                {
+                    c.Enqueue(new ServerPackets.NewAccount { Result = 9 });
+                    return;
+                }
                 AccountList.Add(new AccountInfo(p) { Index = ++NextAccountID, CreationIP = c.IPAddress });
-
-
+                creations.AccountsMade.Add(Time);
                 c.Enqueue(new ServerPackets.NewAccount { Result = 8 });
             }
         }
@@ -3885,6 +3874,42 @@ namespace Server.MirEnvir
             }
         }
 
+        private enum AccessCheck { Allowed, Denied, Blocked, NewlyBlocked }
+
+        private AccessCheck CheckAccountAccess(AccountInfo account, string supplied, string replacement = null)
+        {
+            lock (account)
+            {
+                if (account.Banned)
+                {
+                    if (account.ExpiryDate > Now) return AccessCheck.Blocked;
+                    account.Banned = false;
+                    account.WrongPasswordCount = 0;
+                }
+                account.BanReason = string.Empty;
+                account.ExpiryDate = DateTime.MinValue;
+
+                if (string.CompareOrdinal(account.Password, Utils.Crypto.HashPassword(supplied, account.Salt)) != 0)
+                {
+                    // 延续原登录阈值，达到限制时结束本轮计数。
+                    if (++account.WrongPasswordCount < 6) return AccessCheck.Denied;
+                    account.WrongPasswordCount = 0;
+                    account.Banned = true;
+                    account.BanReason = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TooManyWrongLoginAttempts);
+                    account.ExpiryDate = Now.AddMinutes(2);
+                    return AccessCheck.NewlyBlocked;
+                }
+
+                account.WrongPasswordCount = 0;
+                if (replacement != null)
+                {
+                    account.Password = replacement;
+                    account.RequirePasswordChange = false;
+                }
+                return AccessCheck.Allowed;
+            }
+        }
+
         public void ChangePassword(ClientPackets.ChangePassword p, MirConnection c)
         {
             if (!Settings.AllowChangePassword)
@@ -3919,27 +3944,17 @@ namespace Server.MirEnvir
                 return;
             }
 
-            if (account.Banned)
+            var status = CheckAccountAccess(account, p.CurrentPassword, p.NewPassword);
+            if (status is AccessCheck.Blocked or AccessCheck.NewlyBlocked)
             {
-                if (account.ExpiryDate > Now)
-                {
-                    c.Enqueue(new ServerPackets.ChangePasswordBanned { Reason = account.BanReason, ExpiryDate = account.ExpiryDate });
-                    return;
-                }
-                account.Banned = false;
+                c.Enqueue(new ServerPackets.ChangePasswordBanned { Reason = account.BanReason, ExpiryDate = account.ExpiryDate });
+                return;
             }
-            account.BanReason = string.Empty;
-            account.ExpiryDate = DateTime.MinValue;
-
-            p.CurrentPassword = Utils.Crypto.HashPassword(p.CurrentPassword, account.Salt);
-            if (string.CompareOrdinal(account.Password, p.CurrentPassword) != 0)
+            if (status != AccessCheck.Allowed)
             {
                 c.Enqueue(new ServerPackets.ChangePassword { Result = 5 });
                 return;
             }
-
-            account.Password = p.NewPassword;
-            account.RequirePasswordChange = false;
             c.Enqueue(new ServerPackets.ChangePassword { Result = 6 });
         }
         public void Login(ClientPackets.Login p, MirConnection c)
@@ -3972,46 +3987,16 @@ namespace Server.MirEnvir
                 return;
             }
 
-            if (account.Banned)
-            {
-                if (account.ExpiryDate > Now)
-                {
-                    M2ConsoleOptions.LoginRejected();
-                    c.Enqueue(new ServerPackets.LoginBanned
-                    {
-                        Reason = account.BanReason,
-                        ExpiryDate = account.ExpiryDate
-                    });
-                    return;
-                }
-                account.Banned = false;
-            }
-            account.BanReason = string.Empty;
-            account.ExpiryDate = DateTime.MinValue;
-
-            p.Password = Utils.Crypto.HashPassword(p.Password, account.Salt);
-
-            if (string.CompareOrdinal(account.Password, p.Password) != 0)
+            var status = CheckAccountAccess(account, p.Password);
+            if (status != AccessCheck.Allowed)
             {
                 M2ConsoleOptions.LoginRejected();
-                if (account.WrongPasswordCount++ >= 5)
-                {
-                    account.Banned = true;
-                    account.BanReason = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TooManyWrongLoginAttempts);
-                    account.ExpiryDate = Now.AddMinutes(2);
-
-                    c.Enqueue(new ServerPackets.LoginBanned
-                    {
-                        Reason = account.BanReason,
-                        ExpiryDate = account.ExpiryDate
-                    });
-                    return;
-                }
-
-                c.Enqueue(new ServerPackets.Login { Result = 4 });
+                if (status == AccessCheck.Denied)
+                    c.Enqueue(new ServerPackets.Login { Result = 4 });
+                else
+                    c.Enqueue(new ServerPackets.LoginBanned { Reason = account.BanReason, ExpiryDate = account.ExpiryDate });
                 return;
             }
-            account.WrongPasswordCount = 0;
 
             if (account.RequirePasswordChange)
             {
@@ -4060,29 +4045,14 @@ namespace Server.MirEnvir
                 return 3;
             }
 
-            if (account.Banned)
+            return CheckAccountAccess(account, Password) switch
             {
-                if (account.ExpiryDate > Now)
-                {
-                    return 4;
-                }
-                account.Banned = false;
-            }
-            account.BanReason = string.Empty;
-            account.ExpiryDate = DateTime.MinValue;
-            if (string.CompareOrdinal(account.Password, Password) != 0)
-            {
-                if (account.WrongPasswordCount++ >= 5)
-                {
-                    account.Banned = true;
-                    account.BanReason = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TooManyWrongLoginAttempts);
-                    account.ExpiryDate = Now.AddMinutes(2);
-                    return 5;
-                }
-                return 6;
-            }
-            account.WrongPasswordCount = 0;
-            return 7;
+                AccessCheck.Blocked => 4,
+                AccessCheck.NewlyBlocked => 5,
+                AccessCheck.Denied => 6,
+                AccessCheck.Allowed => 7,
+                _ => throw new InvalidOperationException("账号校验状态无效")
+            };
         }
 
         public void NewCharacter(ClientPackets.NewCharacter p, MirConnection c, bool IsGm)
@@ -4092,30 +4062,6 @@ namespace Server.MirEnvir
                 c.Enqueue(new ServerPackets.NewCharacter { Result = 0 });
                 return;
             }
-
-            if (ConnectionLogs.TryGetValue(c.IPAddress, out MirConnectionLog currentlog))
-            {
-                if (currentlog.CharactersMade.Count > 4)
-                {
-                    IPBlocks[c.IPAddress] = Now.AddHours(24);
-                    c.Enqueue(new ServerPackets.NewCharacter { Result = 0 });
-                    return;
-                }
-                currentlog.CharactersMade.Add(Time);
-                for (int i = 0; i < currentlog.CharactersMade.Count; i++)
-                {
-                    if ((currentlog.CharactersMade[i] + 60 * 60 * 1000) < Time)
-                    {
-                        currentlog.CharactersMade.RemoveAt(i);
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                ConnectionLogs[c.IPAddress] = new MirConnectionLog() { IPAddress = c.IPAddress };
-            }
-
 
             if (!CharacterReg.IsMatch(p.Name))
             {
@@ -4149,24 +4095,24 @@ namespace Server.MirEnvir
                 return;
             }
 
-            var count = 0;
-
-            for (var i = 0; i < c.Account.Characters.Count; i++)
+            lock (AccountLock)
             {
-                if (c.Account.Characters[i].Deleted) continue;
-
-                if (++count >= Globals.MaxCharacterCount)
+                if (!c.Account.HasFreeCharacterSlot)
                 {
                     c.Enqueue(new ServerPackets.NewCharacter { Result = 4 });
                     return;
                 }
-            }
 
-            lock (AccountLock)
-            {
                 if (CharacterExists(p.Name))
                 {
                     c.Enqueue(new ServerPackets.NewCharacter { Result = 5 });
+                    return;
+                }
+
+                var creations = RecentCreations(c.IPAddress);
+                if (creations.CharactersMade.Count >= 5)
+                {
+                    c.Enqueue(new ServerPackets.NewCharacter { Result = 6 });
                     return;
                 }
 
@@ -4180,6 +4126,7 @@ namespace Server.MirEnvir
 
                 c.Account.Characters.Add(info);
                 CharacterList.Add(info);
+                creations.CharactersMade.Add(Time);
 
                 c.Enqueue(new ServerPackets.NewCharacterSuccess { CharInfo = info.ToSelectInfo() });
             }

@@ -130,6 +130,7 @@ internal static class Fixture
             TimeOut=25000
             MaxUser=65
             MaxIP=65
+            MaxPacket=2000
             StartHTTPService=False
             [Permission]
             AllowNewAccount=True

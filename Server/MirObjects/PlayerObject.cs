@@ -3184,20 +3184,23 @@ namespace Server.MirObjects
                                 }
 
                                 account = Envir.GetAccount(parts[2]);
-
-                                if (account.Characters.Count >= Globals.MaxCharacterCount)
-                                {
-                                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AccountHasCharacters), parts[2], Globals.MaxCharacterCount), ChatType.System);
-                                    return;
-                                }
                             }
 
                             data = Envir.GetCharacterInfo(parts[1]);
+
+                            bool HasRoom(AccountInfo target)
+                            {
+                                if (target?.HasFreeCharacterSlot == true) return true;
+                                ReceiveChat(target == null ? "找不到角色所属账号，暂时不能恢复。" :
+                                    $"该账号已有 {Globals.MaxCharacterCount} 个角色，请先腾出一个位置再恢复。", ChatType.System);
+                                return false;
+                            }
 
                             if (data == null)
                             {
                                 if (account != null)
                                 {
+                                    if (!HasRoom(account)) return;
                                     data = Envir.GetArchivedCharacter(parts[1]);
 
                                     if (data == null)
@@ -3232,7 +3235,7 @@ namespace Server.MirObjects
                             }
                             else
                             {
-                                if (!data.Deleted) return;
+                                if (!data.Deleted || !HasRoom(data.AccountInfo)) return;
                                 data.Deleted = false;
                                 data.DeleteDate = DateTime.MinValue;
                             }

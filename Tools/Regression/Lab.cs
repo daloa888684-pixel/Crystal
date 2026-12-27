@@ -296,6 +296,7 @@ internal sealed class Lab : IAsyncDisposable
         else Fixture.Build(port, profile == "names" ? "et-guild-list" : profile);
         var world = Envir.Main;
         if (profile == "names") Scenarios.PrepareNames(world);
+        if (profile == "sessions") Scenarios.PrepareSessionRoster(world);
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
         if (profile.StartsWith("storage-", StringComparison.Ordinal))
@@ -303,6 +304,7 @@ internal sealed class Lab : IAsyncDisposable
             try
             {
                 if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
+                else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else Scenarios.StorageChecks(world, report, profile);
             }
             finally { errorLog.Close(); }
@@ -883,6 +885,7 @@ internal sealed class Lab : IAsyncDisposable
             }
             world.Stop();
             if (profile is "names" or "resume-node") Scenarios.InspectNames(world, report);
+            if (profile is "sessions" or "resume-node") Scenarios.InspectSessionRoster(world, report);
             if (profile.StartsWith("archive-", StringComparison.Ordinal) || profile == "resume-node")
                 Scenarios.InspectRoleProbe(world, report);
             if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
