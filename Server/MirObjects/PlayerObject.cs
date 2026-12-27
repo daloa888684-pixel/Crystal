@@ -11304,6 +11304,13 @@ namespace Server.MirObjects
                 MyGuild.NeedSave = true;
             }
         }
+
+        /// <summary>东西自己、租来的、镶在上面的，有一样不让交易就算。</summary>
+        private static bool NoTrade(UserItem item) =>
+            ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) || item.Info.Bind.HasFlag(BindMode.DontTrade) ||
+            SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontTrade) ||
+            item.RentalInformation?.BindingFlags.HasFlag(BindMode.DontTrade) == true;
+
         public void GuildStorageItemChange(byte type, int from, int to)
         {
             S.GuildStorageItemChange p = new S.GuildStorageItemChange { Type = (byte)(3 + type), From = from, To = to };
@@ -11357,6 +11364,12 @@ namespace Server.MirObjects
                     if (Info.Inventory[from].RentalInformation != null && Info.Inventory[from].RentalInformation.BindingFlags.HasFlag(BindMode.DontStore))
                     {
                         Enqueue(p);
+                        return;
+                    }
+                    if (NoTrade(Info.Inventory[from])) // 放进去别人就能取走，等于交易
+                    {
+                        Enqueue(p);
+                        ReceiveChat("这件东西不让交易，不能放进行会仓库。", ChatType.System);
                         return;
                     }
                     if (MyGuild.StoredItems[to] != null)
@@ -11745,14 +11758,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
-                temp.Info.Bind.HasFlag(BindMode.DontTrade) || SlotBlocks(temp, S.InstanceItemRestrictions.Trade, BindMode.DontTrade))
-            {
-                Enqueue(p);
-                return;
-            }
-
-            if (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade))
+            if (NoTrade(temp))
             {
                 Enqueue(p);
                 return;

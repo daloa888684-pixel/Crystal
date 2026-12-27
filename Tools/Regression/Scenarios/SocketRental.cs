@@ -4,6 +4,7 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 using Server.MirObjects;
+using S = ServerPackets;
 
 namespace Regression;
 
@@ -21,12 +22,15 @@ internal static partial class Scenarios
         await Task.WhenAll(a.Ping(token), b.Ping(token));
         await lab.RequestConfiguration(port, "rent-live", "QA-RENT-OK-live", token);
         await Task.WhenAll(a.Ping(token), b.Ping(token));
+        int told = 0;
+        while (a.HasBuffered<S.Chat>(chat => chat.Message.Contains("不能放进行会仓库"))) { await a.Expect<S.Chat>(token, chat => chat.Message.Contains("不能放进行会仓库")); told++; }
         a.Dispose(); b.Dispose();
         await lab.Stop();
         Check.That(lab.ExitCode(port) == 0, "停服异常");
         var rows = File.ReadAllLines(Path.Combine(evidence, "租借镶嵌核对.txt"));
         int bad = rows.Count(row => !row.StartsWith("通过 "));
         Check.That(bad == 0 && rows.Length >= 12, $"租借镶嵌核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
+        Check.That(told == 5, $"放不进行会仓库 5 次，提示了 {told} 次");
         return $"{rows.Length} 项租借、镶嵌件和掉落检查";
     }
 
@@ -232,6 +236,45 @@ internal static partial class Scenarios
                 finally { ring.Bind = BindMode.None; }
                 a.MyGuild = null; a.MyGuildRank = null; one.GuildIndex = -1;
                 world.Guilds.Remove(guild); world.GuildList.Remove(record);
+            });
+            Run("行会仓库不收不让交易的", () =>
+            {
+                var store = typeof(Envir).Assembly.GetType("Server.MirEnvir.ItemInstanceStore")!;
+                const BindingFlags inner = BindingFlags.NonPublic | BindingFlags.Static;
+                void Lock(UserItem item) => store.GetMethod("BindMailReward", inner)!.Invoke(null, [item, EtMailRule.Trade]);
+                bool Locked(UserItem item) => (bool)store.GetMethod("Blocks", inner)!.Invoke(null, [item, ServerPackets.InstanceItemRestrictions.Trade])!;
+                var record = new GuildInfo(a, "交易行会") { GuildIndex = ++world.NextGuildID };
+                world.GuildList.Add(record);
+                var guild = new GuildObject(record);
+                a.MyGuild = guild; a.MyGuildRank = guild.Ranks[0]; one.GuildIndex = guild.Guildindex;
+                a.NPCObjectID = a.CurrentMap.NPCs.First(n => Functions.InRange(n.CurrentLocation, a.CurrentLocation, Globals.DataRange)).ObjectID;
+                try
+                {
+                    UserItem single = New(ring), kind = New(Info("QaKeepRing", ItemType.Ring, bind: BindMode.DontTrade)), lent = New(ring),
+                        plain = New(ring), other = New(Info("QaNoSellRing", ItemType.Ring, bind: BindMode.DontSell | BindMode.DontDrop | BindMode.NoMail)), old = New(ring);
+                    Lock(single);
+                    lent.RentalInformation = new RentalInformation { OwnerName = two.Name, ExpiryDate = world.Now.AddDays(1), BindingFlags = BindMode.DontTrade };
+                    UserItem[] blocked = [single, kind, lent, Set(Info("QaKeepGem", ItemType.Socket, bind: BindMode.DontTrade))];
+                    Bag([.. blocked, plain, other, old]);
+                    for (int i = 0; i < 7; i++) a.GuildStorageItemChange(0, i, i);
+                    string got = string.Join(",", blocked.Select((item, i) => guild.StoredItems[i] == null && one.Inventory[i] == item ? "" : new[] { "单件", "整种", "租来的", "镶嵌的" }[i]).Where(x => x != ""));
+                    Check.That(got == "", got + " 不让交易的还是放进去了");
+                    Check.That(guild.StoredItems[4]?.Item == plain && guild.StoredItems[5]?.Item == other && guild.StoredItems[6]?.Item == old, "让交易的也放不进去了");
+
+                    Lock(old); // 当成以前就在里面的
+                    a.GuildStorageItemChange(2, 6, 9);
+                    Check.That(guild.StoredItems[9]?.Item == old && guild.StoredItems[6] == null, "在里面的挪不动");
+                    a.GuildStorageItemChange(1, 9, 8);
+                    Check.That(one.Inventory[8] == old && guild.StoredItems[9] == null && Locked(old), "以前放进去的取不出，或者限制没了");
+                    a.GuildStorageItemChange(0, 8, 9);
+                    Check.That(one.Inventory[8] == old && guild.StoredItems[9] == null, "取出来又放回去了");
+                }
+                finally
+                {
+                    Bag();
+                    a.MyGuild = null; a.MyGuildRank = null; one.GuildIndex = -1;
+                    world.Guilds.Remove(guild); world.GuildList.Remove(record);
+                }
             });
             Run("背包到头", () =>
             {
