@@ -23,6 +23,35 @@ public sealed partial class GameScene
         PositionItemTip();
     }
 
+    // 一行比半个屏幕还长的说明折成几行。
+    private static string TipText(string text)
+    {
+        using var font = new Font(Settings.FontName, 8F);
+        return string.Join("\n", ClientText.Rows(text, Settings.ScreenWidth / 2, row => TextRenderer.MeasureText(CMain.Graphics, row, font).Width));
+    }
+
+    // 比屏幕还高的说明，一列放不下就在右边另起一列。
+    private void SplitTallTip(MirControl[] outlines)
+    {
+        int height = Settings.ScreenHeight - 12;
+        if (ItemLabel == null || ItemLabel.IsDisposed || ItemLabel.Size.Height <= Settings.ScreenHeight) return;
+
+        foreach (MirControl outline in outlines)
+            if (outline != null) outline.Visible = false;
+
+        MirControl[] rows = ItemLabel.Controls.Where(x => !outlines.Contains(x)).ToArray();
+        int width = ItemLabel.Size.Width;
+        var places = ClientText.Columns(rows.Select(x => (x.Location.Y, x.Location.Y + x.Size.Height)).ToArray(), height);
+        int columns = places.Length == 0 ? 1 : places.Max(x => x.Column) + 1;
+        if (columns < 2) return;
+
+        // 屏幕不够宽时把列挤近一点，保证每一列的开头都看得到。
+        int step = Math.Min(width, (Settings.ScreenWidth - width) / (columns - 1));
+        for (int i = 0; i < rows.Length; i++)
+            rows[i].Location = new Point(rows[i].Location.X + places[i].Column * step, places[i].Top + 4);
+        ItemLabel.Size = new Size(width + step * (columns - 1), Settings.ScreenHeight);
+    }
+
     private void PositionItemTip()
     {
         Point at = _tip?.FollowMouse == false ? _tipAnchor : CMain.MPoint;

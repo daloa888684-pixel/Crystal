@@ -82,7 +82,7 @@ namespace Client
             Text = Globals.ProductDisplayName;
             try
             {
-                ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+                ApplyWindowMode();
 
                 LoadMouseCursors();
                 SetMouseCursor(MouseCursor.Default);
@@ -174,7 +174,8 @@ namespace Client
             if (Settings.FullScreen || Settings.MouseClip)
                 Cursor.Clip = Program.Form.RectangleToScreen(Program.Form.ClientRectangle);
 
-            MPoint = Program.Form.PointToClient(Cursor.Position);
+            MPoint = ClientText.ToScene(Program.Form.PointToClient(Cursor.Position), Program.Form.ClientSize,
+                new Size(Settings.ScreenWidth, Settings.ScreenHeight));
 
             try
             {
@@ -579,7 +580,22 @@ namespace Client
             MaximizeBox = showFrame;
             ShowIcon = showFrame;
             TopMost = Settings.FullScreen;
-            ClientSize = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+
+            // 屏幕和游戏一样大时，加上标题栏就放不下，系统会把画面压小。这时不带边框。
+            var scene = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
+            if (showFrame && !Fits(SizeFromClientSize(scene))) FormBorderStyle = FormBorderStyle.None;
+            ClientSize = scene;
+            if (FormBorderStyle != FormBorderStyle.None && (ClientSize.Width < scene.Width || ClientSize.Height < scene.Height))
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                ClientSize = scene;
+            }
+        }
+
+        private bool Fits(Size outer)
+        {
+            Size screen = Screen.FromControl(this).Bounds.Size;
+            return outer.Width <= screen.Width && outer.Height <= screen.Height;
         }
 
         private void ToggleFullScreen()
@@ -712,7 +728,7 @@ namespace Client
 
             Settings.ScreenWidth = width;
             Settings.ScreenHeight = height;
-            Program.Form.ClientSize = new Size(width, height);
+            Program.Form.ApplyWindowMode();
 
             DXManager.Device.Clear(ClearFlags.Target, Color.Black, 0, 0);
             DXManager.Device.Present();
