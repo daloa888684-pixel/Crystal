@@ -30,6 +30,44 @@ static void Says(Analysis analysis, params string[] words)
 }
 static void Clean(Analysis analysis) => Check(!analysis.Problems.Any(p => p.Level != Level.Info), "不该有提示：" + string.Join(" / ", analysis.Problems));
 
+// ---------------- NPC 对话框 ----------------
+Test("NPC 对话框：只换那一个属性，同一行别的字不动", () =>
+{
+    var document = ScriptDocument.FromText("[@Main]\r\n#IF\r\n#SAY\r\n  前面 <Text|x=1| Y =2|text=a=b <$USERNAME>|link=@去> 后面 <Img|img=Prguse/1|x=5>\r\n; <Text|text=注释>\r\n普通一行\r\n#ELSESAY\r\n<返回/@Main>\r\n\r\n[@去]\r\n#SAY\r\n到了\r\n");
+    var says = NpcPage.Says(document.Lines);
+    Same("@Main,@Main（条件不满足时）,@去", string.Join(',', says), "找到的说话内容");
+    var elements = NpcPage.Elements(document.Lines, says[0]);
+    Same(2, elements.Count, "标签个数（注释不算）");
+    NpcPage.Change(document, elements[0], ("y", "30"), ("tips", "第一行\n第二|行<b>"), ("link", ""));
+    Same("  前面 <Text|x=1| Y =30|text=a=b <$USERNAME>|tips=第一行^第二｜行＜b＞> 后面 <Img|img=Prguse/1|x=5>", document.Lines[3], "改完的一行");
+    Same("前面  后面|普通一行", string.Join('|', NpcPage.PlainLines(document.Lines, says[0]).Select(l => l.Trim())), "剩下的普通文字");
+    NpcPage.Replace(document, NpcPage.Elements(document.Lines, says[0])[1], "");
+    Check(document.Lines[3].EndsWith(" 后面 "), "删掉一个标签");
+    bool refused = false;
+    try { NpcPage.Change(document, elements[1], ("x", "9")); } catch (UserException) { refused = true; }
+    Check(refused, "脚本变过以后不能照旧位置改");
+});
+
+Test("NPC 对话框：能放的每一样、模板都没有写错的地方，乱写的会提醒", () =>
+{
+    foreach (var (name, tag) in NpcPage.Palette)
+    {
+        var document = ScriptDocument.FromText("[@Main]\r\n#SAY\r\n");
+        int line = NpcPage.Add(document, NpcPage.Says(document.Lines)[0], tag);
+        var say = NpcPage.Says(document.Lines)[0];
+        var element = NpcPage.Elements(document.Lines, say).Single();
+        Same(line, element.Line, name + " 加在哪一行");
+        Same("", string.Join('；', NpcPage.Problems(document.Lines, say, _ => true)), name);
+        Check(NpcPage.Properties(element).Length > 3 && NpcPage.NameOf(element).Length > 0, name + " 没有属性");
+    }
+    string template = Workspace.TemplateNames.Single(n => n.StartsWith('7'));
+    var page = ScriptDocument.FromText(Workspace.Template(template));
+    foreach (var say in NpcPage.Says(page.Lines)) Same("", string.Join('；', NpcPage.Problems(page.Lines, say, _ => true)), "模板 " + say);
+    var wrong = ScriptDocument.FromText("[@Main]\r\n#SAY\r\n<Panel|pos=左边|close=0><Img|img=abc|grid=1,2|max=5><Text|in=没有|text=a><Layout|list=a><Layout|list=A>\r\n");
+    string all = string.Join('；', NpcPage.Problems(wrong.Lines, NpcPage.Says(wrong.Lines)[0], _ => true));
+    foreach (string word in new[] { "认不出", "没有关闭按钮", "写法不对", "九宫格", "没写 value", "没有叫「没有」", "名字重复" }) Check(all.Contains(word), $"没有提醒「{word}」：{all}");
+});
+
 // ---------------- 和引擎对得上 ----------------
 Test("命令表：和引擎登记的界面命令、段数一致", () =>
 {
@@ -100,7 +138,7 @@ foreach (string file in Directory.GetFiles(Path.Combine(repository, "docs", "示
         Check(File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(copy)), "挪开再挪回来，内容变了");
     });
 
-foreach (string name in Workspace.TemplateNames)
+foreach (string name in Workspace.TemplateNames.Where(n => !n.StartsWith('7')))
     Test("模板：" + name, () =>
     {
         var analysis = Read(ScriptDocument.FromText(Workspace.Template(name)));
@@ -674,7 +712,7 @@ Test("写动作：错的行说得清", () =>
 Test("乱改：随手拖、加、复制、换层、删、写动作一千次，引擎始终收，撤销能退回原样", () =>
 {
     var random = new Random(7);
-    foreach (string name in Workspace.TemplateNames)
+    foreach (string name in Workspace.TemplateNames.Where(n => !n.StartsWith('7')))
     {
         var document = ScriptDocument.FromText(Workspace.Template(name));
         string original = document.Text;

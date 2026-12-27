@@ -1,0 +1,37 @@
+[@Main]
+#SAY
+<Panel|width=560|height=400|pos=center|move=1|close=530,6>
+<Text|x=24|y=14|size=18|bold=1|color=251|text=藏宝阁>
+<Text|x=24|y=48|text=你好，<$USERNAME>。指着图标看属性|tips=滚轮往下还有^按住空白的地方能拖动窗口>
+<Layout|list=货架|x=20|y=80|width=260|height=200>
+<Img|in=货架|x=6|y=4|item=木剑|tips=送给新人的><Text|in=货架|x=50|y=12|text=木剑　100 金|link=@买木剑>
+<Img|in=货架|x=6|y=54|item=青铜剑><Text|in=货架|x=50|y=62|text=青铜剑　500 金|link=@买青铜剑>
+<Text|in=货架|x=6|y=240|color=250|text=滚到最下面才看得到这行>
+<Text|x=300|y=80|text=等级进度>
+<Img|x=300|y=100|img=条底.png><Img|x=302|y=103|img=条.png|value=<$LEVEL>|max=100>
+<Img|x=300|y=140|img=火01.png|frames=8|speed=120|blend=1>
+<Button|x=300|y=230|width=120|height=40|nimg=木框.png|grid=16|text=看说明|link=@说明>
+<Button|x=440|y=350|width=90|text=关闭|link=@exit>
+
+[@买木剑]
+#IF
+CHECKGOLD > 99
+#ACT
+TAKEGOLD 100
+GIVEITEM 木剑 1
+#ELSESAY
+金币不够。
+
+[@买青铜剑]
+#IF
+CHECKGOLD > 499
+#ACT
+TAKEGOLD 500
+GIVEITEM 青铜剑 1
+#ELSESAY
+金币不够。
+
+[@说明]
+#SAY
+图片 条底.png、条.png、火01 到 火08.png、木框.png 放在客户端 Data\NpcUI 里，换成你自己的图就行。
+<返回/@Main>
