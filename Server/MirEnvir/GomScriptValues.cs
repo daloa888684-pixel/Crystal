@@ -77,7 +77,7 @@ namespace Server.MirEnvir
             _highestPk = mostPk == null ? string.Empty : $"{mostPk.Name}:{mostPk.PKPoints}";
         }
 
-        private static ConquestObject Castle(PlayerObject player)
+        internal static ConquestObject Castle(PlayerObject player)
         {
             Map map = player?.CurrentMap;
             return map?.tempConquest ?? map?.Conquest.FirstOrDefault() ?? player?.MyGuild?.Conquest ??

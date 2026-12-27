@@ -266,7 +266,7 @@ void Whole()
     using (var engine = new Engine())
     {
         engine.AddNames(r.Database.ItemNames, []);
-        foreach (var (monster, lines) in new[] { ("样例鹿", 3), ("样例王", 3) })
+        foreach (var (monster, lines) in new[] { ("样例鹿", 4), ("样例王", 3) })
         {
             string path = Path.Combine(engine.Sandbox, monster + ".txt");
             File.WriteAllText(path, r.Output[$"Envir/Drops/{monster}.txt"], Samples.Utf8);

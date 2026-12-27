@@ -100,7 +100,8 @@ public partial class NPCSegment
             a =>
             {
                 // 引擎原来就有八项以内的 TAKEBAGITEM，和按名字、多几种货币的 TAKEBAGITEMEX，写成那样的照旧。
-                if (name == "TAKEBAGITEM" && (a.Count <= 8 || a.Count == 9 && int.TryParse(a[8].Trim('"'), out _))) return ClassicGomPassOn;
+                // 第九项是变量的，跑的时候看内容：带 | 或 * 才是老 GOM 的标识，见 TryClassicGomRecycle。
+                if (name == "TAKEBAGITEM" && (a.Count <= 8 || a.Count == 9 && !a[8].Contains('|') && !a[8].Contains('*'))) return ClassicGomPassOn;
                 if (name == "TAKEBAGITEMEX" && !(a.Count > 0 && ClassicGomRanges(a[0], int.MaxValue) != null)) return ClassicGomPassOn;
                 return ClassicGomFirstError(ClassicGomCount(a, 7, 10), a.Count > 0 && name == "TAKEBAGITEMCOLOR" && !a[0].Contains("<$") && ClassicGomRanges(a[0], 255) == null ? $"颜色「{a[0]}」不对，要写 250|251 或 200-254" : null,
                     ClassicGomNumberAt(a, 1, 1, int.MaxValue, "数量"), ClassicGomNumberAt(a, 2, 0, uint.MaxValue, "元宝"), ClassicGomNumberAt(a, 3, 0, uint.MaxValue, "金币"),
@@ -110,6 +111,20 @@ public partial class NPCSegment
                     a.Count > 9 && !a[9].Contains("<$") && ClassicGomColours(a[9], out _) == null ? $"颜色「{a[9]}」不对，要写 0、251、250|251、* 或 *251" : null);
             },
             Act: call => RunClassicGomRecycle(call, name));
+    }
+
+    /// <summary>TAKEBAGITEM 第九项写成变量，内容是老 GOM 的“标识号|值”或 *。引擎原来的内容只有 0 到 3，返回 false 走原来的。</summary>
+    private bool TryClassicGomRecycle(PlayerObject player, IList<string> args)
+    {
+        if (args.Count != 10 || ReplaceValue(player, EtHumanValue(player, args[9])) is not { } flag || !flag.Contains('|') && !flag.Contains('*')) return false;
+        List<string> raw = [.. args.Take(9), flag], target = [.. raw.Skip(1)];
+        if (ClassicGomTargetAt(target, 6) is { } wrong) ScriptPoint.Reject(wrong);
+        else
+        {
+            raw[7] = target[6];
+            RunClassicGomRecycle(new ClassicGomCall(this, player, [.. raw.Select((text, i) => i == 7 ? text : ReplaceValue(player, text))], raw), "TAKEBAGITEM");
+        }
+        return true;
     }
 
     private static void RunClassicGomRecycle(ClassicGomCall call, string name)

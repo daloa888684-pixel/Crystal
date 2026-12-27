@@ -151,6 +151,7 @@ namespace Server.MirEnvir
         internal static void PersonBuff(MapObject actor, string eventName, Buff buff)
         {
             if (actor is not PlayerObject player || player.Node == null) return;
+            ClassicGomBuff(player, eventName, buff.Type); //[@BuffClose] 这几页（claude/gom-cmd5-small）
             string[] keys = PersonKeys(eventName, buff.Type.ToString());
             if (keys == null) return;
             Enqueue(player, keys, new()

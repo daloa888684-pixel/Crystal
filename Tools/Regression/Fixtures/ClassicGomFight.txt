@@ -2,7 +2,7 @@
 #SAY
 <木桩/@Stake> <杀手/@Killer> <清怪/@Clear> <满血/@Heal> <倍攻/@Power> <对人/@NoPower> <零/@AllZero> <恢复/@Normal> <一直/@Forever> <吸收/@Absorb> <保护/@Guard>\
 <切怪/@SweepBeast> <切人/@SweepMan> <吸血/@SweepSuck> <没范围/@NoSweep> <元素/@Element> <元素没了/@Element0> <脚下/@Alone>\
-<全图/@Crowd> <附近/@CrowdNear> <远处/@CrowdFar> <队伍/@CrowdGroup> <模式/@CrowdMode> <没这页/@CrowdLost> <连环叫/@CrowdLoop> <写错/@Bad>
+<全图/@Crowd> <附近/@CrowdNear> <远处/@CrowdFar> <队伍/@CrowdGroup> <原来的/@CrowdOld> <原来的圈/@CrowdOldNear> <模式/@CrowdMode> <没这页/@CrowdLost> <连环叫/@CrowdLoop> <写错/@Bad>
 
 [@Stake]
 #ACT
@@ -150,6 +150,18 @@ LOCALMESSAGE "QA-OLD:叫了" System
 [@本页收到]
 #ACT
 LOCALMESSAGE "QA-OLD:收到 <$STR(S1)>:<$STR(N1)>:<$STR(S2)>" System
+
+[@CrowdOld]
+#ACT
+MOV S9 0
+GOTOLABEL <$STR(S9)> @收到
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdOldNear]
+#ACT
+MOV S9 3
+GOTOLABEL <$STR(S9)> @本页收到 5
+LOCALMESSAGE "QA-OLD:叫了" System
 
 [@CrowdMode]
 #ACT

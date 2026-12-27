@@ -124,11 +124,12 @@ public partial class NPCSegment
             else call.Set(call.Name(1), ItemInstanceStore.UpgradeCount(EtUpgradeItem(player, position, upgrading: position == "-1")));
         });
 
-        table["HIGHLEVELKILLMONFIXEXP"] = new("HIGHLEVELKILLMONFIXEXP 720", a => a.Count == 1 && a[0] is "0" or "1" ? ClassicGomPassOn // 引擎原来的写法：关、开
+        table["HIGHLEVELKILLMONFIXEXP"] = new("HIGHLEVELKILLMONFIXEXP 720", a => a.Count == 1 && TryPlayerSwitch(a[0], out _) ? ClassicGomPassOn // 引擎原来的写法：0、1、ON、OFF、开、关
                 : ClassicGomFirstError(ClassicGomCount(a, 1, 2), ClassicGomNumberAt(a, 0, 0, int.MaxValue, "秒数"), a.Count > 1 ? ClassicGomNumberAt(a, 1, 0, 1, "保存") : null),
             Act: call =>
             {
-                if (call.Number(0, 0, int.MaxValue, "秒数", out long seconds) && ClassicGomOption(call, 1, 1, "保存", out _)) call.Player.SetClassicGomFullExp(seconds);
+                if (call.Count == 1 && TryPlayerSwitch(call.Text(0), out bool on)) call.Player.GomFullMonsterExp = on; // 变量里是 0、1、ON、OFF
+                else if (call.Number(0, 0, int.MaxValue, "秒数", out long seconds) && ClassicGomOption(call, 1, 1, "保存", out _)) call.Player.SetClassicGomFullExp(seconds);
             });
     }
 

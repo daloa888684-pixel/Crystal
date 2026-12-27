@@ -194,7 +194,7 @@ public partial class NPCSegment
                 int first = Ranged(a[0]) ? 5 : 2;
                 return ClassicGomFirstError(ClassicGomNumberAt(a, 0, 0, 8, "模式"), a[1].StartsWith('@') ? null : $"「{a[1]}」不是页名，要写 @页", ClassicGomCount(a, first, first + 5),
                     first == 5 ? ClassicGomFirstError(ClassicGomNumberAt(a, 2, 0, short.MaxValue, "X 坐标"), ClassicGomNumberAt(a, 3, 0, short.MaxValue, "Y 坐标"), ClassicGomNumberAt(a, 4, 0, 100, "范围")) : null,
-                    a.Count > first ? ClassicGomNumberAt(a, first, 0, 1, "包不包含自己") : null,
+                    a.Count > first ? ClassicGomNumberAt(a, first, 0, a.Count == 3 && a[0].Contains("<$") ? short.MaxValue : 1, "包不包含自己") : null,
                     ClassicGomFirstError([.. Enumerable.Range(first + 1, Math.Max(0, a.Count - first - 1)).Select(i => ClassicGomTargetAt(a, i))]));
             },
             // 不登记页名：登记了会给没写的页补一张空的，就轮不到 00Default 里的那一页。
@@ -204,6 +204,11 @@ public partial class NPCSegment
                 if (player.CurrentMap == null) return;
                 if (ScriptTriggers.IsEtRoutedPage(player)) { call.Fail("这一页是被 GOTOLABEL 叫来跑的，里面不能再叫人，不然会没完没了"); return; }
                 if (!call.Number(0, 0, 8, "模式", out long mode)) return;
+                if (call.Count == 2 && mode < 3 || call.Count == 3 && mode == 3) // 模式写成变量，参数个数是引擎原来的写法
+                {
+                    call.Segment.RouteEtLabel(player, ["GOTOLABEL", $"{mode}", call.Name(1), .. call.Count == 3 ? new[] { call.Text(2) } : []]);
+                    return;
+                }
                 int first = Ranged(call.Text(0)) ? 5 : 2;
                 if (!ClassicGomOption(call, first, 1, "包不包含自己", out int others)) return;
                 IEnumerable<PlayerObject> crowd = mode switch

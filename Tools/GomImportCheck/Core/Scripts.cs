@@ -231,6 +231,11 @@ public sealed partial class ScriptConverter
         return found;
     }
 
+    private HashSet<string>? _dropPages;
+    /// <summary>爆率文件里“物品|@页面”指过来的页面（claude/gom-cmd5-small）。</summary>
+    private HashSet<string> DropPages => _dropPages ??= _version.TextsIn("MonItems").SelectMany(text => TextFile.Read(text.Path, text.Name).Lines)
+        .Select(line => Regex.Match(line, @"^\s*\d+/\d+\s+[^|\s]+\|(@[^|@\s\[\]]+)")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     private static string Bare(string label) => label.Trim('[', ']', '~').Trim();
 
     private string PageLink(string page)
@@ -267,6 +272,11 @@ public sealed partial class ScriptConverter
             return page.Label;
         }
         if (linked) return page.Label;
+        if (DropPages.Contains(bare))
+        {
+            Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
+            return page.Label;
+        }
         Report("触发点", bare, Outcome.No, doc.Name, page.Line, page.Label, "", "引擎没有这个触发点，也没有别的页面跳到这里，不会执行");
         return page.Label;
 
@@ -716,8 +726,6 @@ public sealed partial class ScriptConverter
         // 按钮里外套着颜色，引擎拆不开，客户端也会乱：按钮上的颜色都去掉
         line = Regex.Replace(line, @"\{(<(?!\$)[^<>]*/~?@[^<>]*>)[|/][^{}]*\}", "$1");
         line = Regex.Replace(line, @"<(?!\$)[^<>]*/~?@[^<>]*>", m => Regex.Replace(m.Value, @"\{([^{}|/]*)[|/][^{}]*\}", "$1"));
-        if (Regex.Match(line, @"@@InputInteger\d*", RegexOptions.IgnoreCase) is { Success: true } integer)
-            Report("对话标签", "@@InputInteger", Outcome.No, doc.Name, number, integer.Value, "", "引擎没有只能填数字的输入框，改用 @@InputString，再用 CHKSTR 一类查填的是不是数字");
         line = Regex.Replace(line, @"(/@[^<>/]+)/(?:F|S|AUTO)COLOR=[^<>]*>", "$1>", RegexOptions.IgnoreCase);
         line = AutoColour.Replace(line, m => $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}");
         line = Inline.Replace(line, m => m.Groups[1].Success ? $"{{{m.Groups[1].Value}/{ColourName(m.Groups[2].Value)}}}" : $"{{{m.Groups[3].Value}/{ColourName(m.Groups[4].Value)}}}");
@@ -935,13 +943,22 @@ public sealed partial class ScriptConverter
     /// </summary>
     private List<string> ClearOnOpen(ScriptDoc doc, ScriptPage page, List<string> lines)
     {
+        // 数字输入框填的在 N 变量里，页面里的 N 都换成了 U，进来先抄过去
+        if (Regex.Match(Bare(page.Label), @"^@InputInteger(\d{1,2})$", RegexOptions.IgnoreCase) is { Success: true } asked &&
+            _rewriter.Variables.TryGetValue("N" + int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture), out string? copy))
+            return ["; 玩家填的数字在 N 变量里，抄到换过名的变量", "#ACT", $"MOV {copy} <$STR(N{int.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture)})>", .. Joined(lines), .. lines];
         if (doc.Kind != ScriptKind.Npc || !Bare(page.Label).Equals("@main", StringComparison.OrdinalIgnoreCase)) return lines;
         string file = string.Join('\n', doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)), main = string.Join('\n', page.Lines.Select(l => l.Text));
         var used = _rewriter.Variables.Where(v => v.Key[0] == 'P' && Uses(file, v.Key)).ToList();
         if (used.Count == 0 || used.Any(v => Uses(main, v.Key))) return lines;
-        string? head = lines.FirstOrDefault(l => !l.StartsWith(';'));
-        string[] join = head == null || head.StartsWith("#IF") || head == "#OR" ? [] : head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"];
-        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. join, .. lines];
+        return ["; GOM 关掉对话框 P 变量就清零，引擎不会，打开时补上", "#ACT", .. used.Select(v => $"MOV {v.Value} 0"), .. Joined(lines), .. lines];
+
+        static string[] Joined(List<string> lines) => lines.FirstOrDefault(l => !l.StartsWith(';')) switch
+        {
+            null or "#OR" => [],
+            var head when head.StartsWith("#IF") => [],
+            var head => head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"],
+        };
 
         static bool Uses(string text, string variable) => Regex.IsMatch(text, $@"(?<![A-Za-z0-9_\$]){variable}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase);
     }

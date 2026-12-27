@@ -36,6 +36,7 @@ public partial class NPCSegment
         AddClassicGomBag(table);
         AddClassicGomFight(table);
         AddClassicGomMisc(table);
+        AddClassicGomCommon(table);
         return table;
     }
 
@@ -46,6 +47,7 @@ public partial class NPCSegment
         AddClassicGomPlayerTokens(table);
         AddClassicGomCombatTokens(table);
         AddClassicGomValueTokens(table);
+        AddClassicGomCommonTokens(table);
         return table;
     }
 
@@ -62,10 +64,12 @@ public partial class NPCSegment
     static partial void AddClassicGomBag(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomFight(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMisc(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomCommon(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomCommonTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
@@ -73,7 +77,7 @@ public partial class NPCSegment
     private bool ParseClassicGom(string line, List<NPCActions> acts)
     {
         string first = line.TrimStart().Split([' ', '\t'], 2)[0];
-        if (!ClassicGomCommands.TryGetValue(first, out var command)) return false;
+        if (!ClassicGomCommands.TryGetValue(first, out var command)) return first.Contains('.') && ParseClassicGomRoute(line, acts);
 
         bool check = acts == null;
         string name = first.ToUpperInvariant(), error;
@@ -135,7 +139,7 @@ public partial class NPCSegment
             ? null : $"{what}「{text}」不对，要写 {min} 到 {max} 的整数";
     }
 
-    private static readonly Regex ClassicGomTempVar = new(@"^[A-Za-z]\d$", RegexOptions.Compiled);
+    private static readonly Regex ClassicGomTempVar = new(@"^(?:[A-Za-z]\d|[NSPDMIJ]\d{2,4})$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
     /// 这个位置要写“收结果的变量”。引擎的持久变量（U1、T1、G1、A1、N$名字）和原版的临时变量（N0、S1、P0、D0）都收，

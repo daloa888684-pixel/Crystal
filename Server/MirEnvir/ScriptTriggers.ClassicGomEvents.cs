@@ -14,7 +14,7 @@ namespace Server.MirEnvir;
 public static partial class ScriptTriggers
 {
     private const long StepGap = 250;
-    private static readonly string[] EventPages = ["BeginTakeOn", "BeginTakeOff", "TakeOnEx", "TakeOffEx", "ProtectHP", "ChangePowerTimeOut0", "ChangePowerTimeOut1", "ChangePowerTimeOut2", "Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
+    private static readonly string[] EventPages = ["BuffClose", "Buff2Open", "Buff2Close", "BeginTakeOn", "BeginTakeOff", "TakeOnEx", "TakeOffEx", "ProtectHP", "ChangePowerTimeOut0", "ChangePowerTimeOut1", "ChangePowerTimeOut2", "Walk", "Run", "WeaponRefineSuccess", "WeaponRefineFail", "WeaponRefineBroke", "GetBackupgWeapon", "BeginWeaponUnlock"];
 
     private sealed class StepState { public long Next; }
     private static readonly ConditionalWeakTable<PlayerObject, StepState> Steps = new();

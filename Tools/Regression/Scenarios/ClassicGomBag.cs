@@ -101,7 +101,8 @@ internal static partial class Scenarios
             Check.That(!bot.HasBuffered<S.Chat>(chat => chat.Message == "QA-OLD:不该到这里") && bot.Bag.Values.Count(item => item.Info?.Name == "QaRecA" || items[..3].Any(old => old.UniqueID == item.UniqueID)) == 3, "奖励超上限还收了东西");
             await ClassicGomPage(bot, "@Pick", token, "收了 1");
             Check.That(!bot.Bag.ContainsKey(blade), "收的不是有标识、有颜色的那一把");
-            await ClassicGomPage(bot, "@Plenty", token, "收了 2");
+            await ClassicGomPage(bot, "@FlagVar", token, "收了 1"); // 标识写在变量里
+            await ClassicGomPage(bot, "@Plenty", token, "收了 1");
             await ClassicGomPage(bot, "@Index", token, "收了 1");
             await ClassicGomPage(bot, "@Index2", token, "收了 1");
             await ClassicGomPage(bot, "@Colour", token, "收了 0");
