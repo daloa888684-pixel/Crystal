@@ -15,6 +15,8 @@ namespace Client.MirScenes.Dialogs
         public MirLabel Idx;
         public MirLabel GuildOwner;
         public string Owner1, Owner2;
+        public int Cost;
+        public bool Owned;
         public MirLabel OwnerName;
         public MirLabel Status;
         public MirLabel Price;
@@ -163,7 +165,7 @@ namespace Client.MirScenes.Dialogs
             {
                 var GT = GTRowList.FirstOrDefault(x => x.Idx.Text == selectedIndex.ToString());
 
-                if (GT == null || GT.OwnerName.Text == GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.None)) return;
+                if (GT == null || !GT.Owned) return;
 
                 GameScene.Scene.MailComposeLetterDialog.ComposeMail(GT.Owner1);
             };
@@ -184,10 +186,18 @@ namespace Client.MirScenes.Dialogs
             {
                 var GT = GTRowList.FirstOrDefault(x => x.Idx.Text == selectedIndex.ToString());
 
-                if (GT == null || GT.OwnerName.Text == GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.None)) return;
+                if (GT == null || !GT.Owned) return;
                 if (GT.Status.Text != GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ForSale)) return;
 
-                Network.Enqueue(new C.PurchaseGuildTerritory { Owner = GT.GuildOwner.Text });
+                string owner = GT.GuildOwner.Text;
+                int page = Page, price = GT.Cost;
+                var box = new MirMessageBox($"用行会资金 {price:N0} 金币，买下「{owner}」的领地？", MirMessageBoxButtons.YesNo);
+                box.YesButton.Click += (o1, e1) =>
+                {
+                    Network.Enqueue(new C.PurchaseGuildTerritory { Owner = owner, Price = price });
+                    Network.Enqueue(new C.GuildTerritoryPage { Page = page }); //买完换成新的主人和状态
+                };
+                box.Show();
             };
 
             #endregion
@@ -305,6 +315,7 @@ namespace Client.MirScenes.Dialogs
                 r.Border = false;
             }
             selectedIndex = -1;
+            BuyButton.Visible = false;
         }
 
         public override void Show()
@@ -329,12 +340,15 @@ namespace Client.MirScenes.Dialogs
                     gtRow.Idx.Text = ((i + 1) + Page * 7).ToString();
                     gtRow.GuildOwner.Text = gtMap.Owner;
                     gtRow.Owner1 = gtMap.Leader;
+                    gtRow.Cost = gtMap.price;
+                    gtRow.Owned = gtMap.Owner != "None"; //没主的领地，服务端固定写 None
+                    if (!gtRow.Owned) gtRow.GuildOwner.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.None);
                     gtRow.Owner2 = gtMap.Leader2;
-                    gtRow.OwnerName.Text = gtMap.Leader;
+                    gtRow.OwnerName.Text = gtRow.Owned ? gtMap.Leader : GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.None);
                     if (gtMap.Leader2 != string.Empty)
                         gtRow.OwnerName.Text += GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.AndPlaceholder), gtMap.Leader2);
 
-                    if (gtMap.Owner != GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.None))
+                    if (gtRow.Owned)
                         if (gtMap.begin > 0)
                             gtRow.Status.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SalePending);
                     else
@@ -348,6 +362,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     var gtRow = GTRowList[i];
 
+                    gtRow.Owned = false;
                     gtRow.Idx.Text = string.Empty;
                     gtRow.GuildOwner.Text = string.Empty;
                     gtRow.OwnerName.Text = string.Empty;

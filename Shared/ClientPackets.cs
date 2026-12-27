@@ -1720,15 +1720,19 @@ namespace ClientPackets
     public sealed class PurchaseGuildTerritory : Packet
     {
         public override short Index { get { return (short)ClientPacketIds.PurchaseGuildTerritory; } }
-        public string Owner;
+        public string Owner = string.Empty;
+        /// <summary>玩家看到的价，和现在的价不一样就不买。0 是没带。</summary>
+        public int Price;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Owner = reader.ReadString();
+            if (reader.BaseStream.Position < reader.BaseStream.Length) Price = reader.ReadInt32();
         }
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Owner);
+            writer.Write(Price);
         }
     }
     public sealed class MarketSearch : Packet

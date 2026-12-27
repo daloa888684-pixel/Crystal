@@ -11633,7 +11633,7 @@ namespace Server.MirObjects
             Enqueue(new S.GuildTerritoryPage { Listings = tempList, length = Envir.GTMapList.Count });
         }
 
-        public void PurchaseGuildTerritory(string owner)
+        public void PurchaseGuildTerritory(string owner, int seen = 0)
         {
             var gt = Envir.GTMapList.FirstOrDefault(x => x.Owner == owner);
 
@@ -11646,6 +11646,12 @@ namespace Server.MirObjects
             if (gt.Price <= 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TerritoryNoLongerForSale), ChatType.System);
+                return;
+            }
+
+            if (seen > 0 && seen != gt.Price)
+            {
+                ReceiveChat($"这块领地现在卖 {gt.Price:N0} 金币，和刚才看到的不一样，请看清楚再买。", ChatType.System);
                 return;
             }
 
