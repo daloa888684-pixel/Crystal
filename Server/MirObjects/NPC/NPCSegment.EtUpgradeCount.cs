@@ -7,7 +7,7 @@ public partial class NPCSegment
     private static UserItem EtUpgradeItem(PlayerObject player, string position, bool upgrading)
     {
         if (upgrading)
-            return ScriptTriggers.GetLinkedItem(player) ?? ItemBoxSystem.GetBoxItem(player);
+            return ScriptTriggers.HasLink(player) ? ScriptTriggers.GetLinkedItem(player) : ScriptTriggers.GetLinkedItem(player) ?? ItemBoxSystem.GetBoxItem(player);
         int slot = GomSlot(player, position);
         return slot >= 0 && !BagSlotTable.IsBagIndex(slot) ? player.Info.Equipment[slot] : null;
     }

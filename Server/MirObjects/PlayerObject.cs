@@ -520,6 +520,8 @@ namespace Server.MirObjects
             base.Process();
 
             ScriptTriggers.CheckPersonCombat(this);
+            NPCSegment.ProcessClassicGomTimers(this); //自动加减元宝（claude/gom-cmd3-state）
+            NPCSegment.ProcessClassicGomPlaces(this); //依次传送、限时捡取（claude/gom-cmd3-places）
             ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
             if (Envir.Time >= _nextEtElementExpiry) RefreshStats();
@@ -736,7 +738,8 @@ namespace Server.MirObjects
                     hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderPlayer), Name), ChatType.System);
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MurderedByPlayer), LastHitter.Name), ChatType.System);
 
-                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0) //红名PK规则：[PK] WeaponCurseRate
+                    if (weapon != null && weapon.AddedStats[Stat.Luck] > (Settings.MaxLuck * -1) && PKRules.WeaponCurseRate > 0 && Envir.Random.Next(PKRules.WeaponCurseRate) == 0 && //红名PK规则：[PK] WeaponCurseRate
+                        ScriptTriggers.BeforeWeaponCurse(hitter, weapon)) //[@BeginWeaponUnlock]（claude/gom-cmd3-triggers）
                     {
                         weapon.AddedStats[Stat.Luck]--;
                         hitter.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.WeaponHasBeenCursed), ChatType.System);
@@ -1441,7 +1444,7 @@ namespace Server.MirObjects
                 }
                 else
                 {
-                    MyGuildRank = MyGuild.FindRank(Info.Name);
+                    MyGuildRank = MergeNames.FindGuildRank(MyGuild, Info); //按编号找，名字对不上就改过来（claude/gom-cmd5-life）
                     if (MyGuildRank == null)
                     {
                         MyGuild = null;
@@ -1609,6 +1612,7 @@ namespace Server.MirObjects
             // **** NEW: apply map entry rules on login (NoPets/NoGroup/NoHero + MapEnter + party UI) ****
             // This ensures pets unfreeze if the current map allows pets, disbands on NoGroup, and despawns hero on NoHero.
             ApplyMapEntryRules(true);
+            ClassicGomOffline.Claim(this); //OFFLINEPLAY：客户端收到人物资料以后才能给经验（claude/gom-cmd5-life）
 
             if (InSafeZone && Info.LastLogoutDate > DateTime.MinValue)
             {
@@ -6735,6 +6739,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
                     break;
                 case ItemType.Food:
@@ -12171,7 +12176,7 @@ namespace Server.MirObjects
 
                         foreach (DropInfo drop in Envir.FishingDrops.Where(x => x.Type == fishingCell.FishingAttribute))
                         {
-                            var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0, EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0);
+                            var reward = drop.AttemptDrop(EXPOwner?.Stats[Stat.ItemDropRatePercent] ?? 0, EXPOwner?.Stats[Stat.GoldDropRatePercent] ?? 0, 1, this);
 
                             if (reward != null)
                             {
@@ -14031,6 +14036,7 @@ namespace Server.MirObjects
                 ReceiveChat("升级已过期，原武器已返还。", ChatType.System);
             }
             GainItem(Info.CurrentRefine);
+            ScriptTriggers.WeaponEvent(this, "GetBackupgWeapon", Info.CurrentRefine); //claude/gom-cmd3-triggers
 
             Info.CurrentRefine = null;
             Info.CollectTime = 0;
@@ -14105,6 +14111,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            bool improved = increase > 0 && result != RefinedValue.None;
             switch (result)
             {
                 case RefinedValue.DC when increase > 0:
@@ -14128,6 +14135,7 @@ namespace Server.MirObjects
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemSmashedOnTest, item.FriendlyName), ChatType.System);
                             Enqueue(new S.RefineItem { UniqueID = uniqueID });
                             Info.Inventory[index] = null;
+                            ScriptTriggers.WeaponEvent(this, "WeaponRefineBroke", item);
                             return;
                         }
 
@@ -14141,6 +14149,7 @@ namespace Server.MirObjects
             }
 
             Enqueue(new S.ItemUpgraded { Item = item });
+            ScriptTriggers.WeaponEvent(this, improved ? "WeaponRefineSuccess" : "WeaponRefineFail", item);
         }
 
         #endregion

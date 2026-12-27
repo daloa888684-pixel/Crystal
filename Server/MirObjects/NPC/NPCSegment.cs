@@ -69,6 +69,7 @@ namespace Server.MirObjects
 
         public void AddVariable(MapObject player, string key, string value)
         {
+            ClassicGomDice.Wrote(player, key); //骰子点数（claude/gom-cmd2-player）
             Regex regex = new Regex(@"[A-Za-z][0-9]");
 
             if (!regex.Match(key).Success) return;
@@ -1353,6 +1354,8 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ReplaceClassicGomConst(param);
+            param = ReplaceOppositeTokens(player, param); //<$C.USERNAME> <$CSTR(S1)> 当前对象的内容（claude/gom-cmd3-combat）。放最前面，玩家填的内容里写了也不会换
             param = ScriptUiRuntime.ReplaceFormValues(player,param);
             param = ReplaceEtBagLists(player, param);
             param = NPCScript.ReplaceFlowTokens(player, param);
@@ -5094,7 +5097,7 @@ namespace Server.MirObjects
 
                             foreach (var drop in drops)
                             {
-                                var reward = drop.AttemptDrop(player?.Stats[Stat.ItemDropRatePercent] ?? 0, player?.Stats[Stat.GoldDropRatePercent] ?? 0);
+                                var reward = drop.AttemptDrop(player?.Stats[Stat.ItemDropRatePercent] ?? 0, player?.Stats[Stat.GoldDropRatePercent] ?? 0, 1, player);
 
                                 if (reward != null)
                                 {

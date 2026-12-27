@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <非法/@Reject> <准备/@Prepare> <金额限制/@TooMuch> <部分/@Part> <其余/@More> <读回/@Read>
-<对比/@Compare> <极品/@Upgrade> <跳过/@Skip> <只收极品/@Only> <普通装备/@Plain> <发放关闭/@Closed>
+<对比/@Compare> <极品/@Upgrade> <跳过/@Skip> <跳过二/@SkipVar> <只收极品/@Only> <普通装备/@Plain> <发放关闭/@Closed>
 
 [@Reject]
 #ACT
@@ -63,6 +63,13 @@ LOCALMESSAGE "QA-TAKE:UP" System
 #ACT
 TAKEBAGITEM RegressionSword 46 9 10 0 0 N736 0 2
 LOCALMESSAGE "QA-TAKE:S:<$STR(N736)>" System
+
+[@SkipVar]
+#ACT
+MOV U20 2
+MOV U21 46
+TAKEBAGITEM RegressionSword <$STR(U21)> 9 10 0 0 N$件数 0 <$STR(U20)>
+LOCALMESSAGE "QA-TAKE:V:<$STR(N$件数)>" System
 
 [@Only]
 #ACT

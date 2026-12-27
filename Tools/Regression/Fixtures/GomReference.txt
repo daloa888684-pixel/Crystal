@@ -1,0 +1,462 @@
+# 判断·人物
+查等级 ¦ CHECKLEVELEX > 40 ¦ LEVEL > 40 ¦ 换个名字，符号照写。 ¦ CHANGELEVEL 41 => 1 ;; CHANGELEVEL 40 => 0 ¦ => 1
+查等级（老写法） ¦ CHECKLEVEL 40 ¦ LEVEL >= 40 ¦ 老写法不带符号，意思是大于等于。 ¦ CHANGELEVEL 40 => 1 ;; CHANGELEVEL 39 => 0 ¦ => 1
+查职业 ¦ CHECKJOB Warr ¦ CHECKCLASS Warrior ¦ 职业写英文全名：Warrior 战士、Wizard 法师、Taoist 道士。 ¦ => 1 ¦ => 1
+查性别 ¦ GENDER MAN ¦ CHECKGENDER Male ¦ 男 Male，女 Female。 ¦ => 1 ¦ => 1
+查转生等级 ¦ CHECKRENEWLEVEL > 3 ¦  ¦  ¦ SETREBIRTH 4 => 1 ;; SETREBIRTH 3 => 0 ¦ 
+查血量 ¦ CHECKHP > 5 ¦  ¦  ¦ GIVEHP 500 => 1 ¦ 
+查魔法 ¦ CHECKMP >= 0 ¦  ¦  ¦ => 1 ¦ 
+查血量百分比 ¦ CHECKHPPER < 30 ¦  ¦ 魔法用 CHECKMPPER，写法一样。 ¦ HUMANHP = 100000 => 0 ;; HUMANHP = 1 => 1 ¦ 
+查经验 ¦ CHECKEXP > 10000 ¦  ¦  ¦ CHANGELEVEL 40 => 0 ;; CHANGELEVEL 40⏎GIVEEXP 50 >> 判 CHECKEXP > 49 = 1 ¦
+查攻击 ¦ CHECKDC MIN > 500 MAX < 900 ¦ CHECKDC > 500 < 900 ¦ 不写 MIN、MAX，前面一对比下限，后面一对比上限。魔法 CHECKMC、道术 CHECKSC 一样。 ¦ => 0 ;; SETHUMSTAT 对照 MinDC 600⏎SETHUMSTAT 对照 MaxDC 700 => 1 ;; CLEARHUMSTAT 对照 => 0 ¦ => 0
+查红名 ¦ CHECKPKPOINT 2 ¦ CHECKPKPOINT >= 200 ¦ GOM 写的是红名等级，1 级等于 100 点。这里直接写点数，还要带符号。 ¦ SETPKPOINT 200 => 1 ;; SETPKPOINT 199 => 0 ¦ => 1
+查 PK 值 ¦ CHECKPKPOINTEX > 100 ¦ CHECKPKPOINT > 100 ¦ 少两个字母。 ¦ SETPKPOINT 101 => 1 ;; SETPKPOINT 100 => 0 ¦ => 1
+查声望 ¦ CHECKCREDITPOINT > 10 ¦  ¦  ¦ CREDITPOINT = 11 => 1 ;; CREDITPOINT = 10 => 0 ¦ 
+查剩余属性点 ¦ CHECKBONUSPOINT > 10 ¦ - ¦  ¦  ¦ => 1
+查幸运 ¦ CHECKLUCKYPOINT 5 ¦ CHECKSTAT 幸运 >= 5 ¦  ¦ => 0 ;; SETHUMSTAT 对照 Luck 5 => 1 ;; SETHUMSTAT 对照 Luck 4 => 0 ;; CLEARHUMSTAT 对照 => 0 ¦ => 1
+学没学技能 ¦ CHECKMAGIC 烈火剑法 ¦ CHECKSKILL 烈火剑法 ¦ 技能写中文名就行。CHECKMAGICNAME 也认。 ¦ GIVESKILL FlamingSword 1 => 1 ;; REMOVESKILL FlamingSword => 0 ¦ => 1
+查技能等级 ¦ CHECKSKILL 烈火剑法 = 3 ¦  ¦  ¦ GIVESKILL FlamingSword 1⏎SKILLLEVEL 烈火剑法 = 3 => 1 ;; SKILLLEVEL 烈火剑法 = 2 => 0 ¦ 
+是不是新人 ¦ ISNEWHUMAN ¦  ¦ 异:这里看的是账号里是不是只有一个角色，不看有没有进过游戏。领新手礼包请用变量记。 ¦ => 1 ¦ 
+是不是管理员 ¦ ISSYSOP ¦ ISADMIN ¦ ISADMIN 两边一样。 ¦ => 0 ¦ => 1
+查会员类型 ¦ CHECKMEMBERTYPE = 1 ¦ CHKVAR HUMAN 会员类型 = 1 ¦ 现在这条不带符号，写 CHECKMEMBERTYPE 金卡，比的是个人文字变量「会员类型」。 ¦ CALCVAR HUMAN 会员类型 = 1 => 1 ¦ => 0
+查会员等级 ¦ CHECKMEMBERLEVEL > 1 ¦  ¦ 异:查的是个人变量「会员等级」，用 CALCVAR HUMAN 会员等级 = 2 去设。 ¦ CALCVAR HUMAN 会员等级 = 2 => 1 ;; CALCVAR HUMAN 会员等级 = 1 => 0 ¦ 
+会员还剩几天 ¦ CHECKUSERDATE ..\QuestDiary\会员.txt > 0 P0 P1 ¦ CHECKUSERDATE ..\QuestDiary\会员.txt > 0 ¦ 后面取天数的两个变量现在不收。名单每行写「名字|到期日期」。 ¦ DELTEXTLIST ../QuestDiary/会员.txt <$USERNAME>|2099-01-01 => 0 ;; ADDTEXTLIST ../QuestDiary/会员.txt <$USERNAME>|2099-01-01 => 1 ¦ => 0
+查攻击模式 ¦ CHECKATTACKMODE = 1 ¦ CHECKATTACKMODE 和平 ¦ 不带等号，数字也和 GOM 不一样，写中文最稳：和平、组队、行会、敌对、红名、全体。 ¦ CHANGEATTACKMODE 和平 => 1 ;; CHANGEATTACKMODE 全体 => 0 ¦ => 0
+某人在不在线 ¦ CHECKONLINE 张三 ¦  ¦ 也能写 张三.CHECKONLINE。 ¦ => 0 ;; >> 判 CHECKONLINE <$USERNAME> = 1 ¦
+这次在线几分钟 ¦ ONLINELONGMIN > 60 ¦  ¦  ¦ => 0 ¦ 
+是不是离线挂机 ¦ CHECKOFFLINE ¦ - ¦ 引擎没有离线挂机。 ¦  ¦ => 1
+有没有称号 ¦ CHECKTITLE 称号名 ¦  ¦ 称号先在 Configs 里配好，写称号名或编号。 ¦ => 0 ¦ 
+在不在这一圈里 ¦ CHECKHUMINRANGE 3 330 330 10 ¦ CHECKMAP 3⏎CHECKRANGE 330 330 10 ¦ 拆成两行：先查地图，再查坐标。 ¦ MOVE 3 330 330 => 1 ;; MOVE 0 288 616 => 0 ¦ => 1
+在不在安全区 ¦ INSAFEZONE ¦  ¦  ¦ MOVE 3 330 330 => 1 ¦ 
+骑没骑马 ¦ CHECKONHORSE ¦ - ¦ 没有这个判断。上马下马会跑 [@OnHorse]，可以在那里记变量。 ¦  ¦ => 1
+登录 IP 在不在名单 ¦ CHECKIPLIST ..\QuestDiary\IP.txt ¦  ¦  ¦ => 0 ¦ 
+账号在不在名单 ¦ CHECKACCOUNTLIST ..\QuestDiary\帐号.txt ¦  ¦  ¦ => 0 ¦
+名字在不在名单 ¦ CHECKNAMELIST ..\QuestDiary\名单.txt ¦  ¦ 异:名单文件不存在时，这一行会被悄悄扔掉，等于人人都在名单里。先把空文件建好再载脚本。 ¦ ADDNAMELIST ../QuestDiary/对照名单.txt >> 判 CHECKNAMELIST ../QuestDiary/对照名单.txt = 1 ;; DELNAMELIST ../QuestDiary/对照名单.txt >> 判 CHECKNAMELIST ../QuestDiary/对照名单.txt = 0 ¦ => 1
+名字在名单第几行 ¦ CHECKNAMELISTPOSITION ..\QuestDiary\名单.txt < 10 P0 ¦ - ¦  ¦  ¦ => 1
+名单里的到期时间 ¦ CHECKNAMEDATETIMELIST ..\QuestDiary\会员.txt > 0 ¦  ¦ 按天算，到期当天是 0。 ¦ DELTEXTLIST ../QuestDiary/会员.txt <$USERNAME>|2099-01-01 => 0 ;; ADDTEXTLIST ../QuestDiary/会员.txt <$USERNAME>|2099-01-01 => 1 ¦
+验证码 ¦ CHECKRANDOMNO ¦ - ¦ 现在用 MOVR 生成一个数，让玩家在 @@ 输入框里填，再比对。合并后先写 SETRANDOMNO 出数，再写 CHECKRANDOMNO，后面不带数。 ¦  ¦ => 1
+# 判断·物品和钱
+背包里有没有 ¦ CHECKITEM 骨头 2 ¦  ¦ 中文名、内部名都行。第三个数是最低持久。 ¦ GIVE 骨头 2 => 1 ;; TAKE 骨头 1 => 0 ¦ 
+查金币 ¦ CHECKGOLD 10000 ¦ CHECKGOLD >= 10000 ¦ 一定要带符号。少了符号整行会被悄悄扔掉，等于没查钱。 ¦ GIVEGOLD 10000 => 1 ;; TAKEGOLD 1 => 0 ¦ => 1
+查金币（当物品查） ¦ CHECKITEM 金币 10000 ¦ CHECKGOLD >= 10000 ¦ 异:金币不是物品，照抄永远不成立，日志里会报没有这件物品。 ¦ GIVEGOLD 10000 => 1 ¦ GIVEGOLD 10000 => 0
+查元宝 ¦ CHECKGAMEGOLD > 100 ¦ CHECKCREDIT > 100 ¦ 元宝在这里叫 CREDIT。 ¦ GIVECREDIT 101 => 1 ;; TAKECREDIT 1 => 0 ¦ => 1
+查泡点 ¦ CHECKGAMEPOINT > 100 ¦  ¦ 金刚石 CHECKGAMEDIAMOND、灵符 CHECKGAMEGIRD、荣誉 CHECKGAMEGLORY 一样。 ¦ GAMEPOINT = 101 => 1 ;; GAMEPOINT = 100 => 0 ¦ 
+身上穿没穿 ¦ CHECKITEMW 屠龙 ¦  ¦  ¦ => 0 ;; GIVE 屠龙 1⏎CHANGELEVEL 60⏎TAKEONITEM 屠龙 武器 => 1 ¦
+这个位置穿没穿东西 ¦ CHECKUSEITEM 1 ¦  ¦ 位置号和 GOM 一样：0 衣服 1 武器 2 照明 3 项链 4 头盔 5 右镯 6 左镯 7 右戒 8 左戒 9 符 10 腰带 11 鞋 12 宝石。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 => 1 ;; => 0 ¦
+这个位置穿的哪一类 ¦ CHECKITEMTYPE 1 5 ¦  ¦ 类型写 GOM 的 StdMode。也能写中文：CHECKITEMTYPE 1 武器。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 => 1 ;; => 0 ¦
+背包物品持久 ¦ CHECKDURA 木剑 10 ¦ CHECKITEM 木剑 1 10 ¦ 第三个数就是最低持久，按显示的点数写。 ¦ GIVE 木剑 1 => 0 ;; GIVE 木剑 1 >> 判 CHECKITEM 木剑 1 1 = 1 ¦ => 1
+身上装备持久 ¦ CHECKITEMDURA 1 < 5000 ¦  ¦ 1000 等于显示的 1 点，和 GOM 一样。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 => 1 ;; => 0 ¦
+背包空几格 ¦ CHECKBAGSIZE 5 ¦  ¦ 也能写 HASBAGSPACE >= 5。 ¦ => 1 ¦ 
+背包还有没有空位 ¦ CHECKBAGGAGE ¦ CHECKBAGSIZE 1 ¦  ¦ => 1 ¦ => 1
+装备附加属性 ¦ CHECKITEMADDVALUE 1 0 > 5 ¦ CHECKITEMADDVALUE 武器 攻击 > 5 ¦ 异:照抄不会报错，但位置号和属性号都和 GOM 不一样，1 在这里是衣服。写中文名才不会错。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎CHANGEITEMADDVALUE 武器 攻击 + 6 => 1 ;; GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎CHANGEITEMADDVALUE 武器 攻击 + 5 => 0 ¦
+装备有没有绑定 ¦ CHECKITEMBIND 1 ¦ CHECKITEMBIND 武器 1 ¦ 异:位置号和 GOM 不一样，1 在这里是衣服。写中文名。最后的 1 是绑了，写 0 是没绑。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎SETITEMBIND 武器 1 => 1 ;; GIVE 木剑 1⏎TAKEONITEM 木剑 武器 => 0 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎SETITEMBIND 武器 1 => 0
+查矿石纯度 ¦ CHECKMINE 黑铁矿石 5 = 20 ¦ - ¦ 用 CHECKITEM 黑铁矿石 5 20，能查到最低持久，查不了刚好等于。 ¦  ¦ => 1
+死亡不掉次数 ¦ CHECKNOTDROPITEMCOUNT > 0 ¦  ¦  ¦ ETNOTDROPITEMCOUNT 1 => 1 ;; ETNOTDROPITEMCOUNT 0 => 0 ¦ 
+格子里有没有东西 ¦ CHECKBOXITEMCOUNT 0 1 ¦ CHECKOKITEM ¦ 查单格物品框里放没放东西，后面能跟物品名。 ¦ => 0 ¦ => 1
+# 判断·地图和时间
+在不在这张图 ¦ ISONMAP 3 ¦  ¦ CHECKMAP、CHECKMAPNAME 也认。 ¦ MOVE 3 330 330 => 1 ;; MOVE 0 288 616 => 0 ¦ 
+地图怪物数 ¦ CHECKMONMAP 3 100 ¦ CHECKMON >= 100 3 ¦ 异:照抄能用，但这里要「多于」100 才成立，GOM 是「达到」。CHECKMON 的顺序是 符号 数量 地图。 ¦ MONCLEAR 3 => 0 ;; MONCLEAR 3⏎MONGENEX 3 330 330 Hen 9 100 => 1 ¦
+地图人数 ¦ CHECKMAPHUMANCOUNT 3 > 10 ¦  ¦  ¦ => 0 ;; MOVE 3 330 330 >> 判 CHECKMAPHUMANCOUNT 3 > 0 = 1 ¦
+地图人数（老写法） ¦ CHECKHUM 3 10 ¦ CHECKHUM >= 10 3 ¦ 顺序是 符号 数量 地图。 ¦ => 0 ;; MOVE 3 330 330 >> 判 CHECKHUM >= 1 3 = 1 ¦ => 1
+范围里的怪物数 ¦ CHECKRANGEMONCOUNT 3 稻草人 330 330 10 > 5 ¦ CHECKRANGEMONCOUNTEX 3 稻草人 330 330 10 > 5 ¦ 要按怪名数，名字后面加 EX。不带怪名写 CHECKRANGEMONCOUNT 3 330 330 10 > 5。 ¦ MONCLEAR 3 => 0 ;; MONCLEAR 3⏎MONGENEX 3 330 330 白野猪 2 9 >> 判 CHECKRANGEMONCOUNTEX 3 Hen 330 330 10 > 5 = 0 ;; MONCLEAR 3⏎MONGENEX 3 330 330 Hen 2 9 >> 判 CHECKRANGEMONCOUNTEX 3 鸡 330 330 10 > 5 = 1 ¦ => 0
+范围里的人数 ¦ CHECKRANGEHUMCOUNT 3 330 330 10 > 0 ¦  ¦  ¦ MOVE 3 330 330 => 1 ¦ 
+这张图某种怪的数量 ¦ CHECKMAPSAMEMONCOUNT 3 稻草人 > 5 ¦  ¦  ¦ MONCLEAR 3 => 0 ;; MONCLEAR 3⏎MONGENEX 3 330 330 Hen 2 9 >> 判 CHECKMAPSAMEMONCOUNT 3 鸡 > 5 = 1 ¦
+这个点能不能站 ¦ CHECKMAPMOVE 3 330 330 ¦  ¦ 有人站着时也算不能站。 ¦ MONCLEAR 3⏎MOVE 0 288 616 => 1 ;; MOVE 3 330 330 => 0 ¦
+几点到几点 ¦ HOUR 20 21 ¦ CHKTIME 20:00 21:59 ¦ 异:照抄只看第一个数，还按世界时算，差 8 小时。CHKTIME 按北京时间。 ¦ >> 判 CHKTIME 00:00 23:59 = 1 ¦
+几分到几分 ¦ MIN 0 30 ¦ CHECKCALC <$TIME(mm)> >= 0⏎CHECKCALC <$TIME(mm)> <= 59 ¦ 异:照抄只看第一个数。要写范围就拆成两行。 ¦ => 1 ¦ 
+星期几 ¦ DAYOFWEEK MON ¦ CHKWEEKDAY 1 ¦ 异:照抄按世界时算，半夜到早上 8 点会错一天。CHKWEEKDAY 按北京时间，1 到 7 是周一到周日。 ¦ >> 判 CHKWEEKDAY 1 2 3 4 5 6 7 = 1 ¦
+几号 ¦ DAYOFMONTH > 15 ¦ DAYOFMONTH 16 31 ¦ 异:带符号的照抄不报错，但永远不成立。写从几号到几号。 ¦ >> 判 DAYOFMONTH 1 31 = 1 ;; >> 判 DAYOFMONTH 40 41 = 0 ¦ => 0
+几月 ¦ MONTHOFYEAR = 10 ¦ MONTHOFYEAR 10 10 ¦ 异:同上，写从几月到几月。 ¦ >> 判 MONTHOFYEAR 1 12 = 1 ¦ => 0
+白天黑夜 ¦ DAYTIME SUNRAISE ¦ CHKTIME 06:00 18:00 ¦ 用时间段代替。 ¦  ¦ => 1
+十分之一几率 ¦ RANDOM 10 ¦  ¦ 一样。变量里是 0 会出错，先查大于 0。 ¦ >> 判 RANDOM 1 = 1 ;; >> 判 RANDOM 1000000 = 0 ¦
+几率（子母写法） ¦ RANDOMEX 10 10 ¦  ¦ 前面是子，后面是母。 ¦ => 1 ¦ 
+# 判断·组队行会沙城
+组队人数 ¦ CHECKGROUPCOUNT 3 ¦ CHECKGROUPMEMBERCOUNT >= 3 ¦ 没组队按 0 人算。 ¦ => 0 ;; 〔队友〕>> 判 CHECKGROUPMEMBERCOUNT >= 2 = 1 ¦ => 1
+是不是队长 ¦ ISGROUPMASTER ¦  ¦  ¦ => 0 ;; 〔队友〕=> 1 ¦
+有没有行会 ¦ HAVEGUILD ¦ INGUILD ¦  ¦ => 0 ;; 〔行会〕=> 1 ¦ => 1
+是不是会长 ¦ ISGUILDMASTER ¦ CHKSTR <$RANKNAME> = Leader ¦ 比的是封号。新建行会的会长，封号是英文 Leader，会长改过封号就跟着改。 ¦ => 0 ;; 〔行会〕=> 1 ¦ => 1
+是不是某行会的人 ¦ CHECKOFGUILD 天下行会 ¦  ¦  ¦ => 0 ;; 〔行会〕>> 判 CHECKOFGUILD 对照行会 = 1 ¦
+行会人数 ¦ CHECKGUILDMEMBERCOUNT > 10 ¦  ¦  ¦ => 0 ;; 〔行会〕>> 判 CHECKGUILDMEMBERCOUNT > 0 = 1 ¦
+行会在不在名单 ¦ CHECKGUILDLIST ..\QuestDiary\行会.txt ¦  ¦  ¦ => 0 ;; 〔行会〕ADDGUILDLIST ../QuestDiary/行会.txt => 1 ¦
+是不是沙城成员 ¦ ISCASTLEGUILD ¦ CHKSTR <$CASTLENAME> != "" ¦  ¦  ¦ => 1
+是不是沙城城主 ¦ ISCASTLEMASTER ¦ - ¦  ¦  ¦ => 1
+城门状态 ¦ CHECKCASTLEDOOR 开启 ¦  ¦ 状态写 损坏、开启、关闭。有几座城时前面加城名。 ¦  ¦ 
+占领几天 ¦ CASTLECHANGEDAY > 3 ¦  ¦  ¦ => 0 ¦ 
+离上次攻城几天 ¦ CASTLEWARDAY > 3 ¦ CASTLEWARAY > 3 ¦ 引擎认的是说明书里少一个 D 的拼法。 ¦ => 0 ¦ => 1
+是不是在攻城 ¦ CHECKUNDERWAR ¦  ¦  ¦ => 0 ¦ 
+人在不在攻城区 ¦ CHECKINWARAREA ¦  ¦ 也能写 CHECKCASTLEWARAREA。 ¦ => 0 ¦ 
+沙城金币 ¦ CHECKCASTLEGOLD > 10000 ¦ - ¦ 对话里能用 <$CASTLEGOLD> 显示。 ¦  ¦ => 1
+# 判断·婚姻师徒和对面
+结婚没有 ¦ CHECKMARRY ¦ - ¦ 现在脚本里查不到。 ¦  ¦ => 1
+对面结婚没有 ¦ CHECKPOSEMARRY ¦ - ¦  ¦  ¦ => 1
+有没有师父 ¦ CHECKMASTER ¦ - ¦ HAVEMASTER 一样。 ¦  ¦ => 1
+是不是师父 ¦ CHECKISMASTER ¦ - ¦  ¦  ¦ => 1
+有没有人面对面 ¦ CHECKPOSEDIR 1 ¦ CHECKPOSEDIR ¦ 不写后面的数。要查异性，再加一行 CHECKPOSEGENDER。 ¦ => 0 ;; 〔对面〕=> 1 ¦ => 0
+对面等级 ¦ CHECKPOSELEVEL > 30 ¦  ¦  ¦ => 0 ;; 〔对面〕>> 判 CHECKPOSELEVEL > 1 = 1 ¦
+对面性别 ¦ CHECKPOSEGENDER WOMAN ¦ CHECKPOSEGENDER Female ¦ 异:照抄不报错，但 WOMAN 认不出，永远不成立。写 女 或 Female。 ¦ => 0 ;; 〔对面〕>> 判 CHECKPOSEGENDER 男 = 1 ¦
+# 判断·宝宝和怪物
+宝宝数量 ¦ CHECKSLAVECOUNT > 0 ¦ PETCOUNT > 0 ¦  ¦ => 0 ;; GIVEPET Hen 1 0 => 1 ;; CLEARPETS => 1 ;; => 0 ¦ => 1
+有没有这种宝宝 ¦ CHECKSLAVENAME 鸡 ¦ CHECKPET Hen ¦ 名字写数据库里的内部名，底板是英文名。 ¦ => 0 ;; GIVEPET Hen 1 0 => 1 ¦ => 1
+宝宝等级 ¦ CHECKSLAVELEVEL > 3 ¦ PETCOUNT > 0⏎PETLEVEL > 3 ¦ 只写 PETLEVEL 时，没宝宝也算成立，所以先查数量。 ¦ => 0 ;; GIVEPET Hen 1 7 => 1 ;; CLEARPETS => 1 ;; => 0 ¦ => 1
+宝宝在不在身边 ¦ CHECKSLAVEINRANGE 神兽 5 ¦  ¦  ¦ => 0 ;; CLEARPETS⏎GIVEPET Hen 1 1 >> 判 CHECKSLAVEINRANGE 鸡 5 = 1 ¦
+是不是被人杀的 ¦ KILLBYHUM ¦  ¦  ¦ => 0 ¦ 
+杀的是不是它 ¦ CHECKKILLMONNAME 白野猪 ¦  ¦ 只杀某种怪时，直接写触发页 [@_KillMob(白野猪)] 更省事。 ¦ => 0 ¦ 
+打的是不是它 ¦ CHECKHITMONNAME 白野猪 ¦ HITMON 白野猪 ¦  ¦ => 0 ¦ => 1
+打的是不是敌对行会 ¦ CHECKWARGUILD ¦ CHECKWARGUILD 对方行会名 ¦ 要写行会名，查的是两个行会在不在打行会战。 ¦ => 0 ¦ => 0
+# 判断·变量和文字
+查标记 ¦ CHECK [100] 1 ¦  ¦ 标记跟着人物存，下线、重启都在。 ¦ SET [100] 1 => 1 ;; SET [100] 0 => 0 ¦ 
+等于 ¦ EQUAL N1 10 ¦ EQUAL N$次数 10 ¦ N1、P1、D1 这类编号变量不认，整行会被悄悄扔掉，等于没查。换成 N$名字，或者 U1。 ¦ MOV N$次数 10 => 1 ;; MOV N$次数 9 => 0 ¦ => 1
+大于 ¦ LARGE N1 10 ¦ LARGE N$次数 10 ¦ 同上。 ¦ MOV N$次数 11 => 1 ;; MOV N$次数 10 => 0 ¦ => 1
+小于 ¦ SMALL N1 10 ¦ SMALL N$次数 10 ¦ 同上。 ¦ MOV N$次数 9 => 1 ;; MOV N$次数 10 => 0 ¦ => 1
+等于（两边都是值） ¦ EQUAL <$STR(N1)> 10 ¦ CHKSTR <$STR(N$次数)> = 10 ¦ EQUAL 左边只能写变量名。左边是 <$…> 时换成 CHKSTR。 ¦ MOV N$次数 10 => 1 ;; MOV N$次数 1 => 0 ¦ => 1
+比大小（两边都是值） ¦ LARGE <$LEVEL> 10 ¦ CHECKCALC <$LEVEL> > 10 ¦ 左边是 <$…> 时用 CHECKCALC。 ¦ CHANGELEVEL 11 => 1 ;; CHANGELEVEL 10 => 0 ¦ => 1
+文字相等 ¦ EQUAL S1 你好 ¦ EQUAL S$口令 你好 ¦ S1 换成 S$名字。 ¦ MOV S$口令 你好 => 1 ;; MOV S$口令 坏 => 0 ¦ => 1
+查自定义变量 ¦ CHECKVAR HUMAN 积分 > 10 ¦  ¦ 也能写 CHKVAR。全服的写 GLOBAL。 ¦ CALCVAR HUMAN 积分 = 11 => 1 ;; CALCVAR HUMAN 积分 = 10 => 0 ¦ 
+取余 ¦ CHECKMOD <$STR(N1)> 5 = 0 ¦ CHECKMOD <$STR(N$次数)> 5 0 ¦ 异:不写等号。照抄会把等号当成数，永远不成立。 ¦ MOV N$次数 10 => 1 ;; MOV N$次数 11 => 0 ¦ MOV N1 10 => 0
+取反 ¦ NOT CHECKITEM 骨头 1 ¦  ¦ 任何判断前面都能加 NOT。 ¦ => 1 ¦ 
+或者 ¦ #OR ¦  ¦ 一样，一行成立就算成立。#IF(2) 是满足两行。 ¦ >> 判 #OR⏎LEVEL > 9999⏎LEVEL > 0 = 1 ;; >> 判 #OR⏎LEVEL > 9999⏎LEVEL > 9998 = 0 ¦
+文字里有没有 ¦ CHECKCONTAINSTEXT S1 你好 ¦ CHECKCONTAINSTEXT <$STR(S$话)> 你好 ¦ 异:照抄不报错，但会拿「S1」这两个字去比。变量要写成 <$STR(…)>。 ¦ MOV S$话 大家你好呀 => 1 ;; MOV S$话 大家 => 0 ¦ MOV S1 大家你好 => 0
+文字长度 ¦ CHECKSTRINGLENGTH S1 > 5 ¦ CHECKSTRINGLENGTH <$STR(S$话)> > 5 ¦ 异:同上，要写成 <$STR(…)>。一个汉字算 2。 ¦ MOV S$话 大家好 => 1 ;; MOV S$话 大 => 0 ¦ MOV S1 大家你好 => 0
+文本里有没有这一行 ¦ CHECKTEXTLIST ..\QuestDiary\对照试.txt 你好 ¦  ¦  ¦ => 0 ;; ADDTEXTLIST ..\QuestDiary\对照试.txt 你好 => 1 ¦ 
+文件在不在 ¦ FILEEXISTS ..\QuestDiary\没有这个.txt ¦  ¦  ¦ => 0 ;; >> 判 FILEEXISTS ../QuestDiary/对照名单.txt = 1 ¦
+点按钮带来的参数 ¦ CHECKSCRIPTPARAM 1,2,3 ¦ CHKSTR <$PARAM1> = 1 ¦ 链接写 <点我/@页,1,2>，目标页用 <$PARAM1>、<$PARAM2> 取。 ¦ => 0 ¦ => 1
+定时器在不在 ¦ CHECKTIMER ¦ - ¦ 异:引擎有同名判断，但没有定时器时也算成立，别用它当冷却。冷却用 GETTIME 记时间。 ¦  ¦ => 1
+# 动作·物品和钱
+给物品 ¦ GIVE 骨头 3 ¦  ¦ 背包放不下时要看数量：比背包总格子还多，一件都不给；放得下一部分的，多出来的会丢掉。给之前先查 HASBAGSPACE。 ¦ >> 件(骨头) = 3 ;; GIVE 木剑 60⏎× >> 件(木剑) = 0 ¦
+给绑定的物品 ¦ GIVE 木剑 1 1 ¦ GIVE 木剑 1 BIND=1 ¦ 异:第三个数不认，照抄东西发不出来。还能写 EXPIRE=7d 限时。 ¦ >> 件(木剑) = 1 ¦ >> 件(木剑) = 0
+给金币 ¦ GIVE 金币 10000 ¦ GIVEGOLD 10000 ¦ 异:金币不是物品，照抄会去找一件叫「金币」的东西，什么都不给。 ¦ >> <$GAMEGOLD> = 10000 ¦ >> <$GAMEGOLD> = 0
+给经验 ¦ GIVE 经验 10000 ¦ GIVEEXP 10000 ¦ 异:同上。 ¦ CHANGELEVEL 40 >> 判 #OR⏎LEVEL > 40⏎CHECKEXP >= 10000 = 1 ¦ CHANGELEVEL 30 >> <$EXP> = 0
+收物品 ¦ TAKE 骨头 2 ¦  ¦ 收之前先用 CHECKITEM 查够不够。 ¦ GIVE 骨头 5 >> 件(骨头) = 3 ¦ 
+收金币 ¦ TAKE 金币 10000 ¦ TAKEGOLD 10000 ¦ 异:同上，照抄一分钱都不收。 ¦ GIVEGOLD 15000 >> <$GAMEGOLD> = 5000 ¦ GIVEGOLD 15000 >> <$GAMEGOLD> = 15000
+收身上穿的 ¦ TAKEW 屠龙 1 ¦ UNEQUIPITEM Weapon⏎#IF⏎CHECKITEM 屠龙 1⏎#ACT⏎TAKE 屠龙 1⏎给奖励 ¦ 先脱下来，再查一遍包里有没有，有才收、才给奖励。背包满了或者装备脱不下来时，东西还在身上，不查就等于白送。 ¦ CHANGELEVEL 60⏎GIVE 屠龙 1⏎TAKEONITEM 屠龙 武器 >>1 判 CHECKITEMW 屠龙 = 0 ;; CHANGELEVEL 60⏎GIVE 屠龙 1⏎TAKEONITEM 屠龙 武器 >> 件(屠龙) = 0 ¦
+脱下装备 ¦ TAKEOFFITEM 1 ¦ UNEQUIPITEM Weapon ¦ 写部位英文名。背包满了脱不下来，要靠它收东西就再查一遍。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHECKUSEITEM 1 = 0 ;; GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 件(木剑) = 1 ¦
+脱下装备（扩展） ¦ TAKEEX 1 ¦ TAKEEX 武器 ¦ 异:位置号和 GOM 不一样，1 在这里是衣服，写中文名。脱到背包里，背包满了不脱。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 件(木剑) = 1 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 件(木剑) = 0
+穿上装备 ¦ TAKEON 屠龙 1 ¦ TAKEONITEM 屠龙 武器 ¦ 背包里要有这件，等级职业要够。 ¦ CHANGELEVEL 60⏎GIVE 屠龙 1 >> 判 CHECKITEMW 屠龙 = 1 ¦
+一键回收 ¦ TAKEBAGITEM 回收.txt ¦ TAKEBAGITEM 木剑|铁剑 100 0 20 0 0 N$收了 0 2 ¦ 写法不一样：名单、最多几件，每件给多少元宝、金币、泡点、经验，记数变量，最后写 0 2（带附加属性的不收）。整套看样例 19。 ¦ GIVE 木剑 5 >> <$GAMEGOLD> = 100 ¦ 
+加元宝 ¦ GAMEGOLD + 100 ¦ GIVECREDIT 100 ¦ 照抄整行被悄悄扔掉，钱没给。 ¦ >> <$CREDIT> = 100 ¦ 
+扣元宝 ¦ GAMEGOLD - 100 ¦ TAKECREDIT 100 ¦ 照抄整行被悄悄扔掉，东西就白给了。 ¦ GIVECREDIT 150 >> <$CREDIT> = 50 ¦ 
+设元宝 ¦ GAMEGOLD = 100 ¦ TAKECREDIT <$CREDIT>⏎GIVECREDIT 100 ¦ 先清零再给。 ¦ GIVECREDIT 7 >> <$CREDIT> = 100 ¦ 
+加泡点 ¦ GAMEPOINT + 100 ¦  ¦ 金刚石 GAMEDIAMOND、灵符 GAMEGIRD、荣誉 GAMEGLORY、声望 CREDITPOINT 一样。扣的时候不够，就一点都不扣，后面的行照跑，所以先查够不够。 ¦ GAMEPOINT = 5 >> <$GAMEPOINT> = 105 ;; GAMEPOINT = 5⏎GAMEPOINT - 10⏎× >> <$GAMEPOINT> = 5 ¦
+定时加元宝 ¦ AUTOADDGAMEGOLD START 60 1 ¦ SETONTIMER 9 60 ¦ 开个 60 秒的定时器，在 [@OnTimer9] 里写 GIVECREDIT 1。停用 SETOFFTIMER 9。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎SETONTIMER 7 1⏎× >>3 判 CHKVAR N$对照甲 >= 1 = 1 ;; SETOFFTIMER 7⏎× >> 判 CHKVAR N$对照甲 >= 0 = 1 ¦
+收刚查的那件 ¦ TAKECHECKITEM ¦ - ¦ 再写一遍物品名去收。 ¦  ¦ 
+改装备附加属性 ¦ CHANGEITEMADDVALUE 1 0 + 5 ¦ CHANGEITEMADDVALUE 武器 攻击 + 5 ¦ 异:照抄不报错，但会改到别的部位、别的属性。位置和属性写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHECKITEMADDVALUE 武器 攻击 = 5 = 1 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHECKITEMADDVALUE 武器 攻击 = 0 = 1
+装备改名 ¦ CHANGEITEMNAME 1 我的屠龙 ¦ CHANGEITEMNAME 武器 我的屠龙 ¦ 异:照抄不报错，但 1 在这里是衣服，改到衣服上去了。写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器名 = 我的屠龙 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器名 = 空
+装备名字改颜色 ¦ CHANGEITEMNAMECOLOR 1 250 ¦ CHANGEITEMNAMECOLOR 武器 250 ¦ 异:照抄不报错，但 1 在这里是衣服。写中文名。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器改了颜色 = 1 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 查 武器改了颜色 = 0
+改装备持久 ¦ CHANGEITEMDURA 1 + 1000 ¦ CHANGEITEMDURA 武器 CURRENT + 1000 ¦ 中间多一个词：CURRENT 当前持久，MAX 最大持久。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎CHANGEITEMDURA 武器 CURRENT = 2000 >> 判 CHECKITEMDURA 1 = 3000 = 1 ¦
+特修身上装备 ¦ REPAIRALL ¦ - ¦ 现在让玩家点 <特修/@SREPAIR>。合并后 REPAIRALL 写在 #IF 的最后一条，成立就扣钱修好；不扣钱的写 ACTREPAIRALL。 ¦  ¦
+装备升级 ¦ UPGRADEITEMEX 1 0 10 100 1 ¦ UPGRADEITEMEX 武器 MaxDC 2 50 N$成没成 ¦ 写法不一样：部位、属性、加几点、百分之几、结果变量。成功写 1，没成功写 0，失败不会碎。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> 判 CHKVAR N$成没成 >= 0 = 1 ;; GIVE 木剑 1⏎TAKEONITEM 木剑 武器⏎UPGRADEITEMEX 武器 MaxDC 2 100 N$成没成⏎× >> 判 CHKVAR N$成没成 = 1⏎CHECKITEMADDVALUE 武器 攻击 = 2 = 1 ¦
+打开放装备的框 ¦ OPENUPGRADEDLG 装备升级 ¦ OPENITEMBOX @放好了 放入装备 ¦ 玩家点确定后跳到 [@放好了]。 ¦  ¦ 
+框里的东西退回去 ¦ RECLAIMITEM ¦ RETURNOKITEM ¦  ¦  ¦ 
+收走框里的东西 ¦ TAKEDLGITEM ¦  ¦ TAKEOKITEM 也一样。 ¦  ¦ 
+地上撒东西 ¦ THROWITEM 3 330 330 10 回城卷 5 60 1 ¦ THROWITEM 3 330 330 10 回城卷 5|60 1 1 ¦ 异:数量和秒数中间用竖线，照抄时秒数不起作用。撒金币一行最多 500，要多撒就多写几行。 ¦ MOVE 3 330 330⏎CLEARITEMMAP 3 330 330 50 >> 查 地上 = 1 ¦
+清地上的东西 ¦ CLEARITEMMAP 3 330 330 10 金币 ¦  ¦  ¦ MOVE 3 330 330⏎CLEARITEMMAP 3 330 330 50⏎THROWITEM 3 330 330 3 金币 5|60 >> 查 地上 = 0 ¦
+爆背包 ¦ SCATTERBAGITEMS ¦ - ¦ 不带参数什么都不做。后面写怪名，是在脚下撒一份那只怪的爆率，也不动背包。 ¦  ¦ GIVE 木剑 3 >> 件(木剑) = 3
+刷新背包 ¦ REFRESHBAG ¦ - ¦ 不用写，东西变了客户端自己会刷新。 ¦  ¦ 
+加背包格子 ¦ CHANGEBAGCOUNT + 6 ¦ - ¦  ¦  ¦ 
+加负重 ¦ ADDMAXWEIGHT + 100 ¦ ADDHUMSTAT 负重 BagWeight 100 ¦ 第一个词是来源名字，自己起。下线就没了，上线时再加一遍。 ¦ CLEARHUMSTAT 负重 >> 判 CHECKHUMSTAT 负重 BagWeight = 100 = 1 ¦
+加死亡不掉次数 ¦ NOTDROPITEMCOUNT = 3 ¦  ¦ 加写 >，减写 <，像 NOTDROPITEMCOUNT > 1。写成 + 和 - 不动，也不报错。只保到下线。 ¦ >> 判 CHECKNOTDROPITEMCOUNT > 2 = 1 ;; NOTDROPITEMCOUNT = 3⏎NOTDROPITEMCOUNT > 1⏎× >> 判 CHECKNOTDROPITEMCOUNT > 3 = 1 ;; NOTDROPITEMCOUNT = 3⏎NOTDROPITEMCOUNT + 1⏎× >> 判 CHECKNOTDROPITEMCOUNT > 3 = 0 ¦
+加进名单 ¦ ADDNAMELIST ..\QuestDiary\名单.txt ¦  ¦ 删是 DELNAMELIST，清空是 CLEARNAMELIST。名单按名字认人，防重复领改用 [编号] 标记更稳。 ¦ ADDNAMELIST ../QuestDiary/对照名单.txt⏎× >> 判 CHECKNAMELIST ../QuestDiary/对照名单.txt = 1 ;; DELNAMELIST ../QuestDiary/对照名单.txt⏎× >> 判 CHECKNAMELIST ../QuestDiary/对照名单.txt = 0 ¦
+行会加进名单 ¦ ADDGUILDLIST ..\QuestDiary\行会.txt ¦  ¦ 删是 DELGUILDLIST。 ¦ 〔行会〕>> 判 CHECKGUILDLIST ../QuestDiary/行会.txt = 1 ¦
+加会员到期时间 ¦ ADDUSERDATE ..\QuestDiary\会员.txt ¦ - ¦  ¦  ¦ 
+# 动作·人物
+加等级 ¦ CHANGELEVEL + 1 ¦ MOV N$新等级 <$LEVEL>⏎INC N$新等级 1⏎CHANGELEVEL <$STR(N$新等级)> ¦ 异:照抄不报错，但什么都不变，这里只能直接设。 ¦ CHANGELEVEL 20 >> <$LEVEL> = 21 ¦ CHANGELEVEL 20 >> <$LEVEL> = 20
+设等级 ¦ CHANGELEVEL = 50 ¦ CHANGELEVEL 50 ¦ 异:照抄不报错，但什么都不变。不写等号。 ¦ >> <$LEVEL> = 50 ¦ CHANGELEVEL 20 >> <$LEVEL> = 20
+加经验 ¦ CHANGEEXP + 50 ¦  ¦  ¦ CHANGELEVEL 30 >> <$EXP> = 50 ¦ 
+转职业 ¦ CHANGEJOB Wizard ¦ CHANGECLASS Wizard ¦ Warrior 战士、Wizard 法师、Taoist 道士。技能不会清，要另外写 CLEARSKILL。 ¦ >> <$CLASS> = Wizard ¦ 
+换性别 ¦ CHANGEGENDER 1 ¦ CHANGEGENDER ¦ 异:后面的数没用，只会男变女、女变男。先用 CHECKGENDER 查一下。 ¦ >> 判 CHECKGENDER Female = 1 ;; >> 判 CHECKGENDER Male = 1 ¦
+设 PK 值 ¦ CHANGEPKPOINT = 0 ¦ SETPKPOINT 0 ¦  ¦ SETPKPOINT 300 >> <$PKPOINT> = 0 ¦ 
+减 PK 值 ¦ CHANGEPKPOINT - 100 ¦ REDUCEPKPOINT 100 ¦ 加是 INCREASEPKPOINT。 ¦ SETPKPOINT 300 >> <$PKPOINT> = 200 ¦ 
+转生 ¦ RENEWLEVEL 1 30 0 ¦ MOV N$转 <$RELEVEL>⏎INC N$转 1⏎RENEWLEVEL <$STR(N$转)> 30 ¦ 异:这里是把转生次数直接设成 1，不是加 1。照抄的话，每次照样收钱、降级，次数永远停在 1，3 转的点一下变回 1 转。要先取出现在几转，加 1 再设。一次转几次，INC 后面就写几。第三个数（属性点）不起作用。 ¦ SETREBIRTH 0 >> <$RELEVEL>/<$LEVEL> = 1/30 ;; SETREBIRTH 3 >> <$RELEVEL>/<$LEVEL> = 4/30 ¦ SETREBIRTH 3 >> <$RELEVEL>/<$LEVEL> = 1/30
+清转生 ¦ RESTRENEWLEVEL ¦ SETREBIRTH 0 ¦  ¦ SETREBIRTH 3 >> <$RELEVEL> = 0 ¦ 
+给属性点 ¦ BONUSPOINT + 10 ¦ - ¦  ¦  ¦ 
+加永久属性 ¦ USEBONUSPOINT 1 + 20 ¦ ADDHUMSTAT 永久 攻击 1 ¦ ADDHUMSTAT 下线就没了，记进变量，上线时再加一遍。写法看样例 29。 ¦ CLEARHUMSTAT 永久⏎MOV N$原 <$MAXDC> >> 判 CHECKHUMSTAT 永久 攻击 >= 1 = 1 ¦
+临时加属性 ¦ CHANGEHUMABILITY 5 + 100 60 ¦ ADDCUSTOMBUFF 名字 60 ¦ 先在 Configs\CustomBuffs.ini 里配好这个 BUFF 加什么。 ¦ ADDCUSTOMBUFF 药力 60⏎× >>1 判 CHECKCUSTOMBUFF 药力 = 1 ¦
+改模式（无敌隐身） ¦ CHANGEMODE 1 1 ¦ CHANGEMODE INVINCIBLE ON ¦ 异:照抄不报错，但数字不认，什么都不变。无敌 INVINCIBLE，隐身 HIDDEN，关写 OFF。 ¦ HUMANHP = 100000⏎CHANGEMODE INVINCIBLE ON⏎HUMANHP = 5 >> 判 CHECKHP > 5 = 1 ¦
+改模式带时间 ¦ CHANGEMODEEX 1 60 ¦ CHANGEMODE INVINCIBLE ON⏎DELAYGOTO 60 @关无敌 ¦ 到时间在 [@关无敌] 里写 CHANGEMODE INVINCIBLE OFF。 ¦  ¦ 
+临时特殊属性 ¦ CHANGESP 7 1 40 ¦ - ¦ 麻痹、复活、护身这些。 ¦  ¦ 
+加血 ¦ HUMANHP + 5 ¦  ¦ 一样。扣血写 -，也能写 GIVEHP 5、GIVEHP -5。 ¦ CHANGEMODE INVINCIBLE OFF⏎HUMANHP = 100000⏎GIVEHP -10⏎MOV N$原血 <$HP> >> 差(<$HP>,<$STR(N$原血)>) = 5 ¦
+设血量 ¦ HUMANHP = 5 ¦  ¦ 一样。只写一个数的 HUMANHP 50（百分之五十）没有反应，按百分比加用 ADDHPPER。 ¦ CHANGEMODE INVINCIBLE OFF >> <$HP> = 5 ¦
+加魔法 ¦ HUMANMP + 100 ¦ GIVEMP 100 ¦  ¦ HUMANMP = 1 >> 判 CHECKMP > 50 = 1 ¦
+按百分比加血 ¦ ADDHPPER 100 ¦  ¦ 魔法写 ADDHPPER 100 MP。 ¦ HUMANHP = 1 >> 差(<$HP>,<$MAXHP>) = 0 ¦ 
+杀死自己 ¦ KILL ¦  ¦  ¦ CHANGEMODE INVINCIBLE OFF >> 查 死了 = 1 ¦
+复活 ¦ REALIVE ¦  ¦ 只能在死了以后还会跑的页里用，比如定时器。 ¦ CHANGEMODE INVINCIBLE OFF⏎KILL >> 查 死了 = 0 ¦
+让人中毒 ¦ MAKEPOSION 0 10 5 ¦ MAKEPOSION 绿毒 10 5 ¦ 异:照抄不报错，但编号和 GOM 不一样。写中文：绿毒、红毒、减速、冰冻、眩晕、麻痹。 ¦ >> 查 中毒 = Green ¦
+学技能 ¦ ADDSKILL 烈火剑法 3 ¦ GIVESKILL FlamingSword 3 ¦ 技能写英文名。中英对照看手册第二十七章。 ¦ >> 技能(烈火剑法) = 1 ¦ 
+删技能 ¦ DELSKILL 烈火剑法 ¦ REMOVESKILL FlamingSword ¦ 同上。 ¦ GIVESKILL FlamingSword 1 >> 技能(烈火剑法) = 0 ¦ 
+删全部技能 ¦ CLEARSKILL ¦  ¦ 只删别的职业的：DELNOJOBSKILL。 ¦ GIVESKILL FlamingSword 1 >> 技能(烈火剑法) = 0 ¦ 
+改技能等级 ¦ SKILLLEVEL 烈火剑法 = 3 ¦  ¦ 加一级写 SKILLLEVEL 烈火剑法 + 1。 ¦ REMOVESKILL FlamingSword⏎GIVESKILL FlamingSword 1 >> 判 CHECKSKILL 烈火剑法 = 3 = 1 ¦
+清技能冷却 ¦ CLEARSKILLWAITTIME 烈火剑法
+换技能 ¦ CONVERTSKILL 野蛮冲撞 烈火剑法 ¦ REMOVESKILL ShoulderDash⏎GIVESKILL FlamingSword 0 ¦ 删一个学一个。 ¦ REMOVESKILL FlamingSword⏎GIVESKILL ShoulderDash 1 >> 技能(烈火剑法) = 1 ¦
+换发型 ¦ HAIRSTYLE 2 ¦ CHANGEHAIR 2 ¦ 0 到 9。 ¦ >> 查 发型 = 2 ¦
+名字前后加称号 ¦ SETRANKLEVELNAME [王者]%s ¦ CONFERTITLE 称号名 ¦ 改用称号，先在 Configs 里配好。 ¦  ¦ 
+改人名颜色 ¦ CHANGENAMECOLOR 250 ¦ CHANGENAMECOLOR #00FF00 ¦ 异:颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 ¦ >> 查 名字颜色 = 00FF00 ¦
+给称号 ¦ CONFERTITLE 称号名 ¦  ¦ 收称号 DEPRIVETITLE，全收写 DEPRIVETITLE ALL。 ¦ CONFERTITLE 沙城勇士⏎× >> 判 CHECKTITLE 沙城勇士 = 1 ;; DEPRIVETITLE ALL⏎× >> 判 CHECKTITLE 沙城勇士 = 0 ¦
+人物改名 ¦ CHANGEHUMNAME 新名字 ¦ - ¦  ¦  ¦ 
+设会员等级 ¦ SETMEMBERLEVEL = 1 ¦ CALCVAR HUMAN 会员等级 = 1 ¦ 类型一样：CALCVAR HUMAN 会员类型 = 1。 ¦ >> <$HUMAN(会员等级)> = 1 ¦ 
+踢下线 ¦ KICK ¦  ¦ 踢别人写 KICK 名字，踢全部 KICKALLPLAY。 ¦  ¦ 
+小退 ¦ LOGOUT
+改管理权限 ¦ CHANGEPERMISSION 10 ¦ - ¦ 不做，太危险。 ¦  ¦ 
+清仓库密码 ¦ CLEARPASSWORD ¦ - ¦  ¦  ¦ 
+杀怪经验倍数 ¦ KILLMONEXPRATE 200 3600 ¦  ¦ 一样，200 是两倍。攻击 POWERRATE、爆率 KILLMONBURSTRATE 也一样。 ¦ >> <$KILLMONEXPRATE> = 200 ¦
+改速度 ¦ CHANGESPEED 0 3 ¦ CHANGESPEED 1 3 ¦ 第一个数写 1 到 3，1 跑步、2 攻击、3 施法。写 0 没反应。 ¦ >> 查 跑步快了 = 1 ¦ CHANGESPEED 1 0 >> 查 跑步快了 = 0
+强制攻击模式 ¦ SETHUMATTACKMODE 1 ¦ SETHUMATTACKMODE 全体 ¦ 异:照抄不报错，但数字和 GOM 不一样，1 在这里是组队。写中文。 ¦ CHANGEATTACKMODE 和平 >> 判 CHECKATTACKMODE 全体 = 1 ¦ CHANGEATTACKMODE 全体 >> 组队模式 = 1
+在线泡经验 ¦ SETAUTOGETEXP 60 100 1 3 ¦ SETONTIMER 8 60 ¦ 开个定时器，在 [@OnTimer8] 里查 INSAFEZONE 再给经验。 ¦  ¦ 
+右上角 BUFF 图标 ¦ SETCLIENTBUFF 1 100 60 1 0 ¦ ADDCUSTOMBUFF 名字 60 ¦ 图标、名字、属性都在 Configs\CustomBuffs.ini 里配。 ¦ DELCUSTOMBUFF 药力⏎× >> 判 CHECKCUSTOMBUFF 药力 = 0 ¦
+变身 ¦ CHANGEAPPR 10 60 ¦  ¦ 外观编号只到 99，和 GOM 的编号对不上。 ¦ >> 查 变身 = 1 ¦
+# 动作·传送和地图
+随机传到一张图 ¦ MAP 3 ¦  ¦  ¦ >> <$MAP> = 3 ¦ 
+传到坐标 ¦ MAPMOVE 3 330 330 ¦  ¦ MOVE 一样。 ¦ >> <$MAP>,<$X_COORD>,<$Y_COORD> = 3,330,330 ¦ 
+传到坐标附近 ¦ MAPMOVE 3 330 330 5 ¦ MOVR N$传X 325 335⏎MOVR N$传Y 325 335⏎MOVE 3 <$STR(N$传X)> <$STR(N$传Y)> ¦ 异:第四个数（范围）没用，都落在同一格。要散开就自己随机坐标。 ¦ MOVE 0 288 616 >> 判 CHECKMAP 3⏎CHECKRANGE 330 330 6 = 1 ¦ MOVE 0 288 616 >> 判 CHECKRANGE 330 330 0 = 1
+回城 ¦ GOHOME ¦  ¦  ¦ MOVE 3 400 400 >> 判 INSAFEZONE = 1 ¦
+到时间拉回来 ¦ TIMERECALL 30 ¦ TIMERECALL 1800 @到点 ¦ 异:GOM 写分钟，这里写秒，照抄 30 分钟会变成 30 秒。后面写到点跳哪一页。 ¦ MOVE 0 288 616⏎MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎TIMERECALL 2 @到点⏎MOVE 3 330 330⏎× >>4 判 CHECKMAP 0⏎CHKVAR N$对照甲 = 1 = 1 ¦
+取消拉回 ¦ BREAKTIMERECALL ¦  ¦  ¦ MOVE 0 288 616⏎TIMERECALL 2⏎MOVE 3 330 330 >>4 判 CHECKMAP 3 = 1 ¦
+整队传送 ¦ GROUPMAPMOVE 3 330 330 40 ¦  ¦ 一样，40 级以下的留在原地。随机坐标用 GROUPMOVE。 ¦ 〔队友〕CHANGELEVEL 50⏎MOVE 0 288 616 >> 判 CHECKMAP 3 = 1 ¦
+整行会传送 ¦ GUILDMAPMOVE 3 330 330 40 ¦  ¦ 要会长点才行。 ¦ 〔行会〕CHANGELEVEL 50⏎MOVE 0 288 616 >> 判 CHECKMAP 3 = 1 ¦
+一张图的人全传走 ¦ MOVEMAPPLAY 3 0 330 330 ¦  ¦  ¦ MOVE 3 330 330⏎MOVEMAPPLAY 3 0 288 616⏎× >>1 判 CHECKMAP 0 = 1 ¦
+记住这里 ¦ TAGMAPINFO 1 ¦ MOV S$记图 <$MAP>⏎MOV N$记X <$X_COORD>⏎MOV N$记Y <$Y_COORD> ¦ 用三个变量记。整套写法看样例 02。 ¦ MOVE 3 330 330 >> <$STR(S$记图)>,<$STR(N$记X)> = 3,330 ¦ 
+回到记住的地方 ¦ TAGMAPMOVE 1 ¦ MOVE <$STR(S$记图)> <$STR(N$记X)> <$STR(N$记Y)> ¦ 同上。 ¦ MOV S$记图 3⏎MOV N$记X 331⏎MOV N$记Y 330⏎MOVE 0 288 616 >> <$MAP>,<$X_COORD> = 3,331 ¦ 
+批量传送 ¦ BATCHMOVE 3 5 @页 ¦ - ¦ 用 DELAYGOTO 一页接一页写。 ¦  ¦ 
+改地图名 ¦ CHANGEMAPDESC 新名字 1 ¦  ¦ 改的是自己站的这张图。1 是重启后还在，0 是临时。后面再写地图编号，就改那一张。名字写 * 恢复原名。 ¦ MOVE 3 330 330 >> 查 图名 = 新名字 ;; MOVE 3 330 330⏎CHANGEMAPDESC * 1⏎× >> 查 图名 = 空 ¦
+地图特效 ¦ MAPEFFECT 330 330 1 ¦  ¦ 异:参数比 GOM 多，亮度最多写 4，不然天黑时玩家会掉线。写之前看手册「脚本特效」。 ¦  ¦ 
+个人定时器 ¦ SETONTIMER 1 60 ¦  ¦ 每 60 秒跑一次 [@OnTimer1]，写在 00Default.txt。停是 SETOFFTIMER 1。下线就没了，上线要重新开。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎SETONTIMER 7 1⏎× >>3 判 CHKVAR N$对照甲 >= 1 = 1 ;; SETOFFTIMER 7⏎MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎× >>3 判 CHKVAR N$对照甲 = 0 = 1 ¦
+地图经验倍数 ¦ MAPKILLMONEXPRATE 3 200 ¦  ¦ 200 是两倍。 ¦ MOVE 3 330 330 >> <$MAPKILLMONEXPRATE> = 200 ¦
+# 动作·怪物和宝宝
+刷怪 ¦ MONGENEX 3 330 330 白野猪 10 5 ¦ MONGENEX 3 330 330 WhiteBoar 10 5 ¦ 异:顺序和 GOM 一样，但怪名只认数据库里的内部名。底板的怪是英文名，写中文刷不出来，也不报错。 ¦ MONCLEAR 3 >> 怪数5 = 1 ¦ MONCLEAR 3 >> 怪数0 = 1
+刷怪（三行写法） ¦ PARAM1 3⏎PARAM2 330⏎PARAM3 330⏎MONGEN 白野猪 5 ¦ PARAM1 3⏎PARAM2 330⏎PARAM3 330⏎MONGEN WhiteBoar 5 ¦ 异:怪名同上。范围不起作用，全刷在一格，建议改用 MONGENEX。 ¦ MONCLEAR 3 >> 怪数5 = 1 ¦ MONCLEAR 3 >> 怪数0 = 1
+脚下刷怪 ¦ MOB 白野猪 1 ¦ MONGENEX <$MAP> <$X_COORD> <$Y_COORD> WhiteBoar 1 1 ¦ 怪名同上。 ¦ MONCLEAR 3⏎MOVE 3 330 330 >> 怪数1 = 1 ¦ 
+怪物攻城 ¦ MISSION 3 330 330 ¦ - ¦ 连着 MOBPLACE 一起用的那套。 ¦  ¦ 
+清图上的怪 ¦ CLEARMAPMON 3 ¦  ¦ MONCLEAR 也认。宝宝、守卫、沙城的门不会清。 ¦ MONGENEX 3 330 330 WhiteBoar 10 5 >> 怪数0 = 1 ¦ 
+召唤宝宝 ¦ RECALLMOB 神兽 7 1440 ¦ GIVEPET Shinsu 1 7 ¦ 怪名、几只、等级。怪名写数据库里的英文名。没有叛变时间。 ¦ GIVEPET Hen 1 7 >> 判 CHECKPET Hen = 1 ¦
+杀掉宝宝 ¦ KILLSLAVE ¦ CLEARPETS ¦ 下一刻才死，同一页里马上查数量还在。 ¦ GIVEPET Hen 1 0 >>3 宝宝 = 0 ¦
+改宝宝等级 ¦ CHANGESLAVELEVEL + 1 ¦ CHANGESLAVELEVEL * + 1 ¦ 中间多写宝宝名字，* 是全部。 ¦ GIVEPET Hen 1 1 >> 查 宝宝等级 = 2 ¦
+宝宝叫到身边 ¦ MOVESLAVE ¦ MOVESLAVE * <$X_COORD> <$Y_COORD> ¦ 要写宝宝名字和坐标。 ¦ >>1 查 宝宝离我 = 0 ¦
+再爆一次 ¦ MONITEMS 1 ¦  ¦ 写在杀怪触发里。 ¦  ¦ 
+# 动作·提示和窗口
+全服公告 ¦ SENDMSG 0 你好 ¦ GLOBALMESSAGE "你好" Announcement ¦ SENDMSG 整行不认，照抄什么都不出来。文字用双引号包住。 ¦ >> 包 Chat = 1 ¦
+全服聊天栏 ¦ SENDMSG 1 你好 ¦ GLOBALMESSAGE "你好" System ¦ 同上。 ¦ >> 包 Chat = 1 ¦
+给自己的提示 ¦ SENDMSG 5 你好 ¦ LOCALMESSAGE "你好" System ¦ 类型 5、6、7 都这样改。写 Hint 是另一种颜色。 ¦ >> 包 Chat = 1 ¦
+自定颜色的提示 ¦ SENDMSG 6 253 255 你好 ¦ LOCALMESSAGE "你好" Hint ¦ 聊天栏里定不了颜色。要颜色用 SENDCENTERMSG。 ¦ >> 包 Chat = 1 ¦
+屏幕中间大字 ¦ SENDCENTERMSG 253 0 你好 1 5 ¦  ¦ 前景、背景、文字、范围、秒数。范围 0 自己 1 全服 2 行会 4 本图。文字里有空格要加双引号。 ¦ >> 包 Chat = 1 ¦
+屏幕滚动字 ¦ SENDMOVEMSG 1 253 255 100 1 你好 ¦  ¦ 异:第一个数 0 是全服，1 是自己。 ¦ >> 包 Chat = 1 ¦
+倒计时提示 ¦ SENDDELAYMSG 倒计时%s秒 60 253 1 @页 ¦  ¦ 小退就取消。 ¦ >> 包 Chat = 1 ¦
+聊天框置顶 ¦ SENDTOPCHATBOARDMSG 1 253 255 60 你好 ¦  ¦ 异:第一个数 0 是全服，1 是自己。 ¦ >> 包 Chat = 1 ¦
+弹窗确认 ¦ MESSAGEBOX 确定吗 @是 @否 ¦  ¦ 出现在 NPC 对话框里，不是单独的小窗。 ¦ >> 包 ：确定吗 = 1 ¦
+关对话框 ¦ CLOSE ¦ 不用写 ¦ 这一页没有 #SAY 就自己关。 ¦  ¦ 
+放声音 ¦ PLAYSOUND 1.wav ¦ PLAYSOUND 10001 ¦ 异:照抄不报错，但只认声音编号，写文件名没声音。 ¦ >> 包 PlaySound = 1 ¦
+放音乐 ¦ PLAYMUSIC 1.mp3 ¦ - ¦  ¦  ¦ 
+打开网页 ¦ OPENWEBSITE http://example.com ¦ OPENBROWSER http://example.com ¦  ¦ >> 包 OpenBrowser = 1 ¦
+大对话框 ¦ OPENMERCHANTBIGDLG 3 607 0 1 1 1 1 ¦ <Panel>、<Img> 排版标签 ¦ 不用命令，在 #SAY 里用排版标签自己摆。看手册第二十二章。 ¦  ¦ 
+界面按钮 ¦ ADDBUTTON 1 1 100 100 ¦ SHOWMAINBUTTON 按钮名 ¦ 按钮先在配置里写好。看手册第二十一章。 ¦  ¦ 
+掷骰子 ¦ PLAYDICE 1 @页 ¦ MOVR N$骰子 1 6 ¦ 没有动画，直接出点数。 ¦ >> 判 CHKVAR N$骰子 >= 1⏎CHKVAR N$骰子 <= 6 = 1 ¦
+替玩家说话 ¦ ENABLESENDSAY 你好 ¦ - ¦  ¦  ¦ 
+执行 GM 命令 ¦ GMEXECUTE @make 木剑 ¦  ¦ 异:要点的人自己是管理员才行，普通玩家点了没反应。 ¦ >> 件(木剑) = 0 ¦
+发邮件 ¦ SENDMAIL 标题 内容 3 张三 ¦  ¦ 3 是寄给后面写的人。0 或者不写是自己，1 是在线的人，2 是所有人。标题和内容有空格要加双引号。带东西的看手册「邮件命令」。 ¦ SENDMAIL 标题 内容 3 <$USERNAME>⏎× >>1 查 信 = 1 ¦
+# 动作·行会沙城婚姻
+建行会 ¦ ADDGUILD 天下 ¦  ¦ 照样查等级、钱和沃玛号角。 ¦  ¦ 
+加进行会 ¦ ADDGUILDMEMBER 天下 张三 ¦ ADDTOGUILD 天下 ¦ 加的是点的这个人。 ¦  ¦ 
+踢出行会 ¦ DELGUILDMEMBER 张三 ¦ REMOVEFROMGUILD 天下 ¦ 踢的是点的这个人。 ¦  ¦ 
+加入攻城列表 ¦ ADDTOCASTLEWARLIST * ¦ ADDATTACKSABUKALL ¦ 异:这里第一个词是城名，* 会当成城名。所有行会一起报名用 ADDATTACKSABUKALL。 ¦  ¦ 
+求婚 ¦ MARRY REQUESTMARRY ¦ - ¦ 玩家自己用 @结婚 那套命令。 ¦  ¦ 
+离婚 ¦ UNMARRY REQUESTUNMARRY ¦ - ¦  ¦  ¦ 
+拜师 ¦ MASTER REQUESTMASTER ¦ - ¦  ¦  ¦ 
+出师 ¦ UNMASTER REQUESTUNMASTER ¦ - ¦  ¦  ¦ 
+# 动作·跳页和流程
+跳页 ¦ GOTO @页 ¦  ¦ 写在 00Default.txt 里，有几页都跳到同一页时，那一页会跑好几遍，改用 CALLEX。这一页剩下的行会先跑完才跳，后面的行要用到那一页结果的，也写 CALLEX。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎GOTO @专跳⏎× >>1 <$STR(N$对照甲)> = 1 ;; MOV N$对照数 1⏎GOTO @改五⏎INC N$对照数 1⏎× >>1 <$STR(N$对照数)> = 5 ¦
+停下 ¦ BREAK ¦  ¦ 异:这里只是后面几段不再跑，同一个 #ACT 里 BREAK 下面的行照样跑。BREAK 要写在这一段的最后一行。 ¦ MOV N$对照数 1⏎BREAK⏎INC N$对照数 1⏎× >>1 <$STR(N$对照数)> = 2 ;; MOV N$对照数 1⏎BREAK⏎#IF⏎#ACT⏎INC N$对照数 1⏎× >>1 <$STR(N$对照数)> = 1 ¦
+过一会儿跳页 ¦ DELAYGOTO 5000 @页 ¦ DELAYGOTO 5 @页 ¦ 异:GOM 写毫秒，这里写秒，照抄 5 秒会变成 83 分钟。要写毫秒用 DELAYCALL 5000 @页。写在 00Default.txt 里，有几页都跳到同一页时，那一页会跑好几遍，改用 CALLEX。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎DELAYGOTO 2 @专延⏎× >>4 <$STR(N$对照甲)> = 1 ;; MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎DELAYGOTO 3 @专等⏎× >>1 <$STR(N$对照甲)> = 0 ¦ CLEARDELAYGOTO⏎MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0 >>7 <$STR(N$对照甲)> = 0
+取消延时跳页 ¦ CLEARDELAYGOTO ¦  ¦  ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎DELAYGOTO 2 @页 >>4 <$STR(N$对照甲)> = 0 ¦
+循环跳页 ¦ LOOPGOTO @页 10 ¦  ¦ 次数写 0 也会跑一次。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0 >>1 <$STR(N$对照甲)> = 10 ¦
+随机跳页 ¦ RANDOMGOTO 100 30:@甲 70:@乙 ¦ RANDOMGOTO 100 30:@甲 100:@乙 ¦ 异:这里是一个一个单独抽，不是合起来一百。照抄时五次里有一次哪一页也不去，前面扣了钱就白扣。最后一页写满 100，保证总有一页会跑。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎LOOPGOTO @摇 80⏎× >>2 判 CHKVAR N$对照合 = 80 = 1 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0⏎LOOPGOTO @老摇 80⏎× >>2 判 CHKVAR N$对照合 < 80 = 1
+调用一页 ¦ CALLEX @页 ¦  ¦ 跑完那一页再回来接着往下。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0 >> <$STR(N$对照甲)> = 1 ;; MOV N$对照数 1⏎CALLEX @改五⏎INC N$对照数 1⏎× >>1 <$STR(N$对照数)> = 6 ¦
+调用别的文件 ¦ #CALL [\功能\a.txt] @页 ¦ CALLEX NPCs/功能/a.txt @页 ¦ #CALL 写在脚本里，整个文件都载不进去。要么这样改，要么文件末尾 #INSERT [NPCs\功能\a.txt]。 ¦ MOV N$对照甲 0⏎MOV N$对照乙 0⏎MOV N$对照合 0 >>1 <$STR(N$对照乙)> = 1 ¦
+设标记 ¦ SET [100] 1 ¦  ¦  ¦ SET [100] 0 >> 判 CHECK [100] 1 = 1 ¦
+清一段标记 ¦ RESET [100] 3 ¦ SET [100] 0⏎SET [101] 0⏎SET [102] 0 ¦ 照抄整行被悄悄扔掉，标记没清。一个一个写。 ¦ SET [100] 1⏎SET [101] 1 >> 判 CHECK [100] 0⏎CHECK [101] 0 = 1 ¦ SET [100] 1 >> 判 CHECK [100] 1 = 1
+# 动作·变量和算数
+设变量 ¦ MOV N1 10 ¦ MOV N$次数 10 ¦ 异:照抄能存，但后面的 INC、DEC、EQUAL 都不认 N1，等于没用。换成 N$名字。 ¦ >> <$STR(N$次数)> = 10 ¦ >> <$STR(N1)> = 10
+加 ¦ INC N1 10 ¦ INC N$次数 10 ¦ 照抄整行被悄悄扔掉。 ¦ MOV N$次数 5 >> <$STR(N$次数)> = 15 ¦ 
+减 ¦ DEC N1 10 ¦ DEC N$次数 10 ¦ 同上。 ¦ MOV N$次数 15 >> <$STR(N$次数)> = 5 ¦ 
+乘 ¦ MUL N1 10 ¦ MUL N$次数 <$STR(N$次数)> 10 ¦ 这里写三个：结果、数一、数二。 ¦ MOV N$次数 3 >> <$STR(N$次数)> = 30 ¦ 
+除 ¦ DIV N1 10 ¦ DIV N$次数 <$STR(N$次数)> 10 ¦ 同上，去掉小数。 ¦ MOV N$次数 39 >> <$STR(N$次数)> = 3 ¦ 
+百分比 ¦ PERCENT N1 200 ¦ PERCENT N$次数 <$STR(N$次数)> 200 ¦ 数一占数二的百分之几。 ¦ MOV N$次数 50 >> <$STR(N$次数)> = 25 ¦ 
+随机数 ¦ MOVR N1 10 ¦ MOVR N$点 1 10 ¦ 写从几到几。 ¦ >> 判 CHKVAR N$点 >= 1⏎CHKVAR N$点 <= 10 = 1 ¦
+算式 ¦ FORMULATION (1+2)*3 N1 ¦ FORMULATION (1+2)*3 N$得数 ¦  ¦ >> <$STR(N$得数)> = 9 ¦ 
+文字接上 ¦ INC S1 你好 ¦ INC S$话 你好 ¦  ¦ MOV S$话 大家 >> <$STR(S$话)> = 大家你好 ¦ 
+定义变量 ¦ VAR INTEGER HUMAN 积分 ¦  ¦ 可以不写，用到就有。 ¦ >> 判 CHKVAR HUMAN 积分 >= 0 = 1 ¦
+改自定义变量 ¦ CALCVAR HUMAN 积分 + 10 ¦  ¦ 全服的写 GLOBAL。 ¦ CALCVAR HUMAN 积分 = 1 >> <$HUMAN(积分)> = 11 ¦ 
+存变量 ¦ SAVEVAR HUMAN 积分 ..\QuestDiary\数据.txt ¦ 不用写 ¦ 变量改了自己会存。LOADVAR 也不用写。 ¦  ¦ 
+读别人的变量 ¦ GETHUMVAR 张三 N1 N2 ¦ GETHUMVAR 张三 N$积分 N$他的积分 ¦ 张三不在线也能读自定义变量，读等级要在线。 ¦ MOV N$对照甲 7⏎GETHUMVAR <$USERNAME> N$对照甲 N$对照乙⏎× >> <$STR(N$对照乙)> = 7 ¦
+改别人的变量 ¦ SETHUMVAR 张三 N1 5 ¦ SETHUMVAR 张三 N$积分 5 ¦  ¦ SETHUMVAR <$USERNAME> N$对照甲 8⏎× >> <$STR(N$对照甲)> = 8 ¦
+变量排行 ¦ SORTVARTOLIST 积分 来源.txt 输出.txt 1 1 ¦ SORTVAR N$积分 10 A9001 G9001 ¦ 异:照抄能排文本，但变量在这里不存成文本。直接排变量更省事：前十名的名字放进 A9001 到 A9010，数放进 G9001 到 G9010。 ¦ MOV N$积分 99 >> <$STR(G9001)> = 99 ¦
+# 动作·文字和文件
+随机取一行 ¦ GETRANDOMLINETEXT ..\QuestDiary\文本.txt S1 ¦ GETRANDOMTEXT ..\QuestDiary\对照试.txt S1 ¦ 结果只能放 S1 这类临时变量，写 S$名字、T1 都拿不到。 ¦ ADDTEXTLIST ..\QuestDiary\对照试.txt 你好 >> <$STR(S1)> = 你好 ¦ 
+取第几行 ¦ GETLISTSTRING ..\QuestDiary\文本.txt 0 S1 ¦ GETLISTSTRING ..\QuestDiary\对照试.txt 0 S$一句 ¦ 从 0 开始数。 ¦ ADDTEXTLIST ..\QuestDiary\对照试.txt 你好 >> <$STR(S$一句)> = 你好 ¦ 
+文本加一行 ¦ ADDTEXTLIST ..\QuestDiary\文本.txt 你好 ¦  ¦ 删是 DELTEXTLIST。 ¦ ADDTEXTLIST ../QuestDiary/会员.txt <$USERNAME>|2099-01-01⏎× >> 判 CHECKUSERDATE ../QuestDiary/会员.txt > 0 = 1 ¦
+读 ini ¦ READINIVALUE ..\QuestDiary\a.ini 段 键 S1 ¦ READCONFIGFILEITEM ..\QuestDiary\对照试.ini 段 键 S$值 ¦ 名字不同，顺序一样。 ¦ WRITECONFIGFILEITEM ..\QuestDiary\对照试.ini 段 键 七 >> <$STR(S$值)> = 七 ¦ 
+写 ini ¦ WRITEINIVALUE ..\QuestDiary\a.ini 段 键 值 ¦ WRITECONFIGFILEITEM ..\QuestDiary\a.ini 段 键 值 ¦  ¦ WRITECONFIGFILEITEM ../QuestDiary/a.ini 段 键 值⏎READCONFIGFILEITEM ../QuestDiary/a.ini 段 键 S$对照字⏎× >> <$STR(S$对照字)> = 值 ¦
+建文件 ¦ CREATEFILE ..\QuestDiary\a.txt ¦  ¦  ¦ >> 判 FILEEXISTS ../QuestDiary/a.txt = 1 ¦
+删文件 ¦ DELETEFILE ..\QuestDiary\a.txt ¦ - ¦ 清空内容用 CLEARNAMELIST。 ¦  ¦ 
+文字长度 ¦ TEXTLENGTH 你好 N1 ¦ TEXTLENGTH 你好 N$长 ¦ 异:照抄能取到数，但 N1 后面没法比大小。一个汉字算 2。 ¦ >> <$STR(N$长)> = 4 ¦ 
+分割文字 ¦ TEXTSPLIT / a/b/c S1 ¦ STRSPLIT N$段数 a/b/c / T9001 ¦ 先写放段数的变量，再写文字、分隔符。分开的字依次放进 T9001、T9002…… ¦ >> <$STR(N$段数)><$STR(T9001)><$STR(T9003)> = 3ac ¦ 
+分割文字（老写法） ¦ EXTRACTSTRING : a:b S1 S2 ¦ STRSPLIT N$段数 a:b : T9001 ¦ 同上。 ¦ >> <$STR(T9002)> = b ¦ 
+替换文字 ¦ ANSIREPLACETEXT 你好吗 好 坏 S1 ¦ STRREPLACE S$话 你好吗 好 坏 ¦ 结果变量写在最前面。 ¦ >> <$STR(S$话)> = 你坏吗 ¦ 
+相差几天 ¦ DAYSBETWEEN 2020-1-1 2019-1-1 N1 ¦ TIMEDIFF N$天 "2019-01-01" "2020-01-01" 天 ¦ 早的写前面，写反了得到负数。 ¦ >> <$STR(N$天)> = 365 ¦ 
+秒数换成时间 ¦ DECODESECTIME 3600 S1 S2 ¦ SECTOSTR S$时间 3600 ¦  ¦ >> <$STR(S$时间)> = 1小时 ¦
+时间戳换日期 ¦ UNIXTOSTR 1669705167 S1 S2 ¦ - ¦ 直接显示现在的时间用 <$TIME(yyyy-MM-dd HH:mm)>。 ¦  ¦ 
+背包里有几件 ¦ GETITEMSNUMBER 骨头 N1 ¦ GETITEMSNUMBER 骨头 N$有几个 ¦  ¦ GIVE 骨头 4 >> <$STR(N$有几个)> = 4 ¦ 
+地图人数取到变量 ¦ GETMAPHUMCOUNT 3 N1 ¦ GETMAPHUMCOUNT 3 0 N$人数 ¦ 中间多一个 0。怪物数 GETMAPMONCOUNT 3 1 N$怪数，1 是不算宝宝。 ¦ MOVE 3 330 330 >> <$STR(N$人数)> = 1 ¦ 
+对面名字 ¦ GETPOSENAME S1 ¦ GETPOSENAME S$对面 ¦ 异:照抄能显示，但 S1 后面没法比较。前面没人时是空的。 ¦ 〔对面〕>> <$STR(S$对面)> = 有 ¦
+自动挂机 ¦ STARTAUTOPLAYGAME ¦ - ¦ 玩家自己在内挂里开。 ¦  ¦ 
+离线挂机 ¦ OFFLINEPLAY 100 ¦ - ¦ 引擎没有离线挂机。 ¦  ¦ 
+# 触发·上线下线
+上线 ¦ [@Login] ¦ [@_Login] ¦ 中间要加下划线，照抄 [@Login] 不会跑。触发页都放 Envir\NPCs\00Default.txt，就是 GOM 的 QFunction-0.txt。 ¦ 跑 ¦ 
+小退 ¦ [@PlayReconnection] ¦  ¦ 里面只改变量、写文本，不要传送、给东西。 ¦ 跑 ¦ 
+大退 ¦ [@PlayOffLine] ¦  ¦ 小退大退都要跑的写 [@_Logout]。 ¦ 跑 ¦ 
+小退前 ¦ [@SoftClose] ¦  ¦ 里面写 DIABLESOFTCLOSE 就不让退。 ¦ 跑 ¦ 
+开服 ¦ [@Startup] ¦  ¦ GOM 写在 QManage.txt，这里写在 00Default.txt。里面没有玩家，只能公告、刷怪、改全服变量。 ¦ 跑 ¦ 
+每天第一次上线 ¦ [@NewDay] ¦ [@_Daily] ¦ 过了零点以后第一次上线才跑，人一直在线跨零点不跑。发每天一次的东西，按日期变量查更稳。 ¦  ¦ 
+定时器到点 ¦ [@OnTimer1] ¦  ¦ 和 SETONTIMER 1 秒数 配着用。 ¦ 跑 ¦ 
+玩家打命令 ¦ [@UserCmd1] ¦ [@_CustomCommand(回城)] ¦ 括号里直接写命令名，玩家打 @回城。不用 UserCmd.txt。 ¦ 跑 ¦ 
+机器人定时 ¦ #AutoRun NPC MIN 5 @页 ¦  ¦ 写在 Envir\Robot_def\RobotManage.txt。第一行写 ;!RobotSchedulesEnabled=True，所有 #AutoRun 都要放在第一个 [@页] 前面。 ¦  ¦ 
+# 触发·打怪和死亡
+杀怪 ¦ [@KillMon] ¦ [@_KillMob] ¦ 只管一种怪写 [@_KillMob(白野猪)]。 ¦ 跑 ¦ 
+组队杀怪 ¦ [@GroupKillMon] ¦  ¦  ¦ 跑 ¦ 
+杀人 ¦ [@KillPlay] ¦  ¦ 给杀人的一方跑。<$KILLEDNAME> 是被杀的人。 ¦ 跑 ¦ 
+死亡 ¦ [@PlayDie] ¦  ¦ 也能写 [@_Die]。 ¦ 跑 ¦ 
+复活 ¦ [@Revival] ¦  ¦  ¦ 跑 ¦ 
+得经验 ¦ [@GetExp] ¦  ¦ 给经验前跑。CHANGEGETEXP 能改这次给多少，写 150% 就是一倍半。 ¦ 跑 ¦ 
+升级 ¦ [@LevelUp] ¦ [@_LevelUp] ¦ [@PlayLevelUp] 也认。[@LevelUp] 不认，照抄不会跑。 ¦ 跑 ¦ 
+打出伤害前 ¦ [@AttackDamage] ¦ [@_AttackDamage] ¦ 名字前面加下划线。用 SETDAMAGE、DAMAGERATE 改伤害。 ¦ 跑 ¦ 
+挨打掉血前 ¦ [@StruckDamage] ¦ [@_StruckDamage] ¦ 同上。 ¦ 跑 ¦ 
+攻击 ¦ [@Attack] ¦ [@_Attack] ¦ 默认关着，在 Configs\ScriptVars.ini 的 [Triggers] 里打开。每刀都跑，别写重活。 ¦ 跑 ¦
+用技能 ¦ [@MagSelfFunc22] ¦ [@_Magic(烈火剑法)] ¦ 括号里写技能名。默认关着，开关同上。 ¦ 跑 ¦
+对人用技能 ¦ [@MagTagFunc22] ¦ [@_BeginMagic(烈火剑法)] ¦ 施法前跑，能拦下来。现在分不出打的是人还是怪。 ¦ 跑 ¦
+人死时要掉东西 ¦ [@HumDropUseItem] ¦ [@_DieDropItem] ¦ 每件掉出前跑一次，写 CANCELTRIGGER 就不掉。整个不掉写在 [@_DieDrop]。 ¦ 跑 ¦
+暴击 ¦ [@BlastHit]
+宝宝升级 ¦ [@SlaveLevelUp] ¦  ¦ 宝宝打怪自己升级才跑，用命令改等级不跑。 ¦  ¦ 
+宝宝死了 ¦ [@SlaveDied] ¦  ¦  ¦ 跑 ¦ 
+宝宝叛变 ¦ [@MobTreachery]
+# 触发·物品装备
+双击物品 ¦ [@StdModeFunc8] ¦ [@_UseItem(8)] ¦ 物品类型设成 Script，Shape 填括号里的数。用完引擎自己扣一个，脚本里别再 TAKE。 ¦ 跑 ¦ 
+用物品前 ¦ [@BeforeEatItem] ¦  ¦ 也能写 [@_UseItemBefore(物品名)]。写 STOP 就不让用，东西不少。 ¦ 跑 ¦ 
+穿上 ¦ [@TakeOnEx] ¦ [@_Equip] ¦ [@TakeOn1] 这种带位置号的也认，1 是武器。 ¦ 跑 ¦ 
+脱下 ¦ [@TakeOffEx] ¦ [@_Unequip] ¦ [@TakeOff1] 也认。 ¦ 跑 ¦ 
+穿之前 ¦ [@BeginTakeOn] ¦ [@_TakeOnBefore] ¦ 写 CANCELTRIGGER 不让穿。 ¦ 跑 ¦ 
+脱之前 ¦ [@BeginTakeOff] ¦ [@_TakeOffBefore] ¦ 写 CANCELTRIGGER 不让脱。 ¦ 跑 ¦ 
+捡东西 ¦ [@PickUpItemEx] ¦  ¦ 也能写 [@_PickUp(物品名)]。[@PickUpItem] 这种不带后缀的不认。 ¦ 跑 ¦ 
+丢东西前 ¦ [@HumDropBagItem] ¦  ¦ 写 STOPITEMDROP 不让丢。 ¦ 跑 ¦ 
+装备坏了 ¦ [@ItemDamage1] ¦ [@ItemDamage] ¦ 不分位置，用 <$ITEMSLOT> 看是哪个位置。 ¦ 跑 ¦
+强化成功 ¦ [@UpgradeOK1] ¦  ¦ 没成功是 [@UpgradeFail1]。 ¦  ¦ 
+凑齐套装 ¦ [@GroupItemOn1] ¦  ¦ 拆散是 [@GroupItemOff1]。 ¦  ¦ 
+BUFF 没了 ¦ [@BuffClose1] ¦ [@_BuffEnd(名称)] ¦ 只管 CustomBuffs.ini 里自己配的 BUFF。 ¦ 跑 ¦
+存仓库 ¦ [@SaveStorageItem] ¦  ¦ 取出来是 [@TakeBackItem]。 ¦  ¦ 
+商城买东西 ¦ [@BuyShopItem]
+# 触发·地图社交沙城
+进地图 ¦ [@EnterMap] ¦  ¦ 只管一张图写 [@_MapEnter(3)]。 ¦ 跑 ¦ 
+走到某一格 ¦ MapQuest 地图事件 ¦ [@_MapCoord(3,331,330)] ¦ 不用 MapQuest.txt，页名里直接写地图和坐标。 ¦ 跑 ¦ 
+走路跑步 ¦ [@Walk] ¦ - ¦ 现在没有每走一步都跑的触发。合并后走一步跑 [@Walk]，跑一步跑 [@Run]。 ¦  ¦
+上马下马 ¦ [@OnHorse] ¦  ¦ <$MOUNTED> 是 1 就是上马，0 是下马。 ¦  ¦ 
+建队伍 ¦ [@GroupCreate] ¦  ¦ 进人 [@GroupAddMember]，退队 [@GroupDelMember]。 ¦ 跑 ¦ 
+加入行会 ¦ [@GuildAddMember] ¦  ¦ 退会 [@GuildDelMember]。 ¦ 跑 ¦ 
+入会前 ¦ [@ConfirmGuildAddMember] ¦  ¦ 写 CANCELTRIGGER 不让进。 ¦ 跑 ¦ 
+开始攻城 ¦ [@BeginCastle] ¦  ¦ 结束 [@EndCastle]。 ¦  ¦ 
+占领沙城 ¦ [@GetCastle0] ¦  ¦ 不分城写 [@BattleCastle]。[@GetCastle] 不带数字的不认。 ¦  ¦ 
+结婚 ¦ [@Marry] ¦ - ¦  ¦  ¦ 
+武器升级成功 ¦ [@WeaponRefineSuccess] ¦ - ¦  ¦  ¦ 
+传送前 ¦ [@ConfirmMove] ¦  ¦ 写 CANCELTRIGGER 不让传。夫妻传送是 [@ConfirmDearRecall]。用卷轴、点 NPC 传送时才跑，脚本里的 MOVE 不跑。 ¦ 跑 ¦ 
+聊天 ¦ [@Triggerchat] ¦  ¦ <$CHATMSG> 是说的话，写 CANCELTRIGGER 不让发。 ¦ 跑 ¦ 
+看别人装备 ¦ [@QueryUserState] ¦  ¦  ¦ 跑 ¦ 
+点 NPC ¦ [@ClickNPC] ¦  ¦ 异:引擎认这个名字，但现在点 NPC 不会跑，是引擎的毛病，已经记进单子。 ¦ 不跑 ¦
+交易成功 ¦ [@DealEnd] ¦  ¦ 成交前是 [@DealBefore]。 ¦ 跑 ¦
+# 变量·人物
+名字 ¦ <$USERNAME> ¦  ¦  ¦ >> <$USERNAME> = 有 ¦
+等级 ¦ <$LEVEL> ¦  ¦  ¦ CHANGELEVEL 33 >> <$LEVEL> = 33 ¦ 
+职业 ¦ <$JOB> ¦ <$CLASS> ¦ <$JOB> 不认，会原样显示。显示的是英文 Warrior、Wizard、Taoist。 ¦ CHANGECLASS Warrior >> <$CLASS> = Warrior ¦ 
+性别 ¦ <$SEX> ¦ - ¦ 没有。用 CHECKGENDER 判断，分两页写字。 ¦  ¦ 
+当前血量 ¦ <$HP> ¦  ¦ 最大 <$MAXHP>，魔法 <$MP>、<$MAXMP>。 ¦ HUMANHP 100⏎GIVEHP -1 >> <$HP> = 数 ¦ 
+当前经验 ¦ <$EXP> ¦  ¦ 升级要 <$MAXEXP>。 ¦ >> <$EXP> = 数 ¦ 
+攻击 ¦ <$DC> ¦  ¦ 显示的是「下限-上限」。只要上限写 <$MAXDC>。魔法 <$MC>、道术 <$SC>、防御 <$AC>、魔防 <$MAC> 一样。 ¦ >> <$MAXDC> = 数 ¦ 
+转生次数 ¦ <$RENEWLEVEL> ¦ <$RELEVEL> ¦  ¦ SETREBIRTH 2 >> <$RELEVEL> = 2 ¦ 
+PK 值 ¦ <$PKPOINT> ¦  ¦  ¦ SETPKPOINT 7 >> <$PKPOINT> = 7 ¦ 
+幸运 ¦ <$LUCK> ¦  ¦  ¦ >> <$LUCK> = 数 ¦ 
+账号 ¦ <$USERID> ¦ - ¦  ¦  ¦ 
+登录 IP ¦ <$IPADDR> ¦  ¦  ¦ >> <$IPADDR> = 有 ¦ 
+在线多久 ¦ <$ONLINEMIN> ¦ <$LOGINLONG> ¦ 单位是秒，从这次上线算起。 ¦ >> <$LOGINLONG> = 数 ¦ 
+宝宝数量 ¦ <$SLAVECOUNT> ¦  ¦  ¦ >> <$SLAVECOUNT> = 数 ¦ 
+队伍人数 ¦ <$GROUPMEMBERCOUNT> ¦  ¦  ¦ >> <$GROUPMEMBERCOUNT> = 数 ¦ 
+配偶名字 ¦ <$DEARNAME> ¦ - ¦  ¦  ¦ 
+师父名字 ¦ <$MASTERNAME> ¦ - ¦  ¦  ¦ 
+机器码 ¦ <$MACHINEID> ¦ - ¦  ¦  ¦ 
+# 变量·钱
+金币 ¦ <$GOLDCOUNT> ¦ <$GAMEGOLD> ¦ 照抄会原样显示出来。 ¦ GIVEGOLD 12 >> <$GAMEGOLD> = 12 ¦ 
+元宝 ¦ <$GAMEGOLD> ¦ <$CREDIT> ¦ 异:最容易看错的一条。<$GAMEGOLD> 在这里是金币，元宝是 <$CREDIT>。 ¦ GIVECREDIT 13 >> <$CREDIT> = 13 ¦ GIVECREDIT 13 >> <$GAMEGOLD> = 0
+泡点 ¦ <$GAMEPOINT> ¦  ¦ 金刚石 <$GAMEDIAMOND>、灵符 <$GAMEGIRD>、荣誉 <$GAMEGLORY>、声望 <$CREDITPOINT>。 ¦ GAMEPOINT = 14 >> <$GAMEPOINT> = 14 ¦ 
+# 变量·地图时间
+地图编号 ¦ <$MAP> ¦  ¦  ¦ MOVE 3 330 330 >> <$MAP> = 3 ¦ 
+地图名字 ¦ <$MAPNAME> ¦ - ¦ 只有编号，名字要自己写。 ¦  ¦ 
+坐标 ¦ <$X> ¦ <$X_COORD> ¦ 纵坐标 <$Y_COORD>。<$X>、<$Y> 不认，会原样显示。 ¦ MOVE 3 330 330 >> <$X_COORD> = 330 ¦ 
+现在时间 ¦ <$DATETIME> ¦ <$TIME(yyyy-MM-dd-HH:mm)> ¦ 括号里写想要的样子，按北京时间。中间要空格就整段加双引号，不然会原样显示。 ¦ >> <$TIME(yyyy-MM-dd-HH:mm)> = 有 ¦ 
+年月日 ¦ <$YEAR> ¦  ¦ <$MONTH>、<$DAY>、<$MINUTE> 也认。 ¦ >> <$YEAR> = 数 ¦ 
+几点 ¦ <$HOUR> ¦ <$TIME(HH)> ¦ <$HOUR>、<$SECOND>、<$WEEK> 都不认。秒写 <$TIME(ss)>。 ¦ >> <$TIME(HH)> = 数 ¦ 
+在线人数 ¦ <$USERCOUNT> ¦  ¦  ¦ >> <$USERCOUNT> = 2 ¦
+服务器名字 ¦ <$SERVERNAME> ¦  ¦  ¦ >> <$SERVERNAME> = 有 ¦ 
+# 变量·行会沙城
+行会名 ¦ <$GUILDNAME> ¦  ¦ 异:名字后面会多带一个空格和「行会」两个字，拿来比较永远不相等。查是不是某行会的人用 CHECKOFGUILD。 ¦ 〔行会〕>> 判 CHKSTR <$GUILDNAME> = 对照行会 = 0 ;; 〔行会〕>> <$GUILDNAME> = 有 ¦
+封号 ¦ <$RANKNAME> ¦  ¦  ¦ 〔行会〕>> <$RANKNAME> = Leader ¦
+沙城名 ¦ <$CASTLENAME>
+占沙行会 ¦ <$OWNERGUILD> ¦ <$CONQUESTOWNER(1)> ¦ 括号里是城堡编号。 ¦  ¦ 
+沙城城主 ¦ <$LORD> ¦ - ¦  ¦  ¦ 
+沙城金币 ¦ <$CASTLEGOLD>
+# 变量·装备
+武器 ¦ <$WEAPON> ¦  ¦ 头盔 <$HELMET>、项链 <$NECKLACE>、戒指 <$RING_L> <$RING_R>、腰带 <$BELT>、鞋 <$BOOTS> 一样。 ¦ GIVE 木剑 1⏎TAKEONITEM 木剑 武器 >> <$WEAPON> = 木剑 ¦
+衣服 ¦ <$DRESS> ¦ <$ARMOUR> ¦  ¦ >> <$ARMOUR> = 有 ¦
+左手镯 ¦ <$ARMRING_L> ¦ <$BRACELET_L> ¦ 右手镯 <$BRACELET_R>。 ¦ >> <$BRACELET_L> = 有 ¦
+# 变量·触发里用的
+杀的怪 ¦ <$KILLMONNAME> ¦  ¦ 在 [@_KillMob] 里也能写 <$MONNAME>，怪物等级 <$MONLEVEL>。 ¦  ¦ 
+谁杀了我 ¦ <$KILLER>
+按钮带的参数 ¦ <$SCRIPTPARAM1> ¦  ¦ 写 <$PARAM1> 也行。链接写 <点我/@页,第一个,第二个>，斜杠后面整段最多 30 个字符。 ¦  ¦ 
+命令后面的字 ¦ <$PARAM(0)> ¦ - ¦ 命令只认名字，后面的字拿不到，照抄会原样显示出来。要让玩家填字，用 @@ 输入框。 ¦  ¦
+改伤害里的伤害 ¦ <$DAMAGEVALUE> ¦ <$DAMAGE> ¦ 用在 [@_AttackDamage] 里。 ¦  ¦ 
+# 变量·自己存的
+个人数字，下线就没 ¦ N1 P1 D1 M1 ¦ N$名字 ¦ 异:N1 这些只能 MOV 和显示，加减、比大小都不认。N$名字 全都能用，下线、重启都还在，要每次清零就自己 MOV 0。 ¦ MOV N$对照 8 >> <$STR(N$对照)> = 8 ¦ 
+个人文字 ¦ S1 ¦ S$名字 ¦ 异:同上。 ¦ MOV S$对照 好 >> <$STR(S$对照)> = 好 ¦ 
+个人数字，一直存着 ¦ U1 ¦  ¦ 一样。 ¦ MOV U901 9 >> <$STR(U901)> = 9 ¦ 
+个人文字，一直存着 ¦ T1 ¦  ¦ 一样。 ¦ MOV T901 好 >> <$STR(T901)> = 好 ¦ 
+每天清零的 ¦ J1 ¦ N$名字 ¦ 异:没有自己清零的变量。存一个日期，和今天不一样就清。写法看样例 08。 ¦  ¦ 
+全服数字 ¦ G1 ¦  ¦ 一样，重启也在。要用现成名字写 GLOBAL 名字。 ¦ MOV G9901 6 >> <$STR(G9901)> = 6 ¦ 
+全服文字 ¦ A1 ¦  ¦ 一样。 ¦ MOV A9901 好 >> <$STR(A9901)> = 好 ¦ 
+全服数字，重启就没 ¦ I1 ¦ G1 ¦ 异:I1 只能 MOV 和显示。用 G 变量，在 [@Startup] 里清零。 ¦  ¦ 
+显示变量 ¦ <$STR(U1)> ¦  ¦ 自定义变量写 <$HUMAN(积分)>、<$GLOBAL(积分)>。 ¦ MOV U902 5 >> <$STR(U902)> = 5 ¦ 
+# 界面·对话框
+换行 ¦ 一句话\ ¦ 一句话 ¦ GOM 用 \ 换行，这里写几行就显示几行。行尾的 \ 要删掉，不然会原样显示出来。 ¦
+按钮 ¦ <回收/@回收> ¦  ¦ 一样。 ¦  ¦ 
+按钮带参数 ¦ <买木剑/@买(木剑,1)> ¦ <买木剑/@买,木剑,1> ¦ 用逗号隔开，不用括号。目标页用 <$PARAM1>、<$PARAM2> 取。 ¦  ¦ 
+彩色字 ¦ <红字/FCOLOR=249> ¦ {红字/Red} ¦ 用大括号，颜色写英文名：Red 红、Yellow 黄、Lime 绿、Cyan 青。按钮上不要再套颜色。 ¦  ¦ 
+彩色字（另一种） ¦ {红字/FCOLOR=249} ¦ {红字/Red} ¦ 同上。 ¦  ¦ 
+自动换色 ¦ <字/AUTOCOLOR=249,250> ¦ {字/Red} ¦ 只能一种颜色，不会变。 ¦  ¦ 
+让玩家填字 ¦ <填名字/@@InputString1> ¦  ¦ 目标页写 [@InputString1]，填的字用 <$STR(S1)> 取。 ¦  ¦ 
+让玩家填数 ¦ <填数量/@@InputInteger1> ¦ <填数量/@@数量> ¦ 目标页写 [@@数量]，填的内容在判断和动作里用 %INPUTSTR 取，直接写在 #SAY 里会原样显示，要显示先 MOV 到变量。先查是不是数字、有没有超过上限。 ¦  ¦
+物品图片 ¦ <ITEM:屠龙:10:10> ¦ <ItemShow|…> ¦ 排版标签的写法不一样，看手册第二十二章。 ¦  ¦ 
+图片 ¦ <IMG:100:1:10:10> ¦ <Img|…> ¦ 同上。 ¦  ¦ 
+绝对位置的字 ¦ <TEXT:字:10:20> ¦ <Text|x=10|y=20|text=字> ¦  ¦  ¦ 
+放物品的框 ¦ OPENITEMBOXEX ¦ OPENITEMBOX @放好了 提示文字 ¦ 只有一格。多格看手册「多格物品框」。 ¦  ¦ 
+关闭按钮 ¦ <关闭/@exit> ¦  ¦ 一样。 ¦  ¦ 
+# 界面·NPC 功能页
+买 ¦ <买/@buy> ¦  ¦ 卖 @sell，修理 @repair，一样。 ¦  ¦ 
+特殊修理 ¦ <特修/@s_repair> ¦ <特修/@SREPAIR> ¦ 去掉下划线。 ¦  ¦ 
+存仓库 ¦ <存/@storage> ¦  ¦ 取和存在同一个窗口，不用 @getback。 ¦  ¦ 
+合成药 ¦ <合成/@makedrug> ¦ <合成/@CRAFT> ¦ 配方在 M2 里配。 ¦  ¦ 
+升级武器 ¦ <升级/@upgradenow> ¦ <升级/@REFINE> ¦ 取回来是 @REFINECOLLECT，不是 @getbackupgnow。 ¦  ¦ 
+卖什么 ¦ [goods] ¦ [TRADE] ¦ GOM 三列是 物品 数量 刷新时间，这里只写物品名，后面能再写一个数量。没有刷新时间，卖不完。 ¦
+收什么 ¦ +5 ¦ [TYPES] ¦ 在 [TYPES] 下面写类型号，一行一个。 ¦  ¦ 
+价格比例 ¦ %100 ¦ - ¦ 不写在脚本里，在 M2 的 NPC 信息里填，100 是原价。 ¦
+# 界面·脚本文件放哪
+NPC 脚本 ¦ Market_Def\店名-3.txt ¦ Envir\NPCs\店名.txt ¦ 文件名自己起，不带地图号。在 M2 的 NPC 信息里填上脚本名。 ¦  ¦ 
+全局触发 ¦ Market_Def\QFunction-0.txt ¦ Envir\NPCs\00Default.txt ¦  ¦  ¦ 
+开服和机器人 ¦ Robot_def\RobotManage.txt ¦  ¦ 位置一样。 ¦  ¦ 
+公用脚本 ¦ #INCLUDE a.txt @页 ¦ #INCLUDE [NPCs\公用\a.txt] @页 ¦ 路径从 Envir 开始写，要带中括号。引整个文件用 #INSERT [NPCs\公用\a.txt]。 ¦  ¦ 
+注释 ¦ ; 分号开头 ¦ ¦ 一样，但要单独占一行。写在命令后面会被当成参数，有的命令会报错。 ¦
+变量定义文件 ¦ Defines\setup.ini ¦ - ¦ 直接在脚本里写数。 ¦  ¦ 
+# 不做·英雄充值飞剑
+英雄和合击 ¦ H. 开头的命令、[@HeroLogin]、RECALLHERO ¦ 不做 ¦ 雄哥引擎不做合击。搬版本时把这些行删掉。 ¦  ¦ 
+充值 ¦ 充值触发、充值平台接口 ¦ 不做 ¦ 现在先不做。元宝用 GIVECREDIT 手动发，或者在引擎控制台里加。 ¦  ¦ 
+飞剑 ¦ 飞剑、御剑相关命令 ¦ 不做 ¦ 不在这份速查里。 ¦  ¦ 

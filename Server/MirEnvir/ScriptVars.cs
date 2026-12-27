@@ -299,6 +299,7 @@ namespace Server.MirEnvir
 
         public static void SetInt(PlayerObject player, VarRef var, long value)
         {
+            if (var.Scope == VarScope.Player) ClassicGomDice.Wrote(player, var.Key); //骰子点数（claude/gom-cmd2-player）
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);
@@ -311,6 +312,7 @@ namespace Server.MirEnvir
 
         public static void SetString(PlayerObject player, VarRef var, string value)
         {
+            if (var.Scope == VarScope.Player) ClassicGomDice.Wrote(player, var.Key);
             lock (Lock)
             {
                 VarBag bag = Bag(player, var.Scope);

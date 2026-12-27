@@ -1,0 +1,81 @@
+;期望 @转生 扣 金币 100 给 样例药 1
+;期望 @戴刀 给 样例药 1
+;期望 @满转 扣 金币 100 给 样例药 1 一次
+;期望 @新人领 给 样例药 1
+[@main]
+#SAY
+意思不同\
+<转生/@转生> <戴刀/@戴刀> <新人领/@新人领> <停后给/@停后给> <斗笠/@斗笠> <停后跳/@停后跳> <停后看/@停后看> <满转/@满转>
+[@转生]
+#IF
+CHECKGOLD 100
+#ACT
+MOV P7 <$RELEVEL>
+INC P7 1
+TAKE 金币 100
+RENEWLEVEL 1 0 0
+#ELSESAY
+没钱
+#IF
+LARGE P7 0
+CHECKRENEWLEVEL = <$STR(P7)>
+#ACT
+MOV P7 0
+GIVE 样例药 1
+[@戴刀]
+#ACT
+GIVE 样例刀 1
+TAKEONITEM 样例刀 1
+SETITEMBIND 1 1
+#IF
+CHECKUSEITEM 1
+CHECKITEMBIND 1
+#ACT
+SETITEMBIND 1 0
+TAKEEX 1
+TAKE 样例刀 1
+GIVE 样例药 1
+[@新人领]
+#IF
+ISNEWHUMAN
+#ACT
+GIVE 样例药 1
+[@停后给]
+#ACT
+BREAK
+GIVE 样例剑 1
+[@斗笠]
+#IF
+CHECKITEMBIND 13
+#ACT
+GIVE 样例剑 1
+[@停后跳]
+#IF
+CHECKLEVELEX > 900
+#SAY
+好了
+#ELSEACT
+BREAK
+GOTO @隔一页
+[@隔一页]
+#ACT
+GOTO @给剑
+[@给剑]
+#ACT
+GIVE 样例剑 1
+[@停后看]
+#ACT
+BREAK
+GOTO @说一句
+[@说一句]
+#SAY
+只说话
+[@满转]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+RENEWLEVEL 10 0 0
+GIVE 样例药 1
+#ELSESAY
+没钱，或者转满了

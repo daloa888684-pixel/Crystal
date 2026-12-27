@@ -460,6 +460,11 @@ namespace Client.MirScenes.Dialogs
 
         internal void RequestWindow(ServerPackets.AutoPlayWindowRequest request)
         {
+            if (request == ServerPackets.AutoPlayWindowRequest.Start) // 脚本 STARTAUTOPLAYGAME（claude/gom-cmd5-life）
+            {
+                if (!AutoPlay.Hunting) AutoPlay.Start();
+                return;
+            }
             if (IsDisposed || !AutoPlay.Panel.AllowWindow) return;
             switch (request)
             {

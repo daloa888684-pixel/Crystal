@@ -5,7 +5,7 @@ namespace Server.MirObjects.Monsters
 {
     public class DragonStatue : MonsterObject
     {
-        private bool Sleeping;
+        internal bool Sleeping;
         private long WakeUpTime;
         private int WakeDelay = 15 * (1000 * 60);
 

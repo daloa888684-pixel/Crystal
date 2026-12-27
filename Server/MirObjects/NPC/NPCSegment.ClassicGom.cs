@@ -13,8 +13,9 @@ public partial class NPCSegment
     /// <param name="Usage">写错时告诉用户的正确写法。</param>
     /// <param name="Parse">载入时检查和整理参数（不含命令名）。返回 null = 没问题，PassOn = 不是这里管的写法，交回原来的代码，其他 = 哪里不对。</param>
     /// <param name="World">没有玩家（机器人定时脚本）也能用。</param>
+    /// <param name="Page">这条命令之后会跑的页面，登记了才会载入。</param>
     private sealed record ClassicGomCommand(string Usage, Func<List<string>, string> Parse,
-        Func<ClassicGomCall, bool> Check = null, Action<ClassicGomCall> Act = null, bool World = false, bool FreeText = false);
+        Func<ClassicGomCall, bool> Check = null, Action<ClassicGomCall> Act = null, bool World = false, bool FreeText = false, Func<List<string>, string> Page = null);
 
     private const string ClassicGomPassOn = "\0", ClassicGomInvalid = "INVALID";
     private static readonly Dictionary<string, ClassicGomCommand> ClassicGomCommands = CollectClassicGomCommands();
@@ -27,6 +28,16 @@ public partial class NPCSegment
         AddClassicGomText(table);
         AddClassicGomMaps(table);
         AddClassicGomPlayer(table);
+        AddClassicGomCombat(table);
+        AddClassicGomValues(table);
+        AddClassicGomState(table);
+        AddClassicGomPlaces(table);
+        AddClassicGomTriggers(table);
+        AddClassicGomBag(table);
+        AddClassicGomFight(table);
+        AddClassicGomMisc(table);
+        AddClassicGomCommon(table);
+        AddClassicGomLife(table);
         return table;
     }
 
@@ -35,6 +46,10 @@ public partial class NPCSegment
         var table = new Dictionary<string, Func<PlayerObject, int, string>>(StringComparer.OrdinalIgnoreCase);
         AddClassicGomMapTokens(table);
         AddClassicGomPlayerTokens(table);
+        AddClassicGomCombatTokens(table);
+        AddClassicGomValueTokens(table);
+        AddClassicGomCommonTokens(table);
+        AddClassicGomLifeTokens(table);
         return table;
     }
 
@@ -43,8 +58,22 @@ public partial class NPCSegment
     static partial void AddClassicGomText(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMaps(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomPlayer(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomCombat(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomValues(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomState(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomPlaces(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomTriggers(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomBag(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomFight(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomMisc(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomCommon(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomLife(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomCommonTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomLifeTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
@@ -52,7 +81,7 @@ public partial class NPCSegment
     private bool ParseClassicGom(string line, List<NPCActions> acts)
     {
         string first = line.TrimStart().Split([' ', '\t'], 2)[0];
-        if (!ClassicGomCommands.TryGetValue(first, out var command)) return false;
+        if (!ClassicGomCommands.TryGetValue(first, out var command)) return first.Contains('.') && ParseClassicGomRoute(line, acts);
 
         bool check = acts == null;
         string name = first.ToUpperInvariant(), error;
@@ -80,6 +109,7 @@ public partial class NPCSegment
             return true;
         }
 
+        if (command.Page != null) Page.ExternalCallbacks.Add($"[{command.Page(args)}]".ToUpperInvariant());
         string[] stored = [name, .. args];
         if (check) CheckList.Add(new NPCChecks(command.World ? CheckType.ClassicGomWorld : CheckType.ClassicGom, stored));
         else acts.Add(new NPCActions(command.World ? ActionType.ClassicGomWorld : ActionType.ClassicGom, stored));
@@ -113,7 +143,7 @@ public partial class NPCSegment
             ? null : $"{what}「{text}」不对，要写 {min} 到 {max} 的整数";
     }
 
-    private static readonly Regex ClassicGomTempVar = new(@"^[A-Za-z]\d$", RegexOptions.Compiled);
+    private static readonly Regex ClassicGomTempVar = new(@"^(?:[A-Za-z]\d|[NSPDMIJ]\d{2,4})$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
     /// 这个位置要写“收结果的变量”。引擎的持久变量（U1、T1、G1、A1、N$名字）和原版的临时变量（N0、S1、P0、D0）都收，
@@ -256,16 +286,17 @@ public partial class NPCSegment
 
     #region 文字里的变量
 
-    private static readonly Regex ClassicGomToken = new(@"<\$([A-Za-z.]+)(\d*)>", RegexOptions.Compiled);
+    private static readonly Regex ClassicGomToken = new(@"<\$([A-Za-z._]+)(\d*)>", RegexOptions.Compiled);
 
     private static string ReplaceClassicGomTokens(PlayerObject player, string text)
     {
         if (ClassicGomTokens.Count == 0 || !text.Contains("<$", StringComparison.Ordinal)) return text;
+        if (text.Contains("<$BOXITEM[", StringComparison.OrdinalIgnoreCase)) text = ReplaceClassicGomBox(player, text);
         return ClassicGomToken.Replace(text, match =>
         {
             if (!ClassicGomTokens.TryGetValue(match.Groups[1].Value, out var read)) return match.Value;
             int number = match.Groups[2].Length is > 0 and < 5 ? int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
-            return player == null ? string.Empty : read(player, number) ?? match.Value;
+            return player == null && !ClassicGomWorldTokens.Contains(match.Groups[1].Value) ? string.Empty : read(player, number) ?? match.Value;
         });
     }
 

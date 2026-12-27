@@ -81,7 +81,7 @@ internal static class Clicks
         Directory.CreateDirectory(Path.Combine(mir, "Map"));
         File.WriteAllBytes(Path.Combine(mir, "Map", "3.map"), ImportSamples.Map(100, 100));
         Directory.CreateDirectory(db);
-        File.WriteAllText(Path.Combine(db, "StdItems.csv"), "Name,StdMode,Shape,Weight,AniCount,DuraMax,Price,OverLap\r\n样例剑,42,1,0,0,100,1,1\r\n样例药,42,2,0,0,100,1,1\r\n样例石,42,0,0,0,100,1,1\r\n样例礼盒,31,0,0,88,1,1,1\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(db, "StdItems.csv"), "Name,StdMode,Shape,Weight,AniCount,DuraMax,Price,OverLap\r\n样例刀,5,1,1,0,1000,1,0\r\n样例剑,42,1,0,0,100,1,1\r\n样例药,42,2,0,0,100,1,1\r\n样例石,42,0,0,0,100,1,1\r\n样例礼盒,31,0,0,88,1,1,1\r\n", Samples.Gbk);
         File.WriteAllText(Path.Combine(db, "Monster.csv"), "Name,Race,RaceImg,Appr,Lvl,HP\r\n样例鸡,51,11,20,1,5\r\n", Samples.Gbk);
         return root;
     }
