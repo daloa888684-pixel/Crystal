@@ -3384,7 +3384,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GlobalMessage:
-                        if (!Enum.TryParse(param[1], true, out chatType)) return;
+                        if (!Enum.TryParse(param[1], true, out chatType)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，这一行不执行"); break; }
 
                         p = new S.Chat { Message = param[0], Type = chatType };
                         Envir.Broadcast(p);
@@ -3395,33 +3395,33 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.Param1:
-                        if (!int.TryParse(param[1], out tempInt)) return;
+                        if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                         Param1 = param[0];
                         Param1Instance = tempInt;
                         break;
 
                     case ActionType.Param2:
-                        if (!int.TryParse(param[0], out tempInt)) return;
+                        if (!int.TryParse(param[0], out tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                         Param2 = tempInt;
                         break;
 
                     case ActionType.Param3:
-                        if (!int.TryParse(param[0], out tempInt)) return;
+                        if (!int.TryParse(param[0], out tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                         Param3 = tempInt;
                         break;
 
                     case ActionType.Mongen:
                         if (Param1 == null || Param2 == 0 || Param3 == 0) return;
-                        if (!byte.TryParse(param[1], out tempByte)) return;
+                        if (!byte.TryParse(param[1], out tempByte)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                         map = Envir.GetMapByNameAndInstance(Param1, Param1Instance);
-                        if (map == null) return;
+                        if (map == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                         monInfo = Envir.GetMonsterInfo(param[0]);
-                        if (monInfo == null) return;
+                        if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
                         for (int j = 0; j < tempByte; j++)
                         {
@@ -3440,10 +3440,10 @@ namespace Server.MirObjects
                         pendingItemOrigin = ParseItemOrigin(param);
                         break;
                     case ActionType.MonClear:
-                        if (!int.TryParse(param[1], out tempInt)) return;
+                        if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                         map = Envir.GetMapByNameAndInstance(param[0], tempInt);
-                        if (map == null) return;
+                        if (map == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                         foreach (var cell in map.Cells)
                         {
@@ -3692,10 +3692,10 @@ namespace Server.MirObjects
                         {
                             if (RefuseDead(player)) break;
                             Map targetmap = Envir.GetMapByNameAndInstance(param[0]);
-                            if (targetmap == null) return;
+                            if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
-                            if (!int.TryParse(param[1], out int x)) return;
-                            if (!int.TryParse(param[2], out int y)) return;
+                            if (!int.TryParse(param[1], out int x)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
+                            if (!int.TryParse(param[2], out int y)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
 
                             var coords = new Point(x, y);
 
@@ -3706,12 +3706,12 @@ namespace Server.MirObjects
                     case ActionType.InstanceMove:
                         {
                             if (RefuseDead(player)) break;
-                            if (!int.TryParse(param[1], out int instanceId)) return;
-                            if (!int.TryParse(param[2], out int x)) return;
-                            if (!int.TryParse(param[3], out int y)) return;
+                            if (!int.TryParse(param[1], out int instanceId)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
+                            if (!int.TryParse(param[2], out int x)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
+                            if (!int.TryParse(param[3], out int y)) { ScriptPoint.Reject($"第 4 个参数「{param[3]}」写错了，停在这一行"); return; }
 
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], instanceId);
-                            if (targetmap == null) return;
+                            if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
                             player.RequestEtTeleport(targetmap, new Point(x, y), "脚本实例");
                         }
                         break;
@@ -3860,7 +3860,7 @@ namespace Server.MirObjects
 
                     case ActionType.GiveGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold)) return;
+                            if (!uint.TryParse(param[0], out uint gold)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (gold + player.Account.Gold >= uint.MaxValue)
                                 gold = uint.MaxValue - player.Account.Gold;
@@ -3908,7 +3908,7 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GiveCredit:
                         {
-                            if (!uint.TryParse(param[0], out uint credit)) return;
+                            if (!uint.TryParse(param[0], out uint credit)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (credit + player.Account.Credit >= uint.MaxValue)
                                 credit = uint.MaxValue - player.Account.Credit;
@@ -3932,7 +3932,7 @@ namespace Server.MirObjects
 
                     case ActionType.GivePearls:
                         {
-                            if (!uint.TryParse(param[0], out uint pearls)) return;
+                            if (!uint.TryParse(param[0], out uint pearls)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (pearls + player.Info.PearlCount >= int.MaxValue)
                                 pearls = (uint)(int.MaxValue - player.Info.PearlCount);
@@ -3971,7 +3971,7 @@ namespace Server.MirObjects
                     case ActionType.GiveExp:
                         {
                             uint tempUint;
-                            if (!uint.TryParse(param[0], out tempUint)) return;
+                            if (!uint.TryParse(param[0], out tempUint)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             player.GainExp(tempUint);
                         }
                         break;
@@ -3982,7 +3982,7 @@ namespace Server.MirObjects
                             byte petlevel = 0;
 
                             var monInfo = Envir.GetMonsterInfo(param[0]);
-                            if (monInfo == null) return;
+                            if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
                             if (param.Count > 1)
                                 petcount = byte.TryParse(param[1], out petcount) ? Math.Min((byte)5, petcount) : (byte)1;
@@ -4084,14 +4084,14 @@ namespace Server.MirObjects
                     case ActionType.GiveHP:
                         {
                             if (RefuseDead(player)) break;
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             player.ChangeHP(tempInt);
                         }
                         break;
 
                     case ActionType.GiveMP:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             player.ChangeMP(tempInt);
                         }
                         break;
@@ -4112,14 +4112,14 @@ namespace Server.MirObjects
 
                     case ActionType.SetPkPoint:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             player.PKPoints = Math.Max(0, tempInt);
                         }
                         break;
 
                     case ActionType.ReducePkPoint:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             player.PKPoints = (int)Math.Clamp((long)player.PKPoints - tempInt, 0, int.MaxValue);
                         }
@@ -4127,7 +4127,7 @@ namespace Server.MirObjects
 
                     case ActionType.IncreasePkPoint:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             player.PKPoints = (int)Math.Clamp((long)player.PKPoints + tempInt, 0, int.MaxValue);
                         }
                         break;
@@ -4166,7 +4166,7 @@ namespace Server.MirObjects
 
                     case ActionType.ChangeClass:
                         {
-                            if (!Enum.TryParse(param[0], true, out MirClass mirClass)) return;
+                            if (!Enum.TryParse(param[0], true, out MirClass mirClass)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             switch (mirClass)
                             {
@@ -4192,14 +4192,14 @@ namespace Server.MirObjects
                     case ActionType.LocalMessage:
                         {
                             ChatType chatType;
-                            if (!Enum.TryParse(param[1], true, out chatType)) return;
+                            if (!Enum.TryParse(param[1], true, out chatType)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，这一行不执行"); break; }
                             player.ReceiveChat(param[0], chatType);
                         }
                         break;
 
                     case ActionType.GlobalMessage:
                         {
-                            if (!Enum.TryParse(param[1], true, out ChatType chatType)) return;
+                            if (!Enum.TryParse(param[1], true, out ChatType chatType)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，这一行不执行"); break; }
 
                             var p = new S.Chat { Message = param[0], Type = chatType };
                             Envir.Broadcast(p);
@@ -4211,7 +4211,7 @@ namespace Server.MirObjects
                             byte spellLevel = 0;
 
                             Spell skill;
-                            if (!Enum.TryParse(param[0], true, out skill)) return;
+                            if (!Enum.TryParse(param[0], true, out skill)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (player.Info.Magics.Any(e => e.Spell == skill)) break;
 
@@ -4229,7 +4229,7 @@ namespace Server.MirObjects
 
                     case ActionType.RemoveSkill:
                         {
-                            if (!Enum.TryParse(param[0], true, out Spell skill)) return;
+                            if (!Enum.TryParse(param[0], true, out Spell skill)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (!player.Info.Magics.Any(e => e.Spell == skill)) break;
 
@@ -4257,7 +4257,7 @@ namespace Server.MirObjects
 
                     case ActionType.Call:
                         {
-                            if (!int.TryParse(param[0], out int scriptID)) return;
+                            if (!int.TryParse(param[0], out int scriptID)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             var action = new DelayedAction(DelayedType.NPC, -1, player.NPCObjectID, scriptID, "[@MAIN]");
                             ScriptRun.Queue(player, action);
@@ -4274,10 +4274,10 @@ namespace Server.MirObjects
                         {
                             int flagIndex;
                             uint onCheck;
-                            if (!int.TryParse(param[0], out flagIndex)) return;
-                            if (!uint.TryParse(param[1], out onCheck)) return;
+                            if (!int.TryParse(param[0], out flagIndex)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
+                            if (!uint.TryParse(param[1], out onCheck)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
-                            if (flagIndex < 0 || flagIndex >= Globals.FlagIndexCount) return;
+                            if (flagIndex < 0 || flagIndex >= Globals.FlagIndexCount) { ScriptPoint.Reject($"标记号要在 0 到 {Globals.FlagIndexCount - 1} 之间，停在这一行"); return; }
                             var flagIsOn = Convert.ToBoolean(onCheck);
 
                             player.Info.Flags[flagIndex] = flagIsOn;
@@ -4294,7 +4294,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param1:
                         {
-                            if (!int.TryParse(param[1], out int tempInt)) return;
+                            if (!int.TryParse(param[1], out int tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             Param1 = param[0];
                             Param1Instance = tempInt;
@@ -4303,7 +4303,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param2:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             Param2 = tempInt;
                         }
@@ -4311,7 +4311,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param3:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             Param3 = tempInt;
                         }
@@ -4320,13 +4320,13 @@ namespace Server.MirObjects
                     case ActionType.Mongen:
                         {
                             if (Param1 == null || Param2 == 0 || Param3 == 0) return;
-                            if (!byte.TryParse(param[1], out byte tempByte)) return;
+                            if (!byte.TryParse(param[1], out byte tempByte)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             Map targetmap = Envir.GetMapByNameAndInstance(Param1, Param1Instance);
-                            if (targetmap == null) return;
+                            if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                             var monInfo = Envir.GetMonsterInfo(param[0]);
-                            if (monInfo == null) return;
+                            if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
                             for (int j = 0; j < tempByte; j++)
                             {
@@ -4342,7 +4342,7 @@ namespace Server.MirObjects
                     case ActionType.TimeRecall:
                         {
                             var tempString = "";
-                            if (!long.TryParse(param[0], out long tempLong)) return;
+                            if (!long.TryParse(param[0], out long tempLong)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             if (param[1].Length > 0) tempString = "[" + param[1] + "]";
 
@@ -4358,7 +4358,7 @@ namespace Server.MirObjects
                         {
                             var tempString = "";
                             if (player.GroupMembers == null) return;
-                            if (!long.TryParse(param[0], out long tempLong)) return;
+                            if (!long.TryParse(param[0], out long tempLong)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             if (param[1].Length > 0) tempString = "[" + param[1] + "]";
 
                             for (int j = 0; j < player.GroupMembers.Count(); j++)
@@ -4382,7 +4382,7 @@ namespace Server.MirObjects
 
                     case ActionType.DelayGoto:
                         {
-                            if (!long.TryParse(param[0], out long tempLong)) return;
+                            if (!long.TryParse(param[0], out long tempLong)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             var action = new DelayedAction(DelayedType.NPC, Envir.Time + (tempLong * 1000), player.NPCObjectID, player.NPCScriptID, "[" + param[1] + "]", new NPCScript.EtDelay(null, false));
                             ScriptRun.Queue(player, action, Page);
@@ -4394,10 +4394,10 @@ namespace Server.MirObjects
                         break;
                     case ActionType.MonClear:
                         {
-                            if (!int.TryParse(param[1], out int tempInt)) return;
+                            if (!int.TryParse(param[1], out int tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
-                            if (targetmap == null) return;
+                            if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                             foreach (var cell in targetmap.Cells)
                             {
@@ -4431,12 +4431,12 @@ namespace Server.MirObjects
                     case ActionType.GroupTeleport:
                         {
                             if (player.GroupMembers == null) return;
-                            if (!int.TryParse(param[1], out int tempInt)) return;
-                            if (!int.TryParse(param[2], out int x)) return;
-                            if (!int.TryParse(param[3], out int y)) return;
+                            if (!int.TryParse(param[1], out int tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
+                            if (!int.TryParse(param[2], out int x)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
+                            if (!int.TryParse(param[3], out int y)) { ScriptPoint.Reject($"第 4 个参数「{param[3]}」写错了，停在这一行"); return; }
 
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
-                            if (targetmap == null) return;
+                            if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                             foreach (var member in player.GroupMembers.ToArray())
                             {
@@ -4494,7 +4494,7 @@ namespace Server.MirObjects
 
                     case ActionType.GiveBuff:
                         {
-                            if (!Enum.IsDefined(typeof(BuffType), param[0])) return;
+                            if (!Enum.IsDefined(typeof(BuffType), param[0])) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             int.TryParse(param[1], out int duration);
                             bool.TryParse(param[2], out bool infinite);
@@ -4507,7 +4507,7 @@ namespace Server.MirObjects
 
                     case ActionType.RemoveBuff:
                         {
-                            if (!Enum.IsDefined(typeof(BuffType), param[0])) return;
+                            if (!Enum.IsDefined(typeof(BuffType), param[0])) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             BuffType bType = (BuffType)(byte)Enum.Parse(typeof(BuffType), param[0]);
 
@@ -4665,11 +4665,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ConquestGuard:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildArcherInfo conquestArcher = conquest.ArcherList.FirstOrDefault(z => z.Index == tempInt);
                             if (conquestArcher == null) return;
 
@@ -4689,11 +4689,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ConquestGate:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildGateInfo conquestGate = conquest.GateList.FirstOrDefault(z => z.Index == tempInt);
                             if (conquestGate == null) return;
 
@@ -4710,11 +4710,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ConquestWall:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildWallInfo conquestWall = conquest.WallList.FirstOrDefault(z => z.Index == tempInt);
 
                             if (conquestWall == null) return;
@@ -4732,11 +4732,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ConquestSiege:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildSiegeInfo conquestSiege = conquest.SiegeList.FirstOrDefault(z => z.Index == tempInt);
                             if (conquestSiege == null) return;
 
@@ -4836,11 +4836,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.OpenGate:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (Conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildGateInfo OpenGate = Conquest.GateList.FirstOrDefault(z => z.Index == tempInt);
                             if (OpenGate == null) return;
                             if (OpenGate.Gate == null) return;
@@ -4849,11 +4849,11 @@ namespace Server.MirObjects
                         break;
                     case ActionType.CloseGate:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
-                            if (!int.TryParse(param[1], out tempInt)) return;
+                            if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildGateInfo CloseGate = conquest.GateList.FirstOrDefault(z => z.Index == tempInt);
                             if (CloseGate == null) return;
                             if (CloseGate.Gate == null) return;
@@ -4888,14 +4888,14 @@ namespace Server.MirObjects
                         break;
                     case ActionType.PlaySound:
                         {
-                            if (!int.TryParse(param[0], out int soundID)) return;
+                            if (!int.TryParse(param[0], out int soundID)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，这一行不执行"); break; }
                             player.Enqueue(new S.PlaySound { Sound = soundID });
                         }
                         break;
 
                     case ActionType.SetTimer:
                         {
-                            if (!int.TryParse(param[1], out int seconds) || !byte.TryParse(param[2], out byte type)) return;
+                            if (!int.TryParse(param[1], out int seconds) || !byte.TryParse(param[2], out byte type)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
 
                             bool.TryParse(param[3], out bool global);
 
@@ -5222,7 +5222,7 @@ namespace Server.MirObjects
                                 return;
                             }
 
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (conquest == null) return;
 
@@ -5371,13 +5371,13 @@ namespace Server.MirObjects
                         break;
                     case ActionType.GiveHP:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             monster.ChangeHP(tempInt);
                         }
                         break;
                     case ActionType.GlobalMessage:
                         {
-                            if (!Enum.TryParse(param[1], true, out ChatType chatType)) return;
+                            if (!Enum.TryParse(param[1], true, out ChatType chatType)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，这一行不执行"); break; }
 
                             var p = new S.Chat { Message = param[0], Type = chatType };
                             Envir.Broadcast(p);
@@ -5398,7 +5398,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param1:
                         {
-                            if (!int.TryParse(param[1], out int tempInt)) return;
+                            if (!int.TryParse(param[1], out int tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             Param1 = param[0];
                             Param1Instance = tempInt;
@@ -5407,7 +5407,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param2:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             Param2 = tempInt;
                         }
@@ -5415,7 +5415,7 @@ namespace Server.MirObjects
 
                     case ActionType.Param3:
                         {
-                            if (!int.TryParse(param[0], out int tempInt)) return;
+                            if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
 
                             Param3 = tempInt;
                         }
@@ -5424,13 +5424,13 @@ namespace Server.MirObjects
                     case ActionType.Mongen:
                         {
                             if (Param1 == null || Param2 == 0 || Param3 == 0) return;
-                            if (!byte.TryParse(param[1], out byte tempByte)) return;
+                            if (!byte.TryParse(param[1], out byte tempByte)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             var map = Envir.GetMapByNameAndInstance(Param1, Param1Instance);
-                            if (map == null) return;
+                            if (map == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                             var monInfo = Envir.GetMonsterInfo(param[0]);
-                            if (monInfo == null) return;
+                            if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
                             for (int j = 0; j < tempByte; j++)
                             {
@@ -5450,10 +5450,10 @@ namespace Server.MirObjects
                         break;
                     case ActionType.MonClear:
                         {
-                            if (!int.TryParse(param[1], out int tempInt)) return;
+                            if (!int.TryParse(param[1], out int tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
 
                             var map = Envir.GetMapByNameAndInstance(param[0], tempInt);
-                            if (map == null) return;
+                            if (map == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
                             foreach (var cell in map.Cells)
                             {

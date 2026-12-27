@@ -178,7 +178,12 @@ public partial class NPCScript
         int previous = actions?.Count ?? segment.CheckList.Count;
         try
         {
-            if (actions != null) segment.ParseAct(actions, text);
+            if (actions != null)
+            {
+                segment.ParseAct(actions, text);
+                if (actions.Count == previous && !ScriptPoint.Rejected) ScriptPoint.Reject("没有这个命令，或者后面少写了，这一行不执行");
+                if (actions.Count == previous && LooksLikeCost(text)) actions.Add(new NPCActions(ActionType.InvalidCost));
+            }
             else
             {
                 segment.ParseCheck(text);
@@ -207,6 +212,13 @@ public partial class NPCScript
         invalidLines = true;
         if (actions == null && segment.CheckList.Count == previous)
             segment.CheckList.Add(new NPCChecks(CheckType.Invalid));
+    }
+
+    /// <summary>认不出的行像是在收东西（TAKE 开头，或者写着减号），执行到这里要停下，不能跳过去接着给。</summary>
+    private static bool LooksLikeCost(string text)
+    {
+        string[] words = text.Split([' ', '\t'], 4, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 0 && (words[0].StartsWith("TAKE", StringComparison.OrdinalIgnoreCase) || words.Skip(1).Take(2).Contains("-"));
     }
 
     private void ParseDefault(List<string> lines)
