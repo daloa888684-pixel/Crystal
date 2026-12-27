@@ -87,7 +87,11 @@ namespace Client
                 LoadMouseCursors();
                 SetMouseCursor(MouseCursor.Default);
 
+#if DEBUG
                 SlimDX.Configuration.EnableObjectTracking = true;
+#else
+                SlimDX.Configuration.EnableObjectTracking = false;
+#endif
 
                 DXManager.Create();
                 SoundManager.Create();
@@ -222,7 +226,14 @@ namespace Client
                     continue;
                 if ((KeyCheck.RequireTilde != 2) && (KeyCheck.RequireTilde != (Tilde ? 1 : 0)))
                     continue;
-                Program.Form.CreateScreenShot();
+                try
+                {
+                    if (!DXManager.DeviceLost) Program.Form.CreateScreenShot();
+                }
+                catch (Exception ex)
+                {
+                    SaveError(ex.ToString());
+                }
                 break;
 
             }
@@ -350,6 +361,8 @@ namespace Client
 
         private static bool IsDrawTime()
         {
+            if (Program.Form.WindowState == FormWindowState.Minimized) Thread.Sleep(15); //最小化时每圈歇一下
+
             int targetUpdates = 1000 / Math.Max(1, Settings.MaxFPS);
 
             if (Time >= _drawTime)
@@ -681,7 +694,7 @@ namespace Client
                 Now.ToShortDateString(),
                 Now.TimeOfDay);
 
-            Surface backbuffer = DXManager.Device.GetBackBuffer(0, 0);
+            using Surface backbuffer = DXManager.Device.GetBackBuffer(0, 0);
 
             using (var stream = Surface.ToStream(backbuffer, ImageFileFormat.Png))
             {
@@ -786,7 +799,7 @@ namespace Client
 
         private void CMain_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (CMain.Time < GameScene.LogTime && !Settings.UseTestConfig && !GameScene.Observing)
+            if (Network.Connected && GameScene.Scene != null && CMain.Time < GameScene.LogTime && !Settings.UseTestConfig && !GameScene.Observing)
             {
                 GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.CannotLeaveGame) , (GameScene.LogTime - CMain.Time) / 1000), ChatType.System);
                 e.Cancel = true;

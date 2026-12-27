@@ -416,6 +416,7 @@ namespace Client.MirScenes
             MentorDialog = new MentorDialog { Parent = this, Visible = false };
             GameShopDialog = new GameShopDialog { Parent = this, Visible = false };
             ReportDialog = new ReportDialog { Parent = this, Visible = false };
+            MapControl.AwakeningAction = false; //上次没放完的觉醒动画不带进来
 
             ItemRentingDialog = new ItemRentingDialog { Parent = this, Visible = false };
             ItemRentDialog = new ItemRentDialog { Parent = this, Visible = false };
@@ -5077,6 +5078,7 @@ namespace Client.MirScenes
                         }
                         player.ShieldEffect = null;
                         player.MagicShield = false;
+                        if (player.CurrentEffect == SpellEffect.MagicShieldUp) player.CurrentEffect = SpellEffect.None;
                         break;
                     case SpellEffect.GreatFoxSpirit:
                         ob.Effects.Add(new Effect(Libraries.Monsters[(ushort)Monster.GreatFoxSpirit], 375 + (CMain.Random.Next(3) * 20), 20, 1400, ob));
@@ -6821,6 +6823,21 @@ namespace Client.MirScenes
             };
 
             inputBox.Show();
+        }
+
+        private static long _lastMail;
+
+        /// <summary>服务器 10 秒内只收一封信。太快时提示一声，写好的内容留着。</summary>
+        internal static bool CanSendMail()
+        {
+            int wait = ClientRules.MailWait(CMain.Time, _lastMail);
+            if (wait > 0)
+            {
+                Scene.OutputMessage($"刚寄出一封信，请过 {wait} 秒再寄。");
+                return false;
+            }
+            _lastMail = CMain.Time;
+            return true;
         }
 
         private void MailSent(S.MailSent p)
@@ -12445,7 +12462,7 @@ namespace Client.MirScenes
                     }
                     break;
                 case Spell.FlashDash:
-                    if (actor.GetMagic(Spell.FlashDash).Level <= 1 && actor.IsDashAttack() == false)
+                    if (magic.Level <= 1 && actor.IsDashAttack() == false)
                     {
                         actor.ClearMagic();
                         return;

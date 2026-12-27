@@ -338,8 +338,7 @@ namespace Client.MirObjects
 
         public override bool ShouldDrawHealth()
         {
-            string name = string.Empty;
-            if (Name.Contains("(")) name = Name.Substring(Name.IndexOf("(") + 1, Name.Length - Name.IndexOf("(") - 2);
+            string name = ClientRules.OwnerIn(Name);
 
             return Name.EndsWith(string.Format("({0})", User.Name)) || MirScenes.Dialogs.GroupDialog.GroupList.Contains(name);
         }
