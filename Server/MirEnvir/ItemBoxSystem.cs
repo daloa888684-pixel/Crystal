@@ -166,7 +166,11 @@ namespace Server.MirEnvir
                 return null;
 
             UserItem item = FindInInventory(player, state.Items[slot], out _);
-            if (item == null) state.Items[slot] = 0;
+            if (!PlayerObject.CanUseAsMaterial(item))
+            {
+                state.Items[slot] = 0;
+                return null;
+            }
             return item;
         }
 
@@ -297,6 +301,7 @@ namespace Server.MirEnvir
             UserItem item = FindInInventory(player, uniqueID, out _);
             string refuse = null;
             if (item == null) refuse = "只能放背包里的物品。";
+            else if (!PlayerObject.CanUseAsMaterial(item)) refuse = "租赁、婚戒、封印等物品不能作为材料。";
             else if (!AllowBound && item.SoulBoundId != -1) refuse = "绑定的物品不能放进来。";
             else if (!AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
             else if (state.Items[slot] != uniqueID && Array.IndexOf(state.Items, uniqueID) >= 0)

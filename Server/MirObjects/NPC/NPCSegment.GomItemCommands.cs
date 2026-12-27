@@ -83,7 +83,11 @@ public partial class NPCSegment
         }
 
         if (tokens.Length - 1 < syntax.Min || tokens.Length - 1 > syntax.Max)
+        {
+            if (command.ToUpperInvariant() is "TAKE" or "TAKEITEM" or "TAKESTORAGEITEM" or "TAKEDLGITEM")
+                return InvalidCost(actions, $"{command} 参数数量不正确");
             ScriptPoint.Reject($"{command} 参数数量不正确");
+        }
         else
         {
             // 背包逐件回调无需出现在对话按钮中。只登记供脚本执行的页，不开放点击。
@@ -183,6 +187,8 @@ public partial class NPCSegment
                     TryGomItemFilter(selector, !fromStorage, out var filter) &&
                     player.GomTakeItems(item => filter(item) && item.CurrentDura >= durability * 1000,
                         count, fromStorage);
+                if (!success)
+                    ScriptPoint.RejectCost(fromStorage ? "个人仓库未解锁或可用物品不足" : "符合名称和持久要求的可用物品不足");
                 break;
 
             case "SETSHOPITEMPRICERATE":
@@ -206,6 +212,7 @@ public partial class NPCSegment
                 if (ItemBoxSystem.GetBoxItem(player) is { } submitted && PlayerObject.CanDeleteEtItem(submitted) &&
                     ItemBoxSystem.TakeItem(player, Key))
                     ItemInstanceStore.RemoveLostDrop(submitted);
+                else ScriptPoint.RejectCost("物品框中没有可收取的物品");
                 return true;
 
             case "LOOPBAGITEMS":
@@ -363,7 +370,8 @@ public partial class NPCSegment
             case "GETSTORAGEITEMCOUNT":
                 var template = FindGomItemInfo(value);
                 if (template == null) return 0L;
-                return player.GomStorageItems().Where(entry => entry.Item.Info?.Index == template.Index).Sum(entry => (long)entry.Item.Count);
+                return player.GomStorageItems().Where(entry => PlayerObject.CanUseAsMaterial(entry.Item) &&
+                    entry.Item.Info.Index == template.Index).Sum(entry => (long)entry.Item.Count);
             case "GETSTORAGEITEMINFO":
                 if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int storageIndex) ||
                     player.Account?.Storage == null || storageIndex >= player.Account.Storage.Length ||

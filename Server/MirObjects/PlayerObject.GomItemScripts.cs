@@ -19,12 +19,13 @@ public partial class PlayerObject
     internal bool GomTakeItems(Func<UserItem, bool> filter, int count, bool fromStorage)
     {
         var source = fromStorage ? Account?.Storage : Info.Inventory;
-        if (source == null) return false;
+        if (source == null || count <= 0) return false;
         IEnumerable<(int Slot, UserItem Item)> slots = fromStorage ? GomStorageItems() :
             source.Select((item, index) => (index, item));
 
-        var matches = slots.Where(entry => entry.Item?.Info != null && entry.Item.Count > 0 &&
-            entry.Item.RentalInformation == null && entry.Item.WeddingRing == -1 && filter(entry.Item)).ToArray();
+        // 先核对总量再改背包。稳定排序，同档沿用原格序。
+        var matches = slots.Where(entry => CanUseAsMaterial(entry.Item) && filter(entry.Item))
+            .OrderBy(entry => IsEnhancedMaterial(entry.Item)).ToArray();
         if (matches.Sum(entry => (long)entry.Item.Count) < count) return false;
 
         foreach (var (slot, item) in matches)
@@ -34,7 +35,7 @@ public partial class PlayerObject
             else item.Count -= taken;
 
             if (!fromStorage) Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = taken });
-            Report.ItemChanged(item, taken, 1, fromStorage ? "TakeStorageItem" : "Take");
+            Report?.ItemChanged(item, taken, 1, fromStorage ? "TakeStorageItem" : "Take");
             count -= taken;
             if (count == 0) break;
         }
@@ -48,7 +49,20 @@ public partial class PlayerObject
         return true;
     }
 
-    internal static bool CanDeleteEtItem(UserItem item) =>
+    internal static bool CanDeleteEtItem(UserItem item) => CanUseAsMaterial(item);
+
+    internal static bool IsEnhancedMaterial(UserItem item) =>
+        item.StrengthenLevel > 0 || item.GemCount > 0 || item.RefineAdded > 0 ||
+        item.RefinedValue != RefinedValue.None || item.Awake?.GetAwakeLevel() > 0 ||
+        item.Slots?.Length > item.Info.Slots || item.Slots?.Any(gem => gem != null) == true ||
+        item.AddedStats?.Values.Values.Any(value => value != 0) == true ||
+        ItemTooltipStore.Find(item)?.Lines.Any(line => line.Value != 0 && line.EffectiveStat() != null) == true;
+
+    internal long MaterialCount(ItemInfo template, UserItem except = null, int minimumDura = 0) =>
+        template == null ? 0 : Info.Inventory.Where(item => CanUseAsMaterial(item) && item != except &&
+            item.Info.Index == template.Index && item.CurrentDura >= minimumDura).Sum(item => (long)item.Count);
+
+    internal static bool CanUseAsMaterial(UserItem item) =>
         item?.Info != null && item.Count != 0 && item.RentalInformation == null &&
         item.SealedInfo == null && item.WeddingRing == -1;
 

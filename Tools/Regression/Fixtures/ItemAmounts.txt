@@ -38,13 +38,29 @@ LOCALMESSAGE "QA-AMT:INVALID" System
 [@Take]
 #ACT
 TAKEITEM RegressionSword -1
+#IF
+#ACT
 TAKEITEM RegressionSword 0
+#IF
+#ACT
 TAKEITEM RegressionPotion 65536
+#IF
+#ACT
 TAKEITEM RegressionPotion bad
+#IF
+#ACT
 TAKEITEM RegressionSword 1 abc
+#IF
+#ACT
 TAKEITEM RegressionSword 1 -1
+#IF
+#ACT
 TAKEITEM RegressionSword 1 9999999999999
+#IF
+#ACT
 TAKEITEM RegressionSword* -1
+#IF
+#ACT
 LOCALMESSAGE "QA-AMT:TAKE" System
 
 [@Give]
@@ -84,6 +100,8 @@ LOCALMESSAGE "QA-AMT:ERASE" System
 [@Normal]
 #ACT
 TAKEITEM RegressionSword 1 51
+#IF
+#ACT
 TAKEITEM RegressionPotion 2
 LOCALMESSAGE "QA-AMT:NORMAL" System
 

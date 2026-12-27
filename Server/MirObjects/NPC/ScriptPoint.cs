@@ -3,8 +3,12 @@ namespace Server.MirObjects;
 /// <summary>位置在读取文件时取得。不能从展开后的脚本行号倒推。</summary>
 internal readonly record struct ScriptPoint(string File, int Number, string Command = "", ScriptParent Parent = null)
 {
+    internal string Role { get; init; }
+    internal string Page { get; init; }
     [ThreadStatic] private static ScriptPoint _current;
     [ThreadStatic] private static bool _rejected;
+    [ThreadStatic] private static bool _costFailed;
+    public static bool CostFailed => _costFailed;
     public static ScriptPoint Current => _current;
     public static bool Rejected => _rejected;
 
@@ -15,11 +19,13 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
     public readonly struct Scope : IDisposable
     {
         private readonly ScriptPoint _previous;
-        private readonly bool _previousRejected;
+        private readonly bool _previousRejected, _previousCostFailed;
         internal Scope(ScriptPoint point)
         {
             _previous = _current;
             _previousRejected = _rejected;
+            _previousCostFailed = _costFailed;
+            _costFailed = false;
             _current = point;
             _rejected = false;
         }
@@ -28,6 +34,7 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
         {
             _current = _previous;
             _rejected = _previousRejected;
+            _costFailed = _previousCostFailed;
         }
     }
 
@@ -38,9 +45,16 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
         return false;
     }
 
+    public static void RejectCost(string reason)
+    {
+        _costFailed = true;
+        Reject(reason);
+    }
+
     public void Report(string reason)
     {
         string message = $"脚本报错｜{File}｜第 {Number} 行｜{Command}｜{reason}";
+        if (Role != null) message += $"（角色 {Role}，页面 {Page}）";
         MessageQueue.Instance.Enqueue(message.ReplaceLineEndings(" "));
     }
 }

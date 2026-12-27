@@ -777,20 +777,6 @@ namespace Server.MirObjects
             return false;
         }
 
-        /// <summary>物品名：认数据库名（去不去空格都行）、显示名、底板汉化的中文名。</summary>
-        private static bool VFItemMatch(UserItem item, string name)
-        {
-            if (item?.Info == null) return false;
-            name = (name ?? string.Empty).Trim().Trim('"');
-            if (name.Length == 0) return false;
-
-            ItemInfo info = item.Info;
-            return string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(info.Name.Replace(" ", ""), name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(info.FriendlyName, name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(DisplayNames.Item(info.Name, info.BaseName), name, StringComparison.OrdinalIgnoreCase);
-        }
-
         private static readonly EquipmentSlot[] VFJewelrySlots =
         {
             EquipmentSlot.Necklace, EquipmentSlot.BraceletL, EquipmentSlot.BraceletR, EquipmentSlot.RingL, EquipmentSlot.RingR
@@ -807,14 +793,14 @@ namespace Server.MirObjects
                 case "0": case "背包": items = player.Info.Inventory; break;
                 case "1": case "装备": items = player.Info.Equipment; break;
                 case "2": case "首饰": items = VFJewelrySlots.Select(s => (int)s < player.Info.Equipment.Length ? player.Info.Equipment[(int)s] : null); break;
-                case "4": case "仓库": items = player.Info.AccountInfo?.Storage ?? Array.Empty<UserItem>(); break;
+                case "4": case "仓库": items = player.GomStorageItems().Select(x => x.Item); break;
                 default: return 0;
             }
 
-            long count = 0;
-            foreach (UserItem item in items)
-                if (VFItemMatch(item, name)) count += Math.Max((ushort)1, item.Count);
-            return count;
+            var info = FindGomItemInfo(name);
+            if (info == null) return 0;
+            return items.Where(item => PlayerObject.CanUseAsMaterial(item) && item.Info.Index == info.Index)
+                .Sum(item => (long)item.Count);
         }
 
         /// <summary>行会：SELF/自己 = 自己的行会。&lt;$GUILDNAME&gt; 后面带“行会”字样时也认得。</summary>

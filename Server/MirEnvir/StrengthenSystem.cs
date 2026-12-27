@@ -312,75 +312,27 @@ namespace Server.MirEnvir
             player.Enqueue(new S.StrengthenResult { UniqueID = uniqueID, Result = type, Level = level, Message = message });
         }
 
-        /// <summary>材料匹配：内部名（去掉空格）或中文显示名都行。</summary>
-        public static bool NameMatches(ItemInfo info, string name)
+        /// <summary>按原库规则解析，沿用上级材料的配置错误应指向实际填写处。</summary>
+        internal static ItemInfo ConfiguredMaterial(string name, string file, string section, string key, int level = 0)
         {
-            if (info == null || string.IsNullOrWhiteSpace(name)) return false;
-            name = name.Trim();
-            return string.Equals(info.Name.Replace(" ", ""), name.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(info.FriendlyName, name, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static int CountItems(PlayerObject player, string name, UserItem except, ItemInfo template = null)
-        {
-            int count = 0;
-            foreach (UserItem item in player.Info.Inventory)
+            var info = Envir.GetItemInfo(name, out int matches);
+            if (info != null) return info;
+            var reader = new InIReader(file);
+            string actual = level > 0 ? section + level : section;
+            int line = reader.SourceLine(actual, key);
+            while (line == 0 && level > 1)
             {
-                if (item == null || item == except ||
-                    (template != null ? item.Info != template : !NameMatches(item.Info, name))) continue;
-                count += item.Count;
+                actual = section + --level;
+                line = reader.SourceLine(actual, key);
             }
-            return count;
+            string reason = matches > 1 ? $"物品「{name}」重名，请填写唯一内部名" : $"找不到物品「{name}」";
+            string path = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(file));
+            MessageQueue.Enqueue($"配置报错｜{path}｜第 {line} 行｜[{actual}] {key}｜{reason}".ReplaceLineEndings(" "));
+            return null;
         }
 
-        internal static bool TryConsumeMaterials(PlayerObject player, string name, int count, UserItem except)
-        {
-            if (string.IsNullOrWhiteSpace(name) || CountItems(player, name, except) < count)
-                return false;
-
-            TakeItems(player, name, count, except);
-            return true;
-        }
-
-        internal static bool TryConsumeMaterials(PlayerObject player, ItemInfo template, int count, UserItem except)
-        {
-            if (template == null || count <= 0 || CountItems(player, null, except, template) < count)
-                return false;
-            TakeItems(player, null, count, except, template);
-            return true;
-        }
-
-        private static void TakeItems(PlayerObject player, string name, int count, UserItem except, ItemInfo template = null)
-        {
-            UserItem[] inv = player.Info.Inventory;
-            for (int i = 0; i < inv.Length && count > 0; i++)
-            {
-                UserItem item = inv[i];
-                if (item == null || item == except ||
-                    (template != null ? item.Info != template : !NameMatches(item.Info, name))) continue;
-
-                if (item.Count > count)
-                {
-                    player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = (ushort)count });
-                    item.Count -= (ushort)count;
-                    player.Report?.ItemChanged(item, (uint)count, 1);
-                    count = 0;
-                    break;
-                }
-
-                player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
-                player.Report?.ItemChanged(item, item.Count, 1);
-                count -= item.Count;
-                inv[i] = null;
-            }
-        }
-
-        private static string ItemLabel(string name)
-        {
-            foreach (ItemInfo info in Envir.ItemInfoList)
-                if (NameMatches(info, name)) return info.FriendlyName;
-            return name;
-        }
+        internal static bool TryConsumeMaterials(PlayerObject player, ItemInfo template, int count, UserItem except) =>
+            template != null && player.GomTakeItems(item => item != except && item.Info.Index == template.Index, count, false);
 
         private static (HumanObject Owner, UserItem[] Items, int Index, bool Worn)? FindStrengthenTarget(PlayerObject player, ulong uniqueID)
         {
@@ -470,9 +422,16 @@ namespace Server.MirEnvir
                 _ => -1,
             };
 
+            var material = rule.ItemCount == 0 ? null : ConfiguredMaterial(rule.ItemName, IniPath, "Level", "Item", next);
+            bool protect = useProtect && t.ProtectItemName.Length > 0;
+            var protection = protect ? ConfiguredMaterial(t.ProtectItemName, IniPath, "Strengthen", "ProtectItem") : null;
+            if ((rule.ItemCount > 0 && material == null) || (protect && protection == null))
+            {
+                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, "强化材料设置有误，请联系管理员。", ChatType.System);
+                return;
+            }
             if (owner == player)
             {
-                string material = rule.ItemCount == 0 ? string.Empty : rule.ItemName;
                 if (!ScriptTriggers.BeforeEtUpgrade(player, item, EtSlot(), material) ||
                     player.Dead || items[index] != item || item.StrengthenLevel + 1 != next)
                 {
@@ -497,16 +456,23 @@ namespace Server.MirEnvir
                 Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, string.Format("元宝不够，强化到 +{0} 需要 {1} 元宝。", next, rule.Credit), ChatType.System);
                 return;
             }
-            if (rule.ItemCount > 0 && CountItems(player, rule.ItemName, item) < rule.ItemCount)
+            // 两种用途可能指向同一模板。预留保护符，只有失败且实际提供保护时才收走。
+            if (material != null && player.MaterialCount(material, item) < rule.ItemCount)
             {
-                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, string.Format("材料不够，强化到 +{0} 需要 {1} x{2}。", next, ItemLabel(rule.ItemName), rule.ItemCount), ChatType.System);
+                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel,
+                    $"材料不够，强化到 +{next} 需要 {material.FriendlyName} x{rule.ItemCount}。", ChatType.System);
                 return;
             }
-
-            bool protect = useProtect && t.ProtectItemName.Length > 0;
-            if (protect && CountItems(player, t.ProtectItemName, item) < t.ProtectCount)
+            int reserved = t.ProtectCount + (material != null && material.Index == protection?.Index ? rule.ItemCount : 0);
+            if (protect && player.MaterialCount(protection, item) < reserved)
             {
-                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, string.Format("背包里没有足够的 {0}（需要 {1} 个），可以取消勾选“使用保护符”。", ItemLabel(t.ProtectItemName), t.ProtectCount), ChatType.System);
+                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel,
+                    $"背包里没有足够的 {protection.FriendlyName}（共需要 {reserved} 个），可以取消勾选“使用保护符”。", ChatType.System);
+                return;
+            }
+            if (material != null && !TryConsumeMaterials(player, material, rule.ItemCount, item))
+            {
+                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, "强化材料不足。", ChatType.System);
                 return;
             }
 
@@ -521,7 +487,6 @@ namespace Server.MirEnvir
                 player.Account.Credit -= rule.Credit;
                 player.Enqueue(new S.LoseCredit { Credit = rule.Credit });
             }
-            if (rule.ItemCount > 0) TakeItems(player, rule.ItemName, rule.ItemCount, item);
 
             string oldName = item.FriendlyName;
             byte oldLevel = item.StrengthenLevel;
@@ -557,10 +522,14 @@ namespace Server.MirEnvir
 
             if (fail != StrengthenFail.Keep && protect)
             {
-                TakeItems(player, t.ProtectItemName, t.ProtectCount, item);
-                player.RefreshBagWeight();
+                if (!TryConsumeMaterials(player, protection, t.ProtectCount, item))
+                {
+                    MessageQueue.Enqueue($"[强化] {player.Name} 的保护符收取异常，已保留原装备。");
+                    Result(player, uniqueID, StrengthenResultType.Error, oldLevel, "保护符状态异常，请联系管理员。", ChatType.System);
+                    return;
+                }
                 Result(player, uniqueID, StrengthenResultType.Protected, oldLevel,
-                    string.Format("强化失败，{0} 保住了 {1}（本来会{2}）。", ItemLabel(t.ProtectItemName), oldName, StrengthenTable.FailName(rule.Fail, rule.FailDrop)));
+                    string.Format("强化失败，{0} 保住了 {1}（本来会{2}）。", protection.FriendlyName, oldName, StrengthenTable.FailName(rule.Fail, rule.FailDrop)));
                 MessageQueue.Enqueue(string.Format("[强化] {0} {1}({2}) +{3} 失败，保护符抵消", player.Name, item.Info.Name, item.UniqueID, oldLevel));
                 NotifyEt(oldLevel, StrengthenResultType.Protected);
                 return;

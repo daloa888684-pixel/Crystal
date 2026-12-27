@@ -16,7 +16,7 @@ public static partial class ScriptTriggers
         return false;
     }
 
-    internal static bool BeforeEtUpgrade(PlayerObject player, UserItem item, int slot, string materialName)
+    internal static bool BeforeEtUpgrade(PlayerObject player, UserItem item, int slot, ItemInfo material)
     {
         const string page = "[@ItemUpgrade]";
         if (!HasPage(page)) return true;
@@ -24,8 +24,6 @@ public static partial class ScriptTriggers
 
         var args = EtUpgradeArgs(player, item, slot, item.StrengthenLevel, item.StrengthenLevel);
         args[EtUpgradeCheckMark] = "1";
-        var material = string.IsNullOrWhiteSpace(materialName) ? null :
-            Envir.ItemInfoList.FirstOrDefault(info => StrengthenSystem.NameMatches(info, materialName));
         args["ETUPGRADEMATERIAL"] = material?.FriendlyName ?? "";
         args["ETUPGRADEMATERIALCODE"] = material?.Name ?? "";
         return RunIntercept(player, [page], args);

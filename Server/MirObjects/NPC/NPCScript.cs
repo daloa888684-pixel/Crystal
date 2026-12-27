@@ -1052,7 +1052,7 @@ namespace Server.MirObjects
 
                     foreach (NPCSegment segment in player.NPCPage.SegmentList)
                     {
-                        if (!player.NPCSuccess.TryGetValue(segment, out bool result)) break; //no result for segment ?
+                        if (!player.NPCSuccess.TryGetValue(segment, out bool result)) continue;
 
                         if ((result ? segment.Buttons : segment.ElseButtons).Any(s =>
                             s.Contains(',') && !s.Contains('(')
@@ -1141,7 +1141,9 @@ namespace Server.MirObjects
         {
             player.NPCObjectID = objectID;
             player.NPCScriptID = ScriptID;
-            player.NPCSuccess.Add(segment, segment.Check(player));
+            bool passed = segment.Check(player, out bool costFailed);
+            // 收取失败的段未展示对话，也不登记其选项。其余独立段仍能打开。
+            if (!costFailed) player.NPCSuccess.Add(segment, passed);
             player.NPCPage = page;
         }
 

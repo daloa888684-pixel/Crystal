@@ -163,5 +163,6 @@ namespace Server.MirObjects
         GomPlayer,
         MergeRename,
         NationOrBlessing,
+        InvalidCost,
     }
 }

@@ -22,14 +22,18 @@ public static partial class RecycleSystem
         var bag = player.Info.Inventory;
         List<(int Slot, UserItem Item, ushort Count)> plan = [];
         int count = 0;
-        for (int i = 0; i < bag.Length && count < limit; i++)
+        bool Eligible(UserItem item)
         {
-            UserItem item = bag[i];
-            if (!PlayerObject.CanDeleteEtItem(item) || !indices.Contains(item.Info.Index) ||
-                !CanRecycle(player, item, ScriptOptions)) continue;
+            if (!PlayerObject.CanUseAsMaterial(item) || !indices.Contains(item.Info.Index) ||
+                !CanRecycle(player, item, ScriptOptions)) return false;
             bool added = IsAddedRewardItem(item);
-            if (rule == 2 && added || rule == 3 && !added ||
-                rule == 1 && ProtectImprovement(player, item)) continue;
+            return !(rule == 2 && added || rule == 3 && !added ||
+                rule == 1 && ProtectImprovement(player, item));
+        }
+        foreach (var (i, item) in bag.Select((item, slot) => (slot, item))
+            .Where(x => Eligible(x.item)).OrderBy(x => PlayerObject.IsEnhancedMaterial(x.item)))
+        {
+            if (count >= limit) break;
             ushort take = (ushort)Math.Min(item.Count, limit - count);
             plan.Add((i, item, take));
             count += take;

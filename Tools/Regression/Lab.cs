@@ -297,6 +297,7 @@ internal sealed class Lab : IAsyncDisposable
         {
             "names" => "et-guild-list",
             "castle-records" => "castle-overview",
+            "material-checks" => "asset-limits",
             _ => profile
         });
         var world = Envir.Main;
@@ -353,6 +354,12 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         Scenarios.InspectCastleRecords(world, report, action[5..]);
                         Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
+                    if (action == "material-review" && profile == "material-checks")
+                    {
+                        Scenarios.InspectMaterials(world, report);
+                        Console.WriteLine("QA-MATERIAL-OK");
                         continue;
                     }
                     if (action == "operator-review" && profile is "operator-custom" or "operator-default")
