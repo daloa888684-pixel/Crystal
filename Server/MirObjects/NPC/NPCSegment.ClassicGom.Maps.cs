@@ -46,6 +46,12 @@ public partial class NPCSegment
             Act: call =>
             {
                 if (!call.Number(0, 1, ClassicGomTagCount, "编号", out long tag) || call.Player.CurrentMap is not { } map) return;
+                if (!ClassicGomTagAllowed(call.Player, map))
+                {
+                    call.Player.ReceiveChat("这里不能记录位置。", ChatType.System);
+                    call.Stop();
+                    return;
+                }
                 ScriptVars.SetString(call.Player, ClassicGomTagVar("地图", tag, true), ClassicGomMapName(map));
                 ScriptVars.SetInt(call.Player, ClassicGomTagVar("X", tag, false), call.Player.CurrentLocation.X);
                 ScriptVars.SetInt(call.Player, ClassicGomTagVar("Y", tag, false), call.Player.CurrentLocation.Y);
@@ -56,16 +62,25 @@ public partial class NPCSegment
             Act: call =>
             {
                 var player = call.Player;
-                if (!call.Number(0, 1, ClassicGomTagCount, "编号", out long tag) || player.Dead) return;
+                if (!call.Number(0, 1, ClassicGomTagCount, "编号", out long tag)) return;
+                if (player.Dead || player.CurrentMap is not { } here) { call.Stop(); return; }
                 string name = ScriptVars.GetString(player, ClassicGomTagVar("地图", tag, true));
                 if (name.Length == 0)
                 {
                     player.ReceiveChat($"第 {tag} 个位置还没有记录。", ChatType.System);
+                    call.Stop();
+                    return;
+                }
+                if (here.Info.NoTeleport || here.Info.NoEscape)
+                {
+                    player.ReceiveChat("这里不能传送。", ChatType.System);
+                    call.Stop();
                     return;
                 }
                 var point = new Point((int)ScriptVars.GetInt(player, ClassicGomTagVar("X", tag, false)), (int)ScriptVars.GetInt(player, ClassicGomTagVar("Y", tag, false)));
-                if (Envir.GetMapByNameAndInstance(name) is not { } map || !player.RequestEtTeleport(map, point, "记忆传送"))
-                    player.ReceiveChat($"第 {tag} 个位置现在去不了。", ChatType.System);
+                if (Envir.GetMapByNameAndInstance(name) is { } map && ClassicGomTagAllowed(player, map) && player.RequestEtTeleport(map, point, "记忆传送")) return;
+                player.ReceiveChat($"第 {tag} 个位置现在去不了。", ChatType.System);
+                call.Stop();
             });
 
         table["SETAUTOGETEXP"] = new("SETAUTOGETEXP 60 100 1 3（秒 经验 是否安全区 地图，地图写 * 是任何地图）",
@@ -101,6 +116,11 @@ public partial class NPCSegment
         table["TAGX"] = Tag((player, tag) => ScriptVars.GetString(player, ClassicGomTagVar("X", tag, false)));
         table["TAGY"] = Tag((player, tag) => ScriptVars.GetString(player, ClassicGomTagVar("Y", tag, false)));
     }
+
+    /// <summary>禁止传送、禁止召回的图，副本，正在攻城的城堡，别人的皇宫，都不能记也不能去。</summary>
+    private static bool ClassicGomTagAllowed(PlayerObject player, Map map) =>
+        !map.Info.NoTeleport && !map.Info.NoRecall && !(map.DungeonInstance && map.Info.ScriptMirrorAlias == null) && !DungeonSystem.Runs.Any(run => run.Map == map) &&
+        !Envir.Conquests.Any(castle => castle.WarIsOn && (castle.ConquestMap == map || castle.PalaceMap == map) || castle.PalaceMap == map && player.MyGuild?.Conquest != castle);
 
     /// <summary>镜像地图用它自己的编号，不然会认成原来那张。</summary>
     private static string ClassicGomMapName(Map map) => map.Info.ScriptMirrorAlias ?? map.Info.FileName;
@@ -138,6 +158,7 @@ public partial class NPCSegment
         var center = new Point(x, segment.Param2);
         int range = segment.ClassicGomParam4;
         Point[] path = null;
+        int placed = 0;
         for (int i = 0; i < segment.Param3; i++)
         {
             for (int attempt = 0; attempt < 16; attempt++)
@@ -146,10 +167,36 @@ public partial class NPCSegment
                 if (!map.ValidPoint(point)) continue;
                 var monster = MonsterObject.GetMonster(info);
                 if (monster == null) return;
-                path ??= FindSiegePath(map, point, mission.Location);
+                path ??= SiegePath(map, map.ValidPoint(center) ? center : point, mission.Location);
                 monster.StartSiege(path); // 先给路再放到地图上，免得守卫抢先打
-                if (monster.Spawn(map, point)) break;
+                if (!monster.Spawn(map, point)) continue;
+                placed++;
+                break;
             }
+        }
+        if (placed == 0) call.Fail($"{map.Info.FileName} 的 {center.X},{center.Y} 周围 {range} 格没有能站的地方，一只也没刷出来");
+    }
+
+    private const int SiegePathsKept = 16;
+    private const long SiegePathLife = 60_000;
+    private static readonly List<(Map Map, Point From, Point To, Point[] Path, long Until)> SiegePaths = [];
+    private static int _siegeSearches;
+    private static long _siegeSearchUntil;
+
+    /// <summary>同一个刷怪点到同一个集合点，一分钟内用同一条路。一秒最多找四次新的，再多的先直着走，免得全服卡住。</summary>
+    private static Point[] SiegePath(Map map, Point from, Point to)
+    {
+        lock (SiegePaths)
+        {
+            SiegePaths.RemoveAll(kept => Envir.Time >= kept.Until);
+            int known = SiegePaths.FindIndex(kept => kept.Map == map && kept.From == from && kept.To == to);
+            if (known >= 0) return SiegePaths[known].Path;
+            if (Envir.Time >= _siegeSearchUntil) (_siegeSearches, _siegeSearchUntil) = (0, Envir.Time + 1000);
+            if (++_siegeSearches > 4) return [to];
+            var path = FindSiegePath(map, from, to);
+            if (SiegePaths.Count >= SiegePathsKept) SiegePaths.RemoveAt(0);
+            SiegePaths.Add((map, from, to, path, Envir.Time + SiegePathLife));
+            return path;
         }
     }
 
