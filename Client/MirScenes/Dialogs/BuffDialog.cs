@@ -233,13 +233,13 @@ namespace Client.MirScenes.Dialogs
 
                 if (_buffCount <= 10)
                     Index = baseImage + _buffCount - 1;
-                else if (_buffCount > 10)
+                else if (_buffCount <= 20)
                     Index = baseImage + 10;
-                else if (_buffCount > 20)
+                else if (_buffCount <= 30)
                     Index = baseImage + 11;
-                else if (_buffCount > 30)
+                else if (_buffCount <= 40)
                     Index = baseImage + 12;
-                else if (_buffCount > 40)
+                else
                     Index = baseImage + 13;
 
                 var newX = Location.X - Size.Width + oldWidth;
@@ -846,13 +846,13 @@ namespace Client.MirScenes.Dialogs
 
                 if (_buffCount <= 10)
                     Index = baseImage + _buffCount - 1;
-                else if (_buffCount > 10)
+                else if (_buffCount <= 20)
                     Index = baseImage + 10;
-                else if (_buffCount > 20)
+                else if (_buffCount <= 30)
                     Index = baseImage + 11;
-                else if (_buffCount > 30)
+                else if (_buffCount <= 40)
                     Index = baseImage + 12;
-                else if (_buffCount > 40)
+                else
                     Index = baseImage + 13;
 
                 var newX = Location.X - Size.Width + oldWidth;

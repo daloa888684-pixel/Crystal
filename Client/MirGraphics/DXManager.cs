@@ -296,6 +296,14 @@ namespace Client.MirGraphics
             DXManager.Device.Reset(DXManager.Parameters);
 
             DXManager.LoadTextures();
+
+            // 地面图和画面都没了，要重新画，不然站着不动时画面是空的。
+            if (MirScene.ActiveScene is GameScene { MapControl: not null } scene)
+            {
+                scene.MapControl.FloorValid = false;
+                scene.MapControl.TextureValid = false;
+                scene.TextureValid = false;
+            }
         }
 
         public static void AttemptRecovery()

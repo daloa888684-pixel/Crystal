@@ -235,9 +235,13 @@ namespace Client.MirObjects
                 else
                     CurrentAction = MirAction.Standing;
 
-                Frames.TryGetValue(CurrentAction, out Frame);
+                if (!Frames.TryGetValue(CurrentAction, out Frame) || Frame == null)
+                {
+                    CurrentAction = MirAction.Standing;
+                    Frame = FrameFallback.Pick(Frames, CurrentAction, "NPC " + Name, CMain.SaveError);
+                }
 
-                if (randomStartFrame)
+                if (randomStartFrame && Frame != null)
                 {
                     var frameIndex = new Random().Next(Frame.Count);
 
