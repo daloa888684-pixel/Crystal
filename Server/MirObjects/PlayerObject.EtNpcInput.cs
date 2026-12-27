@@ -17,9 +17,17 @@ public partial class PlayerObject
         string token = $"{EtPromptPrefix}{Interlocked.Increment(ref _lastEtPrompt):X}]";
         _etNpcInput = new(npc, script, origin, callback, variable, token, Envir.Time + Settings.Minute);
         Enqueue(new S.NPCRequestInput { NPCID = npc, PageName = token });
+        NpcAwaitsReply = true;
     }
 
     internal void CancelEtNpcInput() => _etNpcInput = null;
+
+    /// <summary>正等着玩家填的那一格，后台页跑完要原样放回去。</summary>
+    internal object PendingEtInput
+    {
+        get => _etNpcInput;
+        set => _etNpcInput = (EtNpcInput)value;
+    }
 
     internal bool TryCompleteEtNpcInput(C.NPCConfirmInput packet)
     {
