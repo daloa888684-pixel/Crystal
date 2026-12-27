@@ -4554,9 +4554,7 @@ namespace Server.MirObjects
                 // undead pet logic
                 if (target.Master is PlayerObject master)
                 {
-                    if (!PKRules.IsRed(master.PKPoints) &&
-                        (master.BrownTime == 0 &&
-                        !master.AtWar(this)))
+                    if (master.BrownsAttacker(this))
                     {
                             BrownTime = Envir.Time + PKRules.BrownDuration;
                     }   
@@ -7565,7 +7563,7 @@ namespace Server.MirObjects
             RegenTime = Envir.Time + RegenDelay;
             LogTime = Envir.Time + Globals.LogDelay;
 
-            if (Envir.Time > BrownTime && !PKRules.IsRed(PKPoints) && !AtWar(attacker))
+            if (BrownsAttacker(attacker))
                 attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             ushort LevelOffset = (byte)(Level > attacker.Level ? 0 : Math.Min(10, attacker.Level - Level));
@@ -7591,6 +7589,11 @@ namespace Server.MirObjects
             ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
+        /// <summary>打了我会不会灰名。和杀人加 PK 一个规矩：我在战区里、两边在打仗，或者我自己红名灰名，都不算。</summary>
+        internal bool BrownsAttacker(HumanObject attacker) =>
+            Envir.Time > BrownTime && !PKRules.IsRed(PKPoints) &&
+            this is not PlayerObject { WarZone: true } && !AtWar(attacker);
+
         [ThreadStatic] private static bool reflecting;
 
         //弹回去的那一下不再触发对方的反弹
@@ -7810,15 +7813,8 @@ namespace Server.MirObjects
                     p.Value -= armour;
             }
 
-            if (p.Owner != null && p.Owner is PlayerObject player && Envir.Time > BrownTime && !PKRules.IsRed(PKPoints))
-            {
-                bool ownerBrowns = true;
-                if (player.MyGuild != null && MyGuild != null && MyGuild.IsAtWar() && MyGuild.IsEnemy(player.MyGuild))
-                    ownerBrowns = false;
-
-                if (ownerBrowns && !player.WarZone)
-                        p.Owner.BrownTime = Envir.Time + PKRules.BrownDuration;
-            }
+            if (p.Owner is PlayerObject player && BrownsAttacker(player))
+                player.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             if ((p.PType == PoisonType.Green) || (p.PType == PoisonType.Red)) p.Duration = Math.Max(0, p.Duration - Stats[Stat.PoisonRecovery]);
             if (p.Duration == 0) return;

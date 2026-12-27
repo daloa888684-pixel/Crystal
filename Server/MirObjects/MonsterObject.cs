@@ -2723,6 +2723,10 @@ namespace Server.MirObjects
             return true;
         }
 
+        /// <summary>打别人的宝宝会不会灰名，和打主人一个规矩。</summary>
+        private bool OwnerBrowns(HumanObject attacker) =>
+            Master is HumanObject keeper && keeper != attacker && (keeper as HeroObject)?.Owner != attacker && keeper.BrownsAttacker(attacker);
+
         public override int Attacked(HumanObject attacker, int damage, DefenceType type = DefenceType.ACAgility, bool damageWeapon = true)
         {
             if (Target == null && attacker.IsAttackTarget(this))
@@ -2785,9 +2789,8 @@ namespace Server.MirObjects
                 OperateTime = 0;
             }
 
-            if (Master != null && Master != attacker && (Master.Race != ObjectType.Hero || Master.Race == ObjectType.Hero && attacker != ((HeroObject)Master).Owner))
-                if (Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints))
-                    attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
+            if (OwnerBrowns(attacker))
+                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             if (EXPOwner == null || EXPOwner.Dead)
             {
@@ -2829,11 +2832,6 @@ namespace Server.MirObjects
                             damage = (int)Math.Clamp(damage + Math.Round((double)damage * attacker.Stats[Stat.MentorDamageRatePercent] / 100), int.MinValue, int.MaxValue);
                     }
                 }
-            }
-
-            if (Master != null && Master != attacker && Master.Race == ObjectType.Player && Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints) && !((PlayerObject)Master).AtWar(attacker))
-            {
-                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
             }
 
             for (int i = 0; i < attacker.Pets.Count; i++)
@@ -2976,11 +2974,8 @@ namespace Server.MirObjects
             if (p.Owner != null && p.Owner.IsAttackTarget(this) && Target == null)
                 Target = p.Owner;
 
-            if (Master != null && p.Owner != null && p.Owner.Race == ObjectType.Player && p.Owner != Master)
-            {
-                if (Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints))
-                    p.Owner.BrownTime = Envir.Time + PKRules.BrownDuration;
-            }
+            if (p.Owner is PlayerObject poisoner && OwnerBrowns(poisoner))
+                poisoner.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             if (!ignoreDefence && (p.PType == PoisonType.Green))
             {
