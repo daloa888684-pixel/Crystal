@@ -3415,6 +3415,7 @@ namespace Server.MirEnvir
             // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
             CheckRegionalData();
             CrossSiege.Load();
+            CustomEquipmentSets.Bind(); //套装里的物品名对上数据库（claude/custom-equipment-sets）
 
             BuffInfoList.Clear();
             foreach (var buff in BuffInfo.Load())
@@ -5558,12 +5559,15 @@ namespace Server.MirEnvir
 
             AwakeningDrops.Clear();
             DropInfo.Load(AwakeningDrops, "Awakening", Path.Combine(Settings.DropPath, Settings.AwakeningDropFilename + ".txt"));
+            DropInfo.RefusePages(AwakeningDrops, Settings.AwakeningDropFilename); //（claude/gom-cmd5-small）
 
             StrongboxDrops.Clear();
             DropInfo.Load(StrongboxDrops, "StrongBox", Path.Combine(Settings.DropPath, Settings.StrongboxDropFilename + ".txt"));
+            DropInfo.RefusePages(StrongboxDrops, Settings.StrongboxDropFilename); //（claude/gom-cmd5-small）
 
             BlackstoneDrops.Clear();
             DropInfo.Load(BlackstoneDrops, "Blackstone", Path.Combine(Settings.DropPath, Settings.BlackstoneDropFilename + ".txt"));
+            DropInfo.RefusePages(BlackstoneDrops, Settings.BlackstoneDropFilename); //（claude/gom-cmd5-small）
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.DropsLoaded));
         }

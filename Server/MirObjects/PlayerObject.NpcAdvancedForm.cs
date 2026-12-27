@@ -9,7 +9,7 @@ namespace Server.MirObjects
         private const string NpcFormValues = "NPCAdvancedFormValues";
         private static readonly Regex NpcFormVariable = new(@"<\$(?<prefix>INPUT|BOX|BOXID)_(?<id>[A-Za-z][A-Za-z0-9_]{0,19})>",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex EtNpcVariable = new(@"<\$ETNPCINPUT\(([0-9]{1,2})\)>",
+        private static readonly Regex EtNpcVariable = new(@"<\$(?:ET)?NPCINPUT\(([0-9]{1,2})\)>",
             RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private sealed record AdvancedForm(uint Version, uint NpcId, int ScriptId,
             Dictionary<string, int> Fields, Dictionary<string, EtNpcField> EtFields,

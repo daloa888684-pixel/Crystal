@@ -1,0 +1,8 @@
+[@_Startup]
+#ACT
+MISSION regression 80 30
+PARAM1 80
+PARAM2 36
+PARAM3 2
+PARAM4 0
+MOBPLACE QaSiege

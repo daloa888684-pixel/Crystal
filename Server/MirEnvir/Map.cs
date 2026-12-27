@@ -2495,6 +2495,7 @@ namespace Server.MirEnvir
         {
             if (p == null) return;
 
+            p.ShareBytes(); //发给同屏所有人，只打一次包
             for (int i = Players.Count - 1; i >= 0; i--)
             {
                 PlayerObject player = Players[i];
@@ -2508,6 +2509,7 @@ namespace Server.MirEnvir
         {
             if (p == null) return;
 
+            p.ShareBytes(); //发给同屏所有人，只打一次包
             for (int i = Players.Count - 1; i >= 0; i--)
             {
                 PlayerObject player = Players[i];

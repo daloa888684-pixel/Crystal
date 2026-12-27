@@ -1,0 +1,309 @@
+[@Main]
+#SAY
+<走/@Tour> <门/@Gate> <门在/@Where> <关/@Close> <短/@Brief> <矿/@Mine> <收/@TakeMine> <不够/@Short> <城/@Castle> <城钱/@CastleTake>
+<绑定/@Bound> <塞满/@Fill> <再绑/@BoundAgain> <石/@Stone> <属性/@Added> <上限/@Cap> <重开/@Again> <删/@Delete> <捡/@Pick> <停捡/@Stop> <不让传/@NoRecall> <写错/@Bad>
+
+[@NoRecall]
+#IF
+CHECK [78] 1
+#ACT
+SET [78] 0
+LOCALMESSAGE "QA-OLD:让传" System
+#ELSEACT
+SET [78] 1
+LOCALMESSAGE "QA-OLD:不让传" System
+
+[@Tour]
+#ACT
+BATCHDELAY 1
+ADDBATCH regression-far
+ADDBATCH regression
+ADDBATCH regression-far
+ADDBATCH regression
+BATCHMOVE
+LOCALMESSAGE "QA-OLD:出发" System
+
+[@Gate]
+#ACT
+ADDMAPGATE 门 regression 20 24 1 regression-far 40 41 0
+GETMAPGATE 门 regression N1 N2 S1 N3 N4
+LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(N2)>:<$STR(S1)>:<$STR(N3)>:<$STR(N4)>" System
+
+[@Where]
+#ACT
+GETMAPGATE 门 regression N1 N2 S1 N3 N4
+LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(N2)>:[<$STR(S1)>]" System
+
+[@Close]
+#ACT
+DELMAPGATE 门 regression
+DELMAPGATE 没有的 regression
+LOCALMESSAGE "QA-OLD:关了" System
+
+[@Brief]
+#ACT
+ADDMAPGATE 门 regression 20 24 0 regression-far -1 -1 1
+LOCALMESSAGE "QA-OLD:一秒" System
+
+[@Again]
+#ACT
+ADDMAPGATE 快门 regression 26 24 0 regression-far 20 20 1
+LOCALMESSAGE "QA-OLD:又开了" System
+
+[@Mine]
+#ACT
+GIVEITEM QaOldOre 3
+#IF
+CHECKMINE QaOldOre 3 5
+CHECKMINE QaOldOre 3 ? 5 43
+CHECKMINE QaOldOre 3 < 6
+CHECKMINE QaOldOre 3 =5
+NOT CHECKMINE QaOldOre 4 5
+NOT CHECKMINE QaOldOre 1 6
+#ACT
+LOCALMESSAGE "QA-OLD:三块" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:错" System
+
+[@TakeMine]
+#ACT
+TAKEMINE QaOldOre 2 5
+LOCALMESSAGE "QA-OLD:收了" System
+
+[@Short]
+#ACT
+TAKEMINE QaOldOre 2 ? 5 43
+LOCALMESSAGE "QA-OLD:错" System
+
+[@Castle]
+#IF
+NOT CHECKCASTLEGOLD > 500
+CHECKCASTLEGOLD ? 500
+#ACT
+TAKECASTLEGOLD 420
+LOCALMESSAGE "QA-OLD:<$CASTLEGOLD>" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:错" System
+
+[@CastleTake]
+#ACT
+TAKECASTLEGOLD 100
+LOCALMESSAGE "QA-OLD:错" System
+
+[@Bound]
+#ACT
+GIVESTATEITEM RegressionSword 1 0 0 0 0 0 0 1 新木剑
+LOCALMESSAGE "QA-OLD:给了" System
+
+[@Fill]
+#ACT
+GIVEITEM RegressionSword 60
+GIVEITEM RegressionSword 41
+LOCALMESSAGE "QA-OLD:塞完" System
+
+[@BoundAgain]
+#ACT
+GIVESTATEITEM RegressionSword 1 1 1 1 1 1 1 3
+LOCALMESSAGE "QA-OLD:错" System
+
+[@Stone]
+#ACT
+GETITEMSTONECOUNT 1 * N1
+GETSTONECOUNT all N2
+LOCALMESSAGE "QA-OLD:<$STR(N1)>:<$STR(N2)>" System
+
+[@Added]
+#ACT
+TAKEONITEM RegressionSword 武器
+CHANGEITEMADDVALUE 武器 攻击上限 + 4
+GETITEMADDVALUE 武器 攻击上限 U41
+GETITEMADDVALUE 武器 防御上限 U42
+#IF
+CHECKITEMADDVALUE 武器 攻击上限 > 3
+#ACT
+LOCALMESSAGE "QA-OLD:<$STR(U41)>:<$STR(U42)>" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:错" System
+
+[@Cap]
+#IF
+CHECKITEMADDVALUE 0 4 < 3
+#ACT
+CHANGEITEMADDVALUE 0 4 + 1
+#IF
+CHECKITEMADDVALUE 0 4 < 3
+#ACT
+CHANGEITEMADDVALUE 0 4 + 1
+#IF
+#ACT
+GETITEMADDVALUE 0 4 U43
+LOCALMESSAGE "QA-OLD:加到 <$STR(U43)>" System
+
+[@Delete]
+#IF
+FILEEXISTS ..\QuestDiary\qa-del.txt
+#ACT
+DELETEFILE ..\QuestDiary\qa-del.txt
+DELETEFILE ..\QuestDiary\qa-del.txt
+#IF
+FILEEXISTS ..\QuestDiary\qa-del.txt
+#ACT
+LOCALMESSAGE "QA-OLD:错" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:删了" System
+
+[@Pick]
+#ACT
+STARTPICKUP 5
+PICKUPITEMS 16 16 1 1 1
+LOCALMESSAGE "QA-OLD:开了" System
+
+[@Stop]
+#ACT
+STOPPICKUP
+LOCALMESSAGE "QA-OLD:停了" System
+
+[@Bad]
+#IF
+;错
+CHECKMINE QaOldOre 3
+CHECKMINE QaOldOre 3 !! 5
+CHECKCASTLEGOLD 5
+;完
+#ACT
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+ADDBATCH
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+ADDBATCH 没有的图
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+BATCHMOVE
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+BATCHDELAY 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+ADDMAPGATE 门 regression 20 24 1 regression-far 20
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+ADDMAPGATE 门 regression 20 24 4 regression-far 20 20 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+ADDMAPGATE 门 regression 9999 9999 0 regression-far 20 20 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+DELMAPGATE 门
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+GETMAPGATE 门 regression N1 N2 S1 N3
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+TAKEMINE QaOldOre 1
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+TAKEMINE QaOldOre 1 66
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+TAKECASTLEGOLD 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+GIVESTATEITEM QaOldOre 1 0 0 0 0 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+GIVESTATEITEM QaOldOre 2 0 0 0 0 0 0 1
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+GETITEMSTONECOUNT 17 * N1
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+GETSTONECOUNT *
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+PICKUPITEMS 1 2 99 1 1
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+STARTPICKUP 0
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+CONFIRMMOVE 2
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+DELETEFILE ..\NPCs\RegressionGuide.txt
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+DELETEFILE ..\..\Configs\Setup.ini
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+;错
+DELETEFILE ..\QuestDiary\qa.ini
+;完
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:报完" System

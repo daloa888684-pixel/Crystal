@@ -1,0 +1,45 @@
+; 回收面板：四行，每行名字、价格、按钮。价格在最上面改。
+[@MAIN]
+#ACT
+; 每件给多少金币
+MOV N1 500
+MOV N2 3000
+MOV N3 30000
+MOV N4 100000
+UIWINDOW 1 460 300 CENTER 0 0 "装备回收"
+UIOPTIONS 1 0 1 1
+UITEXT 1 1 30 48 160 20 "普通装备"
+UITEXT 1 2 200 48 120 20 "每件 <$STR(N1)> 金币"
+UIBUTTON 1 3 340 44 90 28 "回收" @回收1
+UITEXT 1 4 30 98 160 20 "中级装备"
+UITEXT 1 5 200 98 120 20 "每件 <$STR(N2)> 金币"
+UIBUTTON 1 6 340 94 90 28 "回收" @回收2
+UITEXT 1 7 30 148 160 20 "高级装备"
+UITEXT 1 8 200 148 120 20 "每件 <$STR(N3)> 金币"
+UIBUTTON 1 9 340 144 90 28 "回收" @回收3
+UITEXT 1 10 30 198 160 20 "顶级装备"
+UITEXT 1 11 200 198 120 20 "每件 <$STR(N4)> 金币"
+UIBUTTON 1 12 340 194 90 28 "回收" @回收4
+UIBUTTON 1 13 165 250 130 32 "关闭" @关窗口
+UISHOW 1
+
+; 下面四页写真正的回收动作，现在只提示一句
+[@回收1]
+#ACT
+LOCALMESSAGE "这里写普通装备的回收" System
+
+[@回收2]
+#ACT
+LOCALMESSAGE "这里写中级装备的回收" System
+
+[@回收3]
+#ACT
+LOCALMESSAGE "这里写高级装备的回收" System
+
+[@回收4]
+#ACT
+LOCALMESSAGE "这里写顶级装备的回收" System
+
+[@关窗口]
+#ACT
+UICLOSE 1

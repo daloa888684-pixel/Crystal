@@ -662,6 +662,14 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (action == "bag-layout-wide" && profile == "resume-node")
+                    {
+                        Settings.ApplySetup(() => Settings.ClientDisplay =
+                            Settings.ClientDisplay.WithBagLayout(BagLayoutKind.Wide) with { PlayerBagLayout = false });
+                        Console.WriteLine("QA-BAG-LAYOUT-SAVED");
+                        continue;
+                    }
+
                     if (action == "script-zone-name-save" && profile == "resume-node")
                     {
                         ScriptZoneName.Save("新区 · 六合");

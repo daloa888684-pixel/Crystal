@@ -1,0 +1,1698 @@
+每条规则至少一段“会报”、一段“不该报”。
+第一行不是页名的，会自动在上面补一个 [@MAIN]。
+“@文件 名字”换一个文件写（从 Envir 算起），不写就是一个普通 NPC。^ 换成 Tab，~ 换成行尾看不见的空格。
+
+=== 101 会报 老编码
+[@MAIN]
+#SAY
+你好，这个文件不是 UTF-8
+=== 101 不该报
+[@MAIN]
+#SAY
+你好，这个文件是 UTF-8
+
+=== 102 会报
+[@MAIN]
+#SAY
+你好
+#INCLUDE [SystemScripts\没有这个.txt] @签到
+=== 102 不该报
+[@MAIN]
+#SAY
+你好
+#INCLUDE [SystemScripts\签到.txt] @签到
+@文件 SystemScripts\签到.txt
+[@签到]
+{
+#ACT
+LOCALMESSAGE "签到了" System
+}
+
+=== 103 会报
+[@MAIN]
+#ACT
+CALL 公共乙
+@文件 NPCs\公共乙.txt
+[@MAIN]
+#ACT
+CALL 公共丙
+@文件 NPCs\公共丙.txt
+[@MAIN]
+#ACT
+CALL 公共乙
+=== 103 不该报
+[@MAIN]
+#ACT
+CALL 公共乙
+@文件 NPCs\公共乙.txt
+[@MAIN]
+#ACT
+LOCALMESSAGE "到了" System
+
+=== 104 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]~
+#ACT
+GIVEGOLD 100
+=== 104 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+GIVEGOLD 100
+
+=== 105 会报
+[@MAIN]
+#SAY
+第一遍
+[@MAIN]
+#SAY
+第二遍
+=== 105 不该报
+[@MAIN]
+#SAY
+<下一页/@MAIN2>
+[@MAIN2]
+#SAY
+第二页
+
+=== 106 会报
+[@MAIN]
+#SAY
+<看看/@空的>
+<领奖/@领奖>
+[@空的]
+[@领奖]
+#SAY
+恭喜
+#IF
+CHECKGOLD >= 1
+#ACT
+GIVEGOLD 100
+=== 106 不该报
+[@MAIN]
+#SAY
+<看看/@空的>
+<领奖/@领奖>
+[@空的]
+#SAY
+这里什么都没有
+[@领奖]
+#SAY
+恭喜
+#IF
+CHECKGOLD >= 1
+#ACT
+GIVEGOLD 100
+
+=== 107 会报
+#IF
+LEVEL >= 10
+ #ACT
+GIVEGOLD 100
+=== 107 不该报
+#IF
+LEVEL >= 10
+#ACT
+GIVEGOLD 100
+
+=== 108 会报
+#IF
+LEVEL >= 10
+#ACT
+GIVEGOLD 100
+#if
+LEVEL >= 20
+#ACT
+GIVEGOLD 200
+=== 108 不该报
+#if
+LEVEL >= 10
+#act
+GIVEGOLD 100
+#IF
+LEVEL >= 20
+#ACT
+GIVEGOLD 200
+
+=== 201 会报
+@文件 NPCs\00Default.txt
+[@_AddBag]
+#ACT
+GIVE 祖玛头像 1
+=== 201 不该报
+@文件 NPCs\00Default.txt
+[@_AddBag]
+#IF
+CHKSTR "<$ITEMNAME>" = "屠龙"
+#ACT
+GIVE 祖玛头像 1
+
+=== 202 会报
+#IF
+LEVEL >= 40
+#OR
+CHECKCLASS Warrior
+CHECKCLASS Taoist
+#ACT
+GIVEGOLD 100
+=== 202 不该报
+#IF
+LEVEL >= 40
+#ACT
+LOCALMESSAGE "够了" System
+#OR
+CHECKCLASS Warrior
+CHECKCLASS Taoist
+#ACT
+GIVEGOLD 100
+
+=== 203 会报
+#IF
+CHECKGOLD 10000
+#ACT
+TAKEGOLD 10000
+GIVE 屠龙 1
+=== 203 会报
+#IF
+CHECKLEVELXX > 40
+#ACT
+GIVE 屠龙 1
+=== 203 会报
+#IF
+CHECKGOLD^>= 10000
+#ACT
+GIVE 屠龙 1
+=== 203 会报
+#IF
+CHECKNAMELIST 没有这个名单.txt
+#ACT
+GIVE 屠龙 1
+=== 203 不该报
+#IF
+CHECKGOLD >= 10000
+LEVEL > 40
+HASBAGSPACE >= 1
+NOT CHECKNAMELIST 领过.txt
+; CHECKGOLD 注释掉的不算
+#ACT
+TAKEGOLD 10000
+GIVE 屠龙 1
+@文件 NameLists\领过.txt
+某某
+
+=== 203 会报
+@文件 Market_Def\QMission-0.txt
+;!QMissionEnabled=True
+;!QMissionPages=主线
+[@主线]
+#IF
+CHECKGOLD 100
+#ACT
+GIVEGOLD 1000
+=== 203 会报
+[@MAIN]
+#ACT
+CALLEX \QuestDiary\公共.txt @领奖
+@文件 QuestDiary\公共.txt
+[@领奖]
+{
+#IF
+CHECKGOLD 100
+#ACT
+GIVEGOLD 1000
+}
+=== 203 不该报
+[@MAIN]
+#ACT
+CALLEX \QuestDiary\公共.txt @领奖
+@文件 QuestDiary\公共.txt
+[@领奖]
+{
+#IF
+CHECKGOLD >= 100
+#ACT
+GIVEGOLD 1000
+}
+
+=== 204 会报
+[@MAIN]
+#SAY
+<填口令/@@口令>
+[@@口令]
+#IF
+CHKSTR "%INPUTSTR" = 开门
+#ACT
+LOCALMESSAGE "对了" System
+=== 204 不该报
+[@MAIN]
+#SAY
+<填口令/@@口令>
+[@@口令]
+#ACT
+MOV T1 "%INPUTSTR"
+#IF
+CHKSTR <$STR(T1)> = 开门
+#ACT
+LOCALMESSAGE "对了" System
+
+=== 205 会报
+#IF
+RANDOM 0
+#ACT
+GIVE 屠龙 1
+=== 205 不该报
+#IF
+RANDOM 100
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1
+
+=== 206 会报
+#IF
+CHECKTIMER 领奖 > 0
+#ACT
+LOCALMESSAGE "等一等" System
+#ELSEACT
+GIVEGOLD 100
+=== 206 不该报
+#ACT
+GETTIME U21
+DEC U21 U20
+#IF
+CHKVAR U21 >= 60
+#ACT
+GETTIME U20
+GIVEGOLD 100
+
+=== 207 会报
+#IF
+PETLEVEL >= 7
+#ACT
+GIVE 屠龙 1
+=== 207 不该报
+#IF
+PETCOUNT = 1
+PETLEVEL >= 7
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1
+
+=== 208 会报
+#IF
+NOT CHECKBUFF UltimateEnhancer
+#ACT
+GIVEBUFF UltimateEnhancer 3600 true
+GIVEGOLD 100
+=== 208 不该报
+#IF
+NOT CHECKBUFF UltimateEnhancer
+#ACT
+GIVEBUFF UltimateEnhancer 3600 true
+
+=== 209 会报
+#IF
+NOT CHECKTEXTLIST ..\QuestDiary\领过.txt <$USERNAME>
+#ACT
+ADDTEXTLIST ..\QuestDiary\领过.txt <$USERNAME>
+GIVEGOLD 100
+=== 209 不该报
+#IF
+NOT CHECKTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+#ACT
+ADDTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+GIVEGOLD 100
+
+=== 210 会报
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKEITEM 祖玛头像
+GIVEGOLD 1000
+=== 210 不该报
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKEITEM 祖玛头像 1
+GIVEGOLD 1000
+
+=== 211 会报
+#ACT
+TIMERECALL 60
+MOVE 3 100 100
+=== 211 不该报
+#ACT
+TIMERECALL 60 @到点
+MOVE 3 100 100
+[@到点]
+#SAY
+时间到了
+
+=== 212 会报
+#IF
+LEVEL < 10
+#ACT
+LOCALMESSAGE "等级不够" System
+BREAK
+GIVEGOLD 100
+#IF
+#ACT
+=== 212 不该报
+#IF
+LEVEL < 10
+#ACT
+LOCALMESSAGE "等级不够" System
+BREAK
+#IF
+#ACT
+GIVEGOLD 100
+
+=== 213 会报
+#IF
+CHECKGOLD >= 10000
+#ACT
+TAKE 金币 10000
+GIVEEXP 100
+=== 213 不该报
+#IF
+CHECKGOLD >= 10000
+#ACT
+TAKEGOLD 10000
+GIVEEXP 100
+
+=== 214 会报
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 没有这把刀 1
+=== 214 不该报
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1
+GIVE <$STR(T1)> 1
+
+=== 215 会报
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKE 祖玛头像 一个
+GIVEGOLD 100
+=== 215 不该报
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKE 祖玛头像 1
+GIVEGOLD 100
+
+=== 216 会报
+#ACT
+TAKEGOLD 50000
+GIVEEXP 100
+=== 216 会报
+#IF
+CHECKITEM 祖玛头像 5
+#ACT
+TAKE 祖玛头像 10
+GIVEGOLD 100
+=== 216 会报
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+TAKEGOLD 100
+GIVEEXP 100
+=== 216 会报
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+#ELSEACT
+BREAK
+#IF
+#ACT
+TAKEGOLD 100
+GIVEEXP 100
+=== 216 不该报
+#IF
+CHECKGOLD >= 200
+#ACT
+TAKEGOLD 100
+TAKEGOLD 100
+GIVEEXP 100
+=== 216 不该报
+#IF
+NOT CHECKGOLD >= 50000
+#ACT
+LOCALMESSAGE "不够" System
+#ELSEACT
+TAKEGOLD 50000
+GIVEEXP 100
+=== 216 不该报
+[@MAIN]
+#IF
+CHECKITEM 祖玛头像 10
+#ACT
+GOTO @换
+BREAK
+#IF
+#ACT
+[@换]
+#ACT
+TAKE 祖玛头像 10
+GIVEGOLD 100
+
+=== 216 不该报
+#ACT
+GETITEMSNUMBER 祖玛头像 U1
+TAKE 祖玛头像 10
+GETITEMSNUMBER 祖玛头像 U2
+DEC U1 U2
+#IF
+CHKVAR U1 >= 10
+#ACT
+GIVEGOLD 100
+
+=== 216 会报
+#ACT
+TAKEPEARLS 5
+GIVEEXP 100
+
+=== 217 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV T1 %INPUTSTR
+=== 217 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV T1 "%INPUTSTR"
+
+=== 218 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 "%INPUTSTR"
+=== 218 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+
+=== 219 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+LOOPGOTO @发一份 %INPUTSTR
+[@发一份]
+#ACT
+GIVEGOLD 1
+=== 219 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+#IF
+CHKVAR U1 >= 1
+CHKVAR U1 <= 20
+#ACT
+LOOPGOTO @发一份 <$STR(U1)>
+[@发一份]
+#ACT
+GIVEGOLD 1
+
+=== 220 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+GIVEGOLD %INPUTSTR
+=== 220 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+#IF
+CHKVAR U1 >= 1
+CHKVAR U1 <= 100
+#ACT
+GIVEGOLD <$STR(U1)>
+
+=== 221 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+GIVEGOLD <$STR(U1)>
+=== 221 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+#IF
+CHKVAR U1 >= 1
+CHKVAR U1 <= 100
+#ACT
+MUL U2 U1 100
+GIVEGOLD <$STR(U1)>
+
+=== 222 会报
+[@MAIN]
+#IF
+LEVEL < 10
+#ACT
+GOTO @不够
+#IF
+#ACT
+GIVEGOLD 100
+[@不够]
+#SAY
+等级不够
+=== 222 不该报
+[@MAIN]
+#IF
+LEVEL < 10
+#ACT
+GOTO @不够
+BREAK
+#IF
+#ACT
+GIVEGOLD 100
+[@不够]
+#SAY
+等级不够
+
+=== 223 会报
+@文件 NPCs\00Default.txt
+[@_Login]
+#ACT
+GOTO @发奖
+[@_LevelUp]
+#ACT
+GOTO @发奖
+[@发奖]
+#ACT
+GIVEGOLD 100
+=== 223 不该报
+@文件 NPCs\00Default.txt
+[@_Login]
+#ACT
+CALLEX @发奖
+[@_LevelUp]
+#ACT
+CALLEX @发奖
+[@发奖]
+#ACT
+GIVEGOLD 100
+=== 223 不该报
+[@MAIN]
+#SAY
+<甲/@甲> <领奖/@发奖>
+[@甲]
+#SAY
+<领奖/@发奖>
+[@发奖]
+#ACT
+GIVEGOLD 100
+
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+LEVEL > 30
+#ACT
+GIVEGOLD 100
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+#ELSEACT
+LOCALMESSAGE "领过了" System
+#IF
+#ACT
+GIVEGOLD 100
+=== 224 会报
+[@MAIN]
+#SAY
+<换/@换>
+[@换]
+#IF
+CHECKGOLD >= 1
+#ACT
+TAKEGOLD 1
+GIVEGOLD 100
+=== 224 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+GOTO @给
+#ELSEACT
+LOCALMESSAGE "领过了" System
+[@给]
+#ACT
+GIVEGOLD 100
+=== 224 不该报
+[@MAIN]
+#SAY
+<买/@买>
+[@买]
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+#ELSEACT
+BREAK
+#IF
+#ACT
+GIVEEXP 100
+=== 224 不该报
+[@MAIN]
+#IF
+ISADMIN
+#SAY
+<领钱/@领钱>
+[@领钱]
+#ACT
+GIVEGOLD 100
+
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+GIVEGOLD 100
+#ELSEACT
+SET [500] 0
+=== 224 不该报
+[@MAIN]
+#SAY
+<每天领一次/@领奖>
+[@领奖]
+#IF
+NOT EQUAL U55 <$TIME(yyyyMMdd)>
+#ACT
+MOV U55 <$TIME(yyyyMMdd)>
+SET [500] 0
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+GIVEGOLD 100
+
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+GIVEGOLD 100
+MOVE 0 330 330
+
+=== 224 会报
+[@MAIN]
+#ACT
+UIWINDOW 1 0 0 320 200 0 "奖励"
+UIBUTTON 1 1 20 60 90 30 "领取" @领奖
+UISHOW 1
+[@领奖]
+#ACT
+GIVEGOLD 5000
+=== 224 不该报
+[@MAIN]
+#ACT
+UIWINDOW 1 0 0 320 200 0 "奖励"
+UIBUTTON 1 1 20 60 90 30 "领取" @领奖
+UISHOW 1
+[@领奖]
+#IF
+CHECK [500] 0
+#ACT
+SET [500] 1
+GIVEGOLD 5000
+=== 224 会报
+@文件 NPCs\00Default.txt
+[@_CUSTOMCOMMAND(领钱)]
+#ACT
+GIVEGOLD 5000
+=== 224 会报
+@文件 NPCs\00Default.txt
+[@_LOGIN]
+#ACT
+UIHUD 10 200 60 1 0 0
+UIICON 10 1 4 4 40 40 Prguse2/361 @点图标
+UISHOW 10
+[@点图标]
+#ACT
+GIVEGOLD 5000
+=== 224 不该报
+@文件 NPCs\00Default.txt
+[@_LOGIN]
+#ACT
+LOCALMESSAGE "你好" System
+[@_UseItem(1)]
+#ACT
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHKVAR HUMAN 领过 == 0
+#ACT
+LOCALMESSAGE "第一次来" System
+#IF
+#ACT
+CALCVAR HUMAN 领过 = 1
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECKNAMELIST 领过.txt
+#ACT
+LOCALMESSAGE "又来了" System
+#IF
+#ACT
+ADDNAMELIST 领过.txt
+GIVEGOLD 5000
+@文件 NameLists\领过.txt
+=== 224 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHKVAR HUMAN 领过 == 0
+#ACT
+CALCVAR HUMAN 领过 = 1
+GIVEGOLD 5000
+#ELSEACT
+LOCALMESSAGE "领过了" System
+=== 224 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+NOT CHKVAR HUMAN 次数 < 3
+#ACT
+LOCALMESSAGE "三次都领完了" System
+BREAK
+#IF
+#ACT
+CALCVAR HUMAN 次数 + 1
+GIVEGOLD 5000
+=== 224 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+DELAYGOTO 3 @给
+[@给]
+#ACT
+GIVEGOLD 5000
+=== 225 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+CALL 公共收钱
+GIVEGOLD 5000
+@文件 NPCs\公共收钱.txt
+[@MAIN]
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+=== 225 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#IF
+CHECKGOLD >= 100
+#ACT
+TAKEGOLD 100
+CALL 公共说话
+GIVEGOLD 50
+@文件 NPCs\公共说话.txt
+[@MAIN]
+#ACT
+LOCALMESSAGE "你好" System
+
+=== 301 会报
+#IF
+CHECKGOLD >= 500
+#ACT
+TAKEGOLD 500
+LOCALMESSAGE "已扣 500" 红字
+GIVEEXP 100
+=== 301 会报
+#ACT
+GIVESKILL 烈火剑法 3
+GIVEEXP 100
+=== 301 会报
+#ACT
+MOVE 没有这张图 10 10
+=== 301 不该报
+#IF
+CHECKGOLD >= 500
+#ACT
+TAKEGOLD 500
+LOCALMESSAGE "已扣 500" System
+GIVEEXP 100
+GIVESKILL FlamingSword 3
+MOVE 3 10 10
+
+=== 302 会报
+#ACT
+GIVEBUFF UltimateEnhancer 2592000 true
+=== 302 不该报
+#ACT
+GIVEBUFF UltimateEnhancer 86400 true
+
+=== 303 会报
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1 1
+=== 303 不该报
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1 BIND=1
+
+=== 304 会报
+#IF
+CHECKGOLD >= 500
+#ACT
+TAKEGOLD 500
+GIVE 屠龙 1
+=== 304 不该报
+#IF
+CHECKGOLD >= 500
+HASBAGSPACE >= 1
+#ACT
+TAKEGOLD 500
+GIVE 屠龙 1
+=== 304 不该报
+#ACT
+GIVE 屠龙 1
+
+=== 305 会报
+[@MAIN]
+#IF
+CHECKGOLD >= 500
+#ACT
+TAKEGOLD 500
+DELAYGOTO 5 @发奖
+[@发奖]
+#ACT
+GIVEEXP 100
+=== 305 不该报
+[@MAIN]
+#IF
+CHECKGOLD >= 500
+#ACT
+TAKEGOLD 500
+GIVEEXP 100
+DELAYGOTO 5 @说话
+[@说话]
+#SAY
+给你了
+
+=== 401 会报
+#IF
+LEVEL >= 10
+#ACT
+GIVEGOLD 100
+#ELSE
+等级不够
+=== 401 会报
+# 武器类
+#SAY
+你好
+=== 401 不该报
+#IF
+LEVEL >= 10
+#ACT
+GIVEGOLD 100
+#ELSESAY
+等级不够
+
+=== 402 会报
+@文件 NPCs\00Default.txt
+[@_CustomCommand(商店)]
+#SAY
+<随身买药/@BUY>
+[@BUY]
+#SAY
+要买什么
+=== 402 不该报
+[@MAIN]
+#SAY
+<买药/@BUY>
+[@BUY]
+#SAY
+要买什么
+[TRADE]
+祖玛头像
+
+=== 403 会报
+#IF
+CHECKHUM => 1 3
+#ACT
+LOCALMESSAGE "有人" System
+=== 403 不该报
+#IF
+CHECKHUM >= 1 3
+#ACT
+LOCALMESSAGE "有人" System
+
+=== 404 会报
+#IF
+CHECK [1999] 1
+#ACT
+LOCALMESSAGE "开了" System
+=== 404 不该报
+#IF
+CHECK [1998] 1
+#ACT
+LOCALMESSAGE "开了" System
+
+=== 405 会报
+#IF
+RANDOM -5
+#ACT
+GIVEGOLD 100
+=== 405 不该报
+#IF
+RANDOM 5
+#ACT
+GIVEGOLD 100
+
+=== 406 会报
+#ACT
+DEC U1 1
+#IF
+RANDOM <$STR(U1)>
+#ACT
+GIVEGOLD 100
+=== 406 不该报
+#ACT
+DEC U1 1
+#IF
+CHKVAR U1 >= 1
+RANDOM <$STR(U1)>
+#ACT
+GIVEGOLD 100
+
+=== 407 会报
+#ACT
+CALC M1 / %U1
+=== 407 不该报
+#IF
+CHKVAR U1 >= 1
+#ACT
+CALC M1 / %U1
+CALC M1 / 2
+
+=== 408 会报
+#ACT
+GETRANDOMTEXT 随机空.txt T1
+@文件 NPCs\随机空.txt
+~
+=== 408 不该报
+#ACT
+GETRANDOMTEXT 随机.txt T1
+@文件 NPCs\随机.txt
+一句话
+
+=== 409 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+CALC M1 / %INPUTSTR
+=== 409 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV U1 0
+MOV U1 "%INPUTSTR"
+#IF
+CHKVAR U1 >= 1
+CHKVAR U1 <= 100
+#ACT
+MUL U2 U1 100
+
+=== 410 会报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#IF
+LEVEL > 1
+#ACT
+GOTO @算
+#IF
+LEVEL > 2
+#ACT
+GOTO @算
+=== 410 不该报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#ACT
+MOV U9 0
+WHILE U9 < 10
+INC U9 1
+ENDWHILE
+
+=== 411 会报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#ACT
+GOTO @算
+=== 411 不该报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#ACT
+INC U9 1
+#IF
+CHKVAR U9 < 10
+#ACT
+GOTO @算
+
+=== 412 会报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#ACT
+LOOPGOTO @算 10
+=== 412 不该报
+[@MAIN]
+#SAY
+<算/@算>
+[@算]
+#ACT
+LOOPGOTO @一次 10
+[@一次]
+#ACT
+INC U9 1
+
+=== 413 会报
+[@MAIN]
+#SAY
+<甲/@甲>
+[@甲]
+#ACT
+GOTO @乙
+[@乙]
+#ACT
+GOTO @甲
+=== 413 不该报
+[@MAIN]
+#SAY
+<甲/@甲>
+[@甲]
+#ACT
+GOTO @乙
+[@乙]
+#SAY
+<回去/@甲>
+
+=== 501 会报
+@文件 NPCs\00Default.txt
+[@_LevelUpp]
+#ACT
+GIVEGOLD 100
+=== 501 不该报
+@文件 NPCs\00Default.txt
+[@_LevelUp]
+#ACT
+GIVEGOLD 100
+
+=== 502 会报
+@文件 NPCs\00Default.txt
+[@LevelUp]
+#ACT
+GIVEGOLD 100
+=== 502 不该报
+@文件 NPCs\00Default.txt
+[@_LevelUp]
+#ACT
+GIVEGOLD 100
+
+=== 503 会报
+#IF
+LEVEL > 10
+#IF
+LEVEL > 20
+#ACT
+GIVEGOLD 100
+=== 503 不该报
+#IF
+LEVEL > 10
+LEVEL > 20
+#ACT
+GIVEGOLD 100
+
+=== 504 会报
+#IF
+LEVEL > 10
+#ACT
+GIVEGOLD 100
+BREAK
+=== 504 不该报
+#IF
+LEVEL > 10
+#ACT
+GIVEGOLD 100
+BREAK
+#IF
+#ACT
+
+=== 505 会报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖励]
+#ACT
+GIVEGOLD 100
+=== 505 不该报
+[@MAIN]
+#SAY
+<领奖/@领奖>
+[@领奖]
+#ACT
+GIVEGOLD 100
+
+=== 506 会报
+#IF
+NOT CHECKNAMELIST 没有这个名单.txt
+#ACT
+GIVE 屠龙 1
+=== 506 不该报
+#IF
+NOT CHECKNAMELIST 领过.txt
+HASBAGSPACE >= 1
+#ACT
+GIVE 屠龙 1
+@文件 NameLists\领过.txt
+某某
+
+=== 507 会报
+#IF
+CHECKGOLD => 100
+#ACT
+LOCALMESSAGE "有钱" System
+=== 507 不该报
+#IF
+CHECKGOLD >= 100
+#ACT
+LOCALMESSAGE "有钱" System
+
+=== 508 会报
+#IF
+DAYOFWEEK SATURADAY
+#ACT
+LOCALMESSAGE "周六" System
+=== 508 会报
+#IF
+CHECKGENDER 男
+#ACT
+LOCALMESSAGE "你好" System
+=== 508 不该报
+#IF
+CHECKGENDER Male
+#ACT
+LOCALMESSAGE "你好" System
+
+=== 509 会报
+#ACT
+GAMEGOLD + 100
+=== 509 会报
+#ACT
+恭喜你，领到了
+=== 509 会报
+#ACT
+CALL 没有这个文件
+=== 509 不该报
+#ACT
+GIVECREDIT 100
+
+=== 510 会报
+#ACT
+ADDGUILDLIST 行会名单
+=== 510 不该报
+#ACT
+ADDGUILDLIST 行会名单.txt
+
+=== 511 会报
+#ACT
+GIVEGOLD 100 ;给一百
+=== 511 不该报
+#ACT
+; 给一百
+GIVEGOLD 100
+LOCALMESSAGE "给你 ;一百" System
+
+=== 512 会报
+#ACT
+MONGEN Hen 1
+=== 512 不该报
+#ACT
+PARAM1 3
+PARAM2 100
+PARAM3 100
+MONGEN Hen 1
+
+=== 513 会报
+#ACT
+MOV U9 0
+WHILE U9 < 10
+INC U9 1
+=== 513 不该报
+#ACT
+MOV U9 0
+WHILE U9 < 10
+INC U9 1
+ENDWHILE
+
+=== 514 会报
+[@MAIN]
+#SAY
+<进去/@进去>
+[@进去]
+#SAY
+<领奖/@MAIN>
+#ACT
+MOVE 3 100 100
+=== 514 不该报
+[@MAIN]
+#SAY
+<进去/@进去>
+[@进去]
+#SAY
+慢走 <关闭/@exit>
+#ACT
+MOVE 3 100 100
+
+=== 515 会报
+[@MAIN]
+#ACT
+GOTO @第<$STR(U1)>天
+[@第1天]
+#SAY
+第一天
+=== 515 不该报
+[@MAIN]
+#IF
+CHKVAR U1 = 1
+#ACT
+GOTO @第1天
+[@第1天]
+#SAY
+第一天
+
+=== 516 会报
+#SAY
+<领奖/@领将>
+[@领奖]
+#SAY
+给你
+=== 516 会报
+#ACT
+GOTO @没有这一页
+=== 516 不该报
+#SAY
+<领奖/@领奖> <关闭/@exit>
+[@领奖]
+#SAY
+给你
+
+=== 517 会报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#SAY
+你填的是 %INPUTSTR
+=== 517 不该报
+[@MAIN]
+#SAY
+<填/@@填>
+[@@填]
+#ACT
+MOV T1 "%INPUTSTR"
+GOTO @看
+[@看]
+#SAY
+你填的是 <$STR(T1)>
+
+=== 518 会报
+#SAY
+你有 <$GAMEGOLD> 元宝
+=== 518 不该报
+#SAY
+你有 <$CREDIT> 元宝
+你有 <$GAMEGOLD> 金币
+
+=== 519 会报
+#SAY
+你有 <$GOLDCOUNTXX> 金币
+=== 505 不该报
+[@MAIN]
+#SAY
+<比奇省（免费）/@去,0,288,616,1,0>
+[@去]
+#ACT
+MOVE <$PARAM1> <$PARAM2> <$PARAM3>
+=== 505 不该报
+#ACT
+CALLEX NPCs/公用/房间.txt @算剩余
+@文件 NPCs\00Default.txt
+#INSERT [NPCs\公用\房间.txt]
+@文件 NPCs\公用\房间.txt
+[@_Login]
+#ACT
+LOCALMESSAGE "进房间" System
+[@算剩余]
+#ACT
+LOCALMESSAGE "还有 10 分钟" System
+=== 519 不该报
+[@MAIN]
+#SAY
+<比奇省（免费）/@去,0,288,616,1,0>
+[@去]
+#SAY
+要 <$PARAM5> 金币，<$PARAM4> 级。
+=== 519 不该报
+#SAY
+<$USERNAME>，你有 <$GAMEGOLD> 金币，积分 <$STR(U1)>
+
+=== 520 会报
+#ACT
+LOCALMESSAGE "积分 %U5 分" System
+=== 520 不该报
+#ACT
+LOCALMESSAGE "积分 <$STR(U5)> 分" System
+
+=== 601 会报
+@文件 NPCs\00Default.txt
+[@_Daily]
+#ACT
+GIVEGOLD 100
+=== 601 不该报
+@文件 NPCs\00Default.txt
+[@_Daily]
+#ACT
+MOV U55 0
+
+=== 602 会报
+#IF
+HOUR 20 21
+#ACT
+LOCALMESSAGE "开了" System
+=== 602 不该报
+#IF
+CHKTIME 20:00 21:59
+#ACT
+LOCALMESSAGE "开了" System
+
+=== 603 会报
+#IF
+HOUR 20
+#ACT
+LOCALMESSAGE "开了" System
+=== 603 会报
+#IF
+DAYOFWEEK SUNDAY
+#ACT
+LOCALMESSAGE "开了" System
+=== 603 不该报
+#IF
+CHKTIME 20:00 20:59
+CHKWEEKDAY 6 7
+#ACT
+LOCALMESSAGE "开了" System
+
+=== 604 会报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,0,#)]
+#ACT
+GIVEGOLD 100
+=== 604 不该报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,0,#)]
+#ACT
+MOV G51 1
+GLOBALMESSAGE "开始了" System
+
+=== 605 会报
+@文件 NPCs\00Robot.txt
+[@_TIME(20:00)]
+#ACT
+MOV G51 1
+=== 605 不该报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,0,#)]
+#ACT
+MOV G51 1
+
+=== 605 会报
+@文件 Robot_def\RobotManage.txt
+;!RobotSchedulesEnabled=True
+#AutoRun NPC MINUTE 5 @公告
+[@公告]
+#ACT
+GLOBALMESSAGE "你好" System
+=== 605 不该报
+@文件 Robot_def\RobotManage.txt
+;!RobotSchedulesEnabled=True
+#AutoRun NPC MIN 5 @公告
+#AutoRun NPC RUNONWEEK 6:20:00 @公告
+[@公告]
+#ACT
+GLOBALMESSAGE "你好" System
+
+=== 606 会报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,#,#)]
+#ACT
+MOV G51 1
+[@_TIME(#,#,13,30,#)]
+#ACT
+MOV G51 0
+=== 606 不该报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,0,#)]
+#ACT
+MOV G51 1
+[@_TIME(#,#,#,30,#)]
+#ACT
+MOV G51 0
+
+=== 607 会报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,12,0,#)]
+#ACT
+MOV G51 1
+=== 607 不该报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,#,30,#)]
+#ACT
+MOV G51 1
+
+=== 608 会报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,#,0,#)]
+#IF
+NOT EQUAL G50 <$TIME(yyyyMMdd)>
+#ACT
+MOV G51 1
+=== 608 不该报
+@文件 NPCs\00Robot.txt
+[@_TIME(#,#,#,0,#)]
+#ACT
+GETTIME G51 yyyyMMdd
+#IF
+NOT EQUAL G50 G51
+#ACT
+MOV G50 G51
+
+=== 609 会报
+@文件 Robot_def\RobotManage.txt
+;!RobotSchedulesEnabled=False
+#AutoRun NPC MIN 5 @公告
+[@公告]
+#ACT
+GLOBALMESSAGE "你好" System
+=== 609 不该报
+@文件 Robot_def\RobotManage.txt
+;!RobotSchedulesEnabled=True
+#AutoRun NPC MIN 5 @公告
+[@公告]
+#ACT
+GLOBALMESSAGE "你好" System
+
+=== 701 会报
+#ACT
+GIVEBUFF Transform 3600 true
+=== 701 不该报
+#ACT
+GIVEBUFF UltimateEnhancer 3600 true
+
+=== 702 会报
+#ACT
+MAPEFFECT . 18 16 0 160 15 -1 100 1 5|0|51
+=== 702 不该报
+#ACT
+MAPEFFECT . 18 16 0 160 15 -1 100 1 4|0|51
+
+=== 703 会报
+#SAY
+(<传送/@传送>)
+[@传送]
+#SAY
+走
+=== 703 会报
+#SAY
+<{确定/RED}/@确定>
+[@确定]
+#SAY
+好
+=== 703 不该报
+#SAY
+（<传送/@传送>） {红字/RED} <领取（1/3）/@传送>
+[@传送]
+#SAY
+走
+
+=== 704 会报
+#SAY
+今天做了 (3/10) 次
+=== 704 不该报
+#SAY
+今天做了（3/10）次
+
+=== 705 会报
+#SAY
+<Text|x=20|y=40|width=100|height=-5|text=你好>
+=== 705 不该报
+#SAY
+<Text|x=20|y=40|width=100|height=20|text=你好>
+
+=== 706 会报
+#SAY
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+第几行
+=== 706 不该报
+#SAY
+第几行
+第几行
+第几行
+第几行
+第几行
+
+=== 707 会报
+#ACT
+GLOBALMESSAGE "来 <回收/@回收> 点这里" System
+=== 707 不该报
+#ACT
+GLOBALMESSAGE "<$USERNAME> 开了一个宝箱" System
+
+=== 708 会报
+#ACT
+GLOBALMESSAGE "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三" LineMessage
+=== 708 不该报
+#ACT
+GLOBALMESSAGE "今晚八点开活动" LineMessage

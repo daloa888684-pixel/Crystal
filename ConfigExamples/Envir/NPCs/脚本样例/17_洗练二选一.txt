@@ -1,0 +1,102 @@
+; 【17 洗练二选一】花金币给装备摇一组新的附加属性，看了再决定要新的还是留旧的。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/17_洗练二选一
+; 【能改的】@设置 里带 ★ 的收费；@摇 里带 ★ 的点数范围。
+; 【怎么验收】1 金币不够，提示，旧属性不变。2 摇一次扣一次钱，旧属性还在。3 点「要新的」，属性变成刚才看到的。
+;     4 点「留旧的」，什么都没变。5 摇完换一件装备放进去，不能拿上一次的结果用。6 摇完小退，旧属性还在，新的作废。
+
+[@设置]
+#ACT
+; ★ 摇一次多少金币
+MOV N$样17_金 30000
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+摇一次 <$STR(N$样17_金)> 金币，看了再选要不要。
+要新的，旧的附加属性就没了。
+<放装备/@放>
+<关闭/@EXIT>
+
+[@放]
+#ACT
+MOV N$样17_有新的 0
+OPENITEMBOX @看看 洗练 把要洗练的装备放进来
+#SAY
+把装备从背包放进框里。
+<返回/@收起>
+
+[@收起]
+#ACT
+MOV N$样17_有新的 0
+CLOSEITEMBOX
+GOTO @MAIN
+
+[@看看]
+#ACT
+; 换了一件，上一次摇的就作废
+MOV N$样17_有新的 0
+#IF
+CHECKOKITEMTYPE 装备
+#SAY
+<$OKITEMNAME> 现在的附加属性：
+<$OKITEMADDLIST>
+<摇一次/@摇>
+<不洗了/@收起>
+#ELSESAY
+这里只收装备。
+<返回/@收起>
+#ELSEACT
+RETURNOKITEM
+
+[@摇]
+#ACT
+CALLEX @设置
+#IF
+NOT CHECKOKITEMTYPE 装备
+#SAY
+先把装备放进框里。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样17_金)>
+#SAY
+金币不够，要 <$STR(N$样17_金)>。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$STR(N$样17_金)>
+; ★ 每样摇多少到多少
+RANDOMNUM N$样17_攻 0 3
+RANDOMNUM N$样17_魔 0 3
+RANDOMNUM N$样17_道 0 3
+RANDOMNUM N$样17_血 0 30
+MOV N$样17_有新的 1
+#SAY
+旧的：<$OKITEMADDLIST>
+新的：攻击 <$STR(N$样17_攻)>，魔法 <$STR(N$样17_魔)>，道术 <$STR(N$样17_道)>，生命 <$STR(N$样17_血)>
+<要新的/@要>
+<留旧的，再摇一次/@摇>
+<留旧的，不洗了/@收起>
+
+[@要]
+#IF
+CHECKOKITEMTYPE 装备
+CHKVAR N$样17_有新的 = 1
+#ACT
+MOV N$样17_有新的 0
+CLEARITEMADDVALUE -1
+CHANGEITEMADDVALUE -1 攻击上限 = <$STR(N$样17_攻)>
+CHANGEITEMADDVALUE -1 魔法上限 = <$STR(N$样17_魔)>
+CHANGEITEMADDVALUE -1 道术上限 = <$STR(N$样17_道)>
+CHANGEITEMADDVALUE -1 生命 = <$STR(N$样17_血)>
+#SAY
+换上了：<$OKITEMADDLIST>
+<再摇一次/@摇>
+<好了/@收起>
+#ELSESAY
+要先摇一次。
+<返回/@收起>

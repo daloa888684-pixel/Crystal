@@ -355,6 +355,8 @@ namespace Server.MirObjects
                 if (match) continue;
 
                 page = ParsePage(lines, section);
+                //GOM 的 <名字/@页(1,2)> 跳到 [@页]，这一页可能只有带参数的按钮指过来（claude/gom-cmd3-values）
+                if (page.SegmentList.Count == 0 && section.Contains('(') && TryFlowTarget(section, false, out var called)) buttons.Add(called.Key);
                 buttons.AddRange(page.Buttons);
                 buttons.AddRange(page.ExternalCallbacks);
                 buttons.AddRange(page.ProgressPages);
@@ -456,6 +458,7 @@ namespace Server.MirObjects
                     Page.SegmentList.Add(segment);
                 }                
 
+                AddItemBoxPages(Page, lines); //claude/gom-cmd4-bag
                 return Page;
             }
 
@@ -899,12 +902,14 @@ namespace Server.MirObjects
         private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
             string rawKey = key;
+            bool diceResult = false;
             key = key.ToUpper();
 
             if (!player.NPCDelayed && player.RequiresNpcForm(objectID, ScriptID, key)) return;
 
             if (!player.NPCDelayed)
             {
+                ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算（claude/gom-cmd3-triggers）
                 if (key != MainKey)
                 {
                     if (player.NPCObjectID != objectID || player.NPCPage == null) return;
@@ -924,7 +929,9 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (!found)
+                    bool rolled = ClassicGomDice.Enter(player, objectID, key); //真掷了骰子，结果页能进一次（claude/gom-cmd2-player）
+                    if (rolled) diceResult = true;
+                    if (!found && !rolled)
                     {
                         var npc = NPCObject.Get(objectID);
                         string npcName = npc?.Info?.GameName ?? npc?.Name ?? "Unknown";
@@ -987,10 +994,12 @@ namespace Server.MirObjects
             }
 
             player.NPCData.Remove("NPCInputStr");
+            if (diceResult) ClassicGomDice.Left(player);
         }
 
         private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)
         {
+            player.NPCSpeech = Server.MirEnvir.ItemBoxSystem.OpenTags(player, player.NPCSpeech); //<ITEMBOX:…>（claude/gom-cmd4-bag）
             var response = new S.NPCResponse { Page = player.NPCSpeech };
             player.SendNpcFormPage(response);
             player.Enqueue(response);

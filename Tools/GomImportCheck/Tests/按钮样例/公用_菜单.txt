@@ -1,0 +1,54 @@
+[@主菜单]
+{
+#IF
+#ACT
+#SAY
+公用菜单\
+<会员专区/@会员> <直接买/@直接买>
+}
+[@会员菜单]
+{
+#IF
+#ACT
+MOV N7 1
+#SAY
+会员菜单\
+<领礼包/@领礼包> <领二/@领二> <返回/@main>
+}
+[@扣三百]
+{
+#IF
+CHECKGOLD 300
+#ACT
+TAKE 金币 300
+MOV N9 1
+}
+[@真领二]
+{
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#SAY
+领到了。\<返回/@main>
+#ELSESAY
+没钱\<返回/@main>
+}
+[@抬头]
+{
+#IF
+CHECKNOSUCHTHING 1
+#ACT
+MOV N6 1
+}
+[@坏的]
+{
+#IF
+CHECKNOSUCHTHING 1
+#ACT
+BREAK
+#IF
+#ACT
+MOV N6 1
+}

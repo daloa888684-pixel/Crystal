@@ -1,0 +1,85 @@
+;期望 @买 扣 金币 100 给 样例药 1
+;期望 @元宝买 扣 元宝 10 给 样例剑 1
+;期望 @材料换 扣 样例石 2 给 样例剑 1
+;期望 @多样 扣 样例石 1 扣 金币 200 扣 元宝 5 给 样例剑 1
+;期望 @制表 扣 金币 100 给 样例药 2
+;期望 @减号连着 扣 元宝 10 给 样例剑 1
+;期望 @换元宝 扣 金币 1000 给 元宝 10
+;期望 @换金币 扣 元宝 10 给 金币 1000
+[@main]
+#SAY
+欢迎光临本店。\ \
+<买药水/@买>  <元宝买剑/@元宝买>  <材料换剑/@材料换>\
+<打造/@多样> <制表/@制表> <减号/@减号连着>\
+<金币换元宝/@换元宝> {<元宝换金币/@换金币>/FCOLOR=250} <关闭/@exit>
+[@买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#ELSESAY
+你的钱不够。\ \<返回/@main>
+[@元宝买]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+GAMEGOLD - 10
+GIVE 样例剑 1
+MESSAGEBOX 购买成功！
+#ELSEACT
+MESSAGEBOX 你的元宝不足！
+[@材料换]
+#IF
+CHECKITEM 样例石 2
+#ACT
+TAKE 样例石 2
+GIVE 样例剑 1
+#SAY
+换好了。\<返回/@main>
+#ELSESAY
+材料不够。\<返回/@main>
+[@多样]
+#IF
+CHECKITEM 样例石 1
+CHECKITEM 金币 200
+CHECKGAMEGOLD > 4
+#ACT
+TAKE 样例石 1
+TAKE 金币 200
+GAMEGOLD - 5
+GIVE 样例剑 1
+#ELSESAY
+不够。
+[@制表]
+#IF
+CHECKGOLD	100
+#ACT
+TAKE	金币　100
+GIVE  样例药	2
+#ELSESAY
+钱不够
+[@减号连着]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+GAMEGOLD -10
+GIVE 样例剑 1
+#ELSESAY
+元宝不够
+[@换元宝]
+#IF
+CHECKITEM 金币 1000
+#ACT
+TAKE 金币 1000
+GAMEGOLD + 10
+#ELSESAY
+金币不够
+[@换金币]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+GAMEGOLD - 10
+GIVE 金币 1000
+#ELSESAY
+元宝不够

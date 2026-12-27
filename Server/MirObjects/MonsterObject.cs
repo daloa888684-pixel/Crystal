@@ -1219,7 +1219,7 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier);
+                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier, EXPOwner as PlayerObject, this);
 
                 if (reward != null)
                 {
@@ -1255,12 +1255,13 @@ namespace Server.MirObjects
                         EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Monster);
                         var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
                             ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
-                        if (result == DropVisibility.DropResult.Failed) return;
+                        if (result == DropVisibility.DropResult.Failed) continue;
                         if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate)
                             ScriptTriggers.OnMonsterItemDropped(this, item);
                     }
                 }
             }
+            ReportUnplacedLoot();
         }
 
         private MapObject _itemDropKiller;
@@ -1287,7 +1288,12 @@ namespace Server.MirObjects
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            if (!ob.Drop(Settings.DropRange)) return false;
+            if (!LootSpread.Drop(ob))
+            {
+                NoteUnplacedLoot(item.FriendlyName);
+                if (!_scriptLootTemplate) ItemInstanceStore.RemoveLostDrop(item);
+                return false;
+            }
             DropVisibility.RareMonsterDrop(this, item, ob.CurrentLocation);
             return true;
         }
@@ -1309,7 +1315,7 @@ namespace Server.MirObjects
                     OwnerTime = Envir.Time + Settings.Minute,
                 };
 
-                ob.Drop(Settings.DropRange);
+                if (!LootSpread.Drop(ob)) NoteUnplacedLoot($"金币 {ob.Gold}");
             }
 
             return true;
@@ -2141,6 +2147,7 @@ namespace Server.MirObjects
         protected virtual bool ProcessRoute()
         {
             if (Route.Count < 1) return false;
+            if (OnSiege) return ProcessSiege(); //怪物攻城（claude/gom-cmd2-maps，见 MonsterObject.ClassicGomSiege.cs）
 
             RoamTime = Envir.Time + 500;
 
@@ -2613,6 +2620,7 @@ namespace Server.MirObjects
 
             if (attacker.Info.AI == 6 || attacker.Info.AI == 113) // Guard
             {
+                if (OnSiege) return false; //守卫不打攻城怪（claude/gom-cmd2-maps）
                 if (Info.AI != 1 && Info.AI != 2 && Info.AI != 3 && (Master == null || PKRules.IsRed(Master.PKPoints))) //Not Dear/Hen/Tree/Pets or Red Master 
                     return true;
             }
@@ -2789,6 +2797,7 @@ namespace Server.MirObjects
 
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            if (damageWeapon) attacker.ScriptHit(this, damage - armour); //CHANGEMODEEX（claude/gom-old-states）
             if (attacker.Stats[Stat.HPDrainRatePercent] > 0 && damageWeapon)
             {
                 attacker.HpDrain += Math.Max(0, ((float)(damage - armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
@@ -2835,10 +2844,11 @@ namespace Server.MirObjects
 
             if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             bool wasAlive = !Dead;
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker));
             if (wasAlive && Dead && GetAttacker(attacker) is PlayerObject finisher) finisher.GomLastKilledMonster = Info;
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 
@@ -2912,9 +2922,10 @@ namespace Server.MirObjects
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
+            ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
-            ScriptTriggers.PersonDamage(attacker, this, damage - armour);
+            ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
         }
 

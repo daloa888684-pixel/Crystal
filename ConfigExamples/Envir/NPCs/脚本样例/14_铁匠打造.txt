@@ -1,0 +1,88 @@
+; 【14 铁匠打造】交材料和金币，打一把带随机附加属性的武器，运气好的多加几点，还能打出极品上公告。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/14_铁匠打造
+; 【能改的】@设置 里带 ★ 的材料、金币、成品；@打造 里带 ★ 的点数。
+; 【怎么验收】1 材料差一个、金币差 1、背包满，都打不了，什么都不少。2 打出来的武器攻击上限多 0 到 3 点。
+;     3 连打几十把，偶尔出一把多 5 点以上的，全服有公告。4 连点不会多给。
+
+[@设置]
+#ACT
+; ★ 要什么材料、几个
+MOV S$样14_料 骨头
+MOV N$样14_几个 30
+; ★ 工钱
+MOV N$样14_金 20000
+; ★ 打出什么
+MOV S$样14_成品 炼狱
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+打一把 <$STR(S$样14_成品)>，要 <$STR(S$样14_料)> <$STR(N$样14_几个)> 个，工钱 <$STR(N$样14_金)>。
+手艺看运气，攻击会多几点。
+<打一把/@打造>
+<关闭/@EXIT>
+
+[@打造]
+#ACT
+CALLEX @设置
+#IF
+NOT CHECKITEM <$STR(S$样14_料)> <$STR(N$样14_几个)>
+#SAY
+<$STR(S$样14_料)> 不够，要 <$STR(N$样14_几个)> 个。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样14_金)>
+#SAY
+工钱不够，要 <$STR(N$样14_金)>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+HASBAGSPACE < 1
+#SAY
+背包满了，先空出一格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+GETITEMSNUMBER <$STR(S$样14_料)> N$样14_收到
+TAKE <$STR(S$样14_料)> <$STR(N$样14_几个)>
+GETITEMSNUMBER <$STR(S$样14_料)> N$样14_剩下
+DEC N$样14_收到 N$样14_剩下
+#IF
+CHKVAR N$样14_收到 != <$STR(N$样14_几个)>
+#SAY
+材料没收上来，这次不打。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$STR(N$样14_金)>
+; ★ 平时多 0 到 3 点
+RANDOMNUM N$样14_加 0 3
+RANDOMNUM N$样14_运气 1 100
+; ★ 百分之几的机会打出极品，多 5 到 8 点
+#IF
+CHKVAR N$样14_运气 <= 5
+#ACT
+RANDOMNUM N$样14_加 5 8
+#IF
+CHKVAR N$样14_加 > 0
+#ACT
+GIVE <$STR(S$样14_成品)> 1 MaxDC=<$STR(N$样14_加)>
+#ELSEACT
+GIVE <$STR(S$样14_成品)> 1
+#IF
+CHKVAR N$样14_加 >= 5
+#ACT
+GLOBALMESSAGE "<$USERNAME> 打造出极品 <$STR(S$样14_成品)>，攻击多 <$STR(N$样14_加)> 点！" Announcement
+#IF
+#SAY
+打好了，这把攻击多 <$STR(N$样14_加)> 点。
+<再打一把/@打造>
+<返回/@MAIN>
