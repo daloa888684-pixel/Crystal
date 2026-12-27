@@ -117,7 +117,22 @@ namespace Server.MirEnvir
             if (keys == null) return;
             var args = PersonItemArgs(item, slot, location);
             if (count > 0) args["ITEMCOUNT"] = count.ToString(CultureInfo.InvariantCulture);
+            if (name == "ItemIntoBag" && !JoinBagChain(player, item.Info.Index, args)) return;
             Enqueue(player, keys, args);
+        }
+
+        private const string BagChainKey = "#进包";
+        private const int MaxBagChain = 8;
+
+        /// <summary>进包触发页里又给了物品时接着记，同一种物品在一串里只触发一次，最多接 8 种。</summary>
+        private static bool JoinBagChain(PlayerObject player, int item, Dictionary<string, string> args)
+        {
+            string chain = "|";
+            if (player.NPCData.TryGetValue(ArgKey, out object running) && running is Dictionary<string, string> outer)
+                chain = outer.GetValueOrDefault(BagChainKey, chain);
+            if (chain.Contains($"|{item}|") || chain.Count(letter => letter == '|') > MaxBagChain) return false;
+            args[BagChainKey] = chain + item + "|";
+            return true;
         }
 
         internal static void PersonLeftMap(PlayerObject player, Map previous, System.Drawing.Point before)
