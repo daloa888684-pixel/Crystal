@@ -231,11 +231,12 @@ internal static class SampleRig
             Envir.Main.Objects.AddLast(new DeskKeeper());
         });
         // 服务端消息最多攒 100 条，装脚本时报的错要边报边收，不然会丢。
+        // 只有样例场景建了验收台才收，别的场景要自己看服务端消息，不能抢。
         _ = Task.Run(async () =>
         {
             while (true)
             {
-                if (Directory.Exists("Configs"))
+                if (Directory.Exists(Desk))
                     while (MessageQueue.Instance.MessageLog.TryDequeue(out string? line)) File.AppendAllText(MessageFile, line);
                 await Task.Delay(5);
             }
