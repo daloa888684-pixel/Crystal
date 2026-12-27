@@ -15,6 +15,8 @@ namespace Client.MirControls
         /// <summary>选了版本补丁以后，由选区那边填补丁目录，补丁里的布局优先。空着就只看客户端目录。</summary>
         public static string PatchDirectory { get; set; }
 
+        private const int MaximumReports = 20;
+
         private sealed class Cached
         {
             public DateTime Written;
@@ -136,7 +138,8 @@ namespace Client.MirControls
                         label.AutoSize = false;
                         changes.Add(() => label.AutoSize = true);
                     }
-                    else changes.Add(() => control.Size = old);
+                    // 还原是倒着做的：先放回大小，再改回跟图走。格子没有自己的图，只改回跟图走还是文件里的大小
+                    changes.Add(() => control.Size = old);
                     control.Size = size;
                 }
                 if (location is { } point)
@@ -191,7 +194,9 @@ namespace Client.MirControls
 
         private static void Once(Cached cached, string path, int line, string text)
         {
-            if (cached.Reported.Add(line + text)) Report(path, line, text);
+            if (cached.Reported.Count > MaximumReports || !cached.Reported.Add(line + text)) return;
+            if (cached.Reported.Count <= MaximumReports) Report(path, line, text);
+            else Report(path, line, "错误太多，后面的不再逐条列出");
         }
 
         private static bool FindLibrary(string name, out MLibrary library)
