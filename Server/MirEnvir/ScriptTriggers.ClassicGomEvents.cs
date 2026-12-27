@@ -76,13 +76,20 @@ public static partial class ScriptTriggers
     internal static void LinkGiven(PlayerObject player, UserItem item) => CurrentLink(player).Given = item.UniqueID;
     internal static void LinkItem(PlayerObject player, ulong id) => CurrentLink(player).Linked = id;
 
-    /// <summary>LINKGIVEITEM：刚给的那件；没给过，就是触发说的那件（取回的武器、捡到的东西）。</summary>
-    internal static UserItem GivenItem(PlayerObject player)
+    /// <summary>
+    /// LINKGIVEITEM：刚给的那件；没给过，就是触发说的那件（取回的武器、捡到的东西）。
+    /// 找不到时（比如并进别的一叠了）也不再指着上一件，后面的命令不会改错东西。
+    /// </summary>
+    internal static bool LinkGivenItem(PlayerObject player)
     {
         ulong id = CurrentLink(player).Given;
         if (id == 0 && TryGetArg(player, "CURITEMMAKEINDEX", out string text)) ulong.TryParse(text, out id);
-        return id == 0 ? null : player.GomFindItemById(id);
+        if (id != 0) LinkItem(player, id);
+        return id != 0 && FindLinked(player, id) != null;
     }
+
+    // 背包放不下、寄到邮箱的那件也算。
+    private static UserItem FindLinked(PlayerObject player, ulong id) => player.GomFindItemById(id) ?? player.FindScriptMailItem(id);
 
     internal static bool HasLink(PlayerObject player) => CurrentLink(player).Linked != 0;
 
@@ -91,6 +98,6 @@ public static partial class ScriptTriggers
     {
         ulong id = CurrentLink(player).Linked;
         linked = id != 0;
-        return linked ? player.GomFindItemById(id) : null;
+        return linked ? FindLinked(player, id) : null;
     }
 }

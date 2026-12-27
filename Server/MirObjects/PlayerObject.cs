@@ -560,6 +560,8 @@ namespace Server.MirObjects
                 GetMail();
             }
 
+            AnnounceScriptMail();
+
             if (Account.HasExpandedStorage && Envir.Now > Account.ExpandedStorageExpiryDate)
             {
                 Account.HasExpandedStorage = false;
@@ -661,7 +663,7 @@ namespace Server.MirObjects
                     break;
                 case DelayedType.NPC:
                     action.FlaggedToRemove = true; //页里让人下线时，不会把正在跑的这条再跑一遍
-                    CompleteNPC(action.Params);
+                    CompleteNPC(action.Params, action);
                     break;
                 case DelayedType.PersonalNpcTimer:
                     CompletePersonalTimer(action);
@@ -1430,7 +1432,7 @@ namespace Server.MirObjects
             }
 
             //Call Daily NPC
-            if (Info.NewDay && !CrossSiege.IsCenter)
+            if (DailyDue() && !CrossSiege.IsCenter)
             {
                 CallDefaultNPC(DefaultNPCType.Daily);
             }
@@ -1737,6 +1739,7 @@ namespace Server.MirObjects
             if (mapChanged && !MapParameters.CanEnter(this, temp)) return;
 
             ScriptTriggers.BeforePersonRevive(this, "回城复活");
+            if (mapChanged && !MapParameters.CanEnter(this, temp)) return; //触发页里可能花掉了门票钱
             Map previous = CurrentMap;
             Point previousLocation = CurrentLocation;
 
@@ -2864,6 +2867,7 @@ namespace Server.MirObjects
                         MakeCommandItem(parts);
                         break;
                     case "CLEARBUFFS":
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         foreach (var buff in Buffs)
                         {
                             buff.FlagForRemoval = true;
@@ -4692,6 +4696,7 @@ namespace Server.MirObjects
 
                         break;
                     case "SETTIMER":
+                        if (!RequireCommandGm(allowTestServer: true)) return;
                         if (parts.Length < 4) return;
 
                         string key = parts[1];
@@ -4947,11 +4952,20 @@ namespace Server.MirObjects
                     break;
             }
         }
-        private void CompleteNPC(IList<object> data)
+        private void CompleteNPC(IList<object> data, DelayedAction action = null)
         {
+            using var run = ScriptRun.Resume(this, action);
             uint npcid = (uint)data[0];
             int scriptid = (int)data[1];
             string page = (string)data[2];
+
+            if (Dead && action?.ScriptOrigin != null)
+            {
+                action.Time = Envir.Time + 1000; // 先留着，复活以后再跑
+                action.FlaggedToRemove = false;
+                if (!ActionList.Contains(action)) ActionList.Add(action); // 下线前补跑时还在列表里
+                return;
+            }
 
             if (data.Count == 5)
             {
@@ -4967,19 +4981,18 @@ namespace Server.MirObjects
                 return;
             }
 
-            // 等着跑的这段时间，脚本可能已经跟着副本或限时 NPC 收走了
-            if (page.Length > 0 && !Envir.Scripts.ContainsKey(scriptid)) return;
+            // 同一次执行已经停下，排在后面的页也不再跑。脚本已经撤掉的跳过。
+            if (page.Length == 0 || action?.ScriptRun?.Stopped == true || !Envir.Scripts.TryGetValue(scriptid, out var script)) return;
 
             NPCDelayed = true;
-
-            if (page.Length > 0)
+            try
             {
-                var script = NPCScript.Get(scriptid);
                 if (data.Count == 4 && data[3] is NPCScript.EtDelay delay)
                     script.CallEtDelay(this, npcid, page, delay);
                 else
                     script.Call(this, npcid, page);
             }
+            finally { NPCDelayed = false; }
         }
         private UserItem GetBait(int count)
         {
@@ -8904,6 +8917,7 @@ namespace Server.MirObjects
                 case DefaultNPCType.Daily:
                     key = "Daily";
                     Info.NewDay = false;
+                    ScriptVars.SetInt(this, DailyMark(), DailyNumber());
                     break;
                 case DefaultNPCType.Client:
                     key = "Client";
@@ -8922,7 +8936,7 @@ namespace Server.MirObjects
         {
             if (NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
 
-            var script = NPCScript.Get(NPCScriptID);
+            if (!Envir.Scripts.TryGetValue(NPCScriptID, out var script)) return;
             script.Call(this, NPCObjectID, key);
 
             CallNPCNextPage();
@@ -8952,8 +8966,8 @@ namespace Server.MirObjects
                     scriptID = ob.ScriptID;
                 }
 
-                var script = NPCScript.Get(scriptID);
-                if (key == NPCScript.MainKey) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
+                if (!Envir.Scripts.TryGetValue(scriptID, out var script)) return;
+                if (isMain) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
                 script.Call(this, objectID, key);
 
                 break;
@@ -8971,7 +8985,7 @@ namespace Server.MirObjects
 
                 ActionList.RemoveAt(i);
 
-                CompleteNPC(action.Params);
+                CompleteNPC(action.Params, action);
             }
         }
 
@@ -12785,7 +12799,7 @@ namespace Server.MirObjects
                     {
                         //每个人各得一份，不能几个任务包里放同一件
                         share = item.Clone();
-                        share.UniqueID = ++Envir.NextUserItemID;
+                        share.UniqueID = Interlocked.Increment(ref Envir.NextUserItemID);
                     }
                     if (player.CheckNeedQuestItem(share, gainItem))
                     {
@@ -13213,6 +13227,12 @@ namespace Server.MirObjects
             if (mail.Items.Any(ItemInstanceStore.HasAccountOrAddressBinding))
             {
                 ReceiveChat("请先领回绑定装备，再删除邮件。", ChatType.System);
+                GetMail();
+                return;
+            }
+            if (IsScriptMail(mail) && mail.Parcel)
+            {
+                ReceiveChat("请先领走里面的东西，再删除邮件。", ChatType.System);
                 GetMail();
                 return;
             }
@@ -15434,7 +15454,7 @@ namespace Server.MirObjects
                 if (checkPalace && CurrentMap == CurrentMap.tempConquest.PalaceMap && CurrentMap.tempConquest.GameType == ConquestGame.CapturePalace)
                 {
                     CurrentMap.tempConquest.TakeConquest(this);
-                    // 占下来就停战了，按停战后的样子重新算一次。
+                    // 占下来要是停战了，按停战后的样子重新算一次。
                     if (CurrentMap.tempConquest == null)
                     {
                         CheckConquest();

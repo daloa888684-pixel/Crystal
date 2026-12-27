@@ -38,6 +38,6 @@ ParseJsonToStr 输入 [字段路径 结果变量 …]。输入可写为现有 S/
 ReadExcel 文件名 行号，从第一行开始编号。目录固定为 Envir/QuestDiary，支持 UTF-8 CSV、TSV 和 XLSX 第一张工作表。CSV 的双引号和字段内逗号按标准处理，XLSX 读取字符串、数值或公式的已保存结果。旧式二进制 XLS 需先导出 CSV 或另存 XLSX。同一行最多 128 列，文件大小不超过 1 MiB。
 
     ReadExcel 每日奖励.csv 2
-    SENDMSG 6 <$GLOBAL(Excel0)>：<$GLOBAL(Excel1)>
+    LOCALMESSAGE "<$GLOBAL(Excel0)>：<$GLOBAL(Excel1)>" Hint
 
 全局变量 Excel0 从第一列开始，ExcelCount 保存本次列数。读更短的行或读取失败会清除上次的多余列。表格内容用于服务器脚本，本地表格读取不依赖 HTTP 开关。

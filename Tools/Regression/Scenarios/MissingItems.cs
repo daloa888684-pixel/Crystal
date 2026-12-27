@@ -34,6 +34,8 @@ internal static partial class Scenarios
         int[] Held() => world.AccountList.Single(entry => entry.AccountID == "QaMissing").Characters.Single().Inventory
             .Where(item => item != null).SelectMany(item => item.Slots.Append(item)).Where(item => item != null).Select(item => item.ItemIndex).Order().ToArray();
 
+        string Notes() => Path.Combine(Settings.ConfigPath, "MissingItems-名单.txt");
+
         var lost = new ItemInfo { Index = 981, Name = "QaLost", Type = ItemType.Potion, StackSize = 50, Durability = 1 };
         var gem = new ItemInfo { Index = 982, Name = "QaLostGem", Type = ItemType.Gem, StackSize = 1, Durability = 1000 };
         var blade = new ItemInfo { Index = 983, Name = "QaBlade", Type = ItemType.Weapon, StackSize = 1, Durability = 5000, Slots = 1 };
@@ -63,6 +65,9 @@ internal static partial class Scenarios
             world.ItemInfoList.Remove(gem);
             string message = Refused();
             Check.That(message.Contains("3 件") && message.Contains("编号 981 有 2 件") && message.Contains("编号 982 有 1 件"), "提示不符 " + message);
+            Check.That(message.Contains("Server.MirDB 备份换回来") && !message.Contains("加回数据库"), "提示教的办法做不到 " + message);
+            Check.That(File.ReadAllLines(Notes()).Contains("Ids=981,982"), "没有写出能直接拷的名单");
+            Check.That(Server.MessageQueue.Instance.MessageLog.All(line => !line.Contains("编号 981") || !line.Contains("恢复同批备份")), "还在叫人恢复账号存档");
             world.SaveAccounts();
             Check.That(File.ReadAllBytes(Envir.AccountPath).SequenceEqual(before), "存档被改了");
         });
@@ -71,6 +76,7 @@ internal static partial class Scenarios
             world.ItemInfoList.AddRange([lost, gem]);
             Read();
             Check.That(Held().SequenceEqual([981, 981, 982, 983]), "物品没有回来");
+            Check.That(!File.Exists(Notes()), "读好以后名单还留着");
         });
         Run("允许名单", () =>
         {

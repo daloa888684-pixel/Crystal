@@ -506,7 +506,8 @@ public static class PageGuard
                     else
                     {
                         gave = Add(gave, line.ToString());
-                        if (trade.Key.StartsWith("物品") && !state.Bag) Warn(line, $"{via}给物品以前没有查背包。背包满了就给不进去，扣掉的也不会退", false);
+                        if (trade.Key.StartsWith("物品") && !state.Bag && $"{via}给物品以前没有查背包。背包满了会寄到邮箱，玩家要自己去领" is var note)
+                            problems.TryAdd((line, note), new Problem(Level.Info, line, note));
                     }
                     // 数目看不出来的，不拿来比谁多谁少
                     net[trade.Key] = net.GetValueOrDefault(trade.Key) + (exact ? trade.Take ? -amount : amount : trade.Take ? -1_000_000_000 : 0);

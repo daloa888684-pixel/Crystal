@@ -128,7 +128,9 @@ public partial class NPCSegment
             Act: call =>
             {
                 if (!call.Number(0, 1, uint.MaxValue, "金币", out long gold)) return;
-                var info = ScriptCastle(call.Player, string.Empty)?.GuildInfo;
+                var castle = ScriptCastle(call.Player, string.Empty);
+                if (castle?.TreasuryLocked(call.Player) == true) { call.Stop(); return; }
+                var info = castle?.GuildInfo;
                 if (info == null || info.GoldStorage < gold)
                 {
                     call.Player.ReceiveChat("沙城金库里的钱不够。", ChatType.System);
@@ -299,13 +301,7 @@ public partial class NPCSegment
             ItemInstanceStore.BindMailReward(item, rules);
             if (name.Length > 0) ItemInstanceStore.Set(item, ItemInstanceStore.Read(item) with { Name = name });
         }
-        if (call.Player.ReceiveDelivery(items))
-        {
-            foreach (var item in items) ScriptTriggers.OnEtItemGiven(call.Player, item);
-            return;
-        }
-        foreach (var item in items) ItemInstanceStore.RemoveLostDrop(item);
-        call.Stop(); // 背包满了，一件没给
+        call.Player.GiveFromScript(items);
     }
 
     private static int ClassicGomStones(UserItem item, string name) => item?.Slots?.Count(stone => stone?.Info != null &&

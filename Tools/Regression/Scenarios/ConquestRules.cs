@@ -253,7 +253,9 @@ internal static partial class Scenarios
             world.MapList.Add(palace);
             try
             {
-                Pass(castle, monday.AddHours(20).AddMinutes(1));
+                At(monday.AddHours(10));
+                Force(castle);
+                castle.Process();
                 var taker = Stand(palace, north);
                 taker.CheckConquest(true);
                 Check.That(castle.Guild == north && !castle.WarIsOn && !taker.WarZone, $"城主 {castle.Guild?.Name}，战区 {taker.WarZone}");

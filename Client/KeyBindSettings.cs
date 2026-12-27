@@ -414,6 +414,16 @@
             list.Add(InputKey);
         }
 
+        // 直接比较存下来的键。GetKey 给的是显示用的文字，不能再转回按键。
+        public bool IsKey(KeybindOptions option, KeyEventArgs e)
+        {
+            KeyBind bind = Keylist.Find(x => x.function == option);
+            return bind != null && bind.Key != Keys.None && bind.Key == e.KeyCode &&
+                   (bind.RequireAlt == 2 || bind.RequireAlt == (e.Alt ? 1 : 0)) &&
+                   (bind.RequireShift == 2 || bind.RequireShift == (e.Shift ? 1 : 0)) &&
+                   (bind.RequireCtrl == 2 || bind.RequireCtrl == (e.Control ? 1 : 0));
+        }
+
         public string GetKey(KeybindOptions Option, bool defaultKey = false)
         {
             List<KeyBind> lst;

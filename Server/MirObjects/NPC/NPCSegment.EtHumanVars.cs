@@ -62,6 +62,7 @@ public partial class NPCSegment
 
     private static string EtHumanValue(PlayerObject player, string token)
     {
+        if (ScriptVars.IsFilled(token)) return token;
         var spec = token.Trim().Trim('"');
         if (IsEtTemporaryVar(spec))
         {

@@ -432,7 +432,8 @@ namespace Server.MirEnvir
             return true;
         }
 
-        public static Reward GetReward(UserItem item, out uint gold)
+        /// <summary>gold 是这一格一共给多少。固定价按件数乘，比例价用的 Price() 已经算过件数。</summary>
+        public static Reward GetReward(UserItem item, out ulong gold)
         {
             ItemInfo info = item.Info;
 
@@ -442,8 +443,7 @@ namespace Server.MirEnvir
                 reward = grade >= 0 && grade < GradeRewards.Length && GradeRewards[grade] != null ? GradeRewards[grade] : new Reward { GoldRate = 50 };
             }
 
-            ulong total = reward.Gold + (ulong)item.Price() * (ulong)reward.GoldRate / 100UL;
-            gold = (uint)Math.Min(total, uint.MaxValue);
+            gold = reward.Gold * (ulong)Math.Max((ushort)1, item.Count) + (ulong)item.Price() * (ulong)reward.GoldRate / 100UL;
             return reward;
         }
 
@@ -491,9 +491,8 @@ namespace Server.MirEnvir
                 if (presetItems != null && !presetItems.Contains(item.Info.Name) && !presetItems.Contains(item.Info.FriendlyName)) continue;
                 if (!CanRecycle(player, item, options)) continue;
 
-                Reward reward = GetReward(item, out uint itemGold);
+                Reward reward = GetReward(item, out ulong addGold);
                 ulong itemCount = Math.Max((ushort)1, item.Count);
-                ulong addGold = itemGold * itemCount;
                 ulong addCredit = reward.Credit * itemCount;
                 ulong addExp = reward.Exp * itemCount;
 

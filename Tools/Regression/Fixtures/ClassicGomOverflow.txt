@@ -1,0 +1,82 @@
+[@Main]
+#SAY
+<塞满/@Fill> <限时/@Timed> <绑定/@Bound> <药/@Potion> <一直给/@Many> <太多/@TooMany> <爆/@Loot> <腾/@Empty> <再给/@Later> <留一格/@Nearly> <连着加/@Link> <加药/@LinkPile>
+
+[@Fill]
+#ACT
+GIVEITEM RegressionSword 60
+LOCALMESSAGE "QA-OLD:塞完" System
+
+[@Timed]
+#ACT
+GIVEITEM RegressionSword 1 BIND=1 EXPIRE=2h MaxDC=7
+LOCALMESSAGE "QA-OLD:限时" System
+
+[@Bound]
+#ACT
+GIVESTATEITEM RegressionSword 1 1 1 1 1 1 1 2 新木剑
+LOCALMESSAGE "QA-OLD:绑定" System
+
+[@Potion]
+#ACT
+GIVEITEM RegressionPotion 25
+LOCALMESSAGE "QA-OLD:药" System
+
+[@Many]
+#ACT
+LOOPGOTO @One 40
+LOCALMESSAGE "QA-OLD:给完" System
+
+[@One]
+#ACT
+GIVEITEM RegressionPotion 1
+
+[@Nearly]
+#ACT
+GIVEITEM RegressionSword 43
+LOCALMESSAGE "QA-OLD:留一格" System
+
+[@Link]
+#ACT
+GIVEITEM RegressionSword 1
+LINKGIVEITEM
+CHANGEITEMADDVALUE -1 MaxDC + 2
+GIVEITEM RegressionSword 1
+LINKGIVEITEM
+CHANGEITEMADDVALUE -1 MaxDC + 3
+SENDUPGRADEITEM
+LOCALMESSAGE "QA-OLD:加了" System
+
+[@LinkPile]
+#ACT
+GIVEITEM RegressionSword 1
+LINKGIVEITEM
+GIVEITEM RegressionPotion 1
+LINKGIVEITEM
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+CHANGEITEMADDVALUE -1 MaxDC + 9
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:试过" System
+
+[@TooMany]
+#ACT
+GIVEITEM RegressionSword 501
+LOCALMESSAGE "QA-OLD:太多" System
+
+[@Loot]
+#ACT
+DROP QaOverflow.txt
+LOCALMESSAGE "QA-OLD:爆" System
+
+[@Later]
+#ACT
+GIVEITEM RegressionPotion 3
+LOCALMESSAGE "QA-OLD:再给" System
+
+[@Empty]
+#ACT
+TAKEITEM RegressionSword 40
+LOCALMESSAGE "QA-OLD:腾开" System

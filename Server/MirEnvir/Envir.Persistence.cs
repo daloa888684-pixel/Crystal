@@ -102,7 +102,7 @@ public partial class Envir
 
     private void SaveWorldOnTick()
     {
-        try { SaveDB(); }
+        try { SaveWorldTick(); }
         catch (Exception error) { Alarm(Area.世界, DatabasePath, error, true); }
     }
 

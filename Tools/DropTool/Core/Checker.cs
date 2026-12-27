@@ -45,7 +45,6 @@ public static class Checker
             var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             void Say(Level level, string kind, string message) => Add(new(level, kind, message, node.File, node.Line, text, Who(node.File)));
             if (!parts[0].StartsWith("1/")) Say(Level.建议改, "几率写错", $"引擎不看斜杠前面的数，这一行按 1/{node.Chance} 算。百分之几要换算成「1/几」，比如 5% 写 1/20");
-            if (node.Chance <= 0) Say(Level.建议改, "几率写错", "斜杠后面是 0 或负数，引擎当成每次都掉。不想让它掉就在行首加英文分号");
             if (node.Gold > int.MaxValue / 3 * 2) Say(Level.必须改, "几率写错", "金币太多了，一行最多写 14 亿");
             if (node.Page is { } page)
             {

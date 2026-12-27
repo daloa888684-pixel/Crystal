@@ -36,7 +36,7 @@ internal static partial class Scenarios
         await using (var sample = new Lab(root, Path.Combine(evidence, "编号")))
             await sample.Start(Lab.FirstPort, token, "storage-Counters");
         string[] rows = await File.ReadAllLinesAsync(Path.Combine(evidence, "编号", "编号.txt"), token);
-        Check.That(rows.Length == 2 && rows.All(row => row.StartsWith("通过 ", StringComparison.Ordinal)), string.Join("；", rows));
+        Check.That(rows.Length == 3 && rows.All(row => row.StartsWith("通过 ", StringComparison.Ordinal)), string.Join("；", rows));
         return "脚本给 30 天的状态按 30 天算，短的不变；八个线程一起取对象编号和物品编号都不重复";
     }
 
@@ -63,6 +63,25 @@ internal static partial class Scenarios
                 foreach (ulong id in own) ids.Add(id);
             });
             Check.That(ids.Distinct().Count() == ids.Count, $"重复 {ids.Count - ids.Distinct().Count()} 个");
+        });
+        RecordContinuity(rows, "跨服来客的物品编号", () =>
+        {
+            var assign = typeof(Envir).Assembly.GetTypes().Single(type => type.Name == "CrossSiege")
+                .GetMethod("AssignVisitorItemId", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<Action<UserItem>>();
+            var info = world.ItemInfoList[0];
+            var ids = new ulong[workers][];
+            Parallel.For(0, workers, new ParallelOptions { MaxDegreeOfParallelism = workers }, i =>
+            {
+                var item = new UserItem(info);
+                ids[i] = new ulong[each];
+                for (int n = 0; n < each; n++)
+                {
+                    assign(item);
+                    ids[i][n] = item.UniqueID;
+                }
+            });
+            int distinct = ids.SelectMany(own => own).Distinct().Count();
+            Check.That(distinct == workers * each, $"重复 {workers * each - distinct} 个");
         });
         File.WriteAllLines(Path.Combine(report, "编号.txt"), rows);
     }

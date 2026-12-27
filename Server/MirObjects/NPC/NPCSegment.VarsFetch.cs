@@ -468,7 +468,7 @@ namespace Server.MirObjects
                     case "DIV":
                         {
                             if (!SLLong(player, p[2], out long a, "DIV 数1") || !SLLong(player, p[3], out long b, "DIV 数2")) return;
-                            if (b == 0) { MessageQueue.Enqueue(string.Format("取数到变量：DIV 除以 0（页面 {0}）", Key)); return; }
+                            if (b == 0) { ScriptPoint.RejectNumber(ScriptVars.DividedByZero); return; }
                             SLSet(player, target, a / b);
                             return;
                         }
@@ -476,7 +476,7 @@ namespace Server.MirObjects
                     case "PERCENT":
                         {
                             if (!SLLong(player, p[2], out long a, "PERCENT 数1") || !SLLong(player, p[3], out long b, "PERCENT 数2")) return;
-                            if (b == 0) { MessageQueue.Enqueue(string.Format("取数到变量：PERCENT 除以 0（页面 {0}）", Key)); return; }
+                            if (b == 0) { ScriptPoint.RejectNumber(ScriptVars.DividedByZero); return; }
                             SLSet(player, target, checked(a * 100) / b);
                             return;
                         }
@@ -492,7 +492,7 @@ namespace Server.MirObjects
                         {
                             //p: CALCUMOD 商目标 余数目标 被除数 除数
                             if (!SLLong(player, p[3], out long a, "CALCUMOD 被除数") || !SLLong(player, p[4], out long b, "CALCUMOD 除数")) return;
-                            if (b == 0) { MessageQueue.Enqueue(string.Format("取数到变量：CALCUMOD 除以 0（页面 {0}）", Key)); return; }
+                            if (b == 0) { ScriptPoint.RejectNumber(ScriptVars.DividedByZero); return; }
                             SLSet(player, target, a / b);
                             SLSet(player, p[2], a % b);
                             return;
@@ -514,13 +514,12 @@ namespace Server.MirObjects
                             }
                             catch (DivideByZeroException)
                             {
-                                //GOM：被除数为 0 时结果是 0
-                                MessageQueue.Enqueue(string.Format("取数到变量：FORMULATION 除以 0，结果记 0：{0}（页面 {1}）", formula, Key));
+                                ScriptPoint.Reject("除数是 0，结果记 0"); //GOM：被除数为 0 时结果是 0
                                 result = 0;
                             }
                             catch (FormatException ex)
                             {
-                                MessageQueue.Enqueue(string.Format("取数到变量：FORMULATION 公式看不懂（{0}）：{1}（页面 {2}）", ex.Message, formula, Key));
+                                MessageQueue.Enqueue(string.Format("取数到变量：FORMULATION 公式看不懂（{0}）：{1}（页面 {2}）", ex.Message, formula.Length > 80 ? formula[..80] + "…" : formula, Key));
                                 return;
                             }
 
@@ -632,10 +631,10 @@ namespace Server.MirObjects
                                     long.TryParse(current.Trim(), out long l);
                                     if ((op == "/" || op == "%") && r == 0)
                                     {
-                                        MessageQueue.Enqueue(string.Format("取数到变量：CALCHUMVAR 除以 0（页面 {0}）", Key));
+                                        ScriptPoint.RejectNumber(ScriptVars.DividedByZero);
                                         return;
                                     }
-                                    value = checked(ScriptVars.Calculate(op, l, r)).ToString(CultureInfo.InvariantCulture);
+                                    value = ScriptVars.Calculate(op, l, r).ToString(CultureInfo.InvariantCulture);
                                 }
                                 else if (op == "+" && ov.IsString) value = current + right;
                                 else
@@ -653,7 +652,7 @@ namespace Server.MirObjects
             }
             catch (OverflowException)
             {
-                MessageQueue.Enqueue(string.Format("取数到变量：{0} 算出来的数太大了（页面 {1}）", cmd, Key));
+                ScriptPoint.RejectNumber(ScriptVars.TooLarge);
             }
             catch (Exception ex)
             {
@@ -849,8 +848,11 @@ namespace Server.MirObjects
             return Evaluate(text, variable, etSyntax: true);
         }
 
+        private const int MaxLength = 512, MaxDepth = 64;
+
         private static double Evaluate(string text, Func<string, string> variable, bool etSyntax)
         {
+            if (text?.Length > MaxLength) throw new FormatException($"公式超过 {MaxLength} 字");
             var parser = new Parser(Normalize(text), variable, etSyntax);
             double v = parser.ParseExpression();
             parser.SkipSpace();
@@ -868,7 +870,7 @@ namespace Server.MirObjects
         public static long ToLong(double v)
         {
             double t = Math.Truncate(v + Math.Sign(v) * 1e-9);
-            if (t > long.MaxValue || t < long.MinValue) throw new OverflowException();
+            if (t >= long.MaxValue || t < long.MinValue) throw new OverflowException();
             return (long)t;
         }
 
@@ -881,6 +883,7 @@ namespace Server.MirObjects
             private readonly Func<string, string> _var;
             private readonly bool _etSyntax;
             public int Pos;
+            private int _depth;
 
             public Parser(string s, Func<string, string> variable, bool etSyntax)
             {
@@ -953,10 +956,16 @@ namespace Server.MirObjects
 
             private double ParseUnary(bool allowPercent = false)
             {
-                if (Eat('-')) return -ParseUnary(allowPercent);
-                if (Eat('+')) return ParseUnary(allowPercent);
-                double v = ParsePrimary(allowPercent);
-                if (Eat('^')) v = Math.Pow(v, ParseUnary());
+                if (_depth++ > MaxDepth) throw new FormatException($"嵌套超过 {MaxDepth} 层");
+                double v;
+                if (Eat('-')) v = -ParseUnary(allowPercent);
+                else if (Eat('+')) v = ParseUnary(allowPercent);
+                else
+                {
+                    v = ParsePrimary(allowPercent);
+                    if (Eat('^')) v = Math.Pow(v, ParseUnary());
+                }
+                _depth--;
                 return v;
             }
 

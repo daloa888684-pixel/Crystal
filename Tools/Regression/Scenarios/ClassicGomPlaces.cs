@@ -120,8 +120,8 @@ internal static partial class Scenarios
             await ClassicGomPage(bot, "@Stop", token, "停了");
             await ClassicGomPage(bot, "@Fill", token, "塞完");
             int before = bot.Bag.Count;
-            await Refuses(bot, "@BoundAgain", "背包已满。");
-            Check.That(bot.Bag.Count == before, "背包放不下还给了一部分");
+            await ClassicGomPage(bot, "@BoundAgain", token, "寄了");
+            Check.That(bot.Bag.Count == before, "背包满了还多出东西");
             await ClassicGomPage(bot, "@Bad", token, "报完");
         }
         using (var master = await Join(3, Lab.FirstPort, false, token))
@@ -146,7 +146,7 @@ internal static partial class Scenarios
         using var again = await Join(2, Lab.FirstPort, false, token);
         await ClassicGomPage(again, "@Where", token, "-1:-1:[]");
         await Refuses(again, "@CastleTake", "沙城金库里的钱不够。");
-        return "四张图依次走完就停；传送点能开、能查、能踩、能关、到时间没了；矿石按纯度查和收；金库不够不扣，重启后数还在；师徒传送跑自己的页、能拦；绑定装备扔不掉，背包满了一件不给；" + errors;
+        return "四张图依次走完就停；传送点能开、能查、能踩、能关、到时间没了；矿石按纯度查和收；金库不够不扣，重启后数还在；师徒传送跑自己的页、能拦；绑定装备扔不掉，背包满了寄到邮箱；" + errors;
 
         async Task Step(Bot bot)
         {

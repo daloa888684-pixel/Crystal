@@ -562,8 +562,8 @@ namespace Server.MirObjects
                         milliseconds < 0 || milliseconds > long.MaxValue - Envir.Time ||
                         page.Length < 2 || page[0] != '@' || page.IndexOfAny(new[] { '[', ']', '(', ')' }) >= 0) return;
                     var etCall = new NPCScript.EtDelay(p.Count >= 4 ? SLValue(player, p[3]) : null, scope == "1");
-                    player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time + milliseconds,
-                        player.NPCObjectID, player.NPCScriptID, "[" + page + "]", etCall));
+                    ScriptRun.Queue(player, new DelayedAction(DelayedType.NPC, Envir.Time + milliseconds,
+                        player.NPCObjectID, player.NPCScriptID, "[" + page + "]", etCall), Page);
                     return;
                 case "SETONTIMER":
                 case "SETOFFTIMER":

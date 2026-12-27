@@ -601,6 +601,11 @@ namespace Server.MirObjects
             if (winningGuild == null && (player == null || player.MyGuild == null || player.MyGuild.Conquest != null || player.Dead)) return;
             if (winningGuild != null && winningGuild.Conquest != null) return;
             if (player != null && player.MyGuild != null && player.MyGuild.Conquest != null) return;
+            if (PalaceUntilEnd && player != null)
+            {
+                HoldPalace();
+                return;
+            }
 
             GuildObject tmpPrevious = null;
             int previousOwnerId = GuildInfo.Owner;
@@ -609,9 +614,10 @@ namespace Server.MirObjects
             switch (GameType)
             {
                 case ConquestGame.CapturePalace:
-                    if (player?.MyGuild == null) return;
+                    GuildObject taker = winningGuild ?? player?.MyGuild;
+                    if (taker == null) return;
                     if (StartType == ConquestType.Request)
-                        if (player == null || !EligibleScriptAttacker(player.MyGuild.Guildindex)) break;
+                        if (!EligibleScriptAttacker(taker.Guildindex)) break;
 
                     if (Guild != null)
                     {
@@ -620,10 +626,10 @@ namespace Server.MirObjects
                         if (StartType != ConquestType.Forced) GuildInfo.AttackerID = tmpPrevious.Guildindex;
                     }
 
-                    GuildInfo.Owner = player.MyGuild.Guildindex;
-                    Guild = player.MyGuild;
-                    player.MyGuild.Conquest = this;
-                    EndWar(GameType);
+                    GuildInfo.Owner = taker.Guildindex;
+                    Guild = taker;
+                    taker.Conquest = this;
+                    if (!PalaceUntilEnd) EndWar(GameType);
                     break;
                 case ConquestGame.KingOfHill:
                 case ConquestGame.Classic:
@@ -974,6 +980,51 @@ namespace Server.MirObjects
                 pl.BroadcastInfo();
         }
 
+        // 按时段自动开的「占领皇宫」打到点才算完，中途占下只换城主
+        private bool PalaceUntilEnd => WarIsOn && StartType == ConquestType.Auto && GameType == ConquestGame.CapturePalace;
+
+        // 打到点才算完的这种攻城，没打完谁也不能从城堡金库取钱。时段里刚重开服、还没接着打的那一小会儿也一样
+        private bool PalaceUndecided => PalaceUntilEnd || !WarIsOn && Info.Type == ConquestType.Auto && Info.Game == ConquestGame.CapturePalace &&
+            Envir.Now >= _quietUntil && ScheduledWar(Envir.Now) != null && !CrossSiegeWar.Manages(this);
+
+        internal bool TreasuryLocked(PlayerObject player)
+        {
+            if (!PalaceUndecided) return false;
+            player.ReceiveChat($"{Info.Name} 正在攻城，金库的钱要等打完才能取，到时候归谁谁取。", ChatType.System);
+            return true;
+        }
+
+        // 每秒看一次：到点就停，没到点就看皇宫在谁手里
+        internal void ProcessPalace()
+        {
+            if (!PalaceUntilEnd) return;
+            if (Envir.Now >= WarEndTime) EndWar(GameType);
+            else HoldPalace();
+        }
+
+        // 皇宫里活着的只剩一个行会的人，城就换成它的。没有行会的人和新手行会的人不算。皇宫空了，原来的城主还是城主
+        private void HoldPalace()
+        {
+            if (PalaceMap == null || Envir.Now >= WarEndTime) return;
+            GuildObject holder = null;
+            foreach (PlayerObject player in PalaceMap.Players)
+            {
+                if (player.Dead || player.MyGuild == null || player.MyGuild == holder ||
+                    string.Equals(player.MyGuild.Name, Settings.NewbieGuild, StringComparison.OrdinalIgnoreCase)) continue;
+                if (holder != null) return;
+                holder = player.MyGuild;
+            }
+            if (holder == null || holder == Guild || holder.Conquest != null) return;
+            TakeConquest(null, holder);
+            if (Guild == holder) TellSiege($"{Info.Name} 的皇宫被「{holder.Name}」占领，攻城打到 {WarEndTime:HH:mm}，到时候谁占着就归谁。");
+        }
+
+        private void TellSiege(string text)
+        {
+            foreach (PlayerObject player in Envir.Players)
+                if (ContainsScriptWarArea(player)) player.ReceiveChat(text, ChatType.System);
+        }
+
         // 每一种停战最后都走这里，下一场不受这一场影响。
         private void CloseWar()
         {
@@ -1004,7 +1055,8 @@ namespace Server.MirObjects
 
         public void EndWar(ConquestGame type)
         {
-            bool wasActive = WarIsOn;
+            bool wasActive = WarIsOn, untilEnd = PalaceUntilEnd;
+            if (untilEnd) _quietUntil = ScheduledWar(Envir.Now)?.End ?? _quietUntil; // 打的时候改长了时长，也不再开第二场
             // 归属按这一场的开战方式和报名名单算，停战会把它们清掉，所以先算好。
             GuildObject winner = type == ConquestGame.ControlPoints ? FlagWinner() : null;
             UpdateWarState(false, announceEt: false);
@@ -1012,6 +1064,8 @@ namespace Server.MirObjects
 
             CloseWar();
             if (wasActive) ScriptTriggers.EtCastleEvent(this, "EndCastle");
+            if (untilEnd)
+                TellSiege(Guild == null ? $"{Info.Name} 攻城结束，没有行会占下皇宫，还是没有城主。" : $"{Info.Name} 攻城结束，归「{Guild.Name}」。");
             foreach (var pl in Envir.Players)
                 pl.BroadcastInfo();
         }

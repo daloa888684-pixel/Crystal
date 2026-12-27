@@ -322,14 +322,14 @@ public sealed partial class Rules
         var acts = steps[0].List;
         var facts = steps[0].Facts;
 
-        // 背包满了一件都不给
+        // 背包放不下的会寄到邮箱，只提醒一声
         var give = steps.FirstOrDefault(s => Is(s.Command, ItemGives));
         if (give != null && _script.Kind is not (ScriptKind.Robot or ScriptKind.Monster) && !facts.Any(f => f.Check.Name is "HASBAGSPACE" or "CHECKBAGSIZE" or "CHECKBAGGAGE" or "CHECKHUMBAG"))
         {
             var paid = acts.FirstOrDefault(c => c.Name is "TAKEGOLD" or "TAKECREDIT" or "TAKECURRENCY" or "TAKEPEARLS" && c.Verdict == Verdict.Taken);
             var marked = acts.FirstOrDefault(c => Is(c, Marks) || c.Name is "MOV" or "INC" && Regex.IsMatch(c.Arg(0), @"^U\d+$", RegexOptions.IgnoreCase));
             if ((paid ?? marked) is { } lost)
-                Report(paid != null ? Severity.重要 : Severity.一般, "304", "给物品以前没查背包有没有空格", give.Command.Line, $"背包满了，GIVE 一件都不给，也不掉在地上。这一段里 {lost.Name} {(paid != null ? "已经扣了，不会退" : "已经记下“领过了”，不能再领")}。", $"#IF 里加一行 HASBAGSPACE >= {Math.Max(1, acts.Count(c => Is(c, ItemGives)))}，#ELSEACT 里提示背包满了。", page);
+                Report(Severity.提醒, "304", "给物品以前没查背包有没有空格", give.Command.Line, $"背包放不下的会寄到邮箱，{(paid != null ? "扣掉的不会白扣" : "东西不会丢")}，只是玩家要自己去领。", $"想让玩家当场拿到，#IF 里加一行 HASBAGSPACE >= {Math.Max(1, acts.Count(c => Is(c, ItemGives)))}，#ELSEACT 里提示背包满了。", page);
         }
 
         // 先扣，过几秒再给

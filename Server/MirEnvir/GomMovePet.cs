@@ -340,7 +340,7 @@ namespace Server.MirEnvir
             if (map == null) return "找不到地图";
             if (count <= 0) count = 1;
             if (count > 500) count = 500; //防止写错一下子刷满地图
-            if (range < 0) range = 0;
+            range = Math.Clamp(range, 0, 100);
             if (x <= 0 || y <= 0 || x >= map.Width || y >= map.Height) return string.Format("坐标 {0},{1} 不在地图里", x, y);
 
             MapObject anchor = (MapObject)owner ?? map.Players.FirstOrDefault() ?? Envir.Players.FirstOrDefault() ?? map.NPCs.FirstOrDefault() as MapObject;
