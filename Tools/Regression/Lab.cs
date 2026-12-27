@@ -298,6 +298,7 @@ internal sealed class Lab : IAsyncDisposable
             "names" => "et-guild-list",
             "castle-records" => "castle-overview",
             "material-checks" => "asset-limits",
+            "client-display" => "et-flow",
             _ => profile
         });
         var world = Envir.Main;
@@ -354,6 +355,18 @@ internal sealed class Lab : IAsyncDisposable
                     {
                         Scenarios.InspectCastleRecords(world, report, action[5..]);
                         Console.WriteLine("QA-FORT-DONE-" + action[5..]);
+                        continue;
+                    }
+                    if (profile == "client-display" && action is "display-map" or "display-server")
+                    {
+                        lock (world.Connections)
+                        {
+                            var speaker = world.GetCharacterInfo("QaRole001").Player;
+                            speaker.ShoutTime = 0;
+                            speaker.HasMapShout = action == "display-map";
+                            speaker.HasServerShout = action == "display-server";
+                        }
+                        Console.WriteLine("QA-DISPLAY-" + action[8..]);
                         continue;
                     }
                     if (action == "material-review" && profile == "material-checks")

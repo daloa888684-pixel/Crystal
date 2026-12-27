@@ -82,13 +82,10 @@ namespace Client.MirScenes.Dialogs
         public void ShowLinkedNotice(string text)
         {
             UserItem item = null;
-            var match = RegexFunctions.ChatItemLinks.Match(text);
-            if (match.Success)
+            foreach (var link in RegexFunctions.ItemLinks(text))
             {
-                string link = match.Groups[1].Value;
-                int marker = link.LastIndexOf('/');
-                if (marker >= 0 && ulong.TryParse(link[(marker + 1)..], out ulong id))
-                    item = GameScene.ChatItemList.FirstOrDefault(entry => entry.UniqueID == id);
+                item = GameScene.ChatItemList.FirstOrDefault(entry => entry.UniqueID == link.Id);
+                if (item != null) break;
             }
             ShowNotice(RegexFunctions.CleanChatString(text), 0, item);
         }

@@ -71,6 +71,7 @@ namespace ServerPackets
 /// <summary>每个连接独立持有。只向原处理器交付完整清单，断线或中断即清空。</summary>
 public sealed class ServerListReader
 {
+    public bool InProgress => buffer != null;
     private byte[] buffer;
     private short kind;
     private int received;

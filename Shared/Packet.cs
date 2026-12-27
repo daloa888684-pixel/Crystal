@@ -3,7 +3,7 @@ using S = ServerPackets;
 
 public abstract class Packet
 {
-    private const int HeaderSize = 4;
+    public const int HeaderSize = 4;
     public static bool IsServer;
     public virtual bool Observable => true;
     public virtual bool Compressed => false;
@@ -34,12 +34,7 @@ public abstract class Packet
                 return null;
             }
 
-            using var ms = p.Compressed ?
-                new MemoryStream(p.DecompressPacket(rawBytes[HeaderSize..length])) :
-                new MemoryStream(rawBytes, HeaderSize, length - HeaderSize);
-            using var reader = new BinaryReader(ms);
-
-            p.ReadPacket(reader);
+            ReadBody(p, rawBytes, HeaderSize, length - HeaderSize);
         }
         catch (Exception error)
         {
@@ -50,6 +45,26 @@ public abstract class Packet
         Buffer.BlockCopy(rawBytes, length, extra, 0, rawBytes.Length - length);
 
         return p;
+    }
+
+    // 仅用于客户端已经划好边界的一个服务端消息。服务端入站继续由 ReceivePacket 严格检查。
+    public static Packet ReadServerFrame(byte[] bytes, int start, int size)
+    {
+        if (IsServer || start < 0 || size < HeaderSize || start > bytes.Length - size ||
+            BitConverter.ToUInt16(bytes, start) != size)
+            throw new InvalidDataException("服务端消息边界无效。");
+        var packet = GetServerPacket(BitConverter.ToInt16(bytes, start + 2));
+        if (packet != null) ReadBody(packet, bytes, start + HeaderSize, size - HeaderSize);
+        return packet;
+    }
+
+    private static void ReadBody(Packet packet, byte[] bytes, int offset, int size)
+    {
+        using var ms = packet.Compressed
+            ? new MemoryStream(packet.DecompressPacket(bytes[offset..(offset + size)]))
+            : new MemoryStream(bytes, offset, size);
+        using var reader = new BinaryReader(ms);
+        packet.ReadPacket(reader);
     }
 
     /// <summary>正在把数据包写成要发给对方的字节（服务端发给客户端时用来替换显示名）。</summary>
