@@ -51,6 +51,15 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
         return false;
     }
 
+    /// <summary>坐标是墙时写一行日志，后面的动作照旧往下走。</summary>
+    public static void TellWall(MirEnvir.Map map, int x, int y, string result)
+    {
+        if (map.ValidPoint(new System.Drawing.Point(x, y))) return;
+        string reason = $"{map.Info.FileName} 的 {x},{y} 站不了人，{result}";
+        if (ScriptRun.InMonsterPage) ScriptRun.Write(_current, reason);
+        else _current.Report(reason);
+    }
+
     public static void RejectCost(string reason)
     {
         _costFailed = true;

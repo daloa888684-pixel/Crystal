@@ -186,14 +186,20 @@ namespace Server.MirObjects
             var map = VFMap(player, SLValue(player, p[1]));
             var info = Envir.GetMonsterInfo(SLValue(player, p[2]));
             string alias = SLValue(player, p[3])?.Trim();
+            if (map == null) ScriptPoint.Reject($"没有「{SLValue(player, p[1])}」这张地图，没有刷");
+            else if (info == null) ScriptPoint.Reject($"没有「{SLValue(player, p[2])}」这种怪，或者重名，请写内部名");
             if (map == null || info == null || string.IsNullOrEmpty(alias) || alias.Length > 48 ||
                 alias == "*" || alias.Any(char.IsControl) ||
                 !TryScriptInt(player, p[4], 1, ScriptMonsterLimit, out int count) ||
                 !TryPoint(player, p[5], p[6], out var from) || !TryPoint(player, p[7], p[8], out var to) ||
-                from == to || !IsScriptWalkable(map, from) || !IsScriptWalkable(map, to)) return;
+                from == to) return;
+
+            ScriptPoint.TellWall(map, from.X, from.Y, "没有刷");
+            ScriptPoint.TellWall(map, to.X, to.Y, "没有刷");
+            if (!IsScriptWalkable(map, from) || !IsScriptWalkable(map, to)) return;
 
             var route = FindEscapeRoute(map, from, to);
-            if (route == null) return;
+            if (route == null) { ScriptPoint.Reject("出生点走不到终点，没有刷"); return; }
             for (int i = 0; i < count; i++)
             {
                 var monster = MonsterObject.GetMonster(info);
