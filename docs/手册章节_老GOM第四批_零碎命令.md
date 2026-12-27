@@ -18,7 +18,7 @@
 [@BeginTakeOff]
 #IF
 CHECK [80] 1
-EQUAL <$CURRTAKETEMPOS> 1
+CHECKCALC <$CURRTAKETEMPOS> = 1
 #ACT
 STOPTAKEOFF 1
 LOCALMESSAGE "正在比武，武器不能脱" System
@@ -40,6 +40,8 @@ LOCALMESSAGE "正在比武，武器不能脱" System
 | `GETUPGRADECOUNT 1 N1` | 武器升了几星，放进 N1。位置写 `all` 是全身加起来，`-1` 是物品框里那件 |
 | `MOV S1` | 只写变量，不写值，就是清空 |
 | `REFRESHBAG`、`LOADFILETOMEMORY 文件 0` | 收下不报错。引擎背包有变化当场就发，文本文件本来就在内存里读 |
+
+`CHANGEBAGCOUNT` 和 `SETSTORAGEOPEN` 写在 NPC 的页里或者双击物品的页里。写在 `[@BeginTakeOn]`、`[@BeginTakeOff]` 这类“之前”的页里会报错停下。
 
 加背包格子要先查有没有到顶，再扣钱，不然到顶了钱白扣：
 

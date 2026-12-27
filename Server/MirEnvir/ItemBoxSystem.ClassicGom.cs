@@ -66,10 +66,23 @@ public static partial class ItemBoxSystem
             return clean ?? speech;
         }
 
+        int before = GetState(player)?.ScriptID ?? 0;
         TagBoxes.AddOrUpdate(player, new TagBox { Npc = player.NPCObjectID, Script = player.NPCScriptID, Allowed = allowed });
         if (slots == 1) Open(player, string.Empty, string.Empty, hint);
         else OpenMultiple(player, slots, string.Empty, hint);
+        RecheckTags(player, before);
         return clean;
+    }
+
+    /// <summary>从别的一页带过来的东西，按这一页的标签再查一遍，不能放的退回去。换了脚本的全退：放入触发不是同一份。</summary>
+    private static void RecheckTags(PlayerObject player, int before)
+    {
+        if (GetState(player) is not { } state || CurrentTags(player, state) == null) return;
+        for (int slot = 0; slot < state.Items.Length; slot++)
+        {
+            if (state.Items[slot] == 0) continue;
+            if (before != state.ScriptID || FindInInventory(player, state.Items[slot], out _) is not { } item || !string.IsNullOrEmpty(TagRefusal(player, state, slot, item))) ReturnItem(player, slot);
+        }
     }
 
     private static TagBox CurrentTags(PlayerObject player, BoxState state) =>

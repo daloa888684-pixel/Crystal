@@ -1,29 +1,31 @@
 [@Main]
 #SAY
-<判断/@Check> <清空/@Clear> <技能/@Skill> <还会/@Known> <锁/@Lock> <放/@Free> <脱/@Off> <星/@Stars> <格子/@Bag> <最多/@BagMost>\
+<判断/@Check> <清空/@Clear> <技能/@Skill> <还会/@Known> <锁/@Lock> <放/@Free> <加/@Grow> <没加/@Grown> <脱/@Off> <星/@Stars> <格子/@Bag> <最多/@BagMost>\
 <仓库/@Storage> <行会/@Guild> <经验/@Exp> <谁杀/@Who> <残血/@Weak> <写错/@Bad>
 
 [@Check]
 #IF
 CHECKHUM regression 2
 NOT CHECKHUM regression 3
+CHECKHUM >= 2 regression
+NOT CHECKHUM > 2 regression
 CHECKDURAEVA 验收矿 10
 NOT CHECKDURAEVA 验收矿 11
 NOT CHECKDURAEVA 没有的 0
 NOT CHECKMAGIC FireBall
 NOT CHECKTRANPOINT FireBall < 100
 #ACT
-MOV N1 1
+MOV U42 1
 #IF
 GENDER man
 #ACT
-INC N1
+INC U42
 #IF
 GENDER woman
 #ACT
-INC N1
+INC U42
 #IF
-EQUAL N1 2
+EQUAL U42 2
 #ACT
 LOCALMESSAGE "QA-OLD:都对" System
 
@@ -55,6 +57,18 @@ LOCALMESSAGE "QA-OLD:还会" System
 #ACT
 SET [77] 1
 LOCALMESSAGE "QA-OLD:锁了" System
+
+[@Grow]
+#ACT
+SET [78] 1
+SET [79] 1
+LOCALMESSAGE "QA-OLD:要加 <$BAGMAXCOUNT>" System
+
+[@Grown]
+#ACT
+SET [78] 0
+SET [79] 0
+LOCALMESSAGE "QA-OLD:还是 <$BAGMAXCOUNT>" System
 
 [@Free]
 #ACT

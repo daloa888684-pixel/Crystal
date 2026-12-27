@@ -90,6 +90,7 @@ public partial class NPCSegment
 
         table["SETSTORAGEOPEN"] = new("SETSTORAGEOPEN 2 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 2, 2, "第几个仓库"), ClassicGomNumberAt(a, 1, 1, 1, "开")), Act: call =>
         {
+            if (ClassicGomInTrigger(call)) return;
             if (!call.Number(0, 2, 2, "第几个仓库", out _) || !call.Number(1, 1, 1, "开", out _)) return;
             var account = call.Player.Account;
             int size = account.ExpandStorage();
@@ -135,8 +136,17 @@ public partial class NPCSegment
         index >= args.Count ? "少写了技能" : args[index].Contains("<$") || args[index].Contains('%') || ScriptVars.TryParseVar(args[index], out _) || ClassicGomTempVar.IsMatch(args[index]) || Envir.MagicInfoList.Count == 0 ||
             GomServerInfo.FindSpell(args[index].Trim('"')) != null ? null : $"没有技能「{args[index]}」";
 
+    /// <summary>“之前”的触发页跑完，引擎还要接着搬手上的东西，这时候不能把背包、仓库换成大的。</summary>
+    private static bool ClassicGomInTrigger(ClassicGomCall call)
+    {
+        if (!ScriptTriggers.TryGetInterceptArgs(call.Player, out _)) return false;
+        call.Fail("穿脱、掉落这类“之前”的触发页里不能改背包和仓库的格子，放到 NPC 的页里");
+        return true;
+    }
+
     private static void ChangeClassicGomBag(ClassicGomCall call)
     {
+        if (ClassicGomInTrigger(call)) return;
         if (!call.Number(1, 1, 206, "格数", out long amount)) return;
         var player = call.Player;
         long wanted = call.Text(0) == "=" ? amount : player.Info.Inventory.Length + amount;
@@ -153,7 +163,8 @@ public partial class NPCSegment
         table["GENDER"] = new("GENDER man", a => ClassicGomFirstError(ClassicGomCount(a, 1, 1), a.Count > 0 && !a[0].Contains("<$") && Gender(a[0]) == null ? $"性别「{a[0]}」不对，要写 man 或 woman" : null),
             Check: call => call.Player.Gender == Gender(call.Text(0)));
 
-        table["CHECKHUM"] = new("CHECKHUM 3 300", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 1, 0, int.MaxValue, "人数")), Check: call =>
+        table["CHECKHUM"] = new("CHECKHUM 3 300", a => a.Count > 2 ? ClassicGomPassOn // 引擎原来的写法：CHECKHUM >= 10 地图 [副本号]
+                : ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 1, 0, int.MaxValue, "人数")), Check: call =>
         {
             if (!call.Number(1, 0, int.MaxValue, "人数", out long people)) return false;
             if (VFMap(call.Player, call.Text(0)) is { } map) return map.Players.Count >= people;

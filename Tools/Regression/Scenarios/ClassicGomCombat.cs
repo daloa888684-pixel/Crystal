@@ -94,6 +94,12 @@ internal static partial class Scenarios
             await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == gate && packet.Damage == -1000);
             await one.Ping(token);
             Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.Damage < 0), "攻城时只该切到城门本身");
+            // 带推开的范围切割：城门、城墙只掉血，不动地方。
+            await ClassicGomPage(one, "@Shove", token, "推了门");
+            foreach (uint part in new[] { gate, wall }) await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == part && packet.Damage == -1000);
+            await Task.Delay(300, token);
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.ObjectPushed>(packet => packet.ObjectID == gate || packet.ObjectID == wall), "城门、城墙被推走了");
             await Place(one, 30, 28, token);
             await ClassicGomPage(one, "@Wall", token, "切了墙");
             await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == wall && packet.Damage == -1000);

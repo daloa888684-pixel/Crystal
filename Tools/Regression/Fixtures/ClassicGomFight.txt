@@ -2,7 +2,7 @@
 #SAY
 <木桩/@Stake> <杀手/@Killer> <清怪/@Clear> <满血/@Heal> <倍攻/@Power> <对人/@NoPower> <零/@AllZero> <恢复/@Normal> <一直/@Forever> <吸收/@Absorb> <保护/@Guard>\
 <切怪/@SweepBeast> <切人/@SweepMan> <吸血/@SweepSuck> <没范围/@NoSweep> <元素/@Element> <元素没了/@Element0> <脚下/@Alone>\
-<全图/@Crowd> <附近/@CrowdNear> <远处/@CrowdFar> <队伍/@CrowdGroup> <模式/@CrowdMode> <没这页/@CrowdLost> <写错/@Bad>
+<全图/@Crowd> <附近/@CrowdNear> <远处/@CrowdFar> <队伍/@CrowdGroup> <模式/@CrowdMode> <没这页/@CrowdLost> <连环叫/@CrowdLoop> <写错/@Bad>
 
 [@Stake]
 #ACT
@@ -158,6 +158,17 @@ MOV S1 模式
 MOV S2 <$USERNAME>
 GOTOLABEL 5 @收到 <$X> <$Y> 5 1 N1 S1 S2
 LOCALMESSAGE "QA-OLD:叫了" System
+
+[@CrowdLoop]
+#ACT
+GOTOLABEL 2 @连环 0
+LOCALMESSAGE "QA-OLD:叫了" System
+
+[@连环]
+#ACT
+LOCALMESSAGE "QA-OLD:收到 连环" System
+GOTOLABEL 2 @连环 0
+LOCALMESSAGE "QA-OLD:不该到这里" System
 
 [@CrowdLost]
 #ACT

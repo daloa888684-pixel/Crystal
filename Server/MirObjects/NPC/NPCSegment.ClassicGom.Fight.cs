@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Server.MirEnvir;
+using Server.MirObjects.Monsters;
 
 namespace Server.MirObjects;
 
@@ -161,7 +162,8 @@ public partial class NPCSegment
         int gain = (int)Math.Min(int.MaxValue, lost * Math.Min(sweep.ExtraValue, 100) / 100);
         if (sweep.Extra == 5 && !player.Dead) player.ChangeHP(gain);
         else if (sweep.Extra == 6 && !player.Dead) player.ChangeMP(gain);
-        if (target.Dead || target.Node == null) return;
+        // 城门、城墙、守城弓箭手只掉血：推开、中毒这些都不给。
+        if (target.Dead || target.Node == null || target is Wall or CastleGate or ConquestArcher) return;
         if (sweep.Extra == 4)
         {
             var away = target.CurrentLocation == sweep.Centre ? player.Direction : Functions.DirectionFromPoint(sweep.Centre, target.CurrentLocation);
@@ -199,7 +201,9 @@ public partial class NPCSegment
             Act: call =>
             {
                 var player = call.Player;
-                if (player.CurrentMap == null || !call.Number(0, 0, 8, "模式", out long mode)) return;
+                if (player.CurrentMap == null) return;
+                if (ScriptTriggers.IsEtRoutedPage(player)) { call.Fail("这一页是被 GOTOLABEL 叫来跑的，里面不能再叫人，不然会没完没了"); return; }
+                if (!call.Number(0, 0, 8, "模式", out long mode)) return;
                 int first = Ranged(call.Text(0)) ? 5 : 2;
                 if (!ClassicGomOption(call, first, 1, "包不包含自己", out int others)) return;
                 IEnumerable<PlayerObject> crowd = mode switch

@@ -156,6 +156,13 @@ internal static partial class Scenarios
             await Task.Delay(400, token);
             await one.Ping(token);
             Check.That(!one.HasBuffered<S.Chat>(chat => chat.Message == "QA-OLD:不该到这里"), "没有这一页还往下走");
+            // 被叫的页里又叫人：每人只跑一次就停。
+            await ClassicGomPage(one, "@CrowdLoop", token, "叫了", "收到 连环");
+            await Said(two, "收到 连环");
+            await Task.Delay(400, token);
+            await one.Ping(token);
+            await two.Ping(token);
+            Check.That(!one.HasBuffered<S.Chat>(chat => chat.Message is "QA-OLD:收到 连环" or "QA-OLD:不该到这里") && !two.HasBuffered<S.Chat>(Got), "被叫的页里又叫了一圈");
             await ClassicGomPage(one, "@Bad", token, "报完");
             await ClassicGomPage(one, "@Forever", token, "一直");
 
@@ -194,7 +201,7 @@ internal static partial class Scenarios
             bool Hurt(S.DamageIndicator packet) => packet.ObjectID == one.ObjectId && packet.Damage < 0;
         }
         await lab.Stop();
-        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomFight.txt", "@NoSweep", "@CrowdLost");
+        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomFight.txt", "@NoSweep", "@CrowdLost", "@连环");
 
         // 下线再上线：没时间限制的倍攻也没了。
         await lab.Start(Lab.FirstPort, token, "resume-node");
