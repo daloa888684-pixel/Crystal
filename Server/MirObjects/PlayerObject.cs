@@ -1580,6 +1580,7 @@ namespace Server.MirObjects
                 buff.ObjectID = ObjectID;
 
                 AddBuff(buff.Type, null, (int)buff.ExpireTime, buff.Stats, true, true, buff.Values);
+                if (buff.Type == BuffType.SwiftFeet) ActiveSwiftFeet = true;
             }
 
             // Restore poisons
