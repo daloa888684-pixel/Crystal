@@ -8801,7 +8801,7 @@ namespace Server.MirObjects
                 }
 
                 if (!Envir.Scripts.TryGetValue(scriptID, out var script)) return;
-                if (key == NPCScript.MainKey) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
+                if (isMain) ScriptTriggers.SocialEvent(this, "ClickNPC", ("NPCNAME", ob.Name));
                 script.Call(this, objectID, key);
 
                 break;

@@ -21,6 +21,8 @@ namespace Server.MirObjects
                 case "SETSHADOWSHOW":
                 case "SETBODYCOLOR":
                 case "H.SETBODYCOLOR":
+                case "HUMANHP" when parts.Length > 1 && parts[1].Length > 0 && !"+-=".Contains(parts[1][0]):
+                    return false; // 没写符号的是百分比写法，由人物命令处理
                 case "HUMANHP":
                 case "M.HUMANHP":
                     actions.Add(new NPCActions(ActionType.ScriptVisual, parts));
@@ -215,7 +217,12 @@ namespace Server.MirObjects
 
         private static void ApplyVisualHealth(MapObject target, PlayerObject source, List<string> args)
         {
-            if (target == null || target.Dead || args.Count < 3 || !Number(args, 2, 0, 1_000_000, out int value)) return;
+            if (args.Count < 3 || args[1] is not ("+" or "-" or "=") || !Number(args, 2, 0, 1_000_000, out int value))
+            {
+                ScriptPoint.Reject("应写 + - = 其中一个，空一格，再写 0 至 1000000 的数");
+                return;
+            }
+            if (target == null || target.Dead) return;
 
             int hp = target is HumanObject human ? human.HP : ((MonsterObject)target).HP;
             int delta = args[1] switch
