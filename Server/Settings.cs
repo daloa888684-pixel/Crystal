@@ -2169,8 +2169,13 @@ namespace Server
             var buy = reader.ReadBoundedUInt("Goods", "BuyPercent", 100, 1u, 1000u, writeDefaults);
             var sell = reader.ReadBoundedUInt("Goods", "SellPercent", 100, 1u, 1000u, writeDefaults);
             GoodsBuyPercent = buy;
-            GoodsSellPercent = sell;
+            GoodsSellPercent = Math.Min(sell, MaxSellPercent(buy));
+            if (GoodsSellPercent != sell)
+                MessageQueue.Instance.Enqueue($"【商店价格】买入 {buy}%、卖出 {sell}% 会让人买了马上卖就赚钱，卖出先按 {GoodsSellPercent}% 算。请改 Configs/GoodsSystem.ini 的 SellPercent。");
         }
+
+        // 商店按物品价格的一半收购，卖出倍率超过买入倍率的两倍就会倒挂。
+        public static uint MaxSellPercent(uint buyPercent) => Math.Min(1000, buyPercent * 2);
         public static void SaveGoods()
         {
             var reader = new InIReader(Path.Combine(ConfigPath, "GoodsSystem.ini"));
