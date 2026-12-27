@@ -133,7 +133,7 @@ public sealed class TextFile
         bool quoted = false;
         for (int i = 0; i < line.Length; i++)
             if (line[i] == '"') quoted = !quoted;
-            else if (!quoted && i > 0 && (line[i] == ';' || line[i] == '/' && i + 1 < line.Length && line[i + 1] == '/')) return line[..i].Trim();
+            else if (!quoted && i > 0 && (line[i] == ';' || line[i] == '/' && line[i - 1] != ':' && i + 1 < line.Length && line[i + 1] == '/')) return line[..i].Trim();
         return line;
     }
 
