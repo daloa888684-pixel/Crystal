@@ -131,6 +131,8 @@ namespace Client.MirControls
         }
         protected virtual void CreateTexture()
         {
+            if (!ClientGuards.CanMakeTexture(Size)) return;
+
             if (ControlTexture == null || ControlTexture.Disposed)
             {
                 DXManager.ControlList.Add(this);
