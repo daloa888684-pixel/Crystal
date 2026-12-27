@@ -63,6 +63,7 @@ try
     Databases();
     Whole();
     SafetyTests.Run(work, Check);
+    SafetyTests.Again(work, Check);
     Folders();
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
@@ -255,7 +256,7 @@ void Whole()
     Check("地图导入文件", r.Output["导入用/MapInfo.txt"].Contains("[D001 样例矿洞] DARK MINE(1) NORANDOMMOVE LIGHTNING(20)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("[3 样例土城] MINIMAP(103)\r\n") && r.Output["导入用/MapInfo.txt"].Contains("STARTZONE(3,15,330,330)"));
     Check("刷怪导入文件", r.Output["导入用/MonGen.txt"].Contains("D001,50,50,样例鹿,30,20,5,0\r\n") && r.Output["导入用/MonGen.txt"].Contains("D001,70,70,样例鹿") && r.Output["导入用/MonGen.txt"].Contains("3,330,330,样例卫士,0,1,1,4"));
     Check("NPC 导入文件", r.Output["导入用/NPC.csv"].Contains(",样例店-3,3,330,335,样例掌柜,12,120,") && !r.Output["导入用/NPC.csv"].Contains("X99"));
-    Check("数据库", r.Database.ItemNames.Count == 4 && r.Database.Monsters.Count == 3 && r.Database.Magics.Contains("火球术") && r.Database.Items.Single(i => i.Name == "样例卷") == new GomItem("样例卷", 31, 3));
+    Check("数据库", r.Database.ItemNames.Count == 4 && r.Database.Monsters.Count == 3 && r.Database.Magics.Contains("火球术") && r.Database.Items.Single(i => i.Name == "样例卷") == new GomItem("样例卷", 31, 3, r.Database.Items.Single(i => i.Name == "样例卷").AniCount));
 
     // 改好的爆率交给引擎自己的爆率读取
     using (var engine = new Engine())

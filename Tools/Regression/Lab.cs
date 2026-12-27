@@ -94,6 +94,12 @@ internal sealed class Lab : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
+            if (profile == "runtime-exit")
+            {
+                await process.WaitForExitAsync(deadline.Token);
+                Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
+                return;
+            }
             while (true)
             {
                 if (process.HasExited) throw new InvalidOperationException($"隔离服 {port} 退出 {process.ExitCode}");
@@ -225,6 +231,13 @@ internal sealed class Lab : IAsyncDisposable
         }
         else Fixture.Build(port, profile);
         var world = Envir.Main;
+        if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
+        if (profile == "runtime-exit")
+        {
+            try { Scenarios.VerifyRuntimeExit(world, report, port); }
+            finally { errorLog.Close(); }
+            return;
+        }
         world.Start();
         using var process = Process.GetCurrentProcess();
         using var measurement = new StreamWriter(Path.Combine(report, $"server-{port}-metrics.jsonl")) { AutoFlush = true };
@@ -240,6 +253,12 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (action == "runtime-display" && profile == "runtime-checks")
+                    {
+                        Scenarios.SendRuntimeLetters(world);
+                        Console.WriteLine("QA-DISPLAY");
+                        continue;
+                    }
                     if (action == "nation-level-save" && profile == "chat-extra-style")
                     {
                         Check.That(Settings.MinimumNationLevel == 0, "无国家等级配置的老服默认值错误");

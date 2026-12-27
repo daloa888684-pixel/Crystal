@@ -63,6 +63,13 @@ namespace GomImportCheck.Tests
                 var npc = bot.Npcs.Values.First(n => n.Name == shop);
                 await bot.Call(npc.ObjectID, token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                // #CALL 引进来的菜单，里面的按钮要点得动
+                await bot.Select(npc.ObjectID, "@办事", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("<帮我一下/@帮忙>")), 6);
+                await bot.Select(npc.ObjectID, "@帮忙", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("帮你办好了")), 6);
+                done.Add("点了公用文件里的菜单按钮");
+                await bot.Call(npc.ObjectID, token);
                 await bot.Select(npc.ObjectID, "@BUY", token);
                 var list = await bot.Expect<S.NPCGoods>(token, null, 6);
                 await bot.Until(() => list.List.All(i => bot.Items.ContainsKey(i.ItemIndex)), token);

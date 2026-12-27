@@ -1304,6 +1304,12 @@ namespace Client.MirScenes.Dialogs
             }
             else
             {
+                if (Notice.MultiText.Length > Globals.MaxGuildNoticeLines ||
+                    Notice.MultiText.Any(line => line == null || line.Length > Globals.MaxGuildNoticeLineLength))
+                {
+                    new MirMessageBox($"行会公告最多 {Globals.MaxGuildNoticeLines} 行，每行最多 {Globals.MaxGuildNoticeLineLength} 字。").Show();
+                    return;
+                }
                 Notice.Enabled = false;
                 NoticeEditButton.Index = 560;
                 NoticeEditButton.Visible = true;
