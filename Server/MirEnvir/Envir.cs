@@ -2280,6 +2280,7 @@ namespace Server.MirEnvir
                 RuntimeGuard.Run("结束怪物调度", FinishMonsterWorkers);
                 ShutdownStep("玩家下线", StopNetwork);
                 ShutdownStep("二手货", () => SaveGoods(true));
+                ShutdownStep("每日限爆计数", () => DropVisibility.SaveUsage());
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
                 ShutdownStep("行会", () => SaveGuilds(true));
@@ -3616,6 +3617,7 @@ namespace Server.MirEnvir
 
         private void CleanUp()
         {
+            int overfull = 0, spare = 0, parcels = 0;
             for (var i = 0; i < CharacterList.Count; i++)
             {
                 var info = CharacterList[i];
@@ -3652,15 +3654,15 @@ namespace Server.MirEnvir
 
                 if (info.Mail.Count > Settings.MailCapacity)
                 {
-                    for (var j = info.Mail.Count - 1 - (int)Settings.MailCapacity; j >= 0; j--)
-                    {
-                        if (info.Mail[j].DateOpened > Now && info.Mail[j].Collected && !info.Mail[j].Parcel)
-                        {
-                            info.Mail.Remove(info.Mail[j]);
-                        }
-                    }
+                    // 只统计，不删信
+                    overfull++;
+                    int old = info.Mail.Count - (int)Settings.MailCapacity;
+                    spare += info.Mail.Take(old).Count(mail => mail.Opened && !mail.Locked && !mail.Parcel);
+                    parcels += info.Mail.Take(old).Count(mail => mail.Parcel);
                 }
             }
+            if (overfull > 0)
+                MessageQueue.Enqueue($"邮件核对：{overfull} 个角色的邮件超过 {Settings.MailCapacity} 封。超出的旧信里，看过、没锁、没附件的有 {spare} 封，还有附件没领的有 {parcels} 封。这里只统计，没有删信。");
         }
 
         private void Connection(IAsyncResult result)
