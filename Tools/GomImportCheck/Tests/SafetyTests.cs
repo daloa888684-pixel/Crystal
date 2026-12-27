@@ -256,6 +256,27 @@ internal static partial class SafetyTests
         File.WriteAllBytes(Path.Combine(bad, "Mud2", "DB", "StdItems.DB"), File.ReadAllBytes(Path.Combine(bad, "Mud2", "DB", "StdItems.DB"))[..3000]);
         Check("物品表坏了就停", Throws(() => Go(bad, Path.Combine(work, "漏报结果"))) is var why && why.Contains("没读到物品数据库") && why.Contains("StdItems"), why);
 
+        // 护身符按张算；两种捆装共用一个拆包编号
+        string packs = Copy(version, "捆装版本"), more = Path.Combine(packs, "Mir200", "Envir");
+        File.Delete(Path.Combine(packs, "Mud2", "DB", "StdItems.DB"));
+        File.WriteAllText(Path.Combine(packs, "Mud2", "DB", "StdItems.csv"), "Name,StdMode,Shape,Weight,DuraMax,Price\r\n样例药,0,0,1,1,10\r\n护身符,25,5,1,10000,1000\r\n样例大捆,31,9,1,1,90\r\n样例小捆,31,9,1,1,30\r\n样例符捆,31,8,1,1,30\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(more, "UnbindList.txt"), "9 样例药 6 1\r\n8 护身符 2 1\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(more, "ShopItemList.txt"), "1 护身符 200 5 0 0 符\r\n1 样例药 200 5 0 0 药\r\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(more, "MakeItem.txt"), "[护身符]\r\n样例药 1\r\n", Samples.Gbk);
+        var pack = Go(packs, Path.Combine(work, "捆装结果"), false);
+        string written = File.ReadAllText(Path.Combine(pack.TestServer, "Envir", "NPCs", "00Default.txt"));
+        int big = pack.Items.Single(i => i.Name == "样例大捆").Shape, small = pack.Items.Single(i => i.Name == "样例小捆").Shape;
+        Check("两种捆装各用各的编号", big == 20009 && small != big && written.Contains($"[@_UseItem({big})]\r\n#IF\r\nHASBAGSPACE >= 6\r\n#ACT\r\nGIVEITEM 样例药 6\r\n#ELSEACT\r\nGIVEITEM 样例大捆 1") && written.Contains($"[@_UseItem({small})]") && written.Contains("GIVEITEM 样例小捆 1"), $"{big} {small}");
+        Check("一包护身符拆出来是 100 张", written.Contains("GIVEITEM 护身符 200"));
+        Check("打造一份也是一包", File.ReadAllText(Path.Combine(pack.TestServer, "Envir", "Recipe", "护身符.txt")).Contains("Amount 100"));
+        using (var box = new Engine())
+        {
+            File.Copy(Path.Combine(pack.TestServer, "Server.MirDB"), Path.Combine(box.Sandbox, "Server.MirDB"));
+            Envir.Main.MagicInfoList.Clear();
+            Envir.Main.LoadDB();
+            Check("商铺卖一包也是 100 张", Envir.Main.GameShopList.Single(s => s.Info.Name == "护身符").Count == 100 && Envir.Main.GameShopList.Single(s => s.Info.Name == "样例药").Count == 1);
+        }
+
         // 手填的对照表
         string output = Path.Combine(work, "手填结果"), tables = Path.Combine(output, "对照表"), looks = Path.Combine(tables, Tables.Looks);
         Go(version, output);

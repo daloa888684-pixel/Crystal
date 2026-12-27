@@ -55,6 +55,16 @@ public sealed class ImportResult
     public List<string> SharedPages { get; } = [];
     /// <summary>测试服文件夹；试搬时是空的。</summary>
     public string TestServer { get; set; } = "";
+    /// <summary>写测试服时要改的配置和脚本。</summary>
+    public List<FileEdit> Edits { get; } = [];
+    public List<Feature> Features { get; } = [];
+    public List<object[]> Parameters { get; } = [];
+    public List<Suit> Suits { get; } = [];
+    /// <summary>有配方的成品。</summary>
+    public HashSet<string> Recipes { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string Report { get; set; } = "";
     public TrialStart? Start { get; set; }
 }
+
+/// <summary>套装表里的一行：引擎没有对应的功能，原样列出来。</summary>
+public sealed record Suit(int Line, List<string> Items, string Text);

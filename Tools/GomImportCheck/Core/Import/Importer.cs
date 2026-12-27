@@ -11,7 +11,7 @@ namespace GomImportCheck.Import;
 /// 把 GOM 版本搬进雄哥引擎数据库的一份副本。
 /// 正式服文件夹只读：Server.MirDB 复制到临时目录，用引擎自己的 LoadDB / SaveDB 读写，所以存档格式和引擎永远一致。
 /// </summary>
-public sealed class Importer
+public sealed partial class Importer
 {
     private readonly ImportOptions _options;
     private readonly Action<string> _progress;
@@ -68,6 +68,7 @@ public sealed class Importer
         _names = new(Localization(engine.Sandbox));
         FindBroken();
         ReadTables();
+        ReadExtras();
         _lastRespawn = Envir.Main.RespawnIndex;
         var before = Snapshot();
         (_oldMaps, _oldNpcs) = ([.. Envir.Main.MapInfoList], [.. Envir.Main.NPCInfoList]);
@@ -84,6 +85,8 @@ public sealed class Importer
         LostLines();
         FindMapFiles();
         CheckWorld();
+        _progress("搬商铺、打造、沙城、经验这些…");
+        ImportExtras();
         CheckStartMaps();
 
         _progress("存盘，再用引擎读回来核对…");
@@ -202,7 +205,7 @@ public sealed class Importer
         world.DragonInfo.Enabled = false;
     }
 
-    private sealed record State(Dictionary<int, string> Items, Dictionary<int, string> Monsters, Dictionary<string, string> Magics, Dictionary<int, string> Maps, Dictionary<int, string> Npcs, int Respawns);
+    private sealed record State(Dictionary<int, string> Items, Dictionary<int, string> Monsters, Dictionary<string, string> Magics, Dictionary<int, string> Maps, Dictionary<int, string> Npcs, int Respawns, int Shop, int Castles);
 
     private int _lastRespawn;
 
@@ -216,7 +219,7 @@ public sealed class Importer
         }
         var w = Envir.Main;
         return new(First(w.ItemInfoList, i => i.Index, i => Bytes(i.Save)), First(w.MonsterInfoList, i => i.Index, i => Bytes(i.Save)), First(w.MagicInfoList, i => i.Spell.ToString(), i => Bytes(i.Save)),
-            First(w.MapInfoList, i => i.Index, i => Bytes(writer => OldSpawnsOnly(i, writer))), First(w.NPCInfoList, i => i.Index, i => Bytes(i.Save)), w.MapInfoList.Sum(m => m.Respawns.Count));
+            First(w.MapInfoList, i => i.Index, i => Bytes(writer => OldSpawnsOnly(i, writer))), First(w.NPCInfoList, i => i.Index, i => Bytes(i.Save)), w.MapInfoList.Sum(m => m.Respawns.Count), w.GameShopList.Count, w.ConquestInfoList.Count);
 
         // 往原有的地图里加了刷怪不算改动它，只比原来就有的那些
         void OldSpawnsOnly(MapInfo map, BinaryWriter writer)
@@ -253,6 +256,13 @@ public sealed class Importer
         int wanted = (_options.KeepWorld ? before.Respawns : 0) + spawn[0];
         if (after.Respawns != wanted) throw new UserException($"核对没通过：刷怪应该有 {wanted} 处，存盘后读回来是 {after.Respawns} 处。没有写出任何东西，把这句话发给 Claude。");
         _result.Tallies.Add(new("刷怪和守卫", Sum("刷怪"), spawn[0], 0, spawn[2], spawn[3], before.Respawns, after.Respawns, replaced));
+        bool ownShop = _shopRows > 0 && !_options.KeepWorld;
+        int[] shop = Count("商铺"), castle = Count("沙城");
+        int goods = (ownShop ? 0 : before.Shop) + shop[0], castles = (_options.KeepWorld ? before.Castles : 0) + castle[0];
+        if (after.Shop != goods) throw new UserException($"核对没通过：商铺应该有 {goods} 件，存盘后读回来是 {after.Shop} 件。没有写出任何东西，把这句话发给 Claude。");
+        if (after.Castles != castles) throw new UserException($"核对没通过：城堡应该有 {castles} 个，存盘后读回来是 {after.Castles} 个。没有写出任何东西，把这句话发给 Claude。");
+        if (_shopRows > 0) _result.Tallies.Add(new("商铺", _shopRows, shop[0], 0, 0, shop[3], before.Shop, after.Shop, ownShop ? replaced : ""));
+        if (castle[0] > 0) _result.Tallies.Add(new("城堡", castle[0], castle[0], 0, 0, 0, before.Castles, after.Castles, replaced));
     }
 
     private int Sum(string kind) => Count(kind).Sum();
@@ -309,6 +319,7 @@ public sealed class Importer
         Csv.Write(Path.Combine(Tables, Import.Tables.Races), ["GOM 的 Race", "现在用的引擎行为编号", "我填的引擎行为编号", "依据", "说明", "用在几个上", "例子"],
             _result.Behaviours.OrderBy(b => b.Basis == "拿不准" ? 0 : 1).ThenByDescending(b => b.Users.Count).Select(b => new object[] { b.Race, b.Engine, b.Filled, b.Basis, b.Detail, b.Users.Count, string.Join("、", b.Users.Take(4)) })
                 .Concat(_races.Where(r => !_result.Behaviours.Any(b => b.Race == r.Key)).Select(r => new object[] { r.Key, r.Value, r.Value, "你填的", "这次没用到，先留着", 0, "" })));
+        if (_result.Parameters.Count > 0) Csv.Write(Path.Combine(Tables, Import.Tables.Parameters), ["GOM 的参数", "意思", "版本里写的", "搬过去的值", "我填的（数字，或者 不搬）", "放在引擎哪里", "说明"], _result.Parameters);
         Csv.Write(Path.Combine(Tables, Import.Tables.Names), ["种类", "名字", "引擎里的", "GOM 的不同在哪", "现在怎么处理", "我的选择（跳过 / 用GOM的）"],
             _result.SameNames.Select(s => new object[] { s.Kind, s.Name, s.Engine, s.Difference, s.UseGom ? "用GOM的" : "跳过", s.Chosen })
                 .Concat(_choices.Where(c => !_result.SameNames.Any(s => s.Kind == c.Key.Item1 && s.Name.Equals(c.Key.Item2, StringComparison.OrdinalIgnoreCase))).Select(c => new object[] { c.Key.Item1, c.Key.Item2, "", "这次没用到，先留着", c.Value, c.Value })));
@@ -414,6 +425,7 @@ public sealed class Importer
                 var type = TypeOf(mode);
                 if (mode == 30 && row.Number("Source") == 1 && type == ItemType.Torch) type = ItemType.Medal;
                 if (mode is 2 or 31 && row.Number("AniCount") > 0) type = ItemType.Script;
+                else if (mode == 31 && _unbind.ContainsKey((int)row.Number("Shape"))) type = ItemType.Script;
                 var reference = _names.Item(name, type);
                 rows.Add((row, name, mode, type, reference));
                 // 先把能按名字对上的外观全部记下来，再定没对上的
@@ -462,6 +474,7 @@ public sealed class Importer
                 Count("物品")[0]++;
             }
             _result.Items.Add(item);
+            if (item.Type == ItemType.Script && item.Shape >= UnbindBase && _unbind.ContainsKey(item.Shape - UnbindBase)) Pack(item);
         }
         if (lastDigit > 0) _result.Warnings.Add($"有 {lastDigit} 件物品的名字结尾带数字或方括号，引擎显示时会把这一段去掉（只是显示，脚本和爆率不受影响）");
     }
@@ -479,7 +492,7 @@ public sealed class Importer
         var item = new ItemInfo { Name = name, Type = type, ToolTip = "" };
         var values = Convert(kind, row, name, mode, out var special);
         if (type == ItemType.Nothing && mode is not (44 or 45 or 46 or 47)) Note(kind, name, $"{mode} 类在引擎里没有对应的物品类型，搬成了普通物品，只能放背包、交给脚本");
-        if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，要用脚本写");
+        if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，UnbindList.txt 里也没有它的编号");
         if (type == ItemType.Medal) Note(kind, name, "当勋章搬的，要在引擎里打开扩展装备位才戴得上");
         if (mode == 10) item.RequiredGender = RequiredGender.Male;
         if (mode == 11) item.RequiredGender = RequiredGender.Female;
@@ -489,7 +502,8 @@ public sealed class Importer
         if (special.Contains(Import.Tables.Shape)) SetShape();
         if (special.Contains(Import.Tables.Requirement)) SetRequirement();
         if (special.Contains(Import.Tables.Stack)) SetStack();
-        if (special.Contains(Import.Tables.Count) && type == ItemType.Script) (item.Shape, item.Effect) = ((short)Clamp(kind, name, "AniCount", row.Number("AniCount"), 0, short.MaxValue), 1);
+        if (type == ItemType.Script && mode == 31 && row.Number("AniCount") <= 0) (item.Shape, item.Effect) = ((short)(UnbindBase + shape), 1);
+        else if (special.Contains(Import.Tables.Count) && type == ItemType.Script) (item.Shape, item.Effect) = ((short)Clamp(kind, name, "AniCount", row.Number("AniCount"), 0, short.MaxValue), 1);
         if (special.Contains(Import.Tables.Speed) && row.Number("MAC2") is not 0 and var speed) values["AttackSpeed"] = values.GetValueOrDefault("AttackSpeed") + (speed > 10 ? speed - 10 : -speed);
         if (special.Contains(Import.Tables.Source) && row.Number("Source") is not 0 and var source)
         {
@@ -590,6 +604,7 @@ public sealed class Importer
                 // GOM 一包符用一次扣 100 持久；引擎是一张一张叠着用
                 int count = (int)Math.Min(ushort.MaxValue, dura / 100);
                 item.StackSize = (ushort)count;
+                _sheets[name.Replace(" ", "")] = count;
                 if (values.TryGetValue("Price", out double price) && price > 0) values["Price"] = Math.Max(1, Math.Round(price / count));
                 Note(kind, name, $"GOM 一包能用 {count} 次，引擎按张算：最多叠 {count} 张，价格按张折算。脚本和爆率里给 1 个就是 1 张，要改数量");
             }
@@ -626,7 +641,7 @@ public sealed class Importer
     private static readonly Dictionary<string, (byte Ai, string Note)> KnownRaces = new()
     {
         ["11"] = (6, "守卫"), ["12"] = (6, "守卫"), ["82"] = (4, "两格喷毒"), ["95"] = (24, "从地下爬出来"), ["100"] = (23, "召唤的骷髅"), ["101"] = (15, "靠近才从石像活过来"),
-        ["107"] = (14, "全屏攻击加毒，不会动"), ["113"] = (18, "召唤的神兽"), ["114"] = (18, "召唤的神兽"), ["115"] = (13, "不会动，地刺攻击"), ["112"] = (57, "弓箭守卫"),
+        ["107"] = (14, "全屏攻击加毒，不会动"), ["113"] = (18, "召唤的神兽"), ["114"] = (18, "召唤的神兽"), ["115"] = (13, "不会动，地刺攻击"), ["112"] = (57, "弓箭守卫"), ["110"] = (81, "沙城的城门"), ["111"] = (82, "沙城的城墙"),
     };
 
     private void ImportMonsters()
@@ -829,6 +844,8 @@ public sealed class Importer
             if (flags.FirstOrDefault(f => f.StartsWith("NORECONNECT(")) is { } back) map.NoReconnectMap = back["NORECONNECT(".Length..].TrimEnd(')');
             MiniMap(map, flags);
         }
+        int wanted = text.Split("\r\n").Count(l => l.Contains(" -> ")), got = edit.MapInfoList.Sum(m => m.Movements.Count);
+        if (got != wanted) _result.Warnings.Add($"地图连接写了 {wanted:N0} 条，引擎只收了 {got:N0} 条，进游戏把主要的传送口走一遍");
         return [.. edit.MapInfoList];
     }
 
@@ -913,7 +930,7 @@ public sealed class Importer
     private void FindMapFiles()
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in new[] { Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
+        foreach (string folder in new[] { Outside("Map") ?? Path.Combine(Mir200, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
             if (Directory.Exists(folder))
                 foreach (string file in Directory.EnumerateFiles(folder, "*.map", new EnumerationOptions { IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true, MaxRecursionDepth = 3 }))
                     // 空文件不是地图

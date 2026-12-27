@@ -46,7 +46,7 @@ public static class Scanner
         OtherFiles(result);
         AddVariables(result, rewriter);
         progress("让引擎把改好的脚本载入一遍…");
-        Verify(engine, result);
+        Verify(engine, result, progress);
         result.Pitfalls = Pitfalls.Find(result);
         if (result.ScriptFiles == 0 && result.Encrypted.Count == 0) result.Warnings.Add("Market_Def、QuestDiary 这些文件夹里没有读到脚本，确认一下拖的是不是完整的版本");
         return result;
@@ -77,7 +77,7 @@ public static class Scanner
                 result.NotChecked.Add(name switch { "Castle" => "Castle 文件夹（沙城配置）", "MonUseItems" => "MonUseItems 文件夹（人形怪装备）", _ => "Mon_Def 文件夹（怪物脚本）" });
     }
 
-    private static void Verify(Engine engine, ScanResult result)
+    private static void Verify(Engine engine, ScanResult result, Action<string> progress)
     {
         foreach (var (name, content) in result.Output)
         {
@@ -90,8 +90,10 @@ public static class Scanner
         }
         engine.AddNames(result.Database.ItemNames, result.Database.Monsters);
         var missing = result.Missing.Where(m => m.Kind == "物品").Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)))
+        var npcs = result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (string name in npcs)
         {
+            if (result.LoadedScripts % 100 == 0) progress($"让引擎把改好的脚本载入一遍… {result.LoadedScripts:N0} / {npcs.Count:N0}");
             string script = name["Envir/NPCs/".Length..^4];
             var (pages, messages) = engine.Load(script.Replace('/', Path.DirectorySeparatorChar), script.Equals("00Default", StringComparison.OrdinalIgnoreCase));
             result.LoadedScripts++;

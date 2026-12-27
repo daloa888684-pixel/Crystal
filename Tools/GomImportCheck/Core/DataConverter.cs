@@ -39,6 +39,9 @@ public sealed class DataConverter
     // ---------- 地图 ----------
 
     /// <summary>先读地图，脚本和刷怪要拿它来查地图在不在。</summary>
+    /// <summary>引擎找地图分大小写，版本里 D001 和 d001 混着写，统一成登记时的写法，不然连接和出生点会悄悄丢掉。</summary>
+    private string Real(string map) => Maps.TryGetValue(map, out string? own) ? own : map;
+
     public void ReadMaps()
     {
         if (Open("MapInfo.txt") is not { } file) return;
@@ -112,6 +115,7 @@ public sealed class DataConverter
                     // 同一个参数有的写法收、有的不收，按最差的显示
                     flags[key] = (outcome > old.Item1 ? outcome : old.Item1, old.Item2 + 1, old.Item3, outcome >= old.Item1 && why.Length > 0 ? why : old.Item4);
                     if (outcome == Outcome.No) continue;
+                    if (target == "NORECONNECT" && argument != null) argument = Real(argument);
                     kept.Add(argument == null ? target : $"{target}({argument})");
                 }
                 if (minimaps.TryGetValue(id, out string? image) && !kept.Any(k => k.StartsWith("MINIMAP("))) kept.Add($"MINIMAP({image})");
@@ -130,6 +134,7 @@ public sealed class DataConverter
                 if (!Maps.Contains(map)) { good = false; _result.Missing.Add(new("地图", map, name, number, "地图连接：" + line)); }
             if (!good) { failed++; Bad(title, name, number, line, "连接的地图没有登记，引擎会跳过这一条"); continue; }
             string extra = Regex.IsMatch(link.Groups[7].Value, "NEEDHOLE", RegexOptions.IgnoreCase) ? " NEEDHOLE" : "";
+            (from, to) = (Real(from), Real(to));
             string clean = $"{from} {link.Groups[2].Value},{link.Groups[3].Value} -> {to} {link.Groups[5].Value},{link.Groups[6].Value}{extra}";
             body.Append(clean).Append("\r\n");
             if (clean == line) direct++; else changed++;
@@ -171,7 +176,7 @@ public sealed class DataConverter
             int size = c.Length > 4 && Int(c[4], out int range) ? range : 10;
             if (size <= 0) { failed++; Bad(title, name, i + 1, line, "多边形安全区，引擎只有方形的，要在地图编辑里自己画一个差不多大的"); continue; }
             if (Maps.Count > 0 && !Maps.Contains(c[0])) { failed++; _result.Missing.Add(new("地图", c[0], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
-            _mapText.Append($"STARTZONE({c[0]},{size},{x},{y})\r\n");
+            _mapText.Append($"STARTZONE({Real(c[0])},{size},{x},{y})\r\n");
             good++;
         }
         _result.Data.Add(new(title, name, total, 0, good, failed, "并进了导入用的 MapInfo.txt"));
@@ -211,7 +216,7 @@ public sealed class DataConverter
                 if (!monster) _result.Missing.Add(new("怪物", c[3], name, i + 1, line));
                 if (!map) { failed++; Bad(title, name, i + 1, line, "地图没有登记"); continue; }
                 if (c.Skip(7).Any(v => v is not "0")) extras++;
-                _spawns.Add($"{c[0]},{x},{y},{c[3]},{range},{count},{Math.Max(1, delay)},0");
+                _spawns.Add($"{Real(c[0])},{x},{y},{c[3]},{range},{count},{Math.Max(1, delay)},0");
                 good++;
             }
         }
@@ -239,7 +244,7 @@ public sealed class DataConverter
             string guard = m.Groups[1].Value, map = m.Groups[2].Value;
             if (Maps.Count > 0 && !Maps.Contains(map)) { failed++; _result.Missing.Add(new("地图", map, name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
             if (_result.Database.Monsters.Count > 0 && !_result.Database.Monsters.Contains(guard)) _result.Missing.Add(new("怪物", guard, name, i + 1, line));
-            _spawns.Add($"{map},{m.Groups[3].Value},{m.Groups[4].Value},{guard},0,1,1,{int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) % 8}");
+            _spawns.Add($"{Real(map)},{m.Groups[3].Value},{m.Groups[4].Value},{guard},0,1,1,{int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) % 8}");
             good++;
         }
         _result.Data.Add(new(title, name, total, 0, good, failed, "并进了导入用的 MonGen.txt"));
@@ -271,7 +276,7 @@ public sealed class DataConverter
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
-                rows.Add($"新{++index},{output},{c[1]},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");
+                rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");
                 good++;
             }
             _result.Data.Add(new(title, name, total, 0, good, failed, "外观编号照抄，两边的 NPC 素材编号不一样，进游戏要对一遍"));

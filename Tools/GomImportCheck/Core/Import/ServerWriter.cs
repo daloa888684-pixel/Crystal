@@ -60,6 +60,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             progress("放进搬好的数据库、脚本、爆率…");
             Copy(database, Path.Combine(building, "Server.MirDB"));
             Scripts(building);
+            Edits(building);
             Maps(building);
             MapTitles(building);
             SwitchOff(building);
@@ -103,8 +104,9 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
     private void Scripts(string root)
     {
         var skipped = result.SameNames.Where(s => s.Kind == "怪物" && !s.UseGom).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, text) in result.Scan.Output)
+        foreach (var (name, converted) in result.Scan.Output)
         {
+            string text = name.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase) ? Craft(name, converted) : converted;
             if (!name.StartsWith("Envir/", StringComparison.Ordinal)) continue;
             string path = Path.GetFullPath(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)));
             if (!FolderTools.Inside(path, root)) continue;
@@ -123,6 +125,34 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
             result.Remarks.Add(new(drop ? "爆率" : "脚本", name["Envir/".Length..], "引擎里也有这个文件，测试服里换成了版本的", false));
 
             void Skip(string why) => result.Remarks.Add(new(drop ? "爆率" : "脚本", name["Envir/".Length..], why, true));
+        }
+    }
+
+    /// <summary>有打造功能的 NPC：GOM 按 [goods] 里的物品列配方，引擎要单独写一段 [RECIPE]。</summary>
+    private string Craft(string name, string text)
+    {
+        if (result.Recipes.Count == 0 || !text.Contains("[@CRAFT", StringComparison.OrdinalIgnoreCase) && !text.Contains("/@CRAFT", StringComparison.OrdinalIgnoreCase)) return text;
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var made = lines.SkipWhile(l => !l.Trim().Equals("[TRADE]", StringComparison.OrdinalIgnoreCase)).Skip(1).TakeWhile(l => !l.TrimStart().StartsWith('[')).Select(l => l.Trim().Split([' ', '\t'])[0]).Where(result.Recipes.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (made.Count > 0) return text.TrimEnd() + "\r\n\r\n[RECIPE]\r\n" + string.Join("\r\n", made) + "\r\n";
+        result.Remarks.Add(new("打造", name["Envir/".Length..], "这个 NPC 有打造功能，但它的 [goods] 里没有一件有配方，打造窗口会是空的", false));
+        return text;
+    }
+
+    private void Edits(string root)
+    {
+        foreach (var edit in result.Edits)
+        {
+            string path = Path.GetFullPath(Path.Combine(root, edit.Path.Replace('/', Path.DirectorySeparatorChar)));
+            if (!FolderTools.Inside(path, root)) continue;
+            string old = "";
+            if (File.Exists(path))
+            {
+                var file = TextFile.Read(path, edit.Path);
+                if (file.State != FileState.Normal) { result.Remarks.Add(new("配置", edit.Path, "引擎原来的这个文件读不出来，没有改", true)); continue; }
+                old = string.Join("\r\n", file.Lines);
+            }
+            Put(path, edit.Change(old));
         }
     }
 
