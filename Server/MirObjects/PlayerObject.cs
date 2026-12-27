@@ -10960,7 +10960,7 @@ namespace Server.MirObjects
                 CanCreateGuild = false;
                 return;
             }
-            if (Name.Contains('\\'))
+            if (Name.Contains('\\') || NpcLayoutExtras.WritesTags(Name))
             {
                 CanCreateGuild = false;
                 return;

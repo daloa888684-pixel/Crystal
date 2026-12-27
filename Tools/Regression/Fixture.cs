@@ -620,6 +620,8 @@ internal static class Fixture
             }
             world.ItemIndex = 58;
         }
+        if (profile == "npc-layout-more")
+            world.ItemInfoList.Add(new ItemInfo { Index = 60, Name = "验收灵符", Type = ItemType.Amulet, Image = 7, StackSize = 1, Durability = 1000 });
         if (profile == "npc-role-tokens")
         {
             ItemType[] types = [ItemType.Weapon, ItemType.Armour, ItemType.Helmet, ItemType.Torch, ItemType.Necklace, ItemType.Bracelet, ItemType.Bracelet, ItemType.Ring, ItemType.Ring, ItemType.Amulet, ItemType.Belt, ItemType.Boots, ItemType.Stone, ItemType.Mount];
@@ -1317,6 +1319,8 @@ internal static class Fixture
             File.WriteAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"),
                 script.Replace("%FORTY_FIELDS%", string.Join(Environment.NewLine, fields)));
         }
+        if (profile == "npc-layout-more")
+            File.Copy(Path.Combine(fixtures, "NpcLayoutMore.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "et-npc-input-prompts")
             File.Copy(Path.Combine(fixtures, "EtNpcInputPrompts.txt"), Path.Combine(Settings.NPCPath, "RegressionGuide.txt"), overwrite: true);
         if (profile == "npc-equipment-slots")

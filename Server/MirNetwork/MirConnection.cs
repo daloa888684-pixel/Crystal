@@ -2408,7 +2408,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
             if (GameValidation.TryReply(Player, p) || Player.TryCompleteEtNpcInput(p)) return;
 
-            Player.NPCData["NPCInputStr"] = p.Value;
+            Player.NPCData["NPCInputStr"] = NpcLayoutExtras.PlainInput(p.Value); //输入里写的排版标签不算数（claude/npc-layout-more）
 
             if (p.NPCID == Envir.DefaultNPC.LoadedObjectID && Player.NPCObjectID == Envir.DefaultNPC.LoadedObjectID)
             {
