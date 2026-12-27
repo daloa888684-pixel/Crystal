@@ -369,11 +369,25 @@ namespace Server.MirEnvir
                 _previous = _filled;
                 _filled = null;
                 for (int i = 0; i < values.Count && i < written.Count; i++)
-                    if (!string.Equals(written[i], values[i], StringComparison.Ordinal))
+                    if (!string.Equals(written[i], values[i], StringComparison.Ordinal) && IsWhole(written[i]))
                         (_filled ??= new HashSet<string>(ReferenceEqualityComparer.Instance)).Add(values[i]);
             }
 
             public void Dispose() => _filled = _previous;
+
+            /// <summary>整个参数就是一个 &lt;$…&gt; 或 %… 才算。U&lt;$STR(N1)&gt; 是作者自己拼的变量名，照旧取值。</summary>
+            private static bool IsWhole(string text)
+            {
+                if (text.StartsWith('%')) return text.Skip(1).All(letter => letter == '_' || char.IsLetterOrDigit(letter));
+                if (!text.StartsWith("<$", StringComparison.Ordinal)) return false;
+                int depth = 0;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    if (text[i] == '<') depth++;
+                    else if (text[i] == '>' && --depth == 0) return i == text.Length - 1;
+                }
+                return false;
+            }
         }
 
         internal static bool IsFilled(string value) => _filled != null && _filled.Contains(value);
