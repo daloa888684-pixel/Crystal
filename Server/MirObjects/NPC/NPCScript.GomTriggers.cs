@@ -36,7 +36,7 @@ namespace Server.MirObjects
                 bool pickupEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtPickupPage(name);
                 bool upgradeEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtUpgradePage(name);
                 bool castleEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtCastleEventPage(name);
-                if (!timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !upgradeEvent && !castleEvent && !(Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsOldGomPage(name)) && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames).Concat(ScriptTriggers.EtStallPageNames)
+                if (!timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !upgradeEvent && !castleEvent && !(Type == NPCScriptType.AutoPlayer && (ScriptTriggers.IsOldGomPage(name) || ScriptTriggers.IsClassicGomPage(name))) && !ScriptTriggers.GomTriggerPageNames.Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames).Concat(ScriptTriggers.EtStallPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
                 if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;

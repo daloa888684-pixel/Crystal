@@ -198,6 +198,7 @@ namespace Server.MirEnvir
                     {
                         var args = DamageArgs(hit, type);
                         AddObjectArgs(args, "TARGET", target);
+                        WithCurrentTarget(args, target); //<$C.USERNAME> 等（claude/gom-cmd3-combat）
                         args["TARGETOBJECTID"] = target.ObjectID.ToString();
                         args["TARGETISMONSTER"] = target is MonsterObject ? "1" : "0";
                         args["TRIGGERNAME"] = args["TARGETNAME"];
@@ -218,6 +219,7 @@ namespace Server.MirEnvir
                     {
                         var args = DamageArgs(hit, type);
                         AddObjectArgs(args, "ATTACKER", attacker);
+                        WithCurrentTarget(args, attacker); //<$C.USERNAME> 等（claude/gom-cmd3-combat）
                         args["TRIGGERNAME"] = args["ATTACKERNAME"];
                         if (!RunIntercept(struckPlayer, keys, args)) return 0;
                         hit = ReadDamage(args, hit);
@@ -337,6 +339,7 @@ namespace Server.MirEnvir
         /// <summary>施法前（冷却、蓝量都够，还没扣蓝）。返回 false = 脚本拦截，不放这个技能。</summary>
         public static bool BeforeMagic(PlayerObject player, UserMagic magic, int cost, uint targetID, Point location)
         {
+            if (!BeforeClassicGomMagic(player, magic, targetID)) return false; //[@Magic技能号]（claude/gom-cmd3-combat）
             if (!BeginMagicOn || player == null || magic?.Info == null || !HasTrigger("BeginMagic")) return true;
 
             string code = magic.Spell.ToString();

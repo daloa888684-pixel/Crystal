@@ -70,7 +70,7 @@ public sealed class Rewriter
 
     // ---------- 变量 ----------
 
-    private static readonly Regex InText = new(@"<\$STR\(\s*([A-Za-z])(\d{1,3})\s*\)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex InText = new(@"<\$(C?)STR\(\s*([A-Za-z])(\d{1,3})\s*\)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Bare = new(@"^([A-Za-z])(0|[1-9]\d{0,3})$", RegexOptions.Compiled);
     /// <summary>第一个参数是变量名、后面是取值的命令。</summary>
     private static readonly HashSet<string> Arithmetic = new(StringComparer.OrdinalIgnoreCase)
@@ -97,9 +97,9 @@ public sealed class Rewriter
     public string Tokens(string text, bool robot = false)
     {
         _robot = robot;
-        text = InText.Replace(text, m => MapVariable(m.Groups[1].Value, m.Groups[2].Value) is { } mapped ? $"<$STR({mapped})>" : m.Value);
+        text = InText.Replace(text, m => MapVariable(m.Groups[2].Value, m.Groups[3].Value) is { } mapped ? $"<${m.Groups[1].Value}STR({mapped})>" : m.Value);
         // GOM 里 GAMEGOLD 是元宝，引擎里是金币
-        return Regex.Replace(text, @"<\$(GAMEGOLD|GOLDCOUNT)>", m => m.Groups[1].Value.Equals("GAMEGOLD", StringComparison.OrdinalIgnoreCase) ? "<$CREDIT>" : "<$GAMEGOLD>", RegexOptions.IgnoreCase);
+        return Regex.Replace(text, @"<\$(C\.)?(GAMEGOLD|GOLDCOUNT)>", m => $"<${m.Groups[1].Value}{(m.Groups[2].Value.Equals("GAMEGOLD", StringComparison.OrdinalIgnoreCase) ? "CREDIT" : "GAMEGOLD")}>", RegexOptions.IgnoreCase);
     }
 
     /// <summary>
