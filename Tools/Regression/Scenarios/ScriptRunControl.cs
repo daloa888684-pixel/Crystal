@@ -87,12 +87,12 @@ internal static partial class Scenarios
 
         [@Turns]
         #ACT
-        LOOPGOTO @Turns 10000
+        LOOPGOTO @Turns 50000
 
         [@Work]
         #ACT
         MOV U71 0
-        While U71 < 1500
+        While U71 < 2900
         INC U71 1
         EndWhile
         GOTO @Worked
@@ -254,15 +254,15 @@ internal static partial class Scenarios
             await OpenGuide(first, token);
             await first.Select(npc, "@Work", token);
             var work = await first.Expect<S.Chat>(token, chat => chat.Message.StartsWith("QA-RUN-WORK:", StringComparison.Ordinal));
-            Check.That(work.Message == "QA-RUN-WORK:1500", $"长循环没跑完：{work.Message}");
+            Check.That(work.Message == "QA-RUN-WORK:2900", $"长循环没跑完：{work.Message}");
         }
         await OpenGuide(first, token);
         await first.Select(npc, "@Hop", token);
         var hop = await first.Expect<S.Chat>(token, chat => chat.Message.StartsWith("QA-RUN-HOP:", StringComparison.Ordinal), 30);
         Check.That(hop.Message == "QA-RUN-HOP:150", $"连续跳转没跑完：{hop.Message}");
         string ini = File.ReadAllText(Path.Combine(lab.NodeDirectory(Lab.FirstPort), "Configs", "ScriptLimits.ini"));
-        Check.That(ini.Contains("StepLimit=10000") && ini.Contains("JumpLimit=200"), "没有生成上限配置");
-        return "来回跳、一页跳两处、三层循环、循环套自己都停得下来，别的玩家不卡；1500 圈的循环和 150 次跳转照常跑完";
+        Check.That(ini.Contains("StepLimit=50000") && ini.Contains("JumpLimit=200"), "没有生成上限配置");
+        return "来回跳、一页跳两处、三层循环、循环套自己都停得下来，别的玩家不卡；2900 圈的循环和 150 次跳转照常跑完";
     }
 
     [Scenario(1005, "怪物出生页层数")]
