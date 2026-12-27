@@ -937,42 +937,9 @@ namespace Client.MirScenes.Dialogs
                 yield break;
             }
 
-            List<string> chat = new List<string>();
-
             int chatWidth = Settings.Resolution != 800 ? 614 : 390;
-            int index = 0;
-
-            for (int i = 1; i < text.Length; i++)
-            {
-                if (i - index < 0) continue;
-
-                if (TextRenderer.MeasureText(CMain.Graphics, text.Substring(index, i - index), ChatFont).Width > chatWidth)
-                {
-                    int offset = i - index;
-                    int newIndex = i - 1;
-
-                    var itemLinkMatches = RegexFunctions.ChatItemLinks.Matches(text.Substring(index)).Cast<Match>();
-
-                    if (itemLinkMatches.Any())
-                    {
-                        var match = itemLinkMatches.SingleOrDefault(x => (x.Index < (i - index)) && (x.Index + x.Length > offset - 1));
-
-                        if (match != null)
-                        {
-                            offset = match.Index;
-                            newIndex = match.Index;
-                        }
-                    }
-
-                    if (newIndex <= index) continue;
-                    chat.Add(text.Substring(index, offset - 1));
-                    index = newIndex;
-                }
-            }
-
-            chat.Add(text.Substring(index, text.Length - index));
-
-            foreach (string line in chat)
+            foreach (string line in RegexFunctions.ChatRows(text, visible =>
+                TextRenderer.MeasureText(CMain.Graphics, visible, ChatFont).Width <= chatWidth))
                 yield return new ChatHistory { Text = line, BackColour = message.BackColour, ForeColour = message.ForeColour, Type = message.Type };
         }
 
@@ -1081,38 +1048,13 @@ namespace Client.MirScenes.Dialogs
                     ChatTextBox.TextBox.SelectionStart = ChatTextBox.Text.Length;
                 };
 
-                string currentLine = History[i].Text;
-
-                int oldLength = currentLine.Length;
-
-                Capture capture = null;
-
-                foreach (Match match in RegexFunctions.ChatItemLinks.Matches(currentLine).Cast<Match>().OrderBy(o => o.Index).ToList())
+                bool darkBackground = row.BackColour == Color.Blue || row.BackColour == Color.DarkRed;
+                temp.Text = RegexFunctions.CleanChatString(row.Text, (link, prefix) =>
                 {
-                    try
-                    {
-                        int offSet = oldLength - currentLine.Length;
-
-                        capture = match.Groups[1].Captures[0];
-                        string[] values = capture.Value.Split('/');
-                        currentLine = currentLine.Remove(capture.Index - 1 - offSet, capture.Length + 2).Insert(capture.Index - 1 - offSet, values[0]);
-                        string text = currentLine.Substring(0, capture.Index - 1 - offSet) + " ";
-                        Size size = TextRenderer.MeasureText(CMain.Graphics, text, temp.Font, temp.Size, TextFormatFlags.TextBoxControl);
-
-                        bool darkBackground = History[i].BackColour == Color.Blue || History[i].BackColour == Color.DarkRed;
-                        ChatLink(values[0], ulong.Parse(values[1]), temp.Location.Add(new Point(size.Width - 10, 0)), darkBackground);
-                    }
-                    catch(Exception ex)
-                    {
-                        //Temporary debug to catch unknown error
-                        CMain.SaveError(ex.ToString());
-                        CMain.SaveError(currentLine);
-                        CMain.SaveError(capture.Value);
-                        throw;
-                    }
-                }
-
-                temp.Text = currentLine;
+                    Size size = TextRenderer.MeasureText(CMain.Graphics, prefix + " ", temp.Font,
+                        temp.Size, TextFormatFlags.TextBoxControl);
+                    ChatLink(link.Name, link.Id, temp.Location.Add(new Point(size.Width - 10, 0)), darkBackground);
+                });
 
                 y += 13;
                 if (i - StartIndex == LineCount - 1) break;

@@ -4649,74 +4649,55 @@ namespace Server.MirObjects
         }
         private string ProcessChatItems(string text, List<PlayerObject> recipients, List<ChatItem> chatItems)
         {
-            if (chatItems == null)
-            {
-                return text;
-            }
+            if (string.IsNullOrEmpty(text) || !text.Contains('<')) return text;
 
-            foreach (var chatItem in chatItems)
-            {
-                if (chatItem == null || string.IsNullOrEmpty(chatItem.Title) || chatItem.Title.Length > Globals.MaxChatLength) continue;
-                string marker = $"<{chatItem.Title}>";
-                int start = text.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-                if (start < 0) continue;
-
-                UserItem[] array;
-
-                switch (chatItem.Grid)
+            // 只在原文中匹配一次。由服务器确认实物后生成的编号，不再作为玩家输入解析。
+            var links = new Dictionary<string, Queue<ChatItem>>(StringComparer.OrdinalIgnoreCase);
+            if (chatItems != null)
+                foreach (var entry in chatItems)
                 {
-                    case MirGridType.Inventory:
-                        array = Info.Inventory;
-                        break;
-                    case MirGridType.Storage:
-                        if (!CanAccessStorage()) return text;
-                        array = Info.AccountInfo.Storage;
-                        break;
-                    case MirGridType.HeroInventory:
-                        if (!HasHero || !HeroSpawned)
-                            return text;
-                        array = CurrentHero.Inventory;
-                        break;
-                    default:
-                        continue;
+                    if (entry == null || entry.UniqueID == 0 || string.IsNullOrWhiteSpace(entry.Title) ||
+                        entry.Title.Length > Globals.MaxChatLength) continue;
+                    if (!links.TryGetValue(entry.Title, out var queue)) links[entry.Title] = queue = new();
+                    queue.Enqueue(entry);
                 }
 
-                UserItem item = array?.FirstOrDefault(candidate => candidate != null && candidate.UniqueID == chatItem.UniqueID);
-                if (item?.Info != null)
+            int length = text.Length;
+            return RegexFunctions.ChatTags.Replace(text, match =>
+            {
+                string title = match.Groups[1].Value;
+                string plain = title.Contains('/') ? $"＜{title}＞" : match.Value;
+                if (!links.TryGetValue(title, out var candidates)) return plain;
+                UserItem item = null;
+                while (candidates.TryDequeue(out var entry))
                 {
-                    string replacement = $"<{item.FriendlyName}/{item.UniqueID}>";
-                    if (text.Length - marker.Length + replacement.Length > 16000) continue;
-                    text = text.Remove(start, marker.Length).Insert(start, replacement);
-                    if (recipients == null)
+                    UserItem[] array = entry.Grid switch
                     {
-                        for (int i = CurrentMap.Players.Count - 1; i >= 0; i--)
-                        {
-                            PlayerObject player = CurrentMap.Players[i];
-                            if (player == this) continue;
-
-                            if (player == null || player.Info == null || player.Node == null) continue;
-
-                            if (Functions.InRange(CurrentLocation, player.CurrentLocation, Globals.DataRange))
-                            {
-                                player.CheckItem(item);
-
-                                if (!player.Connection.SentChatItem.Contains(item))
-                                {
-                                    player.Enqueue(new S.NewChatItem { Item = item });
-                                    player.Connection.SentChatItem.Add(item);
-                                }
-                            }
-                        }
-                    }
-                    else
+                        MirGridType.Inventory => Info.Inventory,
+                        MirGridType.Storage when CanAccessStorage() => Info.AccountInfo.Storage,
+                        MirGridType.HeroInventory when HasHero && HeroSpawned => CurrentHero.Inventory,
+                        _ => null
+                    };
+                    item = array?.FirstOrDefault(candidate => candidate?.UniqueID == entry.UniqueID);
+                    if (item?.Info != null) break;
+                }
+                if (item?.Info == null) return plain;
+                string name = item.FriendlyName?.Replace('<', '＜').Replace('>', '＞');
+                if (string.IsNullOrWhiteSpace(name)) return plain;
+                string replacement = $"<{name}/{item.UniqueID}>";
+                if (length - match.Length + replacement.Length > 16000) return plain;
+                length += replacement.Length - match.Length;
+                if (recipients == null)
+                {
+                    for (int i = CurrentMap.Players.Count - 1; i >= 0; i--)
                     {
-                        for (int i = 0; i < recipients.Count; i++)
+                        PlayerObject player = CurrentMap.Players[i];
+                        if (player == this) continue;
+
+                        if (player == null || player.Info == null || player.Node == null) continue;
+
+                        if (Functions.InRange(CurrentLocation, player.CurrentLocation, Globals.DataRange))
                         {
-                            PlayerObject player = recipients[i];
-                            if (player == this) continue;
-
-                            if (player == null || player.Info == null || player.Node == null) continue;
-
                             player.CheckItem(item);
 
                             if (!player.Connection.SentChatItem.Contains(item))
@@ -4726,17 +4707,35 @@ namespace Server.MirObjects
                             }
                         }
                     }
-
-                    if (!Connection.SentChatItem.Contains(item))
+                }
+                else
+                {
+                    for (int i = 0; i < recipients.Count; i++)
                     {
-                        Enqueue(new S.NewChatItem { Item = item });
-                        Connection.SentChatItem.Add(item);
+                        PlayerObject player = recipients[i];
+                        if (player == this) continue;
+
+                        if (player == null || player.Info == null || player.Node == null) continue;
+
+                        player.CheckItem(item);
+
+                        if (!player.Connection.SentChatItem.Contains(item))
+                        {
+                            player.Enqueue(new S.NewChatItem { Item = item });
+                            player.Connection.SentChatItem.Add(item);
+                        }
                     }
                 }
-            }
 
-            return text;
+                if (!Connection.SentChatItem.Contains(item))
+                {
+                    Enqueue(new S.NewChatItem { Item = item });
+                    Connection.SentChatItem.Add(item);
+                }
+                return replacement;
+            });
         }
+
         public void Turn(MirDirection dir)
         {
             _stepCounter = 0;

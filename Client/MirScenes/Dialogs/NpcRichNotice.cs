@@ -6,7 +6,7 @@ namespace Client.MirScenes.Dialogs
     {
         internal static bool Applies(ChatType type, string text) =>
             (type is ChatType.Hint or ChatType.System or ChatType.System2 or ChatType.Announcement) &&
-            NpcAdvancedLayout.HasRichText(text) && !RegexFunctions.ChatItemLinks.IsMatch(text);
+            NpcAdvancedLayout.HasRichText(text) && !RegexFunctions.ItemLinks(text).Any();
 
         internal static List<MirLabel> Create(MirControl parent, string text, Font font, Point origin,
             int maxWidth, Color fore, Color back, bool centered = false)

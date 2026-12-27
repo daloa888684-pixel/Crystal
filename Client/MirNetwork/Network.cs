@@ -57,6 +57,7 @@ namespace Client.MirNetwork
 
         private static void CloseTransport()
         {
+            FlushMessageErrors(true);
             _client?.Dispose();
             ObserveFault(_connecting);
             ObserveFault(_reading);
@@ -100,30 +101,31 @@ namespace Client.MirNetwork
 
             ConnectAttempt++;
             _retryTime = CMain.Time + RetryInterval;
-            _client = new TcpClient { NoDelay = true };
-            _connecting = _client.ConnectAsync(_crossAddress ?? Settings.IPAddress,
-                _crossAddress == null ? Settings.Port : _crossPort);
+            try
+            {
+                _client = new TcpClient { NoDelay = true };
+                _connecting = _client.ConnectAsync(_crossAddress ?? Settings.IPAddress,
+                    _crossAddress == null ? Settings.Port : _crossPort);
+            }
+            catch (Exception error) when (error is SocketException or IOException) { TransportClosed(); }
         }
 
         public static void Process()
         {
-            try
+            if (_client == null)
             {
-                if (_client == null)
+                if (_retry && CMain.Time >= _retryTime) BeginConnect();
+                return;
+            }
+            if (_connecting != null)
+            {
+                if (!_connecting.IsCompleted)
                 {
-                    if (_retry && CMain.Time >= _retryTime)
-                        BeginConnect();
+                    if (CMain.Time >= _retryTime) TransportClosed();
                     return;
                 }
-
-                if (_connecting != null)
+                try
                 {
-                    if (!_connecting.IsCompleted)
-                    {
-                        if (CMain.Time >= _retryTime) TransportClosed();
-                        return;
-                    }
-
                     _connecting.GetAwaiter().GetResult();
                     _connecting = null;
                     _stream = _client.GetStream();
@@ -132,60 +134,135 @@ namespace Client.MirNetwork
                     _keepAliveTime = CMain.Time + Settings.TimeOut;
                     ReadNext();
                 }
-
-                ProcessIncoming();
-                if (_stream == null) return;
-
-                if (!Connected && CMain.Time >= _handshakeDeadline)
+                catch (Exception error) when (error is SocketException or IOException)
                 {
                     TransportClosed();
                     return;
                 }
+            }
 
-                ProcessOutgoing();
-            }
-            catch (InvalidDataException error)
-            {
-                CMain.SaveError($"读取服务端数据失败，已关闭连接。{error}");
-                TransportClosed();
-            }
-            catch (Exception error) when (error is SocketException or IOException)
+            ProcessIncoming();
+            if (_stream == null) return;
+            if (!Connected && CMain.Time >= _handshakeDeadline)
             {
                 TransportClosed();
+                return;
             }
+            ProcessOutgoing();
+            FlushMessageErrors(false);
         }
 
-        private static void ReadNext()
-        {
+        private static void ReadNext() =>
             _reading = _stream.ReadAsync(_readBuffer, 0, _readBuffer.Length);
-        }
 
         private static void ProcessIncoming()
         {
             if (!_reading.IsCompleted) return;
 
-            int count = _reading.GetAwaiter().GetResult();
-            if (count == 0)
+            int count;
+            try
+            {
+                count = _reading.GetAwaiter().GetResult();
+                if (count != 0)
+                {
+                    int offset = _pendingData.Length;
+                    Array.Resize(ref _pendingData, offset + count);
+                    Buffer.BlockCopy(_readBuffer, 0, _pendingData, offset, count);
+                    ReadNext();
+                    CMain.BytesReceived += count;
+                }
+            }
+            catch (Exception error) when (error is SocketException or IOException)
             {
                 TransportClosed();
                 return;
             }
 
+            if (count == 0 || !ProcessMessages(ref _pendingData)) TransportClosed();
+        }
+
+        // 只处理当前连接已完整收到的消息。回调切换场景和连接时，不能把旧尾部交给新连接。
+        internal static bool ProcessMessages(ref byte[] pending)
+        {
             var stream = _stream;
-            int offset = _pendingData.Length;
-            Array.Resize(ref _pendingData, offset + count);
-            Buffer.BlockCopy(_readBuffer, 0, _pendingData, offset, count);
-            CMain.BytesReceived += count;
-
-            while (Packet.ReceivePacket(_pendingData, out _pendingData) is Packet packet)
+            var bytes = pending;
+            int start = 0;
+            while (bytes.Length - start >= 2)
             {
-                var complete = Lists.Accept(packet);
-                if (complete == null) continue;
-                MirScene.ActiveScene?.ProcessPacket(complete);
-                if (_stream != stream) return;
+                int size = BitConverter.ToUInt16(bytes, start);
+                if (size < Packet.HeaderSize)
+                {
+                    MessageError("消息头", new InvalidDataException("长度不足，已断开连接。"));
+                    pending = Array.Empty<byte>();
+                    return false;
+                }
+                if (size > bytes.Length - start) break;
+                int frame = start;
+                start += size;
+                short kind = BitConverter.ToInt16(bytes, frame + 2);
+                Packet packet = null;
+                try
+                {
+                    packet = Packet.ReadServerFrame(bytes, frame, size);
+                    if (packet == null)
+                    {
+                        Lists.Reset();
+                        MessageError("未知消息", new InvalidDataException($"编号 {kind}"));
+                        continue;
+                    }
+                    if (Lists.InProgress && packet is not S.ListPart)
+                    {
+                        Lists.Reset();
+                        MessageError(nameof(S.ListPart), new InvalidDataException("清单接收中断。"));
+                    }
+                    packet = Lists.Accept(packet);
+                    if (packet != null) MirScene.ActiveScene?.ProcessPacket(packet);
+                }
+                catch (Exception error)
+                {
+                    Lists.Reset();
+                    string name = packet?.GetType().Name ?? Enum.GetName((ServerPacketIds)kind) ?? "未知消息";
+                    MessageError(name, error);
+                }
+                if (_stream != stream) return true;
             }
+            if (start != 0) pending = start == bytes.Length ? Array.Empty<byte>() : bytes[start..];
+            return true;
+        }
 
-            ReadNext();
+        // 同类首次写明原因，重复项每分钟合并，断线也结算。保留其他模块的错误日志配额。
+        private static readonly Dictionary<string, int> Repeated = new();
+        private static long _nextSummary;
+        private static int _messageLogs;
+
+        private static void MessageError(string name, Exception error)
+        {
+            if (Repeated.TryGetValue(name, out int count))
+            {
+                if (count < int.MaxValue) Repeated[name] = count + 1;
+                return;
+            }
+            Repeated[name] = 0;
+            if (_nextSummary == 0) _nextSummary = CMain.Time + 60000;
+            if (_messageLogs < 20)
+            {
+                _messageLogs++;
+                CMain.SaveError($"处理消息｜{name}｜{error.GetType().Name} {error.Message.ReplaceLineEndings(" ")}");
+            }
+        }
+
+        private static void FlushMessageErrors(bool closing)
+        {
+            if (Repeated.Count == 0 || !closing && CMain.Time < _nextSummary) return;
+            string summary = string.Join("，", Repeated.Where(x => x.Value > 0).Select(x => $"{x.Key} 重复 {x.Value} 次"));
+            if (summary.Length > 0 && _messageLogs < 20)
+            {
+                _messageLogs++;
+                CMain.SaveError("处理消息汇总｜" + summary);
+            }
+            if (closing) Repeated.Clear();
+            else foreach (string key in Repeated.Keys.ToArray()) Repeated[key] = 0;
+            _nextSummary = closing ? 0 : CMain.Time + 60000;
         }
 
         private static void ProcessOutgoing()
@@ -193,23 +270,31 @@ namespace Client.MirNetwork
             if (_writing != null)
             {
                 if (!_writing.IsCompleted) return;
-                _writing.GetAwaiter().GetResult();
+                try { _writing.GetAwaiter().GetResult(); }
+                catch (Exception error) when (error is SocketException or IOException)
+                {
+                    TransportClosed();
+                    return;
+                }
                 _writing = null;
             }
 
             if (Connected && SendQueue.Count == 0 && CMain.Time > _keepAliveTime)
                 SendQueue.Enqueue(new C.KeepAlive());
-
             if (SendQueue.Count == 0) return;
 
             var data = new List<byte>();
             while (SendQueue.TryDequeue(out Packet packet))
-                data.AddRange(packet.GetPacketBytes());
-
+            {
+                try { data.AddRange(packet.GetPacketBytes()); }
+                catch (Exception error) { MessageError(packet.GetType().Name, error); }
+            }
+            if (data.Count == 0) return;
             byte[] bytes = data.ToArray();
             CMain.BytesSent += bytes.Length;
             _keepAliveTime = CMain.Time + Settings.TimeOut;
-            _writing = _stream.WriteAsync(bytes, 0, bytes.Length);
+            try { _writing = _stream.WriteAsync(bytes, 0, bytes.Length); }
+            catch (Exception error) when (error is SocketException or IOException) { TransportClosed(); }
         }
 
         private static void TransportClosed()
