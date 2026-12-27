@@ -13,12 +13,11 @@ namespace Server.MirObjects
             var before = _customSets;
             var now = CustomEquipmentSets.Count(this);
             _customSets = now;
+            var bonus = new Stats();
             foreach (var worn in now)
-            {
-                if (worn.Active == null) continue;
-                Stats.Add(worn.Active.Bonus);
-                setStats.Add(worn.Active.Bonus);
-            }
+                if (worn.Active != null) bonus.AddCapped(worn.Active.Bonus);
+            Stats.AddCapped(bonus);
+            setStats.AddCapped(bonus);
 
             //件数变了，客户端手里的提示框就过期了
             if (before == null || !before.SequenceEqual(now)) _customSetTipsStale = true;
