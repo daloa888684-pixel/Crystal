@@ -1550,7 +1550,8 @@ namespace Server.MirObjects
                                 }
                                 else
                                 {
-                                    monster.TameTime = Envir.Time + info.TameTime;
+                                    //存档里没有剩余时间，重开以后按刚收服重新计时
+                                    monster.TameTime = Envir.Time + (info.TameTime == 0 ? Settings.Minute * 60 : info.TameTime);
                                 }
                                 break;
                         }
@@ -2116,7 +2117,7 @@ namespace Server.MirObjects
                         {
                             SpellObject obSpell = (SpellObject)ob;
 
-                            if ((obSpell.Spell != Spell.ExplosiveTrap) || (obSpell.Caster != null && IsFriendlyTarget(obSpell.Caster)))
+                            if ((obSpell.Spell != Spell.ExplosiveTrap) || (obSpell.Caster != null && obSpell.Caster.Node != null && IsFriendlyTarget(obSpell.Caster)))
                                 Enqueue(ob.GetInfo(), c);
                         }
                         else if (ob.Race == ObjectType.Merchant)
@@ -5173,6 +5174,7 @@ namespace Server.MirObjects
             if (attacker == null || attacker.Node == null) return false;
             if (GomSlaveRest.GetAttackRate(attacker, human: true) == 0) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
+            if (attacker.Master is HumanObject { Node: null }) return false; //主人已经下线
             if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
             if (InSafeZone || attacker.InSafeZone || attacker.Master.InSafeZone) return false;
@@ -5216,6 +5218,7 @@ namespace Server.MirObjects
         public override bool IsFriendlyTarget(HumanObject ally)
         {
             if (ally == this) return true;
+            if (ally == null || ally.Node == null) return false; //已经下线
             if (ally == Hero) return true;
 
             switch (ally.AMode)
@@ -5236,7 +5239,7 @@ namespace Server.MirObjects
         public override bool IsFriendlyTarget(MonsterObject ally)
         {
             if (ally.Race != ObjectType.Monster) return false;
-            if (ally.Master == null) return false;
+            if (ally.Master == null || ally.Master.Node == null) return false;
 
             switch (ally.Master.Race)
             {

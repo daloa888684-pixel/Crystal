@@ -2610,6 +2610,7 @@ namespace Server.MirObjects
             if (GomSlaveRest.GetAttackRate(attacker, human: false) == 0) return false;
             if (Dead || attacker == this) return false;
             if (attacker.Race == ObjectType.Creature) return false;
+            if (attacker.Master is HumanObject { Node: null }) return false; //主人已经下线
 
             if (attacker.Info.AI == 6 || attacker.Info.AI == 113) // Guard
             {
@@ -2683,7 +2684,7 @@ namespace Server.MirObjects
         }
         public override bool IsFriendlyTarget(HumanObject ally)
         {
-            if (Master == null) return false;
+            if (Master == null || ally == null || ally.Node == null) return false;
             if (Master == ally) return true;
 
             switch (ally.AMode)
