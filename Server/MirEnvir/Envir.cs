@@ -151,7 +151,7 @@ namespace Server.MirEnvir
 
 
         private static uint _objectID;
-        public uint ObjectID => ++_objectID;
+        public uint ObjectID => Interlocked.Increment(ref _objectID);
 
         public static int _playerCount;
         public int PlayerCount => Players.Count;
@@ -4421,7 +4421,7 @@ namespace Server.MirEnvir
         {
             var item = new UserItem(info)
             {
-                UniqueID = ++NextUserItemID,
+                UniqueID = Interlocked.Increment(ref NextUserItemID),
                 CurrentDura = info.Durability,
                 MaxDura = info.Durability
             };
@@ -4458,7 +4458,7 @@ namespace Server.MirEnvir
 
             var item = new UserItem(info)
             {
-                UniqueID = ++NextUserItemID,
+                UniqueID = Interlocked.Increment(ref NextUserItemID),
                 MaxDura = info.Durability,
                 CurrentDura = (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
             };
