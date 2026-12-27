@@ -188,7 +188,8 @@ internal static class CrossSiege
             if (reader.BaseStream.Position != reader.BaseStream.Length || info.Index != visit.Character ||
                 info.Name != visit.Name || info.Deleted || info.Banned) return false;
 
-            info.Index = ++Envir.Main.NextCharacterID;
+            info.Index = Envir.Main.AllocateCharacterIndex();
+            if (info.Index == 0) return false;
             info.Name = $"[{visit.Zone}]{visit.Name}";
             info.CurrentMapIndex = info.BindMapIndex = map.Info.Index;
             info.CurrentLocation = info.BindLocation = entry;

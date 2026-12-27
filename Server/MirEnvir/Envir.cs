@@ -2693,15 +2693,14 @@ namespace Server.MirEnvir
 
         public void SaveArchivedCharacter(CharacterInfo info)
         {
-            if (!Directory.Exists(ArchivePath)) Directory.CreateDirectory(ArchivePath);
-
-            using var stream = File.Create(Path.Combine(ArchivePath, @$"{info.Name}{Now:_MMddyyyy_HHmmss}.MirCA"));
-            using var writer = new BinaryWriter(stream);
-
-            writer.Write(Version);
-            writer.Write(CustomVersion);
-
-            info.Save(writer);
+            Directory.CreateDirectory(ArchivePath);
+            string path = Path.Combine(ArchivePath, $"{info.Name}{Now:_MMddyyyy_HHmmss}.MirCA");
+            DurableStore.Write(path, writer =>
+            {
+                writer.Write(Version);
+                writer.Write(CustomVersion);
+                info.Save(writer);
+            }, overwrite: false);
         }
 
         private void SaveAccounts(Stream stream)
@@ -2736,8 +2735,8 @@ namespace Server.MirEnvir
                 AccountList[i].Save(writer);
 
             writer.Write(NextAuctionID);
-            writer.Write(Auctions.Count);
-            foreach (var auction in Auctions)
+            writer.Write(checked(Auctions.Count + heldAuctions.Count));
+            foreach (var auction in Auctions.Concat(heldAuctions))
                 auction.Save(writer);
 
             writer.Write(NextMailID);
@@ -2756,7 +2755,7 @@ namespace Server.MirEnvir
                 Save.Save(writer);
             }
             GiftCodeRewards.WriteClaims(writer);
-            EtMailStorage.Write(writer, AccountList);
+            EtMailStorage.Write(writer, AccountList, heldMail);
         }
 
         public bool LoadDB() => LoadDatabase(DatabasePath, true);
@@ -2917,6 +2916,8 @@ namespace Server.MirEnvir
             lock (LoadLock)
             {
                 GiftCodeRewards.ClearClaims();
+                heldAuctions.Clear();
+                heldMail.Clear();
                 if (!HasEntry(AccountPath)) DurableStore.Write(AccountPath, WriteAccountContents, overwrite: false);
 
                 using (var stream = File.OpenRead(AccountPath))
@@ -2952,23 +2953,19 @@ namespace Server.MirEnvir
                     AccountList.Clear();
                     CharacterList.Clear();
 
-                    int TrueAccount = 0;
-                    bool merged = MergeNames.IsMergedWorld;
+                    // 先读齐所有角色和资产。归档仅在真正开服、配套数据完整后执行。
                     for (var i = 0; i < count; i++)
                     {
-                        AccountInfo NextAccount = new AccountInfo(reader, merged);
-                        if (!merged && i > 0 && NextAccount.Characters.Count == 0)
-                            continue;
-                        AccountList.Add(NextAccount);
-                        CharacterList.AddRange(AccountList[TrueAccount].Characters);
+                        var account = new AccountInfo(reader, keepArchived: true);
+                        AccountList.Add(account);
+                        CharacterList.AddRange(account.Characters);
                         if (LoadVersion > 98 && LoadVersion < 103)
-                            AccountList[TrueAccount].Characters.ForEach(character => HeroList.AddRange(character.Heroes));
-                        TrueAccount++;
+                            account.Characters.ForEach(character => HeroList.AddRange(character.Heroes));
                     }
 
                     foreach (var auction in Auctions)
                     {
-                        auction.SellerInfo.AccountInfo.Auctions.Remove(auction);
+                        auction.SellerInfo?.AccountInfo?.Auctions.Remove(auction);
                     }
 
                     Auctions.Clear();
@@ -2980,7 +2977,17 @@ namespace Server.MirEnvir
                     {
                         var auction = new AuctionInfo(reader, LoadVersion, LoadCustomVersion);
 
-                        if (!BindItem(auction.Item) || !BindCharacter(auction)) continue;
+                        bool linked = BindCharacter(auction);
+                        if (!BindItem(auction.Item))
+                        {
+                            RoleNotice($"交易 {auction.AuctionID} 的物品 {auction.Item.UniqueID}（模板 {auction.Item.ItemIndex}）或镶嵌物品找不到模板，已保留原记录并暂停结算。");
+                            linked = false;
+                        }
+                        if (!linked)
+                        {
+                            heldAuctions.Add(auction);
+                            continue;
+                        }
 
                         Auctions.AddLast(auction);
                         auction.SellerInfo.AccountInfo.Auctions.AddLast(auction);
@@ -3041,7 +3048,7 @@ namespace Server.MirEnvir
                         }
                     }
                     GiftCodeRewards.ReadClaims(reader);
-                    EtMailStorage.Read(reader, AccountList);
+                    EtMailStorage.Read(reader, AccountList, heldMail);
                     DurableStore.End(reader);
                 }
             }
@@ -3209,24 +3216,21 @@ namespace Server.MirEnvir
 
         private bool BindCharacter(AuctionInfo auction)
         {
-            bool bound = false;
-
-            for (int i = 0; i < CharacterList.Count; i++)
+            auction.SellerInfo = GetCharacterInfo(auction.SellerIndex);
+            if (auction.CurrentBuyerIndex != 0)
+                auction.CurrentBuyerInfo = GetCharacterInfo(auction.CurrentBuyerIndex);
+            if (auction.SellerInfo?.AccountInfo == null)
             {
-                if (CharacterList[i].Index == auction.SellerIndex)
-                {
-                    auction.SellerInfo = CharacterList[i];
-                    bound = true;
-                }
-
-                else if (CharacterList[i].Index == auction.CurrentBuyerIndex)
-                {
-                    auction.CurrentBuyerInfo = CharacterList[i];
-                    bound = true;
-                }
+                RoleNotice($"交易 {auction.AuctionID} 找不到卖家 {auction.SellerIndex}，已保留原记录并暂停结算。");
+                return false;
             }
-
-            return bound;
+            if (auction.CurrentBuyerInfo == null && (auction.CurrentBuyerIndex != 0 ||
+                auction.ItemType == MarketItemType.Auction && !auction.Sold && auction.CurrentBid > auction.Price))
+            {
+                RoleNotice($"交易 {auction.AuctionID} 找不到买家 {auction.CurrentBuyerIndex}，已保留原记录并暂停结算。");
+                return false;
+            }
+            return true;
         }
 
         public void Start()
@@ -3575,38 +3579,32 @@ namespace Server.MirEnvir
 
                 if (info.Deleted)
                 {
-                    #region Mentor Cleanup
-                    if (info.Mentor > 0)
+                    if (info.Mentor != 0)
                     {
-                        var mentor = GetCharacterInfo(info.Mentor);
-
-                        if (mentor != null)
+                        var mentor = Partner(info, mentor: true);
+                        if (mentor?.Mentor == info.Index)
                         {
                             mentor.Mentor = 0;
                             mentor.MentorExp = 0;
                             mentor.IsMentor = false;
                         }
-
                         info.Mentor = 0;
                         info.MentorExp = 0;
                         info.IsMentor = false;
                     }
-                    #endregion
-
-                    #region Marriage Cleanup
-                    if (info.Married > 0)
+                    if (info.Married != 0)
                     {
-                        var Lover = GetCharacterInfo(info.Married);
-
+                        var lover = Partner(info, mentor: false);
                         info.Married = 0;
                         info.MarriedDate = Now;
-
-                        Lover.Married = 0;
-                        Lover.MarriedDate = Now;
-                        if (Lover.Equipment[(int)EquipmentSlot.RingL] != null)
-                            Lover.Equipment[(int)EquipmentSlot.RingL].WeddingRing = -1;
+                        if (lover?.Married == info.Index)
+                        {
+                            lover.Married = 0;
+                            lover.MarriedDate = Now;
+                            if (lover.Equipment[(int)EquipmentSlot.RingL] is { } ring)
+                                ring.WeddingRing = -1;
+                        }
                     }
-                    #endregion
                 }
 
                 if (info.Mail.Count > Settings.MailCapacity)
@@ -4136,7 +4134,13 @@ namespace Server.MirEnvir
                     return;
                 }
 
-                var info = new CharacterInfo(p, c) { Index = ++NextCharacterID, AccountInfo = c.Account };
+                int next = AllocateCharacterIndex();
+                if (next == 0)
+                {
+                    c.Enqueue(new ServerPackets.NewCharacter { Result = 3 });
+                    return;
+                }
+                var info = new CharacterInfo(p, c) { Index = next, AccountInfo = c.Account };
 
                 c.Account.Characters.Add(info);
                 CharacterList.Add(info);
@@ -5025,6 +5029,12 @@ namespace Server.MirEnvir
                         continue;
 
                     var rentingPlayer = GetCharacterInfo(rentedItemInfo.RentingPlayerName);
+                    if (rentingPlayer == null)
+                    {
+                        RoleNotice($"{characterInfo.Name}（{characterInfo.Index}）物品 {rentedItemInfo.ItemId} 找不到租客 {rentedItemInfo.RentingPlayerName}，解除失效关系。");
+                        characterInfo.RentedItemsToRemove.Add(rentedItemInfo);
+                        continue;
+                    }
 
                     for (var i = 0; i < rentingPlayer.Inventory.Length; i++)
                     {
@@ -5045,9 +5055,8 @@ namespace Server.MirEnvir
                             continue;
                         }
 
-                        ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false);
+                        if (!ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false)) continue;
                         rentingPlayer.Inventory[i] = null;
-                        rentingPlayer.HasRentedItem = false;
 
                         if (rentingPlayer.Player == null)
                         {
@@ -5073,9 +5082,8 @@ namespace Server.MirEnvir
                             continue;
                         }
 
-                        ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false);
+                        if (!ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false)) continue;
                         rentingPlayer.Equipment[i] = null;
-                        rentingPlayer.HasRentedItem = false;
 
                         if (rentingPlayer.Player == null)
                         {
@@ -5107,25 +5115,33 @@ namespace Server.MirEnvir
 
         public bool ReturnRentalItem(UserItem rentedItem, string ownerName, CharacterInfo rentingCharacterInfo, bool removeNow = true)
         {
-            if (rentedItem.RentalInformation == null)
+            if (rentedItem?.RentalInformation is not { RentalLocked: false }) return false;
+            if (rentingCharacterInfo == null)
             {
+                RoleNotice($"物品 {rentedItem.UniqueID} 找不到租客，未执行归还。");
                 return false;
             }
 
             var owner = GetCharacterInfo(ownerName);
-            var returnItems = new List<UserItem>();
-
-            foreach (var rentalInformation in owner.RentedItems)
+            if (owner == null)
             {
-                if (rentalInformation.ItemId == rentedItem.UniqueID)
-                {
-                    owner.RentedItemsToRemove.Add(rentalInformation);
-                }
+                MissingOwner(rentingCharacterInfo, rentedItem, ownerName);
+                return false;
             }
+            var records = owner.RentedItems.Where(entry => entry.ItemId == rentedItem.UniqueID &&
+                string.Equals(entry.RentingPlayerName, rentingCharacterInfo.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (records.Count == 0)
+            {
+                RoleNotice($"物品 {rentedItem.UniqueID} 找不到物主 {ownerName} 与租客 {rentingCharacterInfo.Name} 的对应记录，保留原物。");
+                return false;
+            }
+            owner.RentedItemsToRemove.AddRange(records);
+            var returnItems = new List<UserItem>();
 
             rentedItem.RentalInformation.BindingFlags = BindMode.None;
             rentedItem.RentalInformation.RentalLocked = true;
-            rentedItem.RentalInformation.ExpiryDate = rentedItem.RentalInformation.ExpiryDate.AddDays(1);
+            if (rentedItem.RentalInformation.ExpiryDate <= DateTime.MaxValue.AddDays(-1))
+                rentedItem.RentalInformation.ExpiryDate = rentedItem.RentalInformation.ExpiryDate.AddDays(1);
 
             returnItems.Add(rentedItem);
 
@@ -5137,6 +5153,8 @@ namespace Server.MirEnvir
             };
 
             mail.Send();
+            rentingCharacterInfo.HasRentedItem = rentingCharacterInfo.Inventory.Concat(rentingCharacterInfo.Equipment)
+                .Any(other => other?.RentalInformation is { RentalLocked: false } && other.UniqueID != rentedItem.UniqueID);
 
             if (removeNow)
             {

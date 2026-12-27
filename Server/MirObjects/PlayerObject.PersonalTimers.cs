@@ -37,7 +37,8 @@ public partial class PlayerObject
             return;
         }
 
-        CompleteNPC(new object[] { script.LoadedObjectID, script.ScriptID, timer.Page });
+        // 个人定时器是后台触发页。只有显示新对话时才切换当前 NPC 和可点选项。
+        script.CallTrigger(this, timer.Page);
         if (Node != null && personalTimers.TryGetValue(timer.Key, out current) && ReferenceEquals(timer, current))
             ActionList.Add(new DelayedAction(DelayedType.PersonalNpcTimer, Envir.Time + timer.Interval, timer));
     }

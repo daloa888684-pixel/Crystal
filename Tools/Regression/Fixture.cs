@@ -406,6 +406,11 @@ internal static class Fixture
         }
         if (profile == "persist-probe")
             File.AppendAllText("Configs/Setup.ini", "\n[Database]\nSaveDelay=0\n");
+        if (profile == "archive-enabled")
+            File.AppendAllText("Configs/Setup.ini", "\n[Archive]\nEnabled=True\n");
+        if (profile == "archive-limit")
+            File.AppendAllText("Configs/Setup.ini",
+                "\n[Archive]\nEnabled=True\nInactiveCharacterMonths=2147483647\nDeletedCharacterMonths=2147483647\n");
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
@@ -995,6 +1000,7 @@ internal static class Fixture
         }
         world.SaveDB();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
+        if (profile.StartsWith("archive-", StringComparison.Ordinal)) Scenarios.SetupRoleProbe(world, profile);
         if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page" or "equipment-names")
         {
             var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaAccount002",
