@@ -435,7 +435,7 @@
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |
 |---|---|---|---|---|
 | 双击物品 | `[@StdModeFunc8]` | 要改写 | `[@_UseItem(8)]` | 物品类型设成 Script，Shape 填括号里的数。用完引擎自己扣一个，脚本里别再 TAKE。照抄这一页不会跑，也不报错。 |
-| 用物品前 | `[@BeforeEatItem]` | 能用 | 同左 | 也能写 [@_UseItemBefore(物品名)]。写 STOP 就不让用，东西不少。 |
+| 用物品前 | `[@BeforeEatItem]` | 能用 | 同左 | 写 STOP 就不让用，东西不少。也能写 [@_UseItemBefore(物品名)]，那一页里要写 CANCELTRIGGER，不认 STOP。 |
 | 穿上 | `[@TakeOnEx]` | 要改写 | `[@_Equip]` | [@TakeOn1] 这种带位置号的也认，1 是武器。照抄这一页不会跑，也不报错。 |
 | 脱下 | `[@TakeOffEx]` | 要改写 | `[@_Unequip]` | [@TakeOff1] 也认。照抄这一页不会跑，也不报错。 |
 | 穿之前 | `[@BeginTakeOn]` | 要改写 | `[@_TakeOnBefore]` | 写 CANCELTRIGGER 不让穿。照抄这一页不会跑，也不报错。 |
