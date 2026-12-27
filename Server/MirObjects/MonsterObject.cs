@@ -2141,6 +2141,7 @@ namespace Server.MirObjects
         protected virtual bool ProcessRoute()
         {
             if (Route.Count < 1) return false;
+            if (OnSiege) return ProcessSiege(); //怪物攻城（claude/gom-cmd2-maps，见 MonsterObject.ClassicGomSiege.cs）
 
             RoamTime = Envir.Time + 500;
 
@@ -2613,6 +2614,7 @@ namespace Server.MirObjects
 
             if (attacker.Info.AI == 6 || attacker.Info.AI == 113) // Guard
             {
+                if (OnSiege) return false; //守卫不打攻城怪（claude/gom-cmd2-maps）
                 if (Info.AI != 1 && Info.AI != 2 && Info.AI != 3 && (Master == null || PKRules.IsRed(Master.PKPoints))) //Not Dear/Hen/Tree/Pets or Red Master 
                     return true;
             }

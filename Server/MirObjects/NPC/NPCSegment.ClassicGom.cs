@@ -208,6 +208,9 @@ public partial class NPCSegment
 
         public void Set(string name, long value) => Set(name, value.ToString(CultureInfo.InvariantCulture));
 
+        /// <summary>原因别处已经报过，只停下来。</summary>
+        public void Stop() => Failed = true;
+
         /// <summary>执行时出错：同一行同一个原因一分钟报一次，防止刷屏。</summary>
         public void Fail(string reason)
         {
