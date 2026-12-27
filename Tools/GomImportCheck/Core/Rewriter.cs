@@ -12,7 +12,7 @@ public sealed record Rewrite(Outcome Outcome, string Name, IReadOnlyList<string>
 /// <summary>
 /// 一行 GOM 命令怎么变成雄哥引擎的写法。这里只管“怎么改”；改完能不能用，每一行都再交给引擎判断，引擎不认就不算数。
 /// </summary>
-public sealed class Rewriter
+public sealed partial class Rewriter
 {
     private readonly Engine _engine;
     private readonly HashSet<string> _maps;
@@ -331,12 +331,6 @@ public sealed class Rewriter
             ? new([$"{Regex.Match(line, @"^\S+").Value} {p[0]} <$STR({p[0]})> {p[1]}"], "引擎要写三个：结果 数1 数2") : null;
         rules["PERCENT"] = (p, line) => p.Length == 2
             ? new([$"PERCENT {p[0]} <$STR({p[0]})> {p[1]}"], "按“第一个数占第二个数的百分之几”改的。这种写法各个 GOM 版本说法不一，进游戏对一下得数", true) : null;
-        rules["RENEWLEVEL"] = (p, line) => p switch
-        {
-            [var times] when IsValue(times) => new([$"RENEWLEVEL {times} 0 0"], "引擎要写三个数：转几次、转完几级、属性点。后两个补成 0，等级不变"),
-            [var times, var level] when IsValue(times) && IsValue(level) => new([$"RENEWLEVEL {times} {level} 0"], "引擎没有属性点，补成 0"),
-            _ => null,
-        };
         rules["SUM"] = (p, line) => _engine.Probe(line, false).Verdict == Verdict.Ok ? null : No("SUM 把结果放在哪个变量，各个 GOM 版本不一样，不敢猜。改成 MOV 和 INC 就行");
         rules["GAMEGOLD"] = (p, line) => p is not [var op, var value, ..] || !IsValue(value) ? null : op switch
         {
@@ -408,6 +402,7 @@ public sealed class Rewriter
         // GOM 的身上位置编号 → 引擎的部位名
         string[] slots = ["Armour", "Weapon", "Torch", "Necklace", "Helmet", "BraceletR", "BraceletL", "RingR", "RingL", "Amulet", "Belt", "Boots", "Stone"];
         rules["TAKEOFFITEM"] = (p, line) => p.Length >= 1 && Number(p[0], out int slot) && slot >= 0 && slot < slots.Length ? new([$"UNEQUIPITEM {slots[slot]}"], "脱装备用 UNEQUIPITEM，背包满了不会脱") : null;
+        ActMeanings(rules);
         return rules;
     }
 
@@ -476,6 +471,7 @@ public sealed class Rewriter
                     ? new([$"CHKSTR {p[0]} = {right}"], "引擎的 EQUAL 左边只能是变量")
                     : new([$"CHECKCALC {p[0]} {(name == "LARGE" ? ">" : "<")} {right}"], $"引擎的 {name} 左边只能是变量");
             };
+        CheckMeanings(rules);
         return rules;
     }
 }

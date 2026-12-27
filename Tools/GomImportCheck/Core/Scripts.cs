@@ -377,7 +377,7 @@ public sealed partial class ScriptConverter
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
-        bool robot = doc.Kind == ScriptKind.Robot;
+        bool robot = doc.Kind == ScriptKind.Robot, broke = false;
 
         void FlushSay()
         {
@@ -467,6 +467,7 @@ public sealed partial class ScriptConverter
         {
             string upper = Regex.Replace(line.ToUpperInvariant(), @"^#\s+", "#");
             string word = Regex.Match(upper, @"^#[A-Z]*").Value;
+            broke &= word is "#CALL" or "#CALLEX";
             switch (word)
             {
                 case "#IF":
@@ -590,6 +591,8 @@ public sealed partial class ScriptConverter
                 bool deducts = Deducts(rewrite.Name, line);
                 pays |= deducts;
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
+                if (broke && (deducts || Stake.IsMatch(rewrite.Name))) Halt(number, line, "写在 BREAK 后面，引擎照样会跑，GOM 跑不跑拿不准");
+                broke |= rewrite.Name.Equals("BREAK", StringComparison.OrdinalIgnoreCase);
                 if (Works(line)) done.Add(block);
                 if (Mark(line) is { } mark) marks.Add((block, mark));
                 if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
@@ -922,6 +925,8 @@ public sealed partial class ScriptConverter
             lines = [.. head, "#ACT", .. lines];
             add(page, lines, true);
         }
+        // 要放在上线页最前面，后面的“新人”判断才对
+        if (_rewriter.CountsLogins) add("[@_Login]", ["; 数上线次数，第一次上线的算新人", "#ACT", $"INC {Rewriter.LoginCount} 1"], true);
     }
 
     /// <summary>J 变量上次是哪天清的。</summary>
