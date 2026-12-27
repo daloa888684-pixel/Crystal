@@ -130,7 +130,7 @@ internal static partial class Scenarios
             }
         }
         await lab.Stop();
-        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomBag.txt", "@DelMany", "@Auto", "@Rich");
+        errors = ClassicGomFixture.VerifyErrors(report, "ClassicGomBag.txt", "@DelMany", "@Auto", "@Rich", "@Plenty");
         await lab.Start(Lab.FirstPort, token, "resume-node");
         using var again = await Join(1, Lab.FirstPort, false, token);
         Check.That(again.Bag.Count == 0, "重新上线后收走的东西回来了");
