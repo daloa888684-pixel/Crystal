@@ -23,7 +23,17 @@ public sealed class Rewriter
     /// <summary>脚本里用到的、要换成引擎变量的 GOM 变量。</summary>
     public SortedDictionary<string, string> Variables { get; } = new(Comparer<string>.Create((a, b) => a[0] != b[0] ? a[0].CompareTo(b[0]) : int.Parse(a[1..]).CompareTo(int.Parse(b[1..]))));
 
-    private sealed record Plan(string[] Lines, string Note = "", bool Confirm = false);
+    /// <param name="Refuse">不为空：引擎就算收这一行，意思也不对，要当成不支持。</param>
+    private sealed record Plan(string[] Lines, string Note = "", bool Confirm = false, string Refuse = "");
+    private static Plan No(string why) => new([], Refuse: why);
+
+    /// <summary>版本数据库里的物品名。真有叫“声望”的物品时，按物品处理。</summary>
+    public HashSet<string> Items { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 玩家在 @@InputString1 输入框里填的字，引擎放在 S1 里。脚本用了这种输入框，那个 S 变量就不能改名，不然读到的是空的。
+    /// </summary>
+    public HashSet<string> InputVariables { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>GOM 变量字母 → 引擎变量字母和起始编号。数字变量放 U，文字放 T，全局放 G，都从大编号开始，不会和脚本里原有的撞上。</summary>
     private static readonly Dictionary<char, (char To, int Start, string Meaning)> AllLetters = new()
@@ -74,6 +84,7 @@ public sealed class Rewriter
     {
         char from = char.ToUpperInvariant(letter[0]);
         int index = int.Parse(number, CultureInfo.InvariantCulture);
+        if (InputVariables.Contains(from.ToString() + index)) return null;
         if (_robot && index <= 999 && RobotLetters.TryGetValue(from, out var global))
             return RobotVariables[from.ToString() + index] = global.To.ToString() + (global.Start + index);
         if (!_letters.TryGetValue(from, out var target) || index > 999) return null;
@@ -125,26 +136,74 @@ public sealed class Rewriter
     // ---------- 一行命令 ----------
 
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
+    private static readonly Regex HardPath = new(@"(?<![A-Za-z])[A-Za-z]:[\\/]\S*\.(txt|ini|csv)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    /// <summary>从 Envir\NameLists 开始找文件的命令。GOM 从 Envir 开始找，写成 ..\ 才是同一个文件。</summary>
+    private static readonly Regex NameList = new(@"^(CHECK|ADD|DEL|CLEAR)(GUILD)?NAMELIST$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Dictionary<string, string> Operators = new() { ["?"] = ">=", ["=>"] = ">=", ["=<"] = "<=", ["=="] = "=" };
+
+    /// <summary>引号外面的制表符、全角空格、连着的空格，统一成一个半角空格。提示文字里的空格是排版，只动命令和前两个参数中间的。</summary>
+    private static string Tidy(string line)
+    {
+        bool message = Message.IsMatch(Regex.Match(line, @"^\S+").Value);
+        var text = new System.Text.StringBuilder();
+        bool quoted = false;
+        int gaps = 0;
+        foreach (char c in line)
+        {
+            if (c == '"') quoted = !quoted;
+            if (quoted || !(char.IsWhiteSpace(c) || c == '\u3000')) { text.Append(c); continue; }
+            if (text.Length > 0 && text[^1] == ' ' && !(message && gaps > 2)) continue;
+            text.Append(' ');
+            gaps++;
+        }
+        return text.ToString().Trim();
+    }
+
+    /// <summary>比较符写法统一。引擎碰到不认识的比较符会出大错，不能照搬。</summary>
+    private static string Compares(string line, bool check, out bool changed, out string wrong)
+    {
+        bool touched = false;
+        string bad = "";
+        string name = Regex.Match(line, @"^\S+").Value;
+        string result = Message.IsMatch(name) ? line : Regex.Replace(line, @"(?<=\s)[<>=!?？＝＞＜]+(?=\s|$)", m =>
+        {
+            string wide = m.Value.Replace('＝', '=').Replace('＞', '>').Replace('＜', '<').Replace('？', '?');
+            string plain = Operators.GetValueOrDefault(wide, wide);
+            // 动作里的 = 是赋值，写成 == 才换
+            touched |= plain != m.Value;
+            if (check && plain is not ("=" or ">" or "<" or ">=" or "<=") && !(plain is "!=" or "<>" && Regex.IsMatch(name, "^(CHKVAR|CHECKVAR|CHECKCALC|CHKSTR)$", RegexOptions.IgnoreCase))) bad = m.Value;
+            return plain;
+        });
+        (changed, wrong) = (touched, bad);
+        return result;
+    }
 
     /// <param name="any">在 #OR 段里：条件不能拆成两行。</param>
     public Rewrite Line(string original, bool check, bool robot = false, bool any = false)
     {
         _robot = robot;
-        string line = TextFile.StripComment(original);
+        string line = Tidy(TextFile.StripComment(original));
+        if (!Message.IsMatch(Regex.Match(line, @"^\S+").Value)) line = TextFile.StripTight(line);
         string first = Regex.Match(line, @"^\S+").Value;
         string prefix = "";
         if (check && first.Equals("NOT", StringComparison.OrdinalIgnoreCase)) { prefix = "NOT "; line = line[3..].Trim(); }
         else if (check && first.StartsWith('!')) { prefix = "NOT "; line = line[1..].Trim(); }
         string name = Regex.Match(line, @"^\S+").Value.ToUpperInvariant();
         if (name.Length == 0) return new(Outcome.No, "（空条件）", [], "只写了 NOT，没有写条件");
+        if (HardPath.IsMatch(line) && !Message.IsMatch(name)) return new(Outcome.No, name, [], "写的是硬盘上的完整路径，引擎只能读 Envir 里面的文件");
+        if (BadNumber(name, line) is { Length: > 0 } number) return new(Outcome.No, name, [], number);
+        line = Compares(line, check, out bool compared, out string wrong);
+        if (wrong.Length > 0) return new(Outcome.No, name, [], $"不认识的比较符“{wrong}”，照搬进引擎会出大错");
 
         Rewrite? best = null;
         foreach (bool keepBare in new[] { false, true })
         {
             string mapped = MapVariables(line, keepBare, check);
             if (keepBare && best != null && mapped == MapVariables(line, false, check)) break;
+            if (NameList.IsMatch(name)) mapped = Regex.Replace(mapped, @"[^\s""]+\.txt", m => @"..\" + GameVersion.Normalize(m.Value).Replace('/', '\\'), RegexOptions.IgnoreCase);
             string[] parts = Spaces.Split(mapped)[1..];
             Plan? plan = (check ? _checks : _acts).GetValueOrDefault(name)?.Invoke(parts, mapped);
+            if (plan?.Refuse is { Length: > 0 } refused) return new(Outcome.No, name, [], refused);
             string[] lines = plan?.Lines ?? [mapped];
             if (check && lines.Length > 1 && (any || prefix.Length > 0))
             {
@@ -158,6 +217,7 @@ public sealed class Rewriter
             {
                 if (robot && results.Any(r => !r.WithoutPlayer))
                     return new(Outcome.No, name + "（定时脚本里）", [], "机器人定时脚本里没有玩家，引擎的定时脚本不能用这个命令");
+                if (compared) return new(Outcome.Auto, name, lines, "比较符换成引擎认的写法" + (plan?.Note is { Length: > 0 } more ? "；" + more : ""), true);
                 bool same = lines.Length == 1 && Spaces.Replace(lines[0], " ").Equals(Spaces.Replace(TextFile.StripComment(original), " "), StringComparison.OrdinalIgnoreCase);
                 if (same) return new(Outcome.Ok, name, lines, plan?.Note ?? "", plan?.Confirm ?? false);
                 string note = plan?.Note is { Length: > 0 } text ? text : "变量换成引擎的写法";
@@ -173,11 +233,36 @@ public sealed class Rewriter
         return best!;
     }
 
+    /// <summary>
+    /// 数量、价钱写得不对，引擎不报错，但会当成 0 或者 1：“1个”、小数、除以 0。
+    /// </summary>
+    private static string BadNumber(string name, string line)
+    {
+        string[] p = Spaces.Split(line)[1..];
+        int at = CountSecond.IsMatch(name) ? 1 : CountFirst.IsMatch(name) ? 0 : -1;
+        if (at >= 0 && p.Length > at)
+        {
+            string count = p[at];
+            if (at == 0 && p.Length > 1 && Regex.IsMatch(count, @"^[<>=!?？＝＞＜+\-]+$")) count = p[1];
+            if (!Regex.IsMatch(count, @"^[+-]?\d+$|^[A-Za-z]\$?\w*$|^<\$|^%")) return $"数量“{count}”不是整数，引擎会当成别的数";
+        }
+        if (Sums.IsMatch(name) && p.Length > 1 && !Regex.IsMatch(p[0], @"^[STA]\d|^S\$|^<\$STR\([STA]", RegexOptions.IgnoreCase))
+        {
+            if (p[1..].FirstOrDefault(v => Regex.IsMatch(v, @"^[+-]?\d*\.\d+$")) is { } part) return $"引擎算数只能用整数，“{part}”会算成 0";
+            if (name is "DIV" or "MOD" && Regex.IsMatch(p[^1], @"^[+-]?0+$")) return "除以 0，算不出来";
+        }
+        return "";
+    }
+
+    private static readonly Regex CountSecond = new(@"^(TAKE|TAKEW|GIVE|CHECKITEM|CHECKITEMW)$", RegexOptions.Compiled);
+    private static readonly Regex CountFirst = new(@"^(CHECK|TAKE|GIVE)(GOLD|CREDIT|GAMEGOLD|EXP)$|^CHECKLEVEL(EX)?$|^GAMEGOLD$", RegexOptions.Compiled);
+    private static readonly Regex Sums = new(@"^(MOV|INC|DEC|MUL|DIV|MOD|SUM|PERCENT|CALCPER|EQUAL|LARGE|SMALL)$", RegexOptions.Compiled);
+
     // ---------- 改写规则 ----------
 
     private static bool Number(string text, out int value) => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
     private static bool IsValue(string text) => Number(text, out _) || text.StartsWith("<$");
-    private static bool IsOperator(string text) => text is "=" or ">" or "<" or ">=" or "<=" or "?" or "<>";
+    private static bool IsOperator(string text) => text is "=" or ">" or "<" or ">=" or "<=";
     private static string Rest(string line, int skip) => Regex.Replace(line, @"^\s*(\S+\s*){" + skip + "}", "");
 
     private static string? Job(string text) => text.ToUpperInvariant() switch
@@ -192,6 +277,7 @@ public sealed class Rewriter
     private static string PlainMessage(string text)
     {
         text = Regex.Replace(text, @"\{([^{}|/]+)[|/][^{}]*\}", "$1");
+        text = Regex.Replace(text, @"<(?!\$)([^<>/]+)/[^<>]*>", "$1"); // 聊天栏里点不了按钮，只留字
         text = text.Replace("%s", "<$USERNAME>").Replace("%d", "<$NPCNAME>");
         text = Regex.Replace(text, "%ServerName", "<$SERVERNAME>", RegexOptions.IgnoreCase);
         bool open = false;
@@ -225,9 +311,33 @@ public sealed class Rewriter
                 _ => null,
             };
         };
-        rules["GIVE"] = (p, line) => p.Length >= 2 && p[0] == "金币" ? new([$"GIVEGOLD {p[1]}"], "给金币要用 GIVEGOLD") :
-            p.Length >= 2 && p[0] == "经验" ? new([$"GIVEEXP {p[1]}"], "给经验要用 GIVEEXP") : null;
-        rules["TAKE"] = (p, line) => p.Length >= 2 && p[0] == "金币" ? new([$"TAKEGOLD {p[1]}"], "收金币要用 TAKEGOLD") : null;
+        rules["GIVE"] = (p, line) => (p.Length > 0 && !Items.Contains(p[0]) ? p[0] : "") switch
+        {
+            "金币" => new([$"GIVEGOLD {(p.Length > 1 ? p[1] : "1")}"], "给金币要用 GIVEGOLD"),
+            "经验" => new([$"GIVEEXP {(p.Length > 1 ? p[1] : "1")}"], "给经验要用 GIVEEXP"),
+            "元宝" => new([$"GIVECREDIT {(p.Length > 1 ? p[1] : "1")}"], "元宝在引擎里叫 CREDIT"),
+            "声望" or "荣誉" => No($"引擎没有{p[0]}，照搬会去找一件叫“{p[0]}”的物品"),
+            // 第三个数是绑定：引擎要写成 BIND=1，照抄的话东西发不出来
+            _ => p is [var item, var count, "0" or "1", ..] ? new([$"GIVE {item} {count}{(p[2] == "1" ? " BIND=1" : "")}"], "第三个数是绑不绑定，引擎写 BIND=1") : null,
+        };
+        rules["TAKE"] = (p, line) => (p.Length > 0 && !Items.Contains(p[0]) ? p[0] : "") switch
+        {
+            "金币" => new([$"TAKEGOLD {(p.Length > 1 ? p[1] : "1")}"], "收金币要用 TAKEGOLD"),
+            "元宝" => new([$"TAKECREDIT {(p.Length > 1 ? p[1] : "1")}"], "元宝在引擎里叫 CREDIT"),
+            "声望" or "荣誉" or "经验" => No($"引擎不能这样收{p[0]}，照搬会去找一件叫“{p[0]}”的物品，等于没收"),
+            _ => null,
+        };
+        rules["MUL"] = rules["DIV"] = (p, line) => p.Length == 2
+            ? new([$"{Regex.Match(line, @"^\S+").Value} {p[0]} <$STR({p[0]})> {p[1]}"], "引擎要写三个：结果 数1 数2") : null;
+        rules["PERCENT"] = (p, line) => p.Length == 2
+            ? new([$"PERCENT {p[0]} <$STR({p[0]})> {p[1]}"], "按“第一个数占第二个数的百分之几”改的。这种写法各个 GOM 版本说法不一，进游戏对一下得数", true) : null;
+        rules["RENEWLEVEL"] = (p, line) => p switch
+        {
+            [var times] when IsValue(times) => new([$"RENEWLEVEL {times} 0 0"], "引擎要写三个数：转几次、转完几级、属性点。后两个补成 0，等级不变"),
+            [var times, var level] when IsValue(times) && IsValue(level) => new([$"RENEWLEVEL {times} {level} 0"], "引擎没有属性点，补成 0"),
+            _ => null,
+        };
+        rules["SUM"] = (p, line) => _engine.Probe(line, false).Verdict == Verdict.Ok ? null : No("SUM 把结果放在哪个变量，各个 GOM 版本不一样，不敢猜。改成 MOV 和 INC 就行");
         rules["GAMEGOLD"] = (p, line) => p is not [var op, var value, ..] || !IsValue(value) ? null : op switch
         {
             "+" => new([$"GIVECREDIT {value}"], "元宝在引擎里叫 CREDIT"),
@@ -243,7 +353,7 @@ public sealed class Rewriter
             return new([$"DELAYGOTO {Math.Max(1, (ms + 500) / 1000)} {page}"], "GOM 的时间是毫秒，引擎是秒" + (ms % 1000 != 0 ? "，不足一秒的凑整了" : ""));
         };
         rules["TIMERECALL"] = (p, line) => p.Length >= 1 && Number(p[0], out int minutes)
-            ? new([$"TIMERECALL {minutes * 60}" + (p.Length > 1 && p[1].StartsWith('@') ? " " + p[1] : "")], "GOM 的时间是分钟，引擎是秒") : null;
+            ? new([$"TIMERECALL {minutes * 60} " + (p.Length > 1 && p[1].StartsWith('@') ? p[1] : "@到点")], "GOM 的时间是分钟，引擎是秒" + (p.Length > 1 && p[1].StartsWith('@') ? "" : "；引擎一定要写到点去哪一页，补了一个空的")) : null;
         rules["CHANGELEVEL"] = (p, line) => p switch
         {
             ["=", var value, ..] => new([$"CHANGELEVEL {value}"], "引擎直接写等级"),
@@ -285,7 +395,8 @@ public sealed class Rewriter
         rules["CLOSE"] = (p, line) => new(["; CLOSE（引擎执行完没有对话就自动关）"], "引擎没有对话内容就自动关，这行不用写");
         foreach (string name in new[] { "SAVEVAR", "LOADVAR" })
             rules[name] = (p, line) => new([$"; {line}（引擎自动存，不用写）"], "引擎的变量改了就自动存，这行不用写");
-        rules["MOB"] = (p, line) => p.Length >= 1 ? new(["MONGEN " + string.Join(' ', p)], "刷怪用 MONGEN") : null;
+        // 引擎的 MONGEN 要先写 PARAM1、2、3；GOM 的 MOB 是在自己站的地方刷
+        rules["MOB"] = (p, line) => p.Length >= 1 ? new([$"MONGENEX <$MAP> <$X_COORD> <$Y_COORD> {p[0]} 1 {(p.Length > 1 ? p[1] : "1")}"], "在自己脚下刷怪用 MONGENEX") : null;
         rules["CLEARMON"] = (p, line) => p.Length >= 1 ? new([$"CLEARMAPMON {p[0]}"], "清怪用 CLEARMAPMON", true) : null;
         rules["GMEXECUTE"] = (p, line) => new([line], "GM 命令的名字两边可能不一样，进游戏试一下", true);
         Rename("HAIRSTYLE", "CHANGEHAIR", "换发型用 CHANGEHAIR");
@@ -319,9 +430,18 @@ public sealed class Rewriter
             "WOMAN" or "女" or "1" => new(["CHECKGENDER Female"], "查性别用 CHECKGENDER"),
             _ => null,
         };
+        rules["CHECKITEM"] = (p, line) => (p.Length > 0 && !Items.Contains(p[0]) ? p[0] : "") switch
+        {
+            "金币" => new([$"CHECKGOLD >= {(p.Length > 1 ? p[1] : "1")}"], "查金币用 CHECKGOLD"),
+            "元宝" => new([$"CHECKCREDIT >= {(p.Length > 1 ? p[1] : "1")}"], "元宝在引擎里叫 CREDIT"),
+            "声望" or "荣誉" or "经验" => No($"引擎不能这样查{p[0]}，照搬会去找一件叫“{p[0]}”的物品"),
+            _ => null,
+        };
+        rules["CHECKBAGGAGE"] = (p, line) => new(["HASBAGSPACE >= 1"], "查背包还有没有空位用 HASBAGSPACE");
         rules["HAVEGUILD"] = (p, line) => new(["INGUILD"], "查行会用 INGUILD");
         rules["HOUR"] = (p, line) => p is [var from, var to, ..] && Number(from, out int a) && Number(to, out int b) && a is >= 0 and < 24 && b is >= 0 and < 24
-            ? new([$"CHKTIME {a}:00 {b}:59"], "引擎的 HOUR 只能写一个数，时间段用 CHKTIME") : null;
+            ? new([$"CHKTIME {a}:00 {b}:59"], "引擎的 HOUR 只能写一个数，时间段用 CHKTIME")
+            : p.Length > 0 && Number(p[0], out a) && a is >= 0 and < 24 ? new([$"CHKTIME {a}:00 {a}:59"], "引擎的 HOUR 按世界时算，差 8 小时。CHKTIME 按北京时间") : null;
         rules["MIN"] = (p, line) => p is not [var from, var to, ..] || !Number(from, out int a) || !Number(to, out int b) ? null
             : a == b ? new([$"MIN {a}"], "引擎的 MIN 只能写一个数")
             : new([$"CHECKCALC <$TIME(mm)> >= {a}", $"CHECKCALC <$TIME(mm)> <= {b}"], "引擎的 MIN 只能写一个数，拆成两个条件");
@@ -329,8 +449,8 @@ public sealed class Rewriter
         {
             if (p.Length < 1) return null;
             string[] days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-            string? day = days.FirstOrDefault(d => p[0].Length >= 3 && d.StartsWith(p[0], StringComparison.OrdinalIgnoreCase));
-            return day == null ? null : new([$"DAYOFWEEK {day}"], "星期要写全名");
+            var numbers = p.Select(d => Array.FindIndex(days, n => d.Length >= 3 && n.StartsWith(d, StringComparison.OrdinalIgnoreCase))).ToList();
+            return numbers.Contains(-1) ? null : new(["CHKWEEKDAY " + string.Join(' ', numbers.Select(d => d == 0 ? 7 : d))], "引擎的 DAYOFWEEK 按世界时算，差 8 小时。CHKWEEKDAY 按北京时间，1 到 7 是周一到周日");
         };
         rules["CHECKHUM"] = (p, line) => p is [var map, var count, ..] && !IsOperator(map) && IsValue(count) ? new([$"CHECKHUM >= {count} {map}"], "引擎的顺序是 符号 数量 地图") : null;
         rules["CHECKMONMAP"] = (p, line) => p is [var map, var count, ..] && IsValue(count) ? new([$"CHECKMON >= {count} {map}"], "查地图怪物数用 CHECKMON") : null;

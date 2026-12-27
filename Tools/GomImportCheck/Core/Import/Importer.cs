@@ -36,8 +36,10 @@ public sealed class Importer
         progress ??= _ => { };
         options = Checked(options);
         var scan = Scanner.Scan(options.Version, progress);
-        if (scan.Database.ItemTables.Count + scan.Database.MonsterTables.Count == 0)
-            throw new UserException("没读到物品和怪物数据库，搬不了。" + (scan.Database.Sources.FirstOrDefault(s => !s.Good).Result is { Length: > 0 } why ? why : GomDatabase.HowToExport));
+        // 少一张就停：物品没读到，爆率、商店、脚本里的东西全是空的，看着像搬完了
+        string absent = string.Join("和", new[] { (scan.Database.ItemTables.Count, "物品"), (scan.Database.MonsterTables.Count, "怪物") }.Where(t => t.Count == 0).Select(t => t.Item2));
+        if (absent.Length > 0)
+            throw new UserException($"没读到{absent}数据库，搬不了。" + (scan.Database.Sources.FirstOrDefault(s => !s.Good) is { Result.Length: > 0 } why ? $"{why.File}：{why.Result}" : GomDatabase.HowToExport));
         return Scanner.Alone(() => new Importer(options, scan, progress).Work());
     }
 
@@ -64,6 +66,7 @@ public sealed class Importer
         _progress("读引擎现有的数据库…");
         byte[] original = LoadCopy(engine.Sandbox);
         _names = new(Localization(engine.Sandbox));
+        FindBroken();
         ReadTables();
         _lastRespawn = Envir.Main.RespawnIndex;
         var before = Snapshot();
@@ -78,8 +81,10 @@ public sealed class Importer
         ImportMagics();
         _progress("搬地图、NPC、刷怪…");
         ImportWorld(engine.Sandbox);
+        LostLines();
         FindMapFiles();
         CheckWorld();
+        CheckStartMaps();
 
         _progress("存盘，再用引擎读回来核对…");
         Envir.Main.SaveDB();
@@ -112,6 +117,7 @@ public sealed class Importer
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException("正式服的 Server.MirDB 打不开：" + error.Message); }
         File.WriteAllBytes(Path.Combine(sandbox, "Server.MirDB"), data);
         Reload();
+        RaiseCounters();
         // 这份工具编译时的引擎，要能原样写回去，才敢往里加东西
         if (Envir.LoadVersion == Envir.Version && Envir.LoadCustomVersion == Envir.CustomVersion)
         {
@@ -122,6 +128,46 @@ public sealed class Importer
         }
         else _result.Warnings.Add($"现有数据库是 {Envir.LoadVersion} 版格式，存出来是 {Envir.Version} 版。测试服的服务端程序要用最新的");
         return data;
+    }
+
+    /// <summary>
+    /// 有的数据库里，记着的“最大编号”比实际用到的小。直接往上加会和原来的撞号，读回来就对不上，
+    /// 所以先提到实际最大的那个。
+    /// </summary>
+    public static void RaiseCounters()
+    {
+        static int Top<T>(IEnumerable<T> list, Func<T, int> index, int counter) => Math.Max(counter, list.Select(index).DefaultIfEmpty(0).Max());
+        var w = Envir.Main;
+        w.ItemIndex = Top(w.ItemInfoList, i => i.Index, w.ItemIndex);
+        w.MonsterIndex = Top(w.MonsterInfoList, i => i.Index, w.MonsterIndex);
+        w.MapIndex = Top(w.MapInfoList, i => i.Index, w.MapIndex);
+        w.NPCIndex = Top(w.NPCInfoList, i => i.Index, w.NPCIndex);
+        w.RespawnIndex = Top(w.MapInfoList.SelectMany(m => m.Respawns), r => r.RespawnIndex, w.RespawnIndex);
+        w.QuestIndex = Top(w.QuestInfoList, i => i.Index, w.QuestIndex);
+        w.ConquestIndex = Top(w.ConquestInfoList, i => i.Index, w.ConquestIndex);
+        w.GameshopIndex = Top(w.GameShopList, i => i.GIndex, w.GameshopIndex);
+    }
+
+    /// <summary>这几个文件少一个，版本就不算搬过来。</summary>
+    private void FindBroken()
+    {
+        foreach (var list in _scan.BrokenLists) _result.Broken.Add($"名单 {list.Name} {list.Reason}，用到它的页面都停用了");
+        foreach (var (name, what) in new[] { ("QManage.txt", "上线、每天这些全局功能"), ("QFunction-0.txt", "双击物品、自定义命令这些全局功能"), ("MapInfo.txt", "地图"), ("MonGen.txt", "刷怪"), ("Merchant.txt", "NPC") })
+        {
+            if (_scan.Encrypted.Concat(_scan.Unreadable).FirstOrDefault(f => Path.GetFileName(f.Name).Equals(name, StringComparison.OrdinalIgnoreCase) && (ScanResult.IsGlobal(f.Name) || !f.Name.Contains('/'))) is { } file)
+                _result.Broken.Add($"{file.Name} {file.Reason}，{what}都没有搬");
+            else if (name is "MapInfo.txt" or "MonGen.txt" && _scan.Version.Find(name) == null) _result.Broken.Add($"版本里没有 {name}，{what}都没有搬");
+        }
+    }
+
+    /// <summary>扫描时就丢掉的刷怪、NPC（地图没登记、数字写错），也要算进“搬不了”，不能悄悄少掉。</summary>
+    private void LostLines()
+    {
+        foreach (var bad in _scan.BadLines)
+            if (bad.Title.StartsWith("刷怪", StringComparison.Ordinal) || bad.Title.StartsWith("守卫", StringComparison.Ordinal)) Lost("刷怪", bad);
+            else if (bad.Title.Contains(" NPC（")) Lost("NPC", bad);
+
+        void Lost(string kind, BadLine bad) { Count(kind)[3]++; Note(kind, bad.Text, $"{bad.File} 第 {bad.Line} 行：{bad.Reason}", true); }
     }
 
     private static void Reload()
@@ -217,6 +263,7 @@ public sealed class Importer
 
     private void ReadTables()
     {
+        if (!OwnTables()) { _rules = Import.Tables.DefaultFields(); return; }
         string fields = Path.Combine(Tables, Import.Tables.Fields), names = Path.Combine(Tables, Import.Tables.Names), races = Path.Combine(Tables, Import.Tables.Races);
         _rules = File.Exists(fields) ? Import.Tables.ReadFields(fields, Targets.Known) : Import.Tables.DefaultFields();
         if (File.Exists(names))
@@ -229,15 +276,42 @@ public sealed class Importer
         _result.Looks.ReadFilled(Path.Combine(Tables, Import.Tables.Looks));
     }
 
+    private const string Owner = "属于哪个版本.txt";
+
+    /// <summary>别的版本填的表不能拿来用：同一个编号在两个版本里不是同一样东西。</summary>
+    private bool OwnTables()
+    {
+        string path = Path.Combine(Tables, Owner), now = GameVersion.Whole(_options.Version);
+        if (!File.Exists(path) || File.ReadAllText(path).Trim() is not { Length: > 0 } was || was.Equals(now, StringComparison.OrdinalIgnoreCase)) return true;
+        _result.Warnings.Add($"对照表是给另一个版本（{Path.GetFileName(was)}）填的，这次没有用，挪到了“对照表”里带时间的文件夹");
+        return false;
+    }
+
+    /// <summary>写新的之前，把现在的几张表另存一份，手填的内容不会丢。</summary>
+    private void KeepOldTables()
+    {
+        if (!Directory.Exists(Tables)) return;
+        var old = Directory.GetFiles(Tables, "*.csv");
+        if (old.Length == 0) return;
+        string folder = FolderTools.Fresh(Path.Combine(Tables, $"以前的_{DateTime.Now:yyyyMMdd_HHmmss}"));
+        Directory.CreateDirectory(folder);
+        try { foreach (string file in old) File.Copy(file, Path.Combine(folder, Path.GetFileName(file))); }
+        catch (IOException error) { throw new UserException($"对照表备份不了：{error.Message}。先把 Excel 关掉再来一次"); }
+    }
+
     private void WriteTables()
     {
         Directory.CreateDirectory(Tables);
+        KeepOldTables();
+        File.WriteAllText(Path.Combine(Tables, Owner), GameVersion.Whole(_options.Version), new UTF8Encoding(true));
         Import.Tables.WriteFields(Path.Combine(Tables, Import.Tables.Fields), _rules);
         _result.Looks.Write(Path.Combine(Tables, Import.Tables.Looks));
         Csv.Write(Path.Combine(Tables, Import.Tables.Races), ["GOM 的 Race", "现在用的引擎行为编号", "我填的引擎行为编号", "依据", "说明", "用在几个上", "例子"],
-            _result.Behaviours.OrderBy(b => b.Basis == "拿不准" ? 0 : 1).ThenByDescending(b => b.Users.Count).Select(b => new object[] { b.Race, b.Engine, b.Filled, b.Basis, b.Detail, b.Users.Count, string.Join("、", b.Users.Take(4)) }));
+            _result.Behaviours.OrderBy(b => b.Basis == "拿不准" ? 0 : 1).ThenByDescending(b => b.Users.Count).Select(b => new object[] { b.Race, b.Engine, b.Filled, b.Basis, b.Detail, b.Users.Count, string.Join("、", b.Users.Take(4)) })
+                .Concat(_races.Where(r => !_result.Behaviours.Any(b => b.Race == r.Key)).Select(r => new object[] { r.Key, r.Value, r.Value, "你填的", "这次没用到，先留着", 0, "" })));
         Csv.Write(Path.Combine(Tables, Import.Tables.Names), ["种类", "名字", "引擎里的", "GOM 的不同在哪", "现在怎么处理", "我的选择（跳过 / 用GOM的）"],
-            _result.SameNames.Select(s => new object[] { s.Kind, s.Name, s.Engine, s.Difference, s.UseGom ? "用GOM的" : "跳过", s.Chosen }));
+            _result.SameNames.Select(s => new object[] { s.Kind, s.Name, s.Engine, s.Difference, s.UseGom ? "用GOM的" : "跳过", s.Chosen })
+                .Concat(_choices.Where(c => !_result.SameNames.Any(s => s.Kind == c.Key.Item1 && s.Name.Equals(c.Key.Item2, StringComparison.OrdinalIgnoreCase))).Select(c => new object[] { c.Key.Item1, c.Key.Item2, "", "这次没用到，先留着", c.Value, c.Value })));
     }
 
     /// <summary>同名怎么办：用户在清单里选的优先，其次看界面上勾的，都没有就跳过。</summary>
@@ -842,7 +916,8 @@ public sealed class Importer
         foreach (string folder in new[] { Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
             if (Directory.Exists(folder))
                 foreach (string file in Directory.EnumerateFiles(folder, "*.map", new EnumerationOptions { IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true, MaxRecursionDepth = 3 }))
-                    files.TryAdd(Path.GetFileNameWithoutExtension(file), file);
+                    // 空文件不是地图
+                    if (new FileInfo(file).Length > 0) files.TryAdd(Path.GetFileNameWithoutExtension(file), file);
         // [K01|D001] 是 D001 的文件当 K01 用
         var shared = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var bad in _scan.BadLines)
@@ -855,6 +930,16 @@ public sealed class Importer
         }
         if (_result.MissingMaps.Count > 0)
             _result.Warnings.Add($"有 {_result.MissingMaps.Count} 张地图没有 .map 文件（{string.Join("、", _result.MissingMaps.Take(8))}），版本的 Map 文件夹和引擎的 Maps 里都没有。服务端开得起来，但这些地图进不去");
+    }
+
+    /// <summary>出生点那张图没有文件，服务端开不起来。</summary>
+    private void CheckStartMaps()
+    {
+        var starts = Envir.Main.MapInfoList.Where(m => m.SafeZones.Any(z => z.StartPoint)).ToList();
+        var absent = starts.Where(m => _result.MissingMaps.Contains(m.FileName, StringComparer.OrdinalIgnoreCase)).Select(m => m.FileName).ToList();
+        if (absent.Count == 0) return;
+        if (absent.Count == starts.Count) _result.Broken.Add($"出生点的地图没有文件，开不了服，先补这张图：{string.Join("、", absent.Select(m => m + ".map"))}");
+        else _result.Warnings.Add($"有 {absent.Count} 个出生点的地图没有文件，这几个出生点用不了，先补图：{string.Join("、", absent.Select(m => m + ".map"))}");
     }
 
     /// <summary>没有出生点，新角色进不了游戏。GOM 会用 !Setup.txt 里的 HomeMap，这里也照着补。</summary>

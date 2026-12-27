@@ -28,6 +28,12 @@ namespace GomImportCheck.Tests
         {
             Environment.CurrentDirectory = server;
             var start = TrialStart.Load(port, out _);
+            // 一台机器上同时进很多个机器人
+            Server.Settings.MaxIP = 200;
+            Server.Settings.MaxPacket = 60000;
+            Server.Settings.IPBlockSeconds = 0;
+            // 引擎不让一个地址一小时内建很多账号和角色，测试里把记录随时清掉
+            using var forget = new System.Threading.Timer(_ => Server.MirEnvir.Envir.ConnectionLogs.Clear(), null, 0, 5);
             Console.WriteLine(start.Started ? "开好了" : "没开起来 " + string.Join("；", start.Problems));
             Console.ReadLine();
             // 走不下去时，服务端说过的话最有用
@@ -63,6 +69,13 @@ namespace GomImportCheck.Tests
                 var npc = bot.Npcs.Values.First(n => n.Name == shop);
                 await bot.Call(npc.ObjectID, token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                // #CALL 引进来的菜单，里面的按钮要点得动
+                await bot.Select(npc.ObjectID, "@办事", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("<帮我一下/@帮忙>")), 6);
+                await bot.Select(npc.ObjectID, "@帮忙", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("帮你办好了")), 6);
+                done.Add("点了公用文件里的菜单按钮");
+                await bot.Call(npc.ObjectID, token);
                 await bot.Select(npc.ObjectID, "@BUY", token);
                 var list = await bot.Expect<S.NPCGoods>(token, null, 6);
                 await bot.Until(() => list.List.All(i => bot.Items.ContainsKey(i.ItemIndex)), token);
