@@ -428,6 +428,7 @@ namespace Server
         public static int ArchiveDeletedCharacterAfterMonths = 1;
 
         public static int BuyGTGold = 10000000, ExtendGT = 1000000, GTDays = 30;
+        public const int MaxGTDays = 3650;
 
         public static readonly string DbLanguageFile = @"DbLanguage.json";
         public static void LoadVersion()
@@ -1183,7 +1184,7 @@ namespace Server
                     continue;
                 }
 
-                InIReader reader = new InIReader(Path.Combine(ConfigPath, $"BaseStats{ClassBaseStats[i].Job}.ini"));
+                InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, $"BaseStats{ClassBaseStats[i].Job}.ini"));
 
                 ClassBaseStats[i].Stats.Clear();
                 ClassBaseStats[i].Caps.Clear();
@@ -1240,7 +1241,7 @@ namespace Server
                     continue;
                 }
 
-                InIReader reader = new InIReader(Path.Combine(ConfigPath, $"HeroBaseStats{HeroBaseStats[i].Job}.ini"));
+                InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, $"HeroBaseStats{HeroBaseStats[i].Job}.ini"));
 
                 HeroBaseStats[i].Stats.Clear();
                 HeroBaseStats[i].Caps.Clear();
@@ -1270,6 +1271,11 @@ namespace Server
             }
         }
 
+        // 下面几份设置里程序自己管的列表：这次没写到的条目就是在 M2 里删掉的。别的内容存的时候照留。
+        private static readonly HashSet<string> StatNames = new(Enum.GetNames<Stat>());
+        private static bool StatEntry(string section, string key) => key == null ? StatNames.Contains(section) : section == "Caps" && StatNames.Contains(key);
+        private static bool Numbered(string text, string prefix) => text.Length > prefix.Length && text.StartsWith(prefix) && text.AsSpan(prefix.Length).IndexOfAnyExceptInRange('0', '9') < 0;
+
         public static void SaveBaseStats(BaseStats[] classStats = null)
         {
             if (classStats == null)
@@ -1279,7 +1285,7 @@ namespace Server
 
             foreach (var baseStats in classStats)
             {
-                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"BaseStats{baseStats.Job}.ini"));
+                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"BaseStats{baseStats.Job}.ini"), StatEntry);
 
                 foreach (var stat in baseStats.Stats)
                 {
@@ -1307,7 +1313,7 @@ namespace Server
 
             foreach (var baseStats in heroStats)
             {
-                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"HeroBaseStats{baseStats.Job}.ini"));
+                InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, $"HeroBaseStats{baseStats.Job}.ini"), StatEntry);
 
                 foreach (var stat in baseStats.Stats)
                 {
@@ -1342,7 +1348,7 @@ namespace Server
                 return;
             }
 
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "RandomItemStats.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "RandomItemStats.ini"));
             int i = 0;
             RandomItemStat stat;
             while (reader.ReadByte("Item" + i.ToString(),"MaxDuraChance",255) != 255)
@@ -1424,7 +1430,7 @@ namespace Server
         }
         public static void SaveRandomItemStats()
         {
-            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "RandomItemStats.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "RandomItemStats.ini"), (section, key) => key == null && Numbered(section, "Item"));
             RandomItemStat stat;
             for (int i = 0; i < RandomItemStatsList.Count; i++)
             {
@@ -1512,7 +1518,7 @@ namespace Server
                 SaveMines();
                 return;
             }
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "Mines.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "Mines.ini"));
             int i = 0;
             MineSet mine;
             while (reader.ReadByte("Mine" + i.ToString(), "SpotRegenRate", 255) != 255)
@@ -1546,7 +1552,7 @@ namespace Server
         }
         public static void SaveMines()
         {
-            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "Mines.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "Mines.ini"), (section, key) => key == null ? Numbered(section, "Mine") : Numbered(section, "Mine") && Numbered(key.Split('-')[0], "D"));
             MineSet mine;
             for (int i = 0; i < MineSetList.Count; i++)
             {
@@ -1584,7 +1590,7 @@ namespace Server
                 return;
             }
 
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "HeroSettings.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "HeroSettings.ini"));
             AllowNewHero = reader.ReadBoolean("Hero", "AllowNewHero", AllowNewHero);
             Hero_RequiredLevel = reader.ReadByte("Hero", "MinimumLevel", Hero_RequiredLevel);
             MaximumHeroCount = reader.ReadByte("Hero", "MaximumCount", MaximumHeroCount);
@@ -1615,7 +1621,7 @@ namespace Server
                 Guild_CreationCostList.Add(new GuildItemVolume(){ItemName = "WoomaHorn",Amount = 1});
                 return;
             }
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "GuildSettings.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "GuildSettings.ini"));
             Guild_RequiredLevel = reader.ReadByte("Guilds", "MinimumLevel", Guild_RequiredLevel);
             Guild_ExpRate = reader.ReadFloat("Guilds", "ExpRate", Guild_ExpRate);
             Guild_PointPerLevel = reader.ReadByte("Guilds", "PointPerLevel", Guild_PointPerLevel);
@@ -1623,6 +1629,9 @@ namespace Server
             Guild_WarCost = reader.ReadUInt32("Guilds", "WarCost", Guild_WarCost);
             NewbieGuildBuffEnabled = reader.ReadBoolean("Guilds", "NewbieGuildBuffEnabled", NewbieGuildBuffEnabled);
             NewbieGuildExpBuff = reader.ReadInt32("Guilds", "NewbieGuildExpBuff", NewbieGuildExpBuff);
+            BuyGTGold = reader.ReadBoundedInt("Territory", "Price", BuyGTGold, 0, int.MaxValue, false);
+            ExtendGT = reader.ReadBoundedInt("Territory", "ExtendPrice", ExtendGT, 0, int.MaxValue, false);
+            GTDays = reader.ReadBoundedInt("Territory", "Days", GTDays, 1, MaxGTDays, false);
 
             int i = 0;
             while (reader.ReadUInt32("Required-" + i.ToString(),"Amount",0) != 0)
@@ -1655,7 +1664,9 @@ namespace Server
         }
         public static void SaveGuildSettings()
         {
-            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "GuildSettings.ini"));
+            InIReader reader = InIReader.BeginRewrite(Path.Combine(ConfigPath, "GuildSettings.ini"), (section, key) => key == null
+                ? Numbered(section, "Required-") || Numbered(section, "Buff-")
+                : section is "Exp" or "Cap" && Numbered(key, "Level-"));
             reader.Write("Guilds", "MinimumLevel", Guild_RequiredLevel);
             reader.Write("Guilds", "ExpRate", Guild_ExpRate);
             reader.Write("Guilds", "PointPerLevel", Guild_PointPerLevel);
@@ -1664,6 +1675,9 @@ namespace Server
             reader.Write("Guilds", "WarCost", Guild_WarCost);
             reader.Write("Guilds", "NewbieGuildExpBuff", NewbieGuildExpBuff);
             reader.Write("Guilds", "NewbieGuildBuffEnabled", NewbieGuildBuffEnabled);
+            reader.Write("Territory", "Price", BuyGTGold);
+            reader.Write("Territory", "ExtendPrice", ExtendGT);
+            reader.Write("Territory", "Days", GTDays);
 
             int i;
             for (i = 0; i < Guild_ExperienceList.Count; i++)
@@ -1707,7 +1721,7 @@ namespace Server
                 return;
             }
 
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "AwakeningSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "AwakeningSystem.ini"));
             Awake.AwakeSuccessRate = reader.ReadByte("Attribute", "SuccessRate", Awake.AwakeSuccessRate);
             Awake.AwakeHitRate = reader.ReadByte("Attribute", "HitRate", Awake.AwakeHitRate);
             Awake.MaxAwakeLevel = reader.ReadInt32("Attribute", "MaxUpgradeLevel", Awake.MaxAwakeLevel);
@@ -1806,7 +1820,7 @@ namespace Server
                 return;
             }
 
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "FishingSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "FishingSystem.ini"));
             FishingAttempts = reader.ReadInt32("Rates", "Attempts", FishingAttempts);
             FishingSuccessStart = reader.ReadInt32("Rates", "SuccessStart", FishingSuccessStart);
             FishingSuccessMultiplier = reader.ReadInt32("Rates", "SuccessMultiplier", FishingSuccessMultiplier);
@@ -1834,7 +1848,7 @@ namespace Server
                 return;
             }
 
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MailSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "MailSystem.ini"));
             MailAutoSendGold = reader.ReadBoolean("AutoSend", "Gold", MailAutoSendGold);
             MailAutoSendItems = reader.ReadBoolean("AutoSend", "Items", MailAutoSendItems);
             MailFreeWithStamp = reader.ReadBoolean("Rates", "FreeWithStamp", MailFreeWithStamp);
@@ -2078,7 +2092,7 @@ namespace Server
                 SaveMarriage();
                 return;
             }
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MarriageSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "MarriageSystem.ini"));
             LoverEXPBonus = reader.ReadInt32("Config", "EXPBonus", LoverEXPBonus);
             MarriageCooldown = reader.ReadInt32("Config", "MarriageCooldown", MarriageCooldown);
             WeddingRingRecall = reader.ReadBoolean("Config", "AllowLoverRecall", WeddingRingRecall);
@@ -2103,7 +2117,7 @@ namespace Server
                 SaveMentor();
                 return;
             }
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "MentorSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "MentorSystem.ini"));
             MentorLevelGap = reader.ReadByte("Config", "LevelGap", MentorLevelGap);
             MentorSkillBoost = reader.ReadBoolean("Config", "MenteeSkillBoost", MentorSkillBoost);
             MentorLength = reader.ReadByte("Config", "MentorshipLength", MentorLength);
@@ -2129,7 +2143,7 @@ namespace Server
                 SaveGem();
                 return;
             }
-            InIReader reader = new InIReader(Path.Combine(ConfigPath, "GemSystem.ini"));
+            InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "GemSystem.ini"));
             GemStatIndependent = reader.ReadBoolean("Config", "GemStatIndependent", GemStatIndependent);
 
 

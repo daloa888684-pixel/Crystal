@@ -7,11 +7,25 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Server.MirEnvir;
 
 namespace Server.Account
 {
     public partial class Namelists : Form
     {
+        // 提示行（没有名单、没找到）不带 Tag，点中了也不当成名单文件。
+        private string SelectedFile => NamelistView.SelectedItems.Count == 0 ? null : NamelistView.SelectedItems[0].Tag as string;
+
+        private static void Fail(string error) => MessageBox.Show(error, "名单", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        // 和脚本读名单用同一套，认得 UTF-8 和 GBK，存回去还是原来的编码。
+        private static List<string> ReadPlayers(string file)
+        {
+            var lines = GomTextFiles.ReadLines(file, out string error);
+            if (lines == null) Fail(error);
+            return lines ?? new List<string>();
+        }
+
         public Namelists()
         {
             InitializeComponent();
@@ -23,13 +37,13 @@ namespace Server.Account
         private void UpdateNamelists()
         {
             // Define the directory path for the Namelists folder
-            string namelistsPath = Path.Combine("Envir", "Namelists");
+            string namelistsPath = Settings.NameListPath;
 
             // Ensure the directory exists
             if (!Directory.Exists(namelistsPath))
             {
                 NamelistView.Items.Clear();
-                NamelistView.Items.Add("Namelists directory not found.");
+                NamelistView.Items.Add("还没有名单文件夹。");
                 NamelistCount.Text = UiLocalizer.F("Namelist Count: {0}", 0);
                 TotalPlayerLabel.Text = UiLocalizer.F("Total Players: {0} (In all Namelists)", 0);
                 TotalUniquePlayerLabel.Text = UiLocalizer.F("Total Unique Players: {0} (In all Namelists)", 0);
@@ -54,14 +68,14 @@ namespace Server.Account
                 relativePath = Path.ChangeExtension(relativePath, null);
 
                 // Add the relative path to the NamelistView
-                NamelistView.Items.Add(relativePath);
+                NamelistView.Items.Add(new ListViewItem(relativePath) { Tag = filePath });
 
                 // Increment the namelist count
                 namelistCount++;
 
                 // Count players in the current file and add to totalPlayerCount
-                string[] players = File.ReadAllLines(filePath);
-                totalPlayerCount += players.Length;
+                List<string> players = ReadPlayers(filePath);
+                totalPlayerCount += players.Count;
 
                 // Add each player to the HashSet to track unique players
                 foreach (string player in players)
@@ -84,20 +98,17 @@ namespace Server.Account
             // Check if any item is selected
             if (NamelistView.SelectedItems.Count == 0) return;
 
-            // Get the selected item's text, which is the relative path without the .txt extension
-            string relativePath = NamelistView.SelectedItems[0].Text;
-
-            // Construct the full path to the .txt file
-            string fullPath = Path.Combine("Envir", "Namelists", relativePath + ".txt");
+            string fullPath = SelectedFile;
+            if (fullPath == null) return;
 
             // Check if the file exists
             if (File.Exists(fullPath))
             {
                 // Read all lines from the file
-                string[] lines = File.ReadAllLines(fullPath);
+                List<string> lines = ReadPlayers(fullPath);
 
                 // Check if the file is empty and display "Empty" if so, otherwise display each line as a new item
-                if (lines.Length == 0)
+                if (lines.Count == 0)
                 {
                     NamelistViewBox.Items.Add("Empty");
                 }
@@ -112,7 +123,7 @@ namespace Server.Account
             else
             {
                 // Display a message if the file is not found
-                NamelistViewBox.Items.Add("File not found.");
+                NamelistViewBox.Items.Add("文件不在了。");
             }
         }
         #endregion
@@ -121,13 +132,13 @@ namespace Server.Account
         private void RefreshButton_Click(object sender, EventArgs e)
         {
             // Define the directory path for the Namelists folder
-            string namelistsPath = Path.Combine("Envir", "Namelists");
+            string namelistsPath = Settings.NameListPath;
 
             // Ensure the directory exists
             if (!Directory.Exists(namelistsPath))
             {
                 NamelistView.Items.Clear();
-                NamelistView.Items.Add("Namelists directory not found.");
+                NamelistView.Items.Add("还没有名单文件夹。");
                 NamelistCountLabel.Text = UiLocalizer.F("Found in: {0} Namelists", 0);
                 return;
             }
@@ -153,10 +164,10 @@ namespace Server.Account
             foreach (string filePath in Directory.GetFiles(namelistsPath, "*.txt", SearchOption.AllDirectories))
             {
                 // Read all lines from the current file
-                string[] lines = File.ReadAllLines(filePath);
+                List<string> lines = ReadPlayers(filePath);
 
-                // Check if any line contains the player's name
-                if (lines.Any(line => line.Contains(playerName)))
+                // 按整行比，不能把名字里含这几个字的人也算进来。
+                if (lines.Any(line => GomTextFiles.SameLine(line, playerName)))
                 {
                     // Get the relative path from the Namelists directory
                     string relativePath = Path.GetRelativePath(namelistsPath, filePath);
@@ -165,7 +176,7 @@ namespace Server.Account
                     relativePath = Path.ChangeExtension(relativePath, null);
 
                     // Add the relative path to the NamelistView
-                    NamelistView.Items.Add(relativePath);
+                    NamelistView.Items.Add(new ListViewItem(relativePath) { Tag = filePath });
 
                     // Increment the count of namelists containing the player's name
                     count++;
@@ -178,7 +189,7 @@ namespace Server.Account
             // If no files contain the player's name, add a message to the NamelistView
             if (count == 0)
             {
-                NamelistView.Items.Add("Player not found on any Namelists.");
+                NamelistView.Items.Add("没有名单里有这个人。");
             }
         }
         #endregion
@@ -192,21 +203,18 @@ namespace Server.Account
             // Get the selected player's name
             string playerToDelete = NamelistViewBox.SelectedItems[0].Text;
 
-            // Ensure an item is selected in NamelistView to get the relevant file
-            if (NamelistView.SelectedItems.Count == 0) return;
-
-            // Get the file associated with the selected namelist
-            string relativePath = NamelistView.SelectedItems[0].Text;
-            string fullPath = Path.Combine("Envir", "Namelists", relativePath + ".txt");
+            string fullPath = SelectedFile;
+            if (fullPath == null) return;
 
             // Read all lines from the file and remove the selected player's name
-            var lines = File.ReadAllLines(fullPath).ToList();
+            var lines = GomTextFiles.ReadLines(fullPath, out string error);
+            if (lines == null) { Fail(error); return; }
             bool removed = lines.Remove(playerToDelete);
 
             if (removed)
             {
                 // Write updated lines back to the file
-                File.WriteAllLines(fullPath, lines);
+                if (!GomTextFiles.WriteLines(fullPath, lines, out error, atomic: true)) { Fail(error); return; }
 
                 // Remove the player from the ListView display
                 NamelistViewBox.Items.Remove(NamelistViewBox.SelectedItems[0]);
@@ -224,37 +232,37 @@ namespace Server.Account
         private void AddPlayerButton_Click(object sender, EventArgs e)
         {
             // Ensure a namelist is selected in NamelistView
-            if (NamelistView.SelectedItems.Count == 0)
+            string fullPath = SelectedFile;
+            if (fullPath == null)
             {
-                MessageBox.Show("Please select a namelist to add the player to.");
+                MessageBox.Show("先选一份名单。");
                 return;
             }
 
             // Prompt for the player's name
-            string playerName = Microsoft.VisualBasic.Interaction.InputBox("Enter the player's name:", "Add Player", "");
+            string playerName = Microsoft.VisualBasic.Interaction.InputBox("角色名：", "加人", "");
 
             // Check if the input was empty
             if (string.IsNullOrWhiteSpace(playerName))
             {
-                MessageBox.Show("Player name cannot be empty.");
+                MessageBox.Show("角色名不能空。");
                 return;
             }
 
-            // Get the file associated with the selected namelist
-            string relativePath = NamelistView.SelectedItems[0].Text;
-            string fullPath = Path.Combine("Envir", "Namelists", relativePath + ".txt");
+            playerName = playerName.Trim();
 
             // Read all lines from the file to check if the player is already listed
-            var lines = File.ReadAllLines(fullPath).ToList();
-            if (lines.Contains(playerName))
+            var lines = GomTextFiles.ReadLines(fullPath, out string error);
+            if (lines == null) { Fail(error); return; }
+            if (lines.Any(line => GomTextFiles.SameLine(line, playerName)))
             {
-                MessageBox.Show("Player is already in the selected namelist.");
+                MessageBox.Show("这个人已经在名单里。");
                 return;
             }
 
             // Add the player to the file and update the ListView display
             lines.Add(playerName);
-            File.WriteAllLines(fullPath, lines);
+            if (!GomTextFiles.WriteLines(fullPath, lines, out error, atomic: true)) { Fail(error); return; }
 
             // Refresh NamelistViewBox to display the new player if the current namelist is selected
             if (NamelistViewBox.Items.Count == 1 && NamelistViewBox.Items[0].Text == "Empty")
@@ -269,28 +277,44 @@ namespace Server.Account
         private void CreateNamelistButton_Click(object sender, EventArgs e)
         {
             // Prompt for the namelist name
-            string namelistName = Microsoft.VisualBasic.Interaction.InputBox("Enter the name for the new namelist:", "Create Namelist", "");
+            string namelistName = Microsoft.VisualBasic.Interaction.InputBox("新名单的名字：", "新建名单", "");
 
             // Check if the input was empty
             if (string.IsNullOrWhiteSpace(namelistName))
             {
-                MessageBox.Show("Namelist name cannot be empty.");
+                MessageBox.Show("名单名字不能空。");
+                return;
+            }
+
+            namelistName = namelistName.Trim();
+            if (namelistName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || namelistName.StartsWith('.'))
+            {
+                MessageBox.Show("名单名字里不能有 \\ / : * ? \" < > | 这些字符，也不能用点开头。");
                 return;
             }
 
             // Define the full path for the new namelist file
-            string namelistsPath = Path.Combine("Envir", "Namelists");
+            string namelistsPath = Settings.NameListPath;
             string fullPath = Path.Combine(namelistsPath, namelistName + ".txt");
 
             // Check if the file already exists
             if (File.Exists(fullPath))
             {
-                MessageBox.Show("A namelist with this name already exists.");
+                MessageBox.Show("已经有同名的名单。");
                 return;
             }
 
             // Create the new namelist file
-            File.Create(fullPath).Dispose();
+            try
+            {
+                Directory.CreateDirectory(namelistsPath);
+                using (new FileStream(fullPath, FileMode.CreateNew)) { }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Fail(error.Message);
+                return;
+            }
 
             // Update the NamelistView to include the new namelist
             UpdateNamelists();
@@ -301,19 +325,19 @@ namespace Server.Account
         private void DeleteNamelistButton_Click(object sender, EventArgs e)
         {
             // Ensure a namelist is selected in NamelistView
-            if (NamelistView.SelectedItems.Count == 0)
+            string fullPath = SelectedFile;
+            if (fullPath == null)
             {
-                MessageBox.Show("Please select a namelist to delete.");
+                MessageBox.Show("先选要删的名单。");
                 return;
             }
 
             // Get the selected namelist's relative path
             string relativePath = NamelistView.SelectedItems[0].Text;
-            string fullPath = Path.Combine("Envir", "Namelists", relativePath + ".txt");
 
             // Confirm deletion
-            var confirmResult = MessageBox.Show($"Are you sure you want to delete the namelist '{relativePath}'?",
-                                                 "Confirm Delete",
+            var confirmResult = MessageBox.Show($"确认删掉名单「{relativePath}」？",
+                                                 "删除名单",
                                                  MessageBoxButtons.YesNo,
                                                  MessageBoxIcon.Warning);
 
@@ -322,12 +346,13 @@ namespace Server.Account
                 // Check if the file exists before attempting to delete
                 if (File.Exists(fullPath))
                 {
-                    File.Delete(fullPath);
+                    try { File.Delete(fullPath); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Fail(error.Message); return; }
                     UpdateNamelists(); // Refresh the NamelistView to reflect deletion
                 }
                 else
                 {
-                    MessageBox.Show("Namelist file not found.");
+                    MessageBox.Show("名单文件不在了。");
                 }
             }
         }
