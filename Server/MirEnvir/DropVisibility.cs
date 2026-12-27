@@ -224,7 +224,7 @@ namespace Server.MirEnvir
                     }
                     return true;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                catch (Exception ex)
                 {
                     lock (QuotaLock)
                     {
