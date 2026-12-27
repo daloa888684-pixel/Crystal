@@ -110,7 +110,9 @@ public partial class Envir
             Alarm(Area.账号, $"无法核对 {AccountPath}，请检查并恢复备份", error);
             return false;
         }
-        Alarm(Area.账号, $"{AccountPath} 未完整读入，已拒绝保存。请检查日志，恢复同批备份后重新开服。");
+        Alarm(Area.账号, missingTemplates.Count > 0
+            ? "数据库里缺少存档用到的物品，已拒绝保存，存档没有动。请按前面的提示处理后重新开服。"
+            : $"{AccountPath} 未完整读入，已拒绝保存。请检查日志，恢复同批备份后重新开服。");
         return false;
     }
 
@@ -133,8 +135,8 @@ public partial class Envir
                 throw new InvalidDataException("账号库缺失，仍有行会或历史备份，禁止新建空库。");
             missingTemplates.Clear();
             ReadAccountContents();
-            RefuseMissingTemplates();
-            missingTemplates.Clear();
+            // 开服时等行会仓库也读完再一起报，免得补一次又停一次。
+            if (!opening) RefuseMissingTemplates();
             observedAccounts = true;
             if (opening)
             {
@@ -148,6 +150,7 @@ public partial class Envir
                 ArchiveInactiveRoles();
             }
             RepairRoleLinks();
+            missingTemplates.Clear();
             accountState = ReadState.Complete;
             Recovered(Area.账号);
         }
@@ -156,7 +159,9 @@ public partial class Envir
             accountState = ReadState.Failed;
             LoadVersion = version;
             LoadCustomVersion = custom;
-            Alarm(Area.账号, $"无法完整读取 {AccountPath}，已拒绝保存，请恢复同批备份。{error.Message}");
+            if (error is not MissingItemsException) missingTemplates.Clear();
+            Alarm(Area.账号, error is MissingItemsException ? error.Message
+                : $"无法完整读取 {AccountPath}，已拒绝保存，请恢复同批备份。{error.Message}");
             throw;
         }
         finally
