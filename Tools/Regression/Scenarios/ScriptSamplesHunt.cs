@@ -93,7 +93,11 @@ internal static partial class Scenarios
         Has(await bench.Pick(summon, "@召唤"), "还要等", "24 冷却");
         Same((await bench.See()).Has("沃玛之心"), 6, "24 冷却时不收材料");
         await bench.SetWorld("样24_下次", 0);
-        Has(await bench.Pick(summon, "@召唤"), "快去", "24 冷却到了");
+        await bench.Do("改怪名", "RedThunderZuma", "祖玛统领");
+        Has(await bench.Pick(summon, "@召唤"), "快去", "24 冷却到了，数据库改成中文名照样召得出");
+        await bench.SetWorld("样24_下次", 0);
+        Has(await bench.Pick(summon, "@召唤"), "还在", "24 数据库改成中文名，上一只没死一样召不了第二只");
+        await bench.Do("改怪名", "祖玛统领", "RedThunderZuma");
 
         // 25 连杀
         await bench.SetVar("样例积分", 0);
