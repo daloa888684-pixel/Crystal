@@ -1788,9 +1788,11 @@ namespace Client.MirScenes.Dialogs
         #region RankDialogCode
         public void NewRankRecieved(GuildRank New)
         {
-            int NewIndex = Ranks.Count > 1 ? Ranks.Count - 1 : 1;
-            Ranks.Insert(NewIndex, New);
-            Ranks[Ranks.Count - 1].Index = Ranks.Count - 1;
+            if (!ClientViewRules.InsertRank(Ranks, New))
+            {
+                MembersChanged = true;
+                return;
+            }
             RefreshMemberList();
             UpdateRanks();
         }

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Client.MirControls;
 using Client.MirGraphics;
@@ -9,21 +8,12 @@ using Client.MirSounds;
 using Font = System.Drawing.Font;
 using C = ClientPackets;
 using S = ServerPackets;
-using System.Diagnostics;
 
 namespace Client.MirScenes.Dialogs
 {
     public sealed partial class NPCDialog : MirImageControl
     {
-        public static Regex R = new Regex(@"<((.*?)\/(\@.*?))>");
-        public static Regex C = new Regex(@"{((.*?)\/(.*?))}");
-        public static Regex L = new Regex(@"\(((.*?)\/(.*?))\)");
         public static Regex B = new Regex(@"<<((.*?)\/(\@.*?))>>");
-
-        // New regex patterns for NPC/Monster/Item linking (using IDX)
-        public static Regex MonsterLink = new Regex(@"\[MONSTER:(?<idx>\d+)(\|(?<name>[^\]]+))?\]|<\$MONSTER:(?<idx>\d+)>", RegexOptions.IgnoreCase);
-        public static Regex NPCLink = new Regex(@"\[NPC:(?<idx>\d+)(\|(?<name>[^\]]+))?\]|<\$NPC:(?<idx>\d+)>", RegexOptions.IgnoreCase);
-        public static Regex ItemLink = new Regex(@"\[ITEM:(?<idx>\d+)(\|(?<name>[^\]]+))?\]|<\$ITEM:(?<idx>\d+)>", RegexOptions.IgnoreCase);
 
         public MirButton CloseButton, UpButton, DownButton, PositionBar, QuestButton, HelpButton;
         public MirLabel[] TextLabel;
@@ -415,9 +405,12 @@ namespace Client.MirScenes.Dialogs
 
             int lastLine = lines.Count > MaximumLines ? ((MaximumLines + _index) > lines.Count ? lines.Count : (MaximumLines + _index)) : lines.Count;
 
+            if (lastLine - _index > TextLabel.Length)
+                Array.Resize(ref TextLabel, lastLine - _index);
+
             for (int i = _index; i < lastLine; i++)
             {
-                TextLabel[i] = new MirLabel
+                var label = TextLabel[i - _index] = new MirLabel
                 {
                     Font = font,
                     DrawFormat = TextFormatFlags.WordBreak,
@@ -428,88 +421,26 @@ namespace Client.MirScenes.Dialogs
                     NotControl = true
                 };
 
-                if (i >= lines.Count)
-                {
-                    TextLabel[i].Text = string.Empty;
-                    continue;
-                }
-
-                string currentLine = lines[i];
-                List<Match> matchList = R.Matches(currentLine).Cast<Match>().ToList();
-                matchList.AddRange(C.Matches(currentLine).Cast<Match>());
-                matchList.AddRange(L.Matches(currentLine).Cast<Match>());
-
-                matchList.AddRange(MonsterLink.Matches(currentLine).Cast<Match>());
-                matchList.AddRange(NPCLink.Matches(currentLine).Cast<Match>());
-                matchList.AddRange(ItemLink.Matches(currentLine).Cast<Match>());
-
-                int oldLength = currentLine.Length;
-
-                foreach (Match match in matchList.OrderBy(o => o.Index).ToList())
-                {
-                    int offSet = oldLength - currentLine.Length;
-
-                    // Handle new link types FIRST (Monster, NPC, Item)
-                    bool isMonsterLink = MonsterLink.Match(match.Value).Success;
-                    bool isNPCLink = NPCLink.Match(match.Value).Success;
-                    bool isItemLink = ItemLink.Match(match.Value).Success;
-
-                    if (isMonsterLink || isNPCLink || isItemLink)
+                PageLineRenderer.Apply(ClientPageLayout.Page.Npc, NameLabel?.Text, i + 1, lines[i], label,
+                    TextButtons, (part, position) =>
                     {
-                        // Extract the index from the link
-                        string linkIdx = match.Groups["idx"].Captures.Count > 0 ? match.Groups["idx"].Captures[0].Value : match.Groups["idx"].Value;
-                        string providedName = match.Groups["name"].Success ? match.Groups["name"].Captures[0].Value : null;
-
-                        string linkType = "ITEM";
-                        switch (true)
+                        switch (part.Kind)
                         {
-                            case true when isMonsterLink:
-                                linkType = "MONSTER";
+                            case ClientPageLayout.Kind.Command:
+                                NewButton(part.Text, part.Target, position);
                                 break;
-                            case true when isNPCLink:
-                                linkType = "NPC";
+                            case ClientPageLayout.Kind.Colour:
+                                NewColour(part.Text, part.Target, position);
+                                break;
+                            case ClientPageLayout.Kind.Web:
+                                NewButton(part.Text, null, position, part.Target);
+                                break;
+                            default:
+                                NewLink(part.Text, part.Kind.ToString().ToUpperInvariant(), part.Target, position);
                                 break;
                         }
-
-                        string displayName = GetDisplayNameForLink(linkType, linkIdx, providedName);
-                        if (string.IsNullOrEmpty(displayName)) displayName = $"LINK_{linkIdx}";
-
-                        int matchStart = match.Index - offSet;
-                        int matchLength = match.Length;
-                        currentLine = currentLine.Remove(matchStart, matchLength).Insert(matchStart, displayName);
-
-                        string textUpToLink = currentLine.Substring(0, matchStart);
-                        Point offset = CalculateLinkOffset(textUpToLink, TextLabel[i]);
-
-                        NewLink(displayName, linkType, linkIdx, TextLabel[i].Location.Add(offset));
-
-                        continue;
-                    }
-
-                    bool hasMultipleGroups = match.Groups.Count > 3 && match.Groups[2].Captures.Count > 0 && match.Groups[3].Captures.Count > 0;
-
-                    if (hasMultipleGroups)
-                    {
-                        Capture capture = match.Groups[1].Captures[0];
-                        string txt = match.Groups[2].Captures[0].Value;
-                        string action = match.Groups[3].Captures[0].Value;
-
-                        currentLine = currentLine.Remove(capture.Index - 1 - offSet, capture.Length + 2).Insert(capture.Index - 1 - offSet, txt);
-                        string text2 = currentLine.Substring(0, capture.Index - 1 - offSet) + " ";
-                        Size size2 = TextRenderer.MeasureText(CMain.Graphics, text2, TextLabel[i].Font, TextLabel[i].Size, TextFormatFlags.TextBoxControl);
-
-                        if (R.Match(match.Value).Success)
-                            NewButton(txt, action, TextLabel[i].Location.Add(new Point(size2.Width - 10, 0)));
-
-                        if (C.Match(match.Value).Success)
-                            NewColour(txt, action, TextLabel[i].Location.Add(new Point(size2.Width - 10, 0)));
-
-                        if (L.Match(match.Value).Success)
-                            NewButton(txt, null, TextLabel[i].Location.Add(new Point(size2.Width - 10, 0)), action);
-                    }
-                }
-                TextLabel[i].Text = currentLine;
-                TextLabel[i].MouseWheel += NPCDialog_MouseWheel;
+                    });
+                label.MouseWheel += NPCDialog_MouseWheel;
             }
 
             LayoutApply(); //自定面板大小（claude/npc-text-layout）
@@ -536,17 +467,7 @@ namespace Client.MirScenes.Dialogs
 
             if (!string.IsNullOrEmpty(link))
             {
-                temp.Click += (o, e) =>
-                {
-                    if (link.StartsWith("http://", true, CultureInfo.InvariantCulture))
-                    {
-                        System.Diagnostics.Process.Start(new ProcessStartInfo
-                        {
-                            FileName = link,
-                            UseShellExecute = true
-                        });
-                    }
-                };
+                temp.Click += (_, _) => PageLineRenderer.OpenWeb(link);
             }
             else
             {
