@@ -76,11 +76,13 @@ internal static partial class MergeNames
             return "该角色没有可用的合区改名资格。";
         if (!Regex.IsMatch(name ?? "", @"\A[\u4e00-\u9fa5_A-Za-z0-9]{3,15}\z") || world.CharacterExists(name))
             return "角色名无效或已被使用。";
+        if (role.Player?.GroupMembers != null) return "先退出队伍才能改名。"; // 队友那边按名字记着人
         Reserve(claim, name);
         UpdateRole(world, role, name);
         world.SaveAccounts();
+        NameRefresh.Send(world, role);
         if (role.Player is { } player)
-            player.ReceiveChat($"合区免费改名成功，当前名称为「{name}」。重新登录后所有界面会刷新。", ChatType.System);
+            player.ReceiveChat($"合区免费改名成功，当前名称为「{name}」。", ChatType.System);
         return $"合区角色改名成功「{name}」。";
     }
 

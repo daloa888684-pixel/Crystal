@@ -5240,7 +5240,11 @@ namespace Client.MirScenes
 
         private void ObjectName(S.ObjectName p)
         {
-            if (p.ObjectID == User.ObjectID) return;
+            if (p.ObjectID == User.ObjectID)
+            {
+                OwnNameChanged(p.Name);
+                return;
+            }
 
             if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob))
                 ob.Name = p.Name;
