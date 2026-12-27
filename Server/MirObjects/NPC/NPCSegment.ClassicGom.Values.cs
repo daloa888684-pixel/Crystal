@@ -47,13 +47,7 @@ public partial class NPCSegment
                 return expected.SequenceEqual(NPCScript.CurrentFlowArguments(call.Player), StringComparer.OrdinalIgnoreCase);
             });
 
-        table["EQUAL"] = new("EQUAL 内容（后面不写 = 是空的）", a => a.Count == 1 ? null : ClassicGomPassOn, World: true, FreeText: true,
-            Check: call =>
-            {
-                string text = call.Text(0).Trim();
-                var unread = GomStrWrap.Match(text);
-                return text.Length == 0 || unread.Success && ClassicGomTempVar.IsMatch(unread.Groups[1].Value); // 没写过的临时变量会原样留着
-            });
+        AddClassicGomCompare(table);
 
         table["SETRANDOMNO"] = new("SETRANDOMNO", a => ClassicGomCount(a, 0, 0),
             Act: call => RandomNumbers.AddOrUpdate(call.Player, Envir.Random.Next(1000, 10000).ToString(CultureInfo.InvariantCulture)));
