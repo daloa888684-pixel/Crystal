@@ -817,9 +817,9 @@ namespace Server.MirObjects
             double scaled = value * multiplier;
 
             if (stat == Stat.HP)
-                Stats[stat] = Math.Max(1, (int)Math.Round(scaled));
+                Stats[stat] = (int)Math.Clamp(Math.Round(scaled), 1D, int.MaxValue);
             else
-                Stats[stat] = (int)Math.Round(scaled);
+                Stats[stat] = (int)Math.Clamp(Math.Round(scaled), int.MinValue, int.MaxValue);
         }
 
         protected MonsterRarityProfile GetRarityProfile()
@@ -844,13 +844,13 @@ namespace Server.MirObjects
         {
             RefreshBase();
 
-            Stats[Stat.HP] += PetLevel * 20;
-            Stats[Stat.MinAC] += PetLevel * 2;
-            Stats[Stat.MaxAC] += PetLevel * 2;
-            Stats[Stat.MinMAC] += PetLevel * 2;
-            Stats[Stat.MaxMAC] += PetLevel * 2;
-            Stats[Stat.MinDC] += PetLevel;
-            Stats[Stat.MaxDC] += PetLevel;
+            RaiseStat(Stat.HP, PetLevel * 20);
+            RaiseStat(Stat.MinAC, PetLevel * 2);
+            RaiseStat(Stat.MaxAC, PetLevel * 2);
+            RaiseStat(Stat.MinMAC, PetLevel * 2);
+            RaiseStat(Stat.MaxMAC, PetLevel * 2);
+            RaiseStat(Stat.MinDC, PetLevel);
+            RaiseStat(Stat.MaxDC, PetLevel);
 
             if (Info.Name == Settings.SkeletonName || Info.Name == Settings.ShinsuName || Info.Name == Settings.AngelName)
             {
@@ -867,6 +867,13 @@ namespace Server.MirObjects
             ApplyScriptMonsterChanges();
         }
 
+        private void RaiseStat(Stat stat, int amount) =>
+            Stats[stat] = (int)Math.Clamp((long)Stats[stat] + amount, int.MinValue, int.MaxValue);
+
+        // 伤害减防御的差也要放得进整数。
+        private static int FitDamage(int damage, int armour) =>
+            (int)Math.Min(damage, (long)armour + int.MaxValue);
+
         protected virtual void RefreshBuffs()
         {
             for (int i = 0; i < Buffs.Count; i++)
@@ -878,7 +885,7 @@ namespace Server.MirObjects
                 switch (buff.Type)
                 {
                     case BuffType.SwiftFeet:
-                        MoveSpeed = (ushort)Math.Max(ushort.MinValue, MoveSpeed + 100);
+                        MoveSpeed = (ushort)Math.Min(ushort.MaxValue, MoveSpeed + 100);
                         break;
                 }
             }
@@ -944,7 +951,7 @@ namespace Server.MirObjects
         {
             if (HP == amount) return;
 
-            HP = amount <= Stats[Stat.HP] ? amount : Stats[Stat.HP];
+            HP = Math.Clamp(amount, 0, Math.Max(0, Stats[Stat.HP]));
 
             if (!Dead && HP == 0) Die();
 
@@ -953,14 +960,10 @@ namespace Server.MirObjects
         }
         public virtual void ChangeHP(int amount)
         {
-            if (HP + amount > Stats[Stat.HP])
-                amount = Stats[Stat.HP] - HP;
+            int next = (int)Math.Clamp((long)HP + amount, 0, Math.Max(0, Stats[Stat.HP]));
+            if (next == HP && (amount >= 0 || next > 0 || Dead)) return;
 
-            if (amount == 0) return;
-
-            HP += amount;
-
-            if (HP < 0) HP = 0;
+            HP = next;
 
             if (!Dead && HP == 0) Die();
 
@@ -1602,11 +1605,13 @@ namespace Server.MirObjects
             ArmourRate = 1F;
             DamageRate = 1F;
 
-            for (int i = PoisonList.Count - 1; i >= 0; i--)
+            Poison[] active = PoisonList.Count == 0 ? Array.Empty<Poison>() : PoisonList.ToArray(); //扣血触发的脚本可能改动名单
+            for (int i = active.Length - 1; i >= 0; i--)
             {
                 if (Dead) return;
 
-                Poison poison = PoisonList[i];
+                Poison poison = active[i];
+                if (!PoisonList.Contains(poison)) continue;
                 if (poison.Owner != null && poison.Owner.Node == null)
                 {
                     if (poison.PType == PoisonType.Slow)
@@ -1615,7 +1620,7 @@ namespace Server.MirObjects
                         AttackSpeed = Info.AttackSpeed;
                         AttackTime = Envir.Time + AttackSpeed;
                     }
-                    PoisonList.RemoveAt(i);
+                    PoisonList.Remove(poison);
                     continue;
                 }
 
@@ -1632,7 +1637,7 @@ namespace Server.MirObjects
                             AttackSpeed = Info.AttackSpeed;
                             AttackTime = Envir.Time + AttackSpeed;
                         }
-                        PoisonList.RemoveAt(i);
+                        PoisonList.Remove(poison);
                         continue;
                     }
 
@@ -1671,7 +1676,7 @@ namespace Server.MirObjects
 
                             if (Dead) break; //temp to stop crashing
 
-                            PoisonList.RemoveAt(i);
+                            PoisonList.Remove(poison);
                             continue;
                         }
                     }
@@ -2736,7 +2741,7 @@ namespace Server.MirObjects
 
             if (damageWeapon)
                 attacker.DamageWeapon();
-            damage += attacker.Stats[Stat.AttackBonus];
+            damage = (int)Math.Clamp((long)damage + attacker.Stats[Stat.AttackBonus], int.MinValue, int.MaxValue);
 
             armour = NewStatSystem.AdjustArmour(attacker, armour); //新属性：破防
             int newStatCut = NewStatSystem.GetCut(attacker, this, type); //新属性：切割
@@ -2800,11 +2805,11 @@ namespace Server.MirObjects
             if (damageWeapon) attacker.ScriptHit(this, damage - armour); //CHANGEMODEEX（claude/gom-old-states）
             if (attacker.Stats[Stat.HPDrainRatePercent] > 0 && damageWeapon)
             {
-                attacker.HpDrain += Math.Max(0, ((float)(damage - armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
+                attacker.HpDrain += Math.Max(0, ((damage - (float)armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
                 if (attacker.HpDrain > 2)
                 {
-                    int hpGain = (int)Math.Floor(attacker.HpDrain);
-                    attacker.ChangeHP(hpGain);
+                    float hpGain = MathF.Floor(attacker.HpDrain);
+                    attacker.ChangeHP((int)Math.Min(Math.Max(0, attacker.Stats[Stat.HP]), (double)hpGain)); //回血最多回满
                     attacker.HpDrain -= hpGain;
                 }
             }
@@ -2839,6 +2844,7 @@ namespace Server.MirObjects
 
             if (ScriptTriggers.InterceptDamage(attacker, this, ref damage, armour, type)) return 0; //拦截触发点：玩家打怪掉血前（claude/script-triggers）
 
+            damage = FitDamage(damage, armour);
             damage = armour + LimitScriptIncoming(damage - armour);
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
@@ -2919,6 +2925,7 @@ namespace Server.MirObjects
 
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
+            damage = FitDamage(damage, armour);
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
             BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
@@ -2957,6 +2964,7 @@ namespace Server.MirObjects
             if (armour >= damage) return 0;
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = 0, Direction = Direction, Location = CurrentLocation });
 
+            damage = FitDamage(damage, armour);
             damage = armour + LimitScriptIncoming(damage - armour);
             ChangeHP(armour - damage);
             return damage - armour;
