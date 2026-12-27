@@ -86,6 +86,12 @@ internal static partial class Scenarios
             await Task.Delay(1500, token);
             await ClassicGomPage(bot, "@Where", token, "-1:-1:[]");
 
+            for (int i = 0; i < 6; i++) // 刚到点就重开，每次都要开得成
+            {
+                await ClassicGomPage(bot, "@Again", token, "又开了");
+                await Task.Delay(1010, token);
+            }
+
             await ClassicGomPage(bot, "@Mine", token, "三块");
             await ClassicGomPage(bot, "@TakeMine", token, "收了");
             await Refuses(bot, "@Short", "背包里纯度够的QaOldOre不到 2 件。");
@@ -94,6 +100,10 @@ internal static partial class Scenarios
             await Refuses(bot, "@CastleTake", "沙城金库里的钱不够。");
 
             await ClassicGomPage(bot, "@Added", token, "4:0");
+            // 查和改写一样的数字，指的是同一件、同一条，加到上限就停。
+            await ClassicGomPage(bot, "@Cap", token, "加到 2");
+            await ClassicGomPage(bot, "@Cap", token, "加到 3");
+            await ClassicGomPage(bot, "@Cap", token, "加到 3");
             await ClassicGomPage(bot, "@Stone", token, "0:0");
             await ClassicGomPage(bot, "@Bound", token, "给了");
             await bot.Ping(token);
