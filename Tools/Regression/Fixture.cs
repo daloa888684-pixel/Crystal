@@ -404,6 +404,8 @@ internal static class Fixture
                 "[Script]", "Enabled=True"]);
             File.WriteAllText("原始设置行.txt", (Array.IndexOf(File.ReadAllLines("Configs/Setup.ini"), "ExtraEquipButtonX=-5") + 1).ToString());
         }
+        if (profile == "persist-probe")
+            File.AppendAllText("Configs/Setup.ini", "\n[Database]\nSaveDelay=0\n");
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&

@@ -94,7 +94,7 @@ internal sealed class Lab : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            if (profile == "runtime-exit")
+            if (profile is "runtime-exit" or "persist-probe")
             {
                 await process.WaitForExitAsync(deadline.Token);
                 Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
@@ -233,6 +233,12 @@ internal sealed class Lab : IAsyncDisposable
         var world = Envir.Main;
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
+        if (profile == "persist-probe")
+        {
+            try { Scenarios.StorageBeforeStart(world, report); }
+            finally { errorLog.Close(); }
+            return;
+        }
         if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
         if (profile == "runtime-exit")
         {
@@ -774,6 +780,12 @@ internal sealed class Lab : IAsyncDisposable
         }
         finally
         {
+            if (profile == "persist-close" && world.AccountList.Count == 2)
+            {
+                world.AccountList.Single(a => a.AccountID == "QaAccount001").Gold = Fixture.StartingGold + 37;
+                // 故障限于清场视图，不更改真实待保存的角色集合。
+                world.CharacterList.Add(null!);
+            }
             world.Stop();
             if (profile == "worker-fresh")
             {

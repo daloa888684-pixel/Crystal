@@ -232,6 +232,16 @@ internal static partial class Scenarios
 
         var request = new MergeRequest(lab.NodeDirectory(Lab.FirstPort), lab.NodeDirectory(Lab.FirstPort + 1),
             lab.NodeDirectory(Lab.LastPort), "QA");
+        foreach (string folder in new[] { request.Main, request.Secondary })
+        {
+            string marker = Path.Combine(folder, "Server.MirADB.pending");
+            bool rejected = false;
+            using (File.Open(marker, FileMode.CreateNew, FileAccess.Write)) { }
+            try { ZoneMergeTool.Preflight(request); }
+            catch (InvalidDataException error) when (error.Message.Contains("未完成")) { rejected = true; }
+            finally { File.Delete(marker); }
+            Check.That(rejected, "合区预检未排除待恢复的输入");
+        }
         MergePreview preview = ZoneMergeTool.Preflight(request);
         Check.That(preview.Report.Names.Any(name => name.Before == "QaAccount001") &&
                         preview.Report.Names.Any(name => name.Before == "QaRole001") &&

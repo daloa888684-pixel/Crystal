@@ -212,7 +212,7 @@ namespace Server
 
         private void AddTimeAndFeePage()
         {
-            var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, ushort.MaxValue);
+            var saveDelay = Spin("SaveDelay", Settings.SaveDelay, 1, int.MaxValue);
             var itemDelay = Spin("ItemTimeOut", Settings.ItemTimeOut, 0, int.MaxValue);
             var deathDelay = Spin("PlayerDiedItemTimeOut", Settings.PlayerDiedItemTimeOut, 0, int.MaxValue);
             var npcFee = Spin("TeleportToNPCCost", Settings.TeleportToNPCCost, 0, int.MaxValue);

@@ -57,6 +57,7 @@ namespace Server
             gameMasterEffect_CheckBox.Checked = Settings.GameMasterEffect;
             lineMessageTimeTextBox.Text = Settings.LineMessageTimer.ToString();
 
+            SaveDelayTextBox.MaxLength = 10;
             SaveDelayTextBox.Text = Settings.SaveDelay.ToString();
 
             string version = Application.ProductVersion;
@@ -97,6 +98,8 @@ namespace Server
 
         public void Save()
         {
+            if (!int.TryParse(SaveDelayTextBox.Text, out int minutes) || minutes < 1)
+                throw new FormatException("存档间隔请填写至少 1 分钟的整数。");
             if (!Settings.TryNormalizeM2HintBackground(_m2HintBackground.Text, out string hintBackground))
                 throw new FormatException("弹出说明文本框颜色请填 #RRGGBB，或留空使用原色。");
 
@@ -133,8 +136,7 @@ namespace Server
             if (ushort.TryParse(RelogDelayTextBox.Text, out tempshort))
                 Settings.RelogDelay = tempshort;
 
-            if (ushort.TryParse(SaveDelayTextBox.Text, out tempshort))
-                Settings.SaveDelay = tempshort;
+            Settings.SaveDelay = minutes;
 
             Settings.AllowNewAccount = AccountCheckBox.Checked;
             Settings.AllowChangePassword = PasswordCheckBox.Checked;
@@ -186,9 +188,10 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            ushort temp;
-
-            ActiveControl.BackColor = !ushort.TryParse(ActiveControl.Text, out temp) ? Color.Red : SystemColors.Window;
+            bool valid = sender == SaveDelayTextBox
+                ? int.TryParse(ActiveControl.Text, out int minutes) && minutes >= 1
+                : ushort.TryParse(ActiveControl.Text, out _);
+            ActiveControl.BackColor = valid ? SystemColors.Window : Color.Red;
         }
 
         private void VPathBrowseButton_Click(object sender, EventArgs e)

@@ -76,7 +76,7 @@ namespace Server.MirEnvir
         private static Dictionary<ulong, Details> _details = new();
         private static bool _dirty;
         private static bool _available = true;
-        private static string PathName => Path.Combine("Server.MirItemDetails.json");
+        internal const string PathName = "Server.MirItemDetails.json";
 
         internal static void Load(ulong maximumSavedId)
         {
@@ -100,16 +100,22 @@ namespace Server.MirEnvir
             }
         }
 
-        internal static void Save()
+        internal static byte[] Capture()
         {
             lock (Gate)
             {
-                if (!_dirty || !_available) return;
-                string pending = PathName + ".tmp";
-                File.WriteAllText(pending, JsonSerializer.Serialize(_details));
-                File.Move(pending, PathName, true);
+                if (!_available) throw new IOException("物品实例数据未完整读入，保留原文件。");
+                if (!_dirty) return null;
+                var data = JsonSerializer.SerializeToUtf8Bytes(_details);
                 _dirty = false;
+                return data;
             }
+        }
+
+        internal static void Retry(byte[] snapshot)
+        {
+            // 只有失败时重新标记。成功时不能清掉后台写入期间产生的新变更。
+            if (snapshot != null) lock (Gate) _dirty = true;
         }
 
         internal static Details Read(UserItem item)
