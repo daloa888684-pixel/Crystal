@@ -31,7 +31,7 @@ internal static partial class Scenarios
                     Bot player = i == 0 ? a : b;
                     ids[i] = player.InitialInventory[0]!.UniqueID;
                     await Refine(player);
-                    int materials = zero && i == 1 ? 1 : 2;
+                    const int materials = 2;
                     for (int from = 1; from <= materials; ++from)
                     {
                         await player.Send(new C.DepositRefineItem { From = from, To = from - 1 }, token);

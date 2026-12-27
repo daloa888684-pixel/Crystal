@@ -80,10 +80,13 @@ namespace Server
                     M2OptionLayout.Group("自动邮寄", (null, MailAutoSendItemsCheckbox), (null, MailAutoSendGoldCheckbox))
                 });
             var buyPercent = new NumericUpDown { Minimum = 1, Maximum = 1000, Value = Settings.GoodsBuyPercent };
-            var sellPercent = new NumericUpDown { Minimum = 1, Maximum = 1000, Value = Settings.GoodsSellPercent };
+            // 卖出最高填到买入的两倍，再高就是买了马上卖也赚钱。
+            var sellPercent = new NumericUpDown { Minimum = 1, Maximum = Settings.MaxSellPercent(Settings.GoodsBuyPercent),
+                Value = Math.Min(Settings.GoodsSellPercent, Settings.MaxSellPercent(Settings.GoodsBuyPercent)) };
             buyPercent.ValueChanged += (_, _) =>
             {
                 Settings.GoodsBuyPercent = (uint)buyPercent.Value;
+                sellPercent.Maximum = Settings.MaxSellPercent(Settings.GoodsBuyPercent);
                 GoodsChanged = true;
             };
             sellPercent.ValueChanged += (_, _) =>

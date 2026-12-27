@@ -621,7 +621,8 @@ namespace Server.MirEnvir
         private static int GetInt(Dictionary<string, Dictionary<string, string>> ini, string section, string key, int def)
         {
             string v = Get(ini, section, key);
-            return !string.IsNullOrWhiteSpace(v) && int.TryParse(v.Trim(), out int result) ? result : def;
+            if (string.IsNullOrWhiteSpace(v)) return def;
+            return int.TryParse(v.Trim(), out int result) ? result : ConfigReport.Bad(IniPath, section, key, ConfigReport.Integer, def);
         }
 
         private static bool GetBool(Dictionary<string, Dictionary<string, string>> ini, string section, string key, bool def)
@@ -631,7 +632,7 @@ namespace Server.MirEnvir
             v = v.Trim();
             if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "是" || v == "开") return true;
             if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "否" || v == "关") return false;
-            return def;
+            return string.IsNullOrWhiteSpace(v) ? def : ConfigReport.Bad(IniPath, section, key, ConfigReport.Switch, def);
         }
 
         private static string DefaultIni()

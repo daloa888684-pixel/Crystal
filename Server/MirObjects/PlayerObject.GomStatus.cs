@@ -50,12 +50,12 @@ namespace Server.MirObjects
                     break;
                 case 8 when seconds > 0:
                     if (!HasBuff(BuffType.Hiding, out _))
-                        AddBuff(BuffType.Hiding, this, seconds * Settings.Second, new Stats());
+                        AddBuff(BuffType.Hiding, this, (long)seconds * Settings.Second, new Stats());
                     status = "隐身";
                     break;
                 case 11 when seconds > 0:
                     if (!HasBuff(BuffType.MagicShield, out _))
-                        AddBuff(BuffType.MagicShield, this, seconds * Settings.Second,
+                        AddBuff(BuffType.MagicShield, this, (long)seconds * Settings.Second,
                             new Stats { [Stat.DamageReductionPercent] = 20 });
                     status = "魔法盾";
                     break;

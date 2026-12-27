@@ -14,7 +14,7 @@ public sealed record Change(string File, int Line, string Before, string After, 
 public static class Fixer
 {
     /// <summary>这一处能不能自动改。</summary>
-    public static bool Can(Finding finding) => !finding.Untouchable && (finding.Id is "104" or "107" or "108" || finding.Id == "101" && finding.Fix == Loader.EncodingFix || finding.Fix == Rules.SpaceFix);
+    public static bool Can(Finding finding) => !finding.Untouchable && (finding.Id is "104" or "107" or "108" || finding.Id == "101" && finding.Fix == Loader.EncodingFix || finding.Fix.StartsWith(Rules.SpaceFix));
 
     /// <summary>先看会改哪些，不写文件。</summary>
     public static List<Change> Preview(ScanResult result) => Plan(result).SelectMany(p => p.Changes).ToList();

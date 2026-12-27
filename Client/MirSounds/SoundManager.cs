@@ -16,10 +16,14 @@ namespace Client.MirSounds
         private static WaveOutEvent _OneShots;
         private static MixingSampleProvider mixer;
         private static VolumeSampleProvider _effectsVolume;
+        private static readonly SoundRetry _retry = new SoundRetry();
+        private static (int Index, bool Loop)? _wantedMusic;
+        private static bool _closed;
 
         // Keep audio buffers short enough for responsive UI and gameplay sounds.
         internal const int OutputLatency = 60;
         internal const int OutputBufferCount = 3;
+        internal const int MaxOneShots = 256;
 
         private static int _vol;
         private static int _musicVol;
@@ -85,21 +89,59 @@ namespace Client.MirSounds
                 output.Volume = 1.0f;
                 output.Play();
             }
-            catch (MmException ex) when (ex.Result is MmResult.BadDeviceId or MmResult.NoDriver)
+            catch (Exception ex)
             {
-                output.Dispose();
-                CMain.SaveError($"未找到可用的音频输出设备（{ex.Result}），客户端以静音模式继续运行。");
+                try { output.Dispose(); }
+                catch (Exception) { }
+                _retry.Failed(CMain.Time);
+                string reason = ex is MmException mm ? mm.Result.ToString() : ex.GetType().Name;
+                if (_retry.ReportOnce("声卡"))
+                    CMain.SaveError(ex is MmException { Result: MmResult.BadDeviceId or MmResult.NoDriver }
+                        ? $"未找到可用的音频输出设备（{reason}），客户端以静音模式继续运行。"
+                        : $"声卡暂时用不了（{reason}），客户端以静音模式继续运行，过一会儿会自己再试。");
                 return;
             }
 
+            output.PlaybackStopped += (o, _) =>
+            {
+                if (o == _OneShots) DeviceLost();
+            };
             mixer = effectsMixer;
             _effectsVolume = effectsVolume;
             _OneShots = output;
+            _retry.Worked();
+            if (_wantedMusic is { } music) PlayMusic(music.Index, music.Loop);
+        }
+
+        // 耳机拔了、远程桌面断开以后，输出会自己停。先静音，过几秒重新打开。
+        internal static void DeviceLost()
+        {
+            WaveOutEvent lost = _OneShots;
+            if (_closed || lost == null) return;
+            _OneShots = null;
+            mixer = null;
+            _effectsVolume = null;
+            _retry.Failed(CMain.Time);
+            foreach (LoopProvider sound in _loopingSounds.Values) sound.Stop();
+            _loopingSounds.Clear();
+            try { lost.Dispose(); }
+            catch (Exception) { }
+        }
+
+        internal static void ReportSound(string file, Exception error)
+        {
+            if (_retry.ReportOnce(file))
+                CMain.SaveError($"声音报错｜{Path.GetFileName(file)}｜放不出来，先当静音｜{error.GetType().Name}");
         }
 
         public static void PlaySound(int index, bool loop = false, int delay = 0)
         {
-            if (_OneShots == null) return;
+            if (_OneShots == null)
+            {
+                if (_closed || !_retry.Ready(CMain.Time)) return;
+                Create();
+                if (_OneShots == null) return;
+            }
 
             CheckSoundTimeOut();
 
@@ -126,14 +168,14 @@ namespace Client.MirSounds
                     _cachedOneShots.Add(index, cachedSound);
                 }
 
-                if (cachedSound.AudioData?.Length > 0)
-                {
+                cachedSound.ExpireTime = CMain.Time + Settings.SoundCleanMinutes * 60 * 1000;
+                if (cachedSound.AudioData?.Length > 0 && mixer.MixerInputs.Count() < MaxOneShots)
                     AddMixerInput(new OneShotProvider(cachedSound));
-                    cachedSound.ExpireTime = CMain.Time + Settings.SoundCleanMinutes * 60 * 1000;
-                }
             }
             else
             {
+                if (_loopingSounds.Remove(index, out LoopProvider playing)) playing.Stop();
+
                 // Looping effects use the effects slider from their first sample.
                 var sound = LoopProvider.TryCreate(index, _indexList[index], Vol, loop);
                 if (sound != null)
@@ -147,17 +189,16 @@ namespace Client.MirSounds
 
         public static void StopSound(int index)
         {
-            if (_loopingSounds.ContainsKey(index))
-            {
-                _loopingSounds[index].Stop();
-            }
+            if (_loopingSounds.Remove(index, out LoopProvider sound)) sound.Stop();
         }
 
         public static void PlayMusic(int index, bool loop = false)
         {
+            _wantedMusic = (index, loop);
             if (_OneShots == null) return;
 
-            StopMusic();
+            _music?.Stop();
+            _music = null;
 
             if (_indexList.TryGetValue(index, out string value))
             {
@@ -167,8 +208,9 @@ namespace Client.MirSounds
 
         public static void StopMusic()
         {
+            _wantedMusic = null;
             _music?.Stop();
-            _music?.Dispose();
+            _music = null;
         }
 
         public static void ProcessDelayedSounds()
@@ -242,7 +284,7 @@ namespace Client.MirSounds
                 keysToRemove.Clear();
                 foreach(var key in _loopingSounds.Keys)
                 {
-                    if (CMain.Time > _loopingSounds[key].ExpireTime)
+                    if (CMain.Time > _loopingSounds[key].ExpireTime && !_loopingSounds[key].IsPlaying())
                     {
                         keysToRemove.Add(key);
                     }
@@ -254,6 +296,7 @@ namespace Client.MirSounds
 
         public static void Dispose()
         {
+            _closed = true;
             _OneShots?.Dispose();
             _OneShots = null;
             mixer = null;

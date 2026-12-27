@@ -233,13 +233,13 @@ namespace Client.MirScenes.Dialogs
 
                 if (_buffCount <= 10)
                     Index = baseImage + _buffCount - 1;
-                else if (_buffCount > 10)
+                else if (_buffCount <= 20)
                     Index = baseImage + 10;
-                else if (_buffCount > 20)
+                else if (_buffCount <= 30)
                     Index = baseImage + 11;
-                else if (_buffCount > 30)
+                else if (_buffCount <= 40)
                     Index = baseImage + 12;
-                else if (_buffCount > 40)
+                else
                     Index = baseImage + 13;
 
                 var newX = Location.X - Size.Width + oldWidth;
@@ -279,14 +279,14 @@ namespace Client.MirScenes.Dialogs
             switch (buff.Type)
             {
                 case BuffType.GameMaster:
-                    GMOptions options = (GMOptions)buff.Values[0];
+                    GMOptions options = (GMOptions)ClientGuards.BuffValue(buff.Values, 0, 0);
 
                     if (options.HasFlag(GMOptions.GameMaster)) text += GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Invisible);
                     if (options.HasFlag(GMOptions.Superman)) text += GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Superman);
                     if (options.HasFlag(GMOptions.Observer)) text += GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Observer);
                     break;
                 case BuffType.MentalState:
-                    switch (buff.Values[0])
+                    switch (ClientGuards.BuffValue(buff.Values, 0, -1))
                     {
                         case 0:
                             text += GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AgressiveFullDamageCantShootOverWalls);
@@ -846,13 +846,13 @@ namespace Client.MirScenes.Dialogs
 
                 if (_buffCount <= 10)
                     Index = baseImage + _buffCount - 1;
-                else if (_buffCount > 10)
+                else if (_buffCount <= 20)
                     Index = baseImage + 10;
-                else if (_buffCount > 20)
+                else if (_buffCount <= 30)
                     Index = baseImage + 11;
-                else if (_buffCount > 30)
+                else if (_buffCount <= 40)
                     Index = baseImage + 12;
-                else if (_buffCount > 40)
+                else
                     Index = baseImage + 13;
 
                 var newX = Location.X - Size.Width + oldWidth;

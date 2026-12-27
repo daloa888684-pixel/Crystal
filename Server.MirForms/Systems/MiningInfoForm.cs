@@ -19,14 +19,22 @@ namespace Server
             Settings.MineSetList.ForEach(x => { mineIndexItems.Add(x.Name); i++; });
             MineIndexcomboBox.Items.Add(i);
             MineIndexcomboBox.DataSource = mineIndexItems;
+            FillDrops();
 
             UpdateMines();
         }
 
+        private void FillDrops()
+        {
+            MineDropsIndexcomboBox.Items.Clear();
+            int mine = MineIndexcomboBox.SelectedIndex;
+            if (mine < 0 || mine >= Settings.MineSetList.Count) return;
+            for (int i = 0; i < Settings.MineSetList[mine].Drops.Count; i++) MineDropsIndexcomboBox.Items.Add(i);
+        }
+
         private void MiningInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            if (MinesChanged)
-                Settings.SaveMines();
+            SettingsSaver.Run(this, Text, (MinesChanged, Settings.SaveMines));
         }
 
         private void UpdateMines()
@@ -93,12 +101,7 @@ namespace Server
         private void MineIndexcomboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
-            MineDropsIndexcomboBox.Items.Clear();
-            if (MineIndexcomboBox.SelectedIndex < Settings.MineSetList.Count)
-            {
-                for (int i = 0; i < Settings.MineSetList[MineIndexcomboBox.SelectedIndex].Drops.Count; i++)
-                    MineDropsIndexcomboBox.Items.Add(i);
-            }
+            FillDrops();
             UpdateMines();
         }
 
@@ -120,7 +123,7 @@ namespace Server
 
         private void MineRemoveIndexbutton_Click(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || Settings.MineSetList.Count == 0) return;
             if (MessageBox.Show("Are you sure you want to delete the last index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             MinesChanged = true;
 
@@ -223,7 +226,7 @@ namespace Server
 
         private void MineAddDropbutton_Click(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || MineIndexcomboBox.SelectedItem == null) return;
             MinesChanged = true;
             Settings.MineSetList[MineIndexcomboBox.SelectedIndex].Drops.Add(new MineDrop());
             MineDropsIndexcomboBox.Items.Add(Settings.MineSetList[MineIndexcomboBox.SelectedIndex].Drops.Count - 1);
@@ -232,7 +235,7 @@ namespace Server
 
         private void MineRemoveDropbutton_Click(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || MineDropsIndexcomboBox.Items.Count == 0) return;
             if (MessageBox.Show("Are you sure you want to delete the last index?", "Delete?", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             MinesChanged = true;
             MineDropsIndexcomboBox.Items.Remove(Settings.MineSetList[MineIndexcomboBox.SelectedIndex].Drops.Count - 1);

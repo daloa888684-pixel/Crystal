@@ -389,7 +389,7 @@ namespace Server.MirEnvir
             // 同一次命中最多触发一次暴击。保留原生判定、公式和出手顺序。
             if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
             {
-                damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
+                damage = (int)Math.Clamp(damage + Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)), 0D, int.MaxValue);
                 return true;
             }
             if (!Enabled || damage <= armour) return false;
@@ -663,13 +663,15 @@ namespace Server.MirEnvir
             if (v == null) return def;
             if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "是" || v == "开") return true;
             if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "否" || v == "关") return false;
-            return def;
+            return string.IsNullOrWhiteSpace(v) ? def : ConfigReport.Bad(IniPath, section, key, ConfigReport.Switch, def);
         }
 
         private static int GetInt(Dictionary<string, Dictionary<string, string>> ini, string section, string key, int def, int min, int max)
         {
             string v = Get(ini, section, key);
-            if (v == null || !int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result)) return def;
+            if (string.IsNullOrWhiteSpace(v)) return def;
+            if (!int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result))
+                return ConfigReport.Bad(IniPath, section, key, ConfigReport.Integer, def);
             return Math.Max(min, Math.Min(max, result));
         }
 

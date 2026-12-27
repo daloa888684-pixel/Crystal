@@ -54,6 +54,8 @@ public sealed class World
     public IReadOnlyDictionary<string, int> Limits { get; private set; } = new Dictionary<string, int>();
     public Dictionary<string, TextFile> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<DropTable> Tables { get; private set; } = [];
+    /// <summary>00Default.txt 里的爆率页（物品|@页面）。</summary>
+    public DropPages Pages { get; private set; } = new();
     /// <summary>怪物的爆率文件名。名字指到 Drops 外面去的是 null。</summary>
     public Dictionary<MonsterInfo, string?> FileOf { get; } = [];
     public Dictionary<MonsterInfo, List<Spawn>> Spawns { get; } = [];
@@ -118,6 +120,7 @@ public sealed class World
                 }
         foreach (var monster in world.Monsters) world.FileOf[monster] = Normal((string.IsNullOrEmpty(monster.DropPath) ? monster.Name : monster.DropPath) + ".txt");
         world.ReadScripts();
+        world.Pages = new DropPages(Path.Combine(world.Server, "Envir"));
 
         progress?.Invoke("读爆率…");
         foreach (string path in Directory.EnumerateFiles(world.DropsFolder, "*", SearchOption.AllDirectories))
@@ -154,11 +157,11 @@ public sealed class World
             if (!tables.TryGetValue(file, out var table)) tables[file] = table = new DropTable { File = file, Kind = TableKind.Monster };
             table.Monsters.Add(monster);
         }
-        void Other(string file, string label, TableKind kind = TableKind.Special) { if (open(file) != null) tables.TryAdd(file, new DropTable { File = file, Label = label, Kind = kind }); }
+        void Other(string file, string label, TableKind kind = TableKind.Special, bool noPages = false) { if (open(file) != null) tables.TryAdd(file, new DropTable { File = file, Label = label, Kind = kind, NoPages = noPages }); }
         for (int i = 0; i < 19; i++) Other(Settings.FishingDropFilename.Replace("00", i.ToString("D2")) + ".txt", $"钓鱼 {i:00}");
-        Other(Settings.AwakeningDropFilename + ".txt", "觉醒材料");
-        Other(Settings.StrongboxDropFilename + ".txt", "宝箱");
-        Other(Settings.BlackstoneDropFilename + ".txt", "黑石");
+        Other(Settings.AwakeningDropFilename + ".txt", "觉醒材料", noPages: true);
+        Other(Settings.StrongboxDropFilename + ".txt", "宝箱", noPages: true);
+        Other(Settings.BlackstoneDropFilename + ".txt", "黑石", noPages: true);
         Other("DragonItem.txt", "火龙", TableKind.Dragon);
         foreach (string file in _scriptFiles) Other(file, "脚本给的：" + file, TableKind.Script);
 

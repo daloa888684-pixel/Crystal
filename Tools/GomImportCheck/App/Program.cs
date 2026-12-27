@@ -8,7 +8,7 @@ internal static class Program
 
     /// <summary>
     /// 双击打开窗口；把版本文件夹拖到程序图标上，会自动开始检查。
-    /// 命令行：GOM版本导入检查.exe --检查 --源 版本文件夹 [--输出 结果文件夹]
+    /// 命令行：GOM版本导入检查.exe --检查 --源 版本文件夹 [--图片 导出的图片文件夹] [--输出 结果文件夹]
     /// 　　　　GOM版本导入检查.exe --搬入 --源 版本文件夹 --服务端 雄哥服务端文件夹 [--输出 结果文件夹] [--正式] [--加进现有]，不写 --正式 就是试搬
     /// 返回 0 全部支持，1 检查完了但有要处理的，2 没有检查成。
     /// </summary>
@@ -32,7 +32,7 @@ internal static class Program
         string output = "";
         try
         {
-            string source = "", server = "";
+            string source = "", server = "", pictures = "";
             for (int i = 0; i < args.Length; i++)
             {
                 string Next() => i + 1 < args.Length ? args[++i] : throw new UserException($"{args[i]} 后面少了内容");
@@ -41,6 +41,7 @@ internal static class Program
                     case "--检查" or "--搬入" or "--正式" or "--加进现有": break;
                     case "--服务端": server = Next(); break;
                     case "--源": source = Next(); break;
+                    case "--图片": pictures = Next(); break;
                     case "--输出": output = Path.GetFullPath(Next()); break;
                     default: throw new UserException("不认识的参数：" + args[i]);
                 }
@@ -49,13 +50,13 @@ internal static class Program
             if (args.Contains("--搬入"))
             {
                 if (output.Length == 0) output = ImportReport.DefaultOutput(source);
-                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有") });
+                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), Pictures = pictures });
                 if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, (Environment.ProcessPath!, []), _ => { });
                 ImportReport.Write(moved);
                 return moved.Start is { Started: false } || moved.Tallies.Any(t => t.Failed > 0) || moved.Looks.Entries.Any(e => e.Basis == LookBasis.Unsure) ? 1 : 0;
             }
             if (output.Length == 0) output = Report.DefaultOutput(source);
-            var result = Scanner.Scan(source);
+            var result = Scanner.Scan(source, null, pictures);
             Report.Write(result, output);
             return result.Count(Outcome.No) + result.Missing.Count + result.Encrypted.Count + result.LoadProblems.Count > 0 ? 1 : 0;
         }

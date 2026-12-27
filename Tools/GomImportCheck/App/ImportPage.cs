@@ -24,6 +24,9 @@ internal sealed class ImportPage : UserControl
     public bool Busy { get; private set; }
     public string Version { set { if (!Busy && value.Length > 0 && _version.Text != value) { _version.Text = value; Suggest(); } } }
 
+    /// <summary>第一页选的“导出的图片”，搬的时候一起用。</summary>
+    public string Pictures { get; set; } = "";
+
     private static Button Make(string text) => new() { Text = text, AutoSize = true, MinimumSize = new Size(96, 30), Margin = new Padding(6, 3, 0, 3) };
 
     public ImportPage()
@@ -110,7 +113,7 @@ internal sealed class ImportPage : UserControl
         Suggest();
         var options = new ImportOptions
         {
-            Version = _version.Text, Server = _server.Text, Output = _output.Text, Trial = trial, KeepWorld = _keep.Checked,
+            Version = _version.Text, Server = _server.Text, Output = _output.Text, Trial = trial, KeepWorld = _keep.Checked, Pictures = Pictures,
             UseGom = [.. new[] { _items, _monsters, _magics }.Where(c => c.Checked).Select(c => c.Text)],
         };
         if (_version.Text.Trim().Length == 0 || _output.Text.Trim().Length == 0) { Say("还没选 GOM 版本", "把版本的服务端文件夹拖进来，或者点“选择”。", Color.Firebrick); return; }

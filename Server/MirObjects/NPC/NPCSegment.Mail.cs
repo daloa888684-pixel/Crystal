@@ -216,7 +216,7 @@ namespace Server.MirObjects
                     foreach (UserItem source in draft.Items)
                     {
                         UserItem item = source.Clone();
-                        item.UniqueID = ++Envir.NextUserItemID;
+                        item.UniqueID = Interlocked.Increment(ref Envir.NextUserItemID);
                         mail.Items.Add(item);
                     }
                 }

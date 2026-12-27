@@ -23,6 +23,8 @@ namespace Server.MirObjects
             _advancedNpcForm = null;
             if (response.Page == null) return;
 
+            SendNpcLayoutItems(response); //<Img|item=木剑> 换成编号，先把物品资料发过去（claude/npc-layout-more）
+
             var widgets = new List<NpcLayoutTag>();
             var controls = new List<NpcLayoutTag>();
             foreach (string line in response.Page)
