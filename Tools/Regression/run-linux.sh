@@ -13,7 +13,9 @@ out="$(cd "$out" && pwd)"
 dotnet build "$here" -c Release -nologo -clp:ErrorsOnly || exit 2
 export dll="$here/bin/Release/net8.0/Regression.dll" out
 
-grep -ohP '\[Scenario\(\d+, "\K[^"]+' -r "$here/Scenarios" > "$out/场景.txt"
+# 场景不只在 Scenarios 文件夹里，旁边的 Scenarios.cs 也有
+grep -ohP '\[Scenario\(\d+, "\K[^"]+' -r "$here" --include='*.cs' --exclude-dir=bin --exclude-dir=obj > "$out/场景.txt"
+[ -s "$out/场景.txt" ] || { echo "一个场景都没找到"; exit 2; }
 
 # 新的网络空间里回环网卡是关着的，先打开
 cat > "$out/lo.py" <<'PY'
