@@ -882,7 +882,8 @@ namespace Client.MirControls
                 }
                 else
                 {
-                    itemCell = i < (GameScene.User.Inventory.Length - GameScene.User.BeltIdx) ? GameScene.Scene.InventoryDialog.Grid[i] : GameScene.Scene.BeltDialog.Grid[i - GameScene.User.Inventory.Length];
+                    var (belt, slot) = ClientRules.BagThenBelt(i, GameScene.User.BeltIdx, GameScene.User.Inventory.Length);
+                    itemCell = belt ? GameScene.Scene.BeltDialog.Grid[slot] : GameScene.Scene.InventoryDialog.Grid[slot];
                 }
 
                 if (itemCell.Item != null) continue;

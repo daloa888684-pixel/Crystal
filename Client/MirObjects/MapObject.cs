@@ -562,7 +562,8 @@ namespace Client.MirObjects
         public void DrawHealth()
         {
             string name = Name;
-            if (Name.Contains("(")) name = Name.Substring(Name.IndexOf("(") + 1, Name.Length - Name.IndexOf("(") - 2);
+            string owner = ClientRules.OwnerIn(Name);
+            if (owner.Length > 0) name = owner;
 
             if (Dead) return;
             if (Race != ObjectType.Player && Race != ObjectType.Monster && Race != ObjectType.Hero) return;

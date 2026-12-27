@@ -3239,6 +3239,7 @@ namespace Client.MirScenes.Dialogs
     {
         const int MaximumRows = 8;
         private List<BigButton> CurrentButtons;
+        private List<BigButton> _made = new List<BigButton>();
         private int ScrollOffset = 0;
         public BigButtonDialog()
         {
@@ -3248,11 +3249,13 @@ namespace Client.MirScenes.Dialogs
         public void Show(List<BigButton> buttons, int minimumButtons)
         {
             if (Visible) return;
+            foreach (BigButton old in _made)
+                if (!old.IsDisposed && !buttons.Contains(old)) old.Dispose();
+            _made = buttons.ToList();
             CurrentButtons = buttons;
 
-            for (int i = 0; i < Controls.Count; i++)
-                Controls[i].Dispose();
-            Controls.Clear();
+            for (int i = Controls.Count - 1; i >= 0; i--)
+                if (Controls[i] is not BigButton button || !buttons.Contains(button)) Controls[i].Dispose();
             Size = Size.Empty;
             ScrollOffset = 0;
 

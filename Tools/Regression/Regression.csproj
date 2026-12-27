@@ -13,6 +13,7 @@
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../Client/MirScenes/ClientRules.cs" Link="Client/ClientRules.cs" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ConfigExamples/Envir/NPCs/CompareOperatorsExample.txt"

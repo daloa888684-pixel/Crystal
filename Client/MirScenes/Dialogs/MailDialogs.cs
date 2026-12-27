@@ -655,6 +655,7 @@ namespace Client.MirScenes.Dialogs
             };
             SendButton.Click += (o, e) =>
             {
+                if (!GameScene.CanSendMail()) return;
                 Network.Enqueue(new C.SendMail { Name = RecipientNameLabel.Text, Message = MessageTextBox.Text });
                 Hide();
             };
@@ -841,6 +842,7 @@ namespace Client.MirScenes.Dialogs
             };
             SendButton.Click += (o, e) =>
             {
+                if (!GameScene.CanSendMail()) return;
                 Network.Enqueue(new C.SendMail { Name = RecipientNameLabel.Text, Message = MessageTextBox.Text, Gold = GiftGoldAmount, ItemsIdx = ItemsIdx, Stamped = Stamped });
             };
 
