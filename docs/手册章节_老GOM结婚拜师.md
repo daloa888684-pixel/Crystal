@@ -48,6 +48,31 @@
 
 师父去点出师时打开 `[@UnIsMaster]`。没站好是 `[@MasterCheckDir]`、`[@MasterDirErr]`、`[@UnMasterCheckDir]`。
 
+出师有两条规矩，写在 `Configs/OldGomMaster.ini`（第一次用时生成，改完存盘就生效）：
+
+| 设置 | 默认 | 作用 |
+| --- | --- | --- |
+| `MinLevel` | 35 | 徒弟到了几级才能出师，0 是不限。没到时打开 `[@UnMasterError]`；强行解除还是可以，但不打开 `[@UnMasterEnd]` |
+| `CoolDays` | -1 | 双方同意出师以后，师徒两人几天内不能再拜师收徒。-1 是照 `MentorSystem.ini` 的 `MentorshipLength`，0 是不限 |
+
+## 请求什么时候作废
+
+- 求婚、离婚、拜师、出师的请求，60 秒没回应，或者提出的人走出视线，就不算数了，要重新提。
+- 回应只认 `OK` 和 `FAIL`。写成别的字不执行，日志会写明。
+
+## 奖励要限次数
+
+`[@EndMarry]`、`[@UnMasterEnd]` 里发东西，要用变量记下领过没有。离了再结、出师再拜，这些页都会再打开：
+
+```text
+[@UnMasterEnd]
+#IF
+CHECKVAR U21 = 0
+#ACT
+MOV U21 1
+GIVE 金币 100000
+```
+
 ## 和引擎自己的窗口怎么配合
 
 - 脚本写了 `[@RevMarry]`（或 `[@RevUnMarry]`、`[@RevMaster]`）：由这一页来问对方，不再弹引擎的窗口，也不要求对方先打开“允许求婚”“允许拜师”。

@@ -33,13 +33,13 @@ internal class OldGomMarryProfile : FixtureProfile
             ("婚", "CHECKMARRY", "", ""), ("对面婚", "CHECKPOSEMARRY", "", ""), ("同性", "CHECKPOSEDIR 1", "", ""), ("异性", "CHECKPOSEDIR 2", "", ""), ("面对", "CHECKPOSEDIR", "", ""), ("面错", "CHECKPOSEDIR 3", "", ""),
             ("有师", "CHECKMASTER", "", ""), ("是师", "CHECKISMASTER", "", ""), ("师徒", "HAVEMASTER", "", ""), ("对面徒", "CHECKPOSEMASTER", "", ""),
             ("求婚", "", "MARRY", "OK"), ("开口", "", "MARRY REQUESTMARRY", "OK"), ("答应", "", "MARRY RESPONSEMARRY OK", "OK"), ("拒绝", "", "MARRY RESPONSEMARRY FAIL", "OK"), ("婚写错", "", "MARRY 乱写", "OK"),
-            ("离婚", "", "UNMARRY", "OK"), ("离开口", "", "UNMARRY REQUESTUNMARRY", "OK"), ("强离", "", "UNMARRY REQUESTUNMARRY FORCE", "OK"), ("清婚", "", "DELMARRY", "OK"),
+            ("离婚", "", "UNMARRY", "OK"), ("离开口", "", "UNMARRY REQUESTUNMARRY", "OK"), ("离写错", "", "UNMARRY RESPONSEUNMARRY 不要", "OK"), ("离拒绝", "", "UNMARRY RESPONSEUNMARRY FAIL", "OK"), ("强离", "", "UNMARRY REQUESTUNMARRY FORCE", "OK"), ("清婚", "", "DELMARRY", "OK"),
             ("拜师", "", "MASTER", "OK"), ("拜开口", "", "MASTER REQUESTMASTER", "OK"), ("收徒", "", "MASTER RESPONSEMASTER OK", "OK"), ("不收", "", "MASTER RESPONSEMASTER FAIL", "OK"),
-            ("出师", "", "UNMASTER", "OK"), ("出开口", "", "UNMASTER REQUESTUNMASTER", "OK"), ("强出", "", "UNMASTER REQUESTUNMASTER FORCE", "OK"),
+            ("出师", "", "UNMASTER", "OK"), ("出开口", "", "UNMASTER REQUESTUNMASTER", "OK"), ("出写错", "", "UNMASTER RESPONSEUNMASTER NO", "OK"), ("强出", "", "UNMASTER REQUESTUNMASTER FORCE", "OK"),
         };
         string ceremony = Ceremony ? string.Concat(("StartMarry WateMarry RevMarry EndMarry EndMarryFail MarryCheckDir MarryDirErr HumanTypeErr MarrySexErr " +
             "StartUnMarry WateUnMarry RevUnMarry UnMarryEnd UnMarryCheckDir ExeMarryFail StartGetMaster StartMaster WateMaster RevMaster EndMaster EndMasterFail " +
-            "MasterCheckDir StartUnMaster WateUnMaster RevUnMaster UnMasterEnd UnMasterCheckDir ExeMasterFail").Split(' ')
+            "MasterCheckDir StartUnMaster WateUnMaster RevUnMaster UnMasterEnd UnMasterCheckDir ExeMasterFail UnMasterError").Split(' ')
             .Select(p => $"[@{p}]\n#ACT\nLOCALMESSAGE \"仪式-{p}\" System\n\n")) : "";
         GuideScript(OldGomPages.Script(pages.ToArray()) + ceremony);
     }
@@ -97,6 +97,18 @@ internal static partial class Scenarios
             await Shows(man, "EndMarryFail");
             await Shows(woman, "EndMarryFail");
             await Say(woman, "婚", "N");
+            //求完婚就走远，答应不算数
+            await Say(man, "开口");
+            await Place(man, 45, 40, token);
+            await Task.Delay(300, token);
+            await Say(woman, "答应");
+            await Shows(woman, "EndMarryFail");
+            await Say(woman, "婚", "N");
+            await Place(man, 13, 16, token);
+            await Task.Delay(300, token);
+            await man.Send(new C.Turn { Direction = MirDirection.Right }, token);
+            await Task.Delay(400, token);
+            await Say(man, "面对", "Y");
             await Say(man, "开口");
             await Say(woman, "答应");
             await Shows(man, "EndMarry");
@@ -104,12 +116,27 @@ internal static partial class Scenarios
             await Say(man, "婚", "Y");
             await Say(woman, "对面婚", "Y");
 
+            //已经结了，再点拒绝、答应都不能再开一次成功页
+            foreach (string again in new[] { "拒绝", "答应" })
+            {
+                await Say(man, "开口");
+                await Say(woman, again);
+            }
+            await woman.Ping(token);
+            await man.Ping(token);
+            Check.That(!woman.HasBuffered<S.Chat>(c => c.Message == "仪式-EndMarry") && !man.HasBuffered<S.Chat>(c => c.Message == "仪式-EndMarry"), "结婚成功页又开了一次");
+
             //协议离婚：对方点的也是“发出请求”
             await Say(woman, "离婚");
             await Shows(woman, "StartUnMarry");
             await Shows(man, "StartUnMarry");
             await Say(woman, "离开口");
             await Shows(man, "RevUnMarry");
+            await Say(man, "离写错"); //写错字不算同意
+            await Say(man, "婚", "Y");
+            await Say(man, "离拒绝");
+            await Say(man, "婚", "Y");
+            await Say(woman, "离开口");
             await Say(man, "离开口");
             await Shows(man, "UnMarryEnd");
             await Shows(woman, "UnMarryEnd");
@@ -148,22 +175,35 @@ internal static partial class Scenarios
         }
 
         await lab.Stop();
-        OldGomPages.Logs(Path.Combine(folder, $"server-{port}.log"), "只能写 1（同性别）或 2（不同性别）", "没有人在向这个人求婚", "不认识“乱写”，应写 MARRY");
+        OldGomPages.Logs(Path.Combine(folder, $"server-{port}.log"), "只能写 1（同性别）或 2（不同性别）", "没有人在向这个人求婚", "不认识“乱写”，应写 MARRY", "求婚过了 60 秒，或者对方已经走远", "回应只能写 OK 或 FAIL，现在是“不要”");
 
         await lab.Start(port, token, "resume-node");
+        string rules = Path.Combine(lab.NodeDirectory(port), "Configs", "OldGomMaster.ini");
         using (var man = await Join(1, port, false, token))
         using (var pupil = await Join(3, port, false, token))
         {
             await Say(pupil, "有师", "Y");
             await Say(man, "是师", "Y");
+            //徒弟 20 级，默认要 35 级才能出师
+            await Say(pupil, "出师");
+            await Shows(pupil, "UnMasterError");
+            Check.That(File.ReadAllText(rules).Contains("MinLevel=35"), "没有生成出师的配置");
+            File.WriteAllText(rules, "[Master]\nMinLevel=20\nCoolDays=3\n");
             await Say(pupil, "出师");
             await Shows(pupil, "StartUnMaster");
             await Say(pupil, "出开口");
             await Shows(man, "RevUnMaster");
+            await Say(man, "出写错");
+            await Say(man, "是师", "Y");
             await Say(man, "出开口");
             await Shows(pupil, "UnMasterEnd");
             await Say(pupil, "师徒", "N");
             await Say(man, "是师", "N");
+
+            //出师以后两边都在冷却，不能马上再拜
+            await Say(pupil, "拜开口");
+            await Say(man, "收徒");
+            await Say(pupil, "师徒", "N");
         }
         return "求婚、拒绝、答应、协议离婚、离婚冷却、拜师、拒收、收徒、双方同意出师都走通；仪式页在双方那里都打开，引擎弹窗不重复；没站好和写错有提示；重启后师徒关系还在";
 
