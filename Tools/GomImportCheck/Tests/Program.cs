@@ -125,7 +125,7 @@ void Rules()
 
     foreach (string line in new[] { "GIVE 屠龙 1", "TAKE 屠龙 1", "SET [100] 1", "MAPMOVE 3 330 330", "BREAK", "GOTO @页", "MONGENEX 3 330 330 祖玛教主 3 1", "INC U1 1", "MOV T1 你好", "KICK" }) Line(line, Outcome.Ok, line);
     foreach (string line in new[] { "CHECKITEM 屠龙 1", "CHECK [100] 1", "RANDOM 5", "LEVEL > 40", "NOT LEVEL > 40", "CHECKBAGSIZE 5", "EQUAL U1 3", "INSAFEZONE" }) If(line, Outcome.Ok, line);
-    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKEMINE 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
+    foreach (string line in new[] { "THISISNOTACOMMAND 1", "H.GIVE 屠龙 1", "TAKESOMETHINGNEW 金矿 1", "NOSUCHACT" }) Line(line, Outcome.No);
     If("THISISNOTACHECK 1", Outcome.No);
 
     Line("SENDMSG 6 你好 %s", Outcome.Auto, "LOCALMESSAGE \"你好 <$USERNAME>\" Hint");
@@ -150,6 +150,48 @@ void Rules()
     Line("WEBBROWSER http://a.b", Outcome.Auto, "OPENBROWSER http://a.b");
     Line("RESTRENEWLEVEL", Outcome.Auto, "SETREBIRTH 0");
     Line("TAKEOFFITEM 1", Outcome.Auto, "UNEQUIPITEM Weapon");
+    // 引擎认得、但意思不一样的：换不了的不能照抄过去
+    Line("RENEWLEVEL 1 30 0", Outcome.Auto, "MOV U9999 <$REBIRTH> / INC U9999 1 / RENEWLEVEL <$STR(U9999)> 30 0");
+    Line("RENEWLEVEL 2", Outcome.Auto, "MOV U9999 <$REBIRTH> / INC U9999 2 / RENEWLEVEL <$STR(U9999)> 0 0");
+    Line("TAKEEX 1", Outcome.Auto, "TAKEEX 武器");
+    Line("TAKEEX 13", Outcome.No, "");
+    Line("SETITEMBIND 0 1", Outcome.Auto, "SETITEMBIND 衣服 1");
+    Line("SETITEMBIND -1 1", Outcome.Ok, "SETITEMBIND -1 1");
+    Line("SETITEMSTATE 1 1 1", Outcome.Auto, "SETITEMSTATE 武器 1 1");
+    Line("SETITEMSTATE 1 5 1", Outcome.No, "");
+    Line("CHANGEITEMNAME 6 样例手镯", Outcome.Auto, "CHANGEITEMNAME 左手镯 样例手镯");
+    Line("CHANGEITEMADDVALUE 1 0 + 5", Outcome.Auto, "CHANGEITEMADDVALUE 武器 攻击 + 5");
+    Line("CHANGEITEMADDVALUE 0 0 + 5", Outcome.Auto, "CHANGEITEMADDVALUE 衣服 防御 + 5");
+    Line("CHANGEITEMADDVALUE 3 0 + 5", Outcome.No, "");
+    Line("CHANGEITEMADDVALUE -1 2 + 5", Outcome.No, "");
+    Line("CHANGECUSTOMITEMVALUE 1 0 + 5", Outcome.Auto, "CHANGECUSTOMITEMVALUE 武器 0 + 5");
+    Line("CHANGECUSTOMITEMVALUE 1 9 + 5", Outcome.Auto, "CHANGECUSTOMITEMVALUE 武器 9 + 5");
+    Line("CHANGECUSTOMITEMVALUE 1 10 + 5", Outcome.No, "");
+    Line("CHANGECUSTOMITEMVALUE 14 0 + 5", Outcome.No, "");
+    Line("CHANGECUSTOMITEMABIL 0 0 1 3", Outcome.Auto, "CHANGECUSTOMITEMABIL 衣服 0 1 3");
+    Line("CHANGECUSTOMITEMABIL 0 12 1 3", Outcome.No, "");
+    Line("CHANGECUSTOMITEMTEXT 0 样例字", Outcome.Auto, "CHANGECUSTOMITEMTEXT 衣服 样例字");
+    Line("CHANGECUSTOMITEMTEXTCOLOR 1 250", Outcome.Auto, "CHANGECUSTOMITEMTEXTCOLOR 武器 250");
+    Line("SETSHOWITEMWINDOWEFFECTINDEX 1 2 0", Outcome.Auto, "SETSHOWITEMWINDOWEFFECTINDEX 武器 2 0");
+    Line("MAKEPOSION 0 10 5", Outcome.Auto, "MAKEPOSION 绿毒 10 5");
+    Line("MAKEPOSION 1 10 5", Outcome.Auto, "MAKEPOSION 红毒 10 5");
+    Line("MAKEPOSION 13 10 5", Outcome.No, "");
+    Line("SETHUMATTACKMODE 1 3600", Outcome.Auto, "SETHUMATTACKMODE 和平");
+    Line("SETHUMATTACKMODE 8", Outcome.No, "");
+    Line("CHANGEMODE 2 1", Outcome.Auto, "CHANGEMODE INVINCIBLE 1");
+    Line("CHANGENAMECOLOR 249", Outcome.Auto, "CHANGENAMECOLOR #FF0000");
+    Line("PLAYSOUND Wav\\1.wav 1 0", Outcome.No, "");
+    If("CHECKITEMBIND 1", Outcome.Auto, "CHECKITEMBIND 武器");
+    If("CHECKITEMADDVALUE 1 0 > 5", Outcome.Auto, "CHECKITEMADDVALUE 武器 攻击 > 5");
+    If("CHECKUSEITEM 1", Outcome.Ok, "CHECKUSEITEM 1");
+    If("CHECKPOSEGENDER WOMAN", Outcome.Auto, "CHECKPOSEGENDER 女");
+    If("CHECKATTACKMODE 0", Outcome.Auto, "CHECKATTACKMODE 全体");
+    If("CHECKMOD 11 5 = 1", Outcome.Auto, "CHECKMOD 11 5 1");
+    If("DAYOFMONTH > 15", Outcome.No, "");
+    If("DAYOFMONTH 1 10", Outcome.Ok, "DAYOFMONTH 1 10");
+    If("CHECKTIMER", Outcome.No, "");
+    If("ISNEWHUMAN", Outcome.Auto, "EQUAL U9997 1");
+    If("NOT ISNEWHUMAN", Outcome.Auto, "NOT EQUAL U9997 1");
     Line("GETRANDOMLINETEXT ..\\QuestDiary\\名单.txt S1", Outcome.Auto, "GETRANDOMTEXT ..\\QuestDiary\\名单.txt T5001");
     If("GENDERMAN", Outcome.Auto, "CHECKGENDER Male");
     If("CHECKMAGIC 雷电术", Outcome.Auto, "CHECKSKILL 雷电术");
@@ -233,9 +275,9 @@ void Whole()
     Outcome? Of(string category, string name) => r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && g.Outcome != Outcome.Ok)?.Outcome ?? r.Groups.FirstOrDefault(g => g.Category == category && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Outcome;
     Check("能跑", Of("命令", "MAPMOVE") == Outcome.Ok && Of("检测", "CHECKITEM") == Outcome.Ok && Of("触发点", "@KillPlay") == Outcome.Ok && Of("触发点", "@OnTimer1") == Outcome.Ok);
     Check("能改", Of("命令", "SENDMSG") == Outcome.Auto && Of("检测", "CHECKLEVELEX") == Outcome.Auto && Of("触发点", "@Login") == Outcome.Auto && Of("触发点", "@StdModeFunc3") == Outcome.Auto && Of("脚本调用", "#CALL") == Outcome.Auto);
-    Check("不支持", Of("检测", "CHECKSOMETHINGNEW") == Outcome.No && Of("命令", "TAKEMINE") == Outcome.No && Of("触发点", "@MagicAttackSomething") == Outcome.No && Of("触发点", "MapQuest.txt 地图任务") == Outcome.No);
+    Check("不支持", Of("检测", "CHECKSOMETHINGNEW") == Outcome.No && Of("命令", "TAKESOMETHINGNEW") == Outcome.No && Of("触发点", "@MagicAttackSomething") == Outcome.No && Of("触发点", "MapQuest.txt 地图任务") == Outcome.No);
     Check("机器人里没有玩家", r.Findings.Any(f => f.File.EndsWith("RobotManage.txt") && f.Outcome == Outcome.No && f.Name.StartsWith("GIVE")));
-    Check("行号对得上", r.Findings.Single(f => f.Name == "TAKEMINE").Line == Array.FindIndex(File.ReadAllLines(Path.Combine(r.Version.Envir, "Market_Def", "样例店-3.txt"), Samples.Gbk), l => l.StartsWith("TAKEMINE")) + 1);
+    Check("行号对得上", r.Findings.Single(f => f.Name == "TAKESOMETHINGNEW").Line == Array.FindIndex(File.ReadAllLines(Path.Combine(r.Version.Envir, "Market_Def", "样例店-3.txt"), Samples.Gbk), l => l.StartsWith("TAKESOMETHINGNEW")) + 1);
     Check("加密两个", r.Encrypted.Select(f => f.Name).Order().SequenceEqual(["Market_Def/加密店-3.txt", "Npc_def/加密人-3.txt"]), string.Join("、", r.Encrypted.Select(f => f.Name)));
     Check("加密的没放进改好的", !r.Output.Keys.Any(k => k.Contains("加密")));
     Check("两种编码都读了", r.Encodings.ContainsKey("GBK") && r.Encodings.ContainsKey("UTF-8"));
@@ -244,7 +286,7 @@ void Whole()
     Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
 
     string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
-    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
+    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKESOMETHINGNEW 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
     Check("换行拆开", shop.Contains("元宝\r\n \r\n<买东西/@buy>") && !shop.Contains('\\' + "\r\n"));
     Check("颜色换了", shop.Contains("{今日特价/Red}"));
     Check("功能页面换名", shop.Contains("<特殊修理/@SREPAIR>") && shop.Contains("<仓库/@STORAGE>"));
@@ -266,7 +308,7 @@ void Whole()
     using (var engine = new Engine())
     {
         engine.AddNames(r.Database.ItemNames, []);
-        foreach (var (monster, lines) in new[] { ("样例鹿", 3), ("样例王", 3) })
+        foreach (var (monster, lines) in new[] { ("样例鹿", 4), ("样例王", 3) })
         {
             string path = Path.Combine(engine.Sandbox, monster + ".txt");
             File.WriteAllText(path, r.Output[$"Envir/Drops/{monster}.txt"], Samples.Utf8);

@@ -1,0 +1,151 @@
+using System.Drawing;
+using System.Reflection;
+using Server;
+using Server.MirDatabase;
+using Server.MirEnvir;
+using Server.MirObjects;
+
+namespace Regression;
+
+internal static partial class Scenarios
+{
+    private sealed class LootSource(MonsterInfo info) : MonsterObject(info)
+    {
+        public void DropNow() => Drop();
+    }
+
+    [Scenario(332, "人站满时怪物掉落往外找地方，放不下记日志")]
+    public static Task<string> LootSpread(string root, string evidence, CancellationToken token)
+    {
+        // 新类用反射取，这样没有这个功能的旧引擎也能编译，并且会在第 2 步失败。
+        Type? spread = typeof(MonsterObject).Assembly.GetType("Server.MirObjects.LootSpread");
+        var range = spread?.GetProperty("Range");
+        const int size = 41, amount = 40;
+        var centre = new Point(20, 20);
+        var spawned = new List<ItemObject>();
+        string home = Directory.GetCurrentDirectory();
+        try
+        {
+            // 1. 平时：没人站着，照旧掉在 4 格内，一格一件
+            var (map, boss) = Scene(null);
+            var items = Kill(map, boss, out var log);
+            Check.That(items.Count == amount && items.All(i => Far(i) <= Settings.DropRange) &&
+                items.Select(i => i.CurrentLocation).Distinct().Count() == amount && log.Length == 0, "平时的掉落位置变了");
+
+            // 2. 4 格内站满人：一件不少，掉在 5 到 10 格，由近到远
+            (map, boss) = Scene(null);
+            Crowd(map, Settings.DropRange);
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == amount, $"4 格内站满人时应掉 {amount} 件，实际 {items.Count} 件");
+            Check.That(items.All(i => Far(i) == Settings.DropRange + 1) && log.Length == 0, "没有掉在最近的空格上");
+
+            // 3. 金币也一样
+            (map, boss) = Scene(null, gold: 1000);
+            Crowd(map, Settings.DropRange);
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == 1 && items[0].Gold > 0 && log.Length == 0, "站满人时金币没有掉出来");
+
+            // 4. 屋子里站满人：不许掉到墙外，记一条日志写清件数
+            (map, boss) = Scene(Settings.DropRange + 1);
+            Crowd(map, Settings.DropRange);
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == 0, "掉到墙外去了");
+            Check.That(log.Length == 1 && log[0].Contains("掉落放不下") && log[0].Contains($"{amount} 件") && log[0].Contains("20,20"),
+                "放不下时应只记一条日志：" + string.Join("｜", log));
+
+            // 5. 门关着算墙，门开着能过去
+            foreach (bool open in new[] { false, true })
+            {
+                (map, boss) = Scene(Settings.DropRange + 1);
+                Crowd(map, Settings.DropRange);
+                var gate = new Point(centre.X + Settings.DropRange + 1, centre.Y);
+                map.Cells[gate.X, gate.Y] = new Cell { Attribute = CellAttribute.Walk };
+                map.DoorIndex[gate.X, gate.Y] = new Door { DoorState = open ? DoorState.Open : DoorState.Closed };
+                items = Kill(map, boss, out log);
+                Check.That(items.Count == (open ? amount : 0), $"门{(open ? "开" : "关")}着时掉了 {items.Count} 件");
+            }
+
+            // 6. 10 格内只剩两个空格：叠满 5 件一格，剩下的记日志
+            (map, boss) = Scene(null);
+            Crowd(map, 10, new Point(centre.X + 7, centre.Y), new Point(centre.X, centre.Y - 9));
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == 2 * Settings.DropStackSize && log.Length == 1 && log[0].Contains($"{amount - items.Count} 件"),
+                $"两个空格应放 {2 * Settings.DropStackSize} 件，实际 {items.Count} 件，日志 {log.Length} 条");
+
+            // 7. 填 0 = 老样子，不往外找
+            range!.SetValue(null, 0);
+            (map, boss) = Scene(null);
+            Crowd(map, Settings.DropRange);
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == 0 && log.Length == 1, "填 0 时仍往外找，或没记日志");
+
+            // 8. 配置文件：没有就写一份；填错用中文说明并按默认；填对就用
+            string folder = Path.Combine(evidence, "掉落配置");
+            Directory.CreateDirectory(folder);
+            Directory.SetCurrentDirectory(folder);
+            string ini = Path.Combine(Settings.ConfigPath, "LootSpread.ini");
+            Check.That(LoadLimit(null) == 10 && File.ReadAllText(ini).Contains("最远格数=10") && LoadLimit(null) == 10, "默认配置不对");
+            Check.That(LoadLimit("最远格数=0") == 0 && LoadLimit("[掉落]\n; 说明\n最远格数 = 15") == 15, "填的格数没有生效");
+            foreach (string wrong in new[] { "最远格数=很远", "最远格数=21", "最远格数=-1", "" })
+            {
+                MessageQueue.Instance.MessageLog.Clear();
+                Check.That(LoadLimit(wrong) == 10 && MessageQueue.Instance.MessageLog.Any(line => line.Contains("最远格数")), "填错时没有提示：" + wrong);
+            }
+
+            int LoadLimit(string? text)
+            {
+                if (text != null) File.WriteAllText(ini, text);
+                spread!.GetMethod("Load")!.Invoke(null, null);
+                return (int)range.GetValue(null)!;
+            }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(home);
+            range?.SetValue(null, 10);
+            foreach (var item in spawned.Where(item => item.Node != null)) Envir.Main.Objects.Remove(item.Node);
+        }
+        return Task.FromResult("平时不变，4 格站满 40 件全落在第 5 格，不穿墙不过关着的门，放不下只记一条日志，配置读写与填错提示均通过");
+
+        int Far(ItemObject item) => Math.Max(Math.Abs(item.CurrentLocation.X - centre.X), Math.Abs(item.CurrentLocation.Y - centre.Y));
+
+        (Map, LootSource) Scene(int? wall, uint gold = 0)
+        {
+            var map = new Map(new MapInfo { Index = 99, FileName = "qa-loot", Title = "掉落测试" })
+                { Width = size, Height = size, Cells = new Cell[size, size], DoorIndex = new Door[size, size] };
+            for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
+                    map.Cells[x, y] = new Cell
+                    {
+                        Attribute = Math.Max(Math.Abs(x - centre.X), Math.Abs(y - centre.Y)) == wall ? CellAttribute.HighWall : CellAttribute.Walk
+                    };
+            var info = new MonsterInfo { Index = 9901, Name = "QaLootBoss", Level = 1, Image = Monster.Hen };
+            if (gold > 0) info.Drops.Add(new DropInfo { Chance = 1, Gold = gold });
+            else
+                for (int i = 0; i < amount; i++)
+                    info.Drops.Add(new DropInfo { Chance = 1, Item = new ItemInfo { Index = 9901, Name = "QaLoot", Type = ItemType.Nothing, StackSize = 1 } });
+            return (map, new LootSource(info) { CurrentMap = map, CurrentLocation = centre, Dead = true });
+        }
+
+        void Crowd(Map map, int distance, params Point[] free)
+        {
+            for (int x = centre.X - distance; x <= centre.X + distance; x++)
+                for (int y = centre.Y - distance; y <= centre.Y + distance; y++)
+                    if (!free.Contains(new Point(x, y)))
+                        map.Cells[x, y].Add(new LootSource(new MonsterInfo { Name = "QaCrowd", Level = 1, Image = Monster.Hen })
+                            { CurrentMap = map, CurrentLocation = new Point(x, y) });
+        }
+
+        List<ItemObject> Kill(Map map, LootSource boss, out string[] log)
+        {
+            token.ThrowIfCancellationRequested();
+            MessageQueue.Instance.MessageLog.Clear();
+            boss.DropNow();
+            log = MessageQueue.Instance.MessageLog.ToArray();
+            var found = map.Cells.Cast<Cell>().Where(cell => cell.Objects != null)
+                .SelectMany(cell => cell.Objects).OfType<ItemObject>().ToList();
+            spawned.AddRange(found);
+            return found;
+        }
+    }
+}

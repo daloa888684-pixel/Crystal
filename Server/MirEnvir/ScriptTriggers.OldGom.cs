@@ -61,6 +61,7 @@ namespace Server.MirEnvir
         /// <summary>带剑法的攻击，目标取正前方那一格。</summary>
         internal static void OnOldGomAttack(PlayerObject player, Spell spell)
         {
+            RememberSwing(player, spell); //[@Attack] 里的技能号（claude/gom-cmd3-combat）
             if (spell == Spell.None || GomServerInfo.SpellIds(spell).Count == 0) return;
             MapObject target = null;
             if (player.CurrentMap?.ValidPoint(player.Front) == true)
@@ -77,13 +78,13 @@ namespace Server.MirEnvir
                 if (target is PlayerObject other && other != player)
                 {
                     string hit = $"[@MagTagFuncEx{id}]";
-                    if (HasPage(hit)) Enqueue(other, new[] { hit }, SkillArgs(spell, id, level, player.Name));
+                    if (HasPage(hit)) Enqueue(other, new[] { hit }, WithCurrentTarget(SkillArgs(spell, id, level, player.Name), player));
                     page = $"[@MagTagFunc{id}]";
                 }
                 else if (target is MonsterObject) page = $"[@MagMonFunc{id}]";
 
                 if (page == null || !HasPage(page)) page = $"[@MagSelfFunc{id}]";
-                if (HasPage(page)) Enqueue(player, new[] { page }, SkillArgs(spell, id, level, TargetName(player, target)));
+                if (HasPage(page)) Enqueue(player, new[] { page }, WithCurrentTarget(SkillArgs(spell, id, level, TargetName(player, target)), target));
             }
         }
 

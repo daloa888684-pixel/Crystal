@@ -69,7 +69,7 @@ namespace Server.MirObjects
             {
                 case "HUMANHP":
                 case "M.HUMANHP":
-                    ApplyVisualHealth(name == "M.HUMANHP" || player == null ? monster : player, player, args);
+                    ApplyVisualHealth(name == "M.HUMANHP" ? (MapObject)monster ?? ScriptTriggers.CurrentTarget(player, chosen: false) : player == null ? monster : player, player, args);
                     return;
                 case "MAPEFFECT":
                     PlayMapEffect(player, args);

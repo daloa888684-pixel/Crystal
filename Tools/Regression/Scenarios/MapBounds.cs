@@ -16,14 +16,14 @@ internal static partial class Scenarios
         const int port = Lab.FirstPort;
         string path = Path.Combine(evidence, "地图边缘");
         await using (var sample = new Lab(root, path))
-            await sample.Start(port, token, "storage-map-bounds");
+            await sample.Start(port, token, "storage-MapBounds");
         var rows = File.ReadAllLines(Path.Combine(path, "边缘.txt"));
         var failed = rows.Where(row => row.StartsWith("失败 ")).ToArray();
         Check.That(rows.Length > 0 && failed.Length == 0, string.Join("；", failed));
         return $"{rows.Length} 组地图边缘、技能状态和怪物动作检查通过，地图里面的结果不变";
     }
 
-    internal static void CheckMapBounds(Envir world, string report)
+    internal static void RulesMapBounds(Envir world, string report)
     {
         const int size = 9;
         const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;

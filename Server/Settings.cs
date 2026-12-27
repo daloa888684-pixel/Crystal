@@ -560,8 +560,8 @@ namespace Server
             //Game
             DropRate = Reader.ReadSingle("Game", "DropRate", DropRate);
             ExpRate = Reader.ReadSingle("Game", "ExpRate", ExpRate);
-            ItemTimeOut = Reader.ReadInt32("Game", "ItemTimeOut", ItemTimeOut);
-            PlayerDiedItemTimeOut = Reader.ReadInt32("Game", "PlayerDiedItemTimeOut", PlayerDiedItemTimeOut);
+            ItemTimeOut = ReadPositive("Game", "ItemTimeOut", ItemTimeOut);
+            PlayerDiedItemTimeOut = ReadPositive("Game", "PlayerDiedItemTimeOut", PlayerDiedItemTimeOut);
             GlobalFastRun = Reader.ReadBoolean("Game", "GlobalFastRun", true);
             PetSave = Reader.ReadBoolean("Game", "PetSave", PetSave);
             MaxBossTames = Reader.ReadBoundedInt("Game", "MaxBossTames", MaxBossTames, 0, int.MaxValue);
@@ -677,6 +677,17 @@ namespace Server
 
         }
 
+        // 掉落留地时间在界面里最多填一年，配置里手写的更大数照样有效。
+        public const int MaximumItemMinutes = 525600;
+
+        private static int ReadPositive(string section, string key, int fallback)
+        {
+            int value = Reader.ReadInt32(section, key, fallback);
+            if (value > 0) return value;
+            Reader.ReportInvalid(section, key, $"必须大于 0，已按默认值 {fallback} 处理");
+            return fallback;
+        }
+
         public static void Load()
         {
             LoadSetup();
@@ -754,6 +765,7 @@ namespace Server
             Server.MirEnvir.EquipmentQualityRates.Load();
             Server.MirEnvir.EquipmentQualityTables.Load();
             Server.MirEnvir.BossNotice.LoadConfig();
+            Server.MirObjects.LootSpread.Load(); //掉落放不下时往外找（claude/drop-spread）
             Server.MirEnvir.RebirthTitleConfig.Load();
             Server.MirEnvir.ScriptVars.LoadConfig(); //脚本变量和触发点（feature-script-vars）
             Server.MirEnvir.StrengthenSystem.Load();
