@@ -787,15 +787,7 @@ namespace Server.MirObjects
             {
                 for (long n = 0; n < count; n++)
                 {
-                    foreach (NPCSegment segment in page.SegmentList)
-                    {
-                        if (page.BreakFromSegments)
-                        {
-                            page.BreakFromSegments = false;
-                            break;
-                        }
-                        segment.Check(player);
-                    }
+                    NPCScript.RunSegments(page, segment => segment.Check(player));
 
                     if (player.NPCData.ContainsKey(endKey)) break;
                 }

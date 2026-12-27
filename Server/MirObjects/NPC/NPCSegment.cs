@@ -4345,10 +4345,9 @@ namespace Server.MirObjects
                         {
                             if (player.GroupMembers == null) return;
 
-                            for (int j = 0; j < player.GroupMembers.Count(); j++)
-                            {
-                                player.GroupMembers[j].Teleport(player.CurrentMap, player.CurrentLocation);
-                            }
+                            // 进图规则可能当场解散队伍，按出发时的名单走完。
+                            foreach (var member in player.GroupMembers.ToArray())
+                                member.Teleport(player.CurrentMap, player.CurrentLocation);
                         }
                         break;
 
@@ -4362,16 +4361,12 @@ namespace Server.MirObjects
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
                             if (targetmap == null) return;
 
-                            for (int j = 0; j < player.GroupMembers.Count(); j++)
+                            foreach (var member in player.GroupMembers.ToArray())
                             {
                                 if (x == 0 || y == 0)
-                                {
-                                    player.GroupMembers[j].TeleportRandom(200, 0, targetmap);
-                                }
+                                    member.TeleportRandom(200, 0, targetmap);
                                 else
-                                {
-                                    player.GroupMembers[j].Teleport(targetmap, new Point(x, y));
-                                }
+                                    member.Teleport(targetmap, new Point(x, y));
                             }
                         }
                         break;
