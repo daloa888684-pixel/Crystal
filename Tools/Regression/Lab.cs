@@ -315,6 +315,7 @@ internal sealed class Lab : IAsyncDisposable
             {
                 if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
+                else if (profile == "storage-value-bounds") Scenarios.CheckValueBounds(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
                 else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
                 else Scenarios.StorageChecks(world, report, profile);
