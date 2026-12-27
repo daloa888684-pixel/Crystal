@@ -253,6 +253,7 @@ namespace Client.MirScenes
         private static readonly Dictionary<uint, long> _itemTry = new Dictionary<uint, long>();
         private static readonly Dictionary<long, long> _specialTry = new Dictionary<long, long>(); //弓箭手特殊箭 / 刺客上毒：怪 ID + 技能
         private static long _nextBackStep, _nextMoonLight;
+        private static long _escapeUntil; //自己用了随机卷，等传送完成的消息
 
         //报给服务端的挂机状态（变了才发）
         private static bool _sentHunting, _sentProtect, _stateSent;
@@ -353,6 +354,7 @@ namespace Client.MirScenes
 
             Hunting = true;
             _center = User.CurrentLocation;
+            _escapeUntil = 0;
             _huntMap = Map;
             _targetID = 0;
             _roamGoal = null;
@@ -376,6 +378,21 @@ namespace Client.MirScenes
             if (!string.IsNullOrEmpty(reason)) Chat(reason);
             SendState();
             StateChanged?.Invoke();
+        }
+
+        /// <summary>MapChanged：换图、被传走都会来。只有自己用随机卷、还在同一张图时接着挂。</summary>
+        public static void OnMapChanged(bool sameMap, Point location)
+        {
+            if (!Hunting) return;
+            if (sameMap && _center == Point.Empty && CMain.Time < _escapeUntil)
+            {
+                _center = location;
+                _escapeUntil = 0;
+                _targetID = 0;
+                _roamGoal = null;
+                return;
+            }
+            Stop(sameMap ? "位置突然变了，停止挂机" : "已换地图，停止挂机");
         }
 
         /// <summary>ObjectStruck：记录怪被谁打，用来判断是不是别人的怪。</summary>
@@ -545,13 +562,18 @@ namespace Client.MirScenes
                     UseItem(scroll);
                     Chat(town ? "血量过低，使用回城" : "血量过低，使用随机传送");
                     if (town) Stop("已回城，停止挂机");
-                    else _center = Point.Empty; //随机后以新位置为中心
+                    else
+                    {
+                        _center = Point.Empty; //传送完成的消息到了，再以新位置为中心
+                        _escapeUntil = CMain.Time + 5000;
+                    }
                     return;
                 }
                 Warn(town ? "血量过低，但背包里没有回城卷" : "血量过低，但背包里没有随机传送卷");
             }
 
-            if (_center == Point.Empty && Hunting && User.CurrentAction == MirAction.Standing)
+            //一直没等到（卷轴没用成），就在原地接着挂
+            if (_center == Point.Empty && Hunting && CMain.Time >= _escapeUntil && User.CurrentAction == MirAction.Standing)
                 _center = User.CurrentLocation;
 
             //特效药（立即回）

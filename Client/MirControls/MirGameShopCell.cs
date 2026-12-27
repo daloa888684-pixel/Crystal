@@ -458,7 +458,7 @@ namespace Client.MirControls
             WeaponImage.Visible = false;
             WeaponImage2.Visible = false;
             if (GameScene.User.Equipment[(int)EquipmentSlot.Armour] != null)
-                PreviewImage.Library = Libraries.CArmours[GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape];
+                PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape);
             else
                 PreviewImage.Library = Libraries.CArmours[0];
 
@@ -470,7 +470,7 @@ namespace Client.MirControls
             PreviewImage.AnimationCount = 8;
             
 
-            MountImage.Library = Libraries.Mounts[ViewerItem.Info.Shape];
+            MountImage.Library = ClientRules.Pick(Libraries.Mounts, ViewerItem.Info.Shape);
             MountImage.Index = 32 + (8 * (Direction - 1));
 
             PreviewImage.Animated = true;
@@ -484,7 +484,7 @@ namespace Client.MirControls
             MountImage.Visible = false;
 
             if (GameScene.User.Equipment[(int)EquipmentSlot.Armour] != null)
-                PreviewImage.Library = Libraries.CArmours[GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape];
+                PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape);
             else
                 PreviewImage.Library = Libraries.CArmours[0];
 
@@ -504,8 +504,8 @@ namespace Client.MirControls
 
             if (ViewerItem.Info.Shape >= 100 && ViewerItem.Info.Shape <= 199)
             {
-                WeaponImage.Library = Libraries.AWeaponsR[ViewerItem.Info.Shape - 100];
-                WeaponImage2.Library = Libraries.AWeaponsL[ViewerItem.Info.Shape - 100];
+                WeaponImage.Library = ClientRules.Pick(Libraries.AWeaponsR, ViewerItem.Info.Shape - 100);
+                WeaponImage2.Library = ClientRules.Pick(Libraries.AWeaponsL, ViewerItem.Info.Shape - 100);
                 WeaponImage2.Visible = true;
                 WeaponImage2.Index = 32 + (6 * (Direction - 1));
 
@@ -535,7 +535,7 @@ namespace Client.MirControls
             }
             if (ViewerItem.Info.Shape >= 200)
             {
-                WeaponImage.Library = Libraries.ARWeapons[ViewerItem.Info.Shape - 200];
+                WeaponImage.Library = ClientRules.Pick(Libraries.ARWeapons, ViewerItem.Info.Shape - 200);
                 if (Direction >= 6 && Direction <= 8)
                 {
                     PreviewImage.BringToFront();
@@ -544,7 +544,7 @@ namespace Client.MirControls
                     
             }
             
-            if (ViewerItem.Info.Shape < 100) WeaponImage.Library = Libraries.CWeapons[ViewerItem.Info.Shape];
+            if (ViewerItem.Info.Shape < 100) WeaponImage.Library = ClientRules.Pick(Libraries.CWeapons, ViewerItem.Info.Shape);
 
 
             WeaponImage.Index = 32 + (6 * (Direction - 1));
@@ -568,7 +568,7 @@ namespace Client.MirControls
             else
                 PreviewImage.Index = 840 + (6 * (Direction - 1));
 
-            PreviewImage.Library = Libraries.CArmours[ViewerItem.Info.Shape];
+            PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, ViewerItem.Info.Shape);
             PreviewImage.AnimationCount = 6;
             PreviewImage.Animated = true;
             
@@ -582,7 +582,7 @@ namespace Client.MirControls
 
             PreviewImage.Index = 32 + (6 * (Direction - 1));
 
-            PreviewImage.Library = Libraries.Transform[ViewerItem.Info.Shape];
+            PreviewImage.Library = ClientRules.Pick(Libraries.Transform, ViewerItem.Info.Shape);
             PreviewImage.AnimationCount = 6;
             PreviewImage.Animated = true;
 

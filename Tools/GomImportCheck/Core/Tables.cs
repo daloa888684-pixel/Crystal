@@ -328,6 +328,8 @@ public sealed class GomDatabase
     public HashSet<string> Magics { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<(string File, string Result, bool Good)> Sources { get; } = [];
     public List<string> Duplicates { get; } = [];
+    /// <summary>物品编号 IDX → 名字和外观编号。对话框里放物品图标用。</summary>
+    public Dictionary<int, (string Name, int Looks)> Looks { get; } = [];
     /// <summary>原样的表，搬入时要用到每一个字段。</summary>
     public List<Table> ItemTables { get; } = [];
     public List<Table> MonsterTables { get; } = [];
@@ -402,7 +404,7 @@ public sealed class GomDatabase
         int kind = Kind(table.Name), name = kind == 3 ? table.Column("MagName", "Name", "名称", "技能名称") : table.Column("Name", "ItemName", "MonName", "名称", "物品名称", "怪物名称", "名字");
         if (kind == 0 || name < 0) return null;
         (kind == 1 ? ItemTables : kind == 2 ? MonsterTables : MagicTables).Add(table);
-        int mode = table.Column("StdMode"), shape = table.Column("Shape"), use = table.Column("AniCount"), count = 0;
+        int mode = table.Column("StdMode"), shape = table.Column("Shape"), use = table.Column("AniCount"), id = table.Column("Idx"), looks = table.Column("Looks"), count = 0;
         var own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in table.Rows)
         {
@@ -413,6 +415,7 @@ public sealed class GomDatabase
             {
                 if (ItemNames.Add(text)) Items.Add(new(text, Number(row, mode), Number(row, shape), Number(row, use)));
                 if (!own.Add(text)) Duplicates.Add(text);
+                if (Number(row, id) is >= 0 and var idx && Number(row, looks) is >= 0 and var look) Looks.TryAdd(idx, (text, look));
             }
             else (kind == 2 ? Monsters : Magics).Add(text);
         }

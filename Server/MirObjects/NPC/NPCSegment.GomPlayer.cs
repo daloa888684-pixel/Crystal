@@ -598,9 +598,9 @@ namespace Server.MirObjects
                         ScriptPoint.RejectCost("扣除经验需要正整数");
                         return;
                     }
-                    if (experienceOperation == "-" && (experienceAmount == 0 || experienceAmount > player.Experience))
+                    if (experienceOperation == "-" && experienceAmount > player.Experience)
                     {
-                        ScriptPoint.RejectCost("经验扣除量须为正整数且不超过当前经验");
+                        ScriptPoint.RejectCost("经验扣除量须为 0 或正整数且不超过当前经验");
                         return;
                     }
                     if (p.Count == 4 && SLValue(player, p[3]) is not ("" or "0"))

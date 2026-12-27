@@ -153,7 +153,7 @@ namespace Client.MirScenes
             const int width = 25;
             for (int from = 0; from < text.Length; from += width)
             {
-                if (ItemLabel.Size.Height + 26 >= Settings.ScreenHeight) return;
+                if (ItemLabel.Size.Height + 26 >= Settings.ScreenHeight * 3) return;
                 var label = new MirLabel
                 {
                     AutoSize = true,

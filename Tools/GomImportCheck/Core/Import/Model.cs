@@ -16,6 +16,8 @@ public sealed class ImportOptions
     public bool KeepWorld { get; init; }
     /// <summary>同名时默认改用 GOM 数值的种类：物品、怪物、技能、地图。不在里面的跳过。</summary>
     public HashSet<string> UseGom { get; init; } = [];
+    /// <summary>导出的 NPC 窗口图片，可以空着。</summary>
+    public string Pictures { get; init; } = "";
 }
 
 /// <summary>两边都有的名字。</summary>

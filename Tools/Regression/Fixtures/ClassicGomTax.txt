@@ -1,0 +1,27 @@
+[@Main]
+#SAY
+<穿/@Wear> <弄坏/@Break> <修/@Repair>
+
+[@Break]
+#ACT
+CHANGEITEMDURA 武器 CURRENT = 0
+LOCALMESSAGE "QA-OLD:坏了" System
+
+[@Wear]
+#ACT
+TAKEONITEM RegressionSword 武器
+LOCALMESSAGE "QA-OLD:穿了" System
+
+[@Repair]
+#IF
+REPAIRALL
+#ACT
+LOCALMESSAGE "QA-OLD:修好" System
+#ELSEACT
+LOCALMESSAGE "QA-OLD:没修" System
+
+[Types]
+1
+
+[Trade]
+RegressionSword

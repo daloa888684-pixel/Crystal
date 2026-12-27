@@ -56,7 +56,7 @@ public partial class Envir
     }
 
     private static string CapacitySummary(string address, long count) =>
-        $"连接名额汇总｜地址 {address}｜同地址连接已满，10 秒内拒绝 {count} 次。";
+        $"连接名额汇总｜地址 {address}｜连接已满，10 秒内拒绝 {count} 次。";
 
     private string CountCapacityRefusal(string address)
     {
@@ -102,26 +102,40 @@ public partial class Envir
             foreach (string message in messages) MessageQueue.Enqueue(message);
     }
 
+    // 名额满了以后还多接一个，只给管理员用。
+    internal bool ServerFull => Connections.Count > Settings.EffectiveMaxConnections;
+    internal bool ServerCrowded => Connections.Count >= Settings.EffectiveMaxConnections;
+
+    private static void AnswerFull(TcpClient client)
+    {
+        try
+        {
+            client.SendTimeout = 1000;
+            client.Client.Send(new ServerPackets.Disconnect { Reason = 5 }.GetPacketBytes().ToArray());
+            client.Client.Shutdown(SocketShutdown.Send);
+        }
+        catch (Exception error) when (error is SocketException or ObjectDisposedException) { }
+    }
+
     private bool TryAttachConnection(TcpClient client)
     {
         string address = MirConnection.RemoteAddress(client);
         string summary;
         lock (Connections)
         {
-            if (!Running || IsAddressRestricted(address) ||
-                (Settings.TestServer && Settings.TestMaxConnections != 0 && Connections.Count >= Settings.EffectiveMaxConnections))
-                return false;
+            if (!Running || IsAddressRestricted(address)) return false;
 
             int count = Connections.Count(c => c.Connected && c.IPAddress == address);
-            if (count < Settings.MaxIP)
+            if (count < Settings.MaxIP && !ServerFull)
             {
-                var connection = new MirConnection(++_sessionID, client);
+                var connection = new MirConnection(++_sessionID, client) { ReservedSlot = ServerCrowded };
                 if (!connection.Connected) return false;
                 Connections.Add(connection);
                 return true;
             }
             summary = CountCapacityRefusal(address);
         }
+        AnswerFull(client);
         if (summary != null) MessageQueue.Enqueue(summary);
         return false;
     }

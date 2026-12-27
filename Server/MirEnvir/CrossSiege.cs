@@ -31,8 +31,7 @@ internal static class CrossSiege
         CrossSiegeWar.Unload();
         CrossSiegeRewards.Unload();
         store = null;
-        nodeLease?.Dispose();
-        nodeLease = null;
+        ReleaseNode();
         mode = Role.Disabled;
         string config = Path.Combine(Settings.ConfigPath, "CrossSiege.ini");
         if (!File.Exists(config)) return;
@@ -62,11 +61,10 @@ internal static class CrossSiege
                 (IsCenter && (allowedZones.Count == 0 || allowedZones.Contains(zone) || !allowedZones.All(CrossSiegeStore.ValidZone))))
                 throw new InvalidDataException("区号、中心服地址或受保护的共享目录配置无效。");
 
-            using (FileStream world = File.OpenRead(Envir.DatabasePath))
-                catalog = Convert.ToHexString(SHA256.HashData(world));
-            nodeLease = new FileStream(Path.Combine(directory, $"{zone}.node"), FileMode.OpenOrCreate,
-                FileAccess.ReadWrite, FileShare.None);
+            catalog = Envir.Main.WorldTemplateHash();
+            nodeLease = CrossSiegeStore.HoldNode(directory, zone);
             store = new CrossSiegeStore(directory);
+            if (IsCenter) store.PublishCenter(zone, catalog);
             CrossSiegeWar.Load(ini, directory, zone, IsCenter);
             if (mode == Role.Origin) CrossSiegeRewards.Load(ini, directory, zone);
             Log.Enqueue($"跨服沙城：{zone} {mode} 已就绪。");
@@ -75,6 +73,13 @@ internal static class CrossSiege
         {
             Log.Enqueue($"跨服沙城初始化失败：{error.Message}");
         }
+    }
+
+    // 关服后放开节点锁，本区据此知道中心服没有开。
+    internal static void ReleaseNode()
+    {
+        nodeLease?.Dispose();
+        nodeLease = null;
     }
 
     internal static bool OriginCanPlay(CharacterInfo info) =>
@@ -114,6 +119,12 @@ internal static class CrossSiege
         if (!store.OriginCanPlay(zone, player.Info.Index))
         {
             player.ReceiveChat("角色已有跨服行程，请稍候。", ChatType.System);
+            return;
+        }
+        // 先看中心服在不在、底板对不对，再让角色下线。
+        if (store.CenterProblem(catalog) is string problem)
+        {
+            player.ReceiveChat(problem, ChatType.System);
             return;
         }
 

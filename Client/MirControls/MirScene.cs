@@ -246,11 +246,13 @@ namespace Client.MirControls
 
         private void NewQuestInfo(S.NewQuestInfo info)
         {
+            GameScene.QuestInfoList.RemoveAll(x => x.Index == info.Info.Index);
             GameScene.QuestInfoList.Add(info.Info);
         }
 
         private void NewRecipeInfo(S.NewRecipeInfo info)
         {
+            GameScene.RecipeInfoList.RemoveAll(x => x.Item.ItemIndex == info.Info.Item.ItemIndex);
             GameScene.RecipeInfoList.Add(info.Info);
 
             GameScene.Bind(info.Info.Item);
@@ -283,6 +285,12 @@ namespace Client.MirControls
                     break;
                 case 5:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DisconnectedMaxConnectionsReached), true);
+                    break;
+                case 6:
+                    MirMessageBox.Show("这个账号或角色已被管理员封停，连接断开。", true);
+                    break;
+                default:
+                    MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LostConnectionWithServer), true);
                     break;
             }
 

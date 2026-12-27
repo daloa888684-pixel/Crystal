@@ -59,10 +59,15 @@ namespace Client.MirControls
             }
         }
 
+        // 只用来看的格子（收到的包裹）用自己的一份，不和寄包裹的窗口共用。
+        public UserItem[] OwnItems;
+
         public UserItem[] ItemArray
         {
             get
             {
+                if (OwnItems != null) return OwnItems;
+
                 switch (GridType)
                 {
                     case MirGridType.Inventory:
@@ -116,17 +121,33 @@ namespace Client.MirControls
             get { return (GameScene.SelectedCell == this || MouseControl == this || Locked) && !(GridType == MirGridType.DropPanel || GridType == MirGridType.Craft); }
         }
 
-        private bool _locked;
+        private ItemCellLock _lock;
 
         public bool Locked
         {
-            get { return _locked; }
+            get
+            {
+                if (_lock.Expired(CMain.Time))
+                {
+                    _lock.Release();
+                    Redraw();
+                }
+                return _lock.On;
+            }
             set
             {
-                if (_locked == value) return;
-                _locked = value;
-                Redraw();
+                bool before = _lock.On;
+                if (value) _lock.Wait(CMain.Time);
+                else _lock.Release();
+                if (before != value) Redraw();
             }
+        }
+
+        // 东西正放在某个窗口里，由那个窗口来解锁，不自动解开。
+        public void HoldLock()
+        {
+            _lock.Hold();
+            Redraw();
         }
 
 
@@ -228,7 +249,7 @@ namespace Client.MirControls
 
             if (GameScene.PickedUpGold || GridType == MirGridType.Inspect || GridType == MirGridType.QuestInventory) return;
 
-            if (GameScene.SelectedCell == null && (GridType == MirGridType.Mail)) return;
+            if (OwnItems != null || GameScene.SelectedCell == null && (GridType == MirGridType.Mail)) return;
 
             base.OnMouseClick(e);
             
@@ -882,7 +903,8 @@ namespace Client.MirControls
                 }
                 else
                 {
-                    itemCell = i < (GameScene.User.Inventory.Length - GameScene.User.BeltIdx) ? GameScene.Scene.InventoryDialog.Grid[i] : GameScene.Scene.BeltDialog.Grid[i - GameScene.User.Inventory.Length];
+                    var (belt, slot) = ClientRules.BagThenBelt(i, GameScene.User.BeltIdx, GameScene.User.Inventory.Length);
+                    itemCell = belt ? GameScene.Scene.BeltDialog.Grid[slot] : GameScene.Scene.InventoryDialog.Grid[slot];
                 }
 
                 if (itemCell.Item != null) continue;
@@ -1723,7 +1745,7 @@ namespace Client.MirControls
                                             if (Item == null)
                                             {
                                                 Item = GameScene.SelectedCell.Item;
-                                                GameScene.SelectedCell.Locked = true;
+                                                GameScene.SelectedCell.HoldLock();
                                                 NPCAwakeDialog.ItemsIdx[_itemSlot] = GameScene.SelectedCell._itemSlot;
                                             }
                                             else
@@ -1731,7 +1753,7 @@ namespace Client.MirControls
                                                 Network.Enqueue(new C.AwakeningLockedItem { UniqueID = Item.UniqueID, Locked = false });
 
                                                 Item = GameScene.SelectedCell.Item;
-                                                GameScene.SelectedCell.Locked = true;
+                                                GameScene.SelectedCell.HoldLock();
                                                 NPCAwakeDialog.ItemsIdx[_itemSlot] = GameScene.SelectedCell._itemSlot;
                                             }
                                             GameScene.Scene.NPCAwakeDialog.ItemCell_Click();
@@ -1759,7 +1781,7 @@ namespace Client.MirControls
                                                         GameScene.SelectedCell.Item.Info.Shape < 200 && NPCAwakeDialog.ItemsIdx[_itemSlot] == 0)
                                                     {
                                                         Item = GameScene.SelectedCell.Item;
-                                                        GameScene.SelectedCell.Locked = true;
+                                                        GameScene.SelectedCell.HoldLock();
                                                         NPCAwakeDialog.ItemsIdx[_itemSlot] = GameScene.SelectedCell._itemSlot;
                                                     }
                                                     else
@@ -1799,11 +1821,14 @@ namespace Client.MirControls
                                 //AllCashItem Korea Server Not Implementation.
                                 case 5:
                                 case 6:
-                                    if (GameScene.SelectedCell.Item.Info.Type == ItemType.Awakening &&
+                                    if (GameScene.SelectedCell.GridType == MirGridType.Inventory &&
+                                            GameScene.SelectedCell.Item.Info.Type == ItemType.Awakening &&
                                             GameScene.SelectedCell.Item.Info.Shape == 200)
                                     {
+                                        if (Item != null)
+                                            Network.Enqueue(new C.AwakeningLockedItem { UniqueID = Item.UniqueID, Locked = false });
                                         Item = GameScene.SelectedCell.Item;
-                                        GameScene.SelectedCell.Locked = true;
+                                        GameScene.SelectedCell.HoldLock();
                                         NPCAwakeDialog.ItemsIdx[_itemSlot] = GameScene.SelectedCell._itemSlot;
                                     }
                                     else
@@ -1850,7 +1875,7 @@ namespace Client.MirControls
                             if (ItemArray[ItemSlot] == null)
                             {
                                 Item = GameScene.SelectedCell.Item;
-                                GameScene.SelectedCell.Locked = true;
+                                GameScene.SelectedCell.HoldLock();
                                 MailComposeParcelDialog.ItemsIdx[_itemSlot] = GameScene.SelectedCell.Item.UniqueID;
                                 GameScene.SelectedCell = null;
                                 GameScene.Scene.MailComposeParcelDialog.CalculatePostage();
