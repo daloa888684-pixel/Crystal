@@ -546,6 +546,14 @@ namespace Server.MirObjects
             if (WarIsOn && (GameType == ConquestGame.KingOfHill || GameType == ConquestGame.Classic || GameType == ConquestGame.ControlPoints)) ScorePoints();
         }
 
+        // 城防只在开战时受伤，守城行会的人和宝宝也伤不到。
+        internal bool CanDamageDefence(MapObject attacker)
+        {
+            if (!WarIsOn || attacker == null) return false;
+            var player = attacker as HumanObject ?? (attacker as MonsterObject)?.Master as HumanObject;
+            return player?.MyGuild == null || player.MyGuild.Guildindex != GuildInfo.Owner;
+        }
+
         public void Reset()
         {
             GuildInfo.Owner = -1;
@@ -563,7 +571,7 @@ namespace Server.MirObjects
 
             for (int i = 0; i < ArcherList.Count; i++)
             {
-                ArcherList[i].Spawn();
+                ArcherList[i].Spawn(true);
             }
 
             for (int i = 0; i < GateList.Count; i++)
