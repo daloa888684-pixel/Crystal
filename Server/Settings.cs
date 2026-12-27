@@ -407,6 +407,7 @@ namespace Server
         public static long TradeDelay { get; internal set; } = 2000;
 
         //Archive Settings
+        public static bool ArchiveEnabled;
         public static int ArchiveInactiveCharacterAfterMonths = 12;
         public static int ArchiveDeletedCharacterAfterMonths = 1;
 
@@ -646,6 +647,7 @@ namespace Server
             AllowObserve = Reader.ReadBoolean("Observe", "AllowObserve", AllowObserve);
 
             //Archive
+            ArchiveEnabled = Reader.ReadBoolean("Archive", "Enabled", false, writeWhenNull: false);
             ArchiveInactiveCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths, 1, int.MaxValue);
             ArchiveDeletedCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths, 1, int.MaxValue);
 
@@ -1014,6 +1016,7 @@ namespace Server
             Reader.Write("IntelligentCreatures", "CreatureBlackStoneName", CreatureBlackStoneName);
 
             //Archive
+            Reader.Write("Archive", "Enabled", ArchiveEnabled);
             Reader.Write("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths);
             Reader.Write("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths);
 
