@@ -1003,6 +1003,7 @@ namespace Server.MirObjects
             if (key.StartsWith("[@@") && !player.NPCData.TryGetValue("NPCInputStr", out object _npcInputStr))
             {
                 player.CancelEtNpcInput();
+                if (ScriptRun.Background) (player.NPCObjectID, player.NPCScriptID) = (objectID, ScriptID); // 前一页已经还给原来的 NPC，填完要对得上
                 if (!HasFlowPage(key) && RequestEtInput(player, objectID, player.NPCPage, key)) return;
                 player.Enqueue(new S.NPCRequestInput { NPCID = player.NPCObjectID, PageName = key });
                 return;

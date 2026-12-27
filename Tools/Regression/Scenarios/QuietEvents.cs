@@ -16,7 +16,7 @@ internal static partial class Scenarios
                 [@Main]
                 #SAY
                 首页内容
-                <一/@Quiet> <二/@Hop> <三/@Loud> <四/@Dice> <五/@Click> <六/@Fill> <七/@OldDice> <八/@Box>
+                <一/@Quiet> <二/@Hop> <三/@Loud> <四/@Dice> <五/@Click> <六/@Fill> <七/@OldDice> <八/@Box> <九/@Ask>
 
                 [@Quiet]
                 #ACT
@@ -55,6 +55,12 @@ internal static partial class Scenarios
                 CHANGELEVEL 26
                 #SAY
                 还没放东西
+
+                [@Ask]
+                #ACT
+                CHANGELEVEL 27
+                #SAY
+                还没问
 
                 [@Fill]
                 #ACT
@@ -97,6 +103,15 @@ internal static partial class Scenarios
                 LEVEL == 26
                 #ACT
                 OPENUPGRADEDLG 请放入装备
+
+                #IF
+                LEVEL == 27
+                #ACT
+                GOTO @@InputString5
+
+                [@InputString5]
+                #ACT
+                LOCALMESSAGE "QA-QUIET:答了" System
 
                 [@UPGRADEDLGITEM]
                 #ACT
@@ -153,12 +168,18 @@ internal static partial class Scenarios
         await bot.Send(new C.ItemBoxPut { UniqueID = bot.Bag.Values.First(item => item.ItemIndex == Fixture.Sword).UniqueID }, token);
         await Mark("QA-QUIET:放了");
 
+        await Open("@Ask", "还没问");
+        var ask = await bot.Expect<S.NPCRequestInput>(token);
+        Check.That(ask.NPCID == other, "升级页的输入框没有挂在升级页上");
+        await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "小明" }, token);
+        await Mark("QA-QUIET:答了");
+
         await Open("@Fill", "先填字");
         var fill = await bot.Expect<S.NPCRequestInput>(token);
         await Mark("QA-QUIET:静");
         await bot.Send(new C.NPCConfirmInput { NPCID = fill.NPCID, PageName = fill.PageName, Value = "小明" }, token);
         await Mark("QA-QUIET:填了");
-        return "升级页没有文字时，开着的对话还能接着点，跳一次页也一样；有文字的照样弹出，选项能点；升级页掷骰子、开放装备窗口照常用；填到一半升级，填的字不作废";
+        return "升级页没有文字时，开着的对话还能接着点，跳一次页也一样；有文字的照样弹出，选项能点；升级页掷骰子、开放装备窗口、问玩家填字照常用；填到一半升级，填的字不作废";
 
         async Task Mark(string expected)
         {
