@@ -122,7 +122,7 @@
 点按钮带来的参数 ¦ CHECKSCRIPTPARAM 1,2,3 ¦  ¦ 链接写 <点我/@页,1,2>，也能用 <$PARAM1>、<$PARAM2> 取。 ¦ => 0 ¦
 定时器在不在 ¦ CHECKTIMER ¦ - ¦ 引擎的同名判断要写全定时器和秒数，没有这个定时器按不成立算。当冷却用 GETTIME 记时间更稳。 ¦  ¦ => 0
 # 动作·物品和钱
-给物品 ¦ GIVE 骨头 3 ¦  ¦ 背包放不下时要看数量：比背包总格子还多，一件都不给；放得下一部分的，多出来的会丢掉。给之前先查 HASBAGSPACE。 ¦ >> 件(骨头) = 3 ;; GIVE 木剑 60⏎× >> 件(木剑) = 0 ¦
+给物品 ¦ GIVE 骨头 3 ¦  ¦ 背包放不下的寄到邮箱，玩家自己去领。想当场给到手，先查 HASBAGSPACE。一次超过 500 格，一件都不给。 ¦ >> 件(骨头) = 3 ;; GIVE 木剑 501⏎× >> 件(木剑) = 0 ¦
 给绑定的物品 ¦ GIVE 木剑 1 1 ¦ GIVE 木剑 1 BIND=1 ¦ 异:第三个数不认，照抄东西发不出来。还能写 EXPIRE=7d 限时。 ¦ >> 件(木剑) = 1 ¦ >> 件(木剑) = 0
 给金币 ¦ GIVE 金币 10000 ¦ GIVEGOLD 10000 ¦ 异:金币不是物品，照抄会去找一件叫「金币」的东西，什么都不给。 ¦ >> <$GAMEGOLD> = 10000 ¦ >> <$GAMEGOLD> = 0
 给经验 ¦ GIVE 经验 10000 ¦ GIVEEXP 10000 ¦ 异:同上。 ¦ CHANGELEVEL 40 >> 判 #OR⏎LEVEL > 40⏎CHECKEXP >= 10000 = 1 ¦ CHANGELEVEL 30 >> <$EXP> = 0
@@ -241,9 +241,9 @@
 倒计时提示 ¦ SENDDELAYMSG 倒计时%s秒 60 253 1 @页 ¦  ¦ 小退就取消。 ¦ >> 包 Chat = 1 ¦
 聊天框置顶 ¦ SENDTOPCHATBOARDMSG 1 253 255 60 你好 ¦  ¦ 异:第一个数 0 是全服，1 是自己。 ¦ >> 包 Chat = 1 ¦
 弹窗确认 ¦ MESSAGEBOX 确定吗 @是 @否 ¦  ¦ 出现在 NPC 对话框里，不是单独的小窗。 ¦ >> 包 ：确定吗 = 1 ¦
-关对话框 ¦ CLOSE ¦ 不用写 ¦ 这一页没有 #SAY 就自己关。 ¦  ¦ 
+关对话框 ¦ CLOSE ¦  ¦ 没有 #SAY 的页面本来就会自己关，写不写都行。 ¦  ¦
 放声音 ¦ PLAYSOUND 1.wav ¦ PLAYSOUND 10001 ¦ 异:照抄不报错，但只认声音编号，写文件名没声音。 ¦ >> 包 PlaySound = 1 ¦
-放音乐 ¦ PLAYMUSIC 1.mp3 ¦  ¦  ¦  ¦
+放音乐 ¦ PLAYMUSIC 1.mp3 ¦  ¦ 先在 Configs\GomSounds.txt 里写一行 1.mp3 19000，19000 是客户端 Sound 文件夹里的编号。不写没有声音，日志会报错。 ¦  ¦
 打开网页 ¦ OPENWEBSITE http://example.com ¦ OPENBROWSER http://example.com ¦  ¦ >> 包 OpenBrowser = 1 ¦
 大对话框 ¦ OPENMERCHANTBIGDLG 3 607 0 1 1 1 1 ¦ <Panel>、<Img> 排版标签 ¦ 不用命令，在 #SAY 里用排版标签自己摆。看手册第二十二章。 ¦  ¦ 
 界面按钮 ¦ ADDBUTTON 1 1 100 100 ¦ SHOWMAINBUTTON 按钮名 ¦ 按钮先在配置里写好。看手册第二十一章。 ¦  ¦ 
@@ -337,7 +337,7 @@
 宝宝叛变 ¦ [@MobTreachery]
 # 触发·物品装备
 双击物品 ¦ [@StdModeFunc8] ¦ [@_UseItem(8)] ¦ 物品类型设成 Script，Shape 填括号里的数。用完引擎自己扣一个，脚本里别再 TAKE。 ¦ 跑 ¦ 
-用物品前 ¦ [@BeforeEatItem] ¦  ¦ 写 STOP 就不让用，东西不少。也能写 [@_UseItemBefore(物品名)]，那一页里要写 CANCELTRIGGER，不认 STOP。 ¦ 跑 ¦
+用物品前 ¦ [@BeforeEatItem] ¦  ¦ 写 CANCELTRIGGER 或者 STOP 就不让用，东西不少。也能写 [@_UseItemBefore(物品名)]。 ¦ 跑 ¦
 穿上 ¦ [@TakeOnEx] ¦  ¦  ¦ 跑 ¦
 脱下 ¦ [@TakeOffEx] ¦  ¦  ¦ 跑 ¦
 穿之前 ¦ [@BeginTakeOn] ¦  ¦ 写 CANCELTRIGGER 不让穿。 ¦ 跑 ¦
@@ -396,7 +396,7 @@ PK 值 ¦ <$PKPOINT> ¦  ¦  ¦ SETPKPOINT 7 >> <$PKPOINT> = 7 ¦
 坐标 ¦ <$X> ¦  ¦ 纵坐标 <$Y>。 ¦ MOVE 3 330 330 >> <$X_COORD> = 330 ¦
 现在时间 ¦ <$DATETIME> ¦  ¦ 只要日期、只要钟点，用 <$TIME(yyyy-MM-dd)> 这种，括号里写想要的样子。 ¦ >> <$TIME(yyyy-MM-dd-HH:mm)> = 有 ¦
 年月日 ¦ <$YEAR> ¦  ¦ <$MONTH>、<$DAY>、<$MINUTE> 也认。 ¦ >> <$YEAR> = 数 ¦ 
-几点 ¦ <$HOUR> ¦  ¦ 分 <$MINUTE>、秒 <$SECOND>、星期 <$WEEK>。 ¦ >> <$TIME(HH)> = 数 ¦
+几点 ¦ <$HOUR> ¦  ¦ 分 <$MINUTE>、秒 <$SECOND>、星期 <$TIME(星期几)>。 ¦ >> <$TIME(HH)> = 数 ¦
 在线人数 ¦ <$USERCOUNT> ¦  ¦  ¦ >> <$USERCOUNT> = 2 ¦
 服务器名字 ¦ <$SERVERNAME> ¦  ¦  ¦ >> <$SERVERNAME> = 有 ¦ 
 # 变量·行会沙城
