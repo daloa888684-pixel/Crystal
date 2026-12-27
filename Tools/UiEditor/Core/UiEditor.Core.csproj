@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 直接引用服务端代码来读脚本、核对界面，所以这个工具按 GPL-3.0-only 分发。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>UiEditor</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="UiEditor.Tests" />
+    <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+    <ProjectReference Include="..\..\PatchConverter\Core\PatchConverter.Core.csproj" />
+    <!-- 客户端认哪些图库名，以客户端源码为准，编译时带进来，不在工具里另抄一份。 -->
+    <EmbeddedResource Include="..\..\..\Client\MirGraphics\MLibrary.cs" LogicalName="客户端图库清单" />
+    <EmbeddedResource Include="Templates\*.txt" LogicalName="模板/%(Filename)" />
+  </ItemGroup>
+</Project>
