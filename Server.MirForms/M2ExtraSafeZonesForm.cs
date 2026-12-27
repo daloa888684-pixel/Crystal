@@ -15,7 +15,7 @@ internal sealed class M2ExtraSafeZonesForm : Form
         var box = new TextBox
         {
             Name = "ExtraSafeZonesText", Dock = DockStyle.Fill, Multiline = true, WordWrap = false,
-            ScrollBars = ScrollBars.Both, AcceptsReturn = true,
+            ScrollBars = ScrollBars.Both, AcceptsReturn = true, MaxLength = 0,
             Text = ExtraMapSafeZones.ReadText().ReplaceLineEndings()
         };
         var status = new Label { Name = "ExtraSafeZonesStatus", AutoSize = true };

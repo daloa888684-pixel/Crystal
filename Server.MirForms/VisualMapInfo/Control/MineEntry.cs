@@ -15,6 +15,25 @@ namespace Server.MirForms.VisualMapInfo.Control
         public int X, Y;
 
         public ushort tempRange;
+
+        private Server.MirDatabase.MineZone _source = new();
+
+        public void Edit(Server.MirDatabase.MineZone zone)
+        {
+            _source = zone;
+            MineIndex = zone.Mine;
+            X = zone.Location.X;
+            Y = zone.Location.Y;
+            Range = zone.Size;
+        }
+
+        public Server.MirDatabase.MineZone Apply()
+        {
+            _source.Mine = MineIndex;
+            _source.Location = new Point(X, Y);
+            _source.Size = Range;
+            return _source;
+        }
         public ushort Range
         {
             get => (ushort)(tempRange);
@@ -122,11 +141,11 @@ namespace Server.MirForms.VisualMapInfo.Control
                     Range = tempRange;
                 }
                 else if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Resize)
-                    Range += (ushort)((MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel);
+                    Range = (ushort)Math.Clamp(Range + (MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel, 0, ushort.MaxValue);
 
             if (e.Button == System.Windows.Forms.MouseButtons.Right)
                 if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Move)
-                    Range += (ushort)((MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel);
+                    Range = (ushort)Math.Clamp(Range + (MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel, 0, ushort.MaxValue);
                 else
                     return;
         }
@@ -189,16 +208,18 @@ namespace Server.MirForms.VisualMapInfo.Control
 
         private void MineComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            MineIndex = Convert.ToByte(MineComboBox.SelectedIndex);
+            if (MineComboBox.SelectedIndex >= 0) MineIndex = Convert.ToByte(MineComboBox.SelectedIndex);
         }
 
         private void MineEntry_Load(object sender, EventArgs e)
         {
             List<string> mineSetItems = new() { { "Disabled" } };
             Settings.MineSetList.ForEach(x => mineSetItems.Add(x.Name));
+            byte mine = MineIndex; // 绑名单时会先选到第一项，把编号冲成 0
             MineComboBox.DataSource = mineSetItems;
 
-            MineComboBox.SelectedIndex = MineIndex;
+            MineComboBox.SelectedIndex = mine < mineSetItems.Count ? mine : -1;
+            MineIndex = mine;
 
             Details.Text = $"X: {X.ToString()} | Y: {Y.ToString()} | Range: {Range.ToString()}";
         }
@@ -213,9 +234,9 @@ namespace Server.MirForms.VisualMapInfo.Control
 
             MiningDetail.ShowDialog();
 
-            X = Convert.ToInt16(MiningDetail.X.Text);
-            Y = Convert.ToInt16(MiningDetail.Y.Text);
-            Range = Convert.ToUInt16(MiningDetail.Range.Text);
+            if (short.TryParse(MiningDetail.X.Text, out short x)) X = x;
+            if (short.TryParse(MiningDetail.Y.Text, out short y)) Y = y;
+            Range = ushort.TryParse(MiningDetail.Range.Text, out ushort range) ? range : Range;
 
             MiningDetail.Dispose();
         }

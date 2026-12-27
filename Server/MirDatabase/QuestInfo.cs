@@ -461,7 +461,7 @@ namespace Server.MirDatabase
         {
             string[] data = text.Split(new[] { ',' });
 
-            if (data.Length < 10) return;
+            if (data.Length < 13) return;
             QuestInfo info;
             bool isNew = false;
             if (!int.TryParse(data[0], out var index))

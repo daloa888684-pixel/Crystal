@@ -22,62 +22,45 @@ namespace Server.MirForms.VisualMapInfo
 
         private void VForm_Load(object sender, EventArgs e)
         {
-            InitializeMap();
+            if (!InitializeMap())
+            {
+                MessageBox.Show(this, $"没有读到地图文件 Maps\\{VisualizerGlobal.MapInfo.FileName}.map，不能在图上编辑。刷新点和矿区没有动。",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Close();
+                return;
+            }
             InitializeMineInfo();
             InitializeRespawnInfo();
+            _loaded = true;
             VisualizerGlobal.FocusModeActivated += FocusModeActivated;
         }
 
+        // 地图没读出来、刷新点也没摆上去时，关窗口不能当成「全删了」。
+        private bool _loaded;
+
         private void VForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            VisualizerGlobal.FocusModeActivated -= FocusModeActivated;
+            if (!_loaded) return;
+
             VisualizerGlobal.ZoomLevel = 1;
+            var respawns = RespawnPanel.Controls.OfType<RespawnEntry>().Select(entry => entry.Apply()).ToList();
+            var mineZones = MiningPanel.Controls.OfType<MineEntry>().Select(entry => entry.Apply()).ToList();
+            foreach (var added in respawns.Where(info => info.RespawnIndex == 0)) added.RespawnIndex = ++Envir.RespawnIndex;
+
             VisualizerGlobal.MapInfo.Respawns.Clear();
+            VisualizerGlobal.MapInfo.Respawns.AddRange(respawns);
             VisualizerGlobal.MapInfo.MineZones.Clear();
-
-            for (int i = 0; i < RespawnPanel.Controls.Count; i++)
-            {
-                try
-                {
-                    RespawnEntry RespawnControl = (RespawnEntry)RespawnPanel.Controls[i];
-                    MirDatabase.RespawnInfo NewRespawnZone = new MirDatabase.RespawnInfo();
-
-                    NewRespawnZone.Location = new Point(RespawnControl.X, RespawnControl.Y);
-                    NewRespawnZone.MonsterIndex = RespawnControl.MonsterIndex;
-                    NewRespawnZone.Spread = RespawnControl.Range;
-                    NewRespawnZone.Count = Convert.ToUInt16(RespawnControl.Count.Text);
-                    NewRespawnZone.Delay = Convert.ToUInt16(RespawnControl.Delay.Text);
-                    NewRespawnZone.RoutePath = RespawnControl.RoutePath;
-                    NewRespawnZone.Direction = RespawnControl.Direction;
-                    NewRespawnZone.RandomDelay = RespawnControl.RandomDelay;
-
-                    VisualizerGlobal.MapInfo.Respawns.Add(NewRespawnZone);
-                }
-                catch (Exception) { continue; }
-            }
-
-            for (int i = 0; i < MiningPanel.Controls.Count; i++)
-            {
-                try
-                {
-                    MineEntry MineControl = (MineEntry)MiningPanel.Controls[i];
-                    MineZone NewMineZone = new MineZone();
-
-                    NewMineZone.Location = new Point(MineControl.X, MineControl.Y);
-                    NewMineZone.Mine = MineControl.MineIndex;
-                    NewMineZone.Size = MineControl.Range;
-
-                    VisualizerGlobal.MapInfo.MineZones.Add(NewMineZone);
-                }
-                catch (Exception) { continue; }
-            }
+            VisualizerGlobal.MapInfo.MineZones.AddRange(mineZones);
         }
 
-        private void InitializeMap()
+        private bool InitializeMap()
         {
             ReadMap readMap = new ReadMap();
 
             readMap.mapFile = VisualizerGlobal.MapInfo.FileName;
             readMap.Load();
+            if (VisualizerGlobal.ClippingMap == null) return false;
 
             MapImage.Image = VisualizerGlobal.ClippingMap;
 
@@ -86,6 +69,7 @@ namespace Server.MirForms.VisualMapInfo
 
             MapDetailsLabel.Text =
                 $"Map Name: {VisualizerGlobal.MapInfo.Title}   Width: {VisualizerGlobal.ClippingMap.Width}   Height: {VisualizerGlobal.ClippingMap.Height}";
+            return true;
         }
 
         private void InitializeMineInfo()
@@ -101,11 +85,7 @@ namespace Server.MirForms.VisualMapInfo
             {
                 MineEntry MineRegion = new MineEntry();
                 MineRegion.Dock = DockStyle.Top;
-                MineRegion.MineIndex = VisualizerGlobal.MapInfo.MineZones[i].Mine;
-                MineRegion.X = VisualizerGlobal.MapInfo.MineZones[i].Location.X;
-                MineRegion.Y = VisualizerGlobal.MapInfo.MineZones[i].Location.Y;
-                MineRegion.tempRange = VisualizerGlobal.MapInfo.MineZones[i].Size;
-                MineRegion.Range = VisualizerGlobal.MapInfo.MineZones[i].Size;
+                MineRegion.Edit(VisualizerGlobal.MapInfo.MineZones[i]);
                 MineRegion.ShowControl();
 
                 MiningPanel.Controls.Add(MineRegion);
@@ -126,15 +106,7 @@ namespace Server.MirForms.VisualMapInfo
             {
                 RespawnEntry RespawnRegion = new RespawnEntry();
                 RespawnRegion.Dock = DockStyle.Top;
-                RespawnRegion.MonsterIndex = VisualizerGlobal.MapInfo.Respawns[i].MonsterIndex;
-                RespawnRegion.X = VisualizerGlobal.MapInfo.Respawns[i].Location.X;
-                RespawnRegion.Y = VisualizerGlobal.MapInfo.Respawns[i].Location.Y;
-                RespawnRegion.Range = VisualizerGlobal.MapInfo.Respawns[i].Spread;
-                RespawnRegion.Count.Text = VisualizerGlobal.MapInfo.Respawns[i].Count.ToString();
-                RespawnRegion.Delay.Text = VisualizerGlobal.MapInfo.Respawns[i].Delay.ToString();
-                RespawnRegion.RoutePath = VisualizerGlobal.MapInfo.Respawns[i].RoutePath;
-                RespawnRegion.Direction = VisualizerGlobal.MapInfo.Respawns[i].Direction;
-                RespawnRegion.RandomDelay = VisualizerGlobal.MapInfo.Respawns[i].RandomDelay;
+                RespawnRegion.Edit(VisualizerGlobal.MapInfo.Respawns[i]);
                 RespawnRegion.HideControl();
 
                 RespawnPanel.Controls.Add(RespawnRegion);

@@ -7,7 +7,7 @@ internal sealed class M2MonsterSpeechForm : Form
     private readonly TextBox speech = new()
     {
         Name = "MonsterSpeechText", Dock = DockStyle.Fill, Multiline = true,
-        WordWrap = false, ScrollBars = ScrollBars.Both, AcceptsReturn = true
+        WordWrap = false, ScrollBars = ScrollBars.Both, AcceptsReturn = true, MaxLength = 0
     };
     private readonly Label status = new() { AutoSize = true, Name = "MonsterSpeechStatus" };
 

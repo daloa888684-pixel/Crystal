@@ -94,45 +94,65 @@ namespace Server
                 return;
             }
 
-            List<AccountInfo> accounts = SMain.Envir.AccountList;
-
-            long totalGold = accounts
-            .Where(account => !account.AdminAccount && !account.Banned)
-            .Sum(account => account.Gold);
-
-            ServerGoldTextBox.Text = totalGold.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
-
-
-            long totalCredit = accounts
-            .Where(account => !account.AdminAccount && !account.Banned)
-            .Sum(account => account.Credit);
-
-            ServerCreditTextBox.Text = totalCredit.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
-
-            if (FilterTextBox.Text.Length > 0)
-                accounts = SMain.Envir.MatchAccounts(FilterTextBox.Text, MatchFilterCheckBox.Checked);
-
-            else if (FilterPlayerTextBox.Text.Length > 0)
-                accounts = SMain.Envir.MatchAccountsByPlayer(FilterPlayerTextBox.Text, MatchFilterCheckBox.Checked);
-
-            else if (FilterIPTextBox.Text.Length > 0)
-                accounts = SMain.Envir.MatchAccountsByIP(FilterIPTextBox.Text, MatchFilterCheckBox.Checked);
-
-            if (AccountInfoListView.Items.Count != accounts.Count)
+            // 玩家随时在注册和建角色，这里在锁里抄一份再算。
+            List<AccountInfo> accounts;
+            long totalGold, totalCredit;
+            lock (Envir.AccountLock)
             {
-                AccountInfoListView.SelectedIndexChanged -= AccountInfoListView_SelectedIndexChanged;
-                AccountInfoListView.Items.Clear();
-                for (int i = AccountInfoListView.Items.Count; i < accounts.Count; i++)
-                {
-                    AccountInfo account = accounts[i];
+                var counted = SMain.Envir.AccountList.Where(account => !account.AdminAccount && !account.Banned).ToList();
+                totalGold = counted.Sum(account => (long)account.Gold);
+                totalCredit = counted.Sum(account => (long)account.Credit);
 
-                    ListViewItem tempItem = CreateListView(account);
-
-                    AccountInfoListView.Items.Add(tempItem);
-                }
-                AccountInfoListView.SelectedIndexChanged += AccountInfoListView_SelectedIndexChanged;
+                if (FilterTextBox.Text.Length > 0)
+                    accounts = SMain.Envir.MatchAccounts(FilterTextBox.Text, MatchFilterCheckBox.Checked);
+                else if (FilterPlayerTextBox.Text.Length > 0)
+                    accounts = SMain.Envir.MatchAccountsByPlayer(FilterPlayerTextBox.Text, MatchFilterCheckBox.Checked).Distinct().ToList();
+                else if (FilterIPTextBox.Text.Length > 0)
+                    accounts = SMain.Envir.MatchAccountsByIP(FilterIPTextBox.Text, MatchFilterCheckBox.Checked);
+                else
+                    accounts = SMain.Envir.AccountList.ToList();
             }
 
+            ServerGoldTextBox.Text = totalGold.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
+            ServerCreditTextBox.Text = totalCredit.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
+
+            ShowAccounts(accounts);
+            ShowSelected();
+        }
+
+        // 还在名单里的行留着不动，选中的也留着，只加减变了的。
+        private void ShowAccounts(List<AccountInfo> accounts)
+        {
+            AccountInfoListView.SelectedIndexChanged -= AccountInfoListView_SelectedIndexChanged;
+            AccountInfoListView.BeginUpdate();
+            try
+            {
+                var wanted = accounts.ToHashSet();
+                var selected = AccountInfoListView.SelectedItems.Cast<ListViewItem>().Select(row => (AccountInfo)row.Tag).ToHashSet();
+                for (int i = AccountInfoListView.Items.Count - 1; i >= 0; i--)
+                    if (!wanted.Contains((AccountInfo)AccountInfoListView.Items[i].Tag)) AccountInfoListView.Items.RemoveAt(i);
+
+                // 剩下的行正好是新名单开头那一段就接着往后加，不然整张重排。
+                int kept = AccountInfoListView.Items.Count;
+                if (!AccountInfoListView.Items.Cast<ListViewItem>().Select(row => (AccountInfo)row.Tag).SequenceEqual(accounts.Take(kept)))
+                {
+                    AccountInfoListView.Items.Clear();
+                    kept = 0;
+                }
+                for (int i = 0; i < kept; i++) Update(AccountInfoListView.Items[i], accounts[i]);
+                var added = accounts.Skip(kept).Select(CreateListView).ToArray();
+                AccountInfoListView.Items.AddRange(added);
+                foreach (var row in added.Where(row => selected.Contains((AccountInfo)row.Tag))) row.Selected = true;
+            }
+            finally
+            {
+                AccountInfoListView.EndUpdate();
+                AccountInfoListView.SelectedIndexChanged += AccountInfoListView_SelectedIndexChanged;
+            }
+        }
+
+        private void ShowSelected()
+        {
             _selectedAccountInfos = new List<AccountInfo>();
             CharactersListView.Items.Clear();
 
@@ -207,7 +227,10 @@ namespace Server
                 if (AdminCheckBox.Checked != info.AdminAccount) AdminCheckBox.CheckState = CheckState.Indeterminate;
                 if (PasswordChangeCheckBox.Checked != info.RequirePasswordChange) PasswordChangeCheckBox.CheckState = CheckState.Indeterminate;
 
-                foreach (var character in info.Characters)
+                CharacterInfo[] characters;
+                lock (Envir.AccountLock) characters = info.Characters.ToArray();
+
+                foreach (var character in characters)
                 {
                     var listItem = new ListViewItem(character.Name) { Tag = character };
                     listItem.SubItems.Add(character.Class.ToString());
@@ -255,7 +278,8 @@ namespace Server
 
         private void AccountInfoListView_SelectedIndexChanged(object sender, EventArgs e)
         {
-            RefreshInterface();
+            // 点行时不能动名单：控件还在处理这次点击，行一重建就会报错。
+            ShowSelected();
         }
 
         private void CreateButton_Click(object sender, EventArgs e)

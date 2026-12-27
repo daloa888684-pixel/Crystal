@@ -264,7 +264,9 @@ namespace Server
 
                 for (int i = 0; i < selectedConquest.ExtraMaps.Count; i++)
                 {
-                    Maps_listbox.Items.Add(Envir.MapInfoList.FirstOrDefault(x => x.Index == selectedConquest.ExtraMaps[i]));
+                    // 地图已经删掉的也列出来，好让人移除。
+                    int index = selectedConquest.ExtraMaps[i];
+                    Maps_listbox.Items.Add(Envir.MapInfoList.FirstOrDefault(x => x.Index == index) ?? new MapInfo { Index = index, Title = "（地图已删除）" });
                 }
 
                 for (int i = 0; i < selectedConquest.ConquestGates.Count; i++)
@@ -333,6 +335,26 @@ namespace Server
                 Sat_checkbox.Checked = false;
                 Sun_checkbox.Checked = false;
             }
+
+            // 名单重排后只留还在这座城里的那一个；换了城还拿着上一座城的，改的就是上一座。
+            selectedArcher = Keep(Guards_listbox, selectedArcher);
+            selectedGate = Keep(Gates_listbox, selectedGate);
+            selectedWall = Keep(Walls_listbox, selectedWall);
+            selectedSiege = Keep(Siege_listbox, selectedSiege);
+            selectedFlag = Keep(Flags_listbox, selectedFlag);
+            selectedControlPoint = Keep(Controls_listbox, selectedControlPoint);
+            UpdateArchers();
+            UpdateGates();
+            UpdateWalls();
+            UpdateSiege();
+            UpdateFlags();
+            UpdateControlPoints();
+        }
+
+        private static T Keep<T>(ListBox list, T selected) where T : class
+        {
+            list.SelectedItem = selected != null && list.Items.Contains(selected) ? selected : null;
+            return (T)list.SelectedItem;
         }
 
         private void ConquestInfoListBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -443,7 +465,7 @@ namespace Server
 
         private void ArchXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedArcher == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -459,7 +481,7 @@ namespace Server
 
         private void ArchYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedArcher == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -493,7 +515,7 @@ namespace Server
 
         private void ArcherIndex_combo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedArcher == null) return;
             if (ActiveControl != sender) return;
 
             MonsterInfo temp = (MonsterInfo)ArcherIndex_combo.SelectedItem;
@@ -502,7 +524,7 @@ namespace Server
 
         private void ArcherName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedArcher == null) return;
             if (ActiveControl != sender) return;
             selectedArcher.Name = ActiveControl.Text;
         }
@@ -531,7 +553,7 @@ namespace Server
 
         private void GateXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedGate == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -547,7 +569,7 @@ namespace Server
 
         private void GateIndex_combo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedGate == null) return;
             if (ActiveControl != sender) return;
 
             MonsterInfo temp = (MonsterInfo)GateIndex_combo.SelectedItem;
@@ -556,7 +578,7 @@ namespace Server
 
         private void GateYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedGate == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -594,7 +616,7 @@ namespace Server
 
         private void WallIndex_combo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedWall == null) return;
             if (ActiveControl != sender) return;
 
             MonsterInfo temp = (MonsterInfo)WallIndex_combo.SelectedItem;
@@ -603,7 +625,7 @@ namespace Server
 
         private void WallXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedWall == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -619,7 +641,7 @@ namespace Server
 
         private void WallYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedWall == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -635,7 +657,7 @@ namespace Server
 
         private void ArcherCost_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedArcher == null) return;
             if (ActiveControl != sender) return;
 
             uint temp;
@@ -651,7 +673,7 @@ namespace Server
 
         private void GateCost_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedGate == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -667,7 +689,7 @@ namespace Server
 
         private void WallCost_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedWall == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -683,7 +705,7 @@ namespace Server
 
         private void GateName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedGate == null) return;
             if (ActiveControl != sender) return;
             selectedGate.Name = ActiveControl.Text;
         }
@@ -695,7 +717,7 @@ namespace Server
 
         private void WallName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedWall == null) return;
             if (ActiveControl != sender) return;
             selectedWall.Name = ActiveControl.Text;
         }
@@ -915,7 +937,7 @@ namespace Server
 
         private void SiegeXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedSiege == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -931,7 +953,7 @@ namespace Server
 
         private void SiegeYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedSiege == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -947,14 +969,14 @@ namespace Server
 
         private void SiegeName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedSiege == null) return;
             if (ActiveControl != sender) return;
             selectedSiege.Name = ActiveControl.Text;
         }
 
         private void SiegeCost_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedSiege == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -970,7 +992,7 @@ namespace Server
 
         private void SiegeIndex_combo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedSiege == null) return;
             if (ActiveControl != sender) return;
 
             MonsterInfo temp = (MonsterInfo)SiegeIndex_combo.SelectedItem;
@@ -998,7 +1020,7 @@ namespace Server
 
         private void FlagXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedFlag == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -1014,7 +1036,7 @@ namespace Server
 
         private void FlagYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedFlag == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -1030,7 +1052,7 @@ namespace Server
 
         private void FlagName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedFlag == null) return;
             if (ActiveControl != sender) return;
             selectedFlag.Name = ActiveControl.Text;
         }
@@ -1050,7 +1072,7 @@ namespace Server
 
         private void FlagFilename_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedFlag == null) return;
             if (ActiveControl != sender) return;
             selectedFlag.FileName = ActiveControl.Text;
         }
@@ -1098,7 +1120,7 @@ namespace Server
 
         private void ControlXLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedControlPoint == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -1114,7 +1136,7 @@ namespace Server
 
         private void ControlYLoc_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedControlPoint == null) return;
             if (ActiveControl != sender) return;
 
             int temp;
@@ -1130,14 +1152,14 @@ namespace Server
 
         private void ControlName_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedControlPoint == null) return;
             if (ActiveControl != sender) return;
             selectedControlPoint.Name = ActiveControl.Text;
         }
 
         private void ControlFilename_textbox_TextChanged(object sender, EventArgs e)
         {
-            if (selectedConquest == null) return;
+            if (selectedConquest == null || selectedControlPoint == null) return;
             if (ActiveControl != sender) return;
             selectedControlPoint.FileName = ActiveControl.Text;
         }

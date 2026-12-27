@@ -51,6 +51,41 @@ namespace Server.MirForms.VisualMapInfo.Control
 
         public string RoutePath = string.Empty;
 
+        // 图上只改位置、范围、数量这些，别的（刷新编号、计时刷新、保留刷新时间）跟着原来那一条走。
+        private RespawnInfo _source = new();
+
+        public void Edit(RespawnInfo info)
+        {
+            _source = info;
+            MonsterIndex = info.MonsterIndex;
+            X = info.Location.X;
+            Y = info.Location.Y;
+            Range = info.Spread;
+            Count.Text = info.Count.ToString();
+            Delay.Text = (info.RespawnTicks != 0 ? info.RespawnTicks : info.Delay).ToString();
+            RoutePath = info.RoutePath;
+            Direction = info.Direction;
+            RandomDelay = info.RandomDelay;
+        }
+
+        public RespawnInfo Apply()
+        {
+            _source.MonsterIndex = MonsterIndex;
+            _source.Location = new Point(X, Y);
+            _source.Spread = Range;
+            _source.RoutePath = RoutePath;
+            _source.Direction = Direction;
+            _source.RandomDelay = RandomDelay;
+            // 填得不对的数保留原来的，不能把整条刷新点丢掉。
+            if (ushort.TryParse(Count.Text, out ushort count)) _source.Count = count;
+            if (ushort.TryParse(Delay.Text, out ushort delay))
+            {
+                if (_source.RespawnTicks != 0) _source.RespawnTicks = Math.Max((ushort)1, delay);
+                else _source.Delay = delay;
+            }
+            return _source;
+        }
+
         public RespawnEntry()
         {
             InitializeComponent();
@@ -126,11 +161,11 @@ namespace Server.MirForms.VisualMapInfo.Control
                     Range = tempRange;
                 }
                 else if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Resize)
-                    Range += (ushort)((MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel);
+                    Range = (ushort)Math.Clamp(Range + (MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel, 0, ushort.MaxValue);
 
             if (e.Button == System.Windows.Forms.MouseButtons.Right)
                 if (VisualizerGlobal.SelectedTool == VisualizerGlobal.Tool.Move)
-                    Range += (ushort)((MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel);
+                    Range = (ushort)Math.Clamp(Range + (MouseDownLocation.X - e.Location.X) / VisualizerGlobal.ZoomLevel, 0, ushort.MaxValue);
                 else
                     return;
         }
@@ -223,14 +258,15 @@ namespace Server.MirForms.VisualMapInfo.Control
 
             RespawnDetail.ShowDialog();
 
-            X = Convert.ToInt16(RespawnDetail.X.Text);
-            Y = Convert.ToInt16(RespawnDetail.Y.Text);
-            Range = Convert.ToUInt16(RespawnDetail.Spread.Text);
-            Count.Text = RespawnDetail.Count.Text;
-            Delay.Text = RespawnDetail.Delay.Text;
+            // 填空了或超出范围的那一项保留原来的。
+            if (short.TryParse(RespawnDetail.X.Text, out short x)) X = x;
+            if (short.TryParse(RespawnDetail.Y.Text, out short y)) Y = y;
+            Range = ushort.TryParse(RespawnDetail.Spread.Text, out ushort spread) ? spread : Range;
+            if (ushort.TryParse(RespawnDetail.Count.Text, out _)) Count.Text = RespawnDetail.Count.Text;
+            if (ushort.TryParse(RespawnDetail.Delay.Text, out _)) Delay.Text = RespawnDetail.Delay.Text;
             RoutePath = RespawnDetail.RoutePath.Text;
-            Direction = byte.Parse(RespawnDetail.Direction.Text);
-            RandomDelay = ushort.Parse(RespawnDetail.RDelay.Text);
+            if (byte.TryParse(RespawnDetail.Direction.Text, out byte direction)) Direction = direction;
+            if (ushort.TryParse(RespawnDetail.RDelay.Text, out ushort randomDelay)) RandomDelay = randomDelay;
 
             RespawnDetail.Dispose();
         }

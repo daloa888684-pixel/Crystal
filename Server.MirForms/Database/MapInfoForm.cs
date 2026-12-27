@@ -732,15 +732,17 @@ namespace Server
         }
         private void MiniMapTextBox_TextChanged(object sender, EventArgs e)
         {
+            bool editing = ActiveControl == sender;
             if (!ushort.TryParse(MiniMapTextBox.Text, out ushort temp))
             {
-                MiniMapTextBox.BackColor = Color.Red;
+                if (editing) MiniMapTextBox.BackColor = Color.Red;
+                else LoadImage(0);
                 return;
             }
-            ActiveControl.BackColor = SystemColors.Window;
             MiniMapTextBox.BackColor = SystemColors.Window;
 
-            for (int i = 0; i < _selectedMapInfos.Count; i++)
+            // 选地图时填进来的号只用来显示预览，不能写回去。
+            if (editing) for (int i = 0; i < _selectedMapInfos.Count; i++)
                 _selectedMapInfos[i].MiniMap = temp;
 
             LoadImage(temp);
@@ -1322,7 +1324,7 @@ namespace Server
 
             int temp;
 
-            if (!int.TryParse(ActiveControl.Text, out temp))
+            if (!int.TryParse(ActiveControl.Text, out temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -1346,7 +1348,7 @@ namespace Server
 
             int temp;
 
-            if (!int.TryParse(ActiveControl.Text, out temp))
+            if (!int.TryParse(ActiveControl.Text, out temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -1683,19 +1685,13 @@ namespace Server
 
             MirForms.VisualMapInfo.VForm VForm = new MirForms.VisualMapInfo.VForm();
             MirForms.VisualMapInfo.Class.VisualizerGlobal.MapInfo = _selectedMapInfos[0];
-            VForm.FormClosed += VForm_Disposed;
 
-            VForm.ShowDialog();
+            VForm.ShowDialog(); // 里面的画图控件是老 .NET 的，主动 Dispose 会报错
 
-            _selectedMapInfos[0] = MirForms.VisualMapInfo.Class.VisualizerGlobal.MapInfo;
+            RespawnInfoListBox.Items.Clear();
+            MZListlistBox.Items.Clear();
             UpdateMineZoneInterface();
             UpdateRespawnInterface();
-        }
-
-        private void VForm_Disposed(object sender, EventArgs e)
-        {
-            RefreshRespawnList();
-            RefreshMineZoneList();
         }
 
         private void MineComboBox_SelectedIndexChanged(object sender, EventArgs e)

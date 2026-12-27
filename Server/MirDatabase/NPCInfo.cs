@@ -142,9 +142,13 @@ namespace Server.MirDatabase
 
         public static void FromText(string text)
         {
-            string[] data = text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            // 空着的列也占位置，去掉就会错位。
+            string[] data = text.Split(new[] { ',' });
 
-            if (data.Length < 6) return;
+            if (data.Length < 19) return;
+
+            MapInfo map = EditEnvir.MapInfoList.FirstOrDefault(d => d.FileName == data[2]);
+            if (map == null) return;
 
             NPCInfo info;
             bool isNew = false;
@@ -159,7 +163,7 @@ namespace Server.MirDatabase
             }
             info.FileName = data[1];
 
-            info.MapIndex = EditEnvir.MapInfoList.Where(d => d.FileName == data[2]).FirstOrDefault().Index;
+            info.MapIndex = map.Index;
 
             if (!int.TryParse(data[3], out int x)) return;
             if (!int.TryParse(data[4], out int y)) return;
@@ -188,7 +192,7 @@ namespace Server.MirDatabase
         public string ToText()
         {
             return string.Format("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15},{16},{17},{18}", Index,
-                FileName, EditEnvir.MapInfoList.Where(d => d.Index == MapIndex).FirstOrDefault().FileName, Location.X, Location.Y, Name, Image, Rate, ShowOnBigMap, BigMapIcon, CanTeleportTo, ConquestVisible,
+                FileName, EditEnvir.MapInfoList.FirstOrDefault(d => d.Index == MapIndex)?.FileName, Location.X, Location.Y, Name, Image, Rate, ShowOnBigMap, BigMapIcon, CanTeleportTo, ConquestVisible,
                 MinLev, MaxLev, TimeVisible, HourStart, MinuteStart, HourEnd, MinuteEnd);
         }
 

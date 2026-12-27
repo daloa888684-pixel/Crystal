@@ -257,7 +257,7 @@ namespace Server.Account
             File.WriteAllLines(fullPath, lines);
 
             // Refresh NamelistViewBox to display the new player if the current namelist is selected
-            if (NamelistViewBox.Items.Contains(new ListViewItem("Empty")))
+            if (NamelistViewBox.Items.Count == 1 && NamelistViewBox.Items[0].Text == "Empty")
             {
                 NamelistViewBox.Items.Clear();
             }

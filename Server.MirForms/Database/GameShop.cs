@@ -378,7 +378,7 @@ namespace Server
 
             int temp;
 
-            if (!int.TryParse(ActiveControl.Text, out temp))
+            if (!int.TryParse(ActiveControl.Text, out temp) || temp < 0)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -409,7 +409,7 @@ namespace Server
 
             short temp;
 
-            if (!short.TryParse(ActiveControl.Text, out temp))
+            if (!short.TryParse(ActiveControl.Text, out temp) || temp < 1)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -476,7 +476,7 @@ namespace Server
             if (SMain.Envir.Running)
             {
                 if (MessageBox.Show(UiLocalizer.T("Reseting purchase logs cannot be reverted and will set stock levels back to defaults, This will take effect instantly."), UiLocalizer.T("Remove Logs?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-                SMain.Envir.ClearGameshopLog();
+                MainLoop.Run(this, Text, SMain.Envir.ClearGameshopLog, () => { if (SelectedItems.Count > 0) GetStats(); });
             }
             else
             {

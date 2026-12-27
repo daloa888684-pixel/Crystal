@@ -386,7 +386,7 @@ namespace Server
 
             int temp;
 
-            if (!int.TryParse(ActiveControl.Text, out temp) || temp > Convert.ToInt32(RequiredMaxLevelTextBox.Text) || temp < byte.MinValue)
+            if (!int.TryParse(ActiveControl.Text, out temp) || int.TryParse(RequiredMaxLevelTextBox.Text, out int max) && temp > max || temp < byte.MinValue)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;
@@ -403,7 +403,7 @@ namespace Server
 
             int temp;
 
-            if (!int.TryParse(ActiveControl.Text, out temp) || temp < Convert.ToInt32(RequiredMinLevelTextBox.Text) || temp > byte.MaxValue)
+            if (!int.TryParse(ActiveControl.Text, out temp) || int.TryParse(RequiredMinLevelTextBox.Text, out int min) && temp < min || temp > byte.MaxValue)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;

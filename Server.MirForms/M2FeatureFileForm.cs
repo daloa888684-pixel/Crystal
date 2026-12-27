@@ -12,6 +12,7 @@ namespace Server
                 Dock = DockStyle.Fill,
                 Multiline = true,
                 AcceptsReturn = true,
+                MaxLength = 0,
                 AcceptsTab = true,
                 ScrollBars = ScrollBars.Both,
                 WordWrap = false,
