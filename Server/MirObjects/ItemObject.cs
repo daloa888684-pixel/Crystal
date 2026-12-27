@@ -55,9 +55,9 @@ namespace Server.MirObjects
         public ItemObject(MapObject dropper, UserItem item, bool deathDrop = false)
         {
             if (deathDrop)//player dropped it when he died: allow for time to run back and pickup his drops
-                ExpireTime = Envir.Time + Settings.PlayerDiedItemTimeOut * Settings.Minute;
+                ExpireTime = Envir.Time + (long)Settings.PlayerDiedItemTimeOut * Settings.Minute;
             else
-                ExpireTime = Envir.Time + Settings.ItemTimeOut * Settings.Minute;
+                ExpireTime = Envir.Time + (long)Settings.ItemTimeOut * Settings.Minute;
 
             Item = item;
 
@@ -84,7 +84,7 @@ namespace Server.MirObjects
         }
         public ItemObject(MapObject dropper, UserItem item, Point manualpoint)
         {
-            ExpireTime = Envir.Time + Settings.ItemTimeOut * Settings.Minute;
+            ExpireTime = Envir.Time + (long)Settings.ItemTimeOut * Settings.Minute;
 
             Item = item;
 
@@ -111,7 +111,7 @@ namespace Server.MirObjects
         }
         public ItemObject(MapObject dropper, uint gold)
         {
-            ExpireTime = Envir.Time + Settings.ItemTimeOut * Settings.Minute;
+            ExpireTime = Envir.Time + (long)Settings.ItemTimeOut * Settings.Minute;
 
             Gold = gold;
 
@@ -120,7 +120,7 @@ namespace Server.MirObjects
         }
         public ItemObject(MapObject dropper, uint gold, Point manualLocation)
         {
-            ExpireTime = Envir.Time + Settings.ItemTimeOut * Settings.Minute;
+            ExpireTime = Envir.Time + (long)Settings.ItemTimeOut * Settings.Minute;
 
             Gold = gold;
 

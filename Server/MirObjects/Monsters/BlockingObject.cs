@@ -42,6 +42,16 @@ namespace Server.MirObjects.Monsters
             return Parent.Attacked(attacker, damage, type, damageWeapon);
         }
 
+        public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
+        {
+            return Parent.Attacked(attacker, damage, type);
+        }
+
+        public override void ApplyPoison(Poison p, MapObject Caster = null, bool NoResist = false, bool ignoreDefence = true)
+        {
+            Parent.ApplyPoison(p, Caster, NoResist, ignoreDefence);
+        }
+
         public override void Spawned()
         {
             base.Spawned();
