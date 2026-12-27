@@ -9,7 +9,7 @@ public sealed partial class Rules
     // 走法和界面编辑器（Tools/UiEditor 的 PageGuard）一样：条件成立、不成立的每一条路都走一遍，
     // 给了东西的路上要扣过，或者先查后记过。两边要改一起改，测试里拿假玩家连点来对。
 
-    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
+    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVESTATEITEM", "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
 
     /// <summary>玩家走到某一步时，我们知道的事。Known 是查过的条件，Records 是记下来的名字，Gave 是给过东西的行。</summary>
     private sealed record Path(bool Took, bool Left, bool Stopped, string Known, string Records, string Gave, string Net, string Next)
@@ -199,7 +199,7 @@ public sealed partial class Rules
     private HashSet<Page> Open()
     {
         static bool Typed(Page p) => p.Name.StartsWith("@_CUSTOMCOMMAND(", StringComparison.OrdinalIgnoreCase);
-        var buttons = _script.Pages.Where(p => _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        var buttons = _script.Pages.Where(p => HowOften(p) != null && _script.Kind != ScriptKind.Called ? p.Reachable : _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         var open = new HashSet<Page>();
         var queue = new Queue<Page>(buttons.Concat(_script.Pages.Where(p => p.Door)));
         while (queue.TryDequeue(out var page))
@@ -256,6 +256,11 @@ public sealed partial class Rules
                 if (unseen.Count > 0) { Unfinished(gives[i].Line, $"还会去 {string.Join("、", unseen.Select(u => u.Line.Text.Trim()).Distinct().Take(3))}", "，那边扣没扣、记没记，这里看不到"); break; }
                 // 领完就被送走的，多半是副本出口，要重新打一遍才能再来，只提一句
                 bool left = paths.All(p => p.Left), profit = paths.All(p => p.Profit);
+                if (HowOften(page) is { } how)
+                {
+                    Report(profit || !left ? Severity.严重 : Severity.重要, "226", "玩家自己就能反复触发的页里给东西", gives[i].Line, $"{page.Key} {how}。", "这一页只放提示和标记，奖励写到别处。一定要在这里给，就先查、先记“领过了”，或者限好每天几次。", page);
+                    continue;
+                }
                 Report(left ? Severity.提醒 : profit ? Severity.严重 : Severity.重要, "224", left ? "领完就送走，走回来还能再领" : "不花钱、也没记“领过了”，可以一直点", gives[i].Line,
                     left ? "没有扣东西、也没有记“领过了”，给完把人送走。要是玩家能自己走回来，就能再领一次。" : profit ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚。" : "有一种情况没有扣东西、也没有记“领过了”就能走到这里，玩家可以一直点一直拿。",
                     left ? "副本出口、走不回来的不用管。走得回来的，#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1。" : "只想给一次的：#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1，编号换成没用过的。要收钱的加上查和扣。本来就想随便领的不用管。", page);

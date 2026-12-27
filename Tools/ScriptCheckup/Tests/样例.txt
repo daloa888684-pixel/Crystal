@@ -178,7 +178,7 @@ TAKEGOLD 10000
 GIVE 屠龙 1
 === 203 会报
 #IF
-CHECKLEVELEX > 40
+CHECKJOB Warr
 #ACT
 GIVE 屠龙 1
 === 203 会报
@@ -1419,26 +1419,10 @@ GOTO @看
 
 === 519 会报
 #SAY
-你有 <$GOLDCOUNT> 金币
-=== 505 不该报
-[@MAIN]
+你是<$SEX>
+=== 519 会报 没有=CHECKRANDOMNO
 #SAY
-<比奇省（免费）/@去,0,288,616,1,0>
-[@去]
-#ACT
-MOVE <$PARAM1> <$PARAM2> <$PARAM3>
-=== 505 不该报
-#ACT
-CALLEX NPCs/公用/房间.txt @算剩余
-@文件 NPCs\00Default.txt
-#INSERT [NPCs\公用\房间.txt]
-@文件 NPCs\公用\房间.txt
-[@_Login]
-#ACT
-LOCALMESSAGE "进房间" System
-[@算剩余]
-#ACT
-LOCALMESSAGE "还有 10 分钟" System
+地图宽<$MAPWIDTH>
 === 519 不该报
 [@MAIN]
 #SAY
@@ -1696,3 +1680,365 @@ GLOBALMESSAGE "一二三四五六七八九十一二三四五六七八九十一�
 === 708 不该报
 #ACT
 GLOBALMESSAGE "今晚八点开活动" LineMessage
+
+# ---- 老 GOM 第三批。写着「要=某命令」的样例，引擎还没认得那条命令时跳过；写着「没有=某命令」的反过来。----
+
+=== 226 会报 要=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@Walk]
+#ACT
+GIVEGOLD 10
+=== 226 会报 要=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@WeaponRefineBroke]
+#ACT
+GIVEGOLD 10000
+=== 226 会报 要=STOPTAKEON
+@文件 NPCs\00Default.txt
+[@TakeOnEx]
+#IF
+CHECKCALC <$CURRTAKETEMPOS> = 1
+#ACT
+GIVEEXP 100
+=== 226 会报 要=CHECKBOXITEMCOUNT
+[@MAIN]
+#SAY
+放进来<ITEMBOX:0:2:117:20:10:76:76>
+[@ItemIntoBox0]
+#ACT
+GIVEGOLD 100
+=== 226 不该报 要=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@Walk]
+#IF
+CHECK [578] 0
+#ACT
+SET [578] 1
+GIVEGOLD 10
+[@WeaponRefineBroke]
+#ACT
+LOCALMESSAGE "碎了，下次多放点材料" System
+
+=== 227 会报 要=CHANGEHUMNAME
+[@MAIN]
+#SAY
+<改名/@@InputString2>
+<领礼包/@领>
+[@InputString2]
+#IF
+CHECKGOLD >= 1000
+#ACT
+CHANGEHUMNAME S2
+TAKEGOLD 1000
+[@领]
+#IF
+NOT CHECKTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+HASBAGSPACE >= 1
+#ACT
+ADDTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+GIVEGOLD 100
+@文件 NPCs\00Default.txt
+[@_Login]
+#ACT
+LOCALMESSAGE "来了" System
+=== 227 不该报 要=CHANGEHUMNAME
+[@MAIN]
+#SAY
+<改名/@@InputString2>
+<领礼包/@领>
+[@InputString2]
+#IF
+CHECKGOLD >= 1000
+#ACT
+CHANGEHUMNAME S2
+TAKEGOLD 1000
+[@领]
+#IF
+NOT CHECKTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+HASBAGSPACE >= 1
+#ACT
+ADDTEXTLIST ..\QuestDiary\领过.txt "<$USERNAME>"
+GIVEGOLD 100
+@文件 NPCs\00Default.txt
+[@ChangeHumNameOK]
+#ACT
+CHANGEHUMNAMEFILE ..\QuestDiary\领过.txt
+
+=== 228 会报 要=CHECKBOXITEMCOUNT
+[@MAIN]
+#SAY
+放进来<ITEMBOX:0:2:117:20:10:76:76>
+<开始/@开始>
+[@ItemIntoBox0]
+#ACT
+SET [578] 1
+[@开始]
+#IF
+CHECK [578] 1
+#ACT
+SET [578] 0
+GIVEGOLD 100
+=== 228 不该报 要=CHECKBOXITEMCOUNT
+[@MAIN]
+#SAY
+放进来<ITEMBOX:0:2:117:20:10:76:76>
+<开始/@开始>
+[@ItemIntoBox0]
+#ACT
+LOCALMESSAGE "放进了 <$BOXITEM[0].NAME>" System
+[@开始]
+#IF
+CHECKBOXITEMCOUNT 0
+EQUAL <$BOXITEM[0].NAME> 屠龙
+#ACT
+DELBOXITEM 0 1
+GIVEGOLD 100
+
+=== 229 会报 要=TAKEMINE
+#ACT
+GIVEGOLD 20000
+TAKEMINE 黑铁矿石 5 10
+=== 229 不该报 要=TAKEMINE
+#IF
+CHECKMINE 黑铁矿石 5 10
+#ACT
+TAKEMINE 黑铁矿石 5 10
+GIVEGOLD 20000
+
+=== 230 会报
+#ACT
+CHANGEITEMADDVALUE 武器 攻击 + 1
+=== 230 会报 要=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@GetBackupgWeapon]
+#ACT
+LINKGIVEITEM
+CHANGEITEMADDVALUE -1 MaxDC + 1
+SENDUPGRADEITEM
+=== 230 不该报 要=SENDUPGRADEITEM
+#IF
+CHECKGOLD >= 5000
+HASBAGSPACE >= 1
+#ACT
+TAKEGOLD 5000
+GIVE 屠龙 1
+LINKGIVEITEM
+CHANGEITEMADDVALUE -1 MaxDC + 2
+SENDUPGRADEITEM
+=== 230 不该报
+#IF
+CHECKITEMADDVALUE 武器 攻击 < 5
+CHECKGOLD >= 1000
+#ACT
+TAKEGOLD 1000
+CHANGEITEMADDVALUE 武器 攻击 + 1
+
+=== 231 会报 要=TAKEBAGITEMCOLOR
+#ACT
+TAKEBAGITEM 屠龙|祖玛头像 46 0 100 0 0 N1 0 * *
+GIVECREDIT 5
+=== 231 不该报 要=TAKEBAGITEMCOLOR
+#ACT
+TAKEBAGITEM 屠龙|祖玛头像 46 5 100 0 0 N1 0 * *
+LOCALMESSAGE "收了 <$STR(N1)> 件" System
+
+=== 232 会报 要=STARTATTACK
+#ACT
+SETATTACKRANGE <$X> <$Y> 3 2 0 10
+STARTATTACK 1
+=== 232 会报 要=PROTECTHP
+#ACT
+PROTECTHP 90 10 360 1
+=== 232 会报 要=OFFLINEPLAY
+#ACT
+OFFLINEPLAY 480 2000
+=== 232 不该报 要=PROTECTHP
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKEITEM 祖玛头像 1
+PROTECTHP 90 10 360 1
+
+=== 233 会报 要=PROTECTHP
+[@MAIN]
+#SAY
+<开宝箱/@开>
+[@开]
+#ACT
+GOTOLABEL 0 @队伍奖励 0
+[@队伍奖励]
+#ACT
+GIVEGOLD 100
+=== 233 不该报 要=PROTECTHP
+[@MAIN]
+#SAY
+<开宝箱/@开>
+[@开]
+#ACT
+MOV S1 <$USERNAME>
+GOTOLABEL 0 @队伍通知 1 S1
+[@队伍通知]
+#ACT
+LOCALMESSAGE "<$STR(S1)> 打开了宝箱" System
+
+=== 306 会报 要=CHANGEHUMNAME
+[@MAIN]
+#SAY
+<改名/@@InputString2>
+[@InputString2]
+#IF
+CHECKGOLD >= 1000
+#ACT
+TAKEGOLD 1000
+CHANGEHUMNAME S2
+@文件 NPCs\00Default.txt
+[@_Login]
+#ACT
+LOCALMESSAGE "来了" System
+=== 306 会报 要=CHANGEBAGCOUNT
+#IF
+CHECKGOLD >= 1000000
+#ACT
+TAKEGOLD 1000000
+CHANGEBAGCOUNT + 1
+=== 306 会报 要=MOVEX
+#IF
+CHECKGOLD >= 10000
+#ACT
+TAKEGOLD 10000
+P.HUMANHP + 500
+=== 306 不该报 要=MOVEX
+#IF
+P.CHECKLEVELEX > 0
+CHECKGOLD >= 10000
+#ACT
+TAKEGOLD 10000
+P.HUMANHP + 500
+=== 306 不该报 要=CHANGEBAGCOUNT
+#IF
+CHECKCALC <$BAGMAXCOUNT> >= 86
+#ACT
+LOCALMESSAGE "背包已经最大了" System
+BREAK
+#IF
+CHECKGOLD >= 1000000
+#ACT
+TAKEGOLD 1000000
+CHANGEBAGCOUNT + 1
+
+=== 307 会报 要=TAKEBAGITEMCOLOR
+#ACT
+TAKEBAGITEMCOLOR 250|200-255 46 0 100 0 0 N1
+=== 307 不该报 要=TAKEBAGITEMCOLOR
+#ACT
+TAKEBAGITEMCOLOR 250|251 46 0 100 0 0 N1
+
+=== 521 会报 没有=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@Walk]
+#ACT
+LOCALMESSAGE "走了一步" System
+=== 521 不该报 要=SENDUPGRADEITEM
+@文件 NPCs\00Default.txt
+[@Walk]
+#ACT
+LOCALMESSAGE "走了一步" System
+
+=== 522 会报 要=CHECKBOXITEMCOUNT
+#SAY
+放进来<ITEMBOX:9:2:117:20:10:76:76>
+=== 522 会报 没有=CHECKBOXITEMCOUNT
+#SAY
+放进来<ITEMBOX:0:2:117:20:10:76:76>
+=== 522 不该报 要=CHECKBOXITEMCOUNT
+#SAY
+放进来<ITEMBOX:5:2:117:20:10:76:76>
+
+=== 523 会报 要=STARTATTACK
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKEITEM 祖玛头像 1
+STARTATTACK 1
+=== 523 不该报 要=STARTATTACK
+#IF
+CHECKITEM 祖玛头像 1
+#ACT
+TAKEITEM 祖玛头像 1
+SETATTACKRANGE <$X> <$Y> 3 2 0 10
+STARTATTACK 1
+
+=== 524 会报
+#SAY
+<买/@买(<$STR(U1)>)>
+[@买]
+#ACT
+LOCALMESSAGE "买" System
+=== 524 不该报
+#SAY
+<买/@买(20)>
+[@买]
+#ACT
+LOCALMESSAGE "买" System
+
+=== 525 会报 要=STOPTAKEON
+#ACT
+STOPTAKEON 1
+=== 525 会报 要=STOPTAKEON
+@文件 NPCs\00Default.txt
+[@BeginTakeOn]
+#ACT
+CHANGEBAGCOUNT + 1
+=== 525 不该报 要=STOPTAKEON
+@文件 NPCs\00Default.txt
+[@BeginTakeOn]
+#IF
+CHECK [580] 1
+#ACT
+STOPTAKEON 1
+
+=== 526 会报 要=PROTECTHP
+[@MAIN]
+#SAY
+<叫人/@叫>
+[@叫]
+#ACT
+GOTOLABEL 0 @一圈 0
+[@一圈]
+#ACT
+GOTOLABEL 0 @一圈 0
+=== 526 不该报 要=PROTECTHP
+[@MAIN]
+#SAY
+<叫人/@叫>
+[@叫]
+#ACT
+GOTOLABEL 0 @一圈 0
+[@一圈]
+#ACT
+LOCALMESSAGE "来了" System
+
+=== 527 会报 要=ALLOWDROP
+@文件 Drops\Hen.txt
+1/50 屠龙|@爆屠龙
+@文件 NPCs\00Default.txt
+[@爆别的]
+#ACT
+ALLOWDROP 1
+=== 527 会报 没有=ALLOWDROP
+@文件 Drops\Hen.txt
+1/50 屠龙|@爆屠龙
+@文件 NPCs\00Default.txt
+[@_Login]
+#ACT
+LOCALMESSAGE "来了" System
+=== 527 不该报 要=ALLOWDROP
+@文件 Drops\Hen.txt
+1/50 屠龙|@爆屠龙
+@文件 NPCs\00Default.txt
+[@爆屠龙]
+#IF
+SMALL <$STR(G61)> 3
+#ACT
+INC G61 1
+ALLOWDROP 1

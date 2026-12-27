@@ -358,6 +358,15 @@ public sealed class EngineHost : IDisposable
         return _known[key] = known;
     }
 
+    /// <summary>类是「判」「动」「量」「页」：这一版引擎认不认得这个词。</summary>
+    public bool Knows(string kind, string word) => kind switch
+    {
+        "判" => IsCommand(word, true) && !Misplaced(word, true), "动" => IsCommand(word, false) && !Misplaced(word, false), "量" => SupportsToken("<$" + word + ">") ,
+        _ => _pages.TryGetValue(word, out bool known) ? known : _pages[word] = new[] { word, word + "0", word + "1" }.Any(n => SelfLoaded([$"[@{n}]"], ScriptKind.Default).Count > 0),
+    };
+    private bool Misplaced(string word, bool check) => Probe(word, check).Message.Contains(check ? "是动作，要写在" : "是判断，要写在");
+    private readonly Dictionary<string, bool> _pages = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>和写错的命令名长得最像的那个，差两个字母以内才算。</summary>
     public string? Similar(string name, bool check)
     {

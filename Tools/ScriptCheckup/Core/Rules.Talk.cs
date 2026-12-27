@@ -66,6 +66,11 @@ public sealed partial class Rules
         // 带参数点进来的页，第几个参数都认
         if (Regex.IsMatch(name, @"^(SCRIPT)?PARAM[1-9]\d?$", RegexOptions.IgnoreCase)) return;
         if (name.Length == 0 || _engine.SupportsToken(token) || !_toldTokens.Add(line.File + line.Number + token)) return;
+        if (Later.Token(name) is { } later)
+        {
+            Report(Severity.一般, "519", "这个标记要等引擎更新才认得", line, $"这一版引擎还不认得 {token}，玩家看到的就是这几个字。要等{later}合进来。", Upcoming.Fix(later, null), page);
+            return;
+        }
         Report(Severity.一般, "519", "引擎不认识这个标记", line, $"{token} 不会换成内容，玩家看到的就是这几个字。", name.ToUpperInvariant() switch
         {
             "GOLDCOUNT" => "金币写 <$GAMEGOLD>。",

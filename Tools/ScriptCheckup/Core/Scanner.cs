@@ -59,6 +59,7 @@ public static class Scanner
                 if (++done % 100 == 0) progress($"找毛病…　{done} / {loader.Scripts.Count}");
                 found.AddRange(rules.Check(script));
             }
+            found.AddRange(rules.Drops(loader.DropPages, loader.Scripts));
             // 同一页从别的脚本那边进得来，就不算没有入口
             var used = loader.Scripts.SelectMany(s => s.Pages).Where(p => p.Reachable).Select(p => (p.Header.File, p.Header.Number)).ToHashSet();
             found.RemoveAll(f => f.Id == "505" && used.Contains((f.File, f.Line)));
@@ -68,6 +69,8 @@ public static class Scanner
             var single = found.GroupBy(f => (f.Id, f.File, f.Line)).Select(g => g.OrderBy(f => f.Severity).First())
                 .Select(f => loader.Untouchable.Contains(f.File) ? f with { Untouchable = true } : f)
                 .OrderBy(f => f.Severity).ThenBy(f => f.Id, StringComparer.Ordinal).ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Line).ToList();
+            if (rules.Later.Met.Count > 0)
+                notes.Insert(0, "有些写法这一版引擎还不认得，等下面几个 PR 合进来才有用：" + string.Join("、", rules.Later.Met.OrderByDescending(m => m.Value).Select(m => $"#{m.Key.Pr} {m.Key.Name}（{m.Value} 处）")) + "。合了以后服务端和这个工具都要换成新编的，再查一遍。");
             var result = new ScanResult
             {
                 Server = server, Envir = envir, Findings = single, Took = watch.Elapsed, Lines = loader.LineCount, Items = engine.HasDatabase ? engine.ItemCount : 0,
