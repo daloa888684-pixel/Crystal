@@ -30,7 +30,7 @@
     public Stats(Stats stats)
     {
         foreach (KeyValuePair<Stat, int> pair in stats.Values)
-            this[pair.Key] += pair.Value;
+            this[pair.Key] = (int)Math.Clamp((long)this[pair.Key] + pair.Value, int.MinValue, int.MaxValue);
     }
 
     public Stats(BinaryReader reader, int version = int.MaxValue, int customVersion = int.MaxValue)
@@ -44,7 +44,7 @@
     public void Add(Stats stats)
     {
         foreach (KeyValuePair<Stat, int> pair in stats.Values)
-            this[pair.Key] += pair.Value;
+            this[pair.Key] = (int)Math.Clamp((long)this[pair.Key] + pair.Value, int.MinValue, int.MaxValue);
     }
 
     /// <summary>人物脚本来源和自定义 BUFF 使用，防止极端的正负属性相加后反号。</summary>

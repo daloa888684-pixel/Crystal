@@ -355,6 +355,8 @@ namespace Server.MirObjects
                 if (match) continue;
 
                 page = ParsePage(lines, section);
+                //GOM 的 <名字/@页(1,2)> 跳到 [@页]，这一页可能只有带参数的按钮指过来（claude/gom-cmd3-values）
+                if (page.SegmentList.Count == 0 && section.Contains('(') && TryFlowTarget(section, false, out var called)) buttons.Add(called.Key);
                 buttons.AddRange(page.Buttons);
                 buttons.AddRange(page.ExternalCallbacks);
                 buttons.AddRange(page.ProgressPages);
@@ -399,12 +401,12 @@ namespace Server.MirObjects
                     else
                         nextLine = "";
 
-                    if (nextLine.StartsWith("[") && nextLine.EndsWith("]"))
+                    if (nextLine.StartsWith("[") && nextLine.TrimEnd().EndsWith("]"))
                     {
                         nextPage = true;
                     }
 
-                    else if (nextLine.StartsWith("#IF"))
+                    else if (nextLine.StartsWith("#IF", StringComparison.OrdinalIgnoreCase))
                     {
                         nextSection = true;
                     }
@@ -456,6 +458,7 @@ namespace Server.MirObjects
                     Page.SegmentList.Add(segment);
                 }                
 
+                AddItemBoxPages(Page, lines); //claude/gom-cmd4-bag
                 return Page;
             }
 
@@ -549,7 +552,7 @@ namespace Server.MirObjects
                     }
                 }
 
-                if (lines[i].StartsWith("[") && lines[i].EndsWith("]")) break;
+                if (lines[i].StartsWith("[") && lines[i].TrimEnd().EndsWith("]")) break;
 
                 if (currentButtons != null)
                 {
@@ -841,6 +844,22 @@ namespace Server.MirObjects
             }
         }
 
+        /// <summary>按次序执行一页的各段。BREAK 只停这一次，记号不留给下一个打开这页的人。</summary>
+        internal static void RunSegments(NPCPage page, Action<NPCSegment> run, Func<bool> finished = null)
+        {
+            bool outer = page.BreakFromSegments;
+            page.BreakFromSegments = false;
+            try
+            {
+                foreach (NPCSegment segment in page.SegmentList)
+                {
+                    if (page.BreakFromSegments || finished?.Invoke() == true) break;
+                    run(segment);
+                }
+            }
+            finally { page.BreakFromSegments = outer; }
+        }
+
         public void Call(MonsterObject monster, string key)
         {
             key = key.ToUpper();
@@ -850,16 +869,7 @@ namespace Server.MirObjects
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                foreach (NPCSegment segment in page.SegmentList)
-                {
-                    if (page.BreakFromSegments)
-                    {
-                        page.BreakFromSegments = false;
-                        break;
-                    }
-
-                    ProcessSegment(monster, page, segment);
-                }
+                RunSegments(page, segment => ProcessSegment(monster, page, segment));
             }
         }
         public void Call(string key)
@@ -871,16 +881,7 @@ namespace Server.MirObjects
                 NPCPage page = NPCPages[i];
                 if (!String.Equals(page.Key, key, StringComparison.CurrentCultureIgnoreCase)) continue;
 
-                foreach (NPCSegment segment in page.SegmentList)
-                {
-                    if (page.BreakFromSegments)
-                    {
-                        page.BreakFromSegments = false;
-                        break;
-                    }
-
-                    ProcessSegment(page, segment);
-                }
+                RunSegments(page, segment => ProcessSegment(page, segment));
             }
         }
         internal sealed record EtDelay(string Argument, bool ScriptOnly);
@@ -899,12 +900,14 @@ namespace Server.MirObjects
         private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
             string rawKey = key;
+            bool diceResult = false;
             key = key.ToUpper();
 
             if (!player.NPCDelayed && player.RequiresNpcForm(objectID, ScriptID, key)) return;
 
             if (!player.NPCDelayed)
             {
+                ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算（claude/gom-cmd3-triggers）
                 if (key != MainKey)
                 {
                     if (player.NPCObjectID != objectID || player.NPCPage == null) return;
@@ -924,7 +927,9 @@ namespace Server.MirObjects
                         }
                     }
 
-                    if (!found)
+                    bool rolled = ClassicGomDice.Enter(player, objectID, key); //真掷了骰子，结果页能进一次（claude/gom-cmd2-player）
+                    if (rolled) diceResult = true;
+                    if (!found && !rolled)
                     {
                         var npc = NPCObject.Get(objectID);
                         string npcName = npc?.Info?.GameName ?? npc?.Name ?? "Unknown";
@@ -966,15 +971,7 @@ namespace Server.MirObjects
                     player.CancelEtNpcInput();
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
-                    foreach (NPCSegment segment in page.SegmentList)
-                    {
-                        if (page.BreakFromSegments || frame?.Returned == true)
-                        {
-                            page.BreakFromSegments = false;
-                            break;
-                        }
-                        ProcessSegment(player, page, segment, objectID);
-                    }
+                    RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
                     Response(player, page, invokeSpecial);
                 }
 
@@ -987,10 +984,12 @@ namespace Server.MirObjects
             }
 
             player.NPCData.Remove("NPCInputStr");
+            if (diceResult) ClassicGomDice.Left(player);
         }
 
         private void Response(PlayerObject player, NPCPage page, bool invokeSpecial = true)
         {
+            player.NPCSpeech = Server.MirEnvir.ItemBoxSystem.OpenTags(player, player.NPCSpeech); //<ITEMBOX:…>（claude/gom-cmd4-bag）
             var response = new S.NPCResponse { Page = player.NPCSpeech };
             player.SendNpcFormPage(response);
             player.Enqueue(response);

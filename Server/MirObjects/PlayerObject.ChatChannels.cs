@@ -4,6 +4,30 @@ namespace Server.MirObjects;
 
 public partial class PlayerObject
 {
+    private ItemInfo _waitingHorn;
+
+    // 上一个喇叭还没喊出去，先不让再用一个
+    private bool HornWaiting(Packet reply)
+    {
+        if (!HasMapShout && !HasServerShout) return false;
+        ReceiveChat("上一个喇叭还没喊，先喊完再用。", ChatType.System);
+        Enqueue(reply);
+        return true;
+    }
+
+    // 用了喇叭没喊就下线，把喇叭还回来
+    private void ReturnWaitingHorn()
+    {
+        if ((HasMapShout || HasServerShout) && _waitingHorn != null)
+        {
+            var horn = Envir.CreateFreshItem(_waitingHorn);
+            if (CanGainItem(horn)) GainItem(horn);
+            else new MailInfo(Info.Index) { Sender = Name, Message = "没喊出去的喇叭", Items = [horn] }.Send();
+        }
+        _waitingHorn = null;
+        HasMapShout = HasServerShout = false;
+    }
+
     private void SendNationChat(string text, List<ChatItem> linkedItems)
     {
         int nation = ScriptVars.NationOf(this);

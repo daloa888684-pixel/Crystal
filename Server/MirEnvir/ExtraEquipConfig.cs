@@ -38,7 +38,9 @@ namespace Server.MirEnvir
         {
             bool Flag(string key, bool fallback) => GetBool(ini, "Tooltip", key, fallback);
             byte Number(string key, byte fallback, byte max = 255) =>
-                byte.TryParse(Get(ini, "Tooltip", key), out byte n) && n <= max ? n : fallback;
+                string.IsNullOrWhiteSpace(Get(ini, "Tooltip", key)) ? fallback :
+                byte.TryParse(Get(ini, "Tooltip", key), out byte n) && n <= max ? n :
+                ConfigReport.Bad(IniPath, "Tooltip", key, $"需要填 0 到 {max} 的整数", fallback);
             if (!Flag("UseTooltip", false)) return null;
             return new S.ItemTipOptions(Number("Preset", 0, 2), Number("Layout", 0, 1), Number("Style", 0, 2),
                 Number("Colour", 0), Number("Alpha", 204), Flag("Border", true), Flag("Separators", true),
@@ -161,7 +163,7 @@ namespace Server.MirEnvir
             v = v.Trim();
             if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "是" || v == "开") return true;
             if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "否" || v == "关") return false;
-            return def;
+            return string.IsNullOrWhiteSpace(v) ? def : ConfigReport.Bad(IniPath, section, key, ConfigReport.Switch, def);
         }
 
         #endregion

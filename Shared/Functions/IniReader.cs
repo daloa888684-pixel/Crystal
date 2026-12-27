@@ -1,4 +1,5 @@
 ﻿using System.Drawing;
+using System.Text;
 
 public partial class InIReader
 {
@@ -6,6 +7,9 @@ public partial class InIReader
     private readonly List<string> _contents;
     private readonly string _fileName;
     private bool _batching;
+    // 上次读到或写下的原文。整批写入前拿它和磁盘比，别处改过就不覆盖。
+    private byte[] _known = Array.Empty<byte>();
+    private bool _unread, _saveFailed;
     #endregion
 
     #region Constructor
@@ -24,16 +28,32 @@ public partial class InIReader
             OpenForMerge();
             return;
         }
+
+        Reload();
+    }
+
+    // 重新读一遍文件，丢掉还没写下去的内容。
+    public void Reload()
+    {
+        if (_batching) throw new InvalidOperationException("An INI write batch is already running.");
+        _contents.Clear();
+        _lines.Clear();
+        _reported.Clear();
+        _known = Array.Empty<byte>();
+        _unread = false;
         try
         {
-            if (File.Exists(_fileName))
-            {
-                _contents.AddRange(File.ReadAllLines(_fileName));
-                _lines.AddRange(Enumerable.Range(1, _contents.Count));
-            }
+            if (!File.Exists(_fileName)) return;
+            _known = File.ReadAllBytes(_fileName);
+            using var text = new StreamReader(new MemoryStream(_known));
+            while (text.ReadLine() is { } row) _contents.Add(row);
+            _lines.AddRange(Enumerable.Range(1, _contents.Count));
         }
-        catch
+        catch (Exception error)
         {
+            // 读不到原文时不能拿缺省值去覆盖它。
+            _unread = true;
+            ReportFile("读取失败，先用默认值，也不会改写这个文件", error);
         }
     }
     #endregion
@@ -51,6 +71,14 @@ public partial class InIReader
     {
         int index = Lookup(section, key, out _);
         return index < 0 ? 0 : _lines[index];
+    }
+
+    private void ReportFile(string reason, Exception error)
+    {
+        string file = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(_fileName));
+        string message = $"配置报错｜{file}｜{reason}｜{error.Message}".ReplaceLineEndings(" ");
+        if (Diagnostic != null) Diagnostic(message);
+        else System.Diagnostics.Trace.WriteLine(message);
     }
 
     private void Report(int index, string section, string key, string reason)
@@ -115,19 +143,76 @@ public partial class InIReader
 
     public void Save()
     {
-        if (_batching) return;
+        if (_batching || _unread) return;
         if (_merge)
         {
             SaveMerged();
             return;
         }
+
         try
         {
-            File.WriteAllLines(_fileName, _contents);
+            byte[] text = Encode();
+            File.WriteAllBytes(_fileName, text);
+            _known = text;
+            _saveFailed = false;
         }
-        catch
+        catch (Exception error)
         {
+            if (!_saveFailed) ReportFile("保存失败", error);
+            _saveFailed = true;
         }
+    }
+
+    private byte[] Encode()
+    {
+        var text = new StringBuilder();
+        foreach (string row in _contents) text.Append(row).Append(Environment.NewLine);
+        return new UTF8Encoding(false).GetBytes(text.ToString());
+    }
+
+    // 先写到旁边的临时文件并落盘，再换上去。中途断电，原来的一份还在。
+    private void Replace()
+    {
+        byte[] disk = File.Exists(_fileName) ? File.ReadAllBytes(_fileName) : Array.Empty<byte>();
+        if (_unread) throw new IOException($"{Path.GetFileName(_fileName)} 打开时没有读到，这次没有改写它。请重开程序后再改。");
+        if (!disk.AsSpan().SequenceEqual(_known))
+            throw new IOException($"{Path.GetFileName(_fileName)} 已被别处改过，这次没有覆盖它。请重开程序后再改。");
+        byte[] text = Encode();
+        string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(text);
+                stream.Flush(true);
+            }
+            File.Move(temporary, _fileName, overwrite: true);
+            _known = text;
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    // 整份重写：旧内容全部不要，EndRewrite 时一次换上。中间出错，原文件不动。
+    public static InIReader BeginRewrite(string fileName)
+    {
+        var writer = new InIReader(fileName);
+        writer._contents.Clear();
+        writer._lines.Clear();
+        writer._batching = true;
+        return writer;
+    }
+
+    public void EndRewrite()
+    {
+        if (!_batching) throw new InvalidOperationException("No INI rewrite is running.");
+        _batching = false;
+        Replace();
     }
     #endregion
 
@@ -136,14 +221,12 @@ public partial class InIReader
         if (_batching) throw new InvalidOperationException("An INI write batch is already running.");
         var original = new List<string>(_contents);
         var originalLines = new List<int>(_lines);
-        string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
         _batching = true;
         try
         {
             write();
             if (_contents.SequenceEqual(original, StringComparer.Ordinal)) return;
-            File.WriteAllLines(temporary, _contents);
-            File.Move(temporary, _fileName, overwrite: true);
+            Replace();
         }
         catch
         {
@@ -156,9 +239,6 @@ public partial class InIReader
         finally
         {
             _batching = false;
-            try { File.Delete(temporary); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
         }
     }
 

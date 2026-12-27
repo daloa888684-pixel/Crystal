@@ -39,7 +39,7 @@ namespace Server.MirEnvir
         public const string CancelMark = "__CANCEL";
 
         private static HashSet<string> _triggerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private static int _interceptDepth;
+        [ThreadStatic] private static int _interceptDepth; // 怪物多线程时各算各的，不会漏减
         private static readonly Dictionary<string, long> _slowWarned = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
         #region 配置
@@ -198,6 +198,7 @@ namespace Server.MirEnvir
                     {
                         var args = DamageArgs(hit, type);
                         AddObjectArgs(args, "TARGET", target);
+                        WithCurrentTarget(args, target); //<$C.USERNAME> 等（claude/gom-cmd3-combat）
                         args["TARGETOBJECTID"] = target.ObjectID.ToString();
                         args["TARGETISMONSTER"] = target is MonsterObject ? "1" : "0";
                         args["TRIGGERNAME"] = args["TARGETNAME"];
@@ -218,6 +219,7 @@ namespace Server.MirEnvir
                     {
                         var args = DamageArgs(hit, type);
                         AddObjectArgs(args, "ATTACKER", attacker);
+                        WithCurrentTarget(args, attacker); //<$C.USERNAME> 等（claude/gom-cmd3-combat）
                         args["TRIGGERNAME"] = args["ATTACKERNAME"];
                         if (!RunIntercept(struckPlayer, keys, args)) return 0;
                         hit = ReadDamage(args, hit);
@@ -239,9 +241,9 @@ namespace Server.MirEnvir
 
             int changed = BeforeDamage(attacker, target, hit, type);
             if (changed > 0 && attacker is PlayerObject dealer)
-                changed = dealer.GomAdjustOutgoingHit(target, changed);
+                changed = dealer.ClassicGomOutgoing(target, dealer.GomAdjustOutgoingHit(target, changed)); //CHANGEDAMAGE 带秒数的（claude/gom-cmd4-combat）
             if (changed > 0 && target is PlayerObject recipient)
-                changed = recipient.GomAdjustIncomingHit(attacker, changed);
+                changed = recipient.ClassicGomIncoming(attacker, recipient.GomAdjustIncomingHit(attacker, changed)); //吸收、防秒杀（claude/gom-cmd4-combat）
             if (changed > 0 && PlayerObject.GomTrackHits && attacker is PlayerObject player)
                 player.GomRecordHit(target, Envir.Main.Time);
             if (changed == hit) return false;
@@ -337,6 +339,7 @@ namespace Server.MirEnvir
         /// <summary>施法前（冷却、蓝量都够，还没扣蓝）。返回 false = 脚本拦截，不放这个技能。</summary>
         public static bool BeforeMagic(PlayerObject player, UserMagic magic, int cost, uint targetID, Point location)
         {
+            if (!BeforeClassicGomMagic(player, magic, targetID)) return false; //[@Magic技能号]（claude/gom-cmd3-combat）
             if (!BeginMagicOn || player == null || magic?.Info == null || !HasTrigger("BeginMagic")) return true;
 
             string code = magic.Spell.ToString();
@@ -463,11 +466,13 @@ namespace Server.MirEnvir
             string[] keys = FindKeys("TakeOnBefore", item.Info.Name, item.Info.FriendlyName);
             const string etPage = "[@ET穿戴前触发]";
             bool hasEtPage = HasPage(etPage);
+            if (HasPage("[@BeginTakeOn]")) keys = [.. keys ?? [], "[@BeginTakeOn]"]; //老 GOM 的（claude/gom-cmd4-misc）
             if (keys == null && !hasEtPage) return true;
             if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
+            args["CLASSICWEAR"] = "1";
             if (hasEtPage)
             {
                 args[EtWearCheckMark] = "1";
@@ -512,11 +517,13 @@ namespace Server.MirEnvir
             string[] keys = FindKeys("TakeOffBefore", TakeOffNames(item.Info));
             const string etPage = "[@ET脱下前触发]";
             bool hasEtPage = HasPage(etPage);
+            if (HasPage("[@BeginTakeOff]")) keys = [.. keys ?? [], "[@BeginTakeOff]"]; //老 GOM 的（claude/gom-cmd4-misc）
             if (keys == null && !hasEtPage) return true;
             if (hasEtPage) keys = keys == null ? [etPage] : [.. keys, etPage];
 
             var args = ItemArgs(item, slot);
             args["TRIGGERNAME"] = item.Info.FriendlyName;
+            args["CLASSICWEAR"] = "0";
             args[EtTakeOffMark] = "1";
             if (hasEtPage)
             {

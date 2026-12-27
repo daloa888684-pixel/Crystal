@@ -108,6 +108,7 @@ public partial class NPCSegment
 
         if (command is "TAKEBAGITEM" or "TAKEBAGITEMEX")
         {
+            if (command == "TAKEBAGITEM" && TryClassicGomRecycle(player, args)) return true; //claude/gom-cmd5-small
             EtTakeBag(player, args, command == "TAKEBAGITEMEX");
             return true;
         }
@@ -182,11 +183,11 @@ public partial class NPCSegment
             case "TAKESTORAGEITEM":
                 bool fromStorage = command == "TAKESTORAGEITEM";
                 int count = 1, durability = 0;
-                success = (args.Count < 3 || GomItemNumber(player, args[2], 1, int.MaxValue, out count)) &&
+                success = (args.Count < 3 || GomItemNumber(player, args[2], 0, int.MaxValue, out count)) &&
                     (args.Count < 4 || GomItemNumber(player, args[3], 0, ushort.MaxValue / 1000, out durability)) &&
                     TryGomItemFilter(selector, !fromStorage, out var filter) &&
-                    player.GomTakeItems(item => filter(item) && item.CurrentDura >= durability * 1000,
-                        count, fromStorage);
+                    (count == 0 || player.GomTakeItems(item => filter(item) && item.CurrentDura >= durability * 1000,
+                        count, fromStorage));
                 if (!success)
                     ScriptPoint.RejectCost(fromStorage ? "个人仓库未解锁或可用物品不足" : "符合名称和持久要求的可用物品不足");
                 break;

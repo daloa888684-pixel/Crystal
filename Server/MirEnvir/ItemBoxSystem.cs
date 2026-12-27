@@ -21,7 +21,7 @@ namespace Server.MirEnvir
     /// 配置：Configs\ItemBox.ini（不存在时自动生成）。GM 命令 @重载物品框、@看附加 位置。
     /// 脚本命令写在 Server/MirObjects/NPC/NPCSegment.ItemBox.cs。
     /// </summary>
-    public static class ItemBoxSystem
+    public static partial class ItemBoxSystem
     {
         private static Envir Envir => Envir.Main;
         private static MessageQueue MessageQueue => MessageQueue.Instance;
@@ -195,7 +195,12 @@ namespace Server.MirEnvir
             equipped = false;
             if (player == null) return null;
 
-            if (TryGetBoxSlot(slotText, out int boxSlot)) return GetBoxItem(player, boxSlot);
+            if (TryGetBoxSlot(slotText, out int boxSlot))
+            {
+                //LINKGIVEITEM、LINKBAGITEM 之后 -1 是关联的那件（claude/gom-cmd3-triggers）
+                if (boxSlot == 0 && ScriptTriggers.LinkedByScript(player, out bool linked) is var item && linked) return item;
+                return GetBoxItem(player, boxSlot);
+            }
 
             int slot = StrengthenSystem.ParseSlot(slotText);
             if (slot < 0 || slot >= player.Info.Equipment.Length) return null;
@@ -294,16 +299,20 @@ namespace Server.MirEnvir
             if ((uint)slot >= (uint)state.Items.Length) return;
             if (uniqueID == 0)
             {
+                bool taken = state.Items[slot] != 0;
                 ReturnItem(player, slot);
+                if (taken) TagEvent(player, state, slot, put: false);
                 return;
             }
 
             UserItem item = FindInInventory(player, uniqueID, out _);
             string refuse = null;
+            string tag = item == null ? null : TagRefusal(player, state, slot, item); //对话标签 <ITEMBOX:…> 开的框（claude/gom-cmd4-bag）
             if (item == null) refuse = "只能放背包里的物品。";
             else if (!PlayerObject.CanUseAsMaterial(item)) refuse = "租赁、婚戒、封印等物品不能作为材料。";
+            else if (!string.IsNullOrEmpty(tag)) refuse = tag;
             else if (!AllowBound && item.SoulBoundId != -1) refuse = "绑定的物品不能放进来。";
-            else if (!AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
+            else if (tag == null && !AllowStack && item.Info.StackSize > 1) refuse = "这类物品不能放进来。";
             else if (state.Items[slot] != uniqueID && Array.IndexOf(state.Items, uniqueID) >= 0)
                 refuse = "这件物品已在其他格。";
 
@@ -315,6 +324,8 @@ namespace Server.MirEnvir
 
             state.Items[slot] = uniqueID;
             SendState(player, state, 2);
+
+            TagEvent(player, state, slot, put: true);
 
             // 单格脚本直接跑原页面。多格由 NPC 对话中的确认链接统一执行。
             if (state.Page.Length > 0)
@@ -526,8 +537,11 @@ namespace Server.MirEnvir
                 case "首饰": return info.Type == ItemType.Necklace || info.Type == ItemType.Bracelet || info.Type == ItemType.Ring;
                 case "防具": return info.Type == ItemType.Armour || info.Type == ItemType.Helmet || info.Type == ItemType.Belt || info.Type == ItemType.Boots;
                 case "装备": return IsEquipment(info.Type);
+                case "专属物品": return info.Type == ItemType.Exclusive;
             }
 
+            //斗笠 面巾 盾牌 魂珠 血石 勋章（claude/extra-equip）
+            if (ExtraEquipTable.TryParseType(text, out ItemType named)) return info.Type == named;
             return Enum.TryParse(text, true, out ItemType type) && info.Type == type;
         }
 
@@ -538,6 +552,8 @@ namespace Server.MirEnvir
                 case ItemType.Weapon: case ItemType.Armour: case ItemType.Helmet: case ItemType.Necklace:
                 case ItemType.Bracelet: case ItemType.Ring: case ItemType.Amulet: case ItemType.Belt:
                 case ItemType.Boots: case ItemType.Stone: case ItemType.Torch: case ItemType.Mount:
+                case ItemType.Hat: case ItemType.Veil: case ItemType.Shield: case ItemType.SoulOrb:
+                case ItemType.BloodStone: case ItemType.Medal: case ItemType.Exclusive:
                     return true;
             }
             return false;
@@ -559,8 +575,9 @@ namespace Server.MirEnvir
                 case ItemType.Stone: return "宝石";
                 case ItemType.Torch: return "火把";
                 case ItemType.Mount: return "坐骑";
+                case ItemType.Exclusive: return "专属物品";
             }
-            return type.ToString();
+            return ExtraEquipTable.TypeName(type) ?? type.ToString();
         }
 
         #endregion

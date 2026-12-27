@@ -1,0 +1,120 @@
+;期望 @转生礼 给 样例剑 1 一次
+;期望 @改名 扣 元宝 100 给 改名 1
+;期望 @坏条件 给 样例剑 1
+;期望 @坏条件反 给 样例剑 1 一次
+;期望 @坏扣 扣 元宝 5 给 样例剑 1
+;期望 @跳坏 扣 金币 100 给 样例剑 1
+;期望 @循环坏 扣 金币 100 给 样例剑 1
+;期望 @调坏 给 样例剑 1
+;期望 @发不出 扣 金币 100 给 样例剑 1
+;期望 @没有的物品反 给 样例剑 1 一次
+;期望 @没有的物品收 扣 样例石 1 给 样例剑 1
+;期望 @贴注释 扣 样例石 1 给 样例剑 1
+;期望 @带单位 扣 样例石 1 给 样例剑 1
+;期望 @特效 扣 金币 100 给 样例药 1
+;期望 @坏标记 给 样例剑 1 一次
+[@main]
+#SAY
+认不出的\
+<转生礼/@转生礼> <改名/@改名> <坏条件/@坏条件> <坏条件反/@坏条件反> <坏扣/@坏扣>\
+<跳坏/@跳坏> <循环坏/@循环坏> <调坏/@调坏> <发不出/@发不出> <没有的物品反/@没有的物品反> <没有的物品收/@没有的物品收>\
+<贴注释/@贴注释> <带单位/@带单位> <特效/@特效> <坏标记/@坏标记>
+[@转生礼]
+#IF
+CHECKRENEWLEVEL < 1
+#ACT
+RENEWLEVEL 1
+GIVE 样例剑 1
+#ELSESAY
+你转过了
+[@改名]
+#IF
+CHECKGAMEGOLD > 99
+#ACT
+GAMEGOLD - 100
+CHANGEHUMNAMEX 1
+#ELSESAY
+元宝不够
+[@坏条件]
+#IF
+CHECKNOSUCH 1
+#ACT
+GIVE 样例剑 1
+[@坏条件反]
+#IF
+CHECKNOSUCH 1
+#ACT
+MESSAGEBOX 你领过了
+BREAK
+#IF
+#ACT
+GIVE 样例剑 1
+[@坏扣]
+#IF
+CHECKGAMEGOLD > 4
+#ACT
+TAKENOSUCH 5
+GIVE 样例剑 1
+[@跳坏]
+#IF
+CHECKGOLD 100
+#ACT
+GIVE 样例剑 1
+GOTO @收钱坏
+[@收钱坏]
+#IF
+#ACT
+TAKENOSUCH 100
+[@循环坏]
+#IF
+CHECKGOLD 100
+#ACT
+LOOPGOTO @收钱坏 1
+GIVE 样例剑 1
+[@调坏]
+#IF
+#ACT
+#CALL [\公用\菜单.txt] @坏的
+GIVE 样例剑 1
+[@发不出]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVENOSUCH 样例剑
+[@没有的物品反]
+#IF
+NOT CHECKITEM 根本没有的凭证 1
+#ACT
+GIVE 根本没有的凭证 1
+GIVE 样例剑 1
+[@没有的物品收]
+#IF
+#ACT
+TAKE 根本没有的凭证 1
+GIVE 样例剑 1
+[@贴注释]
+#IF
+CHECKITEM 样例石 1;要石头
+#ACT
+TAKE 样例石 1;收石头
+GIVE 样例剑 1;给剑
+[@带单位]
+#IF
+CHECKITEM 样例石 1
+#ACT
+TAKE 样例石 1个
+GIVE 样例剑 1
+[@特效]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+NOSUCHEFFECT 1
+GIVE 样例药 1
+[@坏标记]
+#IF
+EQUAL U20 0
+#ACT
+SETNOSUCHMARK 20 1
+GIVE 样例剑 1

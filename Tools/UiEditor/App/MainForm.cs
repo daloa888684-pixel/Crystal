@@ -116,7 +116,7 @@ internal sealed class MainForm : Form
     {
         var create = new ToolStripDropDownButton("新建");
         foreach (string name in Workspace.TemplateNames)
-            create.DropDownItems.Add(name[2..], null, (_, _) => { if (MayDiscard()) { _session.Load(ScriptDocument.FromText(Workspace.Template(name))); _canvas.ShowWindow(); } });
+            create.DropDownItems.Add(name[2..], null, (_, _) => { if (MayDiscard()) { _session.Load(ScriptDocument.FromText(Workspace.Template(name))); _canvas.ShowWindow(); if (_session.Window == null) OpenNpcPages(); } });
         var align = new ToolStripDropDownButton("对齐");
         foreach (var (text, mode) in new[] { ("左边对齐", 'l'), ("右边对齐", 'r'), ("上边对齐", 't'), ("下边对齐", 'b'), ("左右居中", 'x'), ("上下居中", 'y'), ("-", ' '), ("横着等距排开", 'h'), ("竖着等距排开", 'v'), ("-", ' '), ("改成一样宽", 'w'), ("改成一样高", 'e') })
             align.DropDownItems.Add(text == "-" ? new ToolStripSeparator() : new ToolStripMenuItem(text, null, (_, _) => Align(mode)));
@@ -127,6 +127,7 @@ internal sealed class MainForm : Form
             new ToolStripSeparator(), _undo, _redo, new ToolStripSeparator(), align, _snap, _grid,
             new ToolStripSeparator(), new ToolStripLabel("缩放"), _zoom, new ToolStripLabel("游戏分辨率"), _screen, Tool("背景图", "选一张游戏截图垫在后面", PickBackdrop),
             new ToolStripSeparator(), Tool("图库", "看图、选客户端 Data 文件夹", () => PickPicture("", false)), Tool("放新图", "把自己的一张 PNG 放进来用。也可以直接拖到窗口里", AskPicture), Tool("物品库", "选服务端的 Server.MirDB，用来查物品名", () => PickDatabase()),
+            new ToolStripSeparator(), Tool("NPC 对话框", "拖着摆 #SAY 里的对话框：文字、按钮、物品图标、动画、滚动列表", OpenNpcPages),
             new ToolStripSeparator(), new ToolStripLabel("脚本放在"), _owner,
             new ToolStripSeparator(), Tool("核对", "用引擎把整份脚本读一遍", Check), Tool("复制脚本", "复制整份脚本文字", CopyScript)
         ]);
@@ -151,6 +152,12 @@ internal sealed class MainForm : Form
         _owner.Items.AddRange(["普通 NPC 脚本", "00Default 里"]);
         _owner.ToolTipText = "常驻窗口只能放在 00Default 里";
         _owner.SelectedIndexChanged += (_, _) => { if (!_syncing) { _session.DefaultNpc = _owner.SelectedIndex == 1; _session.Refresh(); } };
+    }
+
+    private void OpenNpcPages()
+    {
+        using var form = new NpcPageForm(_session, _pictures, current => PickPicture(current, true), PickItem);
+        form.ShowDialog(this);
     }
 
     private static ToolStripButton Tool(string text, string tip, Action click)

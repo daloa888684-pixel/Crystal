@@ -39,6 +39,27 @@ public sealed class GameVersion
         FindDatabases();
     }
 
+    /// <summary>这个工具写结果时放在文件夹里的标记。扫描时见到就跳过，不然上次的结果会被当成版本的数据再读一遍。</summary>
+    public const string ResultMark = "这是工具的结果.txt";
+
+    public static void Mark(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, ResultMark), "这个文件夹是“GOM版本导入检查”写出来的结果。别删这个文件，工具靠它认出来，下次扫描会跳过。\r\n", new System.Text.UTF8Encoding(true));
+    }
+
+    /// <summary>有标记的，或者以前没有标记的结果文件夹。</summary>
+    private static bool IsResult(string folder) => File.Exists(Path.Combine(folder, ResultMark)) || File.Exists(Path.Combine(folder, "搬入报告.html")) && Directory.Exists(Path.Combine(folder, "对照表"))
+        || File.Exists(Path.Combine(folder, "报告.html")) && Directory.Exists(Path.Combine(folder, "改好的"));
+
+    /// <summary>拖进来的是 Mir200 或 Envir 时，往上找到整个版本的文件夹，结果放在它旁边，不会落进版本里面。</summary>
+    public static string Whole(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim().Trim('"')));
+        while (Path.GetFileName(path).ToLowerInvariant() is "envir" or "mir200" && Path.GetDirectoryName(path) is { } up && Path.GetDirectoryName(up) != null) path = up;
+        return path;
+    }
+
     private static int Score(string folder)
     {
         int score = 0;
@@ -53,7 +74,7 @@ public sealed class GameVersion
         bool named = Path.GetFileName(folder).Equals("Envir", StringComparison.OrdinalIgnoreCase);
         if (score >= (named ? 1 : 3)) { found.Add((folder, score)); return; }
         if (depth >= 6) return;
-        foreach (string child in Directory.EnumerateDirectories(folder, "*", Quiet)) Search(child, depth + 1, found);
+        foreach (string child in Directory.EnumerateDirectories(folder, "*", Quiet)) if (!IsResult(child)) Search(child, depth + 1, found);
     }
 
     private void IndexFiles(string folder)
@@ -79,10 +100,13 @@ public sealed class GameVersion
             foreach (string name in new[] { "Mud2", "DB" })
                 if (Directory.Exists(Path.Combine(up, name))) folders.Add(Path.Combine(up, name));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var results = new Dictionary<string, bool>();
         var deep = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, MaxRecursionDepth = 6, AttributesToSkip = FileAttributes.ReparsePoint };
         foreach (string folder in folders)
             foreach (string file in Directory.EnumerateFiles(folder, "*", deep))
             {
+                string parent = Path.GetDirectoryName(file)!;
+                if (InResult(parent)) continue;
                 string ext = Path.GetExtension(file).ToLowerInvariant();
                 string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
                 bool table = name.Contains("stditem") || name.Contains("monster") || name is "magic" or "magics" || name.Contains("物品") || name.Contains("怪物") || name.Contains("技能");
@@ -91,6 +115,12 @@ public sealed class GameVersion
                 if (wanted && !file.StartsWith(Envir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) | ext is ".db" or ".mdb" && seen.Add(file))
                     DatabaseFiles.Add(file);
             }
+
+        bool InResult(string folder)
+        {
+            if (results.TryGetValue(folder, out bool known)) return known;
+            return results[folder] = folder.Length > Root.Length && (IsResult(folder) || Path.GetDirectoryName(folder) is { } above && InResult(above));
+        }
     }
 
     public IEnumerable<(string Name, string Path)> Files => _files.Select(f => (f.Key, f.Value)).OrderBy(f => f.Key, StringComparer.OrdinalIgnoreCase);

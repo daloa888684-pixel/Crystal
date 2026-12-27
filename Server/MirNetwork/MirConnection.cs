@@ -76,6 +76,9 @@ namespace Server.MirNetwork
             }
         }
         public readonly long TimeConnected;
+        internal bool ReservedSlot; //名额满了以后多接的那一个，只给管理员
+        private long loginActivity;
+        private long queuedBytes, congestedSince;
         public long TimeDisconnected, TimeOutTime;
 
         byte[] _rawData = new byte[0];
@@ -120,6 +123,7 @@ namespace Server.MirNetwork
 
             TimeConnected = Envir.Time;
             TimeOutTime = TimeConnected + Settings.TimeOut;
+            loginActivity = TimeConnected;
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
@@ -132,6 +136,7 @@ namespace Server.MirNetwork
 
         public void AddObserver(MirConnection c)
         {
+            c.CleanObservers(); //去看别人以前，先让看自己的人退出，名单只有一层
             Observers.Add(c);
 
             if (c.Observing != null)
@@ -234,35 +239,14 @@ namespace Server.MirNetwork
 
             BeginReceive();
         }
-        private readonly object sendLock = new();
-        private Task<bool> lastSend = Task.FromResult(true);
+        private readonly List<byte> sendBuffer = new();
 
         private void BeginSend(List<byte> data)
         {
             if (!Connected || transportClosed || data.Count == 0) return;
-            lock (sendLock)
-                lastSend = WriteInOrder(lastSend, _client, data.ToArray());
+            PostToOutbox(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(data));
         }
 
-        private async Task<bool> WriteInOrder(Task<bool> previous, TcpClient client, byte[] data)
-        {
-            try
-            {
-                // 发送流失败后停止后续写入。正常退出时仍允许按序写出最后的通知。
-                if (!await previous.ConfigureAwait(false) || !Connected || transportClosed ||
-                    client == null || client != _client || !client.Connected)
-                    return false;
-                await client.GetStream().WriteAsync(data.AsMemory()).ConfigureAwait(false);
-                Interlocked.Add(ref sentBytes, data.Length);
-                return true;
-            }
-            catch (Exception error)
-            {
-                EndTransport("发送数据", error);
-                return false;
-            }
-        }
-        
         public void Enqueue(Packet p)
         {
             if (p == null) return;
@@ -290,6 +274,7 @@ namespace Server.MirNetwork
                 if (!_receiveList.TryDequeue(out p)) continue;
 
                 TimeOutTime = Envir.Time + Settings.TimeOut;
+                if (Stage is not (GameStage.None or GameStage.Login) || p is C.Login or C.NewAccount or C.ChangePassword) loginActivity = Envir.Time;
                 try { ProcessPacket(p); }
                 catch (Exception error)
                 {
@@ -307,7 +292,7 @@ namespace Server.MirNetwork
 
             if (Stage == GameStage.Game) ProcessBufferedPlayerMove();
 
-            if (Envir.Time > TimeOutTime)
+            if (Envir.Time > TimeOutTime || WaitedTooLong() || Congested())
             {
                 Disconnect(21);
                 return;
@@ -315,7 +300,8 @@ namespace Server.MirNetwork
 
             if (_sendList == null || _sendList.Count <= 0) return;
 
-            List<byte> data = new List<byte>();
+            List<byte> data = sendBuffer;
+            data.Clear();
 
             while (!_sendList.IsEmpty)
             {
@@ -341,8 +327,30 @@ namespace Server.MirNetwork
                 }
             }
 
+            queuedBytes += data.Count;
             BeginSend(data);
         }
+
+        // 停在登录界面不动：平时 10 分钟，名额满了 1 分钟；连上以后一直不说自己是谁，30 秒。
+        private bool WaitedTooLong() =>
+            !Disconnecting && Stage is (GameStage.None or GameStage.Login) &&
+            Envir.Time - loginActivity > (Stage == GameStage.None ? 30_000 : Envir.ServerCrowded ? 60_000 : 600_000);
+
+        // 对方一直不收，没发出去的超过 2 MB 满 10 秒，或者超过 16 MB，就断开。
+        private bool Congested()
+        {
+            long waiting = queuedBytes - Interlocked.Read(ref sentBytes);
+            if (waiting <= 2 * 1024 * 1024)
+            {
+                congestedSince = 0;
+                return false;
+            }
+            if (congestedSince == 0) congestedSince = Envir.Time;
+            if (waiting <= 16 * 1024 * 1024 && Envir.Time - congestedSince < 10_000) return false;
+            MessageQueue.Enqueue($"连接收得太慢｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜积压 {waiting / 1024 / 1024} MB，已断开本连接。");
+            return true;
+        }
+
         private void ProcessPacket(Packet p)
         {
             if (p == null || Disconnecting) return;
@@ -952,8 +960,20 @@ namespace Server.MirNetwork
         }
         public void CleanObservers()
         {
-            foreach (MirConnection c in Observers)
+            MirConnection[] watching = Observers.ToArray();
+            Observers.Clear();
+
+            foreach (MirConnection c in watching)
             {
+                if (c.Observing != this) continue;
+                c.Observing = null;
+                if (c.Stage != GameStage.Observer) continue;
+
+                //回到登录界面，和原来的账号分开，后面登录哪个号都不受影响
+                lock (Envir.AccountLock)
+                    if (c.Account?.Connection == c) c.Account.Connection = null;
+                c.Account = null;
+                c.StorageSent = c.HeroStorageSent = false;
                 c.Stage = GameStage.Login;
                 c.Enqueue(new S.ReturnToLogin());
             }
@@ -1277,7 +1297,7 @@ namespace Server.MirNetwork
 
             for (int i = 0; i < Account.Characters.Count; i++)
 			{
-			    if (Account.Characters[i].Index != p.CharacterIndex) continue;
+			    if (Account.Characters[i].Index != p.CharacterIndex || Account.Characters[i].Deleted) continue;
 
 			    temp = Account.Characters[i];
 			    break;
@@ -1321,7 +1341,7 @@ namespace Server.MirNetwork
 
             for (int i = 0; i < Account.Characters.Count; i++)
             {
-                if (Account.Characters[i].Index != p.CharacterIndex) continue;
+                if (Account.Characters[i].Index != p.CharacterIndex || Account.Characters[i].Deleted) continue;
 
                 info = Account.Characters[i];
                 break;
@@ -1363,6 +1383,12 @@ namespace Server.MirNetwork
             //    Enqueue(new S.StartGameDelay { Milliseconds = Settings.RelogDelay - delay });
             //    return;
             //}
+
+            if (info.Player is { } previous) //上一次没退干净，先按下线收掉
+            {
+                if (previous.Connection != this) previous.Connection?.SendDisconnect(1);
+                if (info.Player != null) Envir.DetachPlayer(previous);
+            }
 
             ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
@@ -1407,12 +1433,21 @@ namespace Server.MirNetwork
             }
         }
 
+        // 动作还没做完就收到的操作先等着，每圈再试一次。最多等这么多个，再多的不要了，免得越积越多。
+        private const int MostWaiting = 20;
+
+        private void RetryLater(Packet p)
+        {
+            if (_retryList.Count < MostWaiting) _retryList.Enqueue(p);
+            else CorrectPlayerLocation(); // 告诉客户端现在真正站在哪里
+        }
+
         private void Turn(C.Turn p)
         {
             if (Stage != GameStage.Game) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Turn(p.Direction);
         }
@@ -1422,7 +1457,7 @@ namespace Server.MirNetwork
             if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Walk(p.Direction);
         }
@@ -1432,7 +1467,7 @@ namespace Server.MirNetwork
             if (CheckPlayerMovement(p, p.Direction)) return;
 
             if (Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Run(p.Direction);
         }
@@ -1714,7 +1749,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.Attack(p.Direction, p.Spell);
         }
@@ -1723,7 +1758,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && (Player.ActionTime > Envir.Time || Player.AttackTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验
                 Player.RangeAttack(p.Direction, p.TargetLocation, p.TargetID);
         }
@@ -1732,7 +1767,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
 
             if (!Player.Dead && Player.ActionTime > Envir.Time)
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else
                 Player.Harvest(p.Direction);
         }
@@ -1833,7 +1868,7 @@ namespace Server.MirNetwork
             if (actor.Dead) return;
 
             if (!actor.Dead && (actor.ActionTime > Envir.Time || actor.SpellTime > Envir.Time))
-                _retryList.Enqueue(p);
+                RetryLater(p);
             else if (actor != Player || AutoPlayGuard.AllowCombat(Player)) //内挂服务端校验（只管人物，不管英雄）
                 actor.BeginMagic(p.Spell, p.Direction, p.TargetID, p.Location, p.SpellTargetLock);
         }
@@ -2410,7 +2445,7 @@ namespace Server.MirNetwork
             if (Stage != GameStage.Game) return;
             if (GameValidation.TryReply(Player, p) || Player.TryCompleteEtNpcInput(p)) return;
 
-            Player.NPCData["NPCInputStr"] = p.Value;
+            Player.NPCData["NPCInputStr"] = NpcLayoutExtras.PlainInput(p.Value); //输入里写的排版标签不算数（claude/npc-layout-more）
 
             if (p.NPCID == Envir.DefaultNPC.LoadedObjectID && Player.NPCObjectID == Envir.DefaultNPC.LoadedObjectID)
             {

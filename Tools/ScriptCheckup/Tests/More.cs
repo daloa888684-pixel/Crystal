@@ -14,16 +14,18 @@ public static class More
         Repair(Path.Combine(work, "改格式"), work, check);
         Reports(Path.Combine(work, "报告"), work, check);
         Clicking(work, check);
+        Forms(check);
+        Waiting(Path.Combine(work, "等合并"), work, check);
         Outside(Path.Combine(work, "外面"), check);
         Codings(Path.Combine(work, "编码"), work, check);
         Busy(Path.Combine(work, "占着"), check);
         Circles(Path.Combine(work, "绕圈"), check);
         // 自己是 NPC、又有一页被别的脚本叫的，两边都要查
         string both = Path.Combine(work, "两边用");
-        Samples.Write(both, "NPCs\\商人.txt", ["[@换天]", "#ACT", "LOCALMESSAGE \"换天\" System", "[@MAIN]", "#SAY", "<买/@买,100>", "[@买]", "#ACT", "TAKEGOLD <$PARAM1>", "GIVEEXP 100"]);
+        Samples.Write(both, "NPCs\\商人.txt", ["[@换天]", "#ACT", "LOCALMESSAGE \"换天\" System", "[@MAIN]", "#SAY", "<买/@买,100>", "[@买]", "#ACT", "GIVEEXP 100", "TAKEGOLD <$PARAM1>"]);
         Samples.Write(both, "NPCs\\00Default.txt", ["[@_Login]", "#ACT", "CALLEX NPCs/商人.txt @换天"]);
         var shared = Scanner.Scan(both).Findings;
-        check("又是 NPC 又被别人叫的也查到", shared.Any(f => f.Id == "216" && f.Severity == Severity.严重 && !f.What.Contains("没有入口")) && shared.All(f => f.Id != "505"), string.Join("；", shared.Select(f => f.Id + f.What)));
+        check("又是 NPC 又被别人叫的也查到", shared.Any(f => f.Id is "216" or "229" && f.Severity == Severity.严重 && !f.What.Contains("没有入口")) && shared.All(f => f.Id != "505"), string.Join("；", shared.Select(f => f.Id + f.What)));
     }
 
     /// <summary>
@@ -55,7 +57,7 @@ public static class More
         // 一页一个文件，一次扫完
         string server = Path.Combine(work, "乱拼");
         for (int n = 0; n < rounds; n++) Samples.Write(server, $"NPCs\\乱{n}.txt", ["[@MAIN]", "#SAY", "<点/@点>", "[@点]", .. pages[n]]);
-        var told = Scanner.Scan(server).Findings.Where(f => f.Id is "203" or "216" or "222" or "224").ToLookup(f => f.File);
+        var told = Scanner.Scan(server).Findings.Where(f => f.Id is "203" or "216" or "222" or "224" or "229" or "234").ToLookup(f => f.File);
         uint[] golds = [0, 1, 49, 50, 99, 100, 150, 200, 300], credits = [0, 5, 9, 10, 30];
         int free = 0, warned = 0;
         var missed = new List<string>();
@@ -86,6 +88,83 @@ public static class More
         }
         check("真能白拿的页都要报", missed.Count == 0, $"漏了 {missed.Count} 页：\n" + string.Join("\n", missed.Take(5)));
         Console.WriteLine($"乱拼 {rounds} 页，真能白拿的 {free} 页，一共报了 {warned} 页");
+    }
+
+    /// <summary>
+    /// 等合并的命令表里写的「样子」对不对，拿已经合进来的引擎核对：随手拼参数，表说对的引擎要收，引擎当成老写法收下的表也要说对。
+    /// 还没合的几批没有引擎可比，等合进来那天这里自己就查到了。
+    /// </summary>
+    private static void Forms(Action<string, bool, string> check)
+    {
+        // 这几条比引擎严一点：引擎读的时候收下，跑起来才说不对
+        string[] stricter = ["EQUAL", "LARGE", "SMALL", "INC", "DEC", "CHECKHUM", "GETDBMONSTERFIELDVALUE", "TAKEBAGITEM", "GOTOLABEL"];
+        string[] pool = ["0", "1", "2", "3", "5", "8", "11", "16", "17", "50", "100", "101", "300", "1000", "40000", "100001", "-1", "-5", "abc", "屠龙", "*", "+", "-", "=", "+30", ">=", "@页", "N1", "N$数", "S1", "U1", "T1", "<$STR(N1)>", "<$STR(S1)>", "<$CSTR(S1)>", "<$LEVEL>",
+            "HP", "LVL", "LEVEL", "Hen", "201|205", "3|1", "250|251", "*251", "<$CONST(5)>", "男", "MALE", "MAN"];
+        var random = new Random(7);
+        using var engine = new EngineHost();
+        var later = new Upcoming { Known = engine.IsCommand };
+        int compared = 0;
+        foreach (var (word, forms) in later.Forms)
+        {
+            if (!later.Merged(later.All.First(a => a.Word == word).Batch)) continue;
+            bool test = engine.Knows("判", word);
+            var tries = new HashSet<string>();
+            for (int n = 0; n < 1200; n++)
+            {
+                // 一半照着样子的长短拼，一半随便拼
+                int count = n % 2 == 0 ? forms[random.Next(forms.Count)].Count(f => f != "[") - random.Next(2) : random.Next(12);
+                tries.Add(string.Join(' ', Enumerable.Range(0, Math.Max(0, count)).Select(_ => pool[random.Next(pool.Length)])));
+                // 照样子一段一段填对的，再随手弄坏一段
+                var form = forms[random.Next(forms.Count)].Where(f => f is not ("[" or "…")).ToList();
+                var good = form.ConvertAll(f => pool.OrderBy(_ => random.Next()).FirstOrDefault(p => later.Fits(f, p.Trim('"'))) ?? "1");
+                tries.Add(string.Join(' ', good));
+                if (good.Count > 0) { good[random.Next(good.Count)] = pool[random.Next(pool.Length)]; tries.Add(string.Join(' ', good)); }
+            }
+            var lines = tries.Select(t => (word + " " + t).TrimEnd()).ToList();
+            var page = engine.Parse(["[@试]", "#IF", .. test ? lines : ["#ACT", .. lines], ""]);
+            var wrong = new List<string>();
+            int first = test ? 2 : 3;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var taken = page.Commands.GetValueOrDefault(i + first);
+                bool old = taken?.Any(e => e.Type.StartsWith("ClassicGom") && e.Params is not ["INVALID", ..]) == true, accepted = taken is { Count: > 0 } && taken.All(e => e.Params is not ["INVALID", ..]) && !page.Complaints.ContainsKey(i + first);
+                bool fits = later.Fits(word, EngineHost.Tokens(lines[i])[1..]);
+                compared++;
+                if (fits && !accepted) wrong.Add($"表说对，引擎不收：{lines[i]}");
+                else if (!fits && old && !stricter.Contains(word)) wrong.Add($"引擎收，表说不对：{lines[i]}");
+            }
+            check($"{word} 的样子和引擎一致", wrong.Count == 0, $"{wrong.Count} 处：" + string.Join("；", wrong.Take(8)));
+        }
+        check("每条新写法都写了样子", later.All.Where(a => a.Kind == Upcoming.Kind.新写法).All(a => later.Forms.ContainsKey(a.Word)), "");
+        Console.WriteLine($"等合并的样子 {later.Forms.Count} 条命令，和引擎比了 {compared} 行");
+    }
+
+    /// <summary>写错了的行不能叫人等合并，也不能算进最上面的合计；写对了的才算。</summary>
+    private static void Waiting(string server, string database, Action<string, bool, string> check)
+    {
+        string[] bad = ["CHECKHUM 1 EM002", "GENDER MALE", "EQUAL 5 3", "LARGE 等级 5"], good = ["CHECKHUM 3 300", "GENDER MAN", "EQUAL N1 5", "LARGE <$STR(N1)> 5"];
+        foreach (var (name, lines, waits) in new[] { ("写错的", bad, false), ("写对的", good, true) })
+        {
+            string at = Path.Combine(server, name);
+            Samples.Write(at, "NPCs\\普通.txt", ["[@MAIN]", "#IF", .. lines, "#ACT", "GIVEGOLD 1"]);
+            File.Copy(Path.Combine(database, "Server.MirDB"), Path.Combine(at, "Server.MirDB"));
+            var result = Scanner.Scan(at);
+            using var engine = new EngineHost();
+            foreach (string line in lines)
+            {
+                bool told = result.Findings.Any(f => f.Text == line && (f.What + f.Fix).Contains("PR #")), merged = engine.Probe(line, true) is { Taken: true, Message: "" };
+                check($"{line} {(waits && !merged ? "要说等合并" : "不能说等合并")}", told == (waits && !merged), string.Join("；", result.Findings.Where(f => f.Text == line).Select(f => f.What + f.Fix)));
+            }
+            if (!waits) check("写错的不算进等合并的合计", result.Notes.All(n => !n.Contains("合进来才有用")), string.Join("；", result.Notes));
+        }
+        // 数字前面是 Tab、全角空格的，说是空格的事，也能替他改
+        string tab = Path.Combine(server, "空格");
+        Samples.Write(tab, "NPCs\\普通.txt", ["[@MAIN]", "#ACT", "PARAM1 0 0", "PARAM2 10", "PARAM3 10", "MONGEN Hen\t1", "GIVE 屠龙\u30001"]);
+        File.Copy(Path.Combine(database, "Server.MirDB"), Path.Combine(tab, "Server.MirDB"));
+        var spaces = Scanner.Scan(tab);
+        check("名字和数字中间的 Tab、全角空格说得清楚", spaces.Findings.Count(f => f.What.Contains("Tab 或者全角空格")) == 2, string.Join("；", spaces.Findings.Select(f => f.Text + f.What)));
+        Fixer.Apply(spaces);
+        check("改完就认得了", File.ReadAllText(Path.Combine(tab, "Envir", "NPCs", "普通.txt")).Contains("MONGEN Hen 1\r\nGIVE 屠龙 1\r\n") && Scanner.Scan(tab).Findings.All(f => f.Id is not ("301" or "214")), "");
     }
 
     private static string Refuses(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
@@ -267,7 +346,7 @@ public static class More
         string page = Report.Html(clean);
         check("报告里写明查不到什么", Limits.All.All(l => page.Contains(l.What)), "");
 
-        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
+        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 10", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
         var found = Scanner.Scan(server);
         string file = Report.Write(found, Path.Combine(root, "结果", "报告"));
         string html = File.ReadAllText(file);

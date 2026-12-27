@@ -8,22 +8,24 @@ public static class Scanner
 {
     private static readonly object Gate = new();
 
-    public static ScanResult Scan(string folder, Action<string>? progress = null)
+    /// <param name="pictures">自己从补丁里导出来的图片，按图库分文件夹放。可以不给。</param>
+    public static ScanResult Scan(string folder, Action<string>? progress = null, string? pictures = null)
     {
         // 引擎用全局状态，同一时间只能扫一个
-        lock (Gate) return Run(folder, progress ?? (_ => { }));
+        lock (Gate) return Run(folder, progress ?? (_ => { }), pictures);
     }
 
     /// <summary>别的也要用引擎全局状态的活，和扫描排队做。</summary>
     internal static T Alone<T>(Func<T> work) { lock (Gate) return work(); }
 
-    private static ScanResult Run(string folder, Action<string> progress)
+    private static ScanResult Run(string folder, Action<string> progress, string? pictures)
     {
         progress("找版本文件…");
         var version = new GameVersion(folder);
         progress("读数据库…");
         var result = new ScanResult { Version = version, Database = new GomDatabase(version) };
         result.Warnings.AddRange(version.Problems);
+        result.Pictures = new(version.Find(DialogPictures.ListFile) is { } list ? TextFile.Read(list, DialogPictures.ListFile, false).Lines : [], pictures);
         if (version.OtherEnvirs.Count > 0)
             result.Warnings.Add($"这里面不止一个 Envir，这次扫的是 {Path.GetRelativePath(version.Root, version.Envir)}，没扫：{string.Join("、", version.OtherEnvirs.Take(5))}");
         if (result.Database.Duplicates.Count > 0)
@@ -46,7 +48,8 @@ public static class Scanner
         OtherFiles(result);
         AddVariables(result, rewriter);
         progress("让引擎把改好的脚本载入一遍…");
-        Verify(engine, result);
+        Verify(engine, result, progress);
+        result.Pitfalls = Pitfalls.Find(result);
         if (result.ScriptFiles == 0 && result.Encrypted.Count == 0) result.Warnings.Add("Market_Def、QuestDiary 这些文件夹里没有读到脚本，确认一下拖的是不是完整的版本");
         return result;
     }
@@ -76,7 +79,7 @@ public static class Scanner
                 result.NotChecked.Add(name switch { "Castle" => "Castle 文件夹（沙城配置）", "MonUseItems" => "MonUseItems 文件夹（人形怪装备）", _ => "Mon_Def 文件夹（怪物脚本）" });
     }
 
-    private static void Verify(Engine engine, ScanResult result)
+    private static void Verify(Engine engine, ScanResult result, Action<string> progress)
     {
         foreach (var (name, content) in result.Output)
         {
@@ -89,8 +92,10 @@ public static class Scanner
         }
         engine.AddNames(result.Database.ItemNames, result.Database.Monsters);
         var missing = result.Missing.Where(m => m.Kind == "物品").Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)))
+        var npcs = result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (string name in npcs)
         {
+            if (result.LoadedScripts % 100 == 0) progress($"让引擎把改好的脚本载入一遍… {result.LoadedScripts:N0} / {npcs.Count:N0}");
             string script = name["Envir/NPCs/".Length..^4];
             var (pages, messages) = engine.Load(script.Replace('/', Path.DirectorySeparatorChar), script.Equals("00Default", StringComparison.OrdinalIgnoreCase));
             result.LoadedScripts++;

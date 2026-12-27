@@ -11,7 +11,7 @@ namespace Server.MirEnvir
         {
             "PkPointChanged", "DieDropBefore", "RevivalBefore", "UseItemBefore", "ItemIntoBag", "ItemExpired",
             "LeaveMap", "BlastHit", "StatsChanged", "AddBuff", "RefreshBuff", "DelBuff",
-            "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
+            "EnterCombat", "LeaveCombat", "ItemDamage", "OnHorse", "OffHorse", "OpenBigMap", "OpenGameShop", "GameShopBought",
             "EnterMap", "ET离开地图", "ET地图变更",
             "SendAbility",
             "AddBag",
@@ -110,6 +110,7 @@ namespace Server.MirEnvir
         internal static void PersonItemEvent(HumanObject actor, string name, UserItem item, int slot, string location, int count = 0)
         {
             if (actor is not PlayerObject player || player.Node == null || item?.Info == null) return;
+            if (name == "ItemDamage") OnOldGomBroken(player, item, slot); //[@ItemDamage位置]（claude/gom-triggers-values）
             string[] keys = PersonKeys(name, item.Info.Name, item.Info.FriendlyName);
             if (keys == null && name == "ItemIntoBag")
                 keys = PersonKeys("AddBag", item.Info.Name, item.Info.FriendlyName);
@@ -150,6 +151,7 @@ namespace Server.MirEnvir
         internal static void PersonBuff(MapObject actor, string eventName, Buff buff)
         {
             if (actor is not PlayerObject player || player.Node == null) return;
+            ClassicGomBuff(player, eventName, buff.Type); //[@BuffClose] 这几页（claude/gom-cmd5-small）
             string[] keys = PersonKeys(eventName, buff.Type.ToString());
             if (keys == null) return;
             Enqueue(player, keys, new()
@@ -190,8 +192,9 @@ namespace Server.MirEnvir
                 });
         }
 
-        internal static void PersonDamage(MapObject source, MapObject victim, int damage)
+        internal static void PersonDamage(MapObject source, MapObject victim, int damage, DefenceType type)
         {
+            if (damage > 0) OnClassicGomHit(source, victim, damage, type); //[@Attack] [@Struck] 等（claude/gom-cmd3-combat）
             if (!GomTextFiles.PersonCombatOn || damage <= 0 ||
                 (!HasGomTrigger("EnterCombat", "EnterCombat") && !HasGomTrigger("LeaveCombat", "LeaveCombat"))) return;
             var attacker = source as PlayerObject ?? (source as HeroObject)?.Owner ??
@@ -223,11 +226,12 @@ namespace Server.MirEnvir
 
         internal static void PersonMount(HumanObject actor)
         {
-            if (actor is not PlayerObject player || player.Node == null || !HasGomTrigger("OnHorse", "OnHorse")) return;
+            if (actor is not PlayerObject player || player.Node == null || !HasGomTrigger("OnHorse", "OnHorse") && !HasGomTrigger("OffHorse", "OffHorse")) return;
             var state = PersonState.GetOrCreateValue(player);
             if (state.Mounted == actor.RidingMount) return;
             state.Mounted = actor.RidingMount;
-            PersonEvent(player, "OnHorse", () => new() { ["MOUNTED"] = state.Mounted ? "1" : "0" });
+            // GOM 上马跑 [@OnHorse]，下马跑 [@OffHorse]。没写 [@OffHorse] 时照旧，两样都跑 [@OnHorse]（claude/gom-cmd3-state）
+            PersonEvent(player, !state.Mounted && HasGomTrigger("OffHorse", "OffHorse") ? "OffHorse" : "OnHorse", () => new() { ["MOUNTED"] = state.Mounted ? "1" : "0" });
         }
 
         internal static void PersonWindow(PlayerObject player, ScriptWindowKind kind)

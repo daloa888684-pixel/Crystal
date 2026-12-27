@@ -1,0 +1,39 @@
+;期望 @领礼包 扣 金币 100 给 样例药 1
+;期望 @领二 扣 金币 100 给 样例药 1
+;期望 @直接买 扣 金币 300 给 样例剑 1
+[@main]
+#IF
+#ACT
+#CALL [\公用\菜单.txt] @主菜单
+[@会员]
+#IF
+CHECKLEVELEX > 0
+#ACT
+#CALL [\公用\菜单.txt] @会员菜单
+#ELSESAY
+等级不够
+[@直接买]
+#IF
+#ACT
+#CALL [\公用\菜单.txt] @扣三百
+#IF
+EQUAL N9 1
+#ACT
+MOV N9 0
+GIVE 样例剑 1
+#SAY
+给你剑。\<返回/@main>
+#ELSESAY
+钱不够。\<返回/@main>
+[@领礼包]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+#ELSESAY
+没钱
+[@领二]
+#IF
+#ACT
+#CALL [\公用\菜单.txt] @真领二

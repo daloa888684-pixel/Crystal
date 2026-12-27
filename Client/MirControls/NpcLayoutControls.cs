@@ -94,6 +94,24 @@ namespace Client.MirControls
             lib.Draw(image.Index, location, Color.White, false, opacity);
         }
 
+        /// <summary>把图里的一块画到指定的地方，大小不一样就拉伸。</summary>
+        public static void Draw(NpcImageRef image, Rectangle from, Rectangle to, float opacity)
+        {
+            if (image == null) return;
+            if (image.IsFile)
+            {
+                FileTexture tex = GetFile(image.File);
+                if (tex?.Texture == null || tex.Texture.Disposed) return;
+                DXManager.DrawStretched(tex.Texture, Rectangle.Intersect(from, new Rectangle(Point.Empty, tex.Size)), to, opacity);
+                return;
+            }
+
+            GetLibrary(image.Library)?.Draw(image.Index, from, to, opacity);
+        }
+
+        public static Point GetOffSet(NpcImageRef image) =>
+            image == null || image.IsFile ? Point.Empty : GetLibrary(image.Library)?.GetOffSet(image.Index) ?? Point.Empty;
+
         private static FileTexture GetFile(string relative)
         {
             if (string.IsNullOrEmpty(relative) || DXManager.Device == null) return null;
@@ -161,6 +179,29 @@ namespace Client.MirControls
         public NpcImageRef Normal, Hover, Pressed;
         private bool _over, _down;
 
+        private NpcLayoutTag _extra;
+        private NpcImageRef[] _frames;
+        private NpcGrid? _grid;
+        private bool _bar, _blend, _offset;
+        private long _start;
+
+        /// <summary>动画、九宫格、进度条这些补充属性（claude/npc-layout-more）。一样都没写就不留，照原来的画。</summary>
+        public NpcLayoutTag Extra
+        {
+            set
+            {
+                int count = value.Frames();
+                _grid = NpcGrid.Parse(value.Get("grid"));
+                _bar = value.IsBar();
+                _blend = value.GetBool("blend");
+                _offset = value.GetBool("offset");
+                _frames = count > 1 ? new NpcImageRef[count] : null;
+                _extra = _frames != null || _grid != null || _bar || _blend || _offset ? value : null;
+                // 一直放的动画跟着总时钟走，页面自己刷新时不会每次从头来
+                _start = value.GetInt("loop") > 0 ? CMain.Time : 0;
+            }
+        }
+
         public NpcLayoutImage()
         {
             BackColour = Color.Empty;
@@ -179,7 +220,39 @@ namespace Client.MirControls
         protected internal override void DrawControl()
         {
             base.DrawControl();
-            NpcLayoutAssets.Draw(Current, DisplayLocation, Opacity);
+            if (_extra == null)
+            {
+                NpcLayoutAssets.Draw(Current, DisplayLocation, Opacity);
+                return;
+            }
+
+            NpcImageRef image = Current;
+            if (_frames != null && image == Normal)
+            {
+                int step = _extra.FrameAt(CMain.Time - _start);
+                image = _frames[step] ??= Normal.Next(step);
+            }
+
+            Size size = NpcLayoutAssets.GetSize(image);
+            if (size.IsEmpty) return;
+            Point at = DisplayLocation;
+            if (_offset) at.Offset(NpcLayoutAssets.GetOffSet(image));
+
+            bool old = DXManager.Blending;
+            if (_blend) NpcScrollList.SetBlend(true);
+            if (_grid is { } grid)
+            {
+                Rectangle part = _bar ? _extra.BarPart(Size) : new Rectangle(Point.Empty, Size);
+                part.Offset(at);
+                foreach (var (from, to) in grid.Pieces(size, part.Size))
+                    NpcLayoutAssets.Draw(image, from, new Rectangle(part.X + to.X, part.Y + to.Y, to.Width, to.Height), Opacity);
+            }
+            else
+            {
+                Rectangle part = _bar ? _extra.BarPart(size) : new Rectangle(Point.Empty, size);
+                NpcLayoutAssets.Draw(image, part, new Rectangle(at.X + part.X, at.Y + part.Y, part.Width, part.Height), Opacity);
+            }
+            if (_blend) NpcScrollList.SetBlend(old);
         }
 
         protected override void OnMouseEnter()

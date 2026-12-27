@@ -12,6 +12,8 @@
     <ProjectReference Include="..\EngineImport\GomImportCheck.EngineImport.csproj" />
     <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
     <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+    <!-- 认图片文件名、读 PNG 和 BMP，用补丁转换工具现成的 -->
+    <ProjectReference Include="..\..\PatchConverter\Core\PatchConverter.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GomImportCheck.Tests" />

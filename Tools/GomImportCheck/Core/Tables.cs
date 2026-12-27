@@ -317,7 +317,7 @@ public static class TextTable
     }
 }
 
-public sealed record GomItem(string Name, int StdMode, int Shape);
+public sealed record GomItem(string Name, int StdMode, int Shape, int AniCount = -1);
 
 /// <summary>物品、怪物、技能三张表。</summary>
 public sealed class GomDatabase
@@ -328,6 +328,8 @@ public sealed class GomDatabase
     public HashSet<string> Magics { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<(string File, string Result, bool Good)> Sources { get; } = [];
     public List<string> Duplicates { get; } = [];
+    /// <summary>物品编号 IDX → 名字和外观编号。对话框里放物品图标用。</summary>
+    public Dictionary<int, (string Name, int Looks)> Looks { get; } = [];
     /// <summary>原样的表，搬入时要用到每一个字段。</summary>
     public List<Table> ItemTables { get; } = [];
     public List<Table> MonsterTables { get; } = [];
@@ -335,11 +337,21 @@ public sealed class GomDatabase
 
     public const string HowToExport = "用 DBC2000（或者你平时改物品的数据库工具）打开这张表，另存/导出成 CSV，文件名带上 StdItems、Monster 或 Magic，放进版本文件夹再扫一次。Excel 打开的话，另存为“CSV（逗号分隔）”。";
 
+    /// <summary>有哪几种表是有文件、但没读成的。</summary>
+    public HashSet<int> Failed { get; } = [];
+
+    /// <summary>名字正好叫 StdItems、Monster、Magic 的是正式的，其他的（副本、备份）排后面。</summary>
+    private static bool Exact(string name) => name.ToLowerInvariant() is "stditems" or "monster" or "magic";
+
     public GomDatabase(GameVersion version)
     {
-        foreach (string path in version.DatabaseFiles)
+        var used = new Dictionary<int, string>();
+        // Access 里的表名都是正式的；同样正式的，Mud2 里的先看，再看放得浅的
+        foreach (string path in version.DatabaseFiles.OrderByDescending(p => Path.GetExtension(p).ToLowerInvariant() is ".mdb" or ".accdb" || Exact(Path.GetFileNameWithoutExtension(p)))
+            .ThenByDescending(p => p.Contains(Path.DirectorySeparatorChar + "Mud2" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ThenBy(p => p.Count(c => c == Path.DirectorySeparatorChar)).ThenBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             string name = Path.GetRelativePath(version.Root, path);
+            int about = Kind(Path.GetFileNameWithoutExtension(path));
             try
             {
                 string head = Head(path), ext = Path.GetExtension(path).ToLowerInvariant();
@@ -352,14 +364,24 @@ public sealed class GomDatabase
                     _ => [TextTable.Read(path)],
                 };
                 var parts = new List<string>();
-                foreach (var table in tables) if (Add(table) is { } text) parts.Add(text);
-                if (parts.Count == 0) Sources.Add((name, "能打开，但里面没找到物品、怪物、技能表", false));
+                var spare = new List<string>();
+                foreach (var table in tables.OrderByDescending(t => Exact(t.Name)))
+                {
+                    int kind = Kind(table.Name);
+                    // 同一种表只用一张，不然备份里的旧东西会混进来
+                    if (used.TryGetValue(kind, out string? first)) { spare.Add($"{Title(kind)}表没用，用的是 {first}"); continue; }
+                    if (Add(table) is not { } text) continue;
+                    parts.Add(text);
+                    used[kind] = tables.Count > 1 ? $"{name} 里的 {table.Name}" : name;
+                }
+                if (parts.Count == 0 && spare.Count > 0) Sources.Add((name, string.Join("；", spare) + "。要用这一张的话，把那一张挪出去再扫", true));
+                else if (parts.Count == 0) Sources.Add((name, "能打开，但里面没找到物品、怪物、技能表", false));
                 else Sources.Add((name, "读到 " + string.Join("、", parts), true));
             }
-            catch (UserException error) { Sources.Add((name, $"没读成：{error.Message}。{HowToExport}", false)); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Sources.Add((name, $"没读成：打不开（{error.Message}）", false)); }
+            catch (UserException error) { Failed.Add(about); Sources.Add((name, $"没读成：{error.Message}。{HowToExport}", false)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Failed.Add(about); Sources.Add((name, $"没读成：打不开（{error.Message}）", false)); }
             catch (Exception error) when (error is ArgumentException or IndexOutOfRangeException or FormatException or OverflowException)
-            { Sources.Add((name, $"没读成：文件结构和常见的不一样。{HowToExport}", false)); }
+            { Failed.Add(about); Sources.Add((name, $"没读成：文件结构和常见的不一样。{HowToExport}", false)); }
         }
     }
 
@@ -382,7 +404,7 @@ public sealed class GomDatabase
         int kind = Kind(table.Name), name = kind == 3 ? table.Column("MagName", "Name", "名称", "技能名称") : table.Column("Name", "ItemName", "MonName", "名称", "物品名称", "怪物名称", "名字");
         if (kind == 0 || name < 0) return null;
         (kind == 1 ? ItemTables : kind == 2 ? MonsterTables : MagicTables).Add(table);
-        int mode = table.Column("StdMode"), shape = table.Column("Shape"), count = 0;
+        int mode = table.Column("StdMode"), shape = table.Column("Shape"), use = table.Column("AniCount"), id = table.Column("Idx"), looks = table.Column("Looks"), count = 0;
         var own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in table.Rows)
         {
@@ -391,13 +413,16 @@ public sealed class GomDatabase
             count++;
             if (kind == 1)
             {
-                if (ItemNames.Add(text)) Items.Add(new(text, Number(row, mode), Number(row, shape)));
+                if (ItemNames.Add(text)) Items.Add(new(text, Number(row, mode), Number(row, shape), Number(row, use)));
                 if (!own.Add(text)) Duplicates.Add(text);
+                if (Number(row, id) is >= 0 and var idx && Number(row, looks) is >= 0 and var look) Looks.TryAdd(idx, (text, look));
             }
             else (kind == 2 ? Monsters : Magics).Add(text);
         }
-        return $"{count} 个{(kind == 1 ? "物品" : kind == 2 ? "怪物" : "技能")}";
+        return $"{count} 个{Title(kind)}";
     }
+
+    private static string Title(int kind) => kind == 1 ? "物品" : kind == 2 ? "怪物" : "技能";
 
     private static int Number(string[] row, int column) =>
         column >= 0 && column < row.Length && double.TryParse(row[column], NumberStyles.Any, CultureInfo.InvariantCulture, out double value) ? (int)value : -1;

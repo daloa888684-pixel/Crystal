@@ -69,6 +69,7 @@ namespace Server.MirObjects
 
         public void AddVariable(MapObject player, string key, string value)
         {
+            ClassicGomDice.Wrote(player, key); //骰子点数（claude/gom-cmd2-player）
             Regex regex = new Regex(@"[A-Za-z][0-9]");
 
             if (!regex.Match(key).Success) return;
@@ -120,6 +121,8 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
+            if (ParseOldGomCheck(parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
+            if (ParseClassicGom(line, null)) return; //老 GOM 常用命令第二批（claude/gom-cmd2-basic，见 NPCSegment.ClassicGom.cs）
             if (ParseInstanceItemCheck(parts)) return;
             if (ParseMailCheck(parts)) return;
             if (parts[0].ToUpperInvariant() is "CHECKNATIONAL" or "CHECKNATIONHUMCOUNT")
@@ -530,6 +533,8 @@ namespace Server.MirObjects
 
             if (parts.Length == 0) return;
 
+            if (ParseOldGomAct(acts, parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
+            if (ParseClassicGom(line, acts)) return; //老 GOM 常用命令第二批（claude/gom-cmd2-basic，见 NPCSegment.ClassicGom.cs）
             if (ParseInstanceItemAct(acts, line, parts)) return;
             if (ParseMailAction(acts, line, parts)) return;
             if (parts[0].ToUpperInvariant() is "JOINNATIONAL" or "SETSENDMSGFLAG")
@@ -1349,6 +1354,8 @@ namespace Server.MirObjects
 
         public string ReplaceValue(PlayerObject player, string param)
         {
+            param = ReplaceClassicGomConst(param);
+            param = ReplaceOppositeTokens(player, param); //<$C.USERNAME> <$CSTR(S1)> 当前对象的内容（claude/gom-cmd3-combat）。放最前面，玩家填的内容里写了也不会换
             param = ScriptUiRuntime.ReplaceFormValues(player,param);
             param = ReplaceEtBagLists(player, param);
             param = NPCScript.ReplaceFlowTokens(player, param);
@@ -1365,6 +1372,8 @@ namespace Server.MirObjects
             param = ScriptLang.ReplaceTokens(param); //<$TIME(格式)>（claude/script-lang）
             param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
             param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
+            param = ReplaceOldGomValues(player, param); //<$DRESS> <$BW> <$OWNERGUILD> 等老 GOM 变量（claude/gom-triggers-values）
+            param = ReplaceClassicGomTokens(player, param); //<$TAGMAPNAME1> <$BONUSPOINT> 等老 GOM 变量（claude/gom-cmd2-basic）
 
             if (!param.Contains("<$", StringComparison.Ordinal)) return param;
             // 一次只取一个原有占位符。返回值中的文本不再当作下一条指令。
@@ -1841,6 +1850,7 @@ namespace Server.MirObjects
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
+                if (check.Type == CheckType.ClassicGom) failed = !check.Not; //没有玩家，写不写 NOT 都不成立（claude/gom-cmd2-basic）
                 List<string> param = check.Params.ToList();
 
                 uint tempUint;
@@ -1856,12 +1866,16 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.OldGom:
                     case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(null, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
@@ -2038,6 +2052,7 @@ namespace Server.MirObjects
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
+                if (check.Type == CheckType.ClassicGom) failed = !check.Not; //没有玩家，写不写 NOT 都不成立（claude/gom-cmd2-basic）
                 List<string> param = check.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -2066,12 +2081,16 @@ namespace Server.MirObjects
                         failed = !RunScriptLangCheck(null, param);
                         break;
                     case CheckType.CustomCurrency:
+                    case CheckType.OldGom:
                     case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(null, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
@@ -2329,8 +2348,15 @@ namespace Server.MirObjects
                     case CheckType.GomPlayer:
                         failed = !RunGomPlayerCheck(player, param);
                         break;
+                    case CheckType.OldGom: //老 GOM 命令（claude/gom-old-commands）
+                        failed = !RunOldGomCheck(player, param, check.Params);
+                        break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
+                        break;
+                    case CheckType.ClassicGom:
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(player, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(player, param);
@@ -3259,6 +3285,7 @@ namespace Server.MirObjects
 
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Params.ToList();
                 if (act.Type == ActionType.ScriptVisual)
                 {
@@ -3288,6 +3315,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(null, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);
@@ -3519,8 +3549,15 @@ namespace Server.MirObjects
                     case ActionType.GomPlayer:
                         RunGomPlayerAct(player, param, act.Params);
                         break;
+                    case ActionType.OldGom: //老 GOM 命令（claude/gom-old-commands）
+                        if (!RunOldGomAct(player, param, act.Params)) i = acts.Count; //没收到东西就到此为止
+                        break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
+                        break;
+                    case ActionType.ClassicGom:
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(player, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(player, param);
@@ -3778,7 +3815,6 @@ namespace Server.MirObjects
                         player.MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Amount = (uint)Settings.ExtendGT });
 
                         player.MyGuild.GTRent = player.MyGuild.GTRent.AddDays(Settings.GTDays);
-                        GTmap.Price = 10000000;
                         break;
 
                     case ActionType.GiveGold:
@@ -3794,12 +3830,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakeGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > player.Account.Gold)
+                            if (!uint.TryParse(param[0], out uint gold) || gold > player.Account.Gold)
                             {
-                                ScriptPoint.RejectCost("金币数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("金币数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
+                            if (gold == 0) break; // 0 就是不收，照常往下走
                             player.Account.Gold -= gold;
                             player.Enqueue(new S.LoseGold { Gold = gold });
                         }
@@ -3815,14 +3852,16 @@ namespace Server.MirObjects
                         break;
                     case ActionType.TakeGuildGold:
                         {
+                            bool valid = uint.TryParse(param[0], out uint gold);
+                            if (valid && gold == 0) break;
                             if (player.MyGuild is not { } guild)
                             {
                                 ScriptPoint.RejectCost("角色未加入行会，不能扣除行会资金");
                                 break;
                             }
-                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > guild.Gold)
+                            if (!valid || gold > guild.Gold)
                             {
-                                ScriptPoint.RejectCost("行会资金数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("行会资金数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
                             guild.Gold -= gold;
@@ -3842,12 +3881,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakeCredit:
                         {
-                            if (!uint.TryParse(param[0], out uint credit) || credit == 0 || credit > player.Account.Credit)
+                            if (!uint.TryParse(param[0], out uint credit) || credit > player.Account.Credit)
                             {
-                                ScriptPoint.RejectCost("元宝数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("元宝数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
+                            if (credit == 0) break;
                             player.Account.Credit -= credit;
                             player.Enqueue(new S.LoseCredit { Credit = credit });
                         }
@@ -3866,13 +3906,13 @@ namespace Server.MirObjects
 
                     case ActionType.TakePearls:
                         {
-                            if (!uint.TryParse(param[0], out uint pearls) || pearls == 0 || pearls > player.Info.PearlCount)
+                            if (!uint.TryParse(param[0], out uint pearls) || pearls > player.Info.PearlCount)
                             {
-                                ScriptPoint.RejectCost("珍珠数量须为正整数且不超过可用余额");
+                                ScriptPoint.RejectCost("珍珠数量须为 0 或正整数且不超过可用余额");
                                 break;
                             }
 
-                            player.IntelligentCreatureLosePearls((int)pearls);
+                            if (pearls > 0) player.IntelligentCreatureLosePearls((int)pearls);
                         }
                         break;
 
@@ -3882,6 +3922,7 @@ namespace Server.MirObjects
 
                     case ActionType.TakeItem:
                         {
+                            if (NoItemNeeded(param[1]) && FindGomItemInfo(param[0]) != null) break;
                             if (!TryItemAmount(param, out ushort count, out ushort dura) ||
                                 FindGomItemInfo(param[0]) is not { } info ||
                                 !player.GomTakeItems(item => item.Info.Index == info.Index &&
@@ -4345,10 +4386,9 @@ namespace Server.MirObjects
                         {
                             if (player.GroupMembers == null) return;
 
-                            for (int j = 0; j < player.GroupMembers.Count(); j++)
-                            {
-                                player.GroupMembers[j].Teleport(player.CurrentMap, player.CurrentLocation);
-                            }
+                            // 进图规则可能当场解散队伍，按出发时的名单走完。
+                            foreach (var member in player.GroupMembers.ToArray())
+                                member.Teleport(player.CurrentMap, player.CurrentLocation);
                         }
                         break;
 
@@ -4362,16 +4402,12 @@ namespace Server.MirObjects
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
                             if (targetmap == null) return;
 
-                            for (int j = 0; j < player.GroupMembers.Count(); j++)
+                            foreach (var member in player.GroupMembers.ToArray())
                             {
                                 if (x == 0 || y == 0)
-                                {
-                                    player.GroupMembers[j].TeleportRandom(200, 0, targetmap);
-                                }
+                                    member.TeleportRandom(200, 0, targetmap);
                                 else
-                                {
-                                    player.GroupMembers[j].Teleport(targetmap, new Point(x, y));
-                                }
+                                    member.Teleport(targetmap, new Point(x, y));
                             }
                         }
                         break;
@@ -4419,7 +4455,7 @@ namespace Server.MirObjects
                             bool.TryParse(param[3], out bool visible);
                             bool.TryParse(param[4], out bool stackable);
 
-                            player.AddBuff((BuffType)(byte)Enum.Parse(typeof(BuffType), param[0], true), player, Settings.Second * duration, new Stats(), visible);
+                            player.AddBuff((BuffType)(byte)Enum.Parse(typeof(BuffType), param[0], true), player, (long)Settings.Second * duration, new Stats(), visible);
                         }
                         break;
 
@@ -5042,7 +5078,7 @@ namespace Server.MirObjects
 
                             foreach (var drop in drops)
                             {
-                                var reward = drop.AttemptDrop(player?.Stats[Stat.ItemDropRatePercent] ?? 0, player?.Stats[Stat.GoldDropRatePercent] ?? 0);
+                                var reward = drop.AttemptDrop(player?.Stats[Stat.ItemDropRatePercent] ?? 0, player?.Stats[Stat.GoldDropRatePercent] ?? 0, 1, player);
 
                                 if (reward != null)
                                 {
@@ -5072,6 +5108,11 @@ namespace Server.MirObjects
                                         if (player.CanGainItem(item))
                                         {
                                             player.GainItem(item);
+                                        }
+                                        else if (player is PlayerObject receiver)
+                                        {
+                                            receiver.GainItemMail(item, 1);
+                                            receiver.ReceiveChat("背包放不下，东西寄到邮箱了。", ChatType.System);
                                         }
                                     }
                                 }
@@ -5218,6 +5259,7 @@ namespace Server.MirObjects
             {
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -5252,6 +5294,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(null, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);

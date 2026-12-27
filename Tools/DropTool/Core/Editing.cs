@@ -17,6 +17,8 @@ public sealed record Filter
     public int? MinItemLevel { get; init; }
     public int? MaxItemLevel { get; init; }
     public bool OnlyGold { get; init; }
+    /// <summary>true 只要带脚本页的（物品|@页面），false 不要带的。</summary>
+    public bool? Paged { get; init; }
     public string Monster { get; init; } = "";
     public bool? Boss { get; init; }
     public int? MinMonsterLevel { get; init; }
@@ -31,6 +33,7 @@ public sealed record Filter
     public bool Matches(DropNode node)
     {
         if (node.Overall < (MinChance ?? 0) || node.Overall > (MaxChance ?? double.MaxValue)) return false;
+        if (Paged != null && Paged != (node.Page != null)) return false;
         if (OnlyGold) return node.Gold > 0;
         if (node.Item is not { } item) return false;
         if (Item.Length > 0 && !(WholeName ? item.Name.Replace(" ", "").Equals(Item.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) || item.FriendlyName.Equals(Item, StringComparison.OrdinalIgnoreCase) : Has(Names.Item(item), Item))) return false;
@@ -123,6 +126,8 @@ public static partial class Planner
         if (edit.Kind == EditKind.几率改成 && !(edit.Number is >= 1 and <= int.MaxValue && edit.Number == Math.Floor(edit.Number))) throw new UserException("几率要写成 1/几，斜杠后面是 1 以上的整数。");
         string swap = edit.Kind == EditKind.换成别的物品 ? ItemWord(world, edit.Item) : "";
 
+        string shut = swap.Length > 0 ? PageTrouble(world, "1/1 " + swap) : "";
+
         var users = Checker.Users(world);
         foreach (var node in nodes.DistinctBy(n => (n.File.ToLowerInvariant(), n.Line)))
         {
@@ -143,7 +148,15 @@ public static partial class Planner
                     break;
                 case EditKind.换成别的物品:
                     if (node.Item == null) { plan.Skipped.Add($"{where}：不是物品"); continue; }
-                    text = text[..match.Groups[4].Index] + swap + text[(match.Groups[4].Index + match.Groups[4].Length)..];
+                    string put = swap;
+                    note = shut.TrimStart('；');
+                    if (node.Page != null && !swap.Contains("|@"))
+                    {
+                        if (swap.StartsWith("Gold ")) { plan.Skipped.Add($"{where}：带着脚本页，换成金币就没有页面管着了，要手工改"); continue; }
+                        put += LineReader.SplitPage(match.Groups[4].Value).Page;
+                        note = $"还是由 [{node.Page.Page}] 这一页管着，页里写了旧物品的名字要自己改";
+                    }
+                    text = text[..match.Groups[4].Index] + put + text[(match.Groups[4].Index + match.Groups[4].Length)..];
                     break;
                 default:
                     double chance = Math.Max(1, node.Chance);
@@ -173,6 +186,7 @@ public static partial class Planner
     {
         if (!(edit.Number is >= 1 and <= int.MaxValue && edit.Number == Math.Floor(edit.Number))) throw new UserException("几率要写成 1/几，斜杠后面是 1 以上的整数。");
         string line = $"1/{edit.Number:0} {ItemWord(world, edit.Item)}{(edit.Quest ? " Q" : "")}";
+        string shut = PageTrouble(world, line);
         var plan = new Plan(world, "加一行 " + line);
         foreach (var group in monsters.GroupBy(m => world.FileOf[m], StringComparer.OrdinalIgnoreCase))
         {
@@ -187,7 +201,7 @@ public static partial class Planner
             plan.Rows.Add(new PlanRow
             {
                 File = group.Key, Line = -1, What = edit.Item, Old = "", New = line, Who = table == null ? who : Short(table.Monsters.Select(Names.Monster).ToList()),
-                Note = (table == null ? "这只怪还没有爆率文件，会新建一个" : "") + (all > group.Count() ? $"{all} 只怪共用这个文件，会一起加" : ""),
+                Note = (table == null ? "这只怪还没有爆率文件，会新建一个" : "") + (all > group.Count() ? $"{all} 只怪共用这个文件，会一起加" : "") + shut,
             });
         }
         return Finish(plan, rates);
@@ -203,6 +217,7 @@ public static partial class Planner
         {
             string where = $"{bad.File} 第 {bad.Line + 1} 行「{bad.Text.Trim()}」：";
             if (world.Files[bad.File].Trouble is { Length: > 0 } trouble) { plan.Skipped.Add(where + trouble); continue; }
+            if (world.ReadLine(bad.Text) is { Page: not null } || bad.Text.Contains("|@") && world.Tables.Any(t => t.NoPages && t.Files.Contains(bad.File, StringComparer.OrdinalIgnoreCase))) { plan.Skipped.Add(where + bad.Reason); continue; }
             if (world.FixLine(bad.Text) is not { } text || text == bad.Text) { plan.Skipped.Add(where + bad.Reason); continue; }
             if (!unsure.TryGetValue(bad.File, out var kept)) unsure[bad.File] = kept = LineReader.Unsure(world.Files[bad.File].Lines);
             if (kept.Contains(bad.Line)) { plan.Skipped.Add(where + "在组里，组的写法引擎不认得或者不规矩。单独改好这一行，它会脱开组的几率自己掉，要连组一起手工改"); continue; }
@@ -216,18 +231,29 @@ public static partial class Planner
     /// <summary>这一行在一个写完整的组里面。</summary>
     private static bool Grouped(World world, BadLine bad) => world.Tables.Any(t => t.All.Any(n => n.Group != null && n.Closed && n.File.Equals(bad.File, StringComparison.OrdinalIgnoreCase) && n.Line < bad.Line && bad.Line < n.EndLine));
 
+    /// <summary>新写的这一行带着页面，可是那一页不会放行，先说一声。</summary>
+    private static string PageTrouble(World world, string line) => world.ReadLine(line)?.Page is { } page && world.Pages.Rule(page) is { Why.Length: > 0 } rule ? "；" + rule.Why : "";
+
+    /// <summary>写进爆率文件的那个字。可以带脚本页，写成「屠龙|@爆屠龙」。</summary>
     private static string ItemWord(World world, string name)
     {
-        name = name.Trim();
+        name = name.Trim().Replace('｜', '|');
+        if (name.IndexOf('|') is >= 0 and var bar)
+        {
+            string label = name[(bar + 1)..].Trim(), word = ItemWord(world, name[..bar]);
+            if (word.StartsWith("Gold ")) throw new UserException("金币不能带脚本页。");
+            if (!EngineHost.IsLabel(label)) throw new UserException($"脚本页「{label}」写得不对。要写成「物品名|@页名」，@ 后面只能是中文、字母、数字和下划线，最多 25 个字。");
+            return word + "|" + label;
+        }
         var gold = Regex.Match(name, @"^(?:Gold|金币)\s*(\d+)$", RegexOptions.IgnoreCase);
         if (gold.Success && uint.TryParse(gold.Groups[1].Value, out uint amount) && amount is > 0 and <= 1_400_000_000) return "Gold " + amount;
         var shown = world.Items.Where(i => i.FriendlyName.Equals(name, StringComparison.OrdinalIgnoreCase) || Names.Item(i).Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         var item = world.FindItem(name) ?? (shown.Count == 1 ? shown[0] : null);
         if (item == null) throw new UserException(shown.Count > 1 ? $"叫「{name}」的物品有 {shown.Count} 件，请写内部名：{string.Join("、", shown.Take(8).Select(i => i.Name))}" : name.Length == 0 ? "还没写物品名。" : $"物品库里没有「{name}」。");
-        string word = item.Name.Replace(" ", "");
+        string plain = item.Name.Replace(" ", "");
         // 问一遍引擎：名字特别的物品（比如 GROUP 开头）写进爆率会被当成别的东西
-        if (EngineHost.ReadLine("1/1 " + word)?.Item != item) throw new UserException($"「{item.Name}」这个名字写在爆率里引擎认不出来，要先在数据库里改名。");
-        return word;
+        if (EngineHost.ReadLine("1/1 " + plain)?.Item != item) throw new UserException($"「{item.Name}」这个名字写在爆率里引擎认不出来，要先在数据库里改名。");
+        return plain;
     }
 
     private static string Short(IReadOnlyList<string> names) => string.Join("、", names.Take(3)) + (names.Count > 3 ? $" 等 {names.Count} 只" : "");
@@ -260,18 +286,18 @@ public static partial class Planner
             }
             else row.Before = Say(before.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
             var (now, then) = (row.Line < 0 ? default : before.GetValueOrDefault((row.File.ToLowerInvariant(), line)), after.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
-            row.Sure = !row.New.StartsWith(';') && then.Item2 >= 0.995 && now.Item2 < 0.995;
+            row.Sure = !row.New.StartsWith(';') && (then.Leaf?.Page is null or { Gate: Gate.总是放行 }) && then.PerKill >= 0.995 && now.PerKill < 0.995;
             row.After = row.New.StartsWith(';') ? row.Before.Length > 0 ? "不爆" : "" : Say(after.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
         }
         return plan;
 
-        static string Say((bool Known, double Odds) value) => value.Known ? Odds.Plain(value.Odds) : "";
+        static string Say((DropNode? Leaf, double PerKill) value) => value.Leaf?.Say(value.PerKill) ?? "";
 
-        Dictionary<(string, int), (bool, double)> Collect(IEnumerable<DropTable> tables)
+        Dictionary<(string, int), (DropNode? Leaf, double PerKill)> Collect(IEnumerable<DropTable> tables)
         {
-            var found = new Dictionary<(string, int), (bool, double)>();
+            var found = new Dictionary<(string, int), (DropNode?, double)>();
             foreach (var table in tables.Where(t => t.Kind == TableKind.Monster))
-                foreach (var (leaf, odds) in Odds.PerKill(table.Nodes, rates.For(table))) found.TryAdd((leaf.File.ToLowerInvariant(), leaf.Line), (true, odds));
+                foreach (var (leaf, odds) in Odds.PerKill(table.Nodes, rates.For(table))) found.TryAdd((leaf.File.ToLowerInvariant(), leaf.Line), (leaf, odds));
             return found;
         }
     }

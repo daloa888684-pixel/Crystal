@@ -52,6 +52,7 @@ namespace Client.MirScenes
         {
             if (packet.ItemId == 0)
             {
+                _customItemTooltips.Clear(); //身上装备变了，套装件数要重新问服务端
                 UserObject equipped = packet.ForHero ? Hero : User;
                 if (equipped == null) return;
                 equipped.CustomEquipmentStats = packet.EquippedStats;
@@ -88,7 +89,8 @@ namespace Client.MirScenes
             }
 
             if (!string.IsNullOrEmpty(custom?.Notes))
-                AddTooltipLine(custom.Notes, custom.NotesColour == 0 ? Color.Silver : Color.FromArgb(custom.NotesColour));
+                foreach (string note in custom.Notes.Split('\n'))
+                    AddTooltipLine(note, NoteColour(note, custom.NotesColour));
 
             _comparedTooltipItem = FindEquippedComparison(item);
             if (_comparedTooltipItem == null) return;
@@ -137,12 +139,21 @@ namespace Client.MirScenes
             return NewStatInfo.GetName(stat) ?? stat.ToString();
         }
 
+        //服务端给套装说明每行加了记号：◆套装名，●已穿上或已生效，○还没有
+        private static Color NoteColour(string note, int colour) => note.Length == 0 ? Color.Silver : note[0] switch
+        {
+            '◆' => Color.Gold,
+            '●' => Color.LightGreen,
+            '○' => Color.Gray,
+            _ => colour == 0 ? Color.Silver : Color.FromArgb(colour)
+        };
+
         private void AddTooltipLine(string text, Color colour)
         {
             const int width = 25;
             for (int from = 0; from < text.Length; from += width)
             {
-                if (ItemLabel.Size.Height + 26 >= Settings.ScreenHeight) return;
+                if (ItemLabel.Size.Height + 26 >= Settings.ScreenHeight * 3) return;
                 var label = new MirLabel
                 {
                     AutoSize = true,

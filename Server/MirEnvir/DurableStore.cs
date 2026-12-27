@@ -3,11 +3,25 @@ using System.Text.Json;
 
 namespace Server.MirEnvir;
 
-/// <summary>所有新文件在目标目录落盘。账号、实例属性及重排后的行会使用同一提交记录。</summary>
+/// <summary>所有新文件在目标目录落盘。账号、实例属性、行会及城堡使用同一提交记录。</summary>
 internal static class DurableStore
 {
     private static readonly string Marker = Envir.AccountPath + ".pending";
-    private sealed record Record(Guid Batch, int Guilds, bool Details, string[] Created);
+    /// <summary>和账号同一批提交的行会或城堡文件。Index 是文件名里的编号。</summary>
+    internal readonly record struct Companion(bool Castle, int Index, byte[] Data);
+
+    // Guilds 为旧记录里“0 起连续几个行会文件”。新记录写 -1 并逐个列出编号，旧程序遇到会停下而不是错误恢复。
+    private sealed record Record(Guid Batch, int Guilds, bool Details, string[] Created, int[] GuildFiles = null, int[] CastleFiles = null)
+    {
+        internal int[] GuildNumbers => GuildFiles ?? Enumerable.Range(0, Guilds).ToArray();
+        internal int[] CastleNumbers => CastleFiles ?? Array.Empty<int>();
+        internal bool Known => Batch != Guid.Empty && Created != null && (GuildFiles == null ? Guilds >= 0 && CastleFiles == null
+                : Guilds == -1 && CastleFiles != null && Listed(GuildFiles) && Listed(CastleFiles)) &&
+            Created.LongLength == (GuildFiles?.LongLength ?? Guilds) + (CastleFiles?.LongLength ?? 0) + (Details ? 2 : 1);
+
+        private static bool Listed(int[] numbers) => numbers.All(n => n >= 0) && numbers.Distinct().Count() == numbers.Length;
+    }
+
     private sealed record Entry(string Target, string Suffix)
     {
         internal string Temp => Target + Suffix + ".tmp";
@@ -86,10 +100,14 @@ internal static class DurableStore
             {
                 if (!Directory.Exists(directory)) return;
                 BackupRotation.CheckLocation(directory);
-                foreach (var path in Directory.EnumerateFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly))
+                // 提交记录已经没了，替换前留的旧文件也就不再用得上。
+                var leftovers = Directory.EnumerateFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly);
+                if (!File.Exists(Marker))
+                    leftovers = leftovers.Concat(Directory.EnumerateFiles(directory, "*.old", SearchOption.TopDirectoryOnly));
+                foreach (var path in leftovers.ToArray())
                 {
                     string name = Path.GetFileName(path);
-                    if (name.Length <= 37 || !name.EndsWith(".tmp", StringComparison.Ordinal) || name[^37] != '.' ||
+                    if (name.Length <= 37 || !(name.EndsWith(".tmp", StringComparison.Ordinal) || name.EndsWith(".old", StringComparison.Ordinal)) || name[^37] != '.' ||
                         !Guid.TryParseExact(name.AsSpan(name.Length - 36, 32), "N", out _) ||
                         !allowed(name[..^37]) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
                     MessageQueue.Instance.Enqueue("清理中断的存档临时文件 " + path);
@@ -123,29 +141,35 @@ internal static class DurableStore
         catch (Exception error) { RuntimeGuard.Report("清理存盘临时文件 " + file, error); }
     }
 
-    private static Entry[] Targets(Guid id, int guilds, bool details)
+    internal static string GuildFile(int index) => Path.Combine(Settings.GuildPath, index + ".mgd");
+    internal static string CastleFile(int index) => Path.Combine(Settings.ConquestsPath, index + ".mcd");
+
+    private static Entry[] Targets(Record record)
     {
         // 清单里不存也不信任外部文件路径，账号主档始终最后提交。
-        string suffix = "." + id.ToString("N");
+        string suffix = "." + record.Batch.ToString("N");
         var items = new List<Entry>();
-        for (int i = 0; i < guilds; ++i)
-            items.Add(new Entry(Path.Combine(Settings.GuildPath, i + ".mgd"), suffix));
-        if (details) items.Add(new Entry(ItemInstanceStore.PathName, suffix));
+        foreach (int i in record.GuildNumbers) items.Add(new Entry(GuildFile(i), suffix));
+        foreach (int i in record.CastleNumbers) items.Add(new Entry(CastleFile(i), suffix));
+        if (record.Details) items.Add(new Entry(ItemInstanceStore.PathName, suffix));
         items.Add(new Entry(Envir.AccountPath, suffix));
         return items.ToArray();
     }
 
-    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<byte[]> guilds, bool firstWrite = false)
+    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<Companion> companions, bool firstWrite = false)
     {
-        if (guilds.Count == 0 && details == null)
+        if (companions.Count == 0 && details == null)
         {
             Write(Envir.AccountPath, w => w.Write(account), !firstWrite);
             return;
         }
         var id = Guid.NewGuid();
-        var entries = Targets(id, guilds.Count, details != null);
-        var created = new string[entries.Length];
-        var record = new Record(id, guilds.Count, details != null, created);
+        var ordered = companions.OrderBy(file => file.Castle).ToArray();
+        var created = new string[ordered.Length + (details != null ? 2 : 1)];
+        var record = new Record(id, -1, details != null, created,
+            ordered.Where(file => !file.Castle).Select(file => file.Index).ToArray(),
+            ordered.Where(file => file.Castle).Select(file => file.Index).ToArray());
+        var entries = Targets(record);
         string markerTemp = Marker + "." + id.ToString("N");
         bool pending = false;
         try
@@ -153,7 +177,7 @@ internal static class DurableStore
             for (int i = 0; i < entries.Length; ++i)
             {
                 var entry = entries[i];
-                byte[] bytes = i < guilds.Count ? guilds[i] : i == entries.Length - 1 ? account : details;
+                byte[] bytes = i < ordered.Length ? ordered[i].Data : i == entries.Length - 1 ? account : details;
                 if (Directory.Exists(entry.Target)) throw new IOException("目标是目录 " + entry.Target);
                 if (firstWrite && entry.Target == Envir.AccountPath && File.Exists(entry.Target))
                     throw new IOException("初始化过程中出现已有账号库，已停止覆盖。");
@@ -209,10 +233,9 @@ internal static class DurableStore
     {
         if (!File.Exists(Marker)) return;
         var record = JsonSerializer.Deserialize<Record>(File.ReadAllBytes(Marker));
-        if (record == null || record.Batch == Guid.Empty || record.Guilds < 0 ||
-            record.Created == null || record.Created.LongLength != (long)record.Guilds + (record.Details ? 2 : 1))
+        if (record?.Known != true)
             throw new InvalidDataException("未完成的存档记录无法识别，保留原文件并停止读写。");
-        var entries = Targets(record.Batch, record.Guilds, record.Details);
+        var entries = Targets(record);
         RollBack(entries, record);
         Clean(entries);
         MessageQueue.Instance.Enqueue("已恢复上次中途停止的账号存档。");

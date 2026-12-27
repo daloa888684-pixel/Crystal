@@ -527,8 +527,9 @@ internal static partial class Scenarios
                     BitConverter.ToInt32(File.ReadAllBytes(Envir.AccountPath), 8) == changed &&
                     Directory.GetDirectories(Envir.AccountsBackUpPath).ToHashSet().SetEquals(groups),
                     "缺配套文件未暂停轮换，或影响了主档");
+                Check.That(File.ReadAllBytes(guild).SequenceEqual(File.ReadAllBytes(guild + ".qa")), "运行中丢失的行会文件没有随主档补写");
             }
-            finally { File.Move(guild + ".qa", guild); }
+            finally { File.Move(guild + ".qa", guild, true); }
         });
     }
 

@@ -20,6 +20,18 @@ public sealed record Change(string File, string Source, int Line, string Before,
 /// <summary>同一个命令合在一起。</summary>
 public sealed record Group(string Category, string Name, Outcome Outcome, int Count, int Files, string Purpose, string Note, string Example, string ExampleAfter, bool Confirm, int Impact, IReadOnlyList<string> FileList);
 
+/// <summary>整页停用；触发页从出问题的地方往后停；只有对话的页，光停条件认不出的那几段。</summary>
+public enum Stopping { Whole, Rest, Part }
+
+/// <summary>因为有认不出的条件或扣除，停用的页面。</summary>
+public sealed record StoppedPage(string File, string Page, int Line, Stopping How, string Why)
+{
+    public bool Partial => How != Stopping.Whole;
+    public string HowMuch => How switch { Stopping.Whole => "整页", Stopping.Rest => "后半截", _ => "只停几段" };
+    /// <summary>NPC 的第一页停了，这个 NPC 点开什么都没有。</summary>
+    public bool Door => How == Stopping.Whole && Page.Equals("[@main]", StringComparison.OrdinalIgnoreCase) && !ScanResult.IsGlobal(File);
+}
+
 public sealed class ScanResult
 {
     public required GameVersion Version { get; init; }
@@ -29,9 +41,19 @@ public sealed class ScanResult
     public List<DataFile> Data { get; } = [];
     public List<BadLine> BadLines { get; } = [];
     public List<Change> Changes { get; } = [];
+    public List<StoppedPage> Stopped { get; } = [];
+    public List<Pitfall> Pitfalls { get; set; } = [];
     public List<TextFile> Encrypted { get; } = [];
     public List<TextFile> Unreadable { get; } = [];
+    /// <summary>条件里用到、却加密或者打不开的名单。</summary>
+    public List<TextFile> BrokenLists { get; } = [];
     public List<string> Warnings { get; } = [];
+    /// <summary>对话框要用的图。</summary>
+    public DialogPictures Pictures { get; set; } = new([], null);
+    /// <summary>窗口排版里转不过来，或者转了但少了东西的地方。</summary>
+    public List<WindowGap> Windows { get; } = [];
+    /// <summary>按坐标排好的页。</summary>
+    public List<(string File, string Page, bool Big)> LaidPages { get; } = [];
     /// <summary>相对“改好的”文件夹的路径 → 内容。</summary>
     public SortedDictionary<string, string> Output { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> Encodings { get; } = [];

@@ -109,7 +109,7 @@ internal static class Samples
             CHECKSOMETHINGNEW 3
             #ACT
             TAKE 金币 1000
-            TAKEMINE 金矿 10 5
+            TAKESOMETHINGNEW 金矿 10 5
             GIVE 样例药 5
 
             [@去矿洞]

@@ -261,7 +261,13 @@ namespace Server.MirObjects
                 return false;
             }
 
-            if ((MemberRank.Index >= self.MyGuildRank.Index) && (self.MyGuildRank.Index != 0))return false;
+            // 会长以外的人只能动比自己低的人，也只能放到比自己低的职位。
+            if (self.MyGuildRank.Index != 0 &&
+                (MemberRank.Index <= self.MyGuildRank.Index || rankIndex <= self.MyGuildRank.Index))
+            {
+                self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YourRankNotAdequate), ChatType.System);
+                return false;
+            }
             if (!CanMoveGuildLeader(self, MemberRank, Member)) return false;
 
             var nextRank = Ranks[rankIndex];
@@ -383,7 +389,7 @@ namespace Server.MirObjects
 
         public bool ChangeRankOption(PlayerObject Self, byte RankIndex, int Option, string Enabled)
         {
-            if ((RankIndex >= Ranks.Count) || (Option > 7))
+            if ((RankIndex >= Ranks.Count) || Option is < 0 or > 7)
             {
                 Self.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RankNotFound), ChatType.System);
                 return false;
@@ -397,7 +403,8 @@ namespace Server.MirObjects
             {
                 return false;
             }
-            Ranks[RankIndex].Options = Enabled == "true" ? Ranks[RankIndex].Options |= (GuildRankOptions)(1 << Option) : Ranks[RankIndex].Options ^= (GuildRankOptions)(1 << Option);
+            if (Enabled == "true") Ranks[RankIndex].Options |= (GuildRankOptions)(1 << Option);
+            else Ranks[RankIndex].Options &= ~(GuildRankOptions)(1 << Option);
 
             List<GuildRank> NewRankList = new List<GuildRank>
             {
@@ -522,6 +529,11 @@ namespace Server.MirObjects
             return true;
 
         LeaderOk:
+            if (Gold > 0 || StoredItems.Any(stored => stored?.Item != null))
+            {
+                Kicker.ReceiveChat("行会仓库里还有东西或金币，请先全部取出来，再解散行会。", ChatType.System);
+                return false;
+            }
             MemberDeleted(membername, (PlayerObject)Member.Player, Member.Name == Kicker.Info.Name);
 
             if (Member.Player != null)
@@ -532,10 +544,25 @@ namespace Server.MirObjects
 
             MemberRank.Members.Remove(Member);
 
+            CloseAffairs();
             Envir.DeleteGuild(this);
             Kicker.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouHaveDisbandedGuild), ChatType.System);
 
             return true;
+        }
+
+        // 解散前把别处记着的这个行会都清掉。
+        private void CloseAffairs()
+        {
+            foreach (var war in Envir.GuildsAtWar.Where(w => w.GuildA == this || w.GuildB == this).ToList())
+            {
+                Envir.GuildsAtWar.Remove(war);
+                war.EndWar();
+            }
+            foreach (var guild in Envir.Guilds) guild.AllyGuilds.Remove(this);
+            AllyGuilds.Clear();
+            foreach (var castle in Envir.Conquests) castle.ForgetGuild(this);
+            if (GTIndex > -1) EndGT();
         }
 
         public void DeleteMember(string name)
@@ -751,6 +778,7 @@ namespace Server.MirObjects
             }
 
             Envir.GuildsAtWar.Add(new GuildAtWar(this, enemyGuild));
+            GuildWarStore.Save(Envir);
             UpdatePlayersColours();
             enemyGuild.UpdatePlayersColours();
             return true;
@@ -858,12 +886,9 @@ namespace Server.MirObjects
 
             if (GTIndex > -1)
             {
-                GTMap gt = Envir.GTMapList.First(x => x.Index == GTIndex);
-                if (GTBegin > Envir.Now)
-                    gt.Begin = (GTBegin - Envir.Now).Seconds;
-                else
-                    gt.Begin = 0;
-
+                GTMap gt = LandMap;
+                if (gt != null)
+                    gt.Begin = GTBegin > Envir.Now ? (int)Math.Min(int.MaxValue, (GTBegin - Envir.Now).TotalSeconds) : 0;
 
                 if (Envir.Now > GTRent)
                 {
@@ -872,36 +897,41 @@ namespace Server.MirObjects
                 }
             }
         }
+        // 地图表改过以后，记着的领地可能已经不在
+        private GTMap LandMap => GTIndex < 0 ? null : Envir.GTMapList.FirstOrDefault(x => x.Index == GTIndex);
+
         public void EndGT()
         {
-            GTMap gt = Envir.GTMapList.First(x => x.Index == GTIndex);
+            GTMap gt = LandMap;
+            GTIndex = -1;
+            GTRent = GTBegin = DateTime.MinValue;
+            GTKey = 0;
+            GTPrice = 0;
+            NeedSave = true;
+            if (gt == null) return;
+
             gt.Owner = "None";
             gt.Price = Settings.BuyGTGold;
             gt.Leader = "None";
+            gt.Leader2 = string.Empty;
             gt.Days = 0;
             gt.Begin = 0;
             gt.Key = 0;
 
             for (int i = 0; i < gt.Maps.Count; i++)
             {
-                Map map = gt.Maps[i];
-                for (int j = 0; j < map.Players.Count; j++)
+                foreach (PlayerObject player in gt.Maps[i].Players.ToArray()) // 送走会改动名单
                 {
-                    PlayerObject player = map.Players[j];
-                    if (player == null) continue;
-
-                    player.Teleport(Envir.GetMap(player.BindMapIndex), player.BindLocation);
+                    if (player == null || Envir.GetMap(player.BindMapIndex) is not { } home) continue;
+                    player.Teleport(home, player.BindLocation);
                 }
             }
-
-            GTIndex = -1;
-            GTRent = DateTime.MinValue;
-            GTKey = 0;
         }
 
         public bool GTForSale(PlayerObject player, int price)
         {
-            GTMap gt = Envir.GTMapList.First(x => x.Index == GTIndex);
+            GTMap gt = LandMap;
+            if (gt == null || price <= 0) return false;
 
             if (gt.Price > 0)
             {
@@ -911,12 +941,14 @@ namespace Server.MirObjects
 
             gt.Price = price;
             GTPrice = price;
+            NeedSave = true;
             return true;
         }
 
         public bool EndGTSale(PlayerObject player)
         {
-            GTMap gt = Envir.GTMapList.First(x => x.Index == GTIndex);
+            GTMap gt = LandMap;
+            if (gt == null) return false;
 
             if (gt.Price <= 0)
             {
@@ -926,6 +958,7 @@ namespace Server.MirObjects
 
             gt.Price = 0;
             GTPrice = 0;
+            NeedSave = true;
             return true;
         }
 
@@ -1077,10 +1110,15 @@ namespace Server.MirObjects
             TimeRemaining = Settings.Minute * Settings.Guild_WarTime;
         }
 
-        public void EndWar()
+        internal void Forget()
         {
             GuildA.WarringGuilds.Remove(GuildB);
             GuildB.WarringGuilds.Remove(GuildA);
+        }
+
+        public void EndWar()
+        {
+            Forget();
 
             GuildA.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarEndedWithGuild), GuildB.Name), ChatType.Guild);
             GuildB.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarEndedWithGuild), GuildA.Name), ChatType.Guild);

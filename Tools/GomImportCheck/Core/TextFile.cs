@@ -112,7 +112,8 @@ public sealed class TextFile
             string line = raw.Trim();
             if (line.Length == 0 || line[0] is ';') continue;
             content++;
-            if (line.StartsWith("[@") || line[0] is '#' or '{' or '}' or '(') script++;
+            // 整行都是标签的也看得懂：<&Img:…>，窗口多的脚本大半都是这种
+            if (line.StartsWith("[@") || line[0] is '#' or '{' or '}' or '(' || Regex.IsMatch(line, @"^<&?[A-Za-z]+:.*>")) script++;
             else if (Cipher.IsMatch(line) && !line.Contains("/@") && !line.Contains(".txt", StringComparison.OrdinalIgnoreCase)) cipher++;
         }
         return content > 0 && cipher * 2 > content && script * 10 < content;
@@ -126,6 +127,16 @@ public sealed class TextFile
     }
 
     public static string[] Columns(string line) => line.Split([' ', '\t', '\u3000'], StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>命令后面紧贴着写的注释也去掉，引号里的不动。提示文字、网址不要用这个。</summary>
+    public static string StripTight(string line)
+    {
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+            if (line[i] == '"') quoted = !quoted;
+            else if (!quoted && i > 0 && (line[i] == ';' || line[i] == '/' && line[i - 1] != ':' && i + 1 < line.Length && line[i + 1] == '/')) return line[..i].Trim();
+        return line;
+    }
 
     /// <summary>去掉行尾的 ;注释（前面要有空白，免得误伤内容里的分号）。</summary>
     public static string StripComment(string line)

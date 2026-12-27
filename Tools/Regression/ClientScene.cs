@@ -53,5 +53,5 @@ namespace Client.MirControls
 namespace Client.MirScenes
 {
     internal sealed class LoginScene : MirControls.MirScene { }
-    internal static class GameScene { internal static object User; }
+    internal static class GameScene { internal static object User; internal static void ClearServerData() { } }
 }

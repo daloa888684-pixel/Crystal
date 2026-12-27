@@ -9,7 +9,7 @@ public static class ImportReport
 {
     public static string DefaultOutput(string version)
     {
-        version = Path.TrimEndingDirectorySeparator(Path.GetFullPath(version.Trim().Trim('"')));
+        version = GameVersion.Whole(version);
         return Path.Combine(Path.GetDirectoryName(version) ?? Path.GetTempPath(), $"{(Path.GetFileName(version) is { Length: > 0 } last ? last : "版本")}_搬入");
     }
 
@@ -20,9 +20,14 @@ public static class ImportReport
         string counts = string.Join("，", r.Tallies.Where(t => t.InVersion > 0).Select(t => $"{t.Kind} {t.Added + t.Replaced:N0}"));
         string look = unsure > 0 ? $"有 {unsure:N0} 个外观编号拿不准，先用了占位图，在外观对照表里填。" : "";
         string lost = failed > 0 ? $"{failed:N0} 条搬不了，报告里有原因。" : "";
+        if (r.Broken.Count > 0) return (r.Options.Trial ? "先别正式搬：有关键文件没读出来" : "没搬全：有关键文件没读出来", $"{string.Join("；", r.Broken)}。{lost}", false);
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
+        // 只有脚本没有地图文件，是最常见的缺法：开服一定失败，试搬时就要说
+        const string noMaps = "版本里一个 .map 地图文件都没有，这样开不了服。把这个版本的 Map 文件夹放进 Mir200 里再搬。";
+        bool blind = r.MissingMaps.Count > 0 && r.MapFiles.Count == 0 && !r.Options.KeepWorld;
+        if (blind) return (r.Options.Trial ? "试搬完了，缺地图文件" : "搬完了，但是缺地图文件，开不了服", noMaps, false);
         if (r.Options.Trial) return ("试搬完了，还没写数据", $"正式搬会搬进：{counts}。{lost}{look}", true);
-        if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault() ?? "看报告里的服务端提示", false);
+        if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault(p => !p.StartsWith("Envir Stop")) ?? "看报告里的服务端提示", false);
         return (r.Start == null ? "搬完了" : "搬完了，测试服试开成功", $"搬进：{counts}。{lost}{look}", true);
     }
 
@@ -31,6 +36,7 @@ public static class ImportReport
         string output = r.Options.Output, details = Path.Combine(output, "明细");
         try
         {
+            GameVersion.Mark(output);
             Directory.CreateDirectory(details);
             Csv.Write(Path.Combine(details, "没搬的字段和放不下的数值.csv"), ["表", "字段", "名字", "GOM 里的值", "原因"], r.Lost.Select(l => new object[] { l.Table, l.Field, l.Name, l.Value, l.Reason }));
             Csv.Write(Path.Combine(details, "没搬进来的和要看一眼的.csv"), ["种类", "名字或原来那一行", "搬了没有", "说明"], r.Remarks.OrderByDescending(m => m.Skipped).Select(m => new object[] { m.Kind, m.Name, m.Skipped ? "没搬" : "搬了", m.Text }));
@@ -38,6 +44,8 @@ public static class ImportReport
                 r.Items.Select(i => new object[] { i.Index, i.Name, i.Type, i.Image, i.Shape, i.RequiredType, i.RequiredAmount, i.Weight, i.Durability, i.StackSize, i.Price, Stats(i.Stats) }));
             Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性"],
                 r.Monsters.Select(m => new object[] { m.Index, m.Name, (int)m.Image, m.AI, m.Level, m.Experience, m.MoveSpeed, m.AttackSpeed, Stats(m.Stats) }));
+            if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text }));
+            if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");
             File.WriteAllText(r.Report, Html(r), new UTF8Encoding(true));
             return r.Report;
@@ -63,6 +71,8 @@ public static class ImportReport
         else
             h.Append($"<li>先关掉正式服（两个用同一个端口），再打开“{E(Path.GetFileName(r.TestServer))}”里的服务端程序。</li>")
                 .Append(r.MapFiles.Count > 0 ? "<li>把“客户端也要放的地图”里的 .map 复制进测试客户端的 Map 文件夹。有同名的先备份。</li>" : "")
+                .Append(r.Scan.LaidPages.Count == 0 ? "" : r.Scan.Pictures.Source.Length > 0 ? "<li>把“客户端也要放的图”里的 Data 文件夹复制进测试客户端，NPC 窗口的底图和按钮就出来了。</li>"
+                    : $"<li>有 {r.Scan.LaidPages.Count:N0} 页 NPC 窗口还没有图，先用引擎自己画的框，能点能用。要换成真的图，照第一页检查报告里“要导出的图”导出来，选上“导出的图片”再搬一次。</li>")
                 .Append("<li>新建一个账号进去，把主要 NPC 点一遍，打几只怪。</li><li>哪里不对就改“对照表”，再点一次“正式搬”，会另外新建一个，旧的不盖。</li>");
         h.Append("</ol></div>");
 
@@ -78,10 +88,17 @@ public static class ImportReport
         if (r.Start is { } s)
         {
             h.Append("<h2>测试服试开</h2><div class=\"card\">");
-            if (s.Started) h.Append($"<span class=\"green\">开起来了</span>，用了 {s.Seconds:0.0} 秒。载入 {s.Maps:N0} 张地图、{s.Npcs:N0} 个 NPC、{s.Items:N0} 种物品、{s.StartPoints:N0} 个出生点，刷出 {s.Monsters:N0} 只怪（配置里一共 {s.ExpectedMonsters:N0} 只，位置站不下的会少几只）。");
+            if (s.Started) h.Append($"<span class=\"green\">开起来了</span>，用了 {s.Seconds:0.0} 秒。载入 {s.Maps:N0} 张地图、{s.Npcs:N0} 个 NPC、{s.Items:N0} 种物品、{s.StartPoints:N0} 个出生点，刷出 {s.Monsters:N0} 只怪（配置里一共 {s.ExpectedMonsters:N0} 只，位置站不下的会少几只）。商铺 {s.Shop:N0} 件、打造配方 {s.Recipes:N0} 份、城堡 {s.Castles:N0} 座（城门、城墙、弓箭手站好了 {s.CastleUnits:N0} 个）。");
             else h.Append("<span class=\"red\">没开起来</span>。");
             h.Append("</div>");
             if (s.Problems.Count > 0) h.Append($"<details{(s.Started ? "" : " open")}><summary>服务端的提示（{s.Problems.Count:N0}）</summary><p>").Append(string.Join("<br>", s.Problems.Take(100).Select(E))).Append("</p></details>");
+        }
+
+        if (r.Features.Count > 0)
+        {
+            h.Append("<h2>商铺、打造、沙城、经验这些</h2><div class=\"wrap\"><table><tr><th>内容</th><th>搬了没有</th><th>说明</th><th>版本里的文件</th></tr>");
+            foreach (var f in r.Features) h.Append($"<tr><td>{E(f.Name)}</td><td class=\"{(f.State == Importer.Moved ? "green" : f.State == Importer.Partly ? "" : "red")}\">{E(f.State)}</td><td>{E(f.Text)}</td><td><code>{E(f.Source)}</code></td></tr>");
+            h.Append("</table></div>");
         }
 
         Looks(r, h);
@@ -107,8 +124,9 @@ public static class ImportReport
             }
         }
 
-        h.Append("<h2>没有搬的内容</h2><div class=\"card\"><p>商铺（元宝商城）、套装、打造、捆装拆包、限爆表、怪物说话、沙城、升级经验、!Setup.txt 里的参数，这些在引擎里另外设。");
-        if (r.Scan.NotChecked.Count > 0) h.Append($"这个版本里看到的有：{E(string.Join("、", r.Scan.NotChecked.Distinct()))}。");
+        h.Append("<h2>没有搬的内容</h2><div class=\"card\"><p>技能的威力和冷却、!Setup.txt 里上面没列的参数、玩家数据。");
+        var left = r.Scan.NotChecked.Distinct().Where(n => !r.Features.Any(f => n.StartsWith(f.Source.Split('/')[0], StringComparison.OrdinalIgnoreCase)) && !n.StartsWith("Exps.ini", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (left.Count > 0) h.Append($"这个版本里还看到：{E(string.Join("、", left))}。");
         h.Append("</p>").Append(r.Options.KeepWorld ? "" : "<p>这次选的是开新区：引擎自带的地图、NPC、刷怪、任务、攻城没有放进测试服。物品、怪物、技能都保留着。</p>");
         if (r.SharedPages.Count > 0) h.Append($"<p>全局脚本 00Default 里，{r.SharedPages.Count} 个触发两边都有（{E(string.Join("、", r.SharedPages.Take(8)))}），合在一起了：先执行引擎原来的，再执行版本的。</p>");
         foreach (string warning in r.Warnings) h.Append($"<p>提醒：{E(warning)}。</p>");
@@ -122,8 +140,11 @@ public static class ImportReport
 
     private static List<string> First(ImportResult r)
     {
-        var list = new List<string>();
-        foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
+        var list = r.Broken.Select(b => b + "。").ToList();
+        var doors = Report.Doors(r.Scan);
+        if (doors.Count > 0) list.Add($"有 {doors.Count} 个 NPC 的第一页就停用了，点开什么都没有：{string.Join("、", doors.Take(12))}{(doors.Count > 12 ? " 等" : "")}。");
+        if (r.Scan.Stopped.Count > 0) list.Add($"有 {r.Scan.Stopped.Count} 个脚本页面停用了，玩家点了会看到“{ScriptConverter.StoppedMessage}”。是哪些、为什么，看“导入检查”那份报告。");
+        foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains("出生点的地图") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
         var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).GroupBy(e => e.Kind).OrderByDescending(g => g.Sum(e => e.Users.Count)).ToList();
         if (unsure.Count > 0) list.Add($"外观编号有拿不准的：{string.Join("、", unsure.Select(g => $"{g.Key} {g.Count():N0} 个"))}。现在是占位图，能玩，但样子不对，在“对照表\\{Tables.Looks}”里填。");
         var skipped = r.Tallies.Where(t => t.Skipped > 0).ToList();
