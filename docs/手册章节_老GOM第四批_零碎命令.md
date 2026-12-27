@@ -36,7 +36,7 @@ LOCALMESSAGE "正在比武，武器不能脱" System
 | `SETSTORAGEOPEN 2 1` | 开第二页仓库，一直有效。引擎只有两页 |
 | `CLEARPASSWORD` | 清掉仓库密码 |
 | `ADDGUILDMEMBER 行会 人名` | 把在线的人加进行会。不在线、有行会了、行会满了就停下 |
-| `HIGHLEVELKILLMONFIXEXP 720` | 720 秒内，等级比怪高也拿满经验。写 0 或者 1 是引擎原来的关和开。后面老 GOM 的“保存”引擎没有，下线就没了 |
+| `HIGHLEVELKILLMONFIXEXP 720` | 720 秒内，等级比怪高也拿满经验。写 0 或者 1（`OFF`、`ON`）是引擎原来的关和开。后面老 GOM 的“保存”引擎没有，下线就没了 |
 | `GETUPGRADECOUNT 1 N1` | 武器升了几星，放进 N1。位置写 `all` 是全身加起来，`-1` 是物品框里那件 |
 | `MOV S1` | 只写变量，不写值，就是清空 |
 | `REFRESHBAG`、`LOADFILETOMEMORY 文件 0` | 收下不报错。引擎背包有变化当场就发，文本文件本来就在内存里读 |
