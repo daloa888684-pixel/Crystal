@@ -132,6 +132,7 @@ internal static partial class MergeNames
             foreach (ItemRentalInformation rented in character.RentedItems)
                 if (Names.Equals(rented.RentingPlayerName, original)) rented.RentingPlayerName = name;
         }
+        RenameElsewhere(world, role, original, name); //（claude/gom-cmd5-life）
         RewriteLists(original, name, "角色");
     }
 

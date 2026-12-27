@@ -5239,6 +5239,7 @@ namespace Server.MirEnvir
                         continue;
 
                     var rentingPlayer = GetCharacterInfo(rentedItemInfo.RentingPlayerName);
+                    if (rentingPlayer == null) continue; //租的人删号了，别挡着后面的（claude/gom-cmd5-life）
 
                     for (var i = 0; i < rentingPlayer.Inventory.Length; i++)
                     {
@@ -5259,7 +5260,7 @@ namespace Server.MirEnvir
                             continue;
                         }
 
-                        ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false);
+                        if (!ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false)) continue; //没还成的别删（claude/gom-cmd5-life）
                         rentingPlayer.Inventory[i] = null;
                         rentingPlayer.HasRentedItem = false;
 
@@ -5287,7 +5288,7 @@ namespace Server.MirEnvir
                             continue;
                         }
 
-                        ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false);
+                        if (!ReturnRentalItem(item, item.RentalInformation.OwnerName, rentingPlayer, false)) continue; //（claude/gom-cmd5-life）
                         rentingPlayer.Equipment[i] = null;
                         rentingPlayer.HasRentedItem = false;
 
@@ -5327,6 +5328,11 @@ namespace Server.MirEnvir
             }
 
             var owner = GetCharacterInfo(ownerName);
+            if (owner == null) //主人没了（claude/gom-cmd5-life）
+            {
+                MessageQueue.Enqueue($"租出去的「{rentedItem.Info.FriendlyName}」找不到主人「{ownerName}」，还不回去，留在「{rentingCharacterInfo.Name}」那里");
+                return false;
+            }
             var returnItems = new List<UserItem>();
 
             foreach (var rentalInformation in owner.RentedItems)

@@ -1,0 +1,13 @@
+[@Main]
+#SAY
+<改名/@Rename> <租客改名/@Rename2>
+
+[@Rename]
+#ACT
+CHANGEHUMNAME 出租人新名
+LOCALMESSAGE "QA-OLD:改完 <$USERNAME>" System
+
+[@Rename2]
+#ACT
+CHANGEHUMNAME 租客新名
+LOCALMESSAGE "QA-OLD:改完 <$USERNAME>" System

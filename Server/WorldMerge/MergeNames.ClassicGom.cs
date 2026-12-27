@@ -1,6 +1,7 @@
 using System.Text;
 using Server.MirDatabase;
 using Server.MirEnvir;
+using Server.MirObjects;
 
 namespace Server.WorldMerge;
 
@@ -17,6 +18,33 @@ internal static partial class MergeNames
             foreach (string path in Directory.EnumerateFiles(Settings.NameListPath, "*.txt", SearchOption.AllDirectories)) ReplaceName(path, original, name);
             world.SaveAccounts();
         }
+    }
+
+    /// <summary>租出去的东西上记着主人的名字，到期按名字还；排行榜也按名字找人。</summary>
+    private static void RenameElsewhere(Envir world, CharacterInfo role, string original, string name)
+    {
+        foreach (UserItem item in world.AccountList.SelectMany(account => account.Storage)
+                     .Concat(world.CharacterList.Concat(world.HeroList).SelectMany(owner => owner.Inventory.Concat(owner.Equipment).Append(owner.CurrentRefine)))
+                     .Concat(world.CharacterList.SelectMany(owner => owner.Mail).SelectMany(mail => mail.Items))
+                     .Concat(world.Auctions.Select(auction => auction.Item))
+                     .Concat(world.GuildList.SelectMany(guild => guild.StoredItems).Select(slot => slot?.Item)))
+            if (item?.RentalInformation is { } rental && Names.Equals(rental.OwnerName, original)) rental.OwnerName = name;
+
+        foreach (RankCharacterInfo row in world.RankClass.Append(world.RankTop).Where(list => list != null).SelectMany(list => list))
+            if (row.PlayerId == role.Index) (row.Name, row.LastUpdated) = (name, world.Now);
+    }
+
+    /// <summary>行会文件比账号晚存。改名以后马上断电，行会里还是旧名字，所以按人物编号找，顺手把名字改对。</summary>
+    internal static GuildRank FindGuildRank(GuildObject guild, CharacterInfo role)
+    {
+        foreach (GuildRank rank in guild.Ranks)
+            foreach (GuildMember member in rank.Members)
+            {
+                if (member.Id != role.Index) continue;
+                if (member.Name != role.Name) (member.Name, guild.NeedSave) = (role.Name, true);
+                return rank;
+            }
+        return guild.FindRank(role.Name);
     }
 
     /// <summary>名单里整行是这个名字、[名字]、或者“名字 别的内容”的，换成新名字。返回换了几行，读写不了返回 -1。</summary>

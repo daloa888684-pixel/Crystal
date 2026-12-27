@@ -1408,7 +1408,6 @@ namespace Server.MirObjects
             Enqueue(new S.StartGame { Result = 4, Resolution = Settings.AllowedResolution, RequestScriptViewport = true });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
             MergeNames.Notice(this);
-            ClassicGomOffline.Claim(this); //OFFLINEPLAY（claude/gom-cmd5-life）
 
             if (Settings.TestServer && !CrossSiege.IsCenter)
             {
@@ -1436,7 +1435,7 @@ namespace Server.MirObjects
                 }
                 else
                 {
-                    MyGuildRank = MyGuild.FindRank(Info.Name);
+                    MyGuildRank = MergeNames.FindGuildRank(MyGuild, Info); //按编号找，名字对不上就改过来（claude/gom-cmd5-life）
                     if (MyGuildRank == null)
                     {
                         MyGuild = null;
@@ -1604,6 +1603,7 @@ namespace Server.MirObjects
             // **** NEW: apply map entry rules on login (NoPets/NoGroup/NoHero + MapEnter + party UI) ****
             // This ensures pets unfreeze if the current map allows pets, disbands on NoGroup, and despawns hero on NoHero.
             ApplyMapEntryRules(true);
+            ClassicGomOffline.Claim(this); //OFFLINEPLAY：客户端收到人物资料以后才能给经验（claude/gom-cmd5-life）
 
             if (InSafeZone && Info.LastLogoutDate > DateTime.MinValue)
             {

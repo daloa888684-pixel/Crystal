@@ -27,8 +27,14 @@ internal static class ClassicGomOffline
     internal static void Claim(PlayerObject player)
     {
         if (player.Extra.OfflinePlay is not { } record) return;
-        player.Extra.OfflinePlay = null;
         long away = Math.Clamp((long)(DateTime.UtcNow - record.FromUtc).TotalMinutes, 0, Math.Clamp(record.Minutes, 0, MostMinutes));
+        if (away > 0 && record.ExpPerMinute > 0 && (!player.CanGainExp || player.CurrentMap?.Info.NoExperience == true))
+        {
+            record.Minutes = (int)away; // 分钟数到这里为止，后面在线的时间不算
+            player.ReceiveChat($"离线挂机算了 {away} 分钟。这张地图不给经验，先留着，换张地图再上线就给你。", ChatType.System);
+            return;
+        }
+        player.Extra.OfflinePlay = null;
         long exp = Math.Min(uint.MaxValue, away * Math.Clamp(record.ExpPerMinute, 0, int.MaxValue));
         if (exp == 0) { player.ReceiveChat("离线挂机不到一分钟，没有经验。", ChatType.System); return; }
         player.ReceiveChat($"离线挂机算了 {away} 分钟，得到 {exp:N0} 点经验。", ChatType.System);
