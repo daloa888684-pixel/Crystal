@@ -47,6 +47,7 @@ public static class Scanner
         AddVariables(result, rewriter);
         progress("让引擎把改好的脚本载入一遍…");
         Verify(engine, result, progress);
+        result.Pitfalls = Pitfalls.Find(result);
         if (result.ScriptFiles == 0 && result.Encrypted.Count == 0) result.Warnings.Add("Market_Def、QuestDiary 这些文件夹里没有读到脚本，确认一下拖的是不是完整的版本");
         return result;
     }
