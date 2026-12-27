@@ -74,6 +74,7 @@ internal static partial class Scenarios
             Check.That(blades.Length == 3, "验货的刀没准备好");
             foreach (var blade in blades) await one.Send(new C.CheckRefine { UniqueID = blade.UniqueID }, token);
             await Said(one, "成功 验收成刀:" + blades[0].UniqueID);
+            await one.Expect<S.RefreshItem>(token, packet => packet.Item.UniqueID == blades[0].UniqueID && packet.Item.AddedStats[Stat.MaxSC] == 4);
             await Said(one, "失败 验收败刀");
             await Said(one, "碎了 验收败刀:5");
             await one.Select(await OpenGuide(one, token), "@REFINECOLLECT", token);

@@ -15,12 +15,17 @@ SET [78] 0
 LOCALMESSAGE "你动了，挖宝中断" System
 
 [@Run]
+#IF
+CHECK [78] 1
 #ACT
-GOTO @Walk
+SET [78] 0
+LOCALMESSAGE "你跑动了，挖宝中断" System
 ```
 
 - 走一步跑 `[@Walk]`，跑一步跑 `[@Run]`，骑马跑算 `[@Run]`。被挡住没走成的不算。
 - 一个人一秒最多触发 4 次。走路人人都在走，这两页里只写判断和标记，别写读文件、刷怪这样的重活。
+- 两页各写各的，别用 `GOTO` 从一页跳到另一页，跳过去的那页会跑两遍。
+- 这两页里别给东西、别加经验：走一步给一次，来回走就能刷。
 - 不写这两页，引擎不多做事。
 
 ## 武器升级触发
@@ -41,9 +46,11 @@ GLOBALMESSAGE "<$USERNAME> 的 <$CURRTEMNAME> 升级成功" System
 
 [@WeaponRefineBroke]
 #ACT
-LOCALMESSAGE "<$CURRTEMNAME> 碎了，给你一点安慰" System
-GIVEGOLD 10000
+LOCALMESSAGE "<$CURRTEMNAME> 碎了，下次多放点材料" System
 ```
+
+- `[@WeaponRefineBroke]` 和 `[@WeaponRefineFail]` 里别给钱、给材料。升级可以不放材料，拿最便宜的武器去碎，一次只花一千多金币，给多了就能刷。
+- `[@GetBackupgWeapon]` 在取回的时候就跑，不管升没升成，过期退回来也跑，所以只放提示，别在这里加属性。
 
 失败碎不碎，看 `Configs/RefineSystem.ini` 的 `FailureBreakWeapon`，默认不碎。
 
@@ -68,23 +75,31 @@ LOCALMESSAGE "你的武器有灵气护着，没被诅咒" System
 关联一件物品之后，后面命令的位置写 `-1`，指的就是这一件。
 
 ```text
-[@给剑]
+[@买剑]
+#IF
+CHECKGOLD > 50000
 #ACT
+TAKEGOLD 50000
 GIVE 乌木剑 1
 LINKGIVEITEM
 CHANGEITEMADDVALUE -1 MaxDC + 2
 SENDUPGRADEITEM
 
-[@GetBackupgWeapon]
+[@WeaponRefineSuccess]
+#IF
+RANDOM 10
 #ACT
 LINKGIVEITEM
 CHANGEITEMADDVALUE -1 MaxDC + 1
 SENDUPGRADEITEM
+LOCALMESSAGE "运气好，多加了一点攻击" System
 ```
+
+先扣钱、再给东西，扣不到就停。加属性的写在 `[@WeaponRefineSuccess]` 里，升成了才有。
 
 | 命令 | 做什么 |
 |---|---|
-| `LINKGIVEITEM` | 关联刚用 `GIVE` 给的那件；一次给了几件，是最后一件。写在取回武器的触发里，就是取回的那件 |
+| `LINKGIVEITEM` | 关联刚用 `GIVE` 给的那件；一次给了几件，是最后一件。写在武器升级成功、取回武器的触发里，就是那件武器 |
 | `LINKBAGITEM 唯一编号`、`LINKITEMBYMAKEINDEX 唯一编号` | 关联背包里的一件，穿在身上的不算 |
 | `DELLINKITEM [数量]` | 删掉关联的那件。不写数量或写 0 是整件，叠着的物品可以只删几个 |
 | `SENDUPGRADEITEM`、`UPDATEBOXITEM -1` | 把改过的样子发给客户端，改完要写 |
