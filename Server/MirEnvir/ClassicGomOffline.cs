@@ -21,7 +21,7 @@ internal static class ClassicGomOffline
     internal static void Leave(PlayerObject player, int minutes, long expPerMinute)
     {
         player.Extra.OfflinePlay = new OfflinePlayRecord { FromUtc = DateTime.UtcNow, Minutes = minutes, ExpPerMinute = expPerMinute };
-        player.Connection?.SendDisconnect(4);
+        GomAdminRates.Kick(player); // 等这一页跑完再断开
     }
 
     internal static void Claim(PlayerObject player)
