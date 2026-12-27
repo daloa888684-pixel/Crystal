@@ -87,7 +87,11 @@ internal sealed partial class EngineConsoleForm : Form
         timer.Tick += Tick;
         timer.Start();
         FormClosing += OnClosing;
-        Shown += (_, _) => ScheduleAutomaticStart();
+        Shown += (_, _) =>
+        {
+            if (data.RestoreWarning is { } warning) Write(warning, Color.Red);
+            ScheduleAutomaticStart();
+        };
     }
 
     protected override void Dispose(bool disposing)
@@ -379,6 +383,7 @@ internal sealed partial class EngineConsoleForm : Form
         try
         {
             EnsureOffline();
+            if (data.RestoreWarning is { } warning) throw new InvalidOperationException(warning);
             Settings.Load();
             Program.CheckLocalConfiguration();
             var address = IPAddress.Parse(Settings.IPAddress);
@@ -386,7 +391,9 @@ internal sealed partial class EngineConsoleForm : Form
                     listener.Address.Equals(address) && (listener.Port == Settings.Port || listener.Port == 3000)))
                 throw new InvalidOperationException("回环端口已被占用，请先关闭对应的本机服务。");
 
-            if (savedStartupBackup)
+            if (savedStartupBackup && data.SaveInterrupted)
+                Write("上次存盘没存完，这次开服前不备份，由服务端先把存档收拾好。", Color.Khaki);
+            else if (savedStartupBackup)
             {
                 try { await CreateBackup(backupPlan.Scope); }
                 catch (Exception error) { throw new InvalidOperationException("开服前备份失败：" + error.Message, error); }
