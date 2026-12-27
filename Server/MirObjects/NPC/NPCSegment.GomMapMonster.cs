@@ -241,7 +241,7 @@ namespace Server.MirObjects
             return null;
         }
 
-        private static void SpawnScriptMonsters(PlayerObject player, List<string> p)
+        private void SpawnScriptMonsters(PlayerObject player, List<string> p)
         {
             if (EtSpawnControl.PauseScript) return;
 
@@ -259,20 +259,40 @@ namespace Server.MirObjects
                 colour = parsed;
             }
 
+            List<Point> spare = null;
             for (int i = 0; i < count; i++)
             {
-                for (int attempt = 0; attempt < 16; attempt++)
+                if (RandomSpot(map, pos, radius, ref spare) is not { } location)
                 {
-                    var location = new Point(pos.X + Envir.Random.Next(-radius, radius + 1), pos.Y + Envir.Random.Next(-radius, radius + 1));
-                    if (!IsScriptWalkable(map, location)) continue;
-                    MonsterObject monster = MonsterObject.GetMonster(info);
-                    if (monster == null) return;
-                    monster.ScriptMapMarker = (byte)marker;
-                    monster.ScriptMapNameColour = colour;
-                    if (colour.HasValue) monster.NameColour = colour.Value;
-                    if (monster.Spawn(map, location)) break;
+                    if (spare.Count == 0 && i == 0) GomParseError($"MONGENEX 在 {map.Info.FileName} 的 {pos.X},{pos.Y} 周围 {radius} 格没有能站的地方，一只也没刷出来");
+                    return;
                 }
+                MonsterObject monster = MonsterObject.GetMonster(info);
+                if (monster == null) return;
+                monster.ScriptMapMarker = (byte)marker;
+                monster.ScriptMapNameColour = colour;
+                if (colour.HasValue) monster.NameColour = colour.Value;
+                monster.Spawn(map, location);
             }
+        }
+
+        /// <summary>范围里随机一个空格子。多半是墙的地方随机碰不到，就把能站的全找出来再挑，免得少刷。</summary>
+        private static Point? RandomSpot(Map map, Point centre, int radius, ref List<Point> spare)
+        {
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                var point = new Point(centre.X + Envir.Random.Next(-radius, radius + 1), centre.Y + Envir.Random.Next(-radius, radius + 1));
+                if (IsScriptWalkable(map, point)) return point;
+            }
+            if (spare == null)
+            {
+                spare = [];
+                for (int x = centre.X - radius; x <= centre.X + radius; x++)
+                    for (int y = centre.Y - radius; y <= centre.Y + radius; y++)
+                        if (map.ValidPoint(x, y)) spare.Add(new Point(x, y));
+            }
+            var free = spare.Where(point => IsScriptWalkable(map, point)).ToList();
+            return free.Count == 0 ? null : free[Envir.Random.Next(free.Count)];
         }
 
         private static void MoveScriptMonster(PlayerObject player, List<string> p)
