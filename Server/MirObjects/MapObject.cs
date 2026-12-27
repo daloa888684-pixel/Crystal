@@ -391,7 +391,7 @@ namespace Server.MirObjects
                 throw new InvalidOperationException("Node is not null, Object already spawned");
 
             ConsecutiveErrors = 0;
-            Node = Envir.Objects.AddLast(this);
+            Node = Envir.AddObject(this);
             if ((Race == ObjectType.Monster) && Settings.Multithreaded)
             {
                 SpawnThread = CurrentMap.Thread;
@@ -411,7 +411,7 @@ namespace Server.MirObjects
                 throw new InvalidOperationException("Node is null, Object already Despawned");
             
             Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
-            Envir.Objects.Remove(Node);
+            Envir.RemoveObject(Node);
             if (Settings.Multithreaded && (Race == ObjectType.Monster))
             {
                 Envir.MobThreads[SpawnThread].ObjectsList.Remove(NodeThreaded);
