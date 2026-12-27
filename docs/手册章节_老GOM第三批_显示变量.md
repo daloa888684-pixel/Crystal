@@ -92,6 +92,8 @@ LOCALMESSAGE "你要买 <$SCRIPTPARAM2>，价钱 <$SCRIPTPARAM1>" System
 LOCALMESSAGE "没有这样东西" System
 ```
 
+按钮里的参数只能写死，`<买/@买(<$STR(U1)>)>` 这样写变量不行。
+
 ### 验证码
 
 ```text
@@ -110,4 +112,4 @@ LOCALMESSAGE "对了" System
 LOCALMESSAGE "不对，重新来" System
 ```
 
-一个数只能猜一次，对不对都作废，要再出一个。掉线也作废。
+一个数只能猜一次，对不对都作废，要再出一个。掉线也作废。同一页里写几段 `CHECKRANDOMNO`，答案都一样。
