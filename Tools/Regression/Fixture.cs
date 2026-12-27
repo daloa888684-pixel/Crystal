@@ -1402,7 +1402,7 @@ internal static class Fixture
         const uint price = 6000;
         var seller = MakeRole(1, MarketGold - 2 * Globals.AuctionCost);
         var buyer = MakeRole(2, MarketGold - ExpiryBid);
-        var expiredAt = DateTime.Now.AddDays(-Globals.ConsignmentLength).AddMinutes(-1);
+        var expiredAt = world.Now.AddDays(-Globals.ConsignmentLength).AddMinutes(-1);
         var noBid = new AuctionInfo(seller, world.CreateFreshItem(sword), price, MarketItemType.Auction)
         {
             ConsignmentDate = expiredAt

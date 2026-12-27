@@ -107,7 +107,8 @@ namespace Server.MirNetwork
             }
             catch (Exception ex)
             {
-                MessageQueue.Enqueue(ex);
+                RuntimeGuard.Report("状态连接处理", ex, this);
+                Disconnect();
             }
         }
         public void Disconnect()
@@ -126,7 +127,7 @@ namespace Server.MirNetwork
             }
             catch (Exception ex)
             {
-                MessageQueue.Enqueue(ex);
+                RuntimeGuard.Report("关闭状态连接", ex, this);
             }
         }
         public void SendDisconnect()

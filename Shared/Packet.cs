@@ -55,51 +55,49 @@ public abstract class Packet
     /// <summary>正在把数据包写成要发给对方的字节（服务端发给客户端时用来替换显示名）。</summary>
     [ThreadStatic] public static bool Serializing;
 
-    public IEnumerable<byte> GetPacketBytes()
+    public IEnumerable<byte> GetPacketBytes() => GetDeliveryBytes(false);
+
+    // 仍以原格式序列化。只有明确协商且需要分段的下行清单才有多个完整帧。
+    public byte[] GetDeliveryBytes(bool allowListParts)
     {
-        if (Index < 0) return new byte[0];
-
-        byte[] data, mem;
-
-        using (var ms = new MemoryStream())
+        if (Index < 0) return Array.Empty<byte>();
+        byte[] payload;
+        using (var stream = new MemoryStream())
         {
-            using (var writer = new BinaryWriter(ms))
+            using (var writer = new BinaryWriter(stream))
             {
                 bool wasSerializing = Serializing;
                 Serializing = true;
-                try
-                {
-                    WritePacket(writer);
-                }
-                finally
-                {
-                    Serializing = wasSerializing;
-                }
+                try { WritePacket(writer); }
+                finally { Serializing = wasSerializing; }
             }
-
-            mem = Compressed ? CompressPacket(ms.ToArray()) : ms.ToArray();
+            payload = stream.ToArray();
         }
-
-        if (mem.Length > ushort.MaxValue - HeaderSize)
-            throw new InvalidDataException("Packet exceeds the maximum frame length.");
-
-        using (var ms = new MemoryStream())
+        if (Compressed) payload = CompressPacket(payload);
+        if (payload.Length > ushort.MaxValue - HeaderSize)
         {
-            ms.SetLength(2);
-            ms.Seek(2, SeekOrigin.Begin);
-            using (var writer = new BinaryWriter(ms))
-            {
-                writer.Write(Index);
-                writer.Write(mem);
-
-                ms.Seek(0, SeekOrigin.Begin);
-                writer.Write((ushort)ms.Length);
-
-                data = ms.ToArray();
-            }
+            if (allowListParts && this is S.UserStorage or S.GuildStorageList or S.ReceiveMail)
+                return S.ListPart.Pack(Index, payload);
+            throw new InvalidDataException("数据超过单帧长度限制。");
         }
 
-        return data;
+        using var frame = new MemoryStream(payload.Length + HeaderSize);
+        using var output = new BinaryWriter(frame);
+        output.Write((ushort)(payload.Length + HeaderSize));
+        output.Write(Index);
+        output.Write(payload);
+        return frame.ToArray();
+    }
+
+    internal static Packet ReadList(short kind, byte[] payload)
+    {
+        if (!S.ListPart.Allowed(kind)) throw new InvalidDataException("列表类型不支持。");
+        var result = GetServerPacket(kind);
+        using var input = new MemoryStream(payload, writable: false);
+        using var reader = new BinaryReader(input);
+        result.ReadPacket(reader);
+        if (input.Position != input.Length) throw new InvalidDataException("列表末尾存在未读内容。");
+        return result;
     }
 
     protected abstract void ReadPacket(BinaryReader reader);
@@ -1065,6 +1063,8 @@ public abstract class Packet
                 return new S.ScriptExperience();
             case (short)ServerPacketIds.ScriptRunTrail:
                 return new S.ScriptRunTrail();
+            case (short)ServerPacketIds.ListPart:
+                return new S.ListPart();
             case (short)ServerPacketIds.CrossSiegeTravel:
                 return new S.CrossSiegeTravel();
             case (short)ServerPacketIds.ScriptBodyScale:

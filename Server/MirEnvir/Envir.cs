@@ -119,7 +119,8 @@ namespace Server.MirEnvir
         public DateTime Now =>
             _startTime.AddMilliseconds(Time);
 
-        public bool Running { get; private set; }
+        private volatile bool _running;
+        public bool Running { get => _running; private set => _running = value; }
 
 
         private static uint _objectID;
@@ -133,7 +134,7 @@ namespace Server.MirEnvir
 
         public RandomProvider Random = new RandomProvider();
 
-        private Thread _thread;
+        private volatile Thread _thread;
         private TcpListener _listener;
         private bool StatusPortEnabled = true;
         public List<MirStatusConnection> StatusConnections = new List<MirStatusConnection>();
@@ -2072,8 +2073,6 @@ namespace Server.MirEnvir
                 {
                     MessageQueue.Enqueue(canstartserver);
                     StopEnvir();
-                    _thread = null;
-                    Stop();
                     return;
                 }
 
@@ -2115,14 +2114,14 @@ namespace Server.MirEnvir
                         {
                             conTime = Time;
 
-                            ProcessConfigurationReloads();
-                            AdjustLights();
+                            RuntimeGuard.Run("配置重载", this, static world => world.ProcessConfigurationReloads());
+                            RuntimeGuard.Run("调整光照", this, static world => world.AdjustLights());
 
                             lock (Connections)
                             {
                                 for (var i = Connections.Count - 1; i >= 0; i--)
                                 {
-                                    Connections[i].Process();
+                                    ProcessConnection(Connections[i]);
                                 }
                             }
 
@@ -2130,7 +2129,7 @@ namespace Server.MirEnvir
                             {
                                 for (var i = StatusConnections.Count - 1; i >= 0; i--)
                                 {
-                                    StatusConnections[i].Process();
+                                    ProcessStatus(StatusConnections[i]);
                                 }
                             }
                         }
@@ -2184,8 +2183,7 @@ namespace Server.MirEnvir
                             {
                                 if (Time > current.Value.OperateTime)
                                 {
-                                    current.Value.Process();
-                                    if (current.List == Objects) current.Value.SetOperateTime();
+                                    ProcessActor(current.Value);
                                 }
                                 processCount++;
                             }
@@ -2193,11 +2191,11 @@ namespace Server.MirEnvir
                         }
 
                         for (var i = 0; i < MapList.Count; i++)
-                            MapList[i].Process();
+                            ProcessMap(MapList[i]);
 
-                        DragonSystem?.Process();
+                        RuntimeGuard.Run("龙系统", this, static world => world.DragonSystem?.Process());
 
-                        Process();
+                        RuntimeGuard.Run("系统调度", this, static world => world.Process());
 
                         int configuredSaveMinutes = Settings.SaveDelay;
                         if (saveMinutes != configuredSaveMinutes)
@@ -2209,11 +2207,11 @@ namespace Server.MirEnvir
                         if (Time >= saveTime)
                         {
                             saveTime = Time + saveMinutes * Settings.Minute;
-                            BeginSaveAccounts();
-                            SaveDB();
-                            SaveGuilds();
-                            SaveGoods();
-                            SaveConquests();
+                            RuntimeGuard.Run("提交账号存盘", this, static world => world.BeginSaveAccounts());
+                            RuntimeGuard.Run("世界库存盘", this, static world => world.SaveDB());
+                            RuntimeGuard.Run("行会存盘", this, static world => world.SaveGuilds());
+                            RuntimeGuard.Run("商品存盘", this, static world => world.SaveGoods());
+                            RuntimeGuard.Run("城堡存盘", this, static world => world.SaveConquests());
                         }
 
                         var nowOnline = M2ConsoleOptions.Current;
@@ -2223,9 +2221,13 @@ namespace Server.MirEnvir
                         if (Time >= userTime)
                         {
                             userTime = Time + online.Interval * Settings.Second;
-                            string notice = online.BroadcastText(Players.Count);
-                            if (notice != null)
-                                Broadcast(new S.Chat { Message = notice, Type = ChatType.Hint });
+                            try
+                            {
+                                string notice = online.BroadcastText(Players.Count);
+                                if (notice != null)
+                                    Broadcast(new S.Chat { Message = notice, Type = ChatType.Hint });
+                            }
+                            catch (Exception error) { RuntimeGuard.Report("人数公告", error); }
                         }
 
                         int configuredNoticeMinutes = Settings.LineMessageTimer;
@@ -2238,34 +2240,26 @@ namespace Server.MirEnvir
                         if (LineMessages.Count > 0 && Time >= lineMessageTime)
                         {
                             lineMessageTime = Time + noticeMinutes * Settings.Minute;
-                            Broadcast(new S.Chat
+                            RuntimeGuard.Run("滚动公告", this, static world => world.Broadcast(new S.Chat
                             {
-                                Message = LineMessages[Random.Next(LineMessages.Count)],
+                                Message = LineMessages[world.Random.Next(LineMessages.Count)],
                                 Type = ChatType.LineMessage
-                            });
+                            }));
                         }
-                        SmallGameConfigs.Tick(this);
+                        RuntimeGuard.Run("运行配置", this, static world => SmallGameConfigs.Tick(world));
 
                         //   if (Players.Count == 0) Thread.Sleep(1);
                         //   GC.Collect();
                     }
                 }
-                catch (Exception ex)
+                catch (Exception error)
                 {
+                    RuntimeGuard.Report("主循环意外退出", error);
                     lock (Connections)
                     {
-                        for (var i = Connections.Count - 1; i >= 0; i--)
-                            Connections[i].SendDisconnect(3);
+                        foreach (var connection in Connections.ToArray())
+                            RuntimeGuard.Run("主循环通知断开", connection, static c => c.SendDisconnect(3));
                     }
-
-                    // Get stack trace for the exception with source file information
-                    var st = new StackTrace(ex, true);
-                    // Get the top stack frame
-                    var frame = st.GetFrame(0);
-                    // Get the line number from the stack frame
-                    var line = frame.GetFileLineNumber();
-
-                    MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.InnerWorkloopErrorLine), line, ex));
                 }
 
                 StopNetwork();
@@ -2274,19 +2268,24 @@ namespace Server.MirEnvir
                 SaveGuilds(true);
                 SaveConquests(true);
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                // Get stack trace for the exception with source file information
-                var st = new StackTrace(ex, true);
-                // Get the top stack frame
-                var frame = st.GetFrame(0);
-                // Get the line number from the stack frame
-                var line = frame.GetFileLineNumber();
-
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.OuterWorkloopErrorLine), line, ex));
+                RuntimeGuard.Report("运行环境启动或收尾", error);
             }
-
-            _thread = null;
+            finally
+            {
+                // 即使监听只成功了一半，也必须让控制台回到已停止状态。
+                Running = false;
+                try
+                {
+                    RuntimeGuard.Run("停止后台处理", SignalStop);
+                    RuntimeGuard.Run("停止游戏监听", () => _listener?.Stop());
+                    RuntimeGuard.Run("停止状态监听", () => _StatusPort?.Stop());
+                    RuntimeGuard.Run("停止管理服务", () => http?.Stop());
+                    RuntimeGuard.Run("停止充值服务", () => Recharge.RechargeSystem.Stop());
+                }
+                finally { _thread = null; }
+            }
         }
 
         private void ThreadLoop(MobThread Info)
@@ -2344,22 +2343,22 @@ namespace Server.MirEnvir
 
         public void Process()
         {
-            DynamicNpcRoutes.Process();
-            ScriptExternalData.Process(this);
-            ProcessDatabaseReload();
-            ProcessCastleOverview();
-            ProcessM2Balances();
-            GomMovePet.Process(); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
-            Recharge.RechargeSystem.Process(this);
-            ScriptTriggers.Process(); //脚本触发（feature-script-vars）
-            DungeonSystem.Process(); //副本计时结算（feature-dungeon）
-            GomMirrorMaps.Process();
-            GomAdminRates.ProcessPending(); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
+            RuntimeGuard.Run("动态NPC路由", this, static world => world.DynamicNpcRoutes.Process());
+            RuntimeGuard.Run("脚本外部数据", this, static world => ScriptExternalData.Process(world));
+            RuntimeGuard.Run("数据库重载", this, static world => world.ProcessDatabaseReload());
+            RuntimeGuard.Run("城堡概况", this, static world => world.ProcessCastleOverview());
+            RuntimeGuard.Run("M2余额", this, static world => world.ProcessM2Balances());
+            RuntimeGuard.Run("技能与宠物", static () => GomMovePet.Process()); //技能冷却显示还原、宝宝攻击倍数到时（claude/gom-move-magic-pet）
+            RuntimeGuard.Run("充值系统", this, static world => Recharge.RechargeSystem.Process(world));
+            RuntimeGuard.Run("脚本触发", static () => ScriptTriggers.Process()); //脚本触发（feature-script-vars）
+            RuntimeGuard.Run("副本计时", static () => DungeonSystem.Process()); //副本计时结算（feature-dungeon）
+            RuntimeGuard.Run("镜像地图", static () => GomMirrorMaps.Process());
+            RuntimeGuard.Run("管理命令", static () => GomAdminRates.ProcessPending()); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
 
             if (Now.Day != dailyTime)
             {
                 dailyTime = Now.Day;
-                ProcessNewDay();
+                RuntimeGuard.Run("每日刷新", this, static world => world.ProcessNewDay());
             }
 
             if (Time >= warTime)
@@ -2367,11 +2366,15 @@ namespace Server.MirEnvir
                 warTime = Time + Settings.Minute;
                 for (var i = GuildsAtWar.Count - 1; i >= 0; i--)
                 {
-                    GuildsAtWar[i].TimeRemaining -= Settings.Minute;
-
-                    if (GuildsAtWar[i].TimeRemaining >= 0) continue;
-                    GuildsAtWar[i].EndWar();
-                    GuildsAtWar.RemoveAt(i);
+                    try
+                    {
+                        var war = GuildsAtWar[i];
+                        war.TimeRemaining -= Settings.Minute;
+                        if (war.TimeRemaining >= 0) continue;
+                        war.EndWar();
+                        GuildsAtWar.Remove(war);
+                    }
+                    catch (Exception error) { RuntimeGuard.Report("行会战", error); }
                 }
             }
 
@@ -2380,61 +2383,63 @@ namespace Server.MirEnvir
                 guildTime = Time + Settings.Minute;
                 for (var i = 0; i < Guilds.Count; i++)
                 {
-                    Guilds[i].Process();
+                    RuntimeGuard.Run("行会处理", Guilds[i], static guild => guild.Process());
                 }
             }
 
             if (Time >= conquestTime)
             {
                 conquestTime = Time + Settings.Second * 10;
-                CrossSiegeWar.Tick();
-                CrossSiegeRewards.Tick();
+                RuntimeGuard.Run("跨服攻城", static () => CrossSiegeWar.Tick());
+                RuntimeGuard.Run("跨服奖励", static () => CrossSiegeRewards.Tick());
                 for (var i = 0; i < Conquests.Count; i++)
                 {
-                    Conquests[i].Process();
+                    RuntimeGuard.Run("城堡处理", Conquests[i], static castle => castle.Process());
                 }
             }
 
             if (Time >= rentalItemsTime)
             {
                 rentalItemsTime = Time + Settings.Minute * 5;
-                ProcessRentedItems();
+                RuntimeGuard.Run("租赁计时", this, static world => world.ProcessRentedItems());
             }
 
             if (Time >= auctionTime)
             {
                 auctionTime = Time + Settings.Minute * 10;
-                ProcessAuction();
+                RuntimeGuard.Run("拍卖结算", this, static world => world.ProcessAuction());
             }
 
             if (Time >= spawnTime)
             {
                 spawnTime = Time + Settings.Second * 10;
-                Main.RespawnTick.Process();
+                RuntimeGuard.Run("刷怪调度", static () => Main.RespawnTick.Process());
             }
 
-            BossNotice.Process();
+            RuntimeGuard.Run("首领公告", static () => BossNotice.Process());
 
             if (Time >= robotTime)
             {
                 robotTime = Time + Settings.Minute;
-                Robot.Process(RobotNPC);
+                RuntimeGuard.Run("机器人脚本", this, static world => Robot.Process(world.RobotNPC));
             }
 
             if (Time >= timerTime)
             {
                 timerTime = Time + Settings.Second;
-                _robotSchedules.Process(Now);
-                SafeZoneRewards.Process(this);
+                RuntimeGuard.Run("定时脚本", this, static world => world._robotSchedules.Process(world.Now));
+                RuntimeGuard.Run("安全区奖励", this, static world => SafeZoneRewards.Process(world));
 
                 string[] keys = Timers.Keys.ToArray();
 
                 foreach (var key in keys)
                 {
-                    if (Timers[key].RelativeTime <= Time)
+                    try
                     {
-                        Timers.Remove(key);
+                        if (Timers.TryGetValue(key, out var timer) && timer.RelativeTime <= Time)
+                            Timers.Remove(key);
                     }
+                    catch (Exception error) { RuntimeGuard.Report("计时器", error); }
                 }
             }
         }
@@ -3456,7 +3461,14 @@ namespace Server.MirEnvir
             Running = true;
 
             _thread = new Thread(WorkLoop) { IsBackground = true };
-            _thread.Start();
+            try { _thread.Start(); }
+            catch (Exception error)
+            {
+                Running = false;
+                _thread = null;
+                RuntimeGuard.Report("启动主循环", error);
+                throw;
+            }
         }
 
         public enum ConfigurationReload
@@ -3521,35 +3533,24 @@ namespace Server.MirEnvir
             catch (ObjectDisposedException) { return "未监听"; }
         }
 
-        public void Stop()
+        private void SignalStop()
         {
             Running = false;
-
-            lock (_locker)
-            {
-                // changing a blocking condition. (this makes the threads wake up!)
-                Monitor.PulseAll(_locker);
-            }
-
-            //simply intterupt all the mob threads if they are running (will give an invisible error on them but fastest way of getting rid of them on shutdowns)
+            lock (_locker) Monitor.PulseAll(_locker);
             for (var i = 1; i < MobThreading.Length; i++)
             {
-                if (MobThreads[i] != null)
-                {
-                    MobThreads[i].EndTime = Time + 9999;
-                }
-                if (MobThreading[i] != null &&
-                    MobThreading[i].ThreadState != System.Threading.ThreadState.Stopped && MobThreading[i].ThreadState != System.Threading.ThreadState.Unstarted)
-                {
-                    MobThreading[i].Interrupt();
-                }
+                var worker = MobThreading[i];
+                if (worker == null || !worker.IsAlive || worker == Thread.CurrentThread) continue;
+                RuntimeGuard.Run("通知怪物线程停止", worker, static t => t.Interrupt());
             }
+        }
 
-            http?.Stop();
-            Recharge.RechargeSystem.Stop();
-
-            while (_thread != null)
-                Thread.Sleep(1);
+        public void Stop()
+        {
+            SignalStop();
+            var worker = _thread;
+            if (worker != null && worker != Thread.CurrentThread && worker.IsAlive)
+                worker.Join();
         }
 
         public void Reboot()
@@ -3756,7 +3757,7 @@ namespace Server.MirEnvir
                 Time = Stopwatch.ElapsedMilliseconds;
 
                 for (var i = Connections.Count - 1; i >= 0; i--)
-                    Connections[i].Process();
+                    ProcessConnection(Connections[i]);
 
                 Thread.Sleep(1);
             }
@@ -3770,7 +3771,7 @@ namespace Server.MirEnvir
                 Time = Stopwatch.ElapsedMilliseconds;
 
                 for (var i = StatusConnections.Count - 1; i >= 0; i--)
-                    StatusConnections[i].Process();
+                    ProcessStatus(StatusConnections[i]);
 
                 Thread.Sleep(1);
             }
@@ -5557,8 +5558,9 @@ namespace Server.MirEnvir
 
         public void GetRanking(MirConnection con, byte RankType, int RankIndex, bool OnlineOnly)
         {
-            if (RankType > 6) return;
+            if (RankType > RankClass.Length || (OnlineOnly && RankType >= OnlineRankingCount.Length)) return;
             List<RankCharacterInfo> listings = RankType == 0 ? RankTop : RankClass[RankType - 1];
+            if (listings == null) return;
 
             if (RankIndex >= listings.Count || RankIndex < 0) return;
 

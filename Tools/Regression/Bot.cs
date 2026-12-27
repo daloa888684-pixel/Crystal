@@ -12,6 +12,7 @@ internal sealed class Bot : IDisposable
 {
     private readonly TcpClient socket = new();
     private readonly List<Packet> inbox = [];
+    private readonly ServerListReader lists = new();
     private NetworkStream Stream => socket.GetStream();
     public string Name { get; private set; } = "";
     public uint ObjectId { get; private set; }
@@ -50,7 +51,7 @@ internal sealed class Bot : IDisposable
         await Expect<S.Connected>(token);
         await Send(new C.ClientVersion
         {
-            VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true,
+            VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true, SupportsListParts = true,
             SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion,
             SupportsNpcAdvancedLayout = uiVersion >= C.ClientVersion.EtNpcFieldsVersion,
             SupportsScriptVisuals = scriptVisuals, SupportsScriptRunTrail = scriptVisuals,
@@ -189,6 +190,8 @@ internal sealed class Bot : IDisposable
         {
             throw new InvalidDataException($"隔离服应答 {((ServerPacketIds)kind)} ({kind}) 无法读取", error);
         }
+        packet = lists.Accept(packet);
+        if (packet == null) return;
         Apply(packet);
         inbox.Add(packet);
         if (inbox.Count > 256) inbox.RemoveAt(0);

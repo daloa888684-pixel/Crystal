@@ -47,6 +47,7 @@ namespace Server.MirNetwork
         public bool SupportsScriptExperience { get; private set; }
         public bool SupportsScriptRunTrail { get; private set; }
         internal bool SupportsCrossSiege { get; private set; }
+        internal bool SupportsListParts { get; private set; }
         internal CrossSiegeSession CrossSiegeSession { get; private set; }
         private int crossSiegeSelectedCharacter;
         private bool leavingForCrossSiege;
@@ -234,29 +235,34 @@ namespace Server.MirNetwork
 
             BeginReceive();
         }
+        private readonly object sendLock = new();
+        private Task<bool> lastSend = Task.FromResult(true);
+
         private void BeginSend(List<byte> data)
         {
             if (!Connected || data.Count == 0) return;
-
-            //Interlocked.Add(ref Network.Sent, data.Count);
-
-            try
-            {
-                _client.Client.BeginSend(data.ToArray(), 0, data.Count, SocketFlags.None, SendData, Disconnecting);
-            }
-            catch
-            {
-                Disconnecting = true;
-            }
+            lock (sendLock)
+                lastSend = WriteInOrder(lastSend, _client, data.ToArray());
         }
-        private void SendData(IAsyncResult result)
+
+        private async Task<bool> WriteInOrder(Task<bool> previous, TcpClient client, byte[] data)
         {
             try
             {
-                Interlocked.Add(ref sentBytes, _client.Client.EndSend(result));
+                // 发送流失败后停止后续写入。正常退出时仍允许按序写出最后的通知。
+                if (!await previous.ConfigureAwait(false) || !Connected || client == null || client != _client)
+                    return false;
+                await client.GetStream().WriteAsync(data.AsMemory()).ConfigureAwait(false);
+                Interlocked.Add(ref sentBytes, data.Length);
+                return true;
             }
-            catch
-            { }
+            catch (Exception error)
+            {
+                if (!Connected) return false;
+                RuntimeGuard.Report("发送数据", error, this);
+                Disconnecting = true;
+                return false;
+            }
         }
         
         public void Enqueue(Packet p)
@@ -288,7 +294,13 @@ namespace Server.MirNetwork
                 _lastPackets.Enqueue(p);
 
                 TimeOutTime = Envir.Time + Settings.TimeOut;
-                ProcessPacket(p);
+                try { ProcessPacket(p); }
+                catch (Exception error)
+                {
+                    RuntimeGuard.Report("处理客户端请求", error, this, p);
+                    Disconnect(22);
+                    return;
+                }
 
                 if (_receiveList == null)
                     return;
@@ -313,7 +325,24 @@ namespace Server.MirNetwork
             {
                 Packet p;
                 if (!_sendList.TryDequeue(out p) || p == null) continue;
-                data.AddRange(p.GetPacketBytes());
+                try
+                {
+                    // 先把一个逻辑包编码完整，再加入发送缓冲。失败不能夹带半帧。
+                    data.AddRange(p.GetDeliveryBytes(SupportsListParts));
+                }
+                catch (Exception error)
+                {
+                    RuntimeGuard.Report("生成下行数据", error, this, p);
+                    if (p is S.ReceiveMail or S.UserStorage or S.GuildStorageList)
+                    {
+                        if (p is S.UserStorage) StorageSent = false;
+                        if (p is S.GuildStorageList && Player != null) Player.GuildCanRequestItems = true;
+                        var warning = SupportsListParts || error is not InvalidDataException ? "列表暂时无法显示，原数据已保留，请联系管理员。"
+                            : "当前客户端无法显示完整列表，原数据已保留，请更新客户端后重试。";
+                        RuntimeGuard.Run("发送列表提示", () =>
+                            data.AddRange(new S.Chat { Type = ChatType.System, Message = warning }.GetPacketBytes()));
+                    }
+                }
             }
 
             BeginSend(data);
@@ -868,52 +897,44 @@ namespace Server.MirNetwork
         {
             Stage = GameStage.Disconnected;
             TimeDisconnected = Envir.Time;
-            
             lock (Envir.AccountLock)
             {
-                if (Player != null)
-                    Player.StopGame(reason);
-
-                if (Account != null && Account.Connection == this)
-                    Account.Connection = null;
+                var player = Player;
+                try { player?.StopGame(reason); }
+                catch (Exception error)
+                {
+                    RuntimeGuard.Report("角色退出", error, player);
+                    Envir.DetachPlayer(player);
+                    RuntimeGuard.Run("退出观察", CleanObservers);
+                }
+                finally
+                {
+                    if (Account?.Connection == this) Account.Connection = null;
+                    Account = null;
+                    RuntimeGuard.Run("释放跨服会话", ReleaseCrossSiegeSession);
+                }
             }
-
-            Account = null;
-            ReleaseCrossSiegeSession();
         }
+
         public void Disconnect(byte reason)
         {
             if (!Connected) return;
-
             Connected = false;
-            Stage = GameStage.Disconnected;
-            TimeDisconnected = Envir.Time;
-
             lock (Envir.Connections)
                 Envir.Connections.Remove(this);
-
-            lock (Envir.AccountLock)
+            try { SoftDisconnect(reason); }
+            finally
             {
-                if (Player != null)
-                    Player.StopGame(reason);
-
-                if (Account != null && Account.Connection == this)
-                    Account.Connection = null;
+                Observing?.Observers.Remove(this);
+                Observing = null;
+                _sendList = null;
+                _receiveList = null;
+                _retryList = null;
+                _rawData = null;
+                var client = _client;
+                _client = null;
+                if (client != null) RuntimeGuard.Run("关闭网络连接", client.Dispose);
             }
-
-            if (Observing != null)
-                Observing.Observers.Remove(this);            
-
-            Account = null;
-            ReleaseCrossSiegeSession();
-
-            _sendList = null;
-            _receiveList = null;
-            _retryList = null;
-            _rawData = null;
-
-            if (_client != null) _client.Client.Dispose();
-            _client = null;
         }
         public void SendDisconnect(byte reason)
         {
@@ -987,6 +1008,7 @@ namespace Server.MirNetwork
             SupportsScriptExperience = p.SupportsScriptExperience;
             SupportsScriptRunTrail = p.SupportsScriptRunTrail;
             SupportsCrossSiege = p.SupportsCrossSiege;
+            SupportsListParts = p.SupportsListParts;
             SupportsScriptBodyScale = p.SupportsScriptBodyScale;
             SupportsScriptSpellRangeFrame = p.SupportsScriptSpellRangeFrame;
             SupportsScriptEquipmentSlotText = p.SupportsScriptEquipmentSlotText;
