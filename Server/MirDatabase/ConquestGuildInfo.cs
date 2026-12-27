@@ -213,28 +213,19 @@ namespace Server.MirDatabase
 
         public void Spawn()
         {
-            if (Gate != null) Gate.Despawn();
+            var next = ConquestGuildInfo.CreateDefense<Gate>(Conquest, "攻城器械", Index, Info.MobIndex, 81, Info.Location);
+            if (next == null) return;
+            if (Gate?.Node != null) Gate.Despawn();
 
-            MonsterInfo monsterInfo = Envir.GetMonsterInfo(Info.MobIndex);
-
-            if (monsterInfo == null) return;
-            if (monsterInfo.AI != 72) return;
-
-            if (monsterInfo.AI == 72)
-            {
-                Gate = (Gate)MonsterObject.GetMonster(monsterInfo);
-            }
-            else if (monsterInfo.AI == 73)
-            {
-                //Gate = (GateWest)MonsterObject.GetMonster(monsterInfo);
-            }
-
-            if (Gate == null) return;
-
+            Gate = next;
             Gate.Conquest = Conquest;
             Gate.GateIndex = Index;
 
-            Gate.Spawn(Conquest.ConquestMap, Info.Location);
+            if (!Gate.Spawn(Conquest.ConquestMap, Info.Location))
+            {
+                Gate = null;
+                return;
+            }
 
             if (Health == 0)
             {
@@ -395,7 +386,7 @@ namespace Server.MirDatabase
         {
             var next = ConquestGuildInfo.CreateDefense<Wall>(Conquest, "城墙", Index, Info.MobIndex, 82, Info.Location);
             if (next == null) return;
-            if (Wall != null) Wall.Despawn();
+            if (Wall?.Node != null) Wall.Despawn();
 
             Wall = next;
             Wall.Conquest = Conquest;
@@ -491,7 +482,7 @@ namespace Server.MirDatabase
         {
             var next = ConquestGuildInfo.CreateDefense<Gate>(Conquest, "城门", Index, Info.MobIndex, 81, Info.Location);
             if (next == null) return;
-            if (Gate != null) Gate.Despawn();
+            if (Gate?.Node != null) Gate.Despawn();
 
             Gate = next;
             Gate.Conquest = Conquest;
@@ -582,6 +573,8 @@ namespace Server.MirDatabase
         {
             var archer = ConquestGuildInfo.CreateDefense<ConquestArcher>(Conquest, "弓箭手", Index, Info.MobIndex, 80, Info.Location);
             if (archer == null) return;
+            // 重新布置时把原来那一个撤掉，尸体也一样。
+            if (ArcherMonster?.Node != null) ArcherMonster.Despawn();
 
             archer.Conquest = Conquest;
             archer.ArcherIndex = Index;

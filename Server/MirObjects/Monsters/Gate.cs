@@ -78,7 +78,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn || attacker.MyGuild != null && Conquest.GuildInfo.Owner == attacker.MyGuild.Guildindex) return 0;
+            if (Conquest?.CanDamageDefence(attacker) != true) return 0;
              
             return base.Attacked(attacker, damage, type, damageWeapon);
         }
@@ -87,7 +87,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (!Conquest.WarIsOn) return 0;
+            if (Conquest?.WarIsOn != true) return 0;
 
             return base.Attacked(attacker, damage, type);
         }
@@ -106,6 +106,9 @@ namespace Server.MirObjects.Monsters
 
         public void CheckDirection()
         {
+            // 开着的门朝向固定，关上时再按破损程度换。
+            if (!Closed) return;
+
             MirDirection newDirection = (MirDirection)(3 - GetDamageLevel());
 
             if (newDirection != Direction)
