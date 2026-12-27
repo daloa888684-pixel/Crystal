@@ -14,19 +14,23 @@ internal static partial class Scenarios
     public static async Task<string> WorkerContinuity(string root, string evidence, CancellationToken token)
     {
         const int port = Lab.FirstPort;
+        int offset = Lab.LoopbackSlot * 2;
         string path = Path.Combine(evidence, "调度检查");
         await using var lab = new Lab(root, path);
         await lab.Start(port, token, "worker-fresh");
-        using (var first = await Join(1, port, true, token))
-        using (var second = await Join(2, port, true, token))
+        using (var first = await Join(offset + 1, port, true, token))
+        using (var second = await Join(offset + 2, port, true, token))
         {
             await first.Ping(token);
             await second.Ping(token);
         }
         await lab.Stop();
-        await lab.Start(port, token, "resume-node");
-        using (var first = await Join(1, port, false, token))
-        using (var second = await Join(2, port, false, token))
+        Check.That(lab.ExitCode(port) == 0, "首轮隔离服退出异常");
+        // 读取上一轮记录时仍应能重启。新进程必须单独发布完整的就绪凭据。
+        using (File.OpenRead(Directory.EnumerateFiles(lab.NodeDirectory(port), "ready*.json").Single()))
+            await lab.Start(port, token, "resume-node");
+        using (var first = await Join(offset + 1, port, false, token))
+        using (var second = await Join(offset + 2, port, false, token))
         {
             await first.Ping(token);
             await second.Ping(token);
@@ -34,6 +38,7 @@ internal static partial class Scenarios
                 second.MapTitle == Fixture.Title, "重启后人物进入状态不符");
         }
         await lab.Stop();
+        Check.That(lab.ExitCode(port) == 0, "重启后隔离服退出异常");
         string[] lines = File.ReadAllLines(Path.Combine(path, "检查.txt"));
         Check.That(lines.Length == 7 && lines.All(line => line.StartsWith("通过 ")), "未通过调度核对，详见本机检查记录");
         return "新旧配置、读回、连续计数与重试、独立日志、线程退出接管和双角色重登通过";
@@ -59,8 +64,12 @@ internal static partial class Scenarios
             invoke.Invoke(world, [idle]);
             Check.That(idle.Stop, "线程结束未复位");
         });
+        long begin = DateTime.UtcNow.Ticks;
         RecordContinuity(results, "调度一", () => CheckWorkerRound(world, invoke, false));
         RecordContinuity(results, "调度二", () => CheckWorkerRound(world, invoke, true));
+        long end = DateTime.UtcNow.Ticks;
+        File.WriteAllText(Path.Combine(report, "调度时段.tsv"),
+            $"{Environment.ProcessId}\t{Lab.Address(Lab.FirstPort)}\t{begin}\t{end}{Environment.NewLine}");
         RecordContinuity(results, "重新入场", () => CheckReentry(world));
         File.AppendAllLines(Path.Combine(report, "检查.txt"), results);
     }
@@ -156,18 +165,48 @@ internal static partial class Scenarios
             var sync = typeof(Envir).GetField("_locker", hidden)!.GetValue(world)!;
             var collect = typeof(Envir).GetMethod("CollectWorkerResults", hidden)!;
             var clock = typeof(Envir).GetProperty(nameof(Envir.Time))!;
+            var exited = typeof(MobThread).GetField("Exited", hidden)!;
+            // ThreadLoop 每次唤醒至少处理一个节点。用已过期的时间片逐节点交接，
+            // 在 Stop 发布后才读游标和计数，避免拿机器速度推断本轮是否完成。
+            runner.EndTime = -1;
             void Round(bool first = false)
             {
-                runner.EndTime = world.Stopwatch.ElapsedMilliseconds + 40;
-                if (first) thread.Start();
-                else lock (sync)
+                long deadline = Environment.TickCount64 + 4000;
+                var start = runner._current ?? runner.ObjectsList.First;
+                Check.That(start != null && runner.ObjectsList.Count == 2 &&
+                    broken.NodeThreaded?.List == runner.ObjectsList && healthy.NodeThreaded?.List == runner.ObjectsList,
+                    "调度样本不完整");
+                var expected = start!;
+                for (int step = 0; step < 2; step++)
                 {
-                    runner.Stop = false;
-                    Monitor.PulseAll(sync);
+                    expected = expected.Next ?? runner.ObjectsList.First!;
+                    long remaining = deadline - Environment.TickCount64;
+                    if (remaining <= 0 || !Monitor.TryEnter(sync, (int)remaining))
+                        throw new TimeoutException("调度交接等待超时");
+                    try
+                    {
+                        if (first && step == 0)
+                        {
+                            // 有意让首次派发受阻。等待时长不参与成功判断。
+                            thread.Start();
+                            Thread.Sleep(Lab.LoopbackSlot == 0 ? 80 : 800);
+                        }
+                        else
+                        {
+                            runner.Stop = false;
+                            Monitor.PulseAll(sync);
+                        }
+                    }
+                    finally { Monitor.Exit(sync); }
+                    long left = deadline - Environment.TickCount64;
+                    Check.That(left > 0 && SpinWait.SpinUntil(() => runner.Stop || !thread.IsAlive, (int)left),
+                        $"第 {step + 1} 个调度节点超时");
+                    Check.That(Environment.TickCount64 <= deadline && runner.Stop && thread.IsAlive &&
+                        !(bool)exited.GetValue(runner)! &&
+                        runner._current == expected, $"第 {step + 1} 个调度节点未完成交接");
                 }
-                Check.That(SpinWait.SpinUntil(() => runner.Stop || !thread.IsAlive, TimeSpan.FromSeconds(4)),
-                    "工作阶段未结束");
-                Check.That(runner.Stop && thread.IsAlive && healthy.Calls == 1, "其他调度受影响");
+                Check.That(runner._current == start && healthy.Calls == 1,
+                    $"其他调度受影响，异常样本 {broken.Calls} 次，正常样本 {healthy.Calls} 次");
                 collect.Invoke(world, null);
             }
             uint id = broken.ObjectID;
