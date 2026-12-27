@@ -857,6 +857,12 @@ internal sealed class Lab : IAsyncDisposable
                         continue;
                     }
 
+                    if (profile == "smith-rent" && action.StartsWith("rent-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectSockets(world, report, action[5..]);
+                        Console.WriteLine("QA-RENT-OK-" + action[5..]);
+                        continue;
+                    }
                     if (action == "shop-description-save" && profile == "shop-description")
                     {
                         var first = world.GameShopList.Single(item => item.GIndex == 1);

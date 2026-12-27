@@ -1541,7 +1541,7 @@ namespace Server.MirObjects
                     if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
                         (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
                     // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
-                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (!rate.HasValue && item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 8);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -1551,7 +1551,8 @@ namespace Server.MirObjects
 
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                        var temp2 = Envir.CreateFreshItem(item.Info);
+                        var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                        temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                         ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
@@ -1627,7 +1628,7 @@ namespace Server.MirObjects
                 if (item.SealedInfo != null && item.SealedInfo.ExpiryDate > Envir.Now)
                     continue;
 
-                if (item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                if (item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                 {
                     var percent = Envir.RandomomRange(10, 8);
 
@@ -1641,7 +1642,8 @@ namespace Server.MirObjects
 
                     if (ScriptKeepOnDeath(item, i, false, count) || Info.Inventory[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                    var temp2 = Envir.CreateFreshItem(item.Info);
+                    var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                    temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                     ItemInstanceStore.Copy(item, temp2);
                     temp2.Count = count;
 
