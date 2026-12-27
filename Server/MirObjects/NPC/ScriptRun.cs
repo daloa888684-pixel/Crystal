@@ -15,7 +15,7 @@ internal sealed class ScriptRun
     private const long ReportPeriod = 60_000, ConfigPeriod = 2_000;
     private const int MaxReports = 1024;
 
-    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false);
+    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false, int Pages = 0);
     [ThreadStatic] private static Frame now;
 
     private int steps;
@@ -31,7 +31,7 @@ internal sealed class ScriptRun
     internal static Scope Begin()
     {
         var scope = new Scope(now);
-        if (now.Run == null) now = new Frame(new ScriptRun(), 0, 0);
+        now = now.Run == null ? new Frame(new ScriptRun(), 0, 0, Pages: 1) : now with { Pages = now.Pages + 1 };
         return scope;
     }
 
@@ -60,7 +60,7 @@ internal sealed class ScriptRun
     {
         var scope = new Scope(now);
         allowed = now.Monsters < limit;
-        now = now.Monsters == 0 ? new Frame(new ScriptRun(), 0, 1) : now with { Monsters = now.Monsters + 1 };
+        now = now.Monsters == 0 ? new Frame(new ScriptRun(), 0, 1, Pages: 1) : now with { Monsters = now.Monsters + 1 };
         return scope;
     }
 
@@ -90,6 +90,12 @@ internal sealed class ScriptRun
         player.ActionList.Add(action);
     }
 
+    /// <summary>玩家点开的页出错了：它前面排好、马上要跑的页也不跑。从别的页里带出来的不算，外面那页照常往下走。</summary>
+    internal static void Halt()
+    {
+        if (now is { Run: not null, Pages: 1 }) now.Run.stopped = true;
+    }
+
     private void Stop(string reason)
     {
         stopped = true;
@@ -99,8 +105,16 @@ internal sealed class ScriptRun
     #region 出错日志
 
     private static readonly object Gate = new();
-    private static readonly Dictionary<string, long> Recent = new();
+    private static readonly Dictionary<string, Told> Recent = new();
     [ThreadStatic] private static ScriptPoint failedAt;
+
+    /// <summary>已经写过的一处。Until 以前再出的只数次数，到点补一行，补给玩家时好知道出过几次。</summary>
+    private sealed class Told(long until)
+    {
+        internal readonly long Until = until;
+        internal int More;
+        internal System.Threading.Timer Later;
+    }
 
     /// <summary>放在 catch 的 when 里。这时还没退出出错的那一行，位置取得到。</summary>
     internal static bool Locate()
@@ -126,14 +140,31 @@ internal sealed class ScriptRun
         lock (Gate)
         {
             long time = Environment.TickCount64;
-            if (Recent.TryGetValue(key, out long until) && until > time) return;
+            if (Recent.TryGetValue(key, out var told) && told.Until > time)
+            {
+                if (++told.More == 1) told.Later = new System.Threading.Timer(_ => Count(point, reason, told), null, told.Until - time, Timeout.Infinite);
+                return;
+            }
             if (Recent.Count >= MaxReports)
             {
-                foreach (string old in Recent.Where(x => x.Value <= time).Select(x => x.Key).ToArray()) Recent.Remove(old);
-                if (Recent.Count >= MaxReports) Recent.Remove(Recent.MinBy(x => x.Value).Key);
+                foreach (string old in Recent.Where(x => x.Value.Until <= time).Select(x => x.Key).ToArray()) Recent.Remove(old);
+                if (Recent.Count >= MaxReports) Recent.Remove(Recent.MinBy(x => x.Value.Until).Key);
             }
-            Recent[key] = time + ReportPeriod;
+            Recent[key] = new Told(time + ReportPeriod);
         }
+        Log(point, reason);
+    }
+
+    private static void Count(ScriptPoint point, string reason, Told told)
+    {
+        int more;
+        lock (Gate) more = told.More;
+        told.Later.Dispose();
+        Log(point, $"{reason}｜这一分钟里又出了 {more} 次");
+    }
+
+    private static void Log(ScriptPoint point, string reason)
+    {
         if (point.Number > 0) point.Report(reason);
         else MessageQueue.Instance.Enqueue($"脚本报错｜{point.File}｜{point.Command}｜{reason}".ReplaceLineEndings(" "));
     }
