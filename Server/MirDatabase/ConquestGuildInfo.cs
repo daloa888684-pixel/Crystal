@@ -14,7 +14,7 @@ namespace Server.MirDatabase
 
         public Dictionary<ConquestGuildFlagInfo, Dictionary<GuildObject, int>> ControlPoints = new Dictionary<ConquestGuildFlagInfo, Dictionary<GuildObject, int>>();
 
-        public int Owner = 0;
+        public int Owner = -1;
         public uint GoldStorage;
         private int _incomeDay;
         private ulong _dailyIncome;
@@ -26,7 +26,7 @@ namespace Server.MirDatabase
         public uint TodayEnergy => CastleFinance.DailyEnergy -
             Math.Min(CastleFinance.DailyEnergy, _energyDay == CastleFinance.Today ? _energyUsed : 0);
 
-        public int AttackerID;
+        public int AttackerID = -1;
         public byte NPCRate = 0;
 
         public ConquestInfo Info;
@@ -37,7 +37,9 @@ namespace Server.MirDatabase
 
         public ConquestGuildInfo(BinaryReader reader)
         {
+            // 行会编号从 1 开始，0 是没有归属。
             Owner = reader.ReadInt32();
+            if (Owner == 0) Owner = -1;
 
             var archerCount = DurableStore.Count(reader);
             for (int i = 0; i < archerCount; i++)
@@ -66,6 +68,7 @@ namespace Server.MirDatabase
             GoldStorage = reader.ReadUInt32();
             NPCRate = reader.ReadByte();
             AttackerID = reader.ReadInt32();
+            if (AttackerID == 0) AttackerID = -1;
 
             if (reader.BaseStream.Position != reader.BaseStream.Length)
             {
@@ -318,8 +321,6 @@ namespace Server.MirDatabase
             };
 
             Flag.CurrentMap.AddObject(Flag);
-
-            Flag.Spawned();
         }
 
         public void ChangeOwner(GuildObject guild)
