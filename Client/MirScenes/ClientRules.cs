@@ -47,6 +47,9 @@ namespace Client.MirScenes
         public static int MailWait(long now, long last) =>
             last == 0 || now >= last + 10500 || now < last ? 0 : (int)((last + 10500 - now + 999) / 1000);
 
+        /// <summary>选中的目标要不要重新认一遍：编号换了，或者编号和手里拿着的对象对不上。</summary>
+        public static bool TargetStale(uint now, uint value, bool held) => now != value || held != (value != 0);
+
         /// <summary>按编号取一项，没有这一项时返回空。</summary>
         public static T Pick<T>(T[] list, int index) where T : class =>
             list != null && index >= 0 && index < list.Length ? list[index] : null;

@@ -298,9 +298,28 @@ namespace Client.MirScenes.Dialogs
             UpdateText();
         }
 
+        private void CancelWaiting()
+        {
+            if (WaitingForBind == null) return;
+            WaitingForBind = null;
+            UpdateText();
+        }
+
+        public override void Hide()
+        {
+            CancelWaiting(); //没按完就关了窗口，后面按的键不能再算到这里
+            base.Hide();
+        }
+
         public void CheckNewInput(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.ControlKey || e.KeyCode == Keys.Menu || e.KeyCode == Keys.ShiftKey || e.KeyCode == Keys.Oem8 || e.KeyCode == Keys.None) return;
+
+            if (e.KeyCode == Keys.Escape) //不改了
+            {
+                CancelWaiting();
+                return;
+            }
 
             KeyBind bind = CMain.InputKeys.Keylist.Single(x => x.function == WaitingForBind.function);
 

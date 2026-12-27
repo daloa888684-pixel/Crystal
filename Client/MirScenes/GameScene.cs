@@ -11919,7 +11919,7 @@ namespace Client.MirScenes
             {
                 MapObject.TargetObjectID = MapObject.MouseObject.ObjectID;
                 if (MapObject.MouseObject is MonsterObject && MapObject.MouseObject.AI != 6)
-                    MapObject.MagicObjectID = MapObject.TargetObject.ObjectID;
+                    MapObject.MagicObjectID = MapObject.TargetObjectID;
             }
             else
                 MapObject.TargetObjectID = 0;
