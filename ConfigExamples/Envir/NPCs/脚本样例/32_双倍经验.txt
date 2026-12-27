@@ -1,0 +1,77 @@
+; 【32 双倍经验】每天能免费领一次双倍经验，之后要花元宝买，每天有上限。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/32_双倍经验
+; 【能改的】@设置 里带 ★ 的几个数。
+; 【怎么验收】1 第一次免费领到，剩余 1800 秒。2 再点免费，提示领过了。3 元宝不够买，提示。
+;     4 买到每天上限，提示明天再来。5 时间叠加。6 过零点又能免费领。
+
+[@设置]
+#ACT
+; ★ 经验变成百分之几，200 就是双倍
+MOV N$样32_倍 200
+; ★ 一次多少秒
+MOV N$样32_秒 1800
+; ★ 买一次多少元宝
+MOV N$样32_宝 20
+; ★ 每天最多买几次
+MOV N$样32_每天 2
+GETTIME N$样32_今天 今天
+#IF
+NOT EQUAL N$样32_日子 N$样32_今天
+#ACT
+MOV N$样32_日子 N$样32_今天
+MOV N$样32_领过 0
+MOV N$样32_买过 0
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+杀怪经验 <$STR(N$样32_倍)>%，一次 <$STR(N$样32_秒)> 秒，时间能叠。
+现在还剩 <$KILLMONEXPRATETIME> 秒。
+<每天免费领一次/@领>
+<花 <$STR(N$样32_宝)> 元宝再来一次/@买>
+<关闭/@EXIT>
+
+[@领]
+#ACT
+CALLEX @设置
+#IF
+CHKVAR N$样32_领过 >= 1
+#SAY
+今天免费的领过了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+MOV N$样32_领过 1
+KILLMONEXPRATE <$STR(N$样32_倍)> <$STR(N$样32_秒)> 1
+#SAY
+领到了，还剩 <$KILLMONEXPRATETIME> 秒。
+<返回/@MAIN>
+
+[@买]
+#ACT
+CALLEX @设置
+#IF
+CHKVAR N$样32_买过 >= <$STR(N$样32_每天)>
+#SAY
+今天买够 <$STR(N$样32_每天)> 次了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKCREDIT < <$STR(N$样32_宝)>
+#SAY
+元宝不够，要 <$STR(N$样32_宝)>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKECREDIT <$STR(N$样32_宝)>
+INC N$样32_买过 1
+KILLMONEXPRATE <$STR(N$样32_倍)> <$STR(N$样32_秒)> 1
+#SAY
+买好了，还剩 <$KILLMONEXPRATETIME> 秒。
+<返回/@MAIN>

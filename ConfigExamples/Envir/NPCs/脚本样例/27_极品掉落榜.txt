@@ -1,0 +1,21 @@
+; 【27 极品掉落榜·看榜】给玩家看最近掉了什么好东西。和 功能\27_极品掉落榜.txt 配着用。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/27_极品掉落榜
+; 【能改的】不用改。
+; 【怎么验收】见 功能\27_极品掉落榜.txt 的开头。
+
+[@MAIN]
+#ACT
+VAR String GLOBAL 样27_1 ""
+VAR String GLOBAL 样27_2 ""
+VAR String GLOBAL 样27_3 ""
+VAR String GLOBAL 样27_4 ""
+VAR String GLOBAL 样27_5 ""
+#SAY
+最近掉出来的好东西：
+<$GLOBAL(样27_1)>
+<$GLOBAL(样27_2)>
+<$GLOBAL(样27_3)>
+<$GLOBAL(样27_4)>
+<$GLOBAL(样27_5)>
+<刷新/@MAIN>
+<关闭/@EXIT>

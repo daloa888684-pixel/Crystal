@@ -1,0 +1,91 @@
+; 【46 杀怪周榜】一周杀怪最多的前三名，下一周来领奖。换周自动结算、清零，不用管理员动手。
+; 【装在哪】两处都要装：
+;     1 新建一个 NPC，脚本名填 脚本样例/46_杀怪周榜
+;     2 装 功能\46_杀怪周榜.txt（数杀怪、换周结算）
+; 【能改的】@领 里带 ★ 的三档奖励。换周是每周一零点。榜用了全服变量 A8111 到 A8113、G8110 到 G8113。
+; 【怎么验收】1 两个人杀怪，榜上按多少排。2 换周以后榜清零，「上周前三」是原来的名次。
+;     3 第一名来领，得第一档，再点提示领过了。4 不在前三的点领，提示没你。5 背包满不算领。
+
+[@MAIN]
+#ACT
+CALLEX NPCs/脚本样例/功能/46_杀怪周榜.txt @样46_换周
+SORTVAR N$样46_周杀 3 A8111 G8111 G8110
+GETRANK N$样46_我第 N$样46_周杀
+#SAY
+这周杀怪最多：
+#IF
+CHKVAR G8110 >= 1
+#SAY
+1. <$STR(A8111)>  <$STR(G8111)> 只
+#IF
+CHKVAR G8110 >= 2
+#SAY
+2. <$STR(A8112)>  <$STR(G8112)> 只
+#IF
+CHKVAR G8110 >= 3
+#SAY
+3. <$STR(A8113)>  <$STR(G8113)> 只
+#IF
+#SAY
+你杀了 <$STR(N$样46_周杀)> 只，排第 <$STR(N$样46_我第)>。
+上周前三：<$GLOBAL(样46_冠1)>，<$GLOBAL(样46_冠2)>，<$GLOBAL(样46_冠3)>
+<我是上周前三，领奖/@领>
+<关闭/@EXIT>
+
+[@领]
+#ACT
+CALLEX NPCs/脚本样例/功能/46_杀怪周榜.txt @样46_换周
+MOV N$样46_名次 0
+MOV N$样46_哪周 <$GLOBAL(样46_周)>
+#IF
+CHKSTR <$USERNAME> = <$GLOBAL(样46_冠1)>
+#ACT
+MOV N$样46_名次 1
+#IF
+CHKSTR <$USERNAME> = <$GLOBAL(样46_冠2)>
+#ACT
+MOV N$样46_名次 2
+#IF
+CHKSTR <$USERNAME> = <$GLOBAL(样46_冠3)>
+#ACT
+MOV N$样46_名次 3
+#IF
+CHKVAR N$样46_名次 = 0
+#SAY
+上周前三里没有你，这周加油。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+EQUAL N$样46_领过 N$样46_哪周
+#SAY
+你已经领过了。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+HASBAGSPACE < 1
+#SAY
+背包满了，先空出一格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+MOV N$样46_领过 N$样46_哪周
+#SAY
+上周第 <$STR(N$样46_名次)> 名，奖励收好。
+<返回/@MAIN>
+; ★ 三档奖励
+#IF
+CHKVAR N$样46_名次 = 1
+#ACT
+GIVE 金条 1
+#IF
+CHKVAR N$样46_名次 = 2
+#ACT
+GIVEGOLD 500000
+#IF
+CHKVAR N$样46_名次 = 3
+#ACT
+GIVEGOLD 200000

@@ -1,0 +1,77 @@
+; 【08 限购商店】每人每天限买几个，全服每天一共放几个，卖完就没。过零点自动重来。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/08_限购商店
+; 【能改的】@MAIN 里带 ★ 的几行，一行一件：
+;     <显示的字/@买,编号,物品,金币,每人几个,全服几个>
+;     编号从 1 往后排，别重复，买了几个就是按编号记的。斜杠后面整段不能超过 30 个字符。
+;     价钱别低于库价的一半，不然买来卖给商店就赚钱。
+; 【怎么验收】1 金币不够，提示，次数不减。2 背包满，提示，次数不减。3 买到每人的上限，提示明天再来。
+;     4 换一个角色把全服的买完，两个人都买不了。5 小退、重启后次数还在。6 过零点恢复。
+
+[@MAIN]
+#ACT
+CALLEX @换天
+#SAY
+每天零点补货，一次买一个。
+; ★ 商品
+<祝福油 8000金币 每人3 全服5/@买,1,祝福油,8000,3,5>
+<随机传送卷 100金币 每人10 全服200/@买,2,随机传送卷,100,10,200>
+<关闭/@EXIT>
+
+[@换天]
+#ACT
+GETTIME N$样08_今天 今天
+#IF
+NOT EQUAL N$样08_日子 N$样08_今天
+#ACT
+MOV N$样08_日子 N$样08_今天
+; ★ 有几件商品，这里就清几个编号
+MOV N$样08_我买_1 0
+MOV N$样08_我买_2 0
+#IF
+CHKVAR GLOBAL 样08_日子 != <$STR(N$样08_今天)>
+#ACT
+CALCVAR GLOBAL 样08_日子 = <$STR(N$样08_今天)>
+; ★ 这里也一样
+CALCVAR GLOBAL 样08_卖出_1 = 0
+CALCVAR GLOBAL 样08_卖出_2 = 0
+
+[@买]
+#ACT
+CALLEX @换天
+#IF
+CHKVAR GLOBAL 样08_卖出_<$PARAM1> >= <$PARAM5>
+#SAY
+今天全服的 <$PARAM2> 卖完了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR HUMAN 样08_我买_<$PARAM1> >= <$PARAM4>
+#SAY
+你今天已经买够 <$PARAM4> 个了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$PARAM3>
+#SAY
+金币不够，要 <$PARAM3>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+HASBAGSPACE < 1
+#SAY
+背包满了，先空出一格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$PARAM3>
+GIVE <$PARAM2> 1
+CALCVAR HUMAN 样08_我买_<$PARAM1> + 1
+CALCVAR GLOBAL 样08_卖出_<$PARAM1> + 1
+#SAY
+买到 <$PARAM2>。
+<返回/@MAIN>

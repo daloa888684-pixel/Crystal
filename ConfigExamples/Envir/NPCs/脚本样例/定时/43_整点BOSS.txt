@@ -1,0 +1,31 @@
+; 【43 整点 BOSS】每天固定几个钟点刷一只 BOSS，全服公告。服务器重启也不会重复刷。
+; 【装在哪】都在 Envir\Robot_def\RobotManage.txt 里，分两处放（定时页不能用 #INSERT 引）：
+;     1 下面这行去掉前面的「; 定时：」，放到文件最上面，要在第一个 [@页] 的前面，放后面整个文件都会失效
+; 定时：#AutoRun NPC MIN 1 @样43_看钟
+;     2 从 [@样…] 开始往下，整段贴到文件最后
+;     文件第一行要是 ;!RobotSchedulesEnabled=True，没有就补上。
+; 【能改的】带 ★ 的钟点、地图、坐标、怪。怪名写数据库里的英文名。钟点按北京时间，在 Configs\ScriptLang.ini 的 UtcOffset 改。用了全服变量 G8121、G8122。
+; 【怎么验收】1 把一个钟点改成现在这几分钟，一分钟内全服公告，图里多一只。2 同一个钟点只刷一次，等几分钟不会再出。
+;     3 上一只没死，到下个钟点照样再刷一只。
+
+[@样43_看钟]
+; ★ 每天几点刷，前面是开始，后面是最晚补刷到几点（服务器正好那一分钟在重启也不会漏）
+#OR
+CHKTIME 12:00 12:10
+CHKTIME 20:00 20:10
+#ACT
+GETTIME G8121 yyyyMMddHH
+#ELSEACT
+MOV G8121 0
+; 这个钟点刷过没有。定时页里 <$…> 这种不会替换，只能拿变量直接比
+#IF
+CHKVAR G8121 > 0
+NOT EQUAL G8122 G8121
+#ACT
+MOV G8122 G8121
+; ★ 在哪刷：地图、X、Y（D515 是祖玛教主之家）；刷什么（WoomaTaurus 是沃玛教主）、几只
+PARAM1 D515
+PARAM2 26
+PARAM3 26
+MONGEN WoomaTaurus 1
+GLOBALMESSAGE "沃玛教主出现在祖玛教主之家，快去！" Announcement

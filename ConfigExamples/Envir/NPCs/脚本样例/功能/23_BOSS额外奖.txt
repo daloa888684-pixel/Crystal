@@ -1,0 +1,40 @@
+; 【23 BOSS 额外奖】打死指定 BOSS 的人多拿一份奖，全服公告。每人每天限几次，背包满了就寄邮件，不会丢。
+; 【装在哪】在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\23_BOSS额外奖.txt]
+; 【能改的】带 ★ 的 BOSS 名、金币、物品。多一个 BOSS，就把整页抄一份，改方括号里的名字。
+;     这只 BOSS 别再放进 24（召唤）、47（守关）这种能反复叫出来的地方，不然能一直刷。
+; 【怎么验收】1 打死沃玛教主，多 50000 金币和 1 根金条，全服看到公告。
+;     2 背包塞满再打一只，金条在邮箱里。3 打死别的怪没有。4 今天拿满次数，再打死只有提示。
+
+; ★ 哪个 BOSS
+[@_KillMob(沃玛教主)]
+#ACT
+; ★ 每人每天最多拿几次
+MOV N$样23_每天 3
+GETTIME N$样23_今天 今天
+#IF
+NOT EQUAL N$样23_日子 N$样23_今天
+#ACT
+MOV N$样23_日子 N$样23_今天
+MOV N$样23_拿了 0
+#IF
+CHKVAR N$样23_拿了 >= <$STR(N$样23_每天)>
+#ACT
+LOCALMESSAGE "今天的 BOSS 额外奖拿满了，明天再来" System
+BREAK
+#IF
+#ACT
+INC N$样23_拿了 1
+; ★ 多给多少金币
+GIVEGOLD 50000
+GLOBALMESSAGE "<$USERNAME> 打死了 <$MONNAME>，得到额外奖励！" Announcement
+; ★ 多给什么
+#IF
+HASBAGSPACE >= 1
+#ACT
+GIVE 金条 1
+#ELSEACT
+COMPOSEMAIL "背包满了，打死 BOSS 的奖励放在邮件里" 系统
+ADDMAILITEM 金条 1
+SENDMAIL
+LOCALMESSAGE "背包满了，奖励寄到邮箱了" System

@@ -1,0 +1,96 @@
+; 【13 三合一升阶】三把同名武器加金币，合成高一阶的。没成功只少一把，另外两把退回。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/13_三合一升阶
+; 【能改的】@MAIN 里带 ★ 的几行，一行一种：<显示的字/@选,原料,成品,金币,成功率百分之几>
+;     斜杠后面整段不能超过 30 个字符。玩家自己放进三个格子，不会收错极品。
+; 【怎么验收】1 只放两把点合成，提示要放满三把。2 混进一把别的，提示名字不对。3 金币不够，武器都在。
+;     4 成功率写 100，三把变一把，金币少一次。5 成功率写 0，剩两把。6 放进去以后小退，武器还在背包。
+
+[@MAIN]
+#SAY
+三把一样的武器，合成一把更好的。
+; ★ 配方
+<炼狱×3 合 裁决之杖（5万，70%）/@选,炼狱,裁决之杖,50000,70>
+<裁决之杖×3 合 屠龙（20万，40%）/@选,裁决之杖,屠龙,200000,40>
+<关闭/@EXIT>
+
+[@选]
+#ACT
+MOV S$样13_料 <$PARAM1>
+MOV S$样13_成品 <$PARAM2>
+MOV N$样13_金 <$PARAM3>
+MOV N$样13_率 <$PARAM4>
+OPENMULTIITEMBOX 3 三合一升阶 每格放一把一样的武器
+#SAY
+把三把 <$PARAM1> 放进格子，再点合成。
+要 <$PARAM3> 金币，成功率 <$PARAM4>%，没成功少一把。
+<合成/@合成>
+<不合了/@收起>
+
+[@收起]
+#ACT
+CLOSEITEMBOX
+GOTO @MAIN
+
+[@合成]
+#IF
+CHKSTR <$ITEMNAMEAT(BOX1)> = <$STR(S$样13_料)>
+CHKSTR <$ITEMNAMEAT(BOX2)> = <$STR(S$样13_料)>
+CHKSTR <$ITEMNAMEAT(BOX3)> = <$STR(S$样13_料)>
+#ACT
+#ELSESAY
+三个格子都要放 <$STR(S$样13_料)>。
+<合成/@合成>
+<不合了/@收起>
+#ELSEACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样13_金)>
+#SAY
+金币不够，要 <$STR(N$样13_金)>。
+<合成/@合成>
+<不合了/@收起>
+#ACT
+BREAK
+; 先收一把，真的少了一把再往下走
+#IF
+#ACT
+GETITEMSNUMBER <$STR(S$样13_料)> N$样13_收到
+TAKEOKITEM BOX3
+GETITEMSNUMBER <$STR(S$样13_料)> N$样13_剩下
+DEC N$样13_收到 N$样13_剩下
+#IF
+CHKVAR N$样13_收到 != 1
+#SAY
+武器没收上来，这次不合。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$STR(N$样13_金)>
+RANDOMNUM N$样13_点 1 100
+#IF
+CHKVAR N$样13_点 > <$STR(N$样13_率)>
+#SAY
+没合成，少了一把，另外两把还在。
+<返回/@收起>
+#ACT
+BREAK
+#IF
+#ACT
+GETITEMSNUMBER <$STR(S$样13_料)> N$样13_收到
+TAKEOKITEM BOX1
+TAKEOKITEM BOX2
+GETITEMSNUMBER <$STR(S$样13_料)> N$样13_剩下
+DEC N$样13_收到 N$样13_剩下
+#IF
+CHKVAR N$样13_收到 = 2
+#SAY
+合成了，<$STR(S$样13_成品)> 是你的了！
+<再合一把/@MAIN>
+#ACT
+CLOSEITEMBOX
+GIVE <$STR(S$样13_成品)> 1
+#ELSESAY
+武器没收上来，这次不合。
+<返回/@收起>
