@@ -461,7 +461,17 @@ namespace Server
             }
         }
 
+        // 缺的项在内存里补齐，读完一次换上，不逐项改写原文件。
         private static void LoadSetup()
+        {
+            try { Reader.WriteBatch(ReadSetup); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageQueue.Enqueue("配置报错｜Setup.ini 缺的项没有补写，先用默认值｜" + error.Message);
+            }
+        }
+
+        private static void ReadSetup()
         {
             InIReader.Diagnostic = MessageQueue.Enqueue;
             //General

@@ -163,7 +163,8 @@ public class InIReader
     private void Replace()
     {
         byte[] disk = File.Exists(_fileName) ? File.ReadAllBytes(_fileName) : Array.Empty<byte>();
-        if (_unread || !disk.AsSpan().SequenceEqual(_known))
+        if (_unread) throw new IOException($"{Path.GetFileName(_fileName)} 打开时没有读到，这次没有改写它。请重开程序后再改。");
+        if (!disk.AsSpan().SequenceEqual(_known))
             throw new IOException($"{Path.GetFileName(_fileName)} 已被别处改过，这次没有覆盖它。请重开程序后再改。");
         byte[] text = Encode();
         string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
