@@ -111,6 +111,8 @@ namespace Client.MirSounds.Libraries
                 }
                 catch
                 {
+                    audioFile.Dispose();
+                    audioFile = null;
                     audioFile = new AudioFileReader(_fileName);
                     outputDevice.Init(audioFile);
                 }

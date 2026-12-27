@@ -290,7 +290,7 @@ namespace Client.MirSounds
                     }
                 }
 
-                keysToRemove.ForEach(key => { _loopingSounds.Remove(key); });
+                keysToRemove.ForEach(StopSound);
             }
         }
 

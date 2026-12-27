@@ -135,6 +135,14 @@ namespace Client.MirControls
             return tex;
         }
 
+        /// <summary>离开游戏时放掉，下次用到再读。</summary>
+        public static void ClearFiles()
+        {
+            foreach (FileTexture tex in FileCache.Values)
+                if (tex?.Texture != null && !tex.Texture.Disposed) tex.Texture.Dispose();
+            FileCache.Clear();
+        }
+
         private static FileTexture LoadFile(string relative)
         {
             string path = Path.Combine(ImagePath, relative);
