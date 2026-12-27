@@ -175,6 +175,27 @@ namespace Client.MirScenes
         private static readonly HashSet<int> RequestedMonsterInfo = new HashSet<int>();
         private static readonly HashSet<int> RequestedNPCInfo = new HashSet<int>();
 
+        // 换了服务器连接，对面会把资料重新发一遍，旧服的不能留着混用。
+        public static void ClearServerData()
+        {
+            ItemInfoList.Clear();
+            UserIdList.Clear();
+            ChatItemList.Clear();
+            QuestInfoList.Clear();
+            GameShopInfoList.Clear();
+            RecipeInfoList.Clear();
+            MapInfoList.Clear();
+            HeroInfoList.Clear();
+            Array.Clear(HeroStorage);
+            RankingList.Clear();
+            MonsterInfoList.Clear();
+            NPCInfoList.Clear();
+            RequestedItemInfo.Clear();
+            RequestedMonsterInfo.Clear();
+            RequestedNPCInfo.Clear();
+            NPCDialog.ClearMapRequests();
+        }
+
         public static void RequestItemInfo(int index)
         {
             if (index <= 0 || HasItemInfo(index) || !RequestedItemInfo.Add(index)) return;
@@ -2368,9 +2389,15 @@ namespace Client.MirScenes
 
         private void NewMapInfo(S.NewMapInfo info)
         {
+            if (MapInfoList.TryGetValue(info.MapIndex, out BigMapRecord old))
+            {
+                foreach (MirButton button in old.MovementButtons.Values) button.Dispose();
+                foreach (BigMapNPCRow row in old.NPCButtons) row.Dispose();
+            }
+
             BigMapRecord newRecord = new BigMapRecord() { Index = info.MapIndex, MapInfo = info.Info };
             CreateBigMapButtons(newRecord);
-            MapInfoList.Add(info.MapIndex, newRecord);
+            MapInfoList[info.MapIndex] = newRecord;
         }
 
         private void CreateBigMapButtons(BigMapRecord record)
@@ -10661,6 +10688,7 @@ namespace Client.MirScenes
 
         public PathFinder PathFinder;
         public List<Node> CurrentPath = null;
+        private Point _pathFrom;
 
         public static Point MapLocation
         {
@@ -12114,15 +12142,22 @@ namespace Client.MirScenes
                     return;
                 }
 
-                var path = GameScene.Scene.MapControl.PathFinder.FindPath(MapObject.User.CurrentLocation, CurrentPath.Last().Location);
-
-                if (path != null && path.Count > 0)
-                    GameScene.Scene.MapControl.CurrentPath = path;
-                else
+                // 还在原来的路上、前面一格没被挡住，就接着走，不用每一步都把整张图再找一遍。
+                int here = CurrentPath.FindIndex(x => User.CurrentLocation == x.Location);
+                bool strayed = here < 0 && User.CurrentLocation != _pathFrom;
+                if (strayed || here + 1 < CurrentPath.Count && !EmptyCell(CurrentPath[here + 1].Location))
                 {
-                    AutoPath = false;
-                    return;
+                    var path = GameScene.Scene.MapControl.PathFinder.FindPath(MapObject.User.CurrentLocation, CurrentPath.Last().Location);
+
+                    if (path != null && path.Count > 0)
+                        GameScene.Scene.MapControl.CurrentPath = path;
+                    else
+                    {
+                        AutoPath = false;
+                        return;
+                    }
                 }
+                _pathFrom = User.CurrentLocation;
 
                 Node currentNode = CurrentPath.SingleOrDefault(x => User.CurrentLocation == x.Location);
                 if (currentNode != null)
@@ -12464,6 +12499,22 @@ namespace Client.MirScenes
             double x = p2.X - p1.X;
             double y = p2.Y - p1.Y;
             return Math.Sqrt(x * x + y * y);
+        }
+
+        // 只看地面能不能站，不看人和怪。
+        internal bool OpenGround(Point p)
+        {
+            return ClientViewRules.HasCell(M2CellInfo, Width, Height, p) &&
+                   (M2CellInfo[p.X, p.Y].BackImage & 0x20000000) == 0 && (M2CellInfo[p.X, p.Y].FrontImage & 0x8000) == 0;
+        }
+
+        // 被人、怪、NPC 占着的格子，和 EmptyCell 同一套规则，找路时只收集一次。
+        internal HashSet<Point> OccupiedCells()
+        {
+            var cells = new HashSet<Point>();
+            foreach (var ob in Objects.Values)
+                if (User?.ScriptWalkThrough.Allows(ob.Race) != true && ob.Blocking) cells.Add(ob.CurrentLocation);
+            return cells;
         }
 
         public bool EmptyCell(Point p)
