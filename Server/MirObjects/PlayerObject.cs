@@ -10855,6 +10855,13 @@ namespace Server.MirObjects
                     }
                     if (Name == "") return;
 
+                    // 把自己请出去和退会是一回事，行会战没打完都不行。
+                    if (Name == Info.Name && MyGuild.IsAtWar())
+                    {
+                        ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotLeaveGuildAtWar), ChatType.System);
+                        return;
+                    }
+
                     if (!MyGuild.DeleteMember(this, Name))
                     {
                         return;
@@ -10969,6 +10976,12 @@ namespace Server.MirObjects
             {
                 PendingGuildInvite = null;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), guild.Name), ChatType.System);
+                return;
+            }
+            if (guild.IsAtWar())
+            {
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRecruitDuringWar), ChatType.System);
                 return;
             }
             // 入会前的脚本可能修改行会或换发邀请。只消费原来这一份。
