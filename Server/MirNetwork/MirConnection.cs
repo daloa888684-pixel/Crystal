@@ -2352,9 +2352,9 @@ namespace Server.MirNetwork
                 {
                     if (Player.Info.IntelligentCreatures[i].PetType == petUpdate.PetType)
                     {
-                        var reg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + "}$");
+                        var reg = new Regex(@"^[A-Za-z0-9]{" + Globals.MinCharacterNameLength + "," + Globals.MaxCharacterNameLength + @"}\z");
 
-                        if (reg.IsMatch(petUpdate.CustomName))
+                        if (petUpdate.CustomName != null && reg.IsMatch(petUpdate.CustomName))
                         {
                             Player.Info.IntelligentCreatures[i].CustomName = petUpdate.CustomName;
                         }

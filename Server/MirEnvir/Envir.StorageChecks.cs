@@ -135,6 +135,7 @@ public partial class Envir
             observedAccounts = true;
             if (opening)
             {
+                ReportLegacyNames();
                 ItemInstanceStore.Load(NextUserItemID);
                 LoadGuilds();
                 MergeNames.Load(this);
@@ -158,6 +159,32 @@ public partial class Envir
         {
             if (entered) Monitor.Exit(AccountPublication);
             if (writer) AccountWriter.Release();
+        }
+    }
+
+    private void ReportLegacyNames()
+    {
+        // 只检查名称，不改原档。合并为一组，避免一批旧记录挤掉开服日志。
+        var entries = new List<string>();
+        foreach (var account in AccountList)
+        {
+            Inspect("账号", account.Index, account.AccountID);
+            foreach (var role in account.Characters) Inspect("角色", role.Index, role.Name);
+        }
+        if (entries.Count > 0)
+            MessageQueue.NameWarning("旧资料含控制字符，原名保留，请管理员核对。" +
+                Environment.NewLine + string.Join(Environment.NewLine, entries));
+
+        void Inspect(string kind, int id, string value)
+        {
+            static bool Hidden(char c) => char.IsControl(c) || c is '\u2028' or '\u2029';
+            if (string.IsNullOrEmpty(value) || !value.Any(Hidden)) return;
+            string visible = string.Concat(value.Select(c => c switch
+            {
+                '\r' => @"\r", '\n' => @"\n", '\t' => @"\t", '\\' => @"\\",
+                _ when Hidden(c) => $"\\u{(int)c:X4}", _ => c.ToString()
+            }));
+            entries.Add($"【名称报警】{kind}编号 {id}，原名「{visible}」");
         }
     }
 

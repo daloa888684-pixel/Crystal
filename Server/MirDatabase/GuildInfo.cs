@@ -36,6 +36,7 @@ namespace Server.MirDatabase
         public Color FlagColour = Color.White;
 
         public bool NeedSave = false;
+        internal bool RecoveredBlankName { get; private set; }
 
         public DateTime GTRent = DateTime.MinValue;
         public DateTime GTBegin = DateTime.MinValue;
@@ -104,8 +105,13 @@ namespace Server.MirDatabase
             }
 
             Name = reader.ReadString();
-            if (GuildIndex < 0 || string.IsNullOrWhiteSpace(Name))
-                throw new InvalidDataException("行会编号或名称无效");
+            if (GuildIndex < 0) throw new InvalidDataException("行会编号无效");
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                Name = $"行会{GuildIndex}";
+                RecoveredBlankName = true;
+                NeedSave = true;
+            }
             Level = reader.ReadByte();
             SparePoints = reader.ReadByte();
             Experience = reader.ReadInt64();

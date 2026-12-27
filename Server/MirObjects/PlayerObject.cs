@@ -3689,10 +3689,9 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        String gName = parts.Length < 3 ? parts[1] : parts[2];
-                        if ((gName.Length < 3) || (gName.Length > 20))
+                        if (!TryGuildName(parts.Length < 3 ? parts[1] : parts[2], out string gName))
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNameRestrictedLength), ChatType.System);
+                            ReceiveChat(GuildNameHint, ChatType.System);
                             return;
                         }
 
@@ -10624,10 +10623,28 @@ namespace Server.MirObjects
 
         #region Guilds
 
+        internal const string GuildNameHint = "行会名须为 3 至 20 个字符，只能使用汉字、英文字母、数字、下划线和横线。";
+
+        internal static bool TryGuildName(string value, out string name)
+        {
+            name = value?.Trim() ?? "";
+            return name.Length is >= 3 and <= 20 && name.All(c =>
+                char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or >= '\u3400' and <= '\u4dbf' or >= '\u4e00' and <= '\u9fff');
+        }
+
         public bool CreateGuild(string guildName)
         {
+            if (!TryGuildName(guildName, out guildName))
+            {
+                ReceiveChat(GuildNameHint, ChatType.System);
+                return false;
+            }
             if ((MyGuild != null) || (Info.GuildIndex != -1)) return false;
-            if (Envir.GetGuild(guildName) != null) return false;
+            if (Envir.GetGuild(guildName) != null)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildAlreadyExists, guildName), ChatType.System);
+                return false;
+            }
 
             if (Info.Level < Settings.Guild_RequiredLevel)
             {
@@ -10964,35 +10981,15 @@ namespace Server.MirObjects
         }
         public void GuildNameReturn(string Name)
         {
-            if (Name == "") CanCreateGuild = false;
             if (!CanCreateGuild) return;
-            if ((Name.Length < 3) || (Name.Length > 20))
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNameTooLong), ChatType.System);
-                CanCreateGuild = false;
-                return;
-            }
-            if (Name.Contains('\\'))
-            {
-                CanCreateGuild = false;
-                return;
-            }
+            CanCreateGuild = false;
+            if (Name == "") return; // 客户端取消
             if (MyGuild != null)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAlreadyInGuild), ChatType.System);
-                CanCreateGuild = false;
                 return;
             }
-            GuildObject guild = Envir.GetGuild(Name);
-            if (guild != null)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildAlreadyExists), Name), ChatType.System);
-                CanCreateGuild = false;
-                return;
-            }
-
             CreateGuild(Name);
-            CanCreateGuild = false;
         }
         public void GuildStorageGoldChange(byte type, uint amount)
         {
