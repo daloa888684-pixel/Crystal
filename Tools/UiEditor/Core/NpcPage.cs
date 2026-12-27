@@ -101,9 +101,12 @@ public static class NpcPage
 
     // ---------------- 在哪里、多大 ----------------
 
-    public static Size WindowSize(IEnumerable<NpcElement> elements, Func<string, Size> image)
+    public static Size WindowSize(IEnumerable<NpcElement> elements, Func<string, Size> image) => OwnWindow(elements, image) ?? new Size(440, 226);
+
+    /// <summary>自己画的窗口有多大；还是老对话框（没写，或者底图找不到）返回 null，这时引擎会在左上角写 NPC 名字。</summary>
+    public static Size? OwnWindow(IEnumerable<NpcElement> elements, Func<string, Size> image)
     {
-        var size = new Size(440, 226);
+        Size? size = null;
         foreach (var tag in elements.Where(e => e.IsWindow).Select(e => e.Tag))
         {
             var natural = tag.Type == "PANEL" ? new Size(440, 220) : image(tag.Get("img") ?? "");
