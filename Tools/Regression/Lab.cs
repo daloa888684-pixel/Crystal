@@ -109,7 +109,7 @@ internal sealed class Lab : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            if (profile is "runtime-exit" or "persist-probe" || profile.StartsWith("storage-", StringComparison.Ordinal))
+            if (profile is "runtime-exit" or "persist-probe" or "guild-save-probe" || profile.StartsWith("storage-", StringComparison.Ordinal))
             {
                 await process.WaitForExitAsync(deadline.Token);
                 Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
@@ -314,7 +314,8 @@ internal sealed class Lab : IAsyncDisposable
         {
             try
             {
-                if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
+                if (SettingsProbe.Handles(profile)) SettingsProbe.Run(world, report, profile, port);
+                else if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
                 else if (profile == "storage-castle-time") Scenarios.CheckCastleTime(world, report);
                 else if (profile == "storage-connection-limits") Scenarios.CheckConnectionLimits(world, report);
@@ -328,6 +329,12 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "persist-probe")
         {
             try { Scenarios.StorageBeforeStart(world, report); }
+            finally { errorLog.Close(); }
+            return;
+        }
+        if (profile == "guild-save-probe")
+        {
+            try { Scenarios.GuildSaveBeforeStart(world, report); }
             finally { errorLog.Close(); }
             return;
         }

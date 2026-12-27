@@ -261,7 +261,6 @@ namespace Server.MirEnvir
         public int MonsterCount;
 
         private long warTime, guildTime, conquestTime, rentalItemsTime, auctionTime, spawnTime, robotTime, timerTime;
-        private int dailyTime = DateTime.UtcNow.Day;
         private bool MagicExists(Spell spell)
         {
             for (var i = 0; i < MagicInfoList.Count; i++)
@@ -2123,6 +2122,7 @@ namespace Server.MirEnvir
                     http.Start();
                 }
                 Recharge.RechargeSystem.Start();
+                LoadDailyDate();
                 ScriptTriggers.RunStartup(); //开服触发 [@Startup]，只跑一次（claude/gom-file-triggers）
                 try
                 {
@@ -2224,9 +2224,7 @@ namespace Server.MirEnvir
                             saveTime = Time + (long)saveMinutes * Settings.Minute;
                             RuntimeGuard.Run("提交账号存盘", this, static world => world.BeginSaveAccounts());
                             RuntimeGuard.Run("世界库存盘", this, static world => world.SaveWorldOnTick());
-                            RuntimeGuard.Run("行会存盘", this, static world => world.SaveGuilds());
                             RuntimeGuard.Run("商品存盘", this, static world => world.SaveGoods());
-                            RuntimeGuard.Run("城堡存盘", this, static world => world.SaveConquests());
                         }
 
                         var nowOnline = M2ConsoleOptions.Current;
@@ -2282,8 +2280,7 @@ namespace Server.MirEnvir
                 ShutdownStep("二手货", () => SaveGoods(true));
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
-                ShutdownStep("行会", () => SaveGuilds(true));
-                ShutdownStep("城堡", () => SaveConquests(true));
+                ShutdownStep("换天日期", SaveDailyDate);
             }
             catch (Exception error)
             {
@@ -2419,11 +2416,7 @@ namespace Server.MirEnvir
             RuntimeGuard.Run("镜像地图", static () => GomMirrorMaps.Process());
             RuntimeGuard.Run("管理命令", static () => GomAdminRates.ProcessPending()); //管人：排队的踢人和强制小退（claude/gom-admin-rates）
 
-            if (Now.Day != dailyTime)
-            {
-                dailyTime = Now.Day;
-                RuntimeGuard.Run("每日刷新", this, static world => world.ProcessNewDay());
-            }
+            ProcessDailyDate();
 
             if (Time >= warTime)
             {
@@ -2914,6 +2907,7 @@ namespace Server.MirEnvir
         private void ReadAccountContents()
         {
             guildsLoaded = false;
+            ForgetCompanions();
             //reset ranking
             for (var i = 0; i < RankClass.Count(); i++)
             {
