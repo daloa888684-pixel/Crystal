@@ -10,12 +10,19 @@
 <双倍攻击/@倍攻>
 
 [@倍攻]
+#IF
+CHECKGOLD >= 50000
 #ACT
+TAKEGOLD 50000
 CHANGEDAMAGE 1 200 120
 CHANGEDAMAGE 2 500 180
 STRUCKDAMAGEABSORB * 80 360
 LOCALMESSAGE "打人 2 倍 2 分钟，打怪 5 倍 3 分钟，怪打你少掉八成 6 分钟" System
+#ELSEACT
+LOCALMESSAGE "金币不够 5 万" System
 ```
+
+到时间再点一次就又有了，所以要收钱、收东西，或者限次数。
 
 - `CHANGEDAMAGE 对象 倍数 秒`：对象 0 全部、1 玩家、2 怪物。倍数 100 是原样，200 是两倍，0 是打不掉血。秒数 `-1` 是一直到下线。
 - 0 号和 1、2 号同时开，会乘在一起：0 号两倍、2 号三倍，打怪就是六倍。
@@ -26,9 +33,14 @@ LOCALMESSAGE "打人 2 倍 2 分钟，打怪 5 倍 3 分钟，怪打你少掉八
 ## 防秒杀
 
 ```text
-[@Main]
+[@防秒杀]
+#IF
+CHECKITEM 护身符 1
 #ACT
+TAKE 护身符 1
 PROTECTHP 90 10 360 1
+#ELSEACT
+LOCALMESSAGE "要一张护身符" System
 ```
 
 - `PROTECTHP 至少 剩下 秒 0|1`：血不少于“至少”的时候，一下打死人的伤害只打到“剩下”。最后一个写 1，前两个数按最大血量的百分比算；写 0 或不写，按血量算。
@@ -55,12 +67,14 @@ PROTECTHP 90 10 360 1
 ## 范围切割
 
 ```text
-[@Main]
+[@_UseItem(900)]
 #ACT
 SETATTACKRANGE <$X> <$Y> 3 2 0 10
 SETATTACHATTACK 4 3
 STARTATTACK 1
 ```
+
+这是双击 900 号脚本物品时跑的页，写在 `00Default.txt`，用完引擎自己扣一个。别写在 NPC 的按钮上，不然一直点就能一直切，不花力气打死首领。
 
 意思是：自己周围 3 格的怪，切掉现在血量的一成，再推开 3 格。
 
@@ -79,7 +93,7 @@ STARTATTACK 1
 ## 叫一群人跑页面
 
 ```text
-[@Main]
+[@开宝箱]
 #ACT
 MOV S1 <$USERNAME>
 GOTOLABEL 0 @队伍通知 1 S1
@@ -103,6 +117,7 @@ LOCALMESSAGE "<$STR(S1)> 打开了宝箱" System
 - 最后最多带 4 个变量，把自己变量里的内容写进对方的同名变量，会盖掉对方原来的。别带对方自己要用的变量，比如积分。
 - 先在这个 NPC 的脚本里找那一页，没有再到 `00Default.txt` 里找。都没有就报错停下。
 - 没队伍、没行会，就只算自己一个人。
+- 被叫的页里别给东西：组几个小号就能一次领几份。
 
 ## 脚下有没有人
 
