@@ -100,6 +100,7 @@ internal static class SampleRig
                     var monster = new MonsterInfo { Index = ++world.MonsterIndex, Name = cells[1], Level = ushort.Parse(cells[2]),
                         AI = byte.Parse(cells[4]), Experience = uint.Parse(cells[5]), AttackSpeed = 2500, MoveSpeed = 1800 };
                     monster.Stats[Stat.HP] = int.Parse(cells[3]);
+                    if (cells.Length > 6) (monster.Stats[Stat.MinDC], monster.Stats[Stat.MaxDC], monster.Stats[Stat.Accuracy]) = (int.Parse(cells[6]), int.Parse(cells[6]), 50);
                     world.MonsterInfoList.Add(monster);
                     break;
                 case "地图":
@@ -147,6 +148,14 @@ internal static class SampleRig
         foreach (string file in Directory.GetFiles(Path.Combine(Samples, "NPCs", "功能"), "*.txt").Order(StringComparer.Ordinal))
         {
             inserts.Add($"#INSERT [{Path.Combine("NPCs", "脚本样例", "功能", Path.GetFileName(file))}]");
+            Wire(file);
+        }
+        // 场景自己带来的页，写法和样例一样，也能写「接线」。
+        string extra = Environment.GetEnvironmentVariable("ENGINE_SAMPLE_PAGES") ?? "";
+        if (extra.Length > 0) Wire(extra);
+
+        void Wire(string file)
+        {
             foreach (string row in File.ReadLines(file).Where(line => line.StartsWith("; 接线：", StringComparison.Ordinal)))
             {
                 string[] pair = row["; 接线：".Length..].Split('→', StringSplitOptions.TrimEntries);
@@ -164,6 +173,7 @@ internal static class SampleRig
                 .AppendLine("#IF").AppendLine("#ACT").AppendLine("INC N$原来的页 1");
             pages.AppendLine();
         }
+        if (extra.Length > 0) pages.AppendLine(File.ReadAllText(extra));
         string main = Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt");
         File.WriteAllText(main, pages + string.Join(Environment.NewLine, inserts) + Environment.NewLine, Utf8);
 
@@ -399,7 +409,7 @@ internal static class SampleRig
                     return player.Info.Mail.SelectMany(mail => mail.Items)
                         .Where(thing => DisplayNames.Item(thing.Info.Name, thing.Info.BaseName) == order[2]).Sum(thing => thing.Count).ToString();
                 case "页":
-                    player.NPCDelayed = false;
+                    player.NPCDelayed = true;
                     World.DefaultNPC.Call(player, World.DefaultNPC.LoadedObjectID, $"[{order[2]}]");
                     return "";
                 default:
