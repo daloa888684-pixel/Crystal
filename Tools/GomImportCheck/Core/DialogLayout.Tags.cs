@@ -44,12 +44,24 @@ internal sealed partial class DialogLayout
         var parts = Regex.Match(body, @"^(.*?)/(~?@(?:<\$[^<>]*>|[^<>/])*)(?:/(.*))?$", RegexOptions.Singleline);
         string text = parts.Success ? parts.Groups[1].Value : body, style = parts.Groups[3].Value;
         string? to = parts.Success ? link(parts.Groups[2].Value, _line) : null;
+        if (to != null) Moving(to, $"<{body}>");
         if (!parts.Success && Regex.Match(body, @"^(.*?)/((?:F|S|AUTO)COLOR\s*=.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is { Success: true } plain) (text, style) = (plain.Groups[1].Value, plain.Groups[2].Value);
+        else if (!parts.Success && !text.Contains('{')) Lose("文字里的尖括号", $"<{body}>", "没有写去哪一页，也不是认得的标签，< 和 > 去掉了，字留着。GOM 多半也不显示它们，想显示就写成全角的＜＞");
         text = Regex.Replace(text, @"\{([A-Za-z]+\s*=[^{}]*)\}", m => { style += ";" + m.Groups[1].Value; return ""; });
         text = Regex.Replace(text, @"\{([^{}|/]*)[|/]([^{}]*)\}", m => { colour ??= Colour(Regex.Replace(m.Groups[2].Value, @"^[A-Za-z]+=|[,:;].*$", "")); return m.Groups[1].Value; });
         if (Cut(text, '|') is [var shown, var hint]) { text = shown; Lose("鼠标指着的提示", $"<{body}>", $"引擎的文字按钮没有提示，去掉了：{Hint(hint)}"); }
         var look = Styled(style);
         Write(text, look with { Colour = look.Colour ?? colour }, to);
+    }
+
+    /// <summary>引擎载入脚本时就把能点的页定死了，页名、括号里的参数写成变量的，点了没反应。用逗号带参数的不算。</summary>
+    public static bool Moves(string to) => to.Contains("<$") && (!to.Contains(',') || to.Contains('(') || to.IndexOf("<$", StringComparison.Ordinal) < to.IndexOf(','));
+    public const string MovesNote = "去哪一页写成了变量，引擎只认脚本里写死的页，点了没反应。改成几个 #IF，每个里面写一个固定的页";
+    private void Moving(string to, string whole)
+    {
+        if (!Moves(to)) return;
+        Lose("去哪一页写成变量", whole, MovesNote);
+        Reports.Add(new("<文字/@变量>", Outcome.Auto, _line, whole, "（照写，点了没反应）", MovesNote, true));
     }
 
     private Style Styled(string text)
@@ -72,7 +84,10 @@ internal sealed partial class DialogLayout
         string? to = null;
         string style = "";
         if (Regex.Match(rest, @"^(.*?)/(~?@(?:<\$[^<>]*>|[^<>/{}])*)(.*)$", RegexOptions.Singleline) is { Success: true } click)
+        {
             (rest, to, style) = (click.Groups[1].Value, link(click.Groups[2].Value, _line), click.Groups[3].Value);
+            Moving(to, whole);
+        }
         if (Regex.Match(rest, @"^(.*)\{([A-Za-z]+\s*=[^{}]*)\}$", RegexOptions.Singleline) is { Success: true } braces) (rest, style) = (braces.Groups[1].Value, style + ";" + braces.Groups[2].Value);
         if (Regex.Match(rest, @"^(.*)/((?:F|S|AUTO)COLOR\s*=[^/{}:]*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is { Success: true } tail) (rest, style) = (tail.Groups[1].Value, style + ";" + tail.Groups[2].Value);
         Box? box = null;

@@ -29,7 +29,15 @@ public sealed partial class ScriptConverter
         _result.Pictures.Uses.Clear();
     }
 
-    private sealed record Talk1(List<(int Line, string Text)> Lines, bool Only, BigWindow? Window);
+    /// <summary>一段话。</summary>
+    /// <param name="Block">第几个 #IF。</param>
+    /// <param name="Else">是不是 #ELSESAY 那边的。</param>
+    /// <param name="Only">按条件出现的，不一定看得到。</param>
+    private sealed record Talk1(List<(int Line, string Text)> Lines, int Block, bool Else, bool Only, BigWindow? Window);
+    /// <summary>执行到这些命令，后面的段就不出现了，或者换成别的页了。</summary>
+    private static readonly Regex Halt = new(@"^(?:BREAK|CLOSE|EXIT|GOTO)(?=\s|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    /// <summary>已经是引擎的排版标签：转好的脚本又拿来扫了一遍，或者服主自己写的。</summary>
+    private static readonly Regex Written = new(@"<(?:Text|Img|Button|Layout|Panel)\|", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>M2 里“NPC 对话框文字坐标微调”，存在 !Setup.txt。</summary>
     private void ReadMetrics()
@@ -48,18 +56,22 @@ public sealed partial class ScriptConverter
     /// 这一页里只放过一个固定的数，就按那个数算；这一页没放过，整个文件里只有一个数的也算。放过几个不同的，或者加减过的，不猜。
     /// </summary>
     private string Resolve(ScriptDoc doc, ScriptPage page, string text) => Regex.Replace(text, @"<\$STR\(\s*([^()<>]+?)\s*\)>", m =>
-        (Fixed([page], m.Groups[1].Value) ?? Fixed(doc.Pages, m.Groups[1].Value)) is { Length: > 0 } value ? value : m.Value, RegexOptions.IgnoreCase);
+        (Fixed(page, [page]).GetValueOrDefault(m.Groups[1].Value) ?? Fixed(doc, doc.Pages).GetValueOrDefault(m.Groups[1].Value)) is { Length: > 0 } value ? value : m.Value, RegexOptions.IgnoreCase);
 
-    /// <returns>固定的数；空字是放过好几个；null 是没放过。</returns>
-    private string? Fixed(IEnumerable<ScriptPage> pages, string name)
+    /// <summary>每一页、每个文件只翻一遍，记下哪个变量放过什么。</summary>
+    private readonly Dictionary<object, Dictionary<string, string>> _fixed = new(ReferenceEqualityComparer.Instance);
+
+    /// <returns>变量 → 固定的数；空字是放过好几个；没有的是没放过。</returns>
+    private Dictionary<string, string> Fixed(object key, IEnumerable<ScriptPage> pages)
     {
-        string? found = null;
+        if (_fixed.TryGetValue(key, out var found)) return found;
+        found = _fixed[key] = new(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, raw) in pages.SelectMany(p => p.Lines))
         {
             var parts = TextFile.Columns(TextFile.StripComment(Constant(raw)));
-            if (parts.Length < 2 || !parts[1].Equals(name, StringComparison.OrdinalIgnoreCase) || !Regex.IsMatch(parts[0], @"^(MOV|MOVR|INC|DEC|MUL|DIV|MOD|SUM|CALC|FORMULA|GET\w*|READ\w*|QUERY\w*)$", RegexOptions.IgnoreCase)) continue;
-            if (!parts[0].Equals("MOV", StringComparison.OrdinalIgnoreCase) || parts.Length < 3 || !Regex.IsMatch(parts[2], @"^-?\d+$") || found != null && found != parts[2]) return "";
-            found = parts[2];
+            if (parts.Length < 2 || !Regex.IsMatch(parts[0], @"^(MOV|MOVR|INC|DEC|MUL|DIV|MOD|SUM|CALC|FORMULA|GET\w*|READ\w*|QUERY\w*)$", RegexOptions.IgnoreCase)) continue;
+            bool number = parts[0].Equals("MOV", StringComparison.OrdinalIgnoreCase) && parts.Length > 2 && Regex.IsMatch(parts[2], @"^-?\d+$");
+            found[parts[1]] = number && (!found.TryGetValue(parts[1], out string? before) || before == parts[2]) ? parts[2] : "";
         }
         return found;
     }
@@ -107,6 +119,12 @@ public sealed partial class ScriptConverter
                 queue.Enqueue((to, next.State));
             }
         }
+        // 普通对话框的页也能点到这些页
+        var files = _windows.Keys.Select(k => k.File).ToHashSet();
+        foreach (var doc in _docs.Values.Where(d => d.Kind != ScriptKind.Robot && files.Contains(d.Name)))
+            foreach (var page in doc.Pages.Where(p => !_windows.ContainsKey(Key(doc, p)) && !p.Lines.Any(l => OpenWindow.IsMatch(Constant(l.Text)))))
+                foreach (var to in Reached(doc.Name, page))
+                    if (_windows.ContainsKey(to)) _mixed.Add(to);
 
         IEnumerable<(string File, string Label)> Reached(string file, ScriptPage page)
         {
@@ -134,7 +152,10 @@ public sealed partial class ScriptConverter
         List<(int, string)>? current = null;
         _windows.TryGetValue(Key(doc, page), out var state);
         var window = state?.Window;
-        bool say = true, condition = false, conditional = false;
+        bool say = true, condition = false, conditional = false, other = false;
+        int block = 0;
+        var halts = new HashSet<(int Block, bool Else)>();
+        if (IsWritten(page)) return null;
         // 开大对话框的命令写在话的后面也一样：整页跑完才显示
         BigWindow? first = page.Lines.Select(l => (l.Line, Text: Constant(l.Text))).Where(l => OpenWindow.IsMatch(l.Text)).Select(l => Parse(doc, page, l.Line, l.Text)).FirstOrDefault();
         window ??= page.Lines.Any(l => CloseWindow.IsMatch(Constant(l.Text))) ? null : first;
@@ -150,16 +171,17 @@ public sealed partial class ScriptConverter
                 string word = Regex.Match(text.ToUpperInvariant(), @"^#\s*([A-Z]+)").Groups[1].Value;
                 if (word.Length == 0) continue;
                 say = word is "SAY" or "ELSESAY";
-                if (word is "IF" or "OR") (condition, conditional) = (true, false);
+                if (word is "IF" or "OR") (condition, conditional, other, block) = (true, false, false, block + 1);
                 else condition = false;
-                conditional |= word.StartsWith("ELSE");
+                if (word is "SAY" or "ACT" || word.StartsWith("ELSE")) other = word.StartsWith("ELSE");
                 continue;
             }
             if (condition) conditional = true;
+            else if (!say && Halt.IsMatch(text)) halts.Add((block, other));
             if (OpenWindow.IsMatch(text) && !say) { window = Parse(doc, page, line, text); continue; }
             if (CloseWindow.IsMatch(text) && !say) { window = null; continue; }
             if (!say) continue;
-            if (current == null) talks.Add(new(current = [], conditional, window));
+            if (current == null) talks.Add(new(current = [], block, other, conditional || other, window));
             current.Add((line, text));
         }
         if (talks.Count == 0 || talks.All(t => t.Window == null) && !talks.Any(t => t.Lines.Any(l => DialogLayout.Needed.IsMatch(l.Text)))) return null;
@@ -171,7 +193,26 @@ public sealed partial class ScriptConverter
                 (to, line) => { if (!_measuring) CheckPage(doc, line, PageLink(to), to); return PageLink(to).TrimStart('~'); }, doc.Name, page.Label);
             layout.Open();
             layout.Start();
-            var parts = group.Select(t => (Talk: t, Lines: layout.Say(t.Lines, t.Only))).ToList();
+            var parts = new List<(Talk1 Talk, List<string> Lines)>();
+            bool blank = false, blanked = false;
+            foreach (var same in group.GroupBy(t => t.Block))
+            {
+                // 同一个 #IF 的 #SAY 和 #ELSESAY 只会出现一边，从同一个地方开始；后面的段接着靠下的那边排。
+                // 说完就停的那边，后面的段不会和它一起出现，不用给它让位置
+                blanked |= blank;
+                var start = layout.Here;
+                DialogLayout.Mark? end = null;
+                foreach (var side in same.GroupBy(t => t.Else))
+                {
+                    layout.Here = start;
+                    foreach (var talk in side) parts.Add((talk, layout.Say(talk.Lines)));
+                    if (halts.Contains((same.Key, side.Key))) continue;
+                    var here = layout.Here;
+                    blank |= side.First().Only && here.Y > start.Y && same.All(t => t.Else == side.Key) && !halts.Contains((same.Key, !side.Key));
+                    end = end?.Lower(here) ?? here;
+                }
+                layout.Here = end ?? start;
+            }
             if (group.First().Window is { } shared)
             {
                 var (right, bottom) = _reach.GetValueOrDefault((shared.Library, shared.Index));
@@ -180,14 +221,16 @@ public sealed partial class ScriptConverter
             }
             if (_measuring) continue;
             var frame = layout.Frame();
-            // 底只放一次；都是按条件出现的，每一段都要带上
-            bool once = parts.Any(p => !p.Talk.Only), placed = false;
+            // 每一段都可能单独出现，都带上底；前面有一段一定会出现的带过了，就不用再带。两段一起出现时底叠两层，看着一样
+            bool placed = false;
+            var sides = new HashSet<(int, bool)>();
             foreach (var (talk, lines) in parts)
             {
-                if (!once || !talk.Only && !placed) { lines.InsertRange(0, frame); placed = true; }
+                if (!placed && sides.Add((talk.Block, talk.Else))) lines.InsertRange(0, frame);
+                placed |= !talk.Only;
                 plan[talk.Lines[0].Line] = lines;
             }
-            if (parts.Count(p => p.Talk.Only) > 1) _result.Windows.Add(new("几段话按条件出现", doc.Name, page.Label, page.Line, "", "每一段都从同一个位置开始排。要是两段会一起出现，字会叠在一起，进游戏看一眼"));
+            if (blanked) _result.Windows.Add(new("几段话按条件出现", doc.Name, page.Label, page.Line, "", "后面的话排在它们下面。条件不成立、那几行没出现时，中间会空着，GOM 里是往上顶的"));
             foreach (var r in layout.Reports.DistinctBy(r => (r.Line, r.Before, r.Note))) Report("对话标签", r.Name, r.Outcome, doc.Name, r.Line, r.Before, r.After, r.Note, r.Confirm);
             if (!_again) _result.Windows.AddRange(layout.Gaps);
             foreach (var talk in group)
@@ -200,8 +243,19 @@ public sealed partial class ScriptConverter
         }
         if (_measuring) return null;
         if (!_again) _result.LaidPages.Add((doc.Name, page.Label, talks.Any(t => t.Window != null)));
-        if (_mixed.Contains(Key(doc, page))) _result.Windows.Add(new("底图不止一种", doc.Name, page.Label, page.Line, "", "从几个不同底图的大对话框都能到这一页，GOM 里是谁点过来用谁的底，改好的固定用第一种"));
+        if (_mixed.Contains(Key(doc, page))) _result.Windows.Add(new("底图不止一种", doc.Name, page.Label, page.Line, "", "从几个不同底图的大对话框，或者从普通对话框，都能到这一页。GOM 里是谁点过来用谁的底，改好的固定用第一种大对话框"));
         return plan;
+    }
+
+    /// <summary>这一页的话里已经有引擎的排版标签，不再排，照抄。</summary>
+    private bool IsWritten(ScriptPage page) => page.Lines.Any(l => Written.IsMatch(l.Text) && !TextFile.Skip(l.Text.Trim()));
+
+    /// <summary>已经是引擎写法的一行：原样留着，只查页和变量有没有。</summary>
+    private void Keep(ScriptDoc doc, int number, string text)
+    {
+        foreach (Match link in Regex.Matches(text, @"\|link=(~?@[^|<>]+)")) CheckPage(doc, number, link.Groups[1].Value, text);
+        foreach (Match token in Regex.Matches(text, @"<\$[^<>]+>")) Token(doc, number, token.Value, text);
+        if (!_again) _result.Findings.Add(new("对话", "引擎的排版标签", Outcome.Ok, doc.Name, number, text, "", "已经是引擎的写法，没有动", false));
     }
 
     /// <summary>开关大对话框的命令：窗口的大小和底图已经写进对话里，命令本身留成注释。</summary>

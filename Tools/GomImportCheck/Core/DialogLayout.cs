@@ -46,15 +46,36 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     private sealed record Style(string? Colour = null, int Points = 0, bool Bold = false);
     private sealed class Box { public int X, Y, Width, Height, FlowX, FlowY, Gap; public bool List, Across; public int Overflow; }
 
-    /// <summary>几段 #SAY 接着往下排。only 是按条件出现的段：排完回到开头，下一段还从同一个地方开始。</summary>
-    public List<string> Say(IReadOnlyList<(int Line, string Text)> lines, bool only)
+    /// <summary>几段 #SAY 接着往下排。</summary>
+    public List<string> Say(IReadOnlyList<(int Line, string Text)> lines)
     {
-        var (startX, startY) = (_x, _y);
         _output = [];
         foreach (var (line, text) in Statements(lines)) { _line = line; Read(text); }
         Flush();
-        if (only) (_x, _y) = (startX, startY);
         return _output;
+    }
+
+    /// <summary>排到哪里了，连同每个容器里排到哪里。同一个 #IF 的两边从同一个地方开始，排完接着靠下的那边往下排。</summary>
+    public sealed record Mark(int X, int Y, bool Centre, bool Guess, Dictionary<string, (int X, int Y)> Boxes)
+    {
+        public Mark Lower(Mark other)
+        {
+            var boxes = new Dictionary<string, (int X, int Y)>(Boxes, StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, at) in other.Boxes)
+                if (!boxes.TryGetValue(name, out var mine) || (at.Y, at.X).CompareTo((mine.Y, mine.X)) > 0) boxes[name] = at;
+            return ((other.Y, other.X).CompareTo((Y, X)) > 0 ? other : this) with { Guess = Guess || other.Guess, Boxes = boxes };
+        }
+    }
+
+    public Mark Here
+    {
+        get => new(_x, _y, _centre, _guess, _boxes.ToDictionary(b => b.Key, b => (b.Value.FlowX, b.Value.FlowY), StringComparer.OrdinalIgnoreCase));
+        set
+        {
+            (_x, _y, _centre, _guess) = (value.X, value.Y, value.Centre, value.Guess);
+            foreach (var (name, box) in _boxes)
+                if (value.Boxes.TryGetValue(name, out var at)) (box.FlowX, box.FlowY) = at;
+        }
     }
 
     public void Start() => (_x, _y) = (metrics.X + metrics.ShiftX, metrics.Y + metrics.ShiftY);
@@ -171,7 +192,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     }
 
     /// <summary>变量显示出来有多长，现在不知道，它后面的东西只能估一个位置。</summary>
-    private void Loose(string text) => Reports.Add(new("变量后面的位置", Outcome.Auto, _line, text, "", "变量显示出来多长现在不知道，按 6 个字母估的，它后面的字可能要左右挪一点", true));
+    private void Loose(string text) => Reports.Add(new("变量后面的位置", Outcome.Auto, _line, text, "（字照放，位置是估的）", "变量显示出来多长现在不知道，按 6 个字母估的，它后面的字可能要左右挪一点", true));
 
     /// <summary>宋体 9 号字：汉字 12 点宽，字母数字 6 点。</summary>
     private static int Width(string text, int points = 0)
