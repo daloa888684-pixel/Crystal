@@ -260,11 +260,10 @@ namespace Server
 
         private void CreateButton_Click(object sender, EventArgs e)
         {
-            lock (Envir.AccountLock)
+            MainLoop.Run(this, "新建账号", () =>
             {
-                SMain.Envir.CreateAccountInfo();
-                RefreshInterface();
-            }
+                lock (Envir.AccountLock) SMain.Envir.CreateAccountInfo();
+            }, RefreshInterface);
         }
 
         private void AccountIDTextBox_TextChanged(object sender, EventArgs e)
@@ -630,13 +629,11 @@ namespace Server
                     AccountInfo accInfo = (AccountInfo)AccountInfoListView.SelectedItems[0].Tag;
 
                     // Remove the selected account from AccountList
-                    if (SMain.Envir.AccountList.Contains(accInfo))
+                    ListViewItem row = AccountInfoListView.SelectedItems[0];
+                    MainLoop.Run(this, "删除账号", () =>
                     {
-                        SMain.Envir.AccountList.Remove(accInfo);
-                    }
-
-                    // Remove the selected item from AccountInfoListView
-                    AccountInfoListView.SelectedItems[0].Remove();
+                        lock (Envir.AccountLock) SMain.Envir.AccountList.Remove(accInfo);
+                    }, row.Remove);
                 }
             }
             else

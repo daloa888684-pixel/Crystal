@@ -113,12 +113,13 @@ namespace Server.Database
             }
 
             // Mark the listing as expired
-            auction.Expired = true;
+            MainLoop.Run(this, "寄售下架", () => auction.Expired = true, () =>
+            {
+                // Refresh the MarketListing to reflect the update
+                LoadMarket();
 
-            // Refresh the MarketListing to reflect the update
-            LoadMarket();
-
-            MessageBox.Show("Listing marked as expired successfully.");
+                MessageBox.Show("Listing marked as expired successfully.");
+            });
         }
         #endregion
 
@@ -156,18 +157,18 @@ namespace Server.Database
             if (confirmResult != DialogResult.Yes) return;
 
             string reason = ReasonTextBox.Text.Trim();
-            if (auction.SellerInfo?.Player != null && !string.IsNullOrEmpty(reason))
+            MainLoop.Run(this, "删除寄售", () =>
             {
-                auction.SellerInfo.Player.ReceiveChat(reason, ChatType.Announcement);
-            }
+                // 等确认的这段时间里可能已经成交或下架。
+                if (!Envir.Main.Auctions.Remove(auction)) throw new InvalidOperationException("Auction listing not found.");
+                auction.SellerInfo?.AccountInfo?.Auctions.Remove(auction);
+                if (!string.IsNullOrEmpty(reason)) auction.SellerInfo?.Player?.ReceiveChat(reason, ChatType.Announcement);
+            }, () =>
+            {
+                LoadMarket();
 
-            // Remove the auction from the main auction list and the seller's account
-            Envir.Main.Auctions.Remove(auction);
-            auction.SellerInfo.AccountInfo.Auctions.Remove(auction);
-
-            LoadMarket();
-
-            MessageBox.Show("Listing deleted successfully, and the owner has been notified.");
+                MessageBox.Show("Listing deleted successfully, and the owner has been notified.");
+            });
         }
         #endregion
     }

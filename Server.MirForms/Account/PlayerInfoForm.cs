@@ -38,6 +38,10 @@ namespace Server
         }
 
         #region PlayerInfo
+        private Server.MirEnvir.M2BasicText _shownBasic;
+        private Server.MirEnvir.M2BasicText BasicText() => new(NameTextBox.Text, LevelTextBox.Text, PKPointsTextBox.Text,
+            GoldTextBox.Text, GameGoldTextBox.Text);
+
         private void UpdatePlayerInfo()
         {
             Text = $"{Character.Name} · 在线角色详情";
@@ -47,6 +51,7 @@ namespace Server
             PKPointsTextBox.Text = Character.PKPoints.ToString();
             GoldTextBox.Text = $"{Character.AccountInfo.Gold:n0}";
             GameGoldTextBox.Text = String.Format("{0:n0}", Character.AccountInfo.Credit);
+            _shownBasic = BasicText();
 
 
             if (Character?.Player != null)
@@ -287,19 +292,19 @@ namespace Server
         {
             if (MessageBox.Show(this, "确认修改人物基础资料和账号金币、元宝？", "更新资料",
                 MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            try { SaveChanges(); }
-            catch (InvalidOperationException error)
-            {
-                MessageBox.Show(this, error.Message, "资料未保存", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            UpdateTabs();
+            var (role, before, after) = (Character, _shownBasic, BasicText());
+            MainLoop.Run(this, "资料未保存", () => M2BasicProfile.Apply(role, before, after), UpdateTabs);
         }
 
-        private void SaveChanges()
+        // 点按钮到主循环执行之间人物可能已经下线，执行时再看一次。
+        private void WithPlayer(string title, Action<PlayerObject> work, Action done = null)
         {
-            M2BasicProfile.Apply(Character, NameTextBox.Text, LevelTextBox.Text, PKPointsTextBox.Text,
-                GoldTextBox.Text, GameGoldTextBox.Text);
+            var player = Character?.Player;
+            if (player == null) return;
+            MainLoop.Run(this, title, () =>
+            {
+                if (player.Node != null && player.Info?.Player == player) work(player);
+            }, done);
         }
 
         private void SendMessageButton_Click(object sender, EventArgs e)
@@ -308,14 +313,15 @@ namespace Server
 
             if (SendMessageTextBox.Text.Length < 1) return;
 
-            Character.Player.ReceiveChat(SendMessageTextBox.Text, ChatType.Announcement);
+            string text = SendMessageTextBox.Text;
+            WithPlayer("发送消息", player => player.ReceiveChat(text, ChatType.Announcement));
         }
 
         private void KickButton_Click(object sender, EventArgs e)
         {
             if (Character?.Player == null) return;
 
-            Character.Player.Connection.SendDisconnect(4);
+            WithPlayer("踢人下线", player => player.Connection?.SendDisconnect(4));
             //also update account so player can't log back in for x minutes?
         }
 
@@ -323,23 +329,23 @@ namespace Server
         {
             if (Character?.Player == null) return;
 
-            Character.Player.Die();
+            WithPlayer("杀死人物", player => player.Die());
         }
 
         private void KillPetsButton_Click(object sender, EventArgs e)
         {
             if (Character?.Player == null) return;
 
-            for (int i = Character.Player.Pets.Count - 1; i >= 0; i--)
-                Character.Player.Pets[i].Die();
-
-            ClearPetInfo();
+            WithPlayer("杀死宠物", player =>
+            {
+                foreach (var pet in player.Pets.ToArray()) pet.Die();
+            }, ClearPetInfo);
         }
         private void SafeZoneButton_Click(object sender, EventArgs e)
         {
             if (Character?.Player == null) return;
 
-            Character.Player.Teleport(SMain.Envir.GetMap(Character.BindMapIndex), Character.BindLocation);
+            WithPlayer("传送回城", player => player.Teleport(SMain.Envir.GetMap(player.Info.BindMapIndex), player.Info.BindLocation));
         }
 
         private void ChatBanButton_Click(object sender, EventArgs e)
@@ -420,7 +426,7 @@ namespace Server
 
             if (Character?.Player != null)
             {
-                Character.Player.Connection.SendDisconnect(6);
+                WithPlayer("封号下线", player => player.Connection?.SendDisconnect(6));
             }
         }
         #endregion
