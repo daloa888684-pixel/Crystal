@@ -235,11 +235,24 @@ namespace Server.MirEnvir
         }
 
         internal static bool CanStack(UserItem first, UserItem second) =>
-            first.CanStackWith(second) && Read(first) == Read(second);
+            first.CanStackWith(second) && StackDetails(first) == StackDetails(second);
+
+        // 怪物掉落的来源每次都不同，不拦着同样的药叠在一起。脚本写的自定义来源照旧分开放。
+        private static Details StackDetails(UserItem item)
+        {
+            var details = Read(item);
+            return details.DropOrigin is { SourceType: 5, SourceLabel: "" } ? details with { DropOrigin = null } : details;
+        }
+
+        internal static (int Total, int Unused) CountUnused(IReadOnlySet<ulong> ids)
+        {
+            lock (Gate) return (_details.Count, _details.Keys.Count(id => !ids.Contains(id)));
+        }
 
         internal static void RecordDrop(UserItem item, MonsterObject monster, MapObject killer)
         {
-            if (killer == null || monster.CurrentMap == null) return;
+            // 能叠放的物品不逐件记来源，否则叠不到一起，记录也越攒越多。
+            if (killer == null || monster.CurrentMap == null || item.Info.StackSize > 1) return;
             var map = monster.CurrentMap.Info;
             var source = new Origin(killer.Name, monster.Name, DisplayNames.Map(map.FileName, map.Title), DateTime.UtcNow);
             Set(item, Empty with { DropOrigin = source });
