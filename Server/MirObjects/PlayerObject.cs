@@ -516,6 +516,7 @@ namespace Server.MirObjects
 
             ScriptTriggers.CheckPersonCombat(this);
             NPCSegment.ProcessClassicGomTimers(this); //自动加减元宝（claude/gom-cmd3-state）
+            NPCSegment.ProcessClassicGomPlaces(this); //依次传送、限时捡取（claude/gom-cmd3-places）
             ScriptUiRuntime.Prune(this);
             ProcessScriptHealth();
             if (Envir.Time >= _nextEtElementExpiry) RefreshStats();
