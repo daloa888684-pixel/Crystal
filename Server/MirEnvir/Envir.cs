@@ -2886,11 +2886,8 @@ namespace Server.MirEnvir
             return true;
         }
 
-        public void LoadAccounts()
+        private void ReadAccountContents()
         {
-            if (!AccountWriter.Wait(TimeSpan.FromSeconds(10))) throw new IOException("账号库仍在写入，请稍后重试。");
-            try { DurableStore.Recover(); }
-            finally { AccountWriter.Release(); }
             guildsLoaded = false;
             //reset ranking
             for (var i = 0; i < RankClass.Count(); i++)
@@ -2918,16 +2915,14 @@ namespace Server.MirEnvir
             lock (LoadLock)
             {
                 GiftCodeRewards.ClearClaims();
-                if (!File.Exists(AccountPath))
-                {
-                    SaveAccounts();
-                }
+                if (!HasEntry(AccountPath)) DurableStore.Write(AccountPath, WriteAccountContents, overwrite: false);
 
                 using (var stream = File.OpenRead(AccountPath))
                 using (var reader = new BinaryReader(stream))
                 {
                     LoadVersion = reader.ReadInt32();
                     LoadCustomVersion = reader.ReadInt32();
+                    DurableStore.CheckVersion(LoadVersion, LoadCustomVersion);
                     NextAccountID = reader.ReadInt32();
                     NextCharacterID = reader.ReadInt32();
                     NextUserItemID = reader.ReadUInt64();
@@ -2936,20 +2931,21 @@ namespace Server.MirEnvir
                         NextHeroID = reader.ReadInt32();
 
                     GuildCount = reader.ReadInt32();
+                    if (GuildCount < 0) throw new InvalidDataException("行会数量无效");
                     NextGuildID = reader.ReadInt32();
 
                     int count;
+                    GameshopLog.Clear();
+                    HeroList.Clear();
                     if (LoadVersion > 102)
                     {
-                        count = reader.ReadInt32();
-
-                        HeroList.Clear();
+                        count = DurableStore.Count(reader);
 
                         for (var i = 0; i < count; i++)
                             HeroList.Add(new HeroInfo(reader, LoadVersion, LoadCustomVersion));
                     }
 
-                    count = reader.ReadInt32();
+                    count = DurableStore.Count(reader);
 
                     AccountList.Clear();
                     CharacterList.Clear();
@@ -2977,7 +2973,7 @@ namespace Server.MirEnvir
 
                     NextAuctionID = reader.ReadUInt64();
 
-                    count = reader.ReadInt32();
+                    count = DurableStore.Count(reader);
                     for (var i = 0; i < count; i++)
                     {
                         var auction = new AuctionInfo(reader, LoadVersion, LoadCustomVersion);
@@ -2992,7 +2988,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion <= 80)
                     {
-                        count = reader.ReadInt32();
+                        count = DurableStore.Count(reader);
                         for (var i = 0; i < count; i++)
                         {
                             var mail = new MailInfo(reader, LoadVersion, LoadCustomVersion);
@@ -3008,7 +3004,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion >= 63)
                     {
-                        var logCount = reader.ReadInt32();
+                        var logCount = DurableStore.Count(reader);
                         for (var i = 0; i < logCount; i++)
                         {
                             GameshopLog.Add(reader.ReadInt32(), reader.ReadInt32());
@@ -3019,7 +3015,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion >= 68)
                     {
-                        var saveCount = reader.ReadInt32();
+                        var saveCount = DurableStore.Count(reader);
                         for (var i = 0; i < saveCount; i++)
                         {
                             var saved = new RespawnSave(reader);
@@ -3044,6 +3040,7 @@ namespace Server.MirEnvir
                     }
                     GiftCodeRewards.ReadClaims(reader);
                     EtMailStorage.Read(reader, AccountList);
+                    DurableStore.End(reader);
                 }
             }
         }
@@ -3053,33 +3050,47 @@ namespace Server.MirEnvir
             lock (LoadLock)
             {
                 guildsLoaded = false;
-                GuildRefreshNeeded = false;
-                GuildList.Clear();
-                if (GuildCount < 0) throw new InvalidDataException("行会数量无效，已停止读取。");
-                for (var i = 0; i < GuildCount; i++)
+                try
                 {
-                    GuildInfo guildInfo;
-                    string path = Path.Combine(Settings.GuildPath, i + ".mgd");
-                    if (!File.Exists(path))
+                    if (GuildCount < 0) throw new InvalidDataException("行会数量无效。");
+                    var roster = new List<GuildInfo>();
+                    var used = new HashSet<int>();
+                    for (int i = 0; i < GuildCount; ++i)
                     {
-                        Alarm(Area.行会, $"档案未完整读入，禁止重排，请恢复 {path}");
-                        throw new InvalidDataException($"缺少行会文件 {path}，保留原档。");
+                        string path = Path.Combine(Settings.GuildPath, i + ".mgd");
+                        if (!File.Exists(path)) throw new InvalidDataException($"缺少行会文件 {path}，保留原档。");
+                        var guild = DurableStore.ReadFile(path, reader => new GuildInfo(reader));
+                        if (!used.Add(guild.GuildIndex)) throw new InvalidDataException($"行会编号重复 {path}");
+                        roster.Add(guild);
                     }
-
-                    using (var stream = File.OpenRead(Path.Combine(Settings.GuildPath, i + ".mgd")))
+                    if (HasEntry(Settings.GuildPath))
                     {
-                        using var reader = new BinaryReader(stream);
-                        guildInfo = new GuildInfo(reader);
+                        foreach (string path in Directory.EnumerateFiles(Settings.GuildPath, "*.mgd"))
+                        {
+                            // 上次提交后若有尚未来得及清理的旧尾号，只核验，不擅自删除或当作新行会。
+                            if (DurableStore.Numbered(path, ".mgd") && (!int.TryParse(Path.GetFileNameWithoutExtension(path), out var i)
+                                || i >= GuildCount || Path.GetFileNameWithoutExtension(path) != i.ToString()))
+                                DurableStore.ReadFile(path, reader => new GuildInfo(reader));
+                        }
                     }
-
-                    GuildList.Add(guildInfo);
-
-                    new GuildObject(guildInfo);
+                    GuildRefreshNeeded = false;
+                    GuildList.Clear();
+                    GuildList.AddRange(roster);
+                    if (ReferenceEquals(this, Main))
+                    {
+                        Guilds.Clear();
+                        foreach (var guild in roster) new GuildObject(guild);
+                    }
+                    lastGuildFileCount = GuildCount;
+                    guildsLoaded = true;
+                    Recovered(Area.行会);
                 }
-
-                lastGuildFileCount = GuildCount;
-                guildsLoaded = true;
-                Recovered(Area.行会);
+                catch (Exception error)
+                {
+                    accountState = ReadState.Failed;
+                    Alarm(Area.行会, $"档案未完整读入，请恢复同批备份。{error.Message}");
+                    throw;
+                }
             }
         }
 
@@ -3100,11 +3111,9 @@ namespace Server.MirEnvir
 
                     if (File.Exists(Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd")))
                     {
-                        using (var stream = File.OpenRead(Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd")))
-                        {
-                            using var reader = new BinaryReader(stream);
-                            conquestGuildInfo = new ConquestGuildInfo(reader) { Info = ConquestInfoList[i] };
-                        }
+                        conquestGuildInfo = DurableStore.ReadFile(
+                            Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd"),
+                            reader => new ConquestGuildInfo(reader) { Info = ConquestInfoList[i] });
 
                         newConquest = new ConquestObject(conquestGuildInfo)
                         {
@@ -3221,6 +3230,7 @@ namespace Server.MirEnvir
         public void Start()
         {
             if (Running || _thread != null) return;
+            accountState = ReadState.Reading;
 
             ScriptVisuals.Load();
             DropVisibility.Load();
@@ -3352,7 +3362,9 @@ namespace Server.MirEnvir
             Heroes.Clear();
             MonsterCount = 0;
 
-            LoadDB();
+            if (!LoadDB()) throw new InvalidDataException($"无法读取 {DatabasePath}，请恢复备份。");
+            // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
+            CheckRegionalData();
             CrossSiege.Load();
 
             BuffInfoList.Clear();
@@ -3459,14 +3471,8 @@ namespace Server.MirEnvir
         {
             Connections.Clear();
 
-            LoadAccounts();
-            ItemInstanceStore.Load(NextUserItemID);
-
-            LoadGuilds();
-            MergeNames.Load(this);
-
-            LoadConquests();
-            LoadGTInfo();
+            ReadAccounts(true);
+            DurableStore.CleanInterruptedWrites();
 
             _listener = new TcpListener(IPAddress.Parse(Settings.IPAddress), Settings.Port);
             _listener.Start();

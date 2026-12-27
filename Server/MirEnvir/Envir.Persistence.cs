@@ -6,7 +6,7 @@ namespace Server.MirEnvir;
 
 public partial class Envir
 {
-    private enum Area { 账号, 世界, 行会, 城堡, 商品, 账号备份, 世界备份, 磁盘空间, 停服, 账号补存 }
+    internal enum Area { 账号, 世界, 行会, 城堡, 商品, 账号备份, 世界备份, 磁盘空间, 停服, 账号补存, 脚本变量, 角色扩展, 角色属性, 倍率 }
     private readonly ConcurrentDictionary<Area, (string Message, long Due)> saveFailures = new();
     private static readonly SemaphoreSlim AccountWriter = new(1, 1);
     // 队列与最终替换分开。等待旧任务超时后允许同步接管，但只能有一批正在替换主档。
@@ -14,13 +14,17 @@ public partial class Envir
     private static long nextAccountBatch, publishedAccountBatch;
     private long nextSpaceCheck;
     private bool guildsLoaded;
+    // 在账号主档与侧档都提交之前，不发布来自重试中间状态的第二份备份。
+    private bool accountBatchIncomplete;
+    private bool CompanionPending => saveFailures.Keys.Any(area => area is Area.行会 or Area.城堡 or Area.商品
+        or Area.脚本变量 or Area.角色扩展 or Area.角色属性 or Area.倍率);
     private int lastGuildFileCount;
     public bool Saving => AccountWriter.CurrentCount == 0;
     public static string ConsoleSaveAlert => string.Join("　",
         new[] { Main.SaveAlert, Edit.SaveAlert }.Where(text => text.Length > 0).Distinct());
     public string SaveAlert => string.Join("　", saveFailures.OrderBy(f => f.Key).Select(f => f.Value.Message));
 
-    private void Alarm(Area area, string reason, Exception error = null, bool retry = false)
+    internal void Alarm(Area area, string reason, Exception error = null, bool retry = false)
     {
         string detail = error?.GetBaseException() switch
         {
@@ -33,6 +37,7 @@ public partial class Envir
         string text = $"{area}｜{reason}" + (detail == null ? "" : "｜" + detail);
         long due = retry ? Time + Settings.Minute : long.MaxValue;
         bool changed = !saveFailures.TryGetValue(area, out var old) || old.Message != text || Time >= old.Due;
+        if (retry && old.Due > Time) due = Math.Min(old.Due, due);
         saveFailures[area] = (text, due);
         if (!changed) return;
         try
@@ -46,7 +51,7 @@ public partial class Envir
         }
     }
 
-    private void Recovered(Area area) => saveFailures.TryRemove(area, out _);
+    internal void Recovered(Area area) => saveFailures.TryRemove(area, out _);
 
     private void ReportVolumeSpace(long bytes)
     {
@@ -75,6 +80,10 @@ public partial class Envir
                 case Area.行会: SaveGuilds(); break;
                 case Area.城堡: SaveConquests(); break;
                 case Area.商品: SaveGoods(); break;
+                case Area.脚本变量: ScriptVars.Save(); break;
+                case Area.角色扩展: CharacterExtraStore.Save(); break;
+                case Area.角色属性: PlayerAttrSystem.SaveData(); break;
+                case Area.倍率: GomAdminRates.SaveData(); break;
             }
         }
     }
@@ -85,14 +94,14 @@ public partial class Envir
         catch (Exception error) { Alarm(Area.世界, DatabasePath, error, true); }
     }
 
-    private void WriteWithBackup(bool accounts, Action write)
+    private void WriteWithBackup(bool accounts, Action write, ArchiveSet archive = null)
     {
         var area = accounts ? Area.账号备份 : Area.世界备份;
         string backup = null;
-        DateTime now = DateTime.UtcNow;
+        DateTime now = archive?.Stamp ?? DateTime.UtcNow;
         try
         {
-            backup = BackupRotation.Copy(accounts, now);
+            backup = accounts ? archive?.Publish() : BackupRotation.CopyDatabase(now);
             if (backup != null) Recovered(area);
         }
         catch (Exception error) { Alarm(area, "自动备份失败，继续保存主档", error); }
@@ -111,6 +120,7 @@ public partial class Envir
 
     public void SaveAccounts() => TrySaveAccounts();
     internal bool TrySaveAccounts() => SaveAccountBatch(false);
+    public bool TrySaveEditedAccounts() => !Running && SaveAccountBatch(false, editor: true);
     public void BeginSaveAccounts() => SaveAccountBatch(true);
 
     private void SaveFinalAccounts()
@@ -120,8 +130,9 @@ public partial class Envir
             Alarm(Area.停服, "下线后的账号未完成保存，请保留当前环境和日志并检查磁盘。");
     }
 
-    private bool SaveAccountBatch(bool background, bool stopping = false)
+    private bool SaveAccountBatch(bool background, bool stopping = false, bool editor = false)
     {
+        if (!CanSaveAccounts()) return false;
         if (!guildsLoaded && GuildCount > 0)
         {
             Alarm(Area.账号, "行会未完整读入，保留原文件");
@@ -130,6 +141,7 @@ public partial class Envir
         bool ownsWriter = AccountWriter.Wait(background ? TimeSpan.Zero : TimeSpan.FromSeconds(stopping ? 8 : 3));
         if (!ownsWriter && background) return false;
         byte[] details = null;
+        ArchiveSet archive = null;
         bool queued = false;
         bool publishing = false;
         try
@@ -145,7 +157,9 @@ public partial class Envir
                     SaveRecoverySnapshot();
                 return false;
             }
+            if (!CanSaveAccounts()) return false;
             DurableStore.Recover();
+            bool creating = accountState == ReadState.Unopened;
             long batch = ++nextAccountBatch;
             var guilds = new List<byte[]>();
             bool refresh = RosterChanged;
@@ -159,6 +173,12 @@ public partial class Envir
                     guilds.Add(data.ToArray());
                 }
             }
+            if ((background || editor) && !accountBatchIncomplete && !CompanionPending)
+            {
+                try { archive = ArchiveSet.Capture(DateTime.UtcNow); }
+                catch (Exception error) { Alarm(Area.账号备份, "配套备份准备失败，继续保存主档", error); }
+            }
+            accountBatchIncomplete = true;
             using var stream = new MemoryStream();
             SaveAccounts(stream);
             byte[] account = stream.ToArray();
@@ -169,8 +189,11 @@ public partial class Envir
                 lock (AccountPublication)
                 {
                     if (batch <= publishedAccountBatch) return;
-                    DurableStore.Commit(account, details, guilds);
+                    DurableStore.Commit(account, details, guilds, creating);
+                    observedAccounts = true;
+                    if (creating && accountState == ReadState.Unopened) accountState = ReadState.Complete;
                     publishedAccountBatch = batch;
+                    accountBatchIncomplete = false;
                     Recovered(Area.账号);
                     Recovered(Area.账号补存);
                 }
@@ -183,7 +206,7 @@ public partial class Envir
                 {
                     try
                     {
-                        WriteWithBackup(true, Commit);
+                        WriteWithBackup(true, Commit, archive);
                     }
                     catch (Exception error)
                     {
@@ -196,13 +219,17 @@ public partial class Envir
                             }
                         }
                     }
-                    finally { AccountWriter.Release(); }
+                    finally
+                    {
+                        try { archive?.Dispose(); }
+                        finally { AccountWriter.Release(); }
+                    }
                 });
                 queued = true;
                 return true;
             }
 
-            if (background) WriteWithBackup(true, Commit);
+            if (background || editor) WriteWithBackup(true, Commit, archive);
             else Commit();
             if (refresh)
             {
@@ -223,7 +250,11 @@ public partial class Envir
         finally
         {
             if (publishing) Monitor.Exit(AccountPublication);
-            if (!queued && ownsWriter) AccountWriter.Release();
+            if (!queued)
+            {
+                try { archive?.Dispose(); }
+                finally { if (ownsWriter) AccountWriter.Release(); }
+            }
         }
     }
 

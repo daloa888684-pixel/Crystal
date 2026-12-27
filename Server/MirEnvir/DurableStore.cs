@@ -14,7 +14,93 @@ internal static class DurableStore
         internal string Previous => Target + Suffix + ".old";
     }
 
-    internal static void Write(string path, Action<BinaryWriter> encode)
+    internal static void CheckVersion(int version, int custom)
+    {
+        if (version < Envir.MinVersion || version > Envir.Version || custom < 0 || custom > Envir.CustomVersion)
+            throw new InvalidDataException($"存档版本不支持（{version}，扩展 {custom}）");
+    }
+
+    internal static int Count(BinaryReader reader)
+    {
+        int count = reader.ReadInt32();
+        if (count < 0 || count > reader.BaseStream.Length - reader.BaseStream.Position)
+            throw new InvalidDataException("记录数与文件长度不符");
+        return count;
+    }
+
+    internal static void End(BinaryReader reader)
+    {
+        if (reader.BaseStream.Position != reader.BaseStream.Length)
+            throw new InvalidDataException("存档存在未能识别的数据");
+    }
+
+    internal static T ReadFile<T>(string path, Func<BinaryReader, T> read)
+    {
+        try
+        {
+            using var reader = new BinaryReader(File.OpenRead(path));
+            T result = read(reader);
+            End(reader);
+            return result;
+        }
+        catch (Exception error) { throw new InvalidDataException($"无法完整读取 {path}，请恢复同批备份。{error.Message}", error); }
+    }
+
+    private static StringComparison FileComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    internal static bool Numbered(string path, string suffix)
+    {
+        string name = Path.GetFileName(path);
+        return name.EndsWith(suffix, FileComparison) && name.Length > suffix.Length &&
+            name.AsSpan(0, name.Length - suffix.Length).IndexOfAnyExceptInRange('0', '9') < 0;
+    }
+
+    internal static bool KnownSidecar(string name)
+    {
+        if (name.EndsWith(".bak", FileComparison)) name = name[..^4];
+        return Sidecars.Contains(name);
+    }
+
+    private static readonly HashSet<string> Sidecars = new(OperatingSystem.IsWindows() ?
+        StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+    {
+        "Server.MirScriptVars.json", "Server.MirPlayerAttr.json", "Server.MirGomRates.json",
+        "Server.MirExtra.json", "Server.MirItemDetails.json", "Server.MirItemTooltip.json",
+        "Server.MirChatBans.json", "Server.MirMapVisits.json", "Server.MirMergeNames.json",
+        "Server.MirDungeon.json", "Server.MirMonDropLimits.json"
+    };
+
+    internal static void CleanInterruptedWrites()
+    {
+        CleanFolder(".", name => KnownSidecar(name) || name == Path.GetFileName(Envir.AccountPath) ||
+            name == Path.GetFileName(Envir.DatabasePath));
+        CleanFolder(Settings.GuildPath, name => Numbered(name, ".mgd"));
+        CleanFolder(Settings.ConquestsPath, name => Numbered(name, ".mcd") || Numbered(name, ".script-war.json"));
+        CleanFolder(Settings.GoodsPath, name => Numbered(name, ".msd"));
+        CleanFolder(Envir.AccountsBackUpPath, name => BackupRotation.FileStamp(name, "Accounts ", out _));
+        CleanFolder(Envir.DatabaseBackUpPath, name => BackupRotation.FileStamp(name, "Database ", out _));
+
+        static void CleanFolder(string directory, Func<string, bool> allowed)
+        {
+            try
+            {
+                if (!Directory.Exists(directory)) return;
+                BackupRotation.CheckLocation(directory);
+                foreach (var path in Directory.EnumerateFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly))
+                {
+                    string name = Path.GetFileName(path);
+                    if (name.Length <= 37 || !name.EndsWith(".tmp", StringComparison.Ordinal) || name[^37] != '.' ||
+                        !Guid.TryParseExact(name.AsSpan(name.Length - 36, 32), "N", out _) ||
+                        !allowed(name[..^37]) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+                    MessageQueue.Instance.Enqueue("清理中断的存档临时文件 " + path);
+                    RemoveTemp(path);
+                }
+            }
+            catch (Exception error) { RuntimeGuard.Report("检查未完成的存档 " + directory, error); }
+        }
+    }
+
+    internal static void Write(string path, Action<BinaryWriter> encode, bool overwrite = true)
     {
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -26,7 +112,7 @@ internal static class DurableStore
                 writer.Flush();
                 stream.Flush(true);
             }
-            File.Move(temp, path, true);
+            File.Move(temp, path, overwrite);
         }
         finally { RemoveTemp(temp); }
     }
@@ -49,11 +135,11 @@ internal static class DurableStore
         return items.ToArray();
     }
 
-    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<byte[]> guilds)
+    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<byte[]> guilds, bool firstWrite = false)
     {
         if (guilds.Count == 0 && details == null)
         {
-            Write(Envir.AccountPath, w => w.Write(account));
+            Write(Envir.AccountPath, w => w.Write(account), !firstWrite);
             return;
         }
         var id = Guid.NewGuid();
@@ -69,6 +155,8 @@ internal static class DurableStore
                 var entry = entries[i];
                 byte[] bytes = i < guilds.Count ? guilds[i] : i == entries.Length - 1 ? account : details;
                 if (Directory.Exists(entry.Target)) throw new IOException("目标是目录 " + entry.Target);
+                if (firstWrite && entry.Target == Envir.AccountPath && File.Exists(entry.Target))
+                    throw new IOException("初始化过程中出现已有账号库，已停止覆盖。");
                 if (!File.Exists(entry.Target)) created[i] = Convert.ToHexString(SHA256.HashData(bytes));
                 Stage(entry.Temp, bytes);
             }

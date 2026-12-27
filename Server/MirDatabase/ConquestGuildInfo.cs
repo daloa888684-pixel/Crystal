@@ -39,25 +39,25 @@ namespace Server.MirDatabase
         {
             Owner = reader.ReadInt32();
 
-            var archerCount = reader.ReadInt32();
+            var archerCount = DurableStore.Count(reader);
             for (int i = 0; i < archerCount; i++)
             {
                 ArcherList.Add(new ConquestGuildArcherInfo(reader));
             }
 
-            var gateCount = reader.ReadInt32();
+            var gateCount = DurableStore.Count(reader);
             for (int i = 0; i < gateCount; i++)
             {
                 GateList.Add(new ConquestGuildGateInfo(reader));
             }
 
-            var wallCount = reader.ReadInt32();
+            var wallCount = DurableStore.Count(reader);
             for (int i = 0; i < wallCount; i++)
             {
                 WallList.Add(new ConquestGuildWallInfo(reader));
             }
 
-            var siegeCount = reader.ReadInt32();
+            var siegeCount = DurableStore.Count(reader);
             for (int i = 0; i < siegeCount; i++)
             {
                 SiegeList.Add(new ConquestGuildSiegeInfo(reader));
@@ -67,8 +67,10 @@ namespace Server.MirDatabase
             NPCRate = reader.ReadByte();
             AttackerID = reader.ReadInt32();
 
-            if (reader.BaseStream.Length - reader.BaseStream.Position >= 24 && reader.ReadUInt32() == FinanceMarker)
+            if (reader.BaseStream.Position != reader.BaseStream.Length)
             {
+                if (reader.BaseStream.Length - reader.BaseStream.Position != 24 || reader.ReadUInt32() != FinanceMarker)
+                    throw new InvalidDataException("城堡财务记录的版本或长度错误");
                 _incomeDay = reader.ReadInt32();
                 _dailyIncome = reader.ReadUInt64();
                 _energyDay = reader.ReadInt32();

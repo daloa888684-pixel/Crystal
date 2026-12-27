@@ -93,10 +93,10 @@ internal static partial class Scenarios
         Check.That(rows[0].Value == "清空" && rows[40].Value == "临时", "失败修改未整批撤销");
         var stored = File.ReadAllBytes(ScriptVars.FilePath);
         bool failed = false;
-        using (File.Open(ScriptVars.FilePath + "n", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        using (new BlockTestFile(ScriptVars.FilePath + ".bak", false))
         {
             try { SaveM2PlayerStrings(one, [new(rows[0], "错误")]); }
-            catch (IOException) { failed = true; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failed = true; }
         }
         Check.That(failed && ReadM2PlayerStrings(one, 0, 1)[0].Value == "清空" &&
             File.ReadAllBytes(ScriptVars.FilePath).SequenceEqual(stored), "写盘失败后仍有修改");
