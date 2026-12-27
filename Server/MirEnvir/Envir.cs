@@ -26,16 +26,17 @@ namespace Server.MirEnvir
         public LinkedListNode<MapObject> _current = null;
         public volatile bool Stop = true;
         internal volatile bool Exited;
-        private readonly ConcurrentQueue<LinkedListNode<MapObject>> retired = new();
+        private readonly ConcurrentQueue<(LinkedListNode<MapObject> Node, Exception Error)> retired = new();
 
         internal void Collect(Envir world)
         {
-            while (retired.TryDequeue(out var failed))
+            while (retired.TryDequeue(out var item))
             {
+                var failed = item.Node;
                 // 撤场只由主线程做，且必须仍是出错时的那一次入场。
                 var monster = failed.Value;
                 if (failed.List == ObjectsList && monster.NodeThreaded == failed && monster.Node?.List == world.Objects)
-                    world.RetireActor(monster);
+                    world.RetireFaultedActor(monster, item.Error);
             }
         }
 
@@ -65,17 +66,18 @@ namespace Server.MirEnvir
                 {
                     monster.Process();
                     if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
+                    {
                         monster.SetOperateTime();
+                        monster.ConsecutiveErrors = 0;
+                    }
                 }
                 catch (ThreadInterruptedException) when (!Envir.Main.Running) { throw; }
                 catch (Exception error)
                 {
                     RuntimeGuard.Report("怪物调度", error, monster);
-                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null)
-                    {
-                        monster.OperateTime = long.MaxValue;
-                        retired.Enqueue(node);
-                    }
+                    if (node.List == ObjectsList && monster.NodeThreaded == node && monster.Node != null &&
+                        RuntimeGuard.RetryExceeded(monster, time))
+                        retired.Enqueue((node, error));
                 }
             }
 
