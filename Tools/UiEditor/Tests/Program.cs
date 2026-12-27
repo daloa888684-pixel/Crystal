@@ -571,6 +571,42 @@ Test("写动作：随手插、删、换行序，凡是假玩家真能白拿的�
     Console.WriteLine($"      试了 {rounds} 页，真能白拿的 {free} 页全提醒了，一共提醒 {warned} 页");
 });
 
+Test("写动作：不够时先停下，再做别的，传送的地图名写错也停得住", () =>
+{
+    var lines = PageGuard.Insert(["#IF", "LEVEL >= 1", "#ACT", "#ELSEACT", "MOVE 没有这张图 1 1", "#IF", "#ACT", "GIVEGOLD 10000"], 1, Pick("扣元宝"), "@甲").Lines;
+    Same("BREAK", lines[lines.IndexOf("#ELSEACT") + 1], "先停下");
+    Same(0u, EngineHost.Instance.Rehearse(lines, 0, 0).Gold, "没扣元宝不能给");
+});
+
+Test("写动作：自己起名的变量记「领过了」也认，刚写进去就查的不算", () =>
+{
+    void Told(bool leak, string what, params string[] page) => Same(leak, PageGuard.Check(page, p => p switch
+    {
+        "@换天" => ["#IF", "NOT EQUAL N$日子 N$今天", "#ACT", "MOV N$日子 N$今天", "MOV N$领过 0"],
+        "@清零" => ["#ACT", "MOV N$领过 0"],
+        _ => null
+    }).Any(p => p.Leak), what);
+    string[] once = ["#IF", "CHKVAR N$领过 >= 1", "#ACT", "BREAK", "#IF", "#ACT", "MOV N$领过 1", "GIVEGOLD 5"];
+    Told(false, "先查后记", once);
+    Told(false, "过一天才清", ["#ACT", "CALLEX @换天", .. once]);
+    Told(true, "每次都清", ["#ACT", "MOV N$领过 0", .. once]);
+    Told(true, "别的页里每次都清", ["#ACT", "CALLEX @清零", .. once]);
+    Told(true, "没记", "#IF", "CHKVAR N$领过 >= 1", "#ACT", "BREAK", "#IF", "#ACT", "GIVEGOLD 5");
+    Told(true, "随机数", "#ACT", "RANDOMNUM N$点 1 100", "#IF", "CHKVAR N$点 > 50", "#ACT", "GIVEGOLD 5", "MOV N$点 0");
+    Told(false, "扣积分", "#IF", "CHKVAR N$积分 < 100", "#ACT", "BREAK", "#IF", "#ACT", "DEC N$积分 100", "GIVEGOLD 5");
+});
+
+Test("写动作：一百段的回收页，马上查完，也不乱报", () =>
+{
+    string[] parts = [.. Enumerable.Range(1, 100).SelectMany(n => new[] { "#IF", $"CHECKITEM 装备{n} 1", "#ACT", $"TAKEITEM 装备{n} 1", $"GIVEGOLD {n * 100}" })];
+    PageGuard.Check(parts); // 第一次要问引擎认不认识每一行，不算
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    Same("", string.Join(" / ", PageGuard.Check(parts).Where(p => p.Level != Level.Info)), "提醒");
+    Check(clock.ElapsedMilliseconds < 500, $"查了 {clock.ElapsedMilliseconds} 毫秒");
+    Check(PageGuard.Check([.. parts, "#IF", "LEVEL > 1", "#ACT", "GIVEGOLD 5"]).Any(p => p.Leak && p.Line == 503), "最后夹一段白送的");
+    Check(PageGuard.Check(["#IF", "LEVEL > 1", "#ACT", "GIVEGOLD 5", .. parts]).Any(p => p.Leak && p.Line == 3), "最前面夹一段白送的");
+});
+
 Test("写动作：两个 NPC 同名的页，各领各的；同一页再插一次沿用原来的记号", () =>
 {
     var one = PageGuard.Insert(Build(fresh, "给金币"), 1, Pick("每人只领一次"), "@按钮1", new DateTime(2026, 1, 2, 3, 4, 5)).Lines;
@@ -587,6 +623,12 @@ Test("写动作：跳到本文件别的页接着算，跳到别的文件说清�
     IReadOnlyList<string>? Page(string page) => PageActions.Body(file, page);
     Same("", string.Join(" / ", PageGuard.Check(Page("@A")!, Page)), "扣了才跳");
     Same("1", string.Join(",", PageGuard.Check(Page("@B")!, Page).Where(p => p.Leak).Select(p => p.Line)), "没扣就跳");
+    // 先查、跳走，后面还有一段闲话：跳是这一页跑完才跳，查过的还算数
+    Same("", string.Join(" / ", PageGuard.Check(["#IF", "CHECKGOLD >= 100", "#ACT", "GOTO @收钱", "#IF", "#ACT", "LOCALMESSAGE \"好\" System"], page => page == "@收钱" ? ["#ACT", "TAKEGOLD 100"] : null)), "查了再跳去扣");
+    IReadOnlyList<string>? Two(string page) => page switch { "@送" => ["#ACT", "GIVEGOLD 5"], "@买" => ["#IF", "CHECKGOLD >= 100", "#ACT", "TAKEGOLD 100", "GIVEGOLD 5"], _ => null };
+    foreach (string jump in new[] { "LOOPGOTO @送 3", "RANDOMGOTO 100 50:@买|100:@送", "RANDOMGOTO 100 50:@送" })
+        Check(PageGuard.Check(["#ACT", jump], Two).Any(p => p.Leak && p.Line == 1), jump);
+    Same(0, PageGuard.Check(["#ACT", "RANDOMGOTO 100 50:@买|100:@买"], Two).Count(p => p.Leak), "随机跳的都收钱");
     Check(PageGuard.Check(["#ACT", "GOTO @外面"], Page).Single() is { Level: Level.Info } far && far.Text.Contains("@外面"), "别的文件");
     var document = ScriptDocument.FromText("[@MAIN]\n#SAY\n<领/@领>\n\n[@领]\n#ACT\nGIVEGOLD 5\nMOVE 0 1 1\n");
     Check(Analyzer.Read(document).Problems.Any(p => p.Leak && p.Line == 6), "文字链接的页");

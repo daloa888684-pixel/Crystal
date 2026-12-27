@@ -190,7 +190,7 @@ public static class PageGuard
         if (part.ElseActs.Count > 0)
         {
             // 话是人写的，不动。可是不停下来，后面的段会接着跑
-            if (part.End < lines.Count && !part.ElseActs.Any(a => Is(a.Tokens, "BREAK"))) lines.Insert(part.ElseActs[^1].Line + 1, "BREAK");
+            if (part.End < lines.Count && !part.ElseActs.Any(a => Is(a.Tokens, "BREAK"))) lines.Insert(part.ElseActs[0].Line, "BREAK");
             return;
         }
         if (part.Else >= 0) lines.InsertRange(part.Else + 1, [message]);
@@ -216,8 +216,9 @@ public static class PageGuard
             var acts = parts[i].ElseActs;
             if (!acts.Any(a => lines[a.Line].StartsWith(AutoMessage))) continue;
             bool stops = acts.Any(a => Is(a.Tokens, "BREAK"));
-            if (i < parts.Count - 1 && !stops) lines.Insert(acts[^1].Line + 1, "BREAK");
-            else if (i == parts.Count - 1 && Is(acts[^1].Tokens, "BREAK")) lines.RemoveAt(acts[^1].Line);
+            // 写在最前面：传送的地图名写错时，引擎从那一行起后面的都不做，BREAK 在后面就停不下来
+            if (i < parts.Count - 1 && !stops) lines.Insert(acts[0].Line, "BREAK");
+            else if (i == parts.Count - 1 && acts.FirstOrDefault(a => Is(a.Tokens, "BREAK")) is { Tokens: not null } stop) lines.RemoveAt(stop.Line);
         }
     }
 
@@ -286,9 +287,20 @@ public static class PageGuard
         string command = t[0].ToUpperInvariant(), first = Word(t, 1);
         if (command == "SET") return first;
         if (command == "CALCVAR") return Word(t, 2);
-        if (command is "MOV" or "INC" or "DEC" or "CALC" or "MUL" or "DIV") return Regex.IsMatch(first, @"^[UTGA]\d+$", RegexOptions.IgnoreCase) ? first : null;
+        if (command is "MOV" or "INC" or "DEC" or "CALC" or "MUL" or "DIV") return Regex.IsMatch(first, @"^([UTGA]\d+|[NS]\$.+)$", RegexOptions.IgnoreCase) ? first : null;
         if (command.StartsWith("ADD") && command.EndsWith("LIST")) return first;
         return null;
+    }
+
+    /// <summary>这一行会跳去哪几页。随机跳的每次只去其中一页，空的那个是哪页都没去。</summary>
+    private static string[] Targets(string[] t)
+    {
+        string command = t[0].ToUpperInvariant();
+        if (command is "GOTO" or "CALLEX" or "CALL" or "LOOPGOTO" or "ETLOOPGOTO") return Word(t, 1).StartsWith('@') ? [Word(t, 1)] : [];
+        if (command != "RANDOMGOTO") return [];
+        var pages = Server.MirObjects.NPCSegment.GomRandomPairs(t);
+        bool always = pages.Any(p => long.TryParse(p.Key, out long part) && Number(t, 1) <= part);
+        return [.. pages.Select(p => p.Value).Distinct(StringComparer.OrdinalIgnoreCase), .. always ? Array.Empty<string>() : [""]];
     }
 
     private static readonly Dictionary<(string, bool), bool> Known = [];
@@ -337,6 +349,8 @@ public static class PageGuard
 
         var start = new State(new Dictionary<string, string>(), new Dictionary<string, long>(), "", "", false, "", false, false, []);
         var recorded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> given = [], taken = [];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         Gather(body, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var ends = Walk(body, [start], -1, "", 0, new HashSet<string>());
         foreach (int line in ends.SelectMany(e => Parts(e.Gave)).Distinct().Select(int.Parse))
@@ -366,6 +380,7 @@ public static class PageGuard
         static bool Profit(State end) => end.Took && end.Net.Values.All(n => n >= 0) && end.Net.Values.Any(n => n > 0);
         static string[] Parts(string set) => set.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         static string Add(string set, string one) => Parts(set).Contains(one) ? set : string.Join('\n', Parts(set).Append(one).Order(StringComparer.Ordinal));
+        static IEnumerable<string> Own(string[] tokens) => tokens.Skip(1).Where(t => Regex.IsMatch(t, @"^[NS]\$\S+$", RegexOptions.IgnoreCase));
         static bool Mentions(string check, string key) => Regex.IsMatch(check, $@"(?<!\w){Regex.Escape(key)}(?!\w)", RegexOptions.IgnoreCase);
 
         // 这一页和跳去的页里会记下来的名字。只有查这些名字的条件才值得一路记着，不然页一长就走不完
@@ -374,18 +389,29 @@ public static class PageGuard
             foreach (var (_, tokens) in Real(lines).SelectMany(p => p.AllActs))
             {
                 if (Recorded(tokens) is { Length: > 0 } key) recorded.Add(key);
-                if (IsJump(tokens) && visited.Add(Word(tokens, 1)) && pageOf?.Invoke(Word(tokens, 1)) is { } target) Gather(target, visited);
+                if (Trade(tokens) is { } trade) (trade.Take ? taken : given).Add(trade.Key);
+                foreach (string page in Targets(tokens))
+                    if (visited.Add(page) && pageOf?.Invoke(page) is { } target) Gather(target, visited);
             }
         }
 
-        static bool IsJump(string[] tokens) => tokens[0].ToUpperInvariant() is "GOTO" or "CALLEX" or "CALL" && Word(tokens, 1).StartsWith('@');
+        // 扣掉的东西这几页里都不会再给回来，这条路就是付过钱的，后面给什么都不用再分开记
+        State Settle(State s) => !s.Took || !s.Net.Any(n => n.Value < 0 && !given.Contains(n.Key)) ? s
+            : s with { Net = new Dictionary<string, long> { ["付过"] = -1 }, Gave = "", Known = "", Records = "" };
+
+        static bool IsJump(string[] tokens) => Targets(tokens).Length > 0;
         int Find(string page) => Enumerable.Range(0, body.Count).FirstOrDefault(i => body[i].Contains(page, StringComparison.OrdinalIgnoreCase));
 
         // from 是从哪一行跳过来的，-1 就是这一页自己
         List<State> Walk(IReadOnlyList<string> lines, List<State> states, int from, string via, int depth, IReadOnlySet<string> visited)
         {
-            foreach (var part in Real(lines))
+            var parts = Real(lines);
+            bool jumping = from >= 0 || parts.SelectMany(p => p.AllActs).Any(a => IsJump(a.Tokens));
+            for (int at = 0; at < parts.Count; at++)
             {
+                var part = parts[at];
+                // 后面不会再扣的东西，够不够就不用记着了。跳是这一页跑完才跳，有跳的就都留着
+                var later = jumping ? taken : parts.Skip(at + 1).SelectMany(p => p.AllActs).Select(a => Trade(a.Tokens)).Where(t => t is { Take: true }).Select(t => t!.Value.Key).ToHashSet();
                 var next = new Dictionary<string, State>();
                 foreach (var state in states)
                 {
@@ -393,11 +419,13 @@ public static class PageGuard
                     foreach (bool pass in part.Checks.Count > 0 ? new[] { true, false } : [true])
                     {
                         var after = Act(pass ? part.Acts : part.ElseActs, Learn(state, part, pass), from, via);
+                        after = Settle(after) with { Held = after.Held.Where(h => later.Contains(h.Key)).ToDictionary() };
                         next.TryAdd(after.Mark, after);
                     }
                 }
                 states = [.. next.Values];
-                if (states.Count > 3000) { tooMany = true; states = [.. states.Take(3000)]; }
+                int most = clock.ElapsedMilliseconds > 200 ? 20 : 3000;
+                if (states.Count > most) { tooMany = true; states = [.. states.Take(most)]; }
             }
 
             var done = new Dictionary<string, State>();
@@ -407,11 +435,20 @@ public static class PageGuard
                 List<State> now = [state with { Next = [], Stopped = false }];
                 foreach (string jump in state.Next)
                 {
-                    string page = jump[(jump.IndexOf(':') + 1)..];
                     int at = int.Parse(jump[..jump.IndexOf(':')]);
-                    if (visited.Contains(page.ToUpperInvariant())) continue;
-                    if (depth >= 4 || pageOf?.Invoke(page) is not { } target) { unseen.Add(page); continue; }
-                    now = Walk(target, now, from >= 0 ? from : at, $"跳到 {page} 以后，", depth + 1, visited.Append(page.ToUpperInvariant()).ToHashSet());
+                    string[] pages = jump[(jump.IndexOf(':') + 1)..].Split('|');
+                    var after = new Dictionary<string, State>();
+                    foreach (string page in pages)
+                    {
+                        var ended = now;
+                        if (page.Length == 0 || visited.Contains(page.ToUpperInvariant())) { }
+                        else if (depth >= 4 || pageOf?.Invoke(page) is not { } target) unseen.Add(page);
+                        else
+                            ended = Walk(target, now, from >= 0 ? from : at, $"跳到 {page} 以后，", depth + 1, visited.Append(page.ToUpperInvariant()).ToHashSet());
+                        // 随机跳的，去哪一页各是一条路
+                        foreach (var end in ended) after.TryAdd(end.Mark, end);
+                    }
+                    now = [.. after.Values];
                 }
                 foreach (var state2 in now) done.TryAdd(state2.Mark, state2);
             }
@@ -423,6 +460,8 @@ public static class PageGuard
             var held = new Dictionary<string, string>(state.Held);
             bool bag = state.Bag;
             string outcomes = state.Known;
+            // 这一页自己刚写过的数，再查就不是「上次领过没有」了
+            string[] touched = Parts(state.Records);
             foreach (var (_, raw) in part.Checks)
             {
                 bool not = Is(raw, "NOT") && raw.Length > 1;
@@ -433,7 +472,7 @@ public static class PageGuard
                 bool holds = pass != not;
                 if (tokens[0].Contains("BAG", StringComparison.OrdinalIgnoreCase)) bag = true;
                 if (Holding(tokens) is { } have) { if (have.Enough == holds) held[have.Key] = have.Amount; }
-                else if (string.Join(' ', tokens) is var text && recorded.Any(r => Mentions(text, r))) outcomes = Add(outcomes, (holds ? "是 " : "否 ") + string.Join(' ', tokens));
+                else if (string.Join(' ', tokens) is var text && recorded.Any(r => Mentions(text, r) && !touched.Contains(r) && !touched.Contains("?" + r))) outcomes = Add(outcomes, (holds ? "是 " : "否 ") + string.Join(' ', tokens));
             }
             return state with { Held = held, Bag = bag, Known = outcomes };
         }
@@ -481,7 +520,10 @@ public static class PageGuard
                 // 收走背包里一批装备、收走框里的东西这一类，收了多少由命令自己算
                 if (command.StartsWith("TAKE") || command.StartsWith("DELITEM")) { took = true; net["收走"] = -1; continue; }
                 if (command == "BREAK") { stopped = true; continue; }
-                if (IsJump(tokens)) jumps.Add($"{line}:{Word(tokens, 1)}");
+                foreach (string name in Own(tokens)) records = Add(records, "?" + name);
+                if (command is "CALLEX" or "CALL" && pageOf?.Invoke(Word(tokens, 1)) is { } called)
+                    foreach (string name in Real(called).Where(p => p.Checks.Count == 0).SelectMany(p => p.Acts).SelectMany(a => Own(a.Tokens))) records = Add(records, "?" + name);
+                if (IsJump(tokens)) jumps.Add($"{line}:{string.Join('|', Targets(tokens))}");
             }
             return state with { Held = held, Net = net, Records = records, Took = took, Gave = gave, Stopped = stopped, Next = jumps };
         }
