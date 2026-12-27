@@ -137,6 +137,8 @@ namespace Server.MirObjects.Monsters
 
         private void TeleportBehindWeakerTarget()
         {
+            if (Target == null) return;
+
             List<MapObject> targets = FindAllTargets(Info.ViewRange, CurrentLocation);
 
             var newTarget = Target;

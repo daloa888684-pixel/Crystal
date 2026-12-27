@@ -426,7 +426,12 @@ namespace Client.MirScenes.Dialogs
                 SearchTextBox.SetFocus();
             }
 
-            if (!string.IsNullOrWhiteSpace(SearchTextBox.Text) && SearchTextBox.Text.Length > 2) return;
+            if (string.IsNullOrWhiteSpace(SearchTextBox.Text)) return;
+            if (SearchTextBox.Text.Length < 3)
+            {
+                GameScene.Scene.ChatDialog.ReceiveChat("大地图搜索要写开头的 3 个字或更多。", ChatType.Hint);
+                return;
+            }
 
             if (CMain.Now < NextSearchTime) return;
 
@@ -614,6 +619,12 @@ namespace Client.MirScenes.Dialogs
 
         private void OnMouseClick(object sender, MouseEventArgs e)
         {
+            if (ParentDialog.TargetMapIndex != GameScene.Scene.MapControl.Index)
+            {
+                GameScene.Scene.ChatDialog.ReceiveChat("正在看别的地图，只能在自己所在的地图里自动走路。", ChatType.Hint);
+                return;
+            }
+
             int X = (int)((e.Location.X - BigMap_MouseCoordsProcessing_OffsetX) / ScaleX);
             int Y = (int)((e.Location.Y - BigMap_MouseCoordsProcessing_OffsetY) / ScaleY);
 

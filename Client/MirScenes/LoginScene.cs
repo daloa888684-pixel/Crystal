@@ -206,45 +206,46 @@ namespace Client.MirScenes
         }
         private void NewAccount(S.NewAccount p)
         {
-            _account.OKButton.Enabled = true;
+            bool open = _account != null && !_account.IsDisposed; //回话到的时候窗口可能已经关了
+            if (open) _account.OKButton.Enabled = true;
             switch (p.Result)
             {
                 case 0:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountCreationDisabled));
-                    _account.Dispose();
+                    if (open) _account.Dispose();
                     break;
                 case 1:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountIdNotAcceptable));
-                    _account.AccountIDTextBox.SetFocus();
+                    if (open) _account.AccountIDTextBox.SetFocus();
                     break;
                 case 2:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PasswordNotAcceptable));
-                    _account.Password1TextBox.SetFocus();
+                    if (open) _account.Password1TextBox.SetFocus();
                     break;
                 case 3:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.EmailAddressNotAcceptable));
-                    _account.EMailTextBox.SetFocus();
+                    if (open) _account.EMailTextBox.SetFocus();
                     break;
                 case 4:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.UserNameNotAcceptable));
-                    _account.UserNameTextBox.SetFocus();
+                    if (open) _account.UserNameTextBox.SetFocus();
                     break;
                 case 5:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SecretQuestionNotAcceptable));
-                    _account.QuestionTextBox.SetFocus();
+                    if (open) _account.QuestionTextBox.SetFocus();
                     break;
                 case 6:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SecretAnswerNotAcceptable));
-                    _account.AnswerTextBox.SetFocus();
+                    if (open) _account.AnswerTextBox.SetFocus();
                     break;
                 case 7:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountIdAlreadyExists));
-                    _account.AccountIDTextBox.Text = string.Empty;
-                    _account.AccountIDTextBox.SetFocus();
+                    if (open) _account.AccountIDTextBox.Text = string.Empty;
+                    if (open) _account.AccountIDTextBox.SetFocus();
                     break;
                 case 8:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountCreatedSuccessfully));
-                    _account.Dispose();
+                    if (open) _account.Dispose();
                     break;
                 case 9:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountCreationWindowFull));
@@ -253,44 +254,46 @@ namespace Client.MirScenes
         }
         private void ChangePassword(S.ChangePassword p)
         {
-            _password.OKButton.Enabled = true;
+            bool open = _password != null && !_password.IsDisposed; //回话到的时候窗口可能已经关了
+            if (open) _password.OKButton.Enabled = true;
 
             switch (p.Result)
             {
                 case 0:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PasswordChangingDisabled));
-                    _password.Dispose();
+                    if (open) _password.Dispose();
                     break;
                 case 1:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AccountIdNotAcceptable));
-                    _password.AccountIDTextBox.SetFocus();
+                    if (open) _password.AccountIDTextBox.SetFocus();
                     break;
                 case 2:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CurrentPasswordNotAcceptable));
-                    _password.CurrentPasswordTextBox.SetFocus();
+                    if (open) _password.CurrentPasswordTextBox.SetFocus();
                     break;
                 case 3:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.NewPasswordNotAcceptable));
-                    _password.NewPassword1TextBox.SetFocus();
+                    if (open) _password.NewPassword1TextBox.SetFocus();
                     break;
                 case 4:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.NoAccountID));
-                    _password.AccountIDTextBox.SetFocus();
+                    if (open) _password.AccountIDTextBox.SetFocus();
                     break;
                 case 5:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.IncorrectPasswordAccountID));
-                    _password.CurrentPasswordTextBox.SetFocus();
-                    _password.CurrentPasswordTextBox.Text = string.Empty;
+                    if (open) _password.CurrentPasswordTextBox.SetFocus();
+                    if (open) _password.CurrentPasswordTextBox.Text = string.Empty;
                     break;
                 case 6:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PasswordChangedSuccessfully));
-                    _password.Dispose();
+                    if (open) _password.Dispose();
                     break;
             }
         }
         private void ChangePassword(S.ChangePasswordBanned p)
         {
-            _password.Dispose();
+            bool open = _password != null && !_password.IsDisposed; //回话到的时候窗口可能已经关了
+            if (open) _password.Dispose();
 
             TimeSpan d = p.ExpiryDate - CMain.Now;
             MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.AccountBannedReasonDuration), p.Reason,

@@ -39,7 +39,7 @@ namespace Server.MirEnvir
         public const string CancelMark = "__CANCEL";
 
         private static HashSet<string> _triggerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private static int _interceptDepth;
+        [ThreadStatic] private static int _interceptDepth; // 怪物多线程时各算各的，不会漏减
         private static readonly Dictionary<string, long> _slowWarned = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
         #region 配置

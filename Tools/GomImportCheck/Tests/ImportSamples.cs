@@ -176,6 +176,8 @@ internal static class ImportSamples
             world.MapInfoList.Add(map);
             world.NPCInfoList.Add(new NPCInfo { Index = 40, FileName = "Old", Name = "OldNpc", MapIndex = 7, Location = new Point(20, 20), Image = 12 });
             world.GameShopList.Add(new GameShopItem { GIndex = world.GameshopIndex = 3, ItemIndex = 1, Info = world.ItemInfoList[0], GoldPrice = 10, CanBuyGold = true, Class = "All", Category = "Weapon", Date = new DateTime(2026, 1, 1) });
+            // 引擎读过一份数据库以后，不肯在别的文件夹里新建；造样例要当成刚打开的
+            if (typeof(Envir).GetField("databaseState", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance) is { } state) state.SetValue(world, Enum.ToObject(state.FieldType, 0));
             world.SaveDB();
             foreach (var list in new System.Collections.IList[] { world.MapInfoList, world.ItemInfoList, world.MonsterInfoList, world.NPCInfoList, world.MagicInfoList }) list.Clear();
 

@@ -131,6 +131,8 @@ namespace Client.MirControls
         }
         protected virtual void CreateTexture()
         {
+            if (!ClientGuards.CanMakeTexture(Size)) return;
+
             if (ControlTexture == null || ControlTexture.Disposed)
             {
                 DXManager.ControlList.Add(this);
@@ -573,7 +575,7 @@ namespace Client.MirControls
 
 
             if (Controls != null)
-                foreach (MirControl control in Controls)
+                foreach (MirControl control in Controls.ToArray())
                     control.OnVisibleChanged();
         }
         protected void OnBeforeShown()
@@ -731,7 +733,7 @@ namespace Client.MirControls
         protected void DrawChildControls()
         {
             if (Controls != null)
-                for (int i = 0; i < Controls.Count; i++)
+                for (int i = 0; Controls != null && i < Controls.Count; i++)
                     if (Controls[i] != null)
                         Controls[i].Draw();
         }

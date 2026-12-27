@@ -73,16 +73,30 @@ public static class ZoneMergeTool
     private static (ZoneData Main, ZoneData Secondary, ZoneMerge Merge) ReadPair(string main, string secondary,
         string suffix, Dictionary<string, string> a, Dictionary<string, string> b)
     {
-        foreach (string path in new[] { WorldFile, Path.Combine("Configs", "Currencies.ini") })
-            if (a.GetValueOrDefault(path) != b.GetValueOrDefault(path))
-                throw new InvalidDataException($"两区的 {path} 不一致。请使用同一底板及币种配置。");
-        if (!a.ContainsKey(AccountFile) || !b.ContainsKey(AccountFile) || !a.ContainsKey(WorldFile))
+        string currencies = Path.Combine("Configs", "Currencies.ini");
+        if (a.GetValueOrDefault(currencies) != b.GetValueOrDefault(currencies))
+            throw new InvalidDataException($"两区的 {currencies} 不一致。请使用同一底板及币种配置。");
+        if (!a.ContainsKey(AccountFile) || !b.ContainsKey(AccountFile) || !a.ContainsKey(WorldFile) || !b.ContainsKey(WorldFile))
             throw new InvalidDataException("两个输入都必须含 Server.MirADB 与 Server.MirDB。");
         if (a.Keys.Any(IsIncomplete) || b.Keys.Any(IsIncomplete))
             throw new InvalidDataException("输入含未完成的临时存档，请先在原区恢复并正常停服，再重新制作备份。");
         ZoneData left = ZoneData.Read(main);
         ZoneData right = ZoneData.Read(secondary);
+        if (left.WorldTemplate != right.WorldTemplate)
+            throw new InvalidDataException($"两区的 {WorldFile} 不一致。请使用同一底板及币种配置。");
+        CheckSameZone(left, right);
         return (left, right, new ZoneMerge(left, right, suffix));
+    }
+
+    // 账号的创建时间在合区、改名、改密码后都不变，副区过半账号已在主区时按同一个区处理。
+    private static void CheckSameZone(ZoneData main, ZoneData secondary)
+    {
+        static (long, string) Origin(AccountInfo account) => (account.CreationDate.Ticks, account.CreationIP);
+        var known = main.Accounts.Where(account => account.CreationDate.Ticks != 0).Select(Origin).ToHashSet();
+        int repeated = secondary.Accounts.Count(account => known.Contains(Origin(account)));
+        if (repeated * 2 > secondary.Accounts.Count)
+            throw new InvalidDataException($"副区 {secondary.Accounts.Count} 个账号中有 {repeated} 个已在主区里。" +
+                "这份副区可能已经合过，或者选成了同一个区的两份备份，再合会让角色和物品多出一份。");
     }
 
     private static bool IsIncomplete(string path)

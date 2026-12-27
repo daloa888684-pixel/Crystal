@@ -257,6 +257,7 @@ namespace Server.MirDatabase
 
         public bool IsValidStorageIndex(int index)
         {
+            if (index < 0) return false;
             if (index >= Globals.StorageGridSize)
             {
                 var level = index / Globals.StorageGridSize;

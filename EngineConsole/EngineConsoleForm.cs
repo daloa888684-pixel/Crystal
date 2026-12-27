@@ -626,6 +626,12 @@ internal sealed partial class EngineConsoleForm : Form
         }
 
         if (!World.Running) return;
+        if (args.CloseReason != CloseReason.UserClosing)
+        {
+            // 系统关机、更新脚本、看门程序来关时没有人点，直接存盘停服。
+            World.Stop();
+            return;
+        }
         args.Cancel = true;
         if (MessageBox.Show(this, "关闭控制台前停止服务端并保存?", Text,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
@@ -640,13 +646,7 @@ internal sealed partial class EngineConsoleForm : Form
 
     private void Write(string text, Color color, bool timestamp = true)
     {
-        if (log.TextLength > 180000)
-        {
-            string existing = log.Text;
-            int boundary = existing.IndexOf('\n', 40000);
-            log.Select(0, boundary < 0 ? 40000 : boundary + 1);
-            log.SelectedText = "";
-        }
+        LogViewer.Trim(log, 180000, 40000);
         log.SelectionStart = log.TextLength;
         log.SelectionColor = color;
         log.AppendText((timestamp ? $"{DateTime.Now:HH:mm:ss}  " : "") + text + Environment.NewLine);

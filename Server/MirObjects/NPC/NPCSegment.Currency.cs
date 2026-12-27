@@ -114,8 +114,8 @@ namespace Server.MirObjects
             }
             if (parameters[1] == "-")
             {
-                if (amount == 0 || !CurrencySystem.Change(player, slot, "-", amount, scripted: true))
-                    ScriptPoint.RejectCost($"{CurrencySystem.Rules[slot].Name}扣除量须为正整数且不超过可用余额");
+                if (amount != 0 && !CurrencySystem.Change(player, slot, "-", amount, scripted: true))
+                    ScriptPoint.RejectCost($"{CurrencySystem.Rules[slot].Name}扣除量须为 0 或正整数且不超过可用余额");
                 return;
             }
             if (!CurrencySystem.Change(player, slot, parameters[1], amount, scripted: true))

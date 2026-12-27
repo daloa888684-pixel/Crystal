@@ -9,7 +9,7 @@ public sealed partial class Rules
     // 走法和界面编辑器（Tools/UiEditor 的 PageGuard）一样：条件成立、不成立的每一条路都走一遍，
     // 给了东西的路上要扣过，或者先查后记过。两边要改一起改，测试里拿假玩家连点来对。
 
-    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
+    private static readonly HashSet<string> Valuables = [.. ItemGives, "GIVESTATEITEM", "BONUSPOINT", "GIVEGOLD", "GIVECREDIT", "GIVEPEARLS", "GIVECURRENCY", "加货币", "GIVEEXP", "GIVEGUILDGOLD"];
 
     /// <summary>玩家走到某一步时，我们知道的事。Known 是查过的条件，Records 是记下来的名字，Gave 是给过东西的行。</summary>
     private sealed record Path(bool Took, bool Left, bool Stopped, string Known, string Records, string Gave, string Net, string Next)
@@ -18,6 +18,19 @@ public sealed partial class Rules
         public bool Asked { get; init; }
         /// <summary>有一次没查够不够就扣，身上没有的人等于没扣。</summary>
         public bool Shaky { get; init; }
+        /// <summary>各样钱和东西，这时候身上最少有多少、最多有多少。只记会收、收不够又会停的那几样。</summary>
+        public string Stock { get; init; } = "";
+        /// <summary>哪一行没收够，那一段停在了那里。</summary>
+        public string Failed { get; init; } = "";
+
+        public const long Endless = long.MaxValue / 4;
+        public (long Least, long Most) Has(string key)
+        {
+            foreach (string part in Parts(Stock)) if (part.Split('\t') is var p && p[0] == key) return (long.Parse(p[1]), long.Parse(p[2]));
+            return (0, Endless);
+        }
+        public Path Holding(string key, long least, long most) => (least, most) == Has(key) ? this : this with
+            { Stock = string.Join('\n', Parts(Stock).Where(p => p.Split('\t')[0] != key).Append($"{key}\t{Math.Clamp(least, 0, Endless)}\t{Math.Clamp(most, 0, Endless)}").Order(StringComparer.Ordinal)) };
 
         public static string Add(string set, string one) => Parts(set).Contains(one) ? set : string.Join('\n', Parts(set).Append(one).Order(StringComparer.Ordinal));
         public static string[] Parts(string set) => set.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -29,14 +42,44 @@ public sealed partial class Rules
         }
         private Dictionary<string, long> Sums() => Parts(Net).Select(n => n.Split('\t')).ToDictionary(n => n[0], n => long.Parse(n[1]));
         /// <summary>扣是扣了，可是扣掉的又原样给回来，还多给了。</summary>
-        public bool Profit => Took && Sums() is var net && net.Values.All(n => n >= 0) && net.Values.Any(n => n > 0);
+        public bool Profit => Swaps || Took && Sums() is var net && net.Values.All(n => n >= 0) && net.Values.Any(n => n > 0);
+        /// <summary>单走一次是亏的，和这一页另一种走法来回换着走就赚。</summary>
+        public bool Swaps { get; init; }
+
+        /// <summary>两种走法各走一次，合起来样样不亏、还有多的。</summary>
+        public static bool Beats(Path one, Path two)
+        {
+            var sum = one.Sums();
+            foreach (var (key, amount) in two.Sums()) sum[key] = sum.GetValueOrDefault(key) + amount;
+            return sum.Values.All(n => n >= 0) && sum.Values.Any(n => n > 0);
+        }
+
+        /// <summary>两种走法各走几次，合起来样样不亏、还有多的。比如这一边一百金币换两个元宝，那一边一个元宝换六十金币。</summary>
+        public static bool Pay(Path one, Path two)
+        {
+            var (a, b) = (one.Sums(), two.Sums());
+            // 走法一每走 times 次，走法二走一次：先算 times 最少、最多能是多少
+            double low = 0, high = double.PositiveInfinity;
+            var keys = a.Keys.Union(b.Keys).Select(k => (A: (double)a.GetValueOrDefault(k), B: (double)b.GetValueOrDefault(k))).ToList();
+            foreach (var (x, y) in keys)
+                if (x > 0) low = Math.Max(low, -y / x);
+                else if (x < 0) high = Math.Min(high, y / -x);
+                else if (y < 0) return false;
+            if (low > high || high <= 0) return false;
+            double times = double.IsInfinity(high) ? low + 1 : (low + high) / 2;
+            return times > 0 && keys.Any(k => k.A * times + k.B > 1e-6);
+        }
     }
 
-    /// <summary>给和扣的是哪一样，多少。写成变量的算不出来，给的当 0，扣的当很多。</summary>
+    /// <summary>给的是值钱的东西。给别人的也算：两个小号站一起，一样能一直拿。</summary>
+    private static bool Worth(Command c) => Bare(c) is var name && Valuables.Contains(name) && (name != "BONUSPOINT" || c.Arg(0).StartsWith('+'));
+
+    /// <summary>给和扣的是哪一样，多少。写成变量的算不出来，给的当 0，扣的当很多。自己的和别人的算在一起：扣自己的给别人，两边加起来没有多。</summary>
     private (string Key, bool Take, long Amount)? Trade(Command c)
     {
-        bool take = c.Name.StartsWith("TAKE") || c.Name == "减货币";
-        (string Key, string Amount)? trade = c.Name switch
+        string name = Bare(c);
+        bool take = name.StartsWith("TAKE") || name == "减货币";
+        (string Key, string Amount)? trade = name switch
         {
             "TAKEGOLD" or "GIVEGOLD" => ("金币", c.Arg(0)),
             "TAKECREDIT" or "GIVECREDIT" => ("元宝", c.Arg(0)),
@@ -44,12 +87,38 @@ public sealed partial class Rules
             "TAKEGUILDGOLD" or "GIVEGUILDGOLD" => ("行会金币", c.Arg(0)),
             "TAKECURRENCY" or "GIVECURRENCY" or "减货币" or "加货币" => ("货币" + c.Arg(0), c.Arg(1)),
             "TAKE" or "TAKEITEM" or "GIVE" or "GIVEITEM" => ("物品" + (_engine.HasDatabase && _engine.Item(c.Arg(0)) is { } item ? item.Name : c.Arg(0).ToUpperInvariant()), c.Args.Length > 1 ? c.Arg(1) : "1"),
-            _ when Valuables.Contains(c.Name) => (c.Name, "1"),
-            _ when Takes.Contains(c.Name) => ("收走", "1"),
+            _ when Worth(c) => (name, "1"),
+            _ when Takes.Contains(name) => ("收走", "1"),
             _ => null,
         };
         if (trade is not { } t) return null;
-        return (t.Key, take || Takes.Contains(c.Name), Number(t.Amount, out long amount) ? take ? -amount : amount : take ? -1_000_000_000 : 0);
+        return (t.Key, take || Takes.Contains(name), Number(t.Amount, out long amount) ? take ? -amount : amount : take ? -1_000_000_000 : 0);
+    }
+
+    /// <summary>收不够就停的一行：收哪一样、要多少。算不出要多少的是空，写错了怎么都收不到的是 -1。</summary>
+    private (string Key, long? Need)? Due(Command c)
+    {
+        if (c.Engine.Any(Unusable)) return ("收走", -1);
+        if (!Halts(c) || Trade(c) is not { } trade) return null;
+        if (Price(c) is not var (subject, amount, _, _)) return (trade.Key, Number(c.Arg(0), out long some) ? some : null);
+        if (Number(amount, out long need)) return (trade.Key, need < 0 || Unknown() ? -1 : need);
+        return (trade.Key, Flow.IsConstant(amount) || Unknown() ? -1 : null);
+
+        bool Unknown() => c.Name is "TAKE" or "TAKEITEM" && _engine.HasDatabase && Flow.IsConstant(subject) && !subject.Contains('*') && !c.Engine.Any(e => e.Type.StartsWith("ClassicGom")) && _engine.Item(subject.Trim('"')) == null;
+    }
+
+    /// <summary>这条判断查的是哪一样够不够：比较符和数。数是变量就给空。</summary>
+    private (string Op, long? Number)? Weighs(Command check, string key, Command take)
+    {
+        if (Price(take) is not var (subject, _, _, _))
+            return Regex.IsMatch(Text(check), take.Name switch { "TAKEPEARLS" => "PEARL", "TAKEGUILDGOLD" => "GUILD.*GOLD|GOLD.*GUILD", "TAKEW" => "ITEM|G_", "TAKEMINE" => "MINE", "TAKECASTLEGOLD" => "CASTLEGOLD", _ => "ITEM|BOX|DLG|STORAGE" }, RegexOptions.IgnoreCase) ? (">=", null) : null;
+        if (take.Name is "TAKE" or "TAKEITEM" && !Counted(check, subject))
+        {
+            if (!check.Args.Any(a => _engine.SameItem(a, subject) || !Flow.IsConstant(a) && Flow.Variable(a) == Flow.Variable(subject))) return null;
+            return check.Name != "CHECKITEM" ? (">=", null) : (">=", check.Args.Length < 2 ? 1 : Number(check.Arg(1), out long some) ? some : null);
+        }
+        if (take.Name is not ("TAKE" or "TAKEITEM") && !About(check, take.Name, subject)) return null;
+        return new Fact(check, true).Comparison is { } c ? (c.Op == "==" ? "=" : c.Op == "<>" ? "!=" : c.Op, Number(c.Value, out long number) ? number : null) : (">=", null);
     }
 
     /// <summary>
@@ -199,7 +268,7 @@ public sealed partial class Rules
     private HashSet<Page> Open()
     {
         static bool Typed(Page p) => p.Name.StartsWith("@_CUSTOMCOMMAND(", StringComparison.OrdinalIgnoreCase);
-        var buttons = _script.Pages.Where(p => _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        var buttons = _script.Pages.Where(p => HowOften(p) != null && _script.Kind != ScriptKind.Called ? p.Reachable : _script.Kind == ScriptKind.Default ? p.Reachable && Typed(p) : p.Name.Equals("@Main", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         var open = new HashSet<Page>();
         var queue = new Queue<Page>(buttons.Concat(_script.Pages.Where(p => p.Door)));
         while (queue.TryDequeue(out var page))
@@ -218,7 +287,8 @@ public sealed partial class Rules
         }
         return buttons;
 
-        void Click(string name) { if (Named(name) is { } to) { buttons.Add(to); queue.Enqueue(to); } }
+        // 按钮写 @@InputInteger1，页名写 [@InputInteger1]
+        void Click(string name) { if ((Named(name) ?? (name.StartsWith("@@") ? Named(name[1..]) : null)) is { } to) { buttons.Add(to); queue.Enqueue(to); } }
     }
 
     private void FreeGifts()
@@ -239,6 +309,10 @@ public sealed partial class Rules
             var asked = together.SelectMany(p => p.AllChecks).Select(Text).Distinct().ToList();
             recorded.RemoveWhere(r => !asked.Any(c => Speaks(c, r)));
 
+            // 收不够会停在那一行的：要分“够”和“不够”两种人走
+            var dues = together.SelectMany(p => p.AllActs).Where(a => a.Verdict is Verdict.Taken or Verdict.Complained && !a.Engine.Any(Unusable) && Due(a) != null).GroupBy(a => Due(a)!.Value.Key).Select(g => (g.Key, Take: g.First())).ToList();
+            var weighed = new Dictionary<Command, List<(string Key, string Op, long? Number)>>();
+
             // 先什么都记着走一遍；情况太多走不完的，再换成一次只盯两样东西，能说清楚“走不通”的就不报
             bool all = true;
             int work = 0, budget = 20_000;
@@ -252,13 +326,20 @@ public sealed partial class Rules
                 var paths = found[i];
                 if (paths == null) { Unfinished(gives[i].Line, "条件太多，每一种情况走不完", ""); break; }
                 if (paths.Count == 0 || !told.Add(gives[i])) continue;
+                string? failed = paths.All(p => p.Failed.Length > 0) ? paths[0].Failed : null;
+                if (failed != null && _toldGifts.Contains(gives[i])) continue;
                 // 还去了工具看不到的地方，扣没扣说不准
                 if (unseen.Count > 0) { Unfinished(gives[i].Line, $"还会去 {string.Join("、", unseen.Select(u => u.Line.Text.Trim()).Distinct().Take(3))}", "，那边扣没扣、记没记，这里看不到"); break; }
                 // 领完就被送走的，多半是副本出口，要重新打一遍才能再来，只提一句
                 bool left = paths.All(p => p.Left), profit = paths.All(p => p.Profit);
+                if (HowOften(page) is { } how)
+                {
+                    Report(profit || !left ? Severity.严重 : Severity.重要, "226", "玩家自己就能反复触发的页里给东西", gives[i].Line, $"{page.Key} {how}。", "这一页只放提示和标记，奖励写到别处。一定要在这里给，就先查、先记“领过了”，或者限好每天几次。", page);
+                    continue;
+                }
                 Report(left ? Severity.提醒 : profit ? Severity.严重 : Severity.重要, "224", left ? "领完就送走，走回来还能再领" : "不花钱、也没记“领过了”，可以一直点", gives[i].Line,
-                    left ? "没有扣东西、也没有记“领过了”，给完把人送走。要是玩家能自己走回来，就能再领一次。" : profit ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚。" : "有一种情况没有扣东西、也没有记“领过了”就能走到这里，玩家可以一直点一直拿。",
-                    left ? "副本出口、走不回来的不用管。走得回来的，#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1。" : "只想给一次的：#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1，编号换成没用过的。要收钱的加上查和扣。本来就想随便领的不用管。", page);
+                    left ? "没有扣东西、也没有记“领过了”，给完把人送走。要是玩家能自己走回来，就能再领一次。" : profit && paths.All(p => p.Swaps) ? "这一页收东西的走法不止一种，换着来回点，收掉的能全换回来还有多，玩家一直点就一直赚。" : profit ? "扣的都还回来了，给的比扣的多，玩家一直点就一直赚。" : failed != null ? $"“{failed}”收不够的时候，只停它自己那一段，已经给了的不退，别的段照样执行。没收到东西的人也能拿到这一样，可以一直点一直拿。" : "有一种情况没有扣东西、也没有记“领过了”就能走到这里，玩家可以一直点一直拿。",
+                    left ? "副本出口、走不回来的不用管。走得回来的，#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1。" : failed != null ? "收和给写在同一段 #ACT 里，先收再给；#IF 里先查够不够，不够的在 #ELSEACT 里提示，再写 BREAK。" : "只想给一次的：#IF 加一行 CHECK [编号] 0，#ACT 最前面写 SET [编号] 1，编号换成没用过的。要收钱的加上查和扣。本来就想随便领的不用管。", page);
             }
 
             // 每件东西各有哪几条路，不花钱、又能一直走。没走完返回空
@@ -269,8 +350,15 @@ public sealed partial class Rules
                 weighty.Clear();
                 var ends = Walk(page, [new Path(false, false, false, "", "", "", "", "")], 0, [page]);
                 if (!all) return null;
+                // 一种走法亏一样、赚一样，看能不能和另一种凑成净赚
+                var nets = ends.Where(e => e.Took && !e.Profit).GroupBy(e => e.Net).Select(g => g.First()).Take(200).ToList();
+                var swaps = nets.Where(one => nets.Any(two => two != one && Path.Pay(one, two))).Select(e => e.Net).ToHashSet();
+                ends = ends.ConvertAll(e => e.Took && swaps.Contains(e.Net) ? e with { Swaps = true } : e);
                 var free = ends.Where(e => !e.Took || e.Profit).ToList();
-                var once = Once(free, ends.Where(e => e.Took && e.Shaky));
+                // 花一点钱就能把“领过了”改回去，领到的又比花的多，等于没记
+                var gains = free.Where(e => e.Gave.Length > 0).GroupBy(e => e.Net).Select(g => g.First()).Take(200).ToList();
+                var cheap = nets.Where(two => gains.Any(one => Path.Beats(one, two))).Select(e => e.Net).ToHashSet();
+                var once = Once(free, ends.Where(e => e.Took && (e.Shaky || !e.Profit && cheap.Contains(e.Net))));
                 return Enumerable.Range(0, gives.Count).Select(i => (List<Path>?)free.Where(e => !once.Contains(e) && Path.Parts(e.Gave).Contains(i.ToString())).ToList()).ToArray();
             }
 
@@ -303,7 +391,7 @@ public sealed partial class Rules
                 if (!seen.Add(at)) return;
                 foreach (var act in at.AllActs.Where(a => a.Verdict is Verdict.Taken or Verdict.Complained))
                 {
-                    if (Valuables.Contains(act.Name)) gifts.Add(act);
+                    if (Worth(act)) gifts.Add(act);
                     if (Recorded(act) is { Key.Length: > 0 } mark) marks.Add(mark.Key);
                     if (Jump(act) is { } to) Gather(to, seen, gifts, marks, elsewhere);
                     else if (act.Name is "CALL" or "CALLEX" or "DELAYGOTO" or "DELAYCALL" or "GROUPGOTO") elsewhere?.Add(act);
@@ -315,7 +403,7 @@ public sealed partial class Rules
                 foreach (var segment in at.Segments)
                 {
                     if (!all) return [];
-                    var checks = segment.Checks.Where(c => c.Verdict is Verdict.Taken or Verdict.Complained).ToList();
+                    var checks = segment.Checks.Where(c => c.Verdict is Verdict.Taken or Verdict.Complained || !_now.UnknownCheckPasses).ToList();
                     var next = new HashSet<Path>();
                     foreach (var state in states)
                     {
@@ -353,11 +441,37 @@ public sealed partial class Rules
                 int yes = 0, no = 0, need = segment.Need == 0 ? checks.Count : segment.Need;
                 foreach (var check in checks)
                 {
+                    // 引擎不认的、写错的，都按不成立算
+                    if (check.Verdict != Verdict.Taken) { no++; continue; }
                     var (text, keys) = Topic(check);
-                    bool? sure = Records(state).Where(r => r[1] is "=" or "进" or "出" && keys.Contains(r[0], StringComparer.OrdinalIgnoreCase)).Select(r => Holds("是 " + text, r)).FirstOrDefault(h => h != null);
+                    bool? sure = Weighed(check).Select(w => Sure(w.Op, w.Number, state.Has(w.Key))).FirstOrDefault(h => h != null) ?? Records(state).Where(r => r[1] is "=" or "进" or "出" && keys.Contains(r[0], StringComparer.OrdinalIgnoreCase)).Select(r => Holds("是 " + text, r)).FirstOrDefault(h => h != null);
                     if (sure is { } known) { if (known != check.Not) yes++; else no++; }
                 }
                 return (checks.Count - no >= need, yes < need);
+            }
+
+            List<(string Key, string Op, long? Number)> Weighed(Command check) => weighed.TryGetValue(check, out var known) ? known
+                : weighed[check] = dues.Select(d => (d.Key, Weighs: Weighs(check, d.Key, d.Take))).Where(d => d.Weighs != null).Select(d => (d.Key, d.Weighs!.Value.Op, d.Weighs.Value.Number)).ToList();
+
+            // 身上最少、最多有多少都知道的时候，查出来一定成立，或者一定不成立
+            static bool? Sure(string op, long? number, (long Least, long Most) has) => number is not { } n ? null : op switch
+            {
+                ">=" => has.Least >= n ? true : has.Most < n ? false : null, ">" => has.Least > n ? true : has.Most <= n ? false : null,
+                "<" => has.Most < n ? true : has.Least >= n ? false : null, "<=" => has.Most <= n ? true : has.Least > n ? false : null,
+                "=" => has.Least > n || has.Most < n ? false : null, "!=" => has.Least > n || has.Most < n ? true : null, _ => null,
+            };
+
+            // 查过以后，最少、最多有多少就更清楚了。和变量比的，查过就当够
+            static Path Weigh(Path state, string key, string op, long? number)
+            {
+                var (least, most) = state.Has(key);
+                if (number is not { } n) return op is ">=" or ">" or "=" ? state.Holding(key, Path.Endless, Path.Endless) : state;
+                return op switch
+                {
+                    ">=" => state.Holding(key, Math.Max(least, n), most), ">" => state.Holding(key, Math.Max(least, n + 1), most),
+                    "<=" => state.Holding(key, least, Math.Min(most, n)), "<" => state.Holding(key, least, Math.Min(most, n - 1)),
+                    "=" => state.Holding(key, n, n), _ => state,
+                };
             }
 
             (string Text, string[] Keys) Topic(Command check) => topics.TryGetValue(check, out var topic) ? topic : topics[check] = (Text(check), tracked.Where(r => Speaks(Text(check), r)).ToArray());
@@ -369,6 +483,7 @@ public sealed partial class Rules
                 {
                     // 成立时每一条都成立；不成立时只有一条的那种才知道是哪条
                     if (checks.Count > 1 && !(pass ? segment.Need == 0 : segment.Need == 1)) continue;
+                    foreach (var (key, op, number) in Weighed(check)) state = Weigh(state, key, pass != check.Not ? op : Opposite(op), number);
                     var (text, keys) = Topic(check);
                     // 这一次点击里自己刚记的，查出来的不算数
                     if (keys.Length > 0 && Records(state).Select(r => r[0]).ToHashSet(StringComparer.OrdinalIgnoreCase) is var mine && keys.Any(k => !mine.Contains(k))) state = state with { Known = Path.Add(state.Known, (pass != check.Not ? "是 " : "否 ") + text) };
@@ -387,6 +502,8 @@ public sealed partial class Rules
 
             List<Path> Act(List<Command> acts, Path state, int depth, HashSet<Page> visited)
             {
+                // 收不够停在半路的
+                var halted = new HashSet<Path>();
                 for (int n = 0; n < acts.Count; n++)
                 {
                     var act = acts[n];
@@ -398,13 +515,29 @@ public sealed partial class Rules
                         var rest = acts.Skip(n + 1).ToList();
                         var back = new HashSet<Path>();
                         foreach (var after in Walk(called, [state with { Next = "" }], depth + 1, [.. visited, called])) back.UnionWith(Act(rest, after with { Next = state.Next }, depth, visited));
-                        return [.. back];
+                        return [.. back, .. halted];
                     }
                     if (act.Verdict is Verdict.Dropped or Verdict.Refused) continue;
-                    if (Trade(act) is { } trade)
+                    var due = Due(act);
+                    if (due is var (key, need))
                     {
-                        state = state with { Net = state.With(trade.Key, trade.Amount), Took = state.Took || trade.Take, Shaky = state.Shaky || trade.Take && !state.Asked };
-                        if (Valuables.Contains(act.Name)) state = state with { Gave = Path.Add(state.Gave, gives.IndexOf(act).ToString()) };
+                        // 不够的人停在这里，这一段下面的都不执行；够的人接着往下
+                        var (least, most) = state.Has(key);
+                        if (need is { } want ? least < want || want < 0 : least == 0) halted.Add((need > 0 ? state.Holding(key, least, Math.Min(most, need.Value - 1)) : state) with { Failed = Halts(act) ? act.Line.Text.Trim() : state.Failed });
+                        if (need < 0 || need > most) return [.. halted];
+                    }
+                    // 收别人的，没查过他有没有，等于没收
+                    if (Trade(act) is { } trade && (state.Asked || !trade.Take || act.Name == Bare(act)))
+                    {
+                        state = state with { Net = state.With(trade.Key, trade.Amount), Took = state.Took || trade.Take, Shaky = state.Shaky || trade.Take && !state.Asked && due == null };
+                        if (dues.Any(d => d.Key == trade.Key))
+                        {
+                            var (least, most) = state.Has(trade.Key);
+                            long amount = trade.Take ? due?.Need ?? 0 : trade.Amount;
+                            state = !trade.Take ? state.Holding(trade.Key, least + amount, amount == 0 ? Path.Endless : most + amount)
+                                : state.Holding(trade.Key, least >= Path.Endless ? least : Math.Max(least, amount) - (due?.Need == null ? Math.Max(least, amount) : amount), most >= Path.Endless ? most : most - amount);
+                        }
+                        if (Worth(act)) state = state with { Gave = Path.Add(state.Gave, gives.IndexOf(act).ToString()) };
                     }
                     else if (Recorded(act) is { Key.Length: > 0 } mark && tracked.Contains(mark.Key))
                     {
@@ -417,7 +550,7 @@ public sealed partial class Rules
                     else if (Moves.Contains(act.Name)) state = state with { Left = true };
                     else if (Jump(act) is { } to) state = state with { Next = state.Next + "\n" + to.Name };
                 }
-                return [state];
+                return [state, .. halted];
             }
         }
     }
