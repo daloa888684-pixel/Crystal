@@ -94,7 +94,7 @@ internal sealed class ItemBox : TextBox
 {
     public ItemBox(World? world)
     {
-        PlaceholderText = "物品名，或者「金币 5000」";
+        PlaceholderText = "物品名、「金币 5000」，限量写「物品|@页名」";
         Anchor = AnchorStyles.Left;
         Use(world);
     }

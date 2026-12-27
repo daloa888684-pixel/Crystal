@@ -11,7 +11,7 @@ internal sealed partial class MainForm
 
     private readonly TextBox _fItem = Ui.Box(170, "空着就是全部"), _fMonster = Ui.Box(170, "空着就是全部"), _fMap = Ui.Box(150, "空着就是全部");
     private readonly CheckBox _fWhole = new() { Text = "名字要一模一样", AutoSize = true, Margin = new Padding(6, 6, 3, 3) };
-    private readonly ComboBox _fType = Ui.Pick(110, "全部"), _fGrade = Ui.Pick(80, "全部"), _fBoss = Ui.Pick(110, "全部", "只要首领", "不要首领"), _eKind = Ui.Pick(140, Enum.GetValues<EditKind>().Cast<object>().ToArray());
+    private readonly ComboBox _fType = Ui.Pick(110, "全部"), _fGrade = Ui.Pick(80, "全部"), _fBoss = Ui.Pick(110, "全部", "只要首领", "不要首领"), _fPaged = Ui.Pick(130, "全部", "只要带脚本页的", "不要带脚本页的"), _eKind = Ui.Pick(140, Enum.GetValues<EditKind>().Cast<object>().ToArray());
     private readonly NumericUpDown _fItemLow = Ui.Number(0, 0, 255, 60), _fItemHigh = Ui.Number(255, 0, 255, 60), _fLow = Ui.Number(0, 0, 65535, 70), _fHigh = Ui.Number(65535, 0, 65535, 70),
         _fChanceLow = Ui.Number(1, 0, 99_999_999, 100), _fChanceHigh = Ui.Number(99_999_999, 0, 99_999_999, 100), _eNumber = Ui.Number(2, 0.01M, int.MaxValue, 130, 2);
     private readonly ItemBox _eItem = new(null) { Width = 240 };
@@ -24,10 +24,10 @@ internal sealed partial class MainForm
     {
         foreach (var type in Enum.GetValues<ItemType>()) if (Names.Type(type) != type.ToString() || type == ItemType.Nothing) _fType.Items.Add(new Choice<ItemType>(Names.Type(type), type));
         foreach (var grade in Enum.GetValues<ItemGrade>()) _fGrade.Items.Add(new Choice<ItemGrade>(Names.Grade(grade), grade));
-        _batch = new Grid<Found>(("在哪", 230, f => f.Where, null), ("物品", 230, f => f.Node.Kind, null), ("爆率写法", 170, f => f.Node.Odds, f => f.Node.Chance), ("实际大约", 120, f => f.Table.Kind == TableKind.Monster ? Odds.Plain(f.PerKill) : "", f => -f.PerKill),
+        _batch = new Grid<Found>(("在哪", 230, f => f.Where, null), ("物品", 230, f => f.Node.Kind, null), ("爆率写法", 170, f => f.Node.Odds, f => f.Node.Chance), ("实际大约", 170, f => f.Table.Kind == TableKind.Monster ? f.Node.Say(f.PerKill) : "", f => -f.PerKill),
             ("文件", 260, f => f.Node == Nothing ? f.Table.File : $"{f.Node.File} 第 {f.Node.Line + 1} 行", null));
 
-        _which = Ui.Row(Ui.Label("哪些东西：名字带"), _fItem, _fWhole, Ui.Label("类型"), _fType, Ui.Label("等级"), _fItemLow, Ui.Label("到"), _fItemHigh, Ui.Label("品质"), _fGrade);
+        _which = Ui.Row(Ui.Label("哪些东西：名字带"), _fItem, _fWhole, Ui.Label("类型"), _fType, Ui.Label("等级"), _fItemLow, Ui.Label("到"), _fItemHigh, Ui.Label("品质"), _fGrade, Ui.Label("限量"), _fPaged);
         var chance = Ui.Row(Ui.Label("现在是 1/"), _fChanceLow, Ui.Label("到 1/"), _fChanceHigh, Ui.Note("只改这个范围里的。1/1 到 1/50 就是现在比较容易爆的，组里的按「组 × 自己」算"));
         var monsters = Ui.Row(Ui.Label("哪些怪：名字带"), _fMonster, Ui.Label("等级"), _fLow, Ui.Label("到"), _fHigh, _fBoss, Ui.Label("刷在地图"), _fMap);
         var numbers = Ui.Row(Ui.Label("数字"), _eNumber, _eUnit);
@@ -54,7 +54,7 @@ internal sealed partial class MainForm
     {
         Item = _fItem.Text.Trim(), WholeName = _fWhole.Checked, Type = (_fType.SelectedItem as Choice<ItemType>)?.Value, Grade = (_fGrade.SelectedItem as Choice<ItemGrade>)?.Value,
         MinItemLevel = _fItemLow.Value > 0 ? (int)_fItemLow.Value : null, MaxItemLevel = _fItemHigh.Value < 255 ? (int)_fItemHigh.Value : null,
-        Monster = _fMonster.Text.Trim(), Map = _fMap.Text.Trim(), Boss = _fBoss.SelectedIndex switch { 1 => true, 2 => false, _ => null },
+        Monster = _fMonster.Text.Trim(), Map = _fMap.Text.Trim(), Boss = _fBoss.SelectedIndex switch { 1 => true, 2 => false, _ => null }, Paged = _fPaged.SelectedIndex switch { 1 => true, 2 => false, _ => null },
         MinMonsterLevel = _fLow.Value > 0 ? (int)_fLow.Value : null, MaxMonsterLevel = _fHigh.Value < 65535 ? (int)_fHigh.Value : null,
         MinChance = _fChanceLow.Value > 1 ? (int)_fChanceLow.Value : null, MaxChance = _fChanceHigh.Value < _fChanceHigh.Maximum ? (int)_fChanceHigh.Value : null,
     };
@@ -89,6 +89,7 @@ internal sealed partial class MainForm
     private readonly ComboBox _sMonster = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Anchor = AnchorStyles.Left };
     private readonly NumericUpDown _sKills = Ui.Number(10000, 1, 10_000_000, 110);
     private readonly CheckBox _sLimits = new() { Text = "算上每日限爆（当成一天之内杀的）", AutoSize = true, Margin = new Padding(8, 6, 3, 3) };
+    private readonly CheckBox _sAllow = new() { Text = "要看脚本的当成放行", Checked = true, AutoSize = true, Margin = new Padding(8, 6, 3, 3) };
     private readonly Label _sResult = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8) };
     private Button _sGo = null!;
     private Grid<SimRow> _sRows = null!;
@@ -96,16 +97,22 @@ internal sealed partial class MainForm
 
     private Control SimulatePage()
     {
-        _sRows = new Grid<SimRow>(("物品", 280, r => r.Name + (r.Quest ? "　（接了任务才有）" : ""), null), ("这次掉了", 100, r => r.Got.ToString("N0"), r => r.Got), ("平均应该掉", 110, r => r.Expected.ToString(r.Expected < 100 ? "0.##" : "N0"), r => r.Expected),
-            ("平均多少只出 1 件", 140, r => Odds.Plain(r.Expected / _simulated), r => -r.Expected), ("杀这么多九成能见到", 150, r => Odds.KillsFor90(r.Expected / _simulated) is var kills && double.IsInfinity(kills) ? "" : $"{kills:N0} 只", r => -r.Expected),
-            ("被限爆挡掉", 100, r => r.Blocked > 0 ? r.Blocked.ToString("N0") : "", r => r.Blocked));
+        _sRows = new Grid<SimRow>(("物品", 280, r => r.Name + (r.Quest ? "　（接了任务才有）" : "") + PageWords(r.Page), null), ("这次掉了", 100, r => r.Got.ToString("N0"), r => r.Got), ("平均应该掉", 110, r => double.IsNaN(r.Expected) ? "几条抢名额" : r.Expected.ToString(r.Expected < 100 ? "0.##" : "N0"), r => r.Expected),
+            ("平均多少只中 1 次", 140, r => Odds.Plain(r.PerKill), r => -r.PerKill), ("杀这么多九成能见到", 150, r => Odds.KillsFor90(r.PerKill) is var kills && double.IsInfinity(kills) ? "" : $"{kills:N0} 只", r => -r.PerKill),
+            ("被限爆挡掉", 100, r => r.Blocked > 0 ? r.Blocked.ToString("N0") : "", r => r.Blocked), ("脚本没放行", 100, r => r.Refused > 0 ? r.Refused.ToString("N0") : "", r => r.Refused));
         _sGo = Ui.Button("开杀", async (_, _) => await SimulateAsync(), true);
-        var page = Ui.Stack(_sRows, Ui.Row(Ui.Label("怪物"), _sMonster, Ui.Label("杀"), _sKills, Ui.Label("只"), _sLimits, _sGo), _sResult, _sRows);
+        var page = Ui.Stack(_sRows, Ui.Row(Ui.Label("怪物"), _sMonster, Ui.Label("杀"), _sKills, Ui.Label("只"), _sLimits, _sAllow, _sGo), _sResult, _sRows);
         _sResult.WrapIn(page);
         return page;
     }
 
-    private int _simulated = 1;
+    private static string PageWords(PageRule? page) => page?.Gate switch
+    {
+        null or Gate.总是放行 => "",
+        Gate.限量 => $"　（{page.Words.TrimStart('，')}）",
+        Gate.看脚本 => $"　（要看脚本 [{page.Page}]）",
+        _ => $"　（[{page.Page}] 不放行）",
+    };
 
     private void FillSimulate()
     {
@@ -135,6 +142,7 @@ internal sealed partial class MainForm
         int kills = (int)_sKills.Value;
         var rates = Rates.For(table, monster);
         var limits = _sLimits.Checked ? world.Limits : null;
+        bool allow = _sAllow.Checked;
         _stop = new CancellationTokenSource();
         _sGo.Text = "停下";
         try
@@ -142,11 +150,12 @@ internal sealed partial class MainForm
             var progress = new Progress<int>(n => { if (_stop != null) _sResult.Text = $"杀了 {n:N0} 只…"; });
             var stop = _stop.Token;
             int step = Math.Max(1024, kills / 50 / 1024 * 1024);
-            var result = await Task.Run(() => Simulator.Run(table, kills, rates, limits, n => { if (n % step == 0) ((IProgress<int>)progress).Report(n); }, stop), stop);
-            _simulated = kills;
+            var result = await Task.Run(() => Simulator.Run(table, kills, rates, limits, n => { if (n % step == 0) ((IProgress<int>)progress).Report(n); }, stop, allow), stop);
             _sRows.Show(result.Rows);
             long items = result.Rows.Where(r => !r.Quest).Sum(r => r.Got);
-            _sResult.Text = $"杀了 {kills:N0} 只{Names.Monster(monster)}，掉了 {items:N0} 件东西" + (result.Gold > 0 || result.ExpectedGold > 0 ? $"，金币 {result.Gold:N0}（平均每只 {result.ExpectedGold / kills:N0}）" : rates.Harvest ? "（要挖尸体，引擎不给金币）" : "") + "。";
+            _sResult.Text = $"杀了 {kills:N0} 只{Names.Monster(monster)}，掉了 {items:N0} 件东西" + (result.Gold > 0 || result.ExpectedGold > 0 ? $"，金币 {result.Gold:N0}（平均每只 {result.ExpectedGold / kills:N0}）" : rates.Harvest ? "（要挖尸体，引擎不给金币）" : "") + "。"
+                + (result.Rows.Any(r => r.Page is { Gate: Gate.限量 }) ? "\n限量的从 0 件数起，只算这一只怪的。别的怪也用同一页的话，名额是大家一起用。" : "")
+                + (result.Rows.Any(r => r.Page is { Gate: Gate.看脚本 }) ? $"\n有的东西掉不掉要看脚本里的条件，工具不猜，这次当成{(allow ? "都放行" : "都不放行")}。" : "");
         }
         catch (OperationCanceledException) { _sResult.Text = "停下了。"; }
         catch (UserException error) { _sResult.Text = error.Message; }

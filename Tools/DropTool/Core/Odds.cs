@@ -89,13 +89,18 @@ public static class Odds
 
     private sealed record Result(double Hit, double[] Count, List<(DropNode Leaf, double[] Here)> Leaves);
 
-    /// <summary>每一条平均杀一只掉几件（金币是掉几次）。地图不许掉东西时全是 0。</summary>
+    /// <summary>
+    /// 每一条平均杀一只掉几件（金币是掉几次）。地图不许掉东西时全是 0。
+    /// 写成「物品|@页面」的算的是中几次：脚本肯定不放行的是 0，限量和要看脚本的另外说，不折进来。
+    /// 随机组先挑好一件才问脚本，没放行就什么都不掉，所以同组别的东西不受影响。
+    /// </summary>
     public static Dictionary<DropNode, double> PerKill(IEnumerable<DropNode> nodes, Rates rates)
     {
         var top = nodes.ToList();
         var total = top.SelectMany(n => n.Leaves).ToDictionary(n => n, _ => 0.0);
         foreach (var (type, weight) in rates.Types())
             if (weight > 0) foreach (var (leaf, odds) in Hits(top, rates, rates.Bonus(type).Item)) total[leaf] += weight * odds;
+        foreach (var leaf in total.Keys.Where(l => l.Page is { Shut: true }).ToList()) total[leaf] = 0;
         return total;
     }
 
@@ -196,6 +201,22 @@ public static class Odds
         >= 0.1 => $"{1 / perKill:0.0} 只出 1 件",
         _ => $"{1 / perKill:N0} 只出 1 件",
     };
+
+    /// <summary>抽很多次，每次平均中 rate 件，最多给 most 件：平均到手几件。</summary>
+    public static double Capped(double rate, int kills, int most)
+    {
+        double each = Math.Max(1, Math.Ceiling(rate)), p = rate / each, n = kills * each, mean = n * p;
+        if (p <= 0) return 0;
+        if (p >= 1) return Math.Min(n, most);
+        if (most > mean + 40 * Math.Sqrt(mean) + 40) return mean;
+        double log = n * Math.Log(1 - p), odds = Math.Log(p) - Math.Log(1 - p), lack = 0;
+        for (int k = 0; k < most && k <= n; k++)
+        {
+            lack += (most - k) * Math.Exp(log);
+            log += Math.Log((n - k) / (k + 1)) + odds;
+        }
+        return most - lack;
+    }
 
     /// <summary>有九成把握见到一件，要杀多少只。</summary>
     public static double KillsFor90(double perKill) => perKill >= 1 ? 1 : perKill <= 0 ? double.PositiveInfinity : Math.Ceiling(Math.Log(0.1) / Math.Log(1 - perKill));

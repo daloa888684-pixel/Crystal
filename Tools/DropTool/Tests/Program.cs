@@ -45,6 +45,7 @@ try
     Overall();
     Folders();
     Halfway();
+    Pages();
     Safety();
 
     void Reading()
@@ -388,6 +389,150 @@ try
         Environment.CurrentDirectory = back;
         Check("同名的两件不替用户挑", world.InnerName("一样的名字") == null && world.Suggest("一样的名字").Contains("同甲") && world.Suggest("一样的名字").Contains("同乙") && world.FixLine("1/5 一样的名字") == null);
         Check("共用文件时挖尸体的单独算", plain.For(Table("野鹿"), Monster("野鹿")).Harvest && !plain.For(Table("草鸡"), Monster("草鸡")).Harvest && plain.For(Table("草鸡"), Monster("野鹿")).Harvest);
+    }
+
+    // 「物品|@页面」：几率中了再问 00Default.txt 里的那一页（精准爆率、限量）
+    void Pages()
+    {
+        string place = Path.Combine(work, "限量服");
+        foreach (string file in Directory.EnumerateFiles(home, "*", SearchOption.AllDirectories))
+        {
+            string to = Path.Combine(place, Path.GetRelativePath(home, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+        void Write(string name, string text)
+        {
+            string path = Path.Combine(place, "Envir", name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text.Replace("\n", "\r\n"));
+        }
+        const string say = "GLOBALMESSAGE \"<$USERNAME> 爆出了 <$SCATTERITEMNAME>，第 <$STR(G61)> 件\" System\n";
+        Write("NPCs/00Default.txt", "[@_LOGIN]\n#ACT\nLOCALMESSAGE 你好 Hint\n\n#INSERT [SystemScripts/限量.txt]\n"
+            + "[@限三]\n#IF\nSMALL <$STR(G61)> 3\n#ACT\nINC G61 1\nALLOWDROP 1\n" + say
+            + "\n[@限五]\n; 自己限自己的\n#IF\nSMALL U7 5\n#ACT\nINC U7\nALLOWDROP 1\n#ELSEACT\nALLOWDROP 0\n"
+            + "[@总给]\n#ACT\nALLOWDROP 1\n[@不给]\n#ACT\nLOCALMESSAGE 没有 Hint\n[@写零]\n#ACT\nALLOWDROP 0\n[@光写]\n#ACT\nALLOWDROP\n"
+            + "[@看等级]\n#IF\nLEVEL > 50\n#ACT\nALLOWDROP 1\n[@等级不够]\n#IF\nLEVEL > 99\n#ACT\nALLOWDROP 1\n"
+            + "[@零件]\n#IF\nSMALL G62 0\n#ACT\nINC G62 1\nALLOWDROP 1\n[@两段]\n#IF\nSMALL G63 2\n#ACT\nINC G63 1\nALLOWDROP 1\n#IF\nLEVEL > 50\n#ACT\nMOV G63 0\n"
+            + "[@加二]\n#IF\nSMALL G64 4\n#ACT\nINC G64 2\nALLOWDROP 1\n[@跳走]\n#ACT\nGOTO @总给\n[@两条件]\n#IF\nSMALL G65 4\nLEVEL > 1\n#ACT\nINC G65 1\nALLOWDROP 1\n[@缩进]\n\t#ACT\n\tALLOWDROP 1\n");
+        Write("SystemScripts/限量.txt", "[@外面的]\n#ACT\nALLOWDROP 1\n");
+        const string drops = "1/10 月光戒指|@限三\n1/4 小红药|@总给\n1/5 小蓝药|@没这页\n1/3 RedHerb|@不给 ;停了\n1/6 青石剑|@看等级 Q\n1/6 青石剑|@看等级\n1/8 铜戒指|@限三\n1/20 铜戒指\n1/2 GROUP*\n{\n1/1 苍雷刀|@限五\n1/1 回城石\n\t\n}\n"
+            + "1/2 GROUP^\n{\n1/2 星河战甲|@不给\n1/1 练习木剑\n}\n1/2 Gold 100\n";
+        Write("Drops/试验怪.txt", drops);
+        Write("Drops/00Strongbox.txt", "1/100 铜戒指\n1/10 小红药|@总给\n1/2 GROUP\n{\n1/2 小蓝药|@总给\n1/3 回城石\n}\n");
+        Write("Drops/00Fishing.txt", "1/9 生肉块|@限三\n");
+        Write("Drops/DragonItem.txt", "1/10 苍雷刀|@限三 3\n1/2 小红药 3\n");
+        Write("Drops/写错的怪.txt", "1/5 小红药|@页;补血\n1/5 小红药 |@总给\n1/5 止血草|@总给\n1/5\t小红药|@总给\n1/5 倚天长剑|@总给\n1/5 Gold|@总给 100\n1/5 小红药|总给\n1/5 GroupBadge|@总给\n1/5 小红药|@带-横\n");
+        Write("NPCs/商人.txt", "[@MAIN]\n#ACT\nDROP 礼包/新手.txt\n");
+
+        world = World.Load(place);
+        // 工具看懂的和引擎真跑出来的要一样
+        (string Page, Gate Want, int Most)[] want = [("@限三", Gate.限量, 3), ("@限五", Gate.限量, 5), ("@总给", Gate.总是放行, 0), ("@外面的", Gate.总是放行, 0), ("@不给", Gate.从不放行, 0), ("@写零", Gate.从不放行, 0), ("@光写", Gate.从不放行, 0),
+            ("@零件", Gate.从不放行, 0), ("@没这页", Gate.没有这一页, 0), ("@带-横", Gate.没有这一页, 0), ("@看等级", Gate.看脚本, 0), ("@等级不够", Gate.看脚本, 0), ("@两段", Gate.看脚本, 0), ("@加二", Gate.看脚本, 0), ("@跳走", Gate.看脚本, 0), ("@两条件", Gate.看脚本, 0), ("@缩进", Gate.看脚本, 0)];
+        Verify.EngineScripts(place);
+        var asked = new Dictionary<string, long>();
+        foreach (var (page, gate, most) in want)
+        {
+            var rule = world.Pages.Rule(page);
+            Check($"{page} 看成{gate}", rule.Gate == gate && rule.Most == most, rule);
+            asked[page] = Victim.Ask(page, world.Items[0], 9);
+            if (gate == Gate.限量) Check($"{page} 引擎真跑 9 次放行 {most} 次", asked[page] == most, asked[page]);
+            else if (gate == Gate.总是放行) Check($"{page} 引擎每次都放行", asked[page] == 9, asked[page]);
+            else if (rule.Shut) Check($"{page} 引擎一次都不放行", asked[page] == 0, asked[page]);
+        }
+        Check("看等级的引擎按等级放", asked["@看等级"] == 9 && asked["@等级不够"] == 0);
+        Check("限五是每人的，限三是全服的", world.Pages.Rule("@限五").EachPlayer && !world.Pages.Rule("@限三").EachPlayer);
+        Check("页名不分大小写", world.Pages.Rule("@限三") is { Var: "G61" });
+
+        foreach (var table in world.Tables.Where(t => t.Kind != TableKind.Dragon && t.File != "写错的怪.txt")) Check("和引擎读出来的一样 " + table.File, Verify.Same(table, out string why), why);
+        Check("页面记住了，写法照抄", Leaf("试验怪", "月光戒指") is { Kind: "月光戒指|@限三", Page.Page: "@限三" });
+        var box = world.Tables.Single(t => t.File == "00Strongbox.txt");
+        Check("宝箱里带页面的不算", box.Leaves.Count() == 2 && box.Bad.Count == 2 && box.Bad.All(b => b.Reason.Contains("宝箱的爆率不能带页面")), box.Bad.Count);
+        Check("钓鱼的可以带", world.Tables.Single(t => t.File == "00Fishing.txt").Leaves.Single().Page!.Most == 3);
+        Check("火龙的读不了，说清楚", world.Tables.Single(t => t.Kind == TableKind.Dragon) is { Nodes.Count: 1, Bad: [{ } hot] } && hot.Reason.Contains("不能带页面"));
+
+        // 三方对账，这回引擎真的跑页面
+        const int kills = 60_000;
+        Verify.EngineLimits(new Dictionary<string, int>());
+        foreach (var (rates, map) in new[] { (plain, "m01"), (plain with { Item = 40, Map = 250 }, "m02") })
+        {
+            Victim.Forget();
+            Victim.Kill(Monster("试验怪"), Table("试验怪"), kills, world.Maps.Single(m => m.FileName == map), rates);
+            var result = Simulator.Run(Table("试验怪"), kills, rates);
+            foreach (var group in result.Rows.GroupBy(r => r.Item!.Name))
+            {
+                double room = 5.5 * Math.Sqrt(group.Sum(r => r.PerKill * kills)) + 2, expected = group.Where(r => !r.Quest).Sum(r => r.Expected);
+                long real = Victim.Items.GetValueOrDefault(group.Key), got = group.Where(r => !r.Quest).Sum(r => r.Got);
+                Check($"限量 {group.Key}：引擎和算的对得上", Math.Abs(real - expected) < room, $"引擎 {real}，算出来 {expected}");
+                Check($"限量 {group.Key}：模拟和算的对得上", Math.Abs(got - expected) < room, $"模拟 {got}，算出来 {expected}");
+            }
+            SimRow Row(string name, bool page = true) => result.Rows.Single(r => r.Item!.Name == name && r.Page != null == page && !r.Quest);
+            Check("限三件是两条合起来三件", Row("月光戒指").Got + Row("铜戒指").Got == 3 && Math.Abs(Row("月光戒指").Expected + Row("铜戒指").Expected - 3) < 1e-6 && Row("月光戒指").Refused > 100, Row("月光戒指"));
+            Check("引擎也不超过三件", Victim.Items.GetValueOrDefault("月光戒指") <= 3);
+            Check("同一件东西不带页面的那一条照掉", Row("铜戒指", false).Got > 1000);
+            Check("每人五件", Row("苍雷刀").Got == 5 && Victim.Items["苍雷刀"] == 5, Victim.Items["苍雷刀"]);
+            Check("没这一页、不放行的一件不掉", Row("小蓝药").Got == 0 && Row("RedHerb").Got == 0 && Row("星河战甲").Got == 0 && Row("小蓝药").Refused > 1000 && !Victim.Items.ContainsKey("小蓝药") && !Victim.Items.ContainsKey("RedHerb"));
+            Check("先到组里被挡掉的占着位子", Math.Abs(Row("练习木剑", false).PerKill - 1.0 / rates.Denominator(2, rates.Item) * (1 - 1.0 / rates.Denominator(2, rates.Item))) < 1e-12);
+        }
+        var firm = Simulator.Run(Table("试验怪"), 5000, plain, allow: false);
+        Check("要看脚本的当成不放行", firm.Rows.Where(r => r.Item!.Name == "青石剑").All(r => r is { Got: 0, Expected: 0, Refused: > 0 }));
+        var few = Enumerable.Range(0, 4000).Average(_ => Simulator.Run(Table("试验怪"), 8, plain).Rows.Where(r => r.Page?.Page == "@限三").Sum(r => r.Got));
+        Check("杀得少的时候平均数也准", Math.Abs(few - Odds.Capped(0.1 + 0.125, 8, 3)) < 0.1, $"{few} {Odds.Capped(0.225, 8, 3)}");
+        Check("必中的限量", Odds.Capped(1, 10, 3) == 3 && Odds.Capped(1, 2, 3) == 2 && Odds.Capped(2, 5, 7) == 7 && Math.Abs(Odds.Capped(0.001, 1000, 1000) - 1) < 1e-9);
+        var both = Simulator.Run(Table("试验怪"), 20_000, plain, new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["铜戒指"] = 50, ["小红药"] = 7 });
+        Check("每日限爆和页面一起算", both.Rows.Where(r => r.Item!.Name == "铜戒指").Sum(r => r.Got) == 50 && both.Rows.Single(r => r.Item!.Name == "小红药") is { Got: 7, Blocked: > 1000 });
+
+        // 检查
+        var issues = Checker.Run(world, new HighOdds(), plain);
+        bool Has(string file, int line, string kind, string words) => issues.Any(i => i.File == file && i.Line == line && i.Kind == kind && i.Message.Contains(words));
+        Check("没有这一页", Has("试验怪.txt", 2, "爆率页", "没有 [@没这页]"));
+        Check("页里没有放行", Has("试验怪.txt", 3, "爆率页", "ALLOWDROP 1"));
+        Check("写对的不报", !issues.Any(i => i.File == "试验怪.txt" && i.Line is 0 or 1 or 5 or 6 && i.File == "试验怪.txt"), string.Join("|", issues.Where(i => i.File == "试验怪.txt")));
+        Check("限量的不算爆得太高", !issues.Any(i => i.Kind == Checker.High && i.Text.Contains("|@")));
+        const string bad = "写错的怪.txt";
+        Check("注释粘在页名上", Has(bad, 0, "爆率页", "空一格"));
+        Check("页面前面空了一格", Has(bad, 1, "爆率页", "不限量"));
+        Check("显示名带页面", Has(bad, 2, "物品不存在", "RedHerb"));
+        Check("没这件物品，不把页名当成物品名", Has(bad, 4, "物品不存在", "没有「倚天长剑」"));
+        Check("金币不能带", Has(bad, 5, "读不了的行", "金币不能带页面"));
+        Check("少了 @", Has(bad, 6, "读不了的行", "小红药|@页名"));
+        Check("组名开头的物品带页面", Has(bad, 7, "组写错", "GroupBadge"));
+
+        // 自动改、手工改、存盘：页面一个字都不丢
+        string Raw(string file) => File.ReadAllText(Path.Combine(place, "Envir", "Drops", file));
+        var fix = Planner.Fix(world, plain);
+        Check("自动改只改物品名，页面留着", fix.Rows.Select(r => r.New).SequenceEqual(["1/5 RedHerb|@总给", "1/5 小红药|@总给"]), string.Join("|", fix.Rows.Select(r => r.New)));
+        Check("宝箱里的不乱改", fix.Skipped.Count(s => s.StartsWith("00Strongbox")) == 2);
+        string before = Raw("试验怪.txt");
+        Plan Change(DropNode node, Edit edit) => Planner.Change(world, [node], edit, plain);
+        var plan = Change(Leaf("试验怪", "月光戒指"), new Edit(EditKind.更难爆, 3));
+        Check("改几率", plan.Rows is [{ New: "1/30 月光戒指|@限三", Before: "10.0 只出 1 件，全服最多 3 件", After: "30 只出 1 件，全服最多 3 件" }] || plan.Rows[0].Before.Contains("最多 3 件"), plan.Rows[0].Before + plan.Rows[0].After);
+        Store.Save(plan);
+        Check("别的行都没动", Raw("试验怪.txt") == before.Replace("1/10 月光戒指|@限三", "1/30 月光戒指|@限三") && Leaf("试验怪", "月光戒指").Page!.Most == 3);
+        Store.Undo(world, Store.List(world)[0]);
+        Check("退回一个字不差", Raw("试验怪.txt") == before);
+        Check("停掉", Change(Leaf("试验怪", "RedHerb"), new Edit(EditKind.停掉不爆)).Rows is [{ New: ";1/3 RedHerb|@不给 ;停了" }]);
+        plan = Change(Leaf("试验怪", "青石剑"), new Edit(EditKind.换成别的物品, Item: "Lucky Coin"));
+        Check("换物品，页面跟着", plan.Rows is [{ New: "1/6 LuckyCoin|@看等级 Q" }] && plan.Rows[0].Note.Contains("[@看等级]"), plan.Rows[0].New);
+        Check("换物品连页面一起换", Change(Leaf("试验怪", "小红药"), new Edit(EditKind.换成别的物品, Item: "止血草|@限五")).Rows is [{ New: "1/4 RedHerb|@限五", After: var capped }] && capped.Contains("每人最多 5 件"));
+        Check("带页面的不换成金币", Change(Leaf("试验怪", "小红药"), new Edit(EditKind.换成别的物品, Item: "Gold 5")) is { Rows.Count: 0, Skipped.Count: 1 });
+        Check("改到 1/1 的限量不标必掉", Change(Leaf("试验怪", "月光戒指"), new Edit(EditKind.几率改成, 1)).Rows is [{ Sure: false }] && Change(Leaf("试验怪", "小红药"), new Edit(EditKind.几率改成, 1)).Rows is [{ Sure: true }]);
+        plan = Planner.AddTo(world, [Monster("草鸡")], new Edit(EditKind.加一行, 50, "苍雷刀|@限三"), plain);
+        Check("加一行带页面", plan.Rows is [{ New: "1/50 苍雷刀|@限三", After: "50 只出 1 件，全服最多 3 件" }], plan.Rows[0].After);
+        Check("加的页面还没写，说一声", Planner.AddTo(world, [Monster("草鸡")], new Edit(EditKind.加一行, 50, "苍雷刀|@还没写"), plain).Rows[0] is { After: "不会掉", Note: var warn } && warn.Contains("没有 [@还没写]"));
+        Check("页名写错不让加", Throws(() => Planner.AddTo(world, [Monster("草鸡")], new Edit(EditKind.加一行, 5, "苍雷刀|限三"), plain)).Contains("|@页名") && Throws(() => Planner.AddTo(world, [Monster("草鸡")], new Edit(EditKind.加一行, 5, "金币 50|@限三"), plain)).Contains("金币"));
+        plan = Planner.Batch(world, new Filter { Paged = false }, new Edit(EditKind.更难爆, 2), plain);
+        Check("批量可以不动带脚本页的", plan.Rows.Any(r => r.File == "试验怪.txt") && !plan.Rows.Any(r => r.File == "试验怪.txt" && r.Old.Contains("|@")));
+        Check("也可以只挑带脚本页的", Planner.Batch(world, new Filter { Paged = true }, new Edit(EditKind.更难爆, 2), plain).Rows is { Count: > 5 } only && only.All(r => r.New.Contains("|@")));
+
+        // 引用了工具看不全的东西，就不说死
+        Write("NPCs/00Default.txt", "[@_LOGIN]\n#INCLUDE [SystemScripts/别处.txt] @片段\n");
+        world = World.Load(place);
+        Check("有 #INCLUDE 时找不到页只提醒", world.Pages.Rule("@限三") is { Gate: Gate.看脚本, Why.Length: > 0 } && Checker.Run(world, new HighOdds(), plain).Any(i => i is { Kind: "爆率页", Level: Level.看一眼, File: "试验怪.txt", Line: 0 }));
+        File.Delete(Path.Combine(place, "Envir", "NPCs", "00Default.txt"));
+        world = World.Load(place);
+        Check("没有 00Default.txt 也读得了", world.Pages.Rule("@限三").Gate == Gate.没有这一页);
+        world = World.Load(home);
     }
 
     void Safety()
