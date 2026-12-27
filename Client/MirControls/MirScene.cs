@@ -246,11 +246,13 @@ namespace Client.MirControls
 
         private void NewQuestInfo(S.NewQuestInfo info)
         {
+            GameScene.QuestInfoList.RemoveAll(x => x.Index == info.Info.Index);
             GameScene.QuestInfoList.Add(info.Info);
         }
 
         private void NewRecipeInfo(S.NewRecipeInfo info)
         {
+            GameScene.RecipeInfoList.RemoveAll(x => x.Item.ItemIndex == info.Info.Item.ItemIndex);
             GameScene.RecipeInfoList.Add(info.Info);
 
             GameScene.Bind(info.Info.Item);

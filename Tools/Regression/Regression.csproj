@@ -11,6 +11,7 @@
     <ProjectReference Include="../../Shared/Shared.csproj" />
     <Compile Include="../../Client/ClientGuards.cs" Link="Client/ClientGuards.cs" />
     <Compile Include="../../Client/MirNetwork/Network.cs" Link="Client/Network.cs" />
+    <Compile Include="../../Client/MirObjects/MapRegions.cs" Link="Client/MapRegions.cs" />
     <Compile Include="../../Client/MirScenes/ClientPageLayout.cs" Link="Client/ClientPageLayout.cs" />
     <Compile Include="../../Client/MirScenes/ClientViewRules.cs" Link="Client/ClientViewRules.cs" />
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />

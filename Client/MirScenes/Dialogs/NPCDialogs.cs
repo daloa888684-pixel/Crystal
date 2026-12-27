@@ -26,6 +26,7 @@ namespace Client.MirScenes.Dialogs
         Font font = new Font(Settings.FontName, 9F);
 
         private static readonly HashSet<int> PendingMapInfoRequests = new HashSet<int>();
+        internal static void ClearMapRequests() => PendingMapInfoRequests.Clear();
 
         public List<string> CurrentLines = new List<string>();
         private int _index = 0;
