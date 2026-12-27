@@ -284,7 +284,7 @@ namespace Server.MirObjects
                 {
                     ScriptPoint.Reject($"引用文件不存在：{path}");
                     if (requireReferences) throw new FileNotFoundException("找不到 #INCLUDE 引用。", path);
-                    return parsedLines;
+                    continue; //只少这一段，其余内容照常载入
                 }
 
                 var extLines = lines.Reference(i, path, requireReferences);
