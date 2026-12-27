@@ -7870,7 +7870,7 @@ namespace Server.MirObjects
             PoisonList.Add(p);
         }
 
-        public override Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
+        public override Buff AddBuff(BuffType type, MapObject owner, long duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
             //这几种状态的样子全看附带的数值，没有数值就不加，免得客户端读不出来
             if (values.Length == 0 && type is (BuffType.GameMaster or BuffType.MentalState or BuffType.Transform or BuffType.CustomBuff))
