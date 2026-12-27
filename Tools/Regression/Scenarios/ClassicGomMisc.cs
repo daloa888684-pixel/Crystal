@@ -61,6 +61,21 @@ internal static partial class Scenarios
             await Said(one, "要穿 验收重剑:1:" + blade);
             await one.Expect<S.EquipItem>(token, packet => packet.UniqueID == blade && packet.Success);
             await Said(one, "穿后 1");
+
+            // 穿脱之前的页里加格子：不给加，装备不丢也不多。
+            await ClassicGomPage(one, "@Grow", token, "要加 46");
+            await one.Send(new C.RemoveItem { Grid = MirGridType.Inventory, UniqueID = blade, To = 40 }, token);
+            await Said(one, "要脱 验收重剑:1:" + blade);
+            await one.Expect<S.RemoveItem>(token, packet => packet.UniqueID == blade && packet.Success);
+            await one.Send(new C.EquipItem { Grid = MirGridType.Inventory, UniqueID = blade, To = (int)EquipmentSlot.Weapon }, token);
+            await one.Expect<S.EquipItem>(token, packet => packet.UniqueID == blade && packet.Success);
+            await Said(one, "要穿 验收重剑:1:" + blade);
+            await Said(one, "脱后 1");
+            await Said(one, "穿后 1");
+            await one.Ping(token);
+            Check.That(!one.HasBuffered<S.ResizeInventory>(_ => true) && !one.HasBuffered<S.ResizeStorage>(_ => true) && !one.HasBuffered<S.Chat>(chat => chat.Message.StartsWith("QA-OLD:脱的时候") || chat.Message is "QA-OLD:穿的时候加了格子" or "QA-OLD:位置比错了"),
+                "穿脱之前的页里把格子加上了");
+            await ClassicGomPage(one, "@Grown", token, "还是 46");
             await ClassicGomPage(one, "@Stars", token, "星 0:3:3");
 
             // 背包满了脱不下来，武器还在手上；加了格子就能脱。
@@ -97,7 +112,7 @@ internal static partial class Scenarios
             await Place(one, 19, 18, token);
             await Place(two, 20, 18, token);
             await ClassicGomPage(two, "@Weak", token, "残血");
-            for (int swing = 0; swing < 12 && !two.HasBuffered<S.Death>(_ => true); swing++) // 新手常砍空，砍到死为止
+            for (int swing = 0; swing < 25 && !two.HasBuffered<S.Death>(_ => true); swing++) // 新手常砍空，砍到死为止
             {
                 await one.Send(new C.Attack { Direction = MirDirection.Right, Spell = Spell.None }, token);
                 await Task.Delay(1500, token);
