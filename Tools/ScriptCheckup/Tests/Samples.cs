@@ -7,7 +7,7 @@ using Server.MirEnvir;
 
 namespace ScriptCheckup.Tests;
 
-public sealed record Sample(string Name, string Rule, bool Bad, Dictionary<string, List<string>> Files, HashSet<string> Allow, bool Gbk)
+public sealed record Sample(string Name, string Rule, bool Bad, Dictionary<string, List<string>> Files, bool Gbk)
 {
     /// <summary>这一处毛病说的那一行原文。</summary>
     public string? Line(Finding found)
@@ -34,7 +34,7 @@ public static class Samples
             {
                 var parts = raw.Split(' ');
                 bool bad = parts[2] == "会报";
-                now = new Sample($"样例{parts[1]}_{parts[2]}{list.Count(s => s.Rule == parts[1] && s.Bad == bad) + 1}", parts[1], bad, [], parts.Skip(4).ToHashSet(), parts.Contains("老编码"));
+                now = new Sample($"样例{parts[1]}_{parts[2]}{list.Count(s => s.Rule == parts[1] && s.Bad == bad) + 1}", parts[1], bad, [], parts.Contains("老编码"));
                 list.Add(now);
                 file = now.Files[Default] = [];
             }

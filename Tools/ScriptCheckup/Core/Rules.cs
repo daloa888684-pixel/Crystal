@@ -42,6 +42,7 @@ public sealed partial class Rules
         foreach (var step in _flow.Steps) Action(step);
         foreach (var group in _flow.Steps.GroupBy(s => s.List)) Block(group.ToList());
         Jumps();
+        FreeGifts();
         if (script.Kind == ScriptKind.Robot) Robots();
         return _found.ToList();
     }

@@ -142,11 +142,21 @@ public sealed partial class Rules
         if (!_now.GivesAfterFailedTake) return;
         // 查的那一行引擎没认出来，已经单独报过了，改好那一行就行
         if (step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return;
+        // 给的东西不在同一段里也算：前面已经给了的，和后面还会走到的
+        var list = step.List;
+        bool givesElsewhere = step.Before.Any(c => Is(c, Gives)) || step.Earlier.Any(e => e.Yes.Concat(e.No).Any(c => Is(c, Gives))) ||
+            !list.Any(c => c.Name == "BREAK") && step.Page.Segments.SkipWhile(s => s != step.Segment).Skip(1).Any(s => s.Acts.Concat(s.ElseActs).Any(c => Is(c, Gives)));
+        bool below = givesAfter;
+        givesAfter |= givesElsewhere;
         // 扣完以后什么好处都没有，扣不够也没关系
         if (!givesAfter && !step.After.Any(c => c.Verdict == Verdict.Taken && !Harmless.Contains(c.Name) && !Takes.Contains(c.Name))) return;
         string subject, amount, check, noun;
         switch (act.Name)
         {
+            // 珍珠没有对应的条件，怎么写都查不了
+            case "TAKEPEARLS":
+                Report(givesAfter ? Severity.严重 : Severity.重要, "216", "扣珍珠以前没法查够不够", act.Line, "引擎没有查珍珠够不够的条件。不够的人只扣掉剩下的，后面照样执行。", "换成金币、元宝或者一件物品来收，这几样都能先查。", step.Page);
+                return;
             case "TAKEGOLD": (subject, amount, check, noun) = ("", act.Arg(0), "CHECKGOLD", "金币"); break;
             case "TAKECREDIT": (subject, amount, check, noun) = ("", act.Arg(0), "CHECKCREDIT", "元宝"); break;
             case "TAKECURRENCY": (subject, amount, check, noun) = (act.Arg(0), act.Arg(1), "CHECKCURRENCY " + act.Arg(0), act.Arg(0)); break;
@@ -161,8 +171,8 @@ public sealed partial class Rules
             if (item)
             {
                 if (!fact.Holds || !fact.Check.Args.Any(a => _engine.SameItem(a, subject) || !Flow.IsConstant(a) && Flow.Variable(a) == Flow.Variable(subject))) continue;
-                if (fact.Check.Name != "CHECKITEM" || fact.Check.Args.Length < 2) { if (fact.Check.Name != "CHECKITEM") return; Seen(1); continue; }
-                Seen(Number(fact.Check.Arg(1), out long have) ? have : null);
+                if (fact.Check.Name != "CHECKITEM" || fact.Check.Args.Length < 2) { if (fact.Check.Name != "CHECKITEM") return; Seen(1 - Spent(fact)); continue; }
+                Seen(Number(fact.Check.Arg(1), out long have) ? have - Spent(fact) : null);
                 continue;
             }
             string name = fact.Check.Name;
@@ -174,18 +184,25 @@ public sealed partial class Rules
             };
             if (!about || fact.AtLeast is not { } least) continue;
             // 有一边是变量就比不了大小，查过就算数
-            Seen(least.Number);
+            Seen(least.Number - Spent(fact));
         }
         if (seen && (best == null || !Number(amount, out long need) || best >= need)) return;
         // 用过“先数、再扣、再数”的写法：给东西的那一段查的是扣了几件
-        if (item && step.Before.Any(c => c.Name == "GETITEMSNUMBER") && step.After.Any(c => c.Name == "GETITEMSNUMBER") && !givesAfter) return;
+        if (item && step.Earlier.SelectMany(e => e.Yes).Concat(step.Before).Any(c => c.Name == "GETITEMSNUMBER") && step.After.Any(c => c.Name == "GETITEMSNUMBER") && !below) return;
 
-        string rest = givesAfter ? "下面的东西照样给" : "下面的好处照样有";
+        string rest = below ? "下面的东西照样给" : givesAfter ? "这一页给的东西照样给" : "下面的好处照样有";
         string want = item ? $"{check} {amount}" : $"{check} >= {amount}";
         Report(givesAfter ? Severity.严重 : Severity.重要, "216", seen ? "查的比扣的少" : "没先查够不够就扣", act.Line,
-            (seen ? $"上面只查了 {best}，这里要扣 {amount}。" : $"扣{noun}以前没有查够不够。") + $"引擎扣不够也不会停，{(act.Name is "TAKEGOLD" or "TAKECREDIT" ? "有多少扣多少，" : "")}{rest}。",
-            seen ? $"上面 #IF 里改成 {want}。" : $"在这一段的 #IF 里加一行 {want}，不够的写到 #ELSEACT 里提示。", step.Page);
+            (seen ? best <= 0 ? $"上面查过的已经在前面扣掉了，这里又要扣 {amount}。" : $"上面查的减去前面扣掉的，只保证有 {best}，这里要扣 {amount}。" : $"扣{noun}以前没有查够不够。") + $"引擎扣不够也不会停，{(act.Name is "TAKEGOLD" or "TAKECREDIT" ? "有多少扣多少，" : "")}{rest}。",
+            seen ? Number(amount, out long wanted) && best < wanted && step.Facts.Any(f => Spent(f) > 0) ? "上面 #IF 里查的数，要够这几次一共扣的。" : $"上面 #IF 里改成 {want}。" : $"在这一段的 #IF 里加一行 {want}，不够的写到 #ELSEACT 里提示。", step.Page);
 
+        // 查完以后，走到这里以前已经扣掉的
+        long Spent(Fact fact)
+        {
+            long Sum(IEnumerable<Command> list) => list.Where(c => c.Name == act.Name && c.Verdict == Verdict.Taken && (act.Name is "TAKEGOLD" or "TAKECREDIT" || (item ? _engine.SameItem(c.Arg(0), subject) : c.Arg(0) == subject)))
+                .Sum(c => Number(item ? c.Args.Length > 1 ? c.Arg(1) : "1" : act.Name == "TAKECURRENCY" ? c.Arg(1) : c.Arg(0), out long gone) ? gone : 0);
+            return step.Earlier.Skip(fact.Born).Sum(e => Math.Max(Sum(e.Yes), Sum(e.No))) + Sum(step.Before);
+        }
         void Seen(long? number)
         {
             best = !seen ? number : number == null || best == null ? null : Math.Max(best.Value, number.Value);

@@ -445,6 +445,26 @@ public sealed class EngineHost : IDisposable
         finally { Drain(); }
     }
 
+    /// <summary>让假玩家连点几次，看金币和元宝剩多少。测试里用来核对规则说得对不对。</summary>
+    internal NPCPage Prepare(IReadOnlyList<string> body) => (NPCPage)Invoke(_parsePage, _reader, new List<string>(["[@演练]", .. body, ""]), "[@演练]", true)!;
+    internal (uint Gold, uint Credit) Rehearse(NPCPage page, uint gold, uint credit, int times, bool fresh = true)
+    {
+        var player = _dummy ??= MakeDummy();
+        (player.Account.Gold, player.Account.Credit) = (gold, credit);
+        if (fresh) Array.Clear(player.Info.Flags);
+        for (int n = 0; n < times; n++)
+        {
+            page.BreakFromSegments = false;
+            foreach (var segment in page.SegmentList)
+            {
+                segment.Check(player);
+                if (page.BreakFromSegments) break;
+            }
+        }
+        Drain();
+        return (player.Account.Gold, player.Account.Credit);
+    }
+
     private static PlayerObject MakeDummy()
     {
         var connection = (MirConnection)RuntimeHelpers.GetUninitializedObject(typeof(MirConnection));

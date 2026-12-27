@@ -13,6 +13,61 @@ public static class More
         ReadOnly(Path.Combine(work, "只读"), work, check);
         Repair(Path.Combine(work, "改格式"), work, check);
         Reports(Path.Combine(work, "报告"), work, check);
+        Clicking(work, check);
+    }
+
+    /// <summary>
+    /// 随手乱拼的页，凡是假玩家真能白拿的，都要报出来。办法和界面编辑器的测试一样：连点三次，看后两次还赚不赚。
+    /// ROUNDS 是拼多少页，SEED 换一批。
+    /// </summary>
+    public static void Clicking(string work, Action<string, bool, string> check)
+    {
+        int rounds = int.TryParse(Environment.GetEnvironmentVariable("ROUNDS"), out int asked) ? asked : 1500;
+        var random = new Random(int.TryParse(Environment.GetEnvironmentVariable("SEED"), out int seed) ? seed : 11);
+        string[] checks = ["CHECKGOLD >= 100", "CHECKGOLD < 100", "CHECKGOLD > 99", "NOT CHECKGOLD >= 100", "CHECKGOLD >= 50", "CHECKGOLD >= 200", "CHECKGOLD 100", "CHECKCREDIT >= 10", "CHECKCREDIT < 10", "CHECK [500] 0", "CHECK [500] 1", "LEVEL >= 1", "LEVEL > 50"];
+        string[] acts = ["TAKEGOLD 100", "TAKEGOLD 100", "TAKEGOLD 50", "TAKECREDIT 10", "GIVEGOLD 100", "GIVEGOLD 60", "GIVECREDIT 10", "GIVECREDIT 5", "SET [500] 1", "SET [500] 0", "BREAK", "LOCALMESSAGE \"好\" System"];
+        var pages = new List<List<string>>();
+        for (int n = 0; n < rounds; n++)
+        {
+            var page = new List<string>();
+            for (int part = random.Next(1, 5); part > 0; part--)
+            {
+                page.Add(random.Next(8) == 0 ? "#OR" : "#IF");
+                for (int i = random.Next(3); i > 0; i--) page.Add(checks[random.Next(checks.Length)]);
+                page.Add("#ACT");
+                for (int i = random.Next(4); i > 0; i--) page.Add(acts[random.Next(acts.Length)]);
+                if (random.Next(2) == 0) { page.Add("#ELSEACT"); for (int i = random.Next(1, 4); i > 0; i--) page.Add(acts[random.Next(acts.Length)]); }
+            }
+            pages.Add(page);
+        }
+        // 一页一个文件，一次扫完
+        string server = Path.Combine(work, "乱拼");
+        for (int n = 0; n < rounds; n++) Samples.Write(server, $"NPCs\\乱{n}.txt", ["[@MAIN]", "#SAY", "<点/@点>", "[@点]", .. pages[n]]);
+        var told = Scanner.Scan(server).Findings.Where(f => f.Id is "203" or "216" or "222" or "224").ToLookup(f => f.File);
+        uint[] golds = [0, 1, 49, 50, 99, 100, 150, 200, 1000], credits = [0, 5, 9, 10, 1000];
+        int free = 0, warned = 0;
+        var missed = new List<string>();
+        using (var engine = new EngineHost())
+            for (int n = 0; n < rounds; n++)
+            {
+                bool gain = false;
+                var page = engine.Prepare(pages[n]);
+                foreach (uint gold in golds)
+                    foreach (uint credit in credits)
+                    {
+                        if (gain) break;
+                        // 第一次可能是正当领的，看后面两次还赚不赚
+                        var first = engine.Rehearse(page, gold, credit, 1);
+                        var last = engine.Rehearse(page, first.Gold, first.Credit, 2, fresh: false);
+                        gain = last.Gold >= first.Gold && last.Credit >= first.Credit && last != first;
+                    }
+                bool said = told[$"Envir\\NPCs\\乱{n}.txt"].Any();
+                if (gain) free++;
+                if (said) warned++;
+                if (gain && !said) missed.Add(string.Join(" / ", pages[n]));
+            }
+        check("真能白拿的页都要报", missed.Count == 0, $"漏了 {missed.Count} 页：\n" + string.Join("\n", missed.Take(5)));
+        Console.WriteLine($"乱拼 {rounds} 页，真能白拿的 {free} 页，一共报了 {warned} 页");
     }
 
     private static string Refuses(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
@@ -51,7 +106,9 @@ public static class More
         check("检查完回到原来的文件夹", Environment.CurrentDirectory == here, Environment.CurrentDirectory);
         check("没有 NPC 用的文件不报毛病，单独列出来", result.Unused.SequenceEqual(["Envir\\NPCs\\没人用.txt"]) && result.Findings.All(f => !f.File.Contains("没人用")), string.Join("；", result.Unused));
         check("再查一次结果一样", Scanner.Scan(server).Findings.SequenceEqual(result.Findings), "");
-        check("临时文件夹都清掉了", !Directory.EnumerateDirectories(Path.GetTempPath(), EngineHost.TempPrefix + "*").Any(d => Directory.GetCreationTimeUtc(d) > DateTime.UtcNow.AddMinutes(-1)), "");
+        string home;
+        using (var engine = new EngineHost()) home = engine.Home;
+        check("临时文件夹用完就清掉", home.Contains(EngineHost.TempPrefix) && !Directory.Exists(home), home);
     }
 
     private static void Repair(string server, string database, Action<string, bool, string> check)

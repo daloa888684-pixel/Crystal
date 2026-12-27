@@ -7,6 +7,9 @@ namespace ScriptCheckup;
 /// <summary>执行到某一行时，一定已经成立（或者一定不成立）的一条判断。</summary>
 public readonly record struct Fact(Command Check, bool Holds)
 {
+    /// <summary>查的时候，前面已经走过几段。那以后扣掉的要从查到的数里减。</summary>
+    public int Born { get; init; }
+
     private static readonly HashSet<string> Operators = [">", "<", ">=", "<=", "=", "==", "!=", "<>"];
 
     /// <summary>“名字 比较符 数”这一类判断拆开。CHKVAR HUMAN 名字 > 1 的名字带上 HUMAN。</summary>
@@ -42,6 +45,9 @@ public readonly record struct Fact(Command Check, bool Holds)
 /// <summary>一条动作，连同执行到它时已经成立的判断。</summary>
 public sealed record Step(Page Page, Segment Segment, List<Command> List, int Index, IReadOnlyList<Fact> Facts)
 {
+    /// <summary>走到这一段以前，前面每一段里可能已经执行过的动作；一段里的两边只会走一边。</summary>
+    public IReadOnlyList<(List<Command> Yes, List<Command> No)> Earlier { get; init; } = [];
+
     public Command Command => List[Index];
     public IEnumerable<Command> Before => List.Take(Index);
     public IEnumerable<Command> After => List.Skip(Index + 1);
@@ -113,22 +119,27 @@ public sealed class Flow
     private List<Step> Walk(Page page, bool record, HashSet<Page>? visiting = null)
     {
         var steps = new List<Step>();
-        var facts = new List<Fact>(Entry(page, visiting ?? []));
+        var facts = new List<Fact>(Entry(page, visiting ?? []).Select(f => f with { Born = 0 }));
+        var earlier = new List<(List<Command>, List<Command>)>();
         foreach (var segment in page.Segments)
         {
             // 引擎扔掉的判断等于没写，不能算数
             var checks = segment.Checks.Where(c => c.Verdict is Verdict.Taken or Verdict.Complained).ToList();
             var yes = segment.Need == 0 || checks.Count == 1 ? checks.Select(c => new Fact(c, !c.Not)).ToList() : [];
             var no = segment.Need == 1 ? checks.Select(c => new Fact(c, c.Not)).ToList() : checks.Count == 1 ? [new Fact(checks[0], checks[0].Not)] : [];
+            yes = yes.ConvertAll(f => f with { Born = earlier.Count });
+            no = no.ConvertAll(f => f with { Born = earlier.Count });
+            var before = earlier.ToList();
             Add(segment.Acts, [.. facts, .. yes]);
             Add(segment.ElseActs, [.. facts, .. no]);
             // 一边写了 BREAK，能走到下面的就是另一边
             if (Stops(segment.ElseActs)) facts.AddRange(yes);
             if (Stops(segment.Acts)) facts.AddRange(no);
+            earlier.Add((Stops(segment.Acts) ? [] : segment.Acts, Stops(segment.ElseActs) ? [] : segment.ElseActs));
 
             void Add(List<Command> list, List<Fact> known)
             {
-                for (int i = 0; i < list.Count; i++) steps.Add(new Step(page, segment, list, i, known));
+                for (int i = 0; i < list.Count; i++) steps.Add(new Step(page, segment, list, i, known) { Earlier = before });
             }
         }
         if (record) Steps.AddRange(steps);

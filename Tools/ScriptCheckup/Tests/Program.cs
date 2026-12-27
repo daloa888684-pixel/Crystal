@@ -74,8 +74,8 @@ void EveryRule()
         else
         {
             Check($"{sample.Name} 不该报", found.All(f => f.Id != sample.Rule), got);
-            // 对的写法里也不能冒出别的要紧毛病
-            Check($"{sample.Name} 对的写法不该有别的毛病", found.All(f => f.Severity >= Severity.一般 || sample.Allow.Contains(f.Id)), got);
+            // 对的写法里也不能冒出别的要紧毛病。样例图省事，有的直接给金币，“可以一直点”不算
+            Check($"{sample.Name} 对的写法不该有别的毛病", found.All(f => f.Severity >= Severity.一般 || f.Id == "224" && sample.Rule != "224"), got);
         }
         foreach (var f in found)
         {
