@@ -52,6 +52,23 @@ public sealed partial class ScriptConverter
     }
 
     /// <summary>这一页除了说话还会办事。</summary>
+    /// <summary>跳过去或者调用以后，不用玩家点，自己就会收、给、办事。</summary>
+    private bool Arrives((string File, string Label) start)
+    {
+        var seen = new HashSet<(string, string)> { start };
+        var queue = new Queue<(string File, string Label)>([start]);
+        while (queue.TryDequeue(out var key))
+        {
+            if (PageAt(key) is not { } page) continue;
+            if (HasStakes(page) || DoesThings(page)) return true;
+            foreach (var next in Calls(page)) if (seen.Add(next)) queue.Enqueue(next);
+            foreach (string line in Acts(page).Where(l => AutoJump.IsMatch(l)))
+                foreach (Match m in Regex.Matches(line, @"(?<=[\s:|])@[^\s:|<>()]+"))
+                    if (Sibling(key.File, m.Value) is { } link && seen.Add(link)) queue.Enqueue(link);
+        }
+        return false;
+    }
+
     private bool DoesThings(ScriptPage page) => Acts(page).Any(Works);
 
     /// <summary>这一页自己会给、会收、会改等级。</summary>

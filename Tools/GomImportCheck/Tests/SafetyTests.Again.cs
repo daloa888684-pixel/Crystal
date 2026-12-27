@@ -253,6 +253,13 @@ internal static partial class SafetyTests
         Is("[@三个或者]", "#OR|LEVEL > 60|CHECKGOLD >= 7|CHECKITEM 样例石 9|#ACT|BREAK|#IF|#ACT|GIVE 样例剑 1|#IF|#ACT");
         foreach (string label in new[] { "[@或者接如果]", "[@改名送礼]", "[@收钱改名]", "[@改名再跳]", "[@会员]", "[@跳去收钱]", "[@坏的收钱]", "[@绕一圈]", "[@贴着减]", "[@没这东西]", "[@收没有的]", "[@给没有的]", "[@一个]", "[@小数]", "[@除零]", "[@随机字]", "[@太深]" }) Is(label, whole);
         Has("[@转生]", "MOV U9999 <$REBIRTH>|INC U9999 1|RENEWLEVEL <$STR(U9999)> 0 0|GIVE 样例剑 1");
+        Has("[@转生]", "#IF|CHECKCALC <$REBIRTH> < <$STR(G9990)>|LEVEL > 40|#ACT|");
+        Check("最多转几次在开服时放好", Live(Page(all, "[@Startup]")).Contains("MOV G9990 10"), Live(Page(all, "[@Startup]")));
+        string set = Path.Combine(Path.GetTempPath(), "转生设置" + Guid.NewGuid().ToString("N")[..6]);
+        Directory.CreateDirectory(Path.Combine(set, "Configs"));
+        File.WriteAllText(Path.Combine(set, "Configs", "RebirthTitle.ini"), "[Rebirth]\r\nMaxRebirth=66\r\n");
+        Check("最多转几次跟着服务端的设置", GomImportCheck.Import.ServerWriter.Rebirths(set, all).Contains("MOV G9990 66\r\n"));
+        Directory.Delete(set, true);
         Is("[@只改名]", "#IF|#ACT|LOCALMESSAGE \"好了\" Hint");
         Is("[@去看坏的]", "#IF|#ACT|GOTO @坏的收钱");
         Is("[@贴着写注释]", "#IF|CHECKITEM 样例石 2|#ACT|TAKE 样例石 2|GIVE 样例剑 1");

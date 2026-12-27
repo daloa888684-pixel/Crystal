@@ -12,12 +12,19 @@ public sealed partial class Rewriter
     private static readonly string[] Places = ["衣服", "武器", "照明物", "项链", "头盔", "右手镯", "左手镯", "右戒指", "左戒指", "护身符", "腰带", "鞋子", "宝石"];
 
     /// <summary>用引擎自己编号的命令。CHECKUSEITEM、CHECKITEMDURA 这些已经按 GOM 的编号认，不用管。</summary>
-    private static readonly string[] PlacedActs = ["TAKEEX", "SETITEMBIND", "SETITEMFLAG", "CHANGEITEMNAME", "CHANGEITEMNAMECOLOR", "GETITEMCREATEINFO", "CHANGEMAKEITEMINFO", "CHANGEITEMSHAPE", "GETUSERITEMNAME", "SETITEMSTATE"];
+    private static readonly string[] PlacedActs = ["TAKEEX", "SETITEMBIND", "SETITEMFLAG", "CHANGEITEMNAME", "CHANGEITEMNAMECOLOR", "GETITEMCREATEINFO", "CHANGEMAKEITEMINFO", "CHANGEITEMSHAPE", "GETUSERITEMNAME", "SETITEMSTATE",
+        "CHANGECUSTOMITEMVALUE", "CHANGECUSTOMITEMABIL", "CHANGECUSTOMITEMTEXT", "CHANGECUSTOMITEMTEXTCOLOR", "SETSHOWITEMWINDOWEFFECTINDEX"];
     private static readonly string[] PlacedChecks = ["CHECKITEMBIND", "CHECKITEMFLAG", "CHECKITEMNAMECOLOR", "CHECKITEMSTATE"];
 
     /// <summary>上线次数。GOM 的“新人”是第一次进游戏还没下线的人，引擎的是账号里只有一个角色，差得远，自己数。</summary>
     public const string LoginCount = "U9997";
     public bool CountsLogins { get; private set; }
+
+    /// <summary>引擎最多转几次。开服时放进这个变量，满了就不收钱。</summary>
+    public const string RebirthLimit = "G9990";
+    public const string RebirthRoom = "CHECKCALC <$REBIRTH> < <$STR(" + RebirthLimit + ")>";
+    public const int DefaultRebirths = 10;
+    public bool CapsRebirth { get; set; }
 
     private static string Join(string line, string[] p) => Regex.Match(line, @"^\S+").Value + " " + string.Join(' ', p);
 
@@ -59,6 +66,10 @@ public sealed partial class Rewriter
     private static string? StateItem(string[] p) => p.Length > 1 && Number(p[1], out int item) && item is not (0 or 1 or 2)
         ? $"第 {item} 项（禁止修、卖、爆这些）引擎没有，照抄不报错，也不起作用" : null;
 
+    /// <summary>自定义属性 GOM 有 20 行，引擎只有 10 行。</summary>
+    private static string? CustomLine(string[] p) => p.Length > 1 && !(Number(p[1], out int row) && row is >= 0 and < CustomItemTooltip.MaxLines)
+        ? $"第 {p[1]} 行自定义属性，引擎没有（只有 0 到 {CustomItemTooltip.MaxLines - 1}），照抄不报错，也加不上" : null;
+
     private static string? Poison(string text) => text switch { "0" => "绿毒", "1" => "红毒", "5" => "麻痹", "12" => "冰冻", _ => Number(text, out _) || text.StartsWith("<$") ? null : text };
     private static string? Attack(string text) => text switch { "0" => "全体", "1" => "和平", _ => Number(text, out _) || text.StartsWith("<$") ? null : text };
 
@@ -80,9 +91,11 @@ public sealed partial class Rewriter
             if (p.Length is 0 or > 3 || !p.All(IsValue) || !Accepts($"RENEWLEVEL {p[0]} 0 0", false)) return null;
             bool points = p.Length > 2 && p[2] != "0";
             return new(["MOV U9999 <$REBIRTH>", $"INC U9999 {p[0]}", $"RENEWLEVEL <$STR(U9999)> {(p.Length > 1 ? p[1] : "0")} 0"],
-                "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
+                "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，满了就不收也不转；要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth，再把 00Default.txt 里 [@Startup] 的 G9990 改成一样" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
         };
-        foreach (string name in PlacedActs) rules[name] = Placed(0, false, name == "SETITEMSTATE" ? StateItem : null);
+        foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => StateItem, "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
+        var custom = rules["CHANGECUSTOMITEMABIL"];
+        rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
         rules["TAKEONITEM"] = Placed(1, false);
         rules["CHANGEITEMADDVALUE"] = rules["GETITEMADDVALUE"] = ExtraValue(false);
         var place = rules["GETUSERITEMNAME"];
