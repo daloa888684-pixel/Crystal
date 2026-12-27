@@ -388,7 +388,7 @@ public sealed partial class ScriptConverter
         void FlushSay()
         {
             if (say.Count == 0) return;
-            output.AddRange(plan != null && plan.TryGetValue(say[0].Line, out var laid) ? laid : Dialog(doc, say));
+            output.AddRange(plan != null && plan.TryGetValue(say[0].Line, out var laid) ? laid : Dialog(doc, say, IsWritten(page)));
             say.Clear();
         }
 
@@ -705,13 +705,24 @@ public sealed partial class ScriptConverter
     private static readonly Regex OldColour = new(@"\{([^{}|/]+)\|(\d{1,3})(?::(\d{1,3}))?(?::([01]))?\}", RegexOptions.Compiled);
     private static readonly Regex OtherTag = new(@"<([A-Za-z&][A-Za-z]*):((?:<\$[^<>]*>|[^<>])*)>", RegexOptions.Compiled);
 
-    private List<string> Dialog(ScriptDoc doc, List<(int Line, string Text)> source)
+    /// <param name="written">这一页已经有引擎的排版标签：带标签的行照抄。</param>
+    private List<string> Dialog(ScriptDoc doc, List<(int Line, string Text)> source, bool written = false)
     {
         var output = new List<string>();
         var current = new StringBuilder();
         foreach (var (number, text) in source)
         {
+            if (written && (Written.IsMatch(text) || NpcAdvancedLayout.HasWidgets(text)))
+            {
+                if (current.Length > 0) output.Add(current.ToString());
+                current.Clear();
+                output.Add(text);
+                Keep(doc, number, text);
+                continue;
+            }
             string line = _rewriter.Tokens(text, doc.Kind == ScriptKind.Robot);
+            if (!_again && Regex.Match(line, @"<(?!\$)(?:<\$[^<>]*>|[^<>/])*/(~?@(?:<\$[^<>]*>|[^<>/])*)") is { Success: true } moving && DialogLayout.Moves(moving.Groups[1].Value))
+                Report("对话标签", "<文字/@变量>", Outcome.Auto, doc.Name, number, text, "（照写，点了没反应）", DialogLayout.MovesNote, true);
             line = Tags(doc, number, line);
             foreach (Match link in Regex.Matches(line, @"/(~?@[^<>/\s:|]+)"))
             {

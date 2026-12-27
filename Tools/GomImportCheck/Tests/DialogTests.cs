@@ -88,6 +88,130 @@ internal static class DialogTests
             check("窗口一行：" + what, got.StartsWith(want, StringComparison.Ordinal) && r.LoadProblems.Count == 0, got);
         }
 
+        // 几段话：每一种能单独出现的都有底；会一起出现的不叠字
+        ScanResult Whole(string script)
+        {
+            string envir = Path.Combine(work, "几段" + Guid.NewGuid().ToString("N")[..6], "Envir");
+            Directory.CreateDirectory(Path.Combine(envir, "Market_Def"));
+            File.WriteAllText(Path.Combine(envir, "Market_Def", "甲-3.txt"), script.Replace("\r\n", "\n").Replace("\n", "\r\n"), Samples.Gbk);
+            return Scanner.Scan(Path.GetDirectoryName(envir)!);
+        }
+        const string big = "[@main]\n#IF\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1 380 8\n";
+        foreach (var (what, script, want, warn) in new[]
+        {
+            ("判断、说一句、BREAK", big + "#IF\nCHECKLEVELEX < 10\n#SAY\n等级不够\n#ACT\nBREAK\n#IF\n#SAY\n<&Text:正文:20:200>\n", "框 底 等级不够@30,20 | 框 底 正文@20,200", false),
+            ("BREAK 写在话前面", big + "#IF\nCHECKLEVELEX < 10\n#ACT\nBREAK\n#SAY\n等级不够\\\n#IF\n#SAY\n正文\n", "框 底 等级不够@30,20 | 框 底 正文@30,20", false),
+            ("前面一定出现的带过底了", big + "#IF\n#SAY\n头\\\n#IF\nCHECKLEVELEX > 40\n#SAY\n您是会员\\\n#IF\n#SAY\n尾\n", "框 底 头@30,20 | 您是会员@30,36 | 尾@30,52", true),
+            ("成立、不成立从同一个地方开始", big + "#IF\nCHECKLEVELEX > 40\n#SAY\n一\\二\\\n#ELSESAY\n三\\\n#IF\n#SAY\n尾\n", "框 底 一@30,20 二@30,36 | 框 底 三@30,20 | 框 底 尾@30,52", false),
+            ("停下的那边不占地方", big + "#IF\nCHECKLEVELEX > 40\n#SAY\n好\\\n#ELSEACT\nBREAK\n#ELSESAY\n不行\\不行\\不行\\\n#IF\n#SAY\n尾\n", "框 底 好@30,20 | 框 底 不行@30,20 不行@30,36 不行@30,52 | 框 底 尾@30,36", false),
+            ("GOTO 走的不占地方", big + "#IF\nCHECKLEVELEX > 40\n#SAY\n去别处\\\n#ACT\nGOTO @乙\n#IF\n#SAY\n尾\n[@乙]\n乙\n", "框 底 去别处@30,20 | 框 底 尾@30,20", false),
+            ("注释隔开的两段接着排", big + "#IF\nCHECKLEVELEX > 40\n#SAY\n一\\\n;说明\n二\\\n", "框 底 一@30,20 二@30,36", false),
+            ("列表里按条件的行", big + "#IF\n#SAY\n<&ListView:~#L1:20:50:340:120:0>\n#IF\nCHECKLEVELEX > 40\n#SAY\n<Img:#L1~:150:1:0:0>\n#ELSESAY\n<Img:#L1~:150:1:0:0>\n#IF\n#SAY\n<Img:#L1~:150:1:0:0>\n", "", false),
+        })
+        {
+            var r = Whole(script);
+            string got = string.Join(" | ", Page(r, "甲-3", "@main").Split("\r\n").Aggregate(new List<List<string>> { new() }, (all, l) =>
+            {
+                if (l.StartsWith('#')) { if (all[^1].Count > 0) all.Add([]); }
+                else if (l.StartsWith("<Panel")) all[^1].Add("框");
+                else if (l.StartsWith("<Img|bg=1")) all[^1].Add("底");
+                else if (Regex.Match(l, @"\|x=(\d+)\|y=(\d+).*?\|(?:text|n?img)=([^|>]+)") is { Success: true } m) all[^1].Add($"{m.Groups[3].Value}@{m.Groups[1].Value},{m.Groups[2].Value}");
+                return all;
+            }).Where(b => b.Count > 0).Select(b => string.Join(" ", b)));
+            if (want.Length == 0)
+            {
+                var rows = Regex.Matches(got, @"150\.png@\d+,(\d+)").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+                check("窗口几段：" + what, rows.Count == 3 && rows[0] == rows[1] && rows[2] > rows[0], got);
+            }
+            else check("窗口几段：" + what, got == want && r.LoadProblems.Count == 0 && r.Windows.Any(w => w.What == "几段话按条件出现") == warn, $"{got}　{string.Join("；", r.Windows.Select(w => w.What))}　{string.Join("；", r.LoadProblems)}");
+        }
+
+        // 随便拼的几段：每个条件成立不成立都试一遍，出现的话都有底，字不叠，次序不乱
+        var dice = new Random(11);
+        var parts = new List<string>();
+        for (int n = 0; n < 150; n++)
+        {
+            var s = new System.Text.StringBuilder($"[@第{n}]\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1 380 8\n");
+            int blocks = dice.Next(1, 5), word = 0;
+            for (int b = 0; b < blocks; b++)
+            {
+                bool when = dice.Next(3) > 0;
+                s.Append("#IF\n" + (when ? $"CHECKLEVELEX > {b + 1}\n" : ""));
+                foreach (string side in when ? new[] { "", "ELSE" } : [""])
+                {
+                    if (dice.Next(4) == 0) continue;
+                    if (dice.Next(3) == 0) s.Append($"#{side}ACT\nBREAK\n");
+                    s.Append($"#{side}SAY\n");
+                    for (int l = dice.Next(1, 4); l > 0; l--) s.Append($"字{word++}\\\n");
+                }
+            }
+            parts.Add(s.ToString());
+        }
+        var mix = Whole("[@main]\n<一/@第0>\n" + string.Join("", parts));
+        var odd = new List<string>();
+        int tried = 0;
+        for (int n = 0; n < parts.Count; n++)
+        {
+            string[] lines = Page(mix, "甲-3", $"@第{n}").Split("\r\n");
+            for (int mask = 0; mask < 16; mask++)
+            {
+                var seen = new List<string>();
+                string section = "SAY";
+                bool pass = true, stop = false, condition = false;
+                foreach (string line in lines)
+                {
+                    if (line.StartsWith('#'))
+                    {
+                        section = line[1..].Trim().ToUpperInvariant();
+                        condition = section == "IF";
+                        if (condition) { if (stop) break; pass = true; }
+                    }
+                    else if (condition && Regex.Match(line, @"(\d+)\s*$") is { Success: true } level) pass = (mask >> int.Parse(level.Groups[1].Value) - 1 & 1) == 1;
+                    else if (section.StartsWith("ELSE") == pass || line.StartsWith(';')) continue;
+                    else if (section.EndsWith("ACT")) stop |= line == "BREAK";
+                    else if (line.StartsWith('<')) seen.Add(line);
+                }
+                var rows = seen.Select(l => Regex.Match(l, @"^<Text\|x=30\|y=(\d+)\|text=字(\d+)>$")).Where(m => m.Success).Select(m => (Y: int.Parse(m.Groups[1].Value), Word: int.Parse(m.Groups[2].Value))).ToList();
+                if (seen.Count == 0) continue;
+                tried++;
+                if (!seen[0].StartsWith("<Panel") || !seen[1].StartsWith("<Img|bg=1") || rows.Count == 0 || rows.Zip(rows.Skip(1)).Any(r => r.Second.Y < r.First.Y + 16 || r.Second.Word <= r.First.Word)) odd.Add($"第{n} {mask}：{string.Join(" ", seen)}");
+            }
+        }
+        check("窗口：随便拼的几段", odd.Count == 0 && tried > 1000 && mix.LaidPages.Count > 100, $"{tried} 种　{string.Join("；", odd.Take(3))}");
+        Console.WriteLine($"随便拼的几段：{tried} 种情形");
+
+        // 转好的再转一次，对话一个字不变
+        var pages = new[] { ("回收员-3", "@main"), ("兑奖员-3", "@main"), ("登记员-3", "@main"), ("商人-3", "@货架") };
+        string twice = Path.Combine(work, "再转一次"), market = Path.Combine(twice, "Envir", "Market_Def");
+        Directory.CreateDirectory(market);
+        foreach (string npc in pages.Select(p => p.Item1).Distinct()) File.WriteAllText(Path.Combine(market, npc + ".txt"), bare.Output[$"Envir/NPCs/{npc}.txt"], Samples.Gbk);
+        var second = Scanner.Scan(twice);
+        foreach (var (npc, page) in pages)
+        {
+            string Tags(ScanResult r) => string.Join("\n", Page(r, npc, page).Split("\r\n").Where(l => l.StartsWith('<')));
+            check("窗口：转好的再转一次不变 " + npc, Tags(second) == Tags(bare) && Tags(bare).Length > 0, Tags(second));
+        }
+        check("窗口：已经是引擎的写法", second.LoadProblems.Count == 0 && second.LaidPages.Count == 0 && second.Findings.Any(f => f.Note.StartsWith("已经是引擎的写法")), string.Join("；", second.LoadProblems));
+
+        // 点名：普通窗口也能到、去哪页是变量、文字里的尖括号
+        var named = Whole("[@main]\n<开窗/@大>  <说明/@说明>\n[@大]\n#ACT\nOPENMERCHANTBIGDLG 1 100 1 4 0 0 1 380 8\n#SAY\n价格 5<10 且 3>2\\<领/@<$STR(S$去)>>  <Text:走:1:1/@页(<$STR(N1)>)>  <说明/@说明>\n[@说明]\n说明\\<去/@<$STR(S$去)>>\n[@页(1)]\n好\n");
+        check("窗口：普通窗口也能到", named.Windows.Any(w => w.What == "底图不止一种" && w.Page.Contains("@说明")) && !named.Windows.Any(w => w.What == "底图不止一种" && w.Page.Contains("@大")), string.Join("；", named.Windows.Select(w => w.What + w.Page)));
+        check("窗口：去哪页写成变量", named.Findings.Count(f => f.Name == "<文字/@变量>" && f.Confirm) == 3, string.Join("；", named.Findings.Where(f => f.Name.Contains("变量")).Select(f => f.Before)));
+        check("窗口：文字里的尖括号", named.Windows.Count(w => w.What == "文字里的尖括号") == 1, string.Join("；", named.Windows.Select(w => w.What)));
+        check("窗口：普通页去哪页写成变量", Whole("[@main]\n<去/@<$STR(S$去)>>  <好/@好>\n[@好]\n好\n").Findings.Count(f => f.Name == "<文字/@变量>") == 1, "");
+
+        // 坐标全是变量的大文件，不会越扫越慢
+        var many = new System.Text.StringBuilder("[@main]\n<开/@页0>\n");
+        for (int n = 0; n < 600; n++)
+        {
+            many.Append($"[@页{n}]\n#ACT\nMOV N$图库 1\nMOV N$横{n} {n % 300}\n#SAY\n");
+            for (int k = 0; k < 8; k++) many.Append($"<&Img:{100 + k}:<$STR(N$图库)>:<$STR(N$横{n})>:{k * 20}/@页{(n + 1) % 600}>\n");
+        }
+        var slow = System.Diagnostics.Stopwatch.StartNew();
+        var large = Whole(many.ToString());
+        check("窗口：600 页都用变量", large.LaidPages.Count == 600 && slow.Elapsed.TotalSeconds < 15 && Page(large, "甲-3", "@页7").Contains("|x=7|y=14|"), $"{large.LaidPages.Count} 页　{slow.Elapsed.TotalSeconds:0.0} 秒　{Page(large, "甲-3", "@页7")}");
+        Console.WriteLine($"600 页都用变量：{slow.Elapsed.TotalSeconds:0.0} 秒");
+
         // 写坏的标签：不出错，不卡住，引擎也载得进去
         var random = new Random(7);
         string junk = Path.Combine(work, "乱写窗口"), shop = Path.Combine(junk, "Envir", "Market_Def");
