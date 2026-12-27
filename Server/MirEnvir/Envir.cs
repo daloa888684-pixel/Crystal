@@ -5090,6 +5090,7 @@ namespace Server.MirEnvir
             owner.RentedItemsToRemove.AddRange(records);
             var returnItems = new List<UserItem>();
 
+            rentedItem.WeddingRing = -1;
             rentedItem.RentalInformation.BindingFlags = BindMode.None;
             rentedItem.RentalInformation.RentalLocked = true;
             if (rentedItem.RentalInformation.ExpiryDate <= DateTime.MaxValue.AddDays(-1))

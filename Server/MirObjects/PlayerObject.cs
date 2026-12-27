@@ -1393,6 +1393,7 @@ namespace Server.MirObjects
             }
 
             ReturnEquipmentWithOtherBinding();
+            ClearStrayWeddingMark();
             CurrentMapIndex = temp.Info.Index;
             temp.AddObject(this);
             CurrentMap = temp;
@@ -14220,6 +14221,20 @@ namespace Server.MirObjects
             }
         }
 
+        // 没结婚的人，左手戒指上不该还有婚戒的记号
+        private void ClearStrayWeddingMark()
+        {
+            if (Info.Married == 0 && Info.Equipment[(int)EquipmentSlot.RingL] is { } ring) ring.WeddingRing = -1;
+        }
+
+        // 别人租给我的东西到期要还，不能当婚戒
+        private bool RentedRing(UserItem ring)
+        {
+            if (ring.RentalInformation is not { RentalLocked: false }) return false;
+            ReceiveChat("租来的戒指不能当婚戒。", ChatType.System);
+            return true;
+        }
+
         public bool CheckMakeWeddingRing()
         {
             if (Info.Married == 0)
@@ -14246,7 +14261,7 @@ namespace Server.MirObjects
                 return false;
             }
 
-            return true;
+            return !RentedRing(Info.Equipment[(int)EquipmentSlot.RingL]);
         }
 
         public void MakeWeddingRing()
@@ -14263,6 +14278,12 @@ namespace Server.MirObjects
             if (Dead) return;
 
             if (!IsAtNPC(NPCScript.ReplaceWedRingKey)) return;
+
+            if (Info.Married == 0)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NeedMarriedForWeddingRing), ChatType.System);
+                return;
+            }
 
             UserItem temp = null;
             UserItem CurrentRing = Info.Equipment[(int)EquipmentSlot.RingL];
@@ -14312,6 +14333,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (RentedRing(temp) || RentedRing(CurrentRing)) return;
+
             uint cost = (uint)((Info.Inventory[index].Info.RequiredAmount * 10) * Settings.ReplaceWedRingCost);
 
             if (cost > Account.Gold)
@@ -14334,7 +14357,7 @@ namespace Server.MirObjects
 
             Enqueue(new S.RefreshItem { Item = Info.Inventory[index] });
             Enqueue(new S.RefreshItem { Item = Info.Equipment[(int)EquipmentSlot.RingL] });
-
+            RefreshStats();
         }
 
         public void MarriageRequest()
@@ -14580,6 +14603,14 @@ namespace Server.MirObjects
             if (Info.Married == 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouNotRequireDivorce), ChatType.System);
+                DivorceProposal = null;
+                return;
+            }
+
+            // 提的人要还是现在的配偶
+            if (DivorceProposal.Info.Index != Info.Married || DivorceProposal.Info.Married != Info.Index)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.YouNotMarriedTo), DivorceProposal.Info.Name), ChatType.System);
                 DivorceProposal = null;
                 return;
             }
