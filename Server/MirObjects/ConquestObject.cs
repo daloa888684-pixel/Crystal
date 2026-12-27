@@ -62,6 +62,7 @@ namespace Server.MirObjects
 
         private bool AtWar = false;
         private bool _reportedNearEnd;
+        private long _nextDefenseSave;
 
         public DateTime WarStartTime;
         public DateTime WarEndTime;
@@ -224,6 +225,16 @@ namespace Server.MirObjects
         {
             bool changed = AtWar != value;
             AtWar = value;
+            if (changed)
+            {
+                GuildInfo.NeedSave = true;
+                _nextDefenseSave = value ? Envir.Time + Settings.Minute : 0;
+            }
+            if (!value && (changed || StartType == ConquestType.Request) && GuildInfo.AttackerID != -1)
+            {
+                GuildInfo.AttackerID = -1;
+                GuildInfo.NeedSave = true;
+            }
             AtWarChanged();
             if (!changed) return;
 
@@ -359,13 +370,6 @@ namespace Server.MirObjects
                 {
                     if (ArcherList[i].ArcherMonster != null)
                         ArcherList[i].ArcherMonster.Target = null;
-                }
-
-                switch (StartType)
-                {
-                    case ConquestType.Request:
-                        GuildInfo.AttackerID = -1;
-                        break;
                 }
 
                 switch (GameType)
@@ -523,6 +527,12 @@ namespace Server.MirObjects
         public void Process()
         {
             if (!CrossSiegeWar.Manages(this) && !ProcessScriptWar() && ScheduleTimer < Envir.Time) AutoSchedule();
+            // 脚本和跨服攻城可独立调度，城防保存不依赖报名时间表。
+            if (WarIsOn && Envir.Time >= _nextDefenseSave)
+            {
+                GuildInfo.NeedSave = true;
+                _nextDefenseSave = Envir.Time + Settings.Minute;
+            }
             if (WarIsOn && !_reportedNearEnd)
             {
                 DateTime end = ActiveWarEndTime.GetValueOrDefault();

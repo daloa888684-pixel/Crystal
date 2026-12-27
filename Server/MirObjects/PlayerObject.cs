@@ -287,6 +287,7 @@ namespace Server.MirObjects
 
         public void StopGame(byte reason)
         {
+            PendingGuildInvite = null;
             if (Node == null) return;
 
             safeZoneTriggersReady = false;
@@ -4340,8 +4341,8 @@ namespace Server.MirObjects
                             if (tempConq != null)
                             {
                                 tempConq.StartType = ConquestType.Forced;
+                                tempConq.GuildInfo.AttackerID = tempConq.WarIsOn ? -1 : MyGuild.Guildindex;
                                 tempConq.WarIsOn = !tempConq.WarIsOn;
-                                tempConq.GuildInfo.AttackerID = MyGuild.Guildindex;
                             }
                             else return;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WarStarted), tempConq.Info.Name), ChatType.System);
@@ -9023,11 +9024,18 @@ namespace Server.MirObjects
                     baseCost = temp.SpecialRepairPrice(script.PriceRate(this, true), multiplier);
                 }
 
-                if (cost > Account.Gold) return;
+                var treasury = ob.Conq?.GuildInfo;
+                uint tax = treasury != null && cost > baseCost ? treasury.AcceptableTax(cost - baseCost) : 0;
+                if (treasury != null) cost = Math.Min(cost, baseCost) + tax;
+                if (cost > Account.Gold)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.LowGold), ChatType.System);
+                    return;
+                }
 
                 Account.Gold -= cost;
                 Enqueue(new S.LoseGold { Gold = cost });
-                if (ob.Conq != null) ob.Conq.GuildInfo.GoldStorage += (cost - baseCost);
+                treasury?.CreditTax(tax);
 
                 if (!special && Settings.NormalRepairLosesDurability)
                     temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - (temp.MaxDura - temp.CurrentDura) / 30);
@@ -10935,22 +10943,32 @@ namespace Server.MirObjects
                 PendingGuildInvite = null;
                 return;
             }
-            if (!PendingGuildInvite.HasRoom())
+            var guild = PendingGuildInvite;
+            bool CurrentInvitation() => PendingGuildInvite == guild &&
+                Envir.GetGuild(guild.Guildindex) == guild && MyGuild == null && Info.GuildIndex == -1;
+
+            if (!CurrentInvitation())
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), PendingGuildInvite.Name), ChatType.System);
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildNotInvited), ChatType.System);
                 return;
             }
-            var guild = PendingGuildInvite;
-            if (!ScriptTriggers.BeforeGuildAdmission(this, guild))
+            if (!guild.HasRoom())
+            {
+                PendingGuildInvite = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GuildInviteFull), guild.Name), ChatType.System);
+                return;
+            }
+            // 入会前的脚本可能修改行会或换发邀请。只消费原来这一份。
+            if (!ScriptTriggers.BeforeGuildAdmission(this, guild) || !CurrentInvitation() || !guild.HasRoom())
             {
                 if (PendingGuildInvite == guild) PendingGuildInvite = null;
                 return;
             }
-            if (PendingGuildInvite != guild || MyGuild != null || Info.GuildIndex != -1 || !guild.HasRoom()) return;
-            PendingGuildInvite.NewMember(this);
-            Info.GuildIndex = PendingGuildInvite.Guildindex;
-            MyGuild = PendingGuildInvite;
-            MyGuildRank = PendingGuildInvite.FindRank(Name);
+            guild.NewMember(this);
+            Info.GuildIndex = guild.Guildindex;
+            MyGuild = guild;
+            MyGuildRank = guild.FindRank(Name);
             GuildMembersChanged = true;
             GuildNoticeChanged = true;
             //tell us we now have a guild
@@ -11261,6 +11279,7 @@ namespace Server.MirObjects
                 enemyGuild.SendMessage(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.HasStartedWar), MyGuild.Name), ChatType.System);
 
                 MyGuild.Gold -= Settings.Guild_WarCost;
+                MyGuild.NeedSave = true;
                 MyGuild.SendServerPacket(new S.GuildStorageGoldChange() { Type = 2, Name = Info.Name, Amount = Settings.Guild_WarCost });
             }
         }

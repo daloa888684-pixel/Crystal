@@ -78,6 +78,24 @@ namespace Server.MirDatabase
             }
         }
 
+        internal static T CreateDefense<T>(ConquestObject castle, string kind, int index, int mob, byte ai,
+            System.Drawing.Point location) where T : MonsterObject
+        {
+            var info = Envir.Main.GetMonsterInfo(mob);
+            string reason;
+            if (info == null) reason = $"找不到怪物，需要 AI {ai}";
+            else if (info.AI != ai) reason = $"{info.Name}，实际 AI {info.AI}，需要 AI {ai}";
+            else if (!castle.ConquestMap.ValidPoint(location)) reason = $"坐标 {location.X},{location.Y} 无效";
+            else if (MonsterObject.GetMonster(info) is T defense) return defense;
+            else reason = $"无法生成 AI {ai} 对应的设施";
+
+            string message = $"城防配置警告｜{Envir.DatabasePath}｜城堡 {castle.Info.Index} {castle.Info.Name}｜" +
+                $"{kind}编号 {index}｜怪物编号 {mob}，{reason}。跳过该设施，保留原存档。";
+            if (Envir.Main.NetworkListening) MessageQueue.Instance.Enqueue(message);
+            else MessageQueue.Instance.StartupWarning(message);
+            return null;
+        }
+
         internal uint AcceptableTax(uint quotedTax)
         {
             uint maximum = CastleFinance.TreasuryLimit == 0 ? uint.MaxValue : CastleFinance.TreasuryLimit;
@@ -369,29 +387,29 @@ namespace Server.MirDatabase
         {
             if (Wall != null) Health = Wall.HP;
             writer.Write(Index);
-            writer.Write(Wall.Health);
+            writer.Write(Health);
         }
 
         public void Spawn(bool repair)
         {
+            var next = ConquestGuildInfo.CreateDefense<Wall>(Conquest, "城墙", Index, Info.MobIndex, 82, Info.Location);
+            if (next == null) return;
             if (Wall != null) Wall.Despawn();
 
-            MonsterInfo monsterInfo = Envir.GetMonsterInfo(Info.MobIndex);
-
-            if (monsterInfo == null) return;
-
-            if (monsterInfo.AI != 82) return;
-
-            Wall = (Wall)MonsterObject.GetMonster(monsterInfo);
-
-            if (Wall == null) return;
-
+            Wall = next;
             Wall.Conquest = Conquest;
             Wall.WallIndex = Index;
 
-            Wall.Spawn(Conquest.ConquestMap, Info.Location);
-
-            if (repair) Health = Wall.Stats[Stat.HP];
+            if (!Wall.Spawn(Conquest.ConquestMap, Info.Location))
+            {
+                Wall = null;
+                return;
+            }
+            if (repair)
+            {
+                Health = Wall.Stats[Stat.HP];
+                Conquest.GuildInfo.NeedSave = true;
+            }
 
             if (Health == 0)
                 Wall.Die();
@@ -419,17 +437,13 @@ namespace Server.MirDatabase
 
         public void Repair()
         {
-            if (Wall == null)
+            if (Wall == null || Wall.Dead)
             {
                 Spawn(true);
                 return;
             }
-
-            if (Wall.Dead)
-                Spawn(true);
-            else
-                Wall.HP = Wall.Stats[Stat.HP];
-
+            Wall.HP = Wall.Stats[Stat.HP];
+            Conquest.GuildInfo.NeedSave = true;
             Wall.CheckDirection();
         }
     }
@@ -474,23 +488,24 @@ namespace Server.MirDatabase
 
         public void Spawn(bool repair)
         {
+            var next = ConquestGuildInfo.CreateDefense<Gate>(Conquest, "城门", Index, Info.MobIndex, 81, Info.Location);
+            if (next == null) return;
             if (Gate != null) Gate.Despawn();
 
-            MonsterInfo monsterInfo = Envir.GetMonsterInfo(Info.MobIndex);
-
-            if (monsterInfo == null) return;
-            if (monsterInfo.AI != 81) return;
-
-            Gate = (Gate)MonsterObject.GetMonster(monsterInfo);
-
-            if (Gate == null) return;
-
+            Gate = next;
             Gate.Conquest = Conquest;
             Gate.GateIndex = Index;
 
-            Gate.Spawn(Conquest.ConquestMap, Info.Location);
-
-            if (repair) Health = Gate.Stats[Stat.HP];
+            if (!Gate.Spawn(Conquest.ConquestMap, Info.Location))
+            {
+                Gate = null;
+                return;
+            }
+            if (repair)
+            {
+                Health = Gate.Stats[Stat.HP];
+                Conquest.GuildInfo.NeedSave = true;
+            }
 
             if (Health == 0)
                 Gate.Die();
@@ -518,21 +533,13 @@ namespace Server.MirDatabase
 
         public void Repair()
         {
-            if (Gate == null)
+            if (Gate == null || Gate.Dead)
             {
                 Spawn(true);
                 return;
             }
-
-            if (Gate.Dead)
-            {
-                Spawn(true);
-            }
-            else
-            {
-                Gate.HP = Gate.Stats[Stat.HP];
-            }
-
+            Gate.HP = Gate.Stats[Stat.HP];
+            Conquest.GuildInfo.NeedSave = true;
             Gate.CheckDirection();
         }
     }
@@ -564,14 +571,7 @@ namespace Server.MirDatabase
 
         public void Save(BinaryWriter writer)
         {
-            if (ArcherMonster == null || ArcherMonster.Dead)
-            {
-                Alive = false;
-            }
-            else
-            {
-                Alive = true;
-            }
+            if (ArcherMonster != null) Alive = !ArcherMonster.Dead;
 
             writer.Write(Index);
             writer.Write(Alive);
@@ -579,27 +579,20 @@ namespace Server.MirDatabase
 
         public void Spawn(bool Revive = false)
         {
-            if (Revive) Alive = true;
+            var archer = ConquestGuildInfo.CreateDefense<ConquestArcher>(Conquest, "弓箭手", Index, Info.MobIndex, 80, Info.Location);
+            if (archer == null) return;
 
-            MonsterInfo monsterInfo = Envir.GetMonsterInfo(Info.MobIndex);
-
-            if (monsterInfo == null) return;
-            if (monsterInfo.AI != 80) return;
-
-            ArcherMonster = (ConquestArcher)MonsterObject.GetMonster(monsterInfo);
-
-            if (ArcherMonster == null) return;
-
-            ArcherMonster.Conquest = Conquest;
-            ArcherMonster.ArcherIndex = Index;
-
-            if (Alive)
+            archer.Conquest = Conquest;
+            archer.ArcherIndex = Index;
+            if (!archer.Spawn(Conquest.ConquestMap, Info.Location)) return;
+            ArcherMonster = archer;
+            if (Revive)
             {
-                ArcherMonster.Spawn(Conquest.ConquestMap, Info.Location);
+                Alive = true;
+                Conquest.GuildInfo.NeedSave = true;
             }
-            else
+            else if (!Alive)
             {
-                ArcherMonster.Spawn(Conquest.ConquestMap, Info.Location);
                 ArcherMonster.Die();
                 ArcherMonster.DeadTime = Envir.Time;
             }

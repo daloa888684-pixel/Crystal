@@ -1555,28 +1555,20 @@ namespace Client.MirScenes.Dialogs
                         GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotRepairItem), ChatType.System);
                         return;
                     }
-                    if (GameScene.Gold >= TargetItem.RepairPrice() * GameScene.NPCRate)
-                    {
-                        Network.Enqueue(new C.RepairItem { UniqueID = TargetItem.UniqueID });
-                        TargetItem = null;
-                        return;
-                    }
-                    GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LowGold), ChatType.System);
-                    break;
+                    // 城库余量和当日税收会影响最终实扣，由服务端按当前余额结算。
+                    Network.Enqueue(new C.RepairItem { UniqueID = TargetItem.UniqueID });
+                    TargetItem = null;
+                    return;
                 case PanelType.SpecialRepair:
                     if ((TargetItem.Info.Bind.HasFlag(BindMode.DontRepair)) || (TargetItem.Info.Bind.HasFlag(BindMode.NoSRepair)))
                     {
                         GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CannotRepairItem), ChatType.System);
                         return;
                     }
-                    if (GameScene.Gold >= TargetItem.SpecialRepairPrice(GameScene.NPCRate, SpecialRepairMultiplier))
-                    {
-                        Network.Enqueue(new C.SRepairItem { UniqueID = TargetItem.UniqueID });
-                        TargetItem = null;
-                        return;
-                    }
-                    GameScene.Scene.ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LowGold), ChatType.System);
-                    break;
+                    // 城库余量和当日税收会影响最终实扣，由服务端按当前余额结算。
+                    Network.Enqueue(new C.SRepairItem { UniqueID = TargetItem.UniqueID });
+                    TargetItem = null;
+                    return;
                 case PanelType.Consign:
                     if (TargetItem.Info.Bind.HasFlag(BindMode.DontStore) || TargetItem.Info.Bind.HasFlag(BindMode.DontSell))
                     {
