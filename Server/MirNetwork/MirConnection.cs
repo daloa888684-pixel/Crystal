@@ -1969,7 +1969,7 @@ namespace Server.MirNetwork
         {
             if (Stage != GameStage.Game) return;
 
-            Player.PurchaseGuildTerritory(p.Owner);
+            Player.PurchaseGuildTerritory(p.Owner, p.Price);
         }
         private void MarketSearch(C.MarketSearch p)
         {

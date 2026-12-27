@@ -17,7 +17,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-GuildLand");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 9 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 11 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         return $"{rows.Length} 项通过，核对领地地图不在时的处理、卖家、挂牌价和倒计时";
     }
 
@@ -85,6 +85,35 @@ internal static partial class Scenarios
             Check.That(home.GTForSale(null, 3000), "挂不上");
             chief.PurchaseGuildTerritory("验收甲会");
             Check.That(home.Gold == 3100 && home.GTIndex == -1 && buyer.Gold == 6000 && buyer.GTIndex == 2, $"卖家 {home.Gold}，买家 {buyer.Gold}");
+        });
+        Run("价钱和看到的不一样就不买，钱不够、已经有领地也不买", () =>
+        {
+            buyer.EndGT();
+            home.EndGT();
+            Reset();
+            var land = Land(2, "验收甲会", 0);
+            home.GTIndex = 2; home.GTRent = world.Now.AddDays(5); home.Gold = 100;
+            buyer.Gold = 9000;
+            home.GTForSale(null, 3000);
+            chief.PurchaseGuildTerritory("验收甲会", 1000);
+            Check.That(buyer.Gold == 9000 && buyer.GTIndex == -1 && land.Owner == "验收甲会", "价钱变了还是买了");
+            buyer.Gold = 2999;
+            chief.PurchaseGuildTerritory("验收甲会", 3000);
+            Check.That(buyer.Gold == 2999 && buyer.GTIndex == -1, "钱不够还是买了");
+            buyer.Gold = 9000; buyer.GTIndex = 8; buyer.GTRent = world.Now.AddDays(5);
+            chief.PurchaseGuildTerritory("验收甲会", 3000);
+            Check.That(buyer.Gold == 9000 && home.Gold == 100 && land.Owner == "验收甲会", "已经有领地还是买了");
+            buyer.GTIndex = -1; buyer.GTRent = DateTime.MinValue;
+            chief.PurchaseGuildTerritory("验收甲会", 3000);
+            Check.That(buyer.Gold == 6000 && buyer.GTIndex == 2 && home.Gold == 3100, "价钱对的没买成");
+        });
+        Run("客户端能发的包服务端都认得", () =>
+        {
+            var known = typeof(Packet).GetMethod("GetClientPacket", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var missing = typeof(ClientPackets.PurchaseGuildTerritory).Assembly.GetTypes()
+                .Where(x => x.Namespace == "ClientPackets" && x.IsSubclassOf(typeof(Packet)))
+                .Where(x => known.Invoke(null, [((Packet)Activator.CreateInstance(x)!).Index])?.GetType() != x).Select(x => x.Name).ToList();
+            Check.That(missing.Count == 0, string.Join(",", missing));
         });
         Run("重开后挂牌价还在", () =>
         {
