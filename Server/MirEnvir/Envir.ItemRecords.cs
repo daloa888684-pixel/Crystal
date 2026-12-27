@@ -5,6 +5,18 @@ namespace Server.MirEnvir;
 
 public partial class Envir
 {
+    // 物品绑给谁记在账号那批存档里，要等账号读完才数得准，所以不在读货单时报。
+    private void ReportKeptGoods()
+    {
+        foreach (var npc in NPCs)
+        {
+            var kept = npc.UsedGoods.Where(item => !NPCObject.CanResell(item)).ToList();
+            if (kept.Count == 0) continue;
+            MessageQueue.Enqueue($"【二手货】{npc.Info.Name}（编号 {npc.Info.Index}）有 {kept.Count} 件绑定、限时或不让交易的旧货，不再卖给别人：" +
+                $"{string.Join("、", kept.Take(10).Select(item => item.Info.FriendlyName))}{(kept.Count > 10 ? " 等" : "")}。绑着主人的主人还能买回，别的留在货单里没有删。");
+        }
+    }
+
     // 只统计，不清理：物品用掉、卖掉以后，它的来源、改名这类记录还留在 Server.MirItemDetails.json 里。
     private void ReportItemRecords()
     {
