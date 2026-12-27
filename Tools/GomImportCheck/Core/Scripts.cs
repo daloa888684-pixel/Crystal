@@ -421,12 +421,13 @@ public sealed partial class ScriptConverter
         List<string> Part(List<string> lines)
         {
             var first = stops[0];
+            bool guard = stops.Any(s => guards.Contains(s.At));
             foreach (int at in stops.Select(s => s.At).Distinct().OrderDescending())
             {
                 int end = blocks.Where(b => b > at).DefaultIfEmpty(lines.Count).Min();
                 lines = [.. lines[..at], "#IF", "#ACT", $"LOCALMESSAGE \"{PartMessage}\" Hint", "; ---- 这一段停用：条件认不出。补好以后去掉每行开头的分号 ----", .. lines[at..end].Select(l => l.StartsWith(';') ? l : "; " + l), .. lines[end..]];
             }
-            if (!_again) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, Stopping.Part, $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "") + "。这一页只有对话，不收也不给，别的段照开"));
+            if (!_again) _result.Stopped.Add(new(doc.Name, page.Label, first.Line, Stopping.Part, $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "") + "。这一页只有对话，不收也不给，别的段照开" + (guard ? "。停的那段是用来挡人的，现在谁都能往下点，传送这类先看一眼" : "")));
             stops.Clear();
             return lines;
         }
