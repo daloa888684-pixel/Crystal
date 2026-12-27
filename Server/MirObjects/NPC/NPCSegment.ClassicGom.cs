@@ -30,6 +30,7 @@ public partial class NPCSegment
         AddClassicGomMaps(table);
         AddClassicGomPlayer(table);
         AddClassicGomCombat(table);
+        AddClassicGomValues(table);
         return table;
     }
 
@@ -39,6 +40,7 @@ public partial class NPCSegment
         AddClassicGomMapTokens(table);
         AddClassicGomPlayerTokens(table);
         AddClassicGomCombatTokens(table);
+        AddClassicGomValueTokens(table);
         return table;
     }
 
@@ -48,9 +50,11 @@ public partial class NPCSegment
     static partial void AddClassicGomMaps(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomPlayer(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomCombat(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomValues(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
@@ -268,7 +272,7 @@ public partial class NPCSegment
 
     #region 文字里的变量
 
-    private static readonly Regex ClassicGomToken = new(@"<\$([A-Za-z.]+)(\d*)>", RegexOptions.Compiled);
+    private static readonly Regex ClassicGomToken = new(@"<\$([A-Za-z._]+)(\d*)>", RegexOptions.Compiled);
 
     private static string ReplaceClassicGomTokens(PlayerObject player, string text)
     {

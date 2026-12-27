@@ -490,6 +490,8 @@ namespace Server.MirObjects
                 if (match) continue;
 
                 page = ParsePage(lines, section);
+                //GOM 的 <名字/@页(1,2)> 跳到 [@页]，这一页可能只有带参数的按钮指过来（claude/gom-cmd3-values）
+                if (page.SegmentList.Count == 0 && section.Contains('(') && TryFlowTarget(section, false, out var called)) buttons.Add(called.Key);
                 buttons.AddRange(page.Buttons);
                 buttons.AddRange(page.ExternalCallbacks);
                 buttons.AddRange(page.ProgressPages);

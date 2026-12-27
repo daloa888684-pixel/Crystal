@@ -50,6 +50,10 @@ public static partial class ScriptTriggers
         Enqueue(player, keys.ToArray(), args);
     }
 
+    /// <summary>穿脱触发里，这件装备在 GOM 的几号位置（claude/gom-cmd3-values）。</summary>
+    internal static string CurrentWearPosition(PlayerObject player) =>
+        TryGetArg(player, "EQUIPPOS", out string text) && int.TryParse(text, out int slot) ? EtEquipmentPosition(player, slot).ToString(CultureInfo.InvariantCulture) : "-1";
+
     private static int EtEquipmentPosition(PlayerObject player, int slot)
     {
         for (int position = 0; position <= 16; position++)

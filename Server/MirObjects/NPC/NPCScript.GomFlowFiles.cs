@@ -141,6 +141,11 @@ namespace Server.MirObjects
             return false;
         }
 
+        /// <summary>现在这一页带进来的参数，CHECKSCRIPTPARAM 用（claude/gom-cmd3-values）。</summary>
+        internal static IReadOnlyList<string> CurrentFlowArguments(PlayerObject player) =>
+            player.NPCData.TryGetValue(FlowFrameKey, out object data) && data is Stack<FlowFrame> frames &&
+            frames.TryPeek(out FlowFrame frame) ? frame.Args : [];
+
         internal static string CurrentFlowFile(PlayerObject player) =>
             player.NPCData.TryGetValue(FlowFrameKey, out object data) && data is Stack<FlowFrame> frames &&
             frames.TryPeek(out FlowFrame frame) ? frame.External : null;
