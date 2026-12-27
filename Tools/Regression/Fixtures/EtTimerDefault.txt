@@ -7,3 +7,14 @@ LOCALMESSAGE "QA-TIMER-SECONDS" System
 #ACT
 INC U51 1
 LOCALMESSAGE "QA-TIMER-QF" System
+
+[@ETOnTimer6]
+#ACT
+ETSETOFFTIMER 6
+#SAY
+QA-SHOW-Default
+<确认/@FinishDefault>
+
+[@FinishDefault]
+#SAY
+QA-DONE-Default
