@@ -69,6 +69,7 @@ namespace Server.MirObjects
 
         public void AddVariable(MapObject player, string key, string value)
         {
+            ClassicGomDice.Wrote(player, key); //骰子点数（claude/gom-cmd2-player）
             Regex regex = new Regex(@"[A-Za-z][0-9]");
 
             if (!regex.Match(key).Success) return;
