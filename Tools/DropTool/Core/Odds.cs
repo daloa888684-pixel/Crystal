@@ -22,8 +22,8 @@ public sealed record Rates
     /// <summary>这只怪要挖尸体才有东西：引擎对它不算品级和个人倍数，也不给金币。</summary>
     public bool Harvest { get; init; }
 
-    /// <summary>换成这张表适用的条件：挖尸体的怪规矩不一样。</summary>
-    public Rates For(DropTable table) => this with { Harvest = table.Monsters.Count > 0 && World.IsHarvest(table.Monsters[0]) };
+    /// <summary>换成这张表适用的条件：挖尸体的怪规矩不一样。几只怪共用一张表时，说清楚是哪一只；不说就要全是挖尸体的才算。</summary>
+    public Rates For(DropTable table, MonsterInfo? monster = null) => this with { Harvest = monster != null ? World.IsHarvest(monster) : table.Monsters.Count > 0 && table.Monsters.All(World.IsHarvest) };
 
     /// <summary>和引擎的 MonsterObject.DropAtRate 一样，把几种加成合成两个百分比。</summary>
     public (int Item, int Gold) Bonus(MonsterType type)

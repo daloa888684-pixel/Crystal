@@ -41,7 +41,7 @@ internal static class Program
             var world = World.Load(args[1]);
             var issues = Checker.Run(world, new HighOdds(), new Rates { Global = world.DropRate });
             text = Checker.Report(world, issues);
-            code = issues.Any(i => i.Level == Level.必须改) ? 2 : issues.Count > 0 ? 1 : 0;
+            code = issues.Any(i => i.Level <= Level.必须改) ? 2 : issues.Count > 0 ? 1 : 0;
         }
         catch (Exception error)
         {

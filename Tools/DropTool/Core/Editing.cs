@@ -22,7 +22,7 @@ public sealed record Filter
     public int? MinMonsterLevel { get; init; }
     public int? MaxMonsterLevel { get; init; }
     public string Map { get; init; } = "";
-    /// <summary>斜杠后面的数在这个范围里。</summary>
+    /// <summary>“几分之一”的几在这个范围里。组里的按「组 × 自己」算，免得把稀有组里的 1/1 当成容易爆的。</summary>
     public int? MinChance { get; init; }
     public int? MaxChance { get; init; }
 
@@ -30,7 +30,7 @@ public sealed record Filter
 
     public bool Matches(DropNode node)
     {
-        if (node.Chance < (MinChance ?? int.MinValue) || node.Chance > (MaxChance ?? int.MaxValue)) return false;
+        if (node.Overall < (MinChance ?? 0) || node.Overall > (MaxChance ?? double.MaxValue)) return false;
         if (OnlyGold) return node.Gold > 0;
         if (node.Item is not { } item) return false;
         if (Item.Length > 0 && !(WholeName ? item.Name.Replace(" ", "").Equals(Item.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) || item.FriendlyName.Equals(Item, StringComparison.OrdinalIgnoreCase) : Has(Names.Item(item), Item))) return false;
@@ -66,6 +66,8 @@ public sealed class PlanRow
     public string Note { get; set; } = "";
     public string Before { get; set; } = "";
     public string After { get; set; } = "";
+    /// <summary>本来不是每只都掉，改完变成每只必掉。</summary>
+    public bool Sure { get; set; }
 }
 
 /// <summary>一批改动。只是打算，没写进文件。</summary>
@@ -196,16 +198,23 @@ public static partial class Planner
     {
         var plan = new Plan(world, "改好写错的行");
         var users = Checker.Users(world);
+        var unsure = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
         foreach (var bad in world.Tables.Where(t => t.Kind != TableKind.Dragon).SelectMany(t => t.Bad).DistinctBy(b => (b.File.ToLowerInvariant(), b.Line)))
         {
             string where = $"{bad.File} 第 {bad.Line + 1} 行「{bad.Text.Trim()}」：";
             if (world.Files[bad.File].Trouble is { Length: > 0 } trouble) { plan.Skipped.Add(where + trouble); continue; }
             if (world.FixLine(bad.Text) is not { } text || text == bad.Text) { plan.Skipped.Add(where + bad.Reason); continue; }
+            if (!unsure.TryGetValue(bad.File, out var kept)) unsure[bad.File] = kept = LineReader.Unsure(world.Files[bad.File].Lines);
+            if (kept.Contains(bad.Line)) { plan.Skipped.Add(where + "在组里，组的写法引擎不认得或者不规矩。单独改好这一行，它会脱开组的几率自己掉，要连组一起手工改"); continue; }
+            if (!text.StartsWith(';') && world.ReadLine(text) is { } fixedLine && !Grouped(world, bad) && rates.Denominator(fixedLine.Chance, 0) <= 1) { plan.Skipped.Add(where + "改好以后每只必掉，不替你改。确定要必掉就自己改：" + bad.Reason); continue; }
             Put(plan, bad.File, bad.Line, text);
-            plan.Rows.Add(new PlanRow { File = bad.File, Line = bad.Line, Old = bad.Text.Trim(), New = text.Trim(), Who = Short(users.GetValueOrDefault(bad.File) ?? []), Note = text.StartsWith(';') ? "当成标题，前面加了分号" : "改好以后这一行开始起作用" });
+            plan.Rows.Add(new PlanRow { File = bad.File, Line = bad.Line, Old = bad.Text.Trim(' '), New = text.Trim(), Who = Short(users.GetValueOrDefault(bad.File) ?? []), Note = text.StartsWith(';') ? "当成标题，前面加了分号" : "改好以后这一行开始起作用" });
         }
         return Finish(plan, rates);
     }
+
+    /// <summary>这一行在一个写完整的组里面。</summary>
+    private static bool Grouped(World world, BadLine bad) => world.Tables.Any(t => t.All.Any(n => n.Group != null && n.Closed && n.File.Equals(bad.File, StringComparison.OrdinalIgnoreCase) && n.Line < bad.Line && bad.Line < n.EndLine));
 
     private static string ItemWord(World world, string name)
     {
@@ -250,6 +259,8 @@ public static partial class Planner
                 line = result[row.File].Lines.Length - plan.Added[row.File].Count + nth;
             }
             else row.Before = Say(before.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
+            var (now, then) = (row.Line < 0 ? default : before.GetValueOrDefault((row.File.ToLowerInvariant(), line)), after.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
+            row.Sure = !row.New.StartsWith(';') && then.Item2 >= 0.995 && now.Item2 < 0.995;
             row.After = row.New.StartsWith(';') ? row.Before.Length > 0 ? "不爆" : "" : Say(after.GetValueOrDefault((row.File.ToLowerInvariant(), line)));
         }
         return plan;
@@ -271,6 +282,8 @@ public sealed record BackupFile(string Name, string? Before, string? After);
 public sealed record Backup(DateTime Time, string Title, List<BackupFile> Files)
 {
     [System.Text.Json.Serialization.JsonIgnore] public string Folder { get; init; } = "";
+    /// <summary>写之前先记「正在写」，全部写完再去掉。打开时还是「正在写」，就是上次写到一半断了。</summary>
+    public string State { get; init; } = "";
 }
 
 /// <summary>写文件：先核对没人动过，再备份，再换。中途出错就全部换回来。</summary>
@@ -305,6 +318,25 @@ public static class Store
             }
             catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
         return list.OrderByDescending(b => b.Time).ThenByDescending(b => b.Folder, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>最近一次是不是写到一半断了：清单还是「正在写」，而且有的文件换了、有的没换。</summary>
+    public static Backup? Unfinished(World world)
+    {
+        if (List(world).FirstOrDefault() is not { State: Writing } last) return null;
+        int left = ChangedSince(world, last).Count;
+        return left > 0 && left < last.Files.Count ? last : null;
+    }
+
+    /// <summary>用户说不退，以后不再问。</summary>
+    public static void Settle(Backup backup) => Mark(backup, "用户说不退");
+
+    private const string Writing = "正在写";
+
+    private static void Mark(Backup backup, string state)
+    {
+        try { Put(Path.Combine(backup.Folder, ListName), JsonSerializer.SerializeToUtf8Bytes(backup with { State = state }, Json)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } // 记不上也没关系，打开时还会看文件本身换全了没有
     }
 
     /// <summary>那次改完以后又被动过的文件。</summary>
@@ -356,7 +388,7 @@ public static class Store
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.WriteAllBytes(copy, old);
         }
-        var backup = new Backup(time, title, entries) { Folder = folder };
+        var backup = new Backup(time, title, entries) { Folder = folder, State = Writing };
         File.WriteAllText(Path.Combine(folder, ListName), JsonSerializer.Serialize(backup, Json));
 
         var done = new List<string>();
@@ -370,10 +402,16 @@ public static class Store
             foreach (string name in done)
                 try { Put(PathOf(world, name), before[name]); }
                 catch (Exception again) when (again is IOException or UnauthorizedAccessException) { if (name != done[^1]) stuck.Add(name); }
+            if (stuck.Count == 0) Mark(backup, "没写成，换回来了");
             throw new UserException($"{done[^1]} 写不进去：{error.Message}\n" + (stuck.Count == 0 ? "已经写的都换回来了，等于没改。" : $"这几个没换回来，备份在 {folder}：{string.Join("、", stuck)}"));
         }
-        world.Update(files.ToDictionary(f => f.Key, f => f.Value == null ? null : new TextFile(f.Key, f.Value)));
-        return backup;
+        Mark(backup, "");
+        try { world.Update(files.ToDictionary(f => f.Key, f => f.Value == null ? null : new TextFile(f.Key, f.Value))); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new UserException($"文件已经写好了，改之前的也备份了，只是工具自己没刷新成：{error.Message}\n点「重新读取」就行，不用再改一遍。");
+        }
+        return backup with { State = "" };
     }
 
     /// <summary>先写到旁边的临时文件，再一下子换过去，中途断电也不会只剩半个文件。</summary>

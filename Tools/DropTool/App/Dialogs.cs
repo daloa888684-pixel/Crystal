@@ -15,11 +15,12 @@ internal sealed class PreviewDialog : Form
         ShowInTaskbar = MinimizeBox = false;
 
         var grid = new Grid<PlanRow>(
-            ("东西", 130, r => r.What, null), ("改之前", 140, r => r.Old.Length > 0 ? r.Old.Replace("\t", "［Tab］") : "（新加的）", null), ("改之后", 140, r => r.New, null),
+            ("东西", 130, r => r.What, null), ("改之前", 140, r => r.Old.Length > 0 ? r.Old.Replace("\t", "［Tab］") : "（新加的）", null), ("改之后", 140, r => r.New.Replace("\t", "［Tab］"), null),
             ("原来", 105, r => r.Before, null), ("改完", 105, r => r.After, null), ("哪些怪", 145, r => r.Who, null),
             ("说明", 170, r => r.Note, null), ("文件", 110, r => r.File + (r.Line >= 0 ? $" 第 {r.Line + 1} 行" : " 末尾"), null))
-        { Colour = r => r.Note.Length > 0 ? Ui.Orange : null };
-        var top = new Label { AutoSize = true, Margin = new Padding(3, 3, 3, 6), Text = $"一共改 {plan.Rows.Count:N0} 行，在 {plan.FileNames.Count():N0} 个文件里。写之前会自动备份，在「退回」那一页点一下就能变回来。" };
+        { Colour = r => r.Sure ? Color.Firebrick : r.Note.Length > 0 ? Ui.Orange : null };
+        int sure = plan.Rows.Count(r => r.Sure);
+        var top = new Label { AutoSize = true, Margin = new Padding(3, 3, 3, 6), Text = $"一共改 {plan.Rows.Count:N0} 行，在 {plan.FileNames.Count():N0} 个文件里。写之前会自动备份，在「退回」那一页点一下就能变回来。" + (sure > 0 ? $"\n注意：标红的 {sure:N0} 行改完变成每只必掉，看清楚是不是你要的。" : "") };
         var folder = new Label { AutoSize = true, Margin = new Padding(3, 3, 3, 6), ForeColor = Color.Firebrick, Text = "要写进：" + plan.World.DropsFolder + "\n先在测试服上试，没问题再改正式服。" + (running ? "\n服务端正开着：写完要在游戏里用 GM 号打 @RELOADDROPS，或者点 M2 的「工具 → 重载 → 爆率」，才会生效。" : "") };
         top.WrapIn(this);
         folder.WrapIn(this);

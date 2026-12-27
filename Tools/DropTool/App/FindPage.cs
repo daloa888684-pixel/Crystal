@@ -87,7 +87,7 @@ internal sealed partial class MainForm
             var odd = (_world.Spawns.GetValueOrDefault(monster) ?? []).Where(s => _world.MapRules.TryGetValue(s.Map.FileName, out var rule) && rule.DropPercent != 100).ToList();
             var table = _world.TableOf(monster);
             if (table != null) table = _world.Tables.First(t => t.File == table.File);
-            var odds = table == null ? [] : Odds.PerKill(table.Nodes, Rates.For(table));
+            var odds = table == null ? [] : Odds.PerKill(table.Nodes, Rates.For(table, monster));
             _found.Show(odds.Select(o => new Found(o.Key, table!, o.Value, o.Key.Kind, o.Key.Item is { } i ? Names.Type(i.Type) + (i.RequiredType == RequiredType.Level && i.RequiredAmount > 1 ? $"，{i.RequiredAmount} 级" : "") : "")).OrderByDescending(f => f.PerKill));
             int bad = table?.Bad.Count ?? 0;
             _about.Text = $"{Names.Monster(monster)}　{monster.Level} 级{(monster.IsBoss ? "，首领" : "")}{(World.IsHarvest(monster) ? "，要挖尸体才有东西" : "")}\n刷在：{MapsOf([monster])}\n爆率文件：{(table == null ? "还没有" : table.File)}"

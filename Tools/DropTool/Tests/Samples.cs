@@ -47,6 +47,8 @@ public static class Samples
         Item("生肉块", ItemType.Meat, 1);
         Item("GroupBadge", ItemType.Scroll, 1);
         Item("Lucky Coin", ItemType.Scroll, 1);
+        Item("同甲", ItemType.Scroll, 1);
+        Item("同乙", ItemType.Scroll, 1);
         world.ItemIndex = index;
 
         index = 0;
@@ -96,7 +98,7 @@ public static class Samples
         Write("Configs/Setup.ini", "[Game]\r\nDropRate=1\r\n");
         Write("Configs/MonDropLimitList.txt", "青石剑 5\r\n没有这件 3\r\n");
         Write("Configs/MapParameters.json", "{ \"m02\": { \"DropPercent\": 250 } }");
-        Write("Localization/Chinese/Items.txt", "RedHerb\t止血草\n");
+        Write("Localization/Chinese/Items.txt", "RedHerb\t止血草\n同甲\t一样的名字\n同乙\t一样的名字\n");
         Write("Envir/NPCs/传送员.txt", "[@MAIN]\r\n#ACT\r\nMONGEN 召唤小鬼 3\r\nDROP 礼包/新手.txt\r\n");
 
         Write(drops + "草鸡.txt", ";草鸡\r\n1/1 生肉块\r\n1/3 小红药  ;常掉\r\n1/3   小蓝药\r\n1/200 练习木剑\r\n1/2 Gold 100\r\n");

@@ -62,7 +62,8 @@ public sealed class World
     private readonly HashSet<string> _mentioned = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _scriptFiles = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, ItemInfo> _names = [];
-    private Dictionary<string, string> _shown = [];
+    /// <summary>显示名对应哪些内部名。同名的可能有好几件。</summary>
+    private Dictionary<string, List<string>> _shown = [];
     private LineReader _reader;
 
     public string DropsFolder => Path.Combine(Server, "Envir", "Drops");
@@ -82,6 +83,14 @@ public sealed class World
         throw new UserException("这个文件夹里没有 Server.MirDB。请选服务端程序所在的文件夹（里面有 Envir、Configs 和 Server.MirDB）。");
     }
 
+    /// <summary>选的文件夹在别的服务端里面时，说清楚实际打开的是哪一个。选的就是它，或者它的 Envir，返回空。</summary>
+    public static string Elsewhere(string picked, string server)
+    {
+        string inside = Path.GetRelativePath(server, Path.GetFullPath(picked.Trim().Trim('"'))).Replace('\\', '/');
+        if (inside.Equals(".") || inside.Split('/')[0].Equals("Envir", StringComparison.OrdinalIgnoreCase)) return "";
+        return $"你选的文件夹里没有 Server.MirDB，打开的是{(inside.StartsWith("..") ? "它里面" : "它外面")}的这个服务端：\n{server}\n\n看清楚是不是你要改的那个。";
+    }
+
     public static World Load(string folder, Action<string>? progress = null)
     {
         var world = new World(FindServer(folder));
@@ -94,7 +103,7 @@ public sealed class World
         world.Monsters = Envir.Main.MonsterInfoList.ToArray();
         world.Maps = Envir.Main.MapInfoList.ToArray();
         world._names = world.Items.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        world._shown = world.Items.GroupBy(i => i.FriendlyName, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase);
+        world._shown = world.Items.GroupBy(i => i.FriendlyName, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Select(i => i.Name.Replace(" ", "")).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase);
         try { world.MapRules = MapParameters.ReadConfig(); }
         catch (Exception error) when (error is IOException or System.Text.Json.JsonException) { }
 
@@ -190,12 +199,14 @@ public sealed class World
     public DropInfo? ReadLine(string text) => _reader.Read(text);
 
     public string? FixLine(string text) => _reader.Fix(text);
-    public string? InnerName(string shown) => _shown.GetValueOrDefault(shown);
+    /// <summary>只有一件叫这个名字才给，好几件同名的不替用户挑。</summary>
+    public string? InnerName(string shown) => _shown.GetValueOrDefault(shown) is [var only] ? only : null;
 
     /// <summary>名字对不上时，看看是不是写成了中文名，或者后面粘了注释。</summary>
     public string Suggest(string name)
     {
-        if (_shown.TryGetValue(name, out var inner)) return $"。这是显示名，爆率里要写内部名「{inner}」";
+        if (_shown.TryGetValue(name, out var inner))
+            return inner.Count == 1 ? $"。这是显示名，爆率里要写内部名「{inner[0]}」" : $"。这是显示名，有 {inner.Count} 件都叫这个，要自己挑一个内部名：{string.Join("、", inner.Take(6))}";
         int comment = name.IndexOfAny([';', '；', '\t']);
         if (comment > 0 && HasItem(name[..comment])) return $"。物品名后面粘了别的字，「{name[..comment]}」后面要空一格";
         return "";

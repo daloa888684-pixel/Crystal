@@ -90,6 +90,8 @@ internal sealed partial class MainForm : Form
             _global.Value = Math.Clamp((decimal)Math.Round(world.DropRate, 2), _global.Minimum, _global.Maximum);
             _tabs.Enabled = true;
             Filled();
+            AskUnfinished();
+            if (World.Elsewhere(folder, world.Server) is { Length: > 0 } where) MessageBox.Show(this, where, Program.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception error)
         {
@@ -110,9 +112,19 @@ internal sealed partial class MainForm : Form
         FillSimulate();
         RunCheck();
         FillBackups();
-        int must = _issues.Count(i => i.Level == Level.必须改);
+        int must = _issues.Count(i => i.Level <= Level.必须改);
         Say($"物品 {world.Items.Count:N0} 件，怪物 {world.Monsters.Count:N0} 只，爆率文件 {world.Files.Count:N0} 个。"
-            + (must > 0 ? $"有 {must} 处引擎读不了，在「检查」里。" : "引擎都读得了。") + (world.IsRunning() ? "　服务端正开着，改完要重读爆率才生效。" : ""), must > 0);
+            + (must > 0 ? _issues.Any(i => i.Level == Level.开不了服) ? "有的行会让服开不起来，先看「检查」最上面。" : $"有 {must} 处必须改，在「检查」里。" : "没有查到必须改的。") + (world.IsRunning() ? "　服务端正开着，改完要重读爆率才生效。" : ""), must > 0);
+    }
+
+    /// <summary>上次写到一半断了（断电、强行关掉），先问要不要退回去，免得再改一遍改重了。</summary>
+    private void AskUnfinished()
+    {
+        if (Store.Unfinished(_world!) is not { } half) return;
+        int done = half.Files.Count - Store.ChangedSince(_world!, half).Count;
+        if (MessageBox.Show(this, $"上次没写完就断了：{half.Title}\n{half.Files.Count} 个文件里只改了 {done} 个。\n\n要不要先退回到改之前？\n点「是」退回，再重新改一次。点「否」就留着现在的样子，不要把同样的改动再做一遍，那 {done} 个会改重。",
+            Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) UndoNow(half);
+        else { Store.Settle(half); Recount(); }
     }
 
     /// <summary>倍率变了或者文件改了，重算各页。</summary>

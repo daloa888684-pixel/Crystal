@@ -41,6 +41,10 @@ try
     Checking();
     Editing();
     Fixing();
+    OddWriting();
+    Overall();
+    Folders();
+    Halfway();
     Safety();
 
     void Reading()
@@ -228,6 +232,162 @@ try
         Store.Save(plan);
         Check("改完引擎读得了", Table("写错的怪").Leaves.Count() == before + 3);
         Store.Undo(world, Store.List(world)[0]);
+    }
+
+    // 把一段写法放进「试验怪.txt」重新读，看检查怎么说、自动改改了什么。看完换回来
+    (World World, List<Issue> Issues, Plan Fix) Try(string text)
+    {
+        string path = Path.Combine(home, "Envir", "Drops", "试验怪.txt");
+        byte[] old = File.ReadAllBytes(path);
+        File.WriteAllText(path, text.Replace("\n", "\r\n"));
+        try
+        {
+            var tried = World.Load(home);
+            return (tried, Checker.Run(tried, new HighOdds(), plain).Where(i => i.File == "试验怪.txt").ToList(), Planner.Fix(tried, plain));
+        }
+        finally { File.WriteAllBytes(path, old); }
+    }
+
+    void OddWriting()
+    {
+        // 从 GOM 搬来的组：里面的行单独改好会变成只只必爆，一行都不许动
+        (string What, string Text)[] keep =
+        [
+            ("GOM 的随机组", "#CHILD 1/300 RANDOM\n(\n\t1/1 星河战甲\n\t1/2 苍雷刀\n)\n"),
+            ("括号和开头写在一行", "#CHILD 1/300 RANDOM (\n\t1/1 星河战甲\n\t1/20\t苍雷刀\n)\n"),
+            ("组里还有组", "#CHILD 1/300\n(\n\t#CHILD 1/2 RANDOM\n\t(\n\t\t1/5 星河战甲\n\t)\n\t1/5\t苍雷刀\n)\n"),
+            ("只有圆括号", "(\n\t1/5 星河战甲\n)\n"),
+            ("GOM 的组没写完", "#CHILD 1/300\n(\n\t1/5 星河战甲\n"),
+            ("GOM 的组没有括号", "#CHILD 1/300 RANDOM\n\t1/5 星河战甲\n"),
+            ("少了左括号", "\t1/5 星河战甲\n)\n"),
+            ("右括号跟在后面", "#CHILD 1/300 (\n\t1/5 星河战甲 )\n"),
+            ("左括号后面就写", "( \t1/5 星河战甲\n\t1/5 苍雷刀 )\n"),
+            ("组那一行用了 Tab", "1/300\tGROUP*\n{\n1/5\t星河战甲\n\t1/1\t苍雷刀\n}\n"),
+            ("星号没挨着", "1/300 GROUP *\n{\n1/5\t星河战甲\n}\n"),
+            ("组没写完", "1/300 GROUP\n{\n1/5\t星河战甲\n"),
+        ];
+        foreach (var (what, text) in keep)
+        {
+            var (tried, issues, plan) = Try(text);
+            Check($"{what}：不自动改", plan.Rows.All(r => r.File != "试验怪.txt"), string.Join("|", plan.Rows.Select(r => r.New)));
+            Check($"{what}：说了原因", plan.Skipped.Any(s => s.StartsWith("试验怪.txt")) && issues.Any(i => i.Level <= Level.必须改), string.Join("|", issues));
+        }
+        {
+            var (tried, _, plan) = Try("\t1/1\t星河战甲\n1/1\tGold 500\n1/50\t苍雷刀\n1/300 GROUP*\n{\n1/1\t铜戒指\n}\n");
+            var mine = plan.Rows.Where(r => r.File == "试验怪.txt").ToList();
+            Check("改完会必掉的只报不改，别的照改", mine.Select(r => r.New).SequenceEqual(["1/50 苍雷刀", "1/1 铜戒指"]), string.Join("|", mine.Select(r => r.New)));
+            Check("规矩的组里面还是组的几率", mine[1].After == "300 只出 1 件" && !mine[1].Sure, mine[1].After);
+            Check("必掉的说清楚", plan.Skipped.Count(s => s.StartsWith("试验怪.txt") && s.Contains("每只必掉")) == 2, string.Join("|", plan.Skipped));
+            Check("对照表留着行首的 Tab", Try("\t1/50 苍雷刀\n").Fix.Rows.Any(r => r.Old == "\t1/50 苍雷刀"));
+        }
+        {
+            world = World.Load(home);
+            var made = Planner.Change(world, [Leaf("草鸡", "练习木剑")], new Edit(EditKind.几率改成, 1), plain);
+            Check("改完必掉的标出来", made.Rows is [{ Sure: true }]);
+            Check("本来就必掉的不标", Planner.Change(world, [Leaf("草鸡", "生肉块")], new Edit(EditKind.换成别的物品, Item: "小红药"), plain).Rows is [{ Sure: false }]);
+        }
+
+        (string Text, int Line, Level Level, string Words)[] told =
+        [
+            ("1/40 GROUP *\n{\n1/1 小红药\n}\n", 0, Level.必须改, "紧挨着"),
+            ("1/40 GROUP*;说明\n{\n1/1 小红药\n}\n", 0, Level.必须改, "各抽各的"),
+            ("1/40 GROUP* Q\n{\n1/1 小红药\n}\n", 0, Level.必须改, "Q 不起作用"),
+            ("1/2 Gold 1000 Q\n", 0, Level.必须改, "Q 不起作用"),
+            ("#INSERT 公用/药水.txt\n", 0, Level.必须改, "方括号"),
+            ("#INSERT[公用/药水.txt]\n", 0, Level.必须改, "中间空一格"),
+            (";#INSERT [公用/药水.txt]\n", 0, Level.必须改, "照样"),
+            ("#INSERT [公用/药水.txt]\n#INSERT [公用/药水.txt]\n", 1, Level.必须改, "两份"),
+            ("1/3 小红药\n#INSERT [没有.txt]\n", 1, Level.开不了服, "服开不起来"),
+            ("1/3 小红药\n#INSERT [试验怪.txt]\n", 1, Level.开不了服, "服开不起来"),
+            ("1/3 小红药\n- 小蓝药\n", 1, Level.开不了服, "服开不起来"),
+        ];
+        foreach (var (text, line, level, words) in told)
+        {
+            var (tried, issues, plan) = Try(text);
+            string label = text.Replace("\n", "⏎");
+            Check("查得出 " + label, issues.Any(i => i.Line == line && i.Level == level && i.Message.Contains(words)), string.Join("|", issues));
+            Check("排在最前 " + label, Checker.Run(tried, new HighOdds(), plain)[0].Level == level || level != Level.开不了服);
+            // 说会出错的，引擎真的读一遍要真的出错；说不会的就不出错。绕圈的会一直读下去，不试
+            if (!text.Contains("[试验怪.txt]"))
+            {
+                File.WriteAllText(Path.Combine(EngineHost.Drops, "试验怪.txt"), text);
+                bool broke = false;
+                try { EngineHost.ReadFile("试验怪.txt"); } catch (Exception) { broke = true; }
+                Check("和引擎对得上 " + label, broke == (level == Level.开不了服));
+            }
+            Check("不碰它 " + label, plan.Rows.All(r => r.File != "试验怪.txt"));
+        }
+        foreach (string fine in new[] { "1/40 GROUP* ;说明 Q\n{\n1/1 小红药\n}\n", "1/2 Gold 1000 ;Q\n", ";说明\n#INSERT [公用/药水.txt]\n", "1/5 小红药 Q\n" })
+            Check("没毛病的不报 " + fine.Replace("\n", "⏎"), Try(fine).Issues.All(i => i.Level > Level.建议改), string.Join("|", Try(fine).Issues));
+        world = World.Load(home);
+    }
+
+    void Overall()
+    {
+        var easy = new Filter { MaxChance = 50 };
+        var picked = Table("石像守卫").Leaves.Where(easy.Matches).Select(l => l.Item?.Name).ToList();
+        Check("组里的按 组 × 自己 挑", picked.SequenceEqual(["青石剑", "星河战甲"]), string.Join(",", picked)); // 青石剑 40×1，铜戒指 40×2，月光戒指 40×3
+        Check("难爆的也按乘起来的", Table("石像守卫").Leaves.Where(new Filter { MinChance = 100, MaxChance = 200 }.Matches).Select(l => l.Item!.Name).SequenceEqual(["月光戒指"]));
+    }
+
+    // 写到一半断电：清单还写着「正在写」，文件换了一部分
+    void Halfway()
+    {
+        var old = world.Files.ToDictionary(f => f.Key, f => f.Value.Hash);
+        var plan = Planner.Batch(world, new Filter { Type = ItemType.Potion }, new Edit(EditKind.更难爆, 3), plain);
+        var saved = Store.Save(plan);
+        string list = Path.Combine(saved.Folder, "清单.json"), whole = File.ReadAllText(list);
+        Check("写完的不问", Store.Unfinished(world) == null && Store.List(world)[0].State == "" && saved.Files.Count > 3);
+        void Broken() => File.WriteAllText(list, System.Text.RegularExpressions.Regex.Replace(whole, "\"State\": \"[^\"]*\"", "\"State\": \"正在写\""));
+        Broken();
+        Check("只差最后记一笔的算写完", Store.Unfinished(world) == null);
+        foreach (var file in saved.Files.Skip(2)) File.Copy(Path.Combine(saved.Folder, file.Name), Path.Combine(home, "Envir", "Drops", file.Name), true);
+        world = World.Load(home);
+        Check("写到一半的认得出", Store.Unfinished(world)?.Folder == saved.Folder);
+        Check("检查里也会说", Checker.Run(world, new HighOdds(), plain).Any(i => i.Kind == "上次没写完"));
+        Store.Undo(world, Store.Unfinished(world)!);
+        Check("退回一个字节不差，也不再问", world.Files.All(f => old[f.Key] == f.Value.Hash) && Store.Unfinished(world) == null);
+        Directory.Delete(Store.List(world)[0].Folder, true);
+        Check("一个都没来得及换的不问", Store.Unfinished(world) == null);
+        File.WriteAllText(Path.Combine(home, "Envir", "Drops", saved.Files[0].Name), "1/9 小红药\r\n");
+        world = World.Load(home);
+        Check("和那次对不上的文件不算换过", Store.Unfinished(world) == null);
+        File.Copy(Path.Combine(saved.Folder, saved.Files[0].Name), Path.Combine(home, "Envir", "Drops", saved.Files[0].Name), true);
+        File.WriteAllText(list, whole);
+        world = World.Load(home);
+
+        saved = Store.Save(Planner.Batch(world, new Filter { Type = ItemType.Potion }, new Edit(EditKind.更难爆, 3), plain));
+        (list, whole) = (Path.Combine(saved.Folder, "清单.json"), File.ReadAllText(Path.Combine(saved.Folder, "清单.json")));
+        Broken();
+        File.Copy(Path.Combine(saved.Folder, saved.Files[0].Name), Path.Combine(home, "Envir", "Drops", saved.Files[0].Name), true);
+        world = World.Load(home);
+        bool asked = Store.Unfinished(world) != null;
+        Store.Settle(Store.List(world)[0]);
+        Check("说了不退就不再问", asked && Store.Unfinished(world) == null);
+        Store.Undo(world, Store.List(world)[0]);
+        Check("不退的以后还能手工退", world.Files.All(f => old[f.Key] == f.Value.Hash));
+    }
+
+    void Folders()
+    {
+        Check("选的就是它，不多话", World.Elsewhere(home, home) == "" && World.Elsewhere(Path.Combine(home, "Envir", "Drops"), home) == "");
+        string inner = Path.Combine(home, "备份", "测试服");
+        Check("选了里面别的文件夹，说清楚打开的是外面那个", World.Elsewhere(inner, home).Contains("外面") && World.Elsewhere(work, home).Contains("里面"));
+        // 对话框换掉当前文件夹以后，模拟还要是原来那个服的
+        string other = Path.Combine(work, "别的服");
+        Directory.CreateDirectory(Path.Combine(other, "Envir", "Drops"));
+        File.WriteAllText(Path.Combine(other, "Envir", "Drops", "草鸡.txt"), "1/1 苍雷刀\r\n");
+        string back = Environment.CurrentDirectory;
+        foreach (string moved in new[] { other, work })
+        {
+            Environment.CurrentDirectory = moved;
+            Check("换了当前文件夹，模拟照样对", Simulator.Run(Table("草鸡"), 100, plain).Rows.Single(r => r.Item!.Name == "生肉块").Got == 100);
+            Environment.CurrentDirectory = moved;
+            Check("带引用的也对", Simulator.Run(Table("灰狼"), 20_000, plain).Rows.Single(r => r.Item!.Name == "回城石").Got > 300);
+        }
+        Environment.CurrentDirectory = back;
+        Check("同名的两件不替用户挑", world.InnerName("一样的名字") == null && world.Suggest("一样的名字").Contains("同甲") && world.Suggest("一样的名字").Contains("同乙") && world.FixLine("1/5 一样的名字") == null);
+        Check("共用文件时挖尸体的单独算", plain.For(Table("野鹿"), Monster("野鹿")).Harvest && !plain.For(Table("草鸡"), Monster("草鸡")).Harvest && plain.For(Table("草鸡"), Monster("野鹿")).Harvest);
     }
 
     void Safety()

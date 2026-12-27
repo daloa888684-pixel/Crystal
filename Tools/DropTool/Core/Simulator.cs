@@ -18,7 +18,7 @@ public static class Simulator
     public static SimResult Run(DropTable table, int kills, Rates rates, IReadOnlyDictionary<string, int>? dailyLimits = null, Action<int>? progress = null, CancellationToken stop = default)
     {
         if (table.Kind != TableKind.Monster) throw new UserException("只能模拟怪物的爆率。");
-        if (table.Bad.Any(b => b.Reason.StartsWith("引用"))) throw new UserException("这个文件引用了不存在的文件，先改好再模拟。");
+        if (table.Bad.Any(b => b.Fatal)) throw new UserException("这个文件里有让引擎出错的行，先到「检查」里改好最上面那几条再模拟。");
         List<DropInfo> drops;
         try { drops = EngineHost.ReadFile(table.File).Drops; }
         catch (Exception error) when (error is ArgumentException or IOException) { throw new UserException("引擎读这个爆率文件会出错，先到「检查」里把标红的行改好。"); }

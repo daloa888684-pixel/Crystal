@@ -86,6 +86,9 @@ public static class EngineHost
     /// <summary>用引擎自己的载入程序读一个爆率文件。</summary>
     public static (List<DropInfo> Drops, List<string> Messages) ReadFile(string name)
     {
+        // 引擎按当前文件夹找爆率，打开文件、存文件的对话框会把它换掉，所以每次都换回来
+        Environment.CurrentDirectory = _home;
+        if (!File.Exists(Path.Combine(Drops, name.Replace('/', Path.DirectorySeparatorChar)))) throw new UserException($"找不到 {name}，点「重新读取」再来。");
         var list = new List<DropInfo>();
         Drain();
         DropInfo.Load(list, "爆率工具", Path.Combine(Settings.DropPath, name.Replace('/', Path.DirectorySeparatorChar)), 0, false);

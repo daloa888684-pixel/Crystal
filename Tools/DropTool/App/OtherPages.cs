@@ -28,7 +28,7 @@ internal sealed partial class MainForm
             ("文件", 260, f => f.Node == Nothing ? f.Table.File : $"{f.Node.File} 第 {f.Node.Line + 1} 行", null));
 
         _which = Ui.Row(Ui.Label("哪些东西：名字带"), _fItem, _fWhole, Ui.Label("类型"), _fType, Ui.Label("等级"), _fItemLow, Ui.Label("到"), _fItemHigh, Ui.Label("品质"), _fGrade);
-        var chance = Ui.Row(Ui.Label("现在是 1/"), _fChanceLow, Ui.Label("到 1/"), _fChanceHigh, Ui.Note("只改这个范围里的。1/1 到 1/50 就是现在比较容易爆的"));
+        var chance = Ui.Row(Ui.Label("现在是 1/"), _fChanceLow, Ui.Label("到 1/"), _fChanceHigh, Ui.Note("只改这个范围里的。1/1 到 1/50 就是现在比较容易爆的，组里的按「组 × 自己」算"));
         var monsters = Ui.Row(Ui.Label("哪些怪：名字带"), _fMonster, Ui.Label("等级"), _fLow, Ui.Label("到"), _fHigh, _fBoss, Ui.Label("刷在地图"), _fMap);
         var numbers = Ui.Row(Ui.Label("数字"), _eNumber, _eUnit);
         var items = Ui.Row(Ui.Label("物品"), _eItem);
@@ -133,7 +133,7 @@ internal sealed partial class MainForm
         var monster = world.Monsters.FirstOrDefault(m => Names.Monster(m).Equals(_sMonster.Text.Trim(), StringComparison.OrdinalIgnoreCase) || m.Name.Equals(_sMonster.Text.Trim(), StringComparison.OrdinalIgnoreCase));
         if (monster == null || world.TableOf(monster) is not { } table) { _sResult.Text = monster == null ? "没有这只怪，从下拉里选一只。" : "这只怪还没有爆率文件。"; return; }
         int kills = (int)_sKills.Value;
-        var rates = Rates.For(table);
+        var rates = Rates.For(table, monster);
         var limits = _sLimits.Checked ? world.Limits : null;
         _stop = new CancellationTokenSource();
         _sGo.Text = "停下";
@@ -162,9 +162,9 @@ internal sealed partial class MainForm
 
     private Control CheckPage()
     {
-        _check = new Grid<Issue>(("要不要紧", 70, i => i.Level.ToString(), i => i.Level), ("哪一类", 100, i => i.Kind, null), ("说明", 360, i => i.Message, null), ("那一行写的", 180, i => i.Text.Trim().Replace("\t", "［Tab］"), null),
+        _check = new Grid<Issue>(("要不要紧", 70, i => i.Level.ToString(), i => i.Level), ("哪一类", 100, i => i.Kind, null), ("说明", 360, i => i.Message, null), ("那一行写的", 180, i => i.Text.Trim(' ').Replace("\t", "［Tab］"), null),
             ("用到它的", 170, i => i.Who, null), ("文件", 200, i => i.File + (i.Line >= 0 ? $" 第 {i.Line + 1} 行" : ""), null))
-        { Colour = i => i.Level == Level.必须改 ? Color.Firebrick : i.Level == Level.建议改 ? Ui.Orange : null };
+        { Colour = i => i.Level <= Level.必须改 ? Color.Firebrick : i.Level == Level.建议改 ? Ui.Orange : null };
         _cKind.SelectedIndexChanged += (_, _) => ShowIssues();
         _check.Chosen += i => { if (i.File.Length > 0) OpenFile(Path.Combine(_world!.DropsFolder, i.File)); };
         return Ui.Stack(_check,
@@ -181,14 +181,14 @@ internal sealed partial class MainForm
         _cKind.Items.Add($"全部（{_issues.Count}）");
         foreach (var kind in _issues.GroupBy(i => i.Kind)) _cKind.Items.Add(new Choice<string>($"{kind.Key}（{kind.Count()}）", kind.Key));
         _cKind.SelectedItem = _cKind.Items.OfType<Choice<string>>().FirstOrDefault(c => c.Value == old) ?? _cKind.Items[0];
-        _tabs.TabPages[3].Text = _issues.Count(i => i.Level == Level.必须改) is > 0 and var must ? $"检查（{must}）" : "检查";
+        _tabs.TabPages[3].Text = _issues.Count(i => i.Level <= Level.必须改) is > 0 and var must ? $"检查（{must}）" : "检查";
     }
 
     private void ShowIssues() => _check.Show(_cKind.SelectedItem is Choice<string> kind ? _issues.Where(i => i.Kind == kind.Value) : _issues);
 
     private void SaveReport()
     {
-        using var dialog = new SaveFileDialog { FileName = $"爆率检查_{DateTime.Now:yyyyMMdd_HHmm}.txt", Filter = "文本文件|*.txt" };
+        using var dialog = new SaveFileDialog { FileName = $"爆率检查_{DateTime.Now:yyyyMMdd_HHmm}.txt", Filter = "文本文件|*.txt", RestoreDirectory = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         File.WriteAllText(dialog.FileName, Checker.Report(_world!, _issues), new UTF8Encoding(true));
         OpenFile(dialog.FileName);
@@ -223,6 +223,11 @@ internal sealed partial class MainForm
         string text = $"把 {backup.Files.Count} 个文件变回 {backup.Time:MM-dd HH:mm:ss} 改之前的样子？\n改动是：{backup.Title}"
             + (changed.Count > 0 ? $"\n\n注意：有 {changed.Count} 个文件在那之后又改过，退回会把后来的改动也去掉：\n{string.Join("\n", changed.Take(8))}" : "");
         if (MessageBox.Show(this, text, Program.Title, MessageBoxButtons.YesNo, changed.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes) return;
+        UndoNow(backup);
+    }
+
+    private void UndoNow(Backup backup)
+    {
         try { Store.Undo(_world!, backup); }
         catch (Exception error) when (error is UserException or IOException or UnauthorizedAccessException) { Program.ShowError(this, error is UserException ? error : new UserException("没退成：" + error.Message)); return; }
         Recount();

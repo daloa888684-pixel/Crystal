@@ -4,7 +4,8 @@ using Server.MirDatabase;
 
 namespace DropTool;
 
-public enum Level { 必须改, 建议改, 看一眼 }
+/// <summary>越靠前越要紧。</summary>
+public enum Level { 开不了服, 必须改, 建议改, 看一眼 }
 
 /// <summary>检查出来的一条。Line 从 0 数，-1 是整个文件或者跟文件无关。</summary>
 public sealed record Issue(Level Level, string Kind, string Message, string File = "", int Line = -1, string Text = "", string Who = "");
@@ -32,7 +33,8 @@ public static class Checker
         foreach (var table in world.Tables)
         {
             foreach (var bad in table.Bad.Where(b => world.Files[b.File].Trouble.Length == 0)) // 编码不对的先改编码，改好再看里面
-                Add(new(bad.Serious ? Level.必须改 : Level.建议改, bad.Reason.StartsWith("物品库里没有") ? "物品不存在" : bad.Reason.Contains("组") ? "组写错" : "读不了的行",
+                Add(new(bad.Fatal ? Level.开不了服 : bad.Serious ? Level.必须改 : Level.建议改,
+                    bad.Fatal ? "会出错的行" : bad.Reason.StartsWith("物品库里没有") ? "物品不存在" : bad.Reason.Contains("引用") ? "引用" : bad.Reason.Contains("组") ? "组写错" : "读不了的行",
                     bad.Reason, bad.File, bad.Line, bad.Text, Who(bad.File)));
             foreach (var node in table.All) Look(node);
         }
@@ -45,6 +47,10 @@ public static class Checker
             if (!parts[0].StartsWith("1/")) Say(Level.建议改, "几率写错", $"引擎不看斜杠前面的数，这一行按 1/{node.Chance} 算。百分之几要换算成「1/几」，比如 5% 写 1/20");
             if (node.Chance <= 0) Say(Level.建议改, "几率写错", "斜杠后面是 0 或负数，引擎当成每次都掉。不想让它掉就在行首加英文分号");
             if (node.Gold > int.MaxValue / 3 * 2) Say(Level.必须改, "几率写错", "金币太多了，一行最多写 14 亿");
+            // 分号后面是说明，前面的才算写了东西
+            var words = parts.TakeWhile(p => p[0] != ';').ToList();
+            if (node.Item == null && node.Level == 0 && words.Skip(2).Any(p => p.Equals("Q", StringComparison.OrdinalIgnoreCase)))
+                Say(Level.必须改, "Q 不起作用", (node.Gold > 0 ? "金币" : "组") + "后面的 Q 不起作用，没接任务的人也会掉。Q 只能写在单独一件物品的后面");
             if (node.Item != null && node.Level == 0 && parts.Length > 2 && !parts[2].Equals("Q", StringComparison.OrdinalIgnoreCase) && !parts[2].StartsWith(';'))
                 Say(Level.看一眼, "多写的字", $"物品名后面的「{string.Join(' ', parts.Skip(2))}」引擎不看。数量、等级写在这里都不起作用，要掉几件就写几行");
             if (node.Item != null && node.Parent != null && node.Quest) Say(Level.看一眼, "组里的 Q", "写在组里面的 Q 不起作用，没接任务的人也会爆。Q 要写在单独的行上");
@@ -63,6 +69,7 @@ public static class Checker
                 Add(new(Level.看一眼, "刷了但不掉东西", table == null ? "没有爆率文件" : "爆率文件是空的", file, Who: name));
         }
 
+        if (Store.Unfinished(world) is { } half) Add(new(Level.必须改, "上次没写完", $"{half.Time:MM-dd HH:mm:ss} 的「{half.Title}」写到一半断了，有的文件改了有的没改。到「退回」里退掉那一次再重新改，直接再改一遍会改重"));
         FindHigh(world, high, rates, Add, Who);
 
         foreach (string name in world.Files.Keys.Where(f => !users.ContainsKey(f) && f.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && world.Files[f].Lines.Any(l => l.Length > 0 && !l.StartsWith(';'))))
@@ -125,7 +132,7 @@ public static class Checker
             {
                 text.AppendLine().AppendLine($"  {kind.Key}（{kind.Count()}）");
                 foreach (var i in kind)
-                    text.AppendLine($"    {(i.File.Length > 0 ? i.File + (i.Line >= 0 ? $" 第 {i.Line + 1} 行" : "") + "　" : "")}{(i.Text.Length > 0 ? $"「{i.Text.Trim()}」　" : "")}{i.Message}{(i.Who.Length > 0 ? "　用到它的：" + i.Who : "")}");
+                    text.AppendLine($"    {(i.File.Length > 0 ? i.File + (i.Line >= 0 ? $" 第 {i.Line + 1} 行" : "") + "　" : "")}{(i.Text.Length > 0 ? $"「{i.Text.Trim(' ').Replace("\t", "［Tab］")}」　" : "")}{i.Message}{(i.Who.Length > 0 ? "　用到它的：" + i.Who : "")}");
             }
         }
         if (issues.Count == 0) text.AppendLine().AppendLine("没有发现问题。");
