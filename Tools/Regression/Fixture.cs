@@ -826,6 +826,7 @@ internal static class Fixture
             world.ConquestInfoList.Add(new ConquestInfo { Index = 1, MapIndex = map.Index, PalaceIndex = palace.Index,
                 Name = "自动验收沙城", FullMap = true, Location = new Point(25, 25), Size = 8 });
             world.ConquestIndex = 1;
+            if (profile == "cross-center") world.RespawnTick.CurrentTickcounter = 77; // 中心服和本区的开服时间不同
             ConfigureCrossSiege(profile);
             WriteMap(Path.Combine(Settings.MapPath, "regression-palace.map"));
         }
