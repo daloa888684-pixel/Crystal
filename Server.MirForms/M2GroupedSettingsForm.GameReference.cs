@@ -27,7 +27,7 @@ internal sealed partial class M2GroupedSettingsForm
             ("物品数据库倍率（默认值待调）", new[]
             {
                 Number("物品一 · 买入（%）", "Goods", "BuyPercent", 100, 1, 1000),
-                Number("物品二 · 卖出（%）", "Goods", "SellPercent", 100, 1, 1000)
+                Number("物品二 · 卖出（%，最高按买入的两倍算）", "Goods", "SellPercent", 100, 1, 1000)
             }));
 
         var shoutLevel = Spin("MinimumShoutLevel", Settings.MinimumShoutLevel, 1, ushort.MaxValue);
