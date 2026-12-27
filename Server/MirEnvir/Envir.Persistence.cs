@@ -6,9 +6,12 @@ namespace Server.MirEnvir;
 
 public partial class Envir
 {
-    private enum Area { 账号, 世界, 行会, 城堡, 商品, 账号备份, 世界备份, 磁盘空间, 停服 }
+    private enum Area { 账号, 世界, 行会, 城堡, 商品, 账号备份, 世界备份, 磁盘空间, 停服, 账号补存 }
     private readonly ConcurrentDictionary<Area, (string Message, long Due)> saveFailures = new();
     private static readonly SemaphoreSlim AccountWriter = new(1, 1);
+    // 队列与最终替换分开。等待旧任务超时后允许同步接管，但只能有一批正在替换主档。
+    private static readonly object AccountPublication = new();
+    private static long nextAccountBatch, publishedAccountBatch;
     private long nextSpaceCheck;
     private bool guildsLoaded;
     private int lastGuildFileCount;
@@ -19,7 +22,15 @@ public partial class Envir
 
     private void Alarm(Area area, string reason, Exception error = null, bool retry = false)
     {
-        string text = $"{area}｜{reason}" + (error == null ? "" : "｜" + error.GetBaseException().Message);
+        string detail = error?.GetBaseException() switch
+        {
+            UnauthorizedAccessException => "文件被占用或无写入权限，请检查存档目录",
+            DirectoryNotFoundException => "存档目录不存在",
+            IOException io when (io.HResult & 0xffff) is 32 or 33 => "文件正在被其他程序使用",
+            IOException io when (io.HResult & 0xffff) is 39 or 112 => "磁盘空间不足",
+            _ => error?.GetBaseException().Message
+        };
+        string text = $"{area}｜{reason}" + (detail == null ? "" : "｜" + detail);
         long due = retry ? Time + Settings.Minute : long.MaxValue;
         bool changed = !saveFailures.TryGetValue(area, out var old) || old.Message != text || Time >= old.Due;
         saveFailures[area] = (text, due);
@@ -59,6 +70,7 @@ public partial class Envir
             switch (pair.Key)
             {
                 case Area.账号: BeginSaveAccounts(); break;
+                case Area.账号补存: TrySaveAccounts(); break;
                 case Area.世界: SaveWorldOnTick(); break;
                 case Area.行会: SaveGuilds(); break;
                 case Area.城堡: SaveConquests(); break;
@@ -115,17 +127,26 @@ public partial class Envir
             Alarm(Area.账号, "行会未完整读入，保留原文件");
             return false;
         }
-        if (!AccountWriter.Wait(background ? TimeSpan.Zero : TimeSpan.FromSeconds(stopping ? 30 : 10)))
-        {
-            if (!background) Alarm(Area.账号, "等待上次存盘超时，未覆盖文件", retry: true);
-            return false;
-        }
-
+        bool ownsWriter = AccountWriter.Wait(background ? TimeSpan.Zero : TimeSpan.FromSeconds(stopping ? 8 : 3));
+        if (!ownsWriter && background) return false;
         byte[] details = null;
         bool queued = false;
+        bool publishing = false;
         try
         {
+            if (!ownsWriter)
+                Alarm(Area.账号补存, "等待上次存盘超时，本轮改为同步保存", retry: true);
+            Monitor.TryEnter(AccountPublication, TimeSpan.FromSeconds(2), ref publishing);
+            if (!publishing)
+            {
+                if (background)
+                    Alarm(Area.账号, "上一批尚在替换文件", retry: true);
+                else
+                    SaveRecoverySnapshot();
+                return false;
+            }
             DurableStore.Recover();
+            long batch = ++nextAccountBatch;
             var guilds = new List<byte[]>();
             bool refresh = RosterChanged;
             if (refresh)
@@ -141,8 +162,19 @@ public partial class Envir
             using var stream = new MemoryStream();
             SaveAccounts(stream);
             byte[] account = stream.ToArray();
-            details = ItemInstanceStore.Capture();
-            void Commit() => DurableStore.Commit(account, details, guilds);
+            // 被接管的批次可能已捕获脏数据。新快照必须包含未落盘的物品实例。
+            details = ItemInstanceStore.Capture(force: !ownsWriter);
+            void Commit()
+            {
+                lock (AccountPublication)
+                {
+                    if (batch <= publishedAccountBatch) return;
+                    DurableStore.Commit(account, details, guilds);
+                    publishedAccountBatch = batch;
+                    Recovered(Area.账号);
+                    Recovered(Area.账号补存);
+                }
+            }
 
             // 后台只写已冻结的字节，不遍历仍在游戏中变化的集合。重排和停服必须同步完成。
             if (background && !refresh)
@@ -152,12 +184,17 @@ public partial class Envir
                     try
                     {
                         WriteWithBackup(true, Commit);
-                        Recovered(Area.账号);
                     }
                     catch (Exception error)
                     {
-                        ItemInstanceStore.Retry(details);
-                        Alarm(Area.账号, AccountPath, error, true);
+                        lock (AccountPublication)
+                        {
+                            if (batch > publishedAccountBatch)
+                            {
+                                ItemInstanceStore.Retry(details);
+                                Alarm(Area.账号, AccountPath, error, true);
+                            }
+                        }
                     }
                     finally { AccountWriter.Release(); }
                 });
@@ -167,7 +204,6 @@ public partial class Envir
 
             if (background) WriteWithBackup(true, Commit);
             else Commit();
-            Recovered(Area.账号);
             if (refresh)
             {
                 lastGuildFileCount = Math.Max(lastGuildFileCount, GuildCount);
@@ -186,8 +222,24 @@ public partial class Envir
         }
         finally
         {
-            if (!queued) AccountWriter.Release();
+            if (publishing) Monitor.Exit(AccountPublication);
+            if (!queued && ownsWriter) AccountWriter.Release();
         }
+    }
+
+    // 系统仍在替换正式文件时，另写一份可人工核对的同步存档。不能向跨服结算返回已提交。
+    private void SaveRecoverySnapshot()
+    {
+        string directory = Path.Combine(BackUpPath, "应急存档", $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
+        string guildPath = Path.Combine(directory, "Guilds");
+        Directory.CreateDirectory(guildPath);
+        byte[] snapshot = ItemInstanceStore.Snapshot();
+        DurableStore.Write(Path.Combine(directory, ItemInstanceStore.PathName), writer => writer.Write(snapshot));
+        for (int i = 0; i < GuildList.Count; ++i)
+            DurableStore.Write(Path.Combine(guildPath, i + ".mgd"), GuildList[i].Save);
+        // 不能再次进入尚未完成的侧文件写入过程。主档最后生成，目录永不自动覆盖运行数据。
+        DurableStore.Write(Path.Combine(directory, Path.GetFileName(AccountPath)), WriteAccountContents);
+        Alarm(Area.账号补存, $"等待替换超时，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
     }
 
     private void FinishGuildRotation()

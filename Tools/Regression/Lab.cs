@@ -147,6 +147,8 @@ internal sealed class Lab : IAsyncDisposable
         while (await source.ReadLineAsync() is { } message) await output.WriteLineAsync(message);
     }
 
+    public int ExitCode(int port) => hosts.Last(h => h.Port == port).Process.ExitCode;
+
     public async Task Stop()
     {
         foreach (var host in hosts)
@@ -261,6 +263,23 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (profile == "persist-live" && action == "qa-save")
+                    {
+                        Check.That(Settings.SaveDelay == 5 && world.Players.Count == 2 && !world.Saving,
+                            "在线存档检查前提不满足");
+                        world.BeginSaveAccounts();
+                        Console.WriteLine("QA-SAVE-START");
+                        continue;
+                    }
+                    if (profile == "persist-live" && action == "qa-state")
+                    {
+                        string? state = typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) as string;
+                        Check.That(world.Running && world.NetworkListening && world.Players.Count == 2 && !world.Saving &&
+                            state != null, "服务状态或存盘锁未恢复");
+                        Console.WriteLine(state!.Contains("账号") ? "QA-STATE-ALARM" : state.Length == 0 ?
+                            "QA-STATE-SAVED" : "QA-STATE-OTHER");
+                        continue;
+                    }
                     if (action == "runtime-display" && profile == "runtime-checks")
                     {
                         Scenarios.SendRuntimeLetters(world);
@@ -787,6 +806,9 @@ internal sealed class Lab : IAsyncDisposable
                 world.CharacterList.Add(null!);
             }
             world.Stop();
+            if (profile == "persist-live" && !world.Saving && !world.Running && !world.NetworkListening &&
+                typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) is "")
+                Console.WriteLine("QA-STOP-OK");
             if (profile == "worker-fresh")
             {
                 Settings.ApplySetup(() => { Settings.Multithreaded = true; Settings.ThreadLimit = 2; });

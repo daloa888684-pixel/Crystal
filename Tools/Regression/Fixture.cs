@@ -303,7 +303,7 @@ internal static class Fixture
                 });
             }
         }
-        bool merchant = profile is "merchant-pricing" or "merchant-pricing-default";
+        bool merchant = profile is "merchant-pricing" or "merchant-pricing-default" or "persist-live";
         if (merchant)
         {
             string rates = profile == "merchant-pricing" ? "BuyPercent=200\nSellPercent=200\n" : "";

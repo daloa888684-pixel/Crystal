@@ -257,6 +257,59 @@ internal static partial class Scenarios
             Check.That(save.Wait(TimeSpan.FromSeconds(5)) && ReadCode() == world.NextAccountID && !world.Saving,
                 "收尾未提交最终状态");
         });
+        Run("同步接管", () =>
+        {
+            var gate = (SemaphoreSlim)typeof(Envir).GetField("AccountWriter", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            Check.That(gate.Wait(TimeSpan.FromSeconds(2)), "无法构造未释放的上轮写入");
+            try
+            {
+                int old = ReadCode();
+                world.NextAccountID = old + 1;
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var ok = (bool)typeof(Envir).GetMethod("TrySaveAccounts", hidden)!.Invoke(world, null)!;
+                Check.That(ok && ReadCode() == old + 1 && timer.Elapsed.TotalSeconds is >= 1 and <= 12 &&
+                    gate.CurrentCount == 0 && MessageQueue.Instance.MessageLog.Any(line =>
+                        line.Contains("【存档报警】") && line.Contains("超时")), "超时未报警并同步写回");
+            }
+            finally { gate.Release(); }
+        });
+        Run("旧批次晚到", () =>
+        {
+            var publish = typeof(Envir).GetField("AccountPublication", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            int expected = ReadCode() + 2;
+            lock (publish)
+            {
+                world.NextAccountID = expected - 1;
+                world.BeginSaveAccounts();
+                Check.That(world.Saving, "上轮未进入后台");
+                world.NextAccountID = expected;
+                Check.That((bool)typeof(Envir).GetMethod("TrySaveAccounts", hidden)!.Invoke(world, null)!,
+                    "未能同步接管较早的后台批次");
+            }
+            Wait(world);
+            Check.That(ReadCode() == expected && !File.Exists(Envir.AccountPath + ".pending"),
+                "过期保存覆盖了新存档");
+        });
+        Run("保留独立副本", () =>
+        {
+            var publish = typeof(Envir).GetField("AccountPublication", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            int old = ReadCode();
+            world.NextAccountID = old + 1;
+            lock (publish)
+            {
+                var save = Task.Run(() => (bool)typeof(Envir).GetMethod("TrySaveAccounts", hidden)!.Invoke(world, null)!);
+                Check.That(save.Wait(TimeSpan.FromSeconds(9)) && !save.Result && !world.Saving, "未确认主档时误报成功");
+            }
+            string copy = Directory.GetDirectories(Path.Combine(Envir.BackUpPath, "应急存档")).Single();
+            using var reader = new BinaryReader(File.OpenRead(Path.Combine(copy, Path.GetFileName(Envir.AccountPath))));
+            reader.ReadInt32(); reader.ReadInt32();
+            using var sidecar = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(copy, details)));
+            Check.That(reader.ReadInt32() == world.NextAccountID && ReadCode() == old &&
+                sidecar.RootElement.GetProperty("1").GetProperty("Name").GetString() == "保留旧值",
+                "应急存档未独立保留账号和物品信息");
+            Retry(world.Time + Settings.Minute);
+            Check.That(ReadCode() == world.NextAccountID, "独立副本保留后未按时补存");
+        });
         Run("中断后恢复", () =>
         {
             int savedId = ReadCode();

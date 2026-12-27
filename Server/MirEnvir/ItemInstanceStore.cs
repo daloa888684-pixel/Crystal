@@ -100,13 +100,21 @@ namespace Server.MirEnvir
             }
         }
 
-        internal static byte[] Capture()
+        internal static byte[] Snapshot()
         {
             lock (Gate)
             {
                 if (!_available) throw new IOException("物品实例数据未完整读入，保留原文件。");
-                if (!_dirty) return null;
-                var data = JsonSerializer.SerializeToUtf8Bytes(_details);
+                return JsonSerializer.SerializeToUtf8Bytes(_details);
+            }
+        }
+
+        internal static byte[] Capture(bool force = false)
+        {
+            lock (Gate)
+            {
+                if (!force && !_dirty && _available) return null;
+                var data = Snapshot();
                 _dirty = false;
                 return data;
             }
