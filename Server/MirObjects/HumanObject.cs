@@ -7872,6 +7872,13 @@ namespace Server.MirObjects
 
         public override Buff AddBuff(BuffType type, MapObject owner, int duration, Stats stats, bool refreshStats = true, bool updateOnly = false, params int[] values)
         {
+            //这几种状态的样子全看附带的数值，没有数值就不加，免得客户端读不出来
+            if (values.Length == 0 && type is (BuffType.GameMaster or BuffType.MentalState or BuffType.Transform or BuffType.CustomBuff))
+            {
+                MessageQueue.Enqueue($"【脚本状态】{Name} 的状态 {type} 没有给数值，这次没有加上。请换成对应的专用命令。");
+                return HasBuff(type, out Buff current) ? current : new Buff(type) { Stats = stats };
+            }
+
             // 已经标记要清掉的旧状态不再续用，按新的重新加。
             if (HasBuff(type, out Buff ending) && ending.FlagForRemoval) Buffs.Remove(ending);
 
