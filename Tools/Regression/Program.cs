@@ -85,8 +85,29 @@ if (mode is "--all" or "--night" or "--scene")
 {
     var scenarios = ScenarioAttribute.All().Where(scene => mode != "--scene" || scene.Title == selected).ToArray();
     if (scenarios.Length == 0) throw new InvalidOperationException("没有找到已登记的验收场景");
-    foreach (var scenario in scenarios)
-        await Run(scenario.Title, () => scenario.Run(root, evidence, cancellation.Token));
+    int workers = mode is "--all" or "--scene" ? ParallelScenes.Count() : 1;
+    if (workers == 1)
+    {
+        foreach (var scenario in scenarios)
+            await Run(scenario.Title, () => scenario.Run(root, evidence, cancellation.Token));
+    }
+    else
+    {
+        string[] names = scenarios.Select(s => s.Title).ToArray();
+        string[] expected = mode == "--scene"
+            ? Enumerable.Range(1, workers).Select(n => $"{names[0]}（第 {n} 路）").ToArray() : names;
+        await ParallelScenes.Run(names, mode == "--scene", workers, evidence, row =>
+        {
+            results.Add(row);
+            var stream = row.Passed ? Console.Out : Console.Error;
+            stream.WriteLine($"{(row.Passed ? "通过" : "失败")} {row.Name} {row.Detail}");
+            WriteReport();
+        }, cancellation.Token);
+        Check.That(results.Count == expected.Length && expected.ToHashSet(StringComparer.Ordinal)
+            .SetEquals(results.Select(r => r.Name)), "并发验收回执和登记清单不一致");
+        results.Sort((a, b) => Array.IndexOf(expected, a.Name).CompareTo(Array.IndexOf(expected, b.Name)));
+        WriteReport();
+    }
 }
 if (mode is "--night" or "--load" or "--smoke")
 {

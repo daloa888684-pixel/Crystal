@@ -55,7 +55,18 @@ internal sealed class Lab : IAsyncDisposable
     public string WorkspacePath(string name) => Path.Combine(root, name);
     public string AccountSnapshot(int port) => Path.Combine(report, $"server-{port}-accounts.json");
 
-    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + port - FirstPort}");
+    // 并行验收共用同一程序。每路只换环回地址，沿用三端口白名单。
+    internal static int LoopbackSlot { get; } = ReadLoopbackSlot();
+
+    private static int ReadLoopbackSlot()
+    {
+        string? value = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_LOOPBACK_SLOT");
+        if (string.IsNullOrEmpty(value)) return 0;
+        if (value.Length == 1 && value[0] is >= '1' and <= '8') return value[0] - '0';
+        throw new InvalidOperationException("验收并发编号必须是 1 到 8");
+    }
+
+    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + 10 * LoopbackSlot + port - FirstPort}");
 
     public async Task Start(int port, CancellationToken token, string profile = "main")
     {
@@ -68,7 +79,8 @@ internal sealed class Lab : IAsyncDisposable
         if (profile is not ("merge-output" or "resume-node"))
             Check.That(!Directory.Exists(node), "隔离节点已存在");
         Directory.CreateDirectory(node);
-        string ready = Path.Combine(node, "ready.json");
+        string launchId = Guid.NewGuid().ToString("N");
+        string ready = Path.Combine(node, $"ready-{launchId}.json");
         var start = new ProcessStartInfo
         {
             FileName = Environment.ProcessPath!,
@@ -86,6 +98,7 @@ internal sealed class Lab : IAsyncDisposable
         foreach (string value in new[] { "--isolated-host", port.ToString(), profile, report })
             start.ArgumentList.Add(value);
         start.Environment["ENGINE_REGRESSION_RUN"] = runId;
+        start.Environment["ENGINE_REGRESSION_LAUNCH"] = launchId;
         var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
         string suffix = profile == "resume-node" ? "-reopen" : "";
         string outputLog = Path.Combine(report, $"server-{port}{suffix}.log");
@@ -249,6 +262,8 @@ internal sealed class Lab : IAsyncDisposable
     {
         string node = Directory.GetCurrentDirectory();
         string runId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_RUN") ?? "";
+        string launchId = Environment.GetEnvironmentVariable("ENGINE_REGRESSION_LAUNCH") ?? "";
+        Check.That(Guid.TryParseExact(launchId, "N", out _), "隔离宿主的启动标识无效");
         bool openMerge = profile == "merge-output";
         bool reopen = profile == "resume-node";
         Check.That(port is >= FirstPort and <= LastPort && Guid.TryParseExact(runId, "N", out _) &&
@@ -833,7 +848,10 @@ internal sealed class Lab : IAsyncDisposable
                 {
                     string endpoint = world.GetActiveEndpoints().Game;
                     Check.That(endpoint == $"{Address(port)}:{port}", "实际启动的监听与隔离设置不同");
-                    File.WriteAllText("ready.json", $"{runId}:{Environment.ProcessId}:{endpoint}");
+                    // 同一节点可多次重启。先关闭文件再发布，上一轮的读取者不会阻塞本轮。
+                    string marker = $"ready-{launchId}.json";
+                    File.WriteAllText(marker + ".tmp", $"{runId}:{Environment.ProcessId}:{endpoint}");
+                    File.Move(marker + ".tmp", marker);
                     ready = true;
                 }
                 if (sample++ % 10 == 0)
