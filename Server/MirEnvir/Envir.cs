@@ -3603,7 +3603,7 @@ namespace Server.MirEnvir
             MapList.Clear();
             StartPoints.Clear();
             StartItems.Clear();
-            Objects.Clear();
+            ClearObjects();
             Players.Clear();
             Heroes.Clear();
             GTMapList.Clear();
@@ -4731,7 +4731,7 @@ namespace Server.MirEnvir
 
         public MapObject GetObject(uint objectID)
         {
-            return Objects.FirstOrDefault(e => e.ObjectID == objectID);
+            return objectsById.GetValueOrDefault(objectID);
         }
 
         public List<MapObject> GetObjects(int map, ObjectType race)

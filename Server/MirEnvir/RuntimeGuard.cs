@@ -275,7 +275,7 @@ public partial class Envir
         threaded?.List?.Remove(threaded);
         actor.NodeThreaded = null;
         var node = actor.Node;
-        if (node?.List == Objects) Objects.Remove(node);
+        if (node?.List == Objects) RemoveObject(node);
         actor.Node = null;
     }
 }
