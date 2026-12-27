@@ -366,7 +366,8 @@ namespace Server.MirObjects
                                     {
                                         Info.Pets.Add(new PetInfo(pet)
                                         {
-                                            TameTime = pet.TameTime - Envir.Time
+                                            //不限时的记 -1，限时的记剩余时间
+                                            TameTime = pet.TameTime == 0 ? -1 : Math.Max(1, pet.TameTime - Envir.Time)
                                         });
                                     }
 
@@ -1575,7 +1576,7 @@ namespace Server.MirObjects
                                 else
                                 {
                                     //存档里没有剩余时间，重开以后按刚收服重新计时
-                                    monster.TameTime = Envir.Time + (info.TameTime == 0 ? Settings.Minute * 60 : info.TameTime);
+                                    monster.TameTime = info.TameTime < 0 ? 0 : Envir.Time + (info.TameTime == 0 ? Settings.Minute * 60 : info.TameTime);
                                 }
                                 break;
                         }
