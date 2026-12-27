@@ -69,6 +69,23 @@ namespace Client.MirScenes.Dialogs
             }
         }
 
+        private void Arrange()
+        {
+            Index = 20 + (GameScene.SelectedItem.Slots.Length - 1);
+            BindGrid();
+            CloseButton.Location = new Point(Size.Width - 23, 3);
+        }
+
+        /// <summary>开着的时候，这件装备在服务端变了（属性、孔数、换了一份）：接着看新的那份，没孔了就关掉。</summary>
+        public void ItemChanged(UserItem item)
+        {
+            if (!Visible || item == null || GameScene.SelectedItem?.UniqueID != item.UniqueID) return;
+            GameScene.SelectedItem = item;
+            if (item.Slots.Length == 0) Hide();
+            else Arrange();
+            Redraw();
+        }
+
         public MirItemCell GetCell(ulong id)
         {
             for (int i = 0; i < Grid.Length; i++)
@@ -95,12 +112,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             GameScene.SelectedItem = item;
-
-            Index = 20 + (GameScene.SelectedItem.Slots.Length - 1);
-
-            BindGrid();
-
-            CloseButton.Location = new Point(Size.Width - 23, 3);
+            Arrange();
 
             switch (grid)
             {
