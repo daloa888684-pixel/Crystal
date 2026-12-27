@@ -163,7 +163,7 @@ public sealed class EngineHost : IDisposable
         var result = new ParsedPage { Segments = page.SegmentList.Count };
         foreach (var segment in page.SegmentList)
         {
-            foreach (var check in segment.CheckList) Add(_checkSource.GetValue(check)!, check.Type.ToString(), check.Params);
+            foreach (var check in segment.CheckList.Where(c => c.Type != CheckType.Invalid)) Add(_checkSource.GetValue(check)!, check.Type.ToString(), check.Params);
             foreach (var act in segment.ActList.Concat(segment.ElseActList)) Add(_actSource.GetValue(act)!, act.Type.ToString(), act.Params);
         }
         var (located, others) = Sort(Drain());

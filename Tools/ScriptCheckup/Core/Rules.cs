@@ -259,8 +259,8 @@ public sealed partial class Rules
             if (Operator(type, args) is { } op && Flow.IsConstant(op) && !GoodOperator(op))
             {
                 bool stops = _now.BadOperatorStops && type is "CheckHum" or "CheckMon" or "CheckExactMon" or "GroupCount" or "PetCount" or "PetLevel";
-                Report(stops ? Severity.严重 : Severity.重要, stops ? "403" : "507", stops ? "比较符写错，玩家一点服务端就停" : "比较符写错，整段都不执行", line,
-                    $"“{op}”不是引擎认识的比较符。" + (stops ? "这条命令碰到不认识的比较符，会让整个服务端停掉。" : "这一段不管够不够条件，两边都不会执行，玩家点了没反应。"),
+                Report(stops ? Severity.严重 : Severity.重要, stops ? "403" : "507", stops ? "比较符写错，玩家一点服务端就停" : "比较符写错，这条判断永远不成立", line,
+                    $"“{op}”不是引擎认识的比较符。" + (stops ? "这条命令碰到不认识的比较符，会让整个服务端停掉。" : "这一行不管够不够条件都按不成立算。"),
                     "只能用 >  <  >=  <=  =  !=，都是半角，大于等于是 >= 不是 =>。", page);
                 return;
             }
@@ -355,11 +355,7 @@ public sealed partial class Rules
         return at >= 0 && at < args.Length ? args[at] : null;
     }
 
-    private static bool GoodOperator(string op)
-    {
-        try { Server.MirObjects.NPCSegment.Compare(op, 1, 1); return true; }
-        catch (ArgumentException) { return false; }
-    }
+    private static bool GoodOperator(string op) => op is ">" or "<" or ">=" or "<=" or "=" or "==" or "!=" or "<>";
 
     /// <summary>写死的值引擎读不懂时，说清楚哪里不对、怎么改。读得懂返回 null。</summary>
     private (string What, string Fix)? Wrong(string value, Kind kind, Command command)
