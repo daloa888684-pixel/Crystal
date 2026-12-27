@@ -42,7 +42,7 @@ namespace Server.MirEnvir
             const string on = "GroupItemOn", off = "GroupItemOff";
             int prefix = name.StartsWith(on, StringComparison.OrdinalIgnoreCase) ? on.Length :
                 name.StartsWith(off, StringComparison.OrdinalIgnoreCase) ? off.Length : 0;
-            return prefix > 0 && byte.TryParse(name.AsSpan(prefix), System.Globalization.NumberStyles.None,
+            return prefix > 0 && ushort.TryParse(name.AsSpan(prefix), System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out _);
         }
 
@@ -62,7 +62,7 @@ namespace Server.MirEnvir
             }
 
             string key = $"[@GroupItem{(active ? "On" : "Off")}{id}]";
-            if (HasPage(key)) keys.Add(key);
+            if (!CustomEquipmentSets.Contains(id) && HasPage(key)) keys.Add(key); //编号撞了，以自定义套装为准
             if (keys.Count == 0) return;
 
             Enqueue(player, keys.ToArray(), new Dictionary<string, string>

@@ -27,6 +27,7 @@ namespace Server.MirEnvir
             public string[] Keys;
             public NPCScript RouteScript;
             public Dictionary<string, string> Args;
+            public bool Done;
         }
 
         private static List<Pending> _queue = new List<Pending>();
@@ -306,6 +307,8 @@ namespace Server.MirEnvir
 
         private static void Run(Pending pending)
         {
+            if (pending.Done) return; //下线前已经提前跑过
+            pending.Done = true;
             PlayerObject player = pending.Player;
             if (player == null || player.Node == null || player.Info == null) return; //已经下线
 

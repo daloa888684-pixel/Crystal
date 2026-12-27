@@ -413,6 +413,7 @@ internal static class Fixture
         if (profile == "archive-limit")
             File.AppendAllText("Configs/Setup.ini",
                 "\n[Archive]\nEnabled=True\nInactiveCharacterMonths=2147483647\nDeletedCharacterMonths=2147483647\n");
+        FixtureProfile.Find(profile)?.Config();
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&
@@ -997,6 +998,11 @@ internal static class Fixture
         }
         // 从空目录建区时先生成世界库，再统一写入预置账号。
         world.SaveDB();
+        if (FixtureProfile.Find(profile) is { } extra)
+        {
+            extra.World(world);
+            world.SaveDB(); //没加东西就不再存：多存一次会留下备份，「首次建库」那类场景就不是空目录了
+        }
         Check.That(File.Exists(Envir.DatabasePath), "验收世界库没有生成");
         if (world.AccountList.Count > 0) world.SaveAccounts();
         if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
@@ -1402,6 +1408,7 @@ internal static class Fixture
         File.WriteAllText(Path.Combine(Settings.DropPath, "RegressionHen.txt"),
             profile is "element-rolls" or "quality-tables" ? "1/1 RegressionSword\n" :
             profile == "et-timed-elements" ? "1/100000000 RegressionPotion\n" : "1/1 RegressionPotion\n");
+        FixtureProfile.Find(profile)?.Scripts();
         DisplayNames.Load("Localization/Chinese");
     }
 

@@ -290,6 +290,9 @@ namespace Server.MirObjects
             PendingGuildInvite = null;
             if (Node == null) return;
 
+            ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
+            if (Node == null) return;
+
             safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
@@ -646,6 +649,7 @@ namespace Server.MirObjects
                     CompleteMine(action.Params);
                     break;
                 case DelayedType.NPC:
+                    action.FlaggedToRemove = true; //页里让人下线时，不会把正在跑的这条再跑一遍
                     CompleteNPC(action.Params);
                     break;
                 case DelayedType.PersonalNpcTimer:
@@ -2536,6 +2540,7 @@ namespace Server.MirObjects
                 //物品框命令：GM @重载物品框、@看附加 位置（见 ItemBoxSystem.cs）
                 if (ItemBoxSystem.ProcessCommand(this, parts)) return;
                 if (PlayerAttrSystem.ProcessCommand(this, parts)) return; //人物属性和自定义BUFF（claude/player-attr-buff）
+                if (CustomEquipmentSets.ProcessCommand(this, parts)) return; //GM @重载套装（claude/custom-equipment-sets）
                 //主界面常驻按钮命令：GM @重载主界面按钮、@清除主界面按钮状态（见 MainButtons.cs）
                 if (MainButtons.ProcessCommand(this, parts)) return;
                 if (DropVisibility.ProcessCommand(this, parts)) return;

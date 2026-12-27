@@ -113,6 +113,7 @@ namespace Server.MirEnvir
             new("设倍率", new[] { "设倍率" }, 1),
             new("地图倍率", new[] { "地图倍率" }, 1),
             new("TESTSTATUS", new[] { "TESTSTATUS" }, 1),
+            new("RELOADCUSTOMSETS", new[] { "RELOADCUSTOMSETS", "重载套装" }, 1),
         };
         private static readonly HashSet<string> Reserved = new(
             ("RECYCLE 回收 一键回收 自动回收 BOSS BOSS刷新 BOSS时间 BOSS窗口 BOSSWINDOW BOSS文字 BOSSTEXT " +
