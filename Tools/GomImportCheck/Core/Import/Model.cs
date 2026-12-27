@@ -43,6 +43,8 @@ public sealed class ImportResult
     public List<Remark> Remarks { get; } = [];
     public List<Tally> Tallies { get; } = [];
     public List<string> Warnings { get; } = [];
+    /// <summary>没读出来、少了它就不算搬成的东西。有一条，结论就是红的。</summary>
+    public List<string> Broken { get; } = [];
     /// <summary>搬进来的每一条，写进明细给用户核对。</summary>
     public List<ItemInfo> Items { get; } = [];
     public List<MonsterInfo> Monsters { get; } = [];

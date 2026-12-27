@@ -16,6 +16,7 @@ namespace Server.MirObjects
         };
 
         private const int MaxTimedAbilities = 200;
+        private const int MaxAbility = 1_000_000_000; //一个属性累计最多加减 10 亿
         private readonly List<(Stat Stat, long Value, long Until)> _gomAbilities = new(); //Until 为 0 就是不限时
 
         /// <summary>+ 和 - 在原来的基础上累加，限时的各算各的时间；= 把这条命令以前给这个属性的都去掉再设。</summary>
@@ -33,7 +34,7 @@ namespace Server.MirObjects
                 else
                 {
                     int at = _gomAbilities.FindIndex(a => a.Stat == stat && a.Until == 0);
-                    if (at >= 0) _gomAbilities[at] = (stat, Math.Clamp(_gomAbilities[at].Value + amount, -int.MaxValue, int.MaxValue), 0);
+                    if (at >= 0) _gomAbilities[at] = (stat, Math.Clamp(_gomAbilities[at].Value + amount, -MaxAbility, MaxAbility), 0);
                     else _gomAbilities.Add((stat, amount, 0));
                 }
             }
@@ -45,14 +46,16 @@ namespace Server.MirObjects
         internal Stats GomAbilityTotal()
         {
             var total = new Stats();
+            AddScriptStates(total);
             foreach (var group in _gomAbilities.GroupBy(a => a.Stat))
-                total[group.Key] = (int)Math.Clamp(group.Sum(a => a.Value), -int.MaxValue, int.MaxValue);
+                total[group.Key] = (int)Math.Clamp(total[group.Key] + group.Sum(a => a.Value), -MaxAbility, MaxAbility);
             return total;
         }
 
         /// <summary>每次循环看一眼有没有到期的。</summary>
         internal void ExpireGomAbilities()
         {
+            ExpireScriptStates();
             if (_gomAbilities.Count == 0 || _gomAbilities.RemoveAll(a => a.Until > 0 && Envir.Time >= a.Until) == 0) return;
             RefreshStats();
             PlayerAttrSystem.SendState(this);
@@ -60,16 +63,21 @@ namespace Server.MirObjects
 
         #endregion
 
-        /// <summary>收走身上穿着的装备。不够数就一件都不收。婚戒、租来的、正骑着的坐骑不收。</summary>
-        internal bool TakeWornItems(ItemInfo info, int count)
+        /// <summary>这个位置上的装备能不能收走。婚戒、租来的、正骑着的坐骑不收。</summary>
+        internal bool CanTakeWorn(int slot)
+        {
+            UserItem item = Info.Equipment[slot];
+            return item != null && !BagSlotTable.IsBagIndex(slot) && item.WeddingRing == -1 && item.RentalInformation == null &&
+                !(RidingMount && slot == (int)EquipmentSlot.Mount);
+        }
+
+        /// <summary>收走身上穿着的装备。不够数就一件都不收。</summary>
+        internal bool TakeWornItems(Predicate<UserItem> match, int count)
         {
             var worn = new List<int>();
             for (int i = 0; i < Info.Equipment.Length; i++)
             {
-                UserItem item = Info.Equipment[i];
-                if (item?.Info?.Index != info.Index || BagSlotTable.IsBagIndex(i) || item.WeddingRing != -1 || item.RentalInformation != null) continue;
-                if (RidingMount && i == (int)EquipmentSlot.Mount) continue;
-                worn.Add(i);
+                if (CanTakeWorn(i) && match(Info.Equipment[i])) worn.Add(i);
             }
             if (worn.Sum(i => (long)Info.Equipment[i].Count) < count) return false;
 

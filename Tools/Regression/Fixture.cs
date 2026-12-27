@@ -24,7 +24,7 @@ internal static class Fixture
     internal static string FunctionPage(string message) =>
         $"[@_CustomCommand(QaEtEcho)]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
 
-    public const string LoginReference = "#INSERT [SystemScripts\\00Default\\Login.txt] @Main";
+    public static readonly string LoginReference = "#INSERT [" + Path.Combine("SystemScripts", "00Default", "Login.txt") + "] @Main";
     internal static string LoginPage(string message) =>
         $"[@_Login]\n#ACT\nLOCALMESSAGE \"{message}\" System\n";
 
@@ -392,6 +392,7 @@ internal static class Fixture
         if (profile == "player-attr-buff")
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "PlayerAttrBuffConfig.txt"),
                 "Configs/CustomBuffs.ini", overwrite: true);
+        LinuxPaths.ShareLocalization();
         if (profile == "box-added")
             File.WriteAllText("Configs/ItemBox.ini", "[附加属性]\nMaxValue=25\nMinValue=0\n");
         if (profile == "ini-errors")

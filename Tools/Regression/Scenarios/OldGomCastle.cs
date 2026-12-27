@@ -20,6 +20,8 @@ internal sealed class OldGomCastleProfile : FixtureProfile
         chief.Inventory[3].Count = 5;
         for (int i = 0; i < member.Inventory.Length; i++) member.Inventory[i] = world.CreateFreshItem(bulk);
         member.Equipment[(int)EquipmentSlot.RingL] = world.CreateFreshItem(ring);
+        member.Equipment[(int)EquipmentSlot.RingR] = world.CreateFreshItem(ring); //结婚用过的，收不走
+        member.Equipment[(int)EquipmentSlot.RingR].WeddingRing = 1;
         world.ConquestInfoList.Add(new ConquestInfo { Index = 1, Name = "验收城堡", MapIndex = 1, PalaceIndex = 1, FullMap = true, Type = ConquestType.Request });
         Directory.CreateDirectory(Settings.ConquestsPath);
         Castle(Settings.ConquestsPath, -1);
@@ -40,6 +42,10 @@ internal sealed class OldGomCastleProfile : FixtureProfile
         ("收无", "", "TAKEW 没有这东西", "OK"), ("收缺", "", "TAKEW", "OK"),
         ("穿衣", "", "TAKEON 验收布衣 0", "OK"), ("穿戒七", "", "AUTOTAKEONITEM 验收信物戒指 7", "OK"), ("穿戒八", "", "TAKEON 验收信物戒指 8", "OK"), ("穿符", "", "TAKEON 验收护符 9", "OK"),
         ("穿错位", "", "TAKEON 验收信物戒指 1", "OK"), ("穿没位", "", "TAKEON 验收信物戒指 99", "OK"),
+        ("换金", "CHECKITEMW 验收信物戒指", "TAKEW 验收信物戒指\nGIVEGOLD 777", ""), ("硬换", "", "TAKEW 验收信物戒指\nGIVEGOLD 777", "OK"), ("写错换", "", "TAKEW\nGIVEGOLD 777", "OK"),
+        ("戴着", "CHECKITEMW 验收信物戒指", "", ""), ("敏负", "", "CHANGEHUMABILITY 19 - 2000000000\nCHANGEHUMABILITY 18 - 2000000000", "OK"),
+        ("攻满", "", "CHANGEHUMABILITY 6 + 2147483647\nCHANGEHUMABILITY 6 + 2147483647\nCHANGEHUMABILITY 5 + 2147483647\nCHANGEHUMABILITY 2 + 2147483647", "<$MAXDC>"),
+        ("血负", "", "CHANGEHUMABILITY 11 - 2147483647", "<$MAXHP>"), ("血回", "", "CHANGEHUMABILITY 11 = 0", "OK"),
         ("加攻", "", "CHANGEHUMABILITY 6 + 10", "<$MAXDC>"), ("再加攻", "", "CHANGEHUMABILITY 6 + 5 3", "<$MAXDC>"), ("减攻", "", "CHANGEHUMABILITY 6 - 4", "<$MAXDC>"),
         ("设攻", "", "CHANGEHUMABILITY 6 = 3", "<$MAXDC>"), ("看攻", "", "", "<$MAXDC>"), ("加血", "", "CHANGEHUMABILITY 11 + 1000 0", "OK"),
         ("错号", "", "CHANGEHUMABILITY 21 + 1", "OK"), ("错符", "", "CHANGEHUMABILITY 6 * 1", "OK"), ("错数", "", "CHANGEHUMABILITY 6 + -3", "OK"), ("错秒", "", "CHANGEHUMABILITY 6 + 3 半天", "OK")));
@@ -58,6 +64,7 @@ internal static partial class Scenarios
         using (var member = await Join(2, port, false, token, customTooltip: true))
         {
             Task Say(Bot bot, string page, string expected = "OK") => OldGomPages.Page(bot, page, expected, token);
+            Task Stop(Bot bot, string page) => OldGomPages.Stops(bot, page, token);
 
             //没有行会：全部不成立
             await Say(chief, "城", "N");
@@ -92,21 +99,53 @@ internal static partial class Scenarios
             await Say(chief, "穿符");
 
             //收身上的：不够数一件都不收，够数刷新；叠着的按数量减；背包满不影响
-            await Say(chief, "收三");
+            await Stop(chief, "收三");
             await chief.Ping(token);
             Check.That(!chief.HasBuffered<S.DeleteItem>(_ => true), "数量不够却收了东西");
             await Say(chief, "收一");
             await chief.Expect<S.DeleteItem>(token, p => p.Count == 1);
             await Say(chief, "收符");
             await chief.Expect<S.DeleteItem>(token, p => p.Count == 2);
-            await Say(chief, "收零");
-            await Say(chief, "收无");
-            await Say(chief, "收缺");
+            await Stop(chief, "收零");
+            await Stop(chief, "收无");
+            await Stop(chief, "收缺");
             await Say(member, "收一");
             await member.Expect<S.DeleteItem>(token, p => p.Count == 1);
-            await Say(member, "收一");
+            await Stop(member, "收一");
             await member.Ping(token);
             Check.That(!member.HasBuffered<S.DeleteItem>(_ => true), "身上没有却收了背包里的");
+
+            //收不到就不给：婚戒收不走，写错也一样；别人看得到自己戴着婚戒
+            await Say(member, "戴着", "Y");
+            await Say(member, "换金", "N");
+            await Stop(member, "硬换");
+            await Stop(member, "写错换");
+            await member.Ping(token);
+            Check.That(!member.HasBuffered<S.GainedGold>(_ => true) && !member.HasBuffered<S.DeleteItem>(_ => true), "没收到东西却给了金币");
+
+            //属性扣到底、加到顶，挨打和打人都不停服
+            await Say(member, "敏负");
+            await Say(member, "血负", "1");
+            await Say(member, "血回");
+            await Say(member, "攻满", "1000000000");
+            await member.Chat("@GAMEMASTER", token);
+            await chief.Chat("@GAMEMASTER", token);
+            await Place(chief, 19, 18, token);
+            await Place(member, 20, 18, token);
+            foreach (var bot in new[] { chief, member }) await bot.Send(new C.ChangeAMode { Mode = AttackMode.All }, token);
+            for (int i = 0; i < 4; i++)
+            {
+                await Swing(chief, MirDirection.Right, token);
+                await Task.Delay(1400, token);
+            }
+            await Swing(member, MirDirection.Left, token);
+            await member.Ping(token);
+            await chief.Ping(token);
+        }
+        using (var chief = await Join(1, port, false, token, customTooltip: true))
+        {
+            Task Say(Bot bot, string page, string expected = "OK") => OldGomPages.Page(bot, page, expected, token);
+            await chief.Send(new C.TownRevive(), token);
 
             //临时属性
             await Say(chief, "看攻", "8"); //战士 40 级本来就有 8 点

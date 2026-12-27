@@ -17,7 +17,7 @@ namespace Server.MirEnvir
     /// </summary>
     public static partial class ScriptTriggers
     {
-        private static readonly Regex OldGomPage = new(@"^(?:(Mag(?:SelfFunc|TagFuncEx|TagFunc|MonFunc))(\d{1,5})|DropItem\d{1,9}|HumDropItem|ItemDamage(?:1[0-6]|\d))$",
+        private static readonly Regex OldGomPage = new(@"^(?:(Mag(?:SelfFunc|TagFuncEx|TagFunc|MonFunc))(\d{1,5})|DropItem\d{1,9}|HumDropItem|ChangeSPTimeOut(?:[12]?\d|30)|ItemDamage(?:1[0-6]|\d))$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         /// <summary>00Default.txt 里这些页要载入。技能号不认识也载入，但写日志，不悄悄当没看见。</summary>
@@ -35,9 +35,27 @@ namespace Server.MirEnvir
         /// <summary>放魔法。targetID 是客户端点中的目标，没有就是对自己或地面。</summary>
         internal static void OnOldGomMagic(PlayerObject player, UserMagic magic, uint targetID)
         {
-            if (magic?.Info == null) return;
+            if (magic?.Info == null || magic.IsScriptCast) return; //脚本放的技能不算，不然在页里放技能会自己触发自己
             MapObject target = targetID == 0 ? null : FindObject(player, targetID);
-            QueueOldGomSkill(player, magic.Spell, magic.Level, target);
+            QueueOldGomSkill(player, magic.Spell, magic.Level, Reaches(player, magic.Spell, target) ? target : null);
+        }
+
+        private const int MaxCastRange = 10; //和引擎找施法目标用的距离一样
+
+        //这些是帮人的技能，不要求对方能打
+        private static readonly HashSet<Spell> HelpfulSpells = new()
+        {
+            Spell.Healing, Spell.MassHealing, Spell.HealingCircle, Spell.Purification, Spell.SoulShield, Spell.BlessedArmour,
+            Spell.UltimateEnhancer, Spell.EnergyShield, Spell.Hiding, Spell.MassHiding, Spell.Revelation,
+        };
+
+        /// <summary>真的够得着、打得到才算“对别人放”。够不着、在安全区、对方不能打的，只算放了技能。</summary>
+        private static bool Reaches(PlayerObject player, Spell spell, MapObject target)
+        {
+            if (target == null) return false;
+            if (target == player) return true;
+            if (target.Dead || !Functions.InRange(player.CurrentLocation, target.CurrentLocation, MaxCastRange)) return false;
+            return HelpfulSpells.Contains(spell) || target.IsAttackTarget(player) && !target.IsFriendlyTarget(player);
         }
 
         /// <summary>带剑法的攻击，目标取正前方那一格。</summary>
@@ -48,7 +66,7 @@ namespace Server.MirEnvir
             MapObject target = null;
             if (player.CurrentMap?.ValidPoint(player.Front) == true)
                 target = player.CurrentMap.GetCell(player.Front)?.Objects?.FirstOrDefault(ob => !ob.Dead && ob.Race is ObjectType.Player or ObjectType.Monster);
-            QueueOldGomSkill(player, spell, player.GetMagic(spell)?.Level ?? 0, target);
+            QueueOldGomSkill(player, spell, player.GetMagic(spell)?.Level ?? 0, Reaches(player, spell, target) ? target : null);
         }
 
         private static void QueueOldGomSkill(PlayerObject player, Spell spell, int level, MapObject target)
@@ -84,6 +102,13 @@ namespace Server.MirEnvir
         };
 
         #endregion
+
+        /// <summary>CHANGESP 开的特殊属性到时间了。</summary>
+        internal static void OnSpecialTimeOut(PlayerObject player, int number)
+        {
+            string page = $"[@ChangeSPTimeOut{number}]";
+            if (HasPage(page)) Enqueue(player, new[] { page }, new Dictionary<string, string>());
+        }
 
         #region 物品
 
