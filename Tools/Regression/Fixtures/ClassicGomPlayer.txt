@@ -3,6 +3,7 @@
 <穿/@Wear> <弄坏/@Break> <修/@Repair> <白修/@Free> <花光/@Poor> <坏头盔/@Helmet>
 <一个/@Dice> <另一支/@DiceElse> <三个/@Dices> <自己掷/@Roll> <放装备/@Box> <退回/@Return> <拿走/@Take>
 <点数/@Points> <加点/@Use> <不够/@Short> <减点/@Back> <两项/@Pair> <重置/@Reset> <查点/@Show> <直接加/@Plain> <写错/@Bad>
+<手气/@Luck> <白掷/@Cheat> <扣不起/@Broke> <空收/@TakeNone> <乱改/@Outside>
 
 [@Wear]
 #ACT
@@ -58,14 +59,54 @@ PLAYDICE 1 @DiceEnd
 
 [@Dices]
 #ACT
+MOV D0 4
+MOV U3001 6
 PLAYDICE 3 @DicesEnd
 [@DicesEnd]
 #ACT
-LOCALMESSAGE "QA-OLD:<$STR(D0)>:<$STR(D1)>:<$STR(D2)>:<$STR(U3002)>:<$ROLLRESULT>" System
+LOCALMESSAGE "QA-OLD:<$STR(D0)>:<$STR(U3001)>:<$STR(D2)>:<$STR(U3002)>:<$ROLLRESULT>" System
 
 [@Roll]
 #ACT
 PLAYDICE 10 @DicesEnd
+
+[@Luck]
+#ACT
+PLAYDICE 1 @LuckEnd
+[@LuckEnd]
+#ACT
+SUM D0 D1
+INC D0 5
+LOCALMESSAGE "QA-OLD:<$ROLLRESULT>:0" System
+
+[@Cheat]
+#ACT
+;错
+USEBONUSPOINT 6 + 9999
+;完
+PLAYDICE 1 @LuckEnd
+
+[@Broke]
+#ACT
+BONUSPOINT = 3
+BONUSPOINT - 4
+LOCALMESSAGE "QA-OLD:错" System
+#IF
+#ACT
+LOCALMESSAGE "QA-OLD:<$BONUSPOINT>" System
+BONUSPOINT = 0
+
+[@TakeNone]
+#ACT
+TAKEDLGITEM
+LOCALMESSAGE "QA-OLD:错" System
+
+[@Outside]
+#ACT
+;错
+CHANGEDAMAGEVALUE 1 + 20
+;完
+LOCALMESSAGE "QA-OLD:错" System
 
 [@Box]
 #ACT

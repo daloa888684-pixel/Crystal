@@ -59,6 +59,7 @@ public partial class NPCSegment
                 if (!call.Number(2, 0, int.MaxValue, "行数", out long limit)) return false;
                 long row = -1;
                 if (!GomTextFiles.TryResolve(call.Text(0), out string path, out string error)) call.Fail(error);
+                else if (!File.Exists(path)) call.Fail($"没有名单文件 {call.Text(0)}，当成不在名单里");
                 else if (GomTextFiles.PeekLines(path, out error) is not { } lines) call.Fail(error);
                 else
                 {
