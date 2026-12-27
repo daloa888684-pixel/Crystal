@@ -124,7 +124,11 @@ namespace Server.MirDatabase
                     continue;
                 }
 
-                if (drop.level <= 0 || drop.level > Globals.MaxDragonLevel) return;
+                if (drop.level <= 0 || drop.level > Globals.MaxDragonLevel)
+                {
+                    MessageQueue.Enqueue($"爆率文件 DragonItem：等级要写 1 到 {Globals.MaxDragonLevel}，这一行不用：{lines[i]}");
+                    continue;
+                }
                 Drops[drop.level - 1].Add(drop);
             }
 
@@ -155,7 +159,7 @@ namespace Server.MirDatabase
 
                 DropInfo info = new DropInfo();
 
-                if (!int.TryParse(parts[0].Substring(2), out info.Chance)) return null;
+                if (parts.Length < 2 || !Server.MirDatabase.DropInfo.TryChance(parts[0], out info.Chance)) return null;
                 if (string.Compare(parts[1], "Gold", StringComparison.OrdinalIgnoreCase) == 0)
                 {
                     if (parts.Length < 4) return null;

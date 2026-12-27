@@ -151,7 +151,7 @@ try
         Check("写成了显示名", Has("物品不存在", bad, 2, "RedHerb"));
         Check("注释粘在物品名上", Has("物品不存在", bad, 3, "空一格"));
         Check("分子不是 1", Has("几率写错", bad, 4, "1/100"));
-        Check("分母是 0", Has("几率写错", bad, 5, "每次都掉"));
+        Check("分母是 0", Has("读不了的行", bad, 5, "大于 0"));
         Check("用了 Tab", Has("读不了的行", bad, 6, "Tab"));
         Check("后面多写了数量", Has("多写的字", bad, 7));
         Check("GOM 的组", Has("组写错", bad, 8, "GOM"));
@@ -297,9 +297,9 @@ try
             ("#INSERT[公用/药水.txt]\n", 0, Level.必须改, "中间空一格"),
             (";#INSERT [公用/药水.txt]\n", 0, Level.必须改, "照样"),
             ("#INSERT [公用/药水.txt]\n#INSERT [公用/药水.txt]\n", 1, Level.必须改, "两份"),
-            ("1/3 小红药\n#INSERT [没有.txt]\n", 1, Level.开不了服, "服开不起来"),
-            ("1/3 小红药\n#INSERT [试验怪.txt]\n", 1, Level.开不了服, "服开不起来"),
-            ("1/3 小红药\n- 小蓝药\n", 1, Level.开不了服, "服开不起来"),
+            ("1/3 小红药\n#INSERT [没有.txt]\n", 1, Level.必须改, "不存在"),
+            ("1/3 小红药\n#INSERT [试验怪.txt]\n", 1, Level.必须改, "绕成了圈"),
+            ("1/3 小红药\n- 小蓝药\n", 1, Level.必须改, "几率写错"),
         ];
         foreach (var (text, line, level, words) in told)
         {
