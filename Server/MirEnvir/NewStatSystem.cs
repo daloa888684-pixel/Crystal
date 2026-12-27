@@ -389,7 +389,7 @@ namespace Server.MirEnvir
             // 同一次命中最多触发一次暴击。保留原生判定、公式和出手顺序。
             if (Envir.Random.Next(100) < (attacker.Stats[Stat.CriticalRate] * Settings.CriticalRateWeight))
             {
-                damage = Math.Min(int.MaxValue, damage + (int)Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)));
+                damage = (int)Math.Clamp(damage + Math.Floor(damage * (((double)attacker.Stats[Stat.CriticalDamage] / (double)Settings.CriticalDamageWeight) * 10)), 0D, int.MaxValue);
                 return true;
             }
             if (!Enabled || damage <= armour) return false;

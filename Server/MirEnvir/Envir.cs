@@ -96,9 +96,9 @@ namespace Server.MirEnvir
         public int Next() =>
             RandomWrapper.Value.Next();
         public int Next(int maxValue) =>
-            RandomWrapper.Value.Next(maxValue);
+            maxValue <= 0 ? 0 : RandomWrapper.Value.Next(maxValue);
         public int Next(int minValue, int maxValue) =>
-            RandomWrapper.Value.Next(minValue, maxValue);
+            maxValue <= minValue ? minValue : RandomWrapper.Value.Next(minValue, maxValue);
     }
 
     public partial class Envir
