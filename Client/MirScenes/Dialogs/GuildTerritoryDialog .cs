@@ -330,6 +330,7 @@ namespace Client.MirScenes.Dialogs
 
         public void UpdateInterface()
         {
+            Reset(); //换了一页内容，原来点中的那行可能已经不是同一块了
             for (int i = 0; i < GTRowList.Count; i++)
             {
                 if (GTMapList.Count > i)
