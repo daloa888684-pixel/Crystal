@@ -210,6 +210,7 @@ public sealed class DataConverter
                 if (c.Length < 7 || !Int(c[1], out int x) || !Int(c[2], out int y) || !Int(c[4], out int range) || !Int(c[5], out int count) || !Int(c[6], out int delay))
                 { failed++; Bad(title, name, i + 1, line, "列数不够或者数字写错，应该是 地图 X Y 怪物 范围 数量 间隔"); continue; }
                 if (!Fits(x, y, range, count, delay)) { failed++; Bad(title, name, i + 1, line, "数字太大，引擎最多 32767"); continue; }
+                if (x < 0 || y < 0 || range < 0 || count < 0 || delay < 0) { failed++; Bad(title, name, i + 1, line, "坐标、范围、数量、间隔不能是负数"); continue; }
                 bool map = Maps.Count == 0 || Maps.Contains(c[0]), monster = _result.Database.Monsters.Count == 0 || _result.Database.Monsters.Contains(c[3]);
                 if (!map) _result.Missing.Add(new("地图", c[0], name, i + 1, line));
                 if (!monster) _result.Missing.Add(new("怪物", c[3], name, i + 1, line));
@@ -378,12 +379,14 @@ public sealed class DataConverter
                 if (!_engine.ReadsDrop(text.Split("\r\n")[0].Replace(" " + item, " " + probe))) { failed++; Fail("引擎不收这一行"); continue; }
                 output.Append(text).Append("\r\n");
                 if (text == line) direct++;
-                else { changed++; _result.Changes.Add(new("", file, number, raw.Trim(), text.Replace("\r\n", " ⏎ "), c[0] != rate ? "几率换成 1/几" : "格式换成引擎的", false)); }
+                else { changed++; _result.Changes.Add(new("", file, number, raw.Trim(), text.Replace("\r\n", " ⏎ "), c[0] != rate ? Exact(odds) ? "几率换成 1/几" : $"引擎只能写 1/几，{c[0]} 取了最近的 {rate}{(rate == "1/1" ? "，变成每次都出" : "")}" : "格式换成引擎的", c[0] != rate && !Exact(odds))); }
 
                 void Fail(string reason) { Bad(title, file, number, line, reason); output.Append("; [不支持] ").Append(line).Append("\r\n"); }
             }
             if (depth == 0 && (groups != 0 || waiting)) _result.Warnings.Add($"{file}：爆率分组的括号不成对，进游戏前看一下");
         }
+
+        static bool Exact(Match odds) => long.Parse(odds.Groups[2].Value, CultureInfo.InvariantCulture) % long.Parse(odds.Groups[1].Value, CultureInfo.InvariantCulture) == 0;
 
         static string? Chance(string top, string bottom)
         {

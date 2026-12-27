@@ -280,6 +280,9 @@ namespace Server.MirObjects
         {
             if (Node == null) return;
 
+            ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
+            if (Node == null) return;
+
             safeZoneTriggersReady = false;
             DuelArena.End(this);
             ScriptTriggers.OnLogout(this); //脚本触发（feature-script-vars）
@@ -641,6 +644,7 @@ namespace Server.MirObjects
                     CompleteMine(action.Params);
                     break;
                 case DelayedType.NPC:
+                    action.FlaggedToRemove = true; //页里让人下线时，不会把正在跑的这条再跑一遍
                     CompleteNPC(action.Params);
                     break;
                 case DelayedType.PersonalNpcTimer:
