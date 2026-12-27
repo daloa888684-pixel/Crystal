@@ -8,12 +8,16 @@ internal static class ScriptLayout
 {
     private static readonly Regex Directive = new(@"^#(IF|OR|ACT|SAY|ELSEACT|ELSESAY|CALL|CALLEX|INSERT|INCLUDE)(?=[\s(]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    /// <summary>段落指令和页名前面有空白的，挪到行首。别的行原样返回。</summary>
+    /// <summary>页名后面跟着说明。不去掉的话引擎不认为上一页到这里结束。</summary>
+    private static readonly Regex NotedHeader = new(@"^(\[(?:@[^\[\]]+|TRADE|TYPES|USEDTYPES|QUESTS|RECIPE|SPEECH)\])\s*(?:;|//)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>段落指令和页名前面有空白的，挪到行首；页名后面的说明去掉。别的行原样返回。</summary>
     public static string Head(string line)
     {
-        if (line.Length == 0 || line[0] is not (' ' or '\t' or '#')) return line;
+        if (line.Length == 0 || line[0] is not (' ' or '\t' or '#' or '[')) return line;
         string text = line.TrimStart(' ', '\t');
         if (Directive.IsMatch(text)) return Spaces(text);
+        if (NotedHeader.Match(text) is { Success: true } noted) return noted.Groups[1].Value;
         return text.StartsWith("[@", StringComparison.Ordinal) && text.TrimEnd().EndsWith(']') ? text : line;
     }
 

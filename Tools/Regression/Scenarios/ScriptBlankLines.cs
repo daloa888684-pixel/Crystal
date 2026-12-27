@@ -73,7 +73,7 @@ internal static partial class Scenarios
             File.WriteAllText(shared, "\t[@Shared]\n{\n\t#ACT\n\tLOCALMESSAGE\t\"QA-TAB:引用\"\tSystem\n}\n");
             WriteNpc(node, "RegressionGuide", string.Join('\n',
             [
-                "[@Main]", "#SAY", "首页内容", "\t缩进的话\t照样显示 <成/@Pass> <否/@Fail> <指令/@Head> <跳/@Jump> <页/@Page> <引/@Shared> <注/@Note>", "",
+                "[@Main]", "#SAY", "首页内容", "\t缩进的话\t照样显示 <成/@Pass> <否/@Fail> <指令/@Head> <跳/@Jump> <页/@Page> <引/@Shared> <注/@Note> <名/@Named>", "",
                 "[@Pass]", "#IF", "\tLEVEL\t>\t0", "  \tLEVEL > 0", "#ACT", "\t\tMOV\tU31\t7", "\tLOCALMESSAGE\t\"QA-TAB:成 <$STR(U31)>\ta b\"\tSystem\t", "",
                 "[@Fail]", "#IF", "\tLEVEL\t>\t60000", "#ACT", "LOCALMESSAGE \"QA-TAB:不该成\" System", "#ELSEACT", "\tLOCALMESSAGE \"QA-TAB:否\" System", "",
                 "[@Head]", "\t#IF\t", "\tLEVEL > 60000", "\t#ACT", "\tLOCALMESSAGE \"QA-TAB:不该成\" System", "  #ELSEACT", "\tLOCALMESSAGE \"QA-TAB:指令\" System", "",
@@ -81,14 +81,16 @@ internal static partial class Scenarios
                 "\t[@Landing]", "#ACT", "LOCALMESSAGE \"QA-TAB:跳到\" System", "",
                 "  [@Page]", "#ACT", "LOCALMESSAGE \"QA-TAB:页\" System", "",
                 "[@Note]", "#IF", "\t;说明", "\t//说明", "LEVEL > 0", "#ACT", "\t; 说明", "LOCALMESSAGE \"QA-TAB:注\" System", "",
+                "[@Named] ;页名后面带说明", "#ACT ;说明", "LOCALMESSAGE \"QA-TAB:名\" System", "",
+                "[@After]//下一页", "#ACT", "LOCALMESSAGE \"QA-TAB:串页\" System", "",
                 "\t#INCLUDE\t[SystemScripts\\缩进引用.txt]\t@Shared",
             ]).Replace("\t#INCLUDE", "[@Shared]\n\t#INCLUDE", StringComparison.Ordinal));
         });
         using var bot = await Join(1, Lab.FirstPort, true, token);
         uint npc = await OpenGuide(bot, token);
-        string expected = "成 7\ta b；否；指令；跳到；页；引用；注";
+        string expected = "成 7\ta b；否；指令；跳到；页；引用；注；名";
         var said = new List<string>();
-        foreach (string key in new[] { "Pass", "Fail", "Head", "Jump", "Page", "Shared", "Note" })
+        foreach (string key in new[] { "Pass", "Fail", "Head", "Jump", "Page", "Shared", "Note", "Named" })
         {
             await bot.Call(npc, token);
             await bot.Expect<S.NPCResponse>(token, page => page.Page.Any(row => row.StartsWith("\t缩进的话\t照样显示", StringComparison.Ordinal)));
@@ -105,6 +107,6 @@ internal static partial class Scenarios
         string[] noise = Directory.GetFiles(Path.Combine(evidence, "缩进"), "server-*.log").SelectMany(File.ReadAllLines)
             .Where(row => row.Contains("脚本报错｜") && (row.Contains("RegressionGuide.txt｜") || row.Contains("缩进引用"))).ToArray();
         Check.That(noise.Length == 0, "写对了的行也报错：" + string.Join("\n", noise));
-        return "指令、页名、判断、动作前面有空格或制表符都认，参数用制表符隔开也认，对话文字和引号里的制表符不动";
+        return "指令、页名、判断、动作前面有空格或制表符都认，参数用制表符隔开、页名后面带说明也认，对话文字和引号里的制表符不动";
     }
 }
