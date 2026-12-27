@@ -3517,6 +3517,7 @@ namespace Server.MirEnvir
             DynamicNpcRoutes.Start();
             ScriptExternalData.Start();
             GameValidation.Load();
+            RuntimeGuard.Run("统计物品记录", this, static world => world.ReportItemRecords());
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnvirStarted));           
 
