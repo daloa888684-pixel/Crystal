@@ -43,7 +43,7 @@ internal static partial class Scenarios
         uint npc = await OpenGuide(bot, token);
         var wrong = new List<string>();
         foreach (var (typed, expected) in new[] { ("A9", "A9"), ("U71", "U71"), ("GLOBAL 甲", "GLOBAL 甲"), ("你好 123", "你好 123"),
-            ("一\r\n[二]\t三", "一[二]三"), (new string('长', 300), new string('长', 128)) })
+            ("一\r\n[二]\t三", "一[二]三"), ("<Img|id=1>", "＜Img｜id=1＞"), ("<I\tmg|id=1>", "＜Img｜id=1＞"), (new string('长', 300), new string('长', 128)) })
         {
             await bot.Call(npc, token);
             await bot.Expect<S.NPCResponse>(token, response => response.Page.Count > 0);
