@@ -106,7 +106,7 @@ namespace Server.MirDatabase
                 password = reader.ReadString();
 
             if (Envir.LoadVersion > 93)
-                Salt = reader.ReadBytes(reader.ReadInt32());
+                Salt = reader.ReadBytes(DurableStore.Count(reader));
 
             if (Envir.LoadVersion > 97)
                 RequirePasswordChange = reader.ReadBoolean();
@@ -114,7 +114,7 @@ namespace Server.MirDatabase
             if (Envir.LoadVersion >= 117)
             {
                 storagePassword = reader.ReadString();
-                StorageSalt = reader.ReadBytes(reader.ReadInt32());
+                StorageSalt = reader.ReadBytes(DurableStore.Count(reader));
                 StoragePasswordLastSet = DateTime.FromBinary(reader.ReadInt64());
             }
 
@@ -134,7 +134,7 @@ namespace Server.MirDatabase
             LastIP = reader.ReadString();
             LastDate = DateTime.FromBinary(reader.ReadInt64());
 
-            int count = reader.ReadInt32();
+            int count = DurableStore.Count(reader);
 
             for (int i = 0; i < count; i++)
             {
@@ -173,7 +173,7 @@ namespace Server.MirDatabase
             Gold = reader.ReadUInt32();
             if (Envir.LoadVersion >= 63) Credit = reader.ReadUInt32();
 
-            count = reader.ReadInt32();
+            count = DurableStore.Count(reader);
 
             Array.Resize(ref Storage, count);
 

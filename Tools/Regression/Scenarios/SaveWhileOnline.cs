@@ -59,7 +59,7 @@ internal static partial class Scenarios
             }
             await Both();
             var clock = Stopwatch.StartNew();
-            using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var block = new BlockTestFile(file, true))
             {
                 await lab.RequestConfiguration(port, "qa-save", "QA-SAVE-START", token);
                 while (clock.Elapsed < TimeSpan.FromSeconds(8))
@@ -71,7 +71,7 @@ internal static partial class Scenarios
                 Check.That(ReadLog().Contains("【存档报警】账号"), "服务端没有报告存盘异常");
                 await lab.RequestConfiguration(port, "qa-state", "QA-STATE-ALARM", token);
                 await Both();
-                Check.That(original.SequenceEqual(File.ReadAllBytes(file)), "旧档被意外修改");
+                Check.That(original.SequenceEqual(File.ReadAllBytes(block.Original)), "旧档被意外修改");
                 timings.Add($"红字状态及写入标记复位 {clock.ElapsedMilliseconds} 毫秒");
             }
             long unlockedAt = clock.ElapsedMilliseconds;

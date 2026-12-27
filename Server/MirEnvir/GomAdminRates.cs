@@ -215,31 +215,24 @@ namespace Server.MirEnvir
 
         private static long NowTicks => DateTime.UtcNow.Ticks;
 
+        private static readonly JsonStore<DataFile> Store = new(FilePath, Envir.Area.倍率, file =>
+        {
+            if (file.Version != 1 || file.Players == null || file.Players.Values.Any(record => record == null))
+                throw new InvalidDataException("倍率的版本或角色记录无效");
+            foreach (var record in file.Players.Values) record.Normalize();
+            if (file.Maps == null || file.Maps.Values.Any(map => map == null))
+                throw new InvalidDataException("地图倍率记录无效");
+            file.Maps = new Dictionary<string, MapRec>(file.Maps, StringComparer.OrdinalIgnoreCase);
+        });
+
         public static void LoadData()
         {
-            lock (Lock)
-            {
-                try
-                {
-                    if (!File.Exists(FilePath)) { _data = new DataFile(); return; }
-                    _data = JsonSerializer.Deserialize<DataFile>(File.ReadAllText(FilePath, Encoding.UTF8)) ?? new DataFile();
-                    _data.Players ??= new Dictionary<int, PlayerRec>();
-                    foreach (var rec in _data.Players.Values) rec?.Normalize();
-                    _data.Maps = new Dictionary<string, MapRec>(_data.Maps ?? new Dictionary<string, MapRec>(), StringComparer.OrdinalIgnoreCase);
-                }
-                catch (Exception ex)
-                {
-                    MessageQueue.Enqueue("读取 Server.MirGomRates.json 失败（管人和倍率）：" + ex.Message);
-                    try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
-                    _data = new DataFile();
-                }
-            }
+            lock (Lock) _data = Store.Load();
         }
 
         public static void SaveData()
         {
-            string json;
-            lock (Lock)
+            lock (Lock) Store.Save(() =>
             {
                 long now = NowTicks;
                 var file = new DataFile
@@ -249,20 +242,8 @@ namespace Server.MirEnvir
                     AllMaps = _data.AllMaps != null && MapActive(_data.AllMaps, now) ? _data.AllMaps : null,
                     Maps = _data.Maps.Where(x => x.Value != null && MapActive(x.Value, now)).ToDictionary(x => x.Key, x => x.Value),
                 };
-                json = JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            }
-
-            try
-            {
-                string tmp = FilePath + "n";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
-                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
-                File.Move(tmp, FilePath, true);
-            }
-            catch (Exception ex)
-            {
-                MessageQueue.Enqueue("保存 Server.MirGomRates.json 失败：" + ex.Message);
-            }
+                return JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            });
         }
 
         private static PlayerRec Rec(PlayerObject player, bool create)

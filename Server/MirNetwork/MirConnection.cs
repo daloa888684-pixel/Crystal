@@ -147,10 +147,13 @@ namespace Server.MirNetwork
             transportClosed = true;
             Disconnecting = true;
             if (error == null || !Connected) return;
-            if (error.GetBaseException() is SocketException socket &&
-                socket.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.NotConnected)
+            var cause = error.GetBaseException();
+            if (cause is ObjectDisposedException || cause is SocketException
+                { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted or
+                    SocketError.NotConnected or SocketError.Shutdown })
             {
-                MessageQueue.Enqueue($"网络连接已中断｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜{socket.SocketErrorCode}");
+                string reason = cause is SocketException socket ? socket.SocketErrorCode.ToString() : "连接已释放";
+                MessageQueue.Enqueue($"网络连接已中断｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜{reason}");
                 return;
             }
             RuntimeGuard.Report(phase, error, this);

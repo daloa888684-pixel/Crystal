@@ -94,7 +94,7 @@ internal sealed class Lab : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            if (profile is "runtime-exit" or "persist-probe")
+            if (profile is "runtime-exit" or "persist-probe" || profile.StartsWith("storage-", StringComparison.Ordinal))
             {
                 await process.WaitForExitAsync(deadline.Token);
                 Check.That(process.ExitCode == 0, "隔离测试进程未正常返回");
@@ -235,6 +235,12 @@ internal sealed class Lab : IAsyncDisposable
         var world = Envir.Main;
         if (profile == "worker-fresh" || reopen && File.Exists("QaWorkerSettings"))
             Scenarios.CheckWorkerStart(world, report, profile == "worker-fresh");
+        if (profile.StartsWith("storage-", StringComparison.Ordinal))
+        {
+            try { Scenarios.StorageChecks(world, report, profile); }
+            finally { errorLog.Close(); }
+            return;
+        }
         if (profile == "persist-probe")
         {
             try { Scenarios.StorageBeforeStart(world, report); }

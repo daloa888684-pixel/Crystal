@@ -392,55 +392,29 @@ namespace Server.MirEnvir
         private static DataFile _data = new DataFile();
         private static readonly object Lock = new object();
 
+        private static readonly JsonStore<DataFile> Store = new(FilePath, Envir.Area.角色属性, file =>
+        {
+            if (file.Version != 1 || file.Players == null || file.Players.Values.Any(record => record == null))
+                throw new InvalidDataException("角色属性的版本或角色记录无效");
+            foreach (var record in file.Players.Values) record.Normalize();
+        });
+
         public static void LoadData()
         {
-            lock (Lock)
-            {
-                try
-                {
-                    if (!File.Exists(FilePath))
-                    {
-                        _data = new DataFile();
-                        return;
-                    }
-
-                    _data = JsonSerializer.Deserialize<DataFile>(File.ReadAllText(FilePath, Encoding.UTF8)) ?? new DataFile();
-                    _data.Players ??= new Dictionary<int, PlayerRec>();
-                    foreach (var rec in _data.Players.Values) rec?.Normalize();
-                }
-                catch (Exception ex)
-                {
-                    MessageQueue.Enqueue("读取 Server.MirPlayerAttr.json 失败（人物属性/自定义BUFF）：" + ex.Message);
-                    try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
-                    _data = new DataFile();
-                }
-            }
+            lock (Lock) _data = Store.Load();
         }
 
         public static void SaveData()
         {
-            string json;
-            lock (Lock)
+            lock (Lock) Store.Save(() =>
             {
                 var file = new DataFile
                 {
                     Version = _data.Version,
                     Players = _data.Players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
                 };
-                json = JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            }
-
-            try
-            {
-                string tmp = FilePath + "n";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
-                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bak", true);
-                File.Move(tmp, FilePath, true);
-            }
-            catch (Exception ex)
-            {
-                MessageQueue.Enqueue("保存 Server.MirPlayerAttr.json 失败：" + ex.Message);
-            }
+                return JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            });
         }
 
         /// <summary>取角色记录；create = false 且没有记录时返回 null。调用方要持有 Lock。</summary>

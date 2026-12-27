@@ -77,9 +77,9 @@ internal static partial class Scenarios
 
         static void Wait(Envir source) =>
             Check.That(SpinWait.SpinUntil(() => !source.Saving, TimeSpan.FromSeconds(6)), "存档没有释放写入状态");
-        static int ReadCode()
+        static int ReadCode(string? path = null)
         {
-            using var reader = new BinaryReader(File.OpenRead(Envir.AccountPath));
+            using var reader = new BinaryReader(File.OpenRead(path ?? Envir.AccountPath));
             reader.ReadInt32(); reader.ReadInt32();
             return reader.ReadInt32();
         }
@@ -184,11 +184,11 @@ internal static partial class Scenarios
             typeof(Envir).Assembly.GetType("Server.MirEnvir.ItemInstanceStore")!
                 .GetMethod("Load", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [world.NextUserItemID]);
             var before = File.ReadAllBytes(details);
-            using (File.Open(Envir.AccountPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var block = new BlockTestFile(Envir.AccountPath, true))
             {
                 world.BeginSaveAccounts();
                 Wait(world);
-                Check.That(before.SequenceEqual(File.ReadAllBytes(details)) && ReadCode() == old,
+                Check.That(before.SequenceEqual(File.ReadAllBytes(details)) && ReadCode(block.Original) == old,
                     "关联写入中断后未恢复上次存档");
             }
             Retry(world.Time + Settings.Minute);

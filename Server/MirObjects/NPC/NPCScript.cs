@@ -242,41 +242,34 @@ namespace Server.MirObjects
         public void LoadGoods()
         {
             var loadedNPC = NPCObject.Get(LoadedObjectID);
-
-            if (loadedNPC != null)
-            {
-                loadedNPC.UsedGoods.Clear();
-
-                string path = Path.Combine(Settings.GoodsPath, loadedNPC.Info.Index.ToString() + ".msd");
-
-                if (!File.Exists(path)) return;
-
-                using (FileStream stream = File.OpenRead(path))
-                {
-                    using (BinaryReader reader = new BinaryReader(stream))
-                    {
-                        var (version, customVersion, count) =
-                            ReadUsedGoodsHeader(reader, Envir.LoadVersion, Envir.LoadCustomVersion);
-
-                        for (int k = 0; k < count; k++)
-                        {
-                            UserItem item = new UserItem(reader, version, customVersion);
-                            if (Envir.BindItem(item))
-                                loadedNPC.UsedGoods.Add(item);
-                        }
-                    }
-                }
-            }
+            if (loadedNPC == null) return;
+            string path = Path.Combine(Settings.GoodsPath, loadedNPC.Info.Index + ".msd");
+            var goods = File.Exists(path) ? ReadGoods(path).Where(item => Envir.BindItem(item)).ToList() : [];
+            loadedNPC.UsedGoods.Clear();
+            loadedNPC.UsedGoods.AddRange(goods);
         }
+
+        internal static List<UserItem> ReadGoods(string path) => DurableStore.ReadFile(path, reader =>
+        {
+            var (version, custom, count) = ReadUsedGoodsHeader(reader, Envir.LoadVersion, Envir.LoadCustomVersion);
+            var goods = new List<UserItem>();
+            for (int i = 0; i < count; ++i) goods.Add(new UserItem(reader, version, custom));
+            return goods;
+        });
 
         internal static (int Version, int CustomVersion, int Count) ReadUsedGoodsHeader(
             BinaryReader reader, int defaultVersion, int defaultCustomVersion)
         {
             int markerOrCount = reader.ReadInt32();
             if (markerOrCount == 9999)
-                return (reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
-
-            // Headerless inventories use the same item format as the zone's save.
+            {
+                int version = reader.ReadInt32(), custom = reader.ReadInt32();
+                DurableStore.CheckVersion(version, custom);
+                return (version, custom, DurableStore.Count(reader));
+            }
+            // 旧货单没有文件头，物品格式与该区旧库一致。
+            if (markerOrCount < 0 || markerOrCount > reader.BaseStream.Length - reader.BaseStream.Position)
+                throw new InvalidDataException("旧货单记录数与长度不符");
             return (defaultVersion, defaultCustomVersion, markerOrCount);
         }
 
