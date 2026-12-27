@@ -1584,7 +1584,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1596,7 +1596,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1608,7 +1608,7 @@ namespace Client.MirScenes.Dialogs
                 {
                     TargetItem = GameScene.SelectedCell.Item;
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     return;
                 }
@@ -1637,7 +1637,7 @@ namespace Client.MirScenes.Dialogs
                     TargetItem.Count = amountBox.Amount;
 
                     OldCell = GameScene.SelectedCell;
-                    OldCell.Locked = true;
+                    OldCell.HoldLock();
                     GameScene.SelectedCell = null;
                     if (Hold) Confirm();
                 };
@@ -1648,14 +1648,14 @@ namespace Client.MirScenes.Dialogs
             {
                 TargetItem = GameScene.SelectedCell.Item;
                 OldCell = GameScene.SelectedCell;
-                OldCell.Locked = true;
+                OldCell.HoldLock();
                 GameScene.SelectedCell = null;
                 if (Hold) Confirm();
             }
             */
             TargetItem = GameScene.SelectedCell.Item;
             OldCell = GameScene.SelectedCell;
-            OldCell.Locked = true;
+            OldCell.HoldLock();
             GameScene.SelectedCell = null;
             if (Hold) Confirm();
         }
@@ -2357,7 +2357,7 @@ namespace Client.MirScenes.Dialogs
             cell.Item = GameScene.SelectedCell.Item;
 
             Selected.Add(GameScene.SelectedCell, GameScene.SelectedCell.Item.UniqueID);
-            GameScene.SelectedCell.Locked = true;
+            GameScene.SelectedCell.HoldLock();
             GameScene.SelectedCell = null;
 
             RefreshCraftCells(RecipeItem);
@@ -2404,7 +2404,7 @@ namespace Client.MirScenes.Dialogs
                     if (cell.Locked) continue;
 
                     Selected.Add(cell, cell.Item.UniqueID);
-                    cell.Locked = true;
+                    cell.HoldLock();
 
                     Grid[j].Item = cell.Item;
                     break;
@@ -2431,7 +2431,7 @@ namespace Client.MirScenes.Dialogs
                     if (cell.Locked) continue;
 
                     Selected.Add(cell, cell.Item.UniqueID);
-                    cell.Locked = true;
+                    cell.HoldLock();
 
                     Grid[j].Item = cell.Item;
                     break;
