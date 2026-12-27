@@ -146,9 +146,6 @@ public sealed partial class Rules
         }
         else if (!page.Reachable && _script.Kind != ScriptKind.Robot) Orphan(page);
 
-        if (name.StartsWith("@_DAILY") && page.AllActs.Any(c => Is(c, Gives)))
-            Report(Severity.一般, "601", "每天的奖励只靠 [@_Daily] 会漏发", page.Header, "过了零点以后只要重启过服务端，还没上线的人当天就收不到。每天凌晨重启的服，天天都会漏。", "放到 [@_Login] 里，用一个 U 变量记日期：#IF 写 NOT EQUAL U55 <$TIME(yyyyMMdd)>，成立就先 MOV U55 <$TIME(yyyyMMdd)> 再发奖。U55 换成没用过的编号。", page);
-
         if (page.Copies > 1 && page.Reachable && ReferenceEquals(_script.Find(page.Key), page)) Shared(page);
 
         // “进背包”触发里又给物品，会自己触发自己

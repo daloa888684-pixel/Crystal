@@ -1457,17 +1457,6 @@ LOCALMESSAGE "积分 %U5 分" System
 #ACT
 LOCALMESSAGE "积分 <$STR(U5)> 分" System
 
-=== 601 会报
-@文件 NPCs\00Default.txt
-[@_Daily]
-#ACT
-GIVEGOLD 100
-=== 601 不该报
-@文件 NPCs\00Default.txt
-[@_Daily]
-#ACT
-MOV U55 0
-
 === 602 会报
 #IF
 HOUR 20 21

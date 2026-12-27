@@ -113,7 +113,6 @@ public sealed partial class Rules
                 Report(Severity.重要, "609", "机器人定时的总开关没有打开", first, "定时都写好了，但是总开关是关的，一条都不会跑。", "M2 里「控制」→「重新加载」→「Robot 机器人脚本」，打开开关再保存；或者把这个文件第一行写成 ;!RobotSchedulesEnabled=True。");
         }
         var times = _script.Pages.Where(p => p.Key.Contains("TIME", StringComparison.OrdinalIgnoreCase)).Select(p => (Page: p, Match: Schedule.Match(p.Key))).ToList();
-        bool minutes = times.Any(t => t.Match.Success && t.Match.Groups[4].Value != "#");
         bool told = false;
         foreach (var (page, match) in times)
         {
@@ -124,7 +123,7 @@ public sealed partial class Rules
             }
             string hour = match.Groups[3].Value, minute = match.Groups[4].Value;
             if (hour != "#" && minute == "#")
-                Report(minutes ? Severity.严重 : Severity.重要, "606", "定时只写了小时，没写分钟", page.Header, minutes ? $"这个文件里别的定时写了分钟，这一页就会从 {hour}:00 到 {hour}:59 每分钟跑一次，一共 60 次。" : "现在正好一小时只跑一次；以后只要在这个文件里加一条写了分钟的定时，它就会变成每分钟跑一次。", $"分钟也写上：[@_TIME({match.Groups[1]},{match.Groups[2]},{hour},0,{match.Groups[5]})]。", page);
+                Report(Severity.提醒, "606", "定时只写了小时，没写分钟", page.Header, $"没写分钟按 0 分算，只在 {hour}:00 跑一次。", $"分钟也写上：[@_TIME({match.Groups[1]},{match.Groups[2]},{hour},0,{match.Groups[5]})]。", page);
             if (hour != "#" && !told && int.TryParse(hour, out int utc))
             {
                 told = true;
