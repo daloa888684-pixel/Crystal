@@ -55,6 +55,7 @@ try
     Rules();
     Databases();
     Whole();
+    SafetyTests.Run(work, Check);
     Folders();
     await ImportTests.Run(work, self, Check);
 }
@@ -122,7 +123,7 @@ void Rules()
     Line("GAMEGOLD - 5", Outcome.Auto, "TAKECREDIT 5");
     Line("GAMEGOLD = 5", Outcome.Auto, "TAKECREDIT <$CREDIT> / GIVECREDIT 5");
     Line("DELAYGOTO 2500 @页", Outcome.Auto, "DELAYGOTO 3 @页");
-    Line("TIMERECALL 5", Outcome.Auto, "TIMERECALL 300");
+    Line("TIMERECALL 5", Outcome.Auto, "TIMERECALL 300 @到点");
     Line("CHANGELEVEL = 40", Outcome.Auto, "CHANGELEVEL 40");
     Line("CHANGELEVEL - 1", Outcome.Auto, "MOV U9999 <$LEVEL> / DEC U9999 1 / CHANGELEVEL <$STR(U9999)>");
     Line("HUMANHP + 100", Outcome.Auto, "GIVEHP 100");
@@ -142,10 +143,11 @@ void Rules()
     If("CHECKGAMEGOLD > 100", Outcome.Auto, "CHECKCREDIT > 100");
     If("CHECKPKPOINT 2", Outcome.Auto, "CHECKPKPOINT >= 200");
     If("HOUR 8 20", Outcome.Auto, "CHKTIME 8:00 20:59");
-    If("HOUR 8", Outcome.Ok, "HOUR 8");
+    If("HOUR 8", Outcome.Auto, "CHKTIME 8:00 8:59");
     If("MIN 0 30", Outcome.Auto, "CHECKCALC <$TIME(mm)> >= 0 / CHECKCALC <$TIME(mm)> <= 30");
     Line("MIN 0 30", Outcome.No, check: true, any: true);
-    If("DAYOFWEEK Sat", Outcome.Auto, "DAYOFWEEK SATURDAY");
+    If("DAYOFWEEK Sat", Outcome.Auto, "CHKWEEKDAY 6");
+    If("DAYOFWEEK Sun Mon", Outcome.Auto, "CHKWEEKDAY 7 1");
     If("CHECKHUM 3 10", Outcome.Auto, "CHECKHUM >= 10 3");
     If("CHECKMONMAP 3 10", Outcome.Auto, "CHECKMON >= 10 3");
     If("EQUAL <$MAP> 3", Outcome.Auto, "CHKSTR <$MAP> = 3");
@@ -219,8 +221,7 @@ void Whole()
     Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
 
     string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
-    Check("认不出的条件当不成立", shop.Contains("; [不支持] CHECKSOMETHINGNEW 3\r\nCHECKCALC 1 = 2\r\n"));
-    Check("认不出的扣除停在那里", shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\nBREAK\r\nGIVE 样例药 5"));
+    Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKEMINE 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
     Check("换行拆开", shop.Contains("元宝\r\n \r\n<买东西/@buy>") && !shop.Contains('\\' + "\r\n"));
     Check("颜色换了", shop.Contains("{今日特价/Red}"));
     Check("功能页面换名", shop.Contains("<特殊修理/@SREPAIR>") && shop.Contains("<仓库/@STORAGE>"));
@@ -229,7 +230,7 @@ void Whole()
     Check("临时变量补清零", all.Contains("MOV U5001 0") && all.Contains("MOV T5001 \"\"") && all.Contains("[@_Daily]") && all.Contains("[@Startup]"));
     Check("两处上线触发接起来", all.Split("[@_Login]").Length == 2 && all.Contains("SETONTIMER 1 60\r\n#IF\r\n#SAY\r\n欢迎回来。"));
     Check("自定义命令触发", all.Contains("[@_CustomCommand(回城)]"));
-    Check("每天几点拆成七条", Enumerable.Range(1, 7).All(d => robot.Contains($"RUNONWEEK {d}:20:00 @攻城")) && !robot.Contains("@没这页"));
+    Check("每天几点拆成七条", Enumerable.Range(1, 7).All(d => robot.Contains($"RUNONWEEK {d}:12:00 @攻城")) && !robot.Contains("@没这页"));
     Check("机器人里不用引用", !robot.Contains("#INCLUDE") && robot.Contains("[@收尾]"));
     Check("改好的脚本引擎全收", r.LoadProblems.Count == 0 && r.LoadedScripts == 2, string.Join("；", r.LoadProblems.Select(p => p.File + "：" + p.Message)));
 
@@ -270,7 +271,7 @@ void Whole()
     string report = Report.Write(r, output);
     string html = File.ReadAllText(report);
     Check("报告内容", html.Contains("CHECKSOMETHINGNEW") && html.Contains("加密店") && html.Contains($"{r.Score}<small>%") && !html.Contains("<text:"));
-    Check("明细齐全", Directory.GetFiles(Path.Combine(output, "明细"), "*.csv").Length == 6);
+    Check("明细齐全", Directory.GetFiles(Path.Combine(output, "明细"), "*.csv").Length == 8);
     Check("改好的是 UTF-8", File.ReadAllText(Path.Combine(output, "改好的", "Envir", "NPCs", "样例店-3.txt"), Samples.Utf8) == shop);
     Check("结果不肯放进版本里", Throws(() => Report.Write(r, Path.Combine(root, "结果"))).Contains("不能放在版本文件夹里面"));
     Check("不盖掉已有的结果", Throws(() => Report.Write(r, output)).Contains("已经有东西"));

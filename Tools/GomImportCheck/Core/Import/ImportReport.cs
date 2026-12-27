@@ -9,7 +9,7 @@ public static class ImportReport
 {
     public static string DefaultOutput(string version)
     {
-        version = Path.TrimEndingDirectorySeparator(Path.GetFullPath(version.Trim().Trim('"')));
+        version = GameVersion.Whole(version);
         return Path.Combine(Path.GetDirectoryName(version) ?? Path.GetTempPath(), $"{(Path.GetFileName(version) is { Length: > 0 } last ? last : "版本")}_搬入");
     }
 
@@ -20,6 +20,7 @@ public static class ImportReport
         string counts = string.Join("，", r.Tallies.Where(t => t.InVersion > 0).Select(t => $"{t.Kind} {t.Added + t.Replaced:N0}"));
         string look = unsure > 0 ? $"有 {unsure:N0} 个外观编号拿不准，先用了占位图，在外观对照表里填。" : "";
         string lost = failed > 0 ? $"{failed:N0} 条搬不了，报告里有原因。" : "";
+        if (r.Broken.Count > 0) return (r.Options.Trial ? "先别正式搬：有关键文件没读出来" : "没搬全：有关键文件没读出来", $"{string.Join("；", r.Broken)}。{lost}", false);
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
         if (r.Options.Trial) return ("试搬完了，还没写数据", $"正式搬会搬进：{counts}。{lost}{look}", true);
         if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault() ?? "看报告里的服务端提示", false);
@@ -31,6 +32,7 @@ public static class ImportReport
         string output = r.Options.Output, details = Path.Combine(output, "明细");
         try
         {
+            GameVersion.Mark(output);
             Directory.CreateDirectory(details);
             Csv.Write(Path.Combine(details, "没搬的字段和放不下的数值.csv"), ["表", "字段", "名字", "GOM 里的值", "原因"], r.Lost.Select(l => new object[] { l.Table, l.Field, l.Name, l.Value, l.Reason }));
             Csv.Write(Path.Combine(details, "没搬进来的和要看一眼的.csv"), ["种类", "名字或原来那一行", "搬了没有", "说明"], r.Remarks.OrderByDescending(m => m.Skipped).Select(m => new object[] { m.Kind, m.Name, m.Skipped ? "没搬" : "搬了", m.Text }));
@@ -122,8 +124,9 @@ public static class ImportReport
 
     private static List<string> First(ImportResult r)
     {
-        var list = new List<string>();
-        foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
+        var list = r.Broken.Select(b => b + "。").ToList();
+        if (r.Scan.Stopped.Count > 0) list.Add($"有 {r.Scan.Stopped.Count} 个脚本页面停用了，玩家点了会看到“{ScriptConverter.StoppedMessage}”。是哪些、为什么，看“导入检查”那份报告。");
+        foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains("出生点的地图") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
         var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).GroupBy(e => e.Kind).OrderByDescending(g => g.Sum(e => e.Users.Count)).ToList();
         if (unsure.Count > 0) list.Add($"外观编号有拿不准的：{string.Join("、", unsure.Select(g => $"{g.Key} {g.Count():N0} 个"))}。现在是占位图，能玩，但样子不对，在“对照表\\{Tables.Looks}”里填。");
         var skipped = r.Tallies.Where(t => t.Skipped > 0).ToList();
