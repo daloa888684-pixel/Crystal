@@ -93,14 +93,13 @@ public sealed class DropTable
     {
         var lines = new List<Source>();
         if (!Append(File)) return;
-        // 开服时要读的表，读的时候出错服就开不起来；脚本用的表要跑到那一句才读
-        string stop = Kind switch { TableKind.Script => "脚本跑到用它的那一句会出错", TableKind.Dragon => "开着火龙的话，有这一行服开不起来", _ => "有这一行服开不起来" };
+        int own = lines.Count;
         const string Twice = "这个文件引用了两次，里面的东西会掉两份";
         HashSet<string> asked = new(StringComparer.OrdinalIgnoreCase) { File }, twice = new(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            void Say(string reason, bool fatal = false) => Bad.Add(new(line.File, line.Line, line.Text, reason, true) { Fatal = fatal });
+            void Say(string reason) => Bad.Add(new(line.File, line.Line, line.Text, reason, true));
             string text = line.Text;
             bool starts = text.StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase);
             // 火龙的文件引擎不认引用
@@ -114,17 +113,18 @@ public sealed class DropTable
             if (Insert.Matches(text).Count > 1) Say("一行只能引用一个文件，后面的引擎不看");
             string? target = World.Normal(match.Groups[1].Value);
             if (target == null) Say("引用指到 Drops 文件夹外面去了，工具看不到那里");
-            else if (!Append(target)) Say($"引用的文件不存在，{stop}", true);
-            else if (lines.Count > MostLines) { Bad.RemoveAll(b => b.Reason == Twice); Say($"引用绕成了圈，自己引用了自己，{stop}", true); break; }
+            else if (target.Equals(File, StringComparison.OrdinalIgnoreCase) || i >= own && asked.Contains(target)) Say("引用绕成了圈，引擎不用这一行");
+            else if (!Append(target)) Say("引用的文件不存在，引擎不用这一行");
+            else if (lines.Count > MostLines) { Say("引用的内容太多，后面的不看了"); break; }
             else if (!asked.Add(target) && twice.Add(target)) Say(Twice);
         }
         lines.RemoveAll(l => l.Text.StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase));
 
-        if (Kind == TableKind.Dragon) { ReadDragon(lines, stop); return; }
+        if (Kind == TableKind.Dragon) { ReadDragon(lines); return; }
         for (int i = 0; i < lines.Count; i++)
         {
             if (Skip(lines[i].Text)) continue;
-            if (ReadOne(lines, ref i, null, reader, lines[i].Text, stop) is { } node) Nodes.Add(node);
+            if (ReadOne(lines, ref i, null, reader, lines[i].Text) is { } node) Nodes.Add(node);
         }
 
         bool Append(string name)
@@ -138,15 +138,14 @@ public sealed class DropTable
 
     private static bool Skip(string text) => text.StartsWith(';') || string.IsNullOrWhiteSpace(text);
 
-    private DropNode? ReadOne(List<Source> lines, ref int at, DropNode? parent, LineReader reader, string text, string stop)
+    private DropNode? ReadOne(List<Source> lines, ref int at, DropNode? parent, LineReader reader, string text)
     {
         var source = lines[at];
         var info = reader.Read(text);
         if (info == null)
         {
             if (Insert.IsMatch(source.Text)) return null; // 上面说过了
-            bool fatal = Breaks(text);
-            Bad.Add(new(source.File, source.Line, source.Text, fatal ? $"开头要写「1/几」，{stop}。标题和说明前面要加英文分号" : reader.Why(text), true) { Fatal = fatal });
+            Bad.Add(new(source.File, source.Line, source.Text, reader.Why(text), true));
             return null;
         }
         if (info.Page != null && NoPages)
@@ -171,7 +170,7 @@ public sealed class DropTable
             if (line == "{") { start = true; continue; }
             if (line == "}") { finish = true; if (lines[at].File == node.File) node.EndLine = lines[at].Line; break; }
             if (Skip(line)) continue;
-            if (ReadOne(lines, ref at, node, reader, line, stop) is { } child) node.Children.Add(child);
+            if (ReadOne(lines, ref at, node, reader, line) is { } child) node.Children.Add(child);
         }
         node.Closed = start && finish;
         if (!finish) OpenGroup = true;
@@ -188,25 +187,15 @@ public sealed class DropTable
         return node;
     }
 
-    /// <summary>引擎取第三个字往后的当几率，头一段不到两个字就会出错。</summary>
-    private static bool Breaks(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [{ Length: < 2 }, _, ..];
-
-    private void ReadDragon(List<Source> lines, string stop)
+    private void ReadDragon(List<Source> lines)
     {
         foreach (var source in lines)
         {
             if (Skip(source.Text)) continue;
-            DragonInfo.DropInfo? info;
-            try { info = DragonInfo.DropInfo.FromLine(source.Text); }
-            catch (Exception error) when (error is ArgumentException or IndexOutOfRangeException)
-            {
-                Bad.Add(new(source.File, source.Line, source.Text, $"火龙的写法是「1/几 物品 级数」，{stop}", true) { Fatal = true });
-                continue;
-            }
+            DragonInfo.DropInfo? info = DragonInfo.DropInfo.FromLine(source.Text);
             if (info == null || info.level is 0 || info.level > Globals.MaxDragonLevel)
             {
-                Bad.Add(new(source.File, source.Line, source.Text, info == null ? (source.Text.Contains("|@") ? "火龙的爆率不能带页面，这一行引擎读不了" : "火龙的写法是「1/几 物品 级数」，这一行引擎读不了") : $"级数要在 1 到 {Globals.MaxDragonLevel} 之间，这一行后面的引擎都不读了", true));
-                if (info != null) return;
+                Bad.Add(new(source.File, source.Line, source.Text, info == null ? (source.Text.Contains("|@") ? "火龙的爆率不能带页面，这一行引擎读不了" : "火龙的写法是「1/几 物品 级数」，这一行引擎读不了") : $"级数要在 1 到 {Globals.MaxDragonLevel} 之间，引擎不用这一行", true));
                 continue;
             }
             Nodes.Add(new DropNode { File = source.File, Line = source.Line, Text = source.Text, Chance = info.Chance, Item = info.Item, Gold = info.Gold, Level = info.level, EndLine = source.Line });
@@ -303,7 +292,7 @@ public sealed class LineReader(World world)
         if (first.StartsWith("#CHILD", StringComparison.OrdinalIgnoreCase)) return "这是 GOM 的组，引擎的写法是「1/几 GROUP」加花括号";
         if (first is "(" or ")" or "{" or "}") return "多出来的括号。组要写成「1/几 GROUP」，下一行单独写花括号";
         if (parts.Length < 2) return text.Contains('\t') ? "中间是 Tab，引擎只认空格" : "少了东西，写法是「1/几 物品名」。标题和说明前面要加英文分号";
-        if (first.Length < 3 || !int.TryParse(first[2..], out _)) return text.StartsWith('\t') ? "行首有 Tab，引擎读不了，要换成空格或者删掉" : "几率写错了，要写成「1/几」，斜杠后面是整数。标题和说明前面要加英文分号";
+        if (first.Length < 3 || !int.TryParse(first[2..], out int odds) || odds <= 0) return text.StartsWith('\t') ? "行首有 Tab，引擎读不了，要换成空格或者删掉" : "几率写错了，要写成「1/几」，斜杠后面是大于 0 的整数。标题和说明前面要加英文分号";
         if (parts[1].Equals("Gold", StringComparison.OrdinalIgnoreCase)) return "金币的写法是「1/几 Gold 数量」，数量要大于 0";
         var (item, page) = SplitPage(parts[1]);
         if (page.Length > 0 && item.Equals("Gold", StringComparison.OrdinalIgnoreCase)) return "金币不能带页面。要让脚本管金币，就在页面里写命令给";
