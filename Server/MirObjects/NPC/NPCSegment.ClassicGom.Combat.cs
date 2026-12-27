@@ -52,7 +52,7 @@ public partial class NPCSegment
             });
 
         foreach (string name in new[] { "MOV", "INC", "DEC" })
-            table[name] = new($"{name} <$CSTR(S1)> 值", a => a.Count > 0 && ClassicGomWrapped.IsMatch(a[0]) ? ClassicGomCount(a, 1, 64) : ClassicGomPassOn,
+            table[name] = new($"{name} <$CSTR(S1)> 值", a => a.Count > 0 && (ClassicGomWrapped.IsMatch(a[0]) || a.Count > 1 && ClassicGomConst.IsMatch(a[1])) ? ClassicGomCount(a, 1, 64) : ClassicGomPassOn,
                 World: true, FreeText: true, Act: call => ChangeWrappedVariable(call, name));
 
         table["M.DELMONHP"] = new("M.DELMONHP 值 [方式0-4] [0|1] [目标0-3] [基数] [0|1] [0|1]",
@@ -210,7 +210,7 @@ public partial class NPCSegment
     private static void ChangeWrappedVariable(ClassicGomCall call, string command)
     {
         var wrapped = ClassicGomWrapped.Match(call.Name(0));
-        string name = wrapped.Groups[2].Value;
+        string name = wrapped.Success ? wrapped.Groups[2].Value : call.Name(0);
         bool lasting = ScriptVars.TryParseVar(name, out var variable);
         if (!lasting && !ClassicGomTempVar.IsMatch(name))
         {

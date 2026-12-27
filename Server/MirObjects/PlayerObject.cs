@@ -6725,6 +6725,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
                     break;
                 case ItemType.Food:
