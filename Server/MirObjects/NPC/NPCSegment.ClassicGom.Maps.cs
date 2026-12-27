@@ -158,21 +158,15 @@ public partial class NPCSegment
         var center = new Point(x, segment.Param2);
         int range = segment.ClassicGomParam4;
         Point[] path = null;
+        var spots = new SpawnSpots(map, center, range);
         int placed = 0;
-        for (int i = 0; i < segment.Param3; i++)
+        for (int i = 0; i < segment.Param3 && spots.TryNext(avoidBlockers: false, out var point); i++)
         {
-            for (int attempt = 0; attempt < 16; attempt++)
-            {
-                var point = new Point(center.X + Envir.Random.Next(-range, range + 1), center.Y + Envir.Random.Next(-range, range + 1));
-                if (!map.ValidPoint(point)) continue;
-                var monster = MonsterObject.GetMonster(info);
-                if (monster == null) return;
-                path ??= SiegePath(map, map.ValidPoint(center) ? center : point, mission.Location);
-                monster.StartSiege(path); // 先给路再放到地图上，免得守卫抢先打
-                if (!monster.Spawn(map, point)) continue;
-                placed++;
-                break;
-            }
+            var monster = MonsterObject.GetMonster(info);
+            if (monster == null) return;
+            path ??= SiegePath(map, map.ValidPoint(center) ? center : point, mission.Location);
+            monster.StartSiege(path); // 先给路再放到地图上，免得守卫抢先打
+            if (monster.Spawn(map, point)) placed++;
         }
         if (placed == 0) call.Fail($"{map.Info.FileName} 的 {center.X},{center.Y} 周围 {range} 格没有能站的地方，一只也没刷出来");
     }

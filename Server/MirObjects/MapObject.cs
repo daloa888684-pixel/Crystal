@@ -889,6 +889,9 @@ namespace Server.MirObjects
                 if (map.ValidPoint(location)) return location;
             }
 
+            // 墙多的图随机点可能全落空，这时从能站的格子里挑
+            if (distance <= 0 && map.WalkableCells is { Count: > 0 } cells) return cells[Envir.Random.Next(cells.Count)];
+
             return new Point(0, 0);
         }
 
