@@ -20,6 +20,12 @@ internal static class Clicks
     private sealed record Want(string Page, Dictionary<string, long> Cost, Dictionary<string, long> Gain, bool Once, bool Never);
     private sealed record Hit(string Kind, string Case, string Text);
 
+    /// <summary>身上不够数时引擎一件都不收，还停下整段。所以先问有没有这么多，再从大到小一份份收走。</summary>
+    private static string Drop(int most, string has, string take) =>
+        string.Concat(Enumerable.Range(0, most).Select(i => 1 << most - 1 - i).Select(n => $"#IF\n{string.Format(has, n)}\n#ACT\n{string.Format(take, n)}\n\n"));
+    private static string Empty(string item) => Drop(10, "CHECKITEM " + item + " {0}", "TAKEITEM " + item + " {0}");
+    private static readonly string EmptyGold = Drop(21, "CHECKGOLD >= {0}", "TAKEGOLD {0}"), EmptyCredit = Drop(18, "CHECKCREDIT >= {0}", "TAKECREDIT {0}");
+
     /// <summary>这些页里有认不出的条件或命令，应该停用。多停、少停都算错。</summary>
     private static readonly string Stopped = Read("停用的页").Trim();
 
@@ -40,8 +46,8 @@ internal static class Clicks
             foreach (string file in Directory.EnumerateFiles(npcs, "*.txt", SearchOption.AllDirectories))
                 File.WriteAllLines(file, File.ReadAllLines(file).Select(l => l.StartsWith("#INCLUDE") || l.Contains(".txt", StringComparison.OrdinalIgnoreCase) ? l.Replace('\\', '/') : l));
         File.WriteAllText(Path.Combine(npcs, Manager + "-3.txt"), "[@Main]\n#SAY\n<a/@Rich> <b/@NoGold> <c/@NoCredit> <d/@NoStone>\n\n" +
-            "[@Rich]\n#ACT\nTAKEITEM 样例石 60000\nTAKEITEM 样例剑 60000\nTAKEITEM 样例药 60000\nTAKEITEM 样例礼盒 60000\nTAKEGOLD 4000000000\nGIVEGOLD 100000\nTAKECREDIT 4000000000\nGIVECREDIT 10000\nGIVEITEM 样例石 50\nGIVEITEM 样例礼盒 9\n#SAY\n.\n\n" +
-            "[@NoGold]\n#ACT\nTAKEGOLD 4000000000\n#SAY\n.\n\n[@NoCredit]\n#ACT\nTAKECREDIT 4000000000\n#SAY\n.\n\n[@NoStone]\n#ACT\nTAKEITEM 样例石 60000\n#SAY\n.\n");
+            $"[@Rich]\n{Empty("样例石")}{Empty("样例剑")}{Empty("样例药")}{Empty("样例礼盒")}{EmptyGold}{EmptyCredit}#IF\n#ACT\nGIVEGOLD 100000\nGIVECREDIT 10000\nGIVEITEM 样例石 50\nGIVEITEM 样例礼盒 9\n#SAY\n.\n\n" +
+            $"[@NoGold]\n{EmptyGold}#IF\n#SAY\n.\n\n[@NoCredit]\n{EmptyCredit}#IF\n#SAY\n.\n\n[@NoStone]\n{Empty("样例石")}#IF\n#SAY\n.\n");
 
         string stopped = string.Join("\n", moved.Scan.Stopped.Select(s => $"{Path.GetFileNameWithoutExtension(s.File)} {s.Page} {s.HowMuch}").Order(StringComparer.Ordinal));
         if (show) Console.WriteLine("停用的页：\n" + stopped);
