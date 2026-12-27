@@ -100,5 +100,6 @@ namespace Server.MirObjects
         ScriptMail,
         GomPlayer,
         Nation,
+        Invalid,
     }
 }

@@ -415,7 +415,7 @@ public partial class NPCSegment
         return result;
     }
 
-    private static MonsterInfo FindGomMonsterInfo(string name)
+    internal static MonsterInfo FindGomMonsterInfo(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {

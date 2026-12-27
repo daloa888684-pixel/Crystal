@@ -1331,6 +1331,12 @@ namespace Server.MirNetwork
                 Enqueue(new S.StartGame { Result = 2 });
                 return;
             }
+            if (info.Level == 0 && !info.IsNewCharacter)
+            {
+                MessageQueue.Enqueue($"【存档报警】角色 {info.Name}（编号 {info.Index}）已有登录记录但等级为零，已保留原档并停止本次进图，请核对备份。");
+                Enqueue(new S.StartGame { Result = 7 });
+                return;
+            }
             if (!CrossSiege.IsCenter && !CrossSiege.OriginCanPlay(info))
             {
                 Enqueue(new S.StartGame { Result = 6 });

@@ -97,49 +97,21 @@ namespace Server.MirObjects
             FileName = fileName;
             Type = type;
 
-            Load();
-
             Envir.Scripts.Add(ScriptID, this);
-        }
-
-        public void Load()
-        {
-            if (Type == NPCScriptType.QuestMission) return;
-            LoadInfo();
-            LoadGoods();
-        }
-
-        internal void ReloadFunctionPages()
-        {
-            string path = Path.Combine(Settings.NPCPath, FileName + ".txt");
-            if (!File.Exists(path)) throw new FileNotFoundException("找不到当前默认功能脚本。", path);
-
-            List<NPCPage> previousPages = NPCPages;
-            string[] previousCommands = Envir.CustomCommands.ToArray();
-            var previousCoords = Envir.MapInfoList.Select(info => (Info: info, Points: info.ActiveCoords.ToArray())).ToArray();
             try
             {
-                List<string> lines = ReadScriptLines(path, requireReferences: true);
-                NPCPages = new List<NPCPage>();
-                Envir.CustomCommands.Clear();
-                foreach (var saved in previousCoords) saved.Info.ActiveCoords.Clear();
-                ParseDefault(lines);
-                ParseGomTriggerPages(lines);
-                UpdateEtFlowPages(lines);
+                Compile(reload: false, readGoods: true);
             }
             catch
             {
-                NPCPages = previousPages;
-                Envir.CustomCommands.Clear();
-                Envir.CustomCommands.AddRange(previousCommands);
-                foreach (var saved in previousCoords)
-                {
-                    saved.Info.ActiveCoords.Clear();
-                    saved.Info.ActiveCoords.AddRange(saved.Points);
-                }
+                Envir.Scripts.Remove(ScriptID);
                 throw;
             }
         }
+
+        public void Load() => Compile(reload: true, readGoods: true);
+
+        internal void ReloadFunctionPages() => Compile(reload: true, readGoods: false);
 
         internal void ReloadLoginPage()
         {
@@ -149,9 +121,11 @@ namespace Server.MirObjects
             if (!lines.Any(line => line.Equals(key, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("默认脚本及其引用中没有 [@_Login] 页面。");
 
-            List<NPCPage> pages = ParsePages(lines, key);
-            HashSet<string> replaced = pages.Select(page => page.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            NPCPages = NPCPages.Where(page => !replaced.Contains(page.Key)).Concat(pages).ToList();
+            Stage(reload: true, next => next.NPCPages = next.ParsePages(lines, key), next =>
+            {
+                var replaced = next.NPCPages.Select(page => page.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                NPCPages = NPCPages.Where(page => !replaced.Contains(page.Key)).Concat(next.NPCPages).ToList();
+            });
         }
 
         public float PriceRate(PlayerObject player, bool baseRate = false)
@@ -182,37 +156,7 @@ namespace Server.MirObjects
         private float GoldShopRate(PlayerObject player, bool baseRate = false) =>
             PriceRate(player, baseRate) * (Settings.GoodsBuyPercent / 100F);
 
-        public void LoadInfo()
-        {
-            ClearInfo();
-
-            if (!Directory.Exists(Settings.NPCPath)) return;
-
-            string fileName = Path.Combine(Settings.NPCPath, FileName + ".txt");
-
-            if (File.Exists(fileName))
-            {
-                List<string> lines = ReadScriptLines(fileName);
-
-                switch (Type)
-                {
-                    case NPCScriptType.Normal:
-                    default:
-                        ParseScript(lines);
-                        ParseGomTriggerPages(lines);
-                        break;
-                    case NPCScriptType.AutoPlayer:
-                    case NPCScriptType.AutoMonster:
-                    case NPCScriptType.Robot:
-                        ParseDefault(lines);
-                        ParseGomTriggerPages(lines); //GOM 原名触发页面 [@KillPlay] [@GetExp] 等（claude/gom-file-triggers）
-                        break;
-                }
-                UpdateEtFlowPages(lines);
-            }
-            else
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ScriptNotFound), FileName));
-        }
+        public void LoadInfo() => Compile(reload: true, readGoods: false);
 
         private List<string> ReadScriptLines(string path, bool requireReferences = false)
         {
@@ -273,78 +217,6 @@ namespace Server.MirObjects
             return (defaultVersion, defaultCustomVersion, markerOrCount);
         }
 
-        private void ParseDefault(List<string> lines)
-        {
-            for (int i = 0; i < lines.Count; i++)
-            {
-                if (!lines[i].ToUpper().StartsWith("[@_") && !lines[i].Trim().ToUpper().StartsWith("[@SOFTCLOSE]")) continue; //[@SoftClose] 是 GOM 写法，照样认（claude/gom-admin-rates）
-
-                if (Type == NPCScriptType.AutoPlayer)
-                {
-                    if (lines[i].ToUpper().Contains("MAPCOORD"))
-                    {
-                        Regex regex = new Regex(@"\((.*?),([0-9]{1,3}),([0-9]{1,3})\)");
-                        Match match = regex.Match(lines[i]);
-
-                        if (!match.Success) continue;
-
-                        Map map = Envir.MapList.FirstOrDefault(m => m.Info.FileName == match.Groups[1].Value);
-
-                        if (map == null) continue;
-
-                        Point point = new Point(Convert.ToInt16(match.Groups[2].Value), Convert.ToInt16(match.Groups[3].Value));
-
-                        if (!map.Info.ActiveCoords.Contains(point))
-                        {
-                            map.Info.ActiveCoords.Add(point);
-                        }
-                    }
-
-                    if (lines[i].ToUpper().Contains("CUSTOMCOMMAND"))
-                    {
-                        Regex regex = new Regex(@"\((.*?)\)");
-                        Match match = regex.Match(lines[i]);
-
-                        if (!match.Success) continue;
-
-                        Envir.CustomCommands.Add(match.Groups[1].Value);
-                    }
-                }
-                else if (Type == NPCScriptType.AutoMonster)
-                {
-                    MonsterInfo MobInfo;
-                    if (lines[i].ToUpper().Contains("SPAWN"))
-                    {
-                        Regex regex = new Regex(@"\((.*?)\)");
-                        Match match = regex.Match(lines[i]);
-
-                        if (!match.Success) continue;
-                        MobInfo = Envir.GetMonsterInfo(Convert.ToInt16(match.Groups[1].Value));
-                        if (MobInfo == null) continue;
-                        MobInfo.HasSpawnScript = true;
-                    }
-                    if (lines[i].ToUpper().Contains("DIE"))
-                    {
-                        Regex regex = new Regex(@"\((.*?)\)");
-                        Match match = regex.Match(lines[i]);
-
-                        if (!match.Success) continue;
-                        MobInfo = Envir.GetMonsterInfo(Convert.ToInt16(match.Groups[1].Value));
-                        if (MobInfo == null) continue;
-                        MobInfo.HasDieScript = true;
-                    }
-                }
-                else if (Type == NPCScriptType.Robot)
-                {
-                    if (lines[i].ToUpper().Contains("TIME"))
-                    {
-                        Robot.AddRobot(lines[i].ToUpper());
-                    }
-                }
-
-                NPCPages.AddRange(ParsePages(lines, lines[i]));
-            }
-        }
 
         private void ParseScript(IList<string> lines)
         {
@@ -774,22 +646,11 @@ namespace Server.MirObjects
             segment.CheckNeed = checkNeed; //#OR / #IF(n)（claude/gom-check-flow）
 
             for (int i = 0; i < checks.Count; i++)
-            {
-                using var location = checkSources[i].Enter(checks[i]);
-                segment.ParseCheck(checks[i]);
-            }
-
+                ParseCommand(segment, null, checks[i], checkSources[i]);
             for (int i = 0; i < acts.Count; i++)
-            {
-                using var location = actSources[i].Enter(acts[i]);
-                segment.ParseAct(segment.ActList, acts[i]);
-            }
-
+                ParseCommand(segment, segment.ActList, acts[i], actSources[i]);
             for (int i = 0; i < elseActs.Count; i++)
-            {
-                using var location = elseSources[i].Enter(elseActs[i]);
-                segment.ParseAct(segment.ElseActList, elseActs[i]);
-            }
+                ParseCommand(segment, segment.ElseActList, elseActs[i], elseSources[i]);
 
             currentButtons = new List<string>();
             currentButtons.AddRange(buttons);
@@ -829,7 +690,7 @@ namespace Server.MirObjects
                     if (!active || SkipEntry(lines[i])) continue;
                     if (!byte.TryParse(lines[i], out var index) || !Enum.IsDefined((ItemType)index))
                     {
-                        EntrySource(lines, i, key).Report("物品类型编号非法或越界");
+                        InvalidEntry(EntrySource(lines, i, key), "物品类型编号非法或越界");
                         continue;
                     }
                     types.Add((ItemType)index);
@@ -841,7 +702,7 @@ namespace Server.MirObjects
         {
             ItemInfo info = Envir.GetItemInfo(name, out int matches);
             if (info == null)
-                point.Report(matches > 1 ? $"物品「{name}」重名，共 {matches} 条，请改用唯一内部名" : $"找不到物品「{name}」");
+                InvalidEntry(point, matches > 1 ? $"物品「{name}」重名，共 {matches} 条，请改用唯一内部名" : $"找不到物品「{name}」");
             return info;
         }
         private void ParseGoods(IList<string> lines)
@@ -861,13 +722,13 @@ namespace Server.MirObjects
                     ushort count = 1;
                     if (data.Length > 1 && !SkipEntry(data[1]) && (!ushort.TryParse(data[1], out count) || count == 0))
                     {
-                        source.Report($"商品「{data[0]}」数量非法或越界，允许 1 至 65535");
+                        InvalidEntry(source, $"商品「{data[0]}」数量非法或越界，允许 1 至 65535");
                         continue;
                     }
                     UserItem goods = Envir.CreateShopItem(info, (uint)i);
                     if (goods == null || Goods.Contains(goods))
                     {
-                        source.Report($"商品「{data[0]}」创建失败或重复");
+                        InvalidEntry(source, $"商品「{data[0]}」创建失败或重复");
                         continue;
                     }
                     goods.Count = count;
@@ -896,23 +757,22 @@ namespace Server.MirObjects
                     var source = EntrySource(lines, i, QuestKey);
                     if (!int.TryParse(lines[i], out int index) || index is 0 or int.MinValue)
                     {
-                        source.Report("任务编号非法或越界，应写非零的有符号任务编号");
+                        InvalidEntry(source, "任务编号非法或越界，应写非零的有符号任务编号");
                         continue;
                     }
                     QuestInfo info = Envir.GetQuestInfo(Math.Abs(index));
                     if (info == null)
                     {
-                        source.Report($"找不到任务编号 {Math.Abs(index)}");
+                        InvalidEntry(source, $"找不到任务编号 {Math.Abs(index)}");
                         continue;
                     }
 
-                    if (index > 0)
-                        info.NpcIndex = LoadedObjectID;
-                    else
-                        info.FinishNpcIndex = LoadedObjectID;
-
-                    if (loadedNPC.Quests.All(x => x != info))
-                        loadedNPC.Quests.Add(info);
+                    registrations.Add(() =>
+                    {
+                        if (index > 0) info.NpcIndex = LoadedObjectID;
+                        else info.FinishNpcIndex = LoadedObjectID;
+                        if (!loadedNPC.Quests.Contains(info)) loadedNPC.Quests.Add(info);
+                    });
 
                 }
             }
@@ -940,11 +800,12 @@ namespace Server.MirObjects
                     if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]) ||
                         !int.TryParse(parts[0], out int weight) || weight <= 0)
                     {
-                        EntrySource(lines, i, SpeechKey).Report("发言权重应为正整数，后面要写发言文字");
+                        InvalidEntry(EntrySource(lines, i, SpeechKey), "发言权重应为正整数，后面要写发言文字");
                         continue;
                     }
 
-                    loadedNPC.Speech.Add(new NPCSpeech { Weight = weight, Message = lines[i].Substring(parts[0].Length + 1) });
+                    var speech = new NPCSpeech { Weight = weight, Message = lines[i].Substring(parts[0].Length + 1) };
+                    registrations.Add(() => loadedNPC.Speech.Add(speech));
                 }
             }
         }
@@ -965,13 +826,13 @@ namespace Server.MirObjects
                     var matches = Envir.RecipeInfoList.Where(x => x.MatchItem(info.Index)).Take(2).ToArray();
                     if (matches.Length != 1)
                     {
-                        source.Report(matches.Length == 0 ? $"找不到「{data[0]}」的配方" : $"「{data[0]}」的配方重名");
+                        InvalidEntry(source, matches.Length == 0 ? $"找不到「{data[0]}」的配方" : $"「{data[0]}」的配方重名");
                         continue;
                     }
                     RecipeInfo recipe = matches[0];
                     if (recipe.Ingredients.Count == 0)
                     {
-                        source.Report($"「{data[0]}」的配方没有材料");
+                        InvalidEntry(source, $"「{data[0]}」的配方没有材料");
                         continue;
                     }
 

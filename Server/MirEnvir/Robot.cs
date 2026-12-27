@@ -46,6 +46,7 @@ namespace Server.MirEnvir
         public static void Clear()
         {
             Robots.Clear();
+            CheckHour = CheckMinute = false;
         }
 
         private bool IsMatch(DateTime date)
@@ -78,37 +79,45 @@ namespace Server.MirEnvir
 
         public static void AddRobot(string page)
         {
-            Regex regex = new Regex(@"\(([0-9#]{1,2}),([0-9#]{1,2}),([0-9#]{1,2}),([0-9#]{1,2}),([^\s]+)\)");
-            Match match = regex.Match(page);
+            if (TryRead(page, out var rule)) Register(rule);
+            else MessageQueue.Instance.Enqueue($"脚本报错｜{Settings.RobotNPCFilename}.txt｜定时页格式或范围不正确：{page}");
+        }
 
-            if (!match.Success) return;
+        internal static bool TryRead(string page, out Robot rule)
+        {
+            rule = null;
+            var match = Regex.Match(page, @"\(([^()]*)\)");
+            if (!match.Success) return false;
+            string[] values = match.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries);
+            if (values.Length != 5) return false;
 
-            var robot = new Robot { Page = page };
-
-            if (int.TryParse(match.Groups[1].Value, out int val))
+            bool Wildcard(string field) => field is "#" or "##" or "*";
+            bool Number(string field, int min, int max, out int? value)
             {
-                robot.Month = val;
-            }
-            if (int.TryParse(match.Groups[2].Value, out val))
-            {
-                robot.Day = val;
-            }
-            if (int.TryParse(match.Groups[3].Value, out val))
-            {
-                CheckHour = true;
-                robot.Hour = val;
-            }
-            if (int.TryParse(match.Groups[4].Value, out val))
-            {
-                CheckMinute = true;
-                robot.Minute = val;
-            }
-            if (Enum.TryParse<DayOfWeek>(match.Groups[5].Value, true, out DayOfWeek enumVal))
-            {
-                robot.DayOfWeek = enumVal;
+                value = null;
+                if (Wildcard(field)) return true;
+                if (!int.TryParse(field, out int n) || n < min || n > max) return false;
+                value = n;
+                return true;
             }
 
-            Robots.Add(robot);
+            if (!Number(values[0], 1, 12, out var month) || !Number(values[1], 1, 31, out var day) ||
+                !Number(values[2], 0, 23, out var hour) || !Number(values[3], 0, 59, out var minute)) return false;
+            DayOfWeek? weekday = null;
+            if (!Wildcard(values[4]))
+            {
+                if (!Enum.TryParse<DayOfWeek>(values[4], true, out var parsed) || !Enum.IsDefined(parsed)) return false;
+                weekday = parsed;
+            }
+            rule = new Robot { Page = page, Month = month, Day = day, Hour = hour, Minute = minute, DayOfWeek = weekday };
+            return true;
+        }
+
+        internal static void Register(Robot rule)
+        {
+            CheckHour |= rule.Hour.HasValue;
+            CheckMinute |= rule.Minute.HasValue;
+            Robots.Add(rule);
         }
     }
 }

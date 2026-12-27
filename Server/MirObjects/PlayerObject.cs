@@ -231,7 +231,7 @@ namespace Server.MirObjects
                 MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.NowGM), Name));
             }
 
-            bool newCharacter = Level == 0;
+            bool newCharacter = info.IsNewCharacter;
             if (newCharacter) NewCharacter();
 
             if (Info.GuildIndex != -1)
