@@ -120,6 +120,11 @@ public sealed partial class Rules
         if (act.Engine.Any(e => e.Type.StartsWith("ClassicGom"))) return; // 按几个字找、按改过的名字找，物品库里本来就查不到
         if (!Flow.IsConstant(name) || name.Length == 0) return;
         bool take = act.Name.StartsWith("TAKE");
+        if (act.Arg(0)[0] != '"' && OddSpace(act.Arg(0)) != null)
+        {
+            Report(take && givesAfter ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"命令里有 Tab 或者全角空格，引擎只认普通空格，把“{name}”整个当成了物品名，{(take ? "收不到东西" : "什么都不会给")}。" + (take && givesAfter ? "下面的奖励照样给，等于白送。" : ""), SpaceFix, step.Page);
+            return;
+        }
         string? money = name switch { "金币" or "金幣" => "GOLD", "元宝" or "元寶" => "CREDIT", "声望" or "聲望" => "CURRENCY 声望", _ => null };
         bool known = _engine.HasDatabase && _engine.Item(name) != null;
         if (known) { }

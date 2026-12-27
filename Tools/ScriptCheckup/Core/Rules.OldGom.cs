@@ -20,6 +20,15 @@ public sealed partial class Rules
     [
         (Match("Walk|Run"), "走一步就触发一次，来回走就能一直拿"),
         (Match("TakeOnEx|TakeOffEx|BeginTakeOn|BeginTakeOff"), "脱了再穿就触发一次，能一直拿"),
+        (Match(@"(Hum)?DropItem|_(DropItemBefore|PickUp)(\(.*\))?"), "丢下再捡起来就触发一次，能一直拿"),
+        (Match(@"_(Equip|Unequip|TakeOnBefore|TakeOffBefore)(\(.*\))?"), "脱了再穿就触发一次，能一直拿"),
+        (Match(@"_(Attack|AttackDamage|StruckDamage)(\(.*\))?|ItemDamage"), "打中一下、挨打一下就触发一次，两个号互相打就能一直拿"),
+        (Match(@"_(Magic|BeginMagic|BuffAdd|BuffEnd)(\(.*\))?|Mag(Self|Tag|Mon)Func(Ex)?\d*|Buff2(Open|Close)"), "放一次技能就触发一次，能一直拿"),
+        (Match("ProtectHP"), "血少了就触发一次，两个号互相打就能一直拿"),
+        (Match("BeginWeaponUnlock"), "点一次取回武器就触发，还没取走也算，能一直拿"),
+        (Match("BeginBuyUserItem"), "买别人摊位的东西以前触发，两个小号来回买卖就能一直拿"),
+        (Match("ChangeHumNameOK"), "改一次名字就触发一次，改来改去能一直拿"),
+        (Match("ConfirmMasterRecall"), "师徒两个号召一次就触发一次，能一直拿"),
         (Match("OnHorse|OffHorse"), "上马、下马就触发一次，能一直拿"),
         (Match("WeaponRefineBroke|WeaponRefineFail"), "升级可以不放材料，拿最便宜的武器去升，一次只花一千多金币就来领一回"),
         (Match("GetBackupgWeapon"), "取回武器就触发，不管升没升成，过期退回来也算，能一直拿"),
@@ -60,6 +69,11 @@ public sealed partial class Rules
         ["TAKEMINE"] = (new("MINE", RegexOptions.IgnoreCase), "矿石不够就停", "#IF 里先用 CHECKMINE 查够不够。"),
         ["TAKECASTLEGOLD"] = (new("CASTLEGOLD", RegexOptions.IgnoreCase), "金库不够就停", "#IF 里先用 CHECKCASTLEGOLD 查够不够。"),
         ["DELBOXITEM"] = (new("BOXITEM", RegexOptions.IgnoreCase), "格子里没有、数量不够就停", "#IF 里先用 CHECKBOXITEMCOUNT 查格子里有没有。"),
+        ["SETUPGRADEITEM"] = (new("BOXITEM", RegexOptions.IgnoreCase), "格子里没有东西就停", "#IF 里先用 CHECKBOXITEMCOUNT 查格子里有没有；或者先写这一行，再扣钱。"),
+        ["LINKBAGITEM"] = (new("ITEM", RegexOptions.IgnoreCase), "背包里没有那件东西就停", "先写这一行，关联上了再扣钱。"),
+        ["LINKITEMBYMAKEINDEX"] = (new("ITEM", RegexOptions.IgnoreCase), "背包里没有那件东西就停", "先写这一行，关联上了再扣钱。"),
+        ["DELLINKITEM"] = (null, "没有关联物品、东西不在背包里了就停", "先收走东西，再扣钱。"),
+        ["TAGMAPMOVE"] = (new("TAGMAP", RegexOptions.IgnoreCase), "那个编号没记过位置、这张图不让传送，都会停", "#IF 里先查记过没有：NOT EQUAL <$TAGMAPNAME1> \"\"，编号跟着改；或者先传送，再扣钱。"),
         ["TAKEW"] = (new("CHECKITEMW|USEITEM|G_|CHECKUSEITEM", RegexOptions.IgnoreCase), "身上没穿就停", "#IF 里先查身上穿没穿。"),
     };
 
@@ -73,6 +87,28 @@ public sealed partial class Rules
     {
         _renames = acts.Any(c => c.Name == "CHANGEHUMNAME" && c.Verdict == Verdict.Taken);
         foreach (var act in acts.Where(c => c.Name == "CHANGEHUMNAMEFILE")) _renamed.Add(BareFile(act.Arg(0)));
+    }
+
+    /// <summary>
+    /// 按名字往文件里记的，记在哪个文件。Envir\NameLists 里的 txt 改名时引擎自己会换，不算；ini 要同一页里给东西才算，别的多半只是排行、资料。
+    /// </summary>
+    private string? NamedByPlayer(Command act)
+    {
+        bool name = act.Line.Text.Contains("<$USERNAME>", StringComparison.OrdinalIgnoreCase);
+        string? file = act.Name switch
+        {
+            "ADDTEXTLIST" or "ADDTEXTLISTEX" when name => act.Args.FirstOrDefault(a => a.Contains(".txt", StringComparison.OrdinalIgnoreCase)),
+            "ADDNAMELIST" => "NameLists\\" + ListName(act).Replace('/', '\\'),
+            "WRITECONFIGFILEITEM" when name && act.Args.Skip(1).Take(2).Any(a => a.Contains("<$USERNAME>", StringComparison.OrdinalIgnoreCase)) && _script.Pages.FirstOrDefault(p => p.AllActs.Contains(act)) is { } page && page.AllActs.Any(c => Is(c, Gives)) => act.Arg(0),
+            _ => null,
+        };
+        if (file == null) return null;
+        // ..\ 开头的从 Envir 算起；NameLists\..\QuestDiary 就是 QuestDiary
+        var parts = new List<string>();
+        foreach (string part in file.Trim('"').Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries))
+            if (part == "..") { if (parts.Count > 0) parts.RemoveAt(parts.Count - 1); }
+            else if (part != ".") parts.Add(part);
+        return parts.Count == 0 || parts.Count > 1 && parts[0].Equals("NameLists", StringComparison.OrdinalIgnoreCase) && parts[^1].EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ? null : "..\\" + string.Join('\\', parts);
     }
 
     private static string BareFile(string path) => path.Trim('"').Replace('\\', '/').Split('/')[^1];
@@ -92,14 +128,14 @@ public sealed partial class Rules
             if (act.Name == "GOTOLABEL") Crowd(step);
             if (act.Name == "STARTATTACK" && !step.Before.Concat(step.Earlier.SelectMany(e => e.Yes.Concat(e.No))).Any(c => c.Name == "SETATTACKRANGE"))
                 Report(Severity.重要, "523", "没先写切哪里", act.Line, "同一页里 STARTATTACK 前面没有 SETATTACKRANGE，引擎不知道切哪里，报错停在这一行，下面的都不执行。", "在上面加一行 SETATTACKRANGE <$X> <$Y> 3 2 0 10，要和 STARTATTACK 写在同一页，中间不能有延时。", page);
-            if (_renames && act.Name is "ADDTEXTLIST" or "ADDTEXTLISTEX" && act.Args.FirstOrDefault(a => a.Contains(".txt", StringComparison.OrdinalIgnoreCase)) is { } list && act.Line.Text.Contains("<$USERNAME>", StringComparison.OrdinalIgnoreCase) && !_renamed.Contains(BareFile(list)))
-                Report(Severity.严重, "227", "改个名字就能再来一次", act.Line, $"你的脚本里有在线改名（CHANGEHUMNAME），{BareFile(list)} 是按名字记的，改名时没有跟着换。玩家改个名字，这里记的就对不上他了，能再领一次。", $"在 00Default.txt 的 [@ChangeHumNameOK] 里加一行 CHANGEHUMNAMEFILE {list.Trim('"')}。", page);
+            if (_renames && NamedByPlayer(act) is { } kept && !_renamed.Contains(BareFile(kept)))
+                Report(Severity.严重, "227", "改个名字就能再来一次", act.Line, $"你的脚本里有在线改名（CHANGEHUMNAME），{BareFile(kept)} 是按名字记的，改名时没有跟着换。玩家改个名字，这里记的就对不上他了，能再领一次。", $"在 00Default.txt 的 [@ChangeHumNameOK] 里加一行 CHANGEHUMNAMEFILE {kept}。", page);
         }
         foreach (var page in _script.Pages.Where(p => p.Reachable))
         {
-            // 放进格子时记“放好了”，关框、换页都不会清
-            if (Regex.IsMatch(page.Name, @"^@ItemIntoBox\d+$", RegexOptions.IgnoreCase) && page.AllActs.FirstOrDefault(c => c.Name == "SET" && c.Arg(1) == "1" && c.Verdict == Verdict.Taken) is { } mark)
-                foreach (var use in _flow.Steps.Where(s => s.Page != page && (Is(s.Command, Gives) || s.Command.Name == "CHANGEITEMADDVALUE") && s.Facts.Any(f => f.Holds && f.Check.Name == "CHECK" && f.Check.Arg(0) == mark.Arg(0)) && !s.Facts.Any(f => f.Check.Name.Contains("BOXITEM") || f.Check.Line.Text.Contains("BOXITEM", StringComparison.OrdinalIgnoreCase)) && !s.List.Any(c => c.Name == "DELBOXITEM")).Take(1))
+            // 放进格子时记“放好了”，关框、换页都不会清。记在标志位里、变量里都一样
+            if (Regex.IsMatch(page.Name, @"^@ItemIntoBox\d+$", RegexOptions.IgnoreCase) && page.AllActs.FirstOrDefault(c => (c.Name is "SET" or "MOV" && Flow.Variable(c.Arg(1)) == "1" || c.Name == "INC") && c.Verdict == Verdict.Taken) is { } mark)
+                foreach (var use in _flow.Steps.Where(s => s.Page != page && (Is(s.Command, Gives) || s.Command.Name == "CHANGEITEMADDVALUE") && s.Facts.Any(f => mark.Name == "SET" ? f.Holds && f.Check.Name == "CHECK" && f.Check.Arg(0) == mark.Arg(0) : (f.AtLeast ?? f.AtMost) != null && Flow.Variable(f.Comparison!.Value.Subject) == Flow.Variable(mark.Arg(0))) && !s.Facts.Any(f => f.Check.Name.Contains("BOXITEM") || f.Check.Line.Text.Contains("BOXITEM", StringComparison.OrdinalIgnoreCase)) && !s.List.Any(c => c.Name == "DELBOXITEM")).Take(1))
                     Report(Severity.严重, "228", "拿“放好了”的记号当东西还在", use.Command.Line, $"{mark.Arg(0)} 是在 {page.Key} 里记的。玩家放进去以后关掉框、换一页，或者把东西卖掉丢掉，记号还在，东西已经不在格子里了，这里照样给。", "这里的 #IF 当场再查一次：CHECKBOXITEMCOUNT 0，再比 <$BOXITEM[0].NAME> 是不是要的那件，然后用 DELBOXITEM 收走。", use.Page);
             foreach (var line in page.Segments.SelectMany(s => s.Say.Concat(s.ElseSay)))
             {
@@ -163,11 +199,25 @@ public sealed partial class Rules
         else if (!MayStop.TryGetValue(act.Name, out may) &&
             !(act.Name == "TAKE" && act.Engine.Any(e => e.Type.StartsWith("ClassicGom")) && Fuzzy(act, out may))) return;
         if (may.Guard != null && step.Facts.Any(f => may.Guard.IsMatch(f.Check.Line.Text.Trim()))) return;
+        // 前面刚关联上的，不用担心收不到
+        if (act.Name == "DELLINKITEM" && step.Before.Any(c => c.Name is "SETUPGRADEITEM" or "LINKBAGITEM" or "LINKITEMBYMAKEINDEX" or "LINKGIVEITEM")) return;
         // 两条都会停，互相挡不住；钱和东西先扣了的才算亏
-        if (step.Before.LastOrDefault(c => Is(c, Takes) && !Recycles.Contains(c.Name)) is { } paid && !Someone.IsMatch(paid.Name))
-            Report(Severity.重要, "306", "先扣了，后面这一步没做成就白扣", act.Line, $"上面 {paid.Name} 已经扣了，这一行{may.Why}，后面的不执行，扣掉的不退。", may.Fix, step.Page);
+        if ((PaidIn(step.Before) ?? PaidBefore(step)) is { } paid)
+            Report(Severity.重要, "306", "先扣了，后面这一步没做成就白扣", act.Line, $"{(step.Before.Contains(paid) ? "上面" : $"前面第 {paid.Line.Number} 行")} {paid.Name} 已经扣了，这一行{may.Why}，后面的不执行，扣掉的不退。", may.Fix, step.Page);
         else if ((StopsShort.Contains(act.Name) || act.Name == "TAKE" || Someone.IsMatch(act.Name) && act.Name.Contains(".TAKE", StringComparison.OrdinalIgnoreCase)) && step.Before.FirstOrDefault(c => Is(c, Gives)) is { } gave)
             Report(Severity.严重, "229", "先给了，后面才收", act.Line, $"上面 {gave.Name} 已经给了，到这一行才收，{may.Why}，给出去的拿不回来，等于白送。", "把收东西的这一行挪到最前面，收到了才往下给。" + may.Fix, step.Page);
+    }
+
+    private static Command? PaidIn(IEnumerable<Command> list) => list.LastOrDefault(c => Is(c, Takes) && !Recycles.Contains(c.Name));
+
+    /// <summary>钱在上一段扣，或者在 GOTO 过来的那一页扣，扣完没有给过别的东西。</summary>
+    private Command? PaidBefore(Step step)
+    {
+        static bool Only(IEnumerable<Command> list) => list.All(c => Is(c, Takes) || Harmless.Contains(c.Name) || Recorded(c) != null);
+        foreach (var (yes, no) in step.Earlier.Reverse())
+            foreach (var list in new[] { yes, no })
+                if (PaidIn(list) is { } paid && Only(list)) return paid;
+        return _flow.Steps.Where(s => s.Page != step.Page && s.Command.Name is "GOTO" or "CALLEX" && s.Command.Verdict == Verdict.Taken && Jump(s.Command) == step.Page && Only(s.List)).Select(s => PaidIn(s.Before)).FirstOrDefault(p => p != null);
     }
 
     /// <summary>TAKE 名字 数量 模糊 改名：不够就一件不收，停在这一行。</summary>
@@ -183,7 +233,7 @@ public sealed partial class Rules
         if (act.Name != "CHANGEITEMADDVALUE" || !act.Args.Contains("+") || _script.Kind is not (ScriptKind.Npc or ScriptKind.Default or ScriptKind.Called)) return;
         // 刚给的新东西、升级成功才有的，不会越加越高；查过加了多少的、只来一次的也不算
         if (Regex.IsMatch(step.Page.Name, "^@WeaponRefineSuccess$", RegexOptions.IgnoreCase) || step.Before.Any(c => c.Name == "LINKGIVEITEM") && step.Before.Any(c => Is(c, ItemGives))) return;
-        if (step.Facts.Any(f => f.Check.Line.Text.Contains("ADDVALUE", StringComparison.OrdinalIgnoreCase) || f.Comparison is { } c && (f.AtMost != null || c.Op is "=" or "==")) || step.Page.AllActs.Any(c => c.Name is "GETITEMADDVALUE" or "GETUPGRADECOUNT" or "GETITEMFIELDVALUE")) return;
+        if (step.Facts.Any(f => Caps(f, act)) || step.Page.AllActs.Any(c => c.Name is "GETITEMADDVALUE" or "GETUPGRADECOUNT" or "GETITEMFIELDVALUE")) return;
         if (HowOften(step.Page) is { } how)
         {
             Report(Severity.严重, "230", "加属性没有写上限", act.Line, $"{step.Page.Key} {how.Replace("能一直拿", "能一直往上加").Replace("就来领一回", "就来加一次")}。", "只在升级成功时加，就写到 [@WeaponRefineSuccess]；这一页只放提示。", step.Page);
@@ -192,6 +242,22 @@ public sealed partial class Rules
         bool pays = step.Before.Concat(step.Earlier.SelectMany(e => e.Yes.Concat(e.No))).Any(c => Is(c, Takes));
         Report(pays ? Severity.提醒 : Severity.重要, "230", "加属性没有写上限", act.Line, pays ? "没有查已经加了多少，只要付得起就能一直往上加。" : "没有扣东西，也没有查已经加了多少，玩家一直点就一直加。",
             $"#IF 里加一行 CHECKITEMADDVALUE {act.Arg(0)} {act.Arg(1)} < 5，5 换成你要的上限。", step.Page);
+    }
+
+    /// <summary>这条判断管住了“最多加到多少”：查的是同一样属性，而且限的是最大。</summary>
+    private static bool Caps(Fact fact, Command act)
+    {
+        if (fact.Comparison is not { } c || fact.AtMost == null && c.Op is not ("=" or "==")) return false;
+        if (fact.Check.Name.Contains("ADDVALUE")) return fact.Check.Name != "CHECKITEMADDVALUE" || SameStat(fact.Check.Arg(1), act.Arg(1));
+        // 用变量记加了几次，或者直接拿加了多少来比
+        return Regex.IsMatch(c.Subject, @"ADDVALUE|UPGRADE|BOXITEM|USEITEM", RegexOptions.IgnoreCase) || c.Subject.Split(' ').Any(w => Variables(w).Any() || w.Contains('$') && !w.Contains("<$")) || fact.Check.Name is "CHKVAR" or "CHECKVAR" or "EQUAL" or "SMALL";
+    }
+
+    private static bool SameStat(string a, string b)
+    {
+        static HashSet<Stat> Read(string name) => Server.MirEnvir.StrengthenSystem.ParseStats(name.Trim('"') + ":1").Values.Keys.ToHashSet();
+        var (one, two) = (Read(a), Read(b));
+        return a.Equals(b, StringComparison.OrdinalIgnoreCase) || one.Count == 0 || two.Count == 0 || one.Overlaps(two); // 认不出是哪一样的，不乱说
     }
 
     private void Recycling(Step step)
@@ -203,8 +269,23 @@ public sealed partial class Rules
             Report(Severity.重要, "307", "按颜色 255 回收，神装会一起收走", act.Line, "颜色只看脚本改过的名字颜色。没改过颜色的东西都算 255，最好的装备也在里面，玩家一点就没了。", "把 255 去掉，只写你自己改过的颜色；或者改成按名字、按编号回收。", step.Page);
         // 收了几件放在第七项。后面不看它就给写死的数，一件没收也照样给
         string count = Flow.Variable(act.Arg(6));
-        if (act.Arg(6).Length > 0 && step.After.FirstOrDefault(c => Is(c, Gives) && c.Args.All(Flow.IsConstant)) is { } gift && !step.List.Any(c => c.Name is "BREAK" && step.List.IndexOf(c) < step.List.IndexOf(gift)) && step.Before.All(c => !Is(c, Takes)))
+        if (act.Arg(6).Length > 0 && step.Before.All(c => !Is(c, Takes)) && (Fixed(step.After.TakeWhile(c => c.Name != "BREAK")) ?? Below()) is { } gift)
             Report(Severity.严重, "231", "一件没收也照样给", gift.Line, $"{act.Name} 背包里没有要收的，不会停，也不报错，下面这一行照样给，可以一直点。", $"每件给多少直接写在 {act.Name} 里。另外要给的，下面另开一段 #IF 查 LARGE {count} 0，成立才给。", step.Page);
+
+        // 给的数写死，或者前面刚存进去一个写死的数
+        Command? Fixed(IEnumerable<Command> list) => list.FirstOrDefault(c => Is(c, Gives) && c.Args.All(a => Flow.IsConstant(a) || Flow.Variable(a) != count &&
+            step.List.Concat(list).TakeWhile(b => b != c).LastOrDefault(b => b.Args.Length > 1 && Flow.Variable(b.Arg(0)) == Flow.Variable(a)) is { Name: "MOV" } put && Flow.IsConstant(put.Arg(1))));
+
+        // 下面另开的一段什么都没查，照样会走到
+        Command? Below()
+        {
+            if (step.List.Any(c => c.Name is "BREAK")) return null;
+            foreach (var next in step.Page.Segments.SkipWhile(s => s != step.Segment).Skip(1))
+                if (next.Checks.Count > 0) { if (next.Acts.Concat(next.ElseActs).Any(c => c.Name == "BREAK")) return null; }
+                else if (Fixed(next.Acts) is { } given) return given;
+                else if (next.Acts.Any(c => c.Name == "BREAK")) return null;
+            return null;
+        }
     }
 
     /// <summary>按钮点了就有、一点条件都没有的好处。</summary>
@@ -230,13 +311,23 @@ public sealed partial class Rules
     private void Crowd(Step step)
     {
         if (step.Command.Args.FirstOrDefault(a => a.Trim('"', '[').StartsWith('@')) is not { } to || Named(Flow.Target(to)) is not { } page) return;
-        // 查过、记过、扣过的，每个人只算一次
-        foreach (var segment in page.Segments)
-            foreach (var (list, _) in segment.Lists)
-                if (list.FirstOrDefault(c => Is(c, Gives) && Valuables.Contains(c.Name)) is { } gift && !list.Any(c => Is(c, Takes) || Recorded(c) != null) && _crowded.Add(gift))
-                    Report(Severity.重要, "233", "叫来的人每人领一份，小号也有", gift.Line, $"{step.Page.Key} 用 GOTOLABEL 叫一群人来跑 {page.Key}，来几个人就给几份。带几个小号组个队，一次就领几份。", "通知和提示放在这一页。奖励只给真正做了事的那个人；一定要人人有，就每个人先查、先记“领过了”。", page);
+        var seen = new HashSet<Page>();
+        Follow(page);
         if (page.AllActs.FirstOrDefault(c => c.Name == "GOTOLABEL" && c.Verdict == Verdict.Taken) is { } again && _crowded.Add(again))
             Report(Severity.重要, "526", "被叫来的页里又叫人", again.Line, $"{page.Key} 是 GOTOLABEL 叫来的，里面又写了 GOTOLABEL。引擎会报错停在这一行，不然越叫越多，没完没了。", "叫人只写在最开头那一页，被叫的页里只做自己的事。", page);
+
+        // 查过、记过、扣过的，每个人只算一次。叫来的页里再 GOTO 去给的，一样是每人一份
+        void Follow(Page at)
+        {
+            if (!seen.Add(at)) return;
+            foreach (var (list, _) in at.Segments.SelectMany(s => s.Lists))
+            {
+                if (list.Any(c => Is(c, Takes) || Recorded(c) != null)) continue;
+                if (list.FirstOrDefault(c => Worth(c) && c.Verdict is Verdict.Taken or Verdict.Complained) is { } gift && _crowded.Add(gift))
+                    Report(Severity.重要, "233", "叫来的人每人领一份，小号也有", gift.Line, $"{step.Page.Key} 用 GOTOLABEL 叫一群人来跑 {page.Key}，来几个人就给几份。带几个小号组个队，一次就领几份。", "通知和提示放在这一页。奖励只给真正做了事的那个人；一定要人人有，就每个人先查、先记“领过了”。", at);
+                foreach (var act in list) if (Jump(act) is { } next) Follow(next);
+            }
+        }
     }
 
     private readonly HashSet<Command> _crowded = [];

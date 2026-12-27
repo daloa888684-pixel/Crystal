@@ -364,6 +364,8 @@ public sealed class EngineHost : IDisposable
         "判" => IsCommand(word, true) && !Misplaced(word, true), "动" => IsCommand(word, false) && !Misplaced(word, false), "量" => SupportsToken("<$" + word + ">") ,
         _ => _pages.TryGetValue(word, out bool known) ? known : _pages[word] = new[] { word, word + "0", word + "1" }.Any(n => SelfLoaded([$"[@{n}]"], ScriptKind.Default).Count > 0),
     };
+    /// <summary>[@名字] 引擎不会自己载入，[@名字0]、[@名字1] 会。</summary>
+    public bool WantsNumber(string page) => page.Length > 1 && page[0] == '@' && page.Skip(1).All(char.IsAsciiLetter) && SelfLoaded([$"[{page}]"], ScriptKind.Default).Count == 0 && SelfLoaded([$"[{page}0]", $"[{page}1]"], ScriptKind.Default).Count > 0;
     private bool Misplaced(string word, bool check) => Probe(word, check).Message.Contains(check ? "是动作，要写在" : "是判断，要写在");
     private readonly Dictionary<string, bool> _pages = new(StringComparer.OrdinalIgnoreCase);
 
