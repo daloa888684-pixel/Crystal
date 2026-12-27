@@ -277,8 +277,8 @@ public sealed class Loader
         {
             var path = new List<string> { call.From };
             if (Reaches(call.To, call.From, path, []) && reported.Add(string.Join('|', path.Order(StringComparer.OrdinalIgnoreCase))))
-                Findings.Add(new Finding(Severity.严重, "103", "两个脚本文件互相 CALL", Shown("Envir/" + call.From), call.Line, call.Text,
-                    "绕了一圈又回到自己：" + string.Join(" → ", path.Append(call.From).Select(Path.GetFileNameWithoutExtension)) + "。引擎读的时候没有尽头，服务端开不起来，也看不出是哪个文件。",
+                Findings.Add(new Finding(Behaviour.LoadsGuarded ? Severity.重要 : Severity.严重, "103", "两个脚本文件互相 CALL", Shown("Envir/" + call.From), call.Line, call.Text,
+                    "绕了一圈又回到自己：" + string.Join(" → ", path.Append(call.From).Select(Path.GetFileNameWithoutExtension)) + (Behaviour.LoadsGuarded ? "。引擎读到绕回来的那一行会报错，那一行叫的内容不会进来。" : "。引擎读的时候没有尽头，服务端开不起来，也看不出是哪个文件。"),
                     "公共的内容单独放一个文件，只让别人 CALL 它，它自己不要再 CALL 回去。"));
         }
 

@@ -78,7 +78,7 @@ void EveryRule()
         var now = new Behaviour(engine);
         stillThere = new()
         {
-            ["205"] = now.RandomZeroAlwaysHits, ["206"] = now.TimerNeverHolds, ["207"] = now.PetLevelPassesAlone, ["216"] = now.GivesAfterFailedTake, ["223"] = now.SharedPageRepeats,
+            ["205"] = now.RandomZeroAlwaysHits, ["206"] = now.TimerNeverHolds, ["207"] = now.PetLevelPassesAlone, ["216"] = now.GivesAfterFailedTake, ["223"] = now.SharedPageRepeats, ["504"] = now.BreakLeaks, ["601"] = now.DailyMissed, ["506"] = now.UnknownCheckPasses, // 506：以后并到 203 里报
             ["403"] = now.BadOperatorStops, ["405"] = now.RandomNegativeStops, ["406"] = now.RandomNegativeStops || now.RandomZeroAlwaysHits, ["407"] = now.DivideByZeroStops,
         };
     }
