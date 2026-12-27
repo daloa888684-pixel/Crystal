@@ -59,6 +59,7 @@ namespace Server.MirForms.VisualMapInfo
             ReadMap readMap = new ReadMap();
 
             readMap.mapFile = VisualizerGlobal.MapInfo.FileName;
+            VisualizerGlobal.ClippingMap = null; // 上一张图的画面还留在这里
             readMap.Load();
             if (VisualizerGlobal.ClippingMap == null) return false;
 
