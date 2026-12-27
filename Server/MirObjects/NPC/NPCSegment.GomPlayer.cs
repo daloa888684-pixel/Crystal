@@ -920,7 +920,7 @@ namespace Server.MirObjects
                     accountDate = parts[1];
                     break;
                 }
-                if (parts[0].Equals(player.Account?.AccountID, StringComparison.OrdinalIgnoreCase)) accountDate ??= parts[1];
+                if (IsAccountLine(parts[0], player)) accountDate ??= parts[1]; //只写账号名的不认，会和别人的角色名撞
             }
             if (!ScriptLang.TryParseDateTime(accountDate, out DateTime expiration)) return false;
             days = (expiration.Date - ScriptLang.LocalNow.Date).Days;

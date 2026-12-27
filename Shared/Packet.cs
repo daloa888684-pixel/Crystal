@@ -70,38 +70,68 @@ public abstract class Packet
     /// <summary>正在把数据包写成要发给对方的字节（服务端发给客户端时用来替换显示名）。</summary>
     [ThreadStatic] public static bool Serializing;
 
+    private bool _sharedByMany;
+    private byte[] _sharedBytes;
+
+    /// <summary>
+    /// 同一个包要发给很多人时先调用一次：第一个人那里打好包，后面的人直接用现成的字节。
+    /// 每次群发都要调用，这样改过内容再发的包会重新打包。只发给一个人的包不用调。
+    /// </summary>
+    public void ShareBytes()
+    {
+        // 这几种清单会按对方客户端分段，不能共用。
+        if (this is S.UserStorage or S.GuildStorageList or S.ReceiveMail) return;
+        _sharedBytes = null;
+        _sharedByMany = true;
+    }
+
     public IEnumerable<byte> GetPacketBytes() => GetDeliveryBytes(false);
 
     // 仍以原格式序列化。只有明确协商且需要分段的下行清单才有多个完整帧。
-    public byte[] GetDeliveryBytes(bool allowListParts)
+    public byte[] GetDeliveryBytes(bool allowListParts) =>
+        _sharedByMany ? _sharedBytes ??= Pack(allowListParts) : Pack(allowListParts);
+
+    // 打包用的草稿纸，每个线程一张，用完留着给下一个包，不用每发一个包就新建几块内存。
+    [ThreadStatic] private static BinaryWriter _packWriter;
+    private const int KeepPackBuffer = 64 * 1024;
+
+    private byte[] Pack(bool allowListParts)
     {
         if (Index < 0) return Array.Empty<byte>();
-        byte[] payload;
-        using (var stream = new MemoryStream())
+
+        // 打包途中又打别的包，或者上次打包出了错，这里就是空的，另拿一张。
+        BinaryWriter writer = _packWriter ?? new BinaryWriter(new MemoryStream(256));
+        _packWriter = null;
+        var stream = (MemoryStream)writer.BaseStream;
+        stream.SetLength(0);
+
+        writer.Write((ushort)0); // 长度，最后回来填
+        writer.Write(Index);
+
+        bool wasSerializing = Serializing;
+        Serializing = true;
+        try { WritePacket(writer); }
+        finally { Serializing = wasSerializing; }
+
+        if (Compressed)
         {
-            using (var writer = new BinaryWriter(stream))
-            {
-                bool wasSerializing = Serializing;
-                Serializing = true;
-                try { WritePacket(writer); }
-                finally { Serializing = wasSerializing; }
-            }
-            payload = stream.ToArray();
+            byte[] body = CompressPacket(stream.GetBuffer().AsSpan(HeaderSize, (int)stream.Length - HeaderSize).ToArray());
+            stream.SetLength(HeaderSize);
+            stream.Seek(0, SeekOrigin.End);
+            writer.Write(body);
         }
-        if (Compressed) payload = CompressPacket(payload);
-        if (payload.Length > ushort.MaxValue - HeaderSize)
+
+        if (stream.Length > ushort.MaxValue)
         {
             if (allowListParts && this is S.UserStorage or S.GuildStorageList or S.ReceiveMail)
-                return S.ListPart.Pack(Index, payload);
+                return S.ListPart.Pack(Index, stream.GetBuffer().AsSpan(HeaderSize, (int)stream.Length - HeaderSize).ToArray());
             throw new InvalidDataException("数据超过单帧长度限制。");
         }
 
-        using var frame = new MemoryStream(payload.Length + HeaderSize);
-        using var output = new BinaryWriter(frame);
-        output.Write((ushort)(payload.Length + HeaderSize));
-        output.Write(Index);
-        output.Write(payload);
-        return frame.ToArray();
+        byte[] frame = stream.ToArray();
+        BitConverter.TryWriteBytes(frame, (ushort)frame.Length);
+        if (stream.Capacity <= KeepPackBuffer) _packWriter = writer;
+        return frame;
     }
 
     internal static Packet ReadList(short kind, byte[] payload)

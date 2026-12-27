@@ -164,5 +164,8 @@ namespace Server.MirObjects
         MergeRename,
         NationOrBlessing,
         InvalidCost,
+        OldGom, //老 GOM 命令（claude/gom-old-commands）
+        ClassicGom, //老 GOM 常用命令第二批，要有玩家（claude/gom-cmd2-basic）
+        ClassicGomWorld, //老 GOM 常用命令第二批，没有玩家也能用（claude/gom-cmd2-basic）
     }
 }

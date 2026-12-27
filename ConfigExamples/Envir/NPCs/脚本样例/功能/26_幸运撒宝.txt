@@ -1,0 +1,30 @@
+; 【26 幸运撒宝】杀怪有很小的机会原地爆一地金币和药，谁都能捡，全服公告。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\26_幸运撒宝.txt]
+;     2 在 00Default.txt 的 [@_KillMob] 页里加一行（写法见目录网页）：
+; 接线：[@_KillMob] → CALLEX @样26_杀怪
+; 【能改的】带 ★ 的机会、几级怪以上才算、撒什么。
+; 【怎么验收】把机会改成 1，杀一只半兽人，地上一圈金币和药，全服看到公告；杀鸡没有。改回来再开服。
+
+[@样26_杀怪]
+#ACT
+MOV N$样26_怪级 <$MONLEVEL>
+; ★ 几级以上的怪才算
+#IF
+CHKVAR N$样26_怪级 < 10
+#ACT
+BREAK
+; ★ 几只里大约出一次
+#IF
+RANDOM 2000
+#ACT
+; ★ 撒什么：THROWITEM 地图 X Y 范围 物品 数量|几秒后消失 0 1 0 1
+; 金币一行最多撒 500，写再大也是 500，要多撒就多写几行
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 金币 500|60
+THROWITEM <$MONMAP> <$MONX> <$MONY> 3 强效太阳水 10|60 0 1 0 1
+GLOBALMESSAGE "<$USERNAME> 打 <$MONNAME> 爆了一地宝贝，快去捡！" Announcement

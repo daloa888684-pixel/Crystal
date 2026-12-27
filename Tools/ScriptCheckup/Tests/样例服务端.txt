@@ -1,0 +1,79 @@
+@文件 NPCs\比奇\武器商人.txt
+[@MAIN]
+#SAY
+要换把好刀吗？
+<用一万金币换屠龙/@换屠龙>
+<用五个祖玛头像换/@换头像>
+<关闭/@exit>
+
+[@换屠龙]
+#IF
+CHECKGOLD 10000
+#ACT
+TAKEGOLD 10000
+GIVE 屠龙 1
+LOCALMESSAGE "换到屠龙" System
+
+[@换头像]
+#IF
+CHECKITEM 祖玛头像 3
+HASBAGSPACE >= 1
+#ACT
+TAKE 祖玛头像 5
+GIVE 屠龙 1
+#ELSEACT
+LOCALMESSAGE "头像不够，或者背包满了" 红字
+
+@文件 NPCs\比奇\礼包使者.txt
+[@MAIN]
+#SAY
+<领上线礼包/@领礼包>
+<看公告/@看公搞>
+
+[@领礼包]~
+#IF
+CHECKLEVELEX > 9
+#ACT
+GIVESKILL 烈火剑法 3
+GIVEEXP 1000
+
+[@看公告]
+#SAY
+今天做了 (3/10) 次任务
+{今晚八点攻沙/RED}
+
+@文件 NPCs\比奇\传送员.txt
+[@MAIN]
+#SAY
+<去盟重/@去盟重>
+(<去比奇/@去比奇>)
+
+[@去盟重]
+#IF
+CHECKGOLD^>= 1000
+#ACT
+TAKEGOLD 1000
+MOVE 盟重省 330 330
+
+[@去比奇]
+#ACT
+MOVE 0 330 330
+
+@文件 NPCs\比奇\老编码的脚本.txt
+[@MAIN]
+#SAY
+这个文件是从老版本里抄过来的，还没有转编码。
+
+@文件 NPCs\比奇\没人用的脚本.txt
+[@MAIN]
+#SAY
+没有哪个 NPC 指到这里。
+
+@文件 NPCs\00Default.txt
+[@Login]
+#ACT
+LOCALMESSAGE "欢迎来到本区" System
+
+[@_Daily]
+#ACT
+GIVEGOLD 1000

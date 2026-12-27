@@ -13,6 +13,11 @@ namespace GomImportCheck.Import;
 public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs, int Monsters, int ExpectedMonsters, int StartPoints, int Items, List<string> Problems)
 {
     public const string Argument = "--试开服";
+    public int Shop { get; init; }
+    public int Recipes { get; init; }
+    public int Castles { get; init; }
+    /// <summary>站在城堡里的城门、城墙、弓箭手。</summary>
+    public int CastleUnits { get; init; }
 
     /// <summary>另开一个进程跑，因为引擎的全局状态一个进程只能有一份，而且它认当前目录。</summary>
     /// <param name="command">自己这个程序，加上要传在前面的参数（用 dotnet 跑测试时是 dll 的位置）。</param>
@@ -91,11 +96,15 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
         {
             Thread.Sleep(100);
             Take();
-            int now = world.MonsterCount;
+            int now = world.MapList.Sum(m => m.Respawns.Sum(r => r.Count));
             same = now == previous && (now > 0 || i > 40) ? same + 1 : 0;
             previous = now;
         }
-        return new(started, watch.Elapsed.TotalSeconds, world.MapList.Count, world.MapList.Sum(m => m.NPCs.Count), world.MonsterCount, expected, world.StartPoints.Count, world.ItemInfoList.Count, problems.Distinct().ToList());
+        return new(started, watch.Elapsed.TotalSeconds, world.MapList.Count, world.MapList.Sum(m => m.NPCs.Count), world.MapList.Sum(m => m.Respawns.Sum(r => r.Count)), expected, world.StartPoints.Count, world.ItemInfoList.Count, problems.Distinct().ToList())
+        {
+            Shop = world.GameShopList.Count, Recipes = world.RecipeInfoList.Count(r => r.Item != null && r.Ingredients is { Count: > 0 }), Castles = world.Conquests.Count,
+            CastleUnits = world.Conquests.Sum(c => c.GateList.Count(g => g.Gate is { Dead: false }) + c.WallList.Count(w => w.Wall is { Dead: false }) + c.ArcherList.Count(a => a.ArcherMonster is { Dead: false })),
+        };
 
         void Take()
         {

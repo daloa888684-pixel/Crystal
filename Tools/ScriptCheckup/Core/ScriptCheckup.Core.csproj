@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ScriptCheckup</RootNamespace>
+    <AssemblyName>ScriptCheckup.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScriptCheckup.Tests" />
+  </ItemGroup>
+  <!-- 从仓库源文件里读，不手抄：引擎和手册改了，重新编译就跟着变 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\Server\MirObjects\NPC\NPCSegment.cs" LogicalName="NPCSegment.cs" />
+    <EmbeddedResource Include="..\..\..\docs\*.md" LogicalName="手册/%(Filename).md" />
+    <EmbeddedResource Include="..\..\..\Server.MirForms\Localization\Chinese\Magics.txt" LogicalName="Magics.txt" />
+    <EmbeddedResource Include="老写法换法.txt" LogicalName="老写法换法.txt" />
+  </ItemGroup>
+</Project>

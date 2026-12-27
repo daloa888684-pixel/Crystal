@@ -974,7 +974,7 @@ namespace Client.MirScenes.Dialogs
 
         public override void Show()
         {
-            GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, 0);
+            GameScene.Scene.InventoryDialog.PlaceBeside(this, 0);
             Visible = true;
 
             CheckQuestButtonDisplay();
@@ -1787,6 +1787,7 @@ namespace Client.MirScenes.Dialogs
         {
             Hold = false;
             GameScene.Scene.InventoryDialog.Show();
+            GameScene.Scene.InventoryDialog.AvoidCovering(this);
             Visible = true;
         }
     }
@@ -2175,7 +2176,7 @@ namespace Client.MirScenes.Dialogs
             Visible = true;
 
             //GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, 0);
-            GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, Location.Y);
+            GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
             GameScene.Scene.InventoryDialog.Show();
         }
     }
@@ -2375,7 +2376,8 @@ namespace Client.MirScenes.Dialogs
         {
             Visible = true;
 
-            Location = new Point(GameScene.Scene.InventoryDialog.Location.X - 12, GameScene.Scene.InventoryDialog.Location.Y + 236);
+            var bag = GameScene.Scene.InventoryDialog;
+            Location = new Point(bag.Location.X - 12, Math.Min(bag.BottomEdge, Math.Max(bag.Location.Y, Settings.ScreenHeight - Size.Height)));
         }
 
         private void AutoFill()
@@ -2890,7 +2892,7 @@ namespace Client.MirScenes.Dialogs
             if (!GameScene.User.RequireStoragePassword)
             {
                 _storageUnlocked = true;
-                GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, Location.Y);
+                GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
                 GameScene.Scene.InventoryDialog.Show();
                 RefreshStorage1();
                 Visible = true;
@@ -2913,7 +2915,7 @@ namespace Client.MirScenes.Dialogs
                 return;
             }
 
-            GameScene.Scene.InventoryDialog.Location = new Point(Size.Width + 5, Location.Y);
+            GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
             GameScene.Scene.InventoryDialog.Show();
             RefreshStorage1();
 

@@ -28,6 +28,12 @@ namespace GomImportCheck.Tests
         {
             Environment.CurrentDirectory = server;
             var start = TrialStart.Load(port, out _);
+            // 一台机器上同时进很多个机器人
+            Server.Settings.MaxIP = 200;
+            Server.Settings.MaxPacket = 60000;
+            Server.Settings.IPBlockSeconds = 0;
+            // 引擎不让一个地址一小时内建很多账号和角色，测试里把记录随时清掉
+            using var forget = new System.Threading.Timer(_ => Server.MirEnvir.Envir.ConnectionLogs.Clear(), null, 0, 5);
             Console.WriteLine(start.Started ? "开好了" : "没开起来 " + string.Join("；", start.Problems));
             Console.ReadLine();
             // 走不下去时，服务端说过的话最有用
@@ -39,7 +45,7 @@ namespace GomImportCheck.Tests
         /// <param name="goods">要买的东西。</param>
         /// <param name="prey">要打的怪。</param>
         /// <param name="loot">应该掉的东西。</param>
-        public static async Task<List<string>> Run(string server, (string File, string[] Arguments) self, string shop, string goods, string prey, string loot)
+        public static async Task<List<string>> Run(string server, (string File, string[] Arguments) self, string shop, string goods, string prey, string loot, string? pack = null, string? craft = null, Dictionary<string, int>? parts = null)
         {
             const int port = Lab.FirstPort;
             var done = new List<string>();
@@ -63,6 +69,13 @@ namespace GomImportCheck.Tests
                 var npc = bot.Npcs.Values.First(n => n.Name == shop);
                 await bot.Call(npc.ObjectID, token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                // #CALL 引进来的菜单，里面的按钮要点得动
+                await bot.Select(npc.ObjectID, "@办事", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("<帮我一下/@帮忙>")), 6);
+                await bot.Select(npc.ObjectID, "@帮忙", token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("帮你办好了")), 6);
+                done.Add("点了公用文件里的菜单按钮");
+                await bot.Call(npc.ObjectID, token);
                 await bot.Select(npc.ObjectID, "@BUY", token);
                 var list = await bot.Expect<S.NPCGoods>(token, null, 6);
                 await bot.Until(() => list.List.All(i => bot.Items.ContainsKey(i.ItemIndex)), token);
@@ -72,6 +85,43 @@ namespace GomImportCheck.Tests
                 var bought = await bot.Expect<S.GainedItem>(token, i => i.Item.ItemIndex == wanted.ItemIndex);
                 await bot.Until(() => bot.Gold < gold, token);
                 done.Add($"在“{shop}”买到“{goods}”，花了 {gold - bot.Gold} 金币");
+
+                async Task<UserItem> Buy(string what)
+                {
+                    var one = list.List.First(i => bot.Items[i.ItemIndex].Name == what);
+                    await bot.Send(new C.BuyItem { ItemIndex = one.UniqueID, Count = 1, Type = PanelType.Buy }, token);
+                    var gained = await bot.Expect<S.GainedItem>(token, i => i.Item.ItemIndex == one.ItemIndex);
+                    await Task.Delay(300, token);
+                    return gained.Item;
+                }
+                int Has(string what) => bot.Bag.Values.Where(i => bot.Items.TryGetValue(i.ItemIndex, out var x) && x.Name == what).Sum(i => (int)i.Count);
+                if (pack != null)
+                {
+                    var bundle = await Buy(pack);
+                    int before = Has(goods);
+                    await bot.Use(bundle.UniqueID, token);
+                    await bot.Until(() => Has(goods) > before, token);
+                    await Task.Delay(500, token);
+                    await bot.Ping(token);
+                    done.Add($"拆开“{pack}”，多了 {Has(goods) - before} 个“{goods}”");
+                }
+                if (craft != null)
+                {
+                    // 拆捆装走的是全局脚本，和店主的对话断了，重新点一次
+                    await bot.Call(npc.ObjectID, token);
+                    await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                    await bot.Select(npc.ObjectID, "@BUY", token);
+                    await bot.Expect<S.NPCGoods>(token, null, 6);
+                    foreach (var (part, count) in parts!) for (int i = 0; i < count; i++) await Buy(part);
+                    await bot.Call(npc.ObjectID, token);
+                    await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                    await bot.Select(npc.ObjectID, "@CRAFT", token);
+                    var recipes = await bot.Expect<S.NPCGoods>(token, g => g.Type == PanelType.Craft, 6);
+                    var recipe = recipes.List.First(i => bot.Items[i.ItemIndex].Name == craft);
+                    await bot.Send(new C.CraftItem { UniqueID = recipe.UniqueID, Count = 1, Slots = [.. Enumerable.Range(0, 46)] }, token);
+                    await bot.Expect<S.GainedItem>(token, i => i.Item.ItemIndex == recipe.ItemIndex);
+                    done.Add($"打造出“{craft}”");
+                }
 
                 await bot.Until(() => bot.Monsters.Values.Any(m => m.Name == prey && !m.Dead), token, 40);
                 // 怪会走动，所以每一步都重新看它在哪：不挨着就走一步，挨着就砍一刀

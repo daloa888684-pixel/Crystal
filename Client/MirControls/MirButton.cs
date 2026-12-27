@@ -60,6 +60,9 @@ namespace Client.MirControls
             }
             set { base.Index = value; }
         }
+
+        /// <summary>平常的图号，不随悬停、按下和禁用变化。</summary>
+        public int BaseIndex => base.Index;
         #endregion
 
         #region Label

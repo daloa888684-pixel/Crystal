@@ -5,7 +5,7 @@ using Server.MirObjects;
 
 namespace Server.MirEnvir;
 
-internal static class SafeZoneRewards
+internal static partial class SafeZoneRewards
 {
     private sealed record Rule(int Seconds, uint Experience, long Points);
 
@@ -54,6 +54,7 @@ internal static class SafeZoneRewards
 
     internal static void Process(Envir world)
     {
+        ProcessScripts(world); //脚本设的在线泡经验（claude/gom-cmd2-maps，见 SafeZoneRewards.Script.cs）
         if (_rules.Count == 0) return;
 
         // Receiving a reward may run a player script that changes the online list.
@@ -62,6 +63,7 @@ internal static class SafeZoneRewards
             Map map = player.CurrentMap;
             if (player.Connection is not { Connected: true, Stage: GameStage.Game } ||
                 player.Dead || !player.InSafeZone || map?.Info == null ||
+                ScriptApplies(player) || //这时由脚本那份给，不给两份（claude/gom-cmd2-maps）
                 !_rules.TryGetValue(map.Info.FileName, out Rule rule))
             {
                 Sessions.Remove(player);

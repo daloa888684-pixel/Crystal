@@ -1,0 +1,120 @@
+; 【34 行会捐献】会员捐金币涨行会建筑度，自己攒贡献。建筑度够了，当天捐过的人每天能领一份福利。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/34_行会捐献
+; 【能改的】@设置 里带 ★ 的几个数；@领福利 里带 ★ 的福利。福利卖掉的钱别超过捐一次的钱，不然小号能天天来领。
+; 【怎么验收】1 没行会点捐献，提示。2 金币不够，提示，什么都不变。3 捐一次，建筑度和自己的贡献各加 10。
+;     4 今天捐满次数，提示明天。5 建筑度不够点福利，提示还差多少。6 够了，今天没捐过的提示先捐一次；捐过的每天领一次，背包满不算领。
+
+[@设置]
+#ACT
+; ★ 捐一次多少金币、涨几点
+MOV N$样34_金 10000
+MOV N$样34_点 10
+; ★ 每人每天捐几次
+MOV N$样34_每天 10
+; ★ 建筑度到多少，全会能领福利
+MOV N$样34_线 500
+GETTIME N$样34_今天 今天
+#IF
+NOT EQUAL N$样34_日子 N$样34_今天
+#ACT
+MOV N$样34_日子 N$样34_今天
+MOV N$样34_捐了 0
+MOV N$样34_领过 0
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#IF
+INGUILD
+#SAY
+<$GUILDNAME> 建筑度 <$GUILDBUILDPOINT>，你的贡献 <$STR(N$样34_贡献)>。
+捐一次 <$STR(N$样34_金)> 金币，今天捐了 <$STR(N$样34_捐了)>/<$STR(N$样34_每天)> 次。
+<捐献/@捐>
+<领今天的福利/@领福利>
+<关闭/@EXIT>
+#ELSESAY
+你还没有行会。
+<关闭/@EXIT>
+
+[@捐]
+#ACT
+CALLEX @设置
+#IF
+NOT INGUILD
+#SAY
+你还没有行会。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR N$样34_捐了 >= <$STR(N$样34_每天)>
+#SAY
+今天捐满了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样34_金)>
+#SAY
+金币不够，要 <$STR(N$样34_金)>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$STR(N$样34_金)>
+INC N$样34_捐了 1
+INC N$样34_贡献 N$样34_点
+GUILDBUILDPOINT + <$STR(N$样34_点)>
+#SAY
+谢谢，行会建筑度现在是 <$GUILDBUILDPOINT>。
+<再捐一次/@捐>
+<返回/@MAIN>
+
+[@领福利]
+#ACT
+CALLEX @设置
+#IF
+NOT INGUILD
+#SAY
+你还没有行会。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGUILDBUILDPOINT < <$STR(N$样34_线)>
+#SAY
+建筑度要到 <$STR(N$样34_线)> 才有福利，现在是 <$GUILDBUILDPOINT>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR N$样34_捐了 < 1
+#SAY
+今天捐过一次才能领。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR N$样34_领过 >= 1
+#SAY
+今天的福利领过了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+HASBAGSPACE < 1
+#SAY
+背包满了，先空出一格。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+MOV N$样34_领过 1
+; ★ 福利
+GIVE 祝福油 1
+GIVEGOLD 2000
+#SAY
+领到 祝福油 1 瓶，2000 金币。
+<返回/@MAIN>
