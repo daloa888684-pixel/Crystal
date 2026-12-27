@@ -1,4 +1,5 @@
 using Server.MirEnvir;
+using Server.MirObjects.Monsters;
 
 namespace Server.MirObjects;
 
@@ -22,6 +23,24 @@ public partial class MonsterObject
 
     internal int GetClassicGomMark(int slot) =>
         _classicGomMarks != null && _classicGomMarks[slot] is var mark && Envir.Time < mark.Until ? mark.Value : 0;
+
+    /// <summary>
+    /// 切割不走 Attacked，所以“这会儿打不动”的怪在这里再问一遍：城墙、城门、守城弓箭手要正在攻城，而且不是自己行会的城；
+    /// 本来就打不掉血的机关怪、还没到阶段的首领、睡着的不能切。
+    /// </summary>
+    internal bool ClassicGomCuttable(HumanObject attacker) => this switch
+    {
+        Wall wall => AtSiege(wall.Conquest, attacker),
+        CastleGate gate => AtSiege(gate.Conquest, attacker),
+        ConquestArcher archer => AtSiege(archer.Conquest, attacker),
+        HellLord lord => lord.Vulnerable,
+        ThunderElement or GuardianRock or EvilMirBody or Trainer or Guard => false,
+        DragonStatue { Sleeping: true } or EvilMir { Sleeping: true } => false,
+        _ => true,
+    };
+
+    private static bool AtSiege(ConquestObject conquest, HumanObject attacker) =>
+        conquest is { WarIsOn: true } && (attacker.MyGuild == null || conquest.GuildInfo.Owner != attacker.MyGuild.Guildindex);
 
     /// <summary>脚本切割掉的血。算在这个人头上，经验和掉落照正常打怪给。</summary>
     internal void ClassicGomCut(PlayerObject player, int amount)
