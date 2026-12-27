@@ -237,11 +237,13 @@ namespace Server.MirEnvir
         internal static bool CanStack(UserItem first, UserItem second) =>
             first.CanStackWith(second) && StackDetails(first) == StackDetails(second);
 
-        // 怪物掉落的来源每次都不同，不拦着同样的药叠在一起。脚本写的自定义来源照旧分开放。
+        // 能叠放的物品，怪物掉落的来源每次都不同，不拦着叠在一起，也不发给客户端，两边叠放才一致。
+        // 脚本写的自定义来源照旧分开放。
         private static Details StackDetails(UserItem item)
         {
             var details = Read(item);
-            return details.DropOrigin is { SourceType: 5, SourceLabel: "" } ? details with { DropOrigin = null } : details;
+            return item.Info?.StackSize > 1 && details.DropOrigin is { SourceType: 5, SourceLabel: "" }
+                ? details with { DropOrigin = null } : details;
         }
 
         internal static (int Total, int Unused) CountUnused(IReadOnlySet<ulong> ids)
@@ -260,7 +262,7 @@ namespace Server.MirEnvir
 
         internal static S.ItemInstanceDetails Packet(UserItem item, Envir world, bool includeMailRules = false)
         {
-            Details details = Read(item);
+            Details details = StackDetails(item);
             return new S.ItemInstanceDetails
             {
                 ItemId = item.UniqueID,
@@ -278,7 +280,7 @@ namespace Server.MirEnvir
 
         internal static bool HasPresentation(UserItem item)
         {
-            Details details = Read(item);
+            Details details = StackDetails(item);
             return IsBound(details) || details.Restrictions != Restriction.None || details.MailRules != EtMailRule.None ||
                 details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
                 details.LooksOverride != 0 || details.ShapeOverride != 0 || details.EtUpgradeCount.HasValue;

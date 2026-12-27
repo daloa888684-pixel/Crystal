@@ -14,8 +14,8 @@ internal static partial class Scenarios
         await using (var sample = new Lab(root, report))
             await sample.Start(Lab.FirstPort, token, "storage-DropOrigins");
         string[] rows = await File.ReadAllLinesAsync(Path.Combine(report, "来源.txt"), token);
-        Check.That(rows.Length == 4 && rows.All(row => row.StartsWith("通过 ", StringComparison.Ordinal)), string.Join("；", rows));
-        return "怪掉的药不记来源，旧存档里带来源的也能叠；装备照常记来源，自定义来源分开放；没主的记录只数不删";
+        Check.That(rows.Length == 5 && rows.All(row => row.StartsWith("通过 ", StringComparison.Ordinal)), string.Join("；", rows));
+        return "怪掉的药不记来源，旧存档里带来源的也能叠，客户端也不再收到这种来源；装备照常记来源，自定义来源分开放；没主的记录只数不删";
     }
 
     internal static void RulesDropOrigins(Envir world, string report)
@@ -35,6 +35,8 @@ internal static partial class Scenarios
         object? Source(UserItem item) => Call("Read", item) is { } details ? details.GetType().GetProperty("DropOrigin")!.GetValue(details) : null;
         string? Monster(UserItem item) => Source(item) is { } source ? (string?)source.GetType().GetProperty("Monster")!.GetValue(source) : null;
         bool Stack(UserItem first, UserItem second) => (bool)Call("CanStack", first, second)!;
+        bool Shown(UserItem item) => (bool)Call("HasPresentation", item)!;
+        string Sent(UserItem item) => ((ServerPackets.ItemInstanceDetails)Call("Packet", item, world, true)!).DropSource;
         (int Total, int Unused) Count(HashSet<ulong> ids) => ((int, int))Call("CountUnused", ids)!;
         UserItem Drop(ItemInfo kind)
         {
@@ -69,6 +71,16 @@ internal static partial class Scenarios
             Check.That(Source(old) != null, "旧药的来源被清掉了");
             var gift = Marked("活动");
             Check.That(!Stack(gift, Drop(potion)), "自定义来源的药混在一起了");
+        });
+        RecordContinuity(rows, "客户端看到的", () =>
+        {
+            // 客户端按收到的来源决定叠不叠，要和服务端说法一致。
+            var old = Marked("");
+            Check.That(!Shown(old) && Sent(old) == "", "旧药的来源还发给客户端，客户端会另占一格");
+            var gift = Marked("活动");
+            Check.That(Shown(gift) && Sent(gift) == "活动", "自定义来源没发给客户端");
+            var sword = Drop(blade);
+            Check.That(Shown(sword) && Sent(sword).Contains(monster.Name), "装备的来源没发给客户端");
         });
         RecordContinuity(rows, "装备照常记", () => Check.That(Monster(Drop(blade)) == monster.Name, "装备没有来源"));
         RecordContinuity(rows, "只统计", () =>
