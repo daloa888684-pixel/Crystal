@@ -153,17 +153,21 @@ public sealed class EngineHost : IDisposable
         public int Segments { get; set; }
     }
 
+    private bool? _unknownKept;
+
     /// <summary>lines[0] 是页名那一行。引擎不认识的 # 段落要先换成空行，否则它会当场出错。</summary>
     public ParsedPage Parse(IReadOnlyList<string> lines)
     {
         Drain();
+        // 有的版本认不出的判断也留一条“无效”的，那时候都照没收下算
+        bool unknownKept = _unknownKept ??= Rehearse(0, "#IF", "没有这条判断 1", "#ACT", "GIVEGOLD 5").Gold != 5;
         var copy = lines.Select(StayInside).ToList();
         copy.Add("[@体检_到此为止]");
         var page = (NPCPage)Invoke(_parsePage, _reader, copy, copy[0], true)!;
         var result = new ParsedPage { Segments = page.SegmentList.Count };
         foreach (var segment in page.SegmentList)
         {
-            foreach (var check in segment.CheckList) Add(_checkSource.GetValue(check)!, check.Type.ToString(), check.Params);
+            foreach (var check in segment.CheckList.Where(c => !unknownKept || c.Type != CheckType.Invalid)) Add(_checkSource.GetValue(check)!, check.Type.ToString(), check.Params);
             foreach (var act in segment.ActList.Concat(segment.ElseActList)) Add(_actSource.GetValue(act)!, act.Type.ToString(), act.Params);
         }
         var (located, others) = Sort(Drain());
@@ -510,6 +514,35 @@ public sealed class EngineHost : IDisposable
         }
         Drain();
         return (player.Account.Gold, player.Account.Credit);
+    }
+
+    /// <summary>最后一段写了 BREAK 的页，整页点一次，看记号还在不在。没跑起来就当它还在。</summary>
+    internal bool BreakLeaks()
+    {
+        string name = "体检_" + ++_serial;
+        string path = Path.Combine(Envir, "NPCs", name + ".txt");
+        File.WriteAllLines(path, ["[@MAIN]", "#ACT", "GIVEGOLD 5", "BREAK"]);
+        var player = _dummy ??= MakeDummy();
+        player.Account.Gold = 0;
+        try
+        {
+            var script = NPCScript.GetOrAdd(0, name, NPCScriptType.Normal);
+            // 假玩家没有画面，回话那一步可能走不完，不影响看记号
+            try { script.Call(player, 0, "[@MAIN]"); } catch (Exception) { }
+            return player.Account.Gold != 5 || script.NPCPages.Any(p => p.BreakFromSegments);
+        }
+        finally { Drain(); File.Delete(path); }
+    }
+
+    internal bool HourMatchesEveryMinute()
+    {
+        try
+        {
+            Robot.Clear();
+            Robot.AddRobot("[@_TIME(#,#,12,#,#)]");
+            return ((List<Robot>)Member(typeof(Robot).GetField("Robots", Any), "Robot.Robots").GetValue(null)!).Any(r => r.Minute == null);
+        }
+        finally { Robot.Clear(); Drain(); }
     }
 
     private static PlayerObject MakeDummy()

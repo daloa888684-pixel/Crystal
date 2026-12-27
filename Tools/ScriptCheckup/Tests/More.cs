@@ -22,10 +22,10 @@ public static class More
         Circles(Path.Combine(work, "绕圈"), check);
         // 自己是 NPC、又有一页被别的脚本叫的，两边都要查
         string both = Path.Combine(work, "两边用");
-        Samples.Write(both, "NPCs\\商人.txt", ["[@换天]", "#ACT", "LOCALMESSAGE \"换天\" System", "[@MAIN]", "#SAY", "<买/@买,100>", "[@买]", "#ACT", "TAKEGOLD <$PARAM1>", "GIVEEXP 100"]);
+        Samples.Write(both, "NPCs\\商人.txt", ["[@换天]", "#ACT", "LOCALMESSAGE \"换天\" System", "[@MAIN]", "#SAY", "<买/@买,100>", "[@买]", "#ACT", "GIVEEXP 100", "TAKEGOLD <$PARAM1>"]);
         Samples.Write(both, "NPCs\\00Default.txt", ["[@_Login]", "#ACT", "CALLEX NPCs/商人.txt @换天"]);
         var shared = Scanner.Scan(both).Findings;
-        check("又是 NPC 又被别人叫的也查到", shared.Any(f => f.Id == "216" && f.Severity == Severity.严重 && !f.What.Contains("没有入口")) && shared.All(f => f.Id != "505"), string.Join("；", shared.Select(f => f.Id + f.What)));
+        check("又是 NPC 又被别人叫的也查到", shared.Any(f => f.Id is "216" or "229" && f.Severity == Severity.严重 && !f.What.Contains("没有入口")) && shared.All(f => f.Id != "505"), string.Join("；", shared.Select(f => f.Id + f.What)));
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public static class More
         // 一页一个文件，一次扫完
         string server = Path.Combine(work, "乱拼");
         for (int n = 0; n < rounds; n++) Samples.Write(server, $"NPCs\\乱{n}.txt", ["[@MAIN]", "#SAY", "<点/@点>", "[@点]", .. pages[n]]);
-        var told = Scanner.Scan(server).Findings.Where(f => f.Id is "203" or "216" or "222" or "224").ToLookup(f => f.File);
+        var told = Scanner.Scan(server).Findings.Where(f => f.Id is "203" or "216" or "222" or "224" or "229" or "234").ToLookup(f => f.File);
         uint[] golds = [0, 1, 49, 50, 99, 100, 150, 200, 300], credits = [0, 5, 9, 10, 30];
         int free = 0, warned = 0;
         var missed = new List<string>();
@@ -346,7 +346,7 @@ public static class More
         string page = Report.Html(clean);
         check("报告里写明查不到什么", Limits.All.All(l => page.Contains(l.What)), "");
 
-        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
+        Samples.Write(server, "NPCs\\普通.txt", ["[@MAIN]", "#IF", "CHECKGOLD 100", "#ACT", "GIVEGOLD 100", "#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 10", "GIVEGOLD 100", "LOCALMESSAGE \"<script>alert(1)</script>\" 红字"]);
         var found = Scanner.Scan(server);
         string file = Report.Write(found, Path.Combine(root, "结果", "报告"));
         string html = File.ReadAllText(file);

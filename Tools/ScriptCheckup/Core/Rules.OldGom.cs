@@ -8,7 +8,14 @@ public sealed partial class Rules
     // ---------------- 老 GOM 命令，用错了会白送、白扣的写法 ----------------
     // 引擎还没认得的命令不会走到这里，前面已经报过“要等合并”。
 
-    private static bool OldGomInvalid((string Type, string[] Params) e) => e.Type.StartsWith("ClassicGom") && e.Params is ["INVALID", ..];
+    /// <summary>引擎留着这一行，但是走到这里一定停下。</summary>
+    private static bool Unusable((string Type, string[] Params) e) => e.Type == "InvalidCost" || e.Type.StartsWith("ClassicGom") && e.Params is ["INVALID", ..];
+
+    /// <summary>收不够就停在这一行、后面的动作都不执行的。</summary>
+    private bool Halts(Command c) => _now.HaltingTakes.Contains(c.Name) || StopsShort.Contains(c.Name) || c.Name == "TAKE" && c.Engine.Any(e => e.Type.StartsWith("ClassicGom"));
+
+    /// <summary>前面已经单独报过“先给后收”“分两段给”的那些给东西的行。</summary>
+    private readonly HashSet<Command> _toldGifts = [];
 
     /// <summary>引擎报错时自己带着正确写法，直接拿来用。</summary>
     private static string? Usage(string message) => Regex.Match(message, @"正确写法：(.+)$") is { Success: true } m ? "正确的写法：" + m.Groups[1].Value.TrimEnd('。') + "。" : null;
@@ -197,15 +204,66 @@ public sealed partial class Rules
             may = (new(@"^(NOT\s+)?" + Regex.Escape(who) + @"\.", RegexOptions.IgnoreCase), who.Equals("P", StringComparison.OrdinalIgnoreCase) ? "面前没有人就停在这里" : "那个人不在线就停在这里", $"#IF 里先加一行 {who}.CHECKLEVELEX > 0，对方在才往下走。");
         }
         else if (!MayStop.TryGetValue(act.Name, out may) &&
-            !(act.Name == "TAKE" && act.Engine.Any(e => e.Type.StartsWith("ClassicGom")) && Fuzzy(act, out may))) return;
+            !(act.Name == "TAKE" && act.Engine.Any(e => e.Type.StartsWith("ClassicGom")) && Fuzzy(act, out may)) && !TooLittle(step, out may)) return;
         if (may.Guard != null && step.Facts.Any(f => may.Guard.IsMatch(f.Check.Line.Text.Trim()))) return;
         // 前面刚关联上的，不用担心收不到
         if (act.Name == "DELLINKITEM" && step.Before.Any(c => c.Name is "SETUPGRADEITEM" or "LINKBAGITEM" or "LINKITEMBYMAKEINDEX" or "LINKGIVEITEM")) return;
-        // 两条都会停，互相挡不住；钱和东西先扣了的才算亏
-        if ((PaidIn(step.Before) ?? PaidBefore(step)) is { } paid)
-            Report(Severity.重要, "306", "先扣了，后面这一步没做成就白扣", act.Line, $"{(step.Before.Contains(paid) ? "上面" : $"前面第 {paid.Line.Number} 行")} {paid.Name} 已经扣了，这一行{may.Why}，后面的不执行，扣掉的不退。", may.Fix, step.Page);
-        else if ((StopsShort.Contains(act.Name) || act.Name == "TAKE" || Someone.IsMatch(act.Name) && act.Name.Contains(".TAKE", StringComparison.OrdinalIgnoreCase)) && step.Before.FirstOrDefault(c => Is(c, Gives)) is { } gave)
+        if ((Halts(act) || Someone.IsMatch(act.Name) && act.Name.Contains(".TAKE", StringComparison.OrdinalIgnoreCase)) && step.Before.FirstOrDefault(c => Is(c, Gives)) is { } gave)
+        {
+            _toldGifts.UnionWith(step.Before.Where(c => Is(c, Gives)));
             Report(Severity.严重, "229", "先给了，后面才收", act.Line, $"上面 {gave.Name} 已经给了，到这一行才收，{may.Why}，给出去的拿不回来，等于白送。", "把收东西的这一行挪到最前面，收到了才往下给。" + may.Fix, step.Page);
+        }
+        // 两条都会停，互相挡不住；钱和东西先扣了的才算亏
+        else if (Due(act)?.Need == -1 && Halts(act)) return; // 怎么都收不到的，前面已经单独报过
+        else if ((PaidIn(step.Before) ?? PaidBefore(step)) is { } paid)
+            Report(Severity.重要, "306", "先扣了，后面这一步没做成就白扣", act.Line, $"{(step.Before.Contains(paid) ? "上面" : $"前面第 {paid.Line.Number} 行")} {paid.Name} 已经扣了，这一行{may.Why}，后面的不执行，扣掉的不退。", may.Fix, step.Page);
+        else if (Halts(act) && !step.List.Any(c => Is(c, Gives)) && Afterwards(step) is { } still && _toldGifts.Add(still))
+            Report(Severity.严重, "234", "没收到，后面那一段照样给", still.Line, $"上面第 {act.Line.Number} 行 {act.Name}，{may.Why}。停的只是那一段，这一段照样执行，一样没收到的人也能拿。", "把这一行挪到第 " + act.Line.Number + " 行下面，和收东西的写在同一段 #ACT 里，先收再给。" + may.Fix, step.Page);
+    }
+
+    /// <summary>收钱收东西的，不够就停在那一行。先查过够不够的不会停。</summary>
+    private bool TooLittle(Step step, out (Regex? Guard, string Why, string Fix) may)
+    {
+        var act = step.Command;
+        may = default;
+        // 查的那一行引擎没认出来，已经单独报过了，改好那一行就行
+        if (!_now.HaltingTakes.Contains(act.Name) || step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return false;
+        if (step.Segment.Checks.Count == 0 && step.List == step.Segment.ElseActs) return false; // 没有条件，走不到 #ELSEACT
+        if (Price(act) is var (subject, amount, _, noun))
+        {
+            if (Asked(step, subject, amount) is not var (seen, best, repeated)) return false;
+            may = (null, Short(seen, best, amount, noun).TrimEnd('。') + "，不够就停在这一行", AskFirst(act, seen, repeated));
+        }
+        else may = act.Name switch
+        {
+            "TAKEPEARLS" => (new("PEARL", RegexOptions.IgnoreCase), "珍珠不够就停在这一行", "珍珠够不够没有现成的条件可以先查，只能靠这一行自己停下。"),
+            "TAKEGUILDGOLD" => (new("GUILD.*GOLD|GOLD.*GUILD", RegexOptions.IgnoreCase), "行会资金不够就停在这一行", ""),
+            _ => (new("ITEM|BOX|DLG|STORAGE", RegexOptions.IgnoreCase), "没有东西可收就停在这一行", ""),
+        };
+        return true;
+    }
+
+    /// <summary>这一段没收到就停了，后面哪一段不看收没收到，照样给东西。</summary>
+    private Command? Afterwards(Step step)
+    {
+        if (step.Before.Any(c => c.Name == "BREAK")) return null;
+        // 收到了才会记的，后面的段拿它当条件就没事
+        var marks = step.After.Select(Recorded).Where(r => r != null).Select(r => r!.Value.Key).Concat(step.After.Where(c => c.Args.Length > 0).Select(c => Flow.Variable(c.Arg(0)))).Where(k => k.Length > 0).ToHashSet();
+        foreach (var next in step.Page.Segments.SkipWhile(s => s != step.Segment).Skip(1))
+        {
+            if (next.Checks.Any(c => marks.Any(m => Speaks(Text(c), m)) || Price(step.Command) is var (subject, _, check, _) && (c.Name == check.Split(' ')[0] || About(c, step.Command.Name, subject))))
+            {
+                // 在这里拦下了，后面的段没收到的人走不到；没拦的，它记下来的一样当条件看
+                var acts = next.Acts.Concat(next.ElseActs).ToList();
+                if (acts.Any(c => c.Name == "BREAK")) return null;
+                marks.UnionWith(acts.Where(c => c.Args.Length > 0).Select(c => Flow.Variable(c.Arg(0))).Where(k => k.Length > 0));
+                continue;
+            }
+            foreach (var (list, other) in next.Lists)
+                if ((!other || next.Checks.Count > 0) && list.TakeWhile(c => !Is(c, Takes)).FirstOrDefault(c => Is(c, Gives)) is { } gift) return gift;
+            if (next.Checks.Count == 0 && next.Acts.Any(c => c.Name == "BREAK")) return null;
+        }
+        return null;
     }
 
     private static Command? PaidIn(IEnumerable<Command> list) => list.LastOrDefault(c => Is(c, Takes) && !Recycles.Contains(c.Name));
@@ -214,9 +272,14 @@ public sealed partial class Rules
     private Command? PaidBefore(Step step)
     {
         static bool Only(IEnumerable<Command> list) => list.All(c => Is(c, Takes) || Harmless.Contains(c.Name) || Recorded(c) != null);
-        foreach (var (yes, no) in step.Earlier.Reverse())
-            foreach (var list in new[] { yes, no })
+        for (int i = step.Earlier.Count - 1; i >= 0; i--)
+        {
+            // 一段收金币、一段收元宝，看条件只走其中一段的，不算扣过
+            var before = step.Page.Segments[i];
+            if (_now.HaltingTakes.Contains(step.Command.Name) && before.Checks.Count > 0 && !before.Acts.Concat(before.ElseActs).Any(c => c.Name == "BREAK")) continue;
+            foreach (var list in new[] { step.Earlier[i].Yes, step.Earlier[i].No })
                 if (PaidIn(list) is { } paid && Only(list)) return paid;
+        }
         return _flow.Steps.Where(s => s.Page != step.Page && s.Command.Name is "GOTO" or "CALLEX" && s.Command.Verdict == Verdict.Taken && Jump(s.Command) == step.Page && Only(s.List)).Select(s => PaidIn(s.Before)).FirstOrDefault(p => p != null);
     }
 

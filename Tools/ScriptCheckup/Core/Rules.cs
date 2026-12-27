@@ -46,8 +46,9 @@ public sealed partial class Rules
         foreach (var step in _flow.Steps) Action(step);
         foreach (var group in _flow.Steps.GroupBy(s => s.List)) Block(group.ToList());
         Jumps();
-        FreeGifts();
+        _toldGifts.Clear();
         OldGom();
+        FreeGifts();
         if (script.Kind == ScriptKind.Robot) Robots();
         return _found.ToList();
     }
@@ -71,7 +72,7 @@ public sealed partial class Rules
     /// <summary>不够就一点不收、后面的动作也停下的，不用先查。</summary>
     private static readonly HashSet<string> StopsShort = ["TAKEW", "TAKEMINE", "TAKECASTLEGOLD", "DELBOXITEM", "DELLINKITEM"];
     private static readonly HashSet<string> Recycles = ["TAKEBAGITEM", "TAKEBAGITEMEX", "TAKEBAGITEMCOLOR"];
-    private static readonly HashSet<string> Takes = ["TAKEGOLD", "TAKECREDIT", "TAKEPEARLS", "TAKECURRENCY", "减货币", "TAKE", "TAKEITEM", "TAKEGUILDGOLD", "TAKEOKITEM", "TAKEEX", "TAKEDLGITEM", "DELITEMBYMAKEINDEX", .. StopsShort, .. Recycles];
+    private static readonly HashSet<string> Takes = ["TAKEGOLD", "TAKECREDIT", "TAKEPEARLS", "TAKECURRENCY", "减货币", "TAKE", "TAKEITEM", "TAKEGUILDGOLD", "TAKEOKITEM", "TAKEEX", "TAKEDLGITEM", "TAKESTORAGEITEM", "DELITEMBYMAKEINDEX", .. StopsShort, .. Recycles];
     /// <summary>只是说话、放声音、关窗口，钱不够也不会占到便宜。</summary>
     private static readonly HashSet<string> Harmless = ["LOCALMESSAGE", "GLOBALMESSAGE", "SENDMSG", "PLAYSOUND", "BREAK", "GOTO", "MOV", "CALC", "GETTIME", "UICLOSE", "UISHOW", "UISETTEXT", "GETITEMSNUMBER", "REFRESHEFFECTS", "CLOSE"];
     /// <summary>记在身上的“已经领过”。</summary>
@@ -127,8 +128,9 @@ public sealed partial class Rules
             else if (text[0] == '#' && !Regex.IsMatch(text, @"^#(INSERT|INCLUDE)\b", RegexOptions.IgnoreCase) && _engine.BadSection(text) is var fate && fate != SectionFate.Fine)
             {
                 string word = text.Split(' ', '\t')[0].ToUpperInvariant();
-                bool stops = fate == SectionFate.Stops;
-                Report(stops ? Severity.严重 : Severity.重要, "401", stops ? "引擎不认识的 # 段落，服务端会开不起来" : "引擎不认识的 # 段落", line, $"引擎不认识 {word}，" + (stops ? "读到这一行就当场停下，服务端会开不起来；已经开着的服重新加载脚本也会停。" : "这一段不起作用。"), word switch
+                bool stops = fate == SectionFate.Stops, alone = Behaviour.LoadsGuarded && _script.Kind is ScriptKind.Npc or ScriptKind.Called;
+                Report(stops && !alone ? Severity.严重 : Severity.重要, "401", !stops ? "引擎不认识的 # 段落" : alone ? "引擎不认识的 # 段落，整个 NPC 都不出来" : "引擎不认识的 # 段落，服务端会开不起来", line,
+                    $"引擎不认识 {word}，" + (!stops ? "这一段不起作用。" : alone ? "读到这一行就放弃整个文件，开服时用它的 NPC 都不出来；开着服重新加载，用的还是改以前的内容。" : "读到这一行就当场停下，服务端会开不起来。"), word switch
                 {
                     "#AUTORUN" => _script.Kind == ScriptKind.Robot ? "#AutoRun 要写在文件最前面，所有 [@页] 的上面，而且只能写在 Envir\\Robot_def\\RobotManage.txt 里。" : "#AutoRun 只能写在 Envir\\Robot_def\\RobotManage.txt 里，在 M2 的「重新加载」→「Robot 机器人脚本」那一页改。",
                     "#ELSE" => "对话写 #ELSESAY，动作写 #ELSEACT。",
@@ -160,7 +162,7 @@ public sealed partial class Rules
         }
         else if (!page.Reachable && _script.Kind != ScriptKind.Robot) Orphan(page);
 
-        if (name.StartsWith("@_DAILY") && page.AllActs.Any(c => Is(c, Gives)))
+        if (_now.DailyMissed && name.StartsWith("@_DAILY") && page.AllActs.Any(c => Is(c, Gives)))
             Report(Severity.一般, "601", "每天的奖励只靠 [@_Daily] 会漏发", page.Header, "过了零点以后只要重启过服务端，还没上线的人当天就收不到。每天凌晨重启的服，天天都会漏。", "放到 [@_Login] 里，用一个 U 变量记日期：#IF 写 NOT EQUAL U55 <$TIME(yyyyMMdd)>，成立就先 MOV U55 <$TIME(yyyyMMdd)> 再发奖。U55 换成没用过的编号。", page);
 
         if (page.Copies > 1 && page.Reachable && ReferenceEquals(_script.Find(page.Key), page)) Shared(page);
@@ -181,7 +183,7 @@ public sealed partial class Rules
                 Report(Severity.提醒, "503", "#IF 下面只有条件，没有动作", alone, "查完什么都不做，下面又开了新的一段，等于没查。", "是漏写了 #ACT，还是想让条件合在一起？合在一起就写在同一个 #IF 下面，去掉后面那个 #IF。", page);
         }
 
-        if (page.Segments[^1] is var last && last.Acts.Concat(last.ElseActs).LastOrDefault(c => c.Name == "BREAK") is { } stop && _script.Kind is not (ScriptKind.Robot or ScriptKind.Monster) && page.Segments.Count > 0)
+        if (_now.BreakLeaks && page.Segments[^1] is var last && last.Acts.Concat(last.ElseActs).LastOrDefault(c => c.Name == "BREAK") is { } stop && _script.Kind is not (ScriptKind.Robot or ScriptKind.Monster) && page.Segments.Count > 0)
             Report(Severity.一般, "504", "最后一段不要写 BREAK", stop.Line, "BREAK 的记号要到下一段才会清掉，最后一段没有下一段，就留给下一个点这一页的人：那个人点了没反应。看起来是时好时坏。", "这一段是最后一段，后面本来就没有东西了，把 BREAK 删掉。一定要留着，就在这一页最后再加两行：#IF 和 #ACT。", page);
     }
 
@@ -260,6 +262,11 @@ public sealed partial class Rules
     /// <summary>现在就能用的换法。没有就返回空，不拿“查手册”这种话凑数。</summary>
     private string? Instead(Command c, bool check) => _hints.For(c, check) is var fix && (fix.StartsWith("换成") || !char.IsAscii(fix[0]) && fix.StartsWith("先")) ? fix : null;
 
+    /// <summary>执行时出错会怎样。引擎加了出错保护以后，只停这一次。</summary>
+    private string Crash => _now.RunsGuarded ? "脚本会报错停在这里，玩家看到“没有执行完”，前面扣过的不退" : "整个服务端会停掉";
+    private string Dies(string when) => when + (_now.RunsGuarded ? "就报错" : "服务端就停");
+    private Severity Fatal => _now.RunsGuarded ? Severity.重要 : Severity.严重;
+
     internal const string SpaceFix = "把 Tab 和全角空格换成普通空格。";
 
     private static string? OddSpace(string text)
@@ -270,7 +277,7 @@ public sealed partial class Rules
 
     private string? NoSuchList(Command c)
     {
-        if (!c.Name.EndsWith("NAMELIST")) return null;
+        if (!_now.MissingListDropped || !c.Name.EndsWith("NAMELIST")) return null;
         string name = ListName(c);
         if (name.Length == 0 || _files.ContainsKey("NameLists/" + name)) return null;
         return $"名单文件 Envir\\NameLists\\{name.Replace('/', '\\')} 还没有" + (_files.ContainsKey("NameLists/" + name + ".txt") ? "，是不是漏写了 .txt" : _madeByScript.Contains(name) ? "，要等脚本第一次读完才会自己建出来" : "");
@@ -288,8 +295,8 @@ public sealed partial class Rules
             if (Operator(type, args) is { } op && Flow.IsConstant(op) && !GoodOperator(op))
             {
                 bool stops = _now.BadOperatorStops && type is "CheckHum" or "CheckMon" or "CheckExactMon" or "GroupCount" or "PetCount" or "PetLevel";
-                Report(stops ? Severity.严重 : Severity.重要, stops ? "403" : "507", stops ? "比较符写错，玩家一点服务端就停" : "比较符写错，整段都不执行", line,
-                    $"“{op}”不是引擎认识的比较符。" + (stops ? "这条命令碰到不认识的比较符，会让整个服务端停掉。" : "这一段不管够不够条件，两边都不会执行，玩家点了没反应。"),
+                Report(stops ? Fatal : Severity.重要, stops ? "403" : "507", stops ? Dies("比较符写错，玩家一点") : _now.BadOperatorSkips ? "比较符写错，整段都不执行" : "比较符写错，这条判断永远不成立", line,
+                    $"“{op}”不是引擎认识的比较符。" + (stops ? $"这条命令碰到不认识的比较符，{Crash}。" : _now.BadOperatorSkips ? "这一段不管够不够条件，两边都不会执行，玩家点了没反应。" : "这一行不管够不够条件都按不成立算。"),
                     "只能用 >  <  >=  <=  =  !=，都是半角，大于等于是 >= 不是 =>。", page);
                 return;
             }
@@ -301,17 +308,17 @@ public sealed partial class Rules
         switch (check.Name)
         {
             case "CHECK" when Regex.Match(check.Arg(0), @"^\[(\d+)\]$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var flag && flag >= Globals.FlagIndexCount:
-                Report(flag == Globals.FlagIndexCount && _now.LastFlagStops ? Severity.严重 : Severity.一般, "404", "标志位的编号太大", line, $"标志位只有 0 到 {Globals.FlagIndexCount - 1}，写 {flag} " + (flag == Globals.FlagIndexCount && _now.LastFlagStops ? "会让服务端停掉。" : "这条判断永远不成立。"), $"换成 0 到 {Globals.FlagIndexCount - 1} 里没用过的编号。", page);
+                Report(flag == Globals.FlagIndexCount && _now.LastFlagStops ? Fatal : Severity.一般, "404", "标志位的编号太大", line, $"标志位只有 0 到 {Globals.FlagIndexCount - 1}，写 {flag} " + (flag == Globals.FlagIndexCount && _now.LastFlagStops ? $"的话，{Crash}。" : "这条判断永远不成立。"), $"换成 0 到 {Globals.FlagIndexCount - 1} 里没用过的编号。", page);
                 break;
             case "RANDOM" when Number(check.Arg(0), out long chance):
-                if (chance < 0 && _now.RandomNegativeStops) Report(Severity.严重, "405", "RANDOM 后面是负数", line, "RANDOM 后面写负数，玩家一点服务端就停。", "写 1 以上的整数，RANDOM 100 就是百分之一。", page);
+                if (chance < 0 && _now.RandomNegativeStops) Report(Fatal, "405", "RANDOM 后面是负数", line, $"RANDOM 后面写负数，{Crash}。", "写 1 以上的整数，RANDOM 100 就是百分之一。", page);
                 else if (chance == 0 && _now.RandomZeroAlwaysHits) Report(gives ? Severity.严重 : Severity.一般, "205", "RANDOM 0 每次都中", line, "RANDOM 0 不是“不中”，是每次都中。", "写 1 以上的整数，RANDOM 100 就是百分之一。", page);
                 break;
             case "RANDOM" when !Flow.IsConstant(check.Arg(0)) && (_now.RandomNegativeStops || _now.RandomZeroAlwaysHits):
                 string variable = Flow.Variable(check.Arg(0));
                 bool guarded = segment.Checks.TakeWhile(c => c != check).Any(c => new Fact(c, !c.Not) is { AtLeast.Number: >= 1 } f && Flow.Variable(f.Comparison!.Value.Subject) == variable);
                 if (!guarded && !AssignedPositive(page, segment, variable))
-                    Report(Severity.重要, "406", "RANDOM 用变量，要先查它大于 0", line, $"{variable} 要是减成了负数，玩家一点服务端就停；是 0 就每次都中。", $"在 RANDOM 上面加一行 CHKVAR {variable} >= 1，顺序不能反。", page);
+                    Report(Severity.重要, "406", "RANDOM 用变量，要先查它大于 0", line, $"{variable} 要是减成了负数，{Crash}；是 0 就每次都中。", $"在 RANDOM 上面加一行 CHKVAR {variable} >= 1，顺序不能反。", page);
                 break;
             case "CHECKTIMER" when _now.TimerNeverHolds:
                 bool leak = check.Not ? gives : segment.ElseActs.Any(c => Is(c, Gives));
@@ -320,7 +327,8 @@ public sealed partial class Rules
             case "PETLEVEL" when _now.PetLevelPassesAlone && !segment.Checks.Any(c => c.Name is "PETCOUNT" or "CHECKSLAVECOUNT" or "CHECKPET"):
                 Report(gives ? Severity.严重 : Severity.重要, "207", "没带宝宝的人也能过 PETLEVEL", line, "它是一只一只看，没带宝宝就一只都没看，结果按满足算。", "上面加一行 PETCOUNT = 1。", page);
                 break;
-            case "HOUR" when check.Args.Length > 1:
+            // 新一点的引擎可以写 HOUR >= 20，比较符会单独记下来
+            case "HOUR" when check.Args.Length > 1 && !(GoodOperator(check.Args[0]) && check.Engine.Any(e => e.Params.Length > 1)):
                 Report(Severity.重要, "602", "HOUR 不能写一段时间", line, $"HOUR {string.Join(' ', check.Args)} 不是“{check.Args[0]} 点到 {check.Args[1]} 点”，引擎只看第一个数，只等于 {check.Args[0]} 点。而且按世界时算，比北京时间慢 8 小时。", $"换成 CHKTIME {check.Args[0]}:00 {check.Args[1]}:59，默认按北京时间。", page);
                 break;
             case "HOUR" or "DAYOFWEEK" when check.Name == "HOUR" || Hints.Weekday(check.Arg(0)) > 0:
@@ -384,11 +392,7 @@ public sealed partial class Rules
         return at >= 0 && at < args.Length ? args[at] : null;
     }
 
-    private static bool GoodOperator(string op)
-    {
-        try { Server.MirObjects.NPCSegment.Compare(op, 1, 1); return true; }
-        catch (ArgumentException) { return false; }
-    }
+    private static bool GoodOperator(string op) => op is ">" or "<" or ">=" or "<=" or "=" or "==" or "!=" or "<>";
 
     /// <summary>写死的值引擎读不懂时，说清楚哪里不对、怎么改。读得懂返回 null。</summary>
     private (string What, string Fix)? Wrong(string value, Kind kind, Command command)
