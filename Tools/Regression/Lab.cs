@@ -20,7 +20,9 @@ internal sealed class Lab : IAsyncDisposable
     private readonly string root;
     private readonly string report;
     private readonly string runId = Guid.NewGuid().ToString("N");
-    private readonly List<(int Port, Process Process, string Log, Task Output, Task Error)> hosts = [];
+    private readonly List<(int Port, Process Process, string Log, Task Output, Task Error, string Profile)> hosts = [];
+    private readonly HashSet<Process> audited = [];
+    private readonly List<string> requestFailures = [];
 
     public Lab(string output, string reportDirectory)
     {
@@ -88,7 +90,7 @@ internal sealed class Lab : IAsyncDisposable
         string suffix = profile == "resume-node" ? "-reopen" : "";
         string outputLog = Path.Combine(report, $"server-{port}{suffix}.log");
         hosts.Add((port, process, outputLog, Drain(process.StandardOutput, outputLog),
-            Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log"))));
+            Drain(process.StandardError, Path.Combine(report, $"server-{port}{suffix}-stderr.log")), profile));
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(80));
@@ -168,7 +170,51 @@ internal sealed class Lab : IAsyncDisposable
                 }
             }
             await Task.WhenAll(host.Output, host.Error);
+            if (!audited.Add(host.Process)) continue;
+            try { AuditRequests(host.Port, host.Profile); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                requestFailures.Add($"请求日志核对失败 {host.Port} {e.Message}");
+            }
         }
+    }
+
+    // 同一节点可能停服后原地重启，在下一次启动重建日志之前逐进程核对。
+    private void AuditRequests(int port, string profile)
+    {
+        string log = Path.Combine(report, $"server-{port}-errors.log");
+        if (!File.Exists(log))
+        {
+            requestFailures.Add($"缺少请求日志 {log}");
+            return;
+        }
+        var (expected, unexpected) = CountRequestErrors(File.ReadLines(log), profile);
+        File.AppendAllText(Path.Combine(report, "请求核对.tsv"),
+            $"{port}\t{profile}\t{expected}\t{unexpected}" + Environment.NewLine);
+        if (unexpected != 0)
+        {
+            string details = Path.Combine(report, "请求异常详情.log");
+            File.AppendAllLines(details, File.ReadLines(log)
+                .Where(line => line.Contains("运行异常｜处理客户端请求｜", StringComparison.Ordinal))
+                .Select(line => $"{port}\t{profile}\t{line}"));
+            requestFailures.Add($"{profile} 记录 {unexpected} 条意外请求异常，见 {details}");
+        }
+    }
+
+    internal static (int Expected, int Unexpected) CountRequestErrors(IEnumerable<string> lines, string profile)
+    {
+        int expected = 0, unexpected = 0;
+        foreach (string line in lines)
+        {
+            if (!line.Contains("运行异常｜处理客户端请求｜", StringComparison.Ordinal)) continue;
+            // 原有运行连续性场景在监听前会用一个内存对象核对日志分级。
+            if (profile == "runtime-checks" && expected == 0 &&
+                line.EndsWith("｜封包 RuntimeFault｜原因 QaInbound", StringComparison.Ordinal))
+                expected++;
+            else
+                unexpected++;
+        }
+        return (expected, unexpected);
     }
 
     public async ValueTask DisposeAsync()
@@ -183,6 +229,7 @@ internal sealed class Lab : IAsyncDisposable
             }).Any(path => !Path.GetFullPath(path).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException($"保留未确认的隔离目录 {root}");
         DeleteGeneratedTree(root);
+        Check.That(requestFailures.Count == 0, string.Join("，", requestFailures));
     }
 
     private static void DeleteGeneratedTree(string directory)
