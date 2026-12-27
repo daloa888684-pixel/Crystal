@@ -72,7 +72,7 @@ internal static partial class Scenarios
         using (var admin = await Join(3, Lab.FirstPort, false, token))
         using (var renter = await Join(2, Lab.FirstPort, false, token))
         {
-            Check.That(admin.EnteredExperience == 0, "经验在人物资料前面就给了");
+            Check.That(admin.EnteredLevel == 40 && admin.EnteredExperience == 0, "经验在人物资料前面就给了");
             await Notice(admin, "离线挂机算了 5 分钟，得到 5,000 点经验。");
             await admin.Expect<S.GainExperience>(token, packet => packet.Amount == 5000);
             await one.Select(await OpenGuide(one, token), "@Rename", token);
