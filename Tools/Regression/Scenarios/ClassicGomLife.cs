@@ -150,6 +150,7 @@ internal static partial class Scenarios
             await ClassicGomPage2(one, "@RenameTaken", "有人用 QaRole002");
             await Never(one, "不该到这里");
             await ClassicGomPage2(one, "@Rename", "改完 新名字一");
+            await Said(one, "有人用 新名字一"); // 改名那一页里又写了一次改名：不会套着再改
             await one.Expect<S.ObjectName>(token, packet => packet.ObjectID == one.ObjectId && packet.Name == "新名字一");
             await two.Expect<S.ObjectName>(token, packet => packet.ObjectID == one.ObjectId && packet.Name == "新名字一");
             await Never(one, "不该到这里");
