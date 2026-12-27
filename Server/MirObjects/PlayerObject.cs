@@ -12785,7 +12785,7 @@ namespace Server.MirObjects
                     {
                         //每个人各得一份，不能几个任务包里放同一件
                         share = item.Clone();
-                        share.UniqueID = ++Envir.NextUserItemID;
+                        share.UniqueID = Interlocked.Increment(ref Envir.NextUserItemID);
                     }
                     if (player.CheckNeedQuestItem(share, gainItem))
                     {

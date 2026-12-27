@@ -238,7 +238,7 @@ internal static class CrossSiege
     private static void AssignVisitorItemId(UserItem item)
     {
         if (item == null) return;
-        item.UniqueID = ++Envir.Main.NextUserItemID;
+        item.UniqueID = Interlocked.Increment(ref Envir.Main.NextUserItemID);
         foreach (UserItem slot in item.Slots) AssignVisitorItemId(slot);
     }
 
