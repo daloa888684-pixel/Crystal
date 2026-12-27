@@ -190,7 +190,7 @@ namespace Server
             if (ActiveControl != sender) return;
             Int64 temp;
 
-            if (!Int64.TryParse(ActiveControl.Text, out temp))
+            if (!Int64.TryParse(ActiveControl.Text, out temp) || temp < 1)
             {
                 ActiveControl.BackColor = Color.Red;
                 return;

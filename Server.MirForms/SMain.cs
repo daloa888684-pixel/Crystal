@@ -107,6 +107,8 @@ namespace Server
 
         }
 
+        private string _lastTickError;
+
         private void InterfaceTimer_Tick(object sender, EventArgs e)
         {
             try
@@ -144,10 +146,14 @@ namespace Server
 
                 ProcessPlayersOnlineTab(false);
                 ProcessGuildViewTab(false);
+                _lastTickError = null;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.ToString());
+                // 每秒都会再来一次，弹框会一个压一个。写进日志，同样的错只写一回。
+                if (_lastTickError == ex.Message) return;
+                _lastTickError = ex.Message;
+                Enqueue(ex);
             }
         }
 
@@ -168,18 +174,20 @@ namespace Server
 
         private void ProcessPlayersOnlineTab(bool forced = false)
         {
-            if (PlayersOnlineListView.Items.Count != Envir.Players.Count || forced == true)
+            // 主循环随时在加减在线的人，先抄一份。
+            var online = Envir.Players.ToArray().Where(player => player?.Info != null).Select(player => player.Info).ToArray();
+            if (!forced && PlayersOnlineListView.Items.Count == online.Length &&
+                PlayersOnlineListView.Items.Cast<ListViewItem>().Select(row => row.Tag).ToHashSet().SetEquals(online)) return;
+
+            PlayersOnlineListView.BeginUpdate();
+            try
             {
                 PlayersOnlineListView.Items.Clear();
-
-                for (int i = PlayersOnlineListView.Items.Count; i < Envir.Players.Count; i++)
-                {
-                    CharacterInfo character = Envir.Players[i].Info;
-
-                    ListViewItem tempItem = CreateListView(character);
-
-                    PlayersOnlineListView.Items.Add(tempItem);
-                }
+                PlayersOnlineListView.Items.AddRange(online.Select(CreateListView).ToArray());
+            }
+            finally
+            {
+                PlayersOnlineListView.EndUpdate();
             }
         }
 
@@ -361,9 +369,15 @@ namespace Server
                 ListViewItem item = list.SelectedItems[0];
                 string index = item.SubItems[0].Text;
 
+                if (Envir.GetPlayer(Convert.ToUInt32(index)) == null)
+                {
+                    MessageBox.Show(this, "这个人已经下线了。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
                 PlayerInfoForm form = new PlayerInfoForm(Convert.ToUInt32(index));
 
-                form.ShowDialog();
+                if (!form.IsDisposed) form.ShowDialog();
             }
         }
 
@@ -524,7 +538,7 @@ namespace Server
             {
                 GuildListView.Items.Clear();
 
-                foreach (GuildInfo guild in Envir.GuildList)
+                foreach (GuildInfo guild in Envir.GuildList.ToArray())
                 {
                     ListViewItem tempItem = new ListViewItem(guild.GuildIndex.ToString()) { Tag = this };
 
@@ -560,6 +574,11 @@ namespace Server
             int index = Int32.Parse(item.Text);
 
             GuildObject Guild = Envir.GetGuild(index);
+            if (Guild == null)
+            {
+                MessageBox.Show(this, "这个行会已经不在了。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             GuildItemForm form = new GuildItemForm
             {
                 GuildName = Guild.Name,
@@ -572,8 +591,6 @@ namespace Server
             form.SetBuffList(Guild.Info.BuffList, Settings.Guild_BuffList);
             form.SetGuildPoints(Guild.Info.SparePoints);
             form.SetGuildExperience(Guild.Info.Experience);
-
-            if (Guild == null) return;
 
             foreach (var i in Guild.StoredItems)
             {

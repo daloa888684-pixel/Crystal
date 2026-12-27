@@ -12,7 +12,7 @@ namespace Server
 
         public Envir Envir => SMain.EditEnvir;
 
-        private List<NPCInfo> _selectedNPCInfos;
+        private List<NPCInfo> _selectedNPCInfos = new();
 
         public NPCInfoForm()
         {
@@ -57,6 +57,7 @@ namespace Server
 
             if (Envir.NPCInfoList.Count == 0) Envir.NPCIndex = 0;
 
+            RefreshNPCList();
             UpdateInterface();
         }
 
@@ -135,13 +136,19 @@ namespace Server
         {
             NPCInfoListBox.SelectedIndexChanged -= NPCInfoListBox_SelectedIndexChanged;
 
-            List<bool> selected = new List<bool>();
-
-            for (int i = 0; i < NPCInfoListBox.Items.Count; i++) selected.Add(NPCInfoListBox.GetSelected(i));
+            string search = NPCSearchBox.Text.Trim();
+            NPCInfoListBox.BeginUpdate();
             NPCInfoListBox.Items.Clear();
-
-            for (int i = 0; i < Envir.NPCInfoList.Count; i++) NPCInfoListBox.Items.Add(Envir.NPCInfoList[i]);
-            for (int i = 0; i < selected.Count; i++) NPCInfoListBox.SetSelected(i, selected[i]);
+            NPCInfoListBox.Items.AddRange(Envir.NPCInfoList.Where(npc => string.IsNullOrEmpty(search) ||
+                DatabaseEditorText.Matches(DatabaseEditorText.Npc(npc.Name), search) ||
+                DatabaseEditorText.Matches(npc.FileName, search)).ToArray());
+            // 按 NPC 找回来，不能按第几行：名单一变行号就错位，改的会是别人。
+            foreach (NPCInfo npc in _selectedNPCInfos)
+            {
+                int row = NPCInfoListBox.Items.IndexOf(npc);
+                if (row >= 0) NPCInfoListBox.SetSelected(row, true);
+            }
+            NPCInfoListBox.EndUpdate();
 
             NPCInfoListBox.SelectedIndexChanged += NPCInfoListBox_SelectedIndexChanged;
         }
@@ -366,6 +373,7 @@ namespace Server
                 catch { }
             }
 
+            RefreshNPCList();
             UpdateInterface();
             MessageBox.Show(UiLocalizer.T("NPC Import complete"));
         }
@@ -496,6 +504,8 @@ namespace Server
 
         private void TimeVisible_checkbox_CheckedChanged(object sender, EventArgs e)
         {
+            if (ActiveControl != sender) return;
+
             for (int i = 0; i < _selectedNPCInfos.Count; i++)
                 _selectedNPCInfos[i].TimeVisible = TimeVisible_checkbox.Checked;
         }
@@ -536,12 +546,16 @@ namespace Server
 
         private void StartMin_num_ValueChanged(object sender, EventArgs e)
         {
+            if (ActiveControl != sender) return;
+
             for (int i = 0; i < _selectedNPCInfos.Count; i++)
                 _selectedNPCInfos[i].MinuteStart = (byte)StartMin_num.Value;
         }
 
         private void EndMin_num_ValueChanged(object sender, EventArgs e)
         {
+            if (ActiveControl != sender) return;
+
             for (int i = 0; i < _selectedNPCInfos.Count; i++)
                 _selectedNPCInfos[i].MinuteEnd = (byte)EndMin_num.Value;
         }
@@ -633,26 +647,8 @@ namespace Server
         #region NPC Search
         private void NPCSearchBox_TextChanged(object sender, EventArgs e)
         {
-            string searchText = NPCSearchBox.Text.Trim();
-
-            // Show all items if the search box is empty or contains only whitespace
-            if (string.IsNullOrWhiteSpace(searchText))
-            {
-                RefreshNPCList();
-                return;
-            }
-
-            NPCInfoListBox.Items.Clear();
-
-            // Filter NPCs based on search text
-            foreach (var npc in Envir.NPCInfoList)
-            {
-                if (DatabaseEditorText.Matches(DatabaseEditorText.Npc(npc.Name), searchText) ||
-                    DatabaseEditorText.Matches(npc.FileName, searchText))
-                {
-                    NPCInfoListBox.Items.Add(npc);
-                }
-            }
+            RefreshNPCList();
+            UpdateInterface();
         }
         #endregion
     }

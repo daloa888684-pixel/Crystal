@@ -2917,9 +2917,24 @@ namespace Server.MirEnvir
                     if (LoadVersion > 67)
                         RespawnTick = new RespawnTimer(reader);
                 }
+                CatchUpCounters();
                 Settings.LinkGuildCreationItems(ItemInfoList);
                 return true;
             }
+        }
+
+        // 库里记的计数可能比现有的编号还小（换过库、手工加过），那样新建的会和老的撞编号，读档时认成老的那个。
+        private void CatchUpCounters()
+        {
+            static int Top(int counter, IEnumerable<int> used) => Math.Max(counter, used.DefaultIfEmpty().Max());
+            MapIndex = Top(MapIndex, MapInfoList.Select(x => x.Index));
+            ItemIndex = Top(ItemIndex, ItemInfoList.Select(x => x.Index));
+            MonsterIndex = Top(MonsterIndex, MonsterInfoList.Select(x => x.Index));
+            NPCIndex = Top(NPCIndex, NPCInfoList.Select(x => x.Index));
+            QuestIndex = Top(QuestIndex, QuestInfoList.Select(x => x.Index));
+            GameshopIndex = Top(GameshopIndex, GameShopList.Select(x => x.GIndex));
+            ConquestIndex = Top(ConquestIndex, ConquestInfoList.Select(x => x.Index));
+            RespawnIndex = Top(RespawnIndex, MapInfoList.SelectMany(map => map.Respawns).Select(x => x.RespawnIndex));
         }
 
         private void ReadAccountContents()
@@ -4383,9 +4398,6 @@ namespace Server.MirEnvir
         }
         public void CreateItemInfo(ItemType type = ItemType.Nothing)
         {
-            //背包专属格（claude/bag-side-slots）顺手修：测试包数据库的物品计数器比现有最大物品编号小（1349 < 1638），
-            //物品编辑器新建物品会和老物品撞编号，读档时绑到老物品上。这里先把计数器追到最大编号再加一。
-            if (ItemInfoList.Count > 0) ItemIndex = Math.Max(ItemIndex, ItemInfoList.Max(x => x.Index));
             ItemInfoList.Add(new ItemInfo { Index = ++ItemIndex, Type = type, RandomStatsId = 255 });
         }
         public void CreateMonsterInfo()
@@ -4443,12 +4455,8 @@ namespace Server.MirEnvir
 
         public void Remove(GameShopItem info)
         {
+            // 卖光了也不从头编号：购买记录按编号记，重头来会算到新商品头上。
             GameShopList.Remove(info);
-
-            if (GameShopList.Count == 0)
-            {
-                GameshopIndex = 0;
-            }
 
             //Desync all objects\
         }

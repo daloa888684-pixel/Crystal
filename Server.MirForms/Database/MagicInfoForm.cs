@@ -840,7 +840,7 @@ namespace Server
 
         private bool IsValid(ref float input)
         {
-            if (!float.TryParse(ActiveControl.Text, out input))
+            if (!float.TryParse(ActiveControl.Text, out input) || !(input >= 0 && input <= 1000))
             {
                 ActiveControl.BackColor = Color.Red;
                 return false;

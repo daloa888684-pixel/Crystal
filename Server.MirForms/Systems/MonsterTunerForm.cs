@@ -67,7 +67,7 @@ namespace Server.MirForms.Systems
             var changes = new MonsterInfo();
             try
             {
-                changes.Stats[Stat.HP] = int.Parse(HPTextBox.Text);
+                changes.Stats[Stat.HP] = checked((int)uint.Parse(HPTextBox.Text));
                 changes.Effect = byte.Parse(EffectTextBox.Text);
                 changes.Level = ushort.Parse(LevelTextBox.Text);
                 changes.ViewRange = byte.Parse(ViewRangeTextBox.Text);
@@ -94,17 +94,14 @@ namespace Server.MirForms.Systems
                 return;
             }
 
-            CopyTunedFields(changes, monster);
             modifiedMonsters.Add(monster);
-
-            foreach (var item in Envir.Objects)
+            // 怪物名单主循环一直在加减，在窗口这边挨个翻会半路报错。
+            Server.MainLoop.Run(this, Text, () =>
             {
-                if (item.Race != ObjectType.Monster) continue;
-
-                MonsterObject mob = (MonsterObject)item;
-
-                mob.RefreshAll();
-            }
+                CopyTunedFields(changes, monster);
+                foreach (var item in Envir.Objects)
+                    if (item.Race == ObjectType.Monster) ((MonsterObject)item).RefreshAll();
+            });
         }
 
         private void SaveButton_Click(object sender, EventArgs e)

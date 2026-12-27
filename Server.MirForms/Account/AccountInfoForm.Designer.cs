@@ -616,7 +616,6 @@ namespace Server
             AccountInfoListView.Margin = new Padding(4, 3, 4, 3);
             AccountInfoListView.Name = "AccountInfoListView";
             AccountInfoListView.Size = new Size(1249, 194);
-            AccountInfoListView.Sorting = SortOrder.Ascending;
             AccountInfoListView.TabIndex = 8;
             AccountInfoListView.UseCompatibleStateImageBehavior = false;
             AccountInfoListView.View = View.Details;

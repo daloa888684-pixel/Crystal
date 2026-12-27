@@ -314,12 +314,6 @@ namespace Server.Database
 
         private void SaveForm()
         {
-            int lastIndex = 0;
-            if (Envir.ItemInfoList.Count > 0)
-            {
-                lastIndex = Envir.ItemInfoList.Max(x => x.Index);
-            }
-
             foreach (DataRow row in Table.Rows)
             {
                 if (row.RowState == DataRowState.Deleted || string.IsNullOrWhiteSpace(row.Field<string>("ItemName")))
@@ -333,7 +327,7 @@ namespace Server.Database
                 {
                     Envir.ItemInfoList.Add(item = new ItemInfo());
 
-                    item.Index = ++lastIndex;
+                    item.Index = ++Envir.ItemIndex; // 删掉的编号不再用，存档里可能还有人拿着
                 }
                 else
                 {
@@ -501,6 +495,11 @@ namespace Server.Database
             {
                 e.Cancel = true;
                 itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a ushort");
+            }
+            else if (col.ValueType == typeof(uint) && !uint.TryParse(val, out _))
+            {
+                e.Cancel = true;
+                itemInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a positive integer");
             }
             else if (col.ValueType == typeof(long) && !long.TryParse(val, out _))
             {

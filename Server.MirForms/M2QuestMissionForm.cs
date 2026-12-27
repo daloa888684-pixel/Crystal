@@ -52,7 +52,9 @@ internal sealed class M2QuestMissionForm : Form
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
         {
-            status.Text = error.Message;
+            // 没读出来就不让存，不然存下去的是一张空的，原来写的全没了。
+            status.Text = error.Message + " 请先改好文件再打开这个窗口。";
+            save.Enabled = false;
         }
         save.Click += (_, _) =>
         {

@@ -196,12 +196,6 @@ namespace Server.Database
 
         private void SaveForm()
         {
-            int lastIndex = 0;
-            if (Envir.MonsterInfoList.Count > 0)
-            {
-                lastIndex = Envir.MonsterInfoList.Max(x => x.Index);
-            }
-
             foreach (DataRow row in Table.Rows)
             {
                 if (row.RowState == DataRowState.Deleted || string.IsNullOrWhiteSpace(row.Field<string>("MonsterName")))
@@ -215,7 +209,7 @@ namespace Server.Database
                 {
                     Envir.MonsterInfoList.Add(monster = new MonsterInfo());
 
-                    monster.Index = ++lastIndex;
+                    monster.Index = ++Envir.MonsterIndex;
                 }
                 else
                 {
@@ -332,6 +326,11 @@ namespace Server.Database
             {
                 e.Cancel = true;
                 monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a ushort");
+            }
+            else if (col.ValueType == typeof(uint) && !uint.TryParse(val, out _))
+            {
+                e.Cancel = true;
+                monsterInfoGridView.Rows[e.RowIndex].ErrorText = UiLocalizer.T("the value must be a positive integer");
             }
             else if (col.ValueType == typeof(long) && !long.TryParse(val, out _))
             {
@@ -666,6 +665,7 @@ namespace Server.Database
 
         private Dictionary<string, string[]> questScriptFilesContent;
         private bool questFileChange;
+        private readonly HashSet<string> dirtyQuestFiles = new();
         private string monsterNameCellOldValue;
         private DataRow monsterNameEditedRow;
         private void MonsterInfoGridView_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
@@ -682,8 +682,20 @@ namespace Server.Database
             if (monsterNameEditedRow == null) return;
             DataRow row = monsterNameEditedRow;
             monsterNameEditedRow = null;
-            MonsterNameChange(monsterNameCellOldValue, row.Field<string>("MonsterName"));
+            string name = row.Field<string>("MonsterName");
+            KeepDrops(row, monsterNameCellOldValue, name);
+            MonsterNameChange(monsterNameCellOldValue, name);
         }
+
+        // 没填爆率路径的怪物按名字找爆率文件，改了名就找不到了。把原来的名字记进路径，掉的东西不变。
+        private static void KeepDrops(DataRow row, string oldName, string newName)
+        {
+            if (string.IsNullOrWhiteSpace(oldName) || string.IsNullOrWhiteSpace(newName) || oldName == newName) return;
+            if (!string.IsNullOrEmpty(row["MonsterDropPath"] as string)) return;
+            if (File.Exists(Path.Combine(Settings.DropPath, oldName + ".txt")) && !File.Exists(Path.Combine(Settings.DropPath, newName + ".txt")))
+                row["MonsterDropPath"] = oldName;
+        }
+
         private Dictionary<string, string[]> LoadScriptFiles(string path, string searchPattern)
         {
             var filesContent = new Dictionary<string, string[]>();
@@ -698,6 +710,8 @@ namespace Server.Database
         {
             foreach (var file in files)
             {
+                // 只写改到的。整批写回去会把窗口开着时别处改过的任务文件盖掉。
+                if (!dirtyQuestFiles.Contains(file.Key)) continue;
                 File.WriteAllLines(file.Key, file.Value);
             }
         }
@@ -741,8 +755,9 @@ namespace Server.Database
                                 string monsterName = match.Groups[1].Value;
                                 if (monsterName.Equals(oldName, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    lines[i] = line.Replace(monsterName, newName);
+                                    lines[i] = newName + line[monsterName.Length..];
                                     questFileChange = true;
+                                    dirtyQuestFiles.Add(file.Key);
                                 }
                             }
                         }

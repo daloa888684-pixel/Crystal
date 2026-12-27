@@ -699,7 +699,7 @@ namespace Server.MirEnvir
                     SpellObject lightning = new SpellObject
                     {
                         Spell = Spell.MapLightning,
-                        Value = Envir.Random.Next(Info.LightningDamage),
+                        Value = Envir.Random.Next(Math.Max(1, Info.LightningDamage)),
                         ExpireTime = Envir.Time + (1000),
                         TickSpeed = 500,
                         Caster = null,
@@ -732,7 +732,7 @@ namespace Server.MirEnvir
                     SpellObject lightning = new SpellObject
                     {
                         Spell = Spell.MapLava,
-                        Value = Envir.Random.Next(Info.FireDamage),
+                        Value = Envir.Random.Next(Math.Max(1, Info.FireDamage)),
                         ExpireTime = Envir.Time + (1000),
                         TickSpeed = 500,
                         Caster = null,

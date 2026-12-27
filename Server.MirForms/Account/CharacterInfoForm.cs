@@ -35,7 +35,8 @@ namespace Server.Account
 
             CharactersList.Items.Clear();
 
-            var characterList = SMain.Envir.CharacterList;
+            List<CharacterInfo> characterList;
+            lock (Envir.AccountLock) characterList = SMain.Envir.CharacterList?.ToList();
 
             if (characterList == null)
             {
@@ -78,16 +79,20 @@ namespace Server.Account
             CharacterCountLabel.Text = string.Format("Characters count: {0}", SMain.Envir.CharacterList.Count);
 
             // Get filtered characters based on filter text and checkbox state
-            List<CharacterInfo> filteredCharacters = SMain.Envir.CharacterList;
-
-            if (FilterPlayerTextBox.Text.Length > 0)
+            List<CharacterInfo> filteredCharacters;
+            lock (Envir.AccountLock)
             {
-                filteredCharacters = SMain.Envir.MatchPlayer(FilterPlayerTextBox.Text, MatchFilterCheckBox.Checked);
-            }
+                filteredCharacters = SMain.Envir.CharacterList.ToList();
 
-            if (FilterItemTextBox.Text.Length > 0)
-            {
-                filteredCharacters = SMain.Envir.MatchPlayerbyItem(FilterItemTextBox.Text, MatchFilterCheckBox.Checked);
+                if (FilterPlayerTextBox.Text.Length > 0)
+                {
+                    filteredCharacters = SMain.Envir.MatchPlayer(FilterPlayerTextBox.Text, MatchFilterCheckBox.Checked);
+                }
+
+                if (FilterItemTextBox.Text.Length > 0)
+                {
+                    filteredCharacters = SMain.Envir.MatchPlayerbyItem(FilterItemTextBox.Text, MatchFilterCheckBox.Checked);
+                }
             }
 
             // Clear existing items in CharactersList
