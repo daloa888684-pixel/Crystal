@@ -5,7 +5,8 @@ namespace Client.MirScenes.Dialogs
 {
     internal sealed class LineNoticeBanner : MirLabel
     {
-        private readonly Queue<S.LineNotice> _pending = new();
+        private readonly Queue<(string Text, int Argb, string Whole)> _pending = new();
+        private string _whole;
         private long _shownAt;
 
         internal LineNoticeBanner()
@@ -19,11 +20,14 @@ namespace Client.MirScenes.Dialogs
 
         internal void Enqueue(S.LineNotice notice)
         {
-            if (string.IsNullOrWhiteSpace(notice.Text) || Visible && Text == notice.Text ||
-                _pending.Any(waiting => waiting.Text == notice.Text)) return;
+            if (string.IsNullOrWhiteSpace(notice.Text) || Visible && _whole == notice.Text ||
+                _pending.Any(waiting => waiting.Whole == notice.Text)) return;
 
-            if (_pending.Count >= 20) _pending.Dequeue();
-            _pending.Enqueue(notice);
+            // 比屏幕宽的整条画不出来，切成几段接着滚。
+            var pieces = ClientText.Rows(notice.Text, Settings.ScreenWidth - 60, text => TextRenderer.MeasureText(text, Font).Width);
+            while (_pending.Count > 0 && _pending.Count + pieces.Count > 20) _pending.Dequeue();
+            foreach (string piece in pieces)
+                if (!string.IsNullOrWhiteSpace(piece)) _pending.Enqueue((piece, notice.Argb, notice.Text));
             if (!Visible) ShowNext();
         }
 
@@ -43,12 +47,14 @@ namespace Client.MirScenes.Dialogs
 
         private void ShowNext()
         {
-            if (!_pending.TryDequeue(out S.LineNotice notice))
+            if (!_pending.TryDequeue(out var notice))
             {
+                _whole = null;
                 Visible = false;
                 return;
             }
 
+            _whole = notice.Whole;
             Text = notice.Text;
             ForeColour = Color.FromArgb(notice.Argb);
             Size = TextRenderer.MeasureText(Text, Font);

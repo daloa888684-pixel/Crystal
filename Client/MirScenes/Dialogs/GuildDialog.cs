@@ -1348,7 +1348,7 @@ namespace Client.MirScenes.Dialogs
 
         private void UpdateNoticeScrollPosition()
         {
-            int interval = 289 / (Notice.MultiText.Length - 25);
+            int interval = ClientRules.ScrollStep(289, Notice.MultiText.Length, 25);
 
             int x = 337;
             int y = 16 + (NoticeScrollIndex * interval);
@@ -1369,7 +1369,7 @@ namespace Client.MirScenes.Dialogs
             if (y < 16) y = 16;
 
             int location = y - 16;
-            int interval = 289 / (Notice.MultiText.Length - 25);
+            int interval = ClientRules.ScrollStep(289, Notice.MultiText.Length, 25);
 
             double yPoint = location / interval;
 
@@ -1679,7 +1679,7 @@ namespace Client.MirScenes.Dialogs
             if (y < 16) y = 16;
 
             int location = y - 16;
-            int interval = 289 / (MembersShowCount - MemberPageRows);
+            int interval = ClientRules.ScrollStep(289, MembersShowCount, MemberPageRows);
 
             double yPoint = location / interval;
 
@@ -1693,7 +1693,7 @@ namespace Client.MirScenes.Dialogs
         }
         private void UpdateMembersScrollPosition()
         {
-            int interval = 289 / (MembersShowCount - MemberPageRows);
+            int interval = ClientRules.ScrollStep(289, MembersShowCount, MemberPageRows);
 
             int x = 337;
             int y = 16 + (MemberScrollIndex * interval);

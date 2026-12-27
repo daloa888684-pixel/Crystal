@@ -53,7 +53,7 @@ TAKEITEM NoSuchSword 1
 TAKEITEM 同名药水 1
 #IF
 #ACT
-TAKEITEM 验收木剑 0
+TAKEITEM 验收木剑 -1
 #IF
 #ACT
 TAKEBAGITEM 验收木剑|同名药水 1 1 0 0 0 N11

@@ -292,6 +292,7 @@ namespace Server.MirObjects
 
             ScriptTriggers.FlushFor(this); //排着队的触发先跑完再下线
             if (Node == null) return;
+            ReturnWaitingHorn();
 
             safeZoneTriggersReady = false;
             DuelArena.End(this);
@@ -366,7 +367,8 @@ namespace Server.MirObjects
                                     {
                                         Info.Pets.Add(new PetInfo(pet)
                                         {
-                                            TameTime = pet.TameTime - Envir.Time
+                                            //不限时的记 -1，限时的记剩余时间
+                                            TameTime = pet.TameTime == 0 ? -1 : Math.Max(1, pet.TameTime - Envir.Time)
                                         });
                                     }
 
@@ -382,18 +384,21 @@ namespace Server.MirObjects
                             break;
                     }
 
-                    Envir.MonsterCount--;
-                    pet.CurrentMap.MonsterCount--;
+                    if (pet.CurrentMap != null && pet.Node != null) //刚召唤、还没落到地图上的没有地图
+                    {
+                        Envir.MonsterCount--;
+                        pet.CurrentMap.MonsterCount--;
 
-                    pet.CurrentMap.RemoveObject(pet);
-                    pet.Despawn();
+                        pet.CurrentMap.RemoveObject(pet);
+                        pet.Despawn();
+                    }
 
                     Pets.RemoveAt(i);
                 }
             }
 
             if (HeroSpawned)
-                DespawnHero();
+                RuntimeGuard.Run("下线收英雄", this, static p => p.DespawnHero());
 
             for (int i = 0; i < Info.Magics.Count; i++)
             {
@@ -429,24 +434,28 @@ namespace Server.MirObjects
 
             if (MyGuild != null)
             {
-                MyGuild.PlayerLogged(this, false);
+                RuntimeGuard.Run("下线通知行会", this, static p => p.MyGuild.PlayerLogged(p, false));
             }
 
             Envir.Players.Remove(this);
 
-            CurrentMap.RemoveObject(this);
-            Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
+            // 各步分开做，前一步出错后面照做：没退回的东西、没退的队都在后面
+            RuntimeGuard.Run("下线离开地图", this, static p =>
+            {
+                p.CurrentMap.RemoveObject(p);
+                p.Broadcast(new S.ObjectRemove { ObjectID = p.ObjectID });
+            });
 
-            DungeonSystem.OnStopGame(this); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
-            GomMirrorMaps.SaveExitOnLogout(this);
+            RuntimeGuard.Run("下线副本结算", this, DungeonSystem.OnStopGame); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
+            RuntimeGuard.Run("下线镜像地图", this, GomMirrorMaps.SaveExitOnLogout);
 
-            Despawn();
-            LeaveGroup();
-            TradeCancel();
-            CancelItemRental();
-            RefineCancel();
-            LogoutRelationship();
-            LogoutMentor();
+            RuntimeGuard.Run("下线撤下对象", this, static p => p.Despawn());
+            RuntimeGuard.Run("下线退队", this, static p => p.LeaveGroup());
+            RuntimeGuard.Run("下线退交易", this, static p => p.TradeCancel());
+            RuntimeGuard.Run("下线退租借", this, static p => p.CancelItemRental());
+            RuntimeGuard.Run("下线退精炼", this, static p => p.RefineCancel());
+            RuntimeGuard.Run("下线通知伴侣", this, static p => p.LogoutRelationship());
+            RuntimeGuard.Run("下线通知师徒", this, static p => p.LogoutMentor());
 
             string logReason = LogOutReason(reason);
 
@@ -857,6 +866,10 @@ namespace Server.MirObjects
                     if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                         continue;
 
+                    //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini，红名也一样
+                    if (ExtraEquipTable.IsExtraIndex(i) && !ExtraEquipConfig.CanDeathDrop(i))
+                        continue;
+
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
                     if (BagSlotTable.IsBagIndex(i) && !BagSlotConfig.CanDeathDrop(i))
                         continue;
@@ -883,17 +896,19 @@ namespace Server.MirObjects
                     if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
                         (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
                     // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
-                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (!rate.HasValue && item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 4);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
 
+                        if (count == 0) continue; // 这次一张都不掉
                         if (count > item.Count)
                             throw new ArgumentOutOfRangeException();
 
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                        var temp2 = Envir.CreateFreshItem(item.Info);
+                        var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                        temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                         ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
@@ -1172,7 +1187,16 @@ namespace Server.MirObjects
                 MyGuild.GainExp(amount);
 
             int stop = limits.StopLevel(Level, script: false);
-            if (MaxExperience <= 0 || Experience < MaxExperience || Level >= stop) return;
+            if (MaxExperience <= 0 || Experience < MaxExperience || Level >= stop)
+            {
+                // 没升级时，排行榜上的经验一小时刷一次；升级时 LevelUp 自己会刷
+                if (!IsGM && Envir.Time - LastRankUpdate >= 3600 * 1000)
+                {
+                    LastRankUpdate = Envir.Time;
+                    Envir.CheckRankUpdate(Info);
+                }
+                return;
+            }
 
             ushort previousLevel = Level;
             var experience = Experience;
@@ -1190,11 +1214,8 @@ namespace Server.MirObjects
             ScriptTriggers.OnEtPlayerLevelUp(this, previousLevel, newLevel);
 
             if (IsGM) return;
-            if ((LastRankUpdate + 3600 * 1000) > Envir.Time)
-            {
-                LastRankUpdate = Envir.Time;
-                Envir.CheckRankUpdate(Info);
-            }
+            LastRankUpdate = Envir.Time;
+            Envir.CheckRankUpdate(Info); // 升级后剩下的经验也要记上
         }
         public override void LevelUp()
         {
@@ -1380,10 +1401,12 @@ namespace Server.MirObjects
             }
 
             ReturnEquipmentWithOtherBinding();
+            ClearStrayWeddingMark();
             CurrentMapIndex = temp.Info.Index;
             temp.AddObject(this);
             CurrentMap = temp;
             Envir.Players.Add(this);
+            PKPointTime = Envir.Time + PKRules.DecayIntervalMs; // 小退不能提前减 PK 值
 
             StartGameSuccess();
             OnParameterMapEnter(charge: false);
@@ -1560,7 +1583,8 @@ namespace Server.MirObjects
                                 }
                                 else
                                 {
-                                    monster.TameTime = Envir.Time + info.TameTime;
+                                    //存档里没有剩余时间，重开以后按刚收服重新计时
+                                    monster.TameTime = info.TameTime < 0 ? 0 : Envir.Time + (info.TameTime == 0 ? Settings.Minute * 60 : info.TameTime);
                                 }
                                 break;
                         }
@@ -1590,6 +1614,7 @@ namespace Server.MirObjects
                 buff.ObjectID = ObjectID;
 
                 AddBuff(buff.Type, null, (int)buff.ExpireTime, buff.Stats, true, true, buff.Values);
+                if (buff.Type == BuffType.SwiftFeet) ActiveSwiftFeet = true;
             }
 
             // Restore poisons
@@ -2127,7 +2152,7 @@ namespace Server.MirObjects
                         {
                             SpellObject obSpell = (SpellObject)ob;
 
-                            if ((obSpell.Spell != Spell.ExplosiveTrap) || (obSpell.Caster != null && IsFriendlyTarget(obSpell.Caster)))
+                            if ((obSpell.Spell != Spell.ExplosiveTrap) || (obSpell.Caster != null && obSpell.Caster.Node != null && IsFriendlyTarget(obSpell.Caster)))
                                 Enqueue(ob.GetInfo(), c);
                         }
                         else if (ob.Race == ObjectType.Merchant)
@@ -2219,6 +2244,28 @@ namespace Server.MirObjects
 
             return human is PlayerObject owner && !owner.GomNameColour.IsEmpty ? owner.GomNameColour : Color.White;
         }
+        private long _commandWindow;
+        private int _commandCount;
+        // 按钮和功能命令不算说话，只防连点：一秒最多二十条
+        private bool CanUseCommandNow()
+        {
+            if (Envir.Time >= _commandWindow)
+            {
+                _commandWindow = Envir.Time + 1000;
+                _commandCount = 0;
+            }
+            if (++_commandCount <= 20 || IsGM) return true;
+            if (_commandCount == 21) ReceiveChat("点得太快了，等一秒再试。", ChatType.System);
+            return false;
+        }
+
+        // 禁言期间不能用文字：聊天、行会公告、带字的信
+        private bool TextBanned()
+        {
+            DateTime expiry = ChatBanStore.GetExpiry(Info.Index);
+            return expiry > DateTime.UtcNow && !CanSendChatNow();
+        }
+
         private bool CanSendChatNow()
         {
             DateTime banExpiry = ChatBanStore.GetExpiry(Info.Index);
@@ -2282,6 +2329,7 @@ namespace Server.MirObjects
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UserIsNowGM), Name));
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouHaveBeenMadeGM), ChatType.System);
                     Envir.RemoveRank(Info);//remove gm chars from ranking to avoid causing bugs in rank list
+                    UnregisterOnlineRank(); //在线人数跟着名单一起减
                 }
                 else
                 {
@@ -2297,7 +2345,8 @@ namespace Server.MirObjects
             if (message[0] != '@' && ScriptForbids(ScriptBan.Chat)) return;
             MessageQueue.EnqueueChat(string.Format("{0}: {1}", Name, message));
 
-            if (!CanSendChatNow()) return;
+            bool button = message[0] == '@' && !message.StartsWith("@!", StringComparison.Ordinal);
+            if (button ? !CanUseCommandNow() : !CanSendChatNow()) return;
 
             string[] parts;
 
@@ -2513,6 +2562,7 @@ namespace Server.MirObjects
 
                 if (parts[0] == "国家聊天")
                 {
+                    if (!CanSendChatNow()) return;
                     SendNationChat(string.Join(' ', parts.Skip(1)), linkedItems);
                     return;
                 }
@@ -2705,7 +2755,7 @@ namespace Server.MirObjects
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedTo), data.Name, data.Gender), ChatType.System);
                         MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedBy), data.Name, data.Gender, Name));
 
-                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerGenderChangedByGM), data.Player.Name, data.Gender.ToString(), Name));
+                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerGenderChangedByGM), data.Name, data.Gender.ToString(), Name));
 
                         if (data.Player != null)
                             data.Player.Connection.LogOut();
@@ -2922,7 +2972,9 @@ namespace Server.MirObjects
                             LastRecallTime = Envir.Time + 180000;
                             for (var i = 1; i < GroupMembers.Count(); i++)
                             {
-                                if (GroupMembers[i].EnableGroupRecall)
+                                if (!DungeonSystem.CanBeRecalled(GroupMembers[i], CurrentMap))
+                                    ReceiveChat($"{GroupMembers[i].Name} 没有进这个副本，叫不过来。", ChatType.System);
+                                else if (GroupMembers[i].EnableGroupRecall)
                                     GroupMembers[i].Teleport(CurrentMap, CurrentLocation);
                                 else
                                     GroupMembers[i].ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecallAttemptWithoutPermission),
@@ -2968,6 +3020,11 @@ namespace Server.MirObjects
                             {
                                 player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecallAttemptWithoutPermission), ChatType.System);
                                 ReceiveChat((GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.BlockingGroupRecall), player.Name)), ChatType.System);
+                                return;
+                            }
+                            if (!DungeonSystem.CanBeRecalled(player, CurrentMap))
+                            {
+                                ReceiveChat($"{player.Name} 没有进这个副本，叫不过来。", ChatType.System);
                                 return;
                             }
                             LastRecallTime = Envir.Time + 60000;
@@ -3061,6 +3118,12 @@ namespace Server.MirObjects
                                 return;
                             }
 
+                            if (!DungeonSystem.CanBeRecalled(player, CurrentMap))
+                            {
+                                ReceiveChat($"{player.Name} 没有进这个副本，叫不过来。", ChatType.System);
+                                return;
+                            }
+
                             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", player.Name), ("RECALLTYPE", "夫妻")) ||
                                 !ScriptTriggers.BeforeSocialEvent(player, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "夫妻")))
                                 return;
@@ -3084,7 +3147,7 @@ namespace Server.MirObjects
                         break;
 
                     case "ROLL":
-                        int diceNum = Envir.Random.Next(5) + 1;
+                        int diceNum = Envir.Random.Next(6) + 1;
 
                         if (GroupMembers == null) { return; }
 
@@ -3233,6 +3296,12 @@ namespace Server.MirObjects
                                     if (data == null)
                                     {
                                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerRestoreFailFullFilename), parts[1]), ChatType.System);
+                                        return;
+                                    }
+
+                                    if (Envir.GetCharacterInfo(data.Index) is { } same || (same = Envir.GetCharacterInfo(data.Name)) != null)
+                                    {
+                                        ReceiveChat($"角色 {same.Name}（{same.Index}）还在，没有再恢复一份。", ChatType.System);
                                         return;
                                     }
 
@@ -3820,7 +3889,7 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        foreach (var pl in Envir.Players)
+                        foreach (var pl in Envir.Players.ToArray())
                         {
                             pl.CallDefaultNPC(DefaultNPCType.Trigger, parts[1]);
                         }
@@ -3844,7 +3913,7 @@ namespace Server.MirObjects
 
                         if (!int.TryParse(parts[1], out tempInt)) return;
 
-                        if (tempInt > Info.Flags.Length - 1) return;
+                        if (tempInt < 0 || tempInt > Info.Flags.Length - 1) return;
 
                         Info.Flags[tempInt] = !Info.Flags[tempInt];
 
@@ -3902,12 +3971,8 @@ namespace Server.MirObjects
                         {
                             if (cell == null || cell.Objects == null) continue;
 
-                            int obCount = cell.Objects.Count();
-
-                            for (int m = 0; m < obCount; m++)
+                            foreach (MapObject ob in cell.Objects.ToArray())
                             {
-                                MapObject ob = cell.Objects[m];
-
                                 if (ob.Race != ObjectType.Monster) continue;
                                 if (ob.Dead) continue;
                                 ob.Die();
@@ -3925,20 +3990,21 @@ namespace Server.MirObjects
 
                         MirClass mirClass;
 
-                        if (!Enum.TryParse(parts[parts.Length - 1], true, out mirClass) || data.Class == mirClass) return;
+                        if (!Enum.TryParse(parts[parts.Length - 1], true, out mirClass) || !Enum.IsDefined(mirClass) || data.Class == mirClass) return;
 
                         data.Class = mirClass;
 
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedTo), data.Name, data.Class), ChatType.System);
                         MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerChangedBy), data.Name, data.Class, Name));
 
-                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClassChangedByGM), data.Player.Name, data.Class.ToString(), Name));
+                        Helpers.ChatSystem.SystemMessage(chatMessage: GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ClassChangedByGM), data.Name, data.Class.ToString(), Name));
 
                         if (data.Player != null)
                             data.Player.Connection.LogOut();
                         break;
 
                     case "DIE":
+                        if (Dead) return;
                         LastHitter = null;
                         Die();
                         break;
@@ -4090,6 +4156,7 @@ namespace Server.MirObjects
                         if (MyGuild == null)
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotInGuild), ChatType.System);
+                            return;
                         }
 
                         if (MyGuild.Ranks[0] != MyGuildRank)
@@ -4135,6 +4202,12 @@ namespace Server.MirObjects
 
                     case "ADDINVENTORY":
                         {
+                            if (Info.Inventory.Length >= 86)
+                            {
+                                ReceiveChat("背包已经开到最大了。", ChatType.System);
+                                ChatTime = 0;
+                                break;
+                            }
                             int openLevel = (int)((Info.Inventory.Length - 46) / 4);
                             uint openGold = (uint)(1000000 + openLevel * 1000000);
                             if (Account.Gold >= openGold)
@@ -5139,6 +5212,7 @@ namespace Server.MirObjects
         public bool TeleportEscape(int attempts)
         {
             Map temp = Envir.GetMap(BindMapIndex);
+            if (temp == null) return false;
 
             for (int i = 0; i < attempts; i++)
             {
@@ -5153,6 +5227,7 @@ namespace Server.MirObjects
         public override bool MagicTeleport(UserMagic magic)
         {
             Map temp = Envir.GetMap(BindMapIndex);
+            if (temp == null) return false;
             int mapSizeX = temp.Width / (magic.Level + 1);
             int mapSizeY = temp.Height / (magic.Level + 1);
 
@@ -5200,6 +5275,7 @@ namespace Server.MirObjects
             if (attacker == null || attacker.Node == null) return false;
             if (GomSlaveRest.GetAttackRate(attacker, human: true) == 0) return false;
             if (Dead || attacker.Master == this || GMGameMaster) return false;
+            if (attacker.Master is HumanObject { Node: null }) return false; //主人已经下线
             if (attacker.Info.AI == 6 || attacker.Info.AI == 58 || attacker.Info.AI == 113) return PKRules.IsRed(PKPoints);
             if (attacker.Master == null) return true;
             if (InSafeZone || attacker.InSafeZone || attacker.Master.InSafeZone) return false;
@@ -5243,6 +5319,7 @@ namespace Server.MirObjects
         public override bool IsFriendlyTarget(HumanObject ally)
         {
             if (ally == this) return true;
+            if (ally == null || ally.Node == null) return false; //已经下线
             if (ally == Hero) return true;
 
             switch (ally.AMode)
@@ -5263,7 +5340,7 @@ namespace Server.MirObjects
         public override bool IsFriendlyTarget(MonsterObject ally)
         {
             if (ally.Race != ObjectType.Monster) return false;
-            if (ally.Master == null) return false;
+            if (ally.Master == null || ally.Master.Node == null) return false;
 
             switch (ally.Master.Race)
             {
@@ -5407,6 +5484,15 @@ namespace Server.MirObjects
                 return;
             }
 
+            //装上去就要跟着归还，只放行钓鱼用的耗材
+            bool rented = item.RentalInformation?.BindingFlags.HasFlag(BindMode.DontUpgrade) == true;
+            if (rented && gridTo != MirGridType.Fishing)
+            {
+                ReceiveChat("租来的装备不能往里镶东西。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
+
             UserItem[] array;
             switch (grid)
             {
@@ -5497,8 +5583,7 @@ namespace Server.MirObjects
                 temp == item || temp.RentalInformation != null ||
                 (gridTo == MirGridType.Socket && (item.Info.IsFishingRod || item.Info.Type == ItemType.Mount ||
                  (byte)item.Info.Type < 1 || (byte)item.Info.Type > (byte)ItemType.Torch ||
-                 item.Info.Bind.HasFlag(BindMode.DontUpgrade) ||
-                 (item.RentalInformation != null && item.RentalInformation.BindingFlags.HasFlag(BindMode.DontUpgrade)))))
+                 item.Info.Bind.HasFlag(BindMode.DontUpgrade))))
             {
                 Enqueue(p);
                 return;
@@ -5570,6 +5655,7 @@ namespace Server.MirObjects
                 p.Success = true;
                 Enqueue(p);
                 RefreshStats();
+                if (rented) ReceiveChat("鱼竿是租来的，装上的配件到期一起归物主。", ChatType.System);
 
                 Report.ItemMoved(temp, grid, gridTo, index, to);
 
@@ -5641,7 +5727,11 @@ namespace Server.MirObjects
                     return;
             }
 
-            if (to < 0 || to >= toArray.Length) return;
+            if (to < 0 || to >= toArray.Length)
+            {
+                Enqueue(p);
+                return;
+            }
 
             UserItem temp = null;
             int index = -1;
@@ -5681,7 +5771,11 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!CanRemoveItem(grid, temp)) return;
+            if (!CanRemoveItem(grid, temp))
+            {
+                Enqueue(p);
+                return;
+            }
 
             //拦截触发点：脱装备前，脚本可以不让脱（claude/script-triggers）
             if (fromGrid == MirGridType.Equipment && toArray[to] == null &&
@@ -5769,7 +5863,11 @@ namespace Server.MirObjects
                     return;
             }
 
-            if (to < 0 || to >= array.Length) return;
+            if (to < 0 || to >= array.Length)
+            {
+                Enqueue(p);
+                return;
+            }
 
             UserItem temp = null;
             UserItem slotTemp = null;
@@ -5843,7 +5941,19 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!CanRemoveItem(gridTo, slotTemp)) return;
+            //租来的装备要连镶嵌一起还
+            if (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontUpgrade))
+            {
+                ReceiveChat("租来的装备不能拆。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
+
+            if (!CanRemoveItem(gridTo, slotTemp))
+            {
+                Enqueue(p);
+                return;
+            }
 
             if (gridTo == MirGridType.Storage &&
                 (ItemInstanceStore.Blocks(slotTemp, S.InstanceItemRestrictions.Store) ||
@@ -6498,43 +6608,43 @@ namespace Server.MirObjects
                                 int time = item.Info.Durability;
 
                                 if (item.GetTotal(Stat.MaxDC) > 0 || item.GetTotal(Stat.MinDC) > 0)
-                                    AddBuff(BuffType.Impact, this, time * Settings.Minute, new Stats { [Stat.MaxDC] = item.GetTotal(Stat.MaxDC), [Stat.MinDC] = item.GetTotal(Stat.MinDC) });
+                                    AddBuff(BuffType.Impact, this, (long)time * Settings.Minute, new Stats { [Stat.MaxDC] = item.GetTotal(Stat.MaxDC), [Stat.MinDC] = item.GetTotal(Stat.MinDC) });
 
                                 if (item.GetTotal(Stat.MaxMC) > 0 || item.GetTotal(Stat.MinMC) > 0)
-                                    AddBuff(BuffType.Magic, this, time * Settings.Minute, new Stats { [Stat.MaxMC] = item.GetTotal(Stat.MaxMC), [Stat.MinMC] = item.GetTotal(Stat.MinMC) });
+                                    AddBuff(BuffType.Magic, this, (long)time * Settings.Minute, new Stats { [Stat.MaxMC] = item.GetTotal(Stat.MaxMC), [Stat.MinMC] = item.GetTotal(Stat.MinMC) });
 
                                 if (item.GetTotal(Stat.MaxSC) > 0 || item.GetTotal(Stat.MinSC) > 0)
-                                    AddBuff(BuffType.Taoist, this, time * Settings.Minute, new Stats { [Stat.MaxSC] = item.GetTotal(Stat.MaxSC), [Stat.MinSC] = item.GetTotal(Stat.MinSC) });
+                                    AddBuff(BuffType.Taoist, this, (long)time * Settings.Minute, new Stats { [Stat.MaxSC] = item.GetTotal(Stat.MaxSC), [Stat.MinSC] = item.GetTotal(Stat.MinSC) });
 
                                 if (item.GetTotal(Stat.AttackSpeed) > 0)
-                                    AddBuff(BuffType.Storm, this, time * Settings.Minute, new Stats { [Stat.AttackSpeed] = item.GetTotal(Stat.AttackSpeed) });
+                                    AddBuff(BuffType.Storm, this, (long)time * Settings.Minute, new Stats { [Stat.AttackSpeed] = item.GetTotal(Stat.AttackSpeed) });
 
                                 if (item.GetTotal(Stat.HP) > 0)
-                                    AddBuff(BuffType.HealthAid, this, time * Settings.Minute, new Stats { [Stat.HP] = item.GetTotal(Stat.HP) });
+                                    AddBuff(BuffType.HealthAid, this, (long)time * Settings.Minute, new Stats { [Stat.HP] = item.GetTotal(Stat.HP) });
 
                                 if (item.GetTotal(Stat.MP) > 0)
-                                    AddBuff(BuffType.ManaAid, this, time * Settings.Minute, new Stats { [Stat.MP] = item.GetTotal(Stat.MP) });
+                                    AddBuff(BuffType.ManaAid, this, (long)time * Settings.Minute, new Stats { [Stat.MP] = item.GetTotal(Stat.MP) });
 
                                 if (item.GetTotal(Stat.MaxAC) > 0 || item.GetTotal(Stat.MinAC) > 0)
-                                    AddBuff(BuffType.Defence, this, time * Settings.Minute, new Stats { [Stat.MaxAC] = item.GetTotal(Stat.MaxAC), [Stat.MinAC] = item.GetTotal(Stat.MinAC) });
+                                    AddBuff(BuffType.Defence, this, (long)time * Settings.Minute, new Stats { [Stat.MaxAC] = item.GetTotal(Stat.MaxAC), [Stat.MinAC] = item.GetTotal(Stat.MinAC) });
 
                                 if (item.GetTotal(Stat.MaxMAC) > 0 || item.GetTotal(Stat.MinMAC) > 0)
-                                    AddBuff(BuffType.MagicDefence, this, time * Settings.Minute, new Stats { [Stat.MaxMAC] = item.GetTotal(Stat.MaxMAC), [Stat.MinMAC] = item.GetTotal(Stat.MinMAC) });
+                                    AddBuff(BuffType.MagicDefence, this, (long)time * Settings.Minute, new Stats { [Stat.MaxMAC] = item.GetTotal(Stat.MaxMAC), [Stat.MinMAC] = item.GetTotal(Stat.MinMAC) });
 
                                 if (item.GetTotal(Stat.BagWeight) > 0)
-                                    AddBuff(BuffType.BagWeight, this, time * Settings.Minute, new Stats { [Stat.BagWeight] = item.GetTotal(Stat.BagWeight) });
+                                    AddBuff(BuffType.BagWeight, this, (long)time * Settings.Minute, new Stats { [Stat.BagWeight] = item.GetTotal(Stat.BagWeight) });
                             }
                             break;
                         case 4: //Exp
                             {
                                 int time = item.Info.Durability;
-                                AddBuff(BuffType.Exp, this, Settings.Minute * time, new Stats { [Stat.ExpRatePercent] = item.GetTotal(Stat.Luck) });
+                                AddBuff(BuffType.Exp, this, (long)Settings.Minute * time, new Stats { [Stat.ExpRatePercent] = item.GetTotal(Stat.Luck) });
                             }
                             break;
                         case 5: //Drop
                             {
                                 int time = item.Info.Durability;
-                                AddBuff(BuffType.Drop, this, Settings.Minute * time, new Stats { [Stat.ItemDropRatePercent] = item.GetTotal(Stat.Luck) });
+                                AddBuff(BuffType.Drop, this, (long)Settings.Minute * time, new Stats { [Stat.ItemDropRatePercent] = item.GetTotal(Stat.Luck) });
                             }
                             break;
                     }
@@ -6647,16 +6757,26 @@ namespace Server.MirObjects
                         case 7: //CreditScroll
                             if (item.Info.Price > 0)
                             {
+                                if ((ulong)Account.Credit + item.Info.Price > uint.MaxValue)
+                                {
+                                    ReceiveChat("元宝快到上限了，这张加不下。", ChatType.System);
+                                    Enqueue(p);
+                                    return;
+                                }
                                 GainCredit(item.Info.Price);
                                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CreditsAddedToAccount), item.Info.Price), ChatType.Hint);
                             }
                             break;
                         case 8: //MapShoutScroll
+                            if (HornWaiting(p)) return;
                             HasMapShout = true;
+                            _waitingHorn = item.Info;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FreeMapShout), ChatType.Hint);
                             break;
                         case 9://ServerShoutScroll
+                            if (HornWaiting(p)) return;
                             HasServerShout = true;
+                            _waitingHorn = item.Info;
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.FreeServerShout), ChatType.Hint);
                             break;
                         case 10://GuildSkillScroll
@@ -6728,7 +6848,7 @@ namespace Server.MirObjects
                         case 15: //Increase Hero Inventory
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MustBeUsedOnHero), ChatType.Hint);
                             Enqueue(p);
-                            break;
+                            return;
                     }
                     break;
                 case ItemType.Book:
@@ -6745,6 +6865,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    if (ScriptGivesItem(item.Info.Shape) && StackNeedsSpace(item, p)) return;
                     NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
                     break;
@@ -6759,7 +6880,7 @@ namespace Server.MirObjects
                     switch (item.Info.Shape)
                     {
                         case 0:
-                            temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - Math.Min(1000, temp.MaxDura - (temp.CurrentDura / 30)));
+                            temp.MaxDura = (ushort)Math.Max(0, temp.MaxDura - Math.Min(1000, (temp.MaxDura - temp.CurrentDura) / 30));
                             break;
                         case 1:
                             break;
@@ -6785,6 +6906,7 @@ namespace Server.MirObjects
                                 break;
                             case 21://BlackStone
                                 {
+                                    if (StackNeedsSpace(item, p)) return;
                                     if (item.Count > 1) item.Count--;
                                     else Info.Inventory[index] = null;
                                     RefreshBagWeight();
@@ -6849,6 +6971,7 @@ namespace Server.MirObjects
                                 break;
                             case 25://Strongbox
                                 {
+                                    if (StackNeedsSpace(item, p)) return;
                                     byte boxtype = item.Info.Effect;
                                     if (item.Count > 1) item.Count--;
                                     else Info.Inventory[index] = null;
@@ -6869,7 +6992,7 @@ namespace Server.MirObjects
 
                                     var time = item.Info.Durability;
 
-                                    AddBuff(BuffType.WonderDrug, this, time * Settings.Minute, new Stats(item.AddedStats));
+                                    AddBuff(BuffType.WonderDrug, this, (long)time * Settings.Minute, new Stats(item.AddedStats));
                                 }
                                 break;
                             case 27://FortuneCookies
@@ -6878,7 +7001,7 @@ namespace Server.MirObjects
                                 {
                                     var time = item.Info.Durability;
 
-                                    AddBuff(BuffType.Knapsack, this, time * Settings.Minute, new Stats { [Stat.BagWeight] = item.GetTotal(Stat.Luck) });
+                                    AddBuff(BuffType.Knapsack, this, (long)time * Settings.Minute, new Stats { [Stat.BagWeight] = item.GetTotal(Stat.Luck) });
                                 }
                                 break;
                         }
@@ -6907,7 +7030,7 @@ namespace Server.MirObjects
                     break;
                 case ItemType.Transform: //Transforms
                     {
-                        AddBuff(BuffType.Transform, this, (Settings.Second * item.Info.Durability), new Stats(), values: item.Info.Shape);
+                        AddBuff(BuffType.Transform, this, (long)Settings.Second * item.Info.Durability, new Stats(), values: item.Info.Shape);
                     }
                     break;
                 case ItemType.Deco:
@@ -6932,10 +7055,14 @@ namespace Server.MirObjects
                     var conquestOnly = item.Info.Shape == 2;
 
                     var monsterInfo = Envir.GetMonsterInfo(monsterID);
-                    if (monsterInfo == null) break;
-
-                    MonsterObject monster = MonsterObject.GetMonster(monsterInfo);
-                    if (monster == null) break;
+                    MonsterObject monster = monsterInfo == null ? null : MonsterObject.GetMonster(monsterInfo);
+                    if (monster == null)
+                    {
+                        MessageQueue.Enqueue($"数据报错｜物品 {item.Info.Name}｜数据库里没有编号 {monsterID} 的怪物");
+                        ReceiveChat("这件东西现在用不了。", ChatType.System);
+                        Enqueue(p);
+                        return;
+                    }
 
                     if (spawnAsPet)
                     {
@@ -7999,9 +8126,10 @@ namespace Server.MirObjects
         {
             var resp = new S.DeleteItem { UniqueID = id, Count = count };
 
+            // 没删成就不回「已删除」，免得客户端先清掉、重登又出来
             if (Dead)
             {
-                Enqueue(resp);
+                ReceiveChat("死亡时不能销毁物品。", ChatType.System);
                 return;
             }
 
@@ -8023,15 +8151,16 @@ namespace Server.MirObjects
 
             if (item == null)
             {
-                Enqueue(resp);
+                ReceiveChat("背包里没有这件物品。", ChatType.System);
                 return;
             }
 
             if (count == 0 || count > item.Count) count = item.Count;
+            resp.Count = count;
 
             if (item.RentalInformation != null && item.RentalInformation.BindingFlags != BindMode.None)
             {
-                Enqueue(resp);
+                ReceiveChat("租来的物品不能销毁。", ChatType.System);
                 return;
             }
 
@@ -8107,7 +8236,7 @@ namespace Server.MirObjects
             }
 
             if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
-                temp.Info.Bind.HasFlag(BindMode.DontDrop))
+                temp.Info.Bind.HasFlag(BindMode.DontDrop) || SlotBlocks(temp, S.InstanceItemRestrictions.Drop, BindMode.DontDrop))
             {
                 Enqueue(p);
                 return;
@@ -8502,6 +8631,11 @@ namespace Server.MirObjects
             if (mentor?.Info?.Mentor != Info.Index || mentor.Dead ||
                 CurrentMap.Info.NoPosition || mentor.CurrentMap == null || mentor.CurrentMap.Info.NoPosition) return;
             var destination = mentor.CurrentMap;
+            if (CurrentMap.Info.NoRecall || destination.Info.NoRecall || !DungeonSystem.CanBeRecalled(this, destination))
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotRecallOnMap), ChatType.System);
+                return;
+            }
             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmDearRecall", ("TARGETNAME", mentor.Name), ("RECALLTYPE", "师徒")) ||
                 !ScriptTriggers.BeforeSocialEvent(mentor, "ConfirmDearRecall", ("TARGETNAME", Name), ("RECALLTYPE", "师徒"))) return;
             if (Teleport(destination, mentor.Front) || Teleport(destination, mentor.CurrentLocation))
@@ -8509,7 +8643,7 @@ namespace Server.MirObjects
         }
         public void SearchMap(string text)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length < 3) return;
+            if (string.IsNullOrWhiteSpace(text) || text.Length < 2) return;
 
             S.SearchMapResult p = new S.SearchMapResult();
 
@@ -8933,7 +9067,8 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Sell))
+                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Sell) ||
+                    SlotBlocks(temp, S.InstanceItemRestrictions.Trade, BindMode.DontSell))
                 {
                     Enqueue(p);
                     return;
@@ -9254,9 +9389,15 @@ namespace Server.MirObjects
             Enqueue(p);
         }
 
+        // 装备里镶着的东西也有自己的限制，整件转手时一起算
+        internal static bool SlotBlocks(UserItem item, S.InstanceItemRestrictions action, BindMode modes) =>
+            item.Slots != null && item.Slots.Any(slot => slot?.Info != null && (ItemInstanceStore.Blocks(slot, action) || (slot.Info.Bind & modes) != 0 ||
+                (slot.RentalInformation != null && (slot.RentalInformation.BindingFlags & modes) != 0)));
+
         private static bool CanListMarketItem(UserItem item) =>
             item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
             !ItemInstanceStore.HasMailRule(item, EtMailRule.Market | EtMailRule.Sell) &&
+            !SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontSell | BindMode.DontTrade) &&
             (item.Info.Bind & (BindMode.DontSell | BindMode.DontTrade)) == 0 &&
             (item.RentalInformation == null ||
              (item.RentalInformation.BindingFlags & (BindMode.DontSell | BindMode.DontTrade)) == 0);
@@ -9794,6 +9935,15 @@ namespace Server.MirObjects
                     return;
                 }
 
+                AwakeType current = awake.Type;
+                bool fits = awake.CheckAwakening(item, type);
+                awake.Type = current; //这里只核对，不改物品
+                if (!fits)
+                {
+                    Enqueue(new S.Awakening { result = -1, removeID = -1 });
+                    return;
+                }
+
                 if (HasAwakeningNeedMaterials(item, type))
                 {
                     Info.AccountInfo.Gold -= item.AwakeningPrice();
@@ -9838,6 +9988,12 @@ namespace Server.MirObjects
                         if (item.RentalInformation != null)
                         {
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UnableToDowngradeBelongsTo), item.FriendlyName, item.RentalInformation.OwnerName), ChatType.System);
+                            return;
+                        }
+
+                        if (item.Awake.GetAwakeLevel() == 0)
+                        {
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.RemoveFailedLevel0), item.FriendlyName), ChatType.System);
                             return;
                         }
 
@@ -9975,6 +10131,9 @@ namespace Server.MirObjects
                             newItem.WeddingRing = item.WeddingRing;
                             newItem.Identified = item.Identified;
                             newItem.Cursed = item.Cursed;
+                            newItem.StrengthenLevel = item.StrengthenLevel; //只洗附加属性，强化等级和来历留着
+                            newItem.GMMade = item.GMMade;
+                            newItem.IsShopItem = item.IsShopItem;
 
                             Info.Inventory[i] = newItem;
 
@@ -10086,7 +10245,7 @@ namespace Server.MirObjects
                             }
                             else if (materialItem.Count > materialCount[0] - currentCount[0])
                             {
-                                currentCount[0] = (byte)(materialCount[0] - currentCount[0]);
+                                currentCount[0] = materialCount[0];
                             }
                         }
                         else if (materialItem.Info.Shape == 100 &&
@@ -10098,7 +10257,7 @@ namespace Server.MirObjects
                             }
                             else if (materialItem.Count > materialCount[1] - currentCount[1])
                             {
-                                currentCount[1] = (byte)(materialCount[1] - currentCount[1]);
+                                currentCount[1] = materialCount[1];
                             }
                         }
                     }
@@ -10368,6 +10527,13 @@ namespace Server.MirObjects
             if (GroupInvitation.Node == null)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNoLongerOnline), GroupInvitation.Name), ChatType.System);
+                GroupInvitation = null;
+                return;
+            }
+
+            if (CurrentMap != null && CurrentMap.Info.NoGroup)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SoloMapCannotAccept), ChatType.System);
                 GroupInvitation = null;
                 return;
             }
@@ -10954,6 +11120,7 @@ namespace Server.MirObjects
         }
         public void EditGuildNotice(List<string> notice)
         {
+            if (TextBanned()) return;
             if ((MyGuild == null) || (MyGuildRank == null))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotInGuild), ChatType.System);
@@ -11170,7 +11337,8 @@ namespace Server.MirObjects
                     // 行会仓库可以交由他人取走，不属于同账号角色共用的个人仓库。
                     if (ItemInstanceStore.HasAccountOrAddressBinding(Info.Inventory[from]) ||
                         ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
-                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
+                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore) ||
+                        SlotBlocks(Info.Inventory[from], S.InstanceItemRestrictions.Store, BindMode.DontStore))
                     {
                         Enqueue(p);
                         return;
@@ -11221,11 +11389,7 @@ namespace Server.MirObjects
                         Enqueue(p);
                         return;
                     }
-                    if (MyGuild.StoredItems[from].Item.Info.Bind.HasFlag(BindMode.DontStore))
-                    {
-                        Enqueue(p);
-                        return;
-                    }
+                    //「不能存仓」只管存进去，已经在里面的要能取出来
                     Info.Inventory[to] = MyGuild.StoredItems[from].Item;
                     MyGuild.StoredItems[from] = null;
                     MyGuild.SendServerPacket(new S.GuildStorageItemChange() { Type = 1, User = Info.Index, To = to, From = from });
@@ -11473,13 +11637,13 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (gt.Price == 0)
+            if (gt.Price <= 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TerritoryNoLongerForSale), ChatType.System);
                 return;
             }
 
-            if (MyGuild == null || MyGuildRank.Index != 0)
+            if (MyGuild == null || MyGuildRank == null || MyGuildRank.Index != 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildLeaderToPurchaseTerritory), ChatType.System);
                 return;
@@ -11504,13 +11668,15 @@ namespace Server.MirObjects
             }
 
             MyGuild.Gold -= (uint)gt.Price;
+            MyGuild.NeedSave = true;
             MyGuild.SendServerPacket(new S.GuildStorageGoldChange { Type = 2, Amount = (uint)gt.Price });
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GuildTerritoryPurchaseProcess24Hrs), ChatType.System);
 
+            // 没主的领地主人写的是 None，正好叫这个名字的行会不是卖家
             GuildObject guild = Envir.GetGuild(gt.Owner);
-            if (guild != null)
+            if (guild != null && guild.GTIndex == gt.Index)
             {
-                guild.Gold += (uint)gt.Price;
+                guild.Gold = (uint)Math.Min(uint.MaxValue, (long)guild.Gold + gt.Price);
                 guild.SendServerPacket(new S.GuildStorageGoldChange { Type = 3, Amount = (uint)gt.Price });
                 guild.EndGT();
                 guild.SendServerPacket(new S.Chat
@@ -11528,11 +11694,11 @@ namespace Server.MirObjects
             gt.Owner = MyGuild.Name;
             gt.Leader = MyGuild.Ranks[0].Members[0].Name;
             if (MyGuild.Ranks[0].Members.Count > 1)
-                gt.Leader = MyGuild.Ranks[0].Members[1].Name;
+                gt.Leader2 = MyGuild.Ranks[0].Members[1].Name;
             gt.Price = 0;
             gt.Key = MyGuild.GTKey;
             gt.Days = (Envir.Now - MyGuild.GTRent).Days;
-            gt.Begin = (MyGuild.GTBegin - Envir.Now).Seconds;
+            gt.Begin = (int)Math.Max(0, (MyGuild.GTBegin - Envir.Now).TotalSeconds);
         }
         #endregion
 
@@ -11556,14 +11722,14 @@ namespace Server.MirObjects
 
             UserItem temp = Info.Inventory[from];
 
-            if (temp == null)
+            if (temp == null || TradePartner == null) //没有交易对象就不收
             {
                 Enqueue(p);
                 return;
             }
 
             if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
-                temp.Info.Bind.HasFlag(BindMode.DontTrade))
+                temp.Info.Bind.HasFlag(BindMode.DontTrade) || SlotBlocks(temp, S.InstanceItemRestrictions.Trade, BindMode.DontTrade))
             {
                 Enqueue(p);
                 return;
@@ -11968,6 +12134,7 @@ namespace Server.MirObjects
 
             if (TradePartner == null)
             {
+                ReturnLooseTrade();
                 return;
             }
 
@@ -12021,7 +12188,7 @@ namespace Server.MirObjects
                     {
                         Report.GoldChanged(TradePair[p].TradeGoldAmount, false);
 
-                        TradePair[p].GainGold(TradePair[p].TradeGoldAmount);
+                        TradePair[p].RefundGold(TradePair[p].TradeGoldAmount);
                         TradePair[p].TradeGoldAmount = 0;
                     }
 
@@ -12075,6 +12242,13 @@ namespace Server.MirObjects
 
             if (cast)
             {
+                if (Fishing) return;
+                bool hooked = GetFishingItem(FishingSlot.Hook) != null;
+                if (!hooked || GetBait(1) == null)
+                {
+                    ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(hooked ? ServerTextKeys.YouNeedBait : ServerTextKeys.NeedHook), ChatType.System);
+                    return;
+                }
                 DamageItem(rod, 1, true);
             }
 
@@ -12437,6 +12611,19 @@ namespace Server.MirObjects
 
             if (quest == null || !quest.Completed) return;
 
+            if (quest.Info.ItemTasks.Count > 0)
+            {
+                //别的任务可能刚收走同样的东西，交之前按任务包重新数一遍
+                quest.ProcessItem(Info.QuestInventory);
+                if (!quest.CheckCompleted())
+                {
+                    quest.EndDateTime = DateTime.MaxValue;
+                    ReceiveChat("任务物品不够，还差几个。", ChatType.System);
+                    SendUpdateQuest(quest, QuestState.Update);
+                    return;
+                }
+            }
+
             NPCObject npc = null;
 
             for (int i = CurrentMap.NPCs.Count - 1; i >= 0; i--)
@@ -12601,7 +12788,14 @@ namespace Server.MirObjects
                         Functions.InRange(player.CurrentLocation, CurrentLocation, Globals.DataRange) &&
                         !player.Dead))
                 {
-                    if (player.CheckNeedQuestItem(item, gainItem))
+                    UserItem share = item;
+                    if (gainItem)
+                    {
+                        //每个人各得一份，不能几个任务包里放同一件
+                        share = item.Clone();
+                        share.UniqueID = ++Envir.NextUserItemID;
+                    }
+                    if (player.CheckNeedQuestItem(share, gainItem))
                     {
                         itemCollected = true;
                         player.Report.ItemChanged(item, item.Count, 2, "CheckGroupQuestItem (WinQuestItem)");
@@ -12757,6 +12951,7 @@ namespace Server.MirObjects
 
         public void SendMail(string name, string message)
         {
+            if (TextBanned()) return;
             if (Envir.Time < NextMailTime)
             {
                 //not even an error: users shouldnt be sending mails so fast only bots do.
@@ -12810,6 +13005,11 @@ namespace Server.MirObjects
 
         public void SendMail(string name, string message, uint gold, ulong[] items, bool stamped)
         {
+            if (!string.IsNullOrWhiteSpace(message) && TextBanned())
+            {
+                Enqueue(new S.MailSent { Result = -1 });
+                return;
+            }
             if (Envir.Time < NextMailTime)
             {
                 //not even an error: users shouldnt be sending mails so fast only bots do.
@@ -12878,6 +13078,7 @@ namespace Server.MirObjects
                 UserItem item = Info.Inventory[slot];
                 if (ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
                     item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
+                    SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontTrade | BindMode.NoMail) ||
                     (item.RentalInformation != null &&
                      (item.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade) ||
                       item.RentalInformation.BindingFlags.HasFlag(BindMode.NoMail))))
@@ -13077,10 +13278,11 @@ namespace Server.MirObjects
         {
             List<ClientMail> mail = new List<ClientMail>();
 
-            int start = (Info.Mail.Count - Settings.MailCapacity) > 0 ? (Info.Mail.Count - (int)Settings.MailCapacity) : 0;
+            HashSet<int> shown = VisibleMail(Info.Mail, (int)Math.Min(Settings.MailCapacity, int.MaxValue));
 
-            for (int i = start; i < Info.Mail.Count; i++)
+            for (int i = 0; i < Info.Mail.Count; i++)
             {
+                if (!shown.Contains(i)) continue;
                 foreach (UserItem itm in Info.Mail[i].Items)
                 {
                     CheckItem(itm);
@@ -13103,6 +13305,10 @@ namespace Server.MirObjects
 
             Enqueue(new S.ReceiveMail { Mail = mail });
         }
+
+        // 信太多时只发一部分：附件还没领的先占位置，剩下的位置给最新的信，顺序不变
+        internal static HashSet<int> VisibleMail(List<MailInfo> mail, int capacity) =>
+            Enumerable.Range(0, mail.Count).OrderByDescending(i => mail[i].Parcel).ThenByDescending(i => i).Take(capacity).ToHashSet();
 
         public int GetMailAwaitingCollectionAmount()
         {
@@ -13398,6 +13604,22 @@ namespace Server.MirObjects
             }
         }
 
+        // 一叠里拿走一个腾不出格子，背包没空位时先不开
+        private bool StackNeedsSpace(UserItem item, Packet p)
+        {
+            if (item.Count < 2 || FreeSpace(Info.Inventory) > 0) return false;
+            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoMoreSpace), ChatType.System);
+            Enqueue(p);
+            return true;
+        }
+
+        private bool ScriptGivesItem(int shape)
+        {
+            string key = $"[@_USEITEM({shape})]";
+            return NPCScript.Get(Envir.DefaultNPC.ScriptID)?.NPCPages.Any(page => string.Equals(page.Key, key, StringComparison.OrdinalIgnoreCase) &&
+                page.SegmentList.Any(segment => segment.ActList.Any(act => act.Type == ActionType.GiveItem))) == true;
+        }
+
         public void StrongboxRewardItem(int boxtype)
         {
             int highRate = int.MaxValue;
@@ -13540,6 +13762,8 @@ namespace Server.MirObjects
         #endregion
 
         #region Friends
+        private const int MaxFriends = 100;
+
         public void AddFriend(string name, bool blocked = false)
         {
             CharacterInfo info = Envir.GetCharacterInfo(name);
@@ -13550,9 +13774,15 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Name == name)
+            if (info == Info)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotAddYourself), ChatType.System);
+                return;
+            }
+
+            if (Info.Friends.Count >= MaxFriends)
+            {
+                ReceiveChat($"好友和黑名单加起来最多 {MaxFriends} 个。", ChatType.System);
                 return;
             }
 
@@ -13725,12 +13955,12 @@ namespace Server.MirObjects
 
                 if (temp == null) continue;
 
-                for (int i = 0; i < Info.Inventory.Length; i++)
+                for (int i = 0; i <= Info.Inventory.Length; i++) //走到最后一格后面 = 背包满了，也寄邮件
                 {
-                    if (Info.Inventory[i] != null) continue;
+                    if (i < Info.Inventory.Length && Info.Inventory[i] != null) continue;
 
                     //Put item back in inventory
-                    if (CanGainItem(temp))
+                    if (i < Info.Inventory.Length && CanGainItem(temp))
                     {
                         RetrieveRefineItem(t, i);
                     }
@@ -13820,6 +14050,11 @@ namespace Server.MirObjects
                 ReceiveChat("精炼材料设置有误，请联系管理员。未扣除费用和材料。", ChatType.System);
                 return;
             }
+            if (RefineMaterialProblem(oreTemplate) is { } problem)
+            {
+                ReceiveChat(problem + "未收取费用和材料。", ChatType.System);
+                return;
+            }
             long totalCost = selected.Info.RequiredAmount * 10L * Settings.RefineCost;
             if (totalCost is < 0 or > uint.MaxValue || Settings.RefineTime < 0)
             {
@@ -13880,8 +14115,7 @@ namespace Server.MirObjects
                 }
 
                 // 原底板按矿石的英文基础名接受不同纯度编号，同名判断始终先用引擎解析模板。
-                if (ingredient.Info == oreTemplate || oreTemplate.Name == oreTemplate.BaseName &&
-                    ingredient.Info.BaseName == oreTemplate.Name)
+                if (IsRefineOre(ingredient, oreTemplate))
                 {
                     orePurity += (short)Math.Floor(ingredient.CurrentDura / 1000M);
                     oreAmount++;
@@ -14212,6 +14446,20 @@ namespace Server.MirObjects
             }
         }
 
+        // 没结婚的人，左手戒指上不该还有婚戒的记号
+        private void ClearStrayWeddingMark()
+        {
+            if (Info.Married == 0 && Info.Equipment[(int)EquipmentSlot.RingL] is { } ring) ring.WeddingRing = -1;
+        }
+
+        // 别人租给我的东西到期要还，不能当婚戒
+        private bool RentedRing(UserItem ring)
+        {
+            if (ring.RentalInformation is not { RentalLocked: false }) return false;
+            ReceiveChat("租来的戒指不能当婚戒。", ChatType.System);
+            return true;
+        }
+
         public bool CheckMakeWeddingRing()
         {
             if (Info.Married == 0)
@@ -14238,7 +14486,7 @@ namespace Server.MirObjects
                 return false;
             }
 
-            return true;
+            return !RentedRing(Info.Equipment[(int)EquipmentSlot.RingL]);
         }
 
         public void MakeWeddingRing()
@@ -14255,6 +14503,12 @@ namespace Server.MirObjects
             if (Dead) return;
 
             if (!IsAtNPC(NPCScript.ReplaceWedRingKey)) return;
+
+            if (Info.Married == 0)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NeedMarriedForWeddingRing), ChatType.System);
+                return;
+            }
 
             UserItem temp = null;
             UserItem CurrentRing = Info.Equipment[(int)EquipmentSlot.RingL];
@@ -14304,6 +14558,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (RentedRing(temp) || RentedRing(CurrentRing)) return;
+
             uint cost = (uint)((Info.Inventory[index].Info.RequiredAmount * 10) * Settings.ReplaceWedRingCost);
 
             if (cost > Account.Gold)
@@ -14326,7 +14582,7 @@ namespace Server.MirObjects
 
             Enqueue(new S.RefreshItem { Item = Info.Inventory[index] });
             Enqueue(new S.RefreshItem { Item = Info.Equipment[(int)EquipmentSlot.RingL] });
-
+            RefreshStats();
         }
 
         public void MarriageRequest()
@@ -14572,6 +14828,14 @@ namespace Server.MirObjects
             if (Info.Married == 0)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouNotRequireDivorce), ChatType.System);
+                DivorceProposal = null;
+                return;
+            }
+
+            // 提的人要还是现在的配偶
+            if (DivorceProposal.Info.Index != Info.Married || DivorceProposal.Info.Married != Info.Index)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.YouNotMarriedTo), DivorceProposal.Info.Name), ChatType.System);
                 DivorceProposal = null;
                 return;
             }
@@ -15327,7 +15591,7 @@ namespace Server.MirObjects
             if (ItemRentalItemLocked)
                 return;
 
-            if (ItemRentalPartner == null)
+            if (ItemRentalPartner == null || RentalTermsLocked())
                 return;
 
             ItemRentalPeriodLength = days;
@@ -15338,7 +15602,7 @@ namespace Server.MirObjects
         {
             var packet = new S.DepositRentalItem { From = from, To = to, Success = false };
 
-            if (ItemRentalItemLocked || ItemRentalPartner == null || ItemRentalPartner.ItemRentalPartner != this)
+            if (ItemRentalItemLocked || ItemRentalPartner == null || ItemRentalPartner.ItemRentalPartner != this || RentalTermsLocked())
             {
                 Enqueue(packet);
                 return;
@@ -15404,7 +15668,7 @@ namespace Server.MirObjects
         {
             var packet = new S.RetrieveRentalItem { From = from, To = to, Success = false };
 
-            if (ItemRentalItemLocked)
+            if (ItemRentalItemLocked || RentalTermsLocked())
             {
                 Enqueue(packet);
                 return;
@@ -15443,6 +15707,14 @@ namespace Server.MirObjects
             }
 
             Enqueue(packet);
+        }
+
+        // 对方按看到的物品和天数锁了租金，之后不能再换
+        private bool RentalTermsLocked()
+        {
+            if (ItemRentalPartner?.ItemRentalFeeLocked != true) return false;
+            ReceiveChat("对方已经锁定租金，要改请先取消这次租借。", ChatType.System);
+            return true;
         }
 
         private void UpdateRentalItem()
@@ -15509,7 +15781,7 @@ namespace Server.MirObjects
 
                 if (rentalPair[i].ItemRentalFeeAmount > 0)
                 {
-                    rentalPair[i].GainGold(rentalPair[i].ItemRentalFeeAmount);
+                    rentalPair[i].RefundGold(rentalPair[i].ItemRentalFeeAmount);
                     rentalPair[i].ItemRentalFeeAmount = 0;
 
                     Report.GoldChanged(rentalPair[i].ItemRentalFeeAmount, false);
@@ -15526,7 +15798,9 @@ namespace Server.MirObjects
 
             S.ItemRentalLock p = new S.ItemRentalLock { Success = false, GoldLocked = false, ItemLocked = false };
 
-            if (ItemRentalFeeAmount > 0)
+            if (ItemRentalFeeAmount > 0 && ItemRentalPartner.ItemRentalDepositedItem == null)
+                ReceiveChat("对方还没有放上物品。", ChatType.System);
+            else if (ItemRentalFeeAmount > 0)
             {
                 ItemRentalFeeLocked = true;
                 p.GoldLocked = true;
@@ -15628,24 +15902,16 @@ namespace Server.MirObjects
             if (!ItemRentalPartner.CanGainItem(ItemRentalDepositedItem))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerUnableReceiveItem), ItemRentalPartner.Name), ChatType.System);
-                Enqueue(new S.CancelItemRental());
-
                 ItemRentalPartner.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.UnableToAcceptRentalItem), ChatType.System);
-                ItemRentalPartner.Enqueue(new S.CancelItemRental());
-
-                ItemRentalRemoveLocks();
+                CancelItemRental(); //押着的东西和租金一起退
                 return;
             }
 
             if (!CanGainGold(ItemRentalPartner.ItemRentalFeeAmount))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouCannotReceiveMoreGold), ChatType.System);
-                Enqueue(new S.CancelItemRental());
-
                 ItemRentalPartner.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerUnableReceiveGold), Name), ChatType.System);
-                ItemRentalPartner.Enqueue(new S.CancelItemRental());
-
-                ItemRentalRemoveLocks();
+                CancelItemRental();
                 return;
             }
 

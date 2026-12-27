@@ -112,7 +112,8 @@ public sealed class TextFile
             string line = raw.Trim();
             if (line.Length == 0 || line[0] is ';') continue;
             content++;
-            if (line.StartsWith("[@") || line[0] is '#' or '{' or '}' or '(') script++;
+            // 整行都是标签的也看得懂：<&Img:…>，窗口多的脚本大半都是这种
+            if (line.StartsWith("[@") || line[0] is '#' or '{' or '}' or '(' || Regex.IsMatch(line, @"^<&?[A-Za-z]+:.*>")) script++;
             else if (Cipher.IsMatch(line) && !line.Contains("/@") && !line.Contains(".txt", StringComparison.OrdinalIgnoreCase)) cipher++;
         }
         return content > 0 && cipher * 2 > content && script * 10 < content;

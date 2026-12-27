@@ -189,7 +189,7 @@ namespace Client.MirControls
             if (string.IsNullOrEmpty(Text))
                 return;
 
-            if (Size.Width == 0 || Size.Height == 0)
+            if (!ClientGuards.CanMakeTexture(Size))
                 return;
 
             if (TextureSize != Size)

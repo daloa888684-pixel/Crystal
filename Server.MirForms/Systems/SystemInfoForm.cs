@@ -169,26 +169,14 @@ namespace Server
 
         private void SystemInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            if (FishingChanged)
-                Settings.SaveFishing();
-
-            if (MailChanged)
-                Settings.SaveMail();
-
-            if (GoodsChanged)
-                Settings.SaveGoods();
-
-            if (MarriageChanged)
-                Settings.SaveMarriage();
-
-            if (MentorChanged)
-                Settings.SaveMentor();
-
-            if (GemChanged)
-                Settings.SaveGem();
-
-            if (HeroesChanged)
-                Settings.SaveHeroSettings();
+            SettingsSaver.Run(this, Text,
+                (FishingChanged, Settings.SaveFishing),
+                (MailChanged, Settings.SaveMail),
+                (GoodsChanged, Settings.SaveGoods),
+                (MarriageChanged, Settings.SaveMarriage),
+                (MentorChanged, Settings.SaveMentor),
+                (GemChanged, Settings.SaveGem),
+                (HeroesChanged, Settings.SaveHeroSettings));
 
             if (SpawnChanged)
                 Envir.SaveDB();

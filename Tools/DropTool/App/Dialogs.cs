@@ -9,14 +9,14 @@ internal sealed class PreviewDialog : Form
         Text = "先看一眼要改什么：" + plan.Title;
         Font = font;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1080, 600);
+        ClientSize = new Size(1190, 600);
         MinimumSize = new Size(700, 400);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = MinimizeBox = false;
 
         var grid = new Grid<PlanRow>(
             ("东西", 130, r => r.What, null), ("改之前", 140, r => r.Old.Length > 0 ? r.Old.Replace("\t", "［Tab］") : "（新加的）", null), ("改之后", 140, r => r.New.Replace("\t", "［Tab］"), null),
-            ("原来", 105, r => r.Before, null), ("改完", 105, r => r.After, null), ("哪些怪", 145, r => r.Who, null),
+            ("原来", 160, r => r.Before, null), ("改完", 160, r => r.After, null), ("哪些怪", 145, r => r.Who, null),
             ("说明", 170, r => r.Note, null), ("文件", 110, r => r.File + (r.Line >= 0 ? $" 第 {r.Line + 1} 行" : " 末尾"), null))
         { Colour = r => r.Sure ? Color.Firebrick : r.Note.Length > 0 ? Ui.Orange : null };
         int sure = plan.Rows.Count(r => r.Sure);
@@ -94,7 +94,7 @@ internal sealed class ItemBox : TextBox
 {
     public ItemBox(World? world)
     {
-        PlaceholderText = "物品名，或者「金币 5000」";
+        PlaceholderText = "物品名、「金币 5000」，限量写「物品|@页名」";
         Anchor = AnchorStyles.Left;
         Use(world);
     }

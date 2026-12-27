@@ -20,16 +20,18 @@ public sealed partial class Rules
             string? odd = OddSpace(text), list = NoSuchList(act);
             bool talk = act.Name[0] is '<' or '{' or '(' || act.Name[0] > 127 && !_engine.IsCommand(act.Name, false);
             var severity = take && givesAfter ? Severity.严重 : take || give ? Severity.重要 : Severity.一般;
+            var later = odd != null || list != null || talk ? null : NotYet(act, false);
             string why = odd ?? list ?? (talk ? "这一行像是要给玩家看的话，但是写在 #ACT 下面" : act.Name == "CALL" ? $"要叫的脚本文件 {act.Arg(0)}.txt 找不到"
-                : _engine.IsCommand(act.Name, false) ? $"{act.Name} 后面的写法引擎不收" : $"引擎里没有 {act.Name} 这个命令");
+                : _engine.IsCommand(act.Name, false) ? $"{act.Name} 后面的写法引擎不收" : later != null ? $"这一版引擎还不认得 {act.Name}，要等{later}合进来" : $"引擎里没有 {act.Name} 这个命令");
             if (act.Message.Length > 0) why += "（引擎说：" + act.Message + "）";
             Report(severity, take && givesAfter ? "210" : "509", take && givesAfter ? "扣东西这一行没起作用，下面照样给" : "这一行没有执行", act.Line,
                 why + "，这一行会跳过。" + (take && givesAfter ? "东西没扣，下面的奖励照样给，可以一直点。" : ""),
-                odd != null ? SpaceFix : list != null ? "先手工建好这个空文件，再重新加载脚本。" : talk ? "在这一行上面加一行 #SAY。" : act.Name == "CALL" ? "核对文件名，路径从 Envir\\NPCs 算起，不用写 .txt。" : _hints.For(act, false), page);
+                odd != null ? SpaceFix : list != null ? "先手工建好这个空文件，再重新加载脚本。" : talk ? "在这一行上面加一行 #SAY。" : act.Name == "CALL" ? "核对文件名，路径从 Envir\\NPCs 算起，不用写 .txt。" : later != null ? Upcoming.Fix(later, Instead(act, false)) : _hints.For(act, false), page);
             return;
         }
         if (act.Verdict == Verdict.Complained)
-            Report(Severity.一般, "510", "引擎对这一行有意见", act.Line, "引擎说：" + act.Message.TrimEnd('。') + "。", _hints.For(act, false), page);
+            if (act.Engine.Any(Unusable)) Report(givesAfter || step.Before.Any(c => Is(c, Takes)) ? Severity.重要 : Severity.一般, "301", "从这一行往后都不执行", act.Line, "引擎说：" + Reason(act.Message) + "。这一段 #ACT 会从这里停掉" + (step.After.Any() ? $"，下面还有 {step.After.Count()} 行都不执行。" : "。") + (step.Before.Any(c => Is(c, Takes)) ? "前面已经扣了东西，不会退。" : ""), Usage(act.Message) ?? _hints.For(act, false), page);
+            else Report(Severity.一般, "510", "引擎对这一行有意见", act.Line, "引擎说：" + act.Message.TrimEnd('。') + "。", _hints.For(act, false), page);
 
         if (WithoutPlayer(step)) return;
 
@@ -50,7 +52,8 @@ public sealed partial class Rules
                     why.What + "。引擎读不懂这一行，会把这一段 #ACT 从这里停掉" + (step.After.Any() ? $"，下面还有 {step.After.Count()} 行都不执行。" : "。") + (again > 0 ? $"这一段里还有 {again} 行一样的毛病。" : "") + (paid && more ? "前面已经扣了东西，不会退。" : ""),
                     (comment >= 0 ? "命令后面不要跟注释，注释单独占一行。" : why.Fix) + (paid && step.After.Any(c => !Harmless.Contains(c.Name)) ? "顺序也改一下：先扣，马上给，提示和传送放最后。" : ""), page);
             }
-        if (comment >= 0 && !stopped)
+        // 老 GOM 那套命令自己会去掉行尾的注释
+        if (comment >= 0 && !stopped && !act.Engine.Any(e => e.Type.StartsWith("ClassicGom")))
             Report(Is(act, Takes) && givesAfter ? Severity.重要 : Severity.一般, "511", "命令后面跟了注释", act.Line, "引擎不认行尾的注释，会把它当成命令的一部分，有的命令会因此不执行。", "注释单独占一行，前面加分号 ;", page);
 
         if (ItemGives.Contains(act.Name) || act.Name is "TAKE" or "TAKEITEM") ItemName(step, givesAfter);
@@ -82,10 +85,10 @@ public sealed partial class Rules
             case "CALC" when act.Arg(1) == "/" && act.Engine.Any(e => e.Type == "Calc") && _now.DivideByZeroStops:
                 string by = act.Arg(2);
                 if (Number(by, out long divisor) ? divisor == 0 : !MentionsInput(by) && !step.Facts.Any(f => f.AtLeast?.Number >= 1 && Flow.Variable(f.Comparison!.Value.Subject) == Flow.Variable(by)) && !AssignedPositive(page, step.Segment, Flow.Variable(by)) && !SetBefore(step, Flow.Variable(by)))
-                    Report(Severity.重要, "407", "除数可能是 0", act.Line, $"{by} 是 0 的时候，整个服务端会停掉。", $"上面 #IF 先查 CHKVAR {Flow.Variable(by)} >= 1。或者换成 DIV U3 U1 U2，它碰到 0 只报错，不会停。", page);
+                    Report(Severity.重要, "407", "除数可能是 0", act.Line, $"{(Number(by, out _) ? "除数写的" : by)}是 0，{Crash}。", $"上面 #IF 先查 CHKVAR {Flow.Variable(by)} >= 1。或者换成 DIV U3 U1 U2，它碰到 0 只报错，不会停。", page);
                 break;
             case "GETRANDOMTEXT" when _files.FirstOrDefault(f => f.Key.EndsWith("/" + act.Arg(0).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)) is { Value: { } lines } && !lines.Any(l => l.Trim().Length > 0):
-                Report(Severity.严重, "408", "抽文字的文件是空的", act.Line, $"{act.Arg(0)} 里一行字都没有，执行到这里服务端会停。", "文件里至少写一行。", page);
+                Report(Fatal, "408", "抽文字的文件是空的", act.Line, $"{act.Arg(0)} 里一行字都没有，执行到这里{Crash}。", "文件里至少写一行。", page);
                 break;
         }
 
@@ -114,21 +117,29 @@ public sealed partial class Rules
     {
         var act = step.Command;
         string name = act.Arg(0).Trim('"');
+        if (act.Engine.Any(e => e.Type.StartsWith("ClassicGom"))) return; // 按几个字找、按改过的名字找，物品库里本来就查不到
         if (!Flow.IsConstant(name) || name.Length == 0) return;
-        bool take = act.Name.StartsWith("TAKE");
+        bool take = act.Name.StartsWith("TAKE"), free = take && givesAfter && !Halts(act);
+        string then = !take ? "" : free ? "下面的奖励照样给，等于白送。" : Halts(act) && step.After.Any() ? "这一段会停在这一行，下面的都不执行。" : "";
+        if (Halts(act) && step.Before.Any(c => Is(c, Takes))) then += "前面已经扣的不退。";
+        if (act.Arg(0)[0] != '"' && OddSpace(act.Arg(0)) != null)
+        {
+            Report(free ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"命令里有 Tab 或者全角空格，引擎只认普通空格，把“{name}”整个当成了物品名，{(take ? "收不到东西" : "什么都不会给")}。" + then, SpaceFix, step.Page);
+            return;
+        }
         string? money = name switch { "金币" or "金幣" => "GOLD", "元宝" or "元寶" => "CREDIT", "声望" or "聲望" => "CURRENCY 声望", _ => null };
         bool known = _engine.HasDatabase && _engine.Item(name) != null;
         if (known) { }
         else if (money != null)
-            Report(take && givesAfter ? Severity.严重 : Severity.重要, "213", $"{name}不是物品", act.Line, $"这里的{name}不是物品，{act.Name} {name} 找不到东西，{(take ? "一分都扣不到" : "什么都不给")}。" + (take && givesAfter ? "下面的奖励照样给，等于白送。" : ""), $"换成 {(take ? "TAKE" : "GIVE")}{money} {act.Arg(1)}。", step.Page);
+            Report(free ? Severity.严重 : Severity.重要, "213", $"{name}不是物品", act.Line, $"这里的{name}不是物品，{act.Name} {name} 找不到东西，{(take ? "一分都扣不到" : "什么都不给")}。" + then, $"换成 {(take ? "TAKE" : "GIVE")}{money} {act.Arg(1)}。", step.Page);
         else if (_engine.HasDatabase)
         {
             string joined = string.Concat(act.Args.TakeWhile(a => !Number(a, out _)));
-            Report(take && givesAfter ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"物品库里找不到“{name}”，{(take ? "收不到东西" : "什么都不会给")}。" + (take && givesAfter ? "下面的奖励照样给，等于白送。" : ""),
+            Report(free ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"物品库里找不到“{name}”，{(take ? "收不到东西" : "什么都不会给")}。" + then,
                 joined != name && _engine.Item(joined) != null ? $"物品名里的空格去掉，写成“{joined}”。" : "照 M2 物品列表里的名字写。", step.Page);
         }
         if (take && act.Args.Length > 1 && Flow.IsConstant(act.Arg(1)) && !act.Arg(1).StartsWith(';') && Wrong(act.Arg(1), Kind.Count, act) is { } why)
-            Report(givesAfter ? Severity.严重 : Severity.重要, "215", "收物品的数量写错了", act.Line, why.What + "，东西收不到。" + (givesAfter ? "下面的奖励照样给。" : ""), why.Fix, step.Page);
+            Report(free ? Severity.严重 : Severity.重要, "215", "收物品的数量写错了", act.Line, why.What + "，东西收不到。" + then, why.Fix, step.Page);
         if (!take && act.Name.StartsWith("GIVE") && act.Name is "GIVE" or "GIVEITEM" && act.Args.Skip(2).FirstOrDefault(a => Flow.IsConstant(a) && !a.Contains('=') && !Number(a, out _)) is null &&
             act.Args.Length == 3 && act.Args[2] is "0" or "1")
             Report(Severity.重要, "303", "GIVE 后面多了一个数，东西不会给", act.Line, "这里不能用第三个数表示绑定，引擎会报错，什么都不给。", $"要给绑定的写成 {act.Name} {act.Arg(0)} {act.Arg(1)} BIND=1，不绑定就把最后的数删掉。", step.Page);
@@ -136,10 +147,20 @@ public sealed partial class Rules
 
     // ---------------- 扣东西 ----------------
 
+    /// <summary>扣的是什么、扣多少、该拿哪条判断先查。没有对应判断的返回空。</summary>
+    private static (string Subject, string Amount, string Check, string Noun)? Price(Command act) => act.Name switch
+    {
+        "TAKEGOLD" => ("", act.Arg(0), "CHECKGOLD", "金币"),
+        "TAKECREDIT" => ("", act.Arg(0), "CHECKCREDIT", "元宝"),
+        "TAKECURRENCY" or "减货币" => (act.Arg(0), act.Arg(1), "CHECKCURRENCY " + act.Arg(0), act.Arg(0)),
+        "TAKE" or "TAKEITEM" => (act.Arg(0), act.Args.Length > 1 ? act.Arg(1) : "1", "CHECKITEM " + act.Arg(0), act.Arg(0)),
+        _ => null,
+    };
+
     private void Payment(Step step, bool givesAfter)
     {
         var act = step.Command;
-        if (!_now.GivesAfterFailedTake) return;
+        if (!_now.GivesAfterFailedTake || act.Engine.Any(e => e.Type.StartsWith("ClassicGom"))) return; // 收不够会停下的，在“老 GOM 命令”那边一起查
         // 查的那一行引擎没认出来，已经单独报过了，改好那一行就行
         if (step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return;
         // 给的东西不在同一段里也算：前面已经给了的，和后面还会走到的
@@ -150,57 +171,68 @@ public sealed partial class Rules
         givesAfter |= givesElsewhere;
         // 扣完以后什么好处都没有，扣不够也没关系
         if (!givesAfter && !step.After.Any(c => c.Verdict == Verdict.Taken && !Harmless.Contains(c.Name) && !Takes.Contains(c.Name))) return;
-        string subject, amount, check, noun;
-        switch (act.Name)
-        {
-            // 珍珠没有对应的条件，怎么写都查不了
-            case "TAKEPEARLS":
-                Report(givesAfter ? Severity.严重 : Severity.重要, "216", "扣珍珠以前没法查够不够", act.Line, "引擎没有查珍珠够不够的条件。不够的人只扣掉剩下的，后面照样执行。", "换成金币、元宝或者一件物品来收，这几样都能先查。", step.Page);
-                return;
-            case "TAKEGOLD": (subject, amount, check, noun) = ("", act.Arg(0), "CHECKGOLD", "金币"); break;
-            case "TAKECREDIT": (subject, amount, check, noun) = ("", act.Arg(0), "CHECKCREDIT", "元宝"); break;
-            case "TAKECURRENCY": (subject, amount, check, noun) = (act.Arg(0), act.Arg(1), "CHECKCURRENCY " + act.Arg(0), act.Arg(0)); break;
-            case "TAKE" or "TAKEITEM": (subject, amount, check, noun) = (act.Arg(0), act.Args.Length > 1 ? act.Arg(1) : "1", "CHECKITEM " + act.Arg(0), act.Arg(0)); break;
-            default: return;
-        }
+        // 珍珠没有对应的条件，怎么写都查不了
+        if (act.Name == "TAKEPEARLS")
+            Report(givesAfter ? Severity.严重 : Severity.重要, "216", "扣珍珠以前没法查够不够", act.Line, "引擎没有查珍珠够不够的条件。不够的人只扣掉剩下的，后面照样执行。", "换成金币、元宝或者一件物品来收，这几样都能先查。", step.Page);
+        if (Price(act) is not var (subject, amount, check, noun)) return;
+        // 有多少扣多少，再给成一个新的数，等于“改成多少”
+        if (act.Name is "TAKEGOLD" or "TAKECREDIT" && Regex.IsMatch(amount, @"^<\$(CREDIT|GAMEGOLD|GOLD|GOLDCOUNT)>$", RegexOptions.IgnoreCase) && step.List.Where(c => Is(c, Gives)).All(c => c.Name == "GIVE" + act.Name[4..])) return;
+        bool item = act.Name is "TAKE" or "TAKEITEM";
+        if (Asked(step, subject, amount) is not var (seen, best, repeated)) return;
+        // 用过“先数、再扣、再数”的写法：给东西的那一段查的是扣了几件
+        if (item && step.Earlier.SelectMany(e => e.Yes).Concat(step.Before).Any(c => c.Name == "GETITEMSNUMBER") && step.After.Any(c => c.Name == "GETITEMSNUMBER") && !below) return;
+
+        string rest = below ? "下面的东西照样给" : givesAfter ? "这一页给的东西照样给" : "下面的好处照样有";
+        Report(givesAfter ? Severity.严重 : Severity.重要, "216", seen ? "查的比扣的少" : "没先查够不够就扣", act.Line,
+            Short(seen, best, amount, noun) + $"引擎扣不够也不会停，{(act.Name is "TAKEGOLD" or "TAKECREDIT" ? "有多少扣多少，" : "")}{rest}。", AskFirst(act, seen, repeated), step.Page);
+    }
+
+    private static string Short(bool seen, long? best, string amount, string noun) => !seen ? $"扣{noun}以前没有查够不够。"
+        : best <= 0 ? $"上面查过的已经在前面扣掉了，这里又要扣 {amount}。" : $"上面查的减去前面扣掉的，只保证有 {best}，这里要扣 {amount}。";
+
+    private static string AskFirst(Command act, bool seen, bool repeated)
+    {
+        var (_, amount, check, _) = Price(act)!.Value;
+        string want = act.Name is "TAKE" or "TAKEITEM" ? $"{check} {amount}" : $"{check} >= {amount}";
+        return repeated ? "上面 #IF 里查的数，要够这几次一共扣的。" : seen ? $"上面 #IF 里改成 {want}。" : $"在这一段的 #IF 里加一行 {want}，不够的写到 #ELSEACT 里提示。";
+    }
+
+    /// <summary>
+    /// 走到这里以前查过没有、查的减去已经扣掉的还保证有多少、是不是因为扣了好几次才不够。查够了的返回空。
+    /// </summary>
+    private (bool Seen, long? Best, bool Repeated)? Asked(Step step, string subject, string amount)
+    {
+        var act = step.Command;
         bool item = act.Name is "TAKE" or "TAKEITEM";
         long? best = null;
         bool seen = false;
         foreach (var fact in step.Facts)
         {
+            if (item && Counted(fact.Check, subject))
+            {
+                if (fact.AtLeast is { } some) Seen(some.Number - Spent(fact));
+                continue;
+            }
             if (item)
             {
                 if (!fact.Holds || !fact.Check.Args.Any(a => _engine.SameItem(a, subject) || !Flow.IsConstant(a) && Flow.Variable(a) == Flow.Variable(subject))) continue;
-                if (fact.Check.Name != "CHECKITEM" || fact.Check.Args.Length < 2) { if (fact.Check.Name != "CHECKITEM") return; Seen(1 - Spent(fact)); continue; }
+                if (fact.Check.Name != "CHECKITEM") return null;
+                if (fact.Check.Args.Length < 2) { Seen(1 - Spent(fact)); continue; }
                 Seen(Number(fact.Check.Arg(1), out long have) ? have - Spent(fact) : null);
                 continue;
             }
-            string name = fact.Check.Name;
-            bool about = act.Name switch
-            {
-                "TAKEGOLD" => name == "CHECKGOLD" || Mentions(fact, "GOLD"),
-                "TAKECREDIT" => name == "CHECKCREDIT" || Mentions(fact, "CREDIT"),
-                _ => (name == "CHECKCURRENCY" || name.StartsWith("CHECK")) && fact.Check.Args.Contains(subject) || Mentions(fact, subject),
-            };
-            if (!about || fact.AtLeast is not { } least) continue;
+            if (!About(fact.Check, act.Name, subject) || fact.AtLeast is not { } least) continue;
             // 有一边是变量就比不了大小，查过就算数
             Seen(least.Number - Spent(fact));
         }
-        if (seen && (best == null || !Number(amount, out long need) || best >= need)) return;
-        // 用过“先数、再扣、再数”的写法：给东西的那一段查的是扣了几件
-        if (item && step.Earlier.SelectMany(e => e.Yes).Concat(step.Before).Any(c => c.Name == "GETITEMSNUMBER") && step.After.Any(c => c.Name == "GETITEMSNUMBER") && !below) return;
-
-        string rest = below ? "下面的东西照样给" : givesAfter ? "这一页给的东西照样给" : "下面的好处照样有";
-        string want = item ? $"{check} {amount}" : $"{check} >= {amount}";
-        Report(givesAfter ? Severity.严重 : Severity.重要, "216", seen ? "查的比扣的少" : "没先查够不够就扣", act.Line,
-            (seen ? best <= 0 ? $"上面查过的已经在前面扣掉了，这里又要扣 {amount}。" : $"上面查的减去前面扣掉的，只保证有 {best}，这里要扣 {amount}。" : $"扣{noun}以前没有查够不够。") + $"引擎扣不够也不会停，{(act.Name is "TAKEGOLD" or "TAKECREDIT" ? "有多少扣多少，" : "")}{rest}。",
-            seen ? Number(amount, out long wanted) && best < wanted && step.Facts.Any(f => Spent(f) > 0) ? "上面 #IF 里查的数，要够这几次一共扣的。" : $"上面 #IF 里改成 {want}。" : $"在这一段的 #IF 里加一行 {want}，不够的写到 #ELSEACT 里提示。", step.Page);
+        if (seen && (best == null || !Number(amount, out long need) || best >= need)) return null;
+        return (seen, best, seen && step.Facts.Any(f => Spent(f) > 0));
 
         // 查完以后，走到这里以前已经扣掉的
         long Spent(Fact fact)
         {
             long Sum(IEnumerable<Command> list) => list.Where(c => c.Name == act.Name && c.Verdict == Verdict.Taken && (act.Name is "TAKEGOLD" or "TAKECREDIT" || (item ? _engine.SameItem(c.Arg(0), subject) : c.Arg(0) == subject)))
-                .Sum(c => Number(item ? c.Args.Length > 1 ? c.Arg(1) : "1" : act.Name == "TAKECURRENCY" ? c.Arg(1) : c.Arg(0), out long gone) ? gone : 0);
+                .Sum(c => Number(Price(c)!.Value.Amount, out long gone) ? gone : 0);
             return step.Earlier.Skip(fact.Born).Sum(e => Math.Max(Sum(e.Yes), Sum(e.No))) + Sum(step.Before);
         }
         void Seen(long? number)
@@ -208,7 +240,23 @@ public sealed partial class Rules
             best = !seen ? number : number == null || best == null ? null : Math.Max(best.Value, number.Value);
             seen = true;
         }
-        bool Mentions(Fact fact, string word) => fact.Comparison is { } c && c.Subject.Contains("<$") && c.Subject.Contains(word, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>判断里比的那个变量，是前面 GETITEMSNUMBER 数出来的这件东西有几件。</summary>
+    private bool Counted(Command check, string item) => new Fact(check, true).Comparison is { } c && Flow.Variable(c.Subject) is var name &&
+        _script.Pages.SelectMany(p => p.AllActs).Any(a => a.Name == "GETITEMSNUMBER" && Flow.Variable(a.Arg(1)) == name && (_engine.SameItem(a.Arg(0), item) || Flow.Variable(a.Arg(0)) == Flow.Variable(item)));
+
+    /// <summary>这条判断查的是不是要扣的那一样钱。先把余额存进变量再比的也算。</summary>
+    private bool About(Command check, string take, string subject)
+    {
+        bool Mentions(string word) => new Fact(check, true).Comparison is { } c && (Told(c.Subject, word) || Flow.Variable(c.Subject) is var name && !Flow.IsConstant(name) && _script.Pages.SelectMany(p => p.AllActs).Any(a => a.Name == "MOV" && Flow.Variable(a.Arg(0)) == name && Told(a.Arg(1), word)));
+        static bool Told(string text, string word) => text.Contains("<$") && !text.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && text.Contains(word, StringComparison.OrdinalIgnoreCase);
+        return take switch
+        {
+            "TAKEGOLD" => check.Name == "CHECKGOLD" || Mentions("GOLD"),
+            "TAKECREDIT" => check.Name == "CHECKCREDIT" || Mentions("CREDIT"),
+            _ => check.Name.StartsWith("CHECK") && check.Args.Contains(subject) || Mentions(subject),
+        };
     }
 
     // ---------------- 玩家填的内容 ----------------
@@ -264,7 +312,7 @@ public sealed partial class Rules
     }
 
     /// <summary>这个变量是不是在这一页里存过玩家填的内容。</summary>
-    private static bool Typed(Page page, string variable) => page.AllActs.Any(c => c.Name == "MOV" && Flow.Variable(c.Arg(0)) == variable && c.Args.Skip(1).Any(MentionsInput));
+    private static bool Typed(Page page, string variable) => Regex.Match(page.Name, @"^@Input(Integer|String)(\d+)$", RegexOptions.IgnoreCase) is { Success: true } box && variable == (box.Groups[1].Value.Equals("Integer", StringComparison.OrdinalIgnoreCase) ? "N" : "S") + box.Groups[2].Value || page.AllActs.Any(c => c.Name == "MOV" && Flow.Variable(c.Arg(0)) == variable && c.Args.Skip(1).Any(MentionsInput));
 
     // ---------------- 一段动作放在一起看 ----------------
 
@@ -351,17 +399,25 @@ public sealed partial class Rules
         {
             var always = group.FirstOrDefault(e => e.Step.Segment.Checks.Count == 0);
             if (group.Count() >= 2)
-                Report(Severity.严重, "410", "一页里两次跳回自己，全服会卡死", group.ElementAt(1).Step.Command.Line, "每跳一次又多排两次，永远跑不完，全服所有人都动不了，只能强行关掉。", "要重复做，用有次数的循环：MOV U9 0，WHILE U9 < 10，……，INC U9 1，ENDWHILE。", group.Key);
+                Endless("410", "一页里两次跳回自己", "全服会卡死", group.ElementAt(1).Step.Command.Line, "每跳一次又多排两次", "，永远跑不完，全服所有人都动不了，只能强行关掉。", "要重复做，用有次数的循环：MOV U9 0，WHILE U9 < 10，……，INC U9 1，ENDWHILE。", group.Key);
             else if (always.Step != null)
-                Report(Severity.严重, "411", "页面不停地跳回自己", always.Step.Command.Line, "没有条件地 GOTO 自己，会一直执行下去停不下来。", "加上条件，或者用有次数的 WHILE 循环。", group.Key);
+                Endless("411", "页面不停地跳回自己", "", always.Step.Command.Line, "没有条件地 GOTO 自己", "，会一直执行下去停不下来。", "加上条件，或者用有次数的 WHILE 循环。", group.Key);
         }
         foreach (var edge in edges.Where(e => e.Loop && e.From == e.To))
-            Report(Severity.严重, "412", "LOOPGOTO 自己套自己，全服会卡死", edge.Step.Command.Line, "每一层都再循环一遍，次数是一层一层乘起来的，全服都会动不了。", "要循环的内容单独写一页，LOOPGOTO 指到那一页去。", edge.From);
+            Endless("412", "LOOPGOTO 自己套自己", "全服会卡死", edge.Step.Command.Line, "每一层都再循环一遍，次数是一层一层乘起来的", "，全服都会动不了。", "要循环的内容单独写一页，LOOPGOTO 指到那一页去。", edge.From);
         // 两页没有条件地互相跳
         var sure = edges.Where(e => !e.Loop && e.From != e.To && e.Step.Segment.Checks.Count == 0).ToList();
         foreach (var edge in sure)
             if (sure.FirstOrDefault(e => e.From == edge.To && e.To == edge.From) is { Step: not null } back && string.CompareOrdinal(edge.From.Key, back.From.Key) < 0)
-                Report(Severity.严重, "413", "两页互相跳，停不下来", edge.Step.Command.Line, $"{edge.From.Key} 跳到 {back.From.Key}，那边又跳回来，都没有条件，会一直跑下去。", "去掉其中一个 GOTO，或者加上条件。", edge.From);
+                Endless("413", "两页互相跳，停不下来", "", edge.Step.Command.Line, $"{edge.From.Key} 跳到 {back.From.Key}，那边又跳回来，都没有条件", "，会一直跑下去。", "去掉其中一个 GOTO，或者加上条件。", edge.From);
+    }
+
+    /// <summary>绕起来没有尽头的。引擎有了一次执行的上限以后，到了上限会停，但是停下以前做过的都算数。</summary>
+    private void Endless(string id, string title, string hangs, SourceLine line, string what, string forever, string fix, Page page)
+    {
+        if (!_now.RunsGuarded) { Report(Severity.严重, id, title + (hangs.Length > 0 ? "，" + hangs : ""), line, what + forever, fix, page); return; }
+        bool trades = page.AllActs.Any(c => Is(c, Gives) || Is(c, Takes));
+        Report(trades ? Severity.严重 : Severity.重要, id, title, line, what + "。要跑到一次执行的上限（Configs\\ScriptLimits.ini），引擎才把它停下，玩家看到“没有执行完”。" + (trades ? "停下以前已经给了、扣了好多遍，都不会退回来。" : ""), fix, page);
     }
 
     private readonly HashSet<string> _missing = [];

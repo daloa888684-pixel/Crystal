@@ -10,7 +10,9 @@ namespace Client.MirObjects
     public abstract class MapObject
     {
         public static Font ChatFont = new Font(Settings.FontName, 10F);
-        public static List<MirLabel> LabelList = new List<MirLabel>();
+        private static readonly TimedCache<(string, Color, Color, bool, bool), MirLabel> Labels = new(30000, label => label.Dispose());
+        public static int LabelCount => Labels.Count;
+        public static void ClearLabels() => Labels.Clear();
 
         public static UserObject User;
         public static UserHeroObject Hero;
@@ -461,16 +463,10 @@ namespace Client.MirObjects
         protected static MirLabel GetOrCreateLabel(string text, Color foreColour, Color backColour, bool border, bool outline)
         {
             // Cached labels are shared: select the complete style instead of mutating it.
-            for (int i = 0; i < LabelList.Count; i++)
-            {
-                var cached = LabelList[i];
-                if (cached.IsDisposed || cached.Text != text || cached.ForeColour != foreColour ||
-                    cached.BackColour != backColour || cached.Border != border ||
-                    cached.OutLine != outline || cached.OutLineColour != Color.Black ||
-                    (border && cached.BorderColour != Color.Black)) continue;
-
-                return cached;
-            }
+            var style = (text, foreColour, backColour, border, outline);
+            if (Labels.TryGet(style, CMain.Time, out var cached) && !cached.IsDisposed && cached.Text == text &&
+                cached.ForeColour == foreColour && cached.BackColour == backColour && cached.Border == border &&
+                cached.OutLine == outline) return cached;
 
             var label = new MirLabel
             {
@@ -483,8 +479,7 @@ namespace Client.MirObjects
                 OutLine = outline,
                 OutLineColour = Color.Black,
             };
-            label.Disposing += (o, e) => LabelList.Remove(label);
-            LabelList.Add(label);
+            Labels.Set(style, CMain.Time, label);
             return label;
         }
 
@@ -562,7 +557,8 @@ namespace Client.MirObjects
         public void DrawHealth()
         {
             string name = Name;
-            if (Name.Contains("(")) name = Name.Substring(Name.IndexOf("(") + 1, Name.Length - Name.IndexOf("(") - 2);
+            string owner = ClientRules.OwnerIn(Name);
+            if (owner.Length > 0) name = owner;
 
             if (Dead) return;
             if (Race != ObjectType.Player && Race != ObjectType.Monster && Race != ObjectType.Hero) return;
