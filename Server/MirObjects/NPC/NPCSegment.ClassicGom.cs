@@ -37,6 +37,7 @@ public partial class NPCSegment
         AddClassicGomFight(table);
         AddClassicGomMisc(table);
         AddClassicGomCommon(table);
+        AddClassicGomLife(table);
         return table;
     }
 
@@ -48,6 +49,7 @@ public partial class NPCSegment
         AddClassicGomCombatTokens(table);
         AddClassicGomValueTokens(table);
         AddClassicGomCommonTokens(table);
+        AddClassicGomLifeTokens(table);
         return table;
     }
 
@@ -65,11 +67,13 @@ public partial class NPCSegment
     static partial void AddClassicGomFight(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMisc(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomCommon(Dictionary<string, ClassicGomCommand> table);
+    static partial void AddClassicGomLife(Dictionary<string, ClassicGomCommand> table);
     static partial void AddClassicGomMapTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCommonTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
+    static partial void AddClassicGomLifeTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
