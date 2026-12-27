@@ -26,12 +26,14 @@ internal static partial class Scenarios
             await again.Ping(token);
             await lab.RequestConfiguration(port, "quest-back", "QA-QUEST-OK-back", token);
         }
+        await a.Ping(token);
+        await lab.RequestConfiguration(port, "quest-gone", "QA-QUEST-OK-gone", token);
         a.Dispose();
         await lab.Stop();
         Check.That(lab.ExitCode(port) == 0, "停服异常");
         var rows = File.ReadAllLines(Path.Combine(evidence, "任务宠物核对.txt"));
         int bad = rows.Count(row => !row.StartsWith("通过 "));
-        Check.That(bad == 0 && rows.Length >= 8, $"任务宠物核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
+        Check.That(bad == 0 && rows.Length >= 9, $"任务宠物核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
         return $"{rows.Length} 项任务文件、宠物计时和下线目标检查";
     }
 
@@ -43,7 +45,7 @@ internal static partial class Scenarios
         var rows = new List<string>();
         void Run(string name, Action action) => RecordContinuity(rows, name, action);
         var one = world.GetCharacterInfo("QaRole001");
-        if (step == "left")
+        if (step is "left" or "gone")
             Check.That(SpinWait.SpinUntil(() => { lock (world.Connections) return world.Players.Count == 1; }, 5000), "等待下线超时");
         lock (world.Connections)
         {
@@ -73,13 +75,20 @@ internal static partial class Scenarios
                 Run("奖励数量", () => Check.That(quest.FixedRewards.Select(x => (int)x.Count).SequenceEqual([3, 1, 2]) && quest.SelectRewards.Select(x => (int)x.Count).SequenceEqual([1]), "奖励数量 " + string.Join(",", quest.FixedRewards.Concat(quest.SelectRewards).Select(x => x.Count))));
                 Run("任务报错", () => Check.That(told.Length == 5 && new[] { "第 3 行", "第 4 行", "第 9 行", "第 15 行", "第 18 行" }.All(part => told.Any(line => line.Contains("任务报错｜") && line.Contains(part))), $"报了 {told.Length} 条：" + string.Join(" / ", told).ReplaceLineEndings(" ")));
             }
+            else if (step == "gone")
+            {
+                // 刚才那三只跟着主人下线
+                var kept = world.GetCharacterInfo("QaRole002").Pets.Select(pet => pet.TameTime).OrderDescending().ToArray();
+                Run("宠物下线记时间", () => Check.That(kept.Length == 3 && kept[0] is > 3_400_000 and <= 3_600_000 && kept[1] is > 20_000 and <= 90_000 && kept[2] == -1,
+                    "记下 " + string.Join(",", kept)));
+            }
             else if (step == "back")
             {
                 var pets = world.GetCharacterInfo("QaRole002").Player.Pets;
                 Run("宠物计时", () =>
                 {
                     var times = pets.Select(pet => pet.TameTime - world.Time).ToArray();
-                    Check.That(times.Length == 2 && times[0] is > 3_500_000 and <= 3_600_000 && times[1] is > 30_000 and <= 90_000, "剩余时间 " + string.Join(",", times));
+                    Check.That(times.Length == 3 && times[0] is > 3_500_000 and <= 3_600_000 && times[1] is > 30_000 and <= 90_000 && pets[2].TameTime == 0, "剩余时间 " + string.Join(",", times));
                 });
             }
             else
@@ -111,7 +120,7 @@ internal static partial class Scenarios
                 var other = world.GetCharacterInfo("QaRole002");
                 other.Class = MirClass.Wizard;
                 other.Pets.Clear();
-                foreach (long left in new[] { 0L, 90_000L })
+                foreach (long left in new[] { 0L, 90_000L, -1L })
                 {
                     using var file = new MemoryStream();
                     using var writer = new BinaryWriter(file);
