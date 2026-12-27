@@ -5105,14 +5105,13 @@ namespace Server.MirObjects
 
                                         if (drop.QuestRequired) continue;
 
-                                        if (player.CanGainItem(item))
+                                        if (player is PlayerObject receiver)
+                                        {
+                                            receiver.GainOrMail([item]);
+                                        }
+                                        else if (player.CanGainItem(item))
                                         {
                                             player.GainItem(item);
-                                        }
-                                        else if (player is PlayerObject receiver)
-                                        {
-                                            receiver.GainItemMail(item, 1);
-                                            receiver.ReceiveChat("背包放不下，东西寄到邮箱了。", ChatType.System);
                                         }
                                     }
                                 }

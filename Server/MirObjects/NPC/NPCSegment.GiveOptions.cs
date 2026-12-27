@@ -31,9 +31,10 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (count > player.Info.Inventory.Length * (long)info.StackSize)
+            if (count > PlayerObject.ScriptGiveLimit * (long)info.StackSize)
             {
-                player.ReceiveChat("背包已满。", ChatType.System);
+                LogGiveOption($"{info.Name} 一次给 {count} 个，超过 {PlayerObject.ScriptGiveLimit} 格，没给");
+                player.ReceiveChat("一次给得太多，没有给。", ChatType.System);
                 return;
             }
 
@@ -95,15 +96,10 @@ namespace Server.MirObjects
                     ItemInstanceStore.Set(item, new ItemInstanceStore.Details(DropOrigin: origin));
             }
 
-            bool received = player.ReceiveDelivery(items);
-            if (!received && origin != null)
-                foreach (UserItem item in items)
-                    ItemInstanceStore.RemoveLostDrop(item);
+            List<UserItem> gained = player.GainOrMail(items);
+            foreach (UserItem item in gained) ScriptTriggers.OnEtItemGiven(player, item);
 
-            if (received)
-                foreach (UserItem item in items) ScriptTriggers.OnEtItemGiven(player, item);
-
-            if (received && seconds > 0)
+            if (seconds > 0)
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
         }
 
