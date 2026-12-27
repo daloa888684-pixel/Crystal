@@ -2282,6 +2282,7 @@ namespace Server.MirObjects
                     MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UserIsNowGM), Name));
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouHaveBeenMadeGM), ChatType.System);
                     Envir.RemoveRank(Info);//remove gm chars from ranking to avoid causing bugs in rank list
+                    UnregisterOnlineRank(); //在线人数跟着名单一起减
                 }
                 else
                 {
@@ -5630,7 +5631,11 @@ namespace Server.MirObjects
                     return;
             }
 
-            if (to < 0 || to >= toArray.Length) return;
+            if (to < 0 || to >= toArray.Length)
+            {
+                Enqueue(p);
+                return;
+            }
 
             UserItem temp = null;
             int index = -1;
@@ -5670,7 +5675,11 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!CanRemoveItem(grid, temp)) return;
+            if (!CanRemoveItem(grid, temp))
+            {
+                Enqueue(p);
+                return;
+            }
 
             //拦截触发点：脱装备前，脚本可以不让脱（claude/script-triggers）
             if (fromGrid == MirGridType.Equipment && toArray[to] == null &&
@@ -5758,7 +5767,11 @@ namespace Server.MirObjects
                     return;
             }
 
-            if (to < 0 || to >= array.Length) return;
+            if (to < 0 || to >= array.Length)
+            {
+                Enqueue(p);
+                return;
+            }
 
             UserItem temp = null;
             UserItem slotTemp = null;
@@ -5832,7 +5845,11 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!CanRemoveItem(gridTo, slotTemp)) return;
+            if (!CanRemoveItem(gridTo, slotTemp))
+            {
+                Enqueue(p);
+                return;
+            }
 
             if (gridTo == MirGridType.Storage &&
                 (ItemInstanceStore.Blocks(slotTemp, S.InstanceItemRestrictions.Store) ||
@@ -8498,7 +8515,7 @@ namespace Server.MirObjects
         }
         public void SearchMap(string text)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length < 3) return;
+            if (string.IsNullOrWhiteSpace(text) || text.Length < 2) return;
 
             S.SearchMapResult p = new S.SearchMapResult();
 
