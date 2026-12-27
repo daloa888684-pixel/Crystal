@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -8,11 +9,25 @@ public partial class InIReader
     public static bool MergeOnSave { get; set; }
 
     private const int Attempts = 8, AttemptDelay = 60;
+    private const long RestMs = 10000;
+    // 哪个文件刚才读不出来或存不上。10 秒内不再一遍遍等，免得一项一项存时把调用的人停住。
+    private static readonly ConcurrentDictionary<string, long> Failed = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _saved;
     private bool _merge, _unreadable, _backedUp, _saveReported;
 
     // 文件在，但一直读不出来。这时读到的都是默认值，不能写回去。
     public bool Unreadable => _unreadable;
+
+    private bool Resting => Failed.TryGetValue(Path.GetFullPath(_fileName), out long since) && Environment.TickCount64 - since < RestMs;
+
+    private void Remember(bool good)
+    {
+        if (good) Failed.TryRemove(Path.GetFullPath(_fileName), out _);
+        else Failed[Path.GetFullPath(_fileName)] = Environment.TickCount64;
+    }
+
+    /// <summary>忘掉刚才的失败，下次保存马上再试。</summary>
+    public static void RetryNow() => Failed.Clear();
 
     private void OpenForMerge()
     {
@@ -25,6 +40,7 @@ public partial class InIReader
         else
         {
             _unreadable = true;
+            Remember(false);
             ReportFile($"读不出来，这次先用默认值，也不会改动它｜{reason}");
         }
         _saved = new List<string>(_contents);
@@ -33,7 +49,8 @@ public partial class InIReader
     private bool TryReadFile(out string[] rows, out string reason)
     {
         reason = string.Empty;
-        for (int i = 0; i < Attempts; i++)
+        int attempts = Resting ? 4 : Attempts;
+        for (int i = 0; i < attempts; i++)
         {
             if (i > 0) Thread.Sleep(AttemptDelay);
             try
@@ -52,19 +69,26 @@ public partial class InIReader
 
     private void SaveMerged()
     {
-        if (_unreadable || _contents.SequenceEqual(_saved, StringComparer.Ordinal)) return;
+        if (_unreadable || Resting || _contents.SequenceEqual(_saved, StringComparer.Ordinal)) return;
 
-        using var gate = new Mutex(false, GateName());
+        Mutex gate = null;
         bool held = false;
         try
         {
-            try { held = gate.WaitOne(TimeSpan.FromSeconds(5)); }
-            catch (AbandonedMutexException) { held = true; }
-
             string reason = "另一个程序一直占着";
-            if (!held || !TryReadFile(out var disk, out reason))
+            try
             {
-                ReportFile($"没有存上，下次保存再试｜{reason}");
+                gate = new Mutex(false, GateName());
+                held = gate.WaitOne(TimeSpan.FromSeconds(2));
+            }
+            catch (AbandonedMutexException) { held = true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { reason = ex.GetType().Name; }
+
+            string[] disk = [];
+            if (!held || !TryReadFile(out disk, out reason))
+            {
+                Remember(false);
+                ReportFile($"没有存上，过十秒再试｜{reason}");
                 return;
             }
 
@@ -75,6 +99,7 @@ public partial class InIReader
         finally
         {
             if (held) gate.ReleaseMutex();
+            gate?.Dispose();
         }
     }
 
@@ -115,10 +140,17 @@ public partial class InIReader
                 if (i > 0) Thread.Sleep(AttemptDelay);
                 try
                 {
-                    File.WriteAllLines(temporary, _contents);
+                    using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+                    using (var writer = new StreamWriter(stream))
+                    {
+                        foreach (string row in _contents) writer.WriteLine(row);
+                        writer.Flush();
+                        stream.Flush(true);
+                    }
                     if (backup && !_backedUp) File.Copy(_fileName, _fileName + ".bak", true);
                     _backedUp = true;
                     File.Move(temporary, _fileName, true);
+                    Remember(true);
                     return true;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -132,7 +164,8 @@ public partial class InIReader
             try { File.Delete(temporary); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        ReportFile($"没有存上，下次保存再试｜{reason}");
+        Remember(false);
+        ReportFile($"没有存上，过十秒再试｜{reason}");
         return false;
     }
 

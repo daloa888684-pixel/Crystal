@@ -49,6 +49,25 @@ internal static partial class Scenarios
             Check.That(!retried.Unreadable && retried.ReadExisting("大号", "LowHPPercent") == "60", "短时间被占用，没有再读一次");
             Check.That(reports.Count == 1 && !reports[0].Contains("LowHPPercent=60"), $"提示应当只有一条，实际 {reports.Count}");
 
+            // 一直写不进去：每一项都存一次，也不能把调用的人停住；能写以后要补上。
+            string locked = Path.Combine(dir, "Locked.ini");
+            File.WriteAllLines(locked, ["[A]", "K0=旧"]);
+            InIReader.RetryNow();
+            var busy = new InIReader(locked);
+            using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 70; i++) busy.Write("A", "K" + i, "新" + i);
+                for (int i = 0; i < 5; i++) _ = new InIReader(locked).ReadString("A", "没有" + i, "默认");
+                Check.That(clock.ElapsedMilliseconds < 3000, $"存不上时停了 {clock.ElapsedMilliseconds} 毫秒");
+            }
+            InIReader.RetryNow();
+            busy.Write("A", "K70", "新70");
+            var healed = new InIReader(locked);
+            Check.That(healed.ReadExisting("A", "K0") == "新0" && healed.ReadExisting("A", "K69") == "新69" && healed.ReadExisting("A", "K70") == "新70",
+                "能写以后没有把前面的补上");
+            reports.Clear();
+
             string fresh = Path.Combine(dir, "KeyBinds.ini");
             var created = new InIReader(fresh);
             created.Write("Guide", "01", "说明");

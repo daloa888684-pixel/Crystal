@@ -144,7 +144,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e.KeyCode);
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e);
 
 
             if (e.KeyCode == Keys.Oem8)
@@ -185,7 +185,7 @@ namespace Client
             Alt = e.Alt;
             Ctrl = e.Control;
 
-            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e.KeyCode);
+            SpellTargetLock = InputKeys.IsKey(KeybindOptions.TargetSpellLockOn, e);
 
             if (e.KeyCode == Keys.Oem8)
                 CMain.Tilde = false;
