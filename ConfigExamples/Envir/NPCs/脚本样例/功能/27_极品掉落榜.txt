@@ -1,0 +1,29 @@
+; 【27 极品掉落榜】指定的好东西一掉出来就记一笔，全服最近 5 条，谁在哪打什么出的。
+; 【装在哪】在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\27_极品掉落榜.txt]
+;     玩家看榜：再新建一个 NPC，脚本名填 脚本样例/27_极品掉落榜
+; 【能改的】带 ★ 的物品名，一件一页，多一件就抄一页。
+; 【怎么验收】1 打死会掉屠龙的怪，掉出来时榜上第一条就是它。2 连着掉 6 次，榜上只留最近 5 条。3 重启后榜还在。
+
+; ★ 记哪些东西
+[@_MonsterDrop(屠龙)]
+#ACT
+CALLEX @样27_记
+
+[@_MonsterDrop(裁决之杖)]
+#ACT
+CALLEX @样27_记
+
+[@样27_记]
+#ACT
+VAR String GLOBAL 样27_1 ""
+VAR String GLOBAL 样27_2 ""
+VAR String GLOBAL 样27_3 ""
+VAR String GLOBAL 样27_4 ""
+VAR String GLOBAL 样27_5 ""
+; 老的往后挪一格，新的放第一条
+CALCVAR GLOBAL 样27_5 = "<$GLOBAL(样27_4)>"
+CALCVAR GLOBAL 样27_4 = "<$GLOBAL(样27_3)>"
+CALCVAR GLOBAL 样27_3 = "<$GLOBAL(样27_2)>"
+CALCVAR GLOBAL 样27_2 = "<$GLOBAL(样27_1)>"
+CALCVAR GLOBAL 样27_1 = "<$TIME(MM-dd HH:mm)> <$USERNAME> 打 <$MONNAME> 出了 <$ITEMNAME>"

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 直接引用服务端代码来读写数据库、算战斗，所以这个工具按 GPL-3.0-only 分发。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>StatTool</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- M2 开着服务端时占住的那把锁，写的时候也占住它 -->
+    <Compile Include="..\..\..\Server.MirForms\ServerInstallLease.cs" Link="ServerInstallLease.cs" />
+    <ProjectReference Include="..\..\..\Server\Server.Library.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+</Project>

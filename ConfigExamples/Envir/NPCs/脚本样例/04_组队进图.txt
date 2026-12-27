@@ -1,0 +1,92 @@
+; 【04 组队进图】队长带人进图：人数够、都在身边才传，等级不到的队员留在原地。门票由队长出，每天限次数。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/04_组队进图
+; 【能改的】@设置 里带 ★ 的数字。
+; 【怎么验收】1 不组队点，提示要组队。2 队员点，提示找队长。3 有一个队员没在身边，谁都不传，钱不扣。
+;     4 有一个队员等级不够，别人传走，他留在原地。5 都符合，两个人一起到，只扣队长的钱。6 次数用完，提示明天再来。
+
+[@设置]
+#ACT
+; ★ 去哪张图、站哪（D002 是兽人古墓二层）。别和 03、05 用同一张图
+MOV S$样04_图 D002
+MOV N$样04_X 92
+MOV N$样04_Y 145
+; ★ 最少几个人
+MOV N$样04_人数 2
+; ★ 每个人至少几级
+MOV N$样04_等级 20
+; ★ 门票，队长一个人出
+MOV N$样04_门票 3000
+; ★ 队长每天能带几次
+MOV N$样04_每天 3
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#SAY
+组队才能进，人都站到我身边，由队长来点。
+至少 <$STR(N$样04_人数)> 个人。不到 <$STR(N$样04_等级)> 级的传不过去。
+门票 <$STR(N$样04_门票)> 金币，队长出，每天 <$STR(N$样04_每天)> 次。
+<出发/@出发>
+<关闭/@EXIT>
+
+[@出发]
+#ACT
+CALLEX @设置
+GETTIME N$样04_今天 今天
+#IF
+NOT EQUAL N$样04_日子 N$样04_今天
+#ACT
+MOV N$样04_日子 N$样04_今天
+MOV N$样04_已进 0
+#IF
+NOT GROUPCOUNT >= <$STR(N$样04_人数)>
+#SAY
+人不够，至少要 <$STR(N$样04_人数)> 个人组队。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+NOT GROUPLEADER
+#SAY
+请你们队长来点。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHKVAR N$样04_已进 >= <$STR(N$样04_每天)>
+#SAY
+今天的次数用完了，明天再来。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+NOT GROUPCHECKNEARBY
+#SAY
+有队员没到我身边，等人齐了再点。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+LEVEL < <$STR(N$样04_等级)>
+#SAY
+你自己不到 <$STR(N$样04_等级)> 级，进不去。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$STR(N$样04_门票)>
+#SAY
+门票要 <$STR(N$样04_门票)> 金币，你的不够。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+GROUPMAPMOVE <$STR(S$样04_图)> <$STR(N$样04_X)> <$STR(N$样04_Y)> <$STR(N$样04_等级)>
+#IF
+CHECKMAP <$STR(S$样04_图)>
+#ACT
+TAKEGOLD <$STR(N$样04_门票)>
+INC N$样04_已进 1
+#ELSEACT
+LOCALMESSAGE "没传过去，没有收门票" System

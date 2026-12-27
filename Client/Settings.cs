@@ -81,6 +81,12 @@ namespace Client
 
         //Graphics
         public static bool FullScreen = false, WindowFrame = true, TopMost = true, MouseClip = false;
+        /// <summary>窗口布局从文件读（claude/ui-layout-files）。关掉就全用程序自带的位置。</summary>
+        public static bool UseLayoutFiles = true;
+        /// <summary>玩家自己挑的背包排列，服务端允许自选时才用；-1 是没挑过。</summary>
+        public static int BagLayout = -1;
+        /// <summary>单页背包用两页底图拼；拼出来不好看可以关掉，改用程序画。</summary>
+        public static bool StitchBagArt = true;
         public static string FontName = "Arial"; //"MS Sans Serif"
         public static float FontSize = 8F;
         public static bool UseMouseCursors = true;
@@ -274,6 +280,9 @@ namespace Client
             TransparentChat = Reader.ReadBoolean("Game", "TransparentChat", TransparentChat);
             DisplayDamage = Reader.ReadBoolean("Game", "DisplayDamage", DisplayDamage);
             TargetDead = Reader.ReadBoolean("Game", "TargetDead", TargetDead);
+            UseLayoutFiles = Reader.ReadBoolean("Layout", "UseFiles", UseLayoutFiles);
+            BagLayout = Reader.ReadInt32("Layout", "Bag", BagLayout);
+            StitchBagArt = Reader.ReadBoolean("Layout", "StitchBagArt", StitchBagArt);
             HighlightTarget = Reader.ReadBoolean("Game", "HighlightTarget", HighlightTarget);
             ExpandedBuffWindow = Reader.ReadBoolean("Game", "ExpandedBuffWindow", ExpandedBuffWindow);
             ExpandedHeroBuffWindow = Reader.ReadBoolean("Game", "ExpandedHeroBuffWindow", ExpandedHeroBuffWindow);
@@ -400,6 +409,9 @@ namespace Client
             Reader.Write("Game", "TransparentChat", TransparentChat);
             Reader.Write("Game", "DisplayDamage", DisplayDamage);
             Reader.Write("Game", "TargetDead", TargetDead);
+            Reader.Write("Layout", "UseFiles", UseLayoutFiles);
+            Reader.Write("Layout", "Bag", BagLayout);
+            Reader.Write("Layout", "StitchBagArt", StitchBagArt);
             Reader.Write("Game", "HighlightTarget", HighlightTarget);
             Reader.Write("Game", "ExpandedBuffWindow", ExpandedBuffWindow);
             Reader.Write("Game", "ExpandedHeroBuffWindow", ExpandedBuffWindow);

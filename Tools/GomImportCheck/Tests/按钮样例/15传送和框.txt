@@ -1,0 +1,48 @@
+;期望 @好图 扣 元宝 10
+;期望 @弹框买 扣 金币 100 给 样例药 1
+[@main]
+#SAY
+传送\\<会员图/@会员图> <收费图/@收费图> <弹框/@弹框> <加攻击/@加攻击> <好图/@好图>
+[@会员图]
+#IF
+NOT CHECKVIPNOSUCH 1
+#ACT
+MESSAGEBOX 你不是会员
+BREAK
+#IF
+#ACT
+MAPMOVE 3 33 33
+SENDMSG 6 传过去了
+[@收费图]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+MAPMOVE 3 33 33
+SENDMSG 6 传过去了
+[@好图]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+GAMEGOLD - 10
+MAPMOVE 3 33 33
+[@弹框]
+#IF
+#ACT
+MESSAGEBOX 要买吗？ @弹框买 @不买
+[@弹框买]
+#IF
+CHECKGOLD 100
+#ACT
+TAKE 金币 100
+GIVE 样例药 1
+[@不买]
+#SAY
+下次再来
+[@加攻击]
+#IF
+CHECKGAMEGOLD > 9
+#ACT
+PAYNOSUCH 10
+ATKNOSUCH 1 + 100 600
+SENDMSG 6 加好了

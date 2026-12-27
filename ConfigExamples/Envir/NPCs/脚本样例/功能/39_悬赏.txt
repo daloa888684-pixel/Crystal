@@ -1,0 +1,18 @@
+; 【39 悬赏·功能部分】杀了被悬赏的人，把赏金给杀的人。和 NPC 脚本 39_悬赏 配着用。
+; 【装在哪】1 在 00Default.txt 末尾加一行：
+;     #INSERT [NPCs\脚本样例\功能\39_悬赏.txt]
+;     2 在 00Default.txt 的 [@KillPlay] 页里加一行（写法见目录网页）：
+; 接线：[@KillPlay] → CALLEX @样39_领赏
+; 【能改的】不用改。
+; 【怎么验收】见 NPC 脚本 39_悬赏 的开头。
+
+[@样39_领赏]
+#ACT
+MOV N$样39_得 0
+GETHUMVAR <$KILLEDNAME> N$样39_赏 N$样39_得
+#IF
+CHKVAR N$样39_得 > 0
+#ACT
+SETHUMVAR <$KILLEDNAME> N$样39_赏 0
+GIVEGOLD <$STR(N$样39_得)>
+GLOBALMESSAGE "<$USERNAME> 杀了 <$KILLEDNAME>，拿走赏金 <$STR(N$样39_得)>！" Announcement

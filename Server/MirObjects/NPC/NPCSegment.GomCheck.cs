@@ -113,7 +113,7 @@ namespace Server.MirObjects
             }
 
             for (int i = before; i < CheckList.Count; i++)
-                CheckList[i].Not = !CheckList[i].Not;
+                if (CheckList[i].Type != CheckType.OldGom || CheckList[i].Params[0] != "BAD") CheckList[i].Not = !CheckList[i].Not; //参数写错的老 GOM 命令，加了 NOT 也按不成立算
             return true;
         }
 
@@ -432,8 +432,12 @@ namespace Server.MirObjects
                     {
                         if (!GomLong(p[2], out long need) || need < 1) need = 1;
                         long have = 0;
-                        foreach (UserItem item in player.Info.Equipment)
-                            if (item != null && GomItemNameMatch(item, p[1])) have += Math.Max((ushort)1, item.Count);
+                        bool takes = TakesWorn();
+                        for (int at = 0; at < player.Info.Equipment.Length; at++)
+                        {
+                            UserItem item = player.Info.Equipment[at];
+                            if (item != null && GomItemNameMatch(item, p[1]) && (!takes || player.CanTakeWorn(at))) have += Math.Max((ushort)1, item.Count);
+                        }
                         return have >= need;
                     }
 

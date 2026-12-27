@@ -1,0 +1,128 @@
+; 【38 全服红包】玩家出金币发红包，全服来抢，每人一份，手快有手慢无。没抢完的过期退给发的人。
+; 【装在哪】新建一个 NPC，脚本名填 脚本样例/38_全服红包
+; 【能改的】@MAIN 里带 ★ 的几种红包：<显示的字/@发,总金币,分几份>；@设置 里带 ★ 的过期秒数。
+;     总金币除以份数，每份平均不能小于 2。
+; 【怎么验收】1 金币不够发不了。2 发一个 10 万分 5 份的，五个人各抢一次，加起来正好 10 万。3 同一个人抢第二次，提示抢过了。
+;     4 上一个没抢完也没过期，不能发新的。5 过期以后，发的人能领回剩下的，领一次就没了。
+
+[@设置]
+#ACT
+; ★ 多少秒没抢完就过期
+MOV N$样38_过期 600
+GETTIME N$样38_现在
+MOV N$样38_剩钱 <$GLOBAL(样38_剩钱)>
+MOV N$样38_剩份 <$GLOBAL(样38_剩份)>
+MOV N$样38_到期 <$GLOBAL(样38_到期)>
+VAR String GLOBAL 样38_谁发 ""
+; 过期没抢完的，先记到发的人名下，等他来领
+#IF
+CHKVAR N$样38_剩份 > 0
+CHKVAR N$样38_到期 <= N$样38_现在
+#ACT
+CALCHUMVAR <$GLOBAL(样38_谁发)> N$样38_退 + <$STR(N$样38_剩钱)>
+CALCVAR GLOBAL 样38_剩份 = 0
+CALCVAR GLOBAL 样38_剩钱 = 0
+MOV N$样38_剩份 0
+MOV N$样38_剩钱 0
+
+[@MAIN]
+#ACT
+CALLEX @设置
+#IF
+CHKVAR N$样38_剩份 > 0
+#SAY
+<$GLOBAL(样38_谁发)> 的红包还剩 <$STR(N$样38_剩份)> 份，<$STR(N$样38_剩钱)> 金币。
+<抢/@抢>
+#ELSESAY
+现在没有红包。
+; ★ 能发的红包
+<发 10万 分 5 份/@发,100000,5>
+<发 100万 分 20 份/@发,1000000,20>
+#IF
+CHKVAR N$样38_退 > 0
+#SAY
+<领回没抢完的 <$STR(N$样38_退)> 金币/@领回>
+#IF
+#SAY
+<关闭/@EXIT>
+
+[@发]
+#ACT
+CALLEX @设置
+#IF
+CHKVAR N$样38_剩份 > 0
+#SAY
+上一个还没抢完，等会儿再发。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+CHECKGOLD < <$PARAM1>
+#SAY
+金币不够，要 <$PARAM1>。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+#ACT
+TAKEGOLD <$PARAM1>
+CALCVAR GLOBAL 样38_剩钱 = <$PARAM1>
+CALCVAR GLOBAL 样38_剩份 = <$PARAM2>
+CALCVAR GLOBAL 样38_编号 + 1
+INC N$样38_现在 N$样38_过期
+CALCVAR GLOBAL 样38_到期 = <$STR(N$样38_现在)>
+CALCVAR GLOBAL 样38_谁发 = "<$USERNAME>"
+GLOBALMESSAGE "<$USERNAME> 发了 <$PARAM1> 金币的红包，分 <$PARAM2> 份，快去抢！" Announcement
+#SAY
+发出去了。
+<返回/@MAIN>
+
+[@抢]
+#ACT
+CALLEX @设置
+MOV N$样38_这个 <$GLOBAL(样38_编号)>
+#IF
+CHKVAR N$样38_剩份 <= 0
+#SAY
+来晚了，抢完了。
+<返回/@MAIN>
+#ACT
+BREAK
+#IF
+EQUAL N$样38_抢过 N$样38_这个
+#SAY
+这个红包你抢过了。
+<返回/@MAIN>
+#ACT
+BREAK
+; 最后一份拿剩下的；前面的随机，最多拿平均数的两倍
+#IF
+#ACT
+MOV N$样38_得 N$样38_剩钱
+#IF
+CHKVAR N$样38_剩份 > 1
+#ACT
+MUL N$样38_最多 N$样38_剩钱 2
+DIV N$样38_最多 N$样38_最多 N$样38_剩份
+DEC N$样38_最多 1
+RANDOMNUM N$样38_得 1 <$STR(N$样38_最多)>
+#IF
+#ACT
+MOV N$样38_抢过 N$样38_这个
+CALCVAR GLOBAL 样38_剩钱 - <$STR(N$样38_得)>
+CALCVAR GLOBAL 样38_剩份 - 1
+GIVEGOLD <$STR(N$样38_得)>
+#SAY
+抢到 <$STR(N$样38_得)> 金币。
+<返回/@MAIN>
+
+[@领回]
+#IF
+CHKVAR N$样38_退 > 0
+#ACT
+MOV N$样38_得 N$样38_退
+MOV N$样38_退 0
+GIVEGOLD <$STR(N$样38_得)>
+#SAY
+领回 <$STR(N$样38_得)> 金币。
+<返回/@MAIN>

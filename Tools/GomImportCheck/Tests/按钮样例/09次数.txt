@@ -1,0 +1,36 @@
+;期望 @买五 扣 金币 500 给 样例药 5
+;期望 @加一买 扣 金币 100 给 样例药 1
+[@main]
+#SAY
+次数\<买五/@买五> <加一买/@加一买>
+[@买五]
+#IF
+CHECKGOLD 500
+#ACT
+MOV P3 0
+GOTO @循环
+#ELSESAY
+没钱
+[@循环]
+#IF
+SMALL P3 5
+CHECKGOLD 100
+#ACT
+INC P3 1
+TAKE 金币 100
+GIVE 样例药 1
+GOTO @循环
+[@加一买]
+#IF
+#ACT
+INC P4 1
+#IF
+CHECKGOLD <$STR(P4)>00
+#ACT
+TAKE 金币 <$STR(P4)>00
+GIVE 样例药 <$STR(P4)>
+MOV P4 0
+#ELSEACT
+MOV P4 0
+#ELSESAY
+没钱

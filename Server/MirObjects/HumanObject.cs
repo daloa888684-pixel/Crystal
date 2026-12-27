@@ -115,9 +115,9 @@ namespace Server.MirObjects
         }        
 
         public Reporting Report;
-        private bool AllowedByNormalParalysis(ParalysisActions action) =>
-            !CurrentPoison.HasFlag(PoisonType.Paralysis) ||
-            (this is PlayerObject && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && StatusControlRules.Allows(action));
+        private bool AllowedByNormalParalysis(ParalysisActions action) => ScriptLets(action) && //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
+            (!CurrentPoison.HasFlag(PoisonType.Paralysis) ||
+            (this is PlayerObject && !CurrentPoison.HasFlag(PoisonType.LRParalysis) && StatusControlRules.Allows(action)));
 
         private bool CanMoveWithRules(ParalysisActions action) =>
             !Dead && Envir.Time >= ActionTime && AllowedByNormalParalysis(action) &&
@@ -486,7 +486,7 @@ namespace Server.MirObjects
                     case BuffType.ClearRing:
                         if (!HasAnyBuffs(buff.Type, BuffType.ClearRing, BuffType.Hiding, BuffType.MoonLight, BuffType.DarkBody))
                         {
-                            Hidden = this is PlayerObject { GomModeInvisible: true };
+                            Hidden = this is PlayerObject { GomModeInvisible: true } or PlayerObject { ScriptInvisible: true };
                         }
                         if (buff.Type == BuffType.MoonLight || buff.Type == BuffType.DarkBody)
                         {
@@ -905,7 +905,7 @@ namespace Server.MirObjects
             if (HP == amount) return;
 
             HP = Math.Clamp(amount, 0, Math.Max(0, Stats[Stat.HP]));
-            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0) Die();
 
@@ -943,7 +943,7 @@ namespace Server.MirObjects
             if (next == HP && (amount == 0 || next > 0 || Dead)) return;
 
             HP = next;
-            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } ? Stats[Stat.HP] : HP;
+            HP = GMNeverDie || this is PlayerObject { GomModeInvulnerable: true } or PlayerObject { ScriptInvincible: true } ? Stats[Stat.HP] : HP;
 
             if (!Dead && HP == 0)
             {
@@ -1444,6 +1444,7 @@ namespace Server.MirObjects
             if (item.Info.Type == ItemType.Meat)
                 item.CurrentDura = (ushort)Math.Max(0, item.CurrentDura - 2000);
 
+            if (this is PlayerObject dropper) ScriptTriggers.OnOldGomDrop(dropper, item, DeathDrop); //[@DropItem物品号] [@HumDropItem]（claude/gom-triggers-values）
             return true;
         }
         /// <summary>
@@ -1898,6 +1899,7 @@ namespace Server.MirObjects
             RefreshEquipmentStats();
             if (_activeCustomEquipmentStats != null) Stats.Add(_activeCustomEquipmentStats);
             _equipmentSetStats = RefreshItemSetStats();
+            RefreshCustomSets(_equipmentSetStats); //自定义套装（claude/custom-equipment-sets）
             RefreshSkills();
             RefreshBuffs();
             RefreshGuildBuffs();
@@ -1917,6 +1919,7 @@ namespace Server.MirObjects
             ApplyStatRate(Stat.AttackSpeed, Stat.AttackSpeedRatePercent);
 
             RefreshStatCaps();
+            KeepStatsUsable(); //属性收边：不出负数、不溢出
 
             if (HP > Stats[Stat.HP]) SetHP(Stats[Stat.HP]);
             if (MP > Stats[Stat.MP]) SetMP(Stats[Stat.MP]);
@@ -1927,7 +1930,7 @@ namespace Server.MirObjects
 
             Server.MirEnvir.CombatPowerSystem.OnStatsRefreshed(this); //战斗力（claude/combat-power）
             ScriptTriggers.PersonStatsRefreshed(this);
-            SendCustomEquipmentStats();
+            SendCustomEquipmentStats(TakeCustomSetTipsStale());
         }
 
         private void ApplyResourceRate(Stat resource, Stat rate)
@@ -2671,7 +2674,7 @@ namespace Server.MirObjects
             bool canWalk = this is PlayerObject player && CurrentPoison.HasFlag(PoisonType.Paralysis) &&
                 StatusControlRules.Allows(ParalysisActions.Walk)
                 ? !player.Fishing && CanWalkWithRules(ParalysisActions.Walk) : CanMove && CanWalk;
-            if (!canWalk)
+            if (!canWalk || !ScriptLets(ParalysisActions.Walk))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -2799,7 +2802,7 @@ namespace Server.MirObjects
                 StatusControlRules.Allows(ParalysisActions.Run)
                 ? !player.Fishing && CanWalkWithRules(ParalysisActions.Run) && CanRunWithRules(ParalysisActions.Run)
                 : CanMove && CanWalk && CanRun;
-            if (!canRun)
+            if (!canRun || !ScriptLets(ParalysisActions.Run))
             {
                 Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
                 return false;
@@ -3030,6 +3033,7 @@ namespace Server.MirObjects
 
         public void RangeAttack(MirDirection dir, Point location, uint targetID)
         {
+            if (!ScriptLets(ParalysisActions.Attack)) return; //CHANGEMODEEX、CHANGESP（claude/gom-old-states）
             LogTime = Envir.Time + Globals.LogDelay;
 
             if (Info.Equipment[(int)EquipmentSlot.Weapon] == null) return;
@@ -3279,6 +3283,8 @@ namespace Server.MirObjects
                     damageBase += magic.GetPower();
                 }
             }
+
+            if (this is PlayerObject oldGomFighter) ScriptTriggers.OnOldGomAttack(oldGomFighter, spell); //剑法也走 [@MagMonFunc技能号]（claude/gom-triggers-values）
 
             if (!CurrentMap.ValidPoint(target))
             {
@@ -3765,6 +3771,7 @@ namespace Server.MirObjects
             ChangeMP(-cost);
 
             if (this is PlayerObject magicPlayer) ScriptTriggers.OnMagic(magicPlayer, magic); //脚本触发（feature-script-vars）
+            if (this is PlayerObject oldGomCaster) ScriptTriggers.OnOldGomMagic(oldGomCaster, magic, targetID); //[@MagSelfFunc技能号] 等（claude/gom-triggers-values）
 
             if (spell == Spell.ShoulderDash && Race == ObjectType.Hero)
                 dir = Direction;
@@ -7514,6 +7521,7 @@ namespace Server.MirObjects
                 AddBuff(BuffType.ElementalBarrier, this, duration, null);
             }
 
+            if (damageWeapon) attacker.ScriptHit(this, damage - armour); //CHANGEMODEEX（claude/gom-old-states）
             if (attacker.Stats[Stat.HPDrainRatePercent] > 0 && damageWeapon)
             {
                 attacker.HpDrain += Math.Max(0, ((float)(damage - armour) / 100) * attacker.Stats[Stat.HPDrainRatePercent]);
