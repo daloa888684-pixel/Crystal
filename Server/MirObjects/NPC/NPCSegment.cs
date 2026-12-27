@@ -121,6 +121,7 @@ namespace Server.MirObjects
 
             if (ParseGomNot(parts, line)) return; //NOT 取反（claude/gom-check-flow，见 NPCSegment.GomCheck.cs）
             if (ParseOldGomCheck(parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
+            if (ParseClassicGom(line, null)) return; //老 GOM 常用命令第二批（claude/gom-cmd2-basic，见 NPCSegment.ClassicGom.cs）
             if (ParseInstanceItemCheck(parts)) return;
             if (ParseMailCheck(parts)) return;
             if (parts[0].ToUpperInvariant() is "CHECKNATIONAL" or "CHECKNATIONHUMCOUNT")
@@ -532,6 +533,7 @@ namespace Server.MirObjects
             if (parts.Length == 0) return;
 
             if (ParseOldGomAct(acts, parts[0], line)) return; //老 GOM 命令（claude/gom-old-commands，见 NPCSegment.OldGom.cs）
+            if (ParseClassicGom(line, acts)) return; //老 GOM 常用命令第二批（claude/gom-cmd2-basic，见 NPCSegment.ClassicGom.cs）
             if (ParseInstanceItemAct(acts, line, parts)) return;
             if (ParseMailAction(acts, line, parts)) return;
             if (parts[0].ToUpperInvariant() is "JOINNATIONAL" or "SETSENDMSGFLAG")
@@ -1368,6 +1370,7 @@ namespace Server.MirObjects
             param = GomAdminRates.ReplaceTokens(player, param); //<$KILLMONEXPRATE> <$POWERRATE> 等（claude/gom-admin-rates）
             param = ScriptTriggers.ReplaceGomArgs(player, param); //<$G_CurItemName> <$H.CurItemName> 等 GOM 写法参数（claude/gom-file-triggers）
             param = ReplaceOldGomValues(player, param); //<$DRESS> <$BW> <$OWNERGUILD> 等老 GOM 变量（claude/gom-triggers-values）
+            param = ReplaceClassicGomTokens(player, param); //<$TAGMAPNAME1> <$BONUSPOINT> 等老 GOM 变量（claude/gom-cmd2-basic）
 
             if (!param.Contains("<$", StringComparison.Ordinal)) return param;
             // 一次只取一个原有占位符。返回值中的文本不再当作下一条指令。
@@ -1844,6 +1847,7 @@ namespace Server.MirObjects
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
+                if (check.Type == CheckType.ClassicGom) failed = !check.Not; //没有玩家，写不写 NOT 都不成立（claude/gom-cmd2-basic）
                 List<string> param = check.Params.ToList();
 
                 uint tempUint;
@@ -1866,6 +1870,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(null, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
@@ -2042,6 +2049,7 @@ namespace Server.MirObjects
                 NPCChecks check = CheckList[i];
                 using var scriptLocation = check.Source.Enter();
                 failed = false; //每条判断重新算（#OR 时上一条的结果不能带下来；原版写法这里本来就是 false）
+                if (check.Type == CheckType.ClassicGom) failed = !check.Not; //没有玩家，写不写 NOT 都不成立（claude/gom-cmd2-basic）
                 List<string> param = check.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -2077,6 +2085,9 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(null, param);
+                        break;
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(null, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(null, param);
@@ -2339,6 +2350,10 @@ namespace Server.MirObjects
                         break;
                     case CheckType.VarsFetch: //取数到变量、在线判断（claude/gom-vars-fetch）
                         failed = !RunVarsFetchCheck(player, param);
+                        break;
+                    case CheckType.ClassicGom:
+                    case CheckType.ClassicGomWorld:
+                        failed = !RunClassicGomCheck(player, check, param);
                         break;
                     case CheckType.GomMapMonster:
                         failed = !RunMapMonsterCheck(player, param);
@@ -3267,6 +3282,7 @@ namespace Server.MirObjects
 
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Params.ToList();
                 if (act.Type == ActionType.ScriptVisual)
                 {
@@ -3296,6 +3312,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(null, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);
@@ -3532,6 +3551,10 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(player, param);
+                        break;
+                    case ActionType.ClassicGom:
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(player, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(player, param);
@@ -5229,6 +5252,7 @@ namespace Server.MirObjects
             {
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
+                if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Params.Select(t => FindVariable(monster, t)).ToList();
 
                 for (int j = 0; j < param.Count; j++)
@@ -5263,6 +5287,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.VarsFetch: //取数到变量、读写别人变量（claude/gom-vars-fetch）
                         RunVarsFetchAct(null, param);
+                        break;
+                    case ActionType.ClassicGomWorld:
+                        if (!RunClassicGomAct(null, act, param)) return;
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(null, param);
