@@ -247,7 +247,7 @@ public partial class NPCSegment
             return;
         }
         _classicGomReached = false;
-        inner.Act(inner.ActList, other);
+        inner.Act(inner.ActList, other, out _); // 收取失败也走不到末尾，下面照样停
         if (!_classicGomReached) call.Stop();
     }
 
