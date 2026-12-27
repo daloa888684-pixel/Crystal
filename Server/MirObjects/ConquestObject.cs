@@ -1016,8 +1016,11 @@ namespace Server.MirObjects
             }
             if (holder == null || holder == Guild || holder.Conquest != null) return;
             TakeConquest(null, holder);
-            if (Guild == holder) TellSiege($"{Info.Name} 的皇宫被「{holder.Name}」占领，攻城打到 {WarEndTime:HH:mm}，到时候谁占着就归谁。");
+            if (Guild == holder) TellSiege($"{Info.Name} 的皇宫被「{holder.Name}」占领，攻城打到 {SiegeEndText()}，到时候谁占着就归谁。");
         }
+
+        // 喊给玩家看的钟点，和脚本里的时间用同一个时区
+        private string SiegeEndText() => ScriptLang.ToLocal(WarEndTime).ToString("HH:mm");
 
         private void TellSiege(string text)
         {
