@@ -132,6 +132,7 @@ namespace Server.MirNetwork
 
         public void AddObserver(MirConnection c)
         {
+            c.CleanObservers(); //去看别人以前，先让看自己的人退出，名单只有一层
             Observers.Add(c);
 
             if (c.Observing != null)
@@ -952,8 +953,20 @@ namespace Server.MirNetwork
         }
         public void CleanObservers()
         {
-            foreach (MirConnection c in Observers)
+            MirConnection[] watching = Observers.ToArray();
+            Observers.Clear();
+
+            foreach (MirConnection c in watching)
             {
+                if (c.Observing != this) continue;
+                c.Observing = null;
+                if (c.Stage != GameStage.Observer) continue;
+
+                //回到登录界面，和原来的账号分开，后面登录哪个号都不受影响
+                lock (Envir.AccountLock)
+                    if (c.Account?.Connection == c) c.Account.Connection = null;
+                c.Account = null;
+                c.StorageSent = c.HeroStorageSent = false;
                 c.Stage = GameStage.Login;
                 c.Enqueue(new S.ReturnToLogin());
             }
@@ -1363,6 +1376,12 @@ namespace Server.MirNetwork
             //    Enqueue(new S.StartGameDelay { Milliseconds = Settings.RelogDelay - delay });
             //    return;
             //}
+
+            if (info.Player is { } previous) //上一次没退干净，先按下线收掉
+            {
+                if (previous.Connection != this) previous.Connection?.SendDisconnect(1);
+                if (info.Player != null) Envir.DetachPlayer(previous);
+            }
 
             ScriptViewportWidth = ScriptViewportHeight = 0;
             Player = new PlayerObject(info, this);
