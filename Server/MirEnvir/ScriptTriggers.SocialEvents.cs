@@ -11,7 +11,7 @@ namespace Server.MirEnvir
             "JoinGuildBefore", "JoinGuild", "LeaveGuild", "CreateGuildBefore", "GuildNoticeChanged",
             "TradeBefore", "TradeComplete", "StoreItem", "TakeBackItem",
             "KillOtherSlave", "SlaveDied", "SlaveLevelUp", "GetSlave",
-            "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall",
+            "Triggerchat", "ClickNPC", "QueryUserState", "ConfirmMove", "ConfirmDearRecall", "ConfirmMasterRecall",
             "CastleWarStart", "CastleWarSoonEnd", "CastleWarEnd", "CastleTaken",
             "BeginCastle", "BattleCastle", "EndCastleHint", "EndCastle",
             "LookHumInfo", "ReadMail", "GetMailItem",
@@ -92,6 +92,8 @@ namespace Server.MirEnvir
             var keys = GomKeys(name, name);
             if (keys == null && name == "TradeBefore")
                 keys = GomKeys("DealBefore", "DealBefore");
+            if (name == "ConfirmDearRecall" && values.Contains(("RECALLTYPE", "师徒"))) // GOM 的师徒传送单独一页；没写就还跑夫妻那页（claude/gom-cmd3-places）
+                keys = GomKeys("ConfirmMasterRecall", "ConfirmMasterRecall") ?? keys;
             return keys == null || RunIntercept(player, keys, SocialArgs(values));
         }
 
@@ -202,6 +204,7 @@ namespace Server.MirEnvir
 
             var keys = GomKeys(name, name);
             if (keys == null && name == "SlaveDied") keys = GomKeys("SlaveDie", "SlaveDie");
+            if (keys == null && name == "SlaveLevelUp") keys = GomKeys("SlaveLevel", "SlaveLevel"); //claude/gom-cmd3-combat
             if (keys == null) return;
 
             var args = SocialArgs(new[]

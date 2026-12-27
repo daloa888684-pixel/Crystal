@@ -1,0 +1,11 @@
+[@ConfirmDearRecall]
+#ACT
+LOCALMESSAGE "QA-OLD:夫妻页" System
+
+[@ConfirmMasterRecall]
+#ACT
+LOCALMESSAGE "QA-OLD:师徒页" System
+#IF
+CHECK [78] 1
+#ACT
+CONFIRMMOVE 1

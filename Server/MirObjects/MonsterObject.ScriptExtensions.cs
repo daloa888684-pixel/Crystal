@@ -195,17 +195,19 @@ namespace Server.MirObjects
             _scriptForcedDrops = null;
 
             foreach (var pair in drops)
-                if (!SpawnScriptDrops(pair.Item, pair.Count)) return;
+                SpawnScriptDrops(pair.Item, pair.Count);
         }
 
         private bool SpawnScriptDrops(ItemInfo info, int count)
         {
+            bool dropped = true;
             for (int i = 0; i < count; i++)
             {
                 UserItem item = Envir.CreateDropItem(info);
-                if (item == null || !DropItem(item)) return false;
+                if (item == null || !DropItem(item)) dropped = false;
             }
-            return true;
+            ReportUnplacedLoot();
+            return dropped;
         }
 
         private bool CanReDrop(PlayerObject player) => player != null && Dead && Node != null &&

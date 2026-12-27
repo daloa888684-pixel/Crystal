@@ -1,0 +1,11 @@
+[@ChangePowerTimeOut2]
+#ACT
+LOCALMESSAGE "QA-OLD:倍攻到时 2" System
+
+[@ProtectHP]
+#ACT
+LOCALMESSAGE "QA-OLD:没被秒" System
+
+[@收到]
+#ACT
+LOCALMESSAGE "QA-OLD:收到 <$STR(S1)>:<$STR(N1)>:<$STR(S2)>" System
