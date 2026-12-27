@@ -1253,6 +1253,7 @@ namespace Client.MirScenes
             if (MapControl == null || User == null)
                 return;
 
+            CheckHeldItem();
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
             TickPickup();
@@ -5615,11 +5616,26 @@ namespace Client.MirScenes
             }
         }
 
+        private MirItemCell _heldCell;
+        private ulong _heldItem;
+
+        //鼠标上拿着的东西被用掉、收走或者换成别的了，就当没拿着
+        private void CheckHeldItem()
+        {
+            if (SelectedCell != _heldCell)
+            {
+                _heldCell = SelectedCell;
+                _heldItem = SelectedCell?.Item?.UniqueID ?? 0;
+            }
+            else if (SelectedCell != null && ClientGuards.HeldGone(_heldItem, SelectedCell.Item?.UniqueID ?? 0))
+                SelectedCell = _heldCell = null;
+        }
+
         private void RefreshItem(S.RefreshItem p)
         {
             Bind(p.Item);
 
-            if (SelectedCell != null && SelectedCell.Item.UniqueID == p.Item.UniqueID)
+            if (SelectedCell?.Item != null && SelectedCell.Item.UniqueID == p.Item.UniqueID)
                 SelectedCell = null;
 
             if (HoverItem != null && HoverItem.UniqueID == p.Item.UniqueID)
@@ -11526,7 +11542,7 @@ namespace Client.MirScenes
                     Effect effect = ob.Effects[e];
                     if (!effect.Blend || CMain.Time < effect.Start || (!(effect is Missile) && effect.Light < ob.Light)) continue;
 
-                    light = effect.Light;
+                    light = ClientGuards.LightIndex(effect.Light, DXManager.Lights.Count);
 
                     p = effect.DrawLocation;
 
@@ -11556,7 +11572,7 @@ namespace Client.MirScenes
                     Effect effect = Effects[e];
                     if (!effect.Blend || CMain.Time < effect.Start) continue;
 
-                    light = effect.Light;
+                    light = ClientGuards.LightIndex(effect.Light, DXManager.Lights.Count);
                     if (light == 0) continue;
 
                     p = effect.DrawLocation;
@@ -11755,6 +11771,12 @@ namespace Client.MirScenes
                 }
 
                 MirItemCell cell = GameScene.SelectedCell;
+                UserItem held = cell.Item;
+                if (held == null)
+                {
+                    GameScene.SelectedCell = null;
+                    return;
+                }
                 if (cell.Item.Info.Bind.HasFlag(BindMode.DontDrop))
                 {
                     MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.YouCannotDrop), cell.Item.FriendlyName), MirMessageBoxButtons.OK);
@@ -11770,12 +11792,12 @@ namespace Client.MirScenes
                     {
                         Network.Enqueue(new C.DropItem
                         {
-                            UniqueID = cell.Item.UniqueID,
+                            UniqueID = held.UniqueID,
                             Count = 1,
                             HeroInventory = cell.GridType == MirGridType.HeroInventory
                         });
 
-                        cell.Locked = true;
+                        if (cell.Item?.UniqueID == held.UniqueID) cell.Locked = true;
                     };
                     messageBox.Show();
                 }
@@ -11788,12 +11810,12 @@ namespace Client.MirScenes
                         if (amountBox.Amount <= 0) return;
                         Network.Enqueue(new C.DropItem
                         {
-                            UniqueID = cell.Item.UniqueID,
+                            UniqueID = held.UniqueID,
                             Count = (ushort)amountBox.Amount,
                             HeroInventory = cell.GridType == MirGridType.HeroInventory
                         });
 
-                        cell.Locked = true;
+                        if (cell.Item?.UniqueID == held.UniqueID) cell.Locked = true;
                     };
 
                     amountBox.Show();

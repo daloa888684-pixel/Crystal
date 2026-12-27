@@ -104,9 +104,10 @@ namespace Client
 
         private static void Application_Idle(object sender, EventArgs e)
         {
-            try
+            bool failed = false;
+            while (AppStillIdle)
             {
-                while (AppStillIdle)
+                try
                 {
                     UpdateTime();
                     UpdateEnviroment();
@@ -116,12 +117,15 @@ namespace Client
                         RenderEnvironment();
                         UpdateFrameTime();
                     }
+                    failed = false;
                 }
-
-            }
-            catch (Exception ex)
-            {
-                SaveError(ex.ToString());
+                catch (Exception ex)
+                {
+                    //只丢这一轮，接着往下跑；一直出错就慢一点，免得占满处理器
+                    SaveError(ex.ToString());
+                    if (failed) Thread.Sleep(50);
+                    failed = true;
+                }
             }
         }
 
@@ -413,6 +417,7 @@ namespace Client
             {
                 DXManager.DeviceLost = true;
                 SaveError(ex.ToString());
+                DXManager.AttemptRecovery(); //这一帧要收尾，不然以后每一帧都开不了头
             }
             catch (Exception ex)
             {
@@ -691,10 +696,15 @@ namespace Client
             }
         }
 
+        private static readonly RepeatedErrors _errors = new RepeatedErrors();
+
         public static void SaveError(string ex)
         {
             try
             {
+                lock (_errors) ex = _errors.Next(ex, Environment.TickCount64);
+                if (ex == null) return;
+
                 if (ex?.StartsWith("配置报错｜", StringComparison.Ordinal) == true || Settings.RemainingErrorLogs-- > 0)
                 {
                     File.AppendAllText(@".\Error.txt",

@@ -285,9 +285,12 @@ namespace Client.MirScenes.Dialogs
 
         public void RecieveRanks(List<RankCharacterInfo> Ranking, byte rankType, int MyRank, int Count)
         {
-            RankList[rankType].Clear();
-            RankList[rankType] = Ranking;
+            if (rankType >= RankList.Length) return;
+
+            RankList[rankType] = Ranking ?? new List<RankCharacterInfo>();
             Rank[rankType] = MyRank;
+            if (rankType != RankType) return; //已经点到别的页了，只存下来，不动正在看的这一页
+
             RankCount = Count;
             UpdateRanks();
             var extraRows = Count - 20;
@@ -310,7 +313,7 @@ namespace Client.MirScenes.Dialogs
         {
             for (int i = 0; i < Rows.Count(); i++)
             {
-                if (i >= RankCount)
+                if (!ClientGuards.HasRank(i, RankCount, RankList[RankType].Count))
                     Rows[i].Clear();
                 else
                     Rows[i].Update(RankList[RankType][i], RowOffset + i + 1);
