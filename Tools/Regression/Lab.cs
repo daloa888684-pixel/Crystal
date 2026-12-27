@@ -385,6 +385,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-PAGES-OK");
                         continue;
                     }
+                    if (profile == "smith-held" && action.StartsWith("held-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectHeldGoods(world, report, action[5..]);
+                        Console.WriteLine("QA-HELD-OK-" + action[5..]);
+                        continue;
+                    }
                     if (action == "material-review" && profile == "material-checks")
                     {
                         Scenarios.InspectMaterials(world, report);

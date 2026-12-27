@@ -382,18 +382,21 @@ namespace Server.MirObjects
                             break;
                     }
 
-                    Envir.MonsterCount--;
-                    pet.CurrentMap.MonsterCount--;
+                    if (pet.CurrentMap != null && pet.Node != null) //刚召唤、还没落到地图上的没有地图
+                    {
+                        Envir.MonsterCount--;
+                        pet.CurrentMap.MonsterCount--;
 
-                    pet.CurrentMap.RemoveObject(pet);
-                    pet.Despawn();
+                        pet.CurrentMap.RemoveObject(pet);
+                        pet.Despawn();
+                    }
 
                     Pets.RemoveAt(i);
                 }
             }
 
             if (HeroSpawned)
-                DespawnHero();
+                RuntimeGuard.Run("下线收英雄", this, static p => p.DespawnHero());
 
             for (int i = 0; i < Info.Magics.Count; i++)
             {
@@ -429,24 +432,28 @@ namespace Server.MirObjects
 
             if (MyGuild != null)
             {
-                MyGuild.PlayerLogged(this, false);
+                RuntimeGuard.Run("下线通知行会", this, static p => p.MyGuild.PlayerLogged(p, false));
             }
 
             Envir.Players.Remove(this);
 
-            CurrentMap.RemoveObject(this);
-            Broadcast(new S.ObjectRemove { ObjectID = ObjectID });
+            // 各步分开做，前一步出错后面照做：没退回的东西、没退的队都在后面
+            RuntimeGuard.Run("下线离开地图", this, static p =>
+            {
+                p.CurrentMap.RemoveObject(p);
+                p.Broadcast(new S.ObjectRemove { ObjectID = p.ObjectID });
+            });
 
-            DungeonSystem.OnStopGame(this); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
-            GomMirrorMaps.SaveExitOnLogout(this);
+            RuntimeGuard.Run("下线副本结算", this, DungeonSystem.OnStopGame); //副本计时结算（feature-dungeon）：在副本里下线，存档位置改到出口
+            RuntimeGuard.Run("下线镜像地图", this, GomMirrorMaps.SaveExitOnLogout);
 
-            Despawn();
-            LeaveGroup();
-            TradeCancel();
-            CancelItemRental();
-            RefineCancel();
-            LogoutRelationship();
-            LogoutMentor();
+            RuntimeGuard.Run("下线撤下对象", this, static p => p.Despawn());
+            RuntimeGuard.Run("下线退队", this, static p => p.LeaveGroup());
+            RuntimeGuard.Run("下线退交易", this, static p => p.TradeCancel());
+            RuntimeGuard.Run("下线退租借", this, static p => p.CancelItemRental());
+            RuntimeGuard.Run("下线退精炼", this, static p => p.RefineCancel());
+            RuntimeGuard.Run("下线通知伴侣", this, static p => p.LogoutRelationship());
+            RuntimeGuard.Run("下线通知师徒", this, static p => p.LogoutMentor());
 
             string logReason = LogOutReason(reason);
 
@@ -11545,7 +11552,7 @@ namespace Server.MirObjects
 
             UserItem temp = Info.Inventory[from];
 
-            if (temp == null)
+            if (temp == null || TradePartner == null) //没有交易对象就不收
             {
                 Enqueue(p);
                 return;
@@ -11957,6 +11964,7 @@ namespace Server.MirObjects
 
             if (TradePartner == null)
             {
+                ReturnLooseTrade();
                 return;
             }
 
@@ -12010,7 +12018,7 @@ namespace Server.MirObjects
                     {
                         Report.GoldChanged(TradePair[p].TradeGoldAmount, false);
 
-                        TradePair[p].GainGold(TradePair[p].TradeGoldAmount);
+                        TradePair[p].RefundGold(TradePair[p].TradeGoldAmount);
                         TradePair[p].TradeGoldAmount = 0;
                     }
 
@@ -13714,12 +13722,12 @@ namespace Server.MirObjects
 
                 if (temp == null) continue;
 
-                for (int i = 0; i < Info.Inventory.Length; i++)
+                for (int i = 0; i <= Info.Inventory.Length; i++) //走到最后一格后面 = 背包满了，也寄邮件
                 {
-                    if (Info.Inventory[i] != null) continue;
+                    if (i < Info.Inventory.Length && Info.Inventory[i] != null) continue;
 
                     //Put item back in inventory
-                    if (CanGainItem(temp))
+                    if (i < Info.Inventory.Length && CanGainItem(temp))
                     {
                         RetrieveRefineItem(t, i);
                     }
@@ -13809,6 +13817,11 @@ namespace Server.MirObjects
                 ReceiveChat("精炼材料设置有误，请联系管理员。未扣除费用和材料。", ChatType.System);
                 return;
             }
+            if (RefineMaterialProblem(oreTemplate) is { } problem)
+            {
+                ReceiveChat(problem + "未收取费用和材料。", ChatType.System);
+                return;
+            }
             long totalCost = selected.Info.RequiredAmount * 10L * Settings.RefineCost;
             if (totalCost is < 0 or > uint.MaxValue || Settings.RefineTime < 0)
             {
@@ -13869,8 +13882,7 @@ namespace Server.MirObjects
                 }
 
                 // 原底板按矿石的英文基础名接受不同纯度编号，同名判断始终先用引擎解析模板。
-                if (ingredient.Info == oreTemplate || oreTemplate.Name == oreTemplate.BaseName &&
-                    ingredient.Info.BaseName == oreTemplate.Name)
+                if (IsRefineOre(ingredient, oreTemplate))
                 {
                     orePurity += (short)Math.Floor(ingredient.CurrentDura / 1000M);
                     oreAmount++;
@@ -15498,7 +15510,7 @@ namespace Server.MirObjects
 
                 if (rentalPair[i].ItemRentalFeeAmount > 0)
                 {
-                    rentalPair[i].GainGold(rentalPair[i].ItemRentalFeeAmount);
+                    rentalPair[i].RefundGold(rentalPair[i].ItemRentalFeeAmount);
                     rentalPair[i].ItemRentalFeeAmount = 0;
 
                     Report.GoldChanged(rentalPair[i].ItemRentalFeeAmount, false);
@@ -15617,24 +15629,16 @@ namespace Server.MirObjects
             if (!ItemRentalPartner.CanGainItem(ItemRentalDepositedItem))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerUnableReceiveItem), ItemRentalPartner.Name), ChatType.System);
-                Enqueue(new S.CancelItemRental());
-
                 ItemRentalPartner.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.UnableToAcceptRentalItem), ChatType.System);
-                ItemRentalPartner.Enqueue(new S.CancelItemRental());
-
-                ItemRentalRemoveLocks();
+                CancelItemRental(); //押着的东西和租金一起退
                 return;
             }
 
             if (!CanGainGold(ItemRentalPartner.ItemRentalFeeAmount))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouCannotReceiveMoreGold), ChatType.System);
-                Enqueue(new S.CancelItemRental());
-
                 ItemRentalPartner.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerUnableReceiveGold), Name), ChatType.System);
-                ItemRentalPartner.Enqueue(new S.CancelItemRental());
-
-                ItemRentalRemoveLocks();
+                CancelItemRental();
                 return;
             }
 

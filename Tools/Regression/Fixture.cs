@@ -198,7 +198,7 @@ internal static class Fixture
                 Three=100
                 [UpgradeSC]
                 Enabled=True
-                Success=100
+                Success={(profile == "smith-zero" ? 0 : 100)}
                 Two=100
                 Three=0
                 [UpgradeMC]
@@ -944,8 +944,7 @@ internal static class Fixture
                 if (profile == "smith-limits" && id == 2) role.Inventory[0].AddedStats[Stat.MaxDC] = 2;
                 if (profile == "smith-expiry") role.Inventory[0].AddedStats[Stat.Luck] = 1;
                 role.Inventory[1] = world.CreateFreshItem(materials[profile == "smith-limits" ? id == 1 ? 2 : 0 : id - 1]);
-                if (profile != "smith-zero" || id != 2)
-                    role.Inventory[2] = world.CreateFreshItem(ore);
+                role.Inventory[2] = world.CreateFreshItem(ore);
                 owner.Characters.Add(role);
                 world.AccountList.Add(owner);
             }
