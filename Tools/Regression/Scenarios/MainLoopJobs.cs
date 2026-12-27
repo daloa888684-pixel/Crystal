@@ -13,7 +13,7 @@ internal static partial class Scenarios
         await using (var sample = new Lab(root, report))
             await sample.Start(Lab.FirstPort, token, "storage-MainLoop");
         string[] rows = await File.ReadAllLinesAsync(Path.Combine(report, "M2排队.txt"), token);
-        Check.That(rows.Length == 6 && rows.All(row => row.StartsWith("通过", StringComparison.Ordinal)), string.Join("；", rows));
+        Check.That(rows.Length == 7 && rows.All(row => row.StartsWith("通过", StringComparison.Ordinal)), string.Join("；", rows));
         return "停服时当场做，开服时在主循环里做，出错会回给界面；没改过的金币和元宝不写回；开服时改的数据库自动存盘后还在，重新开服读到新的";
     }
 
@@ -108,6 +108,23 @@ internal static partial class Scenarios
             bool done = false;
             await Queue(() => done = true);
             Check.That(done, "没有执行");
+        });
+        await Run("停服后改库再存赤龙设置", () =>
+        {
+            Check.That(editor.LoadDB(), "编辑区没有读到世界库");
+            uint old = editor.ItemInfoList[0].Price;
+            editor.ItemInfoList[0].Price = old + 9;
+            editor.SaveDB();
+            world.DragonInfo.MonsterName = "QaStopped";
+            world.SaveDB();
+            Check.That(editor.LoadDB() && editor.ItemInfoList[0].Price == old + 9 && editor.DragonInfo.MonsterName == "QaStopped",
+                "停服后存赤龙设置，把刚改的数据库存回旧的");
+            world.DragonInfo.MonsterName = "QaAgain";
+            editor.ItemInfoList[0].Price = old + 10;
+            editor.SaveDB();
+            Check.That(editor.LoadDB() && editor.ItemInfoList[0].Price == old + 10 && editor.DragonInfo.MonsterName == "QaAgain",
+                "停服后再改数据库，丢了赤龙设置");
+            return Task.CompletedTask;
         });
         await Run("重新开服读到新的", () =>
         {
