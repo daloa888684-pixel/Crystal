@@ -783,6 +783,10 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.Break));
                     break;
 
+                case "CLOSE": //关掉 NPC 对话框
+                    acts.Add(new NPCActions(ActionType.CloseNpcDialog));
+                    break;
+
                 case "ADDNAMELIST":
                 case "ADDGUILDNAMELIST":
                 case "DELNAMELIST":
@@ -801,7 +805,7 @@ namespace Server.MirObjects
                     };
                     fileName = DataFile(Settings.NameListPath, listFields[0],
                         listAction is ActionType.AddNameList or ActionType.AddGuildNameList);
-                    if (File.Exists(fileName)) acts.Add(new NPCActions(listAction, fileName));
+                    acts.Add(new NPCActions(listAction, fileName)); //名单可能以后才建，删和清空时再看有没有
                     break;
 
                 case "GIVEHP":
@@ -3380,7 +3384,7 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ClearNameList:
                         tempString = param[0];
-                        File.WriteAllLines(tempString, new string[] { });
+                        if (File.Exists(tempString)) File.WriteAllLines(tempString, new string[] { });
                         break;
 
                     case ActionType.GlobalMessage:
@@ -4060,6 +4064,7 @@ namespace Server.MirObjects
                     case ActionType.DelNameList:
                         {
                             var tempString = param[0];
+                            if (!File.Exists(tempString)) break;
                             File.WriteAllLines(tempString, File.ReadLines(tempString).Where(l => l != player.Name).ToList());
                         }
                         break;
@@ -4068,20 +4073,21 @@ namespace Server.MirObjects
                         {
                             if (player.MyGuild == null) break;
                             var tempString = param[0];
+                            if (!File.Exists(tempString)) break;
                             File.WriteAllLines(tempString, File.ReadLines(tempString).Where(l => l != player.MyGuild.Name).ToList());
                         }
                         break;
                     case ActionType.ClearNameList:
                         {
                             var tempString = param[0];
-                            File.WriteAllLines(tempString, new string[] { });
+                            if (File.Exists(tempString)) File.WriteAllLines(tempString, new string[] { });
                         }
                         break;
                     case ActionType.ClearGuildNameList:
                         {
                             if (player.MyGuild == null) break;
                             var tempString = param[0];
-                            File.WriteAllLines(tempString, new string[] { });
+                            if (File.Exists(tempString)) File.WriteAllLines(tempString, new string[] { });
                         }
                         break;
 
@@ -4272,6 +4278,10 @@ namespace Server.MirObjects
                         {
                             Page.BreakFromSegments = true;
                         }
+                        break;
+
+                    case ActionType.CloseNpcDialog:
+                        player.Enqueue(new S.NPCResponse { Page = [] });
                         break;
 
                     case ActionType.Set:

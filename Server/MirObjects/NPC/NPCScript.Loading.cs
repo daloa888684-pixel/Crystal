@@ -181,7 +181,7 @@ public partial class NPCScript
 
     private void ParseCommand(NPCSegment segment, List<NPCActions> actions, string text, ScriptPoint source)
     {
-        if (text.TrimStart().StartsWith("//", StringComparison.Ordinal)) return; //说明
+        if (string.IsNullOrWhiteSpace(text) || text.TrimStart().StartsWith("//", StringComparison.Ordinal)) return; //只有空格的行、说明
         using var location = source.Enter(text);
         int previous = actions?.Count ?? segment.CheckList.Count;
         try

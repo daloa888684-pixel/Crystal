@@ -98,7 +98,7 @@ void EveryRule()
         foreach (var f in found)
         {
             Check($"{sample.Name} {f.Id} 说了会怎样和怎么改", f.What.Length > 5 && f.Fix.Length > 3 && f.Title.Length > 3, f.What + f.Fix);
-            Check($"{sample.Name} {f.Id} 行号对得上原文", f.Line == 0 || f.Text.Length == 0 || sample.Line(f)?.Replace('\\', Path.DirectorySeparatorChar) is { } line && line.Trim(' ', '\t', '\u3000') == f.Text.Replace('\\', Path.DirectorySeparatorChar).Trim(' ', '\t', '\u3000'), $"第 {f.Line} 行 {f.Text}");
+            Check($"{sample.Name} {f.Id} 行号对得上原文", f.Line == 0 || f.Text.Length == 0 || sample.Line(f)?.Replace('\\', Path.DirectorySeparatorChar) is { } line && line.Replace('\t', ' ').Trim(' ', '\u3000') == f.Text.Replace('\\', Path.DirectorySeparatorChar).Trim(' ', '\t', '\u3000'), $"第 {f.Line} 行 {f.Text}");
         }
     }
 

@@ -124,7 +124,7 @@ public sealed partial class Rules
         if (Halts(act) && step.Before.Any(c => Is(c, Takes))) then += "前面已经扣的不退。";
         if (act.Arg(0)[0] != '"' && OddSpace(act.Arg(0)) != null)
         {
-            Report(free ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"命令里有 Tab 或者全角空格，引擎只认普通空格，把“{name}”整个当成了物品名，{(take ? "收不到东西" : "什么都不会给")}。" + then, SpaceFix, step.Page);
+            Report(free ? Severity.严重 : Severity.重要, "214", "数据库里没有这件物品", act.Line, $"命令里有全角空格，引擎只认普通空格，把“{name}”整个当成了物品名，{(take ? "收不到东西" : "什么都不会给")}。" + then, SpaceFix, step.Page);
             return;
         }
         string? money = name switch { "金币" or "金幣" => "GOLD", "元宝" or "元寶" => "CREDIT", "声望" or "聲望" => "CURRENCY 声望", _ => null };
