@@ -43,7 +43,6 @@ public partial class NPCSegment
         AddClassicGomPlayerTokens(table);
         AddClassicGomCombatTokens(table);
         AddClassicGomValueTokens(table);
-        AddClassicGomTriggerTokens(table);
         return table;
     }
 
@@ -61,7 +60,6 @@ public partial class NPCSegment
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
-    static partial void AddClassicGomTriggerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
