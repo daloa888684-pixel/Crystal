@@ -2523,7 +2523,15 @@ namespace Server.MirEnvir
                 if (info.ItemType != MarketItemType.PersonalStall && !info.Expired && !info.Sold &&
                     Now >= info.ConsignmentDate.AddDays(Globals.ConsignmentLength))
                 {
-                    if (info.ItemType == MarketItemType.Auction && info.CurrentBid > info.Price)
+                    if (info.CurrentBuyerInfo != null && PlayerObject.PastExpiry(info.Item))
+                    {
+                        // 东西在拍卖期间到期了：出价退回去，不算成交。
+                        info.Expired = true;
+                        MailCharacter(info.CurrentBuyerInfo, gold: info.CurrentBid,
+                            customMessage: $"您竞拍的 {info.Item.FriendlyName} 在拍卖期间到期了，退回出价 {info.CurrentBid} 金币。");
+                        (info.CurrentBuyerInfo, info.CurrentBuyerIndex, info.CurrentBid) = (null, 0, info.Price);
+                    }
+                    else if (info.ItemType == MarketItemType.Auction && info.CurrentBid > info.Price)
                     {
                         string message = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.YouWonForGold), info.Item.FriendlyName, info.CurrentBid);
 

@@ -119,6 +119,13 @@ namespace Server.MirObjects
                             continue;
                         }
 
+                        // 绑定的、限时的、不让交易的，只能自己买回，不摆出来卖给别人。
+                        if (item.SoulBoundId != -1 || item.ExpireInfo != null || !PlayerObject.CanListMarketItem(item))
+                        {
+                            ItemInstanceStore.RemoveLostDrop(item);
+                            continue;
+                        }
+
                         var multiCount = UsedGoods.Count(x => x.Info.Index == item.Info.Index);
 
                         if (multiCount >= Math.Max(1, Settings.GoodsMaxStored))

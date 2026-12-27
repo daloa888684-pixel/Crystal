@@ -9110,6 +9110,7 @@ namespace Server.MirObjects
                         return;
                     }
 
+                    ItemInstanceStore.Copy(temp, item); // 限制、名字跟着分出去的那份
                     temp.Count -= count;
                     temp = item;
                 }
@@ -9401,7 +9402,10 @@ namespace Server.MirObjects
             item.Slots != null && item.Slots.Any(slot => slot?.Info != null && (ItemInstanceStore.Blocks(slot, action) || (slot.Info.Bind & modes) != 0 ||
                 (slot.RentalInformation != null && (slot.RentalInformation.BindingFlags & modes) != 0)));
 
-        private static bool CanListMarketItem(UserItem item) =>
+        /// <summary>限时的已经到期，买到手马上就没了。</summary>
+        internal static bool PastExpiry(UserItem item) => item?.ExpireInfo?.ExpiryDate <= Envir.Now;
+
+        internal static bool CanListMarketItem(UserItem item) =>
             item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
             !ItemInstanceStore.HasMailRule(item, EtMailRule.Market | EtMailRule.Sell) &&
             !SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontSell | BindMode.DontTrade) &&
@@ -9603,7 +9607,7 @@ namespace Server.MirObjects
                             return;
                         }
 
-                        if (auction.Expired)
+                        if (auction.Expired || PastExpiry(auction.Item))
                         {
                             Enqueue(new S.MarketFail { Reason = 3 });
                             return;
@@ -9722,7 +9726,7 @@ namespace Server.MirObjects
                         return;
                     }
 
-                    if (auction.Expired || auction.Sold || Envir.Now >= auction.ConsignmentDate.AddDays(Globals.ConsignmentLength))
+                    if (auction.Expired || auction.Sold || PastExpiry(auction.Item) || Envir.Now >= auction.ConsignmentDate.AddDays(Globals.ConsignmentLength))
                     {
                         Enqueue(new S.MarketFail { Reason = 10 });
                         return;
@@ -12975,7 +12979,7 @@ namespace Server.MirObjects
 
             CharacterInfo player = Envir.GetCharacterInfo(name);
 
-            if (player == null)
+            if (player == null || player.Deleted) //删掉的角色收不了信
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindPlayer), name), ChatType.System);
                 return;
@@ -13033,7 +13037,7 @@ namespace Server.MirObjects
 
             CharacterInfo player = Envir.GetCharacterInfo(name);
 
-            if (player == null)
+            if (player == null || player.Deleted) //删掉的角色收不了信
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindPlayer), name), ChatType.System);
                 return;

@@ -234,6 +234,11 @@ public partial class PlayerObject
             StallNotice("挂单已撤销、售出或摊位未开放。");
             return;
         }
+        if (PastExpiry(listing.Item))
+        {
+            StallNotice("这件东西已经到期，不能买了。");
+            return;
+        }
         if (!ScriptTriggers.BeforeStall(this, "BeginBuyUserItem", listing.Item, listing.Price, seller.Name, Name)) return;
         if (!sellerAccount.Auctions.Contains(listing) || !CharacterExtraStore.Get(seller).PersonalStallOpen) return; //脚本里撤了单或者封了店
         if (listing.Price > Account.Gold)
