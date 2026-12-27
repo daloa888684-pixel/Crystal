@@ -45,6 +45,7 @@ namespace Client.MirScenes.Dialogs
             MaximumLines = DefaultMaximumLines;
             CloseButton.Location = DefaultClosePos;
             HelpButton.Visible = true;
+            NameLabel.Visible = true;
         }
 
         /// <summary>新页面进来时调用：把排版标签从文字里拿出来，建好控件。只剩标签的行直接去掉，不占文字行。</summary>
@@ -93,6 +94,7 @@ namespace Client.MirScenes.Dialogs
             if (HasCustomPanel)
             {
                 DrawImage = false;
+                NameLabel.Visible = false; //自己画的窗口自己写标题，不再叠一个 NPC 名字
                 MaximumLines = Math.Max(1, (_layoutPanelSize.Height - 34 - 10) / 18);
             }
 

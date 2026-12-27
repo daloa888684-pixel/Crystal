@@ -88,9 +88,13 @@ internal sealed class NpcPageRenderer(ImageStore images, Pictures pictures, stri
         graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
         graphics.Clear(Color.FromArgb(30, 24, 18));
-        bool custom = elements.Any(e => e.IsWindow);
+        bool custom = NpcPage.OwnWindow(elements, SizeOf) != null;
         if (!custom) Frame(graphics, new Rectangle(0, 0, size.Width, size.Height), Color.FromArgb(120, 95, 60));
         foreach (var element in elements.Where(e => e.IsWindow)) Draw(graphics, element, elements, time, 0);
+
+        if (!custom)
+            using (var bold = new Font(fontName, 10F * 96 / 72, FontStyle.Bold, GraphicsUnit.Pixel))
+                TextRenderer.DrawText(graphics, "NPC 名字", bold, new Point(30, 6), Color.BurlyWood, TextFormatFlags.NoPrefix);
 
         using (var font = new Font(fontName, 9F * 96 / 72, GraphicsUnit.Pixel))
         {

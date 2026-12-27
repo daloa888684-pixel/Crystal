@@ -48,6 +48,16 @@ Test("NPC 对话框：只换那一个属性，同一行别的字不动", () =>
     Check(refused, "脚本变过以后不能照旧位置改");
 });
 
+Test("NPC 对话框：自己画的窗口不写 NPC 名字，老对话框和找不到底图的照旧", () =>
+{
+    static bool own(string line)
+    {
+        var document = ScriptDocument.FromText("[@Main]\r\n#SAY\r\n" + line + "\r\n");
+        return NpcPage.OwnWindow(NpcPage.Elements(document.Lines, NpcPage.Says(document.Lines)[0]), name => name == "有.png" ? new Size(300, 200) : Size.Empty) != null;
+    }
+    Check(own("<Panel|width=400|height=300>") && own("<Img|bg=1|img=有.png>"), "自己画的窗口没认出来");
+    Check(!own("普通字<Text|x=1|y=1|text=字>") && !own("<Img|bg=1|img=没有.png>"), "老对话框认成自己画的了");
+});
 Test("NPC 对话框：能放的每一样、模板都没有写错的地方，乱写的会提醒", () =>
 {
     foreach (var (name, tag) in NpcPage.Palette)
