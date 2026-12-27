@@ -62,8 +62,9 @@ namespace Server.MirNetwork
         private ConcurrentQueue<Packet> _sendList; 
         private Queue<Packet> _retryList;
 
-        private bool _disconnecting;
-        public bool Connected;
+        private volatile bool _disconnecting;
+        private volatile bool transportClosed;
+        public volatile bool Connected;
         public bool Disconnecting
         {
             get { return _disconnecting; }
@@ -141,18 +142,28 @@ namespace Server.MirNetwork
             c.Stage = GameStage.Observer;
         }
 
+        private void EndTransport(string phase, Exception error = null)
+        {
+            transportClosed = true;
+            Disconnecting = true;
+            if (error == null || !Connected) return;
+            if (error.GetBaseException() is SocketException socket &&
+                socket.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.NotConnected)
+            {
+                MessageQueue.Enqueue($"网络连接已中断｜会话 {SessionID}｜角色 {Player?.Info?.Name ?? "未进图"}｜{socket.SocketErrorCode}");
+                return;
+            }
+            RuntimeGuard.Report(phase, error, this);
+        }
+
         private void BeginReceive()
         {
-            if (!Connected) return;
-
+            if (!Connected || transportClosed) return;
             try
             {
                 _client.Client.BeginReceive(_rawBytes, 0, _rawBytes.Length, SocketFlags.None, ReceiveData, _rawBytes);
             }
-            catch
-            {
-                Disconnecting = true;
-            }
+            catch (Exception error) { EndTransport("开始接收", error); }
         }
 
         private void ReceiveData(IAsyncResult result)
@@ -160,20 +171,16 @@ namespace Server.MirNetwork
             if (!Connected) return;
 
             int dataRead;
-
-            try
+            try { dataRead = _client.Client.EndReceive(result); }
+            catch (Exception error)
             {
-                dataRead = _client.Client.EndReceive(result);
-            }
-            catch
-            {
-                Disconnecting = true;
+                EndTransport("接收数据", error);
                 return;
             }
 
             if (dataRead == 0)
             {
-                Disconnecting = true;
+                EndTransport("对方关闭连接");
                 return;
             }
 
@@ -240,7 +247,7 @@ namespace Server.MirNetwork
 
         private void BeginSend(List<byte> data)
         {
-            if (!Connected || data.Count == 0) return;
+            if (!Connected || transportClosed || data.Count == 0) return;
             lock (sendLock)
                 lastSend = WriteInOrder(lastSend, _client, data.ToArray());
         }
@@ -250,7 +257,8 @@ namespace Server.MirNetwork
             try
             {
                 // 发送流失败后停止后续写入。正常退出时仍允许按序写出最后的通知。
-                if (!await previous.ConfigureAwait(false) || !Connected || client == null || client != _client)
+                if (!await previous.ConfigureAwait(false) || !Connected || transportClosed ||
+                    client == null || client != _client || !client.Connected)
                     return false;
                 await client.GetStream().WriteAsync(data.AsMemory()).ConfigureAwait(false);
                 Interlocked.Add(ref sentBytes, data.Length);
@@ -258,9 +266,7 @@ namespace Server.MirNetwork
             }
             catch (Exception error)
             {
-                if (!Connected) return false;
-                RuntimeGuard.Report("发送数据", error, this);
-                Disconnecting = true;
+                EndTransport("发送数据", error);
                 return false;
             }
         }
@@ -280,7 +286,7 @@ namespace Server.MirNetwork
 
         public void Process()
         {
-            if (_client == null || !_client.Connected)
+            if (transportClosed || _client == null || !_client.Connected)
             {
                 Disconnect(20);
                 return;

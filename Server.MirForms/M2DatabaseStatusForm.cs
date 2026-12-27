@@ -97,7 +97,9 @@ internal sealed class M2DatabaseStatusForm : Form
         counts.Text = world.NetworkListening
             ? $"{world.MapInfoList.Count} 张地图 · {world.AccountList.Count} 个账号 · {world.CharacterList.Count} 个角色"
             : "等待游戏服务就绪";
-        saveState.Text = world.Saving ? "账号库正在写入" : "当前无账号库写入";
+        string alarm = Envir.ConsoleSaveAlert;
+        saveState.ForeColor = alarm.Length > 0 ? Color.Red : SystemColors.ControlText;
+        saveState.Text = alarm.Length > 0 ? alarm : world.Saving ? "账号库正在写入" : "当前无账号库写入";
         RefreshFile(files.Rows[0], Envir.DatabasePath, false);
         RefreshFile(files.Rows[1], Envir.AccountPath, world.Saving);
         accountBackups.Enabled = Directory.Exists(Envir.AccountsBackUpPath);

@@ -529,7 +529,7 @@ namespace Server
             GameShopFixedPriceIds = Reader.ReadString("Optional", "GameShopFixedPriceIds", string.Empty, false);
 
             //Database
-            SaveDelay = Reader.ReadInt32("Database", "SaveDelay", SaveDelay);
+            SaveDelay = Reader.ReadBoundedInt("Database", "SaveDelay", SaveDelay, 1, int.MaxValue);
             CredxGold = Reader.ReadInt16("Database", "CredxGold", CredxGold);
 
             //Game
@@ -907,7 +907,7 @@ namespace Server
             Reader.Write("Optional", "GameShopFixedPriceIds", GameShopFixedPriceIds);
 
             //Database
-            Reader.Write("Database", "SaveDelay", SaveDelay);
+            Reader.Write("Database", "SaveDelay", Math.Max(1, SaveDelay));
             Reader.Write("Database", "CredxGold", CredxGold);
 
             //Game
