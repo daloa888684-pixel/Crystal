@@ -251,38 +251,6 @@ namespace Server.MirObjects
             catch { return level + "转"; }
         }
 
-        private int CountInventoryItem(ItemInfo info)
-        {
-            int count = 0;
-            for (int i = 0; i < Info.Inventory.Length; i++)
-            {
-                UserItem item = Info.Inventory[i];
-                if (item != null && item.Info == info) count += item.Count;
-            }
-            return count;
-        }
-
-        private void TakeInventoryItem(ItemInfo info, int count)
-        {
-            for (int j = 0; j < Info.Inventory.Length && count > 0; j++)
-            {
-                UserItem item = Info.Inventory[j];
-                if (item == null || item.Info != info) continue;
-
-                if (count >= item.Count)
-                {
-                    Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
-                    Info.Inventory[j] = null;
-                    count -= item.Count;
-                    continue;
-                }
-
-                Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = (ushort)count });
-                item.Count -= (ushort)count;
-                count = 0;
-            }
-        }
-
         /// <summary>说明下一转要什么。</summary>
         public void ShowRebirthInfo()
         {
@@ -312,7 +280,7 @@ namespace Server.MirObjects
             if (rule.Gold > 0) sb.AppendFormat("，金币 {0}", rule.Gold);
             if (rule.ItemName.Length > 0 && rule.ItemCount > 0)
             {
-                ItemInfo item = Envir.GetItemInfo(rule.ItemName);
+                ItemInfo item = Envir.GetItemInfo(rule.ItemName, out _);
                 sb.AppendFormat("，物品 {0} x{1}", item?.FriendlyName ?? rule.ItemName, rule.ItemCount);
             }
             sb.AppendFormat("；转后等级 {0}", rule.LevelAfter);
@@ -384,15 +352,14 @@ namespace Server.MirObjects
             ItemInfo needItem = null;
             if (rule.ItemName.Length > 0 && rule.ItemCount > 0)
             {
-                needItem = Envir.GetItemInfo(rule.ItemName);
+                needItem = StrengthenSystem.ConfiguredMaterial(rule.ItemName, RebirthTitleConfig.IniPath, "Rebirth", "Item", next);
                 if (needItem == null)
                 {
-                    MessageQueue.Enqueue(string.Format("转生配置里的物品找不到：{0}（[Rebirth{1}] Item=）", rule.ItemName, next));
                     if (!quiet) ReceiveChat("转生物品配置有误，请联系管理员。", ChatType.System);
                     return false;
                 }
 
-                if (CountInventoryItem(needItem) < rule.ItemCount)
+                if (MaterialCount(needItem) < rule.ItemCount)
                 {
                     if (!quiet) ReceiveChat(string.Format("{0}需要物品 {1} x{2}。", GetRebirthTag(next), needItem.FriendlyName, rule.ItemCount), ChatType.System);
                     return false;
@@ -401,13 +368,17 @@ namespace Server.MirObjects
 
             if (dryRun) return true;
 
-            //扣东西
+            // 先完成材料收取，失败不影响金币和转生记录。
+            if (needItem != null && !StrengthenSystem.TryConsumeMaterials(this, needItem, rule.ItemCount, null))
+            {
+                if (!quiet) ReceiveChat("可用的转生材料不足。", ChatType.System);
+                return false;
+            }
             if (rule.Gold > 0)
             {
                 Account.Gold -= rule.Gold;
                 Enqueue(new S.LoseGold { Gold = rule.Gold });
             }
-            if (needItem != null) TakeInventoryItem(needItem, rule.ItemCount);
 
             //转生
             x.Rebirth = next;

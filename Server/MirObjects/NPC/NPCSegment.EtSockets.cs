@@ -68,7 +68,8 @@ public partial class NPCSegment
             return 0;
 
         bool anyName = filter == "*" || filter.Equals("all", StringComparison.OrdinalIgnoreCase);
-        return item.Slots.Where(gem => gem?.Info?.Type == ItemType.Socket && (anyName || VFItemMatch(gem, filter)))
+        var template = anyName ? null : FindGomItemInfo(filter);
+        return item.Slots.Where(gem => gem?.Info?.Type == ItemType.Socket && (anyName || gem.Info.Index == template?.Index))
             .Sum(gem => (long)gem.Count);
     }
 }

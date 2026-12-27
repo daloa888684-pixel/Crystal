@@ -42,10 +42,20 @@ ETGIVEEXA 不存在的药|2|比奇省|签到奖励|%s|%s|1
 ETGIVEEXA 验收木剑|2|比奇省|签到奖励|%s|%s|-1
 ETGIVEEXA 验收木剑|4|比奇省|半兽人|%s|badtime|3000
 TAKEITEM RegressionSword
+#IF
+#ACT
 TAKEITEM RegressionSword 1 66
+#IF
+#ACT
 TAKEITEM NoSuchSword 1
+#IF
+#ACT
 TAKEITEM 同名药水 1
+#IF
+#ACT
 TAKEITEM 验收木剑 0
+#IF
+#ACT
 TAKEBAGITEM 验收木剑|同名药水 1 1 0 0 0 N11
 TAKEBAGITEMEX 验收木剑|_MISSING_ 1 1 0 0 0 0 0 0 N12 0
 TAKEBAGITEM 验收木剑* 1 1 0 0 0 N13

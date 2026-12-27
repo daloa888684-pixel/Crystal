@@ -52,17 +52,20 @@ namespace Server.MirObjects
             };
             if (op != null)
             {
-                if (parts.Length != 3) return InvalidCurrency(line);
+                if (parts.Length != 3)
+                    return op == "-" ? InvalidCost(acts, "扣货币需要货币名和数量") : InvalidCurrency(line);
                 acts.Add(new NPCActions(ActionType.CustomCurrency, parts[1], op, parts[2]));
             }
             else if (cmd == "GAMEGOLDEX")
             {
-                if (parts.Length != 3 || parts[1] is not ("+" or "-" or "=")) return InvalidCurrency(line);
+                if (parts.Length != 3 || parts[1] is not ("+" or "-" or "="))
+                    return parts.ElementAtOrDefault(1) == "-" ? InvalidCost(acts, "扣货币需要一个数量") : InvalidCurrency(line);
                 acts.Add(new NPCActions(ActionType.CustomCurrency, GameGoldExScriptKey, parts[1], parts[2]));
             }
             else if (CurrencySystem.IsLegacyCode(cmd))
             {
-                if (parts.Length != 3 || parts[1] is not ("+" or "-" or "=")) return InvalidCurrency(line);
+                if (parts.Length != 3 || parts[1] is not ("+" or "-" or "="))
+                    return parts.ElementAtOrDefault(1) == "-" ? InvalidCost(acts, "扣货币需要一个数量") : InvalidCurrency(line);
                 acts.Add(new NPCActions(ActionType.CustomCurrency, CurrencySystem.CanonicalLegacyCode(cmd), parts[1], parts[2]));
             }
             else
@@ -105,7 +108,14 @@ namespace Server.MirObjects
             if (parameters.Count < 3 || !TryScriptCurrencySlot(parameters[0], out int slot) ||
                 !long.TryParse(parameters[2], NumberStyles.None, CultureInfo.InvariantCulture, out long amount))
             {
-                MessageQueue.Enqueue($"货币脚本的名称或金额无效，页面 {Key}。");
+                if (parameters.ElementAtOrDefault(1) == "-") ScriptPoint.RejectCost("货币名称或扣除数量无效");
+                else ScriptPoint.Reject("货币名称或金额无效");
+                return;
+            }
+            if (parameters[1] == "-")
+            {
+                if (amount == 0 || !CurrencySystem.Change(player, slot, "-", amount, scripted: true))
+                    ScriptPoint.RejectCost($"{CurrencySystem.Rules[slot].Name}扣除量须为正整数且不超过可用余额");
                 return;
             }
             if (!CurrencySystem.Change(player, slot, parameters[1], amount, scripted: true))

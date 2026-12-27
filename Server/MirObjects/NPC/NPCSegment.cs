@@ -541,6 +541,14 @@ namespace Server.MirObjects
             }
 
         }
+        // 参数错误也要保留一个动作位置，避免运行时越过收取步骤。
+        private static bool InvalidCost(List<NPCActions> acts, string reason)
+        {
+            ScriptPoint.Reject(reason);
+            acts.Add(new NPCActions(ActionType.InvalidCost));
+            return true;
+        }
+
         public void ParseAct(List<NPCActions> acts, string line)
         {
             var parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -679,7 +687,11 @@ namespace Server.MirObjects
                     break;
 
                 case "TAKEGOLD":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        InvalidCost(acts, "收取金币需要一个数量");
+                        return;
+                    }
 
                     acts.Add(new NPCActions(ActionType.TakeGold, parts[1]));
                     break;
@@ -689,7 +701,11 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.GiveGuildGold, parts[1]));
                     break;
                 case "TAKEGUILDGOLD":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        InvalidCost(acts, "收取行会资金需要一个数量");
+                        return;
+                    }
 
                     acts.Add(new NPCActions(ActionType.TakeGuildGold, parts[1]));
                     break;
@@ -699,7 +715,11 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.GiveCredit, parts[1]));
                     break;
                 case "TAKECREDIT":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        InvalidCost(acts, "收取元宝需要一个数量");
+                        return;
+                    }
 
                     acts.Add(new NPCActions(ActionType.TakeCredit, parts[1]));
                     break;
@@ -711,7 +731,11 @@ namespace Server.MirObjects
                     break;
 
                 case "TAKEPEARLS":
-                    if (parts.Length < 2) return;
+                    if (parts.Length != 2)
+                    {
+                        InvalidCost(acts, "收取珍珠需要一个数量");
+                        return;
+                    }
 
                     acts.Add(new NPCActions(ActionType.TakePearls, parts[1]));
                     break;
@@ -730,7 +754,7 @@ namespace Server.MirObjects
                 case "TAKEITEM":
                     if (parts.Length is < 3 or > 4)
                     {
-                        ScriptPoint.Reject("应写 TAKEITEM 物品名 数量 [持久]");
+                        InvalidCost(acts, "应写 TAKEITEM 物品名 数量 [持久]");
                         return;
                     }
 
@@ -2461,8 +2485,11 @@ namespace Server.MirObjects
             return true;
 
         }
-        public bool Check(PlayerObject player)
+        public bool Check(PlayerObject player) => Check(player, out _);
+
+        internal bool Check(PlayerObject player, out bool costFailed)
         {
+            costFailed = false;
             var failed = false;
             int gomPassed = 0; //#OR / #IF(n) 已满足几条（claude/gom-check-flow）
 
@@ -2748,21 +2775,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        foreach (var item in player.Info.Inventory.Where(item => item != null && item.Info == info))
-                        {
-                            if (item.CurrentDura < dura * 1000) continue;
-
-                            if (count > item.Count)
-                            {
-                                count -= item.Count;
-                                continue;
-                            }
-
-                            count = 0;
-                            break;
-                        }
-                        if (count > 0)
-                            failed = true;
+                        failed = player.MaterialCount(info, minimumDura: dura * 1000) < count;
                         break;
 
                     case CheckType.CheckGender:
@@ -3437,7 +3450,7 @@ namespace Server.MirObjects
                 {
                     if (!failed && ++gomPassed >= CheckNeed)
                     {
-                        Success(player);
+                        Success(player, out costFailed);
                         return true;
                     }
                     continue;
@@ -3445,17 +3458,17 @@ namespace Server.MirObjects
 
                 if (!failed) continue;
 
-                Failed(player);
+                Failed(player, out costFailed);
                 return false;
             }
 
             if (CheckNeed > 0 && CheckList.Count > 0) //#OR / #IF(n) 没满足够数（claude/gom-check-flow）
             {
-                Failed(player);
+                Failed(player, out costFailed);
                 return false;
             }
 
-            Success(player);
+            Success(player, out costFailed);
             return true;
 
         }
@@ -3612,8 +3625,9 @@ namespace Server.MirObjects
                 }
             }
         }
-        private void Act(IList<NPCActions> acts, PlayerObject player)
+        private void Act(IList<NPCActions> acts, PlayerObject player, out bool costFailed)
         {
+            costFailed = false;
             ItemInstanceStore.Origin pendingItemOrigin = null;
             MailInfo mailInfo = null;
             bool invalidDraft = false;
@@ -3623,7 +3637,13 @@ namespace Server.MirObjects
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
-                using var scriptLocation = act.Source.Enter();
+                using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+                if (act.Type == ActionType.InvalidCost)
+                {
+                    costFailed = true;
+                    player.ReceiveChat("收取设置有误，请联系管理员。", ChatType.System);
+                    return;
+                }
                 if (act.Type == ActionType.GomGuildCastle && act.Params.Count > 0 && act.Params[0] == "GUILDSAVETOLIST")
                 {
                     RunGuildCastleAct(player, act.Params);
@@ -4002,9 +4022,11 @@ namespace Server.MirObjects
 
                     case ActionType.TakeGold:
                         {
-                            if (!uint.TryParse(param[0], out uint gold)) return;
-
-                            if (gold >= player.Account.Gold) gold = player.Account.Gold;
+                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > player.Account.Gold)
+                            {
+                                ScriptPoint.RejectCost("金币数量须为正整数且不超过可用余额");
+                                break;
+                            }
 
                             player.Account.Gold -= gold;
                             player.Enqueue(new S.LoseGold { Gold = gold });
@@ -4021,9 +4043,16 @@ namespace Server.MirObjects
                         break;
                     case ActionType.TakeGuildGold:
                         {
-                            if (player.MyGuild is not { } guild || !uint.TryParse(param[0], out uint gold)) break;
-
-                            gold = Math.Min(gold, guild.Gold);
+                            if (player.MyGuild is not { } guild)
+                            {
+                                ScriptPoint.RejectCost("角色未加入行会，不能扣除行会资金");
+                                break;
+                            }
+                            if (!uint.TryParse(param[0], out uint gold) || gold == 0 || gold > guild.Gold)
+                            {
+                                ScriptPoint.RejectCost("行会资金数量须为正整数且不超过可用余额");
+                                break;
+                            }
                             guild.Gold -= gold;
                             guild.SendServerPacket(new S.GuildStorageGoldChange { Type = 2, Amount = gold });
                         }
@@ -4041,9 +4070,11 @@ namespace Server.MirObjects
 
                     case ActionType.TakeCredit:
                         {
-                            if (!uint.TryParse(param[0], out uint credit)) return;
-
-                            if (credit >= player.Account.Credit) credit = player.Account.Credit;
+                            if (!uint.TryParse(param[0], out uint credit) || credit == 0 || credit > player.Account.Credit)
+                            {
+                                ScriptPoint.RejectCost("元宝数量须为正整数且不超过可用余额");
+                                break;
+                            }
 
                             player.Account.Credit -= credit;
                             player.Enqueue(new S.LoseCredit { Credit = credit });
@@ -4063,9 +4094,11 @@ namespace Server.MirObjects
 
                     case ActionType.TakePearls:
                         {
-                            if (!uint.TryParse(param[0], out uint pearls)) return;
-
-                            if (pearls >= player.Info.PearlCount) pearls = (uint)player.Info.PearlCount;
+                            if (!uint.TryParse(param[0], out uint pearls) || pearls == 0 || pearls > player.Info.PearlCount)
+                            {
+                                ScriptPoint.RejectCost("珍珠数量须为正整数且不超过可用余额");
+                                break;
+                            }
 
                             player.IntelligentCreatureLosePearls((int)pearls);
                         }
@@ -4077,35 +4110,12 @@ namespace Server.MirObjects
 
                     case ActionType.TakeItem:
                         {
-                            if (!TryItemAmount(param, out ushort count, out ushort dura)) break;
-                            var info = FindGomItemInfo(param[0]);
-                            if (info == null) break;
-
-                            for (int j = 0; j < player.Info.Inventory.Length; j++)
-                            {
-                                UserItem item = player.Info.Inventory[j];
-                                if (item == null) continue;
-                                if (item.Info != info) continue;
-
-                                if (item.CurrentDura < dura * 1000) continue;
-
-                                if (count > item.Count)
-                                {
-                                    player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = item.Count });
-                                    player.Info.Inventory[j] = null;
-
-                                    count -= item.Count;
-                                    continue;
-                                }
-
-                                player.Enqueue(new S.DeleteItem { UniqueID = item.UniqueID, Count = count });
-                                if (count == item.Count)
-                                    player.Info.Inventory[j] = null;
-                                else
-                                    item.Count -= count;
-                                break;
-                            }
-                            player.RefreshStats();
+                            if (!TryItemAmount(param, out ushort count, out ushort dura) ||
+                                FindGomItemInfo(param[0]) is not { } info ||
+                                !player.GomTakeItems(item => item.Info.Index == info.Index &&
+                                    item.CurrentDura >= dura * 1000, count, false))
+                                ScriptPoint.RejectCost("符合名称和持久要求的可用物品不足");
+                            else player.RefreshStats();
                         }
                         break;
 
@@ -5418,6 +5428,12 @@ namespace Server.MirObjects
                             break;
                         }
                 }
+                if (ScriptPoint.CostFailed)
+                {
+                    costFailed = true;
+                    player.ReceiveChat("收取失败，请核对可用物品和余额。本段操作已停止。", ChatType.System);
+                    return;
+                }
             }
         }
         private void Act(IList<NPCActions> acts, MonsterObject monster)
@@ -5675,9 +5691,10 @@ namespace Server.MirObjects
             }
         }
 
-        private void Success(PlayerObject player)
+        private void Success(PlayerObject player, out bool costFailed)
         {
-            Act(ActList, player);
+            Act(ActList, player, out costFailed);
+            if (costFailed) return;
 
             var parseSay = new List<String>(Say);
             parseSay = ParseSay(player, parseSay);
@@ -5685,9 +5702,10 @@ namespace Server.MirObjects
             player.NPCSpeech.AddRange(parseSay);
         }
 
-        private void Failed(PlayerObject player)
+        private void Failed(PlayerObject player, out bool costFailed)
         {
-            Act(ElseActList, player);
+            Act(ElseActList, player, out costFailed);
+            if (costFailed) return;
 
             var parseElseSay = new List<String>(ElseSay);
             parseElseSay = ParseSay(player, parseElseSay);

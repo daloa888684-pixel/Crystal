@@ -131,6 +131,9 @@ namespace Server.MirObjects
                 case "RETURNOKITEM":
                 case "TAKEOKITEM":
                     string slot = parts.Length >= 2 ? parts[1] : "BOX1";
+                    if (parts[0].Equals("TAKEOKITEM", StringComparison.OrdinalIgnoreCase) &&
+                        (parts.Length > 2 || !ItemBoxSystem.TryGetBoxSlot(slot, out _)))
+                        return InvalidCost(acts, "收取位置请写 BOX1 至 BOX6");
                     if (!ItemBoxSystem.TryGetBoxSlot(slot, out _))
                     {
                         ItemBoxScriptError("物品框位置请写 BOX1 至 BOX6。", line);
@@ -315,7 +318,7 @@ namespace Server.MirObjects
                 case "TAKE":
                     if (!ItemBoxSystem.TryGetBoxSlot(p[1], out int takeSlot) ||
                         !ItemBoxSystem.TakeItem(player, Key, takeSlot))
-                        MessageQueue.Enqueue(string.Format("物品框脚本：TAKEOKITEM 时框里没有物品，页面 {0}", Key));
+                        ScriptPoint.RejectCost("物品框中没有可收取的物品");
                     return;
 
                 case "SETNEWITEMVALUEEX":

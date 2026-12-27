@@ -160,7 +160,11 @@ namespace Server.MirObjects
             if (!PlayerActions.TryGetValue(command, out var arity)) return false;
             string[] tokens = ParseArguments(ScriptLangTokens(line).ToArray());
             if (tokens.Length < arity.Min || tokens.Length > arity.Max)
+            {
+                if (command.Equals("CHANGEEXP", StringComparison.OrdinalIgnoreCase) && tokens.ElementAtOrDefault(1) == "-")
+                    return InvalidCost(actions, "扣除经验需要数量，可选的聚灵珠参数只接受 0");
                 GomParseError($"{command} 参数数量不正确（{line}）");
+            }
             else
             {
                 if ((command.Equals("UIBUTTON", StringComparison.OrdinalIgnoreCase) ||
@@ -589,10 +593,20 @@ namespace Server.MirObjects
                     string experienceOperation = SLValue(player, p[1]);
                     if (experienceOperation is not ("=" or "+" or "-") ||
                         !SLInt(player, p[2], out long experienceAmount) || experienceAmount < 0)
-                        break;
+                    {
+                        if (experienceOperation != "-") break;
+                        ScriptPoint.RejectCost("扣除经验需要正整数");
+                        return;
+                    }
+                    if (experienceOperation == "-" && (experienceAmount == 0 || experienceAmount > player.Experience))
+                    {
+                        ScriptPoint.RejectCost("经验扣除量须为正整数且不超过当前经验");
+                        return;
+                    }
                     if (p.Count == 4 && SLValue(player, p[3]) is not ("" or "0"))
                     {
-                        GomParseError("CHANGEEXP 只接受省略或 0 的聚灵珠参数");
+                        if (experienceOperation == "-") ScriptPoint.RejectCost("扣除经验时聚灵珠参数只接受 0");
+                        else GomParseError("CHANGEEXP 只接受省略或 0 的聚灵珠参数");
                         return;
                     }
                     player.GomChangeExperience(experienceOperation, experienceAmount);

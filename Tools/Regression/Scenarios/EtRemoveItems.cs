@@ -41,7 +41,8 @@ internal static partial class Scenarios
         await first.Expect<S.ItemBox>(token, packet => packet.Mode == 2 && packet.UniqueID == 0);
         npc = await OpenGuide(first, token);
         await first.Select(npc, "@Take", token);
-        await first.Expect<S.Chat>(token, packet => packet.Message == "QA-ET-REMOVE-BOX");
+        await first.Expect<S.Chat>(token, packet => packet.Message.Contains("收取失败"));
+        Check.That(!first.HasBuffered<S.Chat>(packet => packet.Message == "QA-ET-REMOVE-BOX"), "空框不能回报收取成功");
         await first.Ping(token);
         await second.Ping(token);
         Check.That(!first.HasBuffered<S.DeleteItem>(packet => packet.UniqueID == submitted) &&

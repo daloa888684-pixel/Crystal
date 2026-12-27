@@ -813,8 +813,9 @@ namespace Server.MirObjects
 
         internal bool TryUseDeathInsurance(UserItem equipped)
         {
-            if (_deathInsuranceUsed || PKRules.DeathInsuranceLimit == 0 ||
-                !StrengthenSystem.TryConsumeMaterials(this, PKRules.DeathInsuranceItem, 1, equipped))
+            if (_deathInsuranceUsed || PKRules.DeathInsuranceLimit == 0 || string.IsNullOrWhiteSpace(PKRules.DeathInsuranceItem) ||
+                !StrengthenSystem.TryConsumeMaterials(this, StrengthenSystem.ConfiguredMaterial(
+                    PKRules.DeathInsuranceItem, PKRules.IniPath, "DeathProtection", "InsuranceItem"), 1, equipped))
                 return false;
 
             _deathInsuranceUsed = true;
@@ -13608,7 +13609,7 @@ namespace Server.MirObjects
 
             UserItem temp = Info.Inventory[from];
 
-            if (temp == null || (temp.RentalInformation != null && temp.RentalInformation.BindingFlags != BindMode.None))
+            if (!CanUseAsMaterial(temp))
             {
                 Enqueue(p);
                 return;
@@ -13758,6 +13759,11 @@ namespace Server.MirObjects
             if (selected.Info.Type == ItemType.Weapon && WeaponUpgradeRules.Room(selected, rules.MaxPoints) == 0)
             {
                 ReceiveChat("该武器已达升级点数上限，未收取费用和材料。", ChatType.System);
+                return;
+            }
+            if (Info.Refine.Any(material => material != null && !CanUseAsMaterial(material)))
+            {
+                ReceiveChat("精炼栏有不能使用的材料，请先取回。未收取费用和材料。", ChatType.System);
                 return;
             }
             var oreTemplate = WeaponUpgradeRules.Material(Envir, false);
