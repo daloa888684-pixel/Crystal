@@ -22,11 +22,11 @@ public static partial class ScriptTriggers
     internal static void Stepped(HumanObject actor, bool running)
     {
         string page = running ? "[@Run]" : "[@Walk]";
-        if (actor is not PlayerObject player || !HasPage(page)) return;
+        if (actor is not PlayerObject { Dead: false } player || !HasPage(page)) return;
         var state = Steps.GetOrCreateValue(player);
         if (Envir.Time < state.Next) return;
         state.Next = Envir.Time + StepGap;
-        Enqueue(player, [page], []);
+        Enqueue(player, [page], new Dictionary<string, string> { [AliveOnly] = "1" }); // 一步踩死了就不跑
     }
 
     /// <summary>说一件武器的事。碎掉的武器已经不在了，名字这些照样能显示。</summary>

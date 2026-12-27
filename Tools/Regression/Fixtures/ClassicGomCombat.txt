@@ -1,6 +1,17 @@
 [@Main]
 #SAY
-<找人/@Look> <找不到/@Nobody> <木桩/@Stake> <清怪/@Clear> <小怪/@Small> <带宝宝/@Pet> <禁火球/@Ban> <放开/@Allow> <残血/@Weak> <自己/@Self> <再来一个/@Two> <一圈/@Ring> <标记/@Mark> <写错/@Bad>
+<找人/@Look> <找不到/@Nobody> <木桩/@Stake> <清怪/@Clear> <小怪/@Small> <带宝宝/@Pet> <禁火球/@Ban> <放开/@Allow> <残血/@Weak> <自己/@Self> <再来一个/@Two> <一圈/@Ring> <标记/@Mark> <切墙/@Wall> <扣别人/@TakeOther> <写错/@Bad>
+
+[@Wall]
+#ACT
+DELMONHPEX 1000 1 0 0 32 28 1 3 0 1
+LOCALMESSAGE "QA-OLD:切了墙" System
+
+[@TakeOther]
+#ACT
+SETCURRTARGET 没有这个人
+DEC <$CSTR(U5)> 100
+LOCALMESSAGE "QA-OLD:没扣到还照给" System
 
 [@Look]
 #ACT

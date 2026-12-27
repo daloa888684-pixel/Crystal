@@ -120,6 +120,10 @@ public static partial class ScriptTriggers
         return spell == Spell.None ? 0 : GomServerInfo.SpellIds(spell).FirstOrDefault();
     }
 
+    // 排队到真正跑，中间人可能死了。死人跑这一页，里面加血就成了“死人有血”。
+    private const string AliveOnly = "CLASSICGOMALIVE";
+    private static bool TooLate(PlayerObject player, Dictionary<string, string> args) => player.Dead && args?.ContainsKey(AliveOnly) == true;
+
     /// <summary>真的打掉血之后。</summary>
     private static void OnClassicGomHit(MapObject source, MapObject victim, int damage, DefenceType type)
     {
@@ -135,7 +139,7 @@ public static partial class ScriptTriggers
 
     private static void QueueCombat(PlayerObject player, string page, MapObject opposite, MonsterObject pet, int damage, int skill)
     {
-        if (player?.Node == null || !HasGomPage(page)) return;
+        if (player?.Node == null || player.Dead || !HasGomPage(page)) return;
         if (TryGetArg(player, CombatMark, out _) || opposite is PlayerObject other && TryGetArg(other, CombatMark, out _)) return; // 触发页面自己打的
 
         lock (CombatRates)
@@ -145,7 +149,7 @@ public static partial class ScriptTriggers
             if (++rate.Count > CombatLimit.Value) return;
         }
 
-        var args = WithCurrentTarget(new Dictionary<string, string> { [CombatMark] = "1" }, opposite);
+        var args = WithCurrentTarget(new Dictionary<string, string> { [CombatMark] = "1", [AliveOnly] = "1" }, opposite);
         AddObjectArgs(args, "TARGET", opposite);
         args["TARGETOBJECTID"] = args[CurrentTargetKey];
         args["TARGETISMONSTER"] = opposite is MonsterObject ? "1" : "0";

@@ -62,11 +62,4 @@ public partial class NPCSegment
 
     private static ulong ClassicGomItemId(ClassicGomCall call) =>
         ulong.TryParse(call.Text(0), NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) ? id : 0;
-
-    static partial void AddClassicGomTriggerTokens(Dictionary<string, Func<PlayerObject, int, string>> table)
-    {
-        // 装备位按 GOM 的编号：0 衣服、1 武器……
-        table["USEITEM"] = (player, position) => 
-            ClassicGomWorn(player, position.ToString(CultureInfo.InvariantCulture))?.UniqueID.ToString(CultureInfo.InvariantCulture) ?? "0";
-    }
 }

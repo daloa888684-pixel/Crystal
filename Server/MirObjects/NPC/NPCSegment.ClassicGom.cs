@@ -44,7 +44,6 @@ public partial class NPCSegment
         AddClassicGomPlayerTokens(table);
         AddClassicGomCombatTokens(table);
         AddClassicGomValueTokens(table);
-        AddClassicGomTriggerTokens(table);
         return table;
     }
 
@@ -63,7 +62,6 @@ public partial class NPCSegment
     static partial void AddClassicGomPlayerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomCombatTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
     static partial void AddClassicGomValueTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
-    static partial void AddClassicGomTriggerTokens(Dictionary<string, Func<PlayerObject, int, string>> table);
 
     #region 载入
 
@@ -286,7 +284,7 @@ public partial class NPCSegment
         {
             if (!ClassicGomTokens.TryGetValue(match.Groups[1].Value, out var read)) return match.Value;
             int number = match.Groups[2].Length is > 0 and < 5 ? int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
-            return player == null ? string.Empty : read(player, number) ?? match.Value;
+            return player == null && !ClassicGomWorldTokens.Contains(match.Groups[1].Value) ? string.Empty : read(player, number) ?? match.Value;
         });
     }
 
