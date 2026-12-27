@@ -3479,7 +3479,7 @@ namespace Server.MirObjects
                     case "CLEARIPBLOCKS":
                         if (!RequireCommandGm()) return;
 
-                        Envir.IPBlocks.Clear();
+                        Envir.ClearAddressRestrictions();
                         break;
 
                     case "GIVEGOLD":

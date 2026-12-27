@@ -75,6 +75,7 @@ namespace Server
                              MaxIP = 5,
                              MaxPacket = 50;
 
+        // 仅保留旧区显式配置的读写，已不参与连接限制。
         public static int IPBlockSeconds = 5;
 
         //HTTP
@@ -470,6 +471,7 @@ namespace Server
             MaxUser = Reader.ReadUInt16("Network", "MaxUser", MaxUser);
             MaxIP = Reader.ReadUInt16("Network", "MaxIP", MaxIP);
             MaxPacket = Reader.ReadUInt16("Network", "MaxPacket", MaxPacket);
+            IPBlockSeconds = Reader.ReadInt32("Network", "IPBlockSeconds", 5, false);
 
             //HTTP
             StartHTTPService = Reader.ReadBoolean("Network", "StartHTTPService", StartHTTPService);
@@ -858,6 +860,8 @@ namespace Server
             Reader.Write("Network", "TimeOut", TimeOut);
             Reader.Write("Network", "MaxUser", MaxUser);
             Reader.Write("Network", "MaxIP", MaxIP);
+            if (int.TryParse(Reader.ReadExisting("Network", "IPBlockSeconds"), out int oldSeconds) && oldSeconds != IPBlockSeconds)
+                Reader.Write("Network", "IPBlockSeconds", IPBlockSeconds);
 
             //HTTP
             Reader.Write("Network", "StartHTTPService", StartHTTPService);
