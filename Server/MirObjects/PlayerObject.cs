@@ -1405,7 +1405,7 @@ namespace Server.MirObjects
             }
 
             //Call Daily NPC
-            if (Info.NewDay && !CrossSiege.IsCenter)
+            if (DailyDue() && !CrossSiege.IsCenter)
             {
                 CallDefaultNPC(DefaultNPCType.Daily);
             }
@@ -8774,6 +8774,7 @@ namespace Server.MirObjects
                 case DefaultNPCType.Daily:
                     key = "Daily";
                     Info.NewDay = false;
+                    ScriptVars.SetInt(this, DailyMark(), DailyNumber());
                     break;
                 case DefaultNPCType.Client:
                     key = "Client";

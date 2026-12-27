@@ -259,13 +259,13 @@ namespace Server.MirObjects
                 case "HOUR":
                     if (parts.Length < 2) return;
 
-                    CheckList.Add(new NPCChecks(CheckType.CheckHour, parts[1]));
+                    CheckList.Add(parts.Length > 2 ? new NPCChecks(CheckType.CheckHour, parts[2], parts[1]) : new NPCChecks(CheckType.CheckHour, parts[1], "=="));
                     break;
 
                 case "MIN":
                     if (parts.Length < 2) return;
 
-                    CheckList.Add(new NPCChecks(CheckType.CheckMinute, parts[1]));
+                    CheckList.Add(parts.Length > 2 ? new NPCChecks(CheckType.CheckMinute, parts[2], parts[1]) : new NPCChecks(CheckType.CheckMinute, parts[1], "=="));
                     break;
 
                 case "CHECKNAMELIST":
@@ -1917,7 +1917,7 @@ namespace Server.MirObjects
                         var hour = Envir.Now.Hour;
                         var hourToCheck = tempUint;
 
-                        failed = hour != hourToCheck;
+                        failed = !Compare(param[1], (uint)hour, hourToCheck);
                         break;
 
                     case CheckType.CheckMinute:
@@ -1931,7 +1931,7 @@ namespace Server.MirObjects
                         var minute = Envir.Now.Minute;
                         var minuteToCheck = tempUint;
 
-                        failed = minute != minuteToCheck;
+                        failed = !Compare(param[1], (uint)minute, minuteToCheck);
                         break;
                     case CheckType.CheckMapLight:
                         var globalLight = Envir.Lights.ToString().ToUpperInvariant();
@@ -2168,7 +2168,7 @@ namespace Server.MirObjects
                         var hour = Envir.Now.Hour;
                         var hourToCheck = tempUint;
 
-                        failed = hour != hourToCheck;
+                        failed = !Compare(param[1], (uint)hour, hourToCheck);
                         break;
 
                     case CheckType.CheckMinute:
@@ -2182,7 +2182,7 @@ namespace Server.MirObjects
                         var minute = Envir.Now.Minute;
                         var minuteToCheck = tempUint;
 
-                        failed = minute != minuteToCheck;
+                        failed = !Compare(param[1], (uint)minute, minuteToCheck);
                         break;
 
                     case CheckType.CheckRange:
@@ -2679,7 +2679,7 @@ namespace Server.MirObjects
                         var hour = Envir.Now.Hour;
                         var hourToCheck = tempUint;
 
-                        failed = hour != hourToCheck;
+                        failed = !Compare(param[1], (uint)hour, hourToCheck);
                         break;
 
                     case CheckType.CheckMinute:
@@ -2693,7 +2693,7 @@ namespace Server.MirObjects
                         var minute = Envir.Now.Minute;
                         var minuteToCheck = tempUint;
 
-                        failed = minute != minuteToCheck;
+                        failed = !Compare(param[1], (uint)minute, minuteToCheck);
                         break;
 
                     case CheckType.CheckNameList:
