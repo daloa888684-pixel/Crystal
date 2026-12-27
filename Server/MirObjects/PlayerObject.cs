@@ -847,6 +847,10 @@ namespace Server.MirObjects
                     if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
                         continue;
 
+                    //装备栏扩展（claude/extra-equip）：扩展装备位死亡掉不掉看 ExtraEquip.ini，红名也一样
+                    if (ExtraEquipTable.IsExtraIndex(i) && !ExtraEquipConfig.CanDeathDrop(i))
+                        continue;
+
                     //背包专属格（claude/bag-side-slots）：专属格死亡掉不掉看 BagSlots.ini
                     if (BagSlotTable.IsBagIndex(i) && !BagSlotConfig.CanDeathDrop(i))
                         continue;

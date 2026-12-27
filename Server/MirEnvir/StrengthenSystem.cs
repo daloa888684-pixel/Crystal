@@ -504,9 +504,13 @@ namespace Server.MirEnvir
             }
 
             bool protect = useProtect && t.ProtectItemName.Length > 0;
-            if (protect && CountItems(player, t.ProtectItemName, item) < t.ProtectCount)
+            //保护符和本级材料配成同一种物品时，两份要一起够才行
+            int protectNeed = t.ProtectCount;
+            if (protect && rule.ItemCount > 0 && Envir.ItemInfoList.Any(info => NameMatches(info, rule.ItemName) && NameMatches(info, t.ProtectItemName)))
+                protectNeed += rule.ItemCount;
+            if (protect && CountItems(player, t.ProtectItemName, item) < protectNeed)
             {
-                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, string.Format("背包里没有足够的 {0}（需要 {1} 个），可以取消勾选“使用保护符”。", ItemLabel(t.ProtectItemName), t.ProtectCount), ChatType.System);
+                Result(player, uniqueID, StrengthenResultType.Error, item.StrengthenLevel, string.Format("背包里没有足够的 {0}（需要 {1} 个），可以取消勾选“使用保护符”。", ItemLabel(t.ProtectItemName), protectNeed), ChatType.System);
                 return;
             }
 

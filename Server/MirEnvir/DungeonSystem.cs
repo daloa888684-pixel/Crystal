@@ -1039,6 +1039,12 @@ namespace Server.MirEnvir
                     {
                         case MonsterObject mob:
                             if (mob.Dead) break;
+                            //人刚被送走、宝宝还没跟过去：先叫回主人身边，跟不过去的才清掉
+                            if (mob.Master is HumanObject { Node: not null } master && master.CurrentMap != map)
+                            {
+                                mob.PetRecall();
+                                if (mob.CurrentMap != map) break;
+                            }
                             mob.EXPOwner = null;
                             mob.LastHitter = null;
                             mob.Die();

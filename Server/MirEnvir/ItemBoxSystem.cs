@@ -521,8 +521,11 @@ namespace Server.MirEnvir
                 case "首饰": return info.Type == ItemType.Necklace || info.Type == ItemType.Bracelet || info.Type == ItemType.Ring;
                 case "防具": return info.Type == ItemType.Armour || info.Type == ItemType.Helmet || info.Type == ItemType.Belt || info.Type == ItemType.Boots;
                 case "装备": return IsEquipment(info.Type);
+                case "专属物品": return info.Type == ItemType.Exclusive;
             }
 
+            //斗笠 面巾 盾牌 魂珠 血石 勋章（claude/extra-equip）
+            if (ExtraEquipTable.TryParseType(text, out ItemType named)) return info.Type == named;
             return Enum.TryParse(text, true, out ItemType type) && info.Type == type;
         }
 
@@ -533,6 +536,8 @@ namespace Server.MirEnvir
                 case ItemType.Weapon: case ItemType.Armour: case ItemType.Helmet: case ItemType.Necklace:
                 case ItemType.Bracelet: case ItemType.Ring: case ItemType.Amulet: case ItemType.Belt:
                 case ItemType.Boots: case ItemType.Stone: case ItemType.Torch: case ItemType.Mount:
+                case ItemType.Hat: case ItemType.Veil: case ItemType.Shield: case ItemType.SoulOrb:
+                case ItemType.BloodStone: case ItemType.Medal: case ItemType.Exclusive:
                     return true;
             }
             return false;
@@ -554,8 +559,9 @@ namespace Server.MirEnvir
                 case ItemType.Stone: return "宝石";
                 case ItemType.Torch: return "火把";
                 case ItemType.Mount: return "坐骑";
+                case ItemType.Exclusive: return "专属物品";
             }
-            return type.ToString();
+            return ExtraEquipTable.TypeName(type) ?? type.ToString();
         }
 
         #endregion
