@@ -20,6 +20,9 @@ internal abstract class ZoneProfile(string name, ulong ticks, uint price = 1) : 
                 CreationIP = "127.0.0.1", CreationDate = new DateTime(2026, 12, 1).AddTicks((long)ticks * 1000 + id) };
             var role = new CharacterInfo { Index = ++world.NextCharacterID, Name = $"QaRole{id:D3}", Class = MirClass.Warrior,
                 AccountInfo = account, CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow, Level = 10, Heroes = new HeroInfo[1] };
+            // 指向一个已经归档的角色：绑定还留着旧编号。
+            role.Inventory[0] = world.CreateFreshItem(world.ItemInfoList[0]);
+            role.Inventory[0].SoulBoundId = 900;
             account.Characters.Add(role);
             world.AccountList.Add(account);
         }
@@ -46,6 +49,8 @@ internal static partial class Scenarios
             var request = new MergeRequest(one, two, lab.WorkspacePath("合区结果"), "B");
             var result = ZoneMergeTool.Merge(ZoneMergeTool.Preflight(request));
             Check.That(result.Counts.Single(count => count.Kind == "账号") is { Main: 3, Secondary: 3, Output: 6 }, "合区账号数不符");
+            Check.That(result.Decisions.Any(text => text.StartsWith("副区有角色已经归档") && text.Contains("物品绑定 3 条")) &&
+                result.Counts.Single(count => count.Kind == "物品实例") is { Main: 3, Secondary: 3, Output: 6 }, "归档角色留下的记录处理不符");
             Refused(new MergeRequest(one, other, lab.WorkspacePath("底板不同"), "B"), "不一致");
             Refused(new MergeRequest(request.Output, two, lab.WorkspacePath("再合一次"), "B"), "已在主区里");
         }
