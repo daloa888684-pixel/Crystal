@@ -14342,7 +14342,7 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (!player.AllowMarriage)
+                if (!player.AllowMarriage && !ScriptAsks) //脚本仪式在页面里问对方（claude/gom-marry-master）
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ProposalNotAllowed), ChatType.System);
                     return;
@@ -14379,7 +14379,7 @@ namespace Server.MirObjects
                 }
 
                 player.MarriageProposal = this;
-                player.Enqueue(new S.MarriageRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.MarriageRequest { Name = Info.Name });
             }
             else
             {
@@ -14497,7 +14497,7 @@ namespace Server.MirObjects
                 }
 
                 player.DivorceProposal = this;
-                player.Enqueue(new S.DivorceRequest { Name = Info.Name });
+                if (!ScriptAsks) player.Enqueue(new S.DivorceRequest { Name = Info.Name });
             }
             else
             {
@@ -14702,7 +14702,7 @@ namespace Server.MirObjects
             {
                 mentor.MentorRequest = null;
 
-                if (!mentor.AllowMentor)
+                if (!mentor.AllowMentor && !ScriptAsks)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerNotAllowMentorRequests), mentor.Info.Name), ChatType.System);
                     return;
@@ -14732,7 +14732,7 @@ namespace Server.MirObjects
                 }
 
                 mentor.MentorRequest = this;
-                mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
+                if (!ScriptAsks) mentor.Enqueue(new S.MentorRequest { Name = Info.Name, Level = Info.Level });
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RequestSent), ChatType.System);
             }
 
