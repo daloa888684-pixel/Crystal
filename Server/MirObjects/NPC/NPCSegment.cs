@@ -5110,6 +5110,11 @@ namespace Server.MirObjects
                                         {
                                             player.GainItem(item);
                                         }
+                                        else if (player is PlayerObject receiver)
+                                        {
+                                            receiver.GainItemMail(item, 1);
+                                            receiver.ReceiveChat("背包放不下，东西寄到邮箱了。", ChatType.System);
+                                        }
                                     }
                                 }
                             }

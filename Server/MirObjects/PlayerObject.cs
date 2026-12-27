@@ -883,7 +883,7 @@ namespace Server.MirObjects
                     if (rate is int percentRate && !ItemInstanceStore.MustDropOnce(item) &&
                         (percentRate == 0 || Envir.Random.Next(100) >= percentRate)) continue;
                     // 单设部位命中按一堆结算，未单设沿用原版拆分数量。
-                    if (!rate.HasValue && item.Count > 1 && !ItemInstanceStore.MustDropOnce(item))
+                    if (!rate.HasValue && item.Count > 1 && item.RentalInformation == null && !ItemInstanceStore.MustDropOnce(item))
                     {
                         var percent = Envir.RandomomRange(10, 4);
                         var count = (ushort)Math.Ceiling(item.Count / 10F * percent);
@@ -893,7 +893,8 @@ namespace Server.MirObjects
 
                         if (ScriptKeepOnDeath(item, i, true, count) || Info.Equipment[i] != item) continue; //拦截触发点：这件不掉（claude/script-triggers）
 
-                        var temp2 = Envir.CreateFreshItem(item.Info);
+                        var temp2 = item.Clone(); //限时、绑定、鉴定这些要跟着分出去的那份
+                        temp2.UniqueID = Envir.CreateFreshItem(item.Info).UniqueID;
                         ItemInstanceStore.Copy(item, temp2);
                         temp2.Count = count;
 
@@ -4133,6 +4134,12 @@ namespace Server.MirObjects
 
                     case "ADDINVENTORY":
                         {
+                            if (Info.Inventory.Length >= 86)
+                            {
+                                ReceiveChat("背包已经开到最大了。", ChatType.System);
+                                ChatTime = 0;
+                                break;
+                            }
                             int openLevel = (int)((Info.Inventory.Length - 46) / 4);
                             uint openGold = (uint)(1000000 + openLevel * 1000000);
                             if (Account.Gold >= openGold)
@@ -5827,6 +5834,14 @@ namespace Server.MirObjects
                 return;
             }
 
+            //租来的装备要连镶嵌一起还
+            if (temp.RentalInformation != null && temp.RentalInformation.BindingFlags.HasFlag(BindMode.DontUpgrade))
+            {
+                ReceiveChat("租来的装备不能拆。", ChatType.System);
+                Enqueue(p);
+                return;
+            }
+
             if (!CanRemoveItem(gridTo, slotTemp)) return;
 
             if (gridTo == MirGridType.Storage &&
@@ -6712,7 +6727,7 @@ namespace Server.MirObjects
                         case 15: //Increase Hero Inventory
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MustBeUsedOnHero), ChatType.Hint);
                             Enqueue(p);
-                            break;
+                            return;
                     }
                     break;
                 case ItemType.Book:
@@ -8091,7 +8106,7 @@ namespace Server.MirObjects
             }
 
             if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Drop) ||
-                temp.Info.Bind.HasFlag(BindMode.DontDrop))
+                temp.Info.Bind.HasFlag(BindMode.DontDrop) || SlotBlocks(temp, S.InstanceItemRestrictions.Drop, BindMode.DontDrop))
             {
                 Enqueue(p);
                 return;
@@ -8917,7 +8932,8 @@ namespace Server.MirObjects
                     return;
                 }
 
-                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Sell))
+                if (temp.Info.Bind.HasFlag(BindMode.DontSell) || ItemInstanceStore.HasMailRule(temp, EtMailRule.Sell) ||
+                    SlotBlocks(temp, S.InstanceItemRestrictions.Trade, BindMode.DontSell))
                 {
                     Enqueue(p);
                     return;
@@ -9238,9 +9254,15 @@ namespace Server.MirObjects
             Enqueue(p);
         }
 
+        // 装备里镶着的东西也有自己的限制，整件转手时一起算
+        internal static bool SlotBlocks(UserItem item, S.InstanceItemRestrictions action, BindMode modes) =>
+            item.Slots != null && item.Slots.Any(slot => slot?.Info != null && (ItemInstanceStore.Blocks(slot, action) || (slot.Info.Bind & modes) != 0 ||
+                (slot.RentalInformation != null && (slot.RentalInformation.BindingFlags & modes) != 0)));
+
         private static bool CanListMarketItem(UserItem item) =>
             item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
             !ItemInstanceStore.HasMailRule(item, EtMailRule.Market | EtMailRule.Sell) &&
+            !SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontSell | BindMode.DontTrade) &&
             (item.Info.Bind & (BindMode.DontSell | BindMode.DontTrade)) == 0 &&
             (item.RentalInformation == null ||
              (item.RentalInformation.BindingFlags & (BindMode.DontSell | BindMode.DontTrade)) == 0);
@@ -11141,7 +11163,8 @@ namespace Server.MirObjects
                     // 行会仓库可以交由他人取走，不属于同账号角色共用的个人仓库。
                     if (ItemInstanceStore.HasAccountOrAddressBinding(Info.Inventory[from]) ||
                         ItemInstanceStore.Blocks(Info.Inventory[from], S.InstanceItemRestrictions.Store) ||
-                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore))
+                        Info.Inventory[from].Info.Bind.HasFlag(BindMode.DontStore) ||
+                        SlotBlocks(Info.Inventory[from], S.InstanceItemRestrictions.Store, BindMode.DontStore))
                     {
                         Enqueue(p);
                         return;
@@ -11192,11 +11215,7 @@ namespace Server.MirObjects
                         Enqueue(p);
                         return;
                     }
-                    if (MyGuild.StoredItems[from].Item.Info.Bind.HasFlag(BindMode.DontStore))
-                    {
-                        Enqueue(p);
-                        return;
-                    }
+                    //「不能存仓」只管存进去，已经在里面的要能取出来
                     Info.Inventory[to] = MyGuild.StoredItems[from].Item;
                     MyGuild.StoredItems[from] = null;
                     MyGuild.SendServerPacket(new S.GuildStorageItemChange() { Type = 1, User = Info.Index, To = to, From = from });
@@ -11534,7 +11553,7 @@ namespace Server.MirObjects
             }
 
             if (ItemInstanceStore.Blocks(temp, S.InstanceItemRestrictions.Trade) ||
-                temp.Info.Bind.HasFlag(BindMode.DontTrade))
+                temp.Info.Bind.HasFlag(BindMode.DontTrade) || SlotBlocks(temp, S.InstanceItemRestrictions.Trade, BindMode.DontTrade))
             {
                 Enqueue(p);
                 return;
@@ -12849,6 +12868,7 @@ namespace Server.MirObjects
                 UserItem item = Info.Inventory[slot];
                 if (ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
                     item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
+                    SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontTrade | BindMode.NoMail) ||
                     (item.RentalInformation != null &&
                      (item.RentalInformation.BindingFlags.HasFlag(BindMode.DontTrade) ||
                       item.RentalInformation.BindingFlags.HasFlag(BindMode.NoMail))))
@@ -15285,7 +15305,7 @@ namespace Server.MirObjects
             if (ItemRentalItemLocked)
                 return;
 
-            if (ItemRentalPartner == null)
+            if (ItemRentalPartner == null || RentalTermsLocked())
                 return;
 
             ItemRentalPeriodLength = days;
@@ -15296,7 +15316,7 @@ namespace Server.MirObjects
         {
             var packet = new S.DepositRentalItem { From = from, To = to, Success = false };
 
-            if (ItemRentalItemLocked || ItemRentalPartner == null || ItemRentalPartner.ItemRentalPartner != this)
+            if (ItemRentalItemLocked || ItemRentalPartner == null || ItemRentalPartner.ItemRentalPartner != this || RentalTermsLocked())
             {
                 Enqueue(packet);
                 return;
@@ -15362,7 +15382,7 @@ namespace Server.MirObjects
         {
             var packet = new S.RetrieveRentalItem { From = from, To = to, Success = false };
 
-            if (ItemRentalItemLocked)
+            if (ItemRentalItemLocked || RentalTermsLocked())
             {
                 Enqueue(packet);
                 return;
@@ -15401,6 +15421,14 @@ namespace Server.MirObjects
             }
 
             Enqueue(packet);
+        }
+
+        // 对方按看到的物品和天数锁了租金，之后不能再换
+        private bool RentalTermsLocked()
+        {
+            if (ItemRentalPartner?.ItemRentalFeeLocked != true) return false;
+            ReceiveChat("对方已经锁定租金，要改请先取消这次租借。", ChatType.System);
+            return true;
         }
 
         private void UpdateRentalItem()
@@ -15484,7 +15512,9 @@ namespace Server.MirObjects
 
             S.ItemRentalLock p = new S.ItemRentalLock { Success = false, GoldLocked = false, ItemLocked = false };
 
-            if (ItemRentalFeeAmount > 0)
+            if (ItemRentalFeeAmount > 0 && ItemRentalPartner.ItemRentalDepositedItem == null)
+                ReceiveChat("对方还没有放上物品。", ChatType.System);
+            else if (ItemRentalFeeAmount > 0)
             {
                 ItemRentalFeeLocked = true;
                 p.GoldLocked = true;
