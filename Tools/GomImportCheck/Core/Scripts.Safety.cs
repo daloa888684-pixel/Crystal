@@ -17,6 +17,15 @@ public sealed partial class ScriptConverter
     /// <summary>给东西、收东西、改等级的命令，GOM 和引擎的名字都算。</summary>
     private static readonly Regex Stake = new(@"^(H\.)?(GIVE\w*|TAKE(?!ON|OFF)\w*|DELITEM\w*|SUB\w*|RECLAIM\w*|REDUCE\w*|ADDSKILL|CONFERTITLE|(AUTO(ADD|SUB))?GAME(GOLD|POINT|DIAMOND|GIRD)|CREDITPOINT|CHANGELEVEL|CHANGEEXP|RENEWLEVEL|SETREBIRTH|THROWITEM\w*|(USE)?BONUSPOINT|CHANGEHUMNAME|\w*UPGRADEITEM\w*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    /// <summary>关了对话或者下线就不算数的变量，算来算去不影响别的。</summary>
+    private static readonly Regex Scratch = new(@"^(MOV|INC|DEC|MUL|DIV|MOVR|MOD|PERCENT|CALCPER)\s+[PDMNSI]\$?\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>真的办了一件事：给、收、加名单、记变量、传送、加属性……除了说话、特效和临时变量，别的都算。</summary>
+    private static bool Works(string line) => !Talk.IsMatch(First(line)) && !Harmless.IsMatch(First(line)) && !AutoJump.IsMatch(line) && !Scratch.IsMatch(line);
+
+    /// <summary>页里有认不出的命令，已经注释掉了：这一页要办的事缺了一步。</summary>
+    private readonly HashSet<(string File, string Label)> _undone = [];
+
     /// <summary>当场或者一会儿就跑到别的页，不用玩家点。</summary>
     private static readonly Regex AutoJump = new(@"^(GOTO|DELAYGOTO|DELAYCALL|RANDOMGOTO|LOOPGOTO|GROUPGOTO|CALLEX)\s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -25,17 +34,25 @@ public sealed partial class ScriptConverter
     private static bool Blank(string line) => line.Length == 0 || line[0] == ';' || line.StartsWith("//") || line is "{" or "}";
 
     /// <summary>一页里真正要执行的动作行（不含条件和对话）。</summary>
-    private IEnumerable<string> Acts(ScriptPage page)
+    private IEnumerable<string> Acts(ScriptPage page) => Branches(page).SelectMany(b => b);
+
+    /// <summary>动作行按 #ACT、#ELSEACT 一支一支分开。</summary>
+    private List<List<string>> Branches(ScriptPage page)
     {
+        var branches = new List<List<string>>();
         bool act = false;
         foreach (var (_, raw) in page.Lines)
         {
             string line = Constant(raw);
             if (Blank(line)) continue;
-            if (line[0] == '#') { act = Regex.IsMatch(line, @"^#\s*((ELSE)?ACT|CALL\w*)\b", RegexOptions.IgnoreCase); continue; }
-            if (act) yield return line;
+            if (line[0] == '#') { if (act = Regex.IsMatch(line, @"^#\s*((ELSE)?ACT|CALL\w*)\b", RegexOptions.IgnoreCase)) branches.Add([]); continue; }
+            if (act) branches[^1].Add(line);
         }
+        return branches;
     }
+
+    /// <summary>这一页除了说话还会办事。</summary>
+    private bool DoesThings(ScriptPage page) => Acts(page).Any(Works);
 
     /// <summary>这一页自己会给、会收、会改等级。</summary>
     private bool HasStakes(ScriptPage page) => Acts(page).Any(l => Stake.IsMatch(First(l)) || Deducts(First(l), l));
@@ -75,7 +92,7 @@ public sealed partial class ScriptConverter
         return null;
     }
 
-    /// <summary>从这一页点得到、跳得到的页里，有没有只给不收的。有的话，这一页挡人的条件就不能少。已经停用的页不算。</summary>
+    /// <summary>从这一页点得到、跳得到的页里，有没有不收东西就办事的（白给、传送、加属性、开会员）。有的话，这一页挡人的条件就不能少。已经停用的页不算。</summary>
     private bool LeadsToGift((string File, string Label) start)
     {
         var seen = new HashSet<(string, string)> { start };
@@ -83,8 +100,7 @@ public sealed partial class ScriptConverter
         while (queue.TryDequeue(out var key))
         {
             if (PageAt(key) is not { } page || key != start && _stops.ContainsKey(key)) continue;
-            var acts = Acts(page).ToList();
-            if (acts.Any(l => Stake.IsMatch(First(l)) && !Deducts(First(l), l)) && !acts.Any(l => Deducts(First(l), l))) return true;
+            if (Branches(page).Any(b => b.Any(Works) && !b.Any(l => Deducts(First(l), l)))) return true;
             foreach (var next in Calls(page)) if (seen.Add(next)) queue.Enqueue(next);
             foreach (var (_, text) in page.Lines)
                 if (!TextFile.Skip(text))
