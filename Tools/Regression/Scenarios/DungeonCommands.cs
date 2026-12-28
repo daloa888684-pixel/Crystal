@@ -35,17 +35,17 @@ internal static partial class Scenarios
             await b.Ping(token);
             Check.That(!b.HasBuffered<S.DungeonTimer>(t => t.SecondsLeft > 180), "其他实例的计时被改变");
 
-            for (int attempt = 0; attempt < 6; attempt++)
-            {
-                await a.Ping(token);
-                var target = a.Monsters[first].Location;
-                if (Functions.MaxDistance(a.Location, target) <= 1) break;
-                await Step(a, () => Functions.PointMove(a.Location, Functions.DirectionFromPoint(a.Location, target), 1), token);
-                await Task.Delay(450, token);
-            }
-            await Task.Delay(700, token);
             await a.Ping(token);
             Point mob = a.Monsters[first].Location;
+            for (int steps = 0; steps < 6 && Functions.MaxDistance(a.Location, mob) > 1; steps++)
+            {
+                Point next = Functions.PointMove(a.Location, Functions.DirectionFromPoint(a.Location, mob), 1);
+                await Step(a, () => next, token);
+                // 等行走动作结束再取同一只怪的最新位置，确认相邻后直接出手。
+                await Task.Delay(700, token);
+                await a.Ping(token);
+                mob = a.Monsters[first].Location;
+            }
             Check.That(Functions.MaxDistance(a.Location, mob) == 1, $"副本内击杀距离异常 {a.Location} {mob}");
             await Swing(a, Functions.DirectionFromPoint(a.Location, mob), token);
             await a.Expect<S.ObjectDied>(token, p => p.ObjectID == first);
