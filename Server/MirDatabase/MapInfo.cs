@@ -239,6 +239,9 @@ namespace Server.MirDatabase
             SafeZones.Add(new SafeZoneInfo { Info = this });
         }
 
+        // 已有刷新点不在编辑器清理范围内，只有本次新增的空行才丢弃。
+        public static bool KeepRespawn(RespawnInfo row, bool added) => !added || row.MonsterIndex > 0;
+
         public void CreateRespawnInfo()
         {
             Respawns.Add(new RespawnInfo { RespawnIndex = ++EditEnvir.RespawnIndex });

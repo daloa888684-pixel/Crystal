@@ -21,6 +21,18 @@ public static class ExtraMapSafeZones
                     throw new FormatException($"第 {entry.Row} 行的地图不存在，或中心坐标不可走。");
         }
 
+        else
+        {
+            foreach (var entry in entries)
+            {
+                if (Envir.Edit.MapInfoList.Any(map => map.ScriptMirrorAlias == null &&
+                    string.Equals(map.FileName, entry.MapKey, StringComparison.OrdinalIgnoreCase))) continue;
+                string reason = $"第 {entry.Row} 行找不到地图“{entry.MapKey}”，请核对地图资源键。";
+                MessageQueue.Instance.Enqueue($"配置报错｜{FileName}｜{reason}");
+                throw new FormatException(reason);
+            }
+        }
+
         (original ?? new EditorFile(FileName)).Write(FileName, text);
     }
 

@@ -110,7 +110,11 @@ namespace Server
                            RequireStoragePassword = true;
 
         public static volatile ServerPackets.ClientDisplayOptions ClientDisplay = new();
+        public const int MinimumResolution = 1;
         public static int AllowedResolution = 1024;
+
+        public static bool ValidTrustedAddress(string text) =>
+            System.Net.IPAddress.TryParse(text, out var address) && address.ToString() == text;
 
         //Optional
         public static bool SafeZoneBorder = false,
