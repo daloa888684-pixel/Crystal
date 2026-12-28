@@ -5,6 +5,7 @@ namespace Server
 {
     internal sealed class MapParameterForm : Form
     {
+        private readonly EditorFile _original = new(MapParameters.ConfigPath);
         private readonly ComboBox _maps = new();
         private readonly PropertyGrid _fields = new();
         private readonly Dictionary<string, MapParameterRule> _rules;
@@ -88,7 +89,7 @@ namespace Server
         {
             try
             {
-                MapParameters.SaveConfig(_rules);
+                MapParameters.SaveConfig(_rules, _original);
                 MessageBox.Show(this, "地图参数已保存并重新加载。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)

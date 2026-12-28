@@ -8,7 +8,7 @@ public sealed record QuestMissionSettings(bool Enabled, string Pages, string Scr
     private const string EnabledLine = ";!QMissionEnabled=";
     private const string PagesLine = ";!QMissionPages=";
     private const string Example = "[@Login]\n; 登录时执行，可留空。\n\n[@主线任务]\n#SAY\n欢迎查看主线任务。\n";
-    internal static string FileName => Path.Combine(Settings.EnvirPath, "Market_Def", "QMission-0.txt");
+    public static string FileName => Path.Combine(Settings.EnvirPath, "Market_Def", "QMission-0.txt");
 
     public static QuestMissionSettings Read()
     {
@@ -31,7 +31,7 @@ public sealed record QuestMissionSettings(bool Enabled, string Pages, string Scr
         return new(enabled, pages, script.ToString());
     }
 
-    public void Save()
+    public void Save(EditorFile original = null)
     {
         string[] entries = EntryLabels();
         foreach (string line in ReadLines(Script))
@@ -47,18 +47,7 @@ public sealed record QuestMissionSettings(bool Enabled, string Pages, string Scr
                 throw new FormatException("公开任务页必须在脚本中有对应的 [@页名]。");
         }
 
-        string path = FileName;
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        string pending = path + ".tmp";
-        try
-        {
-            File.WriteAllText(pending, $"{EnabledLine}{Enabled}\n{PagesLine}{string.Join(",", entries.Select(entry => entry[2..^1]))}\n{Script}");
-            File.Move(pending, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(pending)) File.Delete(pending);
-        }
+        (original ?? new EditorFile(FileName)).Write(FileName, $"{EnabledLine}{Enabled}\n{PagesLine}{string.Join(",", entries.Select(entry => entry[2..^1]))}\n{Script}");
     }
 
     internal string[] EntryLabels()

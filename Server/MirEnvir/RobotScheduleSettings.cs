@@ -7,7 +7,7 @@ public sealed record RobotScheduleSettings(bool Enabled, string Script)
 {
     private const string Header = ";!RobotSchedulesEnabled=";
     private const string Example = "; #AutoRun NPC SEC 30 @公告\n; [@公告]\n; #ACT\n; GLOBALMESSAGE \"欢迎来到本区。\" System\n";
-    internal static string FileName => Path.Combine(Settings.EnvirPath, "Robot_def", "RobotManage.txt");
+    public static string FileName => Path.Combine(Settings.EnvirPath, "Robot_def", "RobotManage.txt");
 
     public static RobotScheduleSettings Read()
     {
@@ -20,21 +20,10 @@ public sealed record RobotScheduleSettings(bool Enabled, string Script)
         return new(enabled, end < 0 ? "" : text[(end + 1)..]);
     }
 
-    public void Save()
+    public void Save(EditorFile original = null)
     {
         ReadRules();
-        string path = FileName;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(pending, $"{Header}{Enabled}\n{Script}", new UTF8Encoding(false));
-            File.Move(pending, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(pending)) File.Delete(pending);
-        }
+        (original ?? new EditorFile(FileName)).Write(FileName, $"{Header}{Enabled}\n{Script}");
     }
 
     internal sealed record Rule(string Page, TimeSpan Interval, DayOfWeek? Day, TimeOnly Time)

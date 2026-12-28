@@ -43,8 +43,10 @@ internal sealed class M2QuestMissionForm : Form
         Controls.Add(content);
         CancelButton = close;
 
+        EditorFile original = null;
         try
         {
+            original = new EditorFile(QuestMissionSettings.FileName);
             var settings = QuestMissionSettings.Read();
             enabled.Checked = settings.Enabled;
             entries.Text = settings.Pages;
@@ -60,7 +62,7 @@ internal sealed class M2QuestMissionForm : Form
         {
             try
             {
-                new QuestMissionSettings(enabled.Checked, entries.Text.Trim(), script.Text).Save();
+                new QuestMissionSettings(enabled.Checked, entries.Text.Trim(), script.Text).Save(original);
                 status.Text = "已保存 QMission-0.txt。点重读或重启服务端后生效。";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)

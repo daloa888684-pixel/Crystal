@@ -12,6 +12,7 @@ internal sealed class M2ExtraSafeZonesForm : Form
         MinimumSize = new Size(510, 305);
         AutoScaleMode = AutoScaleMode.Font;
 
+        var original = new EditorFile(ExtraMapSafeZones.FileName);
         var box = new TextBox
         {
             Name = "ExtraSafeZonesText", Dock = DockStyle.Fill, Multiline = true, WordWrap = false,
@@ -47,7 +48,7 @@ internal sealed class M2ExtraSafeZonesForm : Form
         {
             try
             {
-                ExtraMapSafeZones.Save(box.Text);
+                ExtraMapSafeZones.Save(box.Text, original);
                 status.Text = "已保存 Envir/ExtraSafeZones.txt，服务端重启后生效。";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)

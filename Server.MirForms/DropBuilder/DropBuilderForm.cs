@@ -17,6 +17,7 @@ namespace Server.MirForms.DropBuilder
 
     public partial class DropGenForm : Form
     {
+        private EditorFile original;
         string Gold = "0", GoldOdds = string.Empty;
 
         public DropGenForm()
@@ -86,8 +87,7 @@ namespace Server.MirForms.DropBuilder
             }
 
             string line = $"1/{odds} {name.Replace(" ", string.Empty)}{(QuestOnlyCheckBox.Checked ? " Q" : string.Empty)}";
-            textBoxDropList.Text = DropFileText.AddItem(textBoxDropList.Text, page.Tag.ToString(), line);
-            SaveDropFile();
+            SaveDropFile(DropFileText.AddItem(textBoxDropList.Text, page.Tag.ToString(), line));
         }
 
         // Choose another monster.
@@ -97,7 +97,18 @@ namespace Server.MirForms.DropBuilder
                 return;
 
             string path = GetPathOfSelectedItem();
-            textBoxDropList.Text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            original = null;
+            try
+            {
+                var current = new EditorFile(path);
+                textBoxDropList.Text = current.Text();
+                original = current;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
+            {
+                textBoxDropList.Clear();
+                MessageBox.Show(this, $"读取爆率文件失败，不能保存。{error.Message}");
+            }
             RefreshGoldFields();
 
             textBoxMinLevel.Text = string.Empty;
@@ -132,22 +143,30 @@ namespace Server.MirForms.DropBuilder
         }
 
         // Save the monster.txt drop file
-        private void SaveDropFile()
+        private bool SaveDropFile(string text, bool manual = false)
         {
-            var dropFile = GetPathOfSelectedItem();
-
-            if (dropFile == null) return;
-
-            string pending = Path.Combine(Path.GetDirectoryName(dropFile), Path.GetRandomFileName());
+            string path = GetPathOfSelectedItem();
+            if (path == null || original == null) return false;
             try
             {
-                File.WriteAllText(pending, textBoxDropList.Text);
-                File.Move(pending, dropFile, overwrite: true);
+                original.Check(path);
+                if (manual)
+                {
+                    var warnings = DropInfo.CheckEditorText(Envir, path, text);
+                    foreach (string warning in warnings) MessageQueue.Instance.Enqueue($"爆率文件 {path} {warning}");
+                    if (warnings.Count > 0 && MessageBox.Show(this,
+                        $"{Path.GetFileName(path)} 有以下内容读不懂：\r\n{string.Join("\r\n", warnings)}\r\n仍要写入吗？",
+                        "核对爆率", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                        return false;
+                }
+                original.Write(path, text);
+                textBoxDropList.Text = text;
+                return true;
             }
-            finally
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                if (File.Exists(pending))
-                    File.Delete(pending);
+                MessageBox.Show(this, error.Message, "爆率未保存");
+                return false;
             }
         }
 
@@ -173,7 +192,7 @@ namespace Server.MirForms.DropBuilder
         {
             if (!textBoxDropList.ReadOnly)
             {
-                SaveDropFile();
+                if (!SaveDropFile(textBoxDropList.Text, manual: true)) return;
                 RefreshGoldFields();
 
                 textBoxDropList.ReadOnly = true;
@@ -182,6 +201,7 @@ namespace Server.MirForms.DropBuilder
 
                 buttonAdd.Enabled = true;
                 listBoxMonsters.Enabled = true;
+                textBoxSearch.Enabled = true;
                 tabControlSeperateItems.Enabled = true;
                 groupBoxGold.Enabled = true;
                 groupBoxItem.Enabled = true;
@@ -195,6 +215,7 @@ namespace Server.MirForms.DropBuilder
 
                 buttonAdd.Enabled = false;
                 listBoxMonsters.Enabled = false;
+                textBoxSearch.Enabled = false;
                 tabControlSeperateItems.Enabled = false;
                 groupBoxGold.Enabled = false;
                 groupBoxItem.Enabled = false;
@@ -228,8 +249,7 @@ namespace Server.MirForms.DropBuilder
                 return;
             }
 
-            textBoxDropList.Text = DropFileText.SetGold(textBoxDropList.Text, odds, amount);
-            SaveDropFile();
+            if (!SaveDropFile(DropFileText.SetGold(textBoxDropList.Text, odds, amount))) return;
             RefreshGoldFields();
             tabControlSeperateItems.Focus();
         }

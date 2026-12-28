@@ -360,7 +360,56 @@ namespace Server.MirDatabase
             return result;
         }
 
-        public static DropInfo FromLine(string s)
+        public static List<string> CheckEditorText(Envir world, string file, string text)
+        {
+            var errors = new List<string>();
+            var groups = new Stack<int>();
+            int pending = 0, number = 0;
+            void Report(int row, string reason) => errors.Add($"第 {row} 行，{reason}");
+
+            using var reader = new StringReader(text);
+            while (reader.ReadLine() is { } raw)
+            {
+                number++;
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith(';')) continue;
+                var insert = Regex.Match(line, @"^#INSERT \[(.*?)\]$", RegexOptions.IgnoreCase);
+                if (insert.Success)
+                {
+                    string include = Path.Combine(Settings.DropPath, insert.Groups[1].Value);
+                    if (!File.Exists(include)) Report(number, "找不到引用文件");
+                    else if (Path.GetFullPath(include).Equals(Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
+                        Report(number, "不能引用自身");
+                    continue;
+                }
+                foreach (string part in ParseGomGroups([line]))
+                {
+                    if (pending != 0)
+                    {
+                        int start = pending;
+                        pending = 0;
+                        if (part == "{") { groups.Push(start); continue; }
+                        Report(start, "组后面缺少左括号");
+                    }
+                    if (part == "}")
+                    {
+                        if (groups.Count == 0) Report(number, "多余的右括号");
+                        else groups.Pop();
+                        continue;
+                    }
+                    var drop = FromLine(part, world);
+                    if (drop == null) Report(number, "请检查几率、物品名或金币数量");
+                    else if (drop.GroupedDrop != null) pending = number;
+                }
+            }
+            if (pending != 0) Report(pending, "组后面缺少左括号");
+            foreach (int row in groups) Report(row, "组缺少右括号");
+            return errors;
+        }
+
+        public static DropInfo FromLine(string s) => FromLine(s, Envir);
+
+        private static DropInfo FromLine(string s, Envir world)
         {
             string[] parts = s.Split(new[] {' '}, StringSplitOptions.RemoveEmptyEntries);
 
@@ -390,7 +439,7 @@ namespace Server.MirDatabase
             {
                 int page = parts[1].IndexOf("|@", StringComparison.Ordinal);
                 if (page > 0) (parts[1], info.Page) = (parts[1][..page], parts[1][(page + 1)..]);
-                info.Item = Envir.GetItemInfo(parts[1]);
+                info.Item = world.GetItemInfo(parts[1]);
                 if (info.Item == null) return null;
 
                 if (parts.Length > 2)

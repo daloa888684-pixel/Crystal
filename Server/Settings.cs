@@ -893,6 +893,13 @@ namespace Server
             }
         }
 
+        public static void SaveShopRate(short rate)
+        {
+            if (rate < 1) throw new ArgumentOutOfRangeException(nameof(rate));
+            Reader.WriteBatch(() => Reader.Write("Database", "CredxGold", rate));
+            CredxGold = rate;
+        }
+
         private static void SaveSetup() => Reader.WriteBatch(WriteSetup);
 
         private static void WriteSetup()

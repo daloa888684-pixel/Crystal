@@ -5,6 +5,7 @@ namespace Server
 {
     internal sealed class CurrencyConfigForm : Form
     {
+        private readonly InIReader _file = new(CurrencySystem.ConfigPath);
         private readonly DataGridView _rows = new()
         {
             Dock = DockStyle.Fill,
@@ -37,7 +38,14 @@ namespace Server
             foreach (DataGridViewColumn column in _rows.Columns)
                 column.SortMode = DataGridViewColumnSortMode.NotSortable;
 
-            var rules = CurrencySystem.Rules;
+            IReadOnlyList<CurrencyRule> rules;
+            string readError = null;
+            try { rules = CurrencySystem.ReadRules(_file); }
+            catch (InvalidDataException error)
+            {
+                readError = error.Message;
+                rules = CurrencySystem.Rules;
+            }
             for (int i = 0; i < rules.Count; i++)
             {
                 CurrencyRule rule = rules[i];
@@ -56,6 +64,11 @@ namespace Server
 
             var save = new Button { Text = "保存并关闭", AutoSize = true };
             save.Click += (_, _) => SaveRules();
+            if (readError != null)
+            {
+                save.Enabled = false;
+                Shown += (_, _) => MessageBox.Show(this, readError + " 请修正货币配置后重新打开。");
+            }
             AcceptButton = save;
             var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
             CancelButton = cancel;
@@ -102,7 +115,7 @@ namespace Server
 
             try
             {
-                CurrencySystem.Save(rules);
+                CurrencySystem.Save(rules, _file);
                 DialogResult = DialogResult.OK;
                 Close();
             }
