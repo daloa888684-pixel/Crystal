@@ -23,8 +23,8 @@ public partial class Envir
     // 上次和账号一起提交成功的行会、城堡内容。按内容比较，哪里改了行会都不会漏存。
     private readonly Dictionary<string, byte[]> publishedCompanions = new();
     private bool guildSkipped;
-    // 取出来还没提交成的小文件和二手货。改动标记取的时候就清了，没提交成要跟着下一批再写。只在持有 AccountPublication 时动。
-    private readonly Dictionary<string, DurableStore.Extra> waitingExtras = new();
+    // 取出来还没提交成的小文件和二手货。改动标记取的时候就清了，没提交成要跟着下一批再写。只在持有 AccountPublication 时改，超时另存时也要能取快照。
+    private readonly ConcurrentDictionary<string, DurableStore.Extra> waitingExtras = new();
     private volatile bool saveAccountsSoon;
 
     /// <summary>主循环下一秒就存一次账号，不等定时。</summary>
@@ -195,7 +195,7 @@ public partial class Envir
                 catch (Exception error) { Alarm(Area.账号备份, "配套备份准备失败，继续保存主档", error); }
             }
             accountBatchIncomplete = true;
-            CaptureExtras();
+            CaptureExtras(waitingExtras);
             var extras = waitingExtras.Values.ToArray();
             using var stream = new MemoryStream();
             SaveAccounts(stream);
@@ -210,7 +210,7 @@ public partial class Envir
                     DurableStore.Commit(account, details, companions, creating, extras);
                     foreach (var file in extras)
                     {
-                        if (waitingExtras.TryGetValue(file.Key, out var latest) && ReferenceEquals(latest, file)) waitingExtras.Remove(file.Key);
+                        if (waitingExtras.TryGetValue(file.Key, out var latest) && ReferenceEquals(latest, file)) waitingExtras.TryRemove(file.Key, out _);
                         file.Published?.Invoke();
                     }
                     foreach (var file in companions)
@@ -359,13 +359,15 @@ public partial class Envir
         Directory.CreateDirectory(castlePath);
         foreach (var castle in ConquestList.Where(castle => castle.Info != null))
             DurableStore.Write(Path.Combine(castlePath, castle.Info.Index + ".mcd"), castle.Save);
-        // 小文件和二手货只留和磁盘上不一样的。标记不动，放开以后照样进下一批。
-        foreach (var file in new[] { CharacterExtraStore.Capture(), ScriptVars.Capture(), PlayerAttrSystem.Capture(), GomAdminRates.Capture() })
-            if (file != null) DurableStore.Write(Path.Combine(directory, file.Key), writer => writer.Write(file.Data));
-        string goodsPath = Path.Combine(directory, "Goods");
-        Directory.CreateDirectory(goodsPath);
-        foreach (var npc in MapList.SelectMany(map => map.NPCs).Where(npc => npc.Info.Index >= 0 && npc.NeedSave))
-            DurableStore.Write(Path.Combine(goodsPath, npc.Info.Index + ".msd"), writer => writer.Write(GoodsRecord(npc)));
+        // 上一批取走的改动仍在队列里。另存只在副本上补入更新的内容，不清标记也不确认提交。
+        var extras = new ConcurrentDictionary<string, DurableStore.Extra>(waitingExtras.ToArray());
+        CaptureExtras(extras, recovery: true);
+        Directory.CreateDirectory(Path.Combine(directory, "Goods"));
+        foreach (var file in extras.Values)
+        {
+            string path = DurableStore.ExtraFile(file.Key, directory) ?? throw new InvalidDataException($"未知配套文件 {file.Key}");
+            DurableStore.Write(path, writer => writer.Write(file.Data));
+        }
         // 不能再次进入尚未完成的侧文件写入过程。主档最后生成，目录永不自动覆盖运行数据。
         DurableStore.Write(Path.Combine(directory, Path.GetFileName(AccountPath)), WriteAccountContents);
         Alarm(Area.账号补存, $"等待替换超时，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
@@ -408,19 +410,22 @@ public partial class Envir
     /// 取这一刻的脚本变量、角色扩展这些小文件，还有二手货、行会战和攻城登记。里面记的“领过没有”和账号里的东西是连着的，
     /// 二手货更是从背包里来的，所以都跟账号同一批提交，断在中间两边一起退回上一次。
     /// </summary>
-    private void CaptureExtras()
+    private void CaptureExtras(ConcurrentDictionary<string, DurableStore.Extra> files, bool recovery = false)
     {
         // 这四份每次都整份比较，没有变化就不写，也不再写上次没提交成的旧内容。
         Latest("Server.MirExtra.json", CharacterExtraStore.Capture());
         Latest("Server.MirScriptVars.json", ScriptVars.Capture());
         Latest("Server.MirPlayerAttr.json", PlayerAttrSystem.Capture());
         Latest("Server.MirGomRates.json", GomAdminRates.Capture());
-        Changed(ItemTooltipStore.Capture());
-        Changed(MapParameters.CaptureVisits());
-        Changed(DungeonSystem.CaptureCounts());
+        if (!recovery)
+        {
+            Changed(ItemTooltipStore.Capture());
+            Changed(MapParameters.CaptureVisits());
+        }
+        Changed(DungeonSystem.CaptureCounts(recovery));
         if (this != Main) return;
         Latest(GuildWarStore.FileName, GuildWarStore.Capture(this));
-        foreach (var castle in Conquests) Changed(castle.CaptureScriptWar());
+        foreach (var castle in Conquests) Changed(recovery ? castle.PendingScriptWar() : castle.CaptureScriptWar());
         bool goodsRead = true;
         foreach (var map in MapList)
         foreach (var npc in map.NPCs)
@@ -429,25 +434,25 @@ public partial class Envir
             try
             {
                 Changed(new DurableStore.Extra($"goods/{npc.Info.Index}", GoodsRecord(npc)));
-                npc.NeedSave = false;
+                if (!recovery) npc.NeedSave = false;
             }
-            catch (Exception error)
+            catch (Exception error) when (!recovery)
             {
                 goodsRead = false;
                 Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货没有存进这一批", error, true);
             }
         }
-        if (goodsRead) Recovered(Area.商品);
+        if (!recovery && goodsRead) Recovered(Area.商品);
 
         void Latest(string key, DurableStore.Extra file)
         {
-            if (file == null) waitingExtras.Remove(key);
-            else waitingExtras[key] = file;
+            if (file == null) files.TryRemove(key, out _);
+            else files[key] = file;
         }
 
         void Changed(DurableStore.Extra file)
         {
-            if (file != null) waitingExtras[file.Key] = file;
+            if (file != null) files[file.Key] = file;
         }
     }
 

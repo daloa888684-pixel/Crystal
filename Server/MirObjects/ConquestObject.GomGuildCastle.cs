@@ -45,10 +45,13 @@ namespace Server.MirObjects
         /// <summary>有改动才取，和账号、行会、城堡同一批提交。</summary>
         internal DurableStore.Extra CaptureScriptWar()
         {
-            if (!_scriptWarChanged) return null;
+            var file = PendingScriptWar();
             _scriptWarChanged = false;
-            return new DurableStore.Extra($"siege/{Info.Index}", JsonSerializer.SerializeToUtf8Bytes(_scriptWar));
+            return file;
         }
+
+        internal DurableStore.Extra PendingScriptWar() => _scriptWarChanged
+            ? new DurableStore.Extra($"siege/{Info.Index}", JsonSerializer.SerializeToUtf8Bytes(_scriptWar)) : null;
 
         internal void RegisterScriptWar(IEnumerable<GuildObject> applicants, int days)
         {
