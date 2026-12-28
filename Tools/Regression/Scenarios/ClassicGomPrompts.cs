@@ -158,7 +158,8 @@ internal static partial class Scenarios
     [Scenario(336, "离线挂机和管理下线分别提示")]
     public static async Task<string> OfflinePlayNotices(string root, string evidence, CancellationToken token)
     {
-        await using var lab = new Lab(root, Path.Combine(evidence, "下线提示"));
+        string report = Path.Combine(evidence, "下线提示");
+        await using var lab = new Lab(root, report);
         await StartWithScripts(lab, "main", token, node => WriteNpc(node, "RegressionGuide", """
             [@Main]
             #SAY
@@ -182,10 +183,15 @@ internal static partial class Scenarios
         Check.That(minutes == 7 && interval == 7 && admin == 4,
             $"下线原因，按分钟 {minutes}，按间隔 {interval}，管理下线 {admin}");
         await lab.Stop();
-        string[] log = Directory.GetFiles(evidence, "server-*.log", SearchOption.AllDirectories)
-            .SelectMany(File.ReadAllLines).Where(line => line.Contains("已下线，开始离线挂机。")).ToArray();
-        Check.That(log.Length == 2 && log.Any(line => line.Contains("QaRole001")) && log.Any(line => line.Contains("QaRole002")),
-            "离线挂机日志和实际下线的人不符");
+        // 单路验收共用证据目录。三次下线都在本场景换好脚本、重开服务后发生。
+        string file = Path.Combine(report, $"server-{Lab.FirstPort}-reopen.log");
+        const string notice = "已下线，开始离线挂机。";
+        string[] log = LabFiles.Read(() => File.ReadAllLines(file), token)
+            .Where(line => line.Contains(notice, StringComparison.Ordinal)).ToArray();
+        int first = log.Count(line => line.EndsWith("QaRole001 " + notice, StringComparison.Ordinal));
+        int second = log.Count(line => line.EndsWith("QaRole002 " + notice, StringComparison.Ordinal));
+        Check.That(log.Length == 2 && first == 1 && second == 1,
+            $"离线挂机日志应为两人各一条，实际共 {log.Length} 条，第一人 {first} 条，第二人 {second} 条");
         return "两种离线挂机通知下次登录结算，管理下线仍用原提示";
 
         async Task<byte?> Leave(int id, string page)
