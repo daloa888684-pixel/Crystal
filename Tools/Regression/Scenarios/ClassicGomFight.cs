@@ -153,6 +153,7 @@ internal static partial class Scenarios
             await Said(two, "收到 模式:7:QaRole001");
             await one.Send(new C.SwitchGroup { AllowGroup = true }, token);
             await two.Send(new C.SwitchGroup { AllowGroup = true }, token);
+            await two.Expect<S.SwitchGroup>(token, reply => reply.AllowGroup);
             await one.Send(new C.AddMember { Name = two.Name }, token);
             await two.Expect<S.GroupInvite>(token, invite => invite.Name == one.Name);
             await two.Send(new C.GroupInvite { AcceptInvite = true }, token);

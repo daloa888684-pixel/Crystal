@@ -129,7 +129,7 @@ internal static partial class Scenarios
                 {
                     await a.Send(new C.SwitchGroup { AllowGroup = true }, token);
                     await b.Send(new C.SwitchGroup { AllowGroup = true }, token);
-                    await b.Expect<S.SwitchGroup>(token);
+                    await b.Expect<S.SwitchGroup>(token, reply => reply.AllowGroup);
                     await a.Send(new C.AddMember { Name = b.Name }, token);
                     await b.Expect<S.GroupInvite>(token, p => p.Name == a.Name);
                     await b.Send(new C.GroupInvite { AcceptInvite = true }, token);
