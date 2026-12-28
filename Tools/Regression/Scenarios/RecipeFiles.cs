@@ -51,6 +51,36 @@ internal static partial class Scenarios
         return "只发送材料和金额正确的配方，另外两份按原文件和行号写明材料名或金额";
     }
 
+    [Scenario(1567, "逐份核对配方工具并记录原行")]
+    public static async Task<string> RecipeTools(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "核对工具"));
+        await StartWithScripts(lab, "early-features", token, node =>
+        {
+            string folder = Path.Combine(node, "Envir", "Recipe");
+            Directory.CreateDirectory(folder);
+            const string materials = "[Ingredients]\nQaEarlyStone 2\n";
+            File.WriteAllText(Path.Combine(folder, "QaEarlyHat.txt"),
+                materials + "[Tools]\n\t缺失的锤子 ; 备注\n");
+            File.WriteAllText(Path.Combine(folder, "QaEarlyMedal.txt"),
+                materials + "[Tools]\nQaEarlyHat\n\n; 另一件工具\n\t缺失的钳子\n");
+            File.WriteAllText(Path.Combine(folder, "RegressionSword.txt"),
+                materials + "[Tools]\nQaEarlyHat\n");
+        });
+
+        using var bot = await Join(1, Lab.FirstPort, true, token);
+        var info = (await bot.Expect<S.NewRecipeInfo>(token)).Info;
+        await bot.Ping(token);
+        bool onlyValid = info.Item.ItemIndex == Fixture.Sword && info.Tools.Single().ItemIndex == 40 &&
+            info.Ingredients.Single().Count == 2 && !bot.HasBuffered<S.NewRecipeInfo>(_ => true);
+        await lab.Stop();
+        string log = string.Join('\n', Directory.GetFiles(evidence, "*.log", SearchOption.AllDirectories).Select(File.ReadAllText));
+        bool recorded = log.Contains("配方 QaEarlyHat.txt 没有加载：第 4 行的工具「缺失的锤子」在物品表里找不到", StringComparison.Ordinal) &&
+            log.Contains("配方 QaEarlyMedal.txt 没有加载：第 7 行的工具「缺失的钳子」在物品表里找不到", StringComparison.Ordinal);
+        Check.That(onlyValid && recorded, $"只发完整配方 {onlyValid}，日志标明文件、行号和工具名 {recorded}");
+        return "只有工具齐全的配方发给玩家，另两份分别标明原文件、行号和工具名";
+    }
+
     [Scenario(1564, "写坏的配方不影响开服和进游戏")]
     public static async Task<string> RecipeFiles(string root, string evidence, CancellationToken token)
     {

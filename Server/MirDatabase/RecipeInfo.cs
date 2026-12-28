@@ -101,10 +101,7 @@ namespace Server.MirDatabase
                             ItemInfo info = Envir.GetItemInfo(data[0]);
 
                             if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindToolRecipe), lines[i], recipe));
-                                continue;
-                            }
+                                throw new InvalidDataException($"第 {i + 1} 行的工具「{data[0]}」在物品表里找不到");
 
                             UserItem tool = Envir.CreateShopItem(info, 0);
 
