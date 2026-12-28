@@ -6,6 +6,8 @@
     public const string ProductDisplayName = "雄哥引擎";
     public const string ProductBasedOn = "基于开源 Crystal（github.com/Suprcode/Crystal）";
 
+    public const string CastleTaxNotice = "税满时会少扣";
+
     public const int
 
         MinAccountIDLength = 3,
