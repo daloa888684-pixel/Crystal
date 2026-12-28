@@ -85,6 +85,13 @@ namespace Client.MirScenes.Dialogs
 
                     amountBox.OKButton.Click += (c, a) =>
                     {
+                        if (!Visible || GameScene.User == null) return;
+                        if (amountBox.Amount > ClientRules.TradeGoldAvailable(GameScene.Gold, GameScene.User.TradeGoldAmount, _goldSent))
+                        {
+                            GameScene.Scene.OutputMessage("可放入交易的金币不足，请核对金额。");
+                            return;
+                        }
+
                         if (amountBox.Amount > 0)
                         {
                             _goldSent.Add(amountBox.Amount);

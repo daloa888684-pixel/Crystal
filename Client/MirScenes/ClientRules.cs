@@ -10,7 +10,7 @@ namespace Client.MirScenes
             buffs.Any(buff => buff.Type == type && (buff.Infinite || buff.Paused || buff.ExpireTime > now));
 
         /// <summary>放这个技能要用的护身符或毒药戴没戴够。不用的技能都算够。</summary>
-        public static bool HasCharm(IEnumerable<UserItem> worn, Spell spell)
+        public static bool HasCharm(IEnumerable<UserItem> equipment, Spell spell)
         {
             int need = spell switch
             {
@@ -18,8 +18,21 @@ namespace Client.MirScenes
                 Spell.SoulFireBall or Spell.SummonSkeleton or Spell.SoulShield or Spell.BlessedArmour or Spell.Poisoning => 1,
                 _ => 0
             };
-            return need == 0 || worn.Any(item => item?.Info != null && item.Info.Type == ItemType.Amulet && item.Count >= need &&
-                (spell == Spell.Poisoning ? item.Info.Shape is 1 or 2 : item.Info.Shape == 0));
+            return need == 0 || equipment.Where((_, slot) => !BagSlotTable.IsBagIndex(slot))
+                .Any(item => item?.Info != null && item.Info.Type == ItemType.Amulet && item.Count >= need &&
+                    (spell == Spell.Poisoning ? item.Info.Shape is 1 or 2 : item.Info.Shape == 0));
+        }
+
+        /// <summary>扣掉尚未收到回话的金币，同时保留交易栏的金额上限。</summary>
+        public static uint TradeGoldAvailable(uint balance, uint offered, IEnumerable<uint> pending)
+        {
+            uint available = Math.Min(balance, uint.MaxValue - offered);
+            foreach (uint amount in pending)
+            {
+                if (amount >= available) return 0;
+                available -= amount;
+            }
+            return available;
         }
 
         /// <summary>名字里括号中的主人名。括号不成对时返回空。</summary>

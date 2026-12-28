@@ -1336,7 +1336,7 @@ namespace Client.MirScenes
         {
             ClientMagic magic = User.GetMagic(spell);
             if (magic == null || magic.Level * magic.LevelCost + magic.BaseCost > User.MP) return null;
-            return ClientRules.HasCharm(User.Equipment.Where((_, slot) => !BagSlotTable.IsBagIndex(slot)), spell) ? magic : null;
+            return ClientRules.HasCharm(User.Equipment, spell) ? magic : null;
         }
 
         /// <summary>法师、道士的远程主攻只是还没冷却好时，站在原地等，不要走过去贴着怪。</summary>
