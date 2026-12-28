@@ -72,20 +72,24 @@ public sealed partial class Rules
     }
 
     /// <summary>给的是值钱的东西。给别人的也算：两个小号站一起，一样能一直拿。</summary>
-    private static bool Worth(Command c) => Bare(c) is var name && Valuables.Contains(name) && (name != "BONUSPOINT" || c.Arg(0).StartsWith('+'));
+    private static bool Worth(Command c) => Signed(c) ? c.Arg(0) == "+" :
+        Bare(c) is var name && Valuables.Contains(name) && (name != "BONUSPOINT" || c.Arg(0).StartsWith('+'));
 
     /// <summary>给和扣的是哪一样，多少。写成变量的算不出来，给的当 0，扣的当很多。自己的和别人的算在一起：扣自己的给别人，两边加起来没有多。</summary>
     private (string Key, bool Take, long Amount)? Trade(Command c)
     {
         string name = Bare(c);
-        bool take = name.StartsWith("TAKE") || name == "减货币";
+        bool take = name.StartsWith("TAKE") || name == "减货币" || SignedTake(c);
         (string Key, string Amount)? trade = name switch
         {
+            "GIVEEXP" => ("经验", c.Arg(0)),
+            "CHANGEEXP" when Signed(c) => ("经验", c.Arg(1)),
+            _ when Signed(c) => ("货币" + (CurrencyKey(c) ?? c.Name), c.Arg(1)),
             "TAKEGOLD" or "GIVEGOLD" => ("金币", c.Arg(0)),
             "TAKECREDIT" or "GIVECREDIT" => ("元宝", c.Arg(0)),
             "TAKEPEARLS" or "GIVEPEARLS" => ("珍珠", c.Arg(0)),
             "TAKEGUILDGOLD" or "GIVEGUILDGOLD" => ("行会金币", c.Arg(0)),
-            "TAKECURRENCY" or "GIVECURRENCY" or "减货币" or "加货币" => ("货币" + c.Arg(0), c.Arg(1)),
+            "TAKECURRENCY" or "GIVECURRENCY" or "减货币" or "加货币" => ("货币" + (CurrencyKey(c) ?? c.Arg(0)), c.Arg(1)),
             "TAKE" or "TAKEITEM" or "GIVE" or "GIVEITEM" => ("物品" + (_engine.HasDatabase && _engine.Item(c.Arg(0)) is { } item ? item.Name : c.Arg(0).ToUpperInvariant()), c.Args.Length > 1 ? c.Arg(1) : "1"),
             _ when Worth(c) => (name, "1"),
             _ when Takes.Contains(name) => ("收走", "1"),

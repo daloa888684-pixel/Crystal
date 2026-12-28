@@ -494,11 +494,11 @@ public static class PageGuard
                     if (!exact && trade.Amount?.Contains('<') == true) variable = true;
                     if (trade.Take)
                     {
-                        if (trade.Key == "珍珠" && !held.ContainsKey(trade.Key)) Warn(line, $"{via}引擎没有查珍珠够不够的条件。不够的人会停在这一行，看不到提示；前面已经给的收不回来，后面别的段照样执行");
-                        else if (!held.TryGetValue(trade.Key, out var have)) Warn(line, $"{via}扣{trade.Name}以前，有一种情况没有查够不够就走到这里。不够的人会停在这一行，看不到提示；前面已经给的收不回来，后面别的段照样执行");
+                        if (trade.Key == "珍珠" && !held.ContainsKey(trade.Key)) Warn(line, $"{via}引擎没有查珍珠够不够的条件。不够的人会停在这一行，只在聊天栏看到一句收取失败。前面已经给的收不回来，后面别的段照样执行");
+                        else if (!held.TryGetValue(trade.Key, out var have)) Warn(line, $"{via}扣{trade.Name}以前，有一种情况没有查够不够就走到这里。不够的人会停在这一行，只在聊天栏看到一句收取失败。前面已经给的收不回来，后面别的段照样执行");
                         else if (exact && long.TryParse(have, out long left))
                         {
-                            if (left < amount) Warn(line, $"{via}{trade.Name}查的数不够扣，还差 {amount - left}。身上刚好在这中间的人会停在这一行，看不到提示");
+                            if (left < amount) Warn(line, $"{via}{trade.Name}查的数不够扣，还差 {amount - left}。身上刚好在这中间的人会停在这一行，只在聊天栏看到一句收取失败");
                             held[trade.Key] = Math.Max(0, left - amount).ToString();
                         }
                         took = true;

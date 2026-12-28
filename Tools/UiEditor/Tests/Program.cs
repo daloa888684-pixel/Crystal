@@ -526,6 +526,19 @@ Test("写动作：开头是 NPC 说的话，加条件不会把话弄成条件；
     Check(stopped, "#OR 段要拦下");
 });
 
+Test("收取不足时说明聊天栏的提示", () =>
+{
+    void Tip(params string[] lines)
+    {
+        var warnings = PageGuard.Check(lines);
+        Check(warnings.Any(p => p.Text.Contains("只在聊天栏看到一句收取失败")), "没有说明收取失败的提示在哪");
+        Check(!warnings.Any(p => p.Text.Contains("看不到提示")), "还有旧提示");
+    }
+    Tip("#ACT", "TAKEPEARLS 1", "GIVEGOLD 5");
+    Tip("#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+    Tip("#IF", "CHECKGOLD >= 10", "#ACT", "TAKEGOLD 100", "GIVEITEM 木剑 1");
+});
+
 Test("写动作：会白送的写法都提醒", () =>
 {
     void Bad(string what, params string[] page)
