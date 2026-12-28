@@ -20,6 +20,7 @@ public partial class NPCScript
 
         using var run = ScriptRun.Begin();
         var state = new DialogState(player);
+        using var rolls = new ClassicGomDice.TriggerRolls(player);
         player.NPCSpeech = [];
         player.NPCSuccess.Clear();
         ScriptTriggers.ForgetLinks(player);
@@ -33,11 +34,8 @@ public partial class NPCScript
         }
         finally { ScriptTriggers.ForgetLinks(player); }
 
-        if (player.NPCSpeech.Count > 0)
-        {
-            Response(player, page, true, state);
-            return;
-        }
-        state.Restore();
+        if (player.NPCSpeech.Count > 0) Response(player, page, true, state);
+        else state.Restore();
+        rolls.Send();
     }
 }

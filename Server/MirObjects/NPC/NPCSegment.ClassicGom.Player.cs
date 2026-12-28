@@ -209,6 +209,50 @@ internal static class ClassicGomDice
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlayerObject, State> States = new();
 
+    /// <summary>放物品和触发页各收自己的骰子。只有整页处理成功后才发，出错时撤掉本页的结果入口。</summary>
+    internal readonly struct TriggerRolls : IDisposable
+    {
+        private readonly PlayerObject player;
+        private readonly List<S.Roll> outer;
+        private readonly bool waiting;
+        private readonly (string Result, uint Npc) previous;
+        private readonly object outerPoints;
+
+        internal TriggerRolls(PlayerObject player)
+        {
+            this.player = player;
+            outer = player.PendingNpcRolls;
+            waiting = player.NpcAwaitsReply;
+            if (outer != null && States.TryGetValue(player, out var state))
+            {
+                previous = (state.Result, state.Npc);
+                player.NPCData.TryGetValue("NPCRollResult", out outerPoints);
+            }
+            player.PendingNpcRolls = null;
+        }
+
+        internal bool Any => player.PendingNpcRolls is { Count: > 0 };
+
+        internal void Send()
+        {
+            if (!Any) return;
+            foreach (var roll in player.PendingNpcRolls) player.Enqueue(roll);
+            player.PendingNpcRolls = null;
+        }
+
+        public void Dispose()
+        {
+            // 内层处理完后，外层还要发它自己的点数，结果页也要跟着还原。
+            if (outer != null || Any)
+            {
+                if (outerPoints != null) player.NPCData["NPCRollResult"] = outerPoints;
+                player.NpcAwaitsReply = waiting;
+                if (States.TryGetValue(player, out var state)) (state.Result, state.Npc) = previous;
+            }
+            player.PendingNpcRolls = outer;
+        }
+    }
+
     /// <summary>变量被写时调用。</summary>
     internal static void Wrote(MapObject target, string name)
     {
