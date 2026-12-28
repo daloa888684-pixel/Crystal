@@ -100,6 +100,9 @@ internal static partial class Scenarios
         }
         Check.That(failed && ReadM2PlayerStrings(one, 0, 1)[0].Value == "清空" &&
             File.ReadAllBytes(ScriptVars.FilePath).SequenceEqual(stored), "写盘失败后仍有修改");
+        Reject(() => SaveM2PlayerStrings(one, [new(rows[0], "文字")]), "变量报警尚未补存就允许改值");
+        world.SaveAccounts();
+        Check.That(world.SaveAlert.Length == 0, world.SaveAlert);
         SaveM2PlayerStrings(one, [new(rows[0], ""), new(rows[40], "比奇 盟重"), new(rows[49], "甲乙丙丁戊己𠀀")]);
         SaveM2PlayerStrings(one, [new(tail, "  甲乙  ")]);
 
