@@ -2460,7 +2460,7 @@ namespace Client.MirScenes.Dialogs
                 ushort temp = 0;
                 if (i >= _toolCount)
                 {
-                    temp = (ushort)(Grid[i].Item.Count / Grid[i].ShadowItem.Count);
+                    temp = (ushort)(Grid[i].Item.Count / Math.Max(1, (int)Grid[i].ShadowItem.Count));
                 }
                 else
                 {
@@ -2470,9 +2470,10 @@ namespace Client.MirScenes.Dialogs
                 if (temp < max) max = temp;
             }
 
-            if (max > (RecipeItem.Info.StackSize / RecipeItem.Count))
+            int most = RecipeItem.Info.StackSize / Math.Max(1, (int)RecipeItem.Count); //配方里数量写成 0 的按 1 算
+            if (max > most)
             {
-                max = (ushort)(RecipeItem.Info.StackSize / RecipeItem.Count);
+                max = (ushort)most;
             }
 
             //TODO - Check Max slots spare against slots to be used (stacksize/quantity)

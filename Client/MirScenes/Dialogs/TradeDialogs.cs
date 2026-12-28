@@ -87,10 +87,8 @@ namespace Client.MirScenes.Dialogs
                     {
                         if (amountBox.Amount > 0)
                         {
-                            GameScene.User.TradeGoldAmount += amountBox.Amount;
+                            _goldSent.Add(amountBox.Amount);
                             Network.Enqueue(new C.TradeGold { Amount = amountBox.Amount });
-
-                            RefreshInterface();
                         }
                     };
 
@@ -117,6 +115,16 @@ namespace Client.MirScenes.Dialogs
                 }
             }
             #endregion
+        }
+
+        // 服务端扣了钱才算放上去，不收的不能显示成放了
+        private readonly List<uint> _goldSent = new List<uint>();
+
+        public void GoldTaken(uint amount)
+        {
+            if (!Visible || !_goldSent.Remove(amount)) return;
+            GameScene.User.TradeGoldAmount += amount;
+            RefreshInterface();
         }
 
         public void ChangeLockState(bool lockState, bool cancelled = false)
@@ -168,6 +176,7 @@ namespace Client.MirScenes.Dialogs
                 GameScene.User.Trade[i] = null;
 
             GameScene.User.TradeGoldAmount = 0;
+            _goldSent.Clear();
             ChangeLockState(false, true);
 
             RefreshInterface();
