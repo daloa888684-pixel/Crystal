@@ -28,19 +28,30 @@ namespace Server.MirDatabase
         public byte Chance = 100;
         public uint Gold = 0;
 
+        /// <summary>不能用的原因。有原因的配方不进名单，不影响开服和进游戏。</summary>
+        internal string Problem { get; private set; }
+
         public RecipeInfo(string name)
         {
             ItemInfo itemInfo = Envir.GetItemInfo(name);
             if (itemInfo == null)
             {
-                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindItem), name));
+                Problem = $"物品表里没有「{name}」，配方的文件名要和成品名一样";
                 return;
             }
 
             Item = Envir.CreateShopItem(itemInfo, ++Envir.NextRecipeID);
 
-            LoadIngredients(name);
+            try { LoadIngredients(name); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { Problem = error.Message; }
         }
+
+        /// <summary>数字写错时整份配方不加载：换成默认值会变成不要钱、必定成功。</summary>
+        private static uint Number(string text, uint least, uint most, string what, int line) =>
+            uint.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint value) && value >= least && value <= most
+                ? value : throw new InvalidDataException($"第 {line + 1} 行的{what}「{text}」写错了，要填 {least} 到 {most} 的整数");
+
+        private static bool IsNote(string text) => text[0] is ';' or '#' || text.StartsWith("//", StringComparison.Ordinal);
 
         private void LoadIngredients(string recipe)
         {
@@ -53,11 +64,11 @@ namespace Server.MirDatabase
 
             for (int i = 0; i < lines.Count; i++)
             {
-                if (String.IsNullOrEmpty(lines[i])) continue;
+                if (String.IsNullOrWhiteSpace(lines[i])) continue;
 
                 if (lines[i].StartsWith("["))
                 {
-                    mode = lines[i].Substring(1, lines[i].Length - 2).ToLower();
+                    mode = lines[i].Trim().Trim('[', ']').Trim().ToLower();
                     continue;
                 }
 
@@ -72,18 +83,13 @@ namespace Server.MirDatabase
                             switch (data[0].ToLower())
                             {
                                 case "amount":
-                                    Item.Count = ushort.Parse(data[1]);
+                                    Item.Count = (ushort)Number(data[1], 1, ushort.MaxValue, "成品数量", i);
                                     break;
                                 case "chance":
-                                    Chance = byte.Parse(data[1]);
-
-                                    if (Chance > 100)
-                                    {
-                                        Chance = 100;
-                                    }
+                                    Chance = (byte)Math.Min(100, Number(data[1], 0, byte.MaxValue, "成功率", i));
                                     break;
                                 case "gold":
-                                    Gold = uint.Parse(data[1]);
+                                    Gold = Number(data[1], 0, uint.MaxValue, "金币", i);
                                     break;
                                 default:
                                     break;
@@ -122,11 +128,12 @@ namespace Server.MirDatabase
                             UserItem ingredient = Envir.CreateShopItem(info, 0);
 
                             ushort count = 1;
-                            if (data.Length >= 2)
-                                ushort.TryParse(data[1], out count);
-
-                            if (data.Length >= 3)
-                                ushort.TryParse(data[2], out ingredient.CurrentDura);
+                            if (data.Length >= 2 && !IsNote(data[1]))
+                            {
+                                count = (ushort)Number(data[1], 1, ushort.MaxValue, "材料数量", i);
+                                if (data.Length >= 3 && !IsNote(data[2]))
+                                    ingredient.CurrentDura = (ushort)Number(data[2], 0, ushort.MaxValue, "材料持久", i);
+                            }
 
                             ingredient.Count = count > info.StackSize ? info.StackSize : count;
 
