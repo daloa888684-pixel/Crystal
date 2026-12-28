@@ -505,6 +505,7 @@ internal sealed class Lab : IAsyncDisposable
                         }
                         catch (InvalidOperationException) { }
                         Console.WriteLine("QA-CHAT-EXTRA-SAVED");
+                        continue;
                     }
                     if (action == "drop-hint-colour" && profile == "drop-chat-style")
                     {
