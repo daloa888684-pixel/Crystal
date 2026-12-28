@@ -139,9 +139,8 @@ namespace Server.MirObjects.Monsters
                 OperateTime = 0;
             }
 
-            if (Master != null && Master != attacker)
-                if (Envir.Time > Master.BrownTime && !PKRules.IsRed(Master.PKPoints))
-                    attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
+            if (OwnerBrowns(attacker))
+                attacker.BrownTime = Envir.Time + PKRules.BrownDuration;
 
             if (EXPOwner == null || EXPOwner.Dead)
                 EXPOwner = GetAttacker(attacker);

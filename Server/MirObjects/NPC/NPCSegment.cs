@@ -3705,7 +3705,7 @@ namespace Server.MirObjects
                             if (!int.TryParse(param[2], out int y)) { ScriptPoint.Reject($"第 3 个参数「{param[2]}」写错了，停在这一行"); return; }
 
                             var coords = new Point(x, y);
-                            if (coords.X > 0 && coords.Y > 0) ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
+                            if (coords.X > 0 && coords.Y > 0) ScriptPoint.TellMoveWall(targetmap, x, y);
 
                             player.RequestEtTeleport(targetmap, coords.X > 0 && coords.Y > 0 ? coords : null, "脚本");
                         }
@@ -3720,7 +3720,7 @@ namespace Server.MirObjects
 
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], instanceId);
                             if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
-                            ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
+                            ScriptPoint.TellMoveWall(targetmap, x, y);
                             player.RequestEtTeleport(targetmap, new Point(x, y), "脚本实例");
                         }
                         break;
@@ -4458,7 +4458,7 @@ namespace Server.MirObjects
                             var targetmap = Envir.GetMapByNameAndInstance(param[0], tempInt);
                             if (targetmap == null) { ScriptPoint.Reject("没有这张地图，停在这一行"); return; }
 
-                            if (x != 0 && y != 0) ScriptPoint.TellWall(targetmap, x, y, "没有传过去");
+                            if (x != 0 && y != 0) ScriptPoint.TellMoveWall(targetmap, x, y);
                             foreach (var member in player.GroupMembers.ToArray())
                             {
                                 if (x == 0 || y == 0)

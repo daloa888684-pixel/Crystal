@@ -16,8 +16,8 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-SiegeUntilTime");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 14 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
-        return $"{rows.Length} 项通过，核对中途易主、两家对峙、到点归属、没人占、断线、停服重开、跨零点、新手行会、金库上锁，以及申请和强制开战照旧";
+        Check.That(rows.Length == 16 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        return $"{rows.Length} 项通过，核对中途易主、两家对峙、到点归属、没人占、断线、停服重开、跨零点、连续开战、新手行会、金库上锁，以及申请和强制开战照旧";
     }
 
     internal static void RulesSiegeUntilTime(Envir world, string report) => WithRuntimeConnection(line => SiegeUntilTimeChecks(world, report, line));
@@ -304,6 +304,30 @@ internal static partial class Scenarios
             Pass(open.AddMinutes(60));
             Pass(open.AddMinutes(62));
             Check.That(!castle.WarIsOn && castle.Guild == north, "停了又开");
+        });
+        Run("每天一场，收场后按时开下一场", () =>
+        {
+            castle = Castle(ConquestType.Auto, 20, 1440);
+            castle.Info.Tuesday = castle.Info.Wednesday = true;
+            Pass(open.AddMinutes(1));
+            for (int day = 1; day <= 2; day++)
+            {
+                var next = open.AddDays(day);
+                Pass(next.AddSeconds(1));
+                Pass(next.AddMinutes(1));
+                Check.That(castle.WarIsOn && castle.WarStartTime == next && castle.WarEndTime == next.AddDays(1),
+                    $"第 {day + 1} 天没有按时开战");
+            }
+        });
+        Run("在交接时停战，只停这一场", () =>
+        {
+            castle = Castle(ConquestType.Auto, 20, 1440);
+            castle.Info.Tuesday = true;
+            Pass(open.AddMinutes(1));
+            At(open.AddDays(1));
+            castle.WarIsOn = false;
+            Pass(open.AddDays(1).AddMinutes(1));
+            Check.That(castle.WarIsOn && castle.WarStartTime == open.AddDays(1), "下一场没开");
         });
         Run("申请开战和强制开战，占下还是马上算完", () =>
         {

@@ -20,7 +20,7 @@ internal static partial class Scenarios
         var rows = File.ReadAllLines(Path.Combine(path, "绑定.txt"));
         var failed = rows.Where(row => row.StartsWith("失败 ")).ToArray();
         Check.That(rows.Length > 0 && failed.Length == 0, string.Join("；", failed));
-        return "白名死亡时绑定的装备和背包物品都留着，没绑定的照常掉；重置附加属性后强化等级和来历不变";
+        return "白名死亡时绑定的装备和背包物品都留着，没绑定的照常掉；待试炼的武器不扣钱也不换物，正常重置后强化等级和来历不变";
     }
 
     internal static void RulesBoundGear(Envir world, string report)
@@ -45,13 +45,8 @@ internal static partial class Scenarios
             Die(80);
             Check.That(Held() < 20, "没绑定的一件也没掉");
         });
-        Run("重置附加属性", () =>
+        void OpenReset()
         {
-            var item = Item();
-            item.StrengthenLevel = 10;
-            item.GMMade = item.IsShopItem = true;
-            item.AddedStats[Stat.MaxDC] = 4;
-            actor.Info.Inventory[0] = item;
             actor.Account.Gold = 1_000_000;
             var npc = (NPCObject)RuntimeHelpers.GetUninitializedObject(typeof(NPCObject));
             typeof(MapObject).GetField(nameof(MapObject.ObjectID))!.SetValue(npc, 77u);
@@ -59,6 +54,31 @@ internal static partial class Scenarios
             map.NPCs.Add(npc);
             actor.NPCObjectID = 77;
             actor.NPCPage = new NPCPage(NPCScript.ResetKey);
+        }
+        void AwaitingTrial(RefinedValue kind, int chance)
+        {
+            OpenReset();
+            var item = new UserItem(new ItemInfo { Index = 973, Name = "QaBlade", Type = ItemType.Weapon, StackSize = 1, Durability = 5000, Grade = ItemGrade.Common })
+                { UniqueID = ++number, Count = 1, CurrentDura = 5000, MaxDura = 5000, RefineAdded = 1, RefinedValue = kind, RefineSuccessChance = chance };
+            item.AddedStats[Stat.MaxDC] = 4;
+            actor.Info.Inventory[0] = item;
+            actor.ResetAddedItem(item.UniqueID);
+            var sent = (IEnumerable<Packet>)typeof(Server.MirNetwork.MirConnection).GetField("_sendList", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(actor.Connection)!;
+            Check.That(ReferenceEquals(actor.Info.Inventory[0], item) && item.RefineAdded == 1 && item.RefinedValue == kind &&
+                item.RefineSuccessChance == chance && item.AddedStats[Stat.MaxDC] == 4, "原武器或精炼记录改变");
+            Check.That(actor.Account.Gold == 1_000_000 && !sent.OfType<ServerPackets.LoseGold>().Any(), "扣了金币");
+            Check.That(sent.OfType<ServerPackets.Chat>().Any(x => x.Message.Contains("试炼")), "没有提示先试炼");
+        }
+        Run("待试炼的武器保留原物和金币", () => AwaitingTrial(RefinedValue.DC, 85));
+        Run("没有属性加成也要保留试炼", () => AwaitingTrial(RefinedValue.None, 0));
+        Run("重置附加属性", () =>
+        {
+            var item = Item();
+            item.StrengthenLevel = 10;
+            item.GMMade = item.IsShopItem = true;
+            item.AddedStats[Stat.MaxDC] = 4;
+            actor.Info.Inventory[0] = item;
+            OpenReset();
             actor.ResetAddedItem(item.UniqueID);
             var after = actor.Info.Inventory[0];
             Check.That(after != item && after.AddedStats[Stat.MaxDC] == 0 && actor.Account.Gold < 1_000_000, "附加属性没有重置");
