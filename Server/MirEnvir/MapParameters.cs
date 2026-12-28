@@ -132,7 +132,11 @@ namespace Server.MirEnvir
                     MessageQueue.Instance.Enqueue($"地图参数读取失败：{ex.Message}");
                 }
             }
+        }
 
+        // 停留记录跟账号一起存，开服时等这一批恢复完再读。
+        internal static void LoadVisits()
+        {
             Visits.Clear();
             _dirty = 0;
             if (!File.Exists(VisitPath)) return;
