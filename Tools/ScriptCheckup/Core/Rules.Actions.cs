@@ -150,6 +150,8 @@ public sealed partial class Rules
     /// <summary>扣的是什么、扣多少、该拿哪条判断先查。没有对应判断的返回空。</summary>
     private static (string Subject, string Amount, string Check, string Noun)? Price(Command act) => act.Name switch
     {
+        "CHANGEEXP" when SignedTake(act) => ("EXP", act.Arg(1), "CHECKEXP", "经验"),
+        _ when SignedTake(act) => (CurrencyKey(act) ?? act.Name, act.Arg(1), "CHECK" + act.Name, act.Name),
         "TAKEGOLD" => ("", act.Arg(0), "CHECKGOLD", "金币"),
         "TAKECREDIT" => ("", act.Arg(0), "CHECKCREDIT", "元宝"),
         "TAKECURRENCY" or "减货币" => (act.Arg(0), act.Arg(1), "CHECKCURRENCY " + act.Arg(0), act.Arg(0)),
@@ -231,7 +233,9 @@ public sealed partial class Rules
         // 查完以后，走到这里以前已经扣掉的
         long Spent(Fact fact)
         {
-            long Sum(IEnumerable<Command> list) => list.Where(c => c.Name == act.Name && c.Verdict == Verdict.Taken && (act.Name is "TAKEGOLD" or "TAKECREDIT" || (item ? _engine.SameItem(c.Arg(0), subject) : c.Arg(0) == subject)))
+            bool SameTake(Command c) => SignedTake(act) ? SignedTake(c) && Price(c)?.Subject == subject :
+                c.Name == act.Name && (act.Name is "TAKEGOLD" or "TAKECREDIT" || (item ? _engine.SameItem(c.Arg(0), subject) : c.Arg(0) == subject));
+            long Sum(IEnumerable<Command> list) => list.Where(c => c.Verdict == Verdict.Taken && SameTake(c))
                 .Sum(c => Number(Price(c)!.Value.Amount, out long gone) ? gone : 0);
             return step.Earlier.Skip(fact.Born).Sum(e => Math.Max(Sum(e.Yes), Sum(e.No))) + Sum(step.Before);
         }
@@ -253,6 +257,9 @@ public sealed partial class Rules
         static bool Told(string text, string word) => text.Contains("<$") && !text.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && text.Contains(word, StringComparison.OrdinalIgnoreCase);
         return take switch
         {
+            "CHANGEEXP" => check.Name == "CHECKEXP" || Mentions("EXP"),
+            _ when take == "GAMEGOLDEX" || Server.MirEnvir.CurrencySystem.IsLegacyCode(take) =>
+                CurrencyKey(check) == subject || check.Name == "CHECK" + take || Mentions(take),
             "TAKEGOLD" => check.Name == "CHECKGOLD" || Mentions("GOLD"),
             "TAKECREDIT" => check.Name == "CHECKCREDIT" || Mentions("CREDIT"),
             _ => check.Name.StartsWith("CHECK") && check.Args.Contains(subject) || Mentions(subject),

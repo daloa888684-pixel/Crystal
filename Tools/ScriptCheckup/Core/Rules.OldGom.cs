@@ -12,7 +12,8 @@ public sealed partial class Rules
     private static bool Unusable((string Type, string[] Params) e) => e.Type == "InvalidCost" || e.Type.StartsWith("ClassicGom") && e.Params is ["INVALID", ..];
 
     /// <summary>收不够就停在这一行、后面的动作都不执行的。</summary>
-    private bool Halts(Command c) => _now.HaltingTakes.Contains(c.Name) || StopsShort.Contains(c.Name) || c.Name == "TAKE" && c.Engine.Any(e => e.Type.StartsWith("ClassicGom"));
+    private bool HaltingTake(Command c) => _now.HaltingTakes.Contains(c.Name) || SignedTake(c);
+    private bool Halts(Command c) => HaltingTake(c) || StopsShort.Contains(c.Name) || c.Name == "TAKE" && c.Engine.Any(e => e.Type.StartsWith("ClassicGom"));
 
     /// <summary>前面已经单独报过“先给后收”“分两段给”的那些给东西的行。</summary>
     private readonly HashSet<Command> _toldGifts = [];
@@ -121,6 +122,7 @@ public sealed partial class Rules
 
     private void OldGom()
     {
+        _reportedTimers.Clear();
         HashSet<Page> clicked = _script.Kind is (ScriptKind.Monster or ScriptKind.Robot) ? [] : Open();
         foreach (var step in _flow.Steps)
         {
@@ -205,6 +207,7 @@ public sealed partial class Rules
         else if (!MayStop.TryGetValue(act.Name, out may) &&
             !(act.Name == "TAKE" && act.Engine.Any(e => e.Type.StartsWith("ClassicGom")) && Fuzzy(act, out may)) && !TooLittle(step, out may)) return;
         if (may.Guard != null && step.Facts.Any(f => may.Guard.IsMatch(f.Check.Line.Text.Trim()))) return;
+        if (Halts(act)) TimerBeforeCharge(step);
         // 前面刚关联上的，不用担心收不到
         if (act.Name == "DELLINKITEM" && step.Before.Any(c => c.Name is "SETUPGRADEITEM" or "LINKBAGITEM" or "LINKITEMBYMAKEINDEX" or "LINKGIVEITEM")) return;
         if ((Halts(act) || Someone.IsMatch(act.Name) && act.Name.Contains(".TAKE", StringComparison.OrdinalIgnoreCase)) && step.Before.FirstOrDefault(c => Is(c, Gives)) is { } gave)
@@ -220,13 +223,80 @@ public sealed partial class Rules
             Report(Severity.严重, "234", "没收到，后面那一段照样给", still.Line, $"上面第 {act.Line.Number} 行 {act.Name}，{may.Why}。停的只是那一段，这一段照样执行，一样没收到的人也能拿。", "把这一行挪到第 " + act.Line.Number + " 行下面，和收东西的写在同一段 #ACT 里，先收再给。" + may.Fix, step.Page);
     }
 
+    // 定时回调已经记在玩家身上。收取失败只会停下当前段，不能撤销已开的定时器。
+    private void TimerBeforeCharge(Step step)
+    {
+        if (Due(step.Command)?.Need == 0) return;
+        var active = new Dictionary<string, (Command Start, Script Script, Page Page)>();
+        var earlier = step.Earlier.Where((_, i) => step.Page.Segments[i].Checks.Count == 0).SelectMany(e => e.Yes);
+        foreach (var c in earlier.Concat(step.Before).Where(c => c.Verdict == Verdict.Taken))
+        {
+            if (c.Name == "BREAK") return;
+            if (c.Name == "BREAKTIMERECALL") { active.Remove("召回"); continue; }
+            if (c.Name is "TIMERECALL" or "TIMERECALLGROUP")
+            {
+                active.Remove("召回");
+                if (_script.Find("[" + Flow.Target(c.Arg(1)) + "]") is { } page) active["召回"] = (c, _script, page);
+                continue;
+            }
+            if (c.Name is not ("SETONTIMER" or "ETSETONTIMER" or "SETOFFTIMER" or "ETSETOFFTIMER")) continue;
+            bool et = c.Name.StartsWith("ET");
+            if (!Number(c.Arg(0), out long index) || index < 0 || index > (et ? 30 : 255)) continue;
+            string key = $"[@{(et ? "ETOnTimer" : "OnTimer")}{index}]";
+            if (c.Name.EndsWith("OFFTIMER")) { active.Remove(key); continue; }
+            if (Number(c.Arg(1), out long delay) && delay <= 0) continue;
+            if (et && c.Args.Length > 2 && !c.Arg(2).Equals("QF", StringComparison.OrdinalIgnoreCase)) continue;
+            var source = et && c.Args.Length == 2 ? _script : _defaultScript;
+            if (source?.Find(key) is { } target) active[key] = (c, source, target);
+        }
+        foreach (var (start, script, target) in active.Values)
+        {
+            if (_reportedTimers.Contains(start) || !TimerGives(script, target)) continue;
+            _reportedTimers.Add(start);
+            string file = step.Command.Line.File == start.Line.File ? "" : step.Command.Line.File + " ";
+            Report(Severity.重要, "235", "收取之前就开了发奖定时器", start.Line,
+                $"{start.Name} 已经开了定时器。{file}第 {step.Command.Line.Number} 行 {step.Command.Name} 收取失败时，{target.Key} 仍可能到点发奖。",
+                "把开定时器的命令挪到收取的下面，写在同一段 #ACT 里，收到了再开。", step.Page);
+        }
+    }
+
+    private readonly HashSet<Command> _reportedTimers = [];
+
+    // 只跟同一份脚本里写明页名的跳转。回调里自己先收取的，不当作白送。
+    private static bool TimerGives(Script script, Page start)
+    {
+        var seen = new HashSet<Page>();
+        var pending = new Stack<Page>();
+        pending.Push(start);
+        while (pending.TryPop(out var page))
+        {
+            if (!seen.Add(page)) continue;
+            foreach (var segment in page.Segments)
+            {
+                foreach (var (list, other) in segment.Lists)
+                {
+                    if (other && segment.Checks.Count == 0) continue;
+                    foreach (var c in list.Where(c => c.Verdict == Verdict.Taken))
+                    {
+                        if (c.Name == "BREAK" || Is(c, Takes)) break;
+                        if (Worth(c)) return true;
+                        if (c.Name is "GOTO" or "CALLEX" or "LOOPGOTO" && script.Find("[" + Flow.Target(c.Arg(0)) + "]") is { } next)
+                            pending.Push(next);
+                    }
+                }
+                if (segment.Checks.Count == 0 && segment.Acts.Any(c => c.Name == "BREAK" && c.Verdict == Verdict.Taken)) break;
+            }
+        }
+        return false;
+    }
+
     /// <summary>收钱收东西的，不够就停在那一行。先查过够不够的不会停。</summary>
     private bool TooLittle(Step step, out (Regex? Guard, string Why, string Fix) may)
     {
         var act = step.Command;
         may = default;
         // 查的那一行引擎没认出来，已经单独报过了，改好那一行就行
-        if (!_now.HaltingTakes.Contains(act.Name) || step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return false;
+        if (!HaltingTake(act) || step.Segment.Checks.Any(c => c.Verdict is Verdict.Dropped or Verdict.Refused)) return false;
         if (step.Segment.Checks.Count == 0 && step.List == step.Segment.ElseActs) return false; // 没有条件，走不到 #ELSEACT
         if (Price(act) is var (subject, amount, _, noun))
         {
@@ -275,7 +345,7 @@ public sealed partial class Rules
         {
             // 一段收金币、一段收元宝，看条件只走其中一段的，不算扣过
             var before = step.Page.Segments[i];
-            if (_now.HaltingTakes.Contains(step.Command.Name) && before.Checks.Count > 0 && !before.Acts.Concat(before.ElseActs).Any(c => c.Name == "BREAK")) continue;
+            if (HaltingTake(step.Command) && before.Checks.Count > 0 && !before.Acts.Concat(before.ElseActs).Any(c => c.Name == "BREAK")) continue;
             foreach (var list in new[] { step.Earlier[i].Yes, step.Earlier[i].No })
                 if (PaidIn(list) is { } paid && Only(list)) return paid;
         }

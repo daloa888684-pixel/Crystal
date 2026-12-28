@@ -8,6 +8,7 @@ namespace ScriptCheckup;
 public sealed partial class Rules
 {
     private readonly EngineHost _engine;
+    private readonly Script? _defaultScript;
     private readonly Behaviour _now;
     private readonly Hints _hints;
     /// <summary>还没合进这一版引擎的命令。</summary>
@@ -25,7 +26,9 @@ public sealed partial class Rules
         _now = new Behaviour(engine);
         _hints = new Hints(engine);
         Later = new Upcoming { Known = engine.IsCommand, HasMap = m => !engine.HasDatabase || engine.HasMap(m) || engine.MapByTitle(m) != null };
-        var acts = scripts.SelectMany(s => s.Pages).SelectMany(p => p.AllActs).ToList();
+        var loaded = scripts.ToList();
+        _defaultScript = loaded.FirstOrDefault(s => s.Kind == ScriptKind.Default);
+        var acts = loaded.SelectMany(s => s.Pages).SelectMany(p => p.AllActs).ToList();
         RememberNames(acts);
         _madeByScript = acts.Where(c => c.Name is "ADDNAMELIST" or "ADDGUILDNAMELIST").Select(c => ListName(c)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _mirrorMaps = acts.Where(c => c.Name is "ADDMIRRORMAP" or "CREATEMIRRORMAP").SelectMany(c => c.Args).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -81,7 +84,26 @@ public sealed partial class Rules
 
     /// <summary>P.GIVEGOLD、S1.GIVE 是给别人，去掉前面那一截。</summary>
     private static string Bare(Command c) => Someone.Match(c.Name) is { Success: true } other ? other.Groups["name"].Value.ToUpperInvariant() : c.Name;
-    private static bool Is(Command c, HashSet<string> set) => set.Contains(ReferenceEquals(set, Gives) ? Bare(c) : c.Name) && c.Verdict != Verdict.Dropped && c.Verdict != Verdict.Refused;
+    // 用引擎解析后的货币名，GAMEGIRD 和 GAMETOKEN 这样的别名要算在一起。
+    private static string? CurrencyKey(Command c) =>
+        c.Engine.FirstOrDefault(e => e.Type == "CustomCurrency").Params?.FirstOrDefault()?.ToUpperInvariant();
+
+    // 同一个命令可以加也可以扣，只有减号算收取。老货币名沿用引擎的识别规则。
+    private static bool Signed(Command c) => c.Arg(0) is "-" or "+" &&
+        (c.Name is "CHANGEEXP" or "GAMEGOLDEX" || Server.MirEnvir.CurrencySystem.IsLegacyCode(c.Name));
+
+    private static bool SignedTake(Command c) => c.Arg(0) == "-" && Signed(c) && (!Number(c.Arg(1), out long amount) || amount != 0);
+
+    private static bool Is(Command c, HashSet<string> set)
+    {
+        if (c.Verdict is Verdict.Dropped or Verdict.Refused) return false;
+        if (Signed(c))
+        {
+            if (set == Takes) return SignedTake(c);
+            if (set == Gives) return c.Arg(0) == "+";
+        }
+        return set.Contains(set == Gives ? Bare(c) : c.Name);
+    }
     private static bool MentionsInput(string text) => text.Contains("%INPUTSTR", StringComparison.OrdinalIgnoreCase);
     private static string ListName(Command c) => (Regex.Match(c.Line.Text, "\"([^\"]*)\"") is { Success: true } m ? m.Groups[1].Value : c.Arg(0)).Replace('\\', '/');
     private static bool Number(string text, out long value) => long.TryParse(text.Trim('"'), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
