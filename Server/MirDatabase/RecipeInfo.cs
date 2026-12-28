@@ -64,20 +64,20 @@ namespace Server.MirDatabase
 
             for (int i = 0; i < lines.Count; i++)
             {
-                if (String.IsNullOrWhiteSpace(lines[i])) continue;
+                string row = lines[i].Trim();
+                if (row.Length == 0 || IsNote(row)) continue;
 
-                if (lines[i].StartsWith("["))
+                if (row.StartsWith("["))
                 {
-                    mode = lines[i].Trim().Trim('[', ']').Trim().ToLower();
+                    mode = row.Trim('[', ']').Trim().ToLower();
                     continue;
                 }
 
+                var data = row.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 switch (mode)
                 {
                     case "recipe":
                         {
-                            var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
                             if (data.Length < 2) continue;
 
                             switch (data[0].ToLower())
@@ -98,8 +98,6 @@ namespace Server.MirDatabase
                         break;
                     case "tools":
                         {
-                            var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
                             ItemInfo info = Envir.GetItemInfo(data[0]);
 
                             if (info == null)
@@ -115,15 +113,10 @@ namespace Server.MirDatabase
                         break;
                     case "ingredients":
                         {
-                            var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
                             ItemInfo info = Envir.GetItemInfo(data[0]);
 
                             if (info == null)
-                            {
-                                MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CouldNotFindIngredientRecipe), lines[i], recipe));
-                                continue;
-                            }
+                                throw new InvalidDataException($"第 {i + 1} 行的材料「{data[0]}」在物品表里找不到");
 
                             UserItem ingredient = Envir.CreateShopItem(info, 0);
 
@@ -142,8 +135,6 @@ namespace Server.MirDatabase
                         break;
                     case "criteria":
                         {
-                            var data = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
                             if (data.Length < 2) continue;
 
                             try
