@@ -33,7 +33,7 @@ internal static partial class Scenarios
         world.SaveAccounts();
 
         string Day(int days) => DateTime.UtcNow.Date.AddDays(days).ToString("yyyy-MM-dd");
-        string Saved() => File.Exists(record) ? File.ReadAllText(record).Trim() : "";
+        string Saved() => File.Exists(record) ? LabFiles.Published(record).Trim() : "";
         CharacterInfo Role() => world.CharacterList.Single(c => c.Name == "QaDaily001");
         // 开一次服，返回这次有没有换天。while 里再做的事由调用者给。
         bool Session(string? date, Action? inside = null)
@@ -69,9 +69,16 @@ internal static partial class Scenarios
         track("账号没存好以前不改记录", () => Session(Day(-1), () => early = Saved()) && early == Day(-1));
         track("运行中存一次账号就写记录", () => Session(Day(-1), () =>
         {
+            // Windows 正在读旧文件时可能挡住原子替换。先看时间戳，再打开新记录核对日期。
+            DateTime before = File.GetLastWriteTimeUtc(record);
             world.BeginSaveAccounts();
             Monitor.Exit(world.Connections);
-            try { SpinWait.SpinUntil(() => Saved() == Day(0), TimeSpan.FromSeconds(10)); early = Saved(); }
+            try
+            {
+                SpinWait.SpinUntil(() => File.GetLastWriteTimeUtc(record) != before && Saved() == Day(0),
+                    TimeSpan.FromSeconds(10));
+                early = Saved();
+            }
             finally { Monitor.Enter(world.Connections); }
         }) && early == Day(0));
     }

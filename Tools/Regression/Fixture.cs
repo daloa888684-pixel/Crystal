@@ -1510,7 +1510,7 @@ internal static class Fixture
             AllowedZones=A,B
             SharedDirectory={shared}
             CenterAddress={Lab.Address(Lab.LastPort)}
-            CenterPort={Lab.LastPort}
+            CenterPort={LabPorts.Current(Lab.LastPort)}
             Map=regression
             EntryX=25
             EntryY=25

@@ -289,7 +289,7 @@ internal static class SampleRig
             foreach (string order in Directory.GetFiles(Desk, "*.go"))
             {
                 string answer;
-                try { answer = Answer(File.ReadAllText(order).Split('\t')); }
+                try { answer = Answer(LabFiles.Published(order).Split('\t')); }
                 catch (Exception error) { answer = "!" + error; }
                 File.WriteAllText(order + ".tmp", answer);
                 File.Delete(order);

@@ -85,7 +85,7 @@ internal sealed class SampleBench : IAsyncDisposable
         File.Move(path + ".part", path + ".go");
         for (int wait = 0; wait < 1500; wait++)
         {
-            if (File.Exists(path + ".done")) return await File.ReadAllTextAsync(path + ".done", Token);
+            if (File.Exists(path + ".done")) return LabFiles.Published(path + ".done", Token);
             await Task.Delay(10, Token);
         }
         throw new TimeoutException("验收台没有回话 " + string.Join(' ', words));

@@ -71,7 +71,7 @@ internal static partial class Scenarios
             using var ct = CancellationTokenSource.CreateLinkedTokenSource(token);
             ct.CancelAfter(TimeSpan.FromSeconds(6));
             using var session = new TcpClient();
-            await session.ConnectAsync(address, port, ct.Token);
+            await session.ConnectAsync(address, LabPorts.Current(port), ct.Token);
             var stream = session.GetStream();
             byte[] buffer = new byte[128];
             try

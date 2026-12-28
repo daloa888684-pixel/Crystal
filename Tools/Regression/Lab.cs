@@ -14,8 +14,8 @@ namespace Regression;
 
 internal sealed class Lab : IAsyncDisposable
 {
-    public const int FirstPort = 17741;
-    public const int LastPort = 17743;
+    public const int FirstPort = 28741;
+    public const int LastPort = 28743;
     public const string Password = "QaFixture723";
     private readonly string root;
     private readonly string report;
@@ -53,9 +53,9 @@ internal sealed class Lab : IAsyncDisposable
 
     public string NodeDirectory(int port) => Path.Combine(root, $"node-{port}");
     public string WorkspacePath(string name) => Path.Combine(root, name);
-    public string AccountSnapshot(int port) => Path.Combine(report, $"server-{port}-accounts.json");
+    public string AccountSnapshot(int port) => Path.Combine(report, $"server-{LabPorts.Node(port)}-accounts.json");
 
-    // 并行验收共用同一程序。每路只换环回地址，沿用三端口白名单。
+    // 每路保持独立的环回地址，重开换端口也不改变节点地址。
     internal static int LoopbackSlot { get; } = ReadLoopbackSlot();
 
     private static int ReadLoopbackSlot()
@@ -66,14 +66,12 @@ internal sealed class Lab : IAsyncDisposable
         throw new InvalidOperationException("验收并发编号必须是 1 到 8");
     }
 
-    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + 10 * LoopbackSlot + port - FirstPort}");
+    public static IPAddress Address(int port) => IPAddress.Parse($"127.0.0.{41 + 10 * LoopbackSlot + LabPorts.Node(port) - FirstPort}");
 
     public async Task Start(int port, CancellationToken token, string profile = "main")
     {
         Check.That(port is >= FirstPort and <= LastPort, "隔离端口不符");
-        var probe = new TcpListener(Address(port), port) { ExclusiveAddressUse = true };
-        try { probe.Start(); }
-        finally { probe.Stop(); }
+        int listener = LabPorts.Select(port);
 
         string node = NodeDirectory(port);
         if (profile is not ("merge-output" or "resume-node"))
@@ -97,6 +95,7 @@ internal sealed class Lab : IAsyncDisposable
             start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
         foreach (string value in new[] { "--isolated-host", port.ToString(), profile, report })
             start.ArgumentList.Add(value);
+        LabPorts.PassTo(start);
         start.Environment["ENGINE_REGRESSION_RUN"] = runId;
         start.Environment["ENGINE_REGRESSION_LAUNCH"] = launchId;
         var process = Process.Start(start) ?? throw new InvalidOperationException("隔离服务未启动");
@@ -120,8 +119,8 @@ internal sealed class Lab : IAsyncDisposable
                 if (process.HasExited) throw new InvalidOperationException($"隔离服 {port} 退出 {process.ExitCode}");
                 if (File.Exists(ready))
                 {
-                    string text = await File.ReadAllTextAsync(ready, deadline.Token);
-                    if (text == $"{runId}:{process.Id}:{Address(port)}:{port}") return;
+                    string text = LabFiles.Published(ready, deadline.Token);
+                    if (text == $"{runId}:{process.Id}:{Address(port)}:{listener}") return;
                 }
                 await Task.Delay(150, deadline.Token);
             }
@@ -162,6 +161,14 @@ internal sealed class Lab : IAsyncDisposable
         var host = hosts.Last(entry => entry.Port == port && !entry.Process.HasExited);
         await host.Process.StandardInput.WriteLineAsync(command);
         await host.Process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(15), token);
+    }
+
+    // 模拟断电只使用本轮启动的进程对象，不重新从文件查找进程号。
+    public async Task PowerOff(int port, CancellationToken token)
+    {
+        var host = hosts.Single(entry => entry.Port == port && !entry.Process.HasExited);
+        host.Process.Kill();
+        await host.Process.WaitForExitAsync(token);
     }
 
     private static async Task Drain(StreamReader source, string path)
@@ -209,13 +216,14 @@ internal sealed class Lab : IAsyncDisposable
             requestFailures.Add($"缺少请求日志 {log}");
             return;
         }
-        var (expected, unexpected) = CountRequestErrors(File.ReadLines(log), profile);
+        var lines = LabFiles.Read(() => File.ReadAllLines(log));
+        var (expected, unexpected) = CountRequestErrors(lines, profile);
         File.AppendAllText(Path.Combine(report, "请求核对.tsv"),
             $"{port}\t{profile}\t{expected}\t{unexpected}" + Environment.NewLine);
         if (unexpected != 0)
         {
             string details = Path.Combine(report, "请求异常详情.log");
-            File.AppendAllLines(details, File.ReadLines(log)
+            File.AppendAllLines(details, lines
                 .Where(line => line.Contains("运行异常｜处理客户端请求｜", StringComparison.Ordinal))
                 .Select(line => $"{port}\t{profile}\t{line}"));
             requestFailures.Add($"{profile} 记录 {unexpected} 条意外请求异常，见 {details}");
@@ -266,6 +274,11 @@ internal sealed class Lab : IAsyncDisposable
         Directory.Delete(directory);
     }
 
+    private static void VerifyEndpoint(string endpoint, int port)
+    {
+        Check.That(endpoint == $"{Address(port)}:{port}", "实际启动的监听与隔离设置不同");
+    }
+
     public static async Task RunHost(int port, string profile, string report)
     {
         string node = Directory.GetCurrentDirectory();
@@ -283,6 +296,8 @@ internal sealed class Lab : IAsyncDisposable
                   File.Exists("Configs/Setup.ini")
                 : !Directory.EnumerateFileSystemEntries(node).Any()), "隔离宿主只接受本轮生成的验收目录");
 
+        LabPorts.ReadFromParent();
+        int listener = LabPorts.Current(port);
         var errorLog = new FileAppender
         {
             File = Path.Combine(report, $"server-{port}-errors.log"),
@@ -298,11 +313,11 @@ internal sealed class Lab : IAsyncDisposable
             LinuxPaths.ShareLocalization();
             Settings.Load();
             Settings.IPAddress = Address(port).ToString();
-            Settings.Port = (ushort)port;
+            Settings.Port = (ushort)listener;
             Settings.StartHTTPService = false;
             Settings.IPBlockSeconds = 0;
         }
-        else Fixture.Build(port, profile switch
+        else Fixture.Build(listener, profile switch
         {
             "names" => "et-guild-list",
             "castle-records" => "castle-overview",
@@ -324,7 +339,7 @@ internal sealed class Lab : IAsyncDisposable
         {
             try
             {
-                if (SettingsProbe.Handles(profile)) SettingsProbe.Run(world, report, profile, port);
+                if (SettingsProbe.Handles(profile)) SettingsProbe.Run(world, report, profile, listener);
                 else if (profile == "storage-counters") Scenarios.CheckCounters(world, report);
                 else if (profile == "storage-names") Scenarios.CheckNameInputs(world, report);
                 else if (profile == "storage-sessions") Scenarios.CheckLocalSessions(world, report);
@@ -354,7 +369,7 @@ internal sealed class Lab : IAsyncDisposable
         if (profile == "runtime-checks") Scenarios.RuntimeChecksBeforeStart(world, report);
         if (profile == "runtime-exit")
         {
-            try { Scenarios.VerifyRuntimeExit(world, report, port); }
+            try { Scenarios.VerifyRuntimeExit(world, report, listener); }
             finally { errorLog.Close(); }
             return;
         }
@@ -978,7 +993,7 @@ internal sealed class Lab : IAsyncDisposable
                 if (!ready && world.NetworkListening)
                 {
                     string endpoint = world.GetActiveEndpoints().Game;
-                    Check.That(endpoint == $"{Address(port)}:{port}", "实际启动的监听与隔离设置不同");
+                    VerifyEndpoint(endpoint, listener);
                     // 同一节点可多次重启。先关闭文件再发布，上一轮的读取者不会阻塞本轮。
                     string marker = $"ready-{launchId}.json";
                     File.WriteAllText(marker + ".tmp", $"{runId}:{Environment.ProcessId}:{endpoint}");

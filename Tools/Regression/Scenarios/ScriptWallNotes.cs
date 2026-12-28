@@ -42,8 +42,9 @@ internal static partial class Scenarios
             }
         }
         string log = "";
-        // 日志隔一会才写进文件
-        for (int i = 0; i < 100 && !log.Contains(cases[7].Note, StringComparison.Ordinal); i++)
+        // 等最后一条预期报错，随后照常核对每条的内容和次数。
+        string lastNote = cases.Last(item => item.Note != null).Note;
+        for (int i = 0; i < 100 && !log.Contains(lastNote, StringComparison.Ordinal); i++)
         {
             await Task.Delay(100, token);
             log = await ReadLog();
@@ -57,8 +58,8 @@ internal static partial class Scenarios
 
         async Task<string> ReadLog()
         {
-            string file = Directory.GetFiles(Path.Combine(evidence, "坐标"), "server-*.log").OrderByDescending(File.GetLastWriteTimeUtc).First();
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            string file = Path.Combine(evidence, "坐标", $"server-{Lab.FirstPort}-reopen.log");
+            await using var stream = LabFiles.Read(() => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), token);
             using var reader = new StreamReader(stream);
             return await reader.ReadToEndAsync(token);
         }

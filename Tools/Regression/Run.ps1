@@ -43,7 +43,11 @@ try {
         $runLease = [IO.File]::Open((Join-Path $destination '.regression-run.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
         try {
             $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
-            if ($listeners | Where-Object { $_.Port -in 17741,17742,17743 }) {
+            # 保留旧端口保护，另核对 LabPorts 的 32 组三节点候选端口。
+            if ($listeners | Where-Object {
+                $_.Port -in 17741,17742,17743 -or
+                ($_.Port -ge 28741 -and $_.Port -le 31843 -and ($_.Port - 28741) % 100 -in 0,1,2)
+            }) {
                 throw '隔离服仍在监听，保留存档等待下次续跑'
             }
             $inventory = @(Get-ChildItem -LiteralPath $labItem.FullName -Recurse -Force -ErrorAction Stop)

@@ -8,6 +8,21 @@ using S = ServerPackets;
 
 namespace Regression;
 
+// GOM 搬入的自检也单独引用本文件。没有隔离宿主分配端口时沿用它自己的端口。
+internal static partial class LabPorts
+{
+    private static readonly int[] ports = Enumerable.Range(Lab.FirstPort, Lab.LastPort - Lab.FirstPort + 1).ToArray();
+
+    public static int Current(int node) => ports[node - Lab.FirstPort];
+
+    public static int FromListener(int value)
+    {
+        int index = Array.IndexOf(ports, value);
+        if (index < 0) throw new InvalidOperationException("端口不属于本轮隔离节点。");
+        return Lab.FirstPort + index;
+    }
+}
+
 internal sealed class Bot : IDisposable
 {
     private readonly TcpClient socket = new();
@@ -47,7 +62,7 @@ internal sealed class Bot : IDisposable
             if (!IPAddress.IsLoopback(localAddress)) throw new InvalidOperationException("测试角色仅能绑定环回地址。");
             socket.Client.Bind(new IPEndPoint(localAddress, 0));
         }
-        await socket.ConnectAsync(Lab.Address(port), port, token);
+        await socket.ConnectAsync(Lab.Address(port), LabPorts.Current(port), token);
         socket.NoDelay = true;
         await Expect<S.Connected>(token);
         await Send(new C.ClientVersion
@@ -93,7 +108,7 @@ internal sealed class Bot : IDisposable
 
     public async Task Follow(S.CrossSiegeTravel route, int originalPort, CancellationToken token)
     {
-        int port = route.Returning ? originalPort : route.Port;
+        int port = route.Returning ? originalPort : LabPorts.FromListener(route.Port);
         Check.That(port is >= Lab.FirstPort and <= Lab.LastPort &&
             (route.Returning || route.Address == Lab.Address(port).ToString()), "跨服地址不属于隔离测试区");
         await Open(port, token);
