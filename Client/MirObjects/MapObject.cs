@@ -171,6 +171,7 @@ namespace Client.MirObjects
             MapControl.Objects.Remove(ObjectID);
             MapControl.ObjectsList.Remove(this);
             GameScene.Scene.MapControl.RemoveObject(this);
+            ReleaseLabels();
 
             if (ObjectID == Hero?.ObjectID)
                 HeroObject = null;
@@ -179,6 +180,15 @@ namespace Client.MirObjects
 
             GameScene.NPCID = 0;
             GameScene.Scene.NPCDialog.Hide();
+        }
+
+        /// <summary>离开画面后不会再画，头上的话和伤害数字马上放掉。</summary>
+        internal void ReleaseLabels()
+        {
+            ChatLabel?.Dispose();
+            ChatLabel = null;
+            foreach (Damage damage in Damages) damage.DamageLabel?.Dispose();
+            Damages.Clear();
         }
 
         private byte _scriptBodyScale = 100;

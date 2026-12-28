@@ -380,6 +380,23 @@ namespace Client.MirScenes
             StateChanged?.Invoke();
         }
 
+        /// <summary>小退、断线：不说话也不发包，只把上一个角色的状态清掉。</summary>
+        public static void Leave()
+        {
+            Hunting = _stateSent = false;
+            _center = Point.Empty;
+            _huntMap = null;
+            _targetID = 0;
+            _roamGoal = null;
+            _escapeUntil = _pauseUntil = _waitPickupUntil = 0;
+            _hitByMe.Clear();
+            _hitByOthers.Clear();
+            _blacklist.Clear();
+            _poisonTry.Clear();
+            _itemTry.Clear();
+            _specialTry.Clear();
+        }
+
         /// <summary>MapChanged：换图、被传走都会来。只有自己用随机卷、还在同一张图时接着挂。</summary>
         public static void OnMapChanged(bool sameMap, Point location)
         {

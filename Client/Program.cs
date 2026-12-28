@@ -86,6 +86,13 @@ namespace Client
             }
         }
 
+        // 刚退出的程序问不到路径，会报错，当成已经关了
+        private static bool RunsFrom(Process process, string path)
+        {
+            try { return !process.HasExited && process.MainModule?.FileName == path; }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }
+
         private static bool UpdatePatcher()
         {
             try
@@ -100,7 +107,7 @@ namespace Client
                     string patcherPath = Application.StartupPath + @"\AutoPatcher.exe";
 
                     for (int i = 0; i < processes.Length; i++)
-                        if (processes[i].MainModule.FileName == patcherPath)
+                        if (RunsFrom(processes[i], patcherPath))
                             processes[i].Kill();
 
                     Stopwatch stopwatch = Stopwatch.StartNew();
@@ -111,7 +118,7 @@ namespace Client
                     {
                         wait = false;
                         for (int i = 0; i < processes.Length; i++)
-                            if (processes[i].MainModule.FileName == patcherPath)
+                            if (RunsFrom(processes[i], patcherPath))
                             {
                                 wait = true;
                             }

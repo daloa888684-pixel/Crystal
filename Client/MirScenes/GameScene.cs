@@ -10679,8 +10679,22 @@ namespace Client.MirScenes
                 DuraStatusPanel = null;
 
                 HoverItem = null;
+                SelectedItem = null;
                 SelectedCell = null;
                 PickedUpGold = false;
+
+                // 换个角色进来不能接着上一个的。仓库不清：同一个帐号共用，服务端一次连接只发一遍
+                AutoPlay.Leave();
+                Array.Clear(GuildStorage);
+                Array.Clear(Refine);
+                Array.Clear(GuestTradeDialog.GuestItems);
+                Array.Clear(CraftDialog.Slots);
+                Array.Clear(CraftDialog.ShadowItems);
+                Array.Clear(NPCAwakeDialog.Items);
+                Array.Clear(NPCAwakeDialog.ItemsIdx);
+                Array.Clear(MailComposeParcelDialog.Items);
+                Array.Clear(MailComposeParcelDialog.ItemsIdx);
+                NpcLayoutAssets.ClearFiles();
 
                 UseItemTime = 0;
                 PickUpTime = 0;
@@ -10697,7 +10711,7 @@ namespace Client.MirScenes
                 DefaultNPCID = 0;
 
                 for (int i = 0; i < OutputLines.Length; i++)
-                    if (OutputLines[i] != null && OutputLines[i].IsDisposed)
+                    if (OutputLines[i] != null && !OutputLines[i].IsDisposed)
                         OutputLines[i].Dispose();
 
                 OutputMessages.Clear();
@@ -12813,6 +12827,7 @@ namespace Client.MirScenes
         {
             if (disposing)
             {
+                foreach (MapObject ob in Objects.Values) ob.ReleaseLabels();
                 Objects.Clear();
 
                 MapButtons = 0;
