@@ -173,8 +173,7 @@ public partial class Envir
             Alarm(Area.账号, error switch
             {
                 MissingItemsException => error.Message,
-                DurableStore.BlockedFileException blocked =>
-                    $"{blocked.File} 被占用，已拒绝保存。请先关掉占用它的程序，再开服，不用恢复备份。",
+                DurableStore.BlockedFileException blocked => MarkerAlert(blocked),
                 _ => $"无法完整读取 {AccountPath}，已拒绝保存，请恢复同批备份。{error.Message}"
             });
             throw;
@@ -184,6 +183,18 @@ public partial class Envir
             if (entered) Monitor.Exit(AccountPublication);
             if (writer) AccountWriter.Release();
         }
+    }
+
+    private static string MarkerAlert(DurableStore.BlockedFileException error)
+    {
+        string reason = error.InnerException switch
+        {
+            UnauthorizedAccessException => "没有权限或被占用，已拒绝保存。请检查文件权限和占用情况后再开服。",
+            IOException io when (OperatingSystem.IsWindows() ? (io.HResult & 0xffff) is 32 or 33 : io.HResult == 11) =>
+                "被占用，已拒绝保存。请先关掉占用它的程序，再开服，不用恢复备份。",
+            _ => "读写出错，已拒绝保存。请检查磁盘和存档目录后再开服。"
+        };
+        return $"{error.File} {reason}{error.InnerException?.Message}";
     }
 
     private void ReportLegacyNames()

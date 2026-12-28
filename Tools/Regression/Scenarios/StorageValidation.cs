@@ -39,6 +39,7 @@ internal static partial class Scenarios
             StartupChecks(world, profile["storage-startup-".Length..], lines);
         else if (profile == "storage-checks")
         {
+            ValidateMarkerAlarms(lines);
             ValidateMainFile(world, lines);
             ValidateSidecars(world, lines);
             ValidateTimedBackup(world, lines);
@@ -223,6 +224,39 @@ internal static partial class Scenarios
                 "临时文件清理时机或范围错误");
         }
         finally { world.Stop(); }
+    }
+
+    private static void ValidateMarkerAlarms(List<string> lines)
+    {
+        string file = Envir.AccountPath + ".pending";
+        var blocked = typeof(Envir).Assembly.GetType("Server.MirEnvir.DurableStore+BlockedFileException", true)!;
+        var recover = typeof(Envir).GetMethod("RecoverAccountBatch", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        // 通过恢复时的读取回调提供不同的系统错误，不用改主机权限或真的让磁盘出错。
+        Verify(new IOException("文件与另一进程共享冲突", OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : 11),
+            "被占用", true);
+        Verify(new UnauthorizedAccessException("拒绝删除标记"), "没有权限或被占用", false);
+        Verify(new IOException("设备读取失败", unchecked((int)0x8007001E)), "读写出错", false);
+
+        void Verify(Exception cause, string reason, bool close)
+        {
+            RecordContinuity(lines, "存档标记提示 " + reason, () =>
+            {
+                var view = new Envir();
+                var error = (Exception)Activator.CreateInstance(blocked, file, cause)!;
+                MessageQueue.Instance.MessageLog.Clear();
+                try { recover.Invoke(view, [(Action)(() => throw error)]); }
+                catch (TargetInvocationException ex) when (ex.InnerException == error)
+                {
+                    string alert = view.SaveAlert;
+                    Check.That(alert.Contains(file) && alert.Contains(reason) && alert.EndsWith(cause.Message) &&
+                        alert.Contains("请先关掉") == close && alert.Contains("不用恢复备份") == close &&
+                        MessageQueue.Instance.MessageLog.Any(line => line.Contains(alert)), "提交标记报警不符 " + alert);
+                    return;
+                }
+                throw new InvalidOperationException("没有拒绝读档");
+            });
+        }
     }
 
     private static void ValidateMainFile(Envir world, List<string> lines)
