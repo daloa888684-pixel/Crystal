@@ -32,6 +32,38 @@ internal static partial class Scenarios
             Check.That(items.Count == amount && items.All(i => Far(i) <= Settings.DropRange) &&
                 items.Select(i => i.CurrentLocation).Distinct().Count() == amount && log.Length == 0, "平时的掉落位置变了");
 
+            var (_, reference) = Scene(null);
+            foreach (var actual in items.OrderBy(i => i.Item.UniqueID))
+            {
+                var expected = new ItemObject(reference, new UserItem(actual.Item.Info));
+                spawned.Add(expected);
+                Check.That(expected.Drop(Settings.DropRange) && actual.CurrentLocation == expected.CurrentLocation,
+                    $"开阔地第 {actual.Item.UniqueID} 件应落在 {expected.CurrentLocation}，实际 {actual.CurrentLocation}");
+            }
+
+            // 两墙之间只有一条直道。近处 9 格能叠 45 件，只有第 46 件才该落到第 5 格。
+            int capacity = (2 * Settings.DropRange + 1) * Settings.DropStackSize;
+            foreach (int count in new[] { amount, capacity, capacity + 1 })
+            {
+                (map, boss) = Scene(null, count: count);
+                for (int y = 0; y < size; y++)
+                    map.Cells[centre.X - 1, y].Attribute = map.Cells[centre.X + 1, y].Attribute = CellAttribute.HighWall;
+
+                ulong first = Envir.Main.NextUserItemID + 1;
+                items = Kill(map, boss, out log);
+                var ordered = items.OrderBy(i => i.Item.UniqueID).ToArray();
+                Check.That(ordered.Length == count && log.Length == 0, $"过道应落 {count} 件，实际 {items.Count} 件，日志 {log.Length} 条");
+                Check.That(ordered.GroupBy(i => i.CurrentLocation).All(g => g.Count() <= Settings.DropStackSize), "一格叠放超过上限");
+                for (int i = 0; i < count; i++)
+                {
+                    var item = ordered[i];
+                    Check.That(item.Item.UniqueID == first + (ulong)i && item.Item.Count == 1, $"第 {i + 1} 件的编号或件数不对");
+                    Check.That(item.CurrentLocation.X == centre.X &&
+                        (i < capacity ? Far(item) <= Settings.DropRange : Far(item) == Settings.DropRange + 1),
+                        $"过道共 {count} 件，第 {i + 1} 件落在 {item.CurrentLocation}，距首领 {Far(item)} 格");
+                }
+            }
+
             // 2. 4 格内站满人：一件不少，掉在 5 到 10 格，由近到远
             (map, boss) = Scene(null);
             Crowd(map, Settings.DropRange);
@@ -127,11 +159,11 @@ internal static partial class Scenarios
             range?.SetValue(null, 10);
             foreach (var item in spawned.Where(item => item.Node != null)) Envir.Main.Objects.Remove(item.Node);
         }
-        return Task.FromResult("平时不变，4 格站满 40 件全落在第 5 格，不穿墙不过关着的门，放不下只记一条日志，配置读写与填错提示均通过");
+        return Task.FromResult("开阔地逐件落点不变，过道前 45 件留在近处，第 46 件在第 5 格，4 格站满 40 件全落在第 5 格，不穿墙不过关着的门，放不下只记一条日志，配置读写与填错提示均通过");
 
         int Far(ItemObject item) => Math.Max(Math.Abs(item.CurrentLocation.X - centre.X), Math.Abs(item.CurrentLocation.Y - centre.Y));
 
-        (Map, LootSource) Scene(int? wall, uint gold = 0)
+        (Map, LootSource) Scene(int? wall, uint gold = 0, int count = amount)
         {
             var map = new Map(new MapInfo { Index = 99, FileName = "qa-loot", Title = "掉落测试" })
                 { Width = size, Height = size, Cells = new Cell[size, size], DoorIndex = new Door[size, size] };
@@ -144,7 +176,7 @@ internal static partial class Scenarios
             var info = new MonsterInfo { Index = 9901, Name = "QaLootBoss", Level = 1, Image = Monster.Hen };
             if (gold > 0) info.Drops.Add(new DropInfo { Chance = 1, Gold = gold });
             else
-                for (int i = 0; i < amount; i++)
+                for (int i = 0; i < count; i++)
                     info.Drops.Add(new DropInfo { Chance = 1, Item = new ItemInfo { Index = 9901, Name = "QaLoot", Type = ItemType.Nothing, StackSize = 1 } });
             return (map, new LootSource(info) { CurrentMap = map, CurrentLocation = centre, Dead = true });
         }
