@@ -19,6 +19,8 @@ internal static partial class Scenarios
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
         Check.That(rows.Length == 7 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(new FileInfo(Path.Combine(path, $"server-{Lab.FirstPort}-errors.log")).Length == 0,
+            "副本召唤时产生了服务端错误，详见本机记录");
         return $"{rows.Length} 项通过，核对师徒召唤、副本名单、死亡命令，以及 NPC 收走后脚本和延时页的处理";
     }
 
@@ -36,6 +38,9 @@ internal static partial class Scenarios
             return map;
         }
         typeof(Envir).GetField("QuestMissionNPC", inner)!.SetValue(world, RuntimeHelpers.GetUninitializedObject(typeof(NPCScript)));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "DungeonDefault.txt"),
+            Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), overwrite: true);
+        world.DefaultNPC = NPCScript.GetOrAdd(1_000_000, Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
         world.BuffInfoList.Clear();
         world.BuffInfoList.AddRange(BuffInfo.Load());
         Map town = Open(9, "验收甲"), cave = Open(10, "验收乙");
@@ -50,18 +55,17 @@ internal static partial class Scenarios
             player.Node = new LinkedListNode<MapObject>(player);
             player.Report = new Reporting(player);
             world.Players.Add(player);
+            map.AddObject(player);
             return player;
         }
         PlayerObject pupil = Person("验收徒弟", town), teacher = Person("验收师父", cave);
         pupil.Info.Mentor = teacher.Info.Index;
         teacher.Info.Mentor = pupil.Info.Index;
         teacher.Info.IsMentor = true;
-        // 真传送要整套上线流程。走到传送这一步会报错或换图，都算没拦住。
+        var recall = typeof(PlayerObject).GetMethod("RecallMentorPartner", inner)!.CreateDelegate<Action>(pupil);
         bool Called()
         {
-            pupil.CurrentMap = town;
-            try { typeof(PlayerObject).GetMethod("RecallMentorPartner", inner)!.Invoke(pupil, null); }
-            catch (TargetInvocationException) { return true; }
+            recall();
             return pupil.CurrentMap != town || pupil.LastRecallTime > world.Time;
         }
         var run = new DungeonRun { Map = cave, OwnsMap = true, Members = [teacher] };
@@ -74,10 +78,14 @@ internal static partial class Scenarios
         Run("没进副本的人叫不进来", () =>
         {
             DungeonSystem.Runs.Add(run);
-            Check.That(!Called(), "进去了");
-            run.Members.Add(pupil);
-            Check.That(Called(), "已经进来的人也叫不动");
-            DungeonSystem.Runs.Remove(run);
+            try
+            {
+                Check.That(!Called(), "进去了");
+                run.Members.Add(pupil);
+                Check.That(Called() && pupil.CurrentMap == cave && cave.GetCell(pupil.CurrentLocation).Objects.Contains(pupil),
+                    "已经进来的人没有被召到目标格");
+            }
+            finally { DungeonSystem.Runs.Remove(run); }
         });
         Run("死了再打死亡命令没反应", () =>
         {
