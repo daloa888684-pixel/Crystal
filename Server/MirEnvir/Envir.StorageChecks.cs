@@ -169,8 +169,13 @@ public partial class Envir
             LoadVersion = version;
             LoadCustomVersion = custom;
             if (error is not MissingItemsException) missingTemplates.Clear();
-            Alarm(Area.账号, error is MissingItemsException ? error.Message
-                : $"无法完整读取 {AccountPath}，已拒绝保存，请恢复同批备份。{error.Message}");
+            Alarm(Area.账号, error switch
+            {
+                MissingItemsException => error.Message,
+                DurableStore.BlockedFileException blocked =>
+                    $"{blocked.File} 被占用，已拒绝保存。请先关掉占用它的程序，再开服，不用恢复备份。",
+                _ => $"无法完整读取 {AccountPath}，已拒绝保存，请恢复同批备份。{error.Message}"
+            });
             throw;
         }
         finally
