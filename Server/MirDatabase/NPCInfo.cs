@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Globalization;
 using Server.MirEnvir;
 
 namespace Server.MirDatabase
@@ -140,14 +141,25 @@ namespace Server.MirDatabase
             writer.Write(ConquestVisible);
         }
 
-        public const string CsvHeader = "Index,FileName,MapFileName,LocationX,LocationY,Name,Image,Rate,ShowOnBigMap,BigMapIcon,CanTeleportTo,ConquestVisible,MinLev,MaxLev,TimeVisible,HourStart,MinuteStart,HourEnd,MinuteEnd";
+        private const string CsvTail = "Name,Image,Rate,ShowOnBigMap,BigMapIcon,CanTeleportTo,ConquestVisible,MinLev,MaxLev,TimeVisible,HourStart,MinuteStart,HourEnd,MinuteEnd";
+        public const string CsvHeader = "Index,FileName,MapFileName,LocationX,LocationY," + CsvTail;
+        private const string GomHeader = "Index,FileName,Map,X,Y," + CsvTail;
+
+        public static string ImportFile(string file) => EditorCsv.Import(file, fields =>
+            fields.SequenceEqual(CsvHeader.Split(','), StringComparer.OrdinalIgnoreCase) ||
+            fields.SequenceEqual(GomHeader.Split(','), StringComparer.OrdinalIgnoreCase), ImportRow);
 
         public static string FromText(string text) => EditorCsv.Parse(text, ImportRow);
 
         public static string ImportRow(string[] data)
         {
             if (data.Length != 19) return $"应有 19 列，实际 {data.Length} 列";
-            if (!int.TryParse(data[0], out var index) || index < -1) return "编号不是有效数字";
+            // 搬入工具给新增行编的序号不对应库里的 NPC 编号。
+            int index;
+            if (data[0].StartsWith('新') && int.TryParse(data[0].AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int serial) && serial > 0)
+                index = -1;
+            else if (!int.TryParse(data[0], out index) || index < -1)
+                return "编号应为非负整数、-1 或“新”加正整数";
             if (!int.TryParse(data[3], out var x)) return "横坐标不是有效数字";
             if (!int.TryParse(data[4], out var y)) return "纵坐标不是有效数字";
             if (!ushort.TryParse(data[6], out var image)) return "图号不是有效数字";

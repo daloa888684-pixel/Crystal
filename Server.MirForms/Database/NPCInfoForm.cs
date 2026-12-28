@@ -351,7 +351,7 @@ namespace Server
         {
             using var ofd = new OpenFileDialog { Filter = "CSV File|*.csv" };
             if (ofd.ShowDialog() != DialogResult.OK) return;
-            string result = EditorCsv.Import(ofd.FileName, NPCInfo.CsvHeader, NPCInfo.ImportRow);
+            string result = NPCInfo.ImportFile(ofd.FileName);
             RefreshNPCList();
             UpdateInterface();
             MessageBox.Show(result);
