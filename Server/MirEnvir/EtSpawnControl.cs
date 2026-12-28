@@ -37,7 +37,8 @@ internal static class EtSpawnControl
             monster.Node != null && !monster.Dead && CanWithdraw(monster) &&
             (map == null || monster.CurrentMap == map) &&
             (!protectLevel.HasValue || monster.Level < protectLevel.Value) &&
-            !protectedMonsters.Contains(monster.Info.Name) && !protectedMonsters.Contains(monster.Info.GameName)).ToArray();
+            !protectedMonsters.Contains(monster.Info.Name) && !protectedMonsters.Contains(monster.Info.GameName) &&
+            !protectedMonsters.Contains(monster.Info.LegacyGameName)).ToArray();
         foreach (var monster in monsters) Withdraw(monster);
     }
 

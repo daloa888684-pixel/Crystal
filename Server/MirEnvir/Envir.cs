@@ -4788,12 +4788,23 @@ namespace Server.MirEnvir
 
         public NPCObject GetNPC(string name)
         {
-            return MapList.SelectMany(t1 => t1.NPCs.Where(t => t.Info.Name == name)).FirstOrDefault();
+            var npcs = MapList.SelectMany(map => map.NPCs);
+            var exact = npcs.FirstOrDefault(t => t.Info.Name == name);
+            if (exact != null) return exact;
+            var found = npcs.Where(t => DisplayNames.NumberedBase(t.Info.Name) is { } plain &&
+                (plain == name || plain + "[]" == name || t.Info.GameName == name)).Take(2).ToArray();
+            return found.Length == 1 ? found[0] : null;
         }
 
         public NPCObject GetWorldMapNPC(string name)
         {
-            return MapList.SelectMany(t1 => t1.NPCs.Where(t => (t.Info.GameName.StartsWith(name, StringComparison.CurrentCultureIgnoreCase) || t.Info.BaseGameName.StartsWith(name, StringComparison.CurrentCultureIgnoreCase)) && t.Info.ShowOnBigMap)).FirstOrDefault();
+            var visible = MapList.SelectMany(map => map.NPCs).Where(t => t.Info.ShowOnBigMap);
+            const StringComparison comparison = StringComparison.CurrentCultureIgnoreCase;
+            return visible.FirstOrDefault(t => string.Equals(t.Info.Name, name, comparison)) ??
+                visible.FirstOrDefault(t => t.Info.GameName.StartsWith(name, comparison) ||
+                    t.Info.BaseGameName.StartsWith(name, comparison) ||
+                    (DisplayNames.NumberedBase(t.Info.Name) is { } plain &&
+                     (t.Info.Name.StartsWith(name, comparison) || string.Equals(plain + "[]", name, comparison))));
         }
 
         public MonsterInfo GetMonsterInfo(int id, bool strict = false)
@@ -4827,7 +4838,26 @@ namespace Server.MirEnvir
                     return info;
                 }
             }
-            return Strict ? null : GmDatabaseNameAliases.Monster(this, name);
+            if (Strict) return null;
+            var alias = GmDatabaseNameAliases.Monster(this, name);
+            if (alias != null) return alias;
+
+            // 只为带方括号编号的怪补查显示名。未编号的继续走各命令原有的查找规则。
+            MonsterInfo found = FindMonsterAlias(name, out _);
+            return found != null && DisplayNames.NumberedBase(found.Name) != null ? found : null;
+        }
+
+        internal MonsterInfo FindMonsterAlias(string name, out int matches)
+        {
+            MonsterInfo found = null;
+            matches = 0;
+            foreach (MonsterInfo info in MonsterInfoList)
+            {
+                if (!info.MatchesGameName(name)) continue;
+                found = info;
+                matches++;
+            }
+            return matches == 1 ? found : null;
         }
         public PlayerObject GetPlayer(string name)
         {

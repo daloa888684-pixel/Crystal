@@ -61,7 +61,7 @@ namespace Server.MirObjects
                 .Where(m => m.CurrentMap == map && !m.Dead && m.Node != null &&
                     (selector == "*" || (hasId ? m.ObjectID == id :
                         m.Info.Name.Equals(selector, StringComparison.OrdinalIgnoreCase) ||
-                        m.Info.GameName.Equals(selector, StringComparison.OrdinalIgnoreCase) ||
+                        m.Info.MatchesGameName(selector) ||
                         string.Equals(m.EscapeName, selector, StringComparison.OrdinalIgnoreCase))) &&
                     (!origin.HasValue || Functions.InRange(origin.Value, m.CurrentLocation, radius)));
         }

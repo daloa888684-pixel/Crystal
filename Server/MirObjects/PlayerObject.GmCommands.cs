@@ -52,7 +52,7 @@ namespace Server.MirObjects
             MonsterInfo info = int.TryParse(name, out int index) ? Envir.GetMonsterInfo(index, false) : Envir.GetMonsterInfo(name);
             if (info != null) return info;
 
-            info = MirEnvir.Envir.FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
+            info = Envir.FindMonsterAlias(name, out int matches);
             if (matches > 1) AmbiguousCommandName("怪物", name, matches);
             else if (info == null) CommandFeedback($"怪物不存在：{name}。");
             return info;

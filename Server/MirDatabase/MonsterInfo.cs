@@ -147,17 +147,21 @@ namespace Server.MirDatabase
             }
         }
 
-        /// <summary>去掉数字和 - 后的内部名（不翻译），用于和配置里的英文名比较。</summary>
-        public string BaseGameName
-        {
-            get { return Regex.Replace(Name, @"[\d-]", string.Empty); }
-        }
+        /// <summary>方括号编号只去掉末尾一组，其他怪物沿用原来的去数字和减号规则。</summary>
+        public string BaseGameName => DisplayNames.NumberedBase(Name) ?? OriginalBaseName;
+
+        internal string OriginalBaseName => Regex.Replace(Name, @"[\d-]", string.Empty);
 
         /// <summary>玩家看到的怪物名（开启汉化时为中文）。</summary>
-        public string GameName
-        {
-            get { return Server.MirEnvir.DisplayNames.Monster(Name, BaseGameName); }
-        }
+        public string GameName => DisplayNames.Monster(Name, BaseGameName);
+
+        // 用于兼容已经写进脚本、配置的旧显示名，不发给客户端。
+        public string LegacyGameName => DisplayNames.NumberedBase(Name) == null
+            ? null : DisplayNames.Monster(Name, OriginalBaseName);
+
+        public bool MatchesGameName(string name, StringComparison comparison = StringComparison.OrdinalIgnoreCase) =>
+            !string.IsNullOrEmpty(name) && (string.Equals(GameName, name, comparison) ||
+                string.Equals(LegacyGameName, name, comparison));
 
         public ClientMonsterInfo ClientInformation
         {

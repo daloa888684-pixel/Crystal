@@ -6095,9 +6095,11 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (Pets.Exists(x => x.Info.BaseGameName == Settings.StoneName))
+            MonsterObject st = Pets.FirstOrDefault(x => x.Info.BaseGameName == Settings.StoneName ||
+                DisplayNames.NumberedBase(x.Info.Name) != null &&
+                (x.Info.OriginalBaseName == Settings.StoneName || x.Info.Name == Settings.StoneName));
+            if (st != null)
             {
-                MonsterObject st = Pets.First(x => x.Info.BaseGameName == Settings.StoneName);
                 if (!st.Dead)
                 {
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.OnlyOneActiveStoneAlive), Settings.StoneName), ChatType.Hint);

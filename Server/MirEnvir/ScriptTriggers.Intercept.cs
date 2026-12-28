@@ -306,7 +306,7 @@ namespace Server.MirEnvir
         private static string[] ObjectNames(MapObject ob)
         {
             if (ob is MonsterObject monster && monster.Info != null)
-                return new[] { monster.Info.Name, monster.Info.GameName, ObjectTypeName(ob) };
+                return new[] { monster.Info.Name, monster.Info.GameName, monster.Info.LegacyGameName, ObjectTypeName(ob) };
             return new[] { ObjectTypeName(ob) };
         }
 

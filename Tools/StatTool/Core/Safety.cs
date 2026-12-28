@@ -33,7 +33,8 @@ public static class Safety
             foreach (var item in Envir.Main.ItemInfoList.Where(i => matches(key, i.Index, i.Name, i.FriendlyName)))
                 foreach (var (stat, value) in stats.Values) result[("物品", item.Index.ToString(), Names.Of(stat))] = value;
         foreach (var (key, stats) in Rules("MonsterRules"))
-            foreach (var monster in Envir.Main.MonsterInfoList.Where(m => matches(key, m.Index, m.Name, m.GameName)))
+            foreach (var monster in Envir.Main.MonsterInfoList.Where(m => matches(key, m.Index, m.Name, m.GameName) ||
+                         m.LegacyGameName is { } old && matches(key, m.Index, m.Name, old)))
                 foreach (var (stat, value) in stats.Values) result[("怪物", monster.Index.ToString(), Names.Of(stat))] = value;
         return result;
     }

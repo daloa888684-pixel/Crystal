@@ -218,7 +218,7 @@ namespace Server.MirDatabase
             get
             {
                 string display = Server.MirEnvir.DisplayNames.NPC(Name);
-                return display != Name ? display : BaseGameName;
+                return display != (DisplayNames.NumberedBase(Name) ?? Name) ? display : BaseGameName;
             }
         }
 
@@ -227,7 +227,7 @@ namespace Server.MirDatabase
         {
             get
             {
-                string s = Name;
+                string s = DisplayNames.NumberedBase(Name) ?? Name;
                 if (s.Contains("_"))
                 {
                     string[] splitName = s.Split('_');
