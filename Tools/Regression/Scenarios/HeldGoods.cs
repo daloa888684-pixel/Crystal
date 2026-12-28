@@ -30,6 +30,8 @@ internal static partial class Scenarios
         var rows = File.ReadAllLines(Path.Combine(evidence, "交接核对.txt"));
         int bad = rows.Count(row => !row.StartsWith("通过 "));
         Check.That(bad == 0 && rows.Length >= 13, $"交接核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
+        Check.That(new FileInfo(Path.Combine(evidence, $"server-{port}-errors.log")).Length == 0,
+            "交接和下线时产生了服务端错误，详见本机记录");
         return $"两端在线，{rows.Length} 项退回、存档和下线检查";
     }
 
@@ -161,12 +163,19 @@ internal static partial class Scenarios
                 Check.That(a.Account.Gold == uint.MaxValue && one.Mail.Sum(mail => mail.Gold) == 50 && a.ItemRentalFeeAmount == 0, "租金退款少了");
                 a.Account.Gold = 5_000;
             });
+            static void StandAt(PlayerObject player, int x)
+            {
+                player.CurrentMap.GetCell(player.CurrentLocation).Remove(player);
+                player.CurrentLocation = new System.Drawing.Point(x, 10);
+                player.CurrentMap.GetCell(player.CurrentLocation).Add(player);
+            }
             void Rent(string name, Action spoil) => Run(name, () =>
             {
                 Empty(one); Empty(two);
                 a.Account.Gold = b.Account.Gold = 5_000;
                 Lend();
-                a.CurrentLocation = new System.Drawing.Point(10, 10); b.CurrentLocation = new System.Drawing.Point(11, 10);
+                StandAt(a, 10);
+                StandAt(b, 11);
                 a.Direction = MirDirection.Right; b.Direction = MirDirection.Left;
                 UserItem item = a.ItemRentalDepositedItem = Fresh();
                 a.ItemRentalPeriodLength = 3;
