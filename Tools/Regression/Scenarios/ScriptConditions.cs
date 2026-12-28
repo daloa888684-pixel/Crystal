@@ -64,7 +64,9 @@ internal static partial class Scenarios
         if (first != "QA-MOB:不成立" || second != "QA-MOB:等级") wrong.Add($"怪物页 {first}、{second}");
         Check.That(wrong.Count == 0, "判断结果不对：" + string.Join("；", wrong));
 
-        string[] log = File.ReadAllLines(Path.Combine(evidence, "判断", $"server-{Lab.FirstPort}-reopen.log"))
+        await lab.Stop();
+        string file = Path.Combine(evidence, "判断", $"server-{Lab.FirstPort}-reopen.log");
+        string[] log = LabFiles.Read(() => File.ReadAllLines(file), token)
             .Where(line => line.Contains("脚本报错｜")).ToArray();
         Check.That(log.Any(line => line.Contains("｜CHECKGOLDD｜")) && log.Any(line => line.Contains("｜没有这种判断｜")) &&
             log.Any(line => line.Contains("比较符「=>」不对")), "写错的判断没有写进日志");

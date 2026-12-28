@@ -391,8 +391,9 @@ internal static partial class Scenarios
     public static async Task<string> CrossSiege(string root, string evidence, CancellationToken token)
     {
         await using var lab = new Lab(root, Path.Combine(evidence, "跨服沙城"));
-        int home = Lab.FirstPort, other = Lab.FirstPort + 1, center = Lab.FirstPort + 2;
-        await lab.Start(center, token, "cross-center");
+        int home = Lab.FirstPort, other = Lab.FirstPort + 1;
+        await lab.Start(Lab.LastPort, token, "cross-center");
+        int center = LabPorts.Current(Lab.LastPort);
         await lab.Start(home, token, "cross-origin");
         await lab.Start(other, token, "cross-origin-b");
         using var original = await Join(1, home, true, token);

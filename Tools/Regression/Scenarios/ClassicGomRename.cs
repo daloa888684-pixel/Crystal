@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using Server;
 using Server.MirDatabase;
@@ -91,12 +90,8 @@ internal static partial class Scenarios
         }
 
         // 行会还没轮到存盘就断电。再开服：会长还是会长，到期的东西各回各家。
-        string[] ready = File.ReadAllText(Directory.GetFiles(lab.NodeDirectory(Lab.FirstPort), "ready-*.json").MaxBy(File.GetLastWriteTimeUtc)!).Split(':');
-        using (var host = Process.GetProcessById(int.Parse(ready[1])))
-        {
-            host.Kill();
-            await host.WaitForExitAsync(token);
-        }
+        await lab.PowerOff(Lab.FirstPort, token);
+        await lab.Stop(); // 先收完旧进程的日志，重开会复用同名文件。
         if (due > DateTime.Now) await Task.Delay(due - DateTime.Now, token);
         await lab.Start(Lab.FirstPort, token, "resume-node");
         using var back = new Bot();
