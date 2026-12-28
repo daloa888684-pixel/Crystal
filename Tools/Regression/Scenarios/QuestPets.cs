@@ -90,6 +90,9 @@ internal static partial class Scenarios
                     var times = pets.Select(pet => pet.TameTime - world.Time).ToArray();
                     Check.That(times.Length == 3 && times[0] is > 3_500_000 and <= 3_600_000 && times[1] is > 30_000 and <= 90_000 && pets[2].TameTime == 0, "剩余时间 " + string.Join(",", times));
                 });
+                // 显示名和分身设置相同，普通宠物下线仍应保留原有剩余时间。
+                Settings.CloneName = "验收分身";
+                foreach (var pet in pets) pet.Info.Name = "验收分身[30]";
             }
             else
             {

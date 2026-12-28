@@ -767,7 +767,8 @@ namespace Server.MirObjects
 
             if (ignoreDigits) name = VFTrailingDigits.Replace(name, string.Empty);
 
-            foreach (string candidate in new[] { mon.Info.Name, mon.Info.Name.Replace(" ", ""), mon.Info.GameName, mon.Info.BaseGameName, mon.EscapeName })
+            foreach (string candidate in new[] { mon.Info.Name, mon.Info.Name.Replace(" ", ""), mon.Info.GameName, mon.Info.BaseGameName,
+                mon.Info.LegacyGameName, mon.Info.OriginalBaseName, mon.EscapeName })
             {
                 if (string.IsNullOrEmpty(candidate)) continue;
                 string c = ignoreDigits ? VFTrailingDigits.Replace(candidate, string.Empty) : candidate;

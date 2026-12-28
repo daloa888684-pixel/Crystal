@@ -448,7 +448,7 @@ public sealed class EngineHost : IDisposable
     public bool HasMap(string name) => Server.MirEnvir.Envir.Main.MapInfoList.Any(m => m.FileName.Equals(name, StringComparison.OrdinalIgnoreCase));
     public MapInfo? MapByTitle(string title) => Server.MirEnvir.Envir.Main.MapInfoList.FirstOrDefault(m =>
         m.Title.Equals(title, StringComparison.OrdinalIgnoreCase) || DisplayNames.Map(m.FileName, m.Title).Equals(title, StringComparison.OrdinalIgnoreCase));
-    public MonsterInfo? MonsterByChineseName(string name) => Server.MirEnvir.Envir.Main.MonsterInfoList.FirstOrDefault(m => DisplayNames.Monster(m.Name, m.GameName) == name);
+    public MonsterInfo? MonsterByChineseName(string name) => Server.MirEnvir.Envir.Main.MonsterInfoList.FirstOrDefault(m => m.MatchesGameName(name, StringComparison.Ordinal));
     private static readonly Lazy<Dictionary<string, string>> SkillNames = new(() => Source("Magics.txt").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(p => p.Length == 2)
         .GroupBy(p => p[1]).ToDictionary(g => g.Key, g => g.First()[0].Replace(" ", "")));
     /// <summary>中文技能名换成脚本里要写的英文名。</summary>

@@ -617,7 +617,7 @@ namespace Server.MirEnvir
         {
             MonsterInfo mi = Envir.GetMonsterInfo(name);
             if (mi != null) return mi;
-            return Envir.MonsterInfoList.FirstOrDefault(x => string.Equals(x.GameName, name, StringComparison.OrdinalIgnoreCase));
+            return Envir.MonsterInfoList.FirstOrDefault(x => x.MatchesGameName(name));
         }
 
         #endregion
@@ -710,6 +710,10 @@ namespace Server.MirEnvir
             AddKill(run, monster.Info.Name);
             string display = monster.Info.GameName;
             if (!string.Equals(display, monster.Info.Name, StringComparison.OrdinalIgnoreCase)) AddKill(run, display);
+            if (monster.Info.LegacyGameName is { } old &&
+                !string.Equals(old, display, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(old, monster.Info.Name, StringComparison.OrdinalIgnoreCase))
+                AddKill(run, old);
 
             //这时怪物还没从地图怪物数里减掉，剩余怪物要少算这 1 只
             run.PendingDeaths = 1;

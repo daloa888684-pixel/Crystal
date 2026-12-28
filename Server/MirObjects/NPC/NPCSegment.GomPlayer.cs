@@ -853,11 +853,11 @@ namespace Server.MirObjects
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
             return Envir.MonsterInfoList.FirstOrDefault(monster => value.Equals(monster.Name, StringComparison.OrdinalIgnoreCase))
-                ?? Envir.MonsterInfoList.FirstOrDefault(monster => value.Equals(monster.GameName, StringComparison.OrdinalIgnoreCase));
+                ?? Envir.MonsterInfoList.FirstOrDefault(monster => monster.MatchesGameName(value));
         }
 
         private static bool MonsterMatches(MonsterInfo monster, string value) => monster != null && value.Length != 0 &&
-            (value.Equals(monster.Name, StringComparison.OrdinalIgnoreCase) || value.Equals(monster.GameName, StringComparison.OrdinalIgnoreCase));
+            (value.Equals(monster.Name, StringComparison.OrdinalIgnoreCase) || monster.MatchesGameName(value));
 
         private static bool CheckPoseGender(PlayerObject other, string value) => value.Trim().ToUpperInvariant() switch
         {

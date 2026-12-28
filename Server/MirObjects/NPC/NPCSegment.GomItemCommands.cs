@@ -425,7 +425,7 @@ public partial class NPCSegment
         }
         var result = Envir.GetMonsterInfo(name);
         if (result != null) return result;
-        result = MirEnvir.Envir.FindCommandAlias(Envir.MonsterInfoList, name, monster => monster.GameName, out int matches);
+        result = Envir.FindMonsterAlias(name, out int matches);
         if (result == null)
             ScriptPoint.Reject(matches > 1 ? $"怪物「{name}」重名，请改用唯一内部名" : $"找不到怪物「{name}」");
         return result;

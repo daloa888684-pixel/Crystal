@@ -195,8 +195,11 @@ namespace Server.MirEnvir
         private static bool Listed(MonsterInfo info, out string alias)
         {
             if (BossNames.TryGetValue(info.Name, out alias)) return true;
-            string shown = info.GameName;
-            return BossNames.TryGetValue(shown, out alias) &&
+            if (ByDisplayName(info.GameName, out alias)) return true;
+            return info.LegacyGameName is { } old && ByDisplayName(old, out alias);
+
+            static bool ByDisplayName(string shown, out string value) =>
+                BossNames.TryGetValue(shown, out value) &&
                 !Envir.MonsterInfoList.Exists(other => string.Equals(other.Name, shown, StringComparison.OrdinalIgnoreCase));
         }
 

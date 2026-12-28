@@ -22,7 +22,7 @@ namespace Server.MirEnvir
             if (player == null || name.Length == 0) return new List<MonsterObject>();
             var pets = GomMovePet.LivePets(player, name).Where(p => p.Master == player && p.Race == ObjectType.Monster &&
                 (!exact || name == "*" || string.Equals(p.Info.Name, name, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(p.Info.GameName, name, StringComparison.OrdinalIgnoreCase))).ToList();
+                 p.Info.MatchesGameName(name))).ToList();
             if (pets.Count != 0) return pets;
 
             int digits = name.Length;
