@@ -17,7 +17,7 @@ internal static partial class Scenarios
     {
         string folder = Path.Combine(evidence, "配套存档");
         var results = new List<string>();
-        string[] probes = ["checks", "accounts", "absent", "legacy", "sets", "guild", "guild-extra", "guild-version", "castle", "stock", "stock-version", "sidecars", "good"];
+        string[] probes = ["checks", "accounts", "absent", "legacy", "sets", "guild", "guild-extra", "guild-version", "castle", "stock", "stock-version", "stock-reopen", "sidecars", "good"];
         foreach (var kind in probes)
         {
             string path = Path.Combine(folder, kind);
@@ -112,6 +112,31 @@ internal static partial class Scenarios
             case "storage-castle":
                 File.WriteAllBytes(focus = castle, new byte[53]);
                 break;
+            case "storage-stock-reopen":
+            {
+                var batch = Guid.NewGuid();
+                string tag = "." + batch.ToString("N");
+                var sword = world.ItemInfoList.Single(x => x.Index == Fixture.Sword);
+                void WriteStock(string path, int count)
+                {
+                    using var file = new BinaryWriter(File.Create(path));
+                    file.Write(9999);
+                    file.Write(Envir.Version);
+                    file.Write(Envir.CustomVersion);
+                    file.Write(count);
+                    for (int i = 1; i <= count; i++)
+                        new UserItem(sword) { UniqueID = (ulong)i, CurrentDura = 1000, MaxDura = 1000 }.Save(file);
+                }
+                WriteStock(goods + tag + ".old", 1);
+                WriteStock(goods, 2);
+                File.WriteAllBytes(account + tag + ".tmp", File.ReadAllBytes(account));
+                File.WriteAllText(account + ".pending", JsonSerializer.Serialize(new
+                {
+                    Batch = batch, Guilds = -1, Details = false, Created = new string?[2],
+                    GuildFiles = Array.Empty<int>(), CastleFiles = Array.Empty<int>(), Extras = new[] { "goods/1" }
+                }));
+                break;
+            }
             case "storage-stock-version":
                 using (var file = new BinaryWriter(File.Create(focus = goods)))
                 {
@@ -144,7 +169,7 @@ internal static partial class Scenarios
             "手工记录" + suffix, guild + "." + new string('x', 32) + ".tmp", Path.Combine(Settings.GuildPath, "留存.mgd" + suffix),
             Path.Combine(Envir.DatabaseBackUpPath, "Database 手工.bak" + suffix)];
         foreach (var file in remove.Concat(retain)) File.WriteAllText(file, "留存");
-        bool good = profile == "storage-good";
+        bool good = profile is "storage-good" or "storage-stock-reopen";
         var original = File.Exists(focus) ? File.ReadAllBytes(focus) : null;
         MessageQueue.Instance.MessageLog.Clear();
         var thread = typeof(Envir).GetField("_thread", BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -163,6 +188,12 @@ internal static partial class Scenarios
                     "失败后原档发生变化");
             }
             else Check.That(File.Exists(account), "新服没有初始化");
+            if (profile == "storage-stock-reopen")
+            {
+                var stock = world.NPCs.Single(npc => npc.Info.Index == 1).UsedGoods;
+                Check.That(!File.Exists(account + ".pending") && stock.Count == 1 && stock[0].UniqueID == 1,
+                    $"开服后商店应有上一批的 1 件二手货，实际 {stock.Count} 件");
+            }
             Check.That(remove.All(path => File.Exists(path) != good) && retain.All(path => File.ReadAllText(path) == "留存"),
                 "临时文件清理时机或范围错误");
         }
