@@ -189,13 +189,15 @@ public partial class Envir
             bool refresh = RosterChanged;
             int guildCount = GuildList.Count;
             var companions = CaptureCompanions(refresh, captured);
-            if ((background || editor) && !accountBatchIncomplete && !CompanionPending)
+            bool prepareBackup = (background || editor) && !accountBatchIncomplete && !CompanionPending;
+            accountBatchIncomplete = true;
+            CaptureExtras(waitingExtras);
+            // 确定这一批能继续，才在写盘前备份旧档。停存时不能同时提示“继续保存主档”。
+            if (prepareBackup)
             {
                 try { archive = ArchiveSet.Capture(DateTime.UtcNow); }
                 catch (Exception error) { Alarm(Area.账号备份, "配套备份准备失败，继续保存主档", error); }
             }
-            accountBatchIncomplete = true;
-            CaptureExtras(waitingExtras);
             var extras = waitingExtras.Values.ToArray();
             using var stream = new MemoryStream();
             SaveAccounts(stream);
@@ -345,7 +347,7 @@ public partial class Envir
         }
     }
 
-    // 系统仍在替换正式文件时，另写一份可人工核对的同步存档。不能向跨服结算返回已提交。
+    // 正常提交受阻时，另写一份可人工核对的同步存档。不能向跨服结算返回已提交。
     private void SaveRecoverySnapshot()
     {
         string directory = Path.Combine(BackUpPath, "应急存档", $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
@@ -370,7 +372,7 @@ public partial class Envir
         }
         // 不能再次进入尚未完成的侧文件写入过程。主档最后生成，目录永不自动覆盖运行数据。
         DurableStore.Write(Path.Combine(directory, Path.GetFileName(AccountPath)), WriteAccountContents);
-        Alarm(Area.账号补存, $"等待替换超时，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
+        Alarm(Area.账号补存, $"本批账号未能提交，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
     }
 
     private void FinishGuildRotation()
@@ -412,37 +414,47 @@ public partial class Envir
     /// </summary>
     private void CaptureExtras(ConcurrentDictionary<string, DurableStore.Extra> files, bool recovery = false)
     {
-        // 这四份每次都整份比较，没有变化就不写，也不再写上次没提交成的旧内容。
-        Latest("Server.MirExtra.json", CharacterExtraStore.Capture());
-        Latest("Server.MirScriptVars.json", ScriptVars.Capture());
-        Latest("Server.MirPlayerAttr.json", PlayerAttrSystem.Capture());
-        Latest("Server.MirGomRates.json", GomAdminRates.Capture());
+        // 停服清场前先接住二手货等改动，即使下面读不到旧档，仍能跟账号一起另存。
         if (!recovery)
         {
             Changed(ItemTooltipStore.Capture());
             Changed(MapParameters.CaptureVisits());
         }
         Changed(DungeonSystem.CaptureCounts(recovery));
-        if (this != Main) return;
-        Latest(GuildWarStore.FileName, GuildWarStore.Capture(this));
-        foreach (var castle in Conquests) Changed(recovery ? castle.PendingScriptWar() : castle.CaptureScriptWar());
-        bool goodsRead = true;
-        foreach (var map in MapList)
-        foreach (var npc in map.NPCs)
+        if (this == Main) CaptureWorld();
+
+        // 四份全部取到以后再更新队列。任何一份出错，上轮没交成的四份都原样保留。
+        var extra = CharacterExtraStore.Capture(recovery);
+        var variables = ScriptVars.Capture(recovery);
+        var attributes = PlayerAttrSystem.Capture(recovery);
+        var rates = GomAdminRates.Capture(recovery);
+        Latest("Server.MirExtra.json", extra);
+        Latest("Server.MirScriptVars.json", variables);
+        Latest("Server.MirPlayerAttr.json", attributes);
+        Latest("Server.MirGomRates.json", rates);
+
+        void CaptureWorld()
         {
-            if (npc.Info.Index < 0 || !npc.NeedSave) continue;
-            try
+            Latest(GuildWarStore.FileName, GuildWarStore.Capture(this));
+            foreach (var castle in Conquests) Changed(recovery ? castle.PendingScriptWar() : castle.CaptureScriptWar());
+            bool goodsRead = true;
+            foreach (var map in MapList)
+            foreach (var npc in map.NPCs)
             {
-                Changed(new DurableStore.Extra($"goods/{npc.Info.Index}", GoodsRecord(npc)));
-                if (!recovery) npc.NeedSave = false;
+                if (npc.Info.Index < 0 || !npc.NeedSave) continue;
+                try
+                {
+                    Changed(new DurableStore.Extra($"goods/{npc.Info.Index}", GoodsRecord(npc)));
+                    if (!recovery) npc.NeedSave = false;
+                }
+                catch (Exception error) when (!recovery)
+                {
+                    goodsRead = false;
+                    Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货没有存进这一批", error, true);
+                }
             }
-            catch (Exception error) when (!recovery)
-            {
-                goodsRead = false;
-                Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货没有存进这一批", error, true);
-            }
+            if (!recovery && goodsRead) Recovered(Area.商品);
         }
-        if (!recovery && goodsRead) Recovered(Area.商品);
 
         void Latest(string key, DurableStore.Extra file)
         {

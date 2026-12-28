@@ -76,14 +76,22 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         return result;
     }
 
+    private const string PrimaryRestored = "使用备用档后主档重新可读，已暂停整批保存。请停服核对主档、备用档和同批账号，再重新开服。";
+
+    private byte[] Encode(Func<string> serialize)
+    {
+        byte[] next = Encoding.UTF8.GetBytes(serialize());
+        Decode(next);
+        return next;
+    }
+
     private (byte[] Next, byte[] Old) Prepare(Func<string> serialize)
     {
         if (loaded == false || loaded == null && (Read(path) != null || Read(Backup) != null))
-            throw new InvalidOperationException("尚未完整读入，保留原档，请恢复并重新读取。");
-        byte[] next = Encoding.UTF8.GetBytes(serialize());
-        Decode(next);
+            throw new InvalidOperationException(fromBackup ? PrimaryRestored : "尚未完整读入，保留原档，请恢复并重新读取。");
+        byte[] next = Encode(serialize);
         byte[] old = Read(path);
-        if (old == null || old.AsSpan().SequenceEqual(next)) return (next, old);
+        if (old == null || !fromBackup && old.AsSpan().SequenceEqual(next)) return (next, old);
         try { Decode(old); }
         catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
         {
@@ -93,7 +101,7 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         if (fromBackup)
         {
             loaded = false;
-            throw new InvalidOperationException("回退之后发现可用的主档，已保留两份文件，请核对后重新加载。");
+            throw new InvalidOperationException(PrimaryRestored);
         }
         return (next, old);
     }
@@ -105,9 +113,17 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         Envir.Main.Recovered(area);
     }
 
-    /// <summary>取出这一刻的内容，和账号同一批提交。没有变化或者取不出来返回 null，取不出来会报警并保留原文件。</summary>
-    internal DurableStore.Extra Capture(Func<string> serialize)
+    /// <summary>只有确认没有变化才返回 null。取不出来时让账号一起停存，保留上次未提交的内容。</summary>
+    internal DurableStore.Extra Capture(Func<string> serialize, bool recovery)
     {
+        // 应急另存只用当前内存，不依赖被占用的主档，不确认提交也不清报警。
+        if (recovery)
+        {
+            if (loaded == false && !fromBackup)
+                throw new InvalidOperationException($"{path} 尚未完整读入，不能另存。");
+            return new DurableStore.Extra(Path.GetFileName(path), Encode(serialize));
+        }
+
         try
         {
             var (next, old) = Prepare(serialize);
@@ -118,8 +134,8 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         }
         catch (Exception error)
         {
-            Envir.Main.Alarm(area, path, error, retry: loaded != false);
-            return null;
+            Envir.Main.Alarm(area, $"{path}，本批账号未保存", error, retry: loaded != false);
+            throw new DurableStore.BlockedFileException(path, error);
         }
     }
 

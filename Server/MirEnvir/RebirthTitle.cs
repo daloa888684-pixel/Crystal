@@ -562,9 +562,9 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        internal static DurableStore.Extra Capture()
+        internal static DurableStore.Extra Capture(bool recovery)
         {
-            lock (Lock) return Store.Capture(Serialize);
+            lock (Lock) return Store.Capture(Serialize, recovery);
         }
 
         public static bool TrySave()
