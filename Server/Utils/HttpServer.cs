@@ -97,21 +97,10 @@ namespace Server.Library.Utils
 
         void AddNameList(string playerName, string fileName)
         {
-            fileName = Path.Combine(Settings.NameListPath, fileName);
-            var sDirectory = Path.GetDirectoryName(fileName);
-            Directory.CreateDirectory(sDirectory ?? throw new InvalidOperationException());
-            if (!File.Exists(fileName))
-                File.Create(fileName).Close();
-
-            var tempString = fileName;
-            if (File.ReadAllLines(tempString).All(t => playerName != t))
-            {
-                using (var line = File.AppendText(tempString))
-                {
-                    line.WriteLine(playerName);
-                }
-            }
-        }    
+            string path = Path.Combine(Settings.NameListPath, fileName);
+            if (!GomTextFiles.AddLine(path, playerName, out string error, atomic: true))
+                throw new IOException(error);
+        }
 
         public override void OnPostRequest(HttpListenerRequest request, HttpListenerResponse response)
         {
