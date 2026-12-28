@@ -13622,7 +13622,7 @@ namespace Server.MirObjects
                 MailInfo mail = new MailInfo(Info.Index)
                 {
                     MailID = ++Envir.NextMailID,
-                    Sender = "BlackStone",
+                    Sender = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailSender),
                     Message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PetProducedBlackStoneInventoryFull),
                     Items = new List<UserItem> { item },
                 };
@@ -14020,7 +14020,7 @@ namespace Server.MirObjects
                         MailInfo mail = new MailInfo(Info.Index)
                         {
                             MailID = ++Envir.NextMailID,
-                            Sender = "Refiner",
+                            Sender = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailSender),
                             Message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RefiningCancelledItemNotReturned),
                             Items = new List<UserItem> { temp },
                         };

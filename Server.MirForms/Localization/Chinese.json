@@ -795,7 +795,7 @@
     "BossListRespawnIn": "{0}  {1}  {2}分{3}秒后刷新",
     "BossListSoon": "{0}  {1}  即将刷新",
     "BossListMore": "……还有 {0} 个没显示。",
-    "SystemMailSender": "比奇城管理员",
+    "SystemMailSender": "系统",
     "SystemMailIntro": "来信原因：\r\n\r\n",
     "SystemMailTradeReturn": "交易结束后，物品未能放回背包，已随信退回。",
     "SystemMailInventoryError": "检查背包空间时出错，物品已随信寄送。",
