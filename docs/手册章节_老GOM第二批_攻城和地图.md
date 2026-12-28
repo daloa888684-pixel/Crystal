@@ -22,10 +22,11 @@ PARAM1 280
 PARAM2 280
 PARAM3 30
 PARAM4 5
-MOBPLACE 半兽统领
+MOBPLACE OmaWarrior
 GLOBALMESSAGE "半兽人攻城了，大家快去守城！" Announcement
 ```
 
+- 怪物名在库里有重的（比如半兽勇士），要写内部名，例子里的 `OmaWarrior` 就是。
 - 怪会绕开墙走，路上碰到人照样打，打完接着往集合点走。
 - 到了集合点就守在附近。
 - 大刀、弓箭守卫不打攻城怪，普通怪照打。
