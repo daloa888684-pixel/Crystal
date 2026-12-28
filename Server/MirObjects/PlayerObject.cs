@@ -491,6 +491,8 @@ namespace Server.MirObjects
                     return GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.MaximunConnectionsReached), Name);
                 case 6:
                     return GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.AccountBanded), Name);
+                case S.Disconnect.OfflinePlay:
+                    return $"{Name} 已下线，开始离线挂机。";
                 case 10:
                     return GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.WrongClientVersion), Name);
                 case 20:
@@ -8940,6 +8942,7 @@ namespace Server.MirObjects
 
         /// <summary>刚跑的页要玩家填字或掷骰子。没有文字也算占着对话，不能还给原来的页。</summary>
         internal bool NpcAwaitsReply;
+        internal List<S.Roll> PendingNpcRolls;
 
         public void CallDefaultNPC(string key)
         {

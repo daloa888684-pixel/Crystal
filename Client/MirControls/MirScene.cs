@@ -289,6 +289,9 @@ namespace Client.MirControls
                 case 6:
                     MirMessageBox.Show("这个账号或角色已被管理员封停，连接断开。", true);
                     break;
+                case S.Disconnect.OfflinePlay:
+                    MirMessageBox.Show("已开始离线挂机。角色已下线，下次登录时结算挂机收益。", true);
+                    break;
                 default:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LostConnectionWithServer), true);
                     break;

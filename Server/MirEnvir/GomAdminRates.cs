@@ -565,10 +565,10 @@ namespace Server.MirEnvir
 
         #region 管人
 
-        private enum PendingType { Kick, Logout }
+        private enum PendingType { Kick, Logout, OfflinePlay }
         private static readonly List<(PendingType Type, PlayerObject Player)> _pending = new List<(PendingType, PlayerObject)>();
 
-        /// <summary>Envir.Process 每帧调用：执行排队的踢人和小退。</summary>
+        /// <summary>Envir.Process 每帧调用，执行排队的踢人、小退和离线挂机。</summary>
         public static void ProcessPending()
         {
             if (_pending.Count == 0) return;
@@ -580,21 +580,25 @@ namespace Server.MirEnvir
                 if (player?.Connection == null || player.Node == null) continue;
                 try
                 {
-                    if (type == PendingType.Kick) player.Connection.SendDisconnect(4);
-                    else ForceLogout(player);
+                    if (type == PendingType.Logout) ForceLogout(player);
+                    else player.Connection.SendDisconnect(type == PendingType.OfflinePlay ? S.Disconnect.OfflinePlay : (byte)4);
                 }
                 catch (Exception ex)
                 {
-                    MessageQueue.Enqueue((type == PendingType.Kick ? "KICK" : "LOGOUT") + " 出错：" + ex.Message);
+                    string action = type switch { PendingType.Kick => "KICK", PendingType.OfflinePlay => "离线挂机", _ => "LOGOUT" };
+                    MessageQueue.Enqueue(action + " 出错：" + ex.Message);
                 }
             }
         }
 
-        public static void Kick(PlayerObject player)
+        public static void Kick(PlayerObject player) => QueueDisconnect(player, PendingType.Kick);
+
+        internal static void LeaveOffline(PlayerObject player) => QueueDisconnect(player, PendingType.OfflinePlay);
+
+        private static void QueueDisconnect(PlayerObject player, PendingType type)
         {
-            if (player == null) return;
-            if (_pending.Any(x => x.Player == player && x.Type == PendingType.Kick)) return;
-            _pending.Add((PendingType.Kick, player));
+            if (player == null || _pending.Any(x => x.Player == player && x.Type != PendingType.Logout)) return;
+            _pending.Add((type, player));
         }
 
         public static int KickAll()

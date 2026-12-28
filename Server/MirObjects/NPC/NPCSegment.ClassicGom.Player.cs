@@ -133,7 +133,7 @@ public partial class NPCSegment
         if (count > 1) player.ReceiveChat($"骰子点数：{string.Join("、", points)}，一共 {points.Sum()} 点。", ChatType.System);
         player.NPCData["NPCRollResult"] = points.Sum();
         ClassicGomDice.Rolled(player, $"[{call.Name(1)}]");
-        player.Enqueue(new S.Roll { Type = 0, Page = call.Name(1), AutoRoll = true, Result = points[0] });
+        (player.PendingNpcRolls ??= []).Add(new S.Roll { Type = 0, Page = call.Name(1), AutoRoll = true, Result = points[0] });
         player.NpcAwaitsReply = true;
     }
 
