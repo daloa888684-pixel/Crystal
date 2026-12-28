@@ -18,12 +18,21 @@ public partial class Envir
         listing.SellerInfo?.AccountInfo?.Auctions.Remove(listing);
     }
 
+    private void RefundListingBid(AuctionInfo listing)
+    {
+        if (listing.CurrentBuyerInfo == null) return;
+        MailCharacter(listing.CurrentBuyerInfo, gold: listing.CurrentBid, customMessage: $"{listing.Item.FriendlyName} 的拍卖已被管理员取消，出价 {listing.CurrentBid:N0} 金币退回。");
+        // 退款信寄出后再清掉出价。旧单还留着买家，卖家取回时照常退。
+        (listing.CurrentBuyerInfo, listing.CurrentBuyerIndex, listing.CurrentBid) = (null, 0, listing.Price);
+    }
+
     /// <summary>M2 里让一单提前到期。寄售和拍卖等卖家自己来取，个人摊位没有到期这一步，直接寄回去。</summary>
     public void ExpireListing(ulong id)
     {
         var listing = OpenListing(id);
         if (listing.ItemType != MarketItemType.PersonalStall)
         {
+            if (listing.ItemType == MarketItemType.Auction) RefundListingBid(listing);
             listing.Expired = true;
             return;
         }
@@ -37,8 +46,7 @@ public partial class Envir
     {
         var listing = OpenListing(id);
         // 先把信寄出去再撤单，寄不成时单子还在。
-        if (listing.CurrentBuyerInfo != null)
-            MailCharacter(listing.CurrentBuyerInfo, gold: listing.CurrentBid, customMessage: $"{listing.Item.FriendlyName} 的拍卖已被管理员取消，出价 {listing.CurrentBid:N0} 金币退回。");
+        RefundListingBid(listing);
         TakeOffListing(listing);
         if (!string.IsNullOrWhiteSpace(reason)) listing.SellerInfo?.Player?.ReceiveChat(reason.Trim(), ChatType.Announcement);
     }

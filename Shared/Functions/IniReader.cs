@@ -169,8 +169,27 @@ public partial class InIReader
     private byte[] Encode()
     {
         var text = new StringBuilder();
-        foreach (string row in _contents) text.Append(row).Append(Environment.NewLine);
-        return new UTF8Encoding(false).GetBytes(text.ToString());
+        if (_listed == null || _known.Length == 0)
+        {
+            foreach (string row in _contents) text.AppendLine(row);
+            return new UTF8Encoding(false).GetBytes(text.ToString());
+        }
+
+        // 列表整份存回时按原行号保留每一行的换行符，包括没有换行的末行。
+        using var reader = new StreamReader(new MemoryStream(_known));
+        string original = reader.ReadToEnd();
+        Encoding encoding = reader.CurrentEncoding;
+        if (!encoding.Preamble.IsEmpty && _known.AsSpan().StartsWith(encoding.Preamble)) text.Append('\uFEFF');
+        var endings = System.Text.RegularExpressions.Regex.Matches(original, @"\r\n?|\n");
+        string newLine = endings.Count == 0 ? Environment.NewLine : endings[0].Value;
+        for (int i = 0; i < _contents.Count; i++)
+        {
+            text.Append(_contents[i]);
+            int line = _lines[i];
+            if (line > 0 && line <= endings.Count) text.Append(endings[line - 1].Value);
+            else if (line == 0 || i + 1 < _contents.Count) text.Append(newLine);
+        }
+        return encoding.GetBytes(text.ToString());
     }
 
     // 先写到旁边的临时文件并落盘，再换上去。中途断电，原来的一份还在。
@@ -256,6 +275,13 @@ public partial class InIReader
             {
                 section = row[1..^1];
                 drop = gone = _listed(section, null) && !_written.Any(entry => entry.Section == section);
+                // FindIndex 新建一节时在前面加一个空行，删节时只带走这一行。
+                if (gone && i > 0 && _contents[i - 1].Length == 0)
+                {
+                    i--;
+                    _contents.RemoveAt(i);
+                    _lines.RemoveAt(i);
+                }
             }
             else if (section == null || Remark(row.TrimStart())) continue;
             else
