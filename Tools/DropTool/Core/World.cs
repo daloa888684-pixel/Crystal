@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 using Server;
 using Server.MirDatabase;
@@ -47,6 +46,20 @@ public sealed record Spawn(MapInfo Map, int Count);
 public sealed class World
 {
     public string Server { get; }
+    internal HashSet<string> Skipped { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // 同一文件可能在查脚本、接入页面和查变量时各读一次。只提示一次，不把没读全的脚本当成完整内容。
+    internal static T? ReadInput<T>(string file, Func<string, T> read, ISet<string> skipped) where T : class
+    {
+        if (skipped.Contains(file)) return null;
+        try { return read(file); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            skipped.Add(file);
+            return null;
+        }
+    }
+
     public float DropRate { get; private set; }
     public IReadOnlyList<ItemInfo> Items { get; private set; } = [];
     public IReadOnlyList<MonsterInfo> Monsters { get; private set; } = [];
@@ -98,7 +111,7 @@ public sealed class World
         var world = new World(FindServer(folder));
         if (!Directory.Exists(world.DropsFolder)) throw new UserException("服务端里没有 Envir\\Drops 文件夹。");
         progress?.Invoke("读数据库…");
-        EngineHost.Load(world.Server);
+        EngineHost.Load(world.Server, world.Skipped);
         world.DropRate = Settings.DropRate;
         world.Limits = EngineHost.DailyLimits();
         world.Items = Envir.Main.ItemInfoList.ToArray();
@@ -120,12 +133,12 @@ public sealed class World
                 }
         foreach (var monster in world.Monsters) world.FileOf[monster] = Normal((string.IsNullOrEmpty(monster.DropPath) ? monster.Name : monster.DropPath) + ".txt");
         world.ReadScripts();
-        world.Pages = new DropPages(Path.Combine(world.Server, "Envir"));
+        world.Pages = new DropPages(Path.Combine(world.Server, "Envir"), world.Skipped);
 
         progress?.Invoke("读爆率…");
-        foreach (string path in Directory.EnumerateFiles(world.DropsFolder, "*", SearchOption.AllDirectories))
+        foreach (string path in Directory.EnumerateFiles(EngineHost.Drops, "*", SearchOption.AllDirectories))
         {
-            string name = Path.GetRelativePath(world.DropsFolder, path).Replace('\\', '/');
+            string name = Path.GetRelativePath(EngineHost.Drops, path).Replace('\\', '/');
             if (Path.GetFileName(name).StartsWith('~')) continue;
             world.Files[name] = new TextFile(name, File.ReadAllBytes(path));
         }
@@ -186,7 +199,7 @@ public sealed class World
         string configs = Path.Combine(Server, "Configs");
         if (Directory.Exists(configs)) files = files.Concat(Directory.EnumerateFiles(configs));
         foreach (string file in files)
-            foreach (string line in File.ReadLines(file, Encoding.UTF8))
+            foreach (string line in ReadInput(file, File.ReadAllLines, Skipped) ?? [])
             {
                 if (line.StartsWith(';')) continue;
                 foreach (string word in line.Split(marks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) _mentioned.Add(word);

@@ -35,7 +35,7 @@ public static class EngineHost
     }
 
     /// <summary>抄一份服务端的数据给引擎读。返回引擎的提示。</summary>
-    public static List<string> Load(string server)
+    public static List<string> Load(string server, ISet<string>? skipped = null)
     {
         string database = Path.Combine(server, "Server.MirDB");
         if (!File.Exists(database)) throw new UserException("这个文件夹里没有 Server.MirDB。请选服务端程序所在的文件夹。");
@@ -47,7 +47,7 @@ public static class EngineHost
         File.Copy(database, Path.Combine(_home, "Server.MirDB"));
         CopyFolder(Path.Combine(server, "Configs"), Path.Combine(_home, "Configs"), false);
         CopyFolder(Path.Combine(server, "Localization"), Path.Combine(_home, "Localization"), true);
-        CopyFolder(Path.Combine(server, "Envir", "Drops"), Drops, true);
+        CopyFolder(Path.Combine(server, "Envir", "Drops"), Drops, true, skipped);
         Environment.CurrentDirectory = _home;
         if (old.Length > 0) try { Directory.Delete(old, true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
 
@@ -118,14 +118,16 @@ public static class EngineHost
         return result;
     }
 
-    private static void CopyFolder(string from, string to, bool deep)
+    private static void CopyFolder(string from, string to, bool deep, ISet<string>? skipped = null)
     {
         if (!Directory.Exists(from)) return;
         foreach (string file in Directory.EnumerateFiles(from, "*", deep ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
         {
             string target = Path.Combine(to, Path.GetRelativePath(from, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, true);
+            if (skipped == null) File.Copy(file, target, true);
+            else if (World.ReadInput(file, File.ReadAllBytes, skipped) is { } bytes)
+                File.WriteAllBytes(target, bytes);
         }
     }
 
