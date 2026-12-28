@@ -26,13 +26,14 @@ internal sealed class RecipeDocument
         {
             string row = lines[i];
             if (SettingName(row).Equals(name, StringComparison.OrdinalIgnoreCase))
-                return row.TrimStart(' ')[name.Length..].Trim();
+                return Content(row).TrimStart(' ', '\t')[name.Length..].Trim();
         }
         return "";
     }
 
     public string[] ReadEntries(string section, int maximum) =>
-        EntryRows(section).Take(maximum).Select(index => lines[index].Trim()).ToArray();
+        EntryRows(section).Take(maximum).Select(index =>
+            string.Join(' ', Content(lines[index]).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries))).ToArray();
 
     public void Save(string path, (string Name, string Value)[] settings, string[] tools, string[] materials)
     {
@@ -47,12 +48,25 @@ internal sealed class RecipeDocument
                 EnsureSection("Recipe");
                 foreach (var (name, value) in settings)
                 {
-                    if (ReadSetting(name) == value) continue;
+                    string previous = ReadSetting(name);
+                    if (previous == value) continue;
                     var (first, end) = Section("Recipe");
                     int row = lines.FindLastIndex(end - 1, end - first, line =>
                         SettingName(line).Equals(name, StringComparison.OrdinalIgnoreCase));
                     if (row < 0) lines.Insert(end, $"{name} {value}");
-                    else lines[row] = $"{name} {value}";
+                    else
+                    {
+                        string content = Content(lines[row]);
+                        string prefix = previous.Length == 0 ? name + " " : content[..^previous.Length];
+                        string tail = lines[row][content.Length..];
+                        // 留空表示使用默认值，不能让行尾的备注变成第一个参数。
+                        if (value.Length == 0 && !string.IsNullOrWhiteSpace(tail))
+                        {
+                            lines.Insert(row + 1, tail.TrimStart());
+                            tail = "";
+                        }
+                        lines[row] = prefix + value + tail;
+                    }
                 }
             }
             ReplaceEntries("Tools", 3, tools);
@@ -82,12 +96,17 @@ internal sealed class RecipeDocument
 
     private void ReplaceEntries(string name, int maximum, string[] desired)
     {
-        if (ReadEntries(name, maximum).SequenceEqual(desired)) return;
+        string[] previous = ReadEntries(name, maximum);
+        if (previous.SequenceEqual(desired)) return;
         EnsureSection(name);
         int[] current = EntryRows(name).Take(maximum).ToArray();
         int common = Math.Min(current.Length, desired.Length);
         for (int i = 0; i < common; i++)
-            lines[current[i]] = desired[i];
+        {
+            if (previous[i] == desired[i]) continue;
+            string row = lines[current[i]];
+            lines[current[i]] = desired[i] + row[Content(row).Length..];
+        }
         for (int i = current.Length - 1; i >= desired.Length; i--)
             lines.RemoveAt(current[i]);
         if (desired.Length > current.Length)
@@ -145,10 +164,19 @@ internal sealed class RecipeDocument
         return true;
     }
 
+    // 显示和比较时只看字段，保存时保留原行尾部的空白和注释。
+    private static string Content(string row)
+    {
+        for (int i = 1; i < row.Length; i++)
+            if (row[i - 1] is ' ' or '\t' && (row[i] is ';' or '#' || row.AsSpan(i).StartsWith("//")))
+                return row[..i].TrimEnd(' ', '\t');
+        return row.TrimEnd(' ', '\t');
+    }
+
     private static string SettingName(string row)
     {
-        row = row.TrimStart(' ');
-        int separator = row.IndexOf(' ');
+        row = row.TrimStart(' ', '\t');
+        int separator = row.IndexOfAny([' ', '\t']);
         return separator < 0 ? "" : row[..separator];
     }
 }
