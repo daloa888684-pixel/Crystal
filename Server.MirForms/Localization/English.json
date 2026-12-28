@@ -794,7 +794,12 @@
     "BossListAlive": "{0}  {1}  alive",
     "BossListRespawnIn": "{0}  {1}  respawns in {2}m {3}s",
     "BossListSoon": "{0}  {1}  respawning soon",
-    "BossListMore": "...and {0} more."
+    "BossListMore": "...and {0} more.",
+    "SystemMailSender": "Bichon Administrator",
+    "SystemMailIntro": "You have been mailed due to the following reason:\r\n\r\n",
+    "SystemMailTradeReturn": "Could not return item to bag after trade.",
+    "SystemMailInventoryError": "Code didn't correctly handle checking inventory space.",
+    "SystemMailNoReason": "No reason provided."
   },
   "Enum": {}
 }

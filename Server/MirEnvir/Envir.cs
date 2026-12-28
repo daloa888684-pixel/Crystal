@@ -4965,20 +4965,20 @@ namespace Server.MirEnvir
 
         public void MailCharacter(CharacterInfo info, UserItem item = null, uint gold = 0, int reason = 0, string customMessage = null)
         {
-            string sender = "Bichon Administrator";
+            string sender = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailSender);
 
-            string message = "You have been mailed due to the following reason:\r\n\r\n";
+            string message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailIntro);
 
             switch (reason)
             {
                 case 1:
-                    message += "Could not return item to bag after trade.";
+                    message += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailTradeReturn);
                     break;
                 case 99:
-                    message += "Code didn't correctly handle checking inventory space.";
+                    message += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailInventoryError);
                     break;
                 default:
-                    message += customMessage ?? "No reason provided.";
+                    message += customMessage ?? GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.SystemMailNoReason);
                     break;
             }
 
