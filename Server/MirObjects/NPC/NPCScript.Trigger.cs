@@ -7,7 +7,7 @@ namespace Server.MirObjects
         /// <summary>
         /// 执行触发页面（杀怪、捡物品等，见 ScriptTriggers）。
         /// 页面执行后有 #SAY 文字：和普通默认 NPC 页面一样弹出对话框；
-        /// 没有文字：不发任何封包，并把玩家原来的 NPC 对话状态还原，不会关掉玩家正开着的商店/仓库。
+        /// 没有文字也没有骰子时，还原玩家原来的对话，保留正开着的商店或仓库。
         /// </summary>
         public bool CallTrigger(PlayerObject player, string key) => CallTriggerCore(player,key,false);
 
@@ -19,6 +19,7 @@ namespace Server.MirObjects
 
             using var run = ScriptRun.Begin();
             var state = new DialogState(player);
+            using var rolls = new ClassicGomDice.TriggerRolls(player);
 
             NPCPage ran = null;
             player.NPCSpeech = new List<string>();
@@ -43,19 +44,26 @@ namespace Server.MirObjects
                 if (firstOnly) break;
             }
 
-            if (routedPage == null && ran != null && player.NPCSpeech.Count > 0)
+            if (ran == null || (!rolls.Any && (routedPage != null || player.NPCSpeech.Count == 0)))
             {
-                //有文字：当成一次正常的默认 NPC 对话
-                try { Response(player, ran, true, state); }
-                catch (Exception error) when (ScriptRun.Locate()) { ScriptRun.Report(error, this, key, "角色 " + player.Name); }
-                player.Enqueue(new S.NPCUpdate { NPCID = LoadedObjectID });
-                return true;
+                state.Restore();
+                return ran != null;
             }
 
-            //没文字：还原状态，玩家感觉不到
-            state.Restore();
-
-            return ran != null;
+            // 即使没有文字，动画结束后也要把结果送回这次触发的 NPC。
+            if (player.NPCSpeech.Count > 0)
+            {
+                try { Response(player, ran, true, state); }
+                catch (Exception error) when (ScriptRun.Locate())
+                {
+                    ScriptRun.Report(error, this, key, "角色 " + player.Name);
+                    if (!state.Shown) state.Restore();
+                    return true;
+                }
+            }
+            player.Enqueue(new S.NPCUpdate { NPCID = LoadedObjectID });
+            rolls.Send();
+            return true;
         }
     }
 }

@@ -87,6 +87,7 @@ namespace ServerPackets
             get { return (short)ServerPacketIds.Disconnect; }
         }
 
+        public const byte OfflinePlay = 7;
         public byte Reason;
 
         /*

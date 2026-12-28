@@ -1032,7 +1032,16 @@ namespace Server.MirObjects
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
                     player.NpcAwaitsReply = false;
-                    RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
+                    // 空对话会收起客户端的旧窗口。骰子跟在本页的对话后面发，嵌套页各管各的。
+                    var outerRolls = player.PendingNpcRolls;
+                    player.PendingNpcRolls = null;
+                    List<S.Roll> rolls;
+                    try
+                    {
+                        RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
+                        rolls = player.PendingNpcRolls;
+                    }
+                    finally { player.PendingNpcRolls = outerRolls; }
                     // 到点的延时页、升级换天这类事件页没有文字：玩家正开着别的窗口，跑完把它还回去。
                     if (ScriptRun.Background && player.NPCSpeech.Count == 0 && !IsServicePage(page.Key) && !player.NpcAwaitsReply)
                     {
@@ -1042,6 +1051,8 @@ namespace Server.MirObjects
                     // 客户端点选项时要带上现在这个 NPC 的编号，不然点了没反应。
                     if (ScriptRun.Background) player.Enqueue(new S.NPCUpdate { NPCID = objectID });
                     Response(player, page, invokeSpecial, state);
+                    if (rolls != null)
+                        foreach (var roll in rolls) player.Enqueue(roll);
                 }
 
                 if (frame == null) Render();
