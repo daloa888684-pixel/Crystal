@@ -2383,6 +2383,7 @@ namespace Client.MirScenes.Dialogs
 
         private void AutoFill()
         {
+            if (Recipe == null) return;
             ResetCells(false);
 
             if (RecipeItem == null) return;
