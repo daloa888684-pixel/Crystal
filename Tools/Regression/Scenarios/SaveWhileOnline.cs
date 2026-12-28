@@ -94,7 +94,7 @@ internal static partial class Scenarios
             }
             recovery = clock.ElapsedMilliseconds - unlockedAt;
             Check.That(clock.ElapsedMilliseconds >= 59_000 && recovery <= 120_000, "重试时间不符合要求");
-            await lab.RequestConfiguration(port, "qa-state", "QA-STATE-SAVED", token);
+            await lab.RequestConfiguration(port, "qa-wait-saved", "QA-STATE-SAVED", token);
             timings.Add($"恢复写入后 {recovery} 毫秒读到两账号，原连接双心跳 {pings} 轮");
             byte[] periodic = File.ReadAllBytes(file);
             uint npc = await OpenGuide(a, token);

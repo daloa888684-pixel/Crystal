@@ -140,7 +140,7 @@ internal static partial class Scenarios
             foreach (Bot bot in team) await bot.Send(new C.SwitchGroup { AllowGroup = true }, token);
             foreach (Bot bot in team.Skip(1))
             {
-                await bot.Expect<S.SwitchGroup>(token);
+                await bot.Expect<S.SwitchGroup>(token, reply => reply.AllowGroup);
                 await Task.Delay(TimeSpan.FromSeconds(3), token); // 邀请有间隔
                 await team[0].Send(new C.AddMember { Name = bot.Name }, token);
                 await bot.Expect<S.GroupInvite>(token, invite => invite.Name == team[0].Name);

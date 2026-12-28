@@ -453,12 +453,19 @@ internal sealed class Lab : IAsyncDisposable
                         world.SaveAccounts();
                         System.Diagnostics.Process.GetCurrentProcess().Kill();
                     }
-                    if (profile == "persist-live" && action == "qa-state")
+                    if (profile == "persist-live" && action is "qa-state" or "qa-wait-saved")
                     {
-                        string? state = typeof(Envir).GetProperty("ConsoleSaveAlert")?.GetValue(null) as string;
-                        Check.That(world.Running && world.NetworkListening && world.Players.Count == 2 && !world.Saving &&
-                            state != null, "服务状态或存盘锁未恢复");
-                        Console.WriteLine(state!.Contains("账号") ? "QA-STATE-ALARM" : state.Length == 0 ?
+                        // 主档换好后，后台还要清报警、释放存盘锁。首次查报警仍立即回答。
+                        if (action == "qa-wait-saved")
+                        {
+                            var wait = Stopwatch.StartNew();
+                            while ((world.Saving || Envir.ConsoleSaveAlert.Length != 0) && wait.Elapsed < TimeSpan.FromSeconds(10))
+                                await Task.Delay(25);
+                        }
+                        string state = Envir.ConsoleSaveAlert;
+                        Check.That(world.Running && world.NetworkListening && world.Players.Count == 2 && !world.Saving,
+                            "服务状态或存盘锁未恢复");
+                        Console.WriteLine(state.Contains("账号") ? "QA-STATE-ALARM" : state.Length == 0 ?
                             "QA-STATE-SAVED" : "QA-STATE-OTHER");
                         continue;
                     }

@@ -20,7 +20,7 @@ internal static partial class Scenarios
         await Both("QA-ET-MAP-QaRole001");
 
         await second.Send(new C.SwitchGroup { AllowGroup = true }, token);
-        await second.Expect<S.SwitchGroup>(token);
+        await second.Expect<S.SwitchGroup>(token, reply => reply.AllowGroup);
         await first.Send(new C.AddMember { Name = second.Name }, token);
         await second.Expect<S.GroupInvite>(token, invite => invite.Name == first.Name);
         await second.Send(new C.GroupInvite { AcceptInvite = true }, token);

@@ -131,7 +131,7 @@ internal static partial class Scenarios
 
         using var mate = await Join(2, Lab.FirstPort, true, token);
         foreach (Bot one in new[] { bot, mate }) await one.Send(new C.SwitchGroup { AllowGroup = true }, token);
-        await mate.Expect<S.SwitchGroup>(token);
+        await mate.Expect<S.SwitchGroup>(token, reply => reply.AllowGroup);
         await bot.Send(new C.AddMember { Name = mate.Name }, token);
         await mate.Expect<S.GroupInvite>(token, invite => invite.Name == bot.Name);
         await mate.Send(new C.GroupInvite { AcceptInvite = true }, token);
