@@ -67,6 +67,8 @@ namespace CustomFormControl
 
         private ListViewItemSelectionChangedEventArgs? _itemSelectionChangedEventArgs;
         private EventArgs? _selectedIndexChangedEventArgs;
+        private ListViewItem? _changedItem, _pendingIndexItem;
+        private bool _handleReady;
         private readonly ListViewColumnSorter _sorter;
 
         public ListViewNF()
@@ -74,16 +76,8 @@ namespace CustomFormControl
             _itemSelectionChangedTimer.Interval = 1;
             _selectedIndexChangedTimer.Interval = 1;
 
-            _itemSelectionChangedTimer.Tick += (_, e) =>
-            {
-                OnItemSelectionChanged(e: _itemSelectionChangedEventArgs);
-                _itemSelectionChangedEventArgs = null;
-            };
-            _selectedIndexChangedTimer.Tick += (_, e) =>
-            {
-                OnSelectedIndexChanged(e: _selectedIndexChangedEventArgs);
-                _selectedIndexChangedEventArgs = null;
-            };
+            _itemSelectionChangedTimer.Tick += (_, _) => NotifyItem();
+            _selectedIndexChangedTimer.Tick += (_, _) => NotifyIndex();
 
             //Activate double buffering
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -122,33 +116,92 @@ namespace CustomFormControl
 
 
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            _handleReady = true;
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            CancelSelection();
+            base.OnHandleDestroyed(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                CancelSelection();
+                _itemSelectionChangedTimer.Dispose();
+                _selectedIndexChangedTimer.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        private bool CanNotify => _handleReady && IsHandleCreated && !Disposing && !IsDisposed;
+
+        private void CancelSelection()
+        {
+            if (!_handleReady) return;
+            _handleReady = false;
+            _itemSelectionChangedTimer.Stop();
+            _selectedIndexChangedTimer.Stop();
+            _itemSelectionChangedEventArgs = null;
+            _selectedIndexChangedEventArgs = null;
+            _changedItem = _pendingIndexItem = null;
+        }
+
+        // 排序后同一行的下标可能变了。原行已移除时，不能把通知交给占用旧下标的新行。
+        private int CurrentIndex(ListViewItem? item)
+        {
+            if (!CanNotify || item?.ListView != this) return -1;
+            int index = item.Index;
+            return index >= 0 && index < Items.Count && Items[index] == item ? index : -1;
+        }
+
+        // 保持原来的节奏：单次选行延迟通知，连续两次只立即通知后一次。
         protected override void OnItemSelectionChanged(ListViewItemSelectionChangedEventArgs e)
         {
-            if (_itemSelectionChangedTimer.Enabled)
-            {
-                _itemSelectionChangedTimer.Stop();
-                base.OnItemSelectionChanged(e);
-            }
-            else
-            {
-                _itemSelectionChangedEventArgs = e;
-                _itemSelectionChangedTimer.Start();
-            }
+            if (!CanNotify) return;
+            _changedItem = e.Item;
+            _itemSelectionChangedEventArgs = e;
+            if (_itemSelectionChangedTimer.Enabled) NotifyItem();
+            else _itemSelectionChangedTimer.Start();
+        }
+
+        private void NotifyItem()
+        {
+            _itemSelectionChangedTimer.Stop();
+            var change = _itemSelectionChangedEventArgs;
+            _itemSelectionChangedEventArgs = null;
+            if (change == null) return;
+            int index = CurrentIndex(change.Item);
+            if (index < 0) return;
+            base.OnItemSelectionChanged(index == change.ItemIndex ? change :
+                new ListViewItemSelectionChangedEventArgs(change.Item, index, change.IsSelected));
         }
 
         protected override void OnSelectedIndexChanged(EventArgs e)
         {
-            if (_selectedIndexChangedTimer.Enabled)
-            {
-                _selectedIndexChangedTimer.Stop();
-                base.OnSelectedIndexChanged(e);
-            }
-            else
-            {
-                _selectedIndexChangedEventArgs = e;
-                _selectedIndexChangedTimer.Start();
-            }
+            if (!CanNotify) return;
+            _pendingIndexItem = _changedItem;
+            _changedItem = null;
+            _selectedIndexChangedEventArgs = e;
+            if (_selectedIndexChangedTimer.Enabled) NotifyIndex();
+            else _selectedIndexChangedTimer.Start();
         }
 
+        private void NotifyIndex()
+        {
+            _selectedIndexChangedTimer.Stop();
+            var change = _selectedIndexChangedEventArgs;
+            var item = _pendingIndexItem;
+            _selectedIndexChangedEventArgs = null;
+            _pendingIndexItem = null;
+            if (change == null || !CanNotify || Items.Count == 0) return;
+            if (item != null && CurrentIndex(item) < 0) return;
+            base.OnSelectedIndexChanged(change);
+        }
     }
 }
