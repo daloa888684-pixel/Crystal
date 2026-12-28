@@ -1362,7 +1362,7 @@ namespace Server
             InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "RandomItemStats.ini"));
             int i = 0;
             RandomItemStat stat;
-            while (reader.ReadByte("Item" + i.ToString(),"MaxDuraChance",255) != 255)
+            while (reader.ReadByte("Item" + i.ToString(), "MaxDuraChance", 255, writeWhenNull: false) != 255)
             {
                 stat = new RandomItemStat();
                 stat.MaxDuraChance = reader.ReadByte("Item" + i.ToString(), "MaxDuraChance", 0);
@@ -1532,7 +1532,7 @@ namespace Server
             InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "Mines.ini"));
             int i = 0;
             MineSet mine;
-            while (reader.ReadByte("Mine" + i.ToString(), "SpotRegenRate", 255) != 255)
+            while (reader.ReadByte("Mine" + i.ToString(), "SpotRegenRate", 255, writeWhenNull: false) != 255)
             {
                 mine = new MineSet();
                 mine.Name = reader.ReadString("Mine" + i.ToString(), "Name", mine.Name);
@@ -1542,7 +1542,7 @@ namespace Server
                 mine.DropRate = reader.ReadByte("Mine" + i.ToString(), "DropRate", mine.DropRate);
                 mine.TotalSlots = reader.ReadByte("Mine" + i.ToString(), "TotalSlots", mine.TotalSlots);
                 int j = 0;
-                while (reader.ReadByte("Mine" + i.ToString(), "D" + j.ToString() + "-MinSlot", 255) != 255)
+                while (reader.ReadByte("Mine" + i.ToString(), "D" + j.ToString() + "-MinSlot", 255, writeWhenNull: false) != 255)
                 {
                     mine.Drops.Add(new MineDrop()
                         {
@@ -1645,7 +1645,7 @@ namespace Server
             GTDays = reader.ReadBoundedInt("Territory", "Days", GTDays, 1, MaxGTDays, false);
 
             int i = 0;
-            while (reader.ReadUInt32("Required-" + i.ToString(),"Amount",0) != 0)
+            while (reader.ReadUInt32("Required-" + i.ToString(), "Amount", 0, writeWhenNull: false) != 0)
             {
                 Guild_CreationCostList.Add(new GuildItemVolume()
                 {
@@ -1656,13 +1656,13 @@ namespace Server
                 i++;
             }
             i = 0;
-            while (reader.ReadInt64("Exp", "Level-" + i.ToString(), -1) != -1)
+            while (reader.ReadInt64("Exp", "Level-" + i.ToString(), -1, writeWhenNull: false) != -1)
             {
                 Guild_ExperienceList.Add(reader.ReadInt64("Exp", "Level-" + i.ToString(), 0));
                 i++;
             }
             i = 0;
-            while (reader.ReadInt32("Cap", "Level-" + i.ToString(), -1) != -1)
+            while (reader.ReadInt32("Cap", "Level-" + i.ToString(), -1, writeWhenNull: false) != -1)
             {
                 Guild_MembercapList.Add(reader.ReadInt32("Cap", "Level-" + i.ToString(), 0));
                 i++;
