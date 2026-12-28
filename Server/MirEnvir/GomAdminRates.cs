@@ -232,7 +232,7 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        internal static DurableStore.Extra Capture()
+        internal static DurableStore.Extra Capture(bool recovery)
         {
             lock (Lock) return Store.Capture(() =>
             {
@@ -245,7 +245,7 @@ namespace Server.MirEnvir
                     Maps = _data.Maps.Where(x => x.Value != null && MapActive(x.Value, now)).ToDictionary(x => x.Key, x => x.Value),
                 };
                 return JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            });
+            }, recovery);
         }
 
         private static PlayerRec Rec(PlayerObject player, bool create)

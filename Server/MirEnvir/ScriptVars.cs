@@ -161,9 +161,9 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        internal static DurableStore.Extra Capture()
+        internal static DurableStore.Extra Capture(bool recovery)
         {
-            lock (Lock) return Store.Capture(() => Serialize(_data.Global, _data.Players));
+            lock (Lock) return Store.Capture(() => Serialize(_data.Global, _data.Players), recovery);
         }
 
         private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null) =>

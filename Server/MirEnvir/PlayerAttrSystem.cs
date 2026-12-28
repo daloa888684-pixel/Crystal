@@ -411,7 +411,7 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        internal static DurableStore.Extra Capture()
+        internal static DurableStore.Extra Capture(bool recovery)
         {
             lock (Lock) return Store.Capture(() =>
             {
@@ -421,7 +421,7 @@ namespace Server.MirEnvir
                     Players = _data.Players.Where(x => x.Value != null && !x.Value.IsEmpty).ToDictionary(x => x.Key, x => x.Value)
                 };
                 return JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            });
+            }, recovery);
         }
 
         /// <summary>取角色记录；create = false 且没有记录时返回 null。调用方要持有 Lock。</summary>
