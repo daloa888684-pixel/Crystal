@@ -5121,6 +5121,7 @@ namespace Server.MirObjects
 
                             player.NPCData["NPCRollResult"] = result;
                             player.Enqueue(p);
+                            player.NpcAwaitsReply = true;
                         }
                         break;
                     case ActionType.RollYut:
@@ -5133,6 +5134,7 @@ namespace Server.MirObjects
 
                             player.NPCData["NPCRollResult"] = result;
                             player.Enqueue(p);
+                            player.NpcAwaitsReply = true;
                         }
                         break;
                     case ActionType.Drop:

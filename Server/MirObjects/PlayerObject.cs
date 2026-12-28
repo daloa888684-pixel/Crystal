@@ -8927,11 +8927,19 @@ namespace Server.MirObjects
 
             key = string.Format("[@_{0}]", key);
 
-            DelayedAction action = new DelayedAction(DelayedType.NPC, Envir.Time, Envir.DefaultNPC.LoadedObjectID, Envir.DefaultNPC.ScriptID, key);
+            // 自己找上门的事件（升级、换天、进图这些）没有文字时，不能动玩家正开着的对话和商店。
+            bool passive = type is DefaultNPCType.LevelUp or DefaultNPCType.Daily or DefaultNPCType.Die or DefaultNPCType.MapEnter or
+                DefaultNPCType.MapCoord or DefaultNPCType.OnAcceptQuest or DefaultNPCType.OnFinishQuest;
+
+            DelayedAction action = new DelayedAction(DelayedType.NPC, Envir.Time, Envir.DefaultNPC.LoadedObjectID, Envir.DefaultNPC.ScriptID, key)
+                { ScriptBackground = passive };
             ActionList.Add(action);
 
-            Enqueue(new S.NPCUpdate { NPCID = Envir.DefaultNPC.LoadedObjectID });
+            if (!passive) Enqueue(new S.NPCUpdate { NPCID = Envir.DefaultNPC.LoadedObjectID });
         }
+
+        /// <summary>刚跑的页要玩家填字或掷骰子。没有文字也算占着对话，不能还给原来的页。</summary>
+        internal bool NpcAwaitsReply;
 
         public void CallDefaultNPC(string key)
         {

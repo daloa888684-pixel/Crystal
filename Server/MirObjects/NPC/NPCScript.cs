@@ -925,6 +925,7 @@ namespace Server.MirObjects
             private readonly NPCPage page = player.NPCPage;
             private readonly List<string> speech = player.NPCSpeech;
             private readonly Dictionary<NPCSegment, bool> success = new(player.NPCSuccess);
+            private readonly object input = player.PendingEtInput;
             public bool Shown;
 
             public void Restore()
@@ -933,6 +934,7 @@ namespace Server.MirObjects
                 player.NPCScriptID = script;
                 player.NPCPage = page;
                 player.NPCSpeech = speech;
+                player.PendingEtInput = input;
                 player.NPCSuccess.Clear();
                 foreach (var pair in success) player.NPCSuccess[pair.Key] = pair.Value;
             }
@@ -1003,6 +1005,7 @@ namespace Server.MirObjects
             if (key.StartsWith("[@@") && !player.NPCData.TryGetValue("NPCInputStr", out object _npcInputStr))
             {
                 player.CancelEtNpcInput();
+                if (ScriptRun.Background) (player.NPCObjectID, player.NPCScriptID) = (objectID, ScriptID); // 前一页已经还给原来的 NPC，填完要对得上
                 if (!HasFlowPage(key) && RequestEtInput(player, objectID, player.NPCPage, key)) return;
                 player.Enqueue(new S.NPCRequestInput { NPCID = player.NPCObjectID, PageName = key });
                 return;
@@ -1028,10 +1031,17 @@ namespace Server.MirObjects
                     player.CancelEtNpcInput();
                     player.NPCSpeech = new List<string>();
                     player.NPCSuccess.Clear();
+                    player.NpcAwaitsReply = false;
                     RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
-                    // 到点的延时页没有文字：玩家正开着别的窗口，跑完把它还回去。
-                    if (ScriptRun.Background && player.NPCSpeech.Count == 0 && !IsServicePage(page.Key)) state.Restore();
-                    else Response(player, page, invokeSpecial, state);
+                    // 到点的延时页、升级换天这类事件页没有文字：玩家正开着别的窗口，跑完把它还回去。
+                    if (ScriptRun.Background && player.NPCSpeech.Count == 0 && !IsServicePage(page.Key) && !player.NpcAwaitsReply)
+                    {
+                        state.Restore();
+                        return;
+                    }
+                    // 客户端点选项时要带上现在这个 NPC 的编号，不然点了没反应。
+                    if (ScriptRun.Background) player.Enqueue(new S.NPCUpdate { NPCID = objectID });
+                    Response(player, page, invokeSpecial, state);
                 }
 
                 if (frame == null) Render();

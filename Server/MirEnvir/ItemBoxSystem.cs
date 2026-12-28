@@ -250,6 +250,7 @@ namespace Server.MirEnvir
             state.ScriptID = player.NPCScriptID;
             state.Page = NormalizePage(page);
             state.Items = items;
+            player.NpcAwaitsReply = true;
             SendState(player, state, 1, title: string.IsNullOrWhiteSpace(title) ? DefaultTitle : title,
                 hint: string.IsNullOrWhiteSpace(hint) ? DefaultHint : hint);
         }
