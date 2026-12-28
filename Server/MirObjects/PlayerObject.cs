@@ -1445,12 +1445,6 @@ namespace Server.MirObjects
             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.Welcome), GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameName)), ChatType.Hint);
             MergeNames.Notice(this);
 
-            if (Settings.TestServer && !CrossSiege.IsCenter)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameIsTestMode), ChatType.Hint);
-                Chat("@GAMEMASTER");
-            }
-
             for (int i = 0; i < Info.Magics.Count; i++)
             {
                 var magic = Info.Magics[i];
@@ -1617,6 +1611,13 @@ namespace Server.MirObjects
 
                 AddBuff(buff.Type, null, (int)buff.ExpireTime, buff.Stats, true, true, buff.Values);
                 if (buff.Type == BuffType.SwiftFeet) ActiveSwiftFeet = true;
+            }
+
+            // 先发出角色资料并为已有状态绑定本次的对象编号，再同步测试模式。
+            if (Settings.TestServer && !CrossSiege.IsCenter)
+            {
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.GameIsTestMode), ChatType.Hint);
+                Chat("@GAMEMASTER");
             }
 
             // Restore poisons
