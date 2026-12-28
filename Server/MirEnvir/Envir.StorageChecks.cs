@@ -120,16 +120,8 @@ public partial class Envir
 
     private void ReadAccounts(bool opening)
     {
-        accountState = ReadState.Reading;
-        bool entered = false, writer = false;
-        int version = LoadVersion, custom = LoadCustomVersion;
-        try
+        RecoverAccountBatch(() =>
         {
-            writer = AccountWriter.Wait(TimeSpan.FromSeconds(10));
-            if (!writer) throw new IOException("账号库仍在写入，请稍后重试。");
-            Monitor.TryEnter(AccountPublication, TimeSpan.FromSeconds(2), ref entered);
-            if (!entered) throw new IOException("账号库仍在提交，请稍后重试。");
-            DurableStore.Recover();
             if (HasEntry(AccountPath)) observedAccounts = true;
             else if (observedAccounts || MissingPriorAccounts())
                 throw new InvalidDataException("账号库缺失，仍有行会或历史备份，禁止新建空库。");
@@ -154,6 +146,22 @@ public partial class Envir
             missingTemplates.Clear();
             accountState = ReadState.Complete;
             Recovered(Area.账号);
+        });
+    }
+
+    private void RecoverAccountBatch(Action read = null)
+    {
+        accountState = ReadState.Reading;
+        bool entered = false, writer = false;
+        int version = LoadVersion, custom = LoadCustomVersion;
+        try
+        {
+            writer = AccountWriter.Wait(TimeSpan.FromSeconds(10));
+            if (!writer) throw new IOException("账号库仍在写入，请稍后重试。");
+            Monitor.TryEnter(AccountPublication, TimeSpan.FromSeconds(2), ref entered);
+            if (!entered) throw new IOException("账号库仍在提交，请稍后重试。");
+            DurableStore.Recover();
+            read?.Invoke();
         }
         catch (Exception error)
         {
@@ -200,6 +208,8 @@ public partial class Envir
 
     private void CheckRegionalData()
     {
+        // 建地图时商店就会读货单。先在存盘锁内恢复整批，账号和行会仍等地图就绪后再读。
+        RecoverAccountBatch();
         CheckArea(Settings.GoodsPath, ".msd", Area.商品, path => NPCScript.ReadGoods(path));
         CheckArea(Settings.ConquestsPath, ".mcd", Area.城堡,
             path => DurableStore.ReadFile(path, reader => new ConquestGuildInfo(reader)));
