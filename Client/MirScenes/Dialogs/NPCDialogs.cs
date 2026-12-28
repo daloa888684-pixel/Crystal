@@ -29,6 +29,15 @@ namespace Client.MirScenes.Dialogs
         internal static void ClearMapRequests() => PendingMapInfoRequests.Clear();
 
         public List<string> CurrentLines = new List<string>();
+
+        // 服务端把说明写进普通对话，旧客户端照常显示。新窗口在报价旁也显示，长对话翻页后仍能看到。
+        internal bool HasTaxNotice => CurrentLines.Contains(Globals.CastleTaxNotice);
+        internal static MirLabel TaxLabel(MirControl owner, Point location) => new MirLabel
+        {
+            Parent = owner, Location = location, AutoSize = true, NotControl = true, Visible = false,
+            ForeColour = Color.Gold, Text = Globals.CastleTaxNotice
+        };
+
         private int _index = 0;
         public int MaximumLines = 8;
 
@@ -995,6 +1004,7 @@ namespace Client.MirScenes.Dialogs
         public MirGoodsCell[] Cells;
         public MirButton BuyButton, CloseButton;
         public MirImageControl BuyLabel;
+        private readonly MirLabel _taxNotice;
 
         public MirButton UpButton, DownButton, PositionBar;
 
@@ -1065,6 +1075,7 @@ namespace Client.MirScenes.Dialogs
             };
             BuyButton.Click += (o, e) => BuyItem();
 
+            _taxNotice = NPCDialog.TaxLabel(this, new Point(111, 9));
             BuyLabel = new MirImageControl
             {
                 Index = 27,
@@ -1358,6 +1369,7 @@ namespace Client.MirScenes.Dialogs
                 Cells[i].Recipe = PType == PanelType.Craft;
             }
 
+            _taxNotice.Visible = !UsePearls && PType != PanelType.Craft && GameScene.Scene.NPCDialog.HasTaxNotice;
             Location = new Point(Location.X, GameScene.Scene.NPCDialog.Size.Height);
             Visible = true;
 
@@ -1371,6 +1383,7 @@ namespace Client.MirScenes.Dialogs
         public readonly MirItemCell ItemCell;
         public MirItemCell OldCell;
         public readonly MirLabel InfoLabel;
+        private readonly MirLabel _taxNotice;
         public PanelType PType;
         public int SpecialRepairMultiplier = S.NPCSRepair.DefaultMultiplier;
 
@@ -1413,6 +1426,7 @@ namespace Client.MirScenes.Dialogs
             };
             ConfirmButton.Click += (o, e) => Confirm();
 
+            _taxNotice = NPCDialog.TaxLabel(this, new Point(25, 32));
             InfoLabel = new MirLabel
             {
                 AutoSize = true,
@@ -1787,6 +1801,8 @@ namespace Client.MirScenes.Dialogs
         public override void Show()
         {
             Hold = false;
+            _taxNotice.Visible = (PType == PanelType.Repair || PType == PanelType.SpecialRepair) &&
+                GameScene.Scene.NPCDialog.HasTaxNotice;
             GameScene.Scene.InventoryDialog.Show();
             GameScene.Scene.InventoryDialog.AvoidCovering(this);
             Visible = true;

@@ -156,6 +156,29 @@ namespace Server.MirObjects
         private float GoldShopRate(PlayerObject player, bool baseRate = false) =>
             PriceRate(player, baseRate) * (Settings.GoodsBuyPercent / 100F);
 
+        private static bool HasTaxLimit => CastleFinance.DailyTaxLimit > 0 || CastleFinance.TreasuryLimit > 0;
+
+        private bool ShowTaxNotice(PlayerObject player, string key)
+        {
+            if (!HasTaxLimit) return false;
+            bool taxable = key.ToUpperInvariant() switch
+            {
+                RepairKey or SRepairKey => true,
+                BuyKey or BuySellKey or BuyNewKey or BuySellNewKey => Settings.GoodsBuyPercent > 0,
+                BuyBackKey or BuyUsedKey => Settings.GoodsOn && Settings.GoodsBuyPercent > 0,
+                _ => false
+            };
+            // 比较含税和免税两档，普通商店调价、城主行会免税都不提示。
+            return taxable && PriceRate(player) > PriceRate(player, true);
+        }
+
+        // 一个窗口只有一个倍率。满额时报免税价，还能收一部分时无法用同一倍率表示每件物品的实扣。
+        private float QuoteRate(PlayerObject player, bool shop)
+        {
+            bool full = HasTaxLimit && NPCObject.Get(player.NPCObjectID)?.Conq?.GuildInfo.AcceptableTax(1) == 0;
+            return shop ? GoldShopRate(player, full) : PriceRate(player, full);
+        }
+
         public void LoadInfo() => Compile(reload: true, readGoods: false);
 
         private List<string> ReadScriptLines(string path, bool requireReferences = false)
@@ -1071,6 +1094,8 @@ namespace Server.MirObjects
         {
             player.NPCSpeech = Server.MirEnvir.ItemBoxSystem.OpenTags(player, player.NPCSpeech); //<ITEMBOX:…>（claude/gom-cmd4-bag）
             var response = new S.NPCResponse { Page = player.NPCSpeech };
+            if (invokeSpecial && ShowTaxNotice(player, page.Key))
+                response.Page = [.. player.NPCSpeech, Globals.CastleTaxNotice];
             player.SendNpcFormPage(response);
             player.Enqueue(response);
             state.Shown = true;
@@ -1138,7 +1163,7 @@ namespace Server.MirObjects
                         }
                     }
 
-                    player.SendNPCGoods(sentGoods, GoldShopRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
+                    player.SendNPCGoods(sentGoods, QuoteRate(player, shop: true), PanelType.Buy, Settings.GoodsHideAddedStats);
 
                     if (key == BuySellKey)
                     {
@@ -1152,7 +1177,7 @@ namespace Server.MirObjects
                     for (int i = 0; i < Goods.Count; i++)
                         player.CheckItem(Goods[i]);
 
-                    player.SendNPCGoods(sentGoods, GoldShopRate(player), PanelType.Buy, Settings.GoodsHideAddedStats);
+                    player.SendNPCGoods(sentGoods, QuoteRate(player, shop: true), PanelType.Buy, Settings.GoodsHideAddedStats);
 
                     if (key == BuySellNewKey)
                     {
@@ -1163,11 +1188,11 @@ namespace Server.MirObjects
                     player.Enqueue(new S.NPCSell { PricePercent = Settings.GoodsSellPercent });
                     break;
                 case RepairKey:
-                    player.Enqueue(new S.NPCRepair { Rate = PriceRate(player) });
+                    player.Enqueue(new S.NPCRepair { Rate = QuoteRate(player, shop: false) });
                     break;
                 case SRepairKey:
                     player.SpecialRepairQuoteMultiplier = Settings.SpecialRepairPriceMultiplier;
-                    player.Enqueue(new S.NPCSRepair { Rate = PriceRate(player), Multiplier = player.SpecialRepairQuoteMultiplier });
+                    player.Enqueue(new S.NPCSRepair { Rate = QuoteRate(player, shop: false), Multiplier = player.SpecialRepairQuoteMultiplier });
                     break;
                 case CraftKey:
                     for (int i = 0; i < CraftGoods.Count; i++)
@@ -1217,7 +1242,7 @@ namespace Server.MirObjects
                                     player.CheckItem(callingNPC.BuyBack[player.Name][i]);
                                 }
 
-                                player.SendNPCGoods(callingNPC.BuyBack[player.Name], GoldShopRate(player), PanelType.Buy);
+                                player.SendNPCGoods(callingNPC.BuyBack[player.Name], QuoteRate(player, shop: true), PanelType.Buy);
                             }
                         }
                     }
@@ -1234,7 +1259,7 @@ namespace Server.MirObjects
                                 for (int i = 0; i < usedGoods.Count; i++)
                                     player.CheckItem(usedGoods[i]);
 
-                                player.SendNPCGoods(usedGoods, GoldShopRate(player), PanelType.BuySub, Settings.GoodsHideAddedStats);
+                                player.SendNPCGoods(usedGoods, QuoteRate(player, shop: true), PanelType.BuySub, Settings.GoodsHideAddedStats);
                             }
                         }
                     }
@@ -1443,14 +1468,14 @@ namespace Server.MirObjects
 
                 callingNPC.NeedSave = true;
 
-                player.SendNPCGoods(newGoodsList, GoldShopRate(player), player.NPCPage.Key.ToUpper() == BuyUsedKey ? PanelType.BuySub : PanelType.Buy, Settings.GoodsHideAddedStats);
+                player.SendNPCGoods(newGoodsList, QuoteRate(player, shop: true), player.NPCPage.Key.ToUpper() == BuyUsedKey ? PanelType.BuySub : PanelType.Buy, Settings.GoodsHideAddedStats);
             }
 
             if (isBuyBack)
             {
                 goods.Count -= count;
                 if (goods.Count == 0) callingNPC.BuyBack[player.Name].Remove(goods);
-                player.SendNPCGoods(callingNPC.BuyBack[player.Name], GoldShopRate(player), PanelType.Buy);
+                player.SendNPCGoods(callingNPC.BuyBack[player.Name], QuoteRate(player, shop: true), PanelType.Buy);
             }
         }
         public void Sell(PlayerObject player, UserItem item)
