@@ -140,6 +140,7 @@ public partial class Envir
             observedAccounts = true;
             if (opening)
             {
+                DungeonSystem.LoadCounts();
                 ReportLegacyNames();
                 ItemInstanceStore.Load(NextUserItemID);
                 LoadGuilds();

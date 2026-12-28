@@ -78,8 +78,6 @@ namespace Server.MirEnvir
                     Dungeons.Add(info);
                 }
 
-                LoadCounts();
-
                 MessageQueue.Enqueue(string.Format("副本系统：{0}，共 {1} 个副本：{2}", Enabled ? "已开启" : "已关闭", Dungeons.Count,
                     string.Join("、", Dungeons.Select(x => x.Name))));
             }
@@ -304,8 +302,11 @@ namespace Server.MirEnvir
             return Envir.Now.AddHours(-ResetHour).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
-        private static void LoadCounts()
+        // 仅在开服恢复完账号批次后读取。旧档可能没有次数文件。
+        internal static void LoadCounts()
         {
+            _counts.Clear();
+            Interlocked.Exchange(ref _countsChanged, 0);
             try
             {
                 if (!File.Exists(CountFile)) return;
@@ -322,9 +323,10 @@ namespace Server.MirEnvir
         private static int _countsChanged;
 
         /// <summary>有改动才取，和账号同一批提交。次数、门票和奖励断电以后要么都在，要么都回到上一次存盘。</summary>
-        internal static DurableStore.Extra CaptureCounts()
+        internal static DurableStore.Extra CaptureCounts(bool recovery = false)
         {
-            if (Interlocked.Exchange(ref _countsChanged, 0) == 0) return null;
+            int changed = recovery ? Volatile.Read(ref _countsChanged) : Interlocked.Exchange(ref _countsChanged, 0);
+            if (changed == 0) return null;
             string day = DayKey();
             //只留今天的记录，文件不会越来越大
             var keep = new Dictionary<int, Dictionary<string, CountEntry>>();

@@ -92,14 +92,15 @@ internal static class DurableStore
     };
 
     // 只认这几种写法，提交记录里出现别的就不碰。
-    private static string ExtraFile(string key)
+    internal static string ExtraFile(string key, string directory = null)
     {
         if (key == null) return null;
-        if (Sidecars.Contains(key)) return key;
+        if (Sidecars.Contains(key)) return directory == null ? key : Path.Combine(directory, key);
         foreach (var (kind, file) in new (string, Func<int, string>)[] { ("goods/", GoodsFile), ("siege/", SiegeFile) })
             if (key.StartsWith(kind, StringComparison.Ordinal) && int.TryParse(key.AsSpan(kind.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&
                 key.Length == kind.Length + index.ToString(CultureInfo.InvariantCulture).Length)
-                return file(index);
+                return directory == null ? file(index) :
+                    Path.Combine(directory, kind == "goods/" ? "Goods" : "Conquests", Path.GetFileName(file(index)));
         return null;
     }
 
