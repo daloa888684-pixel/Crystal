@@ -44,8 +44,10 @@ internal sealed class M2RobotSchedulesForm : Form
         Controls.Add(content);
         CancelButton = close;
 
+        EditorFile original = null;
         try
         {
+            original = new EditorFile(RobotScheduleSettings.FileName);
             var saved = RobotScheduleSettings.Read();
             enable.Checked = saved.Enabled;
             script.Text = saved.Script.ReplaceLineEndings();
@@ -60,7 +62,7 @@ internal sealed class M2RobotSchedulesForm : Form
         {
             try
             {
-                new RobotScheduleSettings(enable.Checked, script.Text).Save();
+                new RobotScheduleSettings(enable.Checked, script.Text).Save(original);
                 status.Text = "已保存 RobotManage.txt，点重读或重启服务端后生效。";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)

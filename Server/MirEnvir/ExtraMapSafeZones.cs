@@ -5,12 +5,12 @@ namespace Server.MirEnvir;
 public static class ExtraMapSafeZones
 {
     private sealed record Entry(int Row, string MapKey, Point Centre, ushort Radius);
-    private static string FileName => Path.Combine(Settings.EnvirPath, "ExtraSafeZones.txt");
+    public static string FileName => Path.Combine(Settings.EnvirPath, "ExtraSafeZones.txt");
 
     public static string ReadText() => File.Exists(FileName) ? File.ReadAllText(FileName) :
         "; 地图资源键|X|Y|半径（格）\n; 0|291|616|3\n";
 
-    public static void Save(string text)
+    public static void Save(string text, EditorFile original = null)
     {
         Entry[] entries = Parse(text);
         var world = Envir.Main;
@@ -21,18 +21,19 @@ public static class ExtraMapSafeZones
                     throw new FormatException($"第 {entry.Row} 行的地图不存在，或中心坐标不可走。");
         }
 
-        string path = FileName;
-        string pending = path + ".tmp";
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        try
+        else
         {
-            File.WriteAllText(pending, text);
-            File.Move(pending, path, overwrite: true);
+            foreach (var entry in entries)
+            {
+                if (Envir.Edit.MapInfoList.Any(map => map.ScriptMirrorAlias == null &&
+                    string.Equals(map.FileName, entry.MapKey, StringComparison.OrdinalIgnoreCase))) continue;
+                string reason = $"第 {entry.Row} 行找不到地图“{entry.MapKey}”，请核对地图资源键。";
+                MessageQueue.Instance.Enqueue($"配置报错｜{FileName}｜{reason}");
+                throw new FormatException(reason);
+            }
         }
-        finally
-        {
-            if (File.Exists(pending)) File.Delete(pending);
-        }
+
+        (original ?? new EditorFile(FileName)).Write(FileName, text);
     }
 
     internal static void Apply(Envir world)

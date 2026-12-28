@@ -807,8 +807,6 @@ namespace Server
 
             Envir.ConquestInfoList.Remove(selectedConquest);
 
-            if (Envir.ConquestInfoList.Count == 0) Envir.ConquestIndex = 0;
-
             UpdateInterface();
         }
 

@@ -305,6 +305,8 @@ namespace Server
             textBoxName.Size = new Size(112, 23);
             textBoxName.TabIndex = 10;
             textBoxName.TextChanged += textBoxName_TextChanged;
+            textBoxName.Leave += (_, _) => CommitMagicName();
+            FormClosing += (_, _) => CommitMagicName();
             // 
             // lblDamageExample
             // 
@@ -1046,17 +1048,20 @@ namespace Server
 
         private void textBoxName_TextChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
-            _selectedMagicInfo.Name = ActiveControl.Text;
+            textBoxName.BackColor = EditorChecks.ValidName(textBoxName.Text) ? SystemColors.Window : Color.Red;
+        }
+
+        private void CommitMagicName()
+        {
+            if (_selectedMagicInfo == null || textBoxName.Text == _selectedMagicInfo.Name) return;
+            if (!EditorChecks.ValidName(textBoxName.Text))
+            {
+                textBoxName.Text = _selectedMagicInfo.Name;
+                MessageBox.Show("技能名不能为空，已恢复原名。");
+                return;
+            }
+            _selectedMagicInfo.Name = textBoxName.Text;
             UpdateMagicForm();
-            if (ActiveControl.Text == "")
-            {
-                ActiveControl.BackColor = Color.Red;
-            }
-            else
-            {
-                ActiveControl.BackColor = SystemColors.Window;
-            }
         }
 
         #region Search Box

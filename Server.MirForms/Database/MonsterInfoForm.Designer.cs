@@ -676,7 +676,6 @@
             this.MonsterNameTextBox.Name = "MonsterNameTextBox";
             this.MonsterNameTextBox.Size = new System.Drawing.Size(115, 20);
             this.MonsterNameTextBox.TabIndex = 1;
-            this.MonsterNameTextBox.TextChanged += new System.EventHandler(this.MonsterNameTextBox_TextChanged);
             // 
             // label3
             // 

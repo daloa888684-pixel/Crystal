@@ -76,11 +76,12 @@ internal static partial class Scenarios
             edit.MapInfoList.Add(new MapInfo { Index = 77, FileName = "验收图" });
             int before = edit.NPCInfoList.Count;
             var whole = new NPCInfo { Index = 0, FileName = "a", MapIndex = 77, Name = "", Location = new Point(5, 6), Image = 3, Rate = 90, MinLev = 1, MaxLev = 40 };
-            NPCInfo.FromText(whole.ToText().Replace("0,a,", "-1,a,"));
+            const string legacy = "-1,a,验收图,5,6,,3,90,False,0,False,True,1,40,False,0,0,0,1";
+            NPCInfo.FromText(legacy);
             Check.That(edit.NPCInfoList.Count == before + 1, "名字空着的没导进来");
             var got = edit.NPCInfoList[^1];
             Check.That(got.Name == "" && got.Image == 3 && got.Rate == 90 && got.MaxLev == 40 && got.MapIndex == 77 && got.Location == whole.Location, "列错位");
-            NPCInfo.FromText("-1,a,没有这张图" + whole.ToText()["0,a,验收图".Length..]);
+            NPCInfo.FromText(legacy.Replace("验收图", "没有这张图"));
             NPCInfo.FromText("-1,a,验收图,5,6,名,3");
             Check.That(edit.NPCInfoList.Count == before + 1, "缺列或没有地图的行也进来了");
         });

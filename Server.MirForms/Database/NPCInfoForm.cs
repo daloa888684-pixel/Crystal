@@ -55,8 +55,6 @@ namespace Server
 
             for (int i = 0; i < _selectedNPCInfos.Count; i++) Envir.Remove(_selectedNPCInfos[i]);
 
-            if (Envir.NPCInfoList.Count == 0) Envir.NPCIndex = 0;
-
             RefreshNPCList();
             UpdateInterface();
         }
@@ -336,14 +334,11 @@ namespace Server
             sfd.InitialDirectory = Path.Combine(Application.StartupPath, "Exports");
             sfd.FileName = "NpcInfoExport.csv";
             sfd.Filter = "CSV File|*.csv";
-            sfd.ShowDialog();
+            if (sfd.ShowDialog() != DialogResult.OK) return;
 
-            if (sfd.FileName == string.Empty) return;
-
-            using (StreamWriter sw = File.CreateText(sfd.FileName))
+            using (var sw = new StreamWriter(sfd.FileName, false, System.Text.Encoding.UTF8))
             {
-                string colume = "Index,FileName,MapFileName,LocationX,LocationY,Name,Image,Rate,ShowOnBigMap,BigMapIcon,CanTeleportTo,ConquestVisible,MinLev,MaxLev,TimeVisible,HourStart,MinuteStart,HourEnd,MinuteEnd";
-                sw.WriteLine(colume);
+                sw.WriteLine(NPCInfo.CsvHeader);
                 for (int j = 0; j < NPCs.Count; j++)
                 {
                     sw.WriteLine(NPCs[j].ToText());
@@ -354,28 +349,12 @@ namespace Server
 
         private void ImportButton_Click(object sender, EventArgs e)
         {
-            string Path = string.Empty;
-
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = "CSV File|*.csv";
-            ofd.ShowDialog();
-
-            if (ofd.FileName == string.Empty) return;
-
-            Path = ofd.FileName;            
-
-            foreach (var m in File.ReadAllLines(Path).Skip(1))
-            {
-                try
-                {
-                    NPCInfo.FromText(m);
-                }
-                catch { }
-            }
-
+            using var ofd = new OpenFileDialog { Filter = "CSV File|*.csv" };
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            string result = NPCInfo.ImportFile(ofd.FileName);
             RefreshNPCList();
             UpdateInterface();
-            MessageBox.Show(UiLocalizer.T("NPC Import complete"));
+            MessageBox.Show(result);
         }
 
         private void OpenNButton_Click(object sender, EventArgs e)

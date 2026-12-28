@@ -47,28 +47,7 @@ namespace Server.MirEnvir
                     return;
                 }
 
-                var reader = new InIReader(ConfigPath);
-                CurrencyRule[] next = Defaults();
-                for (int i = 0; i < next.Length; i++)
-                {
-                    string section = $"Currency{i + 1}";
-                    CurrencyRule fallback = next[i];
-                    string max = reader.ReadString(section, "Maximum", fallback.Maximum.ToString(CultureInfo.InvariantCulture), false);
-                    if (!long.TryParse(max, NumberStyles.None, CultureInfo.InvariantCulture, out long maximum))
-                        throw new InvalidDataException($"{section} 的金额上限无效。");
-
-                    next[i] = new CurrencyRule(
-                        reader.ReadString(section, "Name", fallback.Name, false).Trim(),
-                        reader.ReadInt32(section, "Icon", fallback.Icon, false),
-                        maximum,
-                        reader.ReadBoolean(section, "Trade", fallback.Trade, false),
-                        reader.ReadBoolean(section, "Visible", fallback.Visible, false),
-                        new Point(reader.ReadInt32(section, "X", fallback.Position.X, false),
-                            reader.ReadInt32(section, "Y", fallback.Position.Y, false)),
-                        !SupportsScriptCreditSetting(i) || reader.ReadBoolean(section, "ScriptCredit", true, false));
-                }
-
-                Validate(next);
+                var next = ReadRules(new InIReader(ConfigPath));
                 Volatile.Write(ref _rules, next);
             }
             catch (Exception ex)
@@ -106,39 +85,53 @@ namespace Server.MirEnvir
             return -1;
         }
 
-        public static void Save(IEnumerable<CurrencyRule> rules)
+        public static CurrencyRule[] ReadRules(InIReader reader)
+        {
+            CurrencyRule[] next = Defaults();
+            for (int i = 0; i < next.Length; i++)
+            {
+                string section = $"Currency{i + 1}";
+                CurrencyRule fallback = next[i];
+                string max = reader.ReadString(section, "Maximum", fallback.Maximum.ToString(CultureInfo.InvariantCulture), false);
+                if (!long.TryParse(max, NumberStyles.None, CultureInfo.InvariantCulture, out long maximum))
+                    throw new InvalidDataException($"{section} 的金额上限无效。");
+
+                next[i] = new CurrencyRule(
+                    reader.ReadString(section, "Name", fallback.Name, false).Trim(),
+                    reader.ReadInt32(section, "Icon", fallback.Icon, false),
+                    maximum,
+                    reader.ReadBoolean(section, "Trade", fallback.Trade, false),
+                    reader.ReadBoolean(section, "Visible", fallback.Visible, false),
+                    new Point(reader.ReadInt32(section, "X", fallback.Position.X, false),
+                        reader.ReadInt32(section, "Y", fallback.Position.Y, false)),
+                    !SupportsScriptCreditSetting(i) || reader.ReadBoolean(section, "ScriptCredit", true, false));
+            }
+
+            Validate(next);
+            return next;
+        }
+
+        public static void Save(IEnumerable<CurrencyRule> rules, InIReader original = null)
         {
             CurrencyRule[] next = rules.Select(rule => rule with { Name = rule.Name.Trim() }).ToArray();
             Validate(next);
-
-            var contents = new StringBuilder("; 货币编号固定，改名不改变已有余额。\r\n; Icon=-1 使用文字，其他值为 Prguse.Lib 图片编号。X/Y 相对背包底部。\r\n");
-            for (int i = 0; i < next.Length; i++)
+            var file = original ?? new InIReader(ConfigPath);
+            file.WriteBatch(() =>
             {
-                CurrencyRule rule = next[i];
-                contents.AppendLine($"[Currency{i + 1}]");
-                contents.AppendLine($"Name={rule.Name}");
-                contents.AppendLine($"Icon={rule.Icon}");
-                contents.AppendLine($"Maximum={rule.Maximum.ToString(CultureInfo.InvariantCulture)}");
-                contents.AppendLine($"Trade={rule.Trade}");
-                contents.AppendLine($"Visible={rule.Visible}");
-                contents.AppendLine($"X={rule.Position.X}");
-                contents.AppendLine($"Y={rule.Position.Y}");
-                if (SupportsScriptCreditSetting(i))
-                    contents.AppendLine($"ScriptCredit={rule.ScriptCredit}");
-                contents.AppendLine();
-            }
-
-            Directory.CreateDirectory(Settings.ConfigPath);
-            string temporary = ConfigPath + ".tmp";
-            try
-            {
-                File.WriteAllText(temporary, contents.ToString(), new UTF8Encoding(false));
-                File.Move(temporary, ConfigPath, true);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
+                for (int i = 0; i < next.Length; i++)
+                {
+                    string section = $"Currency{i + 1}";
+                    CurrencyRule rule = next[i];
+                    file.Write(section, "Name", rule.Name);
+                    file.Write(section, "Icon", rule.Icon);
+                    file.Write(section, "Maximum", rule.Maximum.ToString(CultureInfo.InvariantCulture));
+                    file.Write(section, "Trade", rule.Trade);
+                    file.Write(section, "Visible", rule.Visible);
+                    file.Write(section, "X", rule.Position.X);
+                    file.Write(section, "Y", rule.Position.Y);
+                    if (SupportsScriptCreditSetting(i)) file.Write(section, "ScriptCredit", rule.ScriptCredit);
+                }
+            });
             Volatile.Write(ref _rules, next);
         }
 

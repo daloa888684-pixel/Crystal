@@ -9,6 +9,9 @@ namespace Server.MirEnvir
 {
     public sealed class MapParameterRule
     {
+        [Browsable(false), System.Text.Json.Serialization.JsonExtensionData]
+        public Dictionary<string, JsonElement> Extra { get; set; }
+
         [Category("掉落"), DisplayName("物品与金币爆率百分比"), Description("100 使用原爆率，200 为两倍，0 禁止怪物掉落。")]
         public int DropPercent { get; set; } = 100;
 
@@ -104,14 +107,14 @@ namespace Server.MirEnvir
                 new Dictionary<string, MapParameterRule>(), StringComparer.OrdinalIgnoreCase);
         }
 
-        public static void SaveConfig(Dictionary<string, MapParameterRule> edit)
+        public static void SaveConfig(Dictionary<string, MapParameterRule> edit, EditorFile original = null)
         {
             lock (RulesLock)
             {
                 var copy = JsonSerializer.Deserialize<Dictionary<string, MapParameterRule>>(JsonSerializer.Serialize(edit));
                 Dictionary<string, Rule> loaded = Compile(copy);
                 Directory.CreateDirectory(Settings.ConfigPath);
-                WriteFile(ConfigPath, edit);
+                (original ?? new EditorFile(ConfigPath)).Write(ConfigPath, JsonSerializer.SerializeToUtf8Bytes(edit, Format));
                 _rules = loaded;
             }
         }

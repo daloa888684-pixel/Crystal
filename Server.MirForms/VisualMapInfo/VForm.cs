@@ -44,7 +44,9 @@ namespace Server.MirForms.VisualMapInfo
             if (!_loaded) return;
 
             VisualizerGlobal.ZoomLevel = 1;
-            var respawns = RespawnPanel.Controls.OfType<RespawnEntry>().Select(entry => entry.Apply()).ToList();
+            var existing = VisualizerGlobal.MapInfo.Respawns.ToHashSet();
+            var respawns = RespawnPanel.Controls.OfType<RespawnEntry>().Select(entry => entry.Apply())
+                .Where(row => MapInfo.KeepRespawn(row, !existing.Contains(row))).ToList();
             var mineZones = MiningPanel.Controls.OfType<MineEntry>().Select(entry => entry.Apply()).ToList();
             foreach (var added in respawns.Where(info => info.RespawnIndex == 0)) added.RespawnIndex = ++Envir.RespawnIndex;
 
@@ -52,6 +54,19 @@ namespace Server.MirForms.VisualMapInfo
             VisualizerGlobal.MapInfo.Respawns.AddRange(respawns);
             VisualizerGlobal.MapInfo.MineZones.Clear();
             VisualizerGlobal.MapInfo.MineZones.AddRange(mineZones);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            // 旧版 PowerPacks 在 Dispose 形状时会调用 .NET 8 已移除的 ContextMenu。
+            // 先解除父子关系，避免画布关窗时再次销毁这些形状。
+            foreach (Shape shape in Canvas.Shapes.Cast<Shape>().ToArray()) shape.Parent = null;
+            var image = MapImage.Image;
+            MapImage.Image = null;
+            if (image != VisualizerGlobal.ClippingMap) image?.Dispose();
+            VisualizerGlobal.ClippingMap?.Dispose();
+            VisualizerGlobal.ClippingMap = null;
+            base.OnFormClosed(e);
         }
 
         private bool InitializeMap()
@@ -128,7 +143,9 @@ namespace Server.MirForms.VisualMapInfo
                 g.DrawImage(VisualizerGlobal.ClippingMap, 0, 0, Map.Width, Map.Height);
             }
 
+            var previous = MapImage.Image;
             MapImage.Image = Map;
+            if (previous != VisualizerGlobal.ClippingMap) previous?.Dispose();
 
             if (VisualizerGlobal.SelectedFocusType == VisualizerGlobal.FocusType.Mining)
                 VisualizerGlobal.FocusMineEntry.UpdateForFocus(); 

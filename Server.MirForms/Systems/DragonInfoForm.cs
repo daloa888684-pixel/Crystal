@@ -98,18 +98,41 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
-            Envir.DragonInfo.MonsterName = ActiveControl.Text;
+            MonsterNameTextBox.BackColor = EditorChecks.DragonName(Envir, MonsterNameTextBox.Text, false)
+                ? SystemColors.Window : Color.Red;
         }
 
         private void BodyNameTextBox_TextChanged(object sender, EventArgs e)
         {
             if (ActiveControl != sender) return;
 
-            Envir.DragonInfo.BodyName = ActiveControl.Text;
+            BodyNameTextBox.BackColor = EditorChecks.DragonName(Envir, BodyNameTextBox.Text, true)
+                ? SystemColors.Window : Color.Red;
+        }
+
+        private void CommitNames()
+        {
+            var info = Envir.DragonInfo;
+            if (info == null) return;
+            string Checked(TextBox box, string saved, bool body)
+            {
+                string name = box.Text.Trim();
+                if (name != saved && !EditorChecks.DragonName(Envir, name, body))
+                {
+                    MessageBox.Show($"怪物库中找不到“{name}”，已恢复原名。");
+                    box.Text = saved;
+                    box.BackColor = SystemColors.Window;
+                    return saved;
+                }
+                return name;
+            }
+            info.MonsterName = Checked(MonsterNameTextBox, info.MonsterName, false);
+            info.BodyName = Checked(BodyNameTextBox, info.BodyName, true);
         }
 
         private void DragonInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
+            CommitNames();
             Envir.SaveDB();
         }
 
@@ -117,6 +140,7 @@ namespace Server
         {
             if (ActiveControl != sender) return;
 
+            CommitNames();
             Envir.DragonInfo.Enabled = EnableDragonCheckBox.Checked;
             UpdateInterface();
         }

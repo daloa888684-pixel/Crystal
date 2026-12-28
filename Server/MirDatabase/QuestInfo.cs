@@ -457,54 +457,43 @@ namespace Server.MirDatabase
             }
         }
 
-        public static void FromText(string text)
+        public const string CsvHeader = "Index,Name,Group,Type,FileName,GotoMessage,KillMessage,ItemMessage,FlagMessage,RequiredMinLevel,RequiredMaxLevel,RequiredQuest,RequiredClass";
+
+        public static string FromText(string text) => EditorCsv.Parse(text, ImportRow);
+
+        public static string ImportRow(string[] data)
         {
-            string[] data = text.Split(new[] { ',' });
+            if (data.Length != 13) return $"应有 13 列，实际 {data.Length} 列";
+            if (!int.TryParse(data[0], out var index) || index < -1) return "编号不是有效数字";
+            if (!byte.TryParse(data[3], out var type)) return "类型不是有效数字";
+            if (!int.TryParse(data[9], out var min)) return "最低等级不是有效数字";
+            if (!int.TryParse(data[10], out var max)) return "最高等级不是有效数字";
+            if (!int.TryParse(data[11], out var required)) return "前置任务不是有效数字";
+            if (!byte.TryParse(data[12], out var classes)) return "职业不是有效数字";
 
-            if (data.Length < 13) return;
-            QuestInfo info;
-            bool isNew = false;
-            if (!int.TryParse(data[0], out var index))
-            {
-                index = -1;
-            }
-            if (index == -1 || (info = EditEnvir.QuestInfoList.FirstOrDefault(it => it.Index == index)) == null)
-            {
-                info = new QuestInfo() { Index = ++EditEnvir.QuestIndex };
-                isNew = true;
-
-            }
+            var info = index == -1 ? null : EditEnvir.QuestInfoList.FirstOrDefault(it => it.Index == index);
+            bool isNew = info == null;
+            if (isNew) info = new QuestInfo { Index = ++EditEnvir.QuestIndex };
             info.Name = data[1];
             info.Group = data[2];
-
-            byte temp;
-
-            byte.TryParse(data[3], out temp);
-
-            info.Type = (QuestType)temp;
-
+            info.Type = (QuestType)type;
             info.FileName = data[4];
             info.GotoMessage = data[5];
             info.KillMessage = data[6];
             info.ItemMessage = data[7];
             info.FlagMessage = data[8];
-
-            int.TryParse(data[9], out info.RequiredMinLevel);
-            int.TryParse(data[10], out info.RequiredMaxLevel);
-            int.TryParse(data[11], out info.RequiredQuest);
-
-            byte.TryParse(data[12], out temp);
-
-            info.RequiredClass = (RequiredClass)temp;
-
+            info.RequiredMinLevel = min;
+            info.RequiredMaxLevel = max;
+            info.RequiredQuest = required;
+            info.RequiredClass = (RequiredClass)classes;
             if (isNew) EditEnvir.QuestInfoList.Add(info);
+            return null;
         }
 
-        public string ToText()
-        {
-            return string.Format("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12}",
-                Index, Name, Group, (byte)Type, FileName, GotoMessage, KillMessage, ItemMessage, FlagMessage, RequiredMinLevel, RequiredMaxLevel, RequiredQuest, (byte)RequiredClass);
-        }
+        public string ToText() => EditorCsv.Format(
+            Index, Name, Group, (byte)Type, FileName,
+            GotoMessage, KillMessage, ItemMessage, FlagMessage,
+            RequiredMinLevel, RequiredMaxLevel, RequiredQuest, (byte)RequiredClass);
 
         public override string ToString()
         {

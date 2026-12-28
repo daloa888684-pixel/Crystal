@@ -15,6 +15,7 @@ namespace Server
         private List<MovementInfo> _selectedMovementInfos;
         private List<MineZone> _selectedMineZones;
         private MapInfo _info;
+        private readonly List<(MapInfo Map, RespawnInfo Row)> _addedRespawns = new();
         private int _mapCount = -1;
 
         public MapInfoForm()
@@ -49,9 +50,8 @@ namespace Server
 
             List<string> mineItems = new() { { "Disabled" } };
             Settings.MineSetList.ForEach(x => mineItems.Add(x.Name));
-            MineComboBox.DataSource = mineItems;
-
-            MineZoneComboBox.DataSource = mineItems;
+            MineComboBox.Items.AddRange(mineItems.ToArray());
+            MineZoneComboBox.Items.AddRange(mineItems.ToArray());
 
             LightsComboBox.Items.AddRange(Enum.GetValues(typeof(LightSetting)).Cast<object>().ToArray());
 
@@ -76,6 +76,8 @@ namespace Server
 
         private void MapInfoForm_FormClosed(object sender, FormClosedEventArgs e)
         {
+            foreach (var (map, row) in _addedRespawns)
+                if (!MapInfo.KeepRespawn(row, added: true)) map.Respawns.Remove(row);
             Envir.SaveDB();
         }
 
@@ -217,7 +219,7 @@ namespace Server
                 if (MiniMapTextBox.Text != mi.MiniMap.ToString()) MiniMapTextBox.Text = string.Empty;
                 if (BigMapTextBox.Text != mi.BigMap.ToString()) BigMapTextBox.Text = string.Empty;
                 if (LightsComboBox.SelectedItem == null || (LightSetting)LightsComboBox.SelectedItem != mi.Light) LightsComboBox.SelectedItem = null;
-                if (MineComboBox.SelectedItem == null || MineComboBox.SelectedIndex != mi.MineIndex) MineComboBox.SelectedIndex = 1;
+                if (MineComboBox.SelectedIndex != mi.MineIndex) MineComboBox.SelectedIndex = -1;
                 if (MusicTextBox.Text != mi.Music.ToString()) MusicTextBox.Text = string.Empty;
 
                 if (NoTeleportCheckbox.Checked != mi.NoTeleport) NoTeleportCheckbox.Checked = false;
@@ -588,7 +590,7 @@ namespace Server
 
                 if (MZXtextBox.Text != info.Location.X.ToString()) MZXtextBox.Text = string.Empty;
                 if (MZYtextBox.Text != info.Location.Y.ToString()) MZYtextBox.Text = string.Empty;
-                if (MineComboBox.SelectedIndex != info.Mine) MineComboBox.SelectedIndex = 1;
+                if (MineZoneComboBox.SelectedIndex != info.Mine) MineZoneComboBox.SelectedIndex = -1;
                 if (MZSizetextBox.Text != info.Size.ToString()) MZSizetextBox.Text = string.Empty;
             }
         }
@@ -689,8 +691,6 @@ namespace Server
             if (MessageBox.Show(UiLocalizer.T("Are you sure you want to remove the selected maps?"), UiLocalizer.T("Remove Maps?"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             for (int i = 0; i < _selectedMapInfos.Count; i++) Envir.Remove(_selectedMapInfos[i]);
-
-            if (Envir.MapInfoList.Count == 0) Envir.MapIndex = 0;
 
             MapTabs.SelectTab(0);
 
@@ -857,6 +857,7 @@ namespace Server
             if (_info == null) return;
 
             _info.CreateRespawnInfo();
+            _addedRespawns.Add((_info, _info.Respawns[^1]));
             UpdateRespawnInterface();
         }
         private void RemoveRButton_Click(object sender, EventArgs e)
@@ -1696,7 +1697,7 @@ namespace Server
 
         private void MineComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || MineComboBox.SelectedIndex is < 0 or > byte.MaxValue) return;
 
             for (int i = 0; i < _selectedMapInfos.Count; i++)
                 _selectedMapInfos[i].MineIndex = Convert.ToByte(MineComboBox.SelectedIndex);
@@ -1704,7 +1705,7 @@ namespace Server
 
         private void MineZoneComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
+            if (ActiveControl != sender || MineZoneComboBox.SelectedIndex is < 0 or > byte.MaxValue) return;
 
             for (int i = 0; i < _selectedMineZones.Count; i++)
                 _selectedMineZones[i].Mine = Convert.ToByte(MineZoneComboBox.SelectedIndex);

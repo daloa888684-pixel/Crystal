@@ -506,7 +506,7 @@ namespace Server
                 ServerPackets.ClientDisplayOptions.MaximumRebirthNameColourInterval);
             var x = Spin("ExtraEquipButtonX", current.ExtraButtonX, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
             var y = Spin("ExtraEquipButtonY", current.ExtraButtonY, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
-            var resolution = Spin("MaxResolution", Settings.AllowedResolution, 0, int.MaxValue);
+            var resolution = Spin("MaxResolution", Settings.AllowedResolution, Settings.MinimumResolution, int.MaxValue);
             var inventory = new BagLayoutPicker { Name = "InventoryLayout", Selected = current.BagLayout };
             var playerInventory = new CheckBox
             {

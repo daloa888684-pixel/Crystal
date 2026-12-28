@@ -1,6 +1,5 @@
 ﻿using Server.MirEnvir;
 using System.Net;
-using System.Text.RegularExpressions;
 
 namespace Server
 {
@@ -137,7 +136,7 @@ namespace Server
             NeedNumber(MaxUserTextBox, "最大在线人数", 1, ushort.MaxValue);
             Need(HTTPIPAddressTextBox, "监听地址", tryParseHttp(), "请以 http:// 或 https:// 开头，以 / 结尾。");
             Need(HTTPTrustedIPAddressTextBox, "可信 IP 地址", tryParseTrustedHttp(), "请填 IP 地址，例如 127.0.0.1。");
-            NeedNumber(Resolution_textbox, "最大分辨率", 1, int.MaxValue);
+            NeedNumber(Resolution_textbox, "最大分辨率", Settings.MinimumResolution, int.MaxValue);
             NeedNumber(tbRestedPeriod, "恢复周期（分钟）", 0, Settings.MaximumItemMinutes);
             NeedNumber(tbRestedBuffLength, "加成时长（分钟）", 0, MaximumRestedMinutes);
             NeedNumber(tbRestedExpBonus, "经验加成（%）", 0, int.MaxValue);
@@ -293,8 +292,7 @@ namespace Server
 
         bool tryParseTrustedHttp()
         {
-            string pattern = @"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}";
-            return Regex.IsMatch(HTTPTrustedIPAddressTextBox.Text, pattern);
+            return Settings.ValidTrustedAddress(HTTPTrustedIPAddressTextBox.Text);
         }
 
         // 按保存才生效，点一下不改设置。

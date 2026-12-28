@@ -70,7 +70,6 @@
                     offSet += 10;
                 }
             BitLock.UnlockBits();
-            clippingZone.Dispose();
         }
 
         private void LoadMapCellsv1(byte[] fileBytes)
@@ -416,7 +415,12 @@
                 }
             }
 
-            catch (Exception) { }
+            catch (Exception error)
+            {
+                clippingZone?.Dispose();
+                clippingZone = null;
+                MessageQueue.Instance.Enqueue($"读取地图 Maps/{mapFile}.map 失败，{error.Message}");
+            }
 
             VisualizerGlobal.ClippingMap = clippingZone;
         }

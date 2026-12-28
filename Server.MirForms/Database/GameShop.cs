@@ -7,6 +7,7 @@ namespace Server
     {
 
         private List<GameShopItem> SelectedItems = new();
+        private short exchangeRate = Settings.CredxGold;
         private bool refreshingSelection;
         private bool refreshingFilters;
 
@@ -15,6 +16,16 @@ namespace Server
         public GameShop()
         {
             InitializeComponent();
+            FormClosing += (_, e) =>
+            {
+                if (exchangeRate == Settings.CredxGold) return;
+                try { Settings.SaveShopRate(exchangeRate); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    MessageBox.Show(this, $"商城兑换比率未保存。{error.Message}");
+                    e.Cancel = true;
+                }
+            };
             ArrangeShopPages(CreateShopFilters());
             ShopItemsView.SizeChanged += (_, _) => SizeShopColumns();
             SizeShopColumns();
@@ -214,7 +225,7 @@ namespace Server
                 Category_textbox.Text = "";
                 TopItem_checkbox.Checked = false;
                 DealofDay_checkbox.Checked = false;
-                CredxGold_textbox.Text = Settings.CredxGold.ToString();
+                CredxGold_textbox.Text = exchangeRate.ToString();
                 ItemDetails_gb.Visible = false;
                 TotalSold_label.Text = "0";
                 LeftinStock_label.Text = "";
@@ -324,7 +335,7 @@ namespace Server
             for (int i = 0; i < SelectedItems.Count; i++)
                 SelectedItems[i].CreditPrice = temp;
 
-            GoldPrice_textbox.Text = (temp * Settings.CredxGold).ToString();
+            GoldPrice_textbox.Text = (temp * exchangeRate).ToString();
             RefreshSelectedRows();
         }
 
@@ -416,7 +427,7 @@ namespace Server
             }
 
             ActiveControl.BackColor = SystemColors.Window;
-            Settings.CredxGold = temp;
+            exchangeRate = temp;
         }
 
         private void Count_textbox_TextChanged(object sender, EventArgs e)
@@ -537,10 +548,11 @@ namespace Server
             var defaultItem = SMain.EditEnvir.ItemInfoList.First();
             int firstItemIndex = defaultItem.Index;
 
-            // Find the next available GIndex
-            int nextGIndex = SMain.EditEnvir.GameShopList.Count > 0
-                ? SMain.EditEnvir.GameShopList.Max(item => item.GIndex) + 1
-                : 1;
+            if (!Envir.TryNextGameShopIndex(out int nextGIndex))
+            {
+                MessageBox.Show(this, "商城商品编号已用完，不能再添加商品。");
+                return;
+            }
 
             // Create the new GameShopItem
             var newItem = new GameShopItem

@@ -26,6 +26,12 @@ namespace Server
         {
             InitializeComponent();
             UiLocalizer.Apply(this);
+            ItemNameTextBox.ReadOnly = true;
+            var nameTip = new ToolTip();
+            const string help = "已有物品请用新版物品表改名，旧版只可在新增时命名。";
+            nameTip.SetToolTip(ItemNameTextBox, help);
+            ItemNameTextBox.Enter += (_, _) => nameTip.Show(help, ItemNameTextBox, 0, ItemNameTextBox.Height, 3500);
+            Disposed += (_, _) => nameTip.Dispose();
 
             DatabaseEditorText.Format<ItemInfo>(ItemInfoListBox, item => $"{item.Index}: {DatabaseEditorText.Item(item)}");
             foreach (var combo in new[] { ITypeComboBox, IGradeComboBox, RTypeComboBox, RClassComboBox,
@@ -474,6 +480,13 @@ namespace Server
 
         private void AddButton_Click(object sender, EventArgs e)
         {
+            string name = Microsoft.VisualBasic.Interaction.InputBox("填写新物品名称，已有物品请用新版表改名。", "新增物品").Trim();
+            if (name.Length == 0) return;
+            if (!Server.MirDatabase.EditorChecks.Available(Envir, name, true))
+            {
+                MessageBox.Show("已有同名物品，请换一个名字。");
+                return;
+            }
             if (ITypeFilterComboBox.SelectedIndex == ITypeFilterComboBox.Items.Count - 1)
             {
                 Envir.CreateItemInfo();
@@ -483,6 +496,7 @@ namespace Server
             {
                 Envir.CreateItemInfo((ItemType)ITypeFilterComboBox.SelectedItem);
             }
+            Envir.ItemInfoList[^1].Name = name;
 
             UpdateInterface(true);
         }
@@ -505,18 +519,7 @@ namespace Server
 
             for (int i = 0; i < _selectedItemInfos.Count; i++) Envir.Remove(_selectedItemInfos[i]);
 
-            if (Envir.ItemInfoList.Count == 0) Envir.ItemIndex = 0;
-
             UpdateInterface(true);
-        }
-        private void ItemNameTextBox_TextChanged(object sender, EventArgs e)
-        {
-            if (ActiveControl != sender) return;
-
-            for (int i = 0; i < _selectedItemInfos.Count; i++)
-                _selectedItemInfos[i].Name = ActiveControl.Text;
-
-            RefreshItemList();
         }
         private void ITypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
