@@ -21,6 +21,8 @@
     <ProjectReference Include="../TrialStart/TrialStart.csproj" />
     <Compile Include="../../Client/MirScenes/ClientText.cs" Link="Client/ClientText.cs" />
     <None Update="Fixtures/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Server.MirForms/Localization/Chinese.json" Link="Fixtures/ServerChinese.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Client/Localization/Chinese.json" Link="Fixtures/ClientChinese.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../Client/MirScenes/ClientRules.cs" Link="Client/ClientRules.cs" />
     <None Include="../../ConfigExamples/Envir/NPCs/EquipmentAppraisalExample.txt"
           Link="Fixtures/EquipmentAppraisalExample.txt" CopyToOutputDirectory="PreserveNewest" />

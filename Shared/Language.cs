@@ -1997,7 +1997,12 @@ public enum ServerTextKeys
     BossListAlive,
     BossListRespawnIn,
     BossListSoon,
-    BossListMore
+    BossListMore,
+    SystemMailSender,
+    SystemMailIntro,
+    SystemMailTradeReturn,
+    SystemMailInventoryError,
+    SystemMailNoReason
 }
 
 public class TextMap
@@ -2809,6 +2814,11 @@ public static class GameLanguage
             { nameof(ServerTextKeys.BossListRespawnIn), "{0}  {1}  respawns in {2}m {3}s"},
             { nameof(ServerTextKeys.BossListSoon), "{0}  {1}  respawning soon"},
             { nameof(ServerTextKeys.BossListMore), "...and {0} more."},
+            { nameof(ServerTextKeys.SystemMailSender), "Bichon Administrator" },
+            { nameof(ServerTextKeys.SystemMailIntro), "You have been mailed due to the following reason:\r\n\r\n" },
+            { nameof(ServerTextKeys.SystemMailTradeReturn), "Could not return item to bag after trade." },
+            { nameof(ServerTextKeys.SystemMailInventoryError), "Code didn't correctly handle checking inventory space." },
+            { nameof(ServerTextKeys.SystemMailNoReason), "No reason provided." },
 
         },
         Enum = new Dictionary<string, string>
