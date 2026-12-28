@@ -10128,6 +10128,12 @@ namespace Server.MirObjects
                             return;
                         }
 
+                        if (item.RefineAdded != 0)
+                        {
+                            ReceiveChat("这件装备还没试炼，请先试炼再重置附加属性。", ChatType.System);
+                            return;
+                        }
+
                         if (Info.AccountInfo.Gold >= item.ResetPrice())
                         {
                             Info.AccountInfo.Gold -= item.ResetPrice();

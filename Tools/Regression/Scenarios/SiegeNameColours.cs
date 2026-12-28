@@ -16,7 +16,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-SiegeNames");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 13 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 29 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         return $"{rows.Length} 项通过，核对砍人、下毒、打宝宝在战区里外的灰名，和占领喊话的钟点";
     }
 
@@ -44,9 +44,9 @@ internal static partial class Scenarios
             return player;
         }
         void Gone(MapObject one) { map.RemoveObject(one); if (one.Node != null) world.Objects.Remove(one.Node); one.Node = null; }
-        MonsterObject Pet(PlayerObject master)
+        MonsterObject Pet(PlayerObject master, byte ai = 0)
         {
-            var pet = MonsterObject.GetMonster(new MonsterInfo { Index = ++number, Name = "验收宝宝", Stats = new Stats { [Stat.HP] = 5000 } });
+            var pet = MonsterObject.GetMonster(new MonsterInfo { Index = ++number, Name = "验收宝宝", AI = ai, Stats = new Stats { [Stat.HP] = 5000 } });
             pet.CurrentMap = map;
             pet.CurrentLocation = new System.Drawing.Point(6, 6);
             pet.Stats = new Stats { [Stat.HP] = 5000 };
@@ -85,6 +85,18 @@ internal static partial class Scenarios
             Check.That(struck == hitter.BrownTime > world.Time, $"砍宝宝 {struck}，给宝宝下毒 {hitter.BrownTime}");
             if (pet.Node != null) world.Objects.Remove(pet.Node);
         });
+        (byte Ai, string Kind)[] special = [(3, "Tree"), (79, "HellKeeper"), (89, "IcePillar"), (128, "TucsonEgg")];
+        foreach (var (ai, kind) in special)
+            Each($"打宝宝 {kind}", (hitter, victim) =>
+            {
+                var pet = Pet(victim, ai);
+                try
+                {
+                    Check.That(pet.GetType().Name == kind, $"宝宝种类不符，实际是 {pet.GetType().Name}");
+                    Check.That(pet.Attacked(hitter, 50, DefenceType.ACAgility, false) > 0, "没打中");
+                }
+                finally { if (pet.Node != null) world.Objects.Remove(pet.Node); }
+            });
         RecordContinuity(rows, "占领喊话的钟点按脚本的时区", () =>
         {
             double? old = ScriptLang.UtcOffset;

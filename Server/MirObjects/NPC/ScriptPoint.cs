@@ -51,12 +51,15 @@ internal readonly record struct ScriptPoint(string File, int Number, string Comm
         return false;
     }
 
+    public static void TellMoveWall(MirEnvir.Map map, int x, int y) =>
+        TellWall(map, x, y, "没有传过去", "传送坐标站不了人");
+
     /// <summary>坐标是墙时写一行日志，后面的动作照旧往下走。</summary>
-    public static void TellWall(MirEnvir.Map map, int x, int y, string result)
+    public static void TellWall(MirEnvir.Map map, int x, int y, string result, string category = null)
     {
         if (map.ValidPoint(new System.Drawing.Point(x, y))) return;
         string reason = $"{map.Info.FileName} 的 {x},{y} 站不了人，{result}";
-        if (ScriptRun.InMonsterPage) ScriptRun.Write(_current, reason);
+        if (category != null || ScriptRun.InMonsterPage) ScriptRun.Write(_current, reason, category);
         else _current.Report(reason);
     }
 

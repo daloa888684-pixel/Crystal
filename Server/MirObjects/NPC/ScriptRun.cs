@@ -158,15 +158,16 @@ internal sealed class ScriptRun
         return true;
     }
 
-    internal static void Write(ScriptPoint point, string reason)
+    internal static void Write(ScriptPoint point, string reason, string category = null)
     {
-        string key = $"{point.File}|{point.Number}|{reason}";
+        // 随机坐标会变，首条照写详情，合计按原文件、行号和错误种类算。
+        string key = $"{point.File}|{point.Number}|{category ?? reason}";
         lock (Gate)
         {
             long time = Environment.TickCount64;
             if (Recent.TryGetValue(key, out var told) && told.Until > time)
             {
-                if (++told.More == 1) told.Later = new System.Threading.Timer(_ => Count(point, reason, told), null, told.Until - time, Timeout.Infinite);
+                if (++told.More == 1) told.Later = new System.Threading.Timer(_ => Count(point, category ?? reason, told), null, told.Until - time, Timeout.Infinite);
                 return;
             }
             if (Recent.Count >= MaxReports)

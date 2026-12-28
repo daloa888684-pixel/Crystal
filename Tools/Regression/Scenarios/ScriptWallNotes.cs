@@ -4,6 +4,48 @@ namespace Regression;
 
 internal static partial class Scenarios
 {
+    [Scenario(1027, "脚本传送按原文件和行号记日志")]
+    public static async Task<string> ScriptWallLines(string root, string evidence, CancellationToken token)
+    {
+        string path = Path.Combine(evidence, "传送日志");
+        await using var lab = new Lab(root, path);
+        await StartWithScripts(lab, "main", token, node => WriteNpc(node, "RegressionGuide", """
+            [@Main]
+            #SAY
+            首页内容
+            <第一处/@P1> <第二处/@P2>
+            [@P1]
+            #ACT
+            MOV N1 500
+            GOTO @Wall
+            [@P2]
+            #ACT
+            MOV N1 501
+            GOTO @Wall
+            [@Wall]
+            #ACT
+            MOVE regression <$STR(N1)> 500
+            MOVE regression 500 500
+            LOCALMESSAGE "QA-WALL:<$STR(N1)>" System
+            """));
+        using (var bot = await Join(1, Lab.FirstPort, true, token))
+        {
+            uint npc = await OpenGuide(bot, token);
+            foreach (int i in new[] { 1, 2, 1 })
+            {
+                await bot.Call(npc, token);
+                await bot.Expect<S.NPCResponse>(token, response => response.Page.Count > 0);
+                await bot.Select(npc, "@P" + i, token);
+                await bot.Expect<S.Chat>(token, x => x.Message == $"QA-WALL:{499 + i}");
+            }
+        }
+        await lab.Stop();
+        var notes = ScriptWallErrors(path);
+        Check.That(notes.Length == 2 && new[] { 15, 16 }.All(line => notes.Count(x =>
+            x.Contains($"RegressionGuide.txt｜第 {line} 行｜MOVE｜regression 的 500,500 站不了人，没有传过去")) == 1), string.Join("；", notes));
+        return "同一分钟内每行传送各记一次，保留第一次的地图、坐标和原文件行号，后面的动作照常执行";
+    }
+
     [Scenario(1024, "传送和刷怪的坐标站不了人时的日志")]
     public static async Task<string> ScriptWallNotes(string root, string evidence, CancellationToken token)
     {
@@ -22,7 +64,8 @@ internal static partial class Scenarios
             (string.Format(mob, 40), null),
             ("MOVE regression 18 15", null),
         ];
-        await using var lab = new Lab(root, Path.Combine(evidence, "坐标"));
+        string path = Path.Combine(evidence, "坐标");
+        await using var lab = new Lab(root, path);
         await StartWithScripts(lab, "main", token, node => WriteNpc(node, "RegressionGuide",
             "[@Main]\n#SAY\n首页内容\n" + string.Concat(cases.Select((_, i) => $"<第{i}种/@P{i}>\n")) +
             string.Concat(cases.Select((x, i) => $"\n[@P{i}]\n#ACT\n{x.Line}\nLOCALMESSAGE \"QA-WALL:{i}:<$X_COORD>,<$Y_COORD>\" System\n"))));
@@ -41,26 +84,17 @@ internal static partial class Scenarios
                 if (at != (i == cases.Length - 1 ? "18,15" : before)) wrong.Add($"「{cases[i].Line}」以后人在 {at}");
             }
         }
-        string log = "";
-        // 日志隔一会才写进文件
-        for (int i = 0; i < 100 && !log.Contains(cases[7].Note, StringComparison.Ordinal); i++)
-        {
-            await Task.Delay(100, token);
-            log = await ReadLog();
-        }
-        string[] told = log.Split('\n').Where(x => x.Contains("脚本报错｜")).ToArray();
+        await lab.Stop();
+        string[] told = ScriptWallErrors(path);
         foreach (var item in cases)
             if (item.Note != null && told.Count(x => x.Contains(item.Note)) != 1) wrong.Add($"「{item.Line}」应当写一行日志");
         if (told.Length != cases.Count(x => x.Note != null)) wrong.Add($"写对的也报了错：{string.Join("；", told)}");
         Check.That(wrong.Count == 0, string.Join("；", wrong));
         return "传送、整图传送、刷怪、逃跑怪、临时 NPC 的坐标站不了人时各写一行日志，写明地图和坐标，后面的动作照常执行；坐标对的不报错";
-
-        async Task<string> ReadLog()
-        {
-            string file = Directory.GetFiles(Path.Combine(evidence, "坐标"), "server-*.log").OrderByDescending(File.GetLastWriteTimeUtc).First();
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream);
-            return await reader.ReadToEndAsync(token);
-        }
     }
+
+    // 等测试服退出、输出全部写完，再核对每一条，避免漏读末尾的日志。
+    private static string[] ScriptWallErrors(string path) =>
+        Directory.GetFiles(path, "server-*.log").SelectMany(file => File.ReadLines(file))
+            .Where(x => x.Contains("脚本报错｜")).ToArray();
 }

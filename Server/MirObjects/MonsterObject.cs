@@ -2724,7 +2724,7 @@ namespace Server.MirObjects
         }
 
         /// <summary>打别人的宝宝会不会灰名，和打主人一个规矩。</summary>
-        private bool OwnerBrowns(HumanObject attacker) =>
+        protected bool OwnerBrowns(HumanObject attacker) =>
             Master is HumanObject keeper && keeper != attacker && (keeper as HeroObject)?.Owner != attacker && keeper.BrownsAttacker(attacker);
 
         public override int Attacked(HumanObject attacker, int damage, DefenceType type = DefenceType.ACAgility, bool damageWeapon = true)

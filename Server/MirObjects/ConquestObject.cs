@@ -231,7 +231,7 @@ namespace Server.MirObjects
             set
             {
                 if (AtWar && !value && Info.Type != ConquestType.Request)
-                    _quietUntil = ScheduledWar(Envir.Now)?.End ?? _quietUntil;
+                    QuietThisWar();
                 UpdateWarState(value);
                 if (!value) CloseWar();
             }
@@ -507,6 +507,14 @@ namespace Server.MirObjects
                 if (start <= now && now < end && CheckDay(start.DayOfWeek)) return (start, end);
             }
             return null;
+        }
+
+        private void QuietThisWar()
+        {
+            // 到点时下一场可能已经开始。只查本场内的时间，同时照顾中途延长和提前停战。
+            DateTime when = Envir.Now;
+            if (WarEndTime != default && when >= WarEndTime) when = WarEndTime.AddTicks(-1);
+            _quietUntil = ScheduledWar(when)?.End ?? _quietUntil;
         }
 
         public void AutoSchedule()
@@ -1059,7 +1067,7 @@ namespace Server.MirObjects
         public void EndWar(ConquestGame type)
         {
             bool wasActive = WarIsOn, untilEnd = PalaceUntilEnd;
-            if (untilEnd) _quietUntil = ScheduledWar(Envir.Now)?.End ?? _quietUntil; // 打的时候改长了时长，也不再开第二场
+            if (untilEnd) QuietThisWar();
             // 归属按这一场的开战方式和报名名单算，停战会把它们清掉，所以先算好。
             GuildObject winner = type == ConquestGame.ControlPoints ? FlagWinner() : null;
             UpdateWarState(false, announceEt: false);
