@@ -2087,6 +2087,7 @@ namespace Server.MirEnvir
                     }
                 }
 
+                DurableStore.BeginStartupReads();
                 StartEnvir();
                 Settings.CheckGmLoginSetting();
                 GmCommandConfig.Load(CustomCommands, out string commandConfigMessage);
@@ -2114,6 +2115,7 @@ namespace Server.MirEnvir
                 }
 
                 StartNetwork();
+                DurableStore.EndStartupReads();
                 RuntimeGuard.Run("统计旧二手货", this, static world => world.ReportKeptGoods());
                 Recovered(Area.停服);
                 RuntimeGuard.Run("检查存档空间", CheckSaveRetries);
@@ -2289,6 +2291,7 @@ namespace Server.MirEnvir
             }
             finally
             {
+                DurableStore.EndStartupReads();
                 // 即使监听只成功了一半，也必须让控制台回到已停止状态。
                 Running = false;
                 try
@@ -2982,9 +2985,10 @@ namespace Server.MirEnvir
                 GiftCodeRewards.ClearClaims();
                 heldAuctions.Clear();
                 heldMail.Clear();
-                if (!HasEntry(AccountPath)) DurableStore.Write(AccountPath, WriteAccountContents, overwrite: false);
+                if (!DurableStore.ReadOnStartup(AccountPath, () => HasEntry(AccountPath)))
+                    DurableStore.Write(AccountPath, WriteAccountContents, overwrite: false);
 
-                using (var stream = File.OpenRead(AccountPath))
+                using (var stream = DurableStore.OpenAccounts())
                 using (var reader = new BinaryReader(stream))
                 {
                     LoadVersion = reader.ReadInt32();
@@ -3131,14 +3135,16 @@ namespace Server.MirEnvir
                     for (int i = 0; i < GuildCount; ++i)
                     {
                         string path = Path.Combine(Settings.GuildPath, i + ".mgd");
-                        if (!File.Exists(path)) throw new InvalidDataException($"缺少行会文件 {path}，保留原档。");
+                        if (!DurableStore.ReadOnStartup(path, () => HasEntry(path)))
+                            throw new InvalidDataException($"缺少行会文件 {path}，保留原档。");
                         var guild = DurableStore.ReadFile(path, reader => new GuildInfo(reader));
                         if (!used.Add(guild.GuildIndex)) throw new InvalidDataException($"行会编号重复 {path}");
                         roster.Add(guild);
                     }
-                    if (HasEntry(Settings.GuildPath))
+                    if (DurableStore.ReadOnStartup(Settings.GuildPath, () => HasEntry(Settings.GuildPath)))
                     {
-                        foreach (string path in Directory.EnumerateFiles(Settings.GuildPath, "*.mgd"))
+                        foreach (string path in DurableStore.ReadOnStartup(Settings.GuildPath,
+                            () => Directory.GetFiles(Settings.GuildPath, "*.mgd")))
                         {
                             // 上次提交后若有尚未来得及清理的旧尾号，只核验，不擅自删除或当作新行会。
                             if (DurableStore.Numbered(path, ".mgd") && (!int.TryParse(Path.GetFileNameWithoutExtension(path), out var i)
@@ -3176,7 +3182,8 @@ namespace Server.MirEnvir
                 catch (Exception error)
                 {
                     accountState = ReadState.Failed;
-                    Alarm(Area.行会, $"档案未完整读入，请恢复同批备份。{error.Message}");
+                    Alarm(Area.行会, error is DurableStore.BlockedFileException blocked ? MarkerAlert(blocked)
+                        : $"档案未完整读入，请恢复同批备份。{error.Message}");
                     throw;
                 }
             }
@@ -3197,10 +3204,10 @@ namespace Server.MirEnvir
 
                     if (tempMap == null) continue;
 
-                    if (File.Exists(Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd")))
+                    string castle = DurableStore.CastleFile(ConquestInfoList[i].Index);
+                    if (DurableStore.ReadOnStartup(castle, () => HasEntry(castle)))
                     {
-                        conquestGuildInfo = DurableStore.ReadFile(
-                            Path.Combine(Settings.ConquestsPath, ConquestInfoList[i].Index + ".mcd"),
+                        conquestGuildInfo = DurableStore.ReadFile(castle,
                             reader => new ConquestGuildInfo(reader) { Info = ConquestInfoList[i] });
 
                         newConquest = new ConquestObject(conquestGuildInfo)

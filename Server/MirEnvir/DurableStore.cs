@@ -55,15 +55,95 @@ internal static class DurableStore
             throw new InvalidDataException("存档存在未能识别的数据");
     }
 
+    // 仅在开服读取时等候，不拖慢正常存盘。每个文件最多等一秒，开服线程共用八秒的等待额度。
+    [ThreadStatic] private static int? remainingWaits;
+
+    internal static void BeginStartupReads() => remainingWaits = 32;
+    internal static void EndStartupReads() => remainingWaits = null;
+
+    private static bool AccessError(Exception error) => error is UnauthorizedAccessException ||
+        error is IOException and not (FileNotFoundException or DirectoryNotFoundException or EndOfStreamException or BlockedFileException);
+
+    private static void WaitForRead(string path, Exception error, int attempt)
+    {
+        if (attempt >= 4 || remainingWaits == 0) throw new BlockedFileException(path, error);
+        remainingWaits--;
+        Thread.Sleep(250);
+    }
+
+    internal static T ReadOnStartup<T>(string path, Func<T> read)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return read(); }
+            catch (Exception error) when (AccessError(error)) { WaitForRead(path, error, attempt); }
+        }
+    }
+
+    // 缺文件和读不到分开。只有前者可以按旧档缺项处理。
+    internal static T ReadOptional<T>(string path, Func<T> read) where T : class
+    {
+        try { return ReadOnStartup(path, read); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    internal static string OptionalText(string path) => ReadOptional(path, () => File.ReadAllText(path));
+
+    // 大账号库仍按流读取。读到一半遇到 I/O 故障时只重读相同位置，不重新执行已读过的角色和物品逻辑。
+    internal static Stream OpenAccounts() =>
+        ReadOnStartup(Envir.AccountPath, () => new AccountInput(File.OpenRead(Envir.AccountPath)));
+
+    private sealed class AccountInput(FileStream input) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => ReadOnStartup(input.Name, () => input.Length);
+        public override long Position { get => input.Position; set => input.Position = value; }
+        public override long Seek(long offset, SeekOrigin origin) => input.Seek(offset, origin);
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        public override int ReadByte()
+        {
+            Span<byte> value = stackalloc byte[1];
+            return Read(value) == 0 ? -1 : value[0];
+        }
+        public override int Read(Span<byte> buffer)
+        {
+            long position = input.Position;
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (attempt > 0) input.Position = position;
+                    return input.Read(buffer);
+                }
+                catch (Exception error) when (AccessError(error)) { WaitForRead(input.Name, error, attempt); }
+            }
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) input.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
     internal static T ReadFile<T>(string path, Func<BinaryReader, T> read)
     {
         try
         {
-            using var reader = new BinaryReader(File.OpenRead(path));
-            T result = read(reader);
-            End(reader);
-            return result;
+            return ReadOnStartup(path, () =>
+            {
+                using var reader = new BinaryReader(File.OpenRead(path));
+                T result = read(reader);
+                End(reader);
+                return result;
+            });
         }
+        catch (BlockedFileException) { throw; }
         catch (Exception error) { throw new InvalidDataException($"无法完整读取 {path}，请恢复同批备份。{error.Message}", error); }
     }
 

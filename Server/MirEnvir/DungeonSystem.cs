@@ -307,10 +307,11 @@ namespace Server.MirEnvir
         {
             _counts.Clear();
             Interlocked.Exchange(ref _countsChanged, 0);
+            string text = DurableStore.OptionalText(CountFile);
+            if (text == null) return;
             try
             {
-                if (!File.Exists(CountFile)) return;
-                var data = JsonSerializer.Deserialize<Dictionary<int, Dictionary<string, CountEntry>>>(File.ReadAllText(CountFile, Encoding.UTF8));
+                var data = JsonSerializer.Deserialize<Dictionary<int, Dictionary<string, CountEntry>>>(text);
                 if (data == null) return;
                 _counts = data.ToDictionary(x => x.Key, x => new Dictionary<string, CountEntry>(x.Value ?? new Dictionary<string, CountEntry>(), StringComparer.OrdinalIgnoreCase));
             }

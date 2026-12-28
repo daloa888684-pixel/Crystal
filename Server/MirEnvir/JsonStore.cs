@@ -37,15 +37,14 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
     {
         value = null;
         reason = null;
+        var bytes = DurableStore.ReadOptional(file, () => File.ReadAllBytes(file));
+        if (bytes == null) return false;
         try
         {
-            var bytes = Read(file);
-            if (bytes == null) return false;
             value = Decode(bytes);
             return true;
         }
-        catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException
-            or IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
         {
             reason = error.Message;
             return false;

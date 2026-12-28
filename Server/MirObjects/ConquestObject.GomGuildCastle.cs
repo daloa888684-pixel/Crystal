@@ -24,13 +24,14 @@ namespace Server.MirObjects
 
         private void LoadScriptWar()
         {
+            string text = DurableStore.OptionalText(ScriptWarPath);
             try
             {
-                if (File.Exists(ScriptWarPath))
-                    _scriptWar = JsonSerializer.Deserialize<ScriptWarState>(File.ReadAllText(ScriptWarPath)) ?? new ScriptWarState();
+                if (text != null)
+                    _scriptWar = JsonSerializer.Deserialize<ScriptWarState>(text) ?? new ScriptWarState();
                 _scriptWar.Applicants ??= new HashSet<int>();
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (JsonException ex)
             {
                 MessageQueue.Instance.Enqueue($"读取攻城脚本记录失败 {ScriptWarPath}：{ex.Message}");
             }

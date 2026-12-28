@@ -129,7 +129,10 @@ internal static partial class Scenarios
                 if (same) File.WriteAllBytes(backup, File.ReadAllBytes(file));
                 var saved = Before();
                 saved[backup] = File.ReadAllBytes(backup);
-                using (Occupy(file)) ScriptVars.Load();
+                // 主档暂时缺失才会使用备用档。读完再放回原件，保留原先的重新核对检查。
+                File.Move(file, file + ".qa");
+                try { ScriptVars.Load(); }
+                finally { File.Move(file + ".qa", file); }
                 try
                 {
                     account.Gold++;

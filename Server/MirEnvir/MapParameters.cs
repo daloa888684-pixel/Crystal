@@ -139,16 +139,18 @@ namespace Server.MirEnvir
         {
             Visits.Clear();
             _dirty = 0;
-            if (!File.Exists(VisitPath)) return;
             try
             {
-                using var input = File.OpenRead(VisitPath);
-                var saved = JsonSerializer.Deserialize<Dictionary<int, Visit>>(input);
+                var saved = DurableStore.ReadOptional(VisitPath, () =>
+                {
+                    using var input = File.OpenRead(VisitPath);
+                    return JsonSerializer.Deserialize<Dictionary<int, Visit>>(input);
+                });
                 if (saved != null)
                     foreach (var row in saved)
                         if (row.Value != null && row.Value.DeadlineUtc >= 0) Visits[row.Key] = row.Value;
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            catch (JsonException ex)
             {
                 MessageQueue.Instance.Enqueue($"地图停留记录读取失败：{ex.Message}");
             }
