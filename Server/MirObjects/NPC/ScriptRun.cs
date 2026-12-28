@@ -15,7 +15,8 @@ internal sealed class ScriptRun
     private const long ReportPeriod = 60_000, ConfigPeriod = 2_000;
     private const int MaxReports = 1024;
 
-    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false, int Pages = 0);
+    internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false, int Pages = 0,
+        List<DelayedAction> PageJumps = null, List<DelayedAction> SegmentJumps = null);
     [ThreadStatic] private static Frame now;
 
     private int steps;
@@ -31,7 +32,7 @@ internal sealed class ScriptRun
     internal static Scope Begin()
     {
         var scope = new Scope(now);
-        now = now.Run == null ? new Frame(new ScriptRun(), 0, 0, Pages: 1) : now with { Pages = now.Pages + 1 };
+        now = now.Run == null ? new Frame(new ScriptRun(), 0, 0, Pages: 1, PageJumps: []) : now with { Pages = now.Pages + 1, PageJumps = [] };
         return scope;
     }
 
@@ -87,13 +88,36 @@ internal sealed class ScriptRun
             action.ScriptJumps = now.Jumps + 1;
         }
         action.ScriptBackground = now.Background;
+        now.PageJumps?.Add(action);
+        Track(action);
         player.ActionList.Add(action);
     }
 
-    /// <summary>玩家点开的页出错了：它前面排好、马上要跑的页也不跑。从别的页里带出来的不算，外面那页照常往下走。</summary>
+    /// <summary>这一段排的，段里收取没成时一起撤。</summary>
+    internal static void Track(DelayedAction action) => now.SegmentJumps?.Add(action);
+
+    /// <summary>页出错了：它前面排好、马上要跑的页也不跑。从别的页里带出来的只停自己排的，外面那页照常往下走。</summary>
     internal static void Halt()
     {
-        if (now is { Run: not null, Pages: 1 }) now.Run.stopped = true;
+        if (now.Run == null) return;
+        if (now.Pages == 1) now.Run.stopped = true;
+        foreach (DelayedAction action in now.PageJumps ?? [])
+            if (action.ScriptRun != null) action.FlaggedToRemove = true;
+    }
+
+    /// <summary>一段动作开始，它排的页单独记着。段里带出来的别的页各记各的。</summary>
+    internal static Scope BeginSegment()
+    {
+        var scope = new Scope(now);
+        now = now with { SegmentJumps = [] };
+        return scope;
+    }
+
+    /// <summary>这一段没收成，停下了：它自己排的页也不跑。到点把人接回去的照旧，不然人会留在那张图里。</summary>
+    internal static void DropSegmentJumps()
+    {
+        foreach (DelayedAction action in now.SegmentJumps ?? [])
+            if (action.Params.Length != 5) action.FlaggedToRemove = true;
     }
 
     private void Stop(string reason)

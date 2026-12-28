@@ -102,6 +102,49 @@ namespace Server.MirObjects
                 player.ItemExpireTime = Math.Min(player.ItemExpireTime, Envir.Time + seconds * 1000);
         }
 
+        /// <summary>
+        /// 一段里只有收东西和给物品、给宝宝，要给的一样都给不出来（库里没有、数量写 0）：先不收，日志写明是哪一样。
+        /// 段里还做别的（给钱、传送、记标志、跳去别的页），或者有一件给得出来，照旧往下走。
+        /// </summary>
+        private bool NothingToTrade(IList<NPCActions> acts, PlayerObject player)
+        {
+            bool takes = false;
+            NPCActions gift = null;
+            foreach (NPCActions act in acts)
+            {
+                switch (act.Type)
+                {
+                    case ActionType.TakeGold or ActionType.TakeCredit or ActionType.TakePearls or ActionType.TakeGuildGold or ActionType.TakeItem:
+                    case ActionType.CustomCurrency when act.Params.ElementAtOrDefault(1) == "-":
+                    case ActionType.VarsFetch when act.Params[0].ToUpperInvariant() is "TAKE" or "TAKEITEM" or "TAKESTORAGEITEM":
+                        takes = true;
+                        break;
+                    case ActionType.GiveItem or ActionType.GivePet:
+                        gift ??= act;
+                        break;
+                    case ActionType.LocalMessage or ActionType.GlobalMessage or ActionType.Break or ActionType.CloseNpcDialog:
+                    case ActionType.Goto when act.Params[0].Equals("@MAIN", StringComparison.OrdinalIgnoreCase):
+                        break;
+                    default:
+                        return false;
+                }
+            }
+            if (!takes || gift == null) return false;
+            foreach (NPCActions act in acts)
+            {
+                if (act.Type is not (ActionType.GiveItem or ActionType.GivePet)) continue;
+                string name = act.Params[0].Trim().Trim('"');
+                if (name.AsSpan().IndexOfAny('<', '%', '$') >= 0) return false; // 变量，执行到了才知道
+                bool known = act.Type == ActionType.GivePet ? Envir.GetMonsterInfo(name) != null : Envir.GetItemInfo(name, out int _) != null;
+                if (known && !(int.TryParse(act.Params.ElementAtOrDefault(1), out int count) && count == 0)) return false;
+            }
+
+            using var location = (gift.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+            ScriptPoint.Reject($"「{gift.Params[0]}」给不出来（库里没有、有重名或者数量写了 0）。这一段没有别的可给，没有收玩家的东西");
+            player.ReceiveChat("要给你的东西现在给不出来，没有收你的东西，请联系管理员。", ChatType.System);
+            return true;
+        }
+
         // CHECKITEM 的缺省数量由解析器填 1，TAKEITEM 仍要求数量。显式非法值不能当作省略。
         /// <summary>收 0 件就是不收。名字写错仍按写错处理。</summary>
         private static bool NoItemNeeded(string count) => ushort.TryParse(count, out ushort amount) && amount == 0;
