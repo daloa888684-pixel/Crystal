@@ -3554,7 +3554,6 @@ namespace Server.MirEnvir
             DynamicNpcRoutes.Start();
             ScriptExternalData.Start();
             GameValidation.Load();
-            RuntimeGuard.Run("统计物品记录", this, static world => world.ReportItemRecords());
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.EnvirStarted));           
 
@@ -3566,6 +3565,7 @@ namespace Server.MirEnvir
             lock (Connections) Connections.Clear();
 
             ReadAccounts(true);
+            RuntimeGuard.Run("统计物品记录", this, static world => world.ReportItemRecords());
             DurableStore.CleanInterruptedWrites();
 
             _listener = new TcpListener(IPAddress.Parse(Settings.IPAddress), Settings.Port);

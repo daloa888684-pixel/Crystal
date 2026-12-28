@@ -530,6 +530,44 @@ try
         Write("Robot/每天.txt", "[@问一下]\n#IF\nLARGE G61 2\n#ACT\nLOCALMESSAGE <$STR(G61)> Hint\n;MOV G61 0\nMOV G610 0\n");
         world = World.Load(place);
         Check("只看不改、注释、别的变量都不算", world.Pages.Rule("@限三") is { Elsewhere: false });
+        Write("Robot/每天.txt", "[@比较]\n#IF\nNOT SMALL G61 3\nnot equal G61 2\n#ACT\nMOV G610 0\n");
+        world = World.Load(place);
+        Check("反向条件只读变量", world.Pages.Rule("@限三") is { Elsewhere: false });
+        Write("Robot/每天.txt", "[@零点]\n#ACT\nCLEARVAR G60 5\n");
+        world = World.Load(place);
+        Check("按段清零要报原文件和行号", world.Pages.Rule("@限三") is { Elsewhere: true, Why: var clearReason } &&
+            clearReason.Contains("Robot/每天.txt 第 3 行") && !world.Pages.Rule("@外面限二").Elsewhere && !world.Pages.Rule("@限五").Elsewhere);
+        Write("Robot/每天.txt", "[@零点]\n#ACT\nclearvar g62 5\n");
+        world = World.Load(place);
+        Check("按段清零含最后一个，不含前一个", world.Pages.Rule("@外面限二").Elsewhere && !world.Pages.Rule("@限三").Elsewhere);
+        Write("Robot/每天.txt", "[@零点]\n#ACT\nCLEARVAR G60 1\nCLEARVAR G60 1001\nCLEARVAR G61 0\n");
+        world = World.Load(place);
+        Check("清零数量不能越界", world.Pages.Rule("@限三") is { Elsewhere: false });
+
+        foreach (string file in new[] { "Robot/每天.txt", "NPCs/商人.txt", "NPCs/00Default.txt", "SystemScripts/限量.txt", "Drops/试验怪.txt" })
+        {
+            string path = Path.Combine(place, "Envir", file);
+            var originalBytes = File.ReadAllBytes(path);
+            try
+            {
+                using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    world = World.Load(place);
+                    var lockedIssues = Checker.Run(world, new HighOdds(), plain);
+                    Check("逐文件提示 " + file, lockedIssues.Count(i => i.Level == Level.看一眼 &&
+                        i.Message.Contains(file) && i.Message.Contains("跳过")) == 1 &&
+                        world.Files.ContainsKey("00Fishing.txt") &&
+                        (file != "NPCs/00Default.txt" || world.Pages.Rule("@限三").Gate == Gate.看脚本) &&
+                        (file != "SystemScripts/限量.txt" || world.Pages.Rule("@外面限二").Gate == Gate.看脚本) &&
+                        (file != "Drops/试验怪.txt" || !world.Files.ContainsKey("试验怪.txt")));
+                }
+                Check("跳过的原文件不变 " + file, originalBytes.SequenceEqual(File.ReadAllBytes(path)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Check("其余文件照常读取 " + file, false, error.GetType().Name);
+            }
+        }
         Write("Robot/每天.txt", "[@零点]\n#ACT\nMOV G61 0\n");
         world = World.Load(place);
         Check("每天清零的提醒一句", world.Pages.Rule("@限三") is { Elsewhere: true, Most: 3, Words: "，全服最多 3 件，别处会改" } && Checker.Run(world, new HighOdds(), plain).Any(i => i is { Kind: "爆率页", Level: Level.看一眼, File: "试验怪.txt", Line: 0 } && i.Message.Contains("Robot/每天.txt 第 3 行") && i.Message.Contains("每天 3 件")), world.Pages.Rule("@限三"));

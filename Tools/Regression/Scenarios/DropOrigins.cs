@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Server.MirDatabase;
 using Server.MirEnvir;
 using Server.MirObjects;
@@ -15,7 +16,43 @@ internal static partial class Scenarios
             await sample.Start(Lab.FirstPort, token, "storage-DropOrigins");
         string[] rows = await File.ReadAllLinesAsync(Path.Combine(report, "来源.txt"), token);
         Check.That(rows.Length == 5 && rows.All(row => row.StartsWith("通过 ", StringComparison.Ordinal)), string.Join("；", rows));
-        return "怪掉的药不记来源，旧存档里带来源的也能叠，客户端也不再收到这种来源；装备照常记来源，自定义来源分开放；没主的记录只数不删";
+        await using (var boot = new Lab(root, Path.Combine(report, "开服")))
+            await boot.Start(Lab.FirstPort, token, "storage-ItemRecordCounts");
+        return "怪掉的药不记来源，旧存档里带来源的也能叠，客户端也不再收到这种来源；装备照常记来源，自定义来源分开放；开服后没主的记录只数不删";
+    }
+
+    internal static void RulesItemRecordCounts(Envir world, string report)
+    {
+        Server.Settings.Multithreaded = false;
+        world.SaveAccounts();
+        world.LoadAccounts();
+        world.LoadGuilds();
+        var account = new AccountInfo { Index = ++world.NextAccountID, AccountID = "QaRecords" };
+        world.AccountList.Add(account);
+        var kept = new UserItem(world.ItemInfoList.First(info => info.Index == Fixture.Sword))
+            { UniqueID = ++world.NextUserItemID, CurrentDura = 1000, MaxDura = 1000 };
+        account.Storage[0] = kept;
+        ulong unused = ++world.NextUserItemID;
+        world.SaveAccounts();
+        const string file = "Server.MirItemDetails.json";
+        var original = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<ulong, object>
+        {
+            [kept.UniqueID] = new { Name = "留在仓库" }, [unused] = new { Name = "已用掉" }
+        });
+        File.WriteAllBytes(file, original);
+        var messages = Server.MessageQueue.Instance.MessageLog;
+        messages.Clear();
+        world.Start();
+        try
+        {
+            Check.That(SpinWait.SpinUntil(() => world.NetworkListening, TimeSpan.FromSeconds(25)), "开服超时");
+            var lines = messages.Where(line => line.Contains("【物品记录】")).ToArray();
+            Check.That(lines.Length == 1 && lines[0].Contains("共 2 条，其中 1 条") && lines[0].Contains("没有清理"),
+                "开服应只报一次，共 2 条，其中 1 条没主。实际 " + string.Join("，", lines));
+            Check.That(world.AccountList.Single().Storage[0].UniqueID == kept.UniqueID, "仓库物品有变化");
+        }
+        finally { world.Stop(); }
+        Check.That(File.ReadAllBytes(file).SequenceEqual(original), "开服统计改动了物品记录");
     }
 
     internal static void RulesDropOrigins(Envir world, string report)

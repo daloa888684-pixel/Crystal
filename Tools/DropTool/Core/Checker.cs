@@ -83,6 +83,12 @@ public static class Checker
         foreach (string item in world.Limits.Keys.Where(i => !world.Items.Any(x => x.Name.Equals(i, StringComparison.OrdinalIgnoreCase))))
             Add(new(Level.建议改, "限爆表", $"每日限爆表里的「{item}」在物品库里找不到，这一条不起作用", "", -1, item));
 
+        foreach (string file in world.Skipped)
+        {
+            string relative = Path.GetRelativePath(world.Server, file).Replace('\\', '/');
+            Add(new(Level.看一眼, "读取文件", $"{relative} 读不了，这次已跳过，检查结果可能不全。请检查文件占用或权限，再点「重新读取」。"));
+        }
+
         return issues.OrderBy(i => i.Level).ThenBy(i => i.Kind, StringComparer.Ordinal).ThenBy(i => i.Kind == High ? "" : i.File, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Kind == High ? 0 : i.Line).ToList();
     }
 

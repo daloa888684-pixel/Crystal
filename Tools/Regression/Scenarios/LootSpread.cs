@@ -65,6 +65,23 @@ internal static partial class Scenarios
                 Check.That(items.Count == (open ? amount : 0), $"门{(open ? "开" : "关")}着时掉了 {items.Count} 件");
             }
 
+            // 近处隔墙的空位不算，人物站满这一侧时继续向外找。关着的门也一样。
+            foreach (bool door in new[] { false, true })
+            {
+                (map, boss) = Scene(null, gold: door ? 1000u : 0);
+                int wall = centre.X + 1;
+                for (int y = 0; y < size; y++) map.Cells[wall, y].Attribute = CellAttribute.HighWall;
+                if (door)
+                {
+                    map.Cells[wall, centre.Y].Attribute = CellAttribute.Walk;
+                    map.DoorIndex[wall, centre.Y] = new Door { DoorState = DoorState.Closed };
+                }
+                Crowd(map, Settings.DropRange, new Point(wall + 1, centre.Y));
+                items = Kill(map, boss, out log);
+                Check.That(items.Count == (door ? 1 : amount) && items.All(i => i.CurrentLocation.X < wall &&
+                    Far(i) > Settings.DropRange && Far(i) <= 10) && log.Length == 0, "掉落应在首领这一侧能走到的空地");
+            }
+
             // 6. 10 格内只剩两个空格：叠满 5 件一格，剩下的记日志
             (map, boss) = Scene(null);
             Crowd(map, 10, new Point(centre.X + 7, centre.Y), new Point(centre.X, centre.Y - 9));
@@ -78,6 +95,11 @@ internal static partial class Scenarios
             Crowd(map, Settings.DropRange);
             items = Kill(map, boss, out log);
             Check.That(items.Count == 0 && log.Length == 1, "填 0 时仍往外找，或没记日志");
+
+            (map, boss) = Scene(1);
+            items = Kill(map, boss, out log);
+            Check.That(items.Count == Settings.DropStackSize && items.All(i => i.CurrentLocation == centre) &&
+                log.Length == 1, "不往外找时仍要用脚下的空位，不穿墙");
 
             // 8. 配置文件：没有就写一份；填错用中文说明并按默认；填对就用
             string folder = Path.Combine(evidence, "掉落配置");

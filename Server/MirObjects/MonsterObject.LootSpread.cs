@@ -4,7 +4,7 @@ using Server.MirEnvir;
 
 namespace Server.MirObjects;
 
-// 怪物掉落放不下时往外找地方。平时照旧掉在 4 格内（Settings.DropRange），只有 4 格内一个空位都没有才用到这里。
+// 平时照旧掉在 4 格内。近处有走不到的空地，或已放不下时，按能走到的格子找位置。
 public static class LootSpread
 {
     public const int DefaultRange = 10, HighestRange = 20;
@@ -52,14 +52,37 @@ public static class LootSpread
         }
     }
 
-    internal static bool Drop(ItemObject loot) => loot.Drop(Settings.DropRange) || DropFurther(loot);
-
-    internal static bool DropFurther(ItemObject loot)
+    internal static bool Drop(ItemObject loot)
     {
-        if (Range <= Settings.DropRange || loot.CurrentMap == null) return false;
+        if (loot.CurrentMap == null) return false;
+        if (!Connected(loot.CurrentMap, loot.CurrentLocation))
+            return DropReachable(loot, Math.Max(Range, Settings.DropRange));
+        return loot.Drop(Settings.DropRange) || DropFurther(loot);
+    }
 
+    // 原来的落点只看格子本身，先确认近处的地都相通。空旷处不必建寻路表。
+    private static bool Connected(Map map, Point centre)
+    {
+        int radius = Settings.DropRange;
+        int ground = 0;
+        for (int y = centre.Y - radius; y <= centre.Y + radius; y++)
+            for (int x = centre.X - radius; x <= centre.X + radius; x++)
+            {
+                if (!map.ValidPoint(x, y)) continue;
+                if (!map.CheckDoorOpen(new Point(x, y))) return false;
+                ground++;
+            }
+        int width = 2 * radius + 1;
+        return ground == width * width || Reachable(map, centre, radius).Count == ground;
+    }
+
+    internal static bool DropFurther(ItemObject loot) =>
+        Range > Settings.DropRange && loot.CurrentMap != null && DropReachable(loot, Range);
+
+    private static bool DropReachable(ItemObject loot, int radius)
+    {
         Point centre = loot.CurrentLocation;
-        List<Point> cells = Reachable(loot.CurrentMap, centre);
+        List<Point> cells = Reachable(loot.CurrentMap, centre, radius);
 
         // 先找近处的空格，都有东西了再往上叠。能不能放、一格叠几件，还是按 ItemObject.Drop 原来的规矩。
         foreach (bool stack in new[] { false, true })
@@ -83,19 +106,19 @@ public static class LootSpread
     }
 
     // 从怪物脚下一步一步走得到的格子，由近到远。不穿墙、不过关着的门，免得东西掉到捡不到的地方。
-    private static List<Point> Reachable(Map map, Point centre)
+    private static List<Point> Reachable(Map map, Point centre, int radius)
     {
-        int size = Range * 2 + 1;
+        int size = radius * 2 + 1;
         var seen = new bool[size, size];
         var cells = new List<Point> { centre };
-        seen[Range, Range] = true;
+        seen[radius, radius] = true;
         for (int next = 0; next < cells.Count; next++)
         {
             Point from = cells[next];
             for (int y = from.Y - 1; y <= from.Y + 1; y++)
                 for (int x = from.X - 1; x <= from.X + 1; x++)
                 {
-                    int column = x - centre.X + Range, row = y - centre.Y + Range;
+                    int column = x - centre.X + radius, row = y - centre.Y + radius;
                     if (column < 0 || row < 0 || column >= size || row >= size || seen[column, row]) continue;
                     seen[column, row] = true;
                     if (map.ValidPoint(x, y) && map.CheckDoorOpen(new Point(x, y))) cells.Add(new Point(x, y));

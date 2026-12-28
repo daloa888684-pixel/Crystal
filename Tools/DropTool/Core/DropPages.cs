@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-using System.Text;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Server.MirEnvir;
 
@@ -34,9 +34,11 @@ public sealed partial class DropPages
     /// <summary>有 #INCLUDE 或者打不开的引用，找不到的页也许在那里面。</summary>
     private readonly bool _more;
     private readonly string _envir = "";
+    private readonly ISet<string> _skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     /// <summary>_lines 里每一行是哪个文件的第几行。</summary>
     private readonly List<(string File, int Line)> _from = [];
     private Dictionary<string, List<(string File, int Line)>>? _changes;
+    private readonly List<(char Letter, int First, int Count, string File, int Line)> _clears = [];
 
     [GeneratedRegex(@"^<\$STR\(([^()<>]+)\)>$", RegexOptions.IgnoreCase)] private static partial Regex Shown();
     // 会跳到别的页、或者停在半路的命令。用了这些就不能只看这一页
@@ -45,12 +47,13 @@ public sealed partial class DropPages
     public DropPages() { }
 
     /// <summary>读 00Default.txt，引用的文件照引擎的规矩接在后面。</summary>
-    public DropPages(string envir)
+    public DropPages(string envir, ISet<string>? skipped = null)
     {
+        if (skipped != null) _skipped = skipped;
         string file = Path.Combine(envir, "NPCs", Server.Settings.DefaultNPCFilename + ".txt");
         if (!File.Exists(file)) return;
         _envir = envir;
-        Add(file);
+        if (!Add(file)) _more = true;
         var asked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < _lines.Count; i++)
         {
@@ -58,18 +61,20 @@ public sealed partial class DropPages
             if (!_lines[i].StartsWith("#INSERT", StringComparison.OrdinalIgnoreCase)) continue;
             string path = _lines[i].Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, { Length: > 2 } name, ..] ? Path.Combine(envir, name[1..^1].Replace('\\', Path.DirectorySeparatorChar)) : "";
             if (!File.Exists(path)) _more = true;
-            else if (asked.Add(path)) Add(path);
+            else if (asked.Add(path) && !Add(path)) _more = true;
         }
 
-        void Add(string path)
+        bool Add(string path)
         {
             path = Path.GetFullPath(path); // 引用里斜杠怎么写都行，和下面翻出来的才对得上
-            foreach (string line in File.ReadLines(path, Encoding.UTF8)) { _from.Add((path, _from.Count > 0 && _from[^1].File == path ? _from[^1].Line + 1 : 0)); _lines.Add(line); }
+            if (World.ReadInput(path, File.ReadAllLines, _skipped) is not { } lines) return false;
+            for (int i = 0; i < lines.Length; i++) { _from.Add((path, i)); _lines.Add(lines[i]); }
+            return true;
         }
     }
 
     /// <summary>整个 Envir 的脚本里，哪些行会改这个变量。只拿来问的行（SMALL、EQUAL 这些）不算。</summary>
-    private List<(string File, int Line)> Changes(string key)
+    private IEnumerable<(string File, int Line)> Changes(string key)
     {
         if (_changes == null)
         {
@@ -78,11 +83,24 @@ public sealed partial class DropPages
             {
                 if (Path.GetRelativePath(Path.GetFullPath(_envir), file).Replace('\\', '/').StartsWith("Drops/", StringComparison.OrdinalIgnoreCase)) continue;
                 int number = -1;
-                foreach (string line in File.ReadLines(file, Encoding.UTF8))
+                foreach (string line in World.ReadInput(file, File.ReadAllLines, _skipped) ?? [])
                 {
                     number++;
                     var words = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                    if (words.Length < 2 || words[0][0] is ';' or '#' or '[' || words[0].ToUpperInvariant() is "SMALL" or "LARGE" or "EQUAL" or "CHKVAR" or "CHECKVAR") continue;
+                    if (words.Length < 2 || words[0][0] is ';' or '#' or '[') continue;
+                    string command = words[0].ToUpperInvariant();
+                    if (command is "NOT" or "SMALL" or "LARGE" or "EQUAL" or "CHKVAR" or "CHECKVAR") continue;
+                    // CLEARVAR 最多清 1000 个。只记区间，查询限量页时再对照编号。
+                    if (command == "CLEARVAR" && words.Length >= 3 && !words[2].StartsWith(';'))
+                    {
+                        if (!int.TryParse(words[2], out int count) || count is < 1 or > 1000) continue;
+                        if (count > 1)
+                        {
+                            if (ScriptVars.TryParseVar(words[1], out var start) && !start.IsString && start.Key[0] != '@')
+                                _clears.Add((start.Key[0], int.Parse(start.Key.AsSpan(1), CultureInfo.InvariantCulture), count, file, number));
+                            continue;
+                        }
+                    }
                     foreach (string word in words.Skip(1))
                         if (word.Length is > 1 and < 8 && ScriptVars.TryParseVar(word, out var var) && !var.IsString)
                         {
@@ -92,7 +110,13 @@ public sealed partial class DropPages
                 }
             }
         }
-        return _changes.GetValueOrDefault(key) ?? [];
+        if (_changes.TryGetValue(key, out var direct))
+            foreach (var place in direct) yield return place;
+        if (key[0] == '@') yield break;
+        int index = int.Parse(key.AsSpan(1), CultureInfo.InvariantCulture);
+        foreach (var clear in _clears)
+            if (key[0] == clear.Letter && index >= clear.First && index < clear.First + clear.Count)
+                yield return (clear.File, clear.Line);
     }
 
     public PageRule Rule(string page) => _rules.TryGetValue(page, out var rule) ? rule : _rules[page] = Read(page);
@@ -103,7 +127,7 @@ public sealed partial class DropPages
         if (!EngineHost.IsLabel(page)) return new(page, Gate.没有这一页, Why: $"页名「{page}」引擎不认，这件东西永远不掉。@ 后面只能是中文、字母、数字和下划线，最多 25 个字");
         int at = _lines.FindIndex(l => l.TrimEnd().Equals($"[{page}]", StringComparison.OrdinalIgnoreCase));
         if (at < 0)
-            return _more ? new(page, Gate.看脚本, Why: $"00Default.txt 里没有直接看到 [{page}] 这一页，也许在它用 #INCLUDE 引用的文件里，自己看一眼。真没有的话这件东西永远不掉")
+            return _more ? new(page, Gate.看脚本, Why: $"00Default.txt 里没有直接看到 [{page}] 这一页，脚本没有读全或另有引用，自己看一眼。真没有的话这件东西永远不掉")
                 : new(page, Gate.没有这一页, Why: $"00Default.txt 里没有 [{page}] 这一页，这件东西永远不掉");
 
         var parts = new List<(List<string[]> If, List<string[]> Act, List<string[]> Else)>();
