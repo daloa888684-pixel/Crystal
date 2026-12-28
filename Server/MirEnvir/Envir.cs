@@ -2114,6 +2114,7 @@ namespace Server.MirEnvir
                 }
 
                 StartNetwork();
+                RuntimeGuard.Run("统计旧二手货", this, static world => world.ReportKeptGoods());
                 Recovered(Area.停服);
                 RuntimeGuard.Run("检查存档空间", CheckSaveRetries);
                 if (Settings.StartHTTPService)

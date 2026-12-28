@@ -1118,11 +1118,12 @@ namespace Server.MirObjects
 
                         if (callingNPC != null)
                         {
-                            for (int i = 0; i < callingNPC.UsedGoods.Count; i++)
-                                player.CheckItem(callingNPC.UsedGoods[i]);
+                            var usedGoods = callingNPC.UsedGoodsFor(player);
+                            for (int i = 0; i < usedGoods.Count; i++)
+                                player.CheckItem(usedGoods[i]);
 
                             // 默认脚本里打开的商店没有对应的 NPC，也就没有二手货。
-                            sentGoods.AddRange(callingNPC.UsedGoods);
+                            sentGoods.AddRange(usedGoods);
                         }
                     }
 
@@ -1218,10 +1219,11 @@ namespace Server.MirObjects
 
                             if (callingNPC != null)
                             {
-                                for (int i = 0; i < callingNPC.UsedGoods.Count; i++)
-                                    player.CheckItem(callingNPC.UsedGoods[i]);
+                                var usedGoods = callingNPC.UsedGoodsFor(player);
+                                for (int i = 0; i < usedGoods.Count; i++)
+                                    player.CheckItem(usedGoods[i]);
 
-                                player.SendNPCGoods(callingNPC.UsedGoods, GoldShopRate(player), PanelType.BuySub, Settings.GoodsHideAddedStats);
+                                player.SendNPCGoods(usedGoods, GoldShopRate(player), PanelType.BuySub, Settings.GoodsHideAddedStats);
                             }
                         }
                     }
@@ -1341,13 +1343,8 @@ namespace Server.MirObjects
             {
                 if (goods == null)
                 {
-                    for (int i = 0; i < callingNPC.UsedGoods.Count; i++)
-                    {
-                        if (callingNPC.UsedGoods[i].UniqueID != index) continue;
-                        goods = callingNPC.UsedGoods[i];
-                        isUsed = true;
-                        break;
-                    }
+                    goods = callingNPC.UsedGoodsFor(player).FirstOrDefault(item => item.UniqueID == index);
+                    isUsed = goods != null;
                 }
 
                 if (goods == null)
@@ -1431,7 +1428,7 @@ namespace Server.MirObjects
 
                 List<UserItem> newGoodsList = new List<UserItem>();
                 newGoodsList.AddRange(Goods);
-                newGoodsList.AddRange(callingNPC.UsedGoods);
+                newGoodsList.AddRange(callingNPC.UsedGoodsFor(player));
 
                 callingNPC.NeedSave = true;
 

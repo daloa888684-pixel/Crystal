@@ -92,6 +92,24 @@ namespace Server.MirObjects
             ScriptID = script.ScriptID;
         }
 
+        // 绑定的、限时的、不让交易的，不卖给别人。
+        internal static bool CanResell(UserItem item) =>
+            item.SoulBoundId == -1 && item.ExpireInfo == null && PlayerObject.CanListMarketItem(item);
+
+        /// <summary>
+        /// 这个人在二手货里能看到、能买的。旧存档里可能还有不能卖给别人的：绑着主人的只有主人能买回，
+        /// 找不到主人的谁也不卖，两种都照样留在货单里跟着存盘。
+        /// </summary>
+        public List<UserItem> UsedGoodsFor(PlayerObject player) =>
+            UsedGoods.Where(item => CanResell(item) || IsOwner(item, player)).ToList();
+
+        private static bool IsOwner(UserItem item, PlayerObject player)
+        {
+            var parts = item.Slots.Where(slot => slot != null).Append(item).ToList();
+            return parts.Any(part => part.SoulBoundId != -1 || ItemInstanceStore.IsBound(ItemInstanceStore.Read(part))) &&
+                parts.All(part => (part.SoulBoundId == -1 || part.SoulBoundId == player.Info.Index) && !ItemInstanceStore.BoundElsewhere(part, player));
+        }
+
         public void ProcessGoods(bool clear = false)
         {
             if (!Settings.GoodsOn) return;
@@ -120,26 +138,18 @@ namespace Server.MirObjects
                         }
 
                         // 绑定的、限时的、不让交易的，只能自己买回，不摆出来卖给别人。
-                        if (item.SoulBoundId != -1 || item.ExpireInfo != null || !PlayerObject.CanListMarketItem(item))
+                        if (!CanResell(item))
                         {
                             ItemInstanceStore.RemoveLostDrop(item);
                             continue;
                         }
 
-                        var multiCount = UsedGoods.Count(x => x.Info.Index == item.Info.Index);
+                        // 收着不卖的旧货不占位置，也不会被挤掉。
+                        var same = UsedGoods.Where(x => x.Info.Index == item.Info.Index && CanResell(x)).ToList();
 
-                        if (multiCount >= Math.Max(1, Settings.GoodsMaxStored))
+                        if (same.Count >= Math.Max(1, Settings.GoodsMaxStored))
                         {
-                            UserItem nonAddedItem = UsedGoods.FirstOrDefault(e => e.Info.Index == item.Info.Index && !e.IsAdded);
-
-                            if (nonAddedItem != null)
-                            {
-                                UsedGoods.Remove(nonAddedItem);
-                            }
-                            else
-                            {
-                                UsedGoods.RemoveAt(UsedGoods.FindIndex(e => e.Info.Index == item.Info.Index));
-                            }
+                            UsedGoods.Remove(same.FirstOrDefault(e => !e.IsAdded) ?? same[0]);
                         }
 
                         UsedGoods.Add(item);

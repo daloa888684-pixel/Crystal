@@ -25,8 +25,14 @@ internal static partial class Scenarios
         Check.That(lab.ExitCode(port) == 0, "停服异常");
         var rows = File.ReadAllLines(Path.Combine(evidence, "二手货核对.txt"));
         int bad = rows.Count(row => !row.StartsWith("通过 "));
-        Check.That(bad == 0 && rows.Length >= 7, $"二手货核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
-        return $"{rows.Length} 项回购和二手货检查";
+        Check.That(bad == 0 && rows.Length >= 8, $"二手货核对 {rows.Length} 项，未通过 {bad} 项，详见本机记录");
+
+        // 停服再开：收着的三件还在，日志报得出来（绑给谁记在账号那批存档里）。
+        await lab.Start(port, token, "resume-node");
+        await lab.Stop();
+        string log = string.Join("\n", Directory.GetFiles(evidence, $"server-{port}*.log").Select(File.ReadAllText));
+        Check.That(log.Contains("【二手货】") && log.Contains("有 3 件绑定、限时或不让交易的旧货"), "重开以后没报收着的旧货");
+        return $"{rows.Length} 项回购和二手货检查，停服再开还在";
     }
 
     internal static void InspectGoods(Envir world, string report)
@@ -55,6 +61,7 @@ internal static partial class Scenarios
                 item.Count = count;
                 return item;
             }
+            var tpl = world.ItemInfoList.First(info => info.Type == ItemType.Weapon && info.Bind == BindMode.None);
             var ring = Info("QaSoldRing", ItemType.Ring);
             var stone = Info("QaSoldStone", ItemType.Nothing, 20);
             var npc = a.CurrentMap.NPCs.First(n => Functions.InRange(n.CurrentLocation, a.CurrentLocation, Globals.DataRange));
@@ -67,6 +74,8 @@ internal static partial class Scenarios
                 a.Account.Gold = 100_000;
                 a.NPCObjectID = npc.ObjectID; a.NPCScriptID = npc.ScriptID;
             }
+            void Tie(UserItem item) => store.GetMethod("Set", inner)!.Invoke(null, [item, Activator.CreateInstance(
+                store.GetNestedType("Details", BindingFlags.NonPublic)!, one.Index, ServerPackets.InstanceItemRestrictions.None, (ushort)0, "", 0, null)]);
             void Page(string key) => a.NPCPage = new NPCPage(key);
             UserItem[] Held(ItemInfo info) => one.Inventory.Where(item => item?.Info == info).ToArray()!;
             void Expire() { foreach (var item in npc.BuyBack.Values.SelectMany(list => list)) item.BuybackExpiryDate = DateTime.MinValue.AddYears(1); npc.ProcessGoods(); }
@@ -126,6 +135,65 @@ internal static partial class Scenarios
                     Check.That(npc.UsedGoods.Count == 0, "二手货里有不能转手的东西");
                 }
                 finally { ring.Bind = BindMode.None; }
+            });
+            Run("旧存档里摆着的不卖给别人，也不丢", () =>
+            {
+                var b = world.GetCharacterInfo("QaRole002").Player;
+                var locked = New(ring); Lock(locked);
+                var mine = New(ring); mine.SoulBoundId = one.Index;
+                var tied = New(ring); // 脚本绑的，记录在另一份存档里
+                Tie(tied);
+                var timed = New(ring); timed.ExpireInfo = new ExpireInfo { ExpiryDate = world.Now.AddDays(1) };
+                var gone = New(ring); gone.SoulBoundId = int.MaxValue;
+                var plain = New(ring);
+                Bag();
+                Array.Clear(b.Info.Inventory);
+                b.Account.Gold = 100_000;
+                b.NPCObjectID = npc.ObjectID; b.NPCScriptID = npc.ScriptID;
+                a.NPCPage = b.NPCPage = new NPCPage(NPCScript.BuyUsedKey);
+                npc.UsedGoods.AddRange([locked, mine, tied, timed, gone, plain]);
+                ulong[] Ids(IEnumerable<UserItem> items) => items.Select(item => item.UniqueID).ToArray();
+                void Reload()
+                {
+                    // 照货单的写法直接写一份，当作旧存档。
+                    Directory.CreateDirectory(Settings.GoodsPath);
+                    using (var writer = new BinaryWriter(File.Create(Path.Combine(Settings.GoodsPath, npc.Info.Index + ".msd"))))
+                    {
+                        writer.Write(9999);
+                        writer.Write(Envir.Version);
+                        writer.Write(Envir.CustomVersion);
+                        writer.Write(npc.UsedGoods.Count);
+                        foreach (var item in npc.UsedGoods) item.Save(writer);
+                    }
+                    npc.UsedGoods.Clear();
+                    script.LoadGoods();
+                }
+
+                Reload();
+                Check.That(npc.UsedGoods.Count == 6 && npc.UsedGoods.All(item => item != plain), "存盘再读回来少了");
+                Check.That(Ids(npc.UsedGoodsFor(b)).SequenceEqual([plain.UniqueID]), "别人看得到不该卖的");
+                Check.That(Ids(npc.UsedGoodsFor(a)).SequenceEqual(Ids([mine, tied, plain])), "主人看到的不对");
+                foreach (var item in new[] { locked, mine, tied, timed, gone }) script.Buy(b, item.UniqueID, 1);
+                Check.That(b.Account.Gold == 100_000 && b.Info.Inventory.All(item => item == null) && npc.UsedGoods.Count == 6, "别人买走了");
+                script.Buy(b, plain.UniqueID, 1);
+                Check.That(b.Account.Gold < 100_000 && b.Info.Inventory.Count(item => item != null) == 1, "普通的买不了");
+                foreach (var item in new[] { locked, timed, gone }) script.Buy(a, item.UniqueID, 1);
+                Check.That(a.Account.Gold == 100_000 && Held(ring).Length == 0, "没有主人的被买走了");
+                foreach (var item in new[] { mine, tied }) script.Buy(a, item.UniqueID, 1);
+                Check.That(a.Account.Gold < 100_000 && Ids(Held(ring)).SequenceEqual(Ids([mine, tied])) && Held(ring)[0].SoulBoundId == one.Index, "主人买不回");
+
+                uint kept = Settings.GoodsMaxStored;
+                Settings.GoodsMaxStored = 1;
+                try
+                {
+                    npc.BuyBack["核对"] = [New(ring), New(ring)];
+                    npc.ProcessGoods(true);
+                }
+                finally { Settings.GoodsMaxStored = kept; npc.BuyBack.Remove("核对"); }
+                Reload();
+                Check.That(npc.UsedGoods.Count == 4 && Ids(npc.UsedGoods).Take(3).SequenceEqual(Ids([locked, timed, gone])), "收着的被挤掉了");
+                Array.Clear(b.Info.Inventory);
+                Bag();
             });
             Run("到期的不能再买", () =>
             {
@@ -208,6 +276,14 @@ internal static partial class Scenarios
                 Page(NPCScript.BuyUsedKey);
                 script.Buy(a, npc.UsedGoods.Single().UniqueID, 2);
                 Check.That(npc.UsedGoods.Single().Count == 3 && Held(stone).Single().Count == 7, "买二手货数目不对");
+                Bag();
+                Array.Clear(world.GetCharacterInfo("QaRole002").Inventory); // 临时加的物品没进库，留着重开时读不出来
+                var tied = New(tpl);
+                Tie(tied);
+                var locked = New(tpl); Lock(locked);
+                var bound = New(tpl); bound.SoulBoundId = one.Index;
+                npc.UsedGoods.AddRange([tied, locked, bound]);
+                npc.NeedSave = true;
             });
         }
         File.WriteAllLines(Path.Combine(report, "二手货核对.txt"), rows);
