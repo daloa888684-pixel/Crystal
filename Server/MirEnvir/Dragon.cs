@@ -155,6 +155,7 @@ namespace Server.MirEnvir
             if (LinkedMonster == null) return;
             double mapMultiplier = MapParameters.DropMultiplier(LinkedMonster.CurrentMap);
             if (mapMultiplier <= 0) return;
+            List<string> unplaced = null;
             List<DragonInfo.DropInfo> droplist = new List<DragonInfo.DropInfo>(Info.Drops[level - 1]);
 
             for (int i = 0; i < droplist.Count; i++)
@@ -171,26 +172,37 @@ namespace Server.MirEnvir
 
                     if (gold <= 0) continue;
 
-                    if (!DropGold((uint)gold)) return;
+                    if (!DropGold((uint)gold)) (unplaced ??= []).Add($"金币 {gold}");
                 }
                 else
                 {
                     UserItem item = Envir.CreateDropItem(drop.Item);
                     if (item == null) continue;
-                    if (!DropItem(item)) return;
+                    if (!DropItem(item)) (unplaced ??= []).Add(item.FriendlyName);
                 }
             }
+
+            LootSpread.ReportUnplaced(LinkedMonster, DropOrigin, unplaced);
         }
+
+        private Point DropOrigin => new Point(DropArea.Left + DropArea.Width / 2, DropArea.Top);
+
+        private bool Place(ItemObject loot)
+        {
+            if (loot.DragonDrop(DropArea.Width / 2)) return true;
+            var map = loot.CurrentMap;
+            return map != null && map.ValidPoint(DropOrigin) && map.CheckDoorOpen(DropOrigin) && LootSpread.DropFurther(loot);
+        }
+
         protected bool DropItem(UserItem item)
         {
-            Point droplocation = new Point(DropArea.Left + (DropArea.Width / 2), DropArea.Top);
-            ItemObject ob = new ItemObject(this.LinkedMonster, item, droplocation)
+            ItemObject ob = new ItemObject(this.LinkedMonster, item, DropOrigin)
             {
                 Owner = this.LinkedMonster.EXPOwner,
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            var outcome = DropVisibility.TryMonsterDrop(item, () => ob.DragonDrop(DropArea.Width / 2)
+            var outcome = DropVisibility.TryMonsterDrop(item, () => Place(ob)
                 ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
             if (outcome == DropVisibility.DropResult.Dropped)
                 DropVisibility.RareMonsterDrop(LinkedMonster, item, ob.CurrentLocation);
@@ -205,14 +217,13 @@ namespace Server.MirEnvir
                 return true;
             }
 
-            Point droplocation = new Point(DropArea.Left + (DropArea.Width / 2), DropArea.Top);
-            ItemObject ob = new ItemObject(this.LinkedMonster, gold, droplocation)
+            ItemObject ob = new ItemObject(this.LinkedMonster, gold, DropOrigin)
             {
                 Owner = this.LinkedMonster.EXPOwner,
                 OwnerTime = Envir.Time + Settings.Minute,
             };
 
-            return ob.DragonDrop(DropArea.Width / 2);
+            return Place(ob);
         }
 
         public void Process()

@@ -52,9 +52,10 @@ public static class LootSpread
         }
     }
 
-    internal static bool Drop(ItemObject loot)
+    internal static bool Drop(ItemObject loot) => loot.Drop(Settings.DropRange) || DropFurther(loot);
+
+    internal static bool DropFurther(ItemObject loot)
     {
-        if (loot.Drop(Settings.DropRange)) return true;
         if (Range <= Settings.DropRange || loot.CurrentMap == null) return false;
 
         Point centre = loot.CurrentLocation;
@@ -102,6 +103,16 @@ public static class LootSpread
         }
         return cells;
     }
+
+    // 一批最多记一条，写清楚谁、在哪、少了什么。
+    internal static void ReportUnplaced(MonsterObject monster, Point origin, List<string> missing)
+    {
+        if (missing == null) return;
+        string names = string.Join("、", missing.GroupBy(name => name).Take(10)
+            .Select(same => same.Count() > 1 ? $"{same.Key}×{same.Count()}" : same.Key));
+        MessageQueue.Instance.Enqueue($"掉落放不下｜{monster.Info.GameName}｜地图 {monster.CurrentMap?.Info.Title} {origin.X},{origin.Y}｜" +
+            $"周围 {Math.Max(Range, Settings.DropRange)} 格都满了，没掉出来 {missing.Count} 件：{names}");
+    }
 }
 
 public partial class MonsterObject
@@ -110,14 +121,9 @@ public partial class MonsterObject
 
     private void NoteUnplacedLoot(string name) => (_unplacedLoot ??= []).Add(name);
 
-    // 一只怪死一次最多记一条，写清楚谁、在哪、少了什么。
     private void ReportUnplacedLoot()
     {
-        if (_unplacedLoot == null) return;
-        string names = string.Join("、", _unplacedLoot.GroupBy(name => name).Take(10)
-            .Select(same => same.Count() > 1 ? $"{same.Key}×{same.Count()}" : same.Key));
-        MessageQueue.Enqueue($"掉落放不下｜{Info.GameName}｜地图 {CurrentMap?.Info.Title} {CurrentLocation.X},{CurrentLocation.Y}｜" +
-            $"周围 {Math.Max(LootSpread.Range, Settings.DropRange)} 格都满了，没掉出来 {_unplacedLoot.Count} 件：{names}");
+        LootSpread.ReportUnplaced(this, CurrentLocation, _unplacedLoot);
         _unplacedLoot = null;
     }
 }

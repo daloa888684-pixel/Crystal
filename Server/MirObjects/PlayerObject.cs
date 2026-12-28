@@ -13655,7 +13655,8 @@ namespace Server.MirObjects
         {
             string key = $"[@_USEITEM({shape})]";
             return NPCScript.Get(Envir.DefaultNPC.ScriptID)?.NPCPages.Any(page => string.Equals(page.Key, key, StringComparison.OrdinalIgnoreCase) &&
-                page.SegmentList.Any(segment => segment.ActList.Any(act => act.Type == ActionType.GiveItem))) == true;
+                page.SegmentList.Any(segment => segment.ActList.Any(act => act.Type == ActionType.GiveItem) ||
+                    segment.ElseActList.Any(act => act.Type == ActionType.GiveItem))) == true;
         }
 
         public void StrongboxRewardItem(int boxtype)

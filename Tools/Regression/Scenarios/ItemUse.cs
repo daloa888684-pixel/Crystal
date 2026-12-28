@@ -103,7 +103,11 @@ internal static partial class Scenarios
                     script.NPCPages.Add(page);
                     return page;
                 }
-                var pages = new[] { Page(9001, ActionType.GiveItem), Page(9002, ActionType.LocalMessage) };
+                var alternative = Page(9003, ActionType.LocalMessage);
+                var branch = alternative.SegmentList.Single();
+                branch.CheckList.Add(new NPCChecks(CheckType.Level, ">", "65535"));
+                branch.ElseActList.Add(new NPCActions(ActionType.GiveItem, "QaFill", "1"));
+                var pages = new[] { Page(9001, ActionType.GiveItem), Page(9002, ActionType.LocalMessage), alternative };
                 try
                 {
                     var gift = New(Info("QaGift", ItemType.Script, 9001, 10), 3);
@@ -113,6 +117,26 @@ internal static partial class Scenarios
                     Check.That(gift.Count == 3, "没有空位也用掉了礼包");
                     a.UseItem(plain.UniqueID);
                     Check.That(plain.Count == 2, "不给东西的道具被拦住了");
+
+                    var other = New(Info("QaOtherGift", ItemType.Script, 9003, 10), 3);
+                    bool Reward(DelayedAction action) => action.Type == DelayedType.NPC &&
+                        string.Equals(action.Params[2] as string, alternative.Key, StringComparison.OrdinalIgnoreCase);
+                    void Open()
+                    {
+                        a.UseItem(other.UniqueID);
+                        var action = a.ActionList.Single(Reward);
+                        a.ActionList.Remove(action);
+                        a.Process(action);
+                    }
+                    Bag(true, other);
+                    a.UseItem(other.UniqueID);
+                    Check.That(other.Count == 3 && !a.ActionList.Any(Reward), "另一分支会发物品，背包满时礼包应保留");
+                    Array.Clear(one.Inventory, one.Inventory.Length - 1, 1);
+                    Open();
+                    Check.That(other.Count == 2 && one.Inventory[^1]?.Info == filler, "有空位时没有收到礼包物品");
+                    other.Count = 1;
+                    Open();
+                    Check.That(one.Inventory[0]?.Info == filler, "最后一个礼包没有腾出本格发放物品");
                 }
                 finally { foreach (var page in pages) script.NPCPages.Remove(page); }
             });
