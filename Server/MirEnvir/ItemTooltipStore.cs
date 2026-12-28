@@ -42,12 +42,13 @@ namespace Server.MirEnvir
         {
             Items.Clear();
             _dirty = 0;
-            if (!File.Exists(DataPath)) return;
-
             try
             {
-                using FileStream stream = File.OpenRead(DataPath);
-                var loaded = JsonSerializer.Deserialize<Dictionary<ulong, CustomItemTooltip>>(stream);
+                var loaded = DurableStore.ReadOptional(DataPath, () =>
+                {
+                    using FileStream stream = File.OpenRead(DataPath);
+                    return JsonSerializer.Deserialize<Dictionary<ulong, CustomItemTooltip>>(stream);
+                });
                 if (loaded == null) return;
                 foreach (var pair in loaded)
                 {
@@ -58,7 +59,7 @@ namespace Server.MirEnvir
                         Items[pair.Key] = data;
                 }
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            catch (JsonException ex)
             {
                 MessageQueue.Instance.Enqueue($"物品提示框：加载数据失败 {ex.Message}");
             }

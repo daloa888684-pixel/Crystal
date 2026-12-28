@@ -18,10 +18,10 @@ internal static class GuildWarStore
         foreach (var war in world.GuildsAtWar) war.Forget();
         world.GuildsAtWar.Clear();
         saved = "[]";
+        string text = DurableStore.OptionalText(FileName);
+        if (text == null) return;
         try
         {
-            if (!File.Exists(FileName)) return;
-            string text = File.ReadAllText(FileName);
             foreach (var entry in JsonSerializer.Deserialize<List<Entry>>(text) ?? [])
             {
                 GuildObject a = Find(world, entry.A, entry.NameA), b = Find(world, entry.B, entry.NameB);

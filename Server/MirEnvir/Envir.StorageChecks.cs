@@ -100,6 +100,8 @@ public partial class Envir
     private bool CanSaveAccounts()
     {
         if (accountState == ReadState.Complete) return true;
+        // 保留开服时已查明的文件和处理办法，不用通用的恢复提示盖掉它。
+        if (accountState == ReadState.Failed && saveFailures.ContainsKey(Area.账号)) return false;
         try
         {
             // 仅在全新目录允许未启动的建区工具首次初始化，不能把读取失败当成新服。
@@ -122,7 +124,7 @@ public partial class Envir
     {
         RecoverAccountBatch(() =>
         {
-            if (HasEntry(AccountPath)) observedAccounts = true;
+            if (DurableStore.ReadOnStartup(AccountPath, () => HasEntry(AccountPath))) observedAccounts = true;
             else if (observedAccounts || MissingPriorAccounts())
                 throw new InvalidDataException("账号库缺失，仍有行会或历史备份，禁止新建空库。");
             missingTemplates.Clear();
@@ -226,18 +228,21 @@ public partial class Envir
     private void CheckRegionalData()
     {
         // 建地图时商店就会读货单。先在存盘锁内恢复整批，账号和行会仍等地图就绪后再读。
-        RecoverAccountBatch();
-        CheckArea(Settings.GoodsPath, ".msd", Area.商品, path => NPCScript.ReadGoods(path));
-        CheckArea(Settings.ConquestsPath, ".mcd", Area.城堡,
-            path => DurableStore.ReadFile(path, reader => new ConquestGuildInfo(reader)));
+        RecoverAccountBatch(() =>
+        {
+            CheckArea(Settings.GoodsPath, ".msd", Area.商品, path => NPCScript.ReadGoods(path));
+            CheckArea(Settings.ConquestsPath, ".mcd", Area.城堡,
+                path => DurableStore.ReadFile(path, reader => new ConquestGuildInfo(reader)));
+        });
 
         void CheckArea(string folder, string extension, Area area, Action<string> read)
         {
-            if (!HasEntry(folder)) return;
-            foreach (string path in Directory.EnumerateFiles(folder, "*" + extension))
+            if (!DurableStore.ReadOnStartup(folder, () => HasEntry(folder))) return;
+            foreach (string path in DurableStore.ReadOnStartup(folder, () => Directory.GetFiles(folder, "*" + extension)))
             {
                 if (!DurableStore.Numbered(path, extension)) continue;
                 try { read(path); }
+                catch (DurableStore.BlockedFileException) { throw; }
                 catch (Exception error)
                 {
                     Alarm(area, $"无法读取 {path}，请恢复同批备份。{error.Message}");

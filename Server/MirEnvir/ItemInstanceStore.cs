@@ -84,9 +84,8 @@ namespace Server.MirEnvir
             {
                 try
                 {
-                    _details = File.Exists(PathName)
-                        ? JsonSerializer.Deserialize<Dictionary<ulong, Details>>(File.ReadAllText(PathName)) ?? new()
-                        : new();
+                    string text = DurableStore.OptionalText(PathName);
+                    _details = text == null ? new() : JsonSerializer.Deserialize<Dictionary<ulong, Details>>(text) ?? new();
                     _dirty = false;
                     _available = true;
                     foreach (var key in _details.Keys.Where(key => key == 0 || key > maximumSavedId).ToArray())
@@ -95,6 +94,7 @@ namespace Server.MirEnvir
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
                 {
                     _available = false;
+                    if (error is DurableStore.BlockedFileException) throw;
                     throw new IOException("物品实例数据加载失败，保留原文件。", error);
                 }
             }
