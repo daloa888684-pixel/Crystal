@@ -692,8 +692,6 @@ namespace Server
 
             for (int i = 0; i < _selectedMapInfos.Count; i++) Envir.Remove(_selectedMapInfos[i]);
 
-            if (Envir.MapInfoList.Count == 0) Envir.MapIndex = 0;
-
             MapTabs.SelectTab(0);
 
             UpdateInterface(true);

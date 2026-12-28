@@ -548,10 +548,11 @@ namespace Server
             var defaultItem = SMain.EditEnvir.ItemInfoList.First();
             int firstItemIndex = defaultItem.Index;
 
-            // Find the next available GIndex
-            int nextGIndex = SMain.EditEnvir.GameShopList.Count > 0
-                ? SMain.EditEnvir.GameShopList.Max(item => item.GIndex) + 1
-                : 1;
+            if (!Envir.TryNextGameShopIndex(out int nextGIndex))
+            {
+                MessageBox.Show(this, "商城商品编号已用完，不能再添加商品。");
+                return;
+            }
 
             // Create the new GameShopItem
             var newItem = new GameShopItem

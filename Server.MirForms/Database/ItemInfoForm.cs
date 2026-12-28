@@ -519,8 +519,6 @@ namespace Server
 
             for (int i = 0; i < _selectedItemInfos.Count; i++) Envir.Remove(_selectedItemInfos[i]);
 
-            if (Envir.ItemInfoList.Count == 0) Envir.ItemIndex = 0;
-
             UpdateInterface(true);
         }
         private void ITypeComboBox_SelectedIndexChanged(object sender, EventArgs e)

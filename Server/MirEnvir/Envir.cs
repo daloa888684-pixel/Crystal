@@ -2902,13 +2902,27 @@ namespace Server.MirEnvir
                     {
                         count = reader.ReadInt32();
                         GameShopList.Clear();
+                        GameshopIndex = Math.Max(0, GameshopIndex);
                         for (var i = 0; i < count; i++)
                         {
                             var item = new GameShopItem(reader, LoadVersion, LoadCustomVersion);
+                            // 先记下所有用过的编号，即使某个物品模板暂时缺失。
+                            GameshopIndex = Math.Max(GameshopIndex, item.GIndex);
                             if (BindGameShop(item, editEnvir: false))
                             {
                                 GameShopList.Add(item);
                             }
+                        }
+
+                        // 原购买记录仍对应首件。全部读完再分号，避免占用后面商品的原号。
+                        var seen = new HashSet<int>();
+                        foreach (var item in GameShopList)
+                        {
+                            if (seen.Add(item.GIndex)) continue;
+                            if (!TryNextGameShopIndex(out int index))
+                                throw new InvalidDataException($"{file} 商城商品编号已用完，无法分配新号。");
+                            MessageQueue.Enqueue($"{file} 商城商品编号 {item.GIndex} 重复，首件保留原号，后续商品（物品编号 {item.ItemIndex}）改为 {index}。");
+                            item.GIndex = index;
                         }
                     }
 
@@ -2940,7 +2954,6 @@ namespace Server.MirEnvir
             MonsterIndex = Top(MonsterIndex, MonsterInfoList.Select(x => x.Index));
             NPCIndex = Top(NPCIndex, NPCInfoList.Select(x => x.Index));
             QuestIndex = Top(QuestIndex, QuestInfoList.Select(x => x.Index));
-            GameshopIndex = Top(GameshopIndex, GameShopList.Select(x => x.GIndex));
             ConquestIndex = Top(ConquestIndex, ConquestInfoList.Select(x => x.Index));
             RespawnIndex = Top(RespawnIndex, MapInfoList.SelectMany(map => map.Respawns).Select(x => x.RespawnIndex));
         }
@@ -4421,11 +4434,24 @@ namespace Server.MirEnvir
             QuestInfoList.Add(new QuestInfo { Index = ++QuestIndex });
         }
 
+        public bool TryNextGameShopIndex(out int index)
+        {
+            if (GameshopIndex == int.MaxValue)
+            {
+                index = 0;
+                MessageQueue.Enqueue("商城商品编号已用完，不能再添加商品。");
+                return false;
+            }
+            index = ++GameshopIndex;
+            return true;
+        }
+
         public void AddToGameShop(ItemInfo Info)
         {
+            if (!TryNextGameShopIndex(out int index)) return;
             GameShopList.Add(new GameShopItem
             {
-                GIndex = ++GameshopIndex,
+                GIndex = index,
                 GoldPrice = (uint)(1000 * Settings.CredxGold),
                 CreditPrice = 1000,
                 ItemIndex = Info.Index,
