@@ -30,6 +30,16 @@ internal static partial class Scenarios
                    ClientRules.ScrollStep(289, 1000, 25) == 1 && ClientRules.ScrollStep(289, 35, 25) == 28, "滚动条的步子不对");
         Check.That(ClientRules.Price("99999999999999", out uint big) && big == uint.MaxValue && ClientRules.Price("1,234", out uint some) && some == 1234 &&
                    !ClientRules.Price("", out _) && !ClientRules.Price("元宝", out _), "价格读得不对");
+        foreach (var (price, rate, expected) in new[]
+        {
+            (726u, 1.1f, 798u), (16699u, 1.1f, 18368u), (17938u, 1.1f, 19731u),
+            (10u, 1.1f, 11u), (10u, 0.99f, 9u), (2550u, 2000f, 5100000u), (120u, 0f, 0u)
+        })
+        {
+            var quote = ClientRules.ServicePrice(price, rate);
+            Check.That(quote.ToString() == expected.ToString(), $"窗口报价应为 {expected} 金币，实际为 {quote}");
+            Check.That(expected >= quote && (expected == 0 || expected - 1 < quote), "报价和精炼余额判断不一致");
+        }
         Check.That(ClientRules.MailWait(5000, 0) == 0 && ClientRules.MailWait(5000, 5000) == 11 && ClientRules.MailWait(15400, 5000) == 1 &&
                    ClientRules.MailWait(15500, 5000) == 0 && ClientRules.MailWait(100, 5000) == 0, "寄信间隔算得不对");
         Check.That(!ClientRules.TargetStale(5, 5, true) && !ClientRules.TargetStale(0, 0, false) && ClientRules.TargetStale(5, 6, true) && ClientRules.TargetStale(5, 0, true) &&

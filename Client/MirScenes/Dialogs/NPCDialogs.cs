@@ -1374,6 +1374,8 @@ namespace Client.MirScenes.Dialogs
         public PanelType PType;
         public int SpecialRepairMultiplier = S.NPCSRepair.DefaultMultiplier;
 
+        private static uint LevelServicePrice => ClientRules.ServicePrice(TargetItem.Info.RequiredAmount * 10u, GameScene.NPCRate);
+
         public static UserItem TargetItem;
         public bool Hold;
 
@@ -1528,7 +1530,7 @@ namespace Client.MirScenes.Dialogs
                     {
                         if (GameScene.Scene.RefineDialog.Grid[i].Item != null)
                         {
-                            if (GameScene.Gold >= ((TargetItem.Info.RequiredAmount * 10) * GameScene.NPCRate))
+                            if (GameScene.Gold >= LevelServicePrice)
                             {
                                 Network.Enqueue(new C.RefineItem { UniqueID = TargetItem.UniqueID });
                                 TargetItem = null;
@@ -1745,7 +1747,7 @@ namespace Client.MirScenes.Dialogs
                         text += TargetItem.ShopSellPrice(GameScene.NPCSellPercent).ToString();
                         break;
                     case PanelType.Repair:
-                        text += (TargetItem.RepairPrice() * GameScene.NPCRate).ToString();
+                        text += ClientRules.ServicePrice(TargetItem.RepairPrice(), GameScene.NPCRate).ToString();
                         break;
                     case PanelType.SpecialRepair:
                         text += TargetItem.SpecialRepairPrice(GameScene.NPCRate, SpecialRepairMultiplier).ToString();
@@ -1760,10 +1762,8 @@ namespace Client.MirScenes.Dialogs
                         text += TargetItem.ResetPrice().ToString();
                         break;
                     case PanelType.Refine:
-                        text += ((TargetItem.Info.RequiredAmount * 10) * GameScene.NPCRate).ToString();
-                        break;
                     case PanelType.ReplaceWedRing:
-                        text += ((TargetItem.Info.RequiredAmount * 10) * GameScene.NPCRate).ToString();
+                        text += LevelServicePrice.ToString();
                         break;
                     default: return;
                 }

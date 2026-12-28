@@ -51,6 +51,9 @@ namespace Client.MirScenes
         /// <summary>滚动条每挪一行走几个像素。行数刚好放得下时也给一个能用的数。</summary>
         public static int ScrollStep(int length, int lines, int shown) => Math.Max(1, length / Math.Max(1, lines - shown));
 
+        /// <summary>按服务端的顺序先乘费率，再舍去不足一金币的部分。</summary>
+        public static uint ServicePrice(uint basePrice, float rate) => (uint)(basePrice * rate);
+
         /// <summary>价格框里的数。太大时按最大的算，没有数字时返回假。</summary>
         public static bool Price(string text, out uint amount)
         {
