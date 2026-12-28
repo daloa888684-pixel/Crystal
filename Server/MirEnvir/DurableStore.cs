@@ -233,6 +233,7 @@ internal static class DurableStore
                 if (created[i] != null) File.Move(entry.Temp, entry.Target);
                 else File.Replace(entry.Temp, entry.Target, entry.Previous);
             }
+            current = Marker;
             File.Delete(Marker);
             pending = false;
             for (int i = 0; i < extras.Count; ++i)
@@ -279,7 +280,13 @@ internal static class DurableStore
     internal static void Recover()
     {
         if (!File.Exists(Marker)) return;
-        var record = JsonSerializer.Deserialize<Record>(File.ReadAllBytes(Marker));
+        byte[] data;
+        try { data = File.ReadAllBytes(Marker); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new BlockedFileException(Marker, error);
+        }
+        var record = JsonSerializer.Deserialize<Record>(data);
         if (record?.Known != true)
             throw new InvalidDataException("未完成的存档记录无法识别，保留原文件并停止读写。");
         var entries = Targets(record);
@@ -305,6 +312,10 @@ internal static class DurableStore
                     throw new IOException("恢复时遇到其他版本，已保留 " + entry.Target);
             File.Move(entry.Target, entry.Temp);
         }
-        File.Delete(Marker);
+        try { File.Delete(Marker); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new BlockedFileException(Marker, error);
+        }
     }
 }

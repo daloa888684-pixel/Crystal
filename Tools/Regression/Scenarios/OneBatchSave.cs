@@ -226,6 +226,29 @@ internal static partial class Scenarios
             At(step, "放开以后");
             Check.That(world.SaveAlert.Length == 0, "存成以后还在报警 " + world.SaveAlert);
         });
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var share in new[] { FileShare.None, FileShare.Read })
+            {
+                Run(share == FileShare.None ? "提交标记读取提示" : "提交标记清理提示", () =>
+                {
+                    File.WriteAllText(marker, JsonSerializer.Serialize(new
+                    {
+                        Batch = Guid.NewGuid(), Guilds = 0, Details = false, Created = new string?[1]
+                    }));
+                    string alert;
+                    using (File.Open(marker, FileMode.Open, FileAccess.Read, share))
+                    {
+                        Round();
+                        alert = world.SaveAlert;
+                    }
+                    Round();
+                    At(step, "标记放开后");
+                    Check.That(!File.Exists(marker) && world.SaveAlert.Length == 0, "补存后标记或报警没有清除");
+                    Check.That(alert.Contains(marker), "存档报警没有指明提交标记 " + alert);
+                });
+            }
+        }
         Run("停服那一次", () =>
         {
             Next();
