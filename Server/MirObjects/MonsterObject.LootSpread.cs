@@ -56,7 +56,7 @@ public static class LootSpread
     {
         if (loot.CurrentMap == null) return false;
         if (!Connected(loot.CurrentMap, loot.CurrentLocation))
-            return DropReachable(loot, Math.Max(Range, Settings.DropRange));
+            return DropReachable(loot, Settings.DropRange) || DropFurther(loot);
         return loot.Drop(Settings.DropRange) || DropFurther(loot);
     }
 
