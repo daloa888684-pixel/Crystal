@@ -3477,7 +3477,7 @@ namespace Server.MirObjects
             EtMailDraft etMail = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
-            if (NothingToTrade(acts, player))
+            if (NothingToTrade(acts, player, out int lastCost))
             {
                 costFailed = true;
                 return;
@@ -3489,6 +3489,7 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
                 ScriptRun.Step();
+                bool giftFailed = false;
                 if (act.Type == ActionType.InvalidCost)
                 {
                     costFailed = true;
@@ -3972,7 +3973,7 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GiveItem:
-                        GiveScriptItems(player, param, TakeItemOrigin(ref pendingItemOrigin));
+                        giftFailed = !GiveScriptItems(player, param, TakeItemOrigin(ref pendingItemOrigin));
                         break;
 
                     case ActionType.TakeItem:
@@ -4003,7 +4004,13 @@ namespace Server.MirObjects
                             var monInfo = Envir.GetMonsterInfo(param[0]);
                             if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
 
-                            if (param.Count > 1)
+                            if (lastCost >= 0 && PetAmountError(param[1], out petcount) is { } reason)
+                            {
+                                giftFailed = true;
+                                ScriptPoint.Reject(reason);
+                                break;
+                            }
+                            if (lastCost < 0 && param.Count > 1)
                                 petcount = byte.TryParse(param[1], out petcount) ? Math.Min((byte)5, petcount) : (byte)1;
 
                             if (param.Count > 2)
@@ -5309,6 +5316,13 @@ namespace Server.MirObjects
 
                             break;
                         }
+                }
+                if (giftFailed && i < lastCost)
+                {
+                    costFailed = true;
+                    ScriptRun.DropSegmentJumps();
+                    player.ReceiveChat("奖励没能发放，后面的收取已停止，请联系管理员。", ChatType.System);
+                    return;
                 }
                 if (ScriptPoint.CostFailed)
                 {
