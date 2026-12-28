@@ -17,7 +17,8 @@ internal static partial class Scenarios
     {
         string folder = Path.Combine(evidence, "配套存档");
         var results = new List<string>();
-        string[] probes = ["checks", "accounts", "absent", "legacy", "sets", "guild", "guild-extra", "guild-version", "castle", "stock", "stock-version", "stock-reopen", "sidecars", "good"];
+        string[] probes = ["checks", "accounts", "absent", "legacy", "sets", "guild", "guild-extra", "guild-version", "castle", "stock", "stock-version", "stock-reopen", "sidecars",
+            "marker-busy", "marker-invalid", "good"];
         foreach (var kind in probes)
         {
             string path = Path.Combine(folder, kind);
@@ -74,6 +75,15 @@ internal static partial class Scenarios
         if (profile != "storage-good") world.SaveAccounts();
         switch (profile)
         {
+            case "storage-marker-busy":
+                File.WriteAllText(focus = account + ".pending", JsonSerializer.Serialize(new
+                {
+                    Batch = Guid.NewGuid(), Guilds = 0, Details = false, Created = new string?[1]
+                }));
+                break;
+            case "storage-marker-invalid":
+                File.WriteAllText(focus = account + ".pending", "{}");
+                break;
             case "storage-accounts":
                 File.WriteAllBytes(account, new byte[112]);
                 break;
@@ -173,17 +183,32 @@ internal static partial class Scenarios
         var original = File.Exists(focus) ? File.ReadAllBytes(focus) : null;
         MessageQueue.Instance.MessageLog.Clear();
         var thread = typeof(Envir).GetField("_thread", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        world.Start();
+        bool busy = profile == "storage-marker-busy";
+        var accountBefore = busy || profile == "storage-marker-invalid" ? File.ReadAllBytes(account) : null;
         try
         {
-            Check.That(SpinWait.SpinUntil(() => thread.GetValue(world) == null || world.NetworkListening,
-                TimeSpan.FromSeconds(25)), "启动超时");
+            using (busy ? File.Open(focus, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+            {
+                world.Start();
+                Check.That(SpinWait.SpinUntil(() => thread.GetValue(world) == null || world.NetworkListening,
+                    TimeSpan.FromSeconds(25)), "启动超时");
+            }
             Check.That(world.NetworkListening == good && world.Running == good, "启动状态不符");
             if (!good)
             {
                 string messages = string.Join("\n", MessageQueue.Instance.MessageLog);
-                Check.That(messages.Contains(Path.GetFileName(focus)) && messages.Contains("恢复"), "读档报警缺路径或恢复提示");
+                if (accountBefore != null)
+                {
+                    string advice = busy ? "请先关掉占用它的程序，再开服，不用恢复备份" : "请恢复同批备份";
+                    string wrong = busy ? "请恢复同批备份" : "不用恢复备份";
+                    foreach (var text in new[] { messages, world.SaveAlert })
+                        Check.That(text.Contains(busy ? focus : account) && text.Contains(advice) && !text.Contains(wrong),
+                            "提交标记提示不符 " + world.SaveAlert);
+                }
+                else Check.That(messages.Contains(Path.GetFileName(focus)) && messages.Contains("恢复"), "读档报警缺路径或恢复提示");
                 world.SaveAccounts();
+                if (accountBefore != null)
+                    Check.That(accountBefore.SequenceEqual(File.ReadAllBytes(account)), "启动失败后账号档发生变化");
                 Check.That(original == null ? !File.Exists(focus) : original.SequenceEqual(File.ReadAllBytes(focus)),
                     "失败后原档发生变化");
             }
