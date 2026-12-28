@@ -133,6 +133,7 @@ public partial class Envir
             if (opening)
             {
                 DungeonSystem.LoadCounts();
+                MapParameters.LoadVisits();
                 ReportLegacyNames();
                 ItemInstanceStore.Load(NextUserItemID);
                 LoadGuilds();
