@@ -2709,8 +2709,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        var read = File.ReadAllLines(param[0]);
-                        failed = !read.Contains(player.Name);
+                        failed = !InNameList(param[0], player.Name);
                         break;
 
                     case CheckType.CheckGuildNameList:
@@ -2720,8 +2719,7 @@ namespace Server.MirObjects
                             break;
                         }
 
-                        read = File.ReadAllLines(param[0]);
-                        failed = player.MyGuild == null || !read.Contains(player.MyGuild.Name);
+                        failed = player.MyGuild == null || !InNameList(param[0], player.MyGuild.Name);
                         break;
 
                     case CheckType.IsAdmin:
@@ -4049,36 +4047,22 @@ namespace Server.MirObjects
 
                     case ActionType.AddNameList:
                         {
-                            var tempString = param[0];
-                            if (File.ReadAllLines(tempString).All(t => player.Name != t))
-                            {
-                                using (var line = File.AppendText(tempString))
-                                {
-                                    line.WriteLine(player.Name);
-                                }
-                            }
+                            EditNameList(param[0], player.Name, add: true);
                         }
                         break;
 
 
                     case ActionType.AddGuildNameList:
                         {
-                            var tempString = param[0];
                             if (player.MyGuild == null) break;
-                            if (File.ReadAllLines(tempString).All(t => player.MyGuild.Name != t))
-                            {
-                                using (var line = File.AppendText(tempString))
-                                {
-                                    line.WriteLine(player.MyGuild.Name);
-                                }
-                            }
+                            EditNameList(param[0], player.MyGuild.Name, add: true);
                         }
                         break;
                     case ActionType.DelNameList:
                         {
                             var tempString = param[0];
                             if (!File.Exists(tempString)) break;
-                            File.WriteAllLines(tempString, File.ReadLines(tempString).Where(l => l != player.Name).ToList());
+                            EditNameList(tempString, player.Name, add: false);
                         }
                         break;
 
@@ -4087,7 +4071,7 @@ namespace Server.MirObjects
                             if (player.MyGuild == null) break;
                             var tempString = param[0];
                             if (!File.Exists(tempString)) break;
-                            File.WriteAllLines(tempString, File.ReadLines(tempString).Where(l => l != player.MyGuild.Name).ToList());
+                            EditNameList(tempString, player.MyGuild.Name, add: false);
                         }
                         break;
                     case ActionType.ClearNameList:
