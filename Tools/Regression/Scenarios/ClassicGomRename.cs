@@ -27,7 +27,7 @@ internal sealed class ClassicGomRenameProfile() : ClassicGomProfile("Rename")
         admin.CurrentMapIndex = admin.BindMapIndex = 2;
         CharacterExtraStore.Get(admin).OfflinePlay = new OfflinePlayRecord { FromUtc = DateTime.UtcNow.AddMinutes(-10), Minutes = 5, ExpPerMinute = 1000 };
         world.SaveAccounts();
-        CharacterExtraStore.Save();
+        CharacterExtraStore.TrySave();
 
         void Rent(CharacterInfo owner, CharacterInfo borrower, UserItem item)
         {

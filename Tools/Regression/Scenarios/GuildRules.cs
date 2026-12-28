@@ -140,7 +140,7 @@ internal static partial class Scenarios
                 owned.GuildInfo.AttackerID == home.Guildindex && owned.GuildInfo.NeedSave, "城堡还记着它，或者动了城库");
             Check.That(target.GuildInfo.AttackerID == -1 && target.GuildInfo.Owner == home.Guildindex && target.KingPoints.Count == 0 &&
                 flag.Guild == null && target.ControlPoints[flag].Keys.Single() == home, "攻方、积分或旗子还留着");
-            Check.That(File.ReadAllText(Path.Combine(Settings.ConquestsPath, "91.script-war.json")).Contains("\"Applicants\":[]"), "登记名单还留着");
+            Check.That(ScriptWarRecord(target).Contains("\"Applicants\":[]"), "登记名单还留着");
             Check.That(world.GuildsAtWar.Count == 0 && home.WarringGuilds.Count == 0 && home.AllyGuilds.Count == 0, "行会战或联盟还留着");
         });
         Run("还有别人时唯一的会长不能走", () =>

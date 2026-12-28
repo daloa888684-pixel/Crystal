@@ -42,12 +42,11 @@ internal static partial class Scenarios
         }
         Open("验收甲会", "验收乙会", "验收丙会");
         long half = Settings.Minute * Settings.Guild_WarTime / 2;
-        void Minute() => typeof(Envir).Assembly.GetType("Server.MirEnvir.GuildWarStore")!.GetMethod("Save", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [world]);
         Run("重开后接着打", () =>
         {
             Check.That(world.Guilds[0].GoToWar(world.Guilds[1]), "没开战");
             world.GuildsAtWar[0].TimeRemaining = half;
-            Minute();
+            Check.That(world.TrySaveEditedAccounts(), "没存上");
             Open("验收甲会", "验收乙会", "验收丙会");
             Check.That(world.GuildsAtWar.Count == 1 && world.GuildsAtWar[0].TimeRemaining == half, $"剩 {world.GuildsAtWar.Count} 场");
             Check.That(world.Guilds[0].WarringGuilds.Contains(world.Guilds[1]) && world.Guilds[1].WarringGuilds.Contains(world.Guilds[0]) && !world.Guilds[2].IsAtWar(), "敌对关系不对");
@@ -68,7 +67,7 @@ internal static partial class Scenarios
             Check.That(world.GuildsAtWar.Count == 1, "前面的记录没有了");
             world.GuildsAtWar[0].EndWar();
             world.GuildsAtWar.Clear();
-            Minute();
+            Check.That(world.TrySaveEditedAccounts(), "没存上");
             Open("验收甲会", "验收乙会", "验收丙会");
             Check.That(world.GuildsAtWar.Count == 0, "又打起来了");
         });

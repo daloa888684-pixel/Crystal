@@ -232,9 +232,9 @@ namespace Server.MirEnvir
             lock (Lock) _data = Store.Load();
         }
 
-        public static void SaveData()
+        internal static DurableStore.Extra Capture()
         {
-            lock (Lock) Store.Save(() =>
+            lock (Lock) return Store.Capture(() =>
             {
                 long now = NowTicks;
                 var file = new DataFile

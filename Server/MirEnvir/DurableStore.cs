@@ -1,23 +1,30 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Server.MirEnvir;
 
-/// <summary>所有新文件在目标目录落盘。账号、实例属性、行会及城堡使用同一提交记录。</summary>
+/// <summary>所有新文件在目标目录落盘。账号、实例属性、行会、城堡、脚本变量这类小文件和二手货使用同一提交记录。</summary>
 internal static class DurableStore
 {
     private static readonly string Marker = Envir.AccountPath + ".pending";
     /// <summary>和账号同一批提交的行会或城堡文件。Index 是文件名里的编号。</summary>
     internal readonly record struct Companion(bool Castle, int Index, byte[] Data);
+    /// <summary>
+    /// 同一批里的其他文件。Key 是小文件的文件名，或者 goods/编号（二手货）、siege/编号（攻城登记）。
+    /// KeepOld 表示提交以后把换下来的那份留成 .bak。
+    /// </summary>
+    internal sealed record Extra(string Key, byte[] Data, bool KeepOld = false, Action Published = null);
 
     // Guilds 为旧记录里“0 起连续几个行会文件”。新记录写 -1 并逐个列出编号，旧程序遇到会停下而不是错误恢复。
-    private sealed record Record(Guid Batch, int Guilds, bool Details, string[] Created, int[] GuildFiles = null, int[] CastleFiles = null)
+    private sealed record Record(Guid Batch, int Guilds, bool Details, string[] Created, int[] GuildFiles = null, int[] CastleFiles = null, string[] Extras = null)
     {
         internal int[] GuildNumbers => GuildFiles ?? Enumerable.Range(0, Guilds).ToArray();
         internal int[] CastleNumbers => CastleFiles ?? Array.Empty<int>();
         internal bool Known => Batch != Guid.Empty && Created != null && (GuildFiles == null ? Guilds >= 0 && CastleFiles == null
                 : Guilds == -1 && CastleFiles != null && Listed(GuildFiles) && Listed(CastleFiles)) &&
-            Created.LongLength == (GuildFiles?.LongLength ?? Guilds) + (CastleFiles?.LongLength ?? 0) + (Details ? 2 : 1);
+            (Extras == null || GuildFiles != null && Extras.All(key => ExtraFile(key) != null) && Extras.Distinct().Count() == Extras.Length) &&
+            Created.LongLength == (GuildFiles?.LongLength ?? Guilds) + (CastleFiles?.LongLength ?? 0) + (Extras?.LongLength ?? 0) + (Details ? 2 : 1);
 
         private static bool Listed(int[] numbers) => numbers.All(n => n >= 0) && numbers.Distinct().Count() == numbers.Length;
     }
@@ -81,8 +88,20 @@ internal static class DurableStore
         "Server.MirScriptVars.json", "Server.MirPlayerAttr.json", "Server.MirGomRates.json",
         "Server.MirExtra.json", "Server.MirItemDetails.json", "Server.MirItemTooltip.json",
         "Server.MirChatBans.json", "Server.MirMapVisits.json", "Server.MirMergeNames.json",
-        "Server.MirDungeon.json", "Server.MirMonDropLimits.json"
+        "Server.MirDungeon.json", "Server.MirMonDropLimits.json", "Server.MirGuildWars.json"
     };
+
+    // 只认这几种写法，提交记录里出现别的就不碰。
+    private static string ExtraFile(string key)
+    {
+        if (key == null) return null;
+        if (Sidecars.Contains(key)) return key;
+        foreach (var (kind, file) in new (string, Func<int, string>)[] { ("goods/", GoodsFile), ("siege/", SiegeFile) })
+            if (key.StartsWith(kind, StringComparison.Ordinal) && int.TryParse(key.AsSpan(kind.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&
+                key.Length == kind.Length + index.ToString(CultureInfo.InvariantCulture).Length)
+                return file(index);
+        return null;
+    }
 
     internal static void CleanInterruptedWrites()
     {
@@ -143,6 +162,8 @@ internal static class DurableStore
 
     internal static string GuildFile(int index) => Path.Combine(Settings.GuildPath, index + ".mgd");
     internal static string CastleFile(int index) => Path.Combine(Settings.ConquestsPath, index + ".mcd");
+    internal static string GoodsFile(int index) => Path.Combine(Settings.GoodsPath, index + ".msd");
+    internal static string SiegeFile(int index) => Path.Combine(Settings.ConquestsPath, index + ".script-war.json");
 
     private static Entry[] Targets(Record record)
     {
@@ -151,59 +172,84 @@ internal static class DurableStore
         var items = new List<Entry>();
         foreach (int i in record.GuildNumbers) items.Add(new Entry(GuildFile(i), suffix));
         foreach (int i in record.CastleNumbers) items.Add(new Entry(CastleFile(i), suffix));
+        foreach (string key in record.Extras ?? Array.Empty<string>()) items.Add(new Entry(ExtraFile(key), suffix));
         if (record.Details) items.Add(new Entry(ItemInstanceStore.PathName, suffix));
         items.Add(new Entry(Envir.AccountPath, suffix));
         return items.ToArray();
     }
 
-    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<Companion> companions, bool firstWrite = false)
+    /// <summary>一批里哪个文件没写成。整批都会退回，报警时要说清楚是谁挡住的。</summary>
+    internal sealed class BlockedFileException(string file, Exception error) : IOException($"{file}：{error.Message}", error)
     {
-        if (companions.Count == 0 && details == null)
+        internal string File { get; } = file;
+    }
+
+    internal static void Commit(byte[] account, byte[] details, IReadOnlyList<Companion> companions, bool firstWrite = false,
+        IReadOnlyList<Extra> extras = null)
+    {
+        extras ??= Array.Empty<Extra>();
+        if (companions.Count == 0 && extras.Count == 0 && details == null)
         {
             Write(Envir.AccountPath, w => w.Write(account), !firstWrite);
             return;
         }
         var id = Guid.NewGuid();
         var ordered = companions.OrderBy(file => file.Castle).ToArray();
-        var created = new string[ordered.Length + (details != null ? 2 : 1)];
+        var contents = ordered.Select(file => file.Data).Concat(extras.Select(file => file.Data)).ToList();
+        if (details != null) contents.Add(details);
+        contents.Add(account);
+        var created = new string[contents.Count];
         var record = new Record(id, -1, details != null, created,
             ordered.Where(file => !file.Castle).Select(file => file.Index).ToArray(),
-            ordered.Where(file => file.Castle).Select(file => file.Index).ToArray());
+            ordered.Where(file => file.Castle).Select(file => file.Index).ToArray(),
+            extras.Count == 0 ? null : extras.Select(file => file.Key).ToArray());
         var entries = Targets(record);
         string markerTemp = Marker + "." + id.ToString("N");
+        string current = Envir.AccountPath;
         bool pending = false;
         try
         {
             for (int i = 0; i < entries.Length; ++i)
             {
                 var entry = entries[i];
-                byte[] bytes = i < ordered.Length ? ordered[i].Data : i == entries.Length - 1 ? account : details;
+                byte[] bytes = contents[i];
+                current = entry.Target;
                 if (Directory.Exists(entry.Target)) throw new IOException("目标是目录 " + entry.Target);
                 if (firstWrite && entry.Target == Envir.AccountPath && File.Exists(entry.Target))
                     throw new IOException("初始化过程中出现已有账号库，已停止覆盖。");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(entry.Target))!);
                 if (!File.Exists(entry.Target)) created[i] = Convert.ToHexString(SHA256.HashData(bytes));
                 Stage(entry.Temp, bytes);
             }
+            current = Marker;
             Stage(markerTemp, JsonSerializer.SerializeToUtf8Bytes(record));
             File.Move(markerTemp, Marker);
             pending = true;
             for (int i = 0; i < entries.Length; ++i)
             {
                 var entry = entries[i];
+                current = entry.Target;
                 if (created[i] != null) File.Move(entry.Temp, entry.Target);
                 else File.Replace(entry.Temp, entry.Target, entry.Previous);
             }
             File.Delete(Marker);
             pending = false;
+            for (int i = 0; i < extras.Count; ++i)
+            {
+                var entry = entries[ordered.Length + i];
+                if (!extras[i].KeepOld || created[ordered.Length + i] != null) continue;
+                try { File.Move(entry.Previous, entry.Target + ".bak", true); }
+                catch (Exception error) { RuntimeGuard.Report("留上一份 " + entry.Target, error); }
+            }
         }
-        catch
+        catch (Exception error)
         {
             if (pending)
             {
                 RollBack(entries, record);
                 pending = false;
             }
-            throw;
+            throw new BlockedFileException(current, error);
         }
         finally
         {

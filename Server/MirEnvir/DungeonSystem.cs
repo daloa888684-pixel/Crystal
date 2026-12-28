@@ -319,27 +319,21 @@ namespace Server.MirEnvir
             }
         }
 
-        private static void SaveCounts()
-        {
-            try
-            {
-                string day = DayKey();
-                //只留今天的记录，文件不会越来越大
-                var keep = new Dictionary<int, Dictionary<string, CountEntry>>();
-                foreach (var pair in _counts)
-                {
-                    var today = pair.Value.Where(x => x.Value.Day == day && x.Value.Count > 0).ToDictionary(x => x.Key, x => x.Value);
-                    if (today.Count > 0) keep[pair.Key] = today;
-                }
+        private static int _countsChanged;
 
-                string tmp = CountFile + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(keep), new UTF8Encoding(false));
-                File.Move(tmp, CountFile, true);
-            }
-            catch (Exception ex)
+        /// <summary>有改动才取，和账号同一批提交。次数、门票和奖励断电以后要么都在，要么都回到上一次存盘。</summary>
+        internal static DurableStore.Extra CaptureCounts()
+        {
+            if (Interlocked.Exchange(ref _countsChanged, 0) == 0) return null;
+            string day = DayKey();
+            //只留今天的记录，文件不会越来越大
+            var keep = new Dictionary<int, Dictionary<string, CountEntry>>();
+            foreach (var pair in _counts)
             {
-                MessageQueue.Enqueue("副本次数文件保存失败：" + ex.Message);
+                var today = pair.Value.Where(x => x.Value.Day == day && x.Value.Count > 0).ToDictionary(x => x.Key, x => x.Value);
+                if (today.Count > 0) keep[pair.Key] = today;
             }
+            return new DurableStore.Extra(Path.GetFileName(CountFile), JsonSerializer.SerializeToUtf8Bytes(keep));
         }
 
         public static int TodayCount(PlayerObject player, string dungeon)
@@ -356,7 +350,7 @@ namespace Server.MirEnvir
             if (!_counts.TryGetValue(player.Info.Index, out var map))
                 _counts[player.Info.Index] = map = new Dictionary<string, CountEntry>(StringComparer.OrdinalIgnoreCase);
             map[dungeon] = new CountEntry { Day = DayKey(), Count = Math.Max(0, count) };
-            SaveCounts();
+            Interlocked.Exchange(ref _countsChanged, 1);
         }
 
         public static int RemainCount(PlayerObject player, DungeonInfo info)

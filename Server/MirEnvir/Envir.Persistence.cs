@@ -23,11 +23,18 @@ public partial class Envir
     // 上次和账号一起提交成功的行会、城堡内容。按内容比较，哪里改了行会都不会漏存。
     private readonly Dictionary<string, byte[]> publishedCompanions = new();
     private bool guildSkipped;
+    // 取出来还没提交成的小文件和二手货。改动标记取的时候就清了，没提交成要跟着下一批再写。只在持有 AccountPublication 时动。
+    private readonly Dictionary<string, DurableStore.Extra> waitingExtras = new();
+    private volatile bool saveAccountsSoon;
+
+    /// <summary>主循环下一秒就存一次账号，不等定时。</summary>
+    internal void SaveAccountsSoon() => saveAccountsSoon = Running;
 
     /// <summary>重新读档前调用：上次运行留下的城堡和比较记录不能写到刚换回来的存档上。</summary>
     private void ForgetCompanions()
     {
         publishedCompanions.Clear();
+        waitingExtras.Clear();
         ConquestList.Clear();
     }
 
@@ -80,22 +87,27 @@ public partial class Envir
             try { ReportVolumeSpace(new DriveInfo(Path.GetPathRoot(Path.GetFullPath(AccountPath))).AvailableFreeSpace); }
             catch (Exception error) { Alarm(Area.磁盘空间, "无法检查存档磁盘", error); }
         }
+        if (saveAccountsSoon && !Saving)
+        {
+            saveAccountsSoon = false;
+            BeginSaveAccounts();
+        }
         if (saveFailures.IsEmpty) return;
         foreach (var pair in saveFailures)
         {
             if (pair.Value.Due > Time) continue;
             switch (pair.Key)
             {
-                case Area.账号: BeginSaveAccounts(); break;
+                case Area.账号:
+                case Area.商品:
+                case Area.脚本变量:
+                case Area.角色扩展:
+                case Area.角色属性:
+                case Area.倍率: BeginSaveAccounts(); break;
                 case Area.账号补存: TrySaveAccounts(); break;
                 case Area.世界: SaveWorldOnTick(); break;
                 case Area.行会: SaveGuilds(); break;
                 case Area.城堡: SaveConquests(); break;
-                case Area.商品: SaveGoods(); break;
-                case Area.脚本变量: ScriptVars.Save(); break;
-                case Area.角色扩展: CharacterExtraStore.Save(); break;
-                case Area.角色属性: PlayerAttrSystem.SaveData(); break;
-                case Area.倍率: GomAdminRates.SaveData(); break;
             }
         }
     }
@@ -183,6 +195,8 @@ public partial class Envir
                 catch (Exception error) { Alarm(Area.账号备份, "配套备份准备失败，继续保存主档", error); }
             }
             accountBatchIncomplete = true;
+            CaptureExtras();
+            var extras = waitingExtras.Values.ToArray();
             using var stream = new MemoryStream();
             SaveAccounts(stream);
             byte[] account = stream.ToArray();
@@ -193,7 +207,12 @@ public partial class Envir
                 lock (AccountPublication)
                 {
                     if (batch <= publishedAccountBatch) return;
-                    DurableStore.Commit(account, details, companions, creating);
+                    DurableStore.Commit(account, details, companions, creating, extras);
+                    foreach (var file in extras)
+                    {
+                        if (waitingExtras.TryGetValue(file.Key, out var latest) && ReferenceEquals(latest, file)) waitingExtras.Remove(file.Key);
+                        file.Published?.Invoke();
+                    }
                     foreach (var file in companions)
                         publishedCompanions[CompanionPath(file)] = SHA256.HashData(file.Data);
                     observedAccounts = true;
@@ -222,7 +241,7 @@ public partial class Envir
                             {
                                 ItemInstanceStore.Retry(details);
                                 captured.ForEach(restore => restore());
-                                Alarm(Area.账号, AccountPath, error, true);
+                                Alarm(Area.账号, (error as DurableStore.BlockedFileException)?.File ?? AccountPath, error, true);
                             }
                         }
                     }
@@ -251,7 +270,7 @@ public partial class Envir
         {
             ItemInstanceStore.Retry(details);
             captured.ForEach(restore => restore());
-            Alarm(Area.账号, AccountPath, error, true);
+            Alarm(Area.账号, (error as DurableStore.BlockedFileException)?.File ?? AccountPath, error, true);
             // 停服没有下一轮重试，主档写不进时另留一整份。
             if (stopping)
             {
@@ -340,6 +359,13 @@ public partial class Envir
         Directory.CreateDirectory(castlePath);
         foreach (var castle in ConquestList.Where(castle => castle.Info != null))
             DurableStore.Write(Path.Combine(castlePath, castle.Info.Index + ".mcd"), castle.Save);
+        // 小文件和二手货只留和磁盘上不一样的。标记不动，放开以后照样进下一批。
+        foreach (var file in new[] { CharacterExtraStore.Capture(), ScriptVars.Capture(), PlayerAttrSystem.Capture(), GomAdminRates.Capture() })
+            if (file != null) DurableStore.Write(Path.Combine(directory, file.Key), writer => writer.Write(file.Data));
+        string goodsPath = Path.Combine(directory, "Goods");
+        Directory.CreateDirectory(goodsPath);
+        foreach (var npc in MapList.SelectMany(map => map.NPCs).Where(npc => npc.Info.Index >= 0 && npc.NeedSave))
+            DurableStore.Write(Path.Combine(goodsPath, npc.Info.Index + ".msd"), writer => writer.Write(GoodsRecord(npc)));
         // 不能再次进入尚未完成的侧文件写入过程。主档最后生成，目录永不自动覆盖运行数据。
         DurableStore.Write(Path.Combine(directory, Path.GetFileName(AccountPath)), WriteAccountContents);
         Alarm(Area.账号补存, $"等待替换超时，已另存 {directory}。主档未确认，请勿直接覆盖", retry: true);
@@ -378,36 +404,80 @@ public partial class Envir
 
     private void SaveConquests(bool forced = false) => TrySaveAccounts();
 
-    private bool SaveGoods(bool forced = false)
+    /// <summary>
+    /// 取这一刻的脚本变量、角色扩展这些小文件，还有二手货、行会战和攻城登记。里面记的“领过没有”和账号里的东西是连着的，
+    /// 二手货更是从背包里来的，所以都跟账号同一批提交，断在中间两边一起退回上一次。
+    /// </summary>
+    private void CaptureExtras()
     {
-        bool success = true;
+        // 这四份每次都整份比较，没有变化就不写，也不再写上次没提交成的旧内容。
+        Latest("Server.MirExtra.json", CharacterExtraStore.Capture());
+        Latest("Server.MirScriptVars.json", ScriptVars.Capture());
+        Latest("Server.MirPlayerAttr.json", PlayerAttrSystem.Capture());
+        Latest("Server.MirGomRates.json", GomAdminRates.Capture());
+        Changed(ItemTooltipStore.Capture());
+        Changed(MapParameters.CaptureVisits());
+        Changed(DungeonSystem.CaptureCounts());
+        if (this != Main) return;
+        Latest(GuildWarStore.FileName, GuildWarStore.Capture(this));
+        foreach (var castle in Conquests) Changed(castle.CaptureScriptWar());
+        bool goodsRead = true;
         foreach (var map in MapList)
         foreach (var npc in map.NPCs)
         {
-            if (npc.Info.Index < 0) continue;
+            if (npc.Info.Index < 0 || !npc.NeedSave) continue;
             try
             {
-                if (forced) npc.ProcessGoods(true);
-                if (!npc.NeedSave) continue;
-                Directory.CreateDirectory(Settings.GoodsPath);
-                DurableStore.Write(Path.Combine(Settings.GoodsPath, npc.Info.Index + ".msd"), writer =>
-                {
-                    writer.Write(9999);
-                    writer.Write(Version);
-                    writer.Write(CustomVersion);
-                    writer.Write(npc.UsedGoods.Count);
-                    foreach (var item in npc.UsedGoods) item.Save(writer);
-                });
+                Changed(new DurableStore.Extra($"goods/{npc.Info.Index}", GoodsRecord(npc)));
                 npc.NeedSave = false;
             }
             catch (Exception error)
             {
-                success = false;
-                npc.NeedSave = true;
-                Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货存盘失败", error, true);
+                goodsRead = false;
+                Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货没有存进这一批", error, true);
             }
         }
-        if (success) Recovered(Area.商品);
-        return success;
+        if (goodsRead) Recovered(Area.商品);
+
+        void Latest(string key, DurableStore.Extra file)
+        {
+            if (file == null) waitingExtras.Remove(key);
+            else waitingExtras[key] = file;
+        }
+
+        void Changed(DurableStore.Extra file)
+        {
+            if (file != null) waitingExtras[file.Key] = file;
+        }
+    }
+
+    private static byte[] GoodsRecord(NPCObject npc)
+    {
+        using var data = new MemoryStream();
+        using var writer = new BinaryWriter(data);
+        writer.Write(9999);
+        writer.Write(Version);
+        writer.Write(CustomVersion);
+        writer.Write(npc.UsedGoods.Count);
+        foreach (var item in npc.UsedGoods) item.Save(writer);
+        writer.Flush();
+        return data.ToArray();
+    }
+
+    // 停服或重载 NPC 之前，把回购里的东西收进二手货，再马上和账号一起存。
+    private bool SaveGoods()
+    {
+        bool collected = true;
+        foreach (var npc in MapList.SelectMany(map => map.NPCs))
+        {
+            if (npc.Info.Index < 0) continue;
+            try { npc.ProcessGoods(true); }
+            catch (Exception error)
+            {
+                collected = false;
+                Alarm(Area.商品, $"NPC {npc.Info.Index} 二手货没有收好", error, true);
+            }
+        }
+        return TrySaveAccounts() && collected && !saveFailures.ContainsKey(Area.商品);
     }
 }

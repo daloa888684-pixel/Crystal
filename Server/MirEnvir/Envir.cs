@@ -2224,7 +2224,6 @@ namespace Server.MirEnvir
                             saveTime = Time + (long)saveMinutes * Settings.Minute;
                             RuntimeGuard.Run("提交账号存盘", this, static world => world.BeginSaveAccounts());
                             RuntimeGuard.Run("世界库存盘", this, static world => world.SaveWorldOnTick());
-                            RuntimeGuard.Run("商品存盘", this, static world => world.SaveGoods());
                         }
 
                         var nowOnline = M2ConsoleOptions.Current;
@@ -2277,7 +2276,7 @@ namespace Server.MirEnvir
 
                 RuntimeGuard.Run("结束怪物调度", FinishMonsterWorkers);
                 ShutdownStep("玩家下线", StopNetwork);
-                ShutdownStep("二手货", () => SaveGoods(true));
+                ShutdownStep("二手货", () => SaveGoods());
                 ShutdownStep("每日限爆计数", () => DropVisibility.SaveUsage());
                 ShutdownStep("清场", StopEnvir);
                 ShutdownStep("账号", SaveFinalAccounts);
@@ -2436,7 +2435,6 @@ namespace Server.MirEnvir
                     }
                     catch (Exception error) { RuntimeGuard.Report("行会战", error); }
                 }
-                GuildWarStore.Save(this);
             }
 
             if (Time >= guildTime)
@@ -2730,13 +2728,6 @@ namespace Server.MirEnvir
 
         private void SaveAccounts(Stream stream)
         {
-            CharacterExtraStore.Save();
-            ItemTooltipStore.Save();
-            MapParameters.SaveVisits();
-            ScriptVars.Save(); //脚本持久变量（feature-script-vars）
-            PlayerAttrSystem.SaveData(); //人物属性和自定义BUFF（claude/player-attr-buff，单独文件 Server.MirPlayerAttr.json）
-            GomAdminRates.SaveData(); //个人和地图倍率（claude/gom-admin-rates，单独文件 Server.MirGomRates.json）
-
             using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
             WriteAccountContents(writer);
         }
@@ -5611,7 +5602,7 @@ namespace Server.MirEnvir
 
         public void ReloadNPCs()
         {
-            if (!SaveGoods(true))
+            if (!SaveGoods())
             {
                 MessageQueue.Enqueue("【存档报警】二手货未保存，已取消重载 NPC。");
                 return;

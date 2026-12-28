@@ -64,24 +64,8 @@ namespace Server.MirEnvir
             }
         }
 
-        public static void Save()
-        {
-            if (Interlocked.Exchange(ref _dirty, 0) == 0) return;
-            try
-            {
-                string next = DataPath + ".tmp";
-                using (FileStream stream = File.Create(next))
-                {
-                    JsonSerializer.Serialize(stream, Items.ToArray().ToDictionary(pair => pair.Key, pair => pair.Value));
-                    stream.Flush(true);
-                }
-                File.Move(next, DataPath, true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Interlocked.Exchange(ref _dirty, 1);
-                MessageQueue.Instance.Enqueue($"物品提示框：保存数据失败 {ex.Message}");
-            }
-        }
+        /// <summary>有改动才取，和账号同一批提交。</summary>
+        internal static DurableStore.Extra Capture() => Interlocked.Exchange(ref _dirty, 0) == 0 ? null
+            : new DurableStore.Extra(DataPath, JsonSerializer.SerializeToUtf8Bytes(Items.ToArray().ToDictionary(pair => pair.Key, pair => pair.Value)));
     }
 }

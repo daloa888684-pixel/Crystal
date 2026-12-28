@@ -281,17 +281,18 @@ internal static partial class Scenarios
     {
         (string Path, Action Read, Action Save, string Sample)[] items =
         [
-            (ScriptVars.FilePath, ScriptVars.Load, ScriptVars.Save, """{"Global":{"Int":{"G7":723}},"Players":{}}"""),
-            (CharacterExtraStore.FilePath, CharacterExtraStore.Load, CharacterExtraStore.Save, """{"1":{"Rebirth":723}}"""),
-            (PlayerAttrSystem.FilePath, PlayerAttrSystem.LoadData, PlayerAttrSystem.SaveData,
+            (ScriptVars.FilePath, ScriptVars.Load, world.SaveAccounts, """{"Global":{"Int":{"G7":723}},"Players":{}}"""),
+            (CharacterExtraStore.FilePath, CharacterExtraStore.Load, world.SaveAccounts, """{"1":{"Rebirth":723}}"""),
+            (PlayerAttrSystem.FilePath, PlayerAttrSystem.LoadData, world.SaveAccounts,
                 """{"Players":{"1":{"Sources":{"旧配置":{"防御":723}}}}}"""),
-            (GomAdminRates.FilePath, GomAdminRates.LoadData, GomAdminRates.SaveData,
+            (GomAdminRates.FilePath, GomAdminRates.LoadData, world.SaveAccounts,
                 """{"AllMaps":null,"Players":{},"Maps":{"比奇":{"Rate":723}}}""")
         ];
         void Retry(long time)
         {
             typeof(Envir).GetProperty(nameof(Envir.Time))!.SetValue(world, time);
             typeof(Envir).GetMethod("CheckSaveRetries", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(world, null);
+            Check.That(SpinWait.SpinUntil(() => !world.Saving, TimeSpan.FromSeconds(6)), "重试没有结束");
         }
         foreach (var (file, read, save, sample) in items)
         {

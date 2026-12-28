@@ -410,7 +410,7 @@ internal static partial class Scenarios
                 writer.Write(0);
             }
             File.WriteAllText(path + "o", "保留");
-            Invoke("SaveGoods", true);
+            Invoke("SaveGoods");
             using var reader = new BinaryReader(File.OpenRead(path));
             Check.That(reader.ReadInt32() == 9999 && reader.ReadInt32() == Envir.Version &&
                 reader.ReadInt32() == Envir.CustomVersion && reader.ReadInt32() == 1 && !npc.NeedSave &&
