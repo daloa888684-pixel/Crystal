@@ -2926,10 +2926,16 @@ namespace Server.MirObjects
 
             damage = FitDamage(damage, armour);
             damage = armour + LimitScriptIncoming(attacker.LimitScriptOutgoing(damage - armour));
-            BroadcastDamageIndicator(DamageType.Hit, armour - damage);
+
+            // 守卫和弓箭守卫只显示这次实际扣掉的血。结算和脚本仍使用原伤害值。
+            bool guardHit = attacker is Guard;
+            int healthBefore = HP;
+            if (!guardHit) BroadcastDamageIndicator(DamageType.Hit, armour - damage);
 
             ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
+            if (guardHit && HP < healthBefore)
+                BroadcastDamageIndicator(DamageType.Hit, HP - healthBefore);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;
