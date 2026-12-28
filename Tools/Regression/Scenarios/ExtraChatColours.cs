@@ -45,6 +45,8 @@ internal static partial class Scenarios
                 saved.Contains($"{key}Tuning=默认值待调"), "整页保存或无效值回滚失败 " + key);
         }
         await lab.Stop();
+        int exitCode = lab.ExitCode(port);
+        Check.That(exitCode == 0, $"保存聊天配色后隔离服未正常退出，退出码 {exitCode}");
         await lab.Start(port, token, "resume-node");
         using (var actor = await Ready(1))
         {
