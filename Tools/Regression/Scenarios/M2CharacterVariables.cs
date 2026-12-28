@@ -93,6 +93,9 @@ internal static partial class Scenarios
         var unchanged = ReadM2PlayerNumbers(first, 0, 50);
         Check.That(failed && unchanged[0].Value == "5" && unchanged[40].Value == "12" &&
             File.ReadAllBytes(ScriptVars.FilePath).SequenceEqual(stored), "存档写入失败后仍有修改");
+        Reject(() => SaveM2PlayerNumbers(first, [new(rows[0], "8")]), "变量报警尚未补存就允许改值");
+        world.SaveAccounts();
+        Check.That(world.SaveAlert.Length == 0, world.SaveAlert);
         SaveM2PlayerNumbers(first, [new(rows[0], "0"), new(rows[40], "-39"), new(rows[49], "9223372036854775807")]);
         SaveM2PlayerNumbers(first, [new(tail[0], "-9223372036854775808")]);
 

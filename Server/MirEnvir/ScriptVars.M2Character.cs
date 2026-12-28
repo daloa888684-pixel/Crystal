@@ -90,7 +90,8 @@ public static partial class ScriptVars
     public static void SaveM2PlayerStrings(CharacterInfo character, IReadOnlyList<M2CharacterEdit> changes) =>
         SaveM2CharacterVariables(character, changes, text: true);
 
-    private static void SaveM2CharacterVariables(CharacterInfo character, IReadOnlyList<M2CharacterEdit> changes, bool text)
+    private static void SaveM2CharacterVariables(CharacterInfo character, IReadOnlyList<M2CharacterEdit> changes, bool text) =>
+        Envir.EditSidecar(() =>
     {
         lock (Lock)
         {
@@ -146,5 +147,5 @@ public static partial class ScriptVars
             SaveSnapshot(_data.Global, all);
             _data.Players = all;
         }
-    }
+    });
 }
