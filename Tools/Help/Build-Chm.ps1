@@ -29,6 +29,8 @@ $contents = [Collections.Generic.List[string]]::new()
 $contents.Add('<LI><OBJECT type="text/sitemap"><param name="Name" value="全文搜索"><param name="Local" value="search.htm"></OBJECT>')
 $searchTopics = [Collections.Generic.List[object]]::new()
 $topicByFile = @{}
+$pictureByFile = @{}
+$images = Join-Path $documentationPath 'images'
 for ($index = 0; $index -lt $files.Count; $index++) {
     if ($files[$index].DirectoryName -eq $documentationPath) {
         $topicByFile[$files[$index].Name] = 'topic-{0:000}.htm' -f $index
@@ -50,6 +52,30 @@ $topics = for ($index = 0; $index -lt $files.Count; $index++) {
             if ($relative.StartsWith('./')) { $relative = $relative.Substring(2) }
             if (!$topicByFile.ContainsKey($relative)) { return $link.Value }
             return $link.Groups[1].Value + $topicByFile[$relative] + $link.Groups[3].Value + $link.Groups[4].Value
+        })
+        # 老编译器不能稳定处理 UTF-8 文件名和图注。只给当前手册实际引用的图片分配包内名。
+        $body = [regex]::Replace($body, '(?i)(<img\b[^>]*?\ssrc=")([^"]+)("[^>]*>)', {
+            param($image)
+            $relative = [Uri]::UnescapeDataString([Net.WebUtility]::HtmlDecode($image.Groups[2].Value))
+            if ($relative.StartsWith('./')) { $relative = $relative.Substring(2) }
+            if ($relative -notmatch '^images/') { return $image.Value }
+            if ($relative -notmatch '^images/[\p{L}\p{Nd}_-]+\.png$') { throw "Invalid manual image: $relative" }
+            if (!$pictureByFile.ContainsKey($relative)) {
+                $picture = Get-Item -LiteralPath (Join-Path $documentationPath $relative)
+                if ($picture.PSIsContainer -or ($picture.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    ((Get-Item -LiteralPath $images).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw "Invalid manual image: $relative"
+                }
+                $name = 'images/figure-{0:000}.png' -f $pictureByFile.Count
+                [void][IO.Directory]::CreateDirectory((Join-Path $workPath 'images'))
+                [IO.File]::Copy($picture.FullName, (Join-Path $workPath $name))
+                $pictureByFile[$relative] = $name
+            }
+            $tag = $image.Groups[1].Value + $pictureByFile[$relative] + $image.Groups[3].Value
+            return [regex]::Replace($tag, '[^\x00-\x7f]+', {
+                param($value)
+                [Text.Encodings.Web.HtmlEncoder]::Default.Encode($value.Value)
+            })
         })
     }
     $name = 'topic-{0:000}.htm' -f $index
@@ -82,22 +108,7 @@ $body
     $name
 }
 
-$pictures = @(
-    $images = Join-Path $documentationPath 'images'
-    if (Test-Path -LiteralPath $images -PathType Container) {
-        foreach ($picture in Get-ChildItem -LiteralPath $images -Filter 'script-ui-*.png' -File) {
-            if ($picture.Name -notmatch '^script-ui-[a-z0-9-]+\.png$' -or
-                ($picture.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                throw "Invalid manual image name: $($picture.Name)"
-            }
-            $relative = 'images/' + $picture.Name
-            $staged = Join-Path $workPath $relative
-            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $staged))
-            [IO.File]::Copy($picture.FullName, $staged)
-            $relative
-        }
-    }
-)
+$pictures = @($pictureByFile.Values | Sort-Object)
 $searchFiles = @('search.htm', 'search.js', 'search-index.js')
 [IO.File]::Copy((Join-Path $PSScriptRoot 'FullTextSearch.htm'), (Join-Path $workPath 'search.htm'))
 [IO.File]::Copy((Join-Path $PSScriptRoot 'Search.js'), (Join-Path $workPath 'search.js'))
@@ -118,7 +129,7 @@ Compiled file=manual.chm
 Contents file=contents.hhc
 Default topic=search.htm
 Display compile progress=No
-Full-text search=No
+Full-text search=Yes
 Language=0x804 Chinese (PRC)
 Title=雄哥引擎帮助文档
 
@@ -126,7 +137,33 @@ Title=雄哥引擎帮助文档
 $((@($topics) + $searchFiles + $pictures) -join [Environment]::NewLine)
 "@
 [IO.File]::WriteAllText((Join-Path $workPath 'contents.hhc'), $toc, $projectEncoding)
-[IO.File]::WriteAllText((Join-Path $workPath 'manual.hhp'), $project, $projectEncoding)
+[IO.File]::WriteAllText((Join-Path $workPath 'manual.hhp'), $project.ReplaceLineEndings([Environment]::NewLine) + [Environment]::NewLine, $projectEncoding)
+
+# 便携版 HTML Help Workshop 的索引组件只对本次编译生效，无需注册到系统。
+$compilerFolder = Split-Path -Parent $compilerPath
+$runtime = $null
+if ((Split-Path -Leaf $compilerPath) -ieq 'hhc.exe' -and
+    (Test-Path -LiteralPath (Join-Path $compilerFolder 'itcc.dll') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $compilerFolder 'hha.dll') -PathType Leaf)) {
+    $runtime = Join-Path $workPath 'compiler'
+    [void][IO.Directory]::CreateDirectory($runtime)
+    foreach ($part in 'hhc.exe', 'hha.dll', 'itcc.dll') {
+        [IO.File]::Copy((Join-Path $compilerFolder $part), (Join-Path $runtime $part))
+    }
+    $compilerPath = Join-Path $runtime 'hhc.exe'
+    $manifest = @"
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity name="Crystal.HelpCompiler" type="win32" version="1.0.0.0" processorArchitecture="x86"/>
+  <file name="itcc.dll">
+    <comClass clsid="{4662DAA2-D393-11D0-9A56-00C04FB68BF7}" threadingModel="Both"/>
+    <comClass clsid="{4662DAA3-D393-11D0-9A56-00C04FB68BF7}" threadingModel="Both"/>
+    <comClass clsid="{4662DAA4-D393-11D0-9A56-00C04FB68BF7}" threadingModel="Both"/>
+  </file>
+</assembly>
+"@
+    [IO.File]::WriteAllText("$compilerPath.manifest", $manifest, $htmlEncoding)
+}
 
 $launch = @{
     FilePath = $compilerPath
@@ -138,14 +175,20 @@ $launch = @{
     RedirectStandardOutput = (Join-Path $workPath 'compiler.out')
     RedirectStandardError = (Join-Path $workPath 'compiler.err')
 }
-$process = Start-Process @launch
+try { $process = Start-Process @launch }
+finally {
+    if ($runtime) {
+        foreach ($part in 'hhc.exe.manifest', 'hhc.exe', 'hha.dll', 'itcc.dll') {
+            [IO.File]::Delete((Join-Path $runtime $part))
+        }
+        [IO.Directory]::Delete($runtime)
+    }
+}
 $compiled = Join-Path $workPath 'manual.chm'
 $diagnostics = Get-Content -LiteralPath $launch.RedirectStandardOutput -Raw
 $errors = [regex]::Matches($diagnostics ?? '', '(?m)^HHC\d+:\s*Error:[^\r\n]*')
-$missingIndexer = $process.ExitCode -eq 0 -and $errors.Count -eq 1 -and $errors[0].Value.StartsWith('HHC6003:')
-if (!(Test-Path -LiteralPath $compiled) -or
-    (!$missingIndexer -and ($process.ExitCode -ne 1 -or $errors.Count))) {
-    throw "HTML Help Workshop failed (exit $($process.ExitCode)). Check $workPath."
+if (!(Test-Path -LiteralPath $compiled) -or $process.ExitCode -ne 1 -or $errors.Count) {
+    throw "HTML Help Workshop failed (exit $($process.ExitCode)). Check $workPath. $($errors.Value -join ' ')"
 }
 $signature = [IO.File]::ReadAllBytes($compiled)
 if ($signature.Length -lt 4 -or [Text.Encoding]::ASCII.GetString($signature, 0, 4) -ne 'ITSF') {
@@ -165,10 +208,7 @@ foreach ($name in @('contents.hhc') + @($topics) + $searchFiles + $pictures) {
         throw "CHM verification failed on $name"
     }
 }
-if ($missingIndexer) {
-    Write-Warning 'HTML Help reported HHC6003. The native indexer is unavailable. The embedded full-text search page and data passed file verification.'
-}
-"Verified $($topics.Count) CHM topics and the table of contents."
+"Verified $($topics.Count) CHM topics, $($pictures.Count) images and the table of contents."
 "Verified the embedded bilingual full-text search files."
 [IO.File]::Copy($compiled, $output, $false)
 Get-FileHash -LiteralPath $output -Algorithm SHA256
