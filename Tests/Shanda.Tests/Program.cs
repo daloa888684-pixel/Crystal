@@ -31,6 +31,12 @@ static void Run(string root)
         Check(image.Bgra.AsSpan().SequenceEqual(expected), $"图号 {number} 全部像素");
     }
 
+    Check(ShandaLibrary.Accepts("Background.wzl") && ShandaLibrary.Accepts("物品.WIL") &&
+        !ShandaLibrary.Accepts("hum_CK.WZL") && !ShandaLibrary.Accepts("HairCbo4.wil") &&
+        !ShandaLibrary.Accepts("其他.tmp"), "按库名筛选");
+    Check(ShandaLibrary.Open(Path.Combine(root, "hum_ck.wzl"), messages.Add) == null &&
+        messages.Count == 0, "跳过的库不访问磁盘");
+
     // 输入按文件行序写，期望值独立按屏幕行序列出。
     byte[] indexed = [252, 0, 255, 77, 249, 250, 251, 88];
     byte[] indexedOut = [0,0,255,255, 0,255,0,255, 0,255,255,255, 255,0,0,255, 0,0,0,0, 255,255,255,255];
@@ -132,6 +138,30 @@ static void Run(string root)
     Console.WriteLine($"像素、偏移、索引及读取通过 {passed} 项，另并行读取 128 次");
 
     int good = passed;
+    // 保留完整的索引项，提示末尾字节。正常图和坏图之后的空号都仍能访问。
+    for (int tail = 1; tail <= 3; tail++)
+    foreach (bool wil in new[] { false, true })
+    {
+        var path = wil
+            ? Write(root, $"尾部{tail}.wil", WilHeader(16, false), 48, Frame(rgb565, 8), null)
+            : Write(root, $"尾部{tail}.wzl", new byte[64], 48, Frame(rgb565, type: 5), null);
+        using (var stream = File.Open(Path.ChangeExtension(path, wil ? ".WiX" : ".WzX"), FileMode.Append))
+            stream.Write(new byte[tail]);
+        messages.Clear();
+        using var lib = ShandaLibrary.Open(path, messages.Add);
+        Check(lib?.Count == 2 && lib.Read(1) == null && messages.Count == 1 &&
+            messages[0].Contains($"{tail} 字节"), "索引末尾的零头单独提示");
+        Pixels(lib, 0, 16, rgbOut);
+    }
+
+    var little = Write(root, "空位置.wzl", new byte[64], 48,
+        Frame([], type: 7, width: -3), Frame([], type: 7, height: -4), Frame(indexed, type: 3));
+    messages.Clear();
+    using (var lib = ShandaLibrary.Open(little, messages.Add))
+    {
+        Check(lib.Read(0) == null && lib.Read(1) == null && messages.Count == 0, "负尺寸视为空号");
+        Pixels(lib, 2, 8, indexedOut);
+    }
     void Rejected(ShandaLibrary lib, string path, int number, string why = "")
     {
         messages.Clear();
@@ -150,10 +180,22 @@ static void Run(string root)
     using (var lib = ShandaLibrary.Open(damaged, messages.Add))
     {
         Rejected(lib, damaged, 0, "还不支持图头 05 09");
-        for (int i = 1; i <= 10; i++) Rejected(lib, damaged, i);
+        for (int i = 1; i <= 10; i++)
+            if (i != 4) Rejected(lib, damaged, i);
+        messages.Clear();
+        for (int i = 0; i <= 10; i++)
+            Check(lib.Read(i) == null && messages.Count == 0, "记住各自坏图，不重复报告");
         Rejected(lib, damaged, -1);
         Rejected(lib, damaged, lib.Count);
         Pixels(lib, 12, 8, indexedOut);
+    }
+
+    var reports = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    using (var other = ShandaLibrary.Open(damaged, reports.Enqueue))
+    {
+        Parallel.For(0, 64, i => other.Read(i % 2));
+        Check(reports.Count == 2, "每个库各自记错，并行读取不重复提示");
+        Pixels(other, 12, 8, indexedOut);
     }
 
     var incomplete = Write(root, "不完整的图.wzl", new byte[64], 48,
@@ -198,7 +240,6 @@ static void Run(string root)
     BadFile(Path.Combine(root, "不存在.wzl"));
     BadFile(Write(root, "短头.wil", new byte[18], 52));
     BadFile(Write(root, "短索引.wzl", new byte[64], 20));
-    BadFile(Write(root, "错位索引.wzl", new byte[64], 49));
     BadFile(Write(root, "短色表.wil", new byte[64], 48));
     string missing = Path.Combine(root, "缺索引.wzl");
     File.WriteAllBytes(missing, new byte[64]);
