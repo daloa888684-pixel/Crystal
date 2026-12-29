@@ -398,6 +398,24 @@ namespace Server.MirEnvir
             return null;
         }
 
+        // 旧角色可能记着临时图，或在副本模板的非出生点原地回城。只为这次回城找出口。
+        internal static Map TownDestination(PlayerObject player, out Point location)
+        {
+            location = player.BindLocation;
+            Map bind = Envir.GetMap(player.BindMapIndex);
+            bool sameTemplate = bind != null && player.CurrentMap?.Info.Index == bind.Info.Index &&
+                (player.CurrentMap.DungeonInstance || player.CurrentLocation == player.BindLocation) &&
+                !Envir.StartPoints.Any(p => p.Info.Index == bind.Info.Index && p.Location == player.BindLocation) &&
+                Dungeons.Any(d => d.Instance && FindMap(d.MapName) == bind);
+            if (player.BindMapIndex >= 0 && bind?.DungeonInstance != true && !sameTemplate) return bind;
+
+            if (WorldCoordinateRules.TryEmergency(player, out Map town, out location)) return town;
+            if (MapParameters.FindExit(player, bind, out town, out location) && !town.DungeonInstance) return town;
+            // 没有其他可用的出口时，仍允许回到原先能进的常驻地图。
+            location = player.BindLocation;
+            return bind?.DungeonInstance == false ? bind : null;
+        }
+
         private static Map FindMap(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
@@ -986,10 +1004,9 @@ namespace Server.MirEnvir
                 if (!p.IsEmpty && player.Teleport(exit, p)) return;
             }
 
-            Map bind = Envir.GetMap(player.BindMapIndex);
-            if (bind != null && player.Teleport(bind, player.BindLocation)) return;
-
-            player.TeleportRandom(200, 0, Envir.GetMap(player.BindMapIndex));
+            Map bind = TownDestination(player, out Point location);
+            if (bind != null && !player.Teleport(bind, location))
+                player.TeleportRandom(200, 0, bind);
         }
 
         public static void Leave(PlayerObject player)

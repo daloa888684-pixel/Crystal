@@ -633,6 +633,11 @@ namespace Server.MirObjects
 
         private void OnParameterMapEnter(bool charge = true)
         {
+            if (NPCData.TryGetValue("NPCMoveMap", out var target) && target is Map { DungeonInstance: true } && target != CurrentMap)
+            {
+                NPCData.Remove("NPCMoveMap");
+                NPCData.Remove("NPCMoveCoord");
+            }
             _nextMapParameterCheck = 0;
             _lastMapRadius = -1;
             _mapNamesHidden = MapParameters.HideNames(CurrentMap);
@@ -1366,6 +1371,8 @@ namespace Server.MirObjects
         }
         protected override void SetBindSafeZone(SafeZoneInfo szi)
         {
+            // 独立副本和镜像里的安全区照常保护人物，回城点只记在常驻地图。
+            if (CurrentMap.DungeonInstance) return;
             BindLocation = szi.Location;
             BindMapIndex = CurrentMapIndex;
         }
@@ -1734,8 +1741,7 @@ namespace Server.MirObjects
         {
             if (!Dead) return;
 
-            Map temp = Envir.GetMap(BindMapIndex);
-            Point bindLocation = BindLocation;
+            Map temp = DungeonSystem.TownDestination(this, out Point bindLocation);
 
             if (PKRules.IsRed(Info.PKPoints) && PKRules.ReviveToJail) //红名PK规则：[Jail]
             {
@@ -4859,8 +4865,7 @@ namespace Server.MirObjects
 
                 if (szi != null)
                 {
-                    BindLocation = szi.Location;
-                    BindMapIndex = CurrentMapIndex;
+                    SetBindSafeZone(szi);
                     InSafeZone = true;
                 }
                 else
@@ -5096,14 +5101,15 @@ namespace Server.MirObjects
                     if (MyGuild.Conquest.Info.Index != info.ConquestIndex) continue;
                 }
 
+                // 副本与模板共用编号，指回本图的连接点必须沿用当前实例。
+                Map temp = CurrentMap.DungeonInstance && info.MapIndex == CurrentMap.Info.Index
+                    ? CurrentMap : Envir.GetMap(info.MapIndex);
                 if (info.NeedMove) //use with ENTERMAP npc command
                 {
-                    NPCData["NPCMoveMap"] = Envir.GetMap(info.MapIndex);
+                    NPCData["NPCMoveMap"] = temp;
                     NPCData["NPCMoveCoord"] = info.Destination;
                     continue;
                 }
-
-                Map temp = Envir.GetMap(info.MapIndex);
 
                 if (temp == null || !temp.ValidPoint(info.Destination)) continue;
 
@@ -5196,8 +5202,7 @@ namespace Server.MirObjects
             SafeZoneInfo szi = CurrentMap.GetSafeZone(CurrentLocation);
             if (szi != null)
             {
-                BindLocation = szi.Location;
-                BindMapIndex = CurrentMapIndex;
+                SetBindSafeZone(szi);
                 InSafeZone = true;
             }
             else InSafeZone = false;
@@ -6683,8 +6688,7 @@ namespace Server.MirObjects
                             }
                             break;
                         case 1: //TT
-                            var home = Envir.GetMap(BindMapIndex);
-                            var homeLocation = BindLocation;
+                            var home = DungeonSystem.TownDestination(this, out Point homeLocation);
                             if ((home == null || !home.ValidPoint(homeLocation)) &&
                                 WorldCoordinateRules.TryEmergency(this, out Map emergencyMap, out Point emergencyLocation))
                             {
