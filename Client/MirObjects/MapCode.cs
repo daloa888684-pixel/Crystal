@@ -163,64 +163,18 @@
                 return;
             }
 
-
-            //c# custom map format
-            if ((Bytes[2] == 0x43) && (Bytes[3] == 0x23))
+            switch (MapFileFormat.Detect(Bytes, FileName))
             {
-                LoadMapType100();
-                return;
+                case 0: LoadMapType0(); break;
+                case 1: LoadMapType1(); break;
+                case 2: LoadMapType2(); break;
+                case 3: LoadMapType3(); break;
+                case 4: LoadMapType4(); break;
+                case 5: LoadMapType5(); break;
+                case 6: LoadMapType6(); break;
+                case 7: LoadMapType7(); break;
+                case 100: LoadMapType100(); break;
             }
-
-            //wemade mir3 maps have no title they just start with blank bytes
-            if (Bytes[0] == 0)
-            {
-                LoadMapType5();
-                return;
-            }
-            //shanda mir3 maps start with title: (C) SNDA, MIR3.
-            if ((Bytes[0] == 0x0F) && (Bytes[5] == 0x53) && (Bytes[14] == 0x33))
-            {
-                LoadMapType6();
-                return;
-            }
-            //wemades antihack map (laby maps) title start with: Mir2 AntiHack
-            if ((Bytes[0] == 0x15) && (Bytes[4] == 0x32) && (Bytes[6] == 0x41) && (Bytes[19] == 0x31))
-            {
-                LoadMapType4();
-                return;
-            }
-            //wemades 2010 map format i guess title starts with: Map 2010 Ver 1.0
-            if ((Bytes[0] == 0x10) && (Bytes[2] == 0x61) && (Bytes[7] == 0x31) && (Bytes[14] == 0x31))
-            {
-                LoadMapType1();
-                return;
-            }
-            //shanda's 2012 format and one of shandas(wemades) older formats share same header info, only difference is the filesize
-            if ((Bytes[4] == 0x0F) || (Bytes[4] == 0x03) && (Bytes[18] == 0x0D) && (Bytes[19] == 0x0A))
-            {
-                int W = Bytes[0] + (Bytes[1] << 8);
-                int H = Bytes[2] + (Bytes[3] << 8);
-                if (Bytes.Length > (52 + (W*H*14)))
-                {
-                    LoadMapType3();
-                    return;
-                }
-                else
-                {
-                    LoadMapType2();
-                    return;
-                }
-            }
-
-            //3/4 heroes map format (myth/lifcos i guess)
-            if ((Bytes[0] == 0x0D) && (Bytes[1] == 0x4C) && (Bytes[7] == 0x20) && (Bytes[11] == 0x6D))
-            {
-                LoadMapType7();
-                return;
-            }
-
-            //if it's none of the above load the default old school format
-            LoadMapType0();
         }
 
         private void LoadMapType0()

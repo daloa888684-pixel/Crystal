@@ -22,9 +22,9 @@ namespace Server.MirForms.VisualMapInfo
 
         private void VForm_Load(object sender, EventArgs e)
         {
-            if (!InitializeMap())
+            if (!InitializeMap(out string reason))
             {
-                MessageBox.Show(this, $"没有读到地图文件 Maps\\{VisualizerGlobal.MapInfo.FileName}.map，不能在图上编辑。刷新点和矿区没有动。",
+                MessageBox.Show(this, $"{reason}不能在图上编辑。刷新点和矿区没有动。",
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Close();
                 return;
@@ -69,14 +69,19 @@ namespace Server.MirForms.VisualMapInfo
             base.OnFormClosed(e);
         }
 
-        private bool InitializeMap()
+        private bool InitializeMap(out string reason)
         {
             ReadMap readMap = new ReadMap();
 
             readMap.mapFile = VisualizerGlobal.MapInfo.FileName;
             VisualizerGlobal.ClippingMap = null; // 上一张图的画面还留在这里
             readMap.Load();
-            if (VisualizerGlobal.ClippingMap == null) return false;
+            reason = readMap.LoadError;
+            if (VisualizerGlobal.ClippingMap == null)
+            {
+                reason ??= $"没有读到地图文件 Maps\\{readMap.mapFile}.map。";
+                return false;
+            }
 
             MapImage.Image = VisualizerGlobal.ClippingMap;
 

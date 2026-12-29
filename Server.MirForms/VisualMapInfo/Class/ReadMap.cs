@@ -7,36 +7,9 @@
         public long LightningTime, FireTime;
         public Bitmap clippingZone;
         public string mapFormat, mapFile;
+        internal string LoadError { get; private set; }
 
-        private byte FindType(byte[] input)
-        {
-            if (input[0] == 0) // Mir 3 WeMade
-                return 5;
-            if ((input[0] == 0x0F) && (input[5] == 0x53) && (input[14] == 0x33)) // Mir 3 Shanda
-                return 6;
-            if ((input[0] == 0x15) && (input[4] == 0x32) && (input[6] == 0x41) && (input[19] == 0x31)) // Mir WeMade AntiHack
-                return 4;
-            if ((input[0] == 0x10) && (input[2] == 0x61) && (input[7] == 0x31) && (input[14] == 0x31)) // Mir 2010 WeMade
-                return 1;
-            if ((input[4] == 0x0F) && (input[18] == 0x0D) && (input[19] == 0x0A)) // Mir 2012 Shanda
-            {
-                int W = input[0] + (input[1] << 8),
-                    H = input[2] + (input[3] << 8);
-
-                if (input.Length > (52 + (W * H * 14)))
-                    return 3;
-                else
-                    return 2;
-            }
-            if ((input[0] == 0x0D) && (input[1] == 0x4C) && (input[7] == 0x20) && (input[11] == 0x6D)) // Mir 3/4 Heroes
-                return 7;
-            if ((input[0] == 0xC8) && (input[2] == 0xC8) && (input[4] == 0x0D)) // Shortys Map Save
-                return 8;
-            if ((input[2] == 0x43) && (input[3] == 0x23)) //C#
-                return 100;
-
-            return 0;
-        }
+        private static byte FindType(byte[] input) => MapFileFormat.Detect(input);
 
         private void LoadMapCellsv0(byte[] fileBytes)
         {
@@ -287,36 +260,6 @@
                 }
         }
 
-        private void LoadMapCellsv8(byte[] fileBytes)
-        {
-            int offSet = 0;
-            Width = BitConverter.ToInt16(fileBytes, offSet);
-            offSet += 2;
-            Height = BitConverter.ToInt16(fileBytes, offSet);
-            Cells = new Cell[Width, Height];
-
-            offSet = 52;
-
-            clippingZone = new Bitmap(Width, Height);
-
-            for (int x = 0; x < Width; x++)
-                for (int y = 0; y < Height; y++)
-                {
-                    if (Cells[x, y] == null)
-                        clippingZone.SetPixel(x, y, Color.WhiteSmoke);
-
-                    if ((BitConverter.ToInt16(fileBytes, offSet) & 0x8000) != 0)
-                        clippingZone.SetPixel(x, y, Color.Black);
-
-                    offSet += 2;
-
-                    if ((BitConverter.ToInt16(fileBytes, offSet) & 0x8000) != 0)
-                        clippingZone.SetPixel(x, y, Color.Black);
-
-                    offSet += 10;
-                }
-        }
-
         private void LoadMapCellsv100(byte[] fileBytes)
         {
             int offSet = 4;
@@ -354,6 +297,7 @@
 
         public void Load()
         {
+            LoadError = null;
             try
             {
                 if (File.Exists(Path.Combine("Maps", mapFile + ".map")))
@@ -364,7 +308,9 @@
                     {
                         case 0:
                             LoadMapCellsv0(fileBytes);
-                            mapFormat = "?";
+                            // 保留原有的预览名称，Shortys 也使用同一套 12 字节格子。
+                            mapFormat = fileBytes[0] == 0xC8 && fileBytes[2] == 0xC8 && fileBytes[4] == 0x0D
+                                ? "Shortys" : "?";
                             break;
 
                         case 1:
@@ -402,11 +348,6 @@
                             mapFormat = "Heroes";
                             break;
 
-                        case 8:
-                            LoadMapCellsv8(fileBytes);
-                            mapFormat = "Shortys";
-                            break;
-
                         case 100:
                             LoadMapCellsv100(fileBytes);
                             mapFormat = "C#";
@@ -419,7 +360,8 @@
             {
                 clippingZone?.Dispose();
                 clippingZone = null;
-                MessageQueue.Instance.Enqueue($"读取地图 Maps/{mapFile}.map 失败，{error.Message}");
+                LoadError = $"读取地图 Maps/{mapFile}.map 失败，{error.Message}";
+                MessageQueue.Instance.Enqueue(LoadError);
             }
 
             VisualizerGlobal.ClippingMap = clippingZone;
