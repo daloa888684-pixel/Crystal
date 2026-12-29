@@ -219,6 +219,11 @@ namespace Client
         public static bool P_AutoStart = false;
         public static int P_Concurrency = 1;
 
+        internal static VersionProfile ResourceProfile { get; private set; }
+
+        internal static void LoadResources() =>
+            ResourceProfile = VersionProfile.Load(P_Client, CMain.SaveError);
+
         public static void Load()
         {
             InIReader.Diagnostic = CMain.SaveError;

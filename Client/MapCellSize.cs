@@ -24,7 +24,7 @@ namespace Client
                     CMain.SaveError("启动参数 -mapcell 只支持 48x32 和 60x40，已使用 48x32。");
                 return standard;
             }
-            return standard;
+            return Settings.ResourceProfile?.CellSize ?? standard;
         }
     }
 }
