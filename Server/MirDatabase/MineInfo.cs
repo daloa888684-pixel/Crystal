@@ -33,20 +33,23 @@ using System.Drawing;
             }
         }
 
-        public void SetDrops(List<ItemInfo> items)
+        internal void SetDrops(MirEnvir.Envir world)
         {
             if (DropsSet) return;
+            int index = Settings.MineSetList.IndexOf(this);
             for (int i = 0; i < Drops.Count; i++)
             {
-                for (int j = 0; j < items.Count; j++)
-                {
-                    ItemInfo info = items[j];
-                    if (String.Compare(info.Name.Replace(" ", ""), Drops[i].ItemName, StringComparison.OrdinalIgnoreCase) != 0) continue;
-                    Drops[i].Item = info;
-                    break;
-                }
+                var drop = Drops[i];
+                drop.Item = Settings.ConfiguredItem(world, drop.ItemName, "Mines.ini", $"Mine{index}", $"D{i}-ItemName", drop.SourceLine);
             }
             DropsSet = true;
+        }
+
+        internal void ReloadDrops(MirEnvir.Envir world)
+        {
+            if (!DropsSet) return;
+            DropsSet = false;
+            SetDrops(world);
         }
     }
 
@@ -60,6 +63,7 @@ using System.Drawing;
     public class MineDrop
     {
         public string ItemName;
+        internal int SourceLine;
         public ItemInfo Item;
         public byte MinSlot = 0;
         public byte MaxSlot = 0;

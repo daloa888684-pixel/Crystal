@@ -450,6 +450,10 @@ internal static class Fixture
             File.AppendAllText("Configs/Setup.ini",
                 "\n[Archive]\nEnabled=True\nInactiveCharacterMonths=2147483647\nDeletedCharacterMonths=2147483647\n");
         FixtureProfile.Find(profile)?.Config();
+        // 最小验收库只有木剑和药。用库里实际存在的材料，专用场景仍用各自的建会设置。
+        if (!File.Exists("Configs/GuildSettings.ini"))
+            File.WriteAllText("Configs/GuildSettings.ini",
+                "[Required-0]\nItemName=\nAmount=1000000\n[Required-1]\nItemName=RegressionSword\nAmount=1\n");
         Settings.Load();
         if (profile == "ini-errors")
             Check.That(BossTimer.Enabled && BossTimer.AtBossMode == "Window" && BossTimer.MaxRows == 500 &&

@@ -1547,6 +1547,7 @@ namespace Server
                     mine.Drops.Add(new MineDrop()
                         {
                             ItemName = reader.ReadString("Mine" + i.ToString(), "D" + j.ToString() + "-ItemName", ""),
+                            SourceLine = reader.SourceLine($"Mine{i}", $"D{j}-ItemName"),
                             MinSlot = reader.ReadByte("Mine" + i.ToString(), "D" + j.ToString() + "-MinSlot", 255),
                             MaxSlot = reader.ReadByte("Mine" + i.ToString(), "D" + j.ToString() + "-MaxSlot", 255),
                             MinDura = reader.ReadByte("Mine" + i.ToString(), "D" + j.ToString() + "-MinDura", 255),
@@ -1650,6 +1651,7 @@ namespace Server
                 Guild_CreationCostList.Add(new GuildItemVolume()
                 {
                     ItemName = reader.ReadString("Required-" + i.ToString(), "ItemName", ""),
+                    SourceLine = reader.SourceLine($"Required-{i}", "ItemName"),
                     Amount = reader.ReadUInt32("Required-" + i.ToString(), "Amount", 0)
                 }
                 );
@@ -1710,19 +1712,27 @@ namespace Server
             }
             reader.EndRewrite();
         }
-        public static void LinkGuildCreationItems(List<ItemInfo> ItemList)
+        internal static void LinkGuildCreationItems(MirEnvir.Envir world)
         {
             for (int i = 0; i < Guild_CreationCostList.Count; i++)
             {
-                if (Guild_CreationCostList[i].ItemName != "")
-                    for (int j = 0; j < ItemList.Count; j++)
-                    {
-                        if (String.Compare(ItemList[j].Name.Replace(" ", ""), Guild_CreationCostList[i].ItemName, StringComparison.OrdinalIgnoreCase) != 0) continue;
-                        Guild_CreationCostList[i].Item = ItemList[j];
-                        break;
-                    }
-                  
+                var cost = Guild_CreationCostList[i];
+                cost.Item = string.IsNullOrEmpty(cost.ItemName) ? null :
+                    ConfiguredItem(world, cost.ItemName, "GuildSettings.ini", $"Required-{i}", "ItemName", cost.SourceLine);
             }
+        }
+
+        internal static ItemInfo ConfiguredItem(MirEnvir.Envir world, string name, string file, string section, string key, int line)
+        {
+            var item = world.GetItemInfo(name?.Trim(), out int matches);
+            if (item == null && world == MirEnvir.Envir.Main)
+            {
+                string path = Path.Combine(ConfigPath, file);
+                string position = line > 0 ? $"第 {line} 行" : "默认值";
+                string reason = matches > 1 ? $"物品「{name}」重名，请填写唯一内部名" : $"找不到物品「{name}」";
+                MessageQueue.StartupWarning($"配置报错｜{path}｜{position}｜[{section}] {key}｜{reason}");
+            }
+            return item;
         }
 
 		public static void LoadAwakeAttribute()
