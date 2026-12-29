@@ -1131,6 +1131,14 @@ namespace Server.MirObjects
                     if (parts.Length < 3) return;
                     acts.Add(new NPCActions(ActionType.ConquestWall, parts[1], parts[2]));
                     break;
+                case "CONQUESTSIEGE":
+                    if (parts.Length != 3)
+                    {
+                        ScriptPoint.Reject("修理攻城器械需要城堡编号和器械编号");
+                        return;
+                    }
+                    acts.Add(new NPCActions(ActionType.ConquestSiege, parts[1], parts[2]));
+                    break;
                 case "TAKECONQUESTGOLD":
                     if (parts.Length != 2)
                     {
@@ -1469,7 +1477,7 @@ namespace Server.MirObjects
                         else
                             newValue = Gate.Info.Name;
 
-                        if (Gate.GetRepairCost() == 0)
+                        if (!Gate.NeedsRepair)
                             newValue += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoRepairRequired);
                         else
                             newValue += GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GoldCost), Gate.GetRepairCost().ToString("#,##0"));
@@ -1492,7 +1500,7 @@ namespace Server.MirObjects
                         else
                             newValue = Wall.Info.Name;
 
-                        if (Wall.GetRepairCost() == 0)
+                        if (!Wall.NeedsRepair)
                             newValue += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoRepairRequired);
                         else
                             newValue += GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GoldCost), Wall.GetRepairCost().ToString("#,##0"));
@@ -1515,8 +1523,8 @@ namespace Server.MirObjects
                         else
                             newValue = Siege.Info.Name;
 
-                        if (Siege.GetRepairCost() == 0)
-                            newValue += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.StillAlive);
+                        if (!Siege.NeedsRepair)
+                            newValue += GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoRepairRequired);
                         else
                             newValue += GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.GoldCost), Siege.GetRepairCost().ToString("#,##0"));
                     }
@@ -3051,20 +3059,20 @@ namespace Server.MirObjects
                             ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (Conquest == null)
                             {
+                                ScriptPoint.Reject($"找不到城堡编号 {tempInt}");
                                 failed = true;
                                 break;
                             }
 
-                            ConquestGuildGateInfo Gate = Conquest.GateList.FirstOrDefault(f => f.Info.Index == tempInt2);
-                            if (Gate == null || Gate.GetRepairCost() == 0)
+                            var facility = Conquest.GateList.FirstOrDefault(f => f.Index == tempInt2);
+                            if (facility == null)
                             {
+                                ScriptPoint.Reject($"城堡 {tempInt} 找不到城门编号 {tempInt2}");
                                 failed = true;
                                 break;
                             }
-                            if (player.MyGuild != null)
-                                failed = (player.MyGuild.Gold < Gate.GetRepairCost());
-                            else
-                                failed = true;
+                            int cost = facility.GetRepairCost();
+                            failed = !facility.NeedsRepair || player.MyGuild == null || cost < 0 || player.MyGuild.Gold < cost;
                         }
                         catch (ArgumentException)
                         {
@@ -3085,20 +3093,20 @@ namespace Server.MirObjects
                             ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (Conquest == null)
                             {
+                                ScriptPoint.Reject($"找不到城堡编号 {tempInt}");
                                 failed = true;
                                 break;
                             }
 
-                            ConquestGuildWallInfo Wall = Conquest.WallList.FirstOrDefault(h => h.Info.Index == tempInt2);
-                            if (Wall == null || Wall.GetRepairCost() == 0)
+                            var facility = Conquest.WallList.FirstOrDefault(f => f.Index == tempInt2);
+                            if (facility == null)
                             {
+                                ScriptPoint.Reject($"城堡 {tempInt} 找不到城墙编号 {tempInt2}");
                                 failed = true;
                                 break;
                             }
-                            if (player.MyGuild != null)
-                                failed = (player.MyGuild.Gold < Wall.GetRepairCost());
-                            else
-                                failed = true;
+                            int cost = facility.GetRepairCost();
+                            failed = !facility.NeedsRepair || player.MyGuild == null || cost < 0 || player.MyGuild.Gold < cost;
                         }
                         catch (ArgumentException)
                         {
@@ -3119,20 +3127,20 @@ namespace Server.MirObjects
                             ConquestObject Conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
                             if (Conquest == null)
                             {
+                                ScriptPoint.Reject($"找不到城堡编号 {tempInt}");
                                 failed = true;
                                 break;
                             }
 
-                            ConquestGuildGateInfo Gate = Conquest.GateList.FirstOrDefault(f => f.Info.Index == tempInt2);
-                            if (Gate == null || Gate.GetRepairCost() == 0)
+                            var facility = Conquest.SiegeList.FirstOrDefault(f => f.Index == tempInt2);
+                            if (facility == null)
                             {
+                                ScriptPoint.Reject($"城堡 {tempInt} 找不到器械编号 {tempInt2}");
                                 failed = true;
                                 break;
                             }
-                            if (player.MyGuild != null)
-                                failed = (player.MyGuild.Gold < Gate.GetRepairCost());
-                            else
-                                failed = true;
+                            int cost = facility.GetRepairCost();
+                            failed = !facility.NeedsRepair || player.MyGuild == null || cost < 0 || player.MyGuild.Gold < cost;
                         }
                         catch (ArgumentException)
                         {
@@ -4704,69 +4712,51 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (conquest == null) { ScriptPoint.Reject($"找不到城堡编号 {tempInt}"); return; }
 
                             if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildGateInfo conquestGate = conquest.GateList.FirstOrDefault(z => z.Index == tempInt);
-                            if (conquestGate == null) return;
+                            if (conquestGate == null) { ScriptPoint.Reject($"城堡 {conquest.Info.Index} 找不到城门编号 {tempInt}"); return; }
+                            if (!conquestGate.NeedsRepair) break;
 
                             if (player.IsGM)
-                            {
                                 conquestGate.Repair();
-                            }
-                            else
-                            {
-                                if (!TryPayCastleRepair(player, conquest, conquestGate.GetRepairCost(),
-                                    conquestGate.Gate == null || conquestGate.Gate.Dead || conquestGate.Gate.HP < conquestGate.Gate.Stats[Stat.HP], conquestGate.Repair)) return;
-                            }
+                            else if (!TryPayCastleRepair(player, conquest, conquestGate.GetRepairCost(), true, conquestGate.Repair))
+                                return;
                         }
                         break;
                     case ActionType.ConquestWall:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (conquest == null) { ScriptPoint.Reject($"找不到城堡编号 {tempInt}"); return; }
 
                             if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildWallInfo conquestWall = conquest.WallList.FirstOrDefault(z => z.Index == tempInt);
-
-                            if (conquestWall == null) return;
+                            if (conquestWall == null) { ScriptPoint.Reject($"城堡 {conquest.Info.Index} 找不到城墙编号 {tempInt}"); return; }
+                            if (!conquestWall.NeedsRepair) break;
 
                             if (player.IsGM)
-                            {
                                 conquestWall.Repair();
-                            }
-                            else
-                            {
-                                if (!TryPayCastleRepair(player, conquest, conquestWall.GetRepairCost(),
-                                    conquestWall.Wall == null || conquestWall.Wall.Dead || conquestWall.Wall.HP < conquestWall.Wall.Stats[Stat.HP], conquestWall.Repair)) return;
-                            }
+                            else if (!TryPayCastleRepair(player, conquest, conquestWall.GetRepairCost(), true, conquestWall.Repair))
+                                return;
                         }
                         break;
                     case ActionType.ConquestSiege:
                         {
                             if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (conquest == null) { ScriptPoint.Reject($"找不到城堡编号 {tempInt}"); return; }
 
                             if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildSiegeInfo conquestSiege = conquest.SiegeList.FirstOrDefault(z => z.Index == tempInt);
-                            if (conquestSiege == null) return;
-
-                            if (conquestSiege.Gate != null)
-                            {
-                                if (!conquestSiege.Gate.Dead) return;
-                            }
+                            if (conquestSiege == null) { ScriptPoint.Reject($"城堡 {conquest.Info.Index} 找不到器械编号 {tempInt}"); return; }
+                            if (!conquestSiege.NeedsRepair) break;
 
                             if (player.IsGM)
-                            {
                                 conquestSiege.Repair();
-                            }
-                            else
-                            {
-                                if (!TryPayCastleRepair(player, conquest, conquestSiege.GetRepairCost(),
-                                    true, conquestSiege.Repair)) return;
-                            }
+                            else if (!TryPayCastleRepair(player, conquest, conquestSiege.GetRepairCost(), true, conquestSiege.Repair))
+                                return;
                         }
                         break;
                     case ActionType.TakeConquestGold:
