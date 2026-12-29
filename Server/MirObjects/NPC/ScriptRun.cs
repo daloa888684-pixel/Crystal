@@ -16,7 +16,7 @@ internal sealed class ScriptRun
     private const int MaxReports = 1024;
 
     internal readonly record struct Frame(ScriptRun Run, int Jumps, int Monsters, bool Background = false, int Pages = 0,
-        List<DelayedAction> PageJumps = null, List<DelayedAction> SegmentJumps = null);
+        List<DelayedAction> PageJumps = null, List<DelayedAction> SegmentJumps = null, PlayerObject DeadPlayer = null);
     [ThreadStatic] private static Frame now;
 
     private int steps;
@@ -29,10 +29,11 @@ internal sealed class ScriptRun
     }
 
     /// <summary>正在执行里再进来的页算在同一次里。</summary>
-    internal static Scope Begin()
+    internal static Scope Begin(PlayerObject deadPlayer = null)
     {
         var scope = new Scope(now);
-        now = now.Run == null ? new Frame(new ScriptRun(), 0, 0, Pages: 1, PageJumps: []) : now with { Pages = now.Pages + 1, PageJumps = [] };
+        now = now.Run == null ? new Frame(new ScriptRun(), 0, 0, Pages: 1, PageJumps: [], DeadPlayer: deadPlayer)
+            : now with { Pages = now.Pages + 1, PageJumps = [], DeadPlayer = deadPlayer ?? now.DeadPlayer };
         return scope;
     }
 
@@ -42,12 +43,15 @@ internal sealed class ScriptRun
         var scope = new Scope(now);
         bool background = action != null && (action.ScriptBackground ||
             action.ScriptOrigin != null && (player.NPCPage != action.ScriptOrigin || player.NPCObjectID != (uint)action.Params[0]));
-        now = new Frame(action?.ScriptRun ?? new ScriptRun(), action?.ScriptJumps ?? 0, 0, background);
+        now = new Frame(action?.ScriptRun ?? new ScriptRun(), action?.ScriptJumps ?? 0, 0, background,
+            DeadPlayer: action?.AllowDeadNpc == true && player.Dead ? player : null);
         return scope;
     }
 
     /// <summary>延时到点时玩家正开着别的页。</summary>
     internal static bool Background => now.Background;
+
+    internal static bool AllowsDeadNpc(PlayerObject player) => player.Dead && now.DeadPlayer == player;
 
     /// <summary>过一会儿再跑的页，记下是从哪一页定的。</summary>
     internal static void Queue(PlayerObject player, DelayedAction action, NPCPage origin)
@@ -86,6 +90,7 @@ internal sealed class ScriptRun
                 now.Run.Stop($"这一次执行连着跳转超过 {JumpLimit} 次，已停下。请检查有没有来回跳的页");
             action.ScriptRun = now.Run;
             action.ScriptJumps = now.Jumps + 1;
+            action.AllowDeadNpc = AllowsDeadNpc(player);
         }
         action.ScriptBackground = now.Background;
         now.PageJumps?.Add(action);

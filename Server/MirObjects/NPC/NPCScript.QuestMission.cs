@@ -61,7 +61,8 @@ public partial class NPCScript
     internal void ScheduleQuestMissionLogin(PlayerObject player)
     {
         if (missionEnabled && NPCPages.Any(page => page.Key.Equals(QuestMissionSettings.LoginPage, StringComparison.OrdinalIgnoreCase)))
-            player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, LoadedObjectID, ScriptID, QuestMissionSettings.LoginPage));
+            player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, LoadedObjectID, ScriptID, QuestMissionSettings.LoginPage)
+                { AllowDeadNpc = true });
     }
 
     internal void RunQuestMissionLogin(PlayerObject player)

@@ -946,6 +946,7 @@ namespace Server.MirObjects
             private readonly uint npc = player.NPCObjectID;
             private readonly int script = player.NPCScriptID;
             private readonly NPCPage page = player.NPCPage;
+            private readonly NPCPage deathPage = player.DeathDialogPage;
             private readonly List<string> speech = player.NPCSpeech;
             private readonly Dictionary<NPCSegment, bool> success = new(player.NPCSuccess);
             private readonly object input = player.PendingEtInput;
@@ -956,6 +957,7 @@ namespace Server.MirObjects
                 player.NPCObjectID = npc;
                 player.NPCScriptID = script;
                 player.NPCPage = page;
+                player.DeathDialogPage = deathPage;
                 player.NPCSpeech = speech;
                 player.PendingEtInput = input;
                 player.NPCSuccess.Clear();
@@ -965,7 +967,8 @@ namespace Server.MirObjects
 
         private void CallPage(PlayerObject player, uint objectID, string key, bool invokeSpecial)
         {
-            using var run = ScriptRun.Begin();
+            bool deathReply = player.Dead && !player.NPCDelayed && player.CanAnswerNpc(objectID, key);
+            using var run = ScriptRun.Begin(deathReply ? player : null);
             var state = new DialogState(player);
             try { CallPage(player, objectID, key, invokeSpecial, state); }
             catch (Exception error) when (ScriptRun.Locate())
@@ -1111,6 +1114,7 @@ namespace Server.MirObjects
             // 收取失败的段未展示对话，也不登记其选项。其余独立段仍能打开。
             if (!costFailed) player.NPCSuccess.Add(segment, passed);
             player.NPCPage = page;
+            player.DeathDialogPage = ScriptRun.AllowsDeadNpc(player) ? page : null;
         }
 
         private void ProcessSegment(MonsterObject monster, NPCPage page, NPCSegment segment)

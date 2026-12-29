@@ -109,8 +109,11 @@ internal static partial class Scenarios
             world.QuestInfoList.Add(quest);
             var progress = new QuestProgressInfo(quest.Index);
             progress.ProcessKill(monster);
-            progress.ProcessKill(new MonsterInfo { Name = "鹿[31]", Index = 31 });
-            progress.ProcessKill(monster);
+            var other = new MonsterInfo { Name = "鹿[31]", Index = 31 };
+            var king = new MonsterInfo { Name = "鹿王", Index = 32 };
+            Check.That(progress.NeedKill(other) && !progress.NeedKill(king), "同名鹿或鹿王的判定不符");
+            progress.ProcessKill(other);
+            progress.ProcessKill(king);
             Check.That(progress.KillTaskCount.Single().Count == 2 && progress.NeedKill(monster), "击杀进度或重名判断不符");
             progress.UpdateKillTasks();
             string text = progress.TaskList.Single();

@@ -271,13 +271,13 @@ internal static partial class Scenarios
                 a.Account.Gold = 0;
                 Take(a, 9101, 5);
                 var second = Take(a, 9102, 5);
-                for (int i = 0; i < 6; i++) Check.That(a.CheckNeedQuestItem(New(bone)), "没有收下");
-                foreach (var quest in a.CurrentQuests) { quest.ProcessItem(one.QuestInventory); quest.CheckCompleted(); }
+                for (int i = 0; i < 5; i++) Check.That(a.CheckNeedQuestItem(New(bone)), "没有收下");
+                Check.That(a.CurrentQuests.All(q => q.Completed) && !a.CheckNeedQuestItem(New(bone)), "两个任务没有同时记满或多收了一件");
                 npc.VisibleLog[one.Index] = true;
                 a.FinishQuest(9101, -1);
                 a.FinishQuest(9102, -1);
-                Check.That(a.CurrentQuests.Single() == second && a.Account.Gold == 100 && !second.Completed && second.ItemTaskCount[0].Count == 1, $"交了一份以后还剩 {a.CurrentQuests.Count} 个任务，金币 {a.Account.Gold}");
-                for (int i = 0; i < 4; i++) Check.That(a.CheckNeedQuestItem(New(bone)), "补打的没有收下");
+                Check.That(a.CurrentQuests.Single() == second && a.Account.Gold == 100 && !second.Completed && second.ItemTaskCount[0].Count == 0, $"交了一份以后还剩 {a.CurrentQuests.Count} 个任务，金币 {a.Account.Gold}");
+                for (int i = 0; i < 5; i++) Check.That(a.CheckNeedQuestItem(New(bone)), "补打的没有收下");
                 a.FinishQuest(9102, -1);
                 Check.That(a.CurrentQuests.Count == 0 && a.Account.Gold == 200 && one.QuestInventory.All(i => i == null), "补齐以后不能交");
             });

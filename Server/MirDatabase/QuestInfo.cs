@@ -151,6 +151,10 @@ namespace Server.MirDatabase
         public void ClearInfo()
         {
             Description.Clear();
+            CarryItems.Clear();
+            _itemLines.Clear();
+            _stackWarnings.Clear();
+            _variants.Clear();
             KillTasks = new List<QuestKillTask>();
             ItemTasks = new List<QuestItemTask>();
             FlagTasks = new List<QuestFlagTask>();
@@ -219,7 +223,11 @@ namespace Server.MirDatabase
                                 break;
                             case carryItemsKey:
                                 QuestItemTask t = ParseItem(innerLine);
-                                if (t != null) CarryItems.Add(t);
+                                if (t != null)
+                                {
+                                    CarryItems.Add(t);
+                                    StackLimit(t, t.Item, _line);
+                                }
                                 break;
                             case killTasksKey:
                                 QuestKillTask t1 = ParseKill(innerLine);
@@ -282,28 +290,65 @@ namespace Server.MirDatabase
             return 1;
         }
 
+        private readonly Dictionary<object, int> _itemLines = new();
+        private readonly HashSet<object> _stackWarnings = new();
+        private readonly Dictionary<QuestItemReward, MirGender> _variants = new();
+
+        // 加载时记录原行号，领物时还要按当前物品库复核。保留错误行，不能跳过它发出半份奖励。
+        internal ushort StackLimit(object entry, ItemInfo item, int line = 0)
+        {
+            if (line > 0) _itemLines[entry] = line;
+            ushort limit = item.StackSize;
+            if (limit > 0) return limit;
+
+            if (_stackWarnings.Add(entry))
+            {
+                string source = _itemLines.TryGetValue(entry, out int number) ? $"第 {number} 行" : $"任务编号 {Index}";
+                MessageQueue.Enqueue($"任务报错｜{FileName}.txt｜{source}｜物品 {item.Name} 的堆叠上限为 0，不能发放。".ReplaceLineEndings(" "));
+            }
+            return 0;
+        }
+
         public void ParseReward(List<QuestItemReward> list, string line)
         {
             string[] split = Fields(line);
             if (split.Length < 1) return;
             ushort count = (ushort)ReadCount(split, ushort.MaxValue);
-            int before = list.Count;
 
-            ItemInfo mInfo = Envir.GetItemInfo(split[0]);
-
-            if (mInfo == null)
+            void Add(ItemInfo item, MirGender? variant = null)
             {
-                mInfo = Envir.GetItemInfo(split[0] + "(M)");
-                if (mInfo != null) list.Add(new QuestItemReward() { Item = mInfo, Count = count });
+                var reward = new QuestItemReward { Item = item, Count = count };
+                list.Add(reward);
+                StackLimit(reward, item, _line);
+                if (variant.HasValue && list == FixedRewards) _variants[reward] = variant.Value;
+            }
 
-                mInfo = Envir.GetItemInfo(split[0] + "(F)");
-                if (mInfo != null) list.Add(new QuestItemReward() { Item = mInfo, Count = count });
-                if (list.Count == before) Report($"数据库里没有物品 {split[0]}");
-            }
-            else
+            ItemInfo exact = Envir.GetItemInfo(split[0]);
+            if (exact != null)
             {
-                list.Add(new QuestItemReward() { Item = mInfo, Count = count });
+                Add(exact);
+                return;
             }
+
+            ItemInfo male = Envir.GetItemInfo(split[0] + "(M)");
+            ItemInfo female = Envir.GetItemInfo(split[0] + "(F)");
+            if (male != null) Add(male, female != null ? MirGender.Male : null);
+            if (female != null) Add(female, male != null ? MirGender.Female : null);
+            if (male == null && female == null) Report($"数据库里没有物品 {split[0]}");
+        }
+
+        // 预览和实际发放用同一份清单。自选奖励由客户端按原序号选择。
+        internal List<QuestItemReward> FixedRewardsFor(PlayerObject player)
+        {
+            if (player == null) return FixedRewards;
+            // 同一行展开的男女两件由 _variants 单独挑选，不能影响另外写的单件。
+            // 明写的奖励只有同时列出男用和女用两种时，才按装备性别筛选。
+            bool Has(RequiredGender gender) => FixedRewards.Any(r => !_variants.ContainsKey(r) && r.Item.RequiredGender == gender);
+            bool hasBoth = Has(RequiredGender.Male) && Has(RequiredGender.Female);
+            var gender = player.Gender == MirGender.Male ? RequiredGender.Male : RequiredGender.Female;
+            return FixedRewards.Where(reward => _variants.TryGetValue(reward, out var variant)
+                ? variant == player.Gender
+                : !hasBoth || reward.Item.RequiredGender.HasFlag(gender)).ToList();
         }
 
         public QuestKillTask ParseKill(string line)
@@ -432,7 +477,7 @@ namespace Server.MirDatabase
                 RewardGold = GoldReward,
                 RewardExp = ExpReward,
                 RewardCredit = CreditReward,
-                RewardsFixedItem = FixedRewards,
+                RewardsFixedItem = FixedRewardsFor(viewer),
                 RewardsSelectItem = SelectRewards
             };
         }

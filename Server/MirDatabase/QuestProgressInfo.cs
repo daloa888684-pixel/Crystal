@@ -368,9 +368,17 @@ namespace Server.MirDatabase
             return ItemTaskCount.Where((task, i) => task.Info.Item == iInfo && !task.Complete).Any();
         }
 
-        public bool NeedKill(MonsterInfo mInfo)
+        public bool NeedKill(MonsterInfo mInfo) => NextKill(mInfo) != null;
+
+        private QuestKillTaskProgress NextKill(MonsterInfo monster) =>
+            KillTaskCount.FirstOrDefault(task => !task.Complete && SameMonster(monster, task.Info.Monster));
+
+        private static bool SameMonster(MonsterInfo monster, MonsterInfo target)
         {
-            return KillTaskCount.Where((task, i) => mInfo.Name.StartsWith(task.Info.Monster.Name, StringComparison.OrdinalIgnoreCase) && !task.Complete).Any();
+            // 英文库仍按内部名前缀。中文用和客户端一致的显示名，不在任务里再剥一次编号。
+            if (System.Text.Ascii.IsValid(target.Name))
+                return monster.Name.StartsWith(target.Name, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(monster.GameName, target.GameName, StringComparison.OrdinalIgnoreCase);
         }
 
         public bool NeedFlag(int flagNumber)
@@ -384,15 +392,8 @@ namespace Server.MirDatabase
 
         public void ProcessKill(MonsterInfo mInfo)
         {
-            if (Info.KillTasks.Count < 1) return;
-
-            for (int i = 0; i < KillTaskCount.Count; i++)
-            {
-                if (!mInfo.Name.StartsWith(KillTaskCount[i].Info.Monster.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                KillTaskCount[i].Count++;
-
-                return;
-            }
+            var task = NextKill(mInfo);
+            if (task != null) task.Count++;
         }
 
         public void ProcessItem(UserItem[] inventory)

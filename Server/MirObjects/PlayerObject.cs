@@ -803,6 +803,7 @@ namespace Server.MirObjects
 
             HP = 0;
             Dead = true;
+            DeathDialogPage = null;
             DuelArena.End(this);
             HeroLastHitter = null;
             GomRememberDeath(LastHitTime >= Envir.Time ? LastHitter : null);
@@ -4975,6 +4976,8 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (Dead && action?.AllowDeadNpc != true) return;
+
             if (data.Count == 5)
             {
                 Map map = (Map)data[3];
@@ -8939,7 +8942,11 @@ namespace Server.MirObjects
                 DefaultNPCType.MapCoord or DefaultNPCType.OnAcceptQuest or DefaultNPCType.OnFinishQuest;
 
             DelayedAction action = new DelayedAction(DelayedType.NPC, Envir.Time, Envir.DefaultNPC.LoadedObjectID, Envir.DefaultNPC.ScriptID, key)
-                { ScriptBackground = passive };
+            {
+                ScriptBackground = passive,
+                // 事件和自定义命令不是对旧窗口的回复。客户端主动打开的页，仍要丢掉倒下前排的请求。
+                AllowDeadNpc = type != DefaultNPCType.Client || Dead
+            };
             ActionList.Add(action);
 
             if (!passive) Enqueue(new S.NPCUpdate { NPCID = Envir.DefaultNPC.LoadedObjectID });
@@ -8949,9 +8956,15 @@ namespace Server.MirObjects
         internal bool NpcAwaitsReply;
         internal List<S.Roll> PendingNpcRolls;
 
+        // 倒下以前的页不能继续操作。倒下以后新打开的页仍由脚本核对是否有这个选项。
+        internal NPCPage DeathDialogPage;
+        internal bool CanAnswerNpc(uint id, string key) => !Dead ||
+            id == Envir.DefaultNPC.LoadedObjectID && id == NPCObjectID && NPCPage != null && NPCPage == DeathDialogPage &&
+            !string.Equals(key, NPCScript.MainKey, StringComparison.OrdinalIgnoreCase);
+
         public void CallDefaultNPC(string key)
         {
-            if (NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
+            if (!CanAnswerNpc(NPCObjectID, key) || NPCObjectID != Envir.DefaultNPC.LoadedObjectID) return;
 
             if (!Envir.Scripts.TryGetValue(NPCScriptID, out var script)) return;
             script.Call(this, NPCObjectID, key);
@@ -12617,24 +12630,17 @@ namespace Server.MirObjects
 
             if (info.CarryItems.Count > 0)
             {
-                foreach (QuestItemTask carryItem in info.CarryItems)
-                {
-                    ushort count = carryItem.Count;
+                var carry = info.CarryItems.Select(c => (Task: c, Limit: info.StackLimit(c, c.Item))).ToList();
+                if (carry.Any(c => c.Limit == 0)) return;
 
+                foreach (var (task, limit) in carry)
+                {
+                    ushort count = task.Count;
                     while (count > 0)
                     {
-                        UserItem item = Envir.CreateFreshItem(carryItem.Item);
-
-                        if (item.Info.StackSize > count)
-                        {
-                            item.Count = count;
-                            count = 0;
-                        }
-                        else
-                        {
-                            count -= item.Info.StackSize;
-                            item.Count = item.Info.StackSize;
-                        }
+                        UserItem item = Envir.CreateFreshItem(task.Item);
+                        item.Count = Math.Min(count, limit);
+                        count -= item.Count;
 
                         if (!CanGainQuestItem(item))
                         {
@@ -12652,6 +12658,7 @@ namespace Server.MirObjects
             QuestProgressInfo quest = new QuestProgressInfo(index);
 
             quest.Init(this);
+            quest.ProcessItem(Info.QuestInventory);
 
             SendUpdateQuest(quest, QuestState.Add, true);
 
@@ -12660,6 +12667,8 @@ namespace Server.MirObjects
 
         public void FinishQuest(int questIndex, int selectedItemIndex = -1)
         {
+            if (Dead) return;
+
             QuestProgressInfo quest = CurrentQuests.FirstOrDefault(e => e.Info.Index == questIndex);
 
             if (quest == null || !quest.Completed) return;
@@ -12689,61 +12698,26 @@ namespace Server.MirObjects
             }
             if (npc == null || !npc.VisibleLog.TryGetValue(Info.Index, out bool visible) || !visible || !npc.Visible) return;
 
-            List<UserItem> rewardItems = new List<UserItem>();
+            var rewards = quest.Info.FixedRewardsFor(this);
+            if ((uint)selectedItemIndex < (uint)quest.Info.SelectRewards.Count)
+                rewards.Add(quest.Info.SelectRewards[selectedItemIndex]);
 
-            foreach (var reward in quest.Info.FixedRewards)
+            var rewardItems = new List<UserItem>();
+            foreach (var reward in rewards)
             {
+                ushort limit = quest.Info.StackLimit(reward, reward.Item);
+                if (limit == 0) return;
                 ushort count = reward.Count;
-
-                UserItem rewardItem;
-
                 while (count > 0)
                 {
-                    rewardItem = Envir.CreateFreshItem(reward.Item);
-                    if (reward.Item.StackSize >= count)
-                    {
-                        rewardItem.Count = count;
-                        count = 0;
-                    }
-                    else
-                    {
-                        rewardItem.Count = reward.Item.StackSize;
-                        count -= reward.Item.StackSize;
-                    }
-
-                    rewardItems.Add(rewardItem);
+                    var item = Envir.CreateFreshItem(reward.Item);
+                    item.Count = Math.Min(count, limit);
+                    count -= item.Count;
+                    rewardItems.Add(item);
                 }
             }
 
-            if (selectedItemIndex >= 0)
-            {
-                for (int i = 0; i < quest.Info.SelectRewards.Count; i++)
-                {
-                    if (selectedItemIndex != i) continue;
-
-                    ushort count = quest.Info.SelectRewards[i].Count;
-                    UserItem rewardItem;
-
-                    while (count > 0)
-                    {
-                        rewardItem = Envir.CreateFreshItem(quest.Info.SelectRewards[i].Item);
-                        if (quest.Info.SelectRewards[i].Item.StackSize >= count)
-                        {
-                            rewardItem.Count = count;
-                            count = 0;
-                        }
-                        else
-                        {
-                            rewardItem.Count = quest.Info.SelectRewards[i].Item.StackSize;
-                            count -= quest.Info.SelectRewards[i].Item.StackSize;
-                        }
-
-                        rewardItems.Add(rewardItem);
-                    }
-                }
-            }
-
-            if (!CanGainItems(rewardItems.ToArray()))
+            if (rewardItems.Count != 0 && !CanReceiveDelivery(rewardItems))
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotHandInQuestBagFull), ChatType.System);
                 return;
@@ -12769,6 +12743,9 @@ namespace Server.MirObjects
             {
                 TakeQuestItem(iTask.Item, iTask.Count);
             }
+
+            if (quest.Info.ItemTasks.Count > 0 || quest.Info.CarryItems.Count > 0)
+                RefreshQuestItems(item => quest.Info.ItemTasks.Any(t => t.Item == item) || quest.Info.CarryItems.Any(t => t.Item == item));
 
             foreach (UserItem item in rewardItems)
             {
@@ -12869,27 +12846,30 @@ namespace Server.MirObjects
 
         public bool CheckNeedQuestItem(UserItem item, bool gainItem = true)
         {
-            foreach (QuestProgressInfo quest in CurrentQuests.
-                Where(e => e.ItemTaskCount.Count > 0).
-                Where(e => e.NeedItem(item.Info)).
-                Where(e => CanGainQuestItem(item)))
-            {
-                if (gainItem)
-                {
-                    GainQuestItem(item);
-                    quest.ProcessItem(Info.QuestInventory);
+            if (!CurrentQuests.Any(q => q.ItemTaskCount.Count > 0 && q.NeedItem(item.Info)) || !CanGainQuestItem(item)) return false;
+            if (!gainItem) return true;
 
-                    Enqueue(new S.SendOutputMessage { Message = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.YouFound), item.FriendlyName), Type = OutputMessageType.Quest });
-
-                    SendUpdateQuest(quest, QuestState.Update);
-
-                    Report.ItemChanged(item, item.Count, 2, "CheckNeedQuestItem (WinQuestItem)");
-                }
-                return true;
-            }
-
-            return false;
+            ushort count = item.Count;
+            GainQuestItem(item);
+            Enqueue(new S.SendOutputMessage { Message = GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouFound, item.FriendlyName), Type = OutputMessageType.Quest });
+            RefreshQuestItems(info => info == item.Info);
+            Report.ItemChanged(item, count, 2, "CheckNeedQuestItem (WinQuestItem)");
+            return true;
         }
+
+        // 任务包只增减一份。用到这件东西的任务都从包里重数，包括刚从已齐变成未齐的任务。
+        private void RefreshQuestItems(Func<ItemInfo, bool> changed)
+        {
+            foreach (var quest in CurrentQuests)
+            {
+                if (!quest.ItemTaskCount.Any(t => changed(t.Info.Item))) continue;
+                quest.ProcessItem(Info.QuestInventory);
+                if (quest.Completed && quest.ItemTaskCount.Any(t => !t.Complete))
+                    quest.EndDateTime = DateTime.MaxValue;
+                SendUpdateQuest(quest, QuestState.Update);
+            }
+        }
+
         public bool CheckNeedQuestFlag(int flagNumber)
         {
             foreach (QuestProgressInfo quest in CurrentQuests.
