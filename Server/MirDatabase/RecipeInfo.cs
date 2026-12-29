@@ -129,6 +129,9 @@ namespace Server.MirDatabase
                             if (count > info.StackSize)
                                 MessageQueue.StartupWarning($"配方 {recipe}.txt 第 {i + 1} 行，材料「{data[0]}」写了 {count} 个，超过堆叠上限，只会收 {ingredient.Count} 个。");
 
+                            if (ingredient.CurrentDura > ingredient.MaxDura)
+                                MessageQueue.StartupWarning($"配方 {recipe}.txt 第 {i + 1} 行，材料「{data[0]}」要求持久 {ingredient.CurrentDura}，超过物品持久上限 {ingredient.MaxDura}，制作时不检查持久。");
+
                             Ingredients.Add(ingredient);
                         }
                         break;
