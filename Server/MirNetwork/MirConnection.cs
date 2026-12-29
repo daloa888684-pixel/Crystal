@@ -1790,7 +1790,7 @@ namespace Server.MirNetwork
 
             if (p.ObjectID == uint.MaxValue)
             {
-                if (!Player.Dead) Player.CallDefaultNPC(DefaultNPCType.Client, null);
+                Player.CallDefaultNPC(DefaultNPCType.Client, null);
                 return;
             }
 

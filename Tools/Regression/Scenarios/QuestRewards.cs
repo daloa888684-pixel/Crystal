@@ -61,14 +61,15 @@ internal static partial class Scenarios
             Directory.CreateDirectory(Settings.NPCPath);
             File.WriteAllText(Path.Combine(Settings.NPCPath, "QaGuide.txt"), "[@MAIN]\r\n#SAY\r\n验收\r\n");
             File.WriteAllText(Path.Combine(Settings.NPCPath, Settings.DefaultNPCFilename + ".txt"), script);
-            world.DefaultNPC = NPCScript.GetOrAdd(62991, Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
-            var mission = NPCScript.GetOrAdd(62991, "Market_Def/QMission-0", NPCScriptType.QuestMission);
-            typeof(Envir).GetField("QuestMissionNPC", Inner)!.SetValue(world, mission);
-
             var map = new Map(new MapInfo { Index = 9, FileName = "QaQuest" })
                 { Width = 20, Height = 20, Cells = new Cell[20, 20], DoorIndex = new Door[20, 20] };
             for (int x = 0; x < 20; x++)
                 for (int y = 0; y < 20; y++) map.Cells[x, y] = new Cell { Attribute = CellAttribute.Walk };
+            world.MapList.Add(map); // 默认脚本载入时就要在地图上登记触发坐标。
+            world.DefaultNPC = NPCScript.GetOrAdd(62991, Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
+            var mission = NPCScript.GetOrAdd(62991, "Market_Def/QMission-0", NPCScriptType.QuestMission);
+            typeof(Envir).GetField("QuestMissionNPC", Inner)!.SetValue(world, mission);
+
             var role = new CharacterInfo { Name = "任务验收", Index = 951, Level = 40, AccountInfo = new AccountInfo(), Heroes = new HeroInfo[1], GuildIndex = -1 };
             world.CharacterList.Add(role);
             Player = new PlayerObject { Account = role.AccountInfo, Connection = line, Info = role, Stats = new Stats { [Stat.HP] = 100 }, HP = 100,

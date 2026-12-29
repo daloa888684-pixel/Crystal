@@ -17,9 +17,9 @@ namespace Server.MirObjects
         {
             key = key.ToUpper();
 
-            bool deathEvent = player.Dead && this == Envir.DefaultNPC && !firstOnly && routedPage == null &&
-                key is "[@PLAYDIE]" or "[@ETPLAYDIE]";
-            using var run = ScriptRun.Begin(deathEvent ? player : null);
+            // 自动事件的当场跳转和本页一起执行。界面按钮回调不从这里取得许可。
+            bool automatic = !firstOnly || routedPage != null;
+            using var run = ScriptRun.Begin(automatic && player.Dead ? player : null);
             var state = new DialogState(player);
             using var rolls = new ClassicGomDice.TriggerRolls(player);
 

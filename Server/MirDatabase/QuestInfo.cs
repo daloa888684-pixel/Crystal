@@ -341,10 +341,14 @@ namespace Server.MirDatabase
         internal List<QuestItemReward> FixedRewardsFor(PlayerObject player)
         {
             if (player == null) return FixedRewards;
+            // 同一行展开的男女两件由 _variants 单独挑选，不能影响另外写的单件。
+            // 明写的奖励只有同时列出男用和女用两种时，才按装备性别筛选。
+            bool Has(RequiredGender gender) => FixedRewards.Any(r => !_variants.ContainsKey(r) && r.Item.RequiredGender == gender);
+            bool hasBoth = Has(RequiredGender.Male) && Has(RequiredGender.Female);
             var gender = player.Gender == MirGender.Male ? RequiredGender.Male : RequiredGender.Female;
             return FixedRewards.Where(reward => _variants.TryGetValue(reward, out var variant)
                 ? variant == player.Gender
-                : reward.Item.RequiredGender.HasFlag(gender)).ToList();
+                : !hasBoth || reward.Item.RequiredGender.HasFlag(gender)).ToList();
         }
 
         public QuestKillTask ParseKill(string line)

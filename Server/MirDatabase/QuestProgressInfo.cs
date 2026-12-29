@@ -371,22 +371,14 @@ namespace Server.MirDatabase
         public bool NeedKill(MonsterInfo mInfo) => NextKill(mInfo) != null;
 
         private QuestKillTaskProgress NextKill(MonsterInfo monster) =>
-            KillTaskCount.FirstOrDefault(task => !task.Complete && SameMonster(monster.Name, task.Info.Monster.Name));
+            KillTaskCount.FirstOrDefault(task => !task.Complete && SameMonster(monster, task.Info.Monster));
 
-        private static bool SameMonster(string name, string target)
+        private static bool SameMonster(MonsterInfo monster, MonsterInfo target)
         {
-            // 英文库沿用前缀匹配。中文名只去掉最末尾的数字编号，不能把首领算成普通怪。
-            if (System.Text.Ascii.IsValid(target)) return name.StartsWith(target, StringComparison.OrdinalIgnoreCase);
-            return WithoutNumber(name).Equals(WithoutNumber(target), StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static ReadOnlySpan<char> WithoutNumber(string name)
-        {
-            int start = name.LastIndexOf('[');
-            if (start <= 0 || start + 2 >= name.Length || name[^1] != ']') return name;
-            for (int i = start + 1; i < name.Length - 1; i++)
-                if (!char.IsAsciiDigit(name[i])) return name;
-            return name.AsSpan(0, start);
+            // 英文库仍按内部名前缀。中文用和客户端一致的显示名，不在任务里再剥一次编号。
+            if (System.Text.Ascii.IsValid(target.Name))
+                return monster.Name.StartsWith(target.Name, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(monster.GameName, target.GameName, StringComparison.OrdinalIgnoreCase);
         }
 
         public bool NeedFlag(int flagNumber)

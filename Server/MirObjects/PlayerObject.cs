@@ -8944,7 +8944,8 @@ namespace Server.MirObjects
             DelayedAction action = new DelayedAction(DelayedType.NPC, Envir.Time, Envir.DefaultNPC.LoadedObjectID, Envir.DefaultNPC.ScriptID, key)
             {
                 ScriptBackground = passive,
-                AllowDeadNpc = type == DefaultNPCType.Die || type == DefaultNPCType.CustomCommand && ScriptRun.AllowsDeadNpc(this)
+                // 事件和自定义命令不是对旧窗口的回复。客户端主动打开的页，仍要丢掉倒下前排的请求。
+                AllowDeadNpc = type != DefaultNPCType.Client || Dead
             };
             ActionList.Add(action);
 
@@ -8955,7 +8956,7 @@ namespace Server.MirObjects
         internal bool NpcAwaitsReply;
         internal List<S.Roll> PendingNpcRolls;
 
-        // 只有死亡事件或允许死亡使用的按钮刚打开的页可以接着点。仍由脚本检查本页有没有这个选项。
+        // 倒下以前的页不能继续操作。倒下以后新打开的页仍由脚本核对是否有这个选项。
         internal NPCPage DeathDialogPage;
         internal bool CanAnswerNpc(uint id, string key) => !Dead ||
             id == Envir.DefaultNPC.LoadedObjectID && id == NPCObjectID && NPCPage != null && NPCPage == DeathDialogPage &&

@@ -398,12 +398,7 @@ namespace Server.MirEnvir
 
             if (cfg.Chat.Length > 0)
             {
-                if (player.Dead)
-                {
-                    using var run = ScriptRun.Begin(player);
-                    player.Chat(cfg.Chat);
-                }
-                else player.Chat(cfg.Chat);
+                player.Chat(cfg.Chat);
                 return;
             }
 
