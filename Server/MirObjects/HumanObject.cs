@@ -4318,8 +4318,7 @@ namespace Server.MirObjects
 
                                 if (szi != null)
                                 {
-                                    ((PlayerObject)ob).BindLocation = szi.Location;
-                                    ((PlayerObject)ob).BindMapIndex = CurrentMapIndex;
+                                    ((PlayerObject)ob).SetBindSafeZone(szi);
                                     ob.InSafeZone = true;
 
                                 }
