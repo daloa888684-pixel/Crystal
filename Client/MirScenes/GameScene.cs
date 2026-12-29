@@ -10751,8 +10751,8 @@ namespace Client.MirScenes
         public static Dictionary<uint, MapObject> Objects = new Dictionary<uint, MapObject>();
         public static List<MapObject> ObjectsList = new List<MapObject>();
 
-        public const int CellWidth = 48;
-        public const int CellHeight = 32;
+        public static readonly int CellWidth = MapCellSize.Current.Width;
+        public static readonly int CellHeight = MapCellSize.Current.Height;
 
         public static int OffSetX;
         public static int OffSetY;
@@ -10792,6 +10792,13 @@ namespace Client.MirScenes
         public static Point ToMouseLocation(Point p)
         {
             return new Point((p.X - MapObject.User.Movement.X + OffSetX) * CellWidth, (p.Y - MapObject.User.Movement.Y + OffSetY) * CellHeight).Add(MapObject.User.OffSetMove);
+        }
+
+        public static Point ToMapLightLocation(Point tile)
+        {
+            Point location = ToMouseLocation(tile);
+            location.Y += CellHeight;
+            return location;
         }
 
         public static MouseButtons MapButtons;
@@ -11744,10 +11751,7 @@ namespace Client.MirScenes
                         lightIntensity = GetBlindLight(lightIntensity);
                     }
 
-                    p = new Point(
-                        (x + OffSetX - MapObject.User.Movement.X) * CellWidth + MapObject.User.OffSetMove.X,
-                        (y + OffSetY - MapObject.User.Movement.Y) * CellHeight + MapObject.User.OffSetMove.Y + 32);
-
+                    p = ToMapLightLocation(new Point(x, y));
 
                     if (M2CellInfo[x, y].FrontAnimationFrame > 0)
                         p.Offset(Libraries.MapLibs[fileIndex].GetOffSet(imageIndex));
