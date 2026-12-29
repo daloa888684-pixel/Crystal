@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Server.MirEnvir;
 
 namespace Server.MirObjects
 {
     public partial class ConquestObject
     {
+        private sealed record RunningWar(bool Forced, ConquestGame Game, DateTime End);
+
         private sealed class ScriptWarState
         {
             public DateTime LastWar { get; set; }
@@ -13,6 +16,12 @@ namespace Server.MirObjects
             public int OwnerId { get; set; } = -1;
             public DateTime StartsAt { get; set; }
             public HashSet<int> Applicants { get; set; } = new();
+
+            // 老登记没有这两项，仍然按原来的报名日期开战。
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public RunningWar Ongoing { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public DateTime QuietUntil { get; set; }
         }
 
         private ScriptWarState _scriptWar = new();
@@ -30,6 +39,7 @@ namespace Server.MirObjects
                 if (text != null)
                     _scriptWar = JsonSerializer.Deserialize<ScriptWarState>(text) ?? new ScriptWarState();
                 _scriptWar.Applicants ??= new HashSet<int>();
+                _quietUntil = _scriptWar.QuietUntil;
             }
             catch (JsonException ex)
             {
@@ -63,6 +73,7 @@ namespace Server.MirObjects
             var state = new ScriptWarState
             {
                 LastWar = _scriptWar.LastWar, OwnerSince = _scriptWar.OwnerSince, OwnerId = _scriptWar.OwnerId,
+                QuietUntil = _scriptWar.QuietUntil,
                 StartsAt = _scriptWar.StartsAt == default
                     ? Envir.Now.Date.AddDays(days).AddHours(Math.Clamp((int)Info.StartHour, 0, 23)) : _scriptWar.StartsAt,
                 Applicants = new HashSet<int>(_scriptWar.Applicants),
@@ -71,9 +82,34 @@ namespace Server.MirObjects
             SaveScriptWar(state);
         }
 
+        private void RestoreRunningWar()
+        {
+            if (_scriptWar.Ongoing is not { } saved || CrossSiegeWar.Manages(this)) return;
+            _scriptWarActive = !saved.Forced;
+            StartType = saved.Forced ? ConquestType.Forced : ConquestType.Request;
+            GameType = saved.Game;
+            WarStartTime = _scriptWar.LastWar;
+            WarEndTime = saved.End;
+            if (Envir.Now >= WarEndTime)
+            {
+                // 停服期间到点，沿用上次落盘的城主，不重算占旗，也不补发开战或结算事件。
+                if (_scriptWarActive && GuildInfo.AttackerID != -1)
+                {
+                    GuildInfo.AttackerID = -1;
+                    GuildInfo.NeedSave = true;
+                }
+                CloseWar();
+                return;
+            }
+
+            AtWar = true;
+            _nextDefenseSave = Envir.Time + Settings.Minute;
+            AtWarChanged(restoring: true);
+        }
+
         private bool ProcessScriptWar()
         {
-            if (_scriptWarActive)
+            if (_scriptWarActive || _scriptWar.Ongoing != null)
             {
                 if (WarIsOn && Envir.Now >= WarEndTime) EndWar(GameType);
                 return true;
@@ -107,11 +143,15 @@ namespace Server.MirObjects
 
         private void CompleteScriptWar()
         {
-            if (!_scriptWarActive) return;
-            _scriptWarActive = false;
-            _scriptWar.Applicants.Clear();
-            _scriptWar.StartsAt = default;
-            ScheduleTimer = Envir.Time + Settings.Minute;
+            if (!_scriptWarActive && _scriptWar.Ongoing == null) return;
+            _scriptWar.Ongoing = null;
+            if (_scriptWarActive)
+            {
+                _scriptWarActive = false;
+                _scriptWar.Applicants.Clear();
+                _scriptWar.StartsAt = default;
+                ScheduleTimer = Envir.Time + Settings.Minute;
+            }
             SaveScriptWar(_scriptWar);
         }
 

@@ -118,6 +118,16 @@ namespace Server.MirDatabase
             NeedSave = true;
         }
 
+        internal static int RepairQuote(int price, MonsterObject target)
+        {
+            int maximum = target.Stats[Stat.HP];
+            if (maximum <= 0) return 0;
+            int lost = target.Dead ? maximum : maximum - Math.Clamp(target.HP, 0, maximum);
+            // 正价先乘后除，余数进一。零价仍可修，负价交给付款检查拒绝。
+            if (price <= 0) return price;
+            return (int)(((long)price * lost + maximum - 1) / maximum);
+        }
+
         internal bool CanUseRepairEnergy(int guild) => CastleFinance.DailyEnergy == 0 ||
             guild == Owner && TodayEnergy >= CastleFinance.EnergyPerRepair;
 
@@ -205,13 +215,13 @@ namespace Server.MirDatabase
         }
         public void Save(BinaryWriter writer)
         {
-            //if (Gate != null) Health = Gate.HP; - needs adding
+            if (Gate != null) Health = Gate.HP;
             writer.Write(Index);
             writer.Write(Health);
         }
 
 
-        public void Spawn()
+        public void Spawn(bool repair = false)
         {
             var next = ConquestGuildInfo.CreateDefense<Gate>(Conquest, "攻城器械", Index, Info.MobIndex, 81, Info.Location);
             if (next == null) return;
@@ -227,6 +237,11 @@ namespace Server.MirDatabase
                 return;
             }
 
+            if (repair)
+            {
+                Health = Gate.Stats[Stat.HP];
+                Conquest.GuildInfo.NeedSave = true;
+            }
             if (Health == 0)
             {
                 Gate.Die();
@@ -239,39 +254,19 @@ namespace Server.MirDatabase
             Gate.CheckDirection();
         }
 
-        public int GetRepairCost()
-        {
-            int cost = 0;
+        internal bool NeedsRepair => Gate != null && (Gate.Dead || Gate.HP < Gate.Stats[Stat.HP]);
 
-            if (Gate == null) return 0;
-
-            if (Gate.Stats[Stat.HP] == Gate.HP) return cost;
-
-            if (Info.RepairCost != 0)
-            {
-                cost = Info.RepairCost / (Gate.Stats[Stat.HP] / (Gate.Stats[Stat.HP] - Gate.HP));
-            }
-
-            return cost;
-        }
+        public int GetRepairCost() => NeedsRepair ? ConquestGuildInfo.RepairQuote(Info.RepairCost, Gate) : 0;
 
         public void Repair()
         {
-            if (Gate == null)
+            if (Gate == null || Gate.Dead)
             {
-                Spawn();
+                Spawn(true);
                 return;
             }
-
-            if (Gate.Dead)
-            {
-                Spawn();
-            }
-            else
-            {
-                Gate.HP = Gate.Stats[Stat.HP];
-            }
-
+            Gate.SetHP(Gate.Stats[Stat.HP]);
+            Conquest.GuildInfo.NeedSave = true;
             Gate.CheckDirection();
         }
     }
@@ -411,21 +406,9 @@ namespace Server.MirDatabase
             Wall.CheckDirection();
         }
 
-        public int GetRepairCost()
-        {
-            int cost = 0;
+        internal bool NeedsRepair => Wall != null && (Wall.Dead || Wall.HP < Wall.Stats[Stat.HP]);
 
-            if (Wall == null) return 0;
-
-            if (Wall.Stats[Stat.HP] == Wall.HP) return cost;
-
-            if (Info.RepairCost != 0)
-            {
-                cost = Info.RepairCost / (Wall.Stats[Stat.HP] / (Wall.Stats[Stat.HP] - Wall.HP));
-            }
-
-            return cost;
-        }
+        public int GetRepairCost() => NeedsRepair ? ConquestGuildInfo.RepairQuote(Info.RepairCost, Wall) : 0;
 
         public void Repair()
         {
@@ -507,21 +490,9 @@ namespace Server.MirDatabase
             Gate.CheckDirection();
         }
 
-        public int GetRepairCost()
-        {
-            int cost = 0;
+        internal bool NeedsRepair => Gate != null && (Gate.Dead || Gate.HP < Gate.Stats[Stat.HP]);
 
-            if (Gate == null) return 0;
-
-            if (Gate.Stats[Stat.HP] == Gate.HP) return cost;
-
-            if (Info.RepairCost != 0)
-            {
-                cost = Info.RepairCost / (Gate.Stats[Stat.HP] / (Gate.Stats[Stat.HP] - Gate.HP));
-            }
-
-            return cost;
-        }
+        public int GetRepairCost() => NeedsRepair ? ConquestGuildInfo.RepairQuote(Info.RepairCost, Gate) : 0;
 
         public void Repair()
         {

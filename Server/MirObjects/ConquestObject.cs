@@ -220,6 +220,7 @@ namespace Server.MirObjects
             LoadFlags();
             LoadNPCs();
             LoadControlPoints();
+            RestoreRunningWar();
         }
 
         public bool WarIsOn
@@ -230,8 +231,15 @@ namespace Server.MirObjects
             }
             set
             {
-                if (AtWar && !value && Info.Type != ConquestType.Request)
+                if (AtWar && !value && (Info.Type != ConquestType.Request || StartType == ConquestType.Forced))
+                {
                     QuietThisWar();
+                    if (_quietUntil > Envir.Now && _scriptWar.QuietUntil != _quietUntil)
+                    {
+                        _scriptWar.QuietUntil = _quietUntil;
+                        SaveScriptWar(_scriptWar);
+                    }
+                }
                 UpdateWarState(value);
                 if (!value) CloseWar();
             }
@@ -258,6 +266,11 @@ namespace Server.MirObjects
 
             if (value)
             {
+                if ((_scriptWarActive || StartType == ConquestType.Forced) && !CrossSiegeWar.Manages(this))
+                {
+                    _scriptWar.Ongoing = new RunningWar(StartType == ConquestType.Forced, GameType, WarEndTime);
+                    SaveScriptWar(_scriptWar);
+                }
                 KingPoints.Clear();
                 foreach (var points in ControlPoints.Values) points.Clear();
             }
@@ -358,17 +371,17 @@ namespace Server.MirObjects
             }
         }
 
-        private void AtWarChanged()
+        private void AtWarChanged(bool restoring = false)
         {
             if (WarIsOn)
             {
-                if (StartType == ConquestType.Forced)
+                if (!restoring && StartType == ConquestType.Forced)
                 {
                     WarStartTime = Envir.Now;
                     WarEndTime = WarStartTime.AddMinutes(Info.WarLength);
                     GameType = Info.Game;
                 }
-                else if (!_scriptWarActive)
+                else if (!restoring && !_scriptWarActive)
                 {
                     var war = ScheduledWar(Envir.Now) ?? (Start: Envir.Now, End: Envir.Now.AddMinutes(Info.WarLength));
                     WarStartTime = war.Start;
@@ -805,8 +818,8 @@ namespace Server.MirObjects
 
                             for (int i = 0; i < ConquestMap.Players.Count; i++)
                             {
-                                if (!ConquestMap.Players[i].WarZone || ConquestMap.Players[i].MyGuild == null || ConquestMap.Players[i].Dead) continue;
-                                if (!MayHoldFlag(ConquestMap.Players[i].MyGuild)) continue;
+                                if (!ConquestMap.Players[i].WarZone || ConquestMap.Players[i].Dead ||
+                                    !MayHoldFlag(ConquestMap.Players[i].MyGuild)) continue;
 
                                 controlFlag = item.Key;
                                 controlFlagPoints = item.Value;
@@ -848,6 +861,7 @@ namespace Server.MirObjects
                                 //Check Scores
                                 for (int i = 0; i < Envir.Guilds.Count; i++)
                                 {
+                                    if (!MayHoldFlag(Envir.Guilds[i])) continue;
                                     controlFlagPoints.TryGetValue(Envir.Guilds[i], out points);
                                     if (tempWinning != null)
                                         controlFlagPoints.TryGetValue(tempWinning, out tempInt);
@@ -878,7 +892,8 @@ namespace Server.MirObjects
 
                         for (int i = 0; i < ConquestMap.Players.Count; i++)
                         {
-                            if (ConquestMap.Players[i].WarZone && ConquestMap.Players[i].MyGuild != null && !ConquestMap.Players[i].Dead && Functions.InRange(Info.KingLocation, ConquestMap.Players[i].CurrentLocation, Info.KingSize))
+                            if (ConquestMap.Players[i].WarZone && IsSiegeGuild(ConquestMap.Players[i].MyGuild) &&
+                                !ConquestMap.Players[i].Dead && Functions.InRange(Info.KingLocation, ConquestMap.Players[i].CurrentLocation, Info.KingSize))
                             {
                                 if (StartType == ConquestType.Request && !EligibleScriptAttacker(ConquestMap.Players[i].MyGuild.Guildindex)) continue;
 
@@ -921,6 +936,7 @@ namespace Server.MirObjects
                             //Check Scores
                             for (int i = 0; i < Envir.Guilds.Count; i++)
                             {
+                                if (!IsSiegeGuild(Envir.Guilds[i])) continue;
                                 KingPoints.TryGetValue(Envir.Guilds[i], out points);
                                 if (tempWinning != null)
                                     KingPoints.TryGetValue(tempWinning, out tempInt);
@@ -946,29 +962,17 @@ namespace Server.MirObjects
                     break;
                 case ConquestGame.Classic:
                     if (PalaceMap == null) return;
-                    int guildCounter = 0;
                     GuildObject takingGuild = null;
-                    for (int i = 0; i < PalaceMap.Players.Count; i++)
+                    foreach (var player in PalaceMap.Players)
                     {
-                        if (PalaceMap.Players[i].Dead) continue;
-
-                        if (PalaceMap.Players[i].MyGuild != null)
-                        {
-                            if (takingGuild == null || takingGuild != PalaceMap.Players[i].MyGuild)
-                                guildCounter++;
-
-                            takingGuild = PalaceMap.Players[i].MyGuild;
-                        }
-                        else
-                        {
-                            guildCounter++;
-                        }
+                        if (player.Dead || !IsSiegeGuild(player.MyGuild)) continue;
+                        if (takingGuild != null && takingGuild != player.MyGuild) return;
+                        takingGuild = player.MyGuild;
                     }
 
-                    if (guildCounter == 1 && takingGuild != null && takingGuild != Guild)
+                    if (takingGuild != null && takingGuild != Guild)
                     {
                         if (StartType == ConquestType.Request && !EligibleScriptAttacker(takingGuild.Guildindex)) return;
-
                         TakeConquest(null, takingGuild);
                     }
 
@@ -1060,9 +1064,12 @@ namespace Server.MirObjects
             return winner;
         }
 
+        private static bool IsSiegeGuild(GuildObject guild) =>
+            guild != null && !string.Equals(guild.Name, Settings.NewbieGuild, StringComparison.OrdinalIgnoreCase);
+
         // 申请开战时，只有守方和报了名的能占控制点。
-        private bool MayHoldFlag(GuildObject guild) =>
-            StartType != ConquestType.Request || guild == Guild || EligibleScriptAttacker(guild.Guildindex);
+        private bool MayHoldFlag(GuildObject guild) => IsSiegeGuild(guild) &&
+            (StartType != ConquestType.Request || guild == Guild || EligibleScriptAttacker(guild.Guildindex));
 
         public void EndWar(ConquestGame type)
         {
