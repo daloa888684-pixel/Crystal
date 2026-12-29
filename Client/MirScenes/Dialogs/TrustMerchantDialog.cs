@@ -49,19 +49,7 @@ namespace Client.MirScenes.Dialogs
         private MarketPriceFilter PriceFilter = MarketPriceFilter.Normal;
         private MirImageControl PriceFilterIcon;
 
-        private readonly string consignmentText = string.Format(
-            GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ConsignmentRules),
-            Globals.ConsignmentCost,
-            Globals.ConsignmentLength,
-            Globals.MinConsignment,
-            Globals.MaxConsignment
-        );
-        private readonly string auctionText = string.Format(
-            GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AuctionRules),
-            Globals.AuctionCost,
-            Globals.MaxStartingBid,
-            Globals.ConsignmentLength
-        );
+        private readonly (string Consignment, string Auction) rules = GameLanguage.MarketRules(Globals.Commission);
         private MirLabel TotalGold;
 
         public List<Filter> Filters = new List<Filter>();
@@ -170,7 +158,7 @@ namespace Client.MirScenes.Dialogs
 
             HelpLabel = new MirLabel
             {
-                Text = consignmentText,
+                Text = rules.Consignment,
                 Parent = this,
                 Size = new Size(115, 205),
                 Location = new Point(8, 237),
@@ -1188,7 +1176,7 @@ namespace Client.MirScenes.Dialogs
                     SearchTextBox.Visible = false;
                     RefreshButton.Visible = false;
                     HelpLabel.Visible = true;
-                    HelpLabel.Text = consignmentText;
+                    HelpLabel.Text = rules.Consignment;
 
                     TitleSalePriceLabel.Visible = true;
                     TitleSellLabel.Visible = true;
@@ -1238,7 +1226,7 @@ namespace Client.MirScenes.Dialogs
                     SearchTextBox.Visible = false;
                     RefreshButton.Visible = false;
                     HelpLabel.Visible = true;
-                    HelpLabel.Text = auctionText;
+                    HelpLabel.Text = rules.Auction;
 
                     TitleSalePriceLabel.Visible = true;
                     TitleSellLabel.Visible = true;

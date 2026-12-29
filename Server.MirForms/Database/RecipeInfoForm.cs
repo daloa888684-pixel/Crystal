@@ -248,6 +248,28 @@ namespace Server.Database
                 field.Enabled = enabled;
         }
 
+        // 只提示新填的名称和数量。改持久、换行或保存旧配方不重复提醒。
+        private string IngredientWarning(string[] materials)
+        {
+            static (string Name, ushort Count) Read(string row)
+            {
+                var parts = row.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return (parts[0], parts.Length > 1 && ushort.TryParse(parts[1], out var count) ? count : (ushort)1);
+            }
+
+            var previous = document.ReadEntries("Ingredients", 6).Select(Read).ToList();
+            var notes = new List<string>();
+            foreach (string row in materials)
+            {
+                var entry = Read(row);
+                if (previous.Remove(entry)) continue;
+                var item = SMain.EditEnvir.GetItemInfo(entry.Name);
+                if (item != null && entry.Count > item.StackSize)
+                    notes.Add($"材料「{entry.Name}」填了 {entry.Count} 个，超过堆叠上限，只会收 {item.StackSize} 个。");
+            }
+            return string.Join(Environment.NewLine, notes);
+        }
+
         private bool SaveRecipe(bool showSuccess)
         {
             if (document == null)
@@ -261,11 +283,15 @@ namespace Server.Database
                 var tools = ToolFields().Select(SelectedName).Where(name => name != null).ToArray();
                 var materials = IngredientFields().Where(field => SelectedName(field.Name) != null)
                     .Select(field => $"{SelectedName(field.Name)} {field.Amount.Text.Trim()} {field.Durability.Text.Trim()}".Trim()).ToArray();
+                string warning = IngredientWarning(materials);
                 document.Save(currentFilePath,
                     [("Amount", CraftAmountTextBox.Text.Trim()), ("Chance", ChanceTextBox.Text.Trim()), ("Gold", GoldTextBox.Text.Trim())],
                     tools, materials);
                 isModified = false;
-                if (showSuccess) MessageBox.Show(this, "配方已保存。", "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (warning.Length != 0)
+                    MessageBox.Show(this, "配方已保存。" + Environment.NewLine + warning, "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else if (showSuccess)
+                    MessageBox.Show(this, "配方已保存。", "配方信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.EncoderFallbackException)

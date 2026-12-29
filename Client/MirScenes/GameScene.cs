@@ -5277,10 +5277,13 @@ namespace Client.MirScenes
 
         private void DeleteGroup()
         {
+            // 关闭组队开关时，SwitchGroup 可能已经清过一次列表。
+            bool wasGrouped = GroupDialog.GroupList.Count > 0;
             GroupDialog.GroupList.Clear();
             GroupDialog.GroupMembersMap.Clear();
             BigMapViewPort.PlayerLocations.Clear();
-            ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YouHaveLeftGroup), ChatType.Group);
+            if (wasGrouped)
+                ChatDialog.ReceiveChat(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YouHaveLeftGroup), ChatType.Group);
         }
 
         private void DeleteMember(S.DeleteMember p)
@@ -6684,7 +6687,8 @@ namespace Client.MirScenes
             {
                 TradeDialog.TradeReset();
 
-                MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DealCancelledMustFace), MirMessageBoxButtons.OK);
+                var reason = p.PartnerOffline ? ClientTextKeys.DealPartnerOffline : ClientTextKeys.DealCancelledMustFace;
+                MirMessageBox messageBox = new MirMessageBox(GameLanguage.ClientTextMap.GetLocalization(reason), MirMessageBoxButtons.OK);
                 messageBox.Show();
             }
         }

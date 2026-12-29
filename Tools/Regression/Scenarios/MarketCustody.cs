@@ -33,6 +33,9 @@ internal static partial class Scenarios
             await seller.Expect<S.MarketSuccess>(token);
             await seller.Send(new C.MarketGetBack { AuctionID = listing, Mode = MarketCollectionMode.Any }, token);
             await seller.Ping(token);
+            Check.That(seller.HasBuffered<S.Chat>(p => p.Type == ChatType.Hint && p.Message.Contains(NetPrice(price).ToString("#,##0"))) &&
+                !seller.HasBuffered<S.Chat>(p => p.Type == ChatType.Hint && p.Message.Contains(price.ToString("#,##0"))),
+                "寄售提示与实收不符");
             Check.That(seller.Gold == Fixture.MarketGold - Globals.ConsignmentCost + NetPrice(price),
                 "寄售结款未按一次销售计算");
         }
