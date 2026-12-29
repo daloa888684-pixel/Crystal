@@ -171,7 +171,7 @@ public partial class PlayerObject
         int slot = Array.FindIndex(Info.Inventory, item => item != null && item.UniqueID == id);
         if (slot < 0 || !CanListMarketItem(Info.Inventory[slot]))
         {
-            StallNotice("物品不在背包或禁止交易。");
+            StallNotice(slot >= 0 && WearBound(Info.Inventory[slot]) ? WearBoundNotice : "物品不在背包或禁止交易。");
             return false;
         }
 
@@ -179,7 +179,7 @@ public partial class PlayerObject
         if (!ScriptTriggers.BeforeStall(this, "ConfirmShopItemUp", item, price)) return false;
         if (Info.Inventory[slot] != item || !Extra.PersonalStallOpen || !CanListMarketItem(item) || count > item.Count || Account.Auctions.Count(IsStallItem) >= PersonalStallRules.MaximumListings) //脚本里动过背包
         {
-            StallNotice("物品变了，没有上架。");
+            StallNotice(WearBound(item) ? WearBoundNotice : "物品变了，没有上架。");
             return false;
         }
         if (count > 0 && count < item.Count) //只上架一部分（claude/gom-cmd5-life）
@@ -241,6 +241,11 @@ public partial class PlayerObject
         }
         if (!ScriptTriggers.BeforeStall(this, "BeginBuyUserItem", listing.Item, listing.Price, seller.Name, Name)) return;
         if (!sellerAccount.Auctions.Contains(listing) || !CharacterExtraStore.Get(seller).PersonalStallOpen) return; //脚本里撤了单或者封了店
+        if (WearBound(listing.Item))
+        {
+            StallNotice("这件物品已经绑定角色，不能购买。");
+            return;
+        }
         if (listing.Price > Account.Gold)
         {
             StallNotice("金币不足。");

@@ -6051,6 +6051,9 @@ namespace Client.MirScenes
                 case 10:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.AuctionAlreadyEndedForItem));
                     break;
+                case 11:
+                    MirMessageBox.Show("这件物品已经绑定角色，不能购买或竞拍。");
+                    break;
             }
 
         }

@@ -3314,11 +3314,32 @@ namespace Server.MirEnvir
             }
         }
 
+        private static bool PendingBid(AuctionInfo item) =>
+            item.ItemType == MarketItemType.Auction && !item.Sold && !item.Expired && item.CurrentBuyerIndex > 0;
+
+        internal byte MarketDeletionResult(CharacterInfo role)
+        {
+            // 寄售和拍卖的卖家用同账号就能领。摊位只认摊主，竞拍的退款和拍品只寄给出价人。
+            if (role.AccountInfo.Auctions.Concat(heldAuctions).Any(item =>
+                item.ItemType == MarketItemType.PersonalStall && item.SellerIndex == role.Index)) return 4;
+            if (Auctions.Concat(heldAuctions).Any(item => PendingBid(item) && item.CurrentBuyerIndex == role.Index)) return 5;
+            return 0;
+        }
+
         private bool BindCharacter(AuctionInfo auction)
         {
             auction.SellerInfo = GetCharacterInfo(auction.SellerIndex);
             if (auction.CurrentBuyerIndex != 0)
                 auction.CurrentBuyerInfo = GetCharacterInfo(auction.CurrentBuyerIndex);
+            if (ReferenceEquals(this, Main))
+            {
+                if (auction.ItemType == MarketItemType.PersonalStall && auction.SellerInfo?.Deleted == true)
+                    MessageQueue.StartupWarning($"摊主「{auction.SellerInfo.Name}」（角色编号 {auction.SellerIndex}）已删除，" +
+                        $"挂单 {auction.AuctionID}、物品 {auction.Item.UniqueID} 保留原样，请管理员核对。");
+                if (PendingBid(auction) && auction.CurrentBuyerInfo?.Deleted == true)
+                    MessageQueue.StartupWarning($"出价人「{auction.CurrentBuyerInfo.Name}」（角色编号 {auction.CurrentBuyerIndex}）已删除，" +
+                        $"拍卖 {auction.AuctionID}、物品 {auction.Item.UniqueID}、出价 {auction.CurrentBid} 金币，请管理员核对。");
+            }
             if (auction.SellerInfo?.AccountInfo == null)
             {
                 RoleNotice($"交易 {auction.AuctionID} 找不到卖家 {auction.SellerIndex}，已保留原记录并暂停结算。");

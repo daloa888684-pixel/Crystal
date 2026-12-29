@@ -1314,6 +1314,14 @@ namespace Server.MirNetwork
                 return;
             }
 
+            // 先查只能由本人取回的挂单，免得删号被拒绝时已经退了行会。
+            byte held = Envir.MarketDeletionResult(temp);
+            if (held != 0)
+            {
+                Enqueue(new S.DeleteCharacter { Result = held });
+                return;
+            }
+
             var guild = Envir.GetGuild(temp.GuildIndex);
             if (guild != null)
             {

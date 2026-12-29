@@ -411,6 +411,12 @@ namespace Client.MirScenes
                 case 3:
                     MirMessageBox.Show("请先取出行会里的金币和仓库里的物品，再删除角色。");
                     break;
+                case 4:
+                    MirMessageBox.Show("请先把摊位的东西收回来。");
+                    break;
+                case 5:
+                    MirMessageBox.Show("还有拍卖出价没有结算，请等拍卖结束，领取物品或退回的金币后再删除角色。");
+                    break;
             }
         }
         private void DeleteCharacter(S.DeleteCharacterSuccess p)

@@ -695,12 +695,15 @@ namespace Server.MirObjects
         {
             base.Moved();
             CheckConquest();
-            if (TradePartner != null)
-                TradeCancel();
-
-            if (ItemRentalPartner != null)
-                CancelItemRental();
+            CancelTradeAndRental();
         }
+
+        private void CancelTradeAndRental()
+        {
+            if (TradePartner != null) TradeCancel();
+            if (ItemRentalPartner != null) CancelItemRental();
+        }
+
         public override void Die() => DieFromHit(null);
 
         internal void DieFromHit(MapObject hitSource)
@@ -804,6 +807,8 @@ namespace Server.MirObjects
             HP = 0;
             Dead = true;
             DeathDialogPage = null;
+            // 先按原规则处理死亡掉落，再把未成交的钱物退回。
+            CancelTradeAndRental();
             DuelArena.End(this);
             HeroLastHitter = null;
             GomRememberDeath(LastHitTime >= Envir.Time ? LastHitter : null);
@@ -1751,6 +1756,7 @@ namespace Server.MirObjects
             Map previous = CurrentMap;
             Point previousLocation = CurrentLocation;
 
+            CancelTradeAndRental();
             Dead = false;
             SetHP(Stats[Stat.HP]);
             SetMP(Stats[Stat.MP]);
@@ -1838,8 +1844,7 @@ namespace Server.MirObjects
                 LastValidLocation = location;
             }
 
-            if (TradePartner != null) TradeCancel();
-            if (ItemRentalPartner != null) CancelItemRental();
+            CancelTradeAndRental();
 
             GetObjectsPassive();
             CheckConquest();
@@ -4875,11 +4880,7 @@ namespace Server.MirObjects
                     }
                 }
 
-                if (TradePartner != null)
-                    TradeCancel();
-
-                if (ItemRentalPartner != null)
-                    CancelItemRental();
+                CancelTradeAndRental();
 
                 Broadcast(new S.ObjectTurn { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation });
             }
@@ -5150,6 +5151,7 @@ namespace Server.MirObjects
 
             bool mapChanged = temp != CurrentMap;
 
+            CancelTradeAndRental();
             // Detach after all entry checks have passed.
             if (checkmap != null && checkmap.ValidPoint(checklocation))
             {
@@ -9398,6 +9400,7 @@ namespace Server.MirObjects
 
                 if (!CanListMarketItem(temp))
                 {
+                    if (WearBound(temp)) ReceiveChat(WearBoundNotice, ChatType.System);
                     Enqueue(p);
                     return;
                 }
@@ -9435,8 +9438,14 @@ namespace Server.MirObjects
         /// <summary>限时的已经到期，买到手马上就没了。</summary>
         internal static bool PastExpiry(UserItem item) => item?.ExpireInfo?.ExpiryDate <= Envir.Now;
 
+        // 只认已经写入的穿戴绑定，没穿过的仍可卖。镶在装备里的也一起核对。
+        private static bool WearBound(UserItem item) => item is { SoulBoundId: not -1 } ||
+            item?.Slots?.Any(part => part is { SoulBoundId: not -1 }) == true;
+
+        private const string WearBoundNotice = "这件物品已经绑定角色，不能交易或上架。";
+
         internal static bool CanListMarketItem(UserItem item) =>
-            item?.Info != null && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
+            item?.Info != null && !WearBound(item) && !ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) &&
             !ItemInstanceStore.HasMailRule(item, EtMailRule.Market | EtMailRule.Sell) &&
             !SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontSell | BindMode.DontTrade) &&
             (item.Info.Bind & (BindMode.DontSell | BindMode.DontTrade)) == 0 &&
@@ -9646,6 +9655,12 @@ namespace Server.MirObjects
                         if (!Envir.Auctions.Contains(auction))
                         {
                             Enqueue(new S.MarketFail { Reason = 3 });
+                            return;
+                        }
+
+                        if (WearBound(auction.Item))
+                        {
+                            Enqueue(new S.MarketFail { Reason = 11 });
                             return;
                         }
 
@@ -11349,7 +11364,8 @@ namespace Server.MirObjects
 
         /// <summary>东西自己、租来的、镶在上面的，有一样不让交易就算。</summary>
         private static bool NoTrade(UserItem item) =>
-            ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) || item.Info.Bind.HasFlag(BindMode.DontTrade) ||
+            WearBound(item) || ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
+            item.Info.Bind.HasFlag(BindMode.DontTrade) ||
             SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontTrade) ||
             item.RentalInformation?.BindingFlags.HasFlag(BindMode.DontTrade) == true;
 
@@ -11411,7 +11427,8 @@ namespace Server.MirObjects
                     if (NoTrade(Info.Inventory[from])) // 放进去别人就能取走，等于交易
                     {
                         Enqueue(p);
-                        ReceiveChat("这件东西不让交易，不能放进行会仓库。", ChatType.System);
+                        ReceiveChat(WearBound(Info.Inventory[from]) ? WearBoundNotice :
+                            "这件东西不让交易，不能放进行会仓库。", ChatType.System);
                         return;
                     }
                     if (MyGuild.StoredItems[to] != null)
@@ -11802,6 +11819,7 @@ namespace Server.MirObjects
 
             if (NoTrade(temp))
             {
+                if (WearBound(temp)) ReceiveChat(WearBoundNotice, ChatType.System);
                 Enqueue(p);
                 return;
             }
@@ -11950,11 +11968,17 @@ namespace Server.MirObjects
                 player.Enqueue(new S.TradeRequest { Name = Info.Name });
             }
         }
+        // 角色名和编号相同也可能换过连接，邀请只对原来在线的那一次有效。
+        private bool OnlineForTrade => Node != null && Info?.Player == this && Account != null &&
+            Connection is { Connected: true, Disconnecting: false, Stage: GameStage.Game } && Connection.Player == this;
+
         public void TradeReply(bool accept)
         {
-            if (TradeInvitation == null || TradeInvitation.Info == null)
+            if (TradeInvitation == null) return;
+            if (!TradeInvitation.OnlineForTrade)
             {
                 TradeInvitation = null;
+                if (accept) ReceiveChat("对方不在线。", ChatType.System);
                 return;
             }
 
@@ -11977,6 +12001,13 @@ namespace Server.MirObjects
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.PlayerAlreadyTrading), TradeInvitation.Info.Name), ChatType.System);
                 TradeInvitation = null;
+                return;
+            }
+
+            if (Dead || TradeInvitation.Dead)
+            {
+                TradeInvitation = null;
+                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotTradeWhenDead), ChatType.System);
                 return;
             }
 
@@ -12036,6 +12067,27 @@ namespace Server.MirObjects
             }
         }
 
+        private bool CheckTradePair()
+        {
+            var other = TradePartner;
+            if (other == null)
+            {
+                TradeCancel();
+                return false;
+            }
+            if (other.TradePartner != this || other.Info == null || other.Account == null)
+            {
+                // 对方已清理或在和别人交易，只退回自己的这一份。
+                TradePartner = null;
+                TradeCancel();
+                Enqueue(new S.TradeCancel());
+                return false;
+            }
+            if (OnlineForTrade && other.OnlineForTrade && !Dead && !other.Dead) return true;
+            TradeCancel();
+            return false;
+        }
+
         public void TradeConfirm(bool confirm)
         {
             if (!confirm)
@@ -12044,13 +12096,8 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (TradePartner != null && (ScriptForbids(ScriptBan.Trade) || TradePartner.ScriptForbids(ScriptBan.Trade)))
-            {
-                TradeCancel();
-                return;
-            }
-
-            if (TradePartner == null)
+            if (!CheckTradePair()) return;
+            if (ScriptForbids(ScriptBan.Trade) || TradePartner.ScriptForbids(ScriptBan.Trade))
             {
                 TradeCancel();
                 return;
@@ -12082,7 +12129,7 @@ namespace Server.MirObjects
                     ScriptTriggers.BeforeSocialEvent(other, "TradeBefore", ("TARGETNAME", Name));
             }
             finally { _checkingTradeScript = false; }
-            if (TradePartner != other || other.TradePartner != this || !TradeLocked || !other.TradeLocked) return;
+            if (TradePartner != other || !CheckTradePair() || !TradeLocked || !other.TradeLocked) return;
             if (!permitted)
             {
                 Enqueue(new S.TradeCancel { Unlock = true });
