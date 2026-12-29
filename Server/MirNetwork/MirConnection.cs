@@ -1790,7 +1790,7 @@ namespace Server.MirNetwork
 
             if (p.ObjectID == uint.MaxValue)
             {
-                Player.CallDefaultNPC(DefaultNPCType.Client, null);
+                if (!Player.Dead) Player.CallDefaultNPC(DefaultNPCType.Client, null);
                 return;
             }
 
@@ -2444,6 +2444,7 @@ namespace Server.MirNetwork
         {
             if (Stage != GameStage.Game) return;
             if (GameValidation.TryReply(Player, p) || Player.TryCompleteEtNpcInput(p)) return;
+            if (!Player.CanAnswerNpc(p.NPCID, p.PageName)) return;
 
             Player.NPCData["NPCInputStr"] = NpcLayoutExtras.PlainInput(NPCScript.CleanInput(p.Value)); //先去掉看不见的字符，再看有没有写排版标签；写了的不算数（claude/npc-layout-more）
 

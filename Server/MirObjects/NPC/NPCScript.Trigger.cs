@@ -17,7 +17,9 @@ namespace Server.MirObjects
         {
             key = key.ToUpper();
 
-            using var run = ScriptRun.Begin();
+            bool deathEvent = player.Dead && this == Envir.DefaultNPC && !firstOnly && routedPage == null &&
+                key is "[@PLAYDIE]" or "[@ETPLAYDIE]";
+            using var run = ScriptRun.Begin(deathEvent ? player : null);
             var state = new DialogState(player);
             using var rolls = new ClassicGomDice.TriggerRolls(player);
 

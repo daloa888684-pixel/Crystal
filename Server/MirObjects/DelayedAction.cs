@@ -46,6 +46,7 @@ namespace Server.MirObjects
         // 从哪一页定下来的延时。到点时玩家已经开着别的页，没有文字的延时页就不换掉它。
         internal NPCPage ScriptOrigin;
         internal bool ScriptBackground;
+        internal bool AllowDeadNpc;
 
         public DelayedAction(DelayedType type, long time, params object[] p)
         {

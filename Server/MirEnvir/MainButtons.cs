@@ -398,7 +398,12 @@ namespace Server.MirEnvir
 
             if (cfg.Chat.Length > 0)
             {
-                player.Chat(cfg.Chat);
+                if (player.Dead)
+                {
+                    using var run = ScriptRun.Begin(player);
+                    player.Chat(cfg.Chat);
+                }
+                else player.Chat(cfg.Chat);
                 return;
             }
 
@@ -413,7 +418,8 @@ namespace Server.MirEnvir
             }
 
             //和 PlayerObject.CallDefaultNPC 一样：排队到下一帧，用默认 NPC 打开这个页面（页面里有 #SAY 就弹对话框）
-            player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, script.LoadedObjectID, script.ScriptID, cfg.Page));
+            player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, script.LoadedObjectID, script.ScriptID, cfg.Page)
+                { AllowDeadNpc = player.Dead && cfg.AllowDead });
             player.Enqueue(new S.NPCUpdate { NPCID = script.LoadedObjectID });
         }
 

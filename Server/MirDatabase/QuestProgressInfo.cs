@@ -368,9 +368,25 @@ namespace Server.MirDatabase
             return ItemTaskCount.Where((task, i) => task.Info.Item == iInfo && !task.Complete).Any();
         }
 
-        public bool NeedKill(MonsterInfo mInfo)
+        public bool NeedKill(MonsterInfo mInfo) => NextKill(mInfo) != null;
+
+        private QuestKillTaskProgress NextKill(MonsterInfo monster) =>
+            KillTaskCount.FirstOrDefault(task => !task.Complete && SameMonster(monster.Name, task.Info.Monster.Name));
+
+        private static bool SameMonster(string name, string target)
         {
-            return KillTaskCount.Where((task, i) => mInfo.Name.StartsWith(task.Info.Monster.Name, StringComparison.OrdinalIgnoreCase) && !task.Complete).Any();
+            // 英文库沿用前缀匹配。中文名只去掉最末尾的数字编号，不能把首领算成普通怪。
+            if (System.Text.Ascii.IsValid(target)) return name.StartsWith(target, StringComparison.OrdinalIgnoreCase);
+            return WithoutNumber(name).Equals(WithoutNumber(target), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static ReadOnlySpan<char> WithoutNumber(string name)
+        {
+            int start = name.LastIndexOf('[');
+            if (start <= 0 || start + 2 >= name.Length || name[^1] != ']') return name;
+            for (int i = start + 1; i < name.Length - 1; i++)
+                if (!char.IsAsciiDigit(name[i])) return name;
+            return name.AsSpan(0, start);
         }
 
         public bool NeedFlag(int flagNumber)
@@ -384,15 +400,8 @@ namespace Server.MirDatabase
 
         public void ProcessKill(MonsterInfo mInfo)
         {
-            if (Info.KillTasks.Count < 1) return;
-
-            for (int i = 0; i < KillTaskCount.Count; i++)
-            {
-                if (!mInfo.Name.StartsWith(KillTaskCount[i].Info.Monster.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                KillTaskCount[i].Count++;
-
-                return;
-            }
+            var task = NextKill(mInfo);
+            if (task != null) task.Count++;
         }
 
         public void ProcessItem(UserItem[] inventory)
