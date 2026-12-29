@@ -3477,7 +3477,8 @@ namespace Server.MirObjects
             EtMailDraft etMail = null;
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
-            if (NothingToTrade(acts, player))
+            bool rewardGiven = false;
+            if (NothingToTrade(acts, player, out int lastCost, out bool exchange))
             {
                 costFailed = true;
                 return;
@@ -3489,6 +3490,7 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
                 ScriptRun.Step();
+                bool giftFailed = false;
                 if (act.Type == ActionType.InvalidCost)
                 {
                     costFailed = true;
@@ -3972,7 +3974,8 @@ namespace Server.MirObjects
                         break;
 
                     case ActionType.GiveItem:
-                        GiveScriptItems(player, param, TakeItemOrigin(ref pendingItemOrigin));
+                        giftFailed = !GiveScriptItems(player, param, TakeItemOrigin(ref pendingItemOrigin));
+                        rewardGiven |= !giftFailed;
                         break;
 
                     case ActionType.TakeItem:
@@ -4001,9 +4004,21 @@ namespace Server.MirObjects
                             byte petlevel = 0;
 
                             var monInfo = Envir.GetMonsterInfo(param[0]);
-                            if (monInfo == null) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
+                            if (monInfo == null)
+                            {
+                                if (!exchange) { ScriptPoint.Reject("没有这种怪，停在这一行"); return; }
+                                ScriptPoint.Reject("没有这种怪，未发宝宝");
+                                giftFailed = true;
+                                break;
+                            }
 
-                            if (param.Count > 1)
+                            if (exchange && PetAmountError(param[1], out petcount) is { } reason)
+                            {
+                                giftFailed = true;
+                                ScriptPoint.Reject(reason);
+                                break;
+                            }
+                            if (!exchange && param.Count > 1)
                                 petcount = byte.TryParse(param[1], out petcount) ? Math.Min((byte)5, petcount) : (byte)1;
 
                             if (param.Count > 2)
@@ -4012,14 +4027,26 @@ namespace Server.MirObjects
                             for (int j = 0; j < petcount; j++)
                             {
                                 MonsterObject monster = MonsterObject.GetMonster(monInfo);
-                                if (monster == null) return;
+                                if (monster == null)
+                                {
+                                    if (!exchange) return;
+                                    ScriptPoint.Reject("无法生成宝宝");
+                                    giftFailed = true;
+                                    break;
+                                }
                                 monster.PetLevel = petlevel;
                                 monster.Master = player;
                                 monster.MaxPetLevel = 7;
                                 monster.Direction = player.Direction;
                                 monster.ActionTime = Envir.Time + 1000;
-                                monster.Spawn(player.CurrentMap, player.CurrentLocation);
+                                if (!monster.Spawn(player.CurrentMap, player.CurrentLocation) && exchange)
+                                {
+                                    ScriptPoint.Reject("宝宝不能在当前位置出现");
+                                    giftFailed = true;
+                                    break;
+                                }
                                 player.Pets.Add(monster);
+                                rewardGiven = true;
                                 ScriptTriggers.PetSocialEvent("GetSlave", player, monster);
                             }
                         }
@@ -5309,6 +5336,14 @@ namespace Server.MirObjects
 
                             break;
                         }
+                }
+                // 同段已经给出过东西或宝宝时，不能因后一样失败而免掉后面的收取。
+                if (giftFailed && !rewardGiven && i < lastCost)
+                {
+                    costFailed = true;
+                    ScriptRun.DropSegmentJumps();
+                    player.ReceiveChat("奖励没能发放，后面的收取已停止，请联系管理员。", ChatType.System);
+                    return;
                 }
                 if (ScriptPoint.CostFailed)
                 {
