@@ -1199,6 +1199,7 @@ public enum ClientTextKeys
     CatTongueSkillDescription,
     AccountCreationWindowFull,
     CharacterCreationWindowFull,
+    DealPartnerOffline,
 }
 
 public enum ServerTextKeys
@@ -3892,11 +3893,11 @@ public static class GameLanguage
             { nameof(ClientTextKeys.TradeAmount), "Trade Amount:" },
             {
                 nameof(ClientTextKeys.ConsignmentRules),
-                "1. Consignment is {0} gold per item \n\n2. 1% of sale price is paid to Trust Merchant at sale end\n\n3. Maximum {1} days of item sale registration until item is removed\n\n4. Maximum of unlimited items allowed for sale\n\n5. Sale price can be set between: {2} - {3} gold"
+                "1. Consignment is {0} gold per item \n\n2. {4} of sale price is paid to Trust Merchant at sale end\n\n3. Maximum {1} days of item sale registration until item is removed\n\n4. Maximum of unlimited items allowed for sale\n\n5. Sale price can be set between: {2} - {3} gold"
             },
             {
                 nameof(ClientTextKeys.AuctionRules),
-                "1. Auction cost is {0} gold, max starting bid is {1} gold per item \n\n2. 1% of final bid price is paid to Trust Merchant at auction end\n\n3. Maximum {2} days of item sale registration, afterwards the item will be sent to highest bidder\n\n4. Maximum of unlimited items allowed for auction\n\n"
+                "1. Auction cost is {0} gold, max starting bid is {1} gold per item \n\n2. {3} of final bid price is paid to Trust Merchant at auction end\n\n3. Maximum {2} days of item sale registration, afterwards the item will be sent to highest bidder\n\n4. Maximum of unlimited items allowed for auction\n\n"
             },
             { nameof(ClientTextKeys.InterestedInPurchase), "I am interested in purchasing {0} for {1}." },
             { nameof(ClientTextKeys.YouCanSearchAgain), "You can search again after {0} seconds." },
@@ -4007,6 +4008,7 @@ public static class GameLanguage
             { nameof(ClientTextKeys.Guild), "Guild" },
             { nameof(ClientTextKeys.PlayerRequestedTrade), "Player {0} has requested to trade with you." },
             { nameof(ClientTextKeys.DealCancelledMustFace), "Deal cancelled.\nTo deal correctly you must face the other party." },
+            { nameof(ClientTextKeys.DealPartnerOffline), "The other player has gone offline. Trade cancelled." },
             { nameof(ClientTextKeys.NotEnoughMaterials), "You have not supplied enough materials." },
             { nameof(ClientTextKeys.AwakeningMaxLevel), "Awakening already at maximum level." },
             { nameof(ClientTextKeys.CannotAwakenItem), "Cannot awaken this item." },
@@ -4374,6 +4376,16 @@ public static class GameLanguage
         WriteIndented = true
     };
 
+    public static (string Consignment, string Auction) MarketRules(float commission)
+    {
+        string rate = commission.ToString("0.##%", System.Globalization.CultureInfo.InvariantCulture);
+        return (
+            ClientTextMap.GetLocalization(ClientTextKeys.ConsignmentRules, Globals.ConsignmentCost,
+                Globals.ConsignmentLength, Globals.MinConsignment, Globals.MaxConsignment, rate),
+            ClientTextMap.GetLocalization(ClientTextKeys.AuctionRules, Globals.AuctionCost,
+                Globals.MaxStartingBid, Globals.ConsignmentLength, rate));
+    }
+
     public static void LoadClientLanguage(string languageJsonPath)
     {
         if (!File.Exists(languageJsonPath))
@@ -4385,6 +4397,16 @@ public static class GameLanguage
         try
         {
             var language = JsonSerializer.Deserialize<TextMap>(File.ReadAllText(languageJsonPath), CustomJsonSerializerOptions);
+            // 兼容仍在使用旧版中英文文本的客户端。只更新原来写死费率的两句。
+            if (language.Text.TryGetValue(nameof(ClientTextKeys.ConsignmentRules), out var consign))
+                language.Text[nameof(ClientTextKeys.ConsignmentRules)] = consign
+                    .Replace("成交价的1%在出售", "成交价的{4}在出售").Replace("2. 1% of sale price", "2. {4} of sale price");
+            if (language.Text.TryGetValue(nameof(ClientTextKeys.AuctionRules), out var auction))
+                language.Text[nameof(ClientTextKeys.AuctionRules)] = auction
+                    .Replace("成交价的1%在拍卖", "成交价的{3}在拍卖").Replace("2. 1% of final bid", "2. {3} of final bid");
+            if (Path.GetFileNameWithoutExtension(languageJsonPath).Equals("Chinese", StringComparison.OrdinalIgnoreCase))
+                language.Text.TryAdd(nameof(ClientTextKeys.DealPartnerOffline), "对方已离线，交易取消。");
+
             foreach (var item in ClientTextMap.Text)
             {
                 if (language.Text.TryGetValue(item.Key, out var value))

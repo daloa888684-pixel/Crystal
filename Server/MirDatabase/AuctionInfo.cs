@@ -22,6 +22,9 @@ namespace Server.MirDatabase
 
         public MarketItemType ItemType;
 
+        // 成交通知和领款共用原来的结算公式，保留浮点运算和截断顺序。
+        internal static uint SellerProceeds(uint cost) => (uint)Math.Max(0, cost - cost * Globals.Commission);
+
         public AuctionInfo()
         {
             

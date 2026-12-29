@@ -2050,14 +2050,18 @@ namespace ServerPackets
         }
 
         public bool Unlock;
+        public bool PartnerOffline;
         protected override void ReadPacket(BinaryReader reader)
         {
             Unlock = reader.ReadBoolean();
+            PartnerOffline = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Unlock);
+            // 仅对方下线时在包尾附上原因，普通取消、解锁和旧包不变。
+            if (PartnerOffline) writer.Write(true);
         }
     }
 

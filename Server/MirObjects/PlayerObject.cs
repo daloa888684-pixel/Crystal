@@ -455,7 +455,7 @@ namespace Server.MirObjects
 
             RuntimeGuard.Run("下线撤下对象", this, static p => p.Despawn());
             RuntimeGuard.Run("下线退队", this, static p => p.LeaveGroup());
-            RuntimeGuard.Run("下线退交易", this, static p => p.TradeCancel());
+            RuntimeGuard.Run("下线退交易", this, static p => p.TradeCancel(offline: true));
             RuntimeGuard.Run("下线退租借", this, static p => p.CancelItemRental());
             RuntimeGuard.Run("下线退精炼", this, static p => p.RefineCancel());
             RuntimeGuard.Run("下线通知伴侣", this, static p => p.LogoutRelationship());
@@ -9676,7 +9676,7 @@ namespace Server.MirObjects
                             Enqueue(new S.LoseGold { Gold = auction.Price });
                             GainItem(auction.Item);
 
-                            Envir.MessageAccount(auction.SellerInfo.AccountInfo, GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.SoldItemForGold), auction.Item.FriendlyName, auction.Price), ChatType.Hint);
+                            Envir.MessageAccount(auction.SellerInfo.AccountInfo, GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.SoldItemForGold), auction.Item.FriendlyName, AuctionInfo.SellerProceeds(auction.Price)), ChatType.Hint);
                             Enqueue(new S.MarketSuccess { Message = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.BoughtItemForGold), auction.Item.FriendlyName, auction.Price) });
                             MarketSearch(MatchName, MatchType);
                         }
@@ -9764,7 +9764,7 @@ namespace Server.MirObjects
 
                     uint cost = auction.CurrentBid;
 
-                    uint gold = (uint)Math.Max(0, cost - cost * Globals.Commission);
+                    uint gold = AuctionInfo.SellerProceeds(cost);
 
                     if (!CanGainGold(auction.CurrentBid))
                     {
@@ -9846,7 +9846,7 @@ namespace Server.MirObjects
                         return false;
                     }
 
-                    uint gold = (uint)Math.Max(0, cost - cost * Globals.Commission);
+                    uint gold = AuctionInfo.SellerProceeds(cost);
 
                     GainGold(gold);
                     Enqueue(new S.MarketSuccess { Message = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.SoldItemEarningsCommission), auction.Item.FriendlyName, cost, gold, cost - gold) });
@@ -10522,7 +10522,6 @@ namespace Server.MirObjects
                 return;
             }
 
-            player.Enqueue(new S.DeleteGroup());
             if (player != this)
                 ScriptTriggers.SocialEvent(player, "KickGroupMember", ("LEADERNAME", Name));
             player.LeaveGroup(); // will enforce RG for self & others
@@ -12192,7 +12191,9 @@ namespace Server.MirObjects
                     ScriptTriggers.PlayerTradeCompleted(TradePair[p], TradePair[1 - p].Name, received[p].LastId, received[p].Count);
             }
         }
-        public void TradeCancel()
+        public void TradeCancel() => TradeCancel(offline: false);
+
+        private void TradeCancel(bool offline)
         {
             Array.Clear(_currencyOffer);
             if (TradePartner != null) Array.Clear(TradePartner._currencyOffer);
@@ -12261,7 +12262,7 @@ namespace Server.MirObjects
                     TradePair[p].TradeLocked = false;
                     TradePair[p].TradePartner = null;
 
-                    TradePair[p].Enqueue(new S.TradeCancel { Unlock = false });
+                    TradePair[p].Enqueue(new S.TradeCancel { PartnerOffline = offline && TradePair[p] != this });
                 }
             }
         }
