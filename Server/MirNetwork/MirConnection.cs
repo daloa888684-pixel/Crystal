@@ -1314,6 +1314,17 @@ namespace Server.MirNetwork
                 return;
             }
 
+            var guild = Envir.GetGuild(temp.GuildIndex);
+            if (guild != null)
+            {
+                byte result = guild.RemoveForCharacterDeletion(temp);
+                if (result != 0)
+                {
+                    Enqueue(new S.DeleteCharacter { Result = result });
+                    return;
+                }
+            }
+            temp.GuildIndex = -1;
             temp.Deleted = true;
             temp.DeleteDate = Envir.Now;
             Envir.RemoveRank(temp);

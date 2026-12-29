@@ -529,7 +529,7 @@ namespace Server.MirObjects
             return true;
 
         LeaderOk:
-            if (Gold > 0 || StoredItems.Any(stored => stored?.Item != null))
+            if (HasStoredAssets)
             {
                 Kicker.ReceiveChat("行会仓库里还有东西或金币，请先全部取出来，再解散行会。", ChatType.System);
                 return false;
@@ -549,6 +549,35 @@ namespace Server.MirObjects
             Kicker.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouHaveDisbandedGuild), ChatType.System);
 
             return true;
+        }
+
+        private bool HasStoredAssets => Gold > 0 || StoredItems.Any(stored => stored?.Item != null);
+
+        // 选人界面没有在线的 PlayerObject。按角色编号核对离线成员，旧名单再按名字找。
+        internal byte RemoveForCharacterDeletion(CharacterInfo role)
+        {
+            var rank = Ranks.Find(r => r.Members.Exists(m => m.Id == role.Index));
+            var member = rank?.Members.Find(m => m.Id == role.Index);
+            if (member == null)
+            {
+                rank = FindRank(role.Name);
+                member = rank?.Members.Find(m => m.Name == role.Name);
+            }
+            if (member == null) return 0; // 已经被移出，角色上还留着旧行会编号
+            bool last = !Ranks.Any(r => r.Members.Any(m => m != member));
+            if (!last && rank.Index == 0) return 2;
+            if (last && HasStoredAssets) return 3;
+
+            MemberDeleted(member.Name, null, true);
+            rank.Members.Remove(member);
+            Info.Membercount--;
+            NeedSave = true;
+            if (last)
+            {
+                CloseAffairs();
+                Envir.DeleteGuild(this);
+            }
+            return 0;
         }
 
         // 解散前把别处记着的这个行会都清掉。
@@ -1130,6 +1159,7 @@ namespace Server.MirObjects
     {
         public ItemInfo Item;
         public string ItemName;
+        internal int SourceLine;
         public uint Amount;
     }
 }

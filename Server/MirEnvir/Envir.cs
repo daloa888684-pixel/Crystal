@@ -2932,7 +2932,10 @@ namespace Server.MirEnvir
                         RespawnTick = new RespawnTimer(reader);
                 }
                 CatchUpCounters();
-                Settings.LinkGuildCreationItems(ItemInfoList);
+                // 编辑库与运行库的物品实例不同，不能让旁路读库替换正在使用的建会材料。
+                if (this == Main || this == Edit && !Main.Running) Settings.LinkGuildCreationItems(this);
+                if (this == Main)
+                    foreach (var mine in Settings.MineSetList) mine.ReloadDrops(this);
                 return true;
             }
         }
@@ -3167,7 +3170,17 @@ namespace Server.MirEnvir
                     if (ReferenceEquals(this, Main))
                     {
                         Guilds.Clear();
-                        foreach (var guild in roster) new GuildObject(guild);
+                        var deleted = CharacterList.Where(role => role.Deleted).Select(role => role.Index).ToHashSet();
+                        foreach (var guild in roster)
+                        {
+                            new GuildObject(guild);
+                            if (deleted.Count == 0) continue;
+                            foreach (var rank in guild.Ranks)
+                            foreach (var member in rank.Members)
+                                if (deleted.Contains(member.Id))
+                                    MessageQueue.StartupWarning($"行会「{guild.Name}」的{(rank.Index == 0 ? "会长" : "会员")}「{member.Name}」" +
+                                        $"（角色编号 {member.Id}）已删除，名单和财物保留原样，请管理员核对。");
+                        }
                     }
                     lastGuildFileCount = GuildCount;
                     guildsLoaded = true;

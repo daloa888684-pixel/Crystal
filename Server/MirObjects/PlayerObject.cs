@@ -10906,6 +10906,13 @@ namespace Server.MirObjects
                 return false;
             }
 
+            if (!Info.AccountInfo.AdminAccount && Settings.Guild_CreationCostList.Any(cost =>
+                !string.IsNullOrEmpty(cost.ItemName) && cost.Item == null))
+            {
+                ReceiveChat("建会要的东西没配好，请联系管理员。", ChatType.System);
+                return false;
+            }
+
             if (!ScriptTriggers.BeforeSocialEvent(this, "CreateGuildBefore", ("GUILDNAME", guildName))) return false;
             if (MyGuild != null || Info.GuildIndex != -1 || Envir.GetGuild(guildName) != null) return false;
             if (!Info.AccountInfo.AdminAccount)
@@ -10914,7 +10921,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < Settings.Guild_CreationCostList.Count; i++)
                 {
                     GuildItemVolume Required = Settings.Guild_CreationCostList[i];
-                    if (Required.Item == null)
+                    if (string.IsNullOrEmpty(Required.ItemName))
                     {
                         if (Info.AccountInfo.Gold < Required.Amount)
                         {
@@ -10959,7 +10966,7 @@ namespace Server.MirObjects
                 for (int i = 0; i < Settings.Guild_CreationCostList.Count; i++)
                 {
                     GuildItemVolume Required = Settings.Guild_CreationCostList[i];
-                    if (Required.Item == null)
+                    if (string.IsNullOrEmpty(Required.ItemName))
                     {
                         if (Info.AccountInfo.Gold >= Required.Amount)
                         {
@@ -13000,8 +13007,6 @@ namespace Server.MirObjects
                 return;
             }
 
-            NextMailTime = Envir.Time + 10000;
-
             if (message.Length > 500)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TextExceedsMailLimit), ChatType.System);
@@ -13016,7 +13021,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (player.Mail.Count > 50)
+            if (player.Mail.Count >= Settings.MailCapacity)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecipientsMailboxFull), ChatType.System);
                 return;
@@ -13043,6 +13048,7 @@ namespace Server.MirObjects
             };
 
             mail.Send();
+            NextMailTime = Envir.Time + 10000;
         }
 
         public void SendMail(string name, string message, uint gold, ulong[] items, bool stamped)
@@ -13058,8 +13064,6 @@ namespace Server.MirObjects
                 return;
             }
 
-            NextMailTime = Envir.Time + 10000;
-
             if (message.Length > 500)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.TextExceedsMailSizeLimit), ChatType.System);
@@ -13074,7 +13078,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (player.Mail.Count > 50)
+            if (player.Mail.Count >= Settings.MailCapacity)
             {
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RecipientsMailboxFull), ChatType.System);
                 return;
@@ -13172,6 +13176,7 @@ namespace Server.MirObjects
             };
 
             mail.Send();
+            NextMailTime = Envir.Time + 10000;
 
             RefreshBagWeight();
             Enqueue(new S.MailSent { Result = 1 });
@@ -13266,7 +13271,7 @@ namespace Server.MirObjects
                 GetMail();
                 return;
             }
-            if (IsScriptMail(mail) && mail.Parcel)
+            if (mail.Parcel)
             {
                 ReceiveChat("请先领走里面的东西，再删除邮件。", ChatType.System);
                 GetMail();

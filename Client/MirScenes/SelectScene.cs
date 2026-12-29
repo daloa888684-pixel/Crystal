@@ -405,6 +405,12 @@ namespace Client.MirScenes
                 case 1:
                     MirMessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.SelectedCharacterNotExist));
                     break;
+                case 2:
+                    MirMessageBox.Show("请先把会长交给别人，或者解散行会。");
+                    break;
+                case 3:
+                    MirMessageBox.Show("请先取出行会里的金币和仓库里的物品，再删除角色。");
+                    break;
             }
         }
         private void DeleteCharacter(S.DeleteCharacterSuccess p)

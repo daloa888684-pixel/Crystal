@@ -609,7 +609,7 @@ namespace Server.MirEnvir
                     Mine[i, j] = new MineSpot();
             if ((Info.MineIndex != 0) && (Settings.MineSetList.Count > Info.MineIndex - 1))
             {
-                Settings.MineSetList[Info.MineIndex - 1].SetDrops(Envir.ItemInfoList);
+                Settings.MineSetList[Info.MineIndex - 1].SetDrops(Envir);
                 for (int i = 0; i < Width; i++)
                     for (int j = 0; j < Height; j++)
                         Mine[i,j].Mine = Settings.MineSetList[Info.MineIndex - 1];
@@ -619,9 +619,9 @@ namespace Server.MirEnvir
                 for (int i = 0; i < Info.MineZones.Count; i++)
                 {
                     MineZone Zone = Info.MineZones[i];
-                    if (Zone.Mine != 0)
-                        Settings.MineSetList[Zone.Mine - 1].SetDrops(Envir.ItemInfoList);
                     if (Settings.MineSetList.Count < Zone.Mine) continue;
+                    if (Zone.Mine != 0)
+                        Settings.MineSetList[Zone.Mine - 1].SetDrops(Envir);
                     for (int x =  Zone.Location.X - Zone.Size; x < Zone.Location.X + Zone.Size; x++)
                         for (int y = Zone.Location.Y - Zone.Size; y < Zone.Location.Y + Zone.Size; y++)
                         {

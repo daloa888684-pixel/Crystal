@@ -6848,12 +6848,14 @@ namespace Client.MirScenes
                 Scene.OutputMessage($"刚寄出一封信，请过 {wait} 秒再寄。");
                 return false;
             }
-            _lastMail = CMain.Time;
             return true;
         }
 
         private void MailSent(S.MailSent p)
         {
+            // 只有寄件成功才计时。收件人或信箱校验失败时可以马上改好重寄。
+            if (p.Result == 1) _lastMail = CMain.Time;
+
             for (int i = 0; i < InventoryDialog.Grid.Length; i++)
             {
                 if (InventoryDialog.Grid[i].Locked == true)

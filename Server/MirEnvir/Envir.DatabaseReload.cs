@@ -132,7 +132,8 @@ public partial class Envir
         foreach (ItemInfo item in NewStatSystem.ApplyDatabaseStats(monsters: false)) changed.TryAdd(item.Index, item);
         StartItems.Clear();
         StartItems.AddRange(ItemInfoList.Where(item => item.StartItem));
-        Settings.LinkGuildCreationItems(ItemInfoList);
+        Settings.LinkGuildCreationItems(this);
+        foreach (var mine in Settings.MineSetList) mine.ReloadDrops(this);
         foreach (PlayerObject player in Players)
         {
             foreach (ItemInfo item in changed.Values)
