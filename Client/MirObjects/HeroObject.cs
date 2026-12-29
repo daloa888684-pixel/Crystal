@@ -53,10 +53,10 @@ namespace Client.MirObjects
 
             if (NameLabel == null || OwnerLabel == null) return;
 
-            NameLabel.Location = new Point(DisplayRectangle.X + (50 - NameLabel.Size.Width) / 2, DisplayRectangle.Y - (42 - NameLabel.Size.Height / 2) + (Dead ? 35 : 8));
+            NameLabel.Location = new Point(DisplayRectangle.X + MapCellSize.NameOffset(NameLabel.Size.Width), DisplayRectangle.Y - (42 - NameLabel.Size.Height / 2) + (Dead ? 35 : 8));
             NameLabel.Draw();
 
-            OwnerLabel.Location = new Point(DisplayRectangle.X + (50 - OwnerLabel.Size.Width) / 2, NameLabel.Location.Y + NameLabel.Size.Height - 1);
+            OwnerLabel.Location = new Point(DisplayRectangle.X + MapCellSize.NameOffset(OwnerLabel.Size.Width), NameLabel.Location.Y + NameLabel.Size.Height - 1);
             OwnerLabel.Draw();
         }
     }

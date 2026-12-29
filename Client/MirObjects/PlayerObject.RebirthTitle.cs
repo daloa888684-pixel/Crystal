@@ -55,7 +55,7 @@ namespace Client.MirObjects
             bool hasTitle = TitleIndex > 0 && !string.IsNullOrEmpty(TitleName);
             if (rebirthText == null && !hasTitle) return;
 
-            int centreX = DisplayRectangle.X + 25;
+            int centreX = DisplayRectangle.X + MapCellSize.HalfWidth + 1;
             int lineY = nameY - 14;
 
             //有称号图片（Data\Title\{编号}.png）就画图片，图片放在文字行上方

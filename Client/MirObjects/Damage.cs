@@ -30,7 +30,7 @@ namespace Client.MirObjects
         {
             long timeRemaining = ExpireTime - CMain.Time;
 
-            displayLocation.Offset(15 - Text.Length * 3, (int)(timeRemaining / Factor) - Distance - 75 - Offset);
+            displayLocation.Offset(MapCellSize.HalfWidth - 9 - Text.Length * 3, (int)(timeRemaining / Factor) - Distance - 75 - Offset);
             if (SpriteLibrary != null && DrawSprites(displayLocation)) return;
 
             if (DamageLabel == null)

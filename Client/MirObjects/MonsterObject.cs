@@ -5651,7 +5651,7 @@ namespace Client.MirObjects
                 CreateMonsterLabel(s == 0 ? FormatLevelLabel(splitName[s]) : splitName[s], s);
 
                 //TempLabel.Text = splitName[s];//When CreateLabel() is called, the name is already determined, so there's no need to assign it every time in DrawName.
-                TempLabel.Location = new Point(DisplayRectangle.X + (48 - TempLabel.Size.Width) / 2, DisplayRectangle.Y - (32 - TempLabel.Size.Height / 2) + (Dead ? 35 : 8) - (((splitName.Count() - 1) * 10) / 2) + (s * 12) + yOffset);
+                TempLabel.Location = new Point(DisplayRectangle.X + MapCellSize.TextOffset(TempLabel.Size.Width), DisplayRectangle.Y - (32 - TempLabel.Size.Height / 2) + (Dead ? 35 : 8) - (((splitName.Count() - 1) * 10) / 2) + (s * 12) + yOffset);
                 TempLabel.Draw();
             }
         }
@@ -5698,7 +5698,7 @@ namespace Client.MirObjects
             }
 
             ChatLabel.ForeColour = Dead ? Color.Gray : Color.White;
-            ChatLabel.Location = new Point(DisplayRectangle.X + (48 - ChatLabel.Size.Width) / 2, DisplayRectangle.Y - (60 + ChatLabel.Size.Height) - (Dead ? 35 : 0) + yOffset);
+            ChatLabel.Location = new Point(DisplayRectangle.X + MapCellSize.TextOffset(ChatLabel.Size.Width), DisplayRectangle.Y - (60 + ChatLabel.Size.Height) - (Dead ? 35 : 0) + yOffset);
             ChatLabel.Draw();
         }
     }
