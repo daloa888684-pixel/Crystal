@@ -1,9 +1,66 @@
+using Server;
+using Server.MirEnvir;
+using C = ClientPackets;
 using S = ServerPackets;
 
 namespace Regression;
 
+internal sealed class RecipeWear : FixtureProfile
+{
+    public override string Name => "recipe-wear";
+    public override void World(Envir world)
+    {
+        var ore = Item(world, "QaSampleOre", ItemType.Ore, i => i.Durability = 10000);
+        Role(world, 1, false, 40, ore).Inventory[0].CurrentDura = 2700;
+    }
+    public override void Scripts()
+    {
+        Directory.CreateDirectory(Settings.RecipePath);
+        File.WriteAllText(Path.Combine(Settings.RecipePath, "RegressionSword.txt"),
+            "[Recipe]\nChance 100\nGold 17\n[Ingredients]\n; 原材料\n\nQaSampleOre 1 12000\n");
+        File.WriteAllText(Path.Combine(Settings.RecipePath, "RegressionPotion.txt"), "[Ingredients]\nQaSampleOre 1 10000\n");
+        GuideScript("[@Main]\n#SAY\n配方\n<制作/@Craft>\n\n[@Craft]\n#SAY\n选择配方\n\n[Recipe]\nRegressionSword\n");
+    }
+}
+
 internal static partial class Scenarios
 {
+    [Scenario(1476, "配方材料持久上限提醒与制作结算")]
+    public static async Task<string> RecipeDurability(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        await using var lab = new Lab(root, evidence);
+        await lab.Start(port, token, "recipe-wear");
+        ulong result;
+        using (var bot = await Join(1, port, false, token))
+        {
+            var recipe = (await bot.Expect<S.NewRecipeInfo>(token, p => p.Info.Item.ItemIndex == Fixture.Sword)).Info;
+            var normal = (await bot.Expect<S.NewRecipeInfo>(token, p => p.Info.Item.ItemIndex == Fixture.Potion)).Info;
+            var ore = recipe.Ingredients.Single();
+            Check.That(ore.CurrentDura == 12000 && ore.MaxDura == 10000 && normal.Ingredients.Single().CurrentDura == 10000,
+                "材料持久要求或上限有改动");
+            var original = bot.InitialInventory[0]!;
+            Check.That(original.CurrentDura == 2700 && bot.Gold == Fixture.StartingGold, "验收矿石或初始金币不符");
+            await bot.Select(await OpenGuide(bot, token), "@Craft", token);
+            var list = await bot.Expect<S.NPCGoods>(token, g => g.Type == PanelType.Craft);
+            var item = list.List.Single(i => i.ItemIndex == Fixture.Sword);
+            await bot.Send(new C.CraftItem { UniqueID = item.UniqueID, Count = 1, Slots = [0] }, token);
+            Check.That((await bot.Expect<S.CraftItem>(token)).Success, "制作未成功");
+            await bot.Ping(token);
+            Check.That(!bot.Bag.ContainsKey(original.UniqueID) && bot.Gold == Fixture.StartingGold - 17, "矿石或金币不符");
+            result = bot.Bag.Values.Single(i => i.ItemIndex == Fixture.Sword).UniqueID;
+        }
+        await lab.Stop();
+        var account = ReadAccounts(lab).Single();
+        Check.That(account.Gold == Fixture.StartingGold - 17 && account.Characters.Single().Items.Single().UniqueID == result,
+            "重读的制作收支不符");
+        var warnings = File.ReadLines(Path.Combine(evidence, $"server-{port}.log"))
+            .Where(line => line.Contains("配方") && line.Contains("QaSampleOre")).ToArray();
+        Check.That(warnings.Length == 1 && new[] { "RegressionSword.txt", "第 7 行", "12000", "10000", "不检查持久" }
+            .All(warnings[0].Contains), $"材料持久提醒 {warnings.Length} 条，文件、原行和计算方式需核对");
+        return "材料持久 12000 超过上限 10000 只提醒一次，等于上限不提醒，实际收矿石 1 个和 17 金，原要求不变";
+    }
+
     [Scenario(1565, "配方金币、工具和材料与文件一致")]
     public static async Task<string> RecipeFields(string root, string evidence, CancellationToken token)
     {

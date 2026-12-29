@@ -4838,6 +4838,7 @@ namespace Server.MirObjects
 
             DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + delay, this, magic, GetAttackPower(Stats[Stat.MinSC], Stats[Stat.MaxSC]) / 2 + (magic.Level + 1) * 2, location);
             CurrentMap.ActionList.Add(action);
+            ConsumeItem(item, 1);
         }
         private void SoulShield(UserMagic magic, Point location, out bool cast)
         {

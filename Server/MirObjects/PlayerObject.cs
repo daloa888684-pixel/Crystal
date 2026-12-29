@@ -284,6 +284,17 @@ namespace Server.MirObjects
             Envir.OnlineRankingCount[slot]--;
         }
 
+        private static bool MatchesSavedSummon(MonsterInfo info, string configured)
+        {
+            if (string.IsNullOrWhiteSpace(configured)) return false;
+            if (string.Equals(info.Name, configured, StringComparison.OrdinalIgnoreCase)) return true;
+
+            // 仅去掉方括号编号后才同名的普通宠物，仍沿用原来的保存规则。
+            if (!string.Equals(info.LegacyGameName ?? info.GameName, configured, StringComparison.OrdinalIgnoreCase)) return false;
+            // 库名优先；只有显示名时必须能唯一确认，别把同名的其他宝宝算进来。
+            return (Envir.GetMonsterInfo(configured) ?? Envir.FindMonsterAlias(configured, out _)) == info;
+        }
+
         public void StopGame(byte reason)
         {
             GMLogin = false;
@@ -354,16 +365,11 @@ namespace Server.MirObjects
 
                             break;
                         case false when Settings.PetSave is false:
-                            // 下线保存沿用原来的比较名，不让头顶去掉编号影响分身、召唤物和剩余时间。
-                            string petName = pet.Name;
-                            if (pet.EscapeName == null && pet.Info.LegacyGameName is { } old && petName == pet.Info.GameName)
-                                petName = old;
-
                             switch (Class)
                             {
                                 case (MirClass.Wizard):
 
-                                    if (petName == Settings.CloneName)
+                                    if (MatchesSavedSummon(pet.Info, Settings.CloneName))
                                     {
                                         Info.Pets.Add(new PetInfo(pet));
                                     }
@@ -379,7 +385,9 @@ namespace Server.MirObjects
                                     break;
 
                                 case (MirClass.Taoist):
-                                    if (petName == Settings.SkeletonName || petName == Settings.AngelName || petName == Settings.ShinsuName)
+                                    if (MatchesSavedSummon(pet.Info, Settings.SkeletonName) ||
+                                        MatchesSavedSummon(pet.Info, Settings.AngelName) ||
+                                        MatchesSavedSummon(pet.Info, Settings.ShinsuName))
                                         Info.Pets.Add(new PetInfo(pet));
 
                                     break;
@@ -1573,7 +1581,7 @@ namespace Server.MirObjects
                 switch (Settings.PetSave)
                 {
                     case true when Settings.PetSave is true:
-                        if (monster.Info.Name == Settings.CloneName)
+                        if (MatchesSavedSummon(monster.Info, Settings.CloneName))
                         {
                             monster.ActionTime = Envir.Time + 1000;
                             monster.RefreshNameColour(false);
@@ -1584,7 +1592,7 @@ namespace Server.MirObjects
                         switch (Class)
                         {
                             case (MirClass.Wizard):
-                                if (monster.Info.Name == Settings.CloneName)
+                                if (MatchesSavedSummon(monster.Info, Settings.CloneName))
                                 {
                                     monster.ActionTime = Envir.Time + 1000;
                                     monster.RefreshNameColour(false);

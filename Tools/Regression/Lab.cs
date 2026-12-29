@@ -649,6 +649,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine(action == "balance-edit" ? "QA-BALANCE-EDITED" : "QA-BALANCE-REOPENED");
                         continue;
                     }
+                    if (profile is "summon-titles" or "resume-node" && action.StartsWith("summons-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectSummons(world, report, action[8..]);
+                        Console.WriteLine("QA-SUMMONS-" + action[8..]);
+                        continue;
+                    }
                     if (profile == "smith-quest" && action.StartsWith("quest-", StringComparison.Ordinal))
                     {
                         Scenarios.InspectQuestPets(world, report, action[6..]);

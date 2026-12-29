@@ -17,8 +17,8 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-SkillCosts");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 7 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
-        return $"{rows.Length} 项通过，核对状态掉了马上再加、流星火雨冷却、双龙斩耗蓝和复活术";
+        Check.That(rows.Length == 8 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        return $"{rows.Length} 项通过，核对状态掉了马上再加、流星火雨冷却、双龙斩耗蓝、群体隐身用符和复活术";
     }
 
     internal static void RulesSkillCosts(Envir world, string report) => WithRuntimeConnection(line => SkillCostRules(world, report, line));
@@ -106,6 +106,28 @@ internal static partial class Scenarios
         });
 
         PlayerObject healer = Person("验收道士"), fallen = Person("验收倒地"), other = Person("验收旁人");
+        Run("群体隐身用符", () =>
+        {
+            var magic = Learn(healer, Spell.MassHiding, 1, 0);
+            int slot = (int)EquipmentSlot.Amulet;
+            bool Cast()
+            {
+                object?[] args = [magic, healer.CurrentLocation, null];
+                int before = here.ActionList.Count;
+                Method("MassHiding").Invoke(healer, args);
+                bool cast = args[2] is true;
+                Check.That(here.ActionList.Count == before + (cast ? 1 : 0), "动作与施法结果不符");
+                return cast;
+            }
+            var charm = new UserItem(new ItemInfo { Type = ItemType.Amulet, Shape = 1, StackSize = 100 }) { Count = 2, UniqueID = 76 };
+            healer.Info.Equipment[slot] = charm;
+            Check.That(!Cast() && charm.Count == 2, "符不适用时有消耗");
+            charm.Info.Shape = 0;
+            Check.That(Cast() && charm.Count == 1 && healer.Info.Equipment[slot] == charm, "一次施法应扣一张符");
+            Check.That(Cast() && charm.Count == 0 && healer.Info.Equipment[slot] == null, "最后一张符未清空");
+            Check.That(!Cast(), "空符位仍可施法");
+        });
+
         void Begin(PlayerObject target)
         {
             var pouch = new UserItem(new ItemInfo { Type = ItemType.Amulet, Shape = 3, StackSize = 100, Durability = 1 }) { Count = 50, UniqueID = 77 };
