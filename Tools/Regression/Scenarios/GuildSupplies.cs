@@ -127,6 +127,14 @@ internal sealed class GuildRoster : FixtureProfile
         var old = world.AccountList.Last().Characters.Single();
         old.Deleted = true;
         old.DeleteDate = world.Now;
+
+        var shared = Guild(7);
+        var second = Role(world, 8, false, 40);
+        second.GuildIndex = shared.GuildIndex;
+        shared.Ranks[0].Members.Add(new GuildMember { Id = second.Index, Name = second.Name });
+        shared.Membercount++;
+        shared.Gold = 807;
+        shared.StoredItems[0] = new GuildStorageItem { Item = world.CreateFreshItem(world.GetItemInfo(Fixture.Sword)) };
     }
 }
 
@@ -211,7 +219,7 @@ internal static partial class Scenarios
         string path = Path.Combine(evidence, "行会职位");
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-GuildRoster");
         var rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
-        Check.That(rows.Length == 7 && rows.All(x => x.StartsWith("通过 ")), string.Join("，", rows.Where(x => !x.StartsWith("通过 "))));
+        Check.That(rows.Length == 9 && rows.All(x => x.StartsWith("通过 ")), string.Join("，", rows.Where(x => !x.StartsWith("通过 "))));
         return "会长、会员、空行会、金币、物品、旧角色与停服存档均核过";
     }
 
@@ -242,12 +250,23 @@ internal static partial class Scenarios
         CheckRole(3, 3, () => world.GetGuild("验收会3").Gold == 702);
         CheckRole(4, 3, () => world.GetGuild("验收会4").StoredItems[0].Item.UniqueID == sword);
         CheckRole(5, null, () => Role(5).GuildIndex == -1 && world.GetGuild("验收会5") == null);
+        ulong sharedSword = world.GetGuild("验收会7").StoredItems[0].Item.UniqueID;
+        bool OtherLeaderKept()
+        {
+            var guild = world.GetGuild("验收会7");
+            return guild != null && Role(7).Deleted && Role(7).GuildIndex == -1 && !Role(8).Deleted &&
+                Role(8).GuildIndex == guild.Info.GuildIndex && guild.Info.Membercount == 1 &&
+                guild.Ranks[0].Members.Single().Id == Role(8).Index && guild.FindRank(Role(7).Name) == null &&
+                guild.Gold == 807 && guild.StoredItems[0].Item.UniqueID == sharedSword;
+        }
+        CheckRole(7, null, OtherLeaderKept);
+        CheckRole(8, 3, OtherLeaderKept);
         RecordContinuity(rows, "旧资料", () => Check.That(Role(6).Deleted && world.GetGuild("验收会6").Gold == 603 &&
             MessageQueue.Instance.MessageLog.Any(line => line.Contains("验收会6") && line.Contains(Role(6).Name) && line.Contains("已删")), "旧资料或提示不符"));
         world.SaveAccounts();
         world.LoadAccounts();
         world.LoadGuilds();
-        RecordContinuity(rows, "读回", () => Check.That(world.GuildList.Count == 4 && !Role(1).Deleted &&
+        RecordContinuity(rows, "读回", () => Check.That(world.GuildList.Count == 5 && OtherLeaderKept() && !Role(1).Deleted &&
             Role(2).Deleted && Role(2).GuildIndex == -1 && Role(2).Mail.Single().Gold == 31 &&
             world.GetGuild("验收会1").Info.Membercount == 1 && world.GetGuild("验收会3").Gold == 702 &&
             world.GetGuild("验收会4").StoredItems[0].Item.UniqueID == sword && world.GetGuild("验收会5") == null &&

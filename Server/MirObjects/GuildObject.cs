@@ -565,7 +565,7 @@ namespace Server.MirObjects
             }
             if (member == null) return 0; // 已经被移出，角色上还留着旧行会编号
             bool last = !Ranks.Any(r => r.Members.Any(m => m != member));
-            if (!last && rank.Index == 0) return 2;
+            if (!last && rank.Index == 0 && rank.Members.Count < 2) return 2;
             if (last && HasStoredAssets) return 3;
 
             MemberDeleted(member.Name, null, true);
