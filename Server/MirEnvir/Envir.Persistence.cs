@@ -144,8 +144,14 @@ public partial class Envir
 
     private const string WaitForAccounts = "账号还没存进，先处理红字再改";
 
-    // 和账号存盘同序：先等写盘任务，再等同步接管，最后才能拿变量锁。核对、写盘、换内存之间不插入下一批。
+    // 账号快照会遍历在线角色，先交给主循环，再依次拿写盘、提交和变量锁。
     internal static void EditSidecar(Action edit)
+    {
+        if (Thread.CurrentThread == Main._thread) EditOnMainLoop(edit);
+        else Main.RunOnMainLoop(() => EditOnMainLoop(edit)).GetAwaiter().GetResult();
+    }
+
+    private static void EditOnMainLoop(Action edit)
     {
         const int timeout = 3000;
         long deadline = Environment.TickCount64 + timeout;
@@ -185,7 +191,18 @@ public partial class Envir
             Alarm(Area.停服, "下线后的账号未完成保存，请保留当前环境和日志并检查磁盘。");
     }
 
-    private bool SaveAccountBatch(bool background, bool stopping = false, bool editor = false)
+    internal void SaveVariableBatch()
+    {
+        // EditOnMainLoop 已独占写盘名额。不能再等一次，也不能把结果交给后台。
+        CheckSidecarEdit();
+        if (SaveAccountBatch(false, writerHeld: true)) return;
+
+        // 仅撤回这次被拒的变量，其他配套数据仍须跟着账号补存。
+        waitingExtras.TryRemove(Path.GetFileName(ScriptVars.FilePath), out _);
+        throw new IOException("账号和变量未保存，已保留原值，请处理红字后重试。");
+    }
+
+    private bool SaveAccountBatch(bool background, bool stopping = false, bool editor = false, bool writerHeld = false)
     {
         if (!CanSaveAccounts()) return false;
         if (!guildsLoaded && GuildCount > 0)
@@ -193,7 +210,7 @@ public partial class Envir
             Alarm(Area.账号, "行会未完整读入，保留原文件");
             return false;
         }
-        bool ownsWriter = AccountWriter.Wait(background ? TimeSpan.Zero : TimeSpan.FromSeconds(stopping ? 8 : 3));
+        bool ownsWriter = writerHeld || AccountWriter.Wait(background ? TimeSpan.Zero : TimeSpan.FromSeconds(stopping ? 8 : 3));
         if (!ownsWriter && background) return false;
         byte[] details = null;
         ArchiveSet archive = null;
@@ -318,7 +335,7 @@ public partial class Envir
             if (!queued)
             {
                 try { archive?.Dispose(); }
-                finally { if (ownsWriter) AccountWriter.Release(); }
+                finally { if (ownsWriter && !writerHeld) AccountWriter.Release(); }
             }
         }
     }

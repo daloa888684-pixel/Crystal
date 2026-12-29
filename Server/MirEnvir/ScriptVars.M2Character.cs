@@ -144,8 +144,7 @@ public static partial class ScriptVars
             RequireOnlineCharacter(character, text);
             if (character.Player != changes[0].Before.Session)
                 throw new InvalidOperationException("在线角色已经重新登录，请重新读取。");
-            SaveSnapshot(_data.Global, all);
-            _data.Players = all;
+            CommitM2Variables(_data.Global, all);
         }
     });
 }

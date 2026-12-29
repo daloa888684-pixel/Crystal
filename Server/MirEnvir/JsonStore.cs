@@ -138,11 +138,24 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         }
     }
 
-    /// <summary>马上写进文件，给 M2 的修改用。写好以后请主循环尽快补存一次账号，让两边是同一刻的。</summary>
-    internal bool Save(Func<string> serialize, bool editor = false)
+    // 整批提交后才轮换 .bak。保留 M2 原有的保护，已有备份不可替换时先拒绝修改。
+    internal void CheckEditorBackup()
     {
-        // 拒绝编辑时保留原有报警和补存时间。
-        if (editor) Envir.Main.CheckSidecarEdit();
+        if (!File.Exists(path)) return;
+        try
+        {
+            using var file = File.Open(Backup, FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete);
+        }
+        catch (FileNotFoundException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Envir.Main.Alarm(area, Backup, error, retry: loaded != false);
+            throw;
+        }
+    }
+
+    internal bool Save(Func<string> serialize)
+    {
         try
         {
             var (next, old) = Prepare(serialize);
@@ -155,10 +168,6 @@ internal sealed class JsonStore<T>(string path, Envir.Area area, Action<T> norma
         catch (Exception error)
         {
             Envir.Main.Alarm(area, path, error, retry: loaded != false);
-            // M2 提交失败必须通知编辑器，禁止把未提交的修改带入内存或重试任务。
-            if (editor && error is not (IOException or UnauthorizedAccessException or InvalidOperationException))
-                throw new InvalidOperationException($"无法保存 {path}，原值未改。{error.Message}", error);
-            if (editor) throw;
             return false;
         }
     }

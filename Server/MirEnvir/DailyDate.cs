@@ -18,24 +18,20 @@ public partial class Envir
         DateTime today = Now.Date;
         dailyDate = today;
         dailyDateBatch = nextAccountBatch;
-        try
+        string text = DurableStore.OptionalText(DailyDatePath)?.Trim();
+        if (text == null) return;
+        if (!DateTime.TryParseExact(text, DailyDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var saved))
         {
-            if (!File.Exists(DailyDatePath)) return;
-            string text = File.ReadAllText(DailyDatePath).Trim();
-            if (!DateTime.TryParseExact(text, DailyDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var saved))
-            {
-                MessageQueue.Enqueue($"换天日期 {DailyDatePath} 读不懂，按今天算");
-                return;
-            }
-            if (saved > today)
-            {
-                MessageQueue.Enqueue($"换天日期 {saved:yyyy-MM-dd} 比今天还晚，请核对电脑时间，按今天算");
-                return;
-            }
-            dailyDate = saved;
-            if (saved == today) dailyDateBatch = -1;
+            MessageQueue.Enqueue($"换天日期 {DailyDatePath} 读不懂，按今天算");
+            return;
         }
-        catch (Exception error) { RuntimeGuard.Report("读取换天日期", error); }
+        if (saved > today)
+        {
+            MessageQueue.Enqueue($"换天日期 {saved:yyyy-MM-dd} 比今天还晚，请核对电脑时间，按今天算");
+            return;
+        }
+        dailyDate = saved;
+        if (saved == today) dailyDateBatch = -1;
     }
 
     private void ProcessDailyDate()

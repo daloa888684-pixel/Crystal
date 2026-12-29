@@ -166,8 +166,19 @@ namespace Server.MirEnvir
             lock (Lock) return Store.Capture(() => Serialize(_data.Global, _data.Players), recovery);
         }
 
-        private static void SaveSnapshot(VarBag global, Dictionary<int, VarBag> players = null) =>
-            Store.Save(() => Serialize(global, players ?? _data.Players), editor: true);
+        private static void CommitM2Variables(VarBag global, Dictionary<int, VarBag> players)
+        {
+            Envir.Main.CheckSidecarEdit();
+            Store.CheckEditorBackup();
+            var original = (_data.Global, _data.Players);
+            (_data.Global, _data.Players) = (global, players);
+            try { Envir.Main.SaveVariableBatch(); }
+            catch
+            {
+                (_data.Global, _data.Players) = original;
+                throw;
+            }
+        }
 
         private static string Serialize(VarBag global, Dictionary<int, VarBag> players)
         {
