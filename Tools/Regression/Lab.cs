@@ -413,6 +413,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-PAGES-OK");
                         continue;
                     }
+                    if (profile == "market-assets" && action.StartsWith("deal-", StringComparison.Ordinal))
+                    {
+                        Scenarios.InspectDeal(world, report, action[5..]);
+                        Console.WriteLine("QA-DEAL-" + action[5..]);
+                        continue;
+                    }
                     if (profile == "smith-held" && action.StartsWith("held-", StringComparison.Ordinal))
                     {
                         Scenarios.InspectHeldGoods(world, report, action[5..]);

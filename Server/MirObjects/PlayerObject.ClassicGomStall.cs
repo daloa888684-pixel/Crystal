@@ -27,8 +27,14 @@ public partial class PlayerObject
     /// <summary>按名字上架几个。背包里要有一堆够数的，多出来的留在背包。</summary>
     internal bool StallAdd(string name, ushort count, uint price)
     {
-        var item = Info.Inventory.FirstOrDefault(entry => entry?.Info != null && (entry.Info.Name == name || entry.Info.FriendlyName == name) && entry.Count >= count && CanListMarketItem(entry));
-        if (item == null) { StallNotice($"背包里没有够 {count} 个能卖的「{name}」。"); return false; }
+        var matching = Info.Inventory.Where(entry => entry?.Info != null &&
+            (entry.Info.Name == name || entry.Info.FriendlyName == name) && entry.Count >= count);
+        var item = matching.FirstOrDefault(CanListMarketItem);
+        if (item == null)
+        {
+            StallNotice(matching.Any(WearBound) ? WearBoundNotice : $"背包里没有够 {count} 个能卖的「{name}」。");
+            return false;
+        }
         return ListPersonalStallItem(item.UniqueID, price, count);
     }
 
