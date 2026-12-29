@@ -70,8 +70,7 @@ public static partial class ScriptVars
             }
 
             if (edits.Count == 0) return;
-            SaveSnapshot(updated);
-            _data.Global = updated;
+            CommitM2Variables(updated, _data.Players);
         }
     });
 }

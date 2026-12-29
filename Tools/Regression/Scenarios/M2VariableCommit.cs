@@ -131,6 +131,24 @@ internal static partial class Scenarios
             () => SaveM2PlayerNumbers(role, [new(before.Item2, "13")]),
             () => SaveM2PlayerStrings(role, [new(before.Item3, "乙")])
         ];
+        if (action is "cut" or "fail-global" or "fail-number" or "fail-text")
+        {
+            Check.That(world.SaveAlert.Length == 0, "操作前已有存档提示");
+            int index = action switch { "fail-number" => 1, "fail-text" => 2, _ => 0 };
+            bool saved = false;
+            try { edits[index](); saved = true; }
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException) { }
+            if (action == "cut")
+            {
+                // 在主循环的同一次操作中记下返回值并中断隔离进程，不能让下一轮自动存盘补齐。
+                File.WriteAllText("QaVariableResult.txt", (saved ? "保存 " : "拒绝 ") + Global().Value);
+                System.Diagnostics.Process.GetCurrentProcess().Kill();
+                return;
+            }
+            bool restored = !saved && (Global(), Number(), Text()) == before && world.SaveAlert.Contains("账号");
+            File.WriteAllText("QaVariableResult.txt", restored ? "已还原" : "未还原");
+            return;
+        }
         if (action == "save")
         {
             world.BeginSaveAccounts();

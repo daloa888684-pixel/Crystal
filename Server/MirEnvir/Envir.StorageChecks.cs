@@ -143,6 +143,7 @@ public partial class Envir
                 MergeNames.Load(this);
                 LoadConquests();
                 LoadGTInfo();
+                LoadDailyDate();
                 ArchiveInactiveRoles();
             }
             RepairRoleLinks();
