@@ -142,6 +142,37 @@ public partial class Envir
         return GuildList[index] = live?.Info ?? guild;
     }
 
+    private const string WaitForAccounts = "账号还没存进，先处理红字再改";
+
+    // 和账号存盘同序：先等写盘任务，再等同步接管，最后才能拿变量锁。核对、写盘、换内存之间不插入下一批。
+    internal static void EditSidecar(Action edit)
+    {
+        const int timeout = 3000;
+        long deadline = Environment.TickCount64 + timeout;
+        if (!AccountWriter.Wait(timeout)) throw new InvalidOperationException(WaitForAccounts);
+        bool entered = false;
+        try
+        {
+            Monitor.TryEnter(AccountPublication, (int)Math.Max(0, deadline - Environment.TickCount64), ref entered);
+            if (!entered) throw new InvalidOperationException(WaitForAccounts);
+            edit();
+        }
+        finally
+        {
+            if (entered) Monitor.Exit(AccountPublication);
+            AccountWriter.Release();
+        }
+    }
+
+    internal void CheckSidecarEdit()
+    {
+        if (!AllowSidecarEdit)
+            throw new InvalidOperationException("账号存档尚未完整读入，已拒绝修改，请先正常开服。");
+        if (!Monitor.IsEntered(AccountPublication) || accountBatchIncomplete ||
+            saveFailures.Keys.Any(area => area is Area.账号 or Area.账号补存 or Area.脚本变量 or Area.角色扩展 or Area.角色属性 or Area.倍率))
+            throw new InvalidOperationException(WaitForAccounts);
+    }
+
     public void SaveAccounts() => TrySaveAccounts();
     internal bool TrySaveAccounts() => SaveAccountBatch(false);
     public bool TrySaveEditedAccounts() => !Running && SaveAccountBatch(false, editor: true);

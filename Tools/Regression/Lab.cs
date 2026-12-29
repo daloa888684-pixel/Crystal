@@ -626,7 +626,7 @@ internal sealed class Lab : IAsyncDisposable
                     }
                     if (action == "m2-player-text-save" && profile == "m2-character-strings")
                     {
-                        Scenarios.CheckPlayerStrings(world, afterRestart: false);
+                        await world.RunOnMainLoop(() => Scenarios.CheckPlayerStrings(world, afterRestart: false));
                         Console.WriteLine("QA-STR-SAVED");
                         continue;
                     }
@@ -656,9 +656,16 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-CASTLE-VIEW-CHECKED");
                         continue;
                     }
+                    if (profile is "m2-variable-commit" or "resume-node" && action.StartsWith("m2-vars-", StringComparison.Ordinal))
+                    {
+                        string operation = action["m2-vars-".Length..];
+                        await world.RunOnMainLoop(() => Scenarios.CheckVariableCommit(world, operation));
+                        Console.WriteLine("QA-VARS-" + operation);
+                        continue;
+                    }
                     if (action == "m2-player-number-save" && profile == "m2-character-numbers")
                     {
-                        Scenarios.CheckPlayerNumbers(world, afterRestart: false);
+                        await world.RunOnMainLoop(() => Scenarios.CheckPlayerNumbers(world, afterRestart: false));
                         Console.WriteLine("QA-CHAR-SAVED");
                         continue;
                     }

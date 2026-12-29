@@ -29,7 +29,7 @@ public static partial class ScriptVars
         }
     }
 
-    public static void SaveM2GlobalVariables(IReadOnlyList<M2GlobalEdit> edits)
+    public static void SaveM2GlobalVariables(IReadOnlyList<M2GlobalEdit> edits) => Envir.EditSidecar(() =>
     {
         lock (Lock)
         {
@@ -73,5 +73,5 @@ public static partial class ScriptVars
             SaveSnapshot(updated);
             _data.Global = updated;
         }
-    }
+    });
 }
