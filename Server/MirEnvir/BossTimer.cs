@@ -197,7 +197,7 @@ namespace Server.MirEnvir
         {
             MonsterInfo info = respawn.Monster;
             return string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(info.GameName, name, StringComparison.OrdinalIgnoreCase) ||
+                   info.MatchesGameName(name) ||
                    string.Equals(BossNotice.BossName(info), name, StringComparison.OrdinalIgnoreCase);
         }
 

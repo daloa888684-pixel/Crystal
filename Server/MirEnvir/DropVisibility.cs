@@ -365,7 +365,7 @@ namespace Server.MirEnvir
             MonsterInfo monster = Envir.Main.MonsterInfoList.FirstOrDefault(info =>
                 (allowed.Count == 0 || allowed.Contains(info.Name)) &&
                 (info.Name.Equals(search, StringComparison.OrdinalIgnoreCase) ||
-                 DisplayNames.Monster(info.Name, info.GameName).Equals(search, StringComparison.OrdinalIgnoreCase)));
+                 info.MatchesGameName(search)));
 
             if (monster == null)
             {
@@ -381,7 +381,7 @@ namespace Server.MirEnvir
             const int perPage = 5;
             int pages = Math.Max(1, (candidates.Count + perPage - 1) / perPage);
             page = Math.Clamp(page, 1, pages);
-            string display = DisplayNames.Monster(monster.Name, monster.GameName);
+            string display = monster.GameName;
             player.ReceiveChat($"{display} 掉落表（{page}/{pages}）｜显示原始配置，实际受倍率与限爆影响。", ChatType.Hint);
             if (candidates.Count == 0)
             {

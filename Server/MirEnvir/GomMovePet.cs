@@ -115,8 +115,8 @@ namespace Server.MirEnvir
             string noSpace = name.Replace(" ", string.Empty);
             return string.Equals(pet.Info.Name, name, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(pet.Info.Name.Replace(" ", string.Empty), noSpace, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(pet.Info.GameName, name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(pet.Info.GameName.Replace(" ", string.Empty), noSpace, StringComparison.OrdinalIgnoreCase);
+                || string.Equals(pet.Info.GameName.Replace(" ", string.Empty), noSpace, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(pet.Info.LegacyGameName?.Replace(" ", string.Empty), noSpace, StringComparison.OrdinalIgnoreCase);
         }
 
         public static List<MonsterObject> LivePets(PlayerObject player, string name)

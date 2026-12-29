@@ -182,7 +182,8 @@ namespace Server.MirEnvir
 
             foreach (var rule in monsters ? MonsterRules : Enumerable.Empty<KeyValuePair<string, Stats>>())
             {
-                List<MonsterInfo> found = Envir.MonsterInfoList.Where(x => NameMatches(rule.Key, x.Index, x.Name, x.GameName)).ToList();
+                List<MonsterInfo> found = Envir.MonsterInfoList.Where(x => NameMatches(rule.Key, x.Index, x.Name, x.GameName) ||
+                    x.LegacyGameName is { } old && NameMatches(rule.Key, x.Index, x.Name, old)).ToList();
                 if (found.Count == 0 && GmDatabaseNameAliases.Monster(Envir, rule.Key) is { } alias) found.Add(alias);
                 if (found.Count == 0)
                 {

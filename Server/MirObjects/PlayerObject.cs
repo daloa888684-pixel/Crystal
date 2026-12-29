@@ -354,12 +354,16 @@ namespace Server.MirObjects
 
                             break;
                         case false when Settings.PetSave is false:
+                            // 下线保存沿用原来的比较名，不让头顶去掉编号影响分身、召唤物和剩余时间。
+                            string petName = pet.Name;
+                            if (pet.EscapeName == null && pet.Info.LegacyGameName is { } old && petName == pet.Info.GameName)
+                                petName = old;
 
                             switch (Class)
                             {
                                 case (MirClass.Wizard):
 
-                                    if (pet.Name == Settings.CloneName)
+                                    if (petName == Settings.CloneName)
                                     {
                                         Info.Pets.Add(new PetInfo(pet));
                                     }
@@ -375,7 +379,7 @@ namespace Server.MirObjects
                                     break;
 
                                 case (MirClass.Taoist):
-                                    if (pet.Name == Settings.SkeletonName || pet.Name == Settings.AngelName || pet.Name == Settings.ShinsuName)
+                                    if (petName == Settings.SkeletonName || petName == Settings.AngelName || petName == Settings.ShinsuName)
                                         Info.Pets.Add(new PetInfo(pet));
 
                                     break;

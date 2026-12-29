@@ -103,7 +103,7 @@ namespace Server.MirEnvir
 
             string code = monster.Info.Name;
             string display = monster.Info.GameName;
-            string[] keys = FindKeys("KillMob", code, display);
+            string[] keys = FindKeys("KillMob", code, display, monster.Info.LegacyGameName);
             if (player.GroupMembers?.Count > 1 && GomKeys("GroupKillMon", "GroupKillMon") is { } groupKeys)
                 keys = keys == null ? groupKeys : keys.Concat(groupKeys).ToArray();
             if (keys == null) return;

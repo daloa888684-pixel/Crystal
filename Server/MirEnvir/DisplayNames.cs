@@ -102,11 +102,23 @@ namespace Server.MirEnvir
             return crlf ? value.Replace("\n", "\r\n") : value;
         }
 
-        /// <summary>怪物显示名：先按完整内部名（如 Zombie3），再按去掉数字和 - 后的名字。</summary>
+        // 只认末尾一组非空的半角数字。保留前面的数字、连字符和方括号。
+        internal static string NumberedBase(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name[^1] != ']') return null;
+            int start = name.LastIndexOf('[');
+            if (start <= 0 || start + 2 >= name.Length) return null;
+            for (int i = start + 1; i < name.Length - 1; i++)
+                if (!char.IsAsciiDigit(name[i])) return null;
+            return name[..start];
+        }
+
+        /// <summary>怪物显示名：完整内部名的翻译优先，其次为去掉编号后的名字。</summary>
         public static string Monster(string name, string gameName)
         {
             if (!Enabled) return gameName;
-            return Lookup(_monsters, name) ?? Lookup(_monsters, gameName) ?? gameName;
+            string translated = Lookup(_monsters, name) ?? Lookup(_monsters, gameName);
+            return NumberedBase(translated) ?? translated ?? gameName;
         }
 
         /// <summary>地图显示名：先按地图文件名，再按英文标题。</summary>
@@ -125,8 +137,10 @@ namespace Server.MirEnvir
         /// <summary>NPC 显示名：按内部名（如 Merchant_Kim）查，查不到用原来的写法。</summary>
         public static string NPC(string name)
         {
-            if (!Enabled) return name;
-            return Lookup(_npcs, name) ?? name;
+            string plain = NumberedBase(name) ?? name;
+            if (!Enabled) return plain;
+            string translated = Lookup(_npcs, name) ?? Lookup(_npcs, plain);
+            return NumberedBase(translated) ?? translated ?? plain;
         }
 
         public static string Quest(string name)

@@ -65,7 +65,7 @@ public partial class PlayerObject
         if (_classicGomEdge is not { } edge) return damage;
         if (attacker is MonsterObject monster && edge.Absorb.Count > 0)
         {
-            int percent = new[] { "*", monster.Info.Name, monster.Info.GameName }.Max(name => name != null && edge.Absorb.TryGetValue(name, out var absorb) && absorb.Until > Envir.Time ? absorb.Percent : 0);
+            int percent = new[] { "*", monster.Info.Name, monster.Info.GameName, monster.Info.LegacyGameName }.Max(name => name != null && edge.Absorb.TryGetValue(name, out var absorb) && absorb.Until > Envir.Time ? absorb.Percent : 0);
             damage = (int)((long)damage * (100 - percent) / 100);
         }
 

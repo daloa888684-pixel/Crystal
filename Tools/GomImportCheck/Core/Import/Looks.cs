@@ -130,7 +130,9 @@ public sealed class ReferenceNames
         try
         {
             foreach (var item in Items) Add(_items, item, item.Name, localization == null ? "" : DisplayNames.Item(item.Name, item.BaseName));
-            foreach (var monster in Monsters) Add(_monsters, monster, monster.Name, localization == null ? "" : DisplayNames.Monster(monster.Name, monster.BaseGameName));
+            foreach (var monster in Monsters)
+                Add(_monsters, monster, monster.Name, localization == null && monster.LegacyGameName == null ? "" : monster.GameName,
+                    monster.LegacyGameName ?? "");
         }
         finally { DisplayNames.Load(""); }
     }
