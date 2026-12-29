@@ -57,13 +57,60 @@ internal static partial class Scenarios
         return "金币和装备分别核对，领取一次，清空后可删";
     }
 
+    [Scenario(1473, "穿戴绑定与包裹邮资结算")]
+    public static async Task<string> BoundParcels(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        const uint gift = 1000;
+        await using var lab = new Lab(root, evidence);
+        await lab.Start(port, token, "market-assets");
+        uint fee;
+        SavedCharacter senderItems, receiverItems;
+        using (var sender = await Join(1, port, true, token))
+        using (var receiver = await Join(2, port, true, token))
+        {
+            senderItems = ItemsBeforeTrade(sender);
+            receiverItems = ItemsBeforeTrade(receiver);
+            var sword = senderItems.Items.Single(i => i.ItemIndex == Fixture.Sword);
+            ulong[] parcel = [sword.UniqueID, 0, 0, 0, 0];
+            await lab.RequestConfiguration(port, "deal-已绑定", "QA-DEAL-已绑定", token);
+            await sender.Send(new C.MailCost { ItemsIdx = parcel, Gold = gift }, token);
+            fee = (await sender.Expect<S.MailCost>(token)).Cost;
+            Check.That(fee > 0 && fee + gift <= sender.Gold, "验收需要足够的金币和非零邮费");
+            var request = new C.SendMail { Name = receiver.Name, Message = "寄装备", ItemsIdx = parcel, Gold = gift };
+            await sender.Send(request, token);
+            var reply = await sender.Expect<S.MailSent>(token);
+            await receiver.Ping(token);
+            Check.That(reply.Result == -1 && sender.Gold == Fixture.MarketGold && sender.Bag.ContainsKey(sword.UniqueID) &&
+                sender.HasBuffered<S.Chat>(p => p.Message.Contains("绑定") && p.Message.Contains("邮寄")) &&
+                !receiver.HasBuffered<S.ReceiveMail>(p => p.Mail.Any(m => m.Message == request.Message)),
+                "绑定装备的寄信提示、原物、邮费或收件箱不符");
+
+            await lab.RequestConfiguration(port, "deal-未穿过", "QA-DEAL-未穿过", token);
+            await sender.Send(request, token);
+            await sender.Expect<S.MailSent>(token, p => p.Result == 1);
+            var mail = (await receiver.Expect<S.ReceiveMail>(token, p => p.Mail.Any(m => m.Message == request.Message)))
+                .Mail.Single(m => m.Message == request.Message);
+            Check.That(mail.Gold == gift && mail.Items.Single().UniqueID == sword.UniqueID &&
+                sender.Gold == Fixture.MarketGold - gift - fee && !sender.Bag.ContainsKey(sword.UniqueID), "未穿装备的寄件扣款或编号不符");
+            await receiver.Send(new C.CollectParcel { MailID = mail.MailID }, token);
+            await receiver.Ping(token);
+            Check.That(receiver.Gold == Fixture.MarketGold + gift && receiver.Bag.ContainsKey(sword.UniqueID), "装备或金币未到账");
+            senderItems = senderItems with { Items = senderItems.Items.Where(i => i.UniqueID != sword.UniqueID).ToArray() };
+            receiverItems = receiverItems with { Items = receiverItems.Items.Append(sword).OrderBy(i => i.UniqueID).ToArray() };
+        }
+        await lab.Stop();
+        CheckTradeAccounts(lab, Fixture.MarketGold - gift - fee, Fixture.MarketGold + gift, senderItems, receiverItems);
+        return $"绑定装备留在寄件人背包，未穿装备可寄。实扣邮费 {fee}，附金 {gift}，停服后逐件对账";
+    }
+
     [Scenario(1432, "玩家信箱容量与寄信间隔")]
     public static async Task<string> PlayerMailbox(string root, string evidence, CancellationToken token)
     {
         string path = Path.Combine(evidence, "两种寄信");
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-PlayerMailbox");
         var rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
-        Check.That(rows.Length == 6 && rows.All(x => x.StartsWith("通过 ")), string.Join("，", rows.Where(x => !x.StartsWith("通过 "))));
+        Check.That(rows.Length == 7 && rows.All(x => x.StartsWith("通过 ")), string.Join("，", rows.Where(x => !x.StartsWith("通过 "))));
         return "两种寄信均按设置核对容量、重试、邮资与成功后的十秒间隔";
     }
 
@@ -101,6 +148,23 @@ internal static partial class Scenarios
                 Send(receiver.Name);
                 Check.That(receiver.Mail.Count == capacity - 1 && sender.AccountInfo.Gold == gold - (parcel ? 37 : 0), "间隔内又寄了一封");
             });
+        RecordContinuity(rows, "整件包裹", () =>
+        {
+            player.NextMailTime = 0;
+            receiver.Mail.Clear();
+            uint gold = sender.AccountInfo.Gold;
+            var stamp = new UserItem(new ItemInfo { Type = ItemType.Nothing, Shape = 1 }) { UniqueID = 11, Count = 2 };
+            var first = new UserItem(new ItemInfo { Type = ItemType.Weapon }) { UniqueID = 12, Count = 1 };
+            var gem = new UserItem(new ItemInfo { Type = ItemType.Socket }) { UniqueID = 13, Count = 1, SoulBoundId = sender.Index };
+            var ring = new UserItem(new ItemInfo { Type = ItemType.Ring }) { UniqueID = 14, Count = 1, Slots = [gem] };
+            sender.Inventory[0] = stamp;
+            sender.Inventory[1] = first;
+            sender.Inventory[2] = ring;
+            player.SendMail(receiver.Name, "装备", 37, [first.UniqueID, ring.UniqueID, 0, 0, 0], true);
+            Check.That(sender.Inventory[0] == stamp && stamp.Count == 2 && sender.Inventory[1] == first &&
+                sender.Inventory[2] == ring && ring.Slots[0] == gem && sender.AccountInfo.Gold == gold &&
+                receiver.Mail.Count == 0 && player.NextMailTime == 0, "整件包裹、邮票、金币或间隔不符");
+        });
         File.WriteAllLines(Path.Combine(report, "核对.txt"), rows);
     });
 }

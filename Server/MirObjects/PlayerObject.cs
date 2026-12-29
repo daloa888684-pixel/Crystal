@@ -13154,6 +13154,12 @@ namespace Server.MirObjects
                     return;
                 }
                 UserItem item = Info.Inventory[slot];
+                if (WearBound(item))
+                {
+                    ReceiveChat("这件装备已经绑定角色，不能邮寄。", ChatType.System);
+                    Enqueue(new S.MailSent { Result = -1 });
+                    return;
+                }
                 if (ItemInstanceStore.Blocks(item, S.InstanceItemRestrictions.Trade) ||
                     item.Info.Bind.HasFlag(BindMode.DontTrade) || item.Info.Bind.HasFlag(BindMode.NoMail) ||
                     SlotBlocks(item, S.InstanceItemRestrictions.Trade, BindMode.DontTrade | BindMode.NoMail) ||
