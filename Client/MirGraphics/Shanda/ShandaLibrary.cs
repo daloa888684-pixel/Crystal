@@ -10,6 +10,7 @@ internal sealed class ShandaLibrary : IDisposable
     private readonly bool _wzl;
     private readonly int[] _offsets;
     private readonly int[] _positions;
+    private readonly HashSet<int> _failed = new();
     private readonly int[] _palette = NpcLayout.Palette;
     private readonly int _bits;
     private readonly int _header = 16;
@@ -17,13 +18,21 @@ internal sealed class ShandaLibrary : IDisposable
 
     public int Count => _offsets.Length;
 
+    public static bool Accepts(string path)
+    {
+        string name = Path.GetFileName(path);
+        return Path.GetExtension(name)?.ToLowerInvariant() is ".wzl" or ".wil"
+            && !name.Contains("_ck", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("cbo", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static ShandaLibrary Open(string path, Action<string> report)
     {
         FileStream file = null;
         try
         {
-            string extension = Path.GetExtension(path)?.ToLowerInvariant();
-            if (extension is not (".wzl" or ".wil")) throw new InvalidDataException("只支持 WZL 和 WIL");
+            if (!Accepts(path)) return null;
+            string extension = Path.GetExtension(path).ToLowerInvariant();
             file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.RandomAccess);
             return new ShandaLibrary(file, extension == ".wzl", report);
         }
@@ -91,8 +100,10 @@ internal sealed class ShandaLibrary : IDisposable
 
         using var index = new BinaryReader(File.OpenRead(path));
         long bytes = index.BaseStream.Length - header;
-        if (bytes < 0 || bytes % 4 != 0 || bytes > 4L * 2_000_000)
+        if (bytes < 0 || bytes / 4 > 2_000_000)
             throw new InvalidDataException($"索引 {Path.GetFileName(path)} 长度不合理");
+        if (bytes % 4 != 0)
+            _report($"图库提示｜{path}｜忽略索引末尾不足一项的 {bytes % 4} 字节");
         int count = (int)(bytes / 4);
         if (_wzl)
         {
@@ -114,6 +125,10 @@ internal sealed class ShandaLibrary : IDisposable
 
     public ShandaImage Read(int number)
     {
+        // 只记坏图，不留解出的像素。其他图号仍能并行读取。
+        lock (_failed)
+            if (_failed.Contains(number)) return null;
+
         try
         {
             if ((uint)number >= (uint)Count) throw new InvalidDataException("图号超出索引范围");
@@ -125,15 +140,15 @@ internal sealed class ShandaLibrary : IDisposable
             byte[] header = ReadAt(offset, _header, end);
             int start = _wzl ? 4 : 0;
             int width = Int16At(header, start), height = Int16At(header, start + 2);
-            if (width == 0 || height == 0) return null;
-            if (width is < 0 or > 8192 || height is < 0 or > 8192 || width * height > 16_777_216)
+            if (width <= 0 || height <= 0) return null;
+            if (width > 8192 || height > 8192 || width * height > 16_777_216)
                 throw new InvalidDataException($"宽高 {width}×{height} 不合理");
 
             int bits = _bits;
             if (_wzl)
             {
                 if (header[0] == 5 && header[1] == 9)
-                    throw new InvalidDataException("还不支持图头 05 09");
+                    return Failed(number, "还不支持图头 05 09");
                 bits = header[0] switch { 3 => 8, 5 => 16, 6 => 24, 7 => 32, _ => 0 };
             }
 
@@ -144,9 +159,16 @@ internal sealed class ShandaLibrary : IDisposable
         }
         catch (Exception error) when (IsFileError(error))
         {
-            _report($"图库报错｜{_file.Name}｜图号 {number}｜{Reason(error)}");
-            return null;
+            return Failed(number, Reason(error));
         }
+    }
+
+    private ShandaImage Failed(int number, string reason)
+    {
+        lock (_failed)
+            if (!_failed.Add(number)) return null;
+        _report($"图库报错｜{_file.Name}｜图号 {number}｜{reason}");
+        return null;
     }
 
     private byte[] ReadPixels(byte[] header, long at, long end, int width, int height, int bits)
