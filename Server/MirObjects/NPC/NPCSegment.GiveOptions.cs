@@ -20,8 +20,47 @@ namespace Server.MirObjects
             return null;
         }
 
-        private static string PetAmountError(string value, out byte count) =>
-            byte.TryParse(value, out count) && count is >= 1 and <= 5 ? null : "宝宝数量须为 1 至 5 的整数";
+        private static string PetAmountError(string value, out byte count)
+        {
+            // 只需数到五，较长的正整数也不能因 byte 溢出变成一只。
+            const string error = "宝宝数量须为正整数";
+            count = 0;
+            var digits = value.AsSpan().Trim();
+            if (!digits.IsEmpty && digits[0] == '+') digits = digits[1..];
+            foreach (char digit in digits)
+            {
+                if (!char.IsAsciiDigit(digit)) return error;
+                count = (byte)Math.Min(5, count * 10 + (digit - '0'));
+            }
+            return count == 0 ? error : null;
+        }
+
+        // 兑换核对和实际发放共用解析。只检查选项，不创建物品或修改玩家数据。
+        private static string GiveOptionError(string text, out string key, out long number, out Stat stat)
+        {
+            string[] option = text.Split('=', 2, StringSplitOptions.TrimEntries);
+            key = option[0].ToUpperInvariant();
+            number = 0;
+            stat = default;
+            if (option.Length != 2 || key.Length == 0 || option[1].Length == 0)
+                return $"参数 {text} 需要使用 名称=值";
+
+            string value = option[1];
+            if (key == "BIND")
+            {
+                if (value is not ("0" or "1")) return "BIND 须写 0 或 1";
+                number = value == "1" ? 1 : 0;
+                return null;
+            }
+            if (key == "EXPIRE")
+                return TryGiveExpiry(value, out number) ? null : "EXPIRE 须为正整数，可加 s、m、h、d，折合秒数不能大于 315360000";
+            if (!char.IsLetter(key[0]) || !Enum.TryParse(key, true, out stat) || !Enum.IsDefined(stat) ||
+                !int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int amount) ||
+                amount is < short.MinValue or > short.MaxValue)
+                return $"物品属性「{key}」无效或数值超出 -32768 至 32767";
+            number = amount;
+            return null;
+        }
 
         private bool GiveScriptItems(PlayerObject player, List<string> parameters, ItemInstanceStore.Origin origin,
             ushort currentDurability = 0, ItemInfo resolvedInfo = null)
@@ -41,35 +80,14 @@ namespace Server.MirObjects
             HashSet<Stat> specified = null;
             for (int i = firstOption; i < parameters.Count; i++)
             {
-                string[] option = parameters[i].Split('=', 2, StringSplitOptions.TrimEntries);
-                string key = option[0].ToUpperInvariant();
-                if (option.Length != 2 || key.Length == 0 || option[1].Length == 0)
+                error = GiveOptionError(parameters[i], out string key, out long number, out Stat stat);
+                if (error != null) return ScriptPoint.Reject(error);
+                if (key == "BIND") bound = number == 1 ? player.Info.Index : -1;
+                else if (key == "EXPIRE") seconds = number;
+                else
                 {
-                    return ScriptPoint.Reject($"参数 {parameters[i]} 需要使用 名称=值");
-                }
-
-                string value = option[1];
-                switch (key)
-                {
-                    case "BIND" when value is "0" or "1":
-                        bound = value == "1" ? player.Info.Index : -1;
-                        break;
-                    case "EXPIRE" when TryGiveExpiry(value, out seconds):
-                        break;
-                    case "BIND":
-                        return ScriptPoint.Reject("BIND 须写 0 或 1");
-                    case "EXPIRE":
-                        return ScriptPoint.Reject("EXPIRE 须为正整数，可加 s、m、h、d，折合秒数不能大于 315360000");
-                    default:
-                        if (!char.IsLetter(key[0]) || !Enum.TryParse(key, true, out Stat stat) ||
-                            !Enum.IsDefined(stat) || !int.TryParse(value, NumberStyles.AllowLeadingSign,
-                                CultureInfo.InvariantCulture, out int amount) || amount is < short.MinValue or > short.MaxValue)
-                        {
-                            return ScriptPoint.Reject($"物品属性「{key}」无效或数值超出 -32768 至 32767");
-                        }
-                        stats[stat] = amount;
-                        (specified ??= new()).Add(stat);
-                        break;
+                    stats[stat] = (int)number;
+                    (specified ??= new()).Add(stat);
                 }
             }
 
@@ -97,8 +115,9 @@ namespace Server.MirObjects
         }
 
         /// <summary>只兑换时，能确定一样都给不出才拦。改过变量的段留到发放时判断。</summary>
-        private bool NothingToTrade(IList<NPCActions> acts, PlayerObject player, out int lastCost)
+        private bool NothingToTrade(IList<NPCActions> acts, PlayerObject player, out int lastCost, out bool exchange)
         {
+            exchange = false;
             lastCost = -1;
             bool gives = false;
             int unknownWrite = acts.Count;
@@ -129,6 +148,7 @@ namespace Server.MirObjects
                 }
             }
             if (lastCost < 0 || !gives) return false;
+            exchange = true;
 
             bool deferred = false;
             HashSet<string> changed = null;
@@ -148,14 +168,31 @@ namespace Server.MirObjects
                 }
                 if (act.Type is not (ActionType.GiveItem or ActionType.GivePet)) continue;
                 string name = act.Params[0], amount = act.Params.ElementAtOrDefault(1);
-                if (!TryTradeValue(player, ref name, changed, i > unknownWrite) ||
-                    !TryTradeValue(player, ref amount, changed, i > unknownWrite))
+                bool knownName = TryTradeValue(player, ref name, changed, i > unknownWrite);
+                bool knownAmount = TryTradeValue(player, ref amount, changed, i > unknownWrite);
+                bool known = knownName && knownAmount;
+                string error = known ? TradeGiftError(act.Type, name.Trim().Trim('"'), amount) : null;
+                if (error == null && act.Type == ActionType.GiveItem)
+                {
+                    // 数量可能要稍后才算得出，后面写死的错误选项仍可提前发现。
+                    int first = knownAmount && amount != null && amount.Contains('=') ? 1 : 2;
+                    for (int j = first; j < act.Params.Count; j++)
+                    {
+                        string option = j == 1 ? amount : act.Params[j];
+                        if (j > 1 && !TryTradeValue(player, ref option, changed, i > unknownWrite))
+                        {
+                            known = false;
+                            continue;
+                        }
+                        error = GiveOptionError(option, out _, out _, out _);
+                        if (error != null) break;
+                    }
+                }
+                if (!known && error == null)
                 {
                     deferred = true;
                     continue;
                 }
-
-                string error = TradeGiftError(act.Type, name.Trim().Trim('"'), amount);
                 if (error == null)
                 {
                     lastCost = -1; // 还有能给的奖励
@@ -181,8 +218,12 @@ namespace Server.MirObjects
             if (unknownWrite) return false;
             if (changed != null)
             {
-                string key = value.StartsWith('%') ? value[1..] :
-                    value.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && value.EndsWith(")>") ? value[6..^2] : null;
+                // BIND=、EXPIRE= 和属性选项里的变量也只看等号后实际读到的编号。
+                int split = value.IndexOf('=');
+                string token = split > 0 && value.AsSpan(0, split).IndexOfAny('%', '<') < 0
+                    ? value[(split + 1)..].Trim() : value;
+                string key = token.StartsWith('%') ? token[1..] :
+                    token.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && token.EndsWith(")>") ? token[6..^2] : null;
                 if (!ScriptVars.TryParseTarget(key, out var read) || changed.Contains(read.Key)) return false;
             }
             if (value.Contains('%')) value = FindVariable(player, value);

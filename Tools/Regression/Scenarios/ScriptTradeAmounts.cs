@@ -17,7 +17,7 @@ internal static partial class Scenarios
             ("Else", "GIVE RegressionPotion 65536"),
             ("Limit", "GIVEITEM RegressionPotion 501"),
             ("Pet", "GIVEPET RegressionHen <$STR(U71)>"),
-            ("PetLimit", "GIVEPET RegressionHen 6"),
+            ("PetMinus", "GIVEPET RegressionHen -1"),
             ("Literal", "GIVEITEM RegressionPotion 0"),
             ("Minus", "GIVE RegressionPotion -1"),
             ("Unrelated", "MOV U72 3\nGIVE RegressionPotion <$STR(U71)>"),
