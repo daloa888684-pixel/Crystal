@@ -243,7 +243,7 @@ public partial class NPCSegment
         ["SHAPE"] = item => ClassicGomDigits(item.Info.Shape),
         ["WEIGHT"] = item => ClassicGomDigits(item.Info.Weight),
         ["ANICOUNT"] = item => ClassicGomDigits(item.Info.Effect),
-        ["LOOKS"] = item => ClassicGomDigits(item.Info.Image),
+        ["LOOKS"] = item => ClassicGomDigits(ShandaLooks.ScriptNumber(item.Info.Image)),
         ["PRICE"] = item => ClassicGomDigits(item.Info.Price),
         ["NEED"] = item => ClassicGomDigits((long)item.Info.RequiredType),
         ["NEEDLEVEL"] = item => ClassicGomDigits(item.Info.RequiredAmount),
@@ -382,7 +382,7 @@ public partial class NPCSegment
             Number(prefix + "STDMODE", player => ClassicGomEventItem(player)?.Info is { } info ? ClassicGomStdMode(info) : 0);
             Number(prefix + "SHAPE", player => ClassicGomEventItem(player)?.Info.Shape ?? 0);
             Number(prefix + "ANICOUNT", player => ClassicGomEventItem(player)?.Info.Effect ?? 0);
-            Number(prefix + "LOOKS", player => ClassicGomEventItem(player)?.Info.Image ?? 0);
+            Number(prefix + "LOOKS", player => ShandaLooks.ScriptNumber(ClassicGomEventItem(player)?.Info.Image ?? 0));
             Number(prefix + "DURAMAX", player => ClassicGomEventItem(player) is var (item, info) ? item?.MaxDura ?? info.Durability : 0);
         }
     }

@@ -6,7 +6,7 @@
 | --- | --- |
 | `CURRTEMNAME`、`G_CURRTEMNAME` | 物品库内部名、实例的改名。没有改名时后者为当前显示名。两个回调中的对话与消息均可使用 `<$G_CURRTEMNAME>`，回调结束后不保留上次物品的数据。 |
 | `CURRTEMMAKEINDEX`、`CURRTEMINDEX` | 物品实例编号、物品库编号。 |
-| `CURRTEMSHAPE`、`CURRTEMLOOKS` | 雄哥物品库的外形编号和图标编号。 |
+| `CURRTEMSHAPE`、`CURRTEMLOOKS` | 物品库的外形编号和图标编号。图标号从 20000 起减去 20000，返回盛大原图号。`CURITEMLOOKS` 同样换算。 |
 | `CURRTEMDURA`、`CURRTEMDURAMAX` | 当前及最大持久，沿用雄哥引擎存档中的计量。 |
 | `FROMSLOT`、`TOSLOT` | 来源与目标格号，从 0 开始。 |
 | `ITEMTYPE`、`ITEMCOLORARGB` | 雄哥物品库类型编号、实例颜色的 ARGB 整数。 |
