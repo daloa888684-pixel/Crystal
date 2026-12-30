@@ -139,19 +139,24 @@ public sealed partial class ImportChecks
         ReadReturns(scan, backups);
         var missing = new List<string>();
         var valid = new List<StartChoice>();
-        var shops = source.Npcs.Where(n => source.BuyScripts.Contains(n.Script)).ToLookup(n => n.Map, names);
+        var spots = Spots(source, moved == null).ToLookup(p => p.Map, names);
+        const string npcTable = "导入用/NPC.csv", spawnTable = "导入用/MonGen.txt";
+        string[] npcs = scan.Output.GetValueOrDefault(npcTable, "").Split("\r\n");
+        string[] spawns = scan.Output.GetValueOrDefault(spawnTable, "").Split("\r\n");
         var seen = new HashSet<(string Map, int X, int Y)>();
         var defined = active.ToLookup(p => p.Map, names);
         var suggested = backups.ToLookup(p => p.Map, names);
 
         // 同图只读一次。只给空的 MapInfo 读地形，不挂 NPC、脚本或刷怪。
-        foreach (string map in active.Select(p => p.Map).Concat(backups.Select(p => p.Map)).Concat(source.SafeMaps).Distinct(names))
+        foreach (string map in active.Select(p => p.Map).Concat(backups.Select(p => p.Map)).Concat(source.SafeMaps).Concat(spots.Select(g => g.Key)).Distinct(names))
         {
-            if (valid.Count > 0 && !defined.Contains(map)) continue;
+            bool checkStart = valid.Count == 0 || defined.Contains(map);
+            if (!checkStart && !spots.Contains(map)) continue;
             bool registered = moved == null ? source.Maps.ContainsKey(map) :
                 Envir.Main.MapInfoList.Exists(m => names.Equals(m.FileName, map));
             if (!registered || !files.TryGetValue(map, out var file))
             {
+                UncheckedSpots(spots[map], moved);
                 if (defined.Contains(map)) missing.Add(map + ".map");
                 foreach (var point in suggested[map]) InvalidStarts.Add($"{point} 的地图未登记或缺文件。");
                 foreach (var start in defined[map])
@@ -161,12 +166,13 @@ public sealed partial class ImportChecks
             var land = new Map(new MapInfo { FileName = file[..^4], Title = map });
             if (!land.Load())
             {
+                UncheckedSpots(spots[map], moved);
                 foreach (var start in defined[map].Concat(suggested[map])) InvalidStarts.Add($"{start.Source}，出生地图 {map}.map 读取失败。");
                 continue;
             }
 
-            foreach (var shop in shops[map])
-                if (land.ValidPoint(shop.X, shop.Y)) _shopsOnLand.Add((shop.Table, shop.Line));
+            if (spots.Contains(map)) CheckSpots(scan, moved, land, map, spots[map], npcs, spawns);
+            if (!checkStart) continue;
             foreach (var start in defined[map])
             {
                 if (land.ValidPoint(start.X, start.Y))
@@ -207,6 +213,13 @@ public sealed partial class ImportChecks
                         }
                 if (!inside) InvalidStarts.Add($"{point} 范围内没有可站的格子。");
             }
+        }
+        if (moved != null)
+        {
+            if (scan.Output.ContainsKey(npcTable)) scan.Output[npcTable] = string.Join("\r\n", npcs);
+            if (scan.Output.ContainsKey(spawnTable)) scan.Output[spawnTable] = string.Join("\r\n", spawns);
+            NpcTargets.Clear();
+            SpawnTargets.Clear();
         }
         CanStart = valid.Count > 0;
         if (CanStart)
@@ -348,6 +361,9 @@ public sealed partial class ImportChecks
         Group("按脚本名补出的 NPC 名称", NamesFilled);
         Group("购药入口和药品", Pharmacies);
         Group("地图缺文件", Maps);
+        Group("NPC、守卫和刷怪位置调整", Positions);
+        if (Unplaced.Count > 0) h.Append("<p class=\"red\">有位置不能自动修正，请查地图。</p>");
+        Group("没有可站位置", Unplaced);
         Group("NPC 缺脚本或入口", Scripts);
         Group("按钮找不到页面", Buttons);
         Group("商店零价或缺价", Prices);

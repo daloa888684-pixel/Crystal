@@ -248,6 +248,7 @@ public sealed class DataConverter
                 if (!map) { failed++; Bad(title, name, i + 1, line, "地图没有登记"); continue; }
                 if (c.Skip(7).Any(v => v is not "0")) extras++;
                 _spawns.Add($"{Real(c[0])},{x},{y},{c[3]},{range},{count},{Math.Max(1, delay)},0");
+                _result.Sources.Spawns.Add(new(name, i + 1, Real(c[0]), x, y, c[3], false));
                 good++;
             }
         }
@@ -275,7 +276,10 @@ public sealed class DataConverter
             string guard = m.Groups[1].Value, map = m.Groups[2].Value;
             if (Maps.Count > 0 && !Maps.Contains(map)) { failed++; _result.Missing.Add(new("地图", map, name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
             if (_result.Database.Monsters.Count > 0 && !_result.Database.Monsters.Contains(guard)) _result.Missing.Add(new("怪物", guard, name, i + 1, line));
-            _spawns.Add($"{Real(map)},{m.Groups[3].Value},{m.Groups[4].Value},{guard},0,1,1,{int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture) % 8}");
+            if (!Int(m.Groups[3].Value, out int x) || !Int(m.Groups[4].Value, out int y) || !Fits(x, y) || !Int(m.Groups[5].Value, out int direction))
+            { failed++; Bad(title, name, i + 1, line, "守卫坐标应在 0 到 32767 之间，方向须为整数"); continue; }
+            _spawns.Add($"{Real(map)},{x},{y},{guard},0,1,1,{direction % 8}");
+            _result.Sources.Spawns.Add(new(name, i + 1, Real(map), x, y, guard, true));
             good++;
         }
         _result.Data.Add(new(title, name, total, 0, good, failed, "并进了导入用的 MonGen.txt"));
@@ -327,6 +331,7 @@ public sealed class DataConverter
         const string probe = "检查用的物品";
         _engine.AddNames([probe], []);
         int files = 0, total = 0, direct = 0, changed = 0, failed = 0;
+        int groups = 0;
         foreach (var (name, _) in _version.TextsIn("MonItems"))
         {
             if (Open(name) is not { } file) continue;
@@ -335,6 +340,7 @@ public sealed class DataConverter
             if (_result.Database.Monsters.Count > 0 && !_result.Database.Monsters.Contains(monster))
                 _result.Missing.Add(new("怪物", monster, name, 0, "有爆率文件，数据库里没有这个怪"));
             var output = new StringBuilder();
+            groups = 0;
             Convert(name, file.Lines.Select((l, i) => (i + 1, l)), output, 0);
             _result.Output["Envir/Drops/" + name["MonItems/".Length..]] = output.ToString();
         }
@@ -344,13 +350,28 @@ public sealed class DataConverter
         void Convert(string file, IEnumerable<(int Number, string Text)> lines, StringBuilder output, int depth)
         {
             bool random = false, waiting = false;
-            int groups = 0;
             foreach (var (number, raw) in lines)
             {
                 string line = TextFile.StripComment(raw);
                 if (TextFile.Skip(line)) { if (raw.Trim().Length > 0) output.Append(';').Append(raw.Trim().TrimStart(';', '/')).Append("\r\n"); continue; }
                 if (line is "(" or "{" or "[") { output.Append("{\r\n"); waiting = false; groups++; continue; }
-                if (line is ")" or "}" or "]") { output.Append("}\r\n"); random = false; groups--; continue; }
+                if (line is ")" or "}" or "]")
+                {
+                    if (groups == 0)
+                    {
+                        string reason = $"{file} 第 {number} 行，爆率分组多余的结束符 {line}，已在副本中注释。";
+                        _result.Warnings.Add(reason);
+                        _result.Changes.Add(new("", file, number, raw.Trim(), "; " + line, reason, false));
+                        output.Append("; ").Append(line).Append("\r\n");
+                        changed++;
+                        total++;
+                        continue;
+                    }
+                    output.Append("}\r\n");
+                    random = false;
+                    groups--;
+                    continue;
+                }
                 total++;
                 if (line.StartsWith('#'))
                 {

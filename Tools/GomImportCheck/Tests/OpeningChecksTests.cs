@@ -96,6 +96,9 @@ internal static class OpeningChecksTests
         byte[] blocked = ImportSamples.Map(100, 100);
         blocked[52 + (32 * 100 + 30) * 12 + 1] = 0x80;
         File.WriteAllBytes(Path.Combine(mir, "Map", "3.map"), blocked);
-        Check("药铺站在障碍上不算可用入口", Run().Checks.Pharmacies.Count == 0);
+        Check("只读检查时受阻的药铺不算可用入口", Scanner.Scan(root).Checks.Pharmacies.Count == 0);
+        var fixedShop = Run();
+        Check("试搬挪到可站处后才算补给", fixedShop.Checks.Pharmacies.Count == 1 &&
+            fixedShop.Checks.Pharmacies.Examples.All(v => !v.Contains("（32,30）")) && fixedShop.Scan.Output["导入用/NPC.csv"].IndexOf(",32,30,", StringComparison.Ordinal) < 0);
     }
 }
