@@ -3726,6 +3726,19 @@ namespace Server.MirObjects
             Spell spell = magic.Spell;
             if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
 
+            if (this is PlayerObject && !magic.IsScriptCast && spell is Spell.SoulFireBall or Spell.SummonSkeleton)
+            {
+                string reason = spell == Spell.SummonSkeleton
+                    ? CheckSkeleton(out _, out _, out _)
+                    : GetAmulet(1) == null ? MissingAmulet : null;
+                if (reason != null)
+                {
+                    ReceiveChat(reason, ChatType.Hint);
+                    Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                    return;
+                }
+            }
+
             if (Hidden)
             {
                 RemoveBuff(BuffType.MoonLight);
@@ -4725,36 +4738,50 @@ namespace Server.MirObjects
 
             return true;
         }
+        private const string MissingAmulet = "请先装备可用的护身符。";
+
+        private string CheckSkeleton(out MonsterInfo info, out MonsterObject living, out UserItem amulet)
+        {
+            info = null;
+            living = null;
+            amulet = null;
+            if (CurrentMap.Info.NoPets)
+                return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap);
+
+            // 原名、现名都按怪物库查到的同一条记录判断。召回不占新名额，也不用符。
+            if (!string.IsNullOrWhiteSpace(Settings.SkeletonName)) info = Envir.GetMonsterInfo(Settings.SkeletonName);
+            if (info == null) return "找不到召唤骷髅的怪物资料，请联系管理员。";
+            foreach (var pet in Pets)
+            {
+                if (pet.Info != info || pet.Dead || pet.Node == null) continue;
+                living = pet;
+                return null;
+            }
+
+            if (Pets.Count(pet => pet.Race == ObjectType.Monster) >= 2) return "宝宝数量已达上限。";
+            amulet = GetAmulet(1);
+            return amulet == null ? MissingAmulet : null;
+        }
+
         private void SummonSkeleton(UserMagic magic)
         {
-            if (CurrentMap.Info.NoPets)
+            // 施法触发可能改变宠物或装备，执行时仍要核对，不能从旧的护身符上扣。
+            string reason = CheckSkeleton(out var info, out var living, out var item);
+            if (reason != null)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
+                ReceiveChat(reason, ChatType.System);
                 return;
             }
-            
-            MonsterObject monster;
-            for (int i = 0; i < Pets.Count; i++)
+            if (living != null)
             {
-                monster = Pets[i];
-                if ((monster.Info.Name != Settings.SkeletonName) || monster.Dead) continue;
-                if (monster.Node == null) continue;
-                monster.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
+                living.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
                 return;
             }
-
-            if (Pets.Count(x => x.Race == ObjectType.Monster) >= 2) return;
-
-            UserItem item = GetAmulet(1);
-            if (item == null) return;
-
-            MonsterInfo info = Envir.GetMonsterInfo(Settings.SkeletonName);
-            if (info == null) return;
 
             LevelMagic(magic);
             ConsumeItem(item, 1);
 
-            monster = MonsterObject.GetMonster(info);
+            var monster = MonsterObject.GetMonster(info);
             monster.PetLevel = magic.Level;
             monster.Master = this;
             monster.MaxPetLevel = (byte)(4 + magic.Level);

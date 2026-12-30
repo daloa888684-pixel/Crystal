@@ -504,6 +504,7 @@ namespace Server.MirObjects
             var checkSources = new List<ScriptPoint>();
             var actSources = new List<ScriptPoint>();
             var elseSources = new List<ScriptPoint>();
+            Dictionary<(bool Passed, string Link), ScriptPoint> linkSources = null;
             List<string> currentSay = say, currentButtons = buttons;
             int checkNeed = 0; //#OR = 1，#IF(n) = n（claude/gom-check-flow）
 
@@ -580,6 +581,7 @@ namespace Server.MirObjects
 
                 if (currentButtons != null)
                 {
+                    int firstLink = currentButtons.Count;
                     Match match = regex.Match(lines[i]);
 
                     while (match.Success)
@@ -599,6 +601,14 @@ namespace Server.MirObjects
                         foreach (var span in NpcAdvancedLayout.RichSpans(lines[i]))
                             if (span.Link != null) richButtons.Add($"[{span.Link}]");
                     }
+
+                    // 只有对话正文中的链接由玩家点选。保留展开前的来源，分开记录成功和失败两支。
+                    if (currentSay == say || currentSay == elseSay)
+                        for (int index = firstLink; index < currentButtons.Count; index++)
+                        {
+                            linkSources ??= new();
+                            linkSources.TryAdd((currentSay == say, currentButtons[index]), lines.Origin(i));
+                        }
 
                     //Check if line has a goto command
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -669,7 +679,8 @@ namespace Server.MirObjects
                 currentSay.Add(currentSay == say || currentSay == elseSay ? DisplayNames.Text(lines[i].TrimEnd()) : lines[i].TrimEnd());
             }
 
-            NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons);
+            NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons)
+                { LinkSources = linkSources };
             segment.CheckNeed = checkNeed; //#OR / #IF(n)（claude/gom-check-flow）
 
             for (int i = 0; i < checks.Count; i++)
@@ -986,6 +997,7 @@ namespace Server.MirObjects
         {
             string rawKey = key;
             bool diceResult = false;
+            ScriptPoint? source = null;
             key = key.ToUpper();
 
             if (!player.NPCDelayed && player.RequiresNpcForm(objectID, ScriptID, key)) return;
@@ -1003,13 +1015,14 @@ namespace Server.MirObjects
                     {
                         if (!player.NPCSuccess.TryGetValue(segment, out bool result)) continue;
 
-                        if ((result ? segment.Buttons : segment.ElseButtons).Any(s =>
+                        string button = (result ? segment.Buttons : segment.ElseButtons).FirstOrDefault(s =>
                             s.Contains(',') && !s.Contains('(')
                                 ? string.Equals(segment.ReplaceFlowLink(player, s), rawKey, StringComparison.Ordinal)
-                                : string.Equals(s, key, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            found = true;
-                        }
+                                : string.Equals(s, key, StringComparison.OrdinalIgnoreCase));
+                        if (button == null) continue;
+                        found = true;
+                        if (segment.LinkSources != null && segment.LinkSources.TryGetValue((result, button), out var point))
+                            source ??= point;
                     }
 
                     bool rolled = ClassicGomDice.Enter(player, objectID, key); //真掷了骰子，结果页能进一次（claude/gom-cmd2-player）
@@ -1044,6 +1057,20 @@ namespace Server.MirObjects
                 HasFlowPage(jump.Key) && !HasFlowPage(rawKey))
                 arguments = jump;
             if (arguments != null) key = arguments.Key;
+
+            // 解析器会替缺页建空壳。内置服务本身就能处理空页，输入、骰子和内部回调沿用各自的规则。
+            if (source is ScriptPoint origin && !diceResult && key != "[@EXIT]" && !key.StartsWith("[@@") &&
+                !(invokeSpecial && IsServicePage(key)) && !HasFlowPage(key))
+            {
+                origin.Report($"对话链接找不到可执行的页面 {key}");
+                player.ReceiveChat("这个选项暂不可用，请联系管理员。", ChatType.System);
+                // 回送已显示的内容以解除客户端点击等待，不能重跑原页里的扣款等动作。
+                var response = new S.NPCResponse { Page = player.NPCSpeech };
+                player.SendNpcFormPage(response);
+                player.Enqueue(response);
+                player.NPCData.Remove("NPCInputStr");
+                return;
+            }
 
             for (int i = 0; i < NPCPages.Count; i++)
             {

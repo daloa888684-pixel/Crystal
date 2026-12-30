@@ -14359,7 +14359,11 @@ namespace Server.MirObjects
                 Info.CollectTime = Envir.Time + Math.Max(0L, (long)(ready - Envir.Now).TotalMilliseconds);
             if (!expired && Info.CollectTime > Envir.Time)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemReadyInMinutes), Info.CurrentRefine.FriendlyName, ((Info.CollectTime - Envir.Time) / Settings.Minute)), ChatType.System);
+                long remaining = Info.CollectTime - Envir.Time;
+                string message = remaining < Settings.Minute
+                    ? $"{Info.CurrentRefine.FriendlyName} 还需 {(remaining + Settings.Second - 1) / Settings.Second} 秒即可领取。"
+                    : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemReadyInMinutes, Info.CurrentRefine.FriendlyName, remaining / Settings.Minute);
+                ReceiveChat(message, ChatType.System);
                 Enqueue(p);
                 return;
             }
