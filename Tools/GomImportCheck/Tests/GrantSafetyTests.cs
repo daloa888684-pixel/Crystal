@@ -254,6 +254,41 @@ internal static partial class SafetyTests
         string use = Event("_UseItem(7)");
         Check("双击消耗仍拦住并退原件", use.Contains(ScriptConverter.StoppedMessage) && use.EndsWith("GIVE 样例符 1") && !use.Contains("样例药"), use);
         Check("引擎载入无误", r.LoadProblems.Count == 0, string.Join("、", r.LoadProblems.Select(p => p.Message)));
+
+        // 每种写入分别试缺招、缺物、正常和混合四种发放结果。
+        string[] writes = ["MOV U5 0", "CALCVAR HUMAN 积分 = 0", "CREDITPOINT = 0",
+            "MOV U6 1", "INC U6 1", "CALCVAR HUMAN 领过 = 1", "MOV T6 领过"];
+        string[] rewards = ["ADDSKILL 缺少的招 1", "GIVE 缺少物品 1", "GIVE 样例药 1", "GIVE 缺少物品 1\nGIVE 样例药 1"];
+        var pages = new StringBuilder("[@main]\n#SAY\n发奖核对\n");
+        for (int i = 0; i < writes.Length; i++)
+            for (int j = 0; j < rewards.Length; j++)
+                pages.AppendLine($"[@核对{i}_{j}]\n#IF\n#ACT\n{writes[i]}\n{rewards[j]}");
+        foreach (char prefix in "PDMNSI")
+            pages.AppendLine($"[@临时{prefix}]\n#IF\n#ACT\nMOV {prefix}6 0\nINC {prefix}6 1\nSENDMSG 6 保留提示\nGIVE 缺少物品 1");
+        pages.AppendLine("[@两支]\n#IF\nCHECK [71] 0\n#ACT\nINC U6 1\nGIVE 缺少物品 1\n#ELSEACT\nGIVE 样例药 1");
+        pages.AppendLine("[@另支]\n#IF\nCHECK [71] 0\n#ACT\nGIVE 缺少物品 1\n#ELSEACT\nINC U6 1\nGIVE 样例药 1");
+        var batch = Small(work, new(), pages.ToString());
+        string Branch(string name) => Live(Page(batch.Output["Envir/NPCs/店-3.txt"], "[@" + name + "]"));
+        string stopped = $"#ACT|LOCALMESSAGE \"{ScriptConverter.StoppedMessage}\" System";
+        for (int i = 0; i < writes.Length; i++)
+            for (int j = 0; j < rewards.Length; j++)
+            {
+                string actual = Branch($"核对{i}_{j}");
+                bool stop = j < 2 || j == 3 && i < 3;
+                Check($"写入 {writes[i]} 第{j + 1}组", stop ? actual == stopped :
+                    actual.Contains(writes[i] + "|GIVE 样例药 1") && !actual.Contains("缺少"), actual);
+            }
+        foreach (char prefix in "PDMNSI")
+            Check($"临时编号 {prefix}", Branch("临时" + prefix).Contains("保留提示"), Branch("临时" + prefix));
+        Check("两支分开核对", Branch("两支") == stopped && Branch("另支").Contains("INC U6 1|GIVE 样例药 1"), Branch("两支") + "/" + Branch("另支"));
+        foreach (string line in new[] { "CALC U1 = 00", "mov U1 +0 ; 数字", "MOV T1 \"0\"", "CHANGEVAR HUMAN N6 = 0",
+            "CALCVAR GLOBAL 名字 = 0", "GAMEPOINT = 0", "GAMETOKEN = 0", "GAMEGIRD = 0", "GAMEGOLDEX = 0",
+            "GAMEDIAMOND = 0", "GAMEGLORY = 0", "SETCURRENCY 1 0" })
+            Check("收取范围 " + line, ScriptConverter.Deducts(TextFile.Columns(line)[0], line));
+        foreach (string line in new[] { "MOV I8 0", "CALC P9 = 0", "MOV T6 已领-1", "MOV U1 10", "INC U1 0",
+            "CREDITPOINT + 0", "CREDITPOINT = 50", "CALCVAR HUMAN 记录 + 0", "MOV T6 0级" })
+            Check("登记范围 " + line, !ScriptConverter.Deducts(TextFile.Columns(line)[0], line));
+        Check("发放核对页载入无误", batch.LoadProblems.Count == 0, string.Join("、", batch.LoadProblems.Select(p => p.Message)));
     }
 
     public static async Task PlayGrants(string work, (string File, string[] Args) self, Action<string, bool, string> check)

@@ -649,17 +649,18 @@ public sealed partial class ScriptConverter
             }
             if (!check)
             {
-                bool deducts = Deducts(rewrite.Name, line);
+                var write = ClassifyWrite(rewrite.Name, line);
+                bool deducts = write == WriteKind.Cost;
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
                 // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
-                if (!_again && (deducts || (!VariableMath(rewrite.Name) && rewrite.Lines.Any(l => Deducts(First(l), l)))))
+                if (!_again && (deducts || (write == WriteKind.Other && rewrite.Lines.Any(l => Deducts(First(l), l)))))
                     RecordCost(Key(doc, page), block);
                 if (grant)
                 {
                     given.Add((block, section == Section.ElseAct));
                     if (!_again) _firstGrantLine.TryAdd(Key(doc, page), number);
                 }
-                if (rewrite.Name is "SET" or "SETFLAG" or "ADDNAMELIST" or "ADDTEXTLIST" or "SETVAR")
+                if (write == WriteKind.Register || rewrite.Name is "SET" or "SETFLAG" or "ADDNAMELIST" or "ADDTEXTLIST" or "SETVAR")
                     registered.Add((block, section == Section.ElseAct));
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
                 if (broke && (deducts || Stake.IsMatch(rewrite.Name))) Halt(number, line, AfterBreak);
@@ -701,26 +702,44 @@ public sealed partial class ScriptConverter
         }
     }
 
-    private static bool VariableMath(string name) => name is "DEC" or "INC" or "CALC" or "CALCVAR" or "CHANGEVAR";
+    private enum WriteKind { Other, Temporary, Register, Cost }
 
-    public static bool Deducts(string name, string line)
+    public static bool Deducts(string name, string line) => ClassifyWrite(name, line) == WriteKind.Cost;
+
+    private static WriteKind ClassifyWrite(string name, string line)
     {
+        static bool Zero(string value)
+        {
+            if (value.Length >= 2 && value[0] == '"' && value[^1] == '"') value = value[1..^1];
+            return long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number) && number == 0;
+        }
+
         name = name.ToUpperInvariant();
         if (name.StartsWith("H.", StringComparison.Ordinal)) name = name[2..];
-        if (VariableMath(name))
+        if (name is "MOV" or "DEC" or "INC" or "CALC" or "CALCVAR" or "CHANGEVAR")
         {
             string[] parts = TextFile.Columns(TextFile.StripComment(line));
             bool named = name is "CALCVAR" or "CHANGEVAR";
             // 命名变量的名字也可以叫 N1。只有原文里明确的临时编号才豁免。
             if (!named && parts.Length > 1 && Regex.IsMatch(parts[1], @"^[PDMNSI][0-9]{1,4}$",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
-            if (name == "DEC") return true;
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return WriteKind.Temporary;
+            if (name == "MOV") return parts.Length > 2 && Zero(parts[2]) ? WriteKind.Cost : WriteKind.Register;
             int op = named ? 3 : 2;
-            if (name != "INC" && parts.Length <= op) return true;
-            return parts.Skip(op).Any(p => p.Contains('-'));
+            if (name == "DEC" || (name != "INC" && parts.Length <= op) || parts.Skip(op).Any(p => p.Contains('-')))
+                return WriteKind.Cost;
+            if (name != "INC" && parts.Length > op + 1 && parts[op] == "=" && Zero(parts[op + 1]))
+                return WriteKind.Cost;
+            return WriteKind.Register;
         }
-        return Regex.IsMatch(name, @"^(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM|REDUCE|AUTOSUB|USEBONUSPOINT|(?:DEL|CLEAR)[A-Z]*LIST|DELTEXT$)") ||
-            Regex.IsMatch(line, @"^\S+\s+-\s*\S");
+        if (name is "GAMEGOLD" or "GAMEGOLDEX" or "SETCURRENCY" or "设置货币" || Server.MirEnvir.CurrencySystem.IsLegacyCode(name))
+        {
+            string[] parts = TextFile.Columns(TextFile.StripComment(line));
+            if (parts.Length == 3 && (parts[1] == "=" || name is "SETCURRENCY" or "设置货币") && Zero(parts[2]))
+                return WriteKind.Cost;
+        }
+        if (Regex.IsMatch(name, @"^(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM|REDUCE|AUTOSUB|USEBONUSPOINT|(?:DEL|CLEAR)[A-Z]*LIST|DELTEXT$)") ||
+            Regex.IsMatch(line, @"^\S+\s+-\s*\S")) return WriteKind.Cost;
+        return WriteKind.Other;
     }
 
     private string FixLinks(string line) => Regex.Replace(line, @"(?<=\s)~?@[A-Za-z_]\w*(?=\s|$)", m => PageLink(m.Value));
