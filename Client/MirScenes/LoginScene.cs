@@ -157,6 +157,7 @@ namespace Client.MirScenes
             p.ScriptUiVersion = C.ClientVersion.EtMailVersion;
             p.SupportsCrossSiege = true;
             p.SupportsListParts = true;
+            p.SupportsHeadIcons = true;
             try
             {
                 byte[] sum;

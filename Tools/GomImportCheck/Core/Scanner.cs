@@ -40,7 +40,7 @@ public static class Scanner
         using var engine = new Engine();
         var data = new DataConverter(engine, result);
         data.ReadMaps();
-        var rewriter = new Rewriter(engine, data.Maps);
+        var rewriter = new Rewriter(engine, data.Maps, result.Pictures);
         result.Purpose = rewriter.Purpose;
         progress("检查脚本…");
         var scripts = new ScriptConverter(engine, rewriter, result, data.Maps);
