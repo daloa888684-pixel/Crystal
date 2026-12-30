@@ -90,7 +90,7 @@ internal static partial class Scenarios
         }
 
         // 读回磁盘上的一整份，每一样各走到第几步
-        (long Gold, long Var, long Rebirth, long Dungeon, long Siege, int Storage, int Shop) Stored()
+        AccountInfo SavedAccountOnDisk()
         {
             // 读档会把脚本变量和角色扩展也重新读一遍，读完换回正在跑的这一份。
             FieldInfo[] live = [typeof(ScriptVars).GetField("_data", hidden)!, typeof(CharacterExtraStore).GetField("_data", hidden)!];
@@ -99,7 +99,11 @@ internal static partial class Scenarios
             view.LoadDB();
             view.LoadAccounts();
             for (int i = 0; i < live.Length; i++) live[i].SetValue(null, running[i]);
-            var saved = view.AccountList.Single(a => a.AccountID == "QaBatch");
+            return view.AccountList.Single(a => a.AccountID == "QaBatch");
+        }
+        (long Gold, long Var, long Rebirth, long Dungeon, long Siege, int Storage, int Shop) Stored()
+        {
+            var saved = SavedAccountOnDisk();
             JsonElement Json(string file) => JsonDocument.Parse(File.ReadAllText(file)).RootElement;
             using var reader = new BinaryReader(File.OpenRead(goods));
             reader.ReadInt32(); int version = reader.ReadInt32(), custom = reader.ReadInt32(), count = reader.ReadInt32();
@@ -257,6 +261,75 @@ internal static partial class Scenarios
             world.MapList.Clear();
             typeof(Envir).GetMethod("SaveFinalAccounts", hidden)!.Invoke(world, null);
             At(step, "停服以后");
+        });
+        Run("跨服称号与离线记录按账号批次保存", () =>
+        {
+            const short title = 301;
+            const string zone = "QaBatch";
+            var member = new CharacterInfo
+            {
+                Index = 71, Name = zone, Level = 40, AccountInfo = account,
+                CreationIP = "127.0.0.1", CreationDate = DateTime.UtcNow, Heroes = new HeroInfo[1]
+            };
+            world.CharacterList.Add(member);
+            account.Characters.Add(member);
+            world.NextCharacterID = Math.Max(world.NextCharacterID, member.Index);
+            var rewards = typeof(Envir).Assembly.GetType("Server.MirEnvir.CrossSiegeRewards", true)!;
+            var tick = rewards.GetMethod("Tick", hidden)!.CreateDelegate<Action>();
+            string ini = Path.Combine(report, "称号.ini");
+            File.WriteAllText(ini, $"[CrossSiegeRewards]\nEnabled=True\nWinnerTitleIndex={title}\n");
+            bool added = RebirthTitleConfig.Titles.TryAdd(title, new ExtraLookInfo { Index = title, Name = "验收称号" });
+            try
+            {
+                rewards.GetMethod("Load", hidden)!.Invoke(null, [new InIReader(ini), report, zone]);
+                Round();
+                Check.That(world.SaveAlert.Length == 0 && SavedAccountOnDisk().Characters.Single().Index == member.Index,
+                    "验收角色没有存好 " + world.SaveAlert);
+                for (int i = 0; i < 2; i++)
+                {
+                    var start = new DateTimeOffset(2020, 1, 1, 0, i, 0, TimeSpan.Zero);
+                    string id = FormattableString.Invariant($"{zone}-{start:yyyyMMddHHmm}");
+                    var result = new
+                    {
+                        Id = id, StartsAt = start, EndsAt = start.AddMinutes(1),
+                        Winner = new { Zone = zone, Index = 1, Name = zone },
+                        Participants = new[] { new { Zone = zone, Character = member.Index, member.Name, GuildIndex = 1 } }
+                    };
+                    File.WriteAllText(Path.Combine(report, $"war-{id}.json"), JsonSerializer.Serialize(result));
+                    var before = Copy();
+                    if (i == 0)
+                    {
+                        account.Gold -= 100;
+                        hero.OfflinePlay = new OfflinePlayRecord { FromUtc = start.UtcDateTime, Minutes = 5, ExpPerMinute = 25 };
+                    }
+                    else
+                    {
+                        member.Experience += 125;
+                        hero.OfflinePlay = null;
+                    }
+
+                    using (new BlockTestFile(Envir.AccountPath, true)) tick();
+                    foreach (string path in new[] { Envir.AccountPath, CharacterExtraStore.FilePath })
+                        Check.That(File.ReadAllBytes(path).AsSpan().SequenceEqual(before[path]), $"{path} 与上一批不一致");
+                    Check.That(!hero.CrossSiegeTitleClaims.Contains(id) && hero.Titles.Contains(title) == (i == 1),
+                        "称号或发放记录没有回退");
+
+                    tick();
+                    tick();
+                    var saved = SavedAccountOnDisk();
+                    var extra = JsonSerializer.Deserialize<Dictionary<int, CharacterExtra>>(File.ReadAllText(CharacterExtraStore.FilePath))![71];
+                    Check.That(saved.Gold == account.Gold && saved.Characters.Single().Experience == member.Experience &&
+                        extra.OfflinePlay?.Minutes == hero.OfflinePlay?.Minutes && extra.Titles.Count(t => t == title) == 1 &&
+                        extra.CrossSiegeTitleClaims.Count == i + 1 && extra.CrossSiegeTitleClaims.Contains(id),
+                        $"第 {i + 1} 次补发后金币 {saved.Gold}/{account.Gold}，经验 {saved.Characters.Single().Experience}/{member.Experience}，" +
+                        $"离线分钟 {extra.OfflinePlay?.Minutes}/{hero.OfflinePlay?.Minutes}，称号 {extra.Titles.Count}，凭据 {extra.CrossSiegeTitleClaims?.Count}，{world.SaveAlert}");
+                }
+            }
+            finally
+            {
+                rewards.GetMethod("Unload", hidden)!.Invoke(null, null);
+                if (added) RebirthTitleConfig.Titles.Remove(title);
+            }
         });
         File.WriteAllLines(Path.Combine(report, "同一批.txt"), rows);
     }
