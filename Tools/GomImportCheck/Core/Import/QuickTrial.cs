@@ -7,12 +7,19 @@ public static class QuickTrial
     public const string Resume = "--继续";
     public const string ResultFile = QuickFolders.Page;
 
+    public sealed record Overview(string Source, string Root, bool Finished, string Heading, string[] Priorities, string[] Done);
+
+    public static Overview Review(string destination) => QuickResult.Describe(QuickFolders.Inspect(destination));
+
     public static bool Handles(string[] args) => args.Any(a => a is Argument or Resume or QuickHost.Argument);
 
     public static int Command(string[] args)
     {
         if (args is [QuickHost.Argument]) return QuickHost.Serve();
-        if (Console.IsOutputRedirected) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        // 窗口程序没有控制台，设置控制台代码页会报句柄无效。只给重定向的管道指定编码。
+        static StreamWriter Utf8(Stream stream) => new(stream, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+        if (Console.IsOutputRedirected) Console.SetOut(Utf8(Console.OpenStandardOutput()));
+        if (Console.IsErrorRedirected) Console.SetError(Utf8(Console.OpenStandardError()));
         try
         {
             if (args is not [Argument, "--源", var source, "--输出", var output, ..] ||
@@ -33,6 +40,7 @@ public static class QuickTrial
     {
         var state = job.State;
         state.Attempt++;
+        state.Problem = "";
         string? tmp = Environment.GetEnvironmentVariable("TMP"), temp = Environment.GetEnvironmentVariable("TEMP"),
             unix = Environment.GetEnvironmentVariable("TMPDIR");
         void ReportStep(string text) { state.Done.Add(text); Console.WriteLine(text); }
@@ -102,8 +110,9 @@ public static class QuickTrial
             Environment.SetEnvironmentVariable("TEMP", temp);
             Environment.SetEnvironmentVariable("TMPDIR", unix);
         }
+        state.Problem = failure;
         job.Save();
-        QuickResult.Write(job, failure);
+        QuickResult.Write(job);
         Console.WriteLine(Path.Combine(job.Root, ResultFile));
         return state.Step == QuickStep.Finished ? 0 : 1;
     }

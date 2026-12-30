@@ -28,6 +28,7 @@ internal sealed class QuickFolders : IDisposable
         public int Attempt { get; set; }
         public string Original { get; set; } = "";
         public string Seal { get; set; } = "";
+        public string Problem { get; set; } = "";
         public List<string> Missing { get; set; } = [];
         public List<string> Done { get; set; } = [];
     }
@@ -68,11 +69,8 @@ internal sealed class QuickFolders : IDisposable
         try
         {
             using var reader = new StreamReader(handle, leaveOpen: true);
-            var state = JsonSerializer.Deserialize<Job>(File.ReadAllText(record));
-            if (state == null || state.Source != source || state.Root != root ||
-                !Guid.TryParseExact(state.Id, "N", out _) || state.Batch < 0 || state.Attempt < 1 ||
-                !Enum.IsDefined(state.Step) || state.Step == QuickStep.Finished ||
-                reader.ReadToEnd() != state.Id)
+            var state = ReadJob(root, reader.ReadToEnd());
+            if (state.Source != source || state.Step == QuickStep.Finished)
                 throw new UserException("路径或记录不匹配，或这次已经完成。请用新目录。");
             var job = new QuickFolders(root, state, handle);
             if (state.Step >= QuickStep.Start && (state.Seal.Length == 0 || state.Seal != Stamp(job.Server, true)))
@@ -80,6 +78,36 @@ internal sealed class QuickFolders : IDisposable
             return job;
         }
         catch { handle.Dispose(); throw; }
+    }
+
+    private static Job ReadJob(string root, string id)
+    {
+        var state = JsonSerializer.Deserialize<Job>(File.ReadAllText(Path.Combine(root, Record)));
+        if (state == null || state.Root != root || !Guid.TryParseExact(id, "N", out _) || state.Id != id ||
+            state.Batch < 0 || state.Attempt < 1 || !Enum.IsDefined(state.Step) || state.Done == null ||
+            state.Missing == null || string.IsNullOrWhiteSpace(state.Source))
+            throw new UserException("路径或记录不匹配，请选择本工具生成的原结果目录。");
+        return state;
+    }
+
+    // 窗口只读上次的摘要。点击继续后，仍由 Open 独占任务并完整核对工作目录和存档。
+    internal static Job Inspect(string destination)
+    {
+        string root = Full(destination);
+        CheckParents(root);
+        foreach (string name in new[] { Record, Lease, GameVersion.ResultMark, Page })
+        {
+            var entry = new FileInfo(Path.Combine(root, name));
+            if (entry.LinkTarget != null || entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new UserException("结果里有链接，请使用本机原来的任务目录。");
+            if (name != Page && !entry.Exists)
+                throw new UserException("请选上次一键转的结果目录，里面应有一键转进度记录。");
+        }
+        using var lease = new FileStream(Path.Combine(root, Lease), FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var reader = new StreamReader(lease);
+        var job = ReadJob(root, reader.ReadToEnd());
+        if (Full(job.Source) != job.Source) throw new UserException("记录里的版本路径不对。");
+        return job;
     }
 
     private static string Full(string path)

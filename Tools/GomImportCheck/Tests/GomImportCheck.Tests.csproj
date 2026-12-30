@@ -6,6 +6,16 @@
     <Nullable>enable</Nullable>
     <RootNamespace>GomImportCheck.Tests</RootNamespace>
   </PropertyGroup>
+  <!-- 默认自检仍可跨平台运行，只有显式要求点窗口时才编译 Windows 界面。 -->
+  <PropertyGroup Condition="'$(WindowChecks)' == 'true'">
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WindowChecks)' == 'true'">
+    <ProjectReference Include="..\App\GomImportCheck.App.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="按钮样例\*.txt" LogicalName="按钮/%(Filename)" />
     <ProjectReference Include="..\Core\GomImportCheck.Core.csproj" />

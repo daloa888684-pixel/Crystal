@@ -28,13 +28,21 @@ internal static class QuickResult
         if (scan.Count(Outcome.No) > 0) yield return $"有 {scan.Count(Outcome.No)} 处写法不支持。请先处理进游戏和买卖用的页面。";
     }
 
-    internal static void Write(QuickFolders job, string why)
+    internal static QuickTrial.Overview Describe(QuickFolders.Job state)
+    {
+        bool finished = state.Step == QuickStep.Finished && string.IsNullOrEmpty(state.Problem);
+        string title = finished ? "能进游戏，基础玩法已走通" : $"还不能确认能玩，停在{Stage(state.Step)}";
+        var todo = state.Missing.Prepend(state.Problem).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToArray();
+        return new(state.Source, state.Root, finished, title, todo, state.Done.ToArray());
+    }
+
+    internal static void Write(QuickFolders job)
     {
         var state = job.State;
         static string E(string s) => WebUtility.HtmlEncode(s.Length > 220 ? s[..220] + "…" : s);
-        bool finished = state.Step == QuickStep.Finished && why.Length == 0;
-        var todo = (why.Length == 0 ? state.Missing : state.Missing.Prepend(why))
-            .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+        var view = Describe(state);
+        bool finished = view.Finished;
+        var todo = view.Priorities;
         var page = new StringBuilder("""
             <!doctype html><html lang="zh-CN"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -46,20 +54,19 @@ internal static class QuickResult
             </style><body>
             """);
         page.Append($"<small>一键转 · 第 {state.Attempt} 次 · {E(Path.GetFileName(state.Source))}</small>");
-        page.Append(finished ? "<h1 class=ok>能进游戏，基础玩法已走通</h1>" :
-            $"<h1 class=stop>还不能确认能玩，停在{Stage(state.Step)}</h1>");
+        page.Append($"<h1 class={(finished ? "ok" : "stop")}>{E(view.Heading)}</h1>");
         page.Append("<p>按精简空库在本机试跑，不要求原版召唤怪和精炼矿齐全。未开充值和外部服务。正式使用前仍需核对完整底板和客户端画面。</p>");
         page.Append("<h2>缺什么，先补哪三样</h2>");
-        if (todo.Count == 0) page.Append("<p>本次没有需要优先补的项目。</p>");
+        if (todo.Length == 0) page.Append("<p>本次没有需要优先补的项目。</p>");
         else
         {
             page.Append("<ol>");
             foreach (string t in todo.Take(3)) page.Append($"<li>{E(t)}</li>");
             page.Append("</ol>");
-            if (todo.Count > 3) page.Append($"<small>还有 {todo.Count - 3} 类提示，见下方明细。</small>");
+            if (todo.Length > 3) page.Append($"<small>还有 {todo.Length - 3} 类提示，见下方明细。</small>");
         }
         page.Append("<h2>这次走到了哪一步</h2><ul>");
-        foreach (string s in state.Done) page.Append($"<li>{E(s)}</li>");
+        foreach (string s in view.Done) page.Append($"<li>{E(s)}</li>");
         page.Append("</ul>");
         if (!finished) page.Append("<p>补好后，用原来的版本路径和结果路径继续。原版有改动会先重新检查。</p>");
         if (File.Exists(Path.Combine(job.Root, $"检查-{state.CheckNumber}", "报告.html")))
