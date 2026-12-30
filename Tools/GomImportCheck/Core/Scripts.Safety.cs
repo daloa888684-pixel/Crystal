@@ -8,6 +8,90 @@ public sealed partial class ScriptConverter
     /// <summary>改好的脚本里 LOOPGOTO 套 LOOPGOTO，引擎最多跑这么多层（Configs/GomScript.ini 的 LoopGotoDepth）。</summary>
     private const int MaxDepth = 8;
 
+    // At 和停用检查用的是同一份输出里的段首位置。等停用范围定好了再插入新段。
+    private readonly Dictionary<(string File, string Label), int> _lastRebirth = new();
+    private readonly Dictionary<(string File, string Label), List<(int At, int Line, string Text, bool Otherwise)>> _roomChecks = new();
+
+    private void CheckRoomBefore((string File, string Label) key, int at, int line, string text, bool otherwise)
+    {
+        if (!_roomChecks.TryGetValue(key, out var checks)) _roomChecks[key] = checks = [];
+        if (checks.Count == 0 || checks[^1].At != at || checks[^1].Otherwise != otherwise)
+            checks.Add((at, line, text, otherwise));
+    }
+
+    private void ProtectRebirths(Dictionary<ScriptDoc, List<(ScriptPage Page, string Label, List<string> Lines)>> bodies)
+    {
+        if (_lastRebirth.Count == 0 || _roomChecks.Count == 0) return;
+        // 只沿自动跳转和调用回溯。菜单按钮得另点一次，不把条件带回菜单。每页只入队一次。
+        var callers = _callSites.SelectMany(pair => pair.Value.Select(site => (From: pair.Key, site.At, site.Target)))
+            .ToLookup(site => site.Target);
+        var queue = new Queue<(string File, string Label)>(_lastRebirth.Keys);
+        while (queue.TryDequeue(out var target))
+            foreach (var site in callers[target])
+                if (_lastRebirth.TryAdd(site.From, site.At)) queue.Enqueue(site.From);
+                else _lastRebirth[site.From] = Math.Max(_lastRebirth[site.From], site.At);
+
+        foreach (var (doc, pages) in bodies)
+        foreach (var (page, _, lines) in pages)
+        {
+            var key = Key(doc, page);
+            if (!_lastRebirth.TryGetValue(key, out int last) || !_roomChecks.TryGetValue(key, out var checks) ||
+                lines is ["#ACT", ['G', 'O', 'T', 'O', ..]]) continue;
+            foreach (var (at, number, text, otherwise) in checks)
+            {
+                if (at > last || at >= lines.Count) break;
+                if (_stops.TryGetValue(key, out var stops) && (stops.Any(s => s.Whole) || stops.Min(s => s.At) <= at ||
+                    !IsTrigger(doc, page, Links(doc)))) break;
+                // 同一段普通 #ACT 里的转生已经加过条件。#ELSEACT 走的是另一条路。
+                if (!otherwise && at + 1 < lines.Count && lines[at] == "#IF" && lines[at + 1] == Rewriter.RebirthRoom) continue;
+                if (at < last && EndsBeforeNextBlock(lines, at, otherwise)) continue;
+                _rewriter.CapsRebirth = true;
+                string reason = AddRoomCheck(lines, at, otherwise);
+                Report("段落", "转生上限", Outcome.Auto, doc.Name, number, text, Rewriter.RebirthRoom, reason, true);
+                break;
+            }
+        }
+    }
+
+    private static bool StartsBlock(string line) => line.StartsWith("#IF", StringComparison.Ordinal) || line == "#OR";
+
+    // 另一笔交易在本支就结束，后面的转生不会执行。跳转和调用仍可能另行转生。
+    private static bool EndsBeforeNextBlock(List<string> lines, int at, bool otherwise)
+    {
+        bool alternate = false;
+        for (int i = at; i < lines.Count; i++)
+        {
+            string line = lines[i];
+            if (i > at && StartsBlock(line)) break;
+            if (line is "#ACT" or "#SAY" or "#ELSEACT" or "#ELSESAY")
+                alternate = line is "#ELSEACT" or "#ELSESAY";
+            if (alternate != otherwise) continue;
+            if (AutoJump.IsMatch(line) || line.StartsWith("RENEWLEVEL ", StringComparison.OrdinalIgnoreCase)) return false;
+            if (line.Equals("BREAK", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private static string AddRoomCheck(List<string> lines, int at, bool otherwise)
+    {
+        // 末段的另一支可以单独拆开。保留原来的判断和正支，只在另一支收取前判断上限。
+        int alternate = otherwise ? lines.FindIndex(at, l => l is "#ELSEACT" or "#ELSESAY") : -1;
+        if (alternate >= 0 && !lines.Skip(at + 1).Any(StartsBlock) &&
+            !lines.GetRange(at, alternate - at).Any(l => Stake.IsMatch(First(l)) || AutoJump.IsMatch(l)))
+        {
+            for (int i = alternate; i < lines.Count; i++)
+                if (lines[i] is "#ELSEACT" or "#ELSESAY") lines[i] = "#" + lines[i][5..];
+            lines.InsertRange(alternate, ["#ACT", "BREAK", "#IF", Rewriter.RebirthRoom]);
+            return "保留原来的判断，另一支转生前先查上限，满了就不收也不转";
+        }
+
+        // #OR 和 #IF(n) 都不能直接多塞一条条件。单独用一段拦在收费之前，避免只拦住最后的转生。
+        bool boundary = StartsBlock(lines[at]);
+        lines.InsertRange(at, ["#IF", Rewriter.RebirthRoom, "#ELSEACT", "BREAK"]);
+        if (!boundary) lines.Insert(at + 4, "#IF");
+        return "后面会转生，先查上限。转满时从这一段起不再往下跑，请核对同页还有没有别的用途";
+    }
+
     /// <summary>只有看得见、听得见，少了也不影响输赢的命令。认不出时，只有这些可以光注释掉。</summary>
     private static readonly Regex Harmless = new(@"^(H\.)?(?!SET|ADD|CHANGE|GIVE|TAKE|PLAYDRINK)(\w*(MSG|MESSAGE|MUSIC|SOUND|EFFECT|EFFECTS|EFFECTEX|LOG)|PLAY(WAV|BGM|MP3)\w*|SHOW(SCREENMAGIC\w*|PHANTOM|MONITEM)|REFRESH\w*|RECALC\w*|LOCKRECALC\w*|PRINTUSETIME|CLOSE\w*|DELDLG|DELBUTTON)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 

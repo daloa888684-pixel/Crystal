@@ -254,6 +254,97 @@ internal static partial class SafetyTests
         foreach (string label in new[] { "[@或者接如果]", "[@改名送礼]", "[@收钱改名]", "[@改名再跳]", "[@会员]", "[@跳去收钱]", "[@坏的收钱]", "[@绕一圈]", "[@贴着减]", "[@没这东西]", "[@收没有的]", "[@给没有的]", "[@一个]", "[@小数]", "[@除零]", "[@随机字]", "[@太深]" }) Is(label, whole);
         Has("[@转生]", "MOV U9999 <$REBIRTH>|INC U9999 1|RENEWLEVEL <$STR(U9999)> 0 0|GIVE 样例剑 1");
         Has("[@转生]", "#IF|CHECKCALC <$REBIRTH> < <$STR(G9990)>|LEVEL > 40|#ACT|");
+        var cap = Small(work, new Dictionary<string, string>
+        {
+            ["QuestDiary/升阶.txt"] = "[@升阶]\n{\n#IF\n#ACT\nRENEWLEVEL 1\n}\n"
+        }, """
+            [@选项]
+            #IF
+            CHECKGOLD 99
+            #ACT
+            SENDMSG 6 提示
+            #ELSEACT
+            GAMEGOLD - 7
+            RENEWLEVEL 1
+            [@分段]
+            #IF
+            CHECKGAMEGOLD 7
+            #ACT
+            GAMEGOLD - 7
+            MOV N5 1
+            #IF
+            EQUAL N5 1
+            #ACT
+            RENEWLEVEL 1
+            [@直达]
+            #ACT
+            TAKE 样例石 1
+            GOTO @升
+            [@中转]
+            #ACT
+            GAMEGOLD - 7
+            GOTO @下一页
+            [@下一页]
+            #ACT
+            GOTO @升
+            [@升]
+            #ACT
+            RENEWLEVEL 1
+            [@任选]
+            #OR
+            CHECKGOLD 20
+            CHECKITEM 样例石 2
+            #ACT
+            GAMEGOLD - 7
+            RENEWLEVEL 1
+            [@调用]
+            #IF
+            #ACT
+            GAMEGOLD - 7
+            #CALL [\升阶.txt] @升阶
+            [@先办别的]
+            #IF
+            CHECKITEM 样例石 1
+            #ACT
+            TAKE 样例石 1
+            GIVE 样例药 1
+            BREAK
+            #IF
+            CHECKGAMEGOLD 8
+            #ACT
+            GAMEGOLD - 8
+            RENEWLEVEL 1
+            [@普通菜单]
+            #SAY
+            <升阶/@升>
+            #ACT
+            GAMEGOLD - 1
+            [@不相干]
+            #ACT
+            GAMEGOLD - 4
+            GOTO @回去
+            [@回去]
+            #ACT
+            GOTO @不相干
+            """);
+        string Converted(string name) => Live(Page(cap.Output["Envir/NPCs/店-3.txt"], $"[@{name}]"));
+        const string room = "CHECKCALC <$REBIRTH> < <$STR(G9990)>";
+        foreach (string name in new[] { "选项", "分段", "直达", "中转", "任选", "调用" })
+        {
+            string page = Converted(name);
+            int guard = page.IndexOf(room, StringComparison.Ordinal);
+            int fee = page.IndexOf(name == "直达" ? "TAKE 样例石 1" : "TAKECREDIT 7", StringComparison.Ordinal);
+            Check(name + "扣除前核对上限", guard >= 0 && fee > guard, page);
+        }
+        Check("任选仍是任选", Converted("任选").Contains("#OR|CHECKGOLD >= 20|CHECKITEM 样例石 2"));
+        Check("普通对话选项不把上限带回菜单", !Converted("普通菜单").Contains(room) && Converted("普通菜单").Contains("TAKECREDIT 1"));
+        Check("不相关的循环跳转照旧", !Converted("不相干").Contains(room) && Converted("不相干").Contains("TAKECREDIT 4"));
+        Check("转生说明跟判断一致", !cap.Changes.Any(c => c.Note.Contains("还会照收")));
+        Check("只在原判断的另一支查上限", Converted("选项").StartsWith("#IF|CHECKGOLD >= 99|#ACT|LOCALMESSAGE \"提示\"", StringComparison.Ordinal)
+            && Converted("选项").Contains("BREAK|#IF|" + room + "|#ACT|TAKECREDIT 7"), Converted("选项"));
+        Check("同一笔只加一次判断", Converted("中转").Split(room).Length == 2, Converted("中转"));
+        Check("办完就结束的其他交易照旧", Converted("先办别的").StartsWith("#IF|CHECKITEM 样例石 1|#ACT|TAKE 样例石 1|GIVE 样例药 1|BREAK|#IF|" + room),
+            Converted("先办别的"));
         Check("最多转几次在开服时放好", Live(Page(all, "[@Startup]")).Contains("MOV G9990 10"), Live(Page(all, "[@Startup]")));
         string set = Path.Combine(Path.GetTempPath(), "转生设置" + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(Path.Combine(set, "Configs"));

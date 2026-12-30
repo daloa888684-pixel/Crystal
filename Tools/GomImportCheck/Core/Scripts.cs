@@ -216,6 +216,7 @@ public sealed partial class ScriptConverter
                     pages[i] = (pages[i].Page, pages[i].Label, Seal(doc, pages[i].Page, pages[i].Lines, stops, IsTrigger(doc, pages[i].Page, links), true));
         }
 
+        ProtectRebirths(bodies);
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Npc))
             for (int i = 0; i < pages.Count; i++) pages[i] = (pages[i].Page, pages[i].Label, ClearOnOpen(doc, pages[i].Page, pages[i].Lines));
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Diary)) WriteDiary(doc, pages);
@@ -625,6 +626,7 @@ public sealed partial class ScriptConverter
             if (!check)
             {
                 bool deducts = Deducts(rewrite.Name, line);
+                if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
                 pays |= deducts;
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
                 if (broke && (deducts || Stake.IsMatch(rewrite.Name))) Halt(number, line, AfterBreak);
@@ -647,7 +649,16 @@ public sealed partial class ScriptConverter
                         }
             }
             string after = string.Join(" ⏎ ", rewrite.Lines);
-            if (rewrite.Name == "RENEWLEVEL" && rewrite.Lines.Count > 1 && !LeaveRoom()) (note, rewrite) = (note + "。这一段加不了“没转满”的判断，转满以后还会照收，要自己加", rewrite with { Confirm = true });
+            if (rewrite.Name == "RENEWLEVEL" && rewrite.Lines.Count > 1)
+            {
+                bool guarded = LeaveRoom();
+                if (!_again && !robot)
+                {
+                    var key = Key(doc, page);
+                    _lastRebirth[key] = block;
+                    if (!guarded) CheckRoomBefore(key, block, number, line, section == Section.ElseAct);
+                }
+            }
             Report(category, rewrite.Name, rewrite.Outcome, doc.Name, number, line, rewrite.Outcome == Outcome.Ok ? "" : after, note, rewrite.Confirm);
             output.AddRange(rewrite.Lines);
         }
