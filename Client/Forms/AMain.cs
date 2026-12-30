@@ -47,8 +47,8 @@ namespace Launcher
             {
                 if (Settings.RemainingErrorLogs-- > 0)
                 {
-                    File.AppendAllText(@".\Error.txt",
-                                       string.Format("[{0}] {1}{2}", DateTime.Now, ex, Environment.NewLine));
+                    string path = ResourcePaths.UpdateTarget(Settings.P_Client, "Error.txt");
+                    if (path != null) File.AppendAllText(path, $"[{DateTime.Now}] {ex}{Environment.NewLine}");
                 }
             }
             catch
@@ -109,7 +109,7 @@ namespace Launcher
             {
                 Completed = true;
 
-                CleanUp();
+                if (!ErrorFound) CleanUp();
                 return;
             }
 
@@ -123,24 +123,22 @@ namespace Launcher
         {
             if (!CleanFiles) return;
 
-            string[] fileNames = Directory.GetFiles(@".\", "*.*", SearchOption.AllDirectories);
-            string fileName;
-            for (int i = 0; i < fileNames.Length; i++)
+            string root = Settings.P_Client;
+            foreach (string path in ResourcePaths.Files(root, updating: true))
             {
-                if (fileNames[i].StartsWith(".\\Screenshots\\")) continue;
-
-                fileName = Path.GetFileName(fileNames[i]);
-
-                if (fileName == "Mir2Config.ini" || fileName == System.AppDomain.CurrentDomain.FriendlyName) continue;
-
+                string relative = Path.GetRelativePath(root, path);
+                if (relative.StartsWith(@"Screenshots\", StringComparison.OrdinalIgnoreCase)) continue;
+                string name = Path.GetFileName(path);
+                if (name == "Mir2Config.ini" || name == System.AppDomain.CurrentDomain.FriendlyName) continue;
                 try
                 {
-                    if (!NeedFile(fileNames[i]))
-                        File.Delete(fileNames[i]);
+                    if (!NeedFile(path) && ResourcePaths.UpdateTarget(root, relative) != null)
+                        File.Delete(path);
                 }
                 catch { }
             }
         }
+
         public bool NeedFile(string fileName)
         {
             for (int i = 0; i < OldList.Count; i++)
@@ -186,10 +184,24 @@ namespace Launcher
                 OldList.Add(new FileInformation(reader));
         }
 
+        // 本机选择和补丁不属于更新清单。普通资源无法写入时需要让玩家知道更新没有完成。
+        private string UpdateFile(string name)
+        {
+            string path = ResourcePaths.UpdateTarget(Settings.P_Client, name);
+            if (path == null && !ResourcePaths.Reserved(name))
+            {
+                ErrorFound = true;
+                SaveError($"更新失败｜{name}｜目录包含链接、路径无效或无法访问");
+            }
+            return path;
+        }
+
         public void CheckFile(FileInformation old)
         {
-            FileInformation info = GetFileInformation(Settings.P_Client + old.FileName);
             _currentCount++;
+            string path = UpdateFile(old.FileName);
+            if (path == null) return;
+            FileInformation info = GetFileInformation(path);
 
             if (info == null || old.Length != info.Length || old.Creation != info.Creation)
             {
@@ -203,6 +215,12 @@ namespace Launcher
         public void DownloadFile(Download dl)
         {
             var info = dl.Info;
+            if (UpdateFile(info.FileName) == null)
+            {
+                dl.Completed = true;
+                BeginDownload();
+                return;
+            }
             string fileName = info.FileName.Replace(@"\", "/");
 
             if (fileName != "PList.gz" && (info.Compressed != info.Length || info.Compressed == 0))
@@ -254,7 +272,8 @@ namespace Launcher
                         data = Functions.DecompressBytes(data);
                     }
 
-                    var fileNameOut = Settings.P_Client + info.FileName;
+                    var fileNameOut = UpdateFile(info.FileName)
+                        ?? throw new IOException("更新目标不在可写目录中。");
                     var dirName = Path.GetDirectoryName(fileNameOut);
                     if (!Directory.Exists(dirName))
                         Directory.CreateDirectory(dirName);
@@ -263,7 +282,9 @@ namespace Launcher
                     string[] specialfiles = { ".dll", ".exe", ".pdb" };
                     if (File.Exists(fileNameOut) && ( specialfiles.Contains( Path.GetExtension(fileNameOut).ToLower() )))
                     {
-                        string oldFilename = Path.Combine(Path.GetDirectoryName(fileNameOut), ("Old__" + Path.GetFileName(fileNameOut)));
+                        string oldName = Path.Combine(Path.GetDirectoryName(info.FileName), "Old__" + Path.GetFileName(info.FileName));
+                        string oldFilename = ResourcePaths.UpdateTarget(Settings.P_Client, oldName)
+                            ?? throw new IOException("更新备份不在可写目录中。");
 
                         try
                         {
@@ -299,15 +320,14 @@ namespace Launcher
                         }
                     }
 
-                    File.WriteAllBytes(fileNameOut, data);
-                    File.SetLastWriteTime(fileNameOut, info.Creation);
+                    ResourcePaths.Write(fileNameOut, data, info.Creation);
                 }
             }
             catch (HttpRequestException e)
             {
-                File.AppendAllText(@".\Error.txt",
-                                       $"[{DateTime.Now}] {info.FileName} could not be downloaded. ({e.Message}) {Environment.NewLine}");
+                SaveError($"更新文件下载失败｜{info.FileName}｜{e.Message}");
                 ErrorFound = true;
+                MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FileDownload_Failure, fileName));
             }
             catch (Exception ex)
             {
@@ -317,13 +337,6 @@ namespace Launcher
                     MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.TooManyErrors));
                 if (errorcount < 5)
                     MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ErrorSavingFile) + dl.Info.FileName);
-            }
-            finally
-            {
-                if (ErrorFound)
-                {
-                    MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.FileDownload_Failure), fileName));
-                }
             }
 
             BeginDownload();
@@ -523,13 +536,25 @@ namespace Launcher
             Config_pb.Image = Client.Resources.Images.Config_Base;
         }
 
+        private bool _choosingResources;
+
         private void Config_pb_MouseUp(object sender, MouseEventArgs e)
         {
             Config_pb.Image = Client.Resources.Images.Config_Base;
+            if (e.Button != MouseButtons.Right) return;
+            if (ConfigForm.Visible) ConfigForm.Hide();
+            _choosingResources = true;
+            try
+            {
+                using var dialog = new ResourceSettings(Settings.P_Client, CMain.SaveError);
+                dialog.ShowDialog(this);
+            }
+            finally { _choosingResources = false; }
         }
 
-        private void Config_pb_Click(object sender, EventArgs e)
+        private void Config_pb_Click(object sender, MouseEventArgs e)
         {
+            if (e.Button != MouseButtons.Left) return;
             if (ConfigForm.Visible) ConfigForm.Hide();
             else ConfigForm.Show(Program.PForm);
             ConfigForm.Location = new Point(Location.X + Config_pb.Location.X - 183, Location.Y + 36);
@@ -549,7 +574,9 @@ namespace Launcher
                 if (Completed && ActiveDownloads.Count == 0)
                 {
                     ActionLabel.Text = "";
-                    CurrentFile_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.UpToDate);
+                    bool failed = ErrorFound;
+                    CurrentFile_label.Text = GameLanguage.ClientTextMap.GetLocalization(
+                        failed ? ClientTextKeys.DownloadFailed : ClientTextKeys.UpToDate);
                     SpeedLabel.Text = "";
                     ProgressCurrent_pb.Width = 550;
                     TotalProg_pb.Width = 550;
@@ -560,13 +587,13 @@ namespace Launcher
                     TotalPercent_label.Text = "100%";
                     InterfaceTimer.Enabled = false;
                     Launch_pb.Enabled = true;
-                    if (ErrorFound) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FilesDownloadFailed), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DownloadFailed));
+                    if (failed) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FilesDownloadFailed), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DownloadFailed));
                     ErrorFound = false;
 
                     if (CleanFiles)
                     {
                         CleanFiles = false;
-                        MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YourFilesCleanedUp), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CleanFiles));
+                        if (!failed) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YourFilesCleanedUp), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CleanFiles));
                     }
 
                     if (Restart)
@@ -576,7 +603,7 @@ namespace Launcher
                         Close();
                     }
 
-                    if (Settings.P_AutoStart)
+                    if (!failed && Settings.P_AutoStart && !_choosingResources)
                     {
                         Launch();
                     }
@@ -693,33 +720,23 @@ namespace Launcher
             return Math.Round(number, precision) + suffixes[i];
         }
 
-        private void RepairOldFiles()
+        private void RepairOldFiles() => RestoreBackups(removeReplaced: true);
+
+        private void MoveOldFilesToCurrent() => RestoreBackups(removeReplaced: false);
+
+        internal static void RestoreBackups(bool removeReplaced)
         {
-            var files = Directory.GetFiles(Settings.P_Client, "*", SearchOption.AllDirectories).Where(x => Path.GetFileName(x).StartsWith("Old__"));
-
-            foreach (var oldFilename in files)
+            string root = Settings.P_Client;
+            foreach (string backup in ResourcePaths.Files(root, updating: true)
+                         .Where(file => Path.GetFileName(file).StartsWith("Old__", StringComparison.Ordinal)).ToArray())
             {
-                if (!File.Exists(oldFilename.Replace("Old__", "")))
-                {
-                    File.Move(oldFilename, oldFilename.Replace("Old__", ""));
-                }
-                else
-                {
-                    File.Delete(oldFilename);
-                }
-            }
-        }
-
-        private void MoveOldFilesToCurrent()
-        {
-            var files = Directory.GetFiles(Settings.P_Client, "*", SearchOption.AllDirectories).Where(x => Path.GetFileName(x).StartsWith("Old__"));
-
-            foreach (var oldFilename in files)
-            {
-                string originalFilename = Path.Combine(Path.GetDirectoryName(oldFilename), (Path.GetFileName(oldFilename).Replace("Old__", "")));
-
-                if (!File.Exists(originalFilename) && File.Exists(oldFilename))
-                    File.Move(oldFilename, originalFilename);
+                string name = Path.GetFileName(backup);
+                if (name.Length == 5) continue;
+                string key = Path.GetRelativePath(root, backup);
+                string target = ResourcePaths.UpdateTarget(root, Path.Combine(Path.GetDirectoryName(key), name[5..]));
+                if (target == null || ResourcePaths.UpdateTarget(root, key) == null) continue;
+                if (!File.Exists(target) && File.Exists(backup)) File.Move(backup, target);
+                else if (removeReplaced) File.Delete(backup);
             }
         }
     }

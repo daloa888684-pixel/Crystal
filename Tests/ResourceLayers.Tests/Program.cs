@@ -7,6 +7,7 @@ try
 {
     Run(root);
     EngineLibraryChecks.Run(root);
+    ProfileChecks.Run(root);
 }
 finally
 {

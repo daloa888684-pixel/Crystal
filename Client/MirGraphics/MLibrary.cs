@@ -198,6 +198,8 @@ namespace Client.MirGraphics
             }
 
             int count = ResourceLayers.VolumeCount(path, toStringValue, suffix);
+            if (Settings.ResourceProfile?.PatchDirectory(path) is { } patch)
+                count = Math.Max(count, ResourceLayers.VolumeCount(patch, toStringValue, suffix));
             library = new MLibrary[count];
 
             for (int i = 0; i < count; i++)
@@ -494,7 +496,7 @@ namespace Client.MirGraphics
         {
             if (_layers != null) return;
             lock (_initializeLock)
-                _layers ??= new ResourceLayers(_fileName, _route, _log);
+                _layers ??= new ResourceLayers(_fileName, _route ?? Settings.ResourceProfile?.Route(_fileName, _log), _log);
         }
 
         public void Dispose()

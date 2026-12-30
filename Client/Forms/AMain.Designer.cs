@@ -180,7 +180,7 @@ namespace Launcher
             this.Config_pb.Size = new System.Drawing.Size(22, 23);
             this.Config_pb.TabIndex = 32;
             this.Config_pb.TabStop = false;
-            this.Config_pb.Click += new System.EventHandler(this.Config_pb_Click);
+            this.Config_pb.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Config_pb_Click);
             this.Config_pb.MouseDown += new System.Windows.Forms.MouseEventHandler(this.Config_pb_MouseDown);
             this.Config_pb.MouseEnter += new System.EventHandler(this.Config_pb_MouseEnter);
             this.Config_pb.MouseLeave += new System.EventHandler(this.Config_pb_MouseLeave);

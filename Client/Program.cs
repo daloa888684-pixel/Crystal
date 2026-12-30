@@ -17,6 +17,8 @@ namespace Client
         [STAThread]
         private static void Main(string[] args)
         {
+            // 快捷方式的起始位置不能决定客户端读写哪个目录。
+            Directory.SetCurrentDirectory(Application.StartupPath);
             LoadAppLocalGraphicsRuntime();
             RunClient(args);
         }
@@ -52,6 +54,15 @@ namespace Client
 
             try
             {
+                if (args.Contains("-resources", StringComparer.OrdinalIgnoreCase))
+                {
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    using var dialog = new ResourceSettings(Settings.P_Client, CMain.SaveError);
+                    dialog.ShowDialog();
+                    return;
+                }
+
                 if (UpdatePatcher()) return;
 
                 if (RuntimePolicyHelper.LegacyV2RuntimeEnabledSuccessfully == true) { }
@@ -71,7 +82,10 @@ namespace Client
                     Launch = true;
 
                 if (Launch)
+                {
+                    Settings.LoadResources();
                     Application.Run(Form = new CMain());
+                }
 
                 Settings.Save();
 
@@ -97,8 +111,10 @@ namespace Client
         {
             try
             {
-                const string fromName = @".\AutoPatcher.gz", toName = @".\AutoPatcher.exe";
-                if (!File.Exists(fromName)) return false;
+                if (!File.Exists("AutoPatcher.gz")) return false;
+                string fromName = ResourcePaths.UpdateTarget(Settings.P_Client, "AutoPatcher.gz");
+                string toName = ResourcePaths.UpdateTarget(Settings.P_Client, "AutoPatcher.exe");
+                if (fromName == null || toName == null) return false;
 
                 Process[] processes = Process.GetProcessesByName("AutoPatcher");
 
