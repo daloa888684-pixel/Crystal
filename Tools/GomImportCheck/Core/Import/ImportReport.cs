@@ -19,6 +19,7 @@ public static class ImportReport
         int added = r.Tallies.Sum(t => t.Added), failed = r.Tallies.Sum(t => t.Failed), unsure = r.Looks.Entries.Count(e => e.Basis == LookBasis.Unsure);
         string counts = string.Join("，", r.Tallies.Where(t => t.InVersion > 0).Select(t => $"{t.Kind} {t.Added + t.Replaced:N0}"));
         string look = unsure > 0 ? $"有 {unsure:N0} 个外观编号拿不准，先用了占位图，在外观对照表里填。" : "";
+        if (r.Options.UseShandaNumbers) look = $"盛大编号换算 {r.Looks.Entries.Sum(e => e.ShandaUses):N0} 处。{look}";
         string lost = failed > 0 ? $"{failed:N0} 条搬不了，报告里有原因。" : "";
         if (r.Broken.Count > 0) return (r.Options.Trial ? "先别正式搬：有关键文件没读出来" : "没搬全：有关键文件没读出来", $"{string.Join("；", r.Broken)}。{lost}", false);
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
@@ -158,13 +159,23 @@ public static class ImportReport
 
     private static void Looks(ImportResult r, StringBuilder h)
     {
-        h.Append($"<h2>图片外观编号</h2><p>两边的图库不是一套编号，不能照抄。只认三种依据：你填的；引擎里有同名的；这一类里对上名字的 20 个以上、而且 95% 以上两边同号。其余的都算拿不准，放占位图，在“对照表\\{Tables.Looks}”里填。</p>");
-        h.Append("<div class=\"wrap\"><table><tr><th>种类</th><th>一共</th><th>你填的</th><th>按名字对上</th><th>整批同号</th><th>拿不准</th><th>两边同号的比例</th></tr>");
+        if (r.Options.UseShandaNumbers)
+        {
+            int changed = r.Looks.Entries.Sum(e => e.ShandaUses);
+            h.Append($"<h2>图片外观编号</h2><p>已选用盛大编号，共换算 {changed:N0} 处。按实际搬入的字段计数，同号的记录分别计，跳过的不计。");
+            h.Append("物品图标、衣服、武器、怪物、NPC 和小地图用原编号加 20000。手填栏保留，取消勾选后恢复使用。越界或无效的值见明细里的“没搬的字段和放不下的数值”。</p>");
+        }
+        else
+            h.Append($"<h2>图片外观编号</h2><p>两边的图库不是一套编号，不能照抄。只认三种依据：你填的；引擎里有同名的；这一类里对上名字的 20 个以上、而且 95% 以上两边同号。其余的都算拿不准，放占位图，在“对照表\\{Tables.Looks}”里填。</p>");
+        string heading = r.Options.UseShandaNumbers ? "<th>盛大编号数</th><th>换算处数</th>" : "";
+        h.Append($"<div class=\"wrap\"><table><tr><th>种类</th><th>一共</th>{heading}<th>你填的</th><th>按名字对上</th><th>整批同号</th><th>拿不准</th><th>两边同号的比例</th></tr>");
         foreach (var kind in r.Looks.Entries.GroupBy(e => e.Kind).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             int Has(LookBasis basis) => kind.Count(e => e.Basis == basis);
             var (matched, equal) = r.Looks.Agreement(kind.Key);
-            h.Append($"<tr><td>{E(kind.Key)}</td><td class=\"n\">{kind.Count():N0}</td><td class=\"n\">{Has(LookBasis.Filled):N0}</td><td class=\"n\">{Has(LookBasis.SameName):N0}</td><td class=\"n\">{Has(LookBasis.SameNumbering):N0}</td><td class=\"n{(Has(LookBasis.Unsure) > 0 ? " red" : "")}\">{Has(LookBasis.Unsure):N0}</td><td>{(matched == 0 ? "没有能比的" : $"{equal} / {matched}")}</td></tr>");
+            string converted = r.Options.UseShandaNumbers
+                ? $"<td class=\"n\">{Has(LookBasis.Shanda):N0}</td><td class=\"n\">{kind.Sum(e => e.ShandaUses):N0}</td>" : "";
+            h.Append($"<tr><td>{E(kind.Key)}</td><td class=\"n\">{kind.Count():N0}</td>{converted}<td class=\"n\">{Has(LookBasis.Filled):N0}</td><td class=\"n\">{Has(LookBasis.SameName):N0}</td><td class=\"n\">{Has(LookBasis.SameNumbering):N0}</td><td class=\"n{(Has(LookBasis.Unsure) > 0 ? " red" : "")}\">{Has(LookBasis.Unsure):N0}</td><td>{(matched == 0 ? "没有能比的" : $"{equal} / {matched}")}</td></tr>");
         }
         h.Append("</table></div>");
         var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).OrderByDescending(e => e.Users.Count).ToList();

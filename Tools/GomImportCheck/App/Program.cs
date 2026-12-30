@@ -9,7 +9,7 @@ internal static class Program
     /// <summary>
     /// 双击打开窗口；把版本文件夹拖到程序图标上，会自动开始检查。
     /// 命令行：GOM版本导入检查.exe --检查 --源 版本文件夹 [--图片 导出的图片文件夹] [--输出 结果文件夹]
-    /// 　　　　GOM版本导入检查.exe --搬入 --源 版本文件夹 --服务端 雄哥服务端文件夹 [--输出 结果文件夹] [--正式] [--加进现有]，不写 --正式 就是试搬
+    /// 　　　　GOM版本导入检查.exe --搬入 --源 版本文件夹 --服务端 雄哥服务端文件夹 [--输出 结果文件夹] [--正式] [--加进现有] [--用盛大编号]，不写 --正式 就是试搬
     /// 返回 0 全部支持，1 检查完了但有要处理的，2 没有检查成。
     /// </summary>
     [STAThread]
@@ -39,6 +39,7 @@ internal static class Program
                 switch (args[i])
                 {
                     case "--检查" or "--搬入" or "--正式" or "--加进现有": break;
+                    case "--用盛大编号" when args.Contains("--搬入"): break;
                     case "--服务端": server = Next(); break;
                     case "--源": source = Next(); break;
                     case "--图片": pictures = Next(); break;
@@ -50,7 +51,7 @@ internal static class Program
             if (args.Contains("--搬入"))
             {
                 if (output.Length == 0) output = ImportReport.DefaultOutput(source);
-                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), Pictures = pictures });
+                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), UseShandaNumbers = args.Contains("--用盛大编号"), Pictures = pictures });
                 if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, (Environment.ProcessPath!, []), _ => { });
                 ImportReport.Write(moved);
                 return moved.Start is { Started: false } || moved.Tallies.Any(t => t.Failed > 0) || moved.Looks.Entries.Any(e => e.Basis == LookBasis.Unsure) ? 1 : 0;

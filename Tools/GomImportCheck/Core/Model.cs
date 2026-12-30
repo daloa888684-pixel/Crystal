@@ -40,6 +40,7 @@ public sealed class ScanResult
     public List<Missing> Missing { get; } = [];
     public List<DataFile> Data { get; } = [];
     public List<BadLine> BadLines { get; } = [];
+    internal List<Import.Lost> ShandaNumberIssues { get; } = [];
     public List<Change> Changes { get; } = [];
     public List<StoppedPage> Stopped { get; } = [];
     public List<Pitfall> Pitfalls { get; set; } = [];

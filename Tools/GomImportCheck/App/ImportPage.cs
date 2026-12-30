@@ -13,6 +13,7 @@ internal sealed class ImportPage : UserControl
     private readonly RadioButton _fresh = new() { Text = "开新区：地图、NPC、刷怪全部用这个版本的（推荐）", AutoSize = true, Checked = true };
     private readonly RadioButton _keep = new() { Text = "加进现有的世界：同名地图跳过", AutoSize = true };
     private readonly CheckBox _items = new() { Text = "物品", AutoSize = true }, _monsters = new() { Text = "怪物", AutoSize = true }, _magics = new() { Text = "技能", AutoSize = true };
+    private readonly CheckBox _shanda = new() { Text = "用盛大编号", AutoSize = true };
     private readonly Label _headline = new() { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 10, 0, 0) };
     private readonly Label _detail = new() { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 4, 0, 8) };
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true };
@@ -60,8 +61,10 @@ internal sealed class ImportPage : UserControl
         grid.Controls.Add(Line(_fresh, _keep), 1, 3);
         grid.Controls.Add(Caption("同名的"), 0, 4);
         grid.Controls.Add(Line(Caption("默认跳过。改用版本的数值："), _items, _monsters, _magics), 1, 4);
+        grid.Controls.Add(Caption("外观"), 0, 5);
+        grid.Controls.Add(Line(_shanda, Caption("原编号加 20000，需要客户端有对应图库")), 1, 5);
         _headline.Font = new Font("Microsoft YaHei UI", 14F, FontStyle.Bold);
-        foreach (var (label, row) in new[] { (_headline, 5), (_detail, 6) }) { grid.Controls.Add(label, 0, row); grid.SetColumnSpan(label, 3); }
+        foreach (var (label, row) in new[] { (_headline, 6), (_detail, 7) }) { grid.Controls.Add(label, 0, row); grid.SetColumnSpan(label, 3); }
         grid.SizeChanged += (_, _) => _headline.MaximumSize = _detail.MaximumSize = new Size(Math.Max(100, grid.ClientSize.Width - 10), 0);
 
         foreach (var (title, width) in new[] { ("内容", 110), ("版本里", 70), ("新加", 70), ("改用版本的", 90), ("同名跳过", 80), ("搬不了", 70), ("搬完后", 70), ("说明", 240) }) _list.Columns.Add(title, LogicalToDeviceUnits(width));
@@ -107,15 +110,18 @@ internal sealed class ImportPage : UserControl
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
     }
 
+    private ImportOptions ReadOptions(bool trial) => new()
+    {
+        Version = _version.Text, Server = _server.Text, Output = _output.Text, Trial = trial, KeepWorld = _keep.Checked,
+        Pictures = Pictures, UseShandaNumbers = _shanda.Checked,
+        UseGom = [.. new[] { _items, _monsters, _magics }.Where(c => c.Checked).Select(c => c.Text)],
+    };
+
     private async Task RunAsync(bool trial)
     {
         if (Busy) return;
         Suggest();
-        var options = new ImportOptions
-        {
-            Version = _version.Text, Server = _server.Text, Output = _output.Text, Trial = trial, KeepWorld = _keep.Checked, Pictures = Pictures,
-            UseGom = [.. new[] { _items, _monsters, _magics }.Where(c => c.Checked).Select(c => c.Text)],
-        };
+        var options = ReadOptions(trial);
         if (_version.Text.Trim().Length == 0 || _output.Text.Trim().Length == 0) { Say("还没选 GOM 版本", "把版本的服务端文件夹拖进来，或者点“选择”。", Color.Firebrick); return; }
         Busy = true;
         (_reportPath, _testServer) = ("", "");
