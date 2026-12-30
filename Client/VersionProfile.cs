@@ -200,6 +200,12 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
         if (!Regex.IsMatch(name, @"^(?:(?:SmTiles|Tiles|Objects)[0-9]*|AniTiles1)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             return new(enginePatch);
+        return OriginalRoute(name, log, enginePatch);
+    }
+
+    internal ResourceRoute OriginalRoute(string name, Action<string> log, string enginePatch = null)
+    {
+        if (!ValidPart(name) || name.Contains('.') || !AllowedPatch(name + ".Lib")) return null;
         string stem = Path.Combine("Data", name);
         string original = null;
         foreach (string ext in new[] { ".wzl", ".wil" })
