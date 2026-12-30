@@ -135,10 +135,17 @@
         public CellInfo[,] MapCells;
         private string FileName;
         private byte[] Bytes;
+        private readonly bool externalMap;
+
+        // 限制外部地图各层的分卷范围，避免越界后取到其他层或另一种地图的图库。
+        private short Library(byte volume, int first, int count) =>
+            externalMap && volume >= count ? (short)-1 : (short)(first + volume);
         
         public MapReader(string FileName)
         {
-            this.FileName = FileName;
+            string selected = Settings.ResourceProfile?.ExternalMap(FileName);
+            externalMap = selected != null;
+            this.FileName = selected ?? FileName;
 
             initiate();
         }
@@ -191,8 +198,8 @@
                     for (int y = 0; y < Height; y++)
                     {//12
                         MapCells[x, y] = new CellInfo();
-                        MapCells[x, y].BackIndex = 0;
-                        MapCells[x, y].MiddleIndex = 1;
+                        MapCells[x, y].BackIndex = externalMap ? (short)100 : (short)0;
+                        MapCells[x, y].MiddleIndex = externalMap ? (short)110 : (short)1;
                         MapCells[x, y].BackImage = (short)BitConverter.ToInt16(Bytes, offset);
                         offset += 2;
                         MapCells[x, y].MiddleImage = (short)BitConverter.ToInt16(Bytes, offset);
@@ -203,7 +210,7 @@
                         MapCells[x, y].DoorOffset = Bytes[offset++];
                         MapCells[x, y].FrontAnimationFrame = Bytes[offset++];
                         MapCells[x, y].FrontAnimationTick = Bytes[offset++];
-                        MapCells[x, y].FrontIndex = (short)(Bytes[offset++]+ 2);
+                        MapCells[x, y].FrontIndex = Library(Bytes[offset++], externalMap ? 120 : 2, 31);
                         MapCells[x, y].Light = Bytes[offset++];
                         if ((MapCells[x, y].BackImage & 0x8000) != 0)
                             MapCells[x, y].BackImage = (MapCells[x, y].BackImage & 0x7FFF) | 0x20000000;
@@ -298,10 +305,10 @@
                         MapCells[x, y].DoorOffset = Bytes[offset++];
                         MapCells[x, y].FrontAnimationFrame = Bytes[offset++];
                         MapCells[x, y].FrontAnimationTick = Bytes[offset++];
-                        MapCells[x, y].FrontIndex = (short)(Bytes[offset++] + 120);
+                        MapCells[x, y].FrontIndex = Library(Bytes[offset++], 120, 31);
                         MapCells[x, y].Light = Bytes[offset++];
-                        MapCells[x, y].BackIndex = (short)(Bytes[offset++] + 100);
-                        MapCells[x, y].MiddleIndex = (short)(Bytes[offset++] + 110);
+                        MapCells[x, y].BackIndex = Library(Bytes[offset++], 100, 10);
+                        MapCells[x, y].MiddleIndex = Library(Bytes[offset++], 110, 10);
                         if ((MapCells[x, y].BackImage & 0x8000) != 0)
                             MapCells[x, y].BackImage = (MapCells[x, y].BackImage & 0x7FFF) | 0x20000000;
 
@@ -340,10 +347,10 @@
                         MapCells[x, y].DoorOffset = Bytes[offset++];
                         MapCells[x, y].FrontAnimationFrame = Bytes[offset++];
                         MapCells[x, y].FrontAnimationTick = Bytes[offset++];
-                        MapCells[x, y].FrontIndex = (short)(Bytes[offset++] + 120);
+                        MapCells[x, y].FrontIndex = Library(Bytes[offset++], 120, 31);
                         MapCells[x, y].Light = Bytes[offset++];
-                        MapCells[x, y].BackIndex = (short)(Bytes[offset++] + 100);
-                        MapCells[x, y].MiddleIndex = (short)(Bytes[offset++] + 110);
+                        MapCells[x, y].BackIndex = Library(Bytes[offset++], 100, 10);
+                        MapCells[x, y].MiddleIndex = Library(Bytes[offset++], 110, 10);
                         MapCells[x, y].TileAnimationImage = (short)BitConverter.ToInt16(Bytes, offset);
                         offset += 7;//2bytes from tileanimframe, 2 bytes always blank?, 2bytes potentialy 'backtiles index', 1byte fileindex for the backtiles?
                         MapCells[x, y].TileAnimationFrames = Bytes[offset++];

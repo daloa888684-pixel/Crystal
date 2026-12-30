@@ -130,6 +130,7 @@ static class ProfileChecks
             Check(profile is { Title: "体验版", PreferOriginalMaps: true } && profile.CellSize == new Size(60, 40),
                 "版本只含名称、地图和格子");
             Check(MapCellSize.Current == new Size(60, 40), "进游戏时使用版本格子");
+            MapSourceChecks.Run(profile, Check);
             Check(Width(map) == 8 && Width(map, 1) == 7 && Width(map, 2) == 4 && Width(map, 3) == 3, "本机启动依次读取四层");
             Check(Width(ui) == 2, "界面不向原版取图");
             Check(ResourceLayers.VolumeCount(profile.PatchDirectory(@".\Data\Monster\"), "000", "") == 13,
@@ -157,12 +158,14 @@ static class ProfileChecks
             Check(Width(ui) == 9 && Width(map) == 4, "另一版本不串库");
             Check(Settings.ResourceProfile.CellSize == new Size(48, 32) && !Settings.ResourceProfile.PreferOriginalMaps,
                 "未指定版本参数时保留默认值");
+            MapSourceChecks.CheckEngine(Check);
             VersionProfile.Save(game, active with { Version = "" });
             Settings.LoadResources();
             Check(Width(ui) == 2 && Width(map) == 4 && Settings.ResourceProfile.Patch == null, "不选补丁");
             VersionProfile.Save(game, active with { Enabled = false });
             Settings.LoadResources();
             Check(Settings.ResourceProfile == null && Width(map) == 2, "关闭后不读取补丁和原版");
+            MapSourceChecks.CheckEngine(Check);
             Check(VersionProfile.ReadChoice(game).Original == original, "关闭后仍记住目录");
 
             File.WriteAllText(ini, "格子=无效");

@@ -1,6 +1,12 @@
 using Client.MirGraphics;
 using static SampleLibrary;
 
+if (args.Length > 0)
+{
+    Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
+    return;
+}
+
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try

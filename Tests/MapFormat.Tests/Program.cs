@@ -123,6 +123,33 @@ try
         }
     }
 
+    var doors = Grid(2, 2, 12);
+    doors[52 + 6] = 0x85;
+    doors[52 + 7] = 7;
+    doors[52 + 8] = 2;
+    doors[64 + 8] = 4;
+    doors[76 + 6] = 0x80;
+    doors[88 + 6] = 5;
+    string doorFile = Path.Combine("Maps", "门.map");
+    File.WriteAllBytes(doorFile, doors);
+    var oldMap = ReadServer("门", true);
+    Check(oldMap.DoorIndex[0, 0]?.index == 2 && oldMap.DoorIndex[0, 1]?.index == 4,
+        "默认保留引擎原有的 12 字节门号读法");
+    Check(!Server.Settings.ShandaMapDoors, "默认不开盛大门号");
+    Map newMap;
+    try
+    {
+        Server.Settings.ShandaMapDoors = true;
+        newMap = ReadServer("门", true);
+    }
+    finally { Server.Settings.ShandaMapDoors = false; }
+    var clientDoor = ReadClient(doorFile)[0, 0];
+    Check(newMap.DoorIndex[0, 0]?.index == clientDoor.DoorIndex && clientDoor.DoorIndex == 5 &&
+        clientDoor.DoorOffset == 7 && clientDoor.FrontAnimationFrame == 2, "盛大门号与客户端相同");
+    Check(newMap.DoorIndex[0, 1] == null && newMap.DoorIndex[1, 0] == null, "纯动画或掩码不是门");
+    Check(newMap.DoorIndex[1, 1] == newMap.DoorIndex[0, 0] && newMap.Doors.Count == 1, "多格门共用同一门号");
+    Check(File.ReadAllBytes(doorFile).SequenceEqual(doors), "地图文件保持只读");
+
     foreach (short width in new short[] { 1, 256 })
     {
         var hd = Grid(width, 2, 38);
