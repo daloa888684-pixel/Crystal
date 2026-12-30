@@ -4093,7 +4093,7 @@ namespace Server.MirEnvir
             account.LastIP = c.IPAddress;
 
             MessageQueue.Enqueue(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.UserLoggedIn), account.Connection.SessionID, account.Connection.IPAddress));
-            c.Enqueue(new ServerPackets.LoginSuccess { Characters = account.GetSelectInfo() });
+            c.Enqueue(new ServerPackets.LoginSuccess { Characters = account.GetSelectInfo(), InterfaceSkin = Settings.InterfaceSkin });
         }
 
         public int HTTPLogin(string AccountID, string Password)

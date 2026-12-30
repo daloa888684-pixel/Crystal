@@ -12,7 +12,7 @@ namespace Client.MirControls
     public static class LayoutStore
     {
         public const string DirectoryName = "布局";
-        /// <summary>选了版本补丁以后，由选区那边填补丁目录，补丁里的布局优先。空着就只看客户端目录。</summary>
+        /// <summary>版本切换时一并更新。整套界面没提供的布局，先查版本补丁，再查客户端目录。</summary>
         public static string PatchDirectory { get; set; }
 
         private const int MaximumReports = 20;
@@ -37,22 +37,29 @@ namespace Client.MirControls
         {
             path = null;
             if (!Settings.UseLayoutFiles) return null;
-            foreach (string root in new[] { PatchDirectory, AppContext.BaseDirectory })
-            {
-                if (string.IsNullOrEmpty(root)) continue;
-                string candidate = Path.Combine(root, DirectoryName, window + ".txt");
-                var info = new FileInfo(candidate);
-                if (!info.Exists) continue;
+            string file = window + ".txt";
+            if (InterfaceImages.Current?.LayoutDirectory is { } folder &&
+                OpenFile(ResourcePaths.Resolve(folder, file), out path) is { File: not null } selected)
+                return selected;
+            if (!string.IsNullOrEmpty(PatchDirectory) &&
+                OpenFile(ResourcePaths.Resolve(PatchDirectory, Path.Combine(DirectoryName, file)), out path) is { } patch)
+                return patch;
+            return OpenFile(Path.Combine(AppContext.BaseDirectory, DirectoryName, file), out path);
+        }
 
-                path = candidate;
-                if (Files.TryGetValue(candidate, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length)
-                    return cached;
-                cached = new Cached { Written = info.LastWriteTimeUtc, Length = info.Length };
-                cached.File = LayoutFile.Load(candidate, (line, text) => Report(candidate, line, text));
-                Files[candidate] = cached;
+        private static Cached OpenFile(string candidate, out string path)
+        {
+            path = null;
+            if (candidate == null) return null;
+            var info = new FileInfo(candidate);
+            if (!info.Exists) return null;
+            path = candidate;
+            if (Files.TryGetValue(candidate, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length)
                 return cached;
-            }
-            return null;
+            cached = new Cached { Written = info.LastWriteTimeUtc, Length = info.Length };
+            cached.File = LayoutFile.Load(candidate, (line, text) => Report(candidate, line, text));
+            Files[candidate] = cached;
+            return cached;
         }
 
         private static void Report(string path, int line, string text) =>

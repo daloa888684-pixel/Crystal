@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using Client;
+using Client.MirControls;
 using Client.MirGraphics;
 using static InterfacePanel;
 
@@ -17,6 +18,8 @@ internal static class InterfaceImageTests
         var messages = new List<string>();
         string working = Environment.CurrentDirectory, previous = Settings.P_Client;
         var diagnostic = InIReader.Diagnostic;
+        string previousPatch = LayoutStore.PatchDirectory;
+        bool previousLayouts = Settings.UseLayoutFiles;
         string home = Directory.CreateDirectory(Path.Combine(root, "测试客户端")).FullName;
         string ini = Path.Combine(home, "Mir2Config.ini");
         string folder = Path.Combine(home, "界面", "青石", "图");
@@ -164,11 +167,65 @@ internal static class InterfaceImageTests
             Write("青石");
             Settings.Load();
             Check(InterfaceImages.Current?.Get(ids[33000]) != null, "客户端从设置文件读取套名");
+            string Layout(string root, int x)
+            {
+                string dir = Directory.CreateDirectory(Path.Combine(root, "布局")).FullName;
+                File.WriteAllText(Path.Combine(dir, "InventoryDialog.txt"), $"[单页8x10/CloseButton]\n位置={x},3\n");
+                return root;
+            }
+            int? CloseX() => LayoutStore.Find("InventoryDialog")?.Find("单页8x10/CloseButton")?.Location?.X;
+            Layout(Path.Combine(home, "界面", "青石"), 267);
+            LayoutStore.PatchDirectory = Layout(Path.Combine(home, "补丁", "版本一"), 260);
+            Read("青石");
+            messages.Clear();
+            string wood = Layout(Path.Combine(home, "界面", "木纹"), 274);
+            string second = Directory.CreateDirectory(Path.Combine(wood, "图")).FullName;
+            Png(Path.Combine(second, "31000.png"), 316, 236, Color.Navy);
+            Png(Path.Combine(second, "30005.png"), 20, 20, Color.Blue);
+            int? Colour(int number) => InterfaceImages.Current?.Get(ids[number])?.Pixels[^4];
+            Check(CloseX() == 267, "整套界面布局优先于版本布局");
+            var preview = InterfaceImages.Current;
+            InterfaceImages.SelectForLogin(null);
+            Check(InterfaceImages.Current == preview, "旧服登录沿用本地预览，不重读图片");
+            string before = File.ReadAllText(ini);
+            foreach (var (name, x, blue) in new[] { ("青石", 267, 0), ("木纹", 274, 128), ("青石", 267, 0) })
+            {
+                InterfaceImages.SelectForLogin(name);
+                Check(Colour(31000) == blue && CloseX() == x, $"换成{name}，同号图片和位置跟着换");
+                Check(name == "木纹" ? Colour(30005) == 255 && Colour(33000) == null :
+                    Colour(30005) == null && Colour(33000) == 0, "不同套的缺图、已读图互不影响");
+            }
+            Settings.UseLayoutFiles = false;
+            Check(CloseX() == null && Colour(31000) == 0, "关闭布局不关图");
+            Settings.UseLayoutFiles = true;
+            Check(messages.Count == 0, "正常换套和缺单张图不报错");
+            InterfaceImages.SelectForLogin("缺少的套");
+            Check(InterfaceImages.Current == null && CloseX() == 260 && messages.Single().Contains("缺少的套"),
+                "整套缺失只提示一次，布局回到版本补丁");
+            InterfaceImages.RestorePreview();
+            Check(CloseX() == 267 && Colour(31000) == 0 && File.ReadAllText(ini) == before, "回到登录恢复预览，服务端选择不写进本地");
+            InterfaceImages.SelectForLogin("自带");
+            Check(InterfaceImages.Current == null && CloseX() == 260 && messages.Count == 1, "指定自带时不沿用预览");
+            Layout(Path.Combine(home, "界面", "只改位置"), 282);
+            InterfaceImages.SelectForLogin("只改位置");
+            Check(CloseX() == 282 && Colour(31000) == null, "只有布局，不需要空图文件夹");
+            foreach (var bad in new[] { "青石/图", @"..\青石", @"C:\目录", "Lpt1.txt", "尾点.", "", new string('名', 256) })
+            {
+                messages.Clear();
+                InterfaceImages.SelectForLogin(bad);
+                Check(InterfaceImages.Current == null && messages.Single().Contains("文件夹名"), "登录套名不是单个文件夹时用自带");
+            }
+            Read("");
+            messages.Clear();
+            InterfaceImages.SelectForLogin(null);
+            Check(InterfaceImages.Current == null && messages.Count == 0, "空预览和旧服沿用原画面");
             Console.WriteLine($"界面换图 {passed}/{passed}");
         }
         finally
         {
             Read("");
+            LayoutStore.PatchDirectory = previousPatch;
+            Settings.UseLayoutFiles = previousLayouts;
             Settings.P_Client = previous;
             InIReader.Diagnostic = diagnostic;
             Directory.SetCurrentDirectory(working);

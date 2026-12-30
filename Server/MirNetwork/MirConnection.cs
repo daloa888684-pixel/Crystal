@@ -1239,7 +1239,7 @@ namespace Server.MirNetwork
             CrossSiegeSession = session;
             crossSiegeSelectedCharacter = info.Index;
             Stage = GameStage.Select;
-            Enqueue(new S.LoginSuccess { Characters = new List<SelectInfo> { info.ToSelectInfo() } });
+            Enqueue(new S.LoginSuccess { Characters = new List<SelectInfo> { info.ToSelectInfo() }, InterfaceSkin = Settings.InterfaceSkin });
         }
 
         internal void DetachForCrossSiege()
