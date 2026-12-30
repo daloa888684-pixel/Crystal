@@ -415,7 +415,7 @@ internal sealed class Lab : IAsyncDisposable
                     }
                     if (profile == "town-return" && action.StartsWith("town-", StringComparison.Ordinal))
                     {
-                        Scenarios.InspectTownReturn(world, report, int.Parse(action[5..]));
+                        await Scenarios.InspectTownReturn(world, report, int.Parse(action[5..]));
                         Console.WriteLine("QA-TOWN-" + action[5..]);
                         continue;
                     }

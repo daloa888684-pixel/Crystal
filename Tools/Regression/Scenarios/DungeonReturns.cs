@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 using System.Text.Json;
 using Server;
 using Server.MirDatabase;
@@ -84,10 +85,11 @@ internal static partial class Scenarios
         return "五种出口及重登都在原城镇，每人一次，另核对本图传送、镜像与公开地图";
     }
 
-    internal static void InspectTownReturn(Envir world, string report, int id)
+    internal static async Task InspectTownReturn(Envir world, string report, int id)
     {
         var rows = new List<string>();
-        lock (world.Connections)
+        // 角色进入、登记和回城都在同一轮完成，跟玩家实际进副本一样。
+        await world.RunOnMainLoop(() =>
         {
             var player = world.GetCharacterInfo($"QaRole{id:D3}").Player;
             var safe = new Point(21, 15);
@@ -115,7 +117,7 @@ internal static partial class Scenarios
                 }
 
                 Check.That(DungeonSystem.TryEnter(player, "验收洞"), "没有进入独立副本");
-                var run = DungeonSystem.GetRun(player);
+                var run = DungeonSystem.GetRun(player) ?? throw new InvalidOperationException("进入后查不到角色所在的副本");
                 var copy = run.Map;
                 player.ActionTime = player.MovementTime = 0;
                 bool links = true;
@@ -143,8 +145,10 @@ internal static partial class Scenarios
                 if (id == 4) Check.That(!player.NPCData.ContainsKey("NPCMoveMap") && !player.NPCData.ContainsKey("NPCMoveCoord"),
                     "离开后仍留着临时地图的传送点");
                 Check.That(kept && !player.Dead && DungeonSystem.TodayCount(player, "验收洞") == 1, "回城点、存活或次数不符");
+                var loop = typeof(Envir).GetField("_thread", BindingFlags.Instance | BindingFlags.NonPublic);
+                Check.That(loop?.GetValue(world) == Thread.CurrentThread, "副本回城核对没有在服务端主循环执行");
             });
-        }
+        });
         File.AppendAllLines(Path.Combine(report, "回城.txt"), rows);
     }
 }
