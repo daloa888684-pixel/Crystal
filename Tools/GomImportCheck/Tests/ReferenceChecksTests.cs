@@ -101,12 +101,13 @@ internal static class ReferenceChecksTests
         Check("缺召唤物时保留复核", Ai("祖玛教主") == 0 && first.Behaviours.Any(b => b.Race == "188" && b.Basis == "拿不准"));
         Check("已有对照优先", Ai("掷斧骷髅2") == 15);
         Check("缺行为号不推定", Ai("食人花2") == 0);
-        const string gap = "这个强化要 8 格，引擎只有 6 格";
-        Check("转换报告标明八格和原行", report.Contains(gap) && report.Contains("核对-3.txt 第 3 行") && !report.Contains("这个强化要 10 格"));
-        Check("只读检查和搬入都能看到", Scanner.Scan(root).Warnings.Any(w => w.Contains(gap) && w.Contains("核对-3.txt 第 3 行")));
-        Check("不扩物品框也不改扣料", ItemBoxSlotLimits.MaxSlots == 6 &&
+        Check("八格按原编号搬入，不改扣料", !report.Contains("这个强化要") &&
             first.Scan.Output.Values.Any(t => t.Contains("<ITEMBOX:7:84:40>") && t.Contains("TAKE 样例矿 1")));
+        Check("八格读表不误报", !Scanner.Scan(root).Warnings.Any(w => w.Contains("这个强化要")));
+        Env("Market_Def/核对-3.txt", "[@main]\n#SAY\n<ITEMBOX:8:12:40>\n; <ITEMBOX:9:20:40>\n");
+        const string gap = "这个强化要 9 格，引擎只有 8 格";
+        Check("超出八格报告文件和实际行号", Scanner.Scan(root).Warnings.Any(w => w.Contains(gap) && w.Contains("核对-3.txt 第 3 行")));
         Env("Market_Def/核对-3.txt", "[@main]\n#SAY\n<ITEMBOX:5:12:40>\n");
-        Check("最高格在限制内不误报", !Scanner.Scan(root).Warnings.Any(w => w.Contains("这个强化要")));
+        Check("原六格不误报", !Scanner.Scan(root).Warnings.Any(w => w.Contains("这个强化要")));
     }
 }

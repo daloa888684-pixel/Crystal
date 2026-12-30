@@ -9,6 +9,7 @@ namespace ClientPackets
         public const byte EtNpcFieldsVersion = 7;
         public const byte EtDialogVersion = 8;
         public const byte EtMailVersion = 9;
+        public const byte EightItemBoxVersion = 10;
 
         public override short Index
         {

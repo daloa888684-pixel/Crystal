@@ -119,7 +119,7 @@ namespace Server.MirEnvir
             return player != null && States.TryGetValue(player, out BoxState s) ? s : null;
         }
 
-        /// <summary>旧的位置别名指第一格，BOX1 至 BOX6 指定具体位置。</summary>
+        /// <summary>旧的位置别名指第一格，BOX1 至 BOX8 指定具体位置。</summary>
         public static bool IsBoxSlot(string text) => TryGetBoxSlot(text, out _);
 
         internal static bool TryGetBoxSlot(string text, out int slot)
@@ -166,7 +166,7 @@ namespace Server.MirEnvir
                 return null;
 
             UserItem item = FindInInventory(player, state.Items[slot], out _);
-            if (!PlayerObject.CanUseAsMaterial(item))
+            if (!PlayerObject.CanUseAsMaterial(item) || PlayerObject.PastExpiry(item))
             {
                 state.Items[slot] = 0;
                 return null;
@@ -212,9 +212,22 @@ namespace Server.MirEnvir
         public static void Open(PlayerObject player, string page, string title, string hint) =>
             OpenBox(player, page, title, hint, 1);
 
+        internal static bool IsExtended(PlayerObject player) => GetState(player)?.Items.Length > ItemBoxSlotLimits.LegacySlots;
+
+        // 旧端读取超过六个编号会中断连接。先在脚本段执行前判断，这里也保护直接调用的入口。
+        internal static bool CanOpenExtended(PlayerObject player)
+        {
+            if (player.Connection is { SupportsMultiItemBox: true, ScriptUiVersion: >= ClientPackets.ClientVersion.EightItemBoxVersion })
+                return true;
+            Close(player);
+            player.ReceiveChat("此强化需要七格或八格物品框，请更新客户端后再试。未收取材料。", ChatType.System);
+            return false;
+        }
+
         public static void OpenMultiple(PlayerObject player, int slots, string title, string hint)
         {
             if (player == null || slots is < 2 or > ItemBoxSlotLimits.MaxSlots) return;
+            if (slots > ItemBoxSlotLimits.LegacySlots && !CanOpenExtended(player)) return;
             if (player.Connection?.SupportsMultiItemBox != true)
             {
                 player.ReceiveChat("此物品框需要支持多格的客户端。", ChatType.System);
@@ -287,6 +300,7 @@ namespace Server.MirEnvir
             if (state == null) return;
             if (close)
             {
+                TagBoxes.Remove(player);
                 States.Remove(player);
                 return;
             }
@@ -310,6 +324,7 @@ namespace Server.MirEnvir
             string refuse = null;
             string tag = item == null ? null : TagRefusal(player, state, slot, item); //对话标签 <ITEMBOX:…> 开的框（claude/gom-cmd4-bag）
             if (item == null) refuse = "只能放背包里的物品。";
+            else if (PlayerObject.PastExpiry(item)) refuse = "已过期的物品不能作为材料。";
             else if (!PlayerObject.CanUseAsMaterial(item)) refuse = "租赁、婚戒、封印等物品不能作为材料。";
             else if (!string.IsNullOrEmpty(tag)) refuse = tag;
             else if (!AllowBound && item.SoulBoundId != -1) refuse = "绑定的物品不能放进来。";
@@ -344,6 +359,7 @@ namespace Server.MirEnvir
 
         public static void Close(PlayerObject player)
         {
+            TagBoxes.Remove(player);
             BoxState state = GetState(player);
             if (state == null) return;
             States.Remove(player);

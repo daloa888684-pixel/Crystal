@@ -3487,7 +3487,7 @@ namespace Server.MirObjects
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
             bool rewardGiven = false;
-            if (NothingToTrade(acts, player, out int lastCost, out bool exchange))
+            if (!BoxActionsReady(player, acts) || NothingToTrade(acts, player, out int lastCost, out bool exchange))
             {
                 costFailed = true;
                 return;
@@ -3619,7 +3619,15 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ClassicGom:
                     case ActionType.ClassicGomWorld:
-                        if (!RunClassicGomAct(player, act, param)) return;
+                        if (!RunClassicGomAct(player, act, param))
+                        {
+                            if (param[0] is "DELBOXITEM" or "DELLINKITEM" or "TAKEDLGITEM")
+                            {
+                                costFailed = true;
+                                ScriptRun.DropSegmentJumps();
+                            }
+                            return;
+                        }
                         break;
                     case ActionType.GomMapMonster:
                         RunMapMonsterAct(player, param);
