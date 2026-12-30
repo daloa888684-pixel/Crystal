@@ -149,13 +149,14 @@ internal static partial class Scenarios
                     }
                     var fixedItem = await player.Expect<S.ItemRepaired>(token, p => p.UniqueID == sword.UniqueID && p.CurrentDura == p.MaxDura);
                     int loss = oldMax - fixedItem.MaxDura;
-                    string expectedPreview = kind == "特修" ? "" : $"修后 {fixedItem.CurrentDura}/{fixedItem.MaxDura}，" +
-                        (loss == 0 ? "上限不变" : $"上限少 {loss}");
+                    int difference = oldMax / 1000 - fixedItem.MaxDura / 1000;
+                    string expectedPreview = kind == "特修" ? "" : $"修后 {fixedItem.CurrentDura / 1000}/{fixedItem.MaxDura / 1000}，" +
+                        (loss == 0 ? "上限不变" : difference == 0 ? "上限略降" : $"上限少 {difference}");
                     Check.That(preview == expectedPreview && (kind == "普修" || loss == 0), $"{profile} {kind} {preview} 与实际 {expectedPreview} 不一致");
                     if (kind == "普修" && profile == "quote-zero")
-                        Check.That(quote == 2377 && preview == "修后 4842/4842，上限少 158", $"普修 {quote} {preview}");
+                        Check.That(quote == 2377 && preview == "修后 4/4，上限少 1", $"普修 {quote} {preview}");
                     if (kind == "普修" && profile == "quote-town")
-                        Check.That(preview == "修后 5000/5000，上限不变", "关闭普修损耗后预览不符");
+                        Check.That(preview == "修后 5/5，上限不变", "关闭普修损耗后预览不符");
                     rows.Add($"{profile} {kind} 预览 {preview} 实际 {fixedItem.CurrentDura}/{fixedItem.MaxDura}");
                 }
                 uint paid = (await player.Expect<S.LoseGold>(token)).Gold;

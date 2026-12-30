@@ -54,7 +54,7 @@ internal static partial class Scenarios
 
     [Scenario(1495, "NPC 链接缺页提示和精炼取回时间")]
     public static Task<string> NpcLinkFeedback(string root, string evidence, CancellationToken token) =>
-        FeedbackReport(root, evidence, token, nameof(NpcLinkFeedback), 21);
+        FeedbackReport(root, evidence, token, nameof(NpcLinkFeedback), 24);
 
     internal static void RulesNpcLinkFeedback(Envir world, string report) => CheckFeedback(world, report, (p, sent, rows) =>
     {
@@ -64,7 +64,7 @@ internal static partial class Scenarios
         [
             "[@Main]", "#SAY", "验收", "<没写/@QaAbsent>", "<下一页/@QaValid>", "<修理/@Repair>",
             "<带参/@QaArgs,7>", "<空白/@QaBlank>", "<Text|x=2|y=4|text=查看|link=@QaLayout>", "<执行/@QaAct>",
-            "#IF", "CHECK [180] 1", "#SAY", "<未显示/@QaChoice>", "#ELSESAY", "<已显示/@QaChoice>",
+            "#IF", "CHECK [180] 1", "#SAY", "<未显示/@QaChoice>", "#ELSESAY", "<已显示/@QaChoice>", "<退出/@exit>", "<关闭/@close>",
             "[@QaAct]", "#ACT", "SET [181] 1", "[@QaValid]", "#SAY", "已经打开",
             "[@QaArgs]", "#SAY", "收到参数", "[@QaBlank]"
         ]);
@@ -102,6 +102,27 @@ internal static partial class Scenarios
         });
         int hints = Hints(), errors = Errors();
         void Quiet() => Check.That(Hints() == hints && Errors() == errors, "普通缺页误报");
+        void CheckClosed(string key)
+        {
+            int replies = sent.OfType<S.NPCResponse>().Count();
+            Click(key);
+            Check.That(sent.OfType<S.NPCResponse>().Count() == replies + 2 &&
+                sent.OfType<S.NPCResponse>().Last().Page.Count == 0 && p.NPCSpeech.Count == 0, "窗口没有收起");
+            Quiet();
+        }
+        Run("退出收起窗口", () => CheckClosed("[@exit]"));
+        Run("默认关闭收起窗口", () => CheckClosed("[@cLoSe]"));
+        Run("脚本指定关闭页", () =>
+        {
+            File.WriteAllLines(Path.Combine(Settings.NPCPath, "QaCustomClose.txt"),
+                ["[@Main]", "#SAY", "<结束/@Close>", "[@CLOSE]", "#SAY", "自定结束语", "#ACT", "SET [182] 1"]);
+            var custom = NPCScript.GetOrAdd(id + 1, "QaCustomClose", NPCScriptType.Normal);
+            custom.Call(p, id + 1, NPCScript.MainKey);
+            custom.Call(p, id + 1, "[@close]");
+            Check.That(p.Info.Flags[182] && sent.OfType<S.NPCResponse>().Last().Page.Contains("自定结束语"),
+                "自定页的动作或对白未保留");
+            Quiet();
+        });
         Run("空页内置修理", () =>
         {
             Click(NPCScript.RepairKey);

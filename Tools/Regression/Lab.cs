@@ -460,6 +460,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-SAVE-START");
                         continue;
                     }
+                    if (profile == "weapon-oils" && action == "oil-save")
+                    {
+                        await world.RunOnMainLoop(() => world.SaveAccounts());
+                        Console.WriteLine(Envir.ConsoleSaveAlert.Contains("账号") ? "QA-OIL-BLOCKED" : "QA-OIL-OTHER");
+                        continue;
+                    }
                     if (profile == "early-features" && action == "early-crash")
                     {
                         world.SaveAccounts();

@@ -81,6 +81,12 @@ try
 #if WINDOWS
     if (args is ["--一键窗口自检"]) return QuickWindowTests.Run(work);
 #endif
+    if (args is ["--修武器卷轴自检"])
+    {
+        RepairScrollTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
@@ -91,6 +97,7 @@ try
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
+    RepairScrollTests.Run(work, Check);
     Folders();
     DialogTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);

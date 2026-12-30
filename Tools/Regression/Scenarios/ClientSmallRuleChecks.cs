@@ -88,15 +88,21 @@ internal static partial class Scenarios
                 BitConverter.ToSingle(bytes, Packet.HeaderSize) == 1.25F, "旧客户端读到的报价有变化");
             var decoded = (ServerPackets.NPCRepair)Packet.ReadServerFrame(bytes, 0, bytes.Length);
             Check.That(decoded.Rate == packet.Rate && decoded.LosesDurability == flag, "新旧修理报价读回不一致");
-            string expected = flag switch { true => "修后 4842/4842，上限少 158", false => "修后 5000/5000，上限不变", _ => "" };
+            string expected = flag switch { true => "修后 4/4，上限少 1", false => "修后 5/5，上限不变", _ => "" };
             Check.That(ClientRules.RepairPreview(PanelType.Repair, item, decoded.LosesDurability) == expected &&
                 ClientRules.RepairPreview(PanelType.SpecialRepair, item, flag) == "", "普修或特修预览不符");
         }
         Check.That(item.CurrentDura == 247 && item.MaxDura == 5000, "预览修改了物品");
         item.CurrentDura = 4971;
-        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 5000/5000，上限不变", "缺 29 点不应减上限");
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 5/5，上限不变", "缺 29 点不应减上限");
         item.CurrentDura = 4970;
-        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 4999/4999，上限少 1", "缺 30 点应减一点");
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 4/4，上限少 1", "耐久跨过显示刻度");
+        item.MaxDura = 4999;
+        item.CurrentDura = 4969;
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 4/4，上限略降", "扣损后显示值相同仍应提示");
+        item.MaxDura = 60000;
+        item.CurrentDura = 0;
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 58/58，上限少 2", "多格耐久损耗");
         item.CurrentDura = item.MaxDura;
         Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "" &&
             ClientRules.RepairPreview(PanelType.Repair, null, true) == "", "满耐久或取回物品后预览应消失");
