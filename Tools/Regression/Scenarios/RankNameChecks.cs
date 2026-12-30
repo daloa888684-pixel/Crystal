@@ -20,6 +20,20 @@ internal sealed class RankNameFixture : FixtureProfile
         other.CurrentMapIndex = other.BindMapIndex = world.MapIndex;
     }
 
+    internal static async Task<bool> SetAnonymity(Envir world, string action)
+    {
+        if (action is not ("rank-hide" or "rank-show")) return false;
+        await world.RunOnMainLoop(() =>
+        {
+            var rules = MapParameters.ReadConfig();
+            if (action == "rank-hide") rules["regression"] = new MapParameterRule { HideNames = true };
+            else rules.Remove("regression");
+            MapParameters.SaveConfig(rules);
+        });
+        Console.WriteLine("QA-" + action);
+        return true;
+    }
+
     public override void Scripts()
     {
         File.Copy(Path.Combine(Settings.MapPath, "regression.map"), Path.Combine(Settings.MapPath, "no-names.map"), true);
@@ -85,8 +99,27 @@ internal static partial class Scenarios
             await Expect(a, default);
             await b.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId &&
                 p.RankName == default && p.TitleName == "边城卫士" && p.TitleIndex == 11);
+            // 不设置名字装饰也要同步自己的称号。改变转生次数，避免之前的包满足断言。
+            await a.Chat("@MAPMOVE no-names 19 18", token);
+            await a.Until(() => a.MapFile == "no-names", token);
+            await a.Chat($"@SETREBIRTH {a.Name} 3", token);
+            await a.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId && p.RankName == default &&
+                p.TitleIndex == 0 && p.TitleName.Length == 0 && p.RebirthLevel == 3, 4);
+            await a.Chat("@MAPMOVE regression 16 15", token);
+            await a.Until(() => a.MapFile == "regression", token);
+            await a.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId && p.RankName == default &&
+                p.TitleIndex == 11 && p.TitleName == "边城卫士" && p.RebirthLevel == 3, 4);
+            // 原地切换匿名乱斗规则时，称号和转生都要更新，不靠换图触发。
+            while (a.HasBuffered<S.ObjectExtraUpdate>(p => p.ObjectID == a.ObjectId))
+                await a.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId);
+            await lab.RequestConfiguration(port, "rank-hide", "QA-rank-hide", token);
+            await a.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId && p.RankName == default &&
+                p.TitleIndex == 0 && p.TitleName.Length == 0 && p.RebirthLevel == 0, 4);
+            await lab.RequestConfiguration(port, "rank-show", "QA-rank-show", token);
+            await a.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == a.ObjectId && p.RankName == default &&
+                p.TitleIndex == 11 && p.TitleName == "边城卫士" && p.RebirthLevel == 3, 4);
             await Act("显示");
-            await Expect(a, lower);
+            await Expect(a, Rank(39, 3, "边城卫士"));
         }
 
         await lab.Stop();
@@ -105,7 +138,7 @@ internal static partial class Scenarios
         var restored = await nearby.Expect<S.ObjectPlayer>(token, p => p.ObjectID == back.ObjectId);
         Check.That(restored.Name == back.Name && restored.TitleName == "边城卫士" && restored.RankName == default,
             "存档中的真名、称号应保留，名字装饰应消失");
-        return "本人、旁人初见和更新，升级降级、转生、称号、匿名与恢复、清除、原行报错、重登不带装饰";
+        return "本人、旁人初见和更新，升级降级、转生、称号、无装饰换图和原地匿名与恢复、清除、原行报错、重登不带装饰";
     }
 
     [Scenario(1588, "名字装饰限长分行，旧帧、连续帧及英雄主人名兼容")]

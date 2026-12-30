@@ -65,6 +65,9 @@ namespace Client.MirObjects
             return _rankLines;
         }
 
+        private static MirLabel RankLabel(string line, Color colour) =>
+            GetOrCreateLabel(line, colour, Color.Transparent, false, true);
+
         // 末行沿用原来的位置，其余逐行往上居中。称号从最上面一行再往上画。
         private int DrawRankLines(int y)
         {
@@ -72,8 +75,8 @@ namespace Client.MirObjects
             if (lines == null) return y;
             for (int i = lines.Length - 2; i >= 0; i--)
             {
-                var label = GetOrCreateLabel(lines[i], GetRebirthNameColour(), Color.Transparent, false, true);
-                y -= Math.Max(14, label.Size.Height);
+                var label = RankLabel(lines[i], GetRebirthNameColour());
+                y -= ClientViewRules.RankLineHeight(label.Size.Height);
                 label.Location = new Point(DisplayRectangle.X + MapCellSize.NameOffset(label.Size.Width), y);
                 label.Draw();
             }
