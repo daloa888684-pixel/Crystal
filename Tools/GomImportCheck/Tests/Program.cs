@@ -7,6 +7,7 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 
 // 不带参数：跑全部测试。
@@ -65,6 +66,7 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -87,6 +89,7 @@ try
     Folders();
     DialogTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
+    await MapQuestTests.Run(work, self, Check);
     await ImportTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);
     await Clicks.Run(work, self, Check);
@@ -354,9 +357,13 @@ void Whole()
     Check("加密两个", r.Encrypted.Select(f => f.Name).Order().SequenceEqual(["Market_Def/加密店-3.txt", "Npc_def/加密人-3.txt"]), string.Join("、", r.Encrypted.Select(f => f.Name)));
     Check("加密的没放进改好的", !r.Output.Keys.Any(k => k.Contains("加密")));
     Check("两种编码都读了", r.Encodings.ContainsKey("GBK") && r.Encodings.ContainsKey("UTF-8"));
-    foreach (var (kind, name) in new[] { ("物品", "没有的物品"), ("怪物", "没有的怪"), ("地图", "X99"), ("脚本文件", "Market_Def/没脚本-3.txt"), ("脚本页面", "[@丢了]"), ("脚本页面", "[@没这页]") })
+    var missing = new[] { ("物品", "没有的物品"), ("怪物", "没有的怪"), ("地图", "X99"), ("脚本文件", "Market_Def/没脚本-3.txt"),
+        ("脚本文件", "MapQuest_def/Q001.txt"), ("脚本页面", "[@丢了]"), ("脚本页面", "[@没这页]") };
+    foreach (var (kind, name) in missing)
         Check($"缺{kind} {name}", r.Missing.Any(m => m.Kind == kind && m.Name == name));
-    Check("没有乱报缺东西", r.Missing.Select(m => m.Name).Distinct().Count() == 6, string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
+    Check("地图任务缺目标定位到原表", r.Missing.Any(m => m.Name == "MapQuest_def/Q001.txt" && m.File == "MapQuest.txt" && m.Line == 1));
+    Check("没有乱报缺东西", r.Missing.Select(m => (m.Kind, m.Name)).ToHashSet().SetEquals(missing),
+        string.Join("、", r.Missing.Select(m => m.Name).Distinct()));
 
     string shop = r.Output["Envir/NPCs/样例店-3.txt"], all = r.Output["Envir/NPCs/00Default.txt"], robot = r.Output["Envir/Robot_def/RobotManage.txt"];
     Check("认不出条件或者扣除的，整页停用", shop.Contains("[@兑换]\r\n#ACT\r\nLOCALMESSAGE \"这个功能还没搬好\" System\r\n; ----") && shop.Contains("; [不支持] TAKESOMETHINGNEW 金矿 10 5\r\n; GIVE 样例药 5") && !shop.Contains("\nTAKEGOLD 1000") && r.Stopped.Any(s => s.Page == "[@兑换]"));
