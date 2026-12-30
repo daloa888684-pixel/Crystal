@@ -41,7 +41,8 @@ public sealed partial class ScriptConverter
     private void TitlePart((string File, string Label) page, int at, bool otherwise, int line, string name, bool deducts)
     {
         bool grant = name is "CONFERTITLE" or "GIVETITLE";
-        bool cost = deducts || name is "DEPRIVETITLE" or "DELTITLE";
+        // 与服务端相同，撤旧称号不是支付。TAKETITLE 也会匹配通用的 TAKE 前缀。
+        bool cost = deducts && name is not ("DEPRIVETITLE" or "DELTITLE" or "TAKETITLE");
         if (!grant && !cost) return;
         if (!_titleParts.TryGetValue(page, out var parts)) _titleParts[page] = parts = [];
         var old = parts.GetValueOrDefault((at, otherwise));

@@ -43,6 +43,25 @@ internal static class TitleDisplayTests
             GAMEGOLD - 3
             UNKNOWNREWARD 4
             SETICON 0 1 3 4 5 6
+            [@免费撤]
+            #ACT
+            DELTITLE 11
+            GOTO @免费领
+            [@免费领]
+            #ACT
+            CONFERTITLE 12
+            [@免费收回]
+            #ACT
+            TAKETITLE 12
+            GOTO @免费领
+            [@收费换]
+            #ACT
+            GAMEGOLD - 45
+            GOTO @换新
+            [@换新]
+            #ACT
+            DEPRIVETITLE 11
+            CONFERTITLE 12
             [@先付款]
             #ACT
             GAMEGOLD - 41
@@ -162,6 +181,9 @@ internal static class TitleDisplayTests
             Runs(robot, "NOTIFYONLINE 榜后") && all.Contains("[@_Online(榜后)]"));
         Verify("未知指令与缺页不能先清榜", !Runs(robot, "MOV G21 0") && !Runs(robot, "MOV G22 0") &&
             !Runs(robot, "GMEXECUTE OTHER @榜后") && !Runs(robot, "NOTIFYONLINE 缺的"));
+        Verify("免费收回和授予可以跳页", !Stops("免费撤") && !Stops("免费领") && !Stops("免费收回") &&
+            Runs(npc, "GOTO @免费领"));
+        Verify("收费与换称号应在同一支", Stops("收费换") && !Runs(npc, "TAKECREDIT 45"));
         Verify("相隔两次自动跳转不能只收钱", Stops("先付款") && !Runs(npc, "TAKECREDIT 41"));
         Verify("授予和收费分开也要拦", Stops("先领称号") && Stops("分段") && !Runs(npc, "TAKE 样例铁 8"));
         Verify("每档收发在一支的正常晋升保留", !Stops("配套") && Runs(npc, "deprivetitle 11"));

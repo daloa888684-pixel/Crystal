@@ -29,6 +29,7 @@ internal sealed class TitleChangeFixture : FixtureProfile
     public override void Scripts()
     {
         GuideScript(OldGomPages.Script(
+            ("免费换称号", "", "DELTITLE 11\nCONFERTITLE 13", "好"),
             ("缺称号", "", "TAKEGOLD 7\nTAKEITEM QaTitlePowder 1\nCONFERTITLE 99", "好"),
             ("缺旧", "", "CONFERTITLE 12\nDELTITLE 11\nTAKECREDIT 2", "好"),
             ("缺料", "", "CONFERTITLE 12\nTAKECREDIT 7\nTAKEITEM QaTitlePowder 3\nTAKEITEM QaTitlePowder 2", "好"),
@@ -129,6 +130,7 @@ internal static partial class Scenarios
             foreach (string page in new[] { "缺称号", "缺旧", "缺料", "缺钱", "撤错", "文字无效" })
             {
                 await OldGomPages.Stops(a, page, token);
+                await Message("晋升没有完成，原称号、材料和费用均保留。");
                 Ledger(a, 1000, 30, 4, 2);
             }
             await Panel(a, 0);
@@ -170,6 +172,12 @@ internal static partial class Scenarios
         }
         using (var b = await Join(2, port, false, token))
         {
+            // 免费页缺旧称号也要继续，重复打开仍能执行到页末。
+            await OldGomPages.Page(b, "免费换称号", "好", token);
+            await OldGomPages.Page(b, "免费换称号", "好", token);
+            await Panel(b, 0, 13);
+            Check.That(b.Gold == 1000, "免费换称号不改余额");
+            await OldGomPages.Page(b, "卸校尉", "好", token);
             await OldGomPages.Page(b, "目标次数", "好", token);
             await Panel(b, 1, 13);
             Check.That(b.Gold == 979, "指定转数并授称号的余额不符");

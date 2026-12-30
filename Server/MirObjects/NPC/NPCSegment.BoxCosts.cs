@@ -17,8 +17,9 @@ public partial class NPCSegment
         {
             var p = act.Params;
             changes |= act.Type is ActionType.RenewLevel or ActionType.SetRebirth || GivesTitle(act);
+            // 免费授予、收回称号照常逐句执行。只有同时收款或收料时，才核对整笔晋升。
             pays |= act.Type is ActionType.InvalidCost or ActionType.TakeItem or ActionType.TakeCredit or ActionType.TakeGold
-                or ActionType.TakePearls or ActionType.TakeGuildGold || TakesTitle(act) ||
+                or ActionType.TakePearls or ActionType.TakeGuildGold ||
                 act.Type == ActionType.CustomCurrency && p.ElementAtOrDefault(1) == "-" ||
                 act.Type == ActionType.VarsFetch && p[0].ToUpperInvariant() is ("TAKE" or "TAKEITEM" or "TAKESTORAGEITEM");
             if (act.Type == ActionType.ItemBox)
