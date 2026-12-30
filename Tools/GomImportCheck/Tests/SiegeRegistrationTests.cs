@@ -43,7 +43,14 @@ internal static class SiegeRegistrationTests
             #SAY
             <提交祖玛头像/@requestcastlewarnow>\
             <查看/@核对> <领奖/@领取> <申请攻城/@已有> <提交纪念头像/@纪念>\
-            <旧记录/@旧记录> <更新后/@更新后>\
+            <旧记录/@旧记录> <更新后/@更新后> <新记录/@新记录>\
+            [@新记录]
+            #ACT
+            MOV N1 73
+            READCONFIGFILEITEM ..\QuestDiary\记录\新计数.ini 活动 次数 N1
+            INC N1 1
+            WRITECONFIGFILEITEM ..\QuestDiary\记录\新计数.ini 活动 次数 <$STR(N1)>
+            SENDMSG 6 QA-FRESH-<$STR(N1)>
             [@旧记录]
             #ACT
             LOADVAR GLOBAL 开区 ..\QuestDiary\记录\全局.txt
@@ -109,7 +116,9 @@ internal static class SiegeRegistrationTests
             !scan.Missing.Any(m => Has(m.Name, "requestcastlewarnow")), body);
         Test("其他头像不当成攻城申请", scan.Missing.Any(m => m.Name == "[@纪念]") && !Has(body, "[@纪念]"));
         Test("不改已有页", Has(body, "保留旧受理页") && body.Split("SUBMITCASTLEWAR").Length == 2);
-        Test("两页六处读值", body.Split("READCONFIGFILEITEM").Length == 7 &&
+        Test("首次领奖保留原读写，不造初值", !scan.Output.ContainsKey("Envir/QuestDiary/记录/新计数.ini") &&
+            body.Split('\n').Count(l => !l.TrimStart().StartsWith(';') && Has(l, "新计数.ini")) == 2);
+        Test("两页六处读旧值", body.Split('\n').Count(l => l.TrimStart().StartsWith("READCONFIGFILEITEM") && Has(l, "旧计数.ini")) == 6 &&
             body.Split("GOM_N_开区_H天数").Length >= 5 && body.Split("GOM_N_已领_H次数").Length >= 5 &&
             !scan.Findings.Any(f => f.File == shop && f.Outcome == Outcome.No && f.Name == "READCONFIGFILEITEM"), body);
         Test("按静态引用带入初值", scan.Output.TryGetValue("Envir/" + record, out var ini) && Has(ini, "天数=17") &&
@@ -171,11 +180,35 @@ internal static class SiegeRegistrationTests
             !absent.Scan.Output[robot].Split('\n').Any(l => l.TrimStart().StartsWith("ADDTOCASTLEWARLIST")), absent.Scan.Output[robot]);
         Test("漏搬时无城号入口仍需指定", !Has(absent.Scan.Output[npc], "SUBMITCASTLEWAR"));
         Put(record, "[进度]\n天数=17\n开放=1\n没有引用=55\n");
+        const string writer = "Market_Def/空店-N0.txt";
+        Put(writer, """
+            [@main]
+            #SAY
+            WRITECONFIGFILEITEM ..\QuestDiary\记录\旧计数.ini 进度 次数 1
+            #ACT
+            ; WRITECONFIGFILEITEM ..\QuestDiary\记录\旧计数.ini 进度 次数 1
+            WRITECONFIGFILEITEM ..\QuestDiary\记录\其他.ini 进度 次数 1
+            WRITECONFIGFILEITEM ..\QuestDiary\记录\旧计数.ini 其他 次数 1
+            WRITECONFIGFILEITEM ..\QuestDiary\记录\旧计数.ini 进度 其他 1
+            """);
         var missing = Trial("旧计数缺键");
         Test("缺键提示两处原行且不误带其他值", missing.Scan.Findings.Count(f => f.File == shop && f.Outcome == Outcome.No &&
             f.Name == "READCONFIGFILEITEM" && Has(f.Note, "次数") && f.Line > 0) == 2 &&
             !Has(missing.Scan.Output["Envir/" + record], "没有引用") &&
             missing.Scan.Stopped.Count(s => s.File == shop) >= 2);
+
+        Put(writer, """
+            [@main]
+            #ACT
+            writeconfigfileitem questdiary/记录/旧计数.INI 进度 次数 1 FAST
+            """);
+        var freshKey = Trial("计数脚本补键").Scan;
+        Test("别页写同一键时保留两处读取，不补零也不丢旧值",
+            freshKey.Output[npc].Split('\n').Count(l => l.TrimStart().StartsWith("READCONFIGFILEITEM") && Has(l, "进度 次数")) == 2 &&
+            freshKey.Output.TryGetValue("Envir/" + record, out string? kept) && Has(kept, "天数=17") &&
+            !Has(kept, "次数=") && !Has(kept, "没有引用") &&
+            !freshKey.Findings.Any(f => f.File == shop && f.Name == "READCONFIGFILEITEM" && f.Outcome == Outcome.No));
+
         Put(record, "[进度]\n天数=17\n开放=1\n次数=三\n");
         Put(globals, "[Global]\n开区=17\n可领取=1\n领过=99999999999999999999999999\n");
         var bad = Trial("非数字");
@@ -184,6 +217,16 @@ internal static class SiegeRegistrationTests
         Test("坏计数标明配置的原行，不按零次领取", bad.Scan.Findings.Count(f => f.File == shop && f.Outcome == Outcome.No &&
             f.Name == "READCONFIGFILEITEM" && Has(f.Note, record) && Has(f.Note, "第 4 行") && Has(f.Note, "次数")) == 2 &&
             bad.Scan.Stopped.Count(s => s.File == shop) >= 2);
+
+        Put(shop, """
+            [@main]
+            #ACT
+            READCONFIGFILEITEM ..\QuestDiary\记录\新计数.ini 活动 次数 N1
+            """);
+        var absentFile = Trial("无写入的初值文件").Scan;
+        Test("无人写时缺文件仍标明原行并停用", absentFile.Stopped.Any(s => s.File == shop) &&
+            absentFile.Findings.Any(f => f.File == shop && f.Outcome == Outcome.No && f.Line == 3 &&
+                Has(f.Note, "找不到初值文件") && Has(f.Note, "新计数.ini")));
     }
 
     public const string HostArgument = "--攻城报名试开";
@@ -248,6 +291,12 @@ internal static class SiegeRegistrationTests
                 await Open(page);
                 var state = await bot.Expect<S.Chat>(token, r => r.Message.StartsWith(prefix));
                 check("攻城报名 " + page + " 初值只读一次", state.Message == prefix + "OK", state.Message);
+            }
+            foreach (int count in new[] { 1, 2 })
+            {
+                await Open("@新记录");
+                var state = await bot.Expect<S.Chat>(token, r => r.Message.StartsWith("QA-FRESH-"));
+                check("攻城报名 自建计数第 " + count + " 次", state.Message == "QA-FRESH-" + count, state.Message);
             }
             pending = null;
         }

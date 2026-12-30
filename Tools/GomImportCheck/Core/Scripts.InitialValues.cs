@@ -37,6 +37,25 @@ public sealed partial class ScriptConverter
     private static bool DynamicField(string s) =>
         s.Contains('<') || s.Contains('$') || s.Contains('%') || ScriptVars.TryParseVar(s, out _);
 
+    // 第一次领奖时才建立的键，允许原读写命令从零开始。动作可能写在另一个脚本里。
+    private HashSet<string>? _writtenFields;
+    private HashSet<string> WrittenFields()
+    {
+        var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var page in _docs.Values.SelectMany(d => d.Pages))
+        foreach (string action in Acts(page))
+        {
+            if (!action.StartsWith("WRITECONFIGFILEITEM", StringComparison.OrdinalIgnoreCase)) continue;
+            var args = InitialArguments(action);
+            if (args.Length < 5 || !args[0].Equals("WRITECONFIGFILEITEM", StringComparison.OrdinalIgnoreCase) ||
+                !InitialFile(args[1]) || args.Skip(1).Take(3).Any(DynamicField) ||
+                !args.Skip(4).Any(v => !v.Equals("FAST", StringComparison.OrdinalIgnoreCase) && !v.Equals("OLDMODE", StringComparison.OrdinalIgnoreCase)) ||
+                !GomTextFiles.TryResolve(args[1], out string file, out _)) continue;
+            fields.Add(file + "\0" + args[2] + "\0" + args[3]);
+        }
+        return fields;
+    }
+
     private string InitialValue(string command)
     {
         var args = InitialArguments(command);
@@ -60,9 +79,12 @@ public sealed partial class ScriptConverter
     private string SelectValue(string path, string group, string key, bool numeric, bool global)
     {
         if (group.IndexOfAny(['[', ']']) >= 0 || key.Contains('=')) return "初值的区段或键名无效";
-        if (!GomTextFiles.TryResolve(path, out _, out string why)) return why;
+        if (!GomTextFiles.TryResolve(path, out string full, out string why)) return why;
+        // LOADVAR 装入的是独立的全局变量，写 ini 不能代替它的初值。
+        bool CreatedByScript() => !global && (_writtenFields ??= WrittenFields()).Contains(full + "\0" + group + "\0" + key);
         string name = GameVersion.Normalize(path);
-        if (_version.RealName(name) is not { } file) return $"找不到初值文件 {name}，请核对后再启用";
+        if (_version.RealName(name) is not { } file)
+            return CreatedByScript() ? "" : $"找不到初值文件 {name}，请核对后再启用";
         if (_docs.ContainsKey(file)) return $"{file} 已作为脚本使用，不能再当初值文件";
         if (!_initialKeys.TryGetValue(file, out var keys))
         {
@@ -93,7 +115,8 @@ public sealed partial class ScriptConverter
                     _result.Warnings.Add($"{file} 第 {i + 1} 行，[{section}] 下的 {nameInFile} 重复，沿用第一项");
             }
         }
-        if (!keys.TryGetValue(group + "\0" + key, out var value)) return $"{file} 没有 [{group}] 下的 {key}，请核对初值";
+        if (!keys.TryGetValue(group + "\0" + key, out var value))
+            return CreatedByScript() ? "" : $"{file} 没有 [{group}] 下的 {key}，请核对初值";
         long number = 0;
         if (numeric && !long.TryParse(value.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
             return $"{file} 第 {value.Line} 行，[{value.Section}] 下的 {value.Key} 需要整数，请核对初值";
