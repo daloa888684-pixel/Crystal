@@ -293,7 +293,8 @@ namespace Client.MirGraphics
             {
                 if (MapLibs[i] == null)
                     MapLibs[i] = new MLibrary("");
-                else
+                // 开启共用图库时，地图进入视野才打开对应的盛大分卷。
+                else if (Settings.ResourceProfile == null || i is < 100 or >= 200)
                     MapLibs[i].Initialize();
                 Progress++;
             }
@@ -481,10 +482,28 @@ namespace Client.MirGraphics
         private readonly object _initializeLock = new();
         private volatile ResourceLayers _layers;
 
+        // 引擎库通常贯穿客户端生命周期。切换版本时归还旧补丁句柄，
+        // 同时不让临时预览库因登记在册而常驻内存。
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MLibrary, ResourceLayers> Bound = new();
+
+        internal static void ReleaseVersion()
+        {
+            foreach (var entry in Bound) entry.Key.Dispose();
+        }
+
         // 合图库视图只借用源库。换算与回退放在 Resolve，测量、绘制和命中使用同一帧。
         private readonly MLibrary _source, _fallback;
         private readonly Func<int, int> _number;
         internal bool Mapped => _source != null;
+
+        internal bool HasOriginal
+        {
+            get
+            {
+                Initialize();
+                return _layers?.HasOriginal == true;
+            }
+        }
 
         internal MLibrary(MLibrary source, Func<int, int> number, MLibrary fallback)
         {
@@ -516,13 +535,19 @@ namespace Client.MirGraphics
         {
             if (Mapped || _layers != null) return;
             lock (_initializeLock)
-                _layers ??= new ResourceLayers(_fileName, _route ?? Settings.ResourceProfile?.Route(_fileName, _log), _log);
+            {
+                if (_layers != null) return;
+                var layers = new ResourceLayers(_fileName, _route ?? Settings.ResourceProfile?.Route(_fileName, _log), _log);
+                if (_route == null) Bound.Add(this, layers);
+                _layers = layers;
+            }
         }
 
         public void Dispose()
         {
             lock (_initializeLock)
             {
+                if (_route == null && _layers != null) Bound.Remove(this);
                 _layers?.Dispose();
                 _layers = null;
             }
@@ -532,8 +557,9 @@ namespace Client.MirGraphics
         {
             if (IconName != null && ShandaLooks.IsOriginal(index) && Settings.Originals is { } originals)
             {
-                data = default;
-                return originals.Library(IconName)?.Resolve(ShandaLooks.ScriptNumber(index), pixels, out data);
+                // 整卷不可用时按关闭开关的路径取引擎图。卷内缺帧仍留空，避免串图。
+                if (originals.Library(IconName) is { } volume)
+                    return volume.Resolve(ShandaLooks.ScriptNumber(index), pixels, out data);
             }
             if (Mapped)
             {

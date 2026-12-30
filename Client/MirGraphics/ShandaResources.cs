@@ -42,7 +42,14 @@ internal sealed partial class ShandaResources : IDisposable
             var route = profile.OriginalRoute(name, log);
             if (route == null) return null;
             // 合图库仅使用相同编号的补丁和原版，不混入引擎单只怪物的动作。
-            libraries[name] = library = new MLibrary(null, route, log);
+            library = new MLibrary(null, route, log);
+            if (!library.HasOriginal)
+            {
+                library.Dispose();
+                library = null;
+            }
+            // 记住整卷不可用的结果。换版本后重新探测，避免每帧都访问失联的目录。
+            libraries[name] = library;
         }
         return library;
     }
@@ -54,7 +61,8 @@ internal sealed partial class ShandaResources : IDisposable
         string name = ShandaLooks.MonsterLibrary(image);
         var layout = layouts.GetValueOrDefault(name, defaultLayout);
         if (!ShandaMonsterFrames.TryCreate(image, layout, out var table)) return null;
-        return monsters[image] = new ShandaActor(Library(name), table.Frames,
+        var library = Library(name);
+        return monsters[image] = library == null ? null : new ShandaActor(library, table.Frames,
             layout == ShandaMonsterLayout.Short280 ? 280 : 360);
     }
 
@@ -66,12 +74,13 @@ internal sealed partial class ShandaResources : IDisposable
         const int count = 60;
         int start = ShandaLooks.ScriptNumber(image) * count;
         var frames = new FrameSet { [MirAction.Standing] = new Frame(start, 4, 0, 450) };
-        return npcs[image] = new ShandaActor(Library("Npc"), frames, count);
+        var library = Library("Npc");
+        return npcs[image] = library == null ? null : new ShandaActor(library, frames, count);
     }
 
     public void Dispose()
     {
-        foreach (var library in libraries.Values) library.Dispose();
+        foreach (var library in libraries.Values) library?.Dispose();
         libraries.Clear();
         npcs.Clear();
         monsters.Clear();

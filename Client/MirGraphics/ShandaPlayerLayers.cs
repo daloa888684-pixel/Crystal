@@ -36,6 +36,8 @@ internal sealed partial class ShandaResources
         int offset = gender != MirGender.Female ? 0 : part == "Weapon" ? 416 : 808;
 
         int Map(int index) => ShandaPlayerFrames.TryMap(slot, gender, index - offset, out int frame) ? frame : -1;
-        return new MLibrary(Library(name), Map, fallback);
+        var source = Library(name);
+        if (source == null) return part == "Hair" ? fallback : null;
+        return new MLibrary(source, Map, fallback);
     }
 }

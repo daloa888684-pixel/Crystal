@@ -85,7 +85,20 @@ internal sealed class ShandaLibrary : IDisposable
         _offsets = ReadIndex(indexHeader);
         // 图号可能乱序、空缺或共用同一张图。按物理位置找下一张，不能跨图取数据。
         long fileSize = file.Length;
-        _positions = _offsets.Where(p => p >= _first && p < fileSize).Distinct().Order().ToArray();
+        _positions = PhysicalPositions(_offsets, _first, fileSize);
+    }
+
+    private static int[] PhysicalPositions(int[] offsets, int first, long size)
+    {
+        // 位置连续递增时索引本身就能二分，不再分配第二张表。
+        int previous = first - 1;
+        foreach (int offset in offsets)
+        {
+            if (offset <= previous || offset >= size)
+                return offsets.Where(p => p >= first && p < size).Distinct().Order().ToArray();
+            previous = offset;
+        }
+        return offsets;
     }
 
     private int[] ReadIndex(int header)
@@ -120,7 +133,9 @@ internal sealed class ShandaLibrary : IDisposable
 
         index.BaseStream.Position = header;
         var result = new int[count];
-        for (int i = 0; i < count; i++) result[i] = index.ReadInt32();
+        index.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(result.AsSpan()));
+        if (!BitConverter.IsLittleEndian)
+            for (int i = 0; i < count; i++) result[i] = BinaryPrimitives.ReverseEndianness(result[i]);
         return result;
     }
 

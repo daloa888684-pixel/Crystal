@@ -1,7 +1,8 @@
 using Client.MirGraphics;
 using static SampleLibrary;
 
-if (args.Length > 0)
+bool measure = args is ["--large-library-on" or "--large-library-off"];
+if (args.Length > 0 && !measure)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -11,12 +12,18 @@ Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
 {
+    if (measure)
+    {
+        LibraryCostChecks.Run(root, args[0] == "--large-library-on");
+        return;
+    }
     Run(root);
     EngineLibraryChecks.Run(root);
     ProfileChecks.Run(root);
     ActorChecks.Run(root);
     PlayerLayerChecks.Run(root);
     ItemMapChecks.Run(root);
+    VersionSwitchChecks.Run(root);
 }
 finally
 {
