@@ -158,13 +158,15 @@ namespace Server.MirObjects
 
         private S.ObjectExtraUpdate GetExtraUpdate()
         {
+            bool hidden = MapParameters.HideNames(CurrentMap);
             return new S.ObjectExtraUpdate
             {
                 ObjectID = ObjectID,
-                RebirthLevel = ExtraRebirthTag,
-                TitleIndex = ExtraTitleIndex,
-                TitleName = ExtraTitleName,
+                RebirthLevel = MapParameters.FreeForAll(CurrentMap) ? (byte)0 : ExtraRebirthTag,
+                TitleIndex = hidden ? (short)0 : ExtraTitleIndex,
+                TitleName = hidden ? string.Empty : ExtraTitleName,
                 TitleColour = ExtraTitleColour,
+                RankName = RankNameForDisplay(hidden),
             };
         }
 

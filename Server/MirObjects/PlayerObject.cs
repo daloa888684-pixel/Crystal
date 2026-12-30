@@ -619,9 +619,12 @@ namespace Server.MirObjects
             if (_mapNamesHidden != hiddenNames)
             {
                 _mapNamesHidden = hiddenNames;
+                if (_rankTemplate != null) Enqueue(GetExtraUpdate());
                 BroadcastInfo();
                 if (HeroSpawned) Hero?.BroadcastInfo();
             }
+            // 死亡降级和资料页修改也会改变等级，不一定经过 LevelUp。
+            if (_rankTemplate != null && _rankLevel != Level) SetRankName(_rankTemplate);
             MapParameters.Process(this, ref _nextMapParameterCheck, ref _lastMapRadius);
         }
 
@@ -650,6 +653,7 @@ namespace Server.MirObjects
             _lastMapRadius = -1;
             _mapNamesHidden = MapParameters.HideNames(CurrentMap);
             MapParameters.Enter(this, charge);
+            if (_rankTemplate != null) Enqueue(GetExtraUpdate());
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端
@@ -2092,6 +2096,7 @@ namespace Server.MirObjects
             packet.CreatureSummoned = CreatureSummoned;
 
             Enqueue(packet, c);
+            if (_rankTemplate != null) Enqueue(GetExtraUpdate(), c);
             if (c == Connection) SendCustomEquipmentStats(true);
         }
         private void GetMapInfo(MirConnection c)
@@ -5457,6 +5462,7 @@ namespace Server.MirObjects
                 TitleIndex = hideNames ? (short)0 : ExtraTitleIndex,
                 TitleName = hideNames ? string.Empty : ExtraTitleName,
                 TitleColour = ExtraTitleColour,
+                RankName = RankNameForDisplay(hideNames),
             };
         }
         public void EquipSlotItem(MirGridType grid, ulong id, int to, MirGridType gridTo, ulong idTo)

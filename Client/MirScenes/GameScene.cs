@@ -5651,9 +5651,9 @@ namespace Client.MirScenes
         private void ObjectExtraUpdate(S.ObjectExtraUpdate p)
         {
             if (User != null && User.ObjectID == p.ObjectID)
-                User.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour);
+                User.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour, p.RankName);
             else if (MapControl.Objects.TryGetValue(p.ObjectID, out var ob) && ob is PlayerObject player)
-                player.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour);
+                player.ApplyExtraUpdate(p.RebirthLevel, p.TitleIndex, p.TitleName, p.TitleColour, p.RankName);
         }
 
         /// <summary>自己的转生/称号/时装/翅膀资料：属性、外观、窗口列表</summary>

@@ -255,7 +255,7 @@
 | 清技能冷却 | `CLEARSKILLWAITTIME 烈火剑法` | 能用 | 同左 |  |
 | 换技能 | `CONVERTSKILL 野蛮冲撞 烈火剑法` | 能用 | 同左 | 等级、熟练度、快捷键都带过去。没学过前一个，或者已经会后一个，就不做事。 |
 | 换发型 | `HAIRSTYLE 2` | 要改写 | `CHANGEHAIR 2` | 0 到 9。照抄这一步不会做，日志会报错。 |
-| 名字前后加称号 | `SETRANKLEVELNAME [王者]%s` | 要改写 | `CONFERTITLE 称号名` | 改用称号，先在 Configs 里配好。照抄这一步不会做，日志会报错。 |
+| 名字前后加文字 | `SETRANKLEVELNAME [王者]%s` | 能用 | 同左 | 只改本次登录的头顶显示，真名、称号和属性都不变。 |
 | 改人名颜色 | `CHANGENAMECOLOR 250` | 认得，意思不一样 | `CHANGENAMECOLOR #00FF00` | 颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 |
 | 给称号 | `CONFERTITLE 称号名` | 能用 | 同左 | 收称号 DEPRIVETITLE，全收写 DEPRIVETITLE ALL。 |
 | 人物改名 | `CHANGEHUMNAME 新名字` | 能用 | 同左 | 先改名再收钱：没改成会停在这一行，后面的 TAKEGOLD 不跑。按名字记的名单要自己在 [@ChangeHumNameOK] 里换。 |
@@ -270,6 +270,12 @@
 | 在线泡经验 | `SETAUTOGETEXP 60 100 1 3` | 能用 | 同左 | 依次是秒、经验、是不是只在安全区、地图。SETAUTOGETEXP 0 0 是停掉。 |
 | 右上角 BUFF 图标 | `SETCLIENTBUFF 1 100 60 1 0` | 要改写 | `ADDCUSTOMBUFF 名字 60` | 图标、名字、属性都在 Configs\CustomBuffs.ini 里配。照抄这一步不会做，日志会报错。 |
 | 变身 | `CHANGEAPPR 10 60` | 能用 | 同左 | 外观编号只到 99，和 GOM 的编号对不上。 |
+
+`SETRANKLEVELNAME <$LEVEL>级%s\<$RELEVEL>转·<$TITLE>\战绩:<$STR(U7)>` 会在名字前显示等级，下面两行显示转生、当前显示的称号和个人数字 U7。附近玩家也能看到。隐藏名字的地图不显示装饰。旧客户端仍按原样显示名字。
+
+格式中只放一个 `%s` 或 `%S`，整段不留空格。用 `\` 换行，最多三行。名字前后各取前 24 个字符，换行也占一个位置。名字本身始终保留。转生还可以写 `<$REBIRTH>` 或 `<$REBORN>`。`<$STR(U7)>` 只读已启用的个人数字变量，别把私密数字放在头顶。其他不认识的格式会在导入时标红。
+
+换图、等级变化、转生或更换称号时重新取值。只改了个人数字时，再执行一次这条命令。用 `SETRANKLEVELNAME %s` 清掉装饰，已有称号保留。装饰不写入存档，重登要继续显示就写在登录脚本里。
 
 ## 动作：传送和地图
 

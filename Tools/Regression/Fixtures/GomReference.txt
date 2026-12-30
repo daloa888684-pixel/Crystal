@@ -188,7 +188,7 @@
 清技能冷却 ¦ CLEARSKILLWAITTIME 烈火剑法
 换技能 ¦ CONVERTSKILL 野蛮冲撞 烈火剑法 ¦  ¦ 等级、熟练度、快捷键都带过去。没学过前一个，或者已经会后一个，就不做事。 ¦ REMOVESKILL FlamingSword⏎GIVESKILL ShoulderDash 1 >> 技能(烈火剑法) = 1 ¦
 换发型 ¦ HAIRSTYLE 2 ¦ CHANGEHAIR 2 ¦ 0 到 9。 ¦ >> 查 发型 = 2 ¦
-名字前后加称号 ¦ SETRANKLEVELNAME [王者]%s ¦ CONFERTITLE 称号名 ¦ 改用称号，先在 Configs 里配好。 ¦  ¦ 
+名字前后加文字 ¦ SETRANKLEVELNAME [王者]%s ¦  ¦ 只改本次登录的头顶显示，真名、称号和属性都不变。 ¦  ¦
 改人名颜色 ¦ CHANGENAMECOLOR 250 ¦ CHANGENAMECOLOR #00FF00 ¦ 异:颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 ¦ >> 查 名字颜色 = 00FF00 ¦
 给称号 ¦ CONFERTITLE 称号名 ¦  ¦ 收称号 DEPRIVETITLE，全收写 DEPRIVETITLE ALL。 ¦ CONFERTITLE 沙城勇士⏎× >> 判 CHECKTITLE 沙城勇士 = 1 ;; DEPRIVETITLE ALL⏎× >> 判 CHECKTITLE 沙城勇士 = 0 ¦
 人物改名 ¦ CHANGEHUMNAME 新名字 ¦  ¦ 先改名再收钱：没改成会停在这一行，后面的 TAKEGOLD 不跑。按名字记的名单要自己在 [@ChangeHumNameOK] 里换。 ¦  ¦

@@ -40,12 +40,44 @@ namespace Client.MirObjects
             return RebirthNameColours[(int)(CMain.Time / display.RebirthNameColourInterval % RebirthNameColours.Length)];
         }
 
-        public void ApplyExtraUpdate(byte rebirth, short titleIndex, string titleName, Color titleColour)
+        public void ApplyExtraUpdate(byte rebirth, short titleIndex, string titleName, Color titleColour, RankNameFormat rankName)
         {
             RebirthLevel = rebirth;
             TitleIndex = titleIndex;
             TitleName = titleName ?? string.Empty;
             TitleColour = titleColour;
+            _rankName = rankName;
+        }
+
+        private RankNameFormat _rankName, _lastRankName;
+        private string _rankOwner;
+        private string[] _rankLines;
+
+        private string[] RankLines()
+        {
+            if (_rankName == default || Hidden || string.IsNullOrEmpty(Name)) return null;
+            if (_lastRankName != _rankName || _rankOwner != Name)
+            {
+                _rankLines = _rankName.Lines(Name);
+                _rankOwner = Name;
+                _lastRankName = _rankName;
+            }
+            return _rankLines;
+        }
+
+        // 末行沿用原来的位置，其余逐行往上居中。称号从最上面一行再往上画。
+        private int DrawRankLines(int y)
+        {
+            var lines = RankLines();
+            if (lines == null) return y;
+            for (int i = lines.Length - 2; i >= 0; i--)
+            {
+                var label = GetOrCreateLabel(lines[i], GetRebirthNameColour(), Color.Transparent, false, true);
+                y -= Math.Max(14, label.Size.Height);
+                label.Location = new Point(DisplayRectangle.X + MapCellSize.NameOffset(label.Size.Width), y);
+                label.Draw();
+            }
+            return y;
         }
 
         /// <summary>在名字上方画：几转（金色） + 称号（文字或图片）</summary>
