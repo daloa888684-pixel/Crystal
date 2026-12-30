@@ -29,7 +29,9 @@ public static class ImportReport
         return (r.Start == null ? "搬完了" : "搬完了，测试服试开成功", $"搬进：{counts}。{lost}{look}", true);
     }
 
-    public static string Write(ImportResult r)
+    public static string Write(ImportResult r) => Write(r, false);
+
+    internal static string Write(ImportResult r, bool quick)
     {
         string output = r.Options.Output, details = Path.Combine(output, "明细");
         try
@@ -45,7 +47,7 @@ public static class ImportReport
             if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text }));
             if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");
-            File.WriteAllText(r.Report, Html(r), new UTF8Encoding(true));
+            File.WriteAllText(r.Report, Html(r, quick), new UTF8Encoding(true));
             return r.Report;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"报告写不进去：{output}（{error.Message}）"); }
@@ -54,7 +56,7 @@ public static class ImportReport
     private static string Stats(Stats stats) => string.Join(" ", stats.Values.Where(v => v.Value != 0).OrderBy(v => v.Key).Select(v => $"{v.Key}={v.Value}"));
     private static string E(string text) => WebUtility.HtmlEncode(text);
 
-    private static string Html(ImportResult r)
+    private static string Html(ImportResult r, bool quick)
     {
         var h = new StringBuilder();
         string name = Path.GetFileName(r.Options.Version);
@@ -65,7 +67,9 @@ public static class ImportReport
 
         r.Checks.WriteHtml(h);
         h.Append("<h2>接下来</h2><div class=\"card\"><ol>");
-        if (!r.Checks.CanStart)
+        if (quick)
+            h.Append("<li>这里只列从空库搬入的数据。请返回“一键转结果”看本机试开和试走的结论。无需操作其他服务端。</li>");
+        else if (!r.Checks.CanStart)
             h.Append("<li>先按上面的提示补齐出生点和地图，或选好可用的出生点，再试搬。</li>");
         else if (r.Options.Trial)
             h.Append("<li>看下面的数量对不对，再看“先看这几项”。</li><li>要改的，用 Excel 打开“对照表”文件夹里的表，只填“我填的”“我的选择”那一列，存盘。不改也行。</li><li>回到窗口点“正式搬”。会新建一个测试服，正式服不动。</li>");
@@ -146,7 +150,7 @@ public static class ImportReport
 
     private static string More(int count, int limit, string file) => count > limit ? $"<p class=\"mute\">只列了前 {limit} 项，完整的在“{file}”。</p>" : "";
 
-    private static List<string> First(ImportResult r)
+    internal static List<string> First(ImportResult r)
     {
         var list = r.Broken.Select(b => b + "。").ToList();
         var doors = Report.Doors(r.Scan);

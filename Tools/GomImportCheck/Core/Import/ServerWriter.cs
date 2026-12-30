@@ -20,7 +20,7 @@ internal static class FolderTools
 }
 
 /// <summary>写出一个能直接开的测试服：复制正式服（不带账号、角色、行会、日志），换上搬好的数据库、脚本、爆率和地图文件。</summary>
-internal sealed class ServerWriter(ImportResult result, Action<string> progress)
+internal sealed class ServerWriter(ImportResult result, Action<string> progress, bool isolated = false)
 {
     // 玩家数据和日志不带过去：测试服从零开始，也免得两份账号混在一起
     private static readonly string[] SkipFolders = ["Back Up", "Archive", "Logs", "Guilds", "Conquests", "Exports", "Recharge", "Error", "Crash"];
@@ -37,7 +37,8 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
 
     public void Write(string database)
     {
-        var files = Directory.EnumerateFiles(_server, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint })
+        // 一键转只写转换结果，不带底板文件、程序、配置或账号，也不再写第二份地图。
+        var files = isolated ? [] : Directory.EnumerateFiles(_server, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint })
             .Select(f => (Path: f, Relative: Path.GetRelativePath(_server, f))).Where(f => Wanted(f.Relative)).ToList();
         long size = files.Sum(f => new FileInfo(f.Path).Length) + result.MapFiles.Values.Sum(f => new FileInfo(f).Length);
         try
@@ -249,6 +250,9 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
         var maps = result.SameNames.Where(s => s.Kind == "地图" && !s.UseGom).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (map, file) in result.MapFiles)
         {
+            if (isolated && (map.Length == 0 || map is "." or ".." || map.IndexOfAny(['/', '\\', ':']) >= 0 ||
+                map.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+                throw new UserException($"地图编号“{map}”不能用作文件名。请核对 MapInfo.txt。");
             string path = Path.Combine(root, "Maps", map + ".map");
             if (File.Exists(path))
             {
@@ -258,6 +262,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress)
                 result.Remarks.Add(new("地图文件", map, "两边的 .map 不一样，测试服里换成了版本的，客户端也要换", false));
             }
             Copy(file, path);
+            if (isolated) continue;
             string copy = Path.Combine(client, map + ".map");
             if (File.Exists(copy) && File.ReadAllBytes(copy).AsSpan().SequenceEqual(File.ReadAllBytes(file))) continue;
             // 上次的旧图、写了一半的图：先写成临时名，写完再换

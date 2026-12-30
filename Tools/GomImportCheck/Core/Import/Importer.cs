@@ -36,11 +36,25 @@ public sealed partial class Importer
         progress ??= _ => { };
         options = Checked(options);
         var scan = Scanner.ForImport(options.Version, progress, options.Pictures);
+        return RunChecked(options, scan, progress, false);
+    }
+
+    // 一键转没有外部底板。只取本次进程在空目录里生成的引擎默认库，复用刚检查过的版本。
+    internal static ImportResult RunFresh(ScanResult scan, string output, Action<string> progress) => Scanner.Alone(() =>
+    {
+        using var blank = new Engine();
+        Reload();
+        var options = Checked(new ImportOptions { Version = scan.Version.Root, Server = blank.Sandbox, Output = output, Trial = false });
+        return RunChecked(options, scan, progress, true);
+    });
+
+    private static ImportResult RunChecked(ImportOptions options, ScanResult scan, Action<string> progress, bool isolated)
+    {
         // 少一张就停：物品没读到，爆率、商店、脚本里的东西全是空的，看着像搬完了
         string absent = string.Join("和", new[] { (scan.Database.ItemTables.Count, "物品"), (scan.Database.MonsterTables.Count, "怪物") }.Where(t => t.Count == 0).Select(t => t.Item2));
         if (absent.Length > 0)
             throw new UserException($"没读到{absent}数据库，搬不了。" + (scan.Database.Sources.FirstOrDefault(s => !s.Good) is { Result.Length: > 0 } why ? $"{why.File}：{why.Result}" : GomDatabase.HowToExport));
-        return Scanner.Alone(() => new Importer(options, scan, progress).Work());
+        return Scanner.Alone(() => new Importer(options, scan, progress).Work(isolated));
     }
 
     // ---------- 先把路径查清楚，宁可不搬也不能写错地方 ----------
@@ -59,7 +73,7 @@ public sealed partial class Importer
         return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, UseGom = o.UseGom, Pictures = o.Pictures, SelectedStart = o.SelectedStart };
     }
 
-    private ImportResult Work()
+    private ImportResult Work(bool isolated)
     {
         // Engine 会切到临时目录，引擎读写 .\Server.MirDB 都落在那里，碰不到正式服
         using var engine = new Engine();
@@ -95,10 +109,10 @@ public sealed partial class Importer
         Compare(before);
         WriteTables();
 
-        if (!_options.Trial && !_result.Checks.NeedsStartChoice)
+        if (!_options.Trial && !_result.Checks.NeedsStartChoice && (!isolated || ImportReport.Conclusion(_result).Good))
         {
             _result.TestServer = FolderTools.Fresh(Path.Combine(_options.Output, "测试服"));
-            new ServerWriter(_result, _progress).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));
+            new ServerWriter(_result, _progress, isolated).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));
             // 再看一眼正式服的数据库，一个字节都不能变
             if (!File.ReadAllBytes(Path.Combine(_options.Server, "Server.MirDB")).AsSpan().SequenceEqual(original))
                 _result.Warnings.Add("搬的过程中，正式服的 Server.MirDB 被别的程序改过（多半是服务端开着在存盘）。这个工具没有写它，但搬入用的是改动之前的内容");

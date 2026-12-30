@@ -16,6 +16,9 @@
     <ProjectReference Include="..\..\PatchConverter\Core\PatchConverter.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 机器人直接用自动测试那一份，协议改了一起跟着变 -->
+    <Compile Include="..\..\Regression\Bot.cs" Link="Bot.cs" />
+    <Compile Include="..\..\Regression\Check.cs" Link="Check.cs" />
     <InternalsVisibleTo Include="GomImportCheck.Tests" />
   </ItemGroup>
   <!-- 从仓库源文件里读，不手抄：引擎改了，重新编译就跟着变 -->

@@ -57,7 +57,9 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
     }
 
     /// <param name="port">空的话随便找一个空闲端口。</param>
-    public static TrialStart Load(int? port, out IPEndPoint address)
+    public static TrialStart Load(int? port, out IPEndPoint address) => Load(port, out address, false);
+
+    internal static TrialStart Load(int? port, out IPEndPoint address, bool isolated)
     {
         var watch = Stopwatch.StartNew();
         Packet.IsServer = true;
@@ -78,6 +80,19 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
         var problems = new List<string>();
         var last = new Queue<string>();
         var world = Envir.Main;
+        if (isolated)
+        {
+            // 试走不占用固定的状态端口。游戏端口交给操作系统在绑定时分配。
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            (typeof(Envir).GetField("StatusPortEnabled", hidden) ?? throw new MissingFieldException("StatusPortEnabled")).SetValue(world, false);
+            // 与搬入自检的精简底板相同，只在试跑进程中不要求集齐原版所有召唤怪和精炼矿。
+            // 出生点、地图、数据库读取和实际进服仍由引擎检查。不要改写用户底板的开关。
+            Settings.EnforceDBChecks = false;
+            Settings.TestServer = true;
+            Settings.TestStartLevel = 30;
+            Settings.TestStartGold = 100000;
+            Settings.AllowNewAccount = Settings.AllowNewCharacter = Settings.AllowStartGame = true;
+        }
         world.Start();
         // 引擎的提示最多排 100 条，要一直取走
         while (watch.Elapsed.TotalSeconds < 600)
@@ -88,6 +103,14 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
             Thread.Sleep(50);
         }
         bool started = world.NetworkListening;
+        if (isolated && started)
+        {
+            var endpoints = world.GetActiveEndpoints();
+            if (!IPEndPoint.TryParse(endpoints.Game, out var actual) || !actual.Address.Equals(local) ||
+                actual.Port == 0 || IPEndPoint.TryParse(endpoints.Status, out _))
+                throw new UserException("试开地址不符，已停止。");
+            address = actual;
+        }
         // 没开起来的话，最后几句就是原因
         if (!started) problems.InsertRange(0, last.Reverse());
         int expected = world.MapList.Sum(m => m.Respawns.Sum(r => (int)r.Info.Count));
@@ -112,7 +135,7 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
             {
                 text = Regex.Replace(text.Trim(), @"^\[[^\]]*\]:\s*", "");
                 last.Enqueue(text);
-                if (last.Count > 3) last.Dequeue();
+                if (last.Count > (isolated ? 12 : 3)) last.Dequeue();
                 if (Regex.IsMatch(text, "失败|错误|无法|找不到|不存在|缺少|无效|未找到|Error|Exception|Could not|Failed|not found", RegexOptions.IgnoreCase) && !Regex.IsMatch(text, @"失败 0|错误 0") && problems.Count < 500) problems.Add(text);
             }
         }
