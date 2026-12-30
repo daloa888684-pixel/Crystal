@@ -31,6 +31,8 @@ public sealed class LookEntry(string kind, string number)
     public LookBasis Basis { get; set; } = LookBasis.Unsure;
     public string Detail { get; set; } = "";
     public string Filled { get; set; } = "";
+    internal bool Conflicting { get; set; }
+    public int UserCount { get; internal set; }
     public List<string> Users { get; } = [];
 }
 
@@ -66,6 +68,7 @@ public sealed class LookBook
             _entries[(kind, number)] = entry = new(kind, number);
             if (_filled.GetValueOrDefault((kind, number)) is { } filled) (entry.Filled, entry.Target, entry.Basis, entry.Detail) = (filled, int.Parse(filled), LookBasis.Filled, "你填的");
         }
+        entry.UserCount++;
         if (entry.Users.Count < 200) entry.Users.Add(user);
         return entry;
     }
@@ -78,6 +81,14 @@ public sealed class LookBook
         {
             if (!_pairs.TryGetValue(kind, out var pairs)) _pairs[kind] = pairs = [];
             pairs.Add((gom, target));
+        }
+        if (entry.Conflicting) return;
+        if (kind == Monster && entry.Basis == LookBasis.SameName && entry.Target != target)
+        {
+            entry.Conflicting = true;
+            entry.Basis = LookBasis.Unsure;
+            entry.Detail = $"同一个原编号对到 {entry.Target} 和 {target} 等多个外观，未按第一种套用。";
+            return;
         }
         if (entry.Basis is LookBasis.Filled or LookBasis.SameName)
         {
@@ -98,9 +109,14 @@ public sealed class LookBook
         bool same = matched >= 20 && equal >= matched * 0.95;
         foreach (var entry in _entries.Values.Where(e => e.Kind == kind && e.Basis == LookBasis.Unsure))
         {
-            if (same && int.TryParse(entry.Number, out int number) && number is >= 0 and <= ushort.MaxValue)
+            if (!entry.Conflicting && same && int.TryParse(entry.Number, out int number) && number is >= 0 and <= ushort.MaxValue)
                 (entry.Target, entry.Basis, entry.Detail) = (number, LookBasis.SameNumbering, $"对上名字的 {matched} 个里有 {equal} 个两边同号");
-            else (entry.Target, entry.Detail) = placeholder(entry);
+            else
+            {
+                var (target, detail) = placeholder(entry);
+                entry.Target = target;
+                entry.Detail = (entry.Conflicting ? entry.Detail : "") + detail;
+            }
         }
     }
 
@@ -110,8 +126,8 @@ public sealed class LookBook
     };
 
     public void Write(string path) => Csv.Write(path, ["种类", "GOM 编号", "现在用的引擎编号", "我填的引擎编号", "依据", "说明", "用在几个上", "例子"],
-        _entries.Values.OrderBy(e => e.Kind, StringComparer.Ordinal).ThenByDescending(e => e.Basis).ThenByDescending(e => e.Users.Count)
-            .Select(e => new object[] { e.Kind, e.Number, e.Target, e.Filled, Word(e.Basis), e.Detail, e.Users.Count, string.Join("、", e.Users.Distinct().Take(4)) })
+        _entries.Values.OrderBy(e => e.Kind, StringComparer.Ordinal).ThenByDescending(e => e.Basis).ThenByDescending(e => e.UserCount)
+            .Select(e => new object[] { e.Kind, e.Number, e.Target, e.Filled, Word(e.Basis), e.Detail, e.UserCount, string.Join("、", e.Users.Distinct().Take(4)) })
             .Concat(_filled.Where(f => !_entries.ContainsKey(f.Key)).Select(f => new object[] { f.Key.Item1, f.Key.Item2, f.Value, f.Value, Word(LookBasis.Filled), "这次没用到，先留着", 0, "" })));
 }
 
@@ -120,6 +136,7 @@ public sealed class ReferenceNames
 {
     private readonly Dictionary<string, List<ItemInfo>> _items = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<MonsterInfo>> _monsters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Spell> _skills = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<ItemInfo> Items { get; }
     public IReadOnlyList<MonsterInfo> Monsters { get; }
 
@@ -131,12 +148,39 @@ public sealed class ReferenceNames
         if (localization != null) DisplayNames.Load(localization);
         try
         {
+            foreach (var skill in Envir.Main.MagicInfoList)
+            {
+                if (skill.Spell == Spell.None || !Enum.IsDefined(skill.Spell)) continue;
+                string code = skill.Spell.ToString();
+                Register(skill.Name, skill.Spell);
+                Register(code, skill.Spell);
+                Register(DisplayNames.Magic(skill.Name), skill.Spell);
+                Register(DisplayNames.Magic(code), skill.Spell);
+            }
+            foreach (string line in Engine.Source("Magics.txt").Split('\n'))
+                if (!line.StartsWith('#') && line.Trim().Split('\t') is [var code, var name] &&
+                    Enum.TryParse(code, true, out Spell spell) && spell != Spell.None && Envir.Main.MagicInfoList.Exists(m => m.Spell == spell))
+                    Register(name, spell);
             foreach (var item in Items) Add(_items, item, item.Name, localization == null ? "" : DisplayNames.Item(item.Name, item.BaseName));
             foreach (var monster in Monsters)
                 Add(_monsters, monster, monster.Name, localization == null && monster.LegacyGameName == null ? "" : monster.GameName,
                     monster.LegacyGameName ?? "");
         }
         finally { DisplayNames.Load(""); }
+    }
+
+    private void Register(string name, Spell spell)
+    {
+        string key = Key(name);
+        if (key.Length == 0 || key.All(char.IsDigit)) return;
+        if (!_skills.TryAdd(key, spell) && _skills[key] != spell) _skills[key] = Spell.None;
+    }
+
+    public Spell Skill(string name, out string issue)
+    {
+        bool found = _skills.TryGetValue(Key(name), out var spell);
+        issue = !found ? "底板没有能按名字确认的技能" : spell == Spell.None ? "名字对应多个技能，请核对底板" : "";
+        return found ? spell : Spell.None;
     }
 
     private static void Add<T>(Dictionary<string, List<T>> index, T value, params string[] names)
@@ -155,6 +199,13 @@ public sealed class ReferenceNames
         .OrderByDescending(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
 
     /// <summary>GOM 的怪物名后面常带数字（白野猪1），引擎显示时会去掉，所以去掉数字再找一次。</summary>
-    public MonsterInfo? Monster(string name) => (_monsters.GetValueOrDefault(Key(name)) ?? _monsters.GetValueOrDefault(Key(Regex.Replace(name, @"\d+$", ""))))
-        ?.OrderByDescending(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ThenBy(m => m.Index).FirstOrDefault();
+    public MonsterInfo? Monster(string name)
+    {
+        var matches = _monsters.GetValueOrDefault(Key(name)) ?? _monsters.GetValueOrDefault(Key(Regex.Replace(name, @"\d+$", "")));
+        if (matches == null) return null;
+        var exact = matches.Where(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (exact.Count > 0) matches = exact;
+        return matches.Select(m => (m.Image, m.AI, m.ViewRange, m.Effect)).Distinct().Count() == 1
+            ? matches.MinBy(m => m.Index) : null;
+    }
 }

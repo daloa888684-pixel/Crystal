@@ -337,18 +337,21 @@ public sealed partial class Importer
     private void Lose(string table, string field, string name, object value, string reason) => _result.Lost.Add(new(table, field, name, System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", reason));
 
     /// <summary>一行数据，按列名取值。</summary>
-    private sealed class Row(Table table, string[] cells)
+    private sealed class Row(Table table, string[] cells, int index = 0)
     {
         public Table Table => table;
+        public string[] Cells => cells;
+        public string Where => table.SourceLines is { } lines ? $"{table.Source} 第 {lines[index]} 行" : $"{table.Source} 第 {index + 1} 条";
         public string Text(string column) => table.Column(column) is >= 0 and var i && i < cells.Length ? cells[i].Trim() : "";
         public double Number(string column) => double.TryParse(Text(column), NumberStyles.Any, CultureInfo.InvariantCulture, out double value) && double.IsFinite(value) ? value : 0;
         public bool Has(string column) => table.Column(column) >= 0;
     }
 
     /// <summary>按对照表把一行换成 引擎字段 → 数值；没有对应的、又不是空也不是 0 的，记进“没搬的字段”。</summary>
-    private Dictionary<string, double> Convert(string kind, Row row, string name, int mode, out HashSet<string> handled)
+    private Dictionary<string, double> Convert(string kind, Row row, string name, int mode, out HashSet<string> handled, ItemType? type = null)
     {
         var values = new Dictionary<string, double>();
+        Dictionary<string, List<(string Field, string Text)>>? equipment = null;
         handled = [];
         foreach (string column in row.Table.Columns)
         {
@@ -363,6 +366,15 @@ public sealed partial class Importer
             }
             foreach (var rule in rules)
             {
+                if (rule.To is Import.Tables.Health or Import.Tables.Mana)
+                {
+                    if (text.Length == 0) continue;
+                    equipment ??= [];
+                    string target = rule.To == Import.Tables.Health ? "HP" : "MP";
+                    if (!equipment.TryGetValue(target, out var entries)) equipment[target] = entries = [];
+                    entries.Add((field, text));
+                    continue;
+                }
                 if (rule.To == Import.Tables.Tell)
                 {
                     // 换算完是 0 的，说明是平常值，不用提
@@ -375,6 +387,7 @@ public sealed partial class Importer
                 values[rule.To] = values.GetValueOrDefault(rule.To) + rule.Apply(value);
             }
         }
+        if (equipment != null) EquipmentStats(row, name, type, values, equipment);
         return values;
     }
 
@@ -395,31 +408,17 @@ public sealed partial class Importer
         [116] = SpecialItemMode.Healing, [118] = SpecialItemMode.Protection, [119] = SpecialItemMode.Muscle, [120] = SpecialItemMode.Skill, [121] = SpecialItemMode.Probe,
     };
 
-    private Dictionary<string, Spell>? _spells;
-    /// <summary>技能中文名 → 引擎的技能。引擎内部名也认。</summary>
-    private Spell FindSpell(string name)
-    {
-        if (_spells == null)
-        {
-            _spells = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Engine.Source("Magics.txt").Split('\n'))
-                if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var english, var chinese] && Enum.TryParse(english, true, out Spell spell)) _spells.TryAdd(chinese, spell);
-            foreach (var magic in Envir.Main.MagicInfoList) _spells.TryAdd(magic.Name, magic.Spell);
-        }
-        return _spells.GetValueOrDefault(name.Trim(), Spell.None);
-    }
 
     private void ImportItems()
     {
         var rows = new List<(Row Row, string Name, int Mode, ItemType Type, ItemInfo? Reference)>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in _scan.Database.ItemTables)
-            foreach (string[] cells in table.Rows)
+            foreach (var row in SourceRows(table))
             {
-                var row = new Row(table, cells);
                 string name = FirstText(row, "Name", "ItemName", "名称", "物品名称", "名字");
                 if (name.Length == 0) { Count("物品")[3]++; continue; }
-                if (!seen.Add(name)) { Count("物品")[3]++; Note("物品", name, "版本里有重名的，只搬了第一个", true); continue; }
+                if (Repeated(seen, name.Replace(" ", ""), "物品", name, row)) continue;
                 int mode = (int)row.Number("StdMode");
                 var type = TypeOf(mode);
                 if (mode == 30 && row.Number("Source") == 1 && type == ItemType.Torch) type = ItemType.Medal;
@@ -449,12 +448,20 @@ public sealed partial class Importer
             });
 
         var world = Envir.Main;
-        // 和引擎找物品的规则一样：不分大小写，不管空格
-        var own = world.ItemInfoList.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        _duplicateBaseItems = world.ItemInfoList.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         int lastDigit = 0;
         foreach (var (row, name, mode, type, reference) in rows)
         {
-            var existing = own.GetValueOrDefault(name.Replace(" ", ""));
+            string key = name.Replace(" ", "");
+            if (_duplicateBaseItems.Contains(key))
+            {
+                Count("物品")[3]++;
+                _unmapped.Add(row.Cells);
+                Note("物品", name, $"{row.Where}，底板中有多个同名物品，请先按编号核对，未改动。", true);
+                continue;
+            }
+            var existing = world.GetItemInfo(key);
             var item = BuildItem(row, name, mode, type, reference, out var fields);
             if (Regex.IsMatch(name, @"(\d|\[[^\]]*\])$")) lastDigit++;
             if (existing != null)
@@ -496,7 +503,7 @@ public sealed partial class Importer
     {
         const string kind = "物品";
         var item = new ItemInfo { Name = name, Type = type, ToolTip = "" };
-        var values = Convert(kind, row, name, mode, out var special);
+        var values = Convert(kind, row, name, mode, out var special, type);
         fields = special;
         if (type == ItemType.Nothing && mode is not (44 or 45 or 46 or 47)) Note(kind, name, $"{mode} 类在引擎里没有对应的物品类型，搬成了普通物品，只能放背包、交给脚本");
         if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，UnbindList.txt 里也没有它的编号");
@@ -549,8 +556,8 @@ public sealed partial class Importer
                     if (item.Type == ItemType.Scroll && reference != null) item.Effect = reference.Effect;
                     break;
                 case ItemType.Book:
-                    var spell = FindSpell(name);
-                    if (spell == Spell.None) { item.Type = ItemType.Nothing; Note(kind, name, "引擎里没有这个技能，书搬成了普通物品，学不了"); }
+                    var spell = _names.Skill(name, out string issue);
+                    if (spell == Spell.None) { item.Type = ItemType.Nothing; Note(kind, name, $"{row.Where}，{issue}，书搬成了普通物品，学不了"); }
                     else item.Shape = (byte)spell;
                     item.RequiredClass = shape switch { 0 => RequiredClass.Warrior, 1 => RequiredClass.Wizard, 2 => RequiredClass.Taoist, _ => RequiredClass.None };
                     if (row.Number("DuraMax") is > 0 and <= 255 and var level) item.RequiredAmount = (byte)level;
@@ -654,14 +661,13 @@ public sealed partial class Importer
     private void ImportMonsters()
     {
         var rows = new List<(Row Row, string Name, string Race, string Appr, MonsterInfo? Reference)>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in _scan.Database.MonsterTables)
-            foreach (string[] cells in table.Rows)
+            foreach (var row in SourceRows(table))
             {
-                var row = new Row(table, cells);
                 string name = FirstText(row, "Name", "MonName", "名称", "怪物名称", "名字");
                 if (name.Length == 0) { Count("怪物")[3]++; continue; }
-                if (!seen.Add(name)) { Count("怪物")[3]++; Note("怪物", name, "版本里有重名的，只搬了第一个", true); continue; }
+                if (Repeated(seen, name.Replace(" ", ""), "怪物", name, row)) continue;
                 string appr = LookNumber(row, "Appr"), race = Whole(row.Number("Race"));
                 var reference = _names.Monster(name);
                 rows.Add((row, name, race, appr, reference));
@@ -672,7 +678,9 @@ public sealed partial class Importer
         // 打法：Race 相同的里面，按名字对上的如果全是同一种打法，就跟着用
         var known = rows.Where(r => r.Reference != null).ToList();
         var byRace = known.GroupBy(r => r.Race).ToDictionary(g => g.Key, g => g.Select(r => r.Reference!.AI).Distinct().ToList());
-        var byBoth = known.GroupBy(r => (r.Race, r.Appr)).ToDictionary(g => g.Key, g => g.First().Reference!);
+        var byBoth = known.GroupBy(r => (r.Race, r.Appr))
+            .Where(g => g.Select(r => (r.Reference!.AI, r.Reference.Effect, r.Reference.ViewRange)).Distinct().Count() == 1)
+            .ToDictionary(g => g.Key, g => g.First().Reference!);
         var chosen = new Dictionary<string, (byte Ai, string Basis, string Detail)>();
         foreach (var group in rows.GroupBy(r => r.Race))
         {
@@ -732,6 +740,16 @@ public sealed partial class Importer
             if (_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
                 monster.Image = (Monster)ShandaNumber(LookBook.Monster, appr, name, (int)monster.Image);
             _result.Monsters.Add(monster);
+            bool imageUncertain = reference == null && special.Contains(Import.Tables.Look) &&
+                _result.Looks[LookBook.Monster, appr].Basis == LookBasis.Unsure;
+            bool aiUncertain = reference == null && special.Contains(Import.Tables.Behaviour) &&
+                !byBoth.ContainsKey((race, appr)) && chosen[race].Basis == "拿不准";
+            if (imageUncertain || aiUncertain)
+            {
+                _result.MonsterPlaceholders.Add(monster);
+                string what = imageUncertain && aiUncertain ? "外观和打法" : imageUncertain ? "外观" : "打法";
+                Note("怪物", name, $"{row.Where}，原 Appr {appr}，Race {race}，{what} 暂用占位。请核对外观和行为对照表。");
+            }
         }
     }
 
@@ -753,17 +771,16 @@ public sealed partial class Importer
 
     private void ImportMagics()
     {
-        var seen = new HashSet<Spell>();
+        var seen = new Dictionary<Spell, string>();
         foreach (var table in _scan.Database.MagicTables)
-            foreach (string[] cells in table.Rows)
+            foreach (var row in SourceRows(table))
             {
-                var row = new Row(table, cells);
                 string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
                 if (name.Length == 0) { Count("技能")[3]++; continue; }
-                var spell = FindSpell(name);
+                var spell = _names.Skill(name, out string issue);
                 int at = spell == Spell.None ? -1 : Envir.Main.MagicInfoList.FindIndex(m => m.Spell == spell);
-                if (at < 0) { Count("技能")[3]++; Note("技能", name, "引擎里没有这个技能，名字也对不上", true); continue; }
-                if (!seen.Add(spell)) { Count("技能")[3]++; Note("技能", name, "同一个技能写了两次（多半是英雄技能），只看第一个", true); continue; }
+                if (at < 0) { Count("技能")[3]++; Note("技能", name, $"{row.Where}，{issue}", true); continue; }
+                if (Repeated(seen, spell, "技能", name, row)) continue;
                 var old = Envir.Main.MagicInfoList[at];
                 var magic = Copy(old);
                 var values = Convert("技能", row, name, 0, out var special);

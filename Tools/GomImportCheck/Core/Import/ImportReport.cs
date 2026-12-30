@@ -106,6 +106,13 @@ public static class ImportReport
         Names(r, h);
         Fields(r, h);
 
+        if (r.MonsterPlaceholders.Count > 0)
+        {
+            h.Append($"<h2 class=\"red\">{r.MonsterPlaceholders.Count:N0} 种怪物的外观或打法还在占位</h2><p>只统计实际搬入且需要核对的怪物。以下按最终外观和打法列出最多的 20 组。原编号和行号见明细。</p>");
+            foreach (var group in r.MonsterPlaceholders.GroupBy(m => (m.Image, m.AI)).OrderByDescending(g => g.Count()).Take(20))
+                h.Append($"<p>外观 {(int)group.Key.Image}，行为 {group.Key.AI}，共 {group.Count():N0} 种，{E(string.Join("、", group.Take(6).Select(m => m.Name)))}</p>");
+        }
+
         if (r.Behaviours.Count > 0)
         {
             var unsure = r.Behaviours.Where(b => b.Basis == "拿不准").ToList();
@@ -146,7 +153,7 @@ public static class ImportReport
         if (doors.Count > 0) list.Add($"有 {doors.Count} 个 NPC 的第一页就停用了，点开什么都没有：{string.Join("、", doors.Take(12))}{(doors.Count > 12 ? " 等" : "")}。");
         if (r.Scan.Stopped.Count > 0) list.Add($"有 {r.Scan.Stopped.Count} 个脚本页面停用了，玩家点了会看到“{ScriptConverter.StoppedMessage}”。是哪些、为什么，看“导入检查”那份报告。");
         foreach (string warning in r.Warnings.Where(w => w.Contains("没有出生点") || w.Contains("出生点的地图") || w.Contains(".map 文件") || w.Contains("Server.MirDB"))) list.Add(warning + "。");
-        var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).GroupBy(e => e.Kind).OrderByDescending(g => g.Sum(e => e.Users.Count)).ToList();
+        var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).GroupBy(e => e.Kind).OrderByDescending(g => g.Sum(e => e.UserCount)).ToList();
         if (unsure.Count > 0) list.Add($"外观编号有拿不准的：{string.Join("、", unsure.Select(g => $"{g.Key} {g.Count():N0} 个"))}。现在是占位图，能玩，但样子不对，在“对照表\\{Tables.Looks}”里填。");
         var skipped = r.Tallies.Where(t => t.Skipped > 0).ToList();
         if (skipped.Count > 0) list.Add($"和引擎同名跳过了：{string.Join("、", skipped.Select(t => $"{t.Kind} {t.Skipped:N0} 个"))}，用的是引擎原来的。想用版本的，在窗口里勾上，或者在“对照表\\{Tables.Names}”里一个个选。");
@@ -178,10 +185,10 @@ public static class ImportReport
             h.Append($"<tr><td>{E(kind.Key)}</td><td class=\"n\">{kind.Count():N0}</td>{converted}<td class=\"n\">{Has(LookBasis.Filled):N0}</td><td class=\"n\">{Has(LookBasis.SameName):N0}</td><td class=\"n\">{Has(LookBasis.SameNumbering):N0}</td><td class=\"n{(Has(LookBasis.Unsure) > 0 ? " red" : "")}\">{Has(LookBasis.Unsure):N0}</td><td>{(matched == 0 ? "没有能比的" : $"{equal} / {matched}")}</td></tr>");
         }
         h.Append("</table></div>");
-        var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).OrderByDescending(e => e.Users.Count).ToList();
+        var unsure = r.Looks.Entries.Where(e => e.Basis == LookBasis.Unsure).OrderByDescending(e => e.UserCount).ToList();
         if (unsure.Count == 0) return;
         h.Append($"<details{(unsure.Count <= 15 ? " open" : "")}><summary>拿不准的（{unsure.Count:N0}）</summary><div class=\"wrap\"><table><tr><th>种类</th><th>GOM 编号</th><th>先用的引擎编号</th><th>用在哪</th><th>说明</th></tr>");
-        foreach (var e in unsure.Take(80)) h.Append($"<tr><td>{E(e.Kind)}</td><td class=\"n\">{E(e.Number)}</td><td class=\"n\">{e.Target}</td><td>{E(string.Join("、", e.Users.Distinct().Take(4)))}{(e.Users.Count > 4 ? $" 等 {e.Users.Count} 个" : "")}</td><td>{E(e.Detail)}</td></tr>");
+        foreach (var e in unsure.Take(80)) h.Append($"<tr><td>{E(e.Kind)}</td><td class=\"n\">{E(e.Number)}</td><td class=\"n\">{e.Target}</td><td>{E(string.Join("、", e.Users.Distinct().Take(4)))}{(e.UserCount > 4 ? $" 等 {e.UserCount} 个" : "")}</td><td>{E(e.Detail)}</td></tr>");
         h.Append("</table></div>").Append(More(unsure.Count, 80, "对照表\\" + Tables.Looks)).Append("</details>");
     }
 

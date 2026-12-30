@@ -185,6 +185,7 @@ internal static class ImportSamples
             Put("Configs/PickupSystem.ini", "[General]\nEnabled=False\nAutoPickup=False\n");
             Put("Localization/Chinese/Items.txt", "WoodenSword\t木剑\nBaseDress(M)\t布衣(男)\nTownTeleport\t回城卷\nAmulet\t护身符\n");
             Put("Localization/Chinese/Monsters.txt", "Deer\t鹿\nWoomaTaurus\t沃玛教主\n");
+            Put("Localization/Chinese/Magics.txt", "FireBall\t旧名烈焰\nGreatFireBall\t两招同名\nHealing\t两招同名\n");
             Put("Localization/Chinese/Maps.txt", "0\t比奇省\n3\t盟重省\nD001\t矿洞\n");
             Put("Envir/NPCs/00Default.txt", "[@_Login]\n#IF\nLEVEL > 100\n#ACT\nLOCALMESSAGE \"引擎原来的\" System\n");
             Put("Envir/NPCs/Old.txt", "[@Main]\n#SAY\n旧的\n");

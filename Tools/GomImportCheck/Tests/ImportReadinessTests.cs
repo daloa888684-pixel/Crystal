@@ -8,6 +8,7 @@ internal static class ImportReadinessTests
     {
         void Check(string name, bool good, string note = "") => check("开服检查：" + name, good, note);
         OpeningChecksTests.Run(work, server, check);
+        MappingChecksTests.Run(work, server, check);
         var root = ImportSamples.Version(Path.Combine(work, "开服核对"));
         string Env(string file) => Path.Combine(root, "Mir200", "Envir", file);
         void Write(string file, string text) => File.WriteAllText(Env(file), text, Samples.Gbk);
