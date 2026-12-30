@@ -208,6 +208,8 @@ public sealed partial class Rewriter
             string[] parts = Spaces.Split(mapped)[1..];
             Plan? plan = (check, name) switch
             {
+                (false, "SKILLLEVEL") or (true, "CHECKSKILL") when parts.Length >= 4 && parts[3] != "0" =>
+                    No("技能强化重数还不能读写，只支持普通技能等级（第四个参数省略或写 0）。请先核对扣料条件"),
                 (true, "CHECKITEMADDVALUE") or (false, "CHANGEITEMADDVALUE" or "GETITEMADDVALUE") =>
                     ExtraValue(parts, mapped, name, boxType),
                 _ => (check ? _checks : _acts).GetValueOrDefault(name)?.Invoke(parts, mapped)

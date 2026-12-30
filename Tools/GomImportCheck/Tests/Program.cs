@@ -35,7 +35,12 @@ if (args is ["--扫描", var version, ..])
 // --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
-if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
+if (args is [Walk.HostArgument, var place3, var port])
+{
+    // 父进程按 UTF-8 读试开结果，隐藏窗口时系统的默认代码页可能不同。
+    Console.OutputEncoding = new UTF8Encoding(false);
+    return Walk.Host(place3, int.Parse(port));
+}
 var self = (Environment.ProcessPath!, Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet" ? new[] { typeof(Samples).Assembly.Location } : []);
 if (args is ["--压测", var bigRoot, var bigScripts, var bigMonsters, var bigDrops])
 {
@@ -104,6 +109,8 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--发奖试走"]) { await SafetyTests.PlayGrants(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--发奖自检"]) { SafetyTests.Grants(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
@@ -130,6 +137,8 @@ try
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
+    SafetyTests.Grants(work, Check);
+    await SafetyTests.PlayGrants(work, self, Check);
     RepairScrollTests.Run(work, Check);
     Folders();
     DialogTests.Run(work, Check);

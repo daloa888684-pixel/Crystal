@@ -208,6 +208,7 @@ public sealed partial class ScriptConverter
             }
             bodies[doc] = pages;
         }
+        ProtectGrants();
         SpreadStops();
         foreach (var (doc, pages) in bodies)
         {
@@ -386,9 +387,10 @@ public sealed partial class ScriptConverter
     private List<string> Body(ScriptDoc doc, ScriptPage page, List<Stop> stops, bool trigger)
     {
         int block = 0;
-        bool pays = false;
-        // 给不出来的东西：前面收了钱才要停。认不出的动作：旁边有收有给才要停
-        List<Stop> unpaid = [], unknown = [];
+        if (!_again && IsUse(page)) RecordCost(Key(doc, page), 0);
+        List<Stop> unknown = [];
+        List<(Stop Issue, bool Otherwise)> missing = [];
+        HashSet<(int At, bool Otherwise)> given = [], registered = [];
         List<int> blocks = [0];
         // 有收有给的段；做了说话以外的事的段；挡人的段
         HashSet<int> stakes = [], heavy = [], guards = [], done = [];
@@ -442,9 +444,15 @@ public sealed partial class ScriptConverter
             }
         }
         FlushSay();
-        // 钱收了，东西却发不出来，也不行
-        if (pays) stops.AddRange(unpaid);
-        // 有一条认不出，而这一页真的会办事（给、收、加名单、记变量、传送），整页停。触发页里几段互不相干，只看同一段
+        if (missing.Count > 0)
+        {
+            if (!_again) _missingGrants.TryAdd(Key(doc, page), missing[0].Issue);
+            // 还要登记领取的，不能一件也没发就把领取次数记掉。
+            foreach (var (miss, otherwise) in missing)
+                if (registered.Contains((miss.At, otherwise)) && !given.Contains((miss.At, otherwise)))
+                    stops.Add(miss with { Why = miss.Why + "。这一支没有可以发出的奖励，不能登记领取" });
+        }
+        // 用途不明的动作仍按原规则停用，不能把未识别的扣除、判断或计算当作缺奖。
         done.UnionWith(stakes);
         stops.AddRange(unknown.Where(s => trigger && !Stake.IsMatch(First(s.Text)) ? done.Contains(s.At) || Later(s.At) : done.Count > 0 || Later(null)));
         if (unknown.Count > 0) _undone.Add(Key(doc, page));
@@ -616,6 +624,10 @@ public sealed partial class ScriptConverter
             string note = rewrite.Note;
             string category = check ? "检测" : "命令";
             string trouble = rewrite.Outcome == Outcome.No ? "" : Trouble(line, check);
+            bool grant = !check && (IsGrant(rewrite.Name) || EquipmentSkill(rewrite.Name, page));
+            if (!check && trouble.Length == 0 && _result.Database.ItemNames.Count > 0 &&
+                ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
+                trouble = $"物品表里没有“{item.Groups[3].Value}”，无法发放";
             if (!check)
             {
                 if (!Talk.IsMatch(rewrite.Name) && !Harmless.IsMatch(rewrite.Name)) heavy.Add(block);
@@ -623,9 +635,14 @@ public sealed partial class ScriptConverter
             }
             if (rewrite.Outcome == Outcome.No || trouble.Length > 0)
             {
-                Report(category, rewrite.Name, Outcome.No, doc.Name, number, line, "", trouble.Length > 0 ? trouble : note);
+                string reason = trouble.Length > 0 ? trouble : note;
+                bool skip = grant && !Deducts(rewrite.Name, line);
+                Report(category, rewrite.Name, Outcome.No, doc.Name, number, line, skip ? "（跳过本句）" : "",
+                    skip ? reason + "。免费发奖跳过这一句，涉及扣费或消耗则停用交易" : reason, skip);
                 output.Add($"; [不支持] {line}");
-                if (check) Halt(number, line, trouble.Length > 0 ? trouble : "这个条件认不出，成不成立不知道", check: true);
+                if (skip) missing.Add((new(number, line, reason, false, block), section == Section.ElseAct));
+                else if (rewrite.Name == "SKILLLEVEL") Halt(number, line, reason);
+                else if (check) Halt(number, line, trouble.Length > 0 ? trouble : "这个条件认不出，成不成立不知道", check: true);
                 else if (Deducts(rewrite.Name, line)) Halt(number, line, trouble.Length > 0 ? trouble : "是扣东西的，认不出就没扣", true);
                 else if (Risky.IsMatch(rewrite.Name)) Halt(number, line, trouble.Length > 0 ? trouble : "认不出，后面会用错的数或者走错地方");
                 else if (!Harmless.IsMatch(rewrite.Name)) unknown.Add(new(number, line, "认不出，这件事没做成，旁边的东西却照收照给", false, block));
@@ -633,18 +650,26 @@ public sealed partial class ScriptConverter
             }
             if (!check)
             {
-                bool deducts = Deducts(rewrite.Name, line);
+                var write = ClassifyWrite(rewrite.Name, line);
+                bool deducts = write == WriteKind.Cost;
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
-                pays |= deducts;
+                // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
+                if (!_again && (deducts || (write == WriteKind.Other && rewrite.Lines.Any(l => Deducts(First(l), l)))))
+                    RecordCost(Key(doc, page), block);
+                if (grant)
+                {
+                    given.Add((block, section == Section.ElseAct));
+                    if (!_again) _firstGrantLine.TryAdd(Key(doc, page), number);
+                }
+                if (write == WriteKind.Register || rewrite.Name is "SET" or "SETFLAG" or "ADDNAMELIST" or "ADDTEXTLIST" or "SETVAR")
+                    registered.Add((block, section == Section.ElseAct));
                 if (deducts || Stake.IsMatch(rewrite.Name)) stakes.Add(block);
                 if (broke && (deducts || Stake.IsMatch(rewrite.Name))) Halt(number, line, AfterBreak);
                 broke |= rewrite.Name.Equals("BREAK", StringComparison.OrdinalIgnoreCase);
                 if (Works(line)) done.Add(block);
                 if (Mark(line) is { } mark) marks.Add((block, mark));
-                if (_result.Database.ItemNames.Count > 0 && ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
-                    unpaid.Add(new(number, line, $"数据库里没有“{item.Groups[3].Value}”，发不出来，前面的已经收了", false, block));
                 if (AutoJump.IsMatch(line))
-                    foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])@[^\s:|<>()]+"))
+                    foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>()]+"))
                         if (Sibling(doc.Name, link.Value) is { } target && target != Key(doc, page) && PageAt(target) is { } there)
                         {
                             if (broke && Arrives(target)) Halt(number, line, AfterBreak);
@@ -678,8 +703,45 @@ public sealed partial class ScriptConverter
         }
     }
 
-    public static bool Deducts(string name, string line) =>
-        Regex.IsMatch(name, @"^(H\.)?(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM)", RegexOptions.IgnoreCase) || Regex.IsMatch(line, @"^\S+\s+-\s*\S");
+    private enum WriteKind { Other, Temporary, Register, Cost }
+
+    public static bool Deducts(string name, string line) => ClassifyWrite(name, line) == WriteKind.Cost;
+
+    private static WriteKind ClassifyWrite(string name, string line)
+    {
+        static bool Zero(string value)
+        {
+            if (value.Length >= 2 && value[0] == '"' && value[^1] == '"') value = value[1..^1];
+            return long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number) && number == 0;
+        }
+
+        name = name.ToUpperInvariant();
+        if (name.StartsWith("H.", StringComparison.Ordinal)) name = name[2..];
+        if (name is "MOV" or "DEC" or "INC" or "CALC" or "CALCVAR" or "CHANGEVAR")
+        {
+            string[] parts = TextFile.Columns(TextFile.StripComment(line));
+            bool named = name is "CALCVAR" or "CHANGEVAR";
+            // 命名变量的名字也可以叫 N1。只有原文里明确的临时编号才豁免。
+            if (!named && parts.Length > 1 && Regex.IsMatch(parts[1], @"^[PDMNSI][0-9]{1,4}$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return WriteKind.Temporary;
+            if (name == "MOV") return parts.Length > 2 && Zero(parts[2]) ? WriteKind.Cost : WriteKind.Register;
+            int op = named ? 3 : 2;
+            if (name == "DEC" || (name != "INC" && parts.Length <= op) || parts.Skip(op).Any(p => p.Contains('-')))
+                return WriteKind.Cost;
+            if (name != "INC" && parts.Length > op + 1 && parts[op] == "=" && Zero(parts[op + 1]))
+                return WriteKind.Cost;
+            return WriteKind.Register;
+        }
+        if (name is "GAMEGOLD" or "GAMEGOLDEX" or "SETCURRENCY" or "设置货币" || Server.MirEnvir.CurrencySystem.IsLegacyCode(name))
+        {
+            string[] parts = TextFile.Columns(TextFile.StripComment(line));
+            if (parts.Length == 3 && (parts[1] == "=" || name is "SETCURRENCY" or "设置货币") && Zero(parts[2]))
+                return WriteKind.Cost;
+        }
+        if (Regex.IsMatch(name, @"^(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM|REDUCE|AUTOSUB|USEBONUSPOINT|(?:DEL|CLEAR)[A-Z]*LIST|DELTEXT$)") ||
+            Regex.IsMatch(line, @"^\S+\s+-\s*\S")) return WriteKind.Cost;
+        return WriteKind.Other;
+    }
 
     private string FixLinks(string line) => Regex.Replace(line, @"(?<=\s)~?@[A-Za-z_]\w*(?=\s|$)", m => PageLink(m.Value));
 
@@ -698,7 +760,7 @@ public sealed partial class ScriptConverter
     {
         var own = _docs.Values.Where(d => d.Kind != ScriptKind.Diary).SelectMany(d => d.Pages).Select(p => Bare(p.Label)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var targets = _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines)
-            .Where(l => Regex.IsMatch(l.Text, @"^#\s*CALL", RegexOptions.IgnoreCase)).Select(l => CallTarget(l.Text)).OfType<(string File, string Label)>()
+            .Where(l => Regex.IsMatch(l.Text, @"^#\s*CALL", RegexOptions.IgnoreCase)).Select(l => CallTarget(l.Text)).Where(t => t.HasValue).Select(t => t!.Value)
             .Where(t => _docs.ContainsKey(t.File)).Select(t => (_docs[t.File].Name, Label: t.Label)).GroupBy(t => (t.Name, Label: t.Label.ToLowerInvariant()))
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key.Name, StringComparer.OrdinalIgnoreCase);
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -852,7 +914,7 @@ public sealed partial class ScriptConverter
 
     // ---------- 引用检查 ----------
 
-    private static readonly Regex ItemCommands = new(@"^(NOT\s+)?(GIVE|GIVEEX|TAKE|TAKEW|CHECKITEM|CHECKITEMW|THROWITEM2|GIVESTATEITEM)\s+(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex ItemCommands = new(@"^(NOT\s+)?(GIVE|GIVEITEM|GIVEEX|TAKE|TAKEW|CHECKITEM|CHECKITEMW|THROWITEM2|GIVESTATEITEM)\s+(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex MonsterCommands = new(@"^(MONGEN|MOB|RECALLMOB|MOBPLACE)\s+(\S+)|^(?:MONGENEX)\s+\S+\s+\S+\s+\S+\s+(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex MapCommands = new(@"^(?:NOT\s+)?(MAP|MAPMOVE|MOVE|MONGENEX|GROUPMAPMOVE|PARAM1|ISONMAP|CHECKMAP|CHECKMONMAP|CHECKHUM|CLEARMAPMON|MONCLEAR|GUILDMAPMOVE)\s+(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
