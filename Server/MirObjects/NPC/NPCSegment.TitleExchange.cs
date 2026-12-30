@@ -100,11 +100,14 @@ public partial class NPCSegment
                     return Refuse(act, "转生功能未开启、转生参数不全或一次设置多次转生");
                 renewed = true;
                 int current = player.RebirthLevel;
+                string target = values.Read(p[0]);
+                // 收费或收料的分支在执行第一笔前整段拒绝。免费清转生不走这里。
+                if (!renew && int.TryParse(target, out int reset) && reset == 0)
+                    return Refuse(act, "清转生不能收取费用或材料");
                 int limit = RebirthTitleConfig.MaxRebirth;
                 if (current >= limit) return Refuse(act, $"已到转生上限 {limit}");
                 string level = renew ? values.Read(p[1]) : "0";
                 if (level != null && !ushort.TryParse(level, out _)) return Refuse(act, $"转后等级「{level}」无效");
-                string target = values.Read(p[0]);
                 if (target == null) values.Rebirth = null;
                 else
                 {

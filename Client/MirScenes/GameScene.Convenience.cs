@@ -29,10 +29,14 @@ public sealed partial class GameScene
         {
             case ConvenienceAction.Ready:
                 ConvenienceAvailable = true;
-                ConvenienceFashion = packet.Value != 0;
-                break;
+                goto case ConvenienceAction.Fashion;
             case ConvenienceAction.Fashion:
-                ConvenienceFashion = packet.Value != 0;
+                bool shown = packet.Value != 0;
+                if (ConvenienceFashion != shown)
+                {
+                    ConvenienceFashion = shown;
+                    User?.RefreshStats();
+                }
                 break;
             case ConvenienceAction.Route:
                 if (MapControl != null && string.Equals(Path.GetFileNameWithoutExtension(MapControl.FileName),

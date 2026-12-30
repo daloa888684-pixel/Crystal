@@ -37,6 +37,7 @@ try
     ProfileChecks.Run(root);
     ActorChecks.Run(root);
     PlayerLayerChecks.Run(root);
+    FashionChecks.Run();
     ItemMapChecks.Run(root);
     VersionSwitchChecks.Run(root);
     InterfaceImageTests.Run(root);

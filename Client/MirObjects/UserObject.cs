@@ -153,7 +153,7 @@ namespace Client.MirObjects
 
             RefreshLevelStats();
             RefreshBagWeight();
-            RefreshEquipmentStats();
+            RefreshEquipmentStats(GameScene.Scene?.ConvenienceFashion != false);
             Stats.Add(CustomEquipmentStats);
             if (EquipmentSetStats == null)
             {
@@ -224,7 +224,10 @@ namespace Client.MirObjects
             }
         }
 
-        private void RefreshEquipmentStats()
+        internal ItemInfo ArmourPreview { get; private set; }
+        internal ItemInfo WeaponPreview { get; private set; }
+
+        internal void RefreshEquipmentStats(bool showFashion)
         {
             Weapon = -1;
             WeaponEffect = 0;
@@ -337,10 +340,53 @@ namespace Client.MirObjects
                 Stats[Stat.HandWeight] = Stats[Stat.HandWeight] * 2;
             }
 
-            //时装 / 翅膀外观覆盖（和服务端 ApplyLookOverrides 一样的规则）
-            if (FashionArmour >= 0) Armour = FashionArmour;
-            if (FashionWeapon >= 0 && Weapon >= 0) Weapon = FashionWeapon;
+            // 只改本人的绘制信息。扩展装备的属性已经在上面的循环里算过。
+            ArmourPreview = WeaponPreview = null;
+            if (!showFashion || this != GameScene.User || this is UserHeroObject) return;
+
+            ArmourPreview = WornFashion(ItemType.FashionArmour);
+            WeaponPreview = WornFashion(ItemType.FashionWeapon);
+            if (ArmourPreview != null) Armour = ArmourPreview.Shape;
+            if (WeaponPreview != null) Weapon = WeaponPreview.Shape;
+
+            // 和服务端 ApplyLookOverrides 一致，授权外观优先。实物时装武器也算已有武器外观。
+            if (FashionArmour >= 0)
+            {
+                Armour = FashionArmour;
+                ArmourPreview = AuthorizedPreview(ArmourPreview, ItemType.Armour, ItemType.FashionArmour, FashionArmour);
+            }
+            if (FashionWeapon >= 0 && Weapon >= 0)
+            {
+                Weapon = FashionWeapon;
+                WeaponPreview = AuthorizedPreview(WeaponPreview, ItemType.Weapon, ItemType.FashionWeapon, FashionWeapon);
+            }
             if (FashionWing > 0) WingEffect = FashionWing;
+        }
+
+        private ItemInfo WornFashion(ItemType type)
+        {
+            int slot = ExtraEquipTable.Current.FirstSlotFor(type);
+            if (slot < 0 || slot >= Equipment.Length) return null;
+            var item = Equipment[slot];
+            if (item?.Info?.Type != type || item.Info.Shape < 0 ||
+                item.CurrentDura == 0 && item.Info.Durability > 0) return null;
+            return item.Info;
+        }
+
+        // 授权包只发模型号。人物面板需要装备图号，同模型有不同图时保留原装备图。
+        private ItemInfo AuthorizedPreview(ItemInfo worn, ItemType ordinary, ItemType fashion, short shape)
+        {
+            if (worn?.Shape == shape) return worn;
+            var gender = Gender == MirGender.Male ? RequiredGender.Male : RequiredGender.Female;
+            ItemInfo match = null;
+            foreach (var info in GameScene.ItemInfoList)
+            {
+                if (info == null || info.Shape != shape || info.Type != ordinary && info.Type != fashion ||
+                    (info.RequiredGender & gender) == 0) continue;
+                if (match != null && match.Image != info.Image) return null;
+                match = info;
+            }
+            return match;
         }
 
 

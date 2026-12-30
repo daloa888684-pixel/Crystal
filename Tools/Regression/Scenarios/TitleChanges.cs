@@ -43,6 +43,11 @@ internal sealed class TitleChangeFixture : FixtureProfile
             ("命名次数", "", "TAKEGOLD 21\nMOV N$转 <$RELEVEL>\nINC N$转 1\nRENEWLEVEL <$STR(N$转)> 30", "好"),
             ("目标次数", "", "TAKEGOLD 21\nSETREBIRTH 1\nCONFERTITLE 13", "好"),
             ("同一次数", "", "TAKEGOLD 21\nSETREBIRTH 1", "好"),
+            ("清转生", "", "TAKEGOLD 5\nSETREBIRTH 0", "好"),
+            ("扣料清转生", "", "TAKEITEM QaTitlePowder 1\nSETREBIRTH 0\nTAKECREDIT 5", "好"),
+            ("变量清转生", "", "MOV N$转 0\nSETREBIRTH <$STR(N$转)>\nTAKEGOLD 5", "好"),
+            ("免费清转生", "", "SETREBIRTH 0", "好"),
+            ("换级归零", "", "TAKEGOLD 5\nRENEWLEVEL 0 20", "好"),
             ("卸校尉", "", "DELTITLE 13", "好"),
             ("文字称号", "", "TAKEGOLD 21\nMOV S1 校尉\nCONFERTITLE <$STR(S1)>", "好"),
             ("文字无效", "", "TAKEGOLD 21\nMOV S1 校尉\nMOV S1 未设称号\nCONFERTITLE <$STR(S1)>", "好"),
@@ -160,10 +165,17 @@ internal static partial class Scenarios
             await Act("命名次数");
             Ledger(a, 958, 23, 1, 1);
             await Panel(a, 2, 12);
+            foreach (string page in new[] { "清转生", "扣料清转生", "变量清转生", "同一次数", "换级归零" })
+            {
+                await OldGomPages.Stops(a, page, token);
+                await Message("晋升没有完成，原称号、材料和费用均保留。");
+                Ledger(a, 958, 23, 1, 1);
+            }
+            await Panel(a, 2, 12);
             await Act("封顶");
             Ledger(a, 957, 23, 1, 1);
             await Panel(a, 10, 12);
-            foreach (string page in new[] { "封顶", "命名次数", "动态次数", "目标次数" })
+            foreach (string page in new[] { "封顶", "命名次数", "动态次数", "目标次数", "清转生", "扣料清转生" })
             {
                 await OldGomPages.Stops(a, page, token);
                 Ledger(a, 957, 23, 1, 1);
@@ -192,14 +204,23 @@ internal static partial class Scenarios
             await OldGomPages.Page(b, "动态次数", "好", token);
             await Panel(b, 10, 13);
             Check.That(b.Gold == 956, "重复领称号或动态目标结算不符");
+            await OldGomPages.Page(b, "免费清转生", "好", token);
+            await Panel(b, 0, 13);
+            await OldGomPages.Stops(b, "清转生", token);
+            await Panel(b, 0, 13);
+            Check.That(b.Gold == 956, "免费清零或已清零时余额改变");
         }
         await lab.Stop();
-        OldGomPages.Logs(Path.Combine(evidence, "称号结算", $"server-{port}.log"), "晋升预检无法确定", "RENEWLEVEL");
+        OldGomPages.Logs(Path.Combine(evidence, "称号结算", $"server-{port}.log"), "晋升预检无法确定", "RENEWLEVEL",
+            "清转生不能收取费用或材料", "SETREBIRTH");
         await lab.Start(port, token, "resume-node");
         using var back = await Join(1, port, false, token);
         Ledger(back, 957, 23, 1, 1);
         await Panel(back, 10, 12);
         Check.That(back.EnteredLevel == 30, "转后等级未保留");
+        using var cleared = await Join(2, port, false, token);
+        await Panel(cleared, 0, 13);
+        Check.That(cleared.Gold == 956 && cleared.EnteredLevel == 40, "清转生后重启，余额或等级不符");
         return "编号、命名和文字变量晋升按次结算。到顶后、无效称号、重复领取或累计缺钱缺料不收取。卷轴原编号保留，换戴先卸后戴，重启后称号、转数、等级和余额一致";
 
         void Ledger(Bot bot, uint gold, uint credit, int pieces, int rolls)

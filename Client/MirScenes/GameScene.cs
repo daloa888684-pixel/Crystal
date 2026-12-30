@@ -1602,6 +1602,8 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.ExtraEquipInfo:
                     var equipment = (S.ExtraEquipInfo)p;
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
+                    // 登录时装备可能先于扩展位配置到达，重载配置也要更新人物和面板。
+                    User?.RefreshStats();
                     if (DisplayOptions.Pickup != equipment.Display.Pickup) TickPickup(true);
                     DisplayOptions = equipment.Display;
                     ApplyItemTip(equipment.Tooltip);
@@ -3821,6 +3823,14 @@ namespace Client.MirScenes
             }
         }
 
+        private static void UpdateItemDurability(UserItem item, ushort durability)
+        {
+            bool repaired = item.CurrentDura == 0 && durability > 0;
+            item.CurrentDura = durability;
+            if (repaired && item.Info.Type is (ItemType.FashionArmour or ItemType.FashionWeapon) && User.Equipment.Contains(item))
+                User.RefreshStats();
+        }
+
         private void DuraChanged(S.DuraChanged p)
         {
             UserItem item = null;
@@ -3856,8 +3866,7 @@ namespace Client.MirScenes
                 }
 
             if (item == null) return;
-
-            item.CurrentDura = p.CurrentDura;
+            UpdateItemDurability(item, p.CurrentDura);
 
             if (item.CurrentDura == 0)
             {
@@ -4704,9 +4713,8 @@ namespace Client.MirScenes
             }
 
             if (item == null) return;
-
             item.MaxDura = p.MaxDura;
-            item.CurrentDura = p.CurrentDura;
+            UpdateItemDurability(item, p.CurrentDura);
 
             if (HoverItem == item)
             {
