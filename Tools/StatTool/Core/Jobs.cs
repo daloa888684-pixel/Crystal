@@ -13,6 +13,7 @@ public sealed record Reply
     public bool Crashed { get; init; }
     public string Message { get; init; } = "";
     public Difference? Difference { get; init; }
+    public LevelData? Levels { get; init; }
     public List<string> Lines { get; init; } = [];
 }
 
@@ -30,10 +31,26 @@ public sealed record Reply
 public static class Jobs
 {
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
-    public static bool Is(string[] args) => args.Length > 0 && args[0] is "--导出" or "--看差别" or "--写入" or "--退回" or "--体检";
+    public static bool Is(string[] args) => args.Length > 0 && args[0] is "--导出" or "--看差别" or "--写入" or "--退回" or "--体检" or Leveling.Command;
 
     public static int Run(string[] args, TextWriter output)
     {
+        // 升级页只经管道返回数据，不接受结果文件或写入选项。
+        if (args is [Leveling.Command, ..])
+        {
+            Reply result;
+            try
+            {
+                if (args is not [_, var source]) throw new UserException("升级估算只接受一个服务端文件夹。");
+                var data = Leveling.Read(ServerFolder.Find(source));
+                result = new Reply { Levels = data, Message = $"已读取 {data.Maps.Count} 张常规练级地图。" };
+            }
+            catch (UserException e) { result = new Reply { Error = e.Message }; }
+            catch (Exception e) { result = new Reply { Error = e.ToString(), Crashed = true }; }
+            output.WriteLine(JsonSerializer.Serialize(result, Json));
+            output.Flush();
+            return result.Crashed ? 3 : result.Error.Length > 0 ? 2 : 0;
+        }
         Reply reply;
         int code = 0;
         string? file = null;

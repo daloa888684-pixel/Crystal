@@ -13,6 +13,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="StatTool.Tests" />
     <ProjectReference Include="..\Core\StatTool.Core.csproj" />
   </ItemGroup>
 </Project>

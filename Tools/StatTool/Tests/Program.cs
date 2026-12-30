@@ -21,6 +21,15 @@ Directory.CreateDirectory(root);
 try
 {
     Check(Self("造", server) == 0, "造测试服");
+#if WINDOWS
+    if (args is ["--升级窗口自检"]) return LevelingWindowTests.Run(server);
+#endif
+    LevelingTests.Run(server, Child, Check);
+    if (args is ["--升级自检"])
+    {
+        Console.WriteLine($"升级估算通过 {passed}，失败 {failed}");
+        return failed == 0 ? 0 : 1;
+    }
     byte[] database = File.ReadAllBytes(Path.Combine(server, "Server.MirDB")), exp = File.ReadAllBytes(Path.Combine(server, "Configs", "ExpList.ini"));
     // 几组互不相干的一起跑
     var parts = new[] { Task.Run(() => Self("打", Copy("打架"))), Task.Run(() => Checkups(Copy("体检"))), Task.Run(() => Dangers(Copy("危险"))) };

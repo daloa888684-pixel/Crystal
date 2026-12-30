@@ -4,7 +4,7 @@ using System.Text;
 
 namespace StatTool.App;
 
-/// <summary>主窗口：上面选服务端，下面三页，改表格、体检、退回。真正的活都交给另开的自己去做，见 Jobs。</summary>
+/// <summary>主窗口：上面选服务端，下面四页，改表格、体检、退回、升级估算。真正的活都交给另开的自己去做，见 Jobs。</summary>
 internal sealed class MainForm : Form
 {
     private readonly TextBox _folder = new() { Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 3), PlaceholderText = "把服务端文件夹拖到窗口里（先用测试服）" };
@@ -13,6 +13,7 @@ internal sealed class MainForm : Form
     private readonly Label _problems = new() { AutoSize = true, Margin = new Padding(3, 2, 3, 2), ForeColor = Color.Firebrick, Visible = false };
     private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
     private readonly Button _write;
+    private readonly LevelingPage _leveling;
     private readonly Grid<Change> _changes;
     private readonly Grid<Backup> _backups;
     private readonly TextBox _report = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = SystemColors.Window };
@@ -57,6 +58,10 @@ internal sealed class MainForm : Form
         var undo = Ui.Stack(_backups, note, _backups, Ui.Row(Ui.Button("退回到这次改之前", async (_, _) => await UndoAsync(), true), Ui.Button("打开备份文件夹", (_, _) => { if (_backups.Picked.FirstOrDefault() is { } b) Open(b.Folder); })));
         note.WrapIn(undo);
         AddPage("退回", undo);
+        _leveling = new LevelingPage(EstimateAsync);
+        AddPage("升级要多久", _leveling);
+        _folder.Name = "ServerFolder";
+        _folder.TextChanged += (_, _) => _leveling.ClearView();
 
         _status.WrapIn(this);
         _problems.WrapIn(this);
@@ -167,6 +172,7 @@ internal sealed class MainForm : Form
     private void Forget()
     {
         _seen = null;
+        _leveling.ClearView();
         _write.Enabled = false;
         _changes.Show([]);
         _problems.Visible = false;
@@ -185,20 +191,36 @@ internal sealed class MainForm : Form
         try
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true };
-            foreach (string arg in new[] { job, _server!, other, "--结果", answer }) start.ArgumentList.Add(arg);
+            bool leveling = job == Leveling.Command;
+            if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(typeof(MainForm).Assembly.Location);
+            string[] args = leveling ? [job, _server!] : [job, _server!, other, "--结果", answer];
+            foreach (string arg in args) start.ArgumentList.Add(arg);
             using var process = _job = Process.Start(start)!;
-            while (await process.StandardOutput.ReadLineAsync() is { } line) if (line.Length is > 0 and < 200 && !line.StartsWith('　')) Say(line);
-            await process.WaitForExitAsync();
-            var reply = Jobs.Read(answer);
+            Reply reply;
+            if (leveling)
+            {
+                string json = await process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                reply = System.Text.Json.JsonSerializer.Deserialize<Reply>(json) ??
+                    new Reply { Error = "没有读到升级数据，请重新选择数据库。" };
+            }
+            else
+            {
+                while (await process.StandardOutput.ReadLineAsync() is { } line)
+                    if (line.Length is > 0 and < 200 && !line.StartsWith('　')) Say(line);
+                await process.WaitForExitAsync();
+                reply = Jobs.Read(answer);
+            }
             if (reply.Error.Length > 0) { Say(reply.Crashed ? "程序出错了，没有做成。" : reply.Error.Split('\n')[0], true); Program.ShowError(this, reply.Error, reply.Crashed); return null; }
             Say(reply.Message);
             return reply;
         }
-        catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException) { Program.ShowError(this, "另开进程没有成功：" + error.Message, false); return null; }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or System.Text.Json.JsonException) { Program.ShowError(this, "另开进程没有成功：" + error.Message, false); return null; }
         finally
         {
             _job = null;
-            if (result == null) try { File.Delete(answer); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            if (result == null && job != Leveling.Command) try { File.Delete(answer); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             _busy = false;
             _tabs.Tag = null;
             _tabs.Enabled = _folder.Enabled = true;
@@ -247,6 +269,36 @@ internal sealed class MainForm : Form
         Forget();
         FillBackups();
         Say(reply.Message + "下次开服生效。不满意在「退回」里退。");
+    }
+
+    private async Task EstimateAsync(bool pick)
+    {
+        if (_busy) return;
+        string source = _folder.Text.Trim().Trim('"');
+        if (pick || source.Length == 0)
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "选择服务端数据库",
+                Filter = "服务端数据库 (Server.MirDB)|Server.MirDB",
+                InitialDirectory = _server ?? ""
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            source = dialog.FileName;
+        }
+        if (File.Exists(source))
+        {
+            if (!Path.GetFileName(source).Equals(EngineHost.Database, StringComparison.OrdinalIgnoreCase))
+            {
+                Say("请选择 Server.MirDB。", true);
+                return;
+            }
+            source = Path.GetDirectoryName(Path.GetFullPath(source))!;
+        }
+        _leveling.ClearView();
+        if (!Choose(source, quiet: true)) return;
+        Say("正在读取刷怪、地图和每级经验…");
+        if (await DoAsync(Leveling.Command, "") is { Levels: { } data }) _leveling.ShowData(data);
     }
 
     private async Task CheckupAsync()
