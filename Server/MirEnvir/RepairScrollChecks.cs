@@ -46,7 +46,8 @@ public static class RepairScrollChecks
             string reason = Conflict(item);
             if (reason.Length == 0) continue;
             string where = $"数据检查｜Server.MirDB 物品编号 {item.Index} {item.Name}，";
-            if (item.Index is 707 or 708 && item.Shape == 0 && item.Name == $"战神油[{item.Index}]" &&
+            if (item.Index is 707 or 708 && item.Shape == 0 &&
+                (item.Name == $"战神油[{item.Index}]" || item.Name == (item.Index == 707 ? "WarGodOil" : "[H]WarGodOil")) &&
                 item.ToolTip == OriginalTip && items.Count(i => i.Index == item.Index) == 1 &&
                 items.Count(i => string.Equals(i.Name?.Replace(" ", ""), item.Name, StringComparison.OrdinalIgnoreCase)) == 1)
             {
