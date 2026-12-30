@@ -972,6 +972,7 @@ namespace ServerPackets
         public short TitleIndex;
         public string TitleName = string.Empty;
         public Color TitleColour = Color.White;
+        public RankNameFormat RankName;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -1018,6 +1019,8 @@ namespace ServerPackets
             TitleIndex = reader.ReadInt16();
             TitleName = reader.ReadString();
             TitleColour = Color.FromArgb(reader.ReadInt32());
+            // 英雄包在这里还有主人名，不能当作玩家的可选字段。
+            if (Index == (short)ServerPacketIds.ObjectPlayer) RankName = RankNameFormat.Read(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -1066,6 +1069,7 @@ namespace ServerPackets
             writer.Write(TitleIndex);
             writer.Write(TitleName ?? string.Empty);
             writer.Write(TitleColour.ToArgb());
+            if (Index == (short)ServerPacketIds.ObjectPlayer) RankName.Write(writer);
         }
     }
 
@@ -7103,6 +7107,7 @@ namespace ServerPackets
         public short TitleIndex;
         public string TitleName = string.Empty;
         public Color TitleColour = Color.White;
+        public RankNameFormat RankName;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -7111,6 +7116,7 @@ namespace ServerPackets
             TitleIndex = reader.ReadInt16();
             TitleName = reader.ReadString();
             TitleColour = Color.FromArgb(reader.ReadInt32());
+            RankName = RankNameFormat.Read(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -7120,6 +7126,7 @@ namespace ServerPackets
             writer.Write(TitleIndex);
             writer.Write(TitleName ?? string.Empty);
             writer.Write(TitleColour.ToArgb());
+            RankName.Write(writer);
         }
     }
 

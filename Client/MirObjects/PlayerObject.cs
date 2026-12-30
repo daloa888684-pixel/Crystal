@@ -166,6 +166,7 @@ namespace Client.MirObjects
             TitleIndex = info.TitleIndex;
             TitleName = info.TitleName;
             TitleColour = info.TitleColour;
+            _rankName = info.RankName;
 
             ProcessBuffs();
 
@@ -5195,7 +5196,8 @@ namespace Client.MirObjects
 
         private void CreateNameLabel()
         {
-            NameLabel = GetOrCreateLabel(Name, GetRebirthNameColour(), Color.Transparent, false, true);
+            var lines = RankLines();
+            NameLabel = GetOrCreateLabel(lines == null ? Name : lines[^1], GetRebirthNameColour(), Color.Transparent, false, true);
         }
 
         private void CreateGuildLabel()
@@ -5227,11 +5229,10 @@ namespace Client.MirObjects
 
             if (NameLabel != null)
             {
-                NameLabel.Text = Name;
                 NameLabel.Location = new Point(DisplayRectangle.X + MapCellSize.NameOffset(NameLabel.Size.Width), DisplayRectangle.Y - (31 - NameLabel.Size.Height / 2) + (Dead ? 35 : 8));
                 NameLabel.Draw();
 
-                DrawRebirthTitle(NameLabel.Location.Y); //名字上方：几转 + 称号
+                DrawRebirthTitle(DrawRankLines(NameLabel.Location.Y)); //名字上方：几转 + 称号
             }
         }
 

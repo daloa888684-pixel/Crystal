@@ -98,9 +98,11 @@ try
         return failed;
     }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
+    if (args is ["--动态名字自检"]) { RankNameTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     Encodings();
     Rules();
     NamedReferences();
+    RankNameTests.Run(work, Check);
     Databases();
     Whole();
     SafetyTests.Run(work, Check);

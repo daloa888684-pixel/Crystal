@@ -529,6 +529,11 @@ namespace Server.MirObjects
         public void ParseAct(List<NPCActions> acts, string line)
         {
             var parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 0 && parts[0].Equals("SETRANKLEVELNAME", StringComparison.OrdinalIgnoreCase))
+            {
+                RankNameTemplate.Parse(acts, parts);
+                return;
+            }
 
             parts = ParseArguments(parts);
 
@@ -3332,6 +3337,11 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
                 ScriptRun.Step();
+                if (act.Type == ActionType.SetRankLevelName)
+                {
+                    ScriptPoint.Reject("SETRANKLEVELNAME 需要玩家，不能在这里设置名字");
+                    continue;
+                }
                 if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Type == ActionType.GomGuildCastle ? act.Params.ToList() : WorldParams(act.Params);
                 using var filled = new ScriptVars.FilledScope(act.Params, param);
@@ -3499,6 +3509,11 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
                 ScriptRun.Step();
+                if (act.Type == ActionType.SetRankLevelName)
+                {
+                    player.SetRankName(act.RankTemplate);
+                    continue;
+                }
                 bool giftFailed = false;
                 if (act.Type == ActionType.InvalidCost)
                 {
@@ -5361,6 +5376,11 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = act.Source.Enter();
                 ScriptRun.Step();
+                if (act.Type == ActionType.SetRankLevelName)
+                {
+                    ScriptPoint.Reject("SETRANKLEVELNAME 需要玩家，不能在这里设置名字");
+                    continue;
+                }
                 if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
                 List<string> param = act.Params.Select(t => FindVariable(monster, t)).ToList();
 

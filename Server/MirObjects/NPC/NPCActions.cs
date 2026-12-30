@@ -3,6 +3,7 @@ namespace Server.MirObjects
     public class NPCActions
     {
         public ActionType Type;
+        internal RankNameTemplate RankTemplate;
         internal readonly ScriptPoint Source = ScriptPoint.Current;
         public List<string> Params = new List<string>();
 
@@ -168,5 +169,6 @@ namespace Server.MirObjects
         ClassicGom, //老 GOM 常用命令第二批，要有玩家（claude/gom-cmd2-basic）
         ClassicGomWorld, //老 GOM 常用命令第二批，没有玩家也能用（claude/gom-cmd2-basic）
         CloseNpcDialog, //CLOSE（claude/script-blank-lines）
+        SetRankLevelName,
     }
 }
