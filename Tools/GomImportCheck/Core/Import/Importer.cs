@@ -93,6 +93,7 @@ public sealed partial class Importer
         _progress("搬物品…");
         ImportItems();
         CheckTradeProducts();
+        bool canWear = EquipmentSettings();
         _progress("搬怪物…");
         ImportMonsters();
         _progress("对技能…");
@@ -113,7 +114,7 @@ public sealed partial class Importer
         Compare(before);
         WriteTables();
 
-        if (!_options.Trial && !_result.Checks.NeedsStartChoice && (!isolated || ImportReport.Conclusion(_result).Good))
+        if (!_options.Trial && canWear && _result.Checks.CanStart && (!isolated || ImportReport.Conclusion(_result).Good))
         {
             _result.TestServer = FolderTools.Fresh(Path.Combine(_options.Output, "测试服"));
             new ServerWriter(_result, _progress, isolated).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));
@@ -377,7 +378,7 @@ public sealed partial class Importer
         {
             string field = row.Table.Columns[column].Trim();
             string text = column < row.Cells.Length ? row.Cells[column].Trim() : "";
-            string At(string why) => kind == "物品" && field.ToUpperInvariant() is "HP" or "MP" or "体力" or "魔法" or "COLOR" or "NAMECOLOR" or "物品颜色"
+            string At(string why) => kind == "物品" && field.ToUpperInvariant() is "HP" or "MP" or "体力" or "生命" or "生命值" or "魔法" or "魔法值" or "COLOR" or "NAMECOLOR" or "NAMECOLOUR" or "物品颜色" or "名字颜色" or "名称颜色" or "物品名称颜色"
                 ? $"{row.Where}，{why}" : why;
             bool any = _rules.Any(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase));
             var rules = _rules.Where(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase) && r.Covers(mode)).ToList();
@@ -389,11 +390,11 @@ public sealed partial class Importer
             }
             foreach (var rule in rules)
             {
-                if (rule.To is Import.Tables.Health or Import.Tables.Mana)
+                if (rule.To is Import.Tables.Health or Import.Tables.Mana or Import.Tables.NameColor)
                 {
                     if (text.Length == 0) continue;
                     equipment ??= [];
-                    string target = rule.To == Import.Tables.Health ? "HP" : "MP";
+                    string target = rule.To switch { Import.Tables.Health => "HP", Import.Tables.Mana => "MP", _ => Import.Tables.NameColor };
                     if (!equipment.TryGetValue(target, out var entries)) equipment[target] = entries = [];
                     entries.Add((field, text));
                     continue;
@@ -466,7 +467,10 @@ public sealed partial class Importer
             {
                 // 没有依据：先借一件同类、已经对上的，再不行借引擎里随便一件同类的，保证看得见、好认
                 var type = rows.First(r => r.Name == entry.Users[0]).Type;
-                var borrowed = rows.FirstOrDefault(r => r.Type == type && r.Reference != null).Reference ?? _names.Items.FirstOrDefault(i => i.Type == type) ?? _names.Items.FirstOrDefault();
+                var regular = type switch { ItemType.FashionArmour => ItemType.Armour, ItemType.FashionWeapon => ItemType.Weapon, _ => type };
+                var borrowed = rows.FirstOrDefault(r => r.Type == type && r.Reference != null).Reference ??
+                    _names.Items.FirstOrDefault(i => i.Type == type) ?? _names.Items.FirstOrDefault(i => i.Type == regular) ??
+                    (kind == LookBook.Icon ? _names.Items.FirstOrDefault() : null);
                 if (borrowed == null) return (0, "引擎里一个同类物品都没有，先放 0 号");
                 return (kind == LookBook.Icon ? borrowed.Image : Math.Max((short)0, borrowed.Shape), $"没有依据，先借“{borrowed.Name}”的");
             });
@@ -486,7 +490,7 @@ public sealed partial class Importer
                 continue;
             }
             var existing = world.GetItemInfo(key);
-            var item = BuildItem(row, name, mode, type, reference, out var fields);
+            var item = BuildItem(row, name, mode, type, reference, out var fields, out byte? color);
             if (Regex.IsMatch(name, @"(\d|\[[^\]]*\])$")) lastDigit++;
             if (existing != null)
             {
@@ -521,9 +525,10 @@ public sealed partial class Importer
             {
                 if (fields.Contains(Import.Tables.Look))
                     item.Image = (ushort)ShandaNumber(LookBook.Icon, LookNumber(row, "Looks"), name, item.Image);
-                if (fields.Contains(Import.Tables.Shape) && type is ItemType.Armour or ItemType.Weapon)
+                if (fields.Contains(Import.Tables.Shape) && type is ItemType.Armour or ItemType.Weapon or ItemType.FashionArmour or ItemType.FashionWeapon)
                     item.Shape = (short)ShandaNumber(WornLook(type)!, LookNumber(row, "Shape"), name, item.Shape);
             }
+            if (color.HasValue) _result.ItemNameColors[item.Index] = color.Value;
             _result.Items.Add(item);
             TrackItemUse(item, row, mode);
         }
@@ -532,22 +537,23 @@ public sealed partial class Importer
 
     private static string FirstText(Row row, params string[] columns) => columns.Select(row.Text).FirstOrDefault(t => t.Length > 0) ?? "";
     private static string Whole(double value) => ((long)Math.Clamp(value, -1e15, 1e15)).ToString(CultureInfo.InvariantCulture);
-    private static string? WornLook(ItemType type) => type switch { ItemType.Armour => LookBook.Armour, ItemType.Weapon => LookBook.Weapon, ItemType.Shield => LookBook.Shield, _ => null };
+    private static string? WornLook(ItemType type) => type switch { ItemType.Armour or ItemType.FashionArmour => LookBook.Armour, ItemType.Weapon or ItemType.FashionWeapon => LookBook.Weapon, ItemType.Shield => LookBook.Shield, _ => null };
 
     private ItemType TypeOf(int mode) =>
         _rules.FirstOrDefault(r => r.Table == "分类" && r.Modes != "*" && r.Covers(mode)) is { } rule && Enum.TryParse(rule.To, true, out ItemType type) ? type : ItemType.Nothing;
 
-    private ItemInfo BuildItem(Row row, string name, int mode, ItemType type, ItemInfo? reference, out HashSet<string> fields)
+    private ItemInfo BuildItem(Row row, string name, int mode, ItemType type, ItemInfo? reference, out HashSet<string> fields, out byte? color)
     {
         const string kind = "物品";
         var item = new ItemInfo { Name = name, Type = type, ToolTip = "" };
         var values = Convert(kind, row, name, mode, out var special, type);
+        color = values.Remove(Import.Tables.NameColor, out double palette) ? (byte)palette : null;
         fields = special;
         if (type == ItemType.Nothing && mode is not (44 or 45 or 46 or 47)) Note(kind, name, $"{mode} 类在引擎里没有对应的物品类型，搬成了普通物品，只能放背包、交给脚本");
         if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，UnbindList.txt 里也没有它的编号");
         if (type == ItemType.Medal) Note(kind, name, "当勋章搬的，要在引擎里打开扩展装备位才戴得上");
-        if (mode == 10) item.RequiredGender = RequiredGender.Male;
-        if (mode == 11) item.RequiredGender = RequiredGender.Female;
+        if (mode is 10 or 66) item.RequiredGender = RequiredGender.Male;
+        if (mode is 11 or 67) item.RequiredGender = RequiredGender.Female;
 
         int shape = (int)Math.Clamp(row.Number("Shape"), int.MinValue, int.MaxValue), seconds = special.Contains(Import.Tables.Time) ? (int)Math.Clamp(row.Number("MAC2"), 0, int.MaxValue) : 0;
         if (special.Contains(Import.Tables.Look)) item.Image = (ushort)Pick(LookBook.Icon, LookNumber(row, "Looks"), reference?.Image);
@@ -580,7 +586,7 @@ public sealed partial class Importer
         {
             switch (type)
             {
-                case ItemType.Armour or ItemType.Weapon or ItemType.Shield:
+                case ItemType.Armour or ItemType.Weapon or ItemType.FashionArmour or ItemType.FashionWeapon or ItemType.Shield:
                     item.Shape = (short)Math.Min(short.MaxValue, Pick(WornLook(type)!, _options.UseShandaNumbers ? LookNumber(row, "Shape") : Whole(shape), reference?.Shape));
                     break;
                 case ItemType.Potion:

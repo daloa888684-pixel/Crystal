@@ -76,7 +76,7 @@ internal static class MappingChecksTests
         Check("英文列落到装备上", shoe.Stats[Stat.HP] == 12 && shoe.Stats[Stat.MP] == 9);
         Check("两列不一致只留无冲突一项", ring.Stats[Stat.HP] == 0 && ring.Stats[Stat.MP] == 33 &&
             r.Lost.Any(l => l.Name == "青铜戒" && l.Reason.Contains("不一致") && l.Reason.Contains("第 6 行")));
-        Check("不认的颜色不改等级", r.Lost.Any(l => l.Name == "青铜甲" && l.Field == "物品颜色" && l.Reason.Contains("颜色")));
+        Check("模板颜色按实际编号独立保留", r.ItemNameColors.GetValueOrDefault(armour.Index) == 4 && armour.Grade == ItemGrade.None);
         Check("错误数值定位到原文件行", r.Lost.Count(l => l.Name == "坏数值" && l.Reason.Contains("StdItems.csv 第 7 行")) == 2);
         Check("重名装备不改价不另发号", armour.Price == 121 && !r.Items.Any(i => i.Name == "青 铜 甲") &&
             r.Remarks.Any(m => m.Skipped && m.Text.Contains("第 3 行") && m.Text.Contains("第 4 行") && m.Text.Contains("31") && m.Text.Contains("32")));

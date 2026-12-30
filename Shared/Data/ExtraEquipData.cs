@@ -116,11 +116,13 @@ public sealed class ExtraEquipTable
     }
 
     /// <summary>这种物品类型有没有任何开着的扩展位能放。</summary>
-    public bool HasSlotFor(ItemType type)
+    public bool HasSlotFor(ItemType type) => FirstSlotFor(type) >= 0;
+
+    public int FirstSlotFor(ItemType type)
     {
         for (int i = BaseSlots; i < TotalSlots; i++)
-            if (CanEquip(i, type)) return true;
-        return false;
+            if (CanEquip(i, type)) return i;
+        return -1;
     }
 
     /// <summary>
@@ -168,6 +170,8 @@ public sealed class ExtraEquipTable
             case ItemType.SoulOrb: return "魂珠";
             case ItemType.BloodStone: return "血石";
             case ItemType.Medal: return "勋章";
+            case ItemType.FashionArmour: return "时装衣服";
+            case ItemType.FashionWeapon: return "时装武器";
             default: return null;
         }
     }
@@ -207,6 +211,8 @@ public sealed class ExtraEquipTable
             case ItemType.SoulOrb:
             case ItemType.BloodStone:
             case ItemType.Medal:
+            case ItemType.FashionArmour:
+            case ItemType.FashionWeapon:
                 return true;
             default:
                 return false;

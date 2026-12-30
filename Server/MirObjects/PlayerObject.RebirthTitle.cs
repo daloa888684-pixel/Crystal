@@ -115,10 +115,24 @@ namespace Server.MirObjects
             return RebirthTitleConfig.GetList(kind).TryGetValue(active, out ExtraLookInfo info) ? info : null;
         }
 
+        private ItemInfo FashionItem(ItemType type)
+        {
+            int slot = ExtraEquipTable.Current.FirstSlotFor(type);
+            if (slot < 0 || Info.Equipment == null || slot >= Info.Equipment.Length) return null;
+            UserItem item = Info.Equipment[slot];
+            if (item?.Info?.Type != type || item.Info.Shape < 0 ||
+                item.CurrentDura == 0 && item.Info.Durability > 0) return null;
+            return item.Info;
+        }
+
         protected override void ApplyLookOverrides()
         {
             if (Info == null) return;
             if (!ScriptFashionShown) return;
+
+            // 实物只覆盖外观。原武器、衣服仍各占原位，授权时装优先。
+            if (FashionItem(ItemType.FashionArmour) is { } dress) Looks_Armour = dress.Shape;
+            if (FashionItem(ItemType.FashionWeapon) is { } weapon) Looks_Weapon = weapon.Shape;
 
             ExtraLookInfo fashion = GetActiveLook(1);
             if (fashion != null)

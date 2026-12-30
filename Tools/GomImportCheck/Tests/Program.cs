@@ -9,6 +9,7 @@ using Server.MirEnvir;
 
 if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
+if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();
 if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
 if (args is ["--成品试开"]) return SafetyTests.ProductHost();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
@@ -57,8 +58,9 @@ if (args is ["--搬入", var from, var server, var output, ..])
     var moved = Importer.Run(new() { Version = from, Server = server, Output = output, Trial = !args.Contains("正式"), KeepWorld = args.Contains("加进现有") }, Console.WriteLine);
     if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, self, Console.WriteLine);
     Console.WriteLine(ImportReport.Write(moved));
-    Console.WriteLine($"{ImportReport.Conclusion(moved)} {watch.Elapsed.TotalSeconds:0.0} 秒");
-    return 0;
+    var verdict = ImportReport.Conclusion(moved);
+    Console.WriteLine($"{verdict} {watch.Elapsed.TotalSeconds:0.0} 秒");
+    return verdict.Good ? 0 : 1;
 }
 if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
 
@@ -91,6 +93,13 @@ try
     {
         var sample = SafetyTests.Products(work, Check);
         if (failed == 0 && args[0] == "--成品试走") await SafetyTests.TryProducts(sample.TestServer, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
+    if (args is ["--装备试搬自检"] or ["--装备进服自检"])
+    {
+        var migration = EquipmentMigrationTests.Run(work, Check);
+        if (args[0] == "--装备进服自检") await ImportedWearTests.Play(migration, self, Check);
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
@@ -149,6 +158,7 @@ try
     await NewPlayerTests.Run(work, self, Check);
     await MapQuestTests.Run(work, self, Check);
     SiegeImportTests.Run(work, Check);
+    await ImportedWearTests.Play(EquipmentMigrationTests.Run(work, Check), self, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);

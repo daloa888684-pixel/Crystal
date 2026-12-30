@@ -3502,6 +3502,7 @@ namespace Server.MirEnvir
             // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
             CheckRegionalData();
             CrossSiege.Load();
+            ItemNameColors.Load(this);
             CustomEquipmentSets.Bind(); //套装里的物品名对上数据库（claude/custom-equipment-sets）
 
             BuffInfoList.Clear();

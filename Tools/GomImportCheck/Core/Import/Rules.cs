@@ -39,9 +39,9 @@ public static class Tables
 
     // 引擎字段里带 〔〕 的，不是照抄一个数，由程序按说明处理
     public const string Ignore = "〔不搬〕", Tell = "〔没搬，列出来〕", Look = "〔外观对照表〕", Behaviour = "〔怪物行为对照表〕", Requirement = "〔需要条件〕", Speed = "〔武器攻速〕", Source = "〔强度或神圣〕",
-        Special = "〔特殊戒指〕", Stack = "〔持久或叠加〕", Shape = "〔用途〕", Time = "〔持续时间〕", Count = "〔触发编号〕", Cost = "〔耗蓝〕", Health = "〔装备体力〕", Mana = "〔装备魔法〕";
+        Special = "〔特殊戒指〕", Stack = "〔持久或叠加〕", Shape = "〔用途〕", Time = "〔持续时间〕", Count = "〔触发编号〕", Cost = "〔耗蓝〕", Health = "〔装备体力〕", Mana = "〔装备魔法〕", NameColor = "〔名字颜色〕";
 
-    public static readonly string[] Handled = [Ignore, Tell, Look, Behaviour, Requirement, Speed, Source, Special, Stack, Shape, Time, Count, Cost, Health, Mana];
+    public static readonly string[] Handled = [Ignore, Tell, Look, Behaviour, Requirement, Speed, Source, Special, Stack, Shape, Time, Count, Cost, Health, Mana, NameColor];
 
     private const string Formula = "两边伤害公式不一样，照抄会很强或者很弱，继续用引擎的";
 
@@ -53,7 +53,7 @@ public static class Tables
     /// </summary>
     public static List<FieldRule> DefaultFields()
     {
-        const string potions = "0 1", weapons = "5 6", luckNecklace = "19", accuracy = "20 24", speedNecklace = "21", speedRing = "23";
+        const string potions = "0 1", weapons = "5 6 68 69", luckNecklace = "19", accuracy = "20 24", speedNecklace = "21", speedRing = "23";
         var list = new List<FieldRule>();
         foreach (var (mode, type, note) in new[]
         {
@@ -62,6 +62,7 @@ public static class Tables
             ("22", "Ring", "戒指"), ("23", "Ring", "戒指"), ("24", "Bracelet", "手镯"), ("25", "Amulet", "护身符和毒药"), ("26", "Bracelet", "手镯"), ("30", "Torch", "照明；Source 是 1 的当勋章（Medal），要在引擎里开扩展装备位"), ("31", "Nothing", "捆装物品；有触发编号的自动变成脚本物品"),
             ("40", "Meat", "肉"), ("41", "Quest", "任务物品"), ("42", "CraftingMaterial", "制作原料"), ("43", "Ore", "矿石"), ("48", "Shield", "盾牌"), ("51", "Amulet", "符"),
             ("52", "Boots", "鞋子"), ("62", "Boots", "鞋子"), ("53", "Stone", "宝石"), ("63", "Stone", "宝石"), ("54", "Belt", "腰带"), ("64", "Belt", "腰带"),
+            ("66", "FashionArmour", "时装男衣"), ("67", "FashionArmour", "时装女衣"), ("68", "FashionWeapon", "时装武器"), ("69", "FashionWeapon", "时装武器"),
         }) list.Add(R("分类", mode, "StdMode", type, "", note));
 
         list.AddRange([
@@ -73,20 +74,20 @@ public static class Tables
             R("物品", "*", "DC", "MinDC"), R("物品", "*", "DC2", "MaxDC"), R("物品", "*", "MC", "MinMC"), R("物品", "*", "MC2", "MaxMC"), R("物品", "*", "SC", "MinSC"), R("物品", "*", "SC2", "MaxSC"),
             R("物品", potions, "AC", "HP", "", "加血"), R("物品", potions, "MAC", "MP", "", "加蓝"), R("物品", potions, "AC2", "AttackSpeed", "", "加速度"), R("物品", potions, "MAC2", Time, "", "持续几秒；大于 0 的当作限时加属性的药"),
             R("物品", weapons, "AC", "Luck", "", "幸运"), R("物品", weapons, "AC2", "Accuracy", "", "准确"), R("物品", weapons, "MAC", "Luck", "*-1", "诅咒"), R("物品", weapons, "MAC2", Speed, "", "大于 10 的是加攻速，10 以内是减攻速"),
-            R("物品", weapons, "Source", Source, "", "1 到 10 是强度，负数是神圣"), R("物品", "5 6 30", "AniCount", Special, "", "111 隐身、112 传送、113 麻痹、114 复活…"),
+            R("物品", weapons, "Source", Source, "", "1 到 10 是强度，负数是神圣"), R("物品", "5 6 30 68 69", "AniCount", Special, "", "111 隐身、112 传送、113 麻痹、114 复活…"),
             R("物品", luckNecklace, "AC2", "MagicResist", "", "魔法躲避"), R("物品", luckNecklace, "MAC", "Luck", "*-1", "诅咒"), R("物品", luckNecklace, "MAC2", "Luck", "", "幸运"),
             R("物品", accuracy, "AC2", "Accuracy", "", "准确"), R("物品", accuracy, "MAC2", "Agility", "", "敏捷"),
             R("物品", speedNecklace, "AC", "AttackSpeed", "", "攻速加"), R("物品", speedNecklace, "MAC", "AttackSpeed", "*-1", "攻速减"), R("物品", speedNecklace, "AC2", "HealthRecovery", "", "体力恢复"), R("物品", speedNecklace, "MAC2", "SpellRecovery", "", "魔法恢复"),
             R("物品", speedRing, "AC", "AttackSpeed", "", "攻速加"), R("物品", speedRing, "MAC", "AttackSpeed", "*-1", "攻速减"), R("物品", speedRing, "AC2", "PoisonResist", "", "毒物躲避"), R("物品", speedRing, "MAC2", "PoisonRecovery", "", "中毒恢复"),
         ]);
-        const string gear = "5 6 10 11 15 16 19 20 21 22 23 24 26 30 48 52 53 54 62 63 64";
-        foreach (string field in new[] { "体力", "HP" }) list.Add(R("物品", gear, field, Health, "", "装备加血上限，同值只算一次"));
-        foreach (string field in new[] { "魔法", "MP" }) list.Add(R("物品", gear, field, Mana, "", "装备加蓝上限，同值只算一次，魔攻仍看 MC 和 MC2"));
-        foreach (string field in new[] { "物品颜色", "NameColor", "Color" })
-            list.Add(R("物品", "*", field, Tell, "", "物品模板没有独立的名字颜色，不用装备品级代替"));
+        const string gear = "5 6 10 11 15 16 19 20 21 22 23 24 26 30 48 52 53 54 62 63 64 66 67 68 69";
+        foreach (string field in new[] { "体力", "生命", "生命值", "HP" }) list.Add(R("物品", gear, field, Health, "", "装备加血上限，同值只算一次"));
+        foreach (string field in new[] { "魔法", "魔法值", "MP" }) list.Add(R("物品", gear, field, Mana, "", "装备加蓝上限，同值只算一次，魔攻仍看 MC 和 MC2"));
+        foreach (string field in new[] { "物品颜色", "名字颜色", "名称颜色", "物品名称颜色", "NameColor", "NameColour", "Color" })
+            list.Add(R("物品", "*", field, NameColor, "", "1 到 255 为名字调色板编号，0 沿用默认，不改变品级"));
         // 其余的装备：AC、MAC 就是防御和魔防
         foreach (var (from, to, note) in new[] { ("AC", "MinAC", "防御下限"), ("AC2", "MaxAC", "防御上限"), ("MAC", "MinMAC", "魔防下限"), ("MAC2", "MaxMAC", "魔防上限") })
-            list.Add(R("物品", "10 11 15 16 22 26 48 52 53 54 62 63 64", from, to, "", note));
+            list.Add(R("物品", "10 11 15 16 22 26 48 52 53 54 62 63 64 66 67", from, to, "", note));
         list.Add(R("物品", "30", "Source", Ignore, "", "1 是不会烧完，当勋章"));
         list.Add(R("物品", "30", "AC2", "MaxAC", "", "勋章的防御"));
         list.Add(R("物品", "30", "MAC2", "MaxMAC", "", "勋章的魔防"));

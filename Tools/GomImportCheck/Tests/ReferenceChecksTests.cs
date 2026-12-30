@@ -83,7 +83,7 @@ internal static class ReferenceChecksTests
             first.Lost.Any(l => l.Name == "样例甲" && l.Value == "29" && l.Reason.Contains("第 4 行")));
         Check("相同值一次，护身符不套装备血量", first.Items.Single(i => i.Name == "样例链").Stats[Stat.HP] == 18 &&
             first.Items.Single(i => i.Name == "样例符").Stats[Stat.HP] == 0);
-        Check("特殊物品和颜色标明原行", first.Lost.Any(l => l.Field == "物品颜色" && l.Reason.Contains("StdItems.csv 第 4 行")) &&
+        Check("甲的颜色保留，特殊物品标明原行", first.ItemNameColors.GetValueOrDefault(first.Items.Single(i => i.Name == "样例甲").Index) == 7 &&
             first.Lost.Any(l => l.Name == "样例符" && l.Field == "MP" && l.Reason.Contains("第 6 行")));
 
         Check("底板原编号和商店原行", first.Remarks.Any(r => r.Kind == "重名引用" && r.Name == "老装备" &&

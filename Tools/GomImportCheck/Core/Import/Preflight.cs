@@ -78,8 +78,14 @@ public sealed partial class ImportChecks
             {
                 if (kept?.Contains(id) == true && engine.TryGetValue(id, out path)) break;
                 if (source.Maps.ContainsKey(map) && files.TryGetValue(id, out path)) break;
-                if (engine.TryGetValue(id, out path)) break;
-                id = source.Maps.GetValueOrDefault(id)?.Alias;
+                // 新编号在底板目录里可能还留着旧图。先沿原表的别名回查，再取最终编号的底板图。
+                if (source.Maps.GetValueOrDefault(id)?.Alias is { Length: > 0 } alias)
+                {
+                    id = alias;
+                    continue;
+                }
+                engine.TryGetValue(id, out path);
+                break;
             }
             if (path != null)
             {
