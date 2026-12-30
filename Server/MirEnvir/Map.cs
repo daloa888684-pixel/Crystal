@@ -514,7 +514,7 @@ namespace Server.MirEnvir
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
-                        if (!Cells[x, y].Valid || skipExistingCells && GetSafeZone(new Point(x, y)) != null) continue;
+                        if (!Cells[x, y].Valid || skipExistingCells && GetLocalSafeZone(new Point(x, y)) != null) continue;
 
                         SpellObject spell = new SpellObject
                         {
@@ -543,7 +543,7 @@ namespace Server.MirEnvir
                     {
                         if (x < 0) continue;
                         if (x >= Width) break;
-                        if (!Cells[x, y].Valid || skipExistingCells && GetSafeZone(new Point(x, y)) != null) continue;
+                        if (!Cells[x, y].Valid || skipExistingCells && GetLocalSafeZone(new Point(x, y)) != null) continue;
 
                         SpellObject spell = new SpellObject
                             {
@@ -2399,7 +2399,19 @@ namespace Server.MirEnvir
             _extraSafeZones.Add(zone);
         }
 
+        // 整图安全只提供保护。局部安全区仍负责回城点、出生范围、边界和治疗格。
+        private SafeZoneInfo wholeMapZone;
+
+        internal bool IsWholeMapZone(SafeZoneInfo zone) => zone != null && zone == wholeMapZone;
+
         public SafeZoneInfo GetSafeZone(Point location)
+        {
+            var local = GetLocalSafeZone(location);
+            if (local != null || MapRestrictions.For(this)?.Safe != true || !ValidPoint(location)) return local;
+            return wholeMapZone ??= new SafeZoneInfo { Info = Info };
+        }
+
+        internal SafeZoneInfo GetLocalSafeZone(Point location)
         {
             foreach (SafeZoneInfo zone in _configuredStartZones)
                 if (Functions.InRange(zone.Location, location, zone.Size))

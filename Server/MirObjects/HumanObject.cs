@@ -1486,6 +1486,7 @@ namespace Server.MirObjects
         protected void DeathDrop(MapObject killer)
         {
             int remaining = this is PlayerObject && PKRules.MaxDropStacks > 0 ? PKRules.MaxDropStacks : int.MaxValue;
+            bool keepEquipment = MapRestrictions.For(CurrentMap)?.KeepEquipment == true;
             var pkbodydrop = true;
 
             if (CurrentMap.Info.NoDropPlayer && (Race == ObjectType.Player || Race == ObjectType.Hero))
@@ -1497,7 +1498,7 @@ namespace Server.MirObjects
                 {
                     var item = Info.Equipment[i];
 
-                    if (item == null)
+                    if (item == null || this is PlayerObject && keepEquipment && !BagSlotTable.IsBagIndex(i))
                         continue;
 
                     if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
@@ -3162,6 +3163,7 @@ namespace Server.MirObjects
                 return;
             }
 
+            if (spell != Spell.None && !MapAllowsSpell(spell)) return;
             if (this is PlayerObject attackPlayer) ScriptTriggers.OnAttack(attackPlayer, spell); //脚本触发（feature-script-vars）
 
             if (Hidden)
@@ -3248,7 +3250,7 @@ namespace Server.MirObjects
             }
 
 
-            if (!Slaying)
+            if (!Slaying && !MapParameters.BlocksSpell(this, Spell.Slaying))
             {
                 magic = GetMagic(Spell.Slaying);
 
@@ -3358,7 +3360,7 @@ namespace Server.MirObjects
                 }
 
                 #region FatalSword
-                magic = GetMagic(Spell.FatalSword);
+                magic = MapParameters.BlocksSpell(this, Spell.FatalSword) ? null : GetMagic(Spell.FatalSword);
 
                 DefenceType defence = DefenceType.ACAgility;
 
@@ -3373,7 +3375,7 @@ namespace Server.MirObjects
                 #endregion
 
                 #region MPEater
-                magic = GetMagic(Spell.MPEater);
+                magic = MapParameters.BlocksSpell(this, Spell.MPEater) ? null : GetMagic(Spell.MPEater);
 
                 if (magic != null)
                 {
@@ -3405,7 +3407,7 @@ namespace Server.MirObjects
                 #endregion
 
                 #region Hemorrhage
-                magic = GetMagic(Spell.Hemorrhage);
+                magic = MapParameters.BlocksSpell(this, Spell.Hemorrhage) ? null : GetMagic(Spell.Hemorrhage);
 
                 if (magic != null)
                 {
@@ -5579,7 +5581,7 @@ namespace Server.MirObjects
         {
             if (target == null || magic == null) return;
 
-            if (CounterAttack == false) return;
+            if (!CounterAttack || MapParameters.BlocksSpell(this, Spell.CounterAttack)) return;
 
             int damageBase = GetAttackPower(Stats[Stat.MinDC], Stats[Stat.MaxDC]);
             if (Envir.Random.Next(0, 100) <= Stats[Stat.Accuracy])
@@ -7159,12 +7161,13 @@ namespace Server.MirObjects
                 finalHit = (bool)data[5];
             if (target == null || !target.IsAttackTarget(this) || target.CurrentMap != CurrentMap || target.Node == null) return;
 
-            if (FatalSword)
+            bool useFatalSword = FatalSword && !MapParameters.BlocksSpell(this, Spell.FatalSword);
+            if (useFatalSword)
                 defence = DefenceType.Agility;
 
             using var skillDamage = ScriptCombatState.EnterSkill(this, userMagic?.Spell ?? Spell.None);
             if (target.Attacked(this, damage, defence, damageWeapon) <= 0) return;
-            if (FatalSword)
+            if (useFatalSword)
             {
                 S.ObjectEffect p = new S.ObjectEffect { ObjectID = target.ObjectID, Effect = SpellEffect.FatalSword };
                 CurrentMap.Broadcast(p, target.CurrentLocation);
@@ -9011,6 +9014,17 @@ namespace Server.MirObjects
 
             magic = GetMagic(spell);
             if (magic == null) return;
+
+            // 原已开启的剑法可以在禁用图关闭。蓄力类即使传 False 也会扣蓝，不能放行。
+            bool closing = spell switch
+            {
+                Spell.Thrusting => state == SpellToggleState.False || state == SpellToggleState.None && Info.Thrusting,
+                Spell.HalfMoon => state == SpellToggleState.False || state == SpellToggleState.None && Info.HalfMoon,
+                Spell.CrossHalfMoon => state == SpellToggleState.False || state == SpellToggleState.None && Info.CrossHalfMoon,
+                Spell.DoubleSlash => state == SpellToggleState.False || state == SpellToggleState.None && Info.DoubleSlash,
+                _ => false
+            };
+            if (!closing && !MapAllowsSpell(spell)) return;
 
             int cost;
             switch (spell)

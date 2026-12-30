@@ -893,6 +893,7 @@ public sealed partial class Importer
         }
         foreach (var map in fresh)
             foreach (var link in map.Movements) link.MapIndex = numbers[link.MapIndex];
+        ImportMapRestrictions(fresh);
         Spawns();
         if (_options.UseShandaNumbers)
         {
