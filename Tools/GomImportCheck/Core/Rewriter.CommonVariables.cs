@@ -53,6 +53,19 @@ public sealed partial class Rewriter
         if (!line.Contains('$')) return null;
         line = VariableTokens(line, out bool refused);
         if (refused) return UnclearVariable;
+        if (command == "READCONFIGFILEITEM")
+        {
+            // 只转换接收变量，路径、区段、键和 FAST / OLDMODE 保持原样。
+            var field = Regex.Match(line, @"(?<=\s)(\$\([^()\s]+\)|[NS]\$[\w-]+)(?=(?:\s+(?:FAST|OLDMODE))*$)", VarOptions);
+            if (field.Success)
+            {
+                string token = field.Value;
+                if (VariableName(token.StartsWith("$(") ? token[2..^1] : token, false) is not { } variable)
+                    return UnclearVariable;
+                line = line[..field.Index] + variable + line[(field.Index + field.Length)..];
+            }
+            return null;
+        }
         if (command is not ("MOV" or "INC" or "DEC" or "SETSTRINGBLANK" or "GAMEGOLD")) return null;
 
         string[] parts = Spaces.Split(line);

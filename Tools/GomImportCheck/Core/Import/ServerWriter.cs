@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
+using Server.MirEnvir;
 
 namespace GomImportCheck.Import;
 
@@ -61,6 +63,13 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
             progress("放进搬好的数据库、脚本、爆率…");
             Copy(database, Path.Combine(building, "Server.MirDB"));
             Scripts(building);
+            if (result.Scan.InitialGlobals.Count > 0)
+            {
+                var initial = new ScriptVars.VarFile();
+                foreach (var (key, value) in result.Scan.InitialGlobals) initial.Global.Int.Add(key, value);
+                using var stream = new FileStream(Path.Combine(building, ScriptVars.FilePath), FileMode.CreateNew);
+                JsonSerializer.Serialize(stream, initial);
+            }
             Edits(building);
             Maps(building);
             MapTitles(building);

@@ -3660,7 +3660,13 @@ namespace Server.MirObjects
                         RunMapMonsterAct(player, param);
                         break;
                     case ActionType.GomGuildCastle:
-                        RunGuildCastleAct(player, param);
+                        if (param[0] != "SUBMITCASTLEWAR") RunGuildCastleAct(player, param);
+                        else if (!SubmitCastleWar(player, param))
+                        {
+                            costFailed = true;
+                            ScriptRun.DropSegmentJumps();
+                            return;
+                        }
                         break;
                     case ActionType.GomSlaveRest:
                         RunSlaveRestAct(player, param);

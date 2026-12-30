@@ -12,6 +12,12 @@ namespace Server.MirObjects
             string[] parts = ParseArguments(ScriptLangTokens(line).ToArray());
             if (parts.Length == 0) return false;
             string command = parts[0].ToUpperInvariant();
+            if (command == "SUBMITCASTLEWAR" && actions != null)
+            {
+                if (parts.Length != 4) return InvalidCost(actions, "应写 SUBMITCASTLEWAR 城堡编号 报名天数 物品名");
+                actions.Add(new NPCActions(ActionType.GomGuildCastle, command, parts[1], parts[2], parts[3]));
+                return true;
+            }
             int count = command switch
             {
                 "CHECKUNDERWAR" or "CHECKCASTLEWARAREA" or "CHECKINWARAREA" => -1,
@@ -92,6 +98,13 @@ namespace Server.MirObjects
                 default:
                     return false;
             }
+        }
+
+        private static bool SubmitCastleWar(PlayerObject player, IList<string> p)
+        {
+            if (!TryScriptCastleNumber(p[1], out var castle)) return false;
+            if (!TryGuildNumber(p[2], 0, 365, out int days)) return ScriptPoint.Reject("报名天数应在 0 到 365 之间");
+            return FindGomItemInfo(p[3]) is { } item && castle.SubmitSiege(player, item, days);
         }
 
         private void RunGuildCastleAct(PlayerObject player, IList<string> p)
@@ -198,12 +211,26 @@ namespace Server.MirObjects
                     break;
                 case "ADDATTACKSABUKALL":
                 case "ADDTOCASTLEWARLIST":
-                    var conquest = ScriptCastle(player, Get(1));
-                    if (conquest == null) return;
+                    string target = Get(1);
+                    ConquestObject conquest;
+                    if (int.TryParse(target, out _))
+                    {
+                        if (!TryScriptCastleNumber(target, out conquest)) return;
+                    }
+                    else conquest = ScriptCastle(player, target);
+                    if (conquest == null)
+                    {
+                        ScriptPoint.Reject($"找不到报名城堡「{Get(1)}」");
+                        return;
+                    }
                     bool all = p[0] == "ADDATTACKSABUKALL" || p.Count < 3 || Get(2) == "*";
                     int dayIndex = p[0] == "ADDATTACKSABUKALL" ? 2 : 3;
                     int delay = 0;
-                    if (p.Count > dayIndex && !TryGuildNumber(Get(dayIndex), 0, 365, out delay)) return;
+                    if (p.Count > dayIndex && !TryGuildNumber(Get(dayIndex), 0, 365, out delay))
+                    {
+                        ScriptPoint.Reject("报名天数应在 0 到 365 之间");
+                        return;
+                    }
                     GuildObject applicant = all ? null : ScriptGuild(player, Get(2));
                     if (all || applicant != null)
                         conquest.RegisterScriptWar(all ? Envir.Guilds : new[] { applicant }.AsEnumerable(), delay);

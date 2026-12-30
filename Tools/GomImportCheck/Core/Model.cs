@@ -60,6 +60,8 @@ public sealed class ScanResult
     public List<(string File, string Page, bool Big)> LaidPages { get; } = [];
     /// <summary>相对“改好的”文件夹的路径 → 内容。</summary>
     public SortedDictionary<string, string> Output { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<string, long> InitialGlobals { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<string, string> ScriptPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> Encodings { get; } = [];
     public int ScriptFiles { get; set; }
     /// <summary>改好的脚本再交给引擎载入一遍的结果。</summary>
