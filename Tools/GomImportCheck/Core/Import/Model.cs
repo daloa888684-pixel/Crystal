@@ -56,6 +56,7 @@ public sealed class ImportResult
     /// <summary>搬进来的每一条，写进明细给用户核对。</summary>
     public List<ItemInfo> Items { get; } = [];
     public List<MonsterInfo> Monsters { get; } = [];
+    public List<ItemUse> ItemUses { get; } = [];
     public List<MagicInfo> Magics { get; } = [];
     public List<string> MissingMaps { get; } = [];
     /// <summary>地图编号 → 版本里的 .map 文件。客户端也要放同一份。</summary>

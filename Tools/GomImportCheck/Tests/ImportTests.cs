@@ -68,7 +68,7 @@ internal static class ImportTests
         Check("没有对应的条件列出来", trial.Lost.Any(l => l is { Name: "样例转生戒", Field: "Need" }));
         Check("没有对应的字段列出来", trial.Lost.Any(l => l is { Name: "样例怪物件", Field: "Reserved", Value: "9" }) && trial.Lost.Any(l => l is { Table: "怪物", Field: "MP" }) && !trial.Lost.Any(l => l.Field == "WalkStep") && trial.Lost.Any(l => l is { Table: "技能", Field: "Power" }));
         Check("护身符按张", Item(trial, "护身符") is { Type: ItemType.Amulet, Shape: 0, StackSize: 100, Price: 10 });
-        Check("触发、勋章、叠加", Item(trial, "样例令牌") is { Type: ItemType.Script, Shape: 3 } && Item(trial, "样例勋章").Type == ItemType.Medal && Item(trial, "样例矿渣") is { StackSize: 50, Weight: 1 });
+        Check("缺页令牌保留原物、勋章、叠加", Item(trial, "样例令牌") is { Type: ItemType.Nothing, Shape: 0 } && Item(trial, "样例勋章").Type == ItemType.Medal && Item(trial, "样例矿渣") is { StackSize: 50, Weight: 1 });
         var boss = Monster(trial, "样例教主");
         Check("怪物", boss is { Level: 200, AI: 11, CoolEye: 100, Undead: true, AttackSpeed: 65535, MoveSpeed: 600 } && (int)boss.Image == 34 && boss.Stats[Stat.HP] == 90000 && boss.Stats[Stat.MinAC] == 20 && boss.Stats[Stat.MaxAC] == 20 && boss.Stats[Stat.MaxDC] == 90 && boss.Stats[Stat.Agility] == 15 && boss.Stats[Stat.Accuracy] == 17);
         Check("怪物名带数字也对得上", Monster(trial, "沃玛教主1") is { AI: 11, Image: global::Monster.WoomaTaurus } && Monster(trial, "鹿") is { AI: 2, Image: global::Monster.Deer } && Monster(trial, "样例卫士").AI == 6);

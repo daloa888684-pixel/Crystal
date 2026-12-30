@@ -6899,6 +6899,12 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
+                    if (NPCSegment.TryFixedPack(this, item) is bool opened)
+                    {
+                        if (opened) break;
+                        Enqueue(p);
+                        return;
+                    }
                     if (ScriptGivesItem(item.Info.Shape) && StackNeedsSpace(item, p)) return;
                     NPCSegment.RememberUsedItem(this, item); //<$USEITEMNAME>（claude/gom-cmd3-values）
                     CallDefaultNPC(DefaultNPCType.UseItem, item.Info.Shape);
