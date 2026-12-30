@@ -215,6 +215,46 @@ internal static class Program
             {
                 set.Invoke(null, [item, details]);
                 Check(Read("LOOKS") == 15 && Read("IMAGE") == 20015 && item.Info.Image == 65535, "单件优先且不改资料");
+
+            var segment = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(NPCSegment));
+            var run = typeof(NPCSegment).GetMethod("RunGomItemAct", Hidden)!;
+            var pointType = typeof(NPCSegment).Assembly.GetType("Server.MirObjects.ScriptPoint", true)!;
+            var log = Server.MessageQueue.Instance.MessageLog;
+            actor.Info = new CharacterInfo { Name = "演练角色" };
+            actor.Info.Equipment[(int)EquipmentSlot.Armour] = item;
+
+            void Change(string raw, int expected, bool invalid = false, string op = "=")
+            {
+                const string command = "CHANGEITEMLOOKS";
+                object point = Activator.CreateInstance(pointType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null, ["外观原文件.txt", 29, command, null], null)!;
+                using var scope = (IDisposable)pointType.GetMethod("Enter")!.Invoke(point, [null])!;
+                int before = log.Count;
+                var args = new List<string> { command, "0", op, raw };
+                Check((bool)run.Invoke(segment, [actor, args])!, "识别修改物品外观命令");
+                Check(Read("IMAGE") == expected && Read("LOOKS") == ShandaLooks.ScriptNumber(expected) &&
+                    item.Info.Image == 65535 && item.Count == 301, $"单件图标 {op} {raw}，模板和数量不变");
+                if (!invalid)
+                    Check(log.Count == before, $"合法图标不报错 {raw}");
+                else
+                {
+                    string report = log.Skip(before).Single();
+                    Check(report.Contains("脚本报错｜外观原文件.txt｜第 29 行｜") && report.Contains("图标"),
+                        $"图标出错只报一次，保留原文件和行号 {raw}");
+                }
+            }
+
+            int originalNumber = Read("LOOKS");
+            Change("15", 15);
+            Change($"SD:{originalNumber}", 20015);
+            Change("SD:0", 20000);
+            Change("SD:45535", 65535);
+            Change("sd:15", 20015);
+            foreach (string raw in new[] { "SD:-1", "SD:45536", "SD:", "SD:1.5", "SD:2147483648", "65536", "-1" })
+                Change(raw, 20015, invalid: true);
+            Change("SD:15", 20015, invalid: true, op: "+");
+            Change("20015", 20015);
+            Change("0", 65535);
             }
             finally { set.Invoke(null, [item, empty]); }
 

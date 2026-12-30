@@ -79,7 +79,7 @@ namespace Client.MirObjects
                 BodyLibrary = Libraries.NPCs[Image];
             else if (Image >= 1000 && Image < 1100 && Image - 1000 < Libraries.Flags.Length)
                 BodyLibrary = Libraries.Flags[Image - 1000];
-            else
+            else if (wasOriginal)
                 BodyLibrary = null;
 
             Frames = original?.Frames ?? BodyLibrary?.Frames ?? FrameSet.DefaultNPC;
