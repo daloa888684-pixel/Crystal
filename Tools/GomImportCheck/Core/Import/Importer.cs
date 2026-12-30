@@ -446,6 +446,7 @@ public sealed partial class Importer
                 var type = TypeOf(mode);
                 if (mode == 30 && row.Number("Source") == 1 && type == ItemType.Torch) type = ItemType.Medal;
                 if (mode is 2 or 31 && row.Number("AniCount") > 0 || IsBundle(row, mode)) type = ItemType.Script;
+                else if (mode == 2 && type == ItemType.Nothing && NativeSupply(row)) type = ItemType.Scroll;
                 var reference = _names.Item(name, type);
                 rows.Add((row, name, mode, type, reference));
                 // 先把能按名字对上的外观全部记下来，再定没对上的
@@ -488,6 +489,7 @@ public sealed partial class Importer
             if (Regex.IsMatch(name, @"(\d|\[[^\]]*\])$")) lastDigit++;
             if (existing != null)
             {
+                if (AttachGoldPage(row, mode, existing, item)) continue;
                 if (!TakeGom("物品", name, $"{existing.Index} 号，{existing.Type}", Describe(existing, item))) { Count("物品")[2]++; continue; }
                 item.Index = existing.Index;
                 item.Name = existing.Name;
@@ -548,7 +550,8 @@ public sealed partial class Importer
 
         int shape = (int)Math.Clamp(row.Number("Shape"), int.MinValue, int.MaxValue), seconds = special.Contains(Import.Tables.Time) ? (int)Math.Clamp(row.Number("MAC2"), 0, int.MaxValue) : 0;
         if (special.Contains(Import.Tables.Look)) item.Image = (ushort)Pick(LookBook.Icon, LookNumber(row, "Looks"), reference?.Image);
-        if (special.Contains(Import.Tables.Shape)) SetShape();
+        bool supply = mode == 2 && type == ItemType.Scroll && NativeSupply(row);
+        if (!supply && special.Contains(Import.Tables.Shape)) SetShape();
         if (special.Contains(Import.Tables.Requirement)) SetRequirement();
         if (special.Contains(Import.Tables.Stack)) SetStack();
         if (special.Contains(Import.Tables.Count) && type == ItemType.Script && row.Number("AniCount") is > 0 and <= short.MaxValue and var page)
@@ -568,6 +571,7 @@ public sealed partial class Importer
         }
 
         foreach (var (field, value) in values) Targets.SetItem(item, field, value, (f, v, low, high) => Clamp(kind, name, f, v, low, high));
+        if (supply) SetSupply(item, row);
         if (item.StackSize == 0) item.StackSize = 1;
         return item;
 

@@ -7,7 +7,7 @@ using S = ServerPackets;
 
 namespace GomImportCheck.Tests;
 
-internal static class ItemUseTests
+internal static partial class ItemUseTests
 {
     public static async Task Run(string work, (string File, string[] Arguments) self, Action<string, bool, string> check)
     {
@@ -49,7 +49,14 @@ internal static class ItemUseTests
             "27,重名内物,0,0,0,0,1,1",
             "28,重名内物,0,0,0,0,1,1",
             "29,模糊包,31,22,0,0,1,1",
-            "30,共用奖励令,31,0,45,0,1,1"
+            "30,共用奖励令,31,0,45,0,1,1",
+            "31,二次行囊,2,2,0,0,2000,70",
+            "32,全装修理剂,2,9,0,0,100,80",
+            "33,储金凭证,31,0,47,0,1,100",
+            "34,淬炼液,31,0,48,0,1,10",
+            "35,另有动作,2,2,44,0,5000,70",
+            "36,来源不明,2,2,0,0,0,70",
+            "37,清泉液,2,0,49,0,1,10"
         ];
         File.WriteAllLines(Path.Combine(db, "StdItems.csv"), rows, Samples.Gbk);
         const string bundles = "9 样例药 3 1\n12001 样例药 2 1\n8 样例药 错\n7 没有的东西 1\n6 样例药 2\n6 样例药 3\n5 样例药\n3 自指包 1\n4 样例药 65536\n10 样例药 1\n21 样例药 1\n22 重名内物 2\n";
@@ -78,6 +85,29 @@ internal static class ItemUseTests
             CHECKITEM 旧式捆药 1
             #ACT
             BREAK
+            [@StdModeFunc47]
+            #IF
+            #ACT
+            GIVE 金币 37
+            BREAK
+            [@StdModeFunc48]
+            #IF
+            CHECKITEMADDVALUE 1 3 < 9
+            #ACT
+            CHANGEITEMADDVALUE 1 3 + 1
+            SENDMSG 6 锻造完成
+            BREAK
+            #ELSEACT
+            GIVE 淬炼液 1
+            SENDMSG 6 本次保留
+            BREAK
+            [@StdModeFunc49]
+            #IF
+            CHECKITEMADDVALUE 1 3 < 3
+            #ACT
+            CHANGEITEMADDVALUE 1 3 + 1
+            #ELSEACT
+            STOP
             [@自制发放]
             #IF
             CHECKITEM 旧式捆药 1
@@ -88,6 +118,8 @@ internal static class ItemUseTests
         Put("MonItems/样例鸡.txt", "1/10 样例捆药\n1/2 陌生令\n");
         Put("ShopItemList.txt", "0 样例礼盒 200 5 0 0 样例\n");
         string target = ImportSamples.Server(Path.Combine(work, "道具底板"));
+        AddBaseMaterial(target);
+        CheckChoices(work, version, target, Test);
         string defaults = Path.Combine(target, "Envir", "NPCs", "00Default.txt");
         File.AppendAllText(defaults, "#INSERT [NPCs/Old.txt]\r\n[@_UseItem(45)]\r\n#ACT\r\nGIVEGOLD 600\r\n");
         const string oldPages = "[@_UseItem(20021)]\r\n#ACT\r\nGIVEGOLD 1\r\n[@_useitem(44)]\r\n#ACT\r\nGIVEGOLD 700\r\n[@_UseItem(32767)]\r\n#ACT\r\nBREAK\r\n";
@@ -101,6 +133,14 @@ internal static class ItemUseTests
         string path = Path.Combine(output, "明细", "双击道具.csv");
         string[] table = File.Exists(path) ? File.ReadAllLines(path) : [];
         string Line(string name) => table.FirstOrDefault(line => line.Contains(name)) ?? "";
+        bool actions = items["二次行囊"] is { Type: ItemType.Scroll, Shape: 16, Durability: 2, StackSize: 1 } &&
+            items["全装修理剂"] is { Type: ItemType.Scroll, Shape: 17 };
+        bool gold = items.TryGetValue("储金凭证", out var bar) && bar is { Type: ItemType.Script, Index: 701, Shape: 47, Price: 73 };
+        bool luck = items["淬炼液"] is { Type: ItemType.Script, Shape: 48 };
+        Test("按用途和持久登记传送次数、全装特修", actions, Line("二次行囊") + Line("全装修理剂"));
+        Test("同名普通材料保留底板编号与售价并接入确定的金币页", gold, Line("储金凭证"));
+        Test("武器幸运判断与调整在同一双击页", luck, Line("淬炼液"));
+        Test("有触发的先用触发，缺次数不猜", items["另有动作"].Type == ItemType.Script && items["来源不明"].Type == ItemType.Nothing);
         Test("保留原表", File.ReadAllLines(Path.Combine(db, "StdItems.csv"), Samples.Gbk).SequenceEqual(rows) &&
             File.ReadAllText(Path.Combine(envir, "UnbindList.txt"), Samples.Gbk) == bundles);
         Test("旧式和扩展编号的拆包", items["样例捆药"].Shape == 20009 && items["旧式捆药"].Shape == 20005 &&
@@ -140,6 +180,7 @@ internal static class ItemUseTests
             File.ReadAllText(Path.Combine(server, "Envir", "NPCs", "Old.txt")) == oldPages);
 
         ulong original = 0;
+        string? afterUse = null;
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         string key = Guid.NewGuid().ToString("N")[..12];
         await Visit(1);
@@ -148,6 +189,7 @@ internal static class ItemUseTests
         string pageFile = Path.Combine(server, "Envir", "NPCs", "00Default.txt");
         File.WriteAllText(pageFile, File.ReadAllText(pageFile).Replace("[@_UseItem(20009)]", "[@UnusedPack]"));
         await Visit(4);
+        if (afterUse != null) await Visit(5);
 
         async Task Visit(int round)
         {
@@ -178,6 +220,12 @@ internal static class ItemUseTests
                     var reply = await bot.Expect<S.UseItem>(token, u => u.UniqueID == id);
                     Test(success ? "拆开一包" : "未完成不扣原件", reply.Success == success);
                     await bot.Ping(token);
+                }
+                if (round == 5)
+                {
+                    string saved = await Request("用物 核对");
+                    Test("使用后立即断开，重开核对穿戴、持久和金额", saved == afterUse, saved);
+                    return;
                 }
                 if (round == 1)
                 {
@@ -224,9 +272,22 @@ internal static class ItemUseTests
                     Test("运行时缺页也保留未拆原件", await Request("账") == $"{missing},5,123");
                     ulong reward = ulong.Parse(await Request("换号奖励"));
                     await Use(reward, true);
-                    Test("换号只跑来表页一次，余额只增加三", await Request("账") == $"{missing},5,126");
+                    // 使用回包只说明道具已处理，双击脚本排在主循环的后续动作里。
+                    var receipt = await bot.Expect<S.GainedGold>(token, seconds: 4);
+                    string paid = await Request("账");
+                    Test("换号只跑来表页一次，余额只增加三", receipt.Gold == 3 && bot.Gold == 126 && paid == $"{missing},5,126",
+                        $"到账 {receipt.Gold}，客户端 {bot.Gold}，主循环 {paid}");
                     await Use(reward, false);
                     Test("原道具不能重复领取换号奖励", await Request("账") == $"{missing},5,126");
+                    if (luck)
+                    {
+                        ulong oil = ulong.Parse(await Request("用物 保留"));
+                        await Use(oil, false);
+                        string unchanged = await Request("用物 核对");
+                        Test("满运原瓶保留且没有替换编号", unchanged == $"{oil},0,5000,0,0,9,126", unchanged);
+                    }
+                    Test("保留物品的双击页", items["清泉液"].Type == ItemType.Script, Line("清泉液"));
+                    if (actions && gold && luck && items["清泉液"].Type == ItemType.Script) afterUse = await UseActions(bot, Request, Test, token);
                 }
             }
             finally
@@ -265,7 +326,9 @@ internal static class ItemUseTests
                     var player = world.Players.Single();
                     var bag = player.Info.Inventory;
                     UserItem Make(string name) => world.CreateFreshItem(world.GetItemInfo(name)!);
-                    if (order == "装满")
+                    if (order.StartsWith("用物 ", StringComparison.Ordinal))
+                        Console.WriteLine(CheckUseAction(world, player, order[3..]));
+                    else if (order == "装满")
                     {
                         player.Account.Gold = 123;
                         bag[0] = Make("样例捆药");

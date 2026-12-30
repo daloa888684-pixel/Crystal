@@ -5,11 +5,10 @@ namespace Server.MirObjects;
 
 public partial class NPCSegment
 {
-    // 只接导入器的固定拆包段。其余脚本（包括带条件、跳转、随机奖励的礼盒）仍走原触发。
-    // null 表示不是这种拆包，false 表示没有拆成，true 表示物品已到账，可以收这一包。
-    internal static bool? TryFixedPack(PlayerObject player, UserItem box)
+    // null 交还原脚本，false 保留原物，true 表示本次发放或调整成功，可以收取一件。
+    internal static bool? TryFixedUse(PlayerObject player, UserItem box)
     {
-        if (box.Info.Effect != 1 || box.Info.Shape < 20000) return null;
+        if (box.Info.Effect != 1 || box.Info.Shape <= 0) return null;
         string key = $"[@_USEITEM({box.Info.Shape})]";
         NPCPage page = null;
         if (Envir.DefaultNPC != null && Envir.Scripts.TryGetValue(Envir.DefaultNPC.ScriptID, out var script))
@@ -20,7 +19,13 @@ public partial class NPCSegment
             player.ReceiveChat("这件物品的使用页还没准备好，原物已保留。", ChatType.System);
             return false;
         }
-        if (page.SegmentList is not [var segment] ||
+        // 转换器在 BREAK 后会保留空的 #IF / #ACT。后续有实质内容时不能接管。
+        var segment = page.SegmentList[0];
+        if (page.SegmentList.Skip(1).Any(s => s.CheckList.Count != 0 || s.ActList.Count != 0 || s.ElseActList.Count != 0 ||
+            s.Say is { Count: > 0 } || s.ElseSay is { Count: > 0 } || s.Buttons is { Count: > 0 } ||
+            s.ElseButtons is { Count: > 0 } || s.GotoButtons is { Count: > 0 })) return null;
+        if (segment.TryUseAction(player, box) is bool used) return used;
+        if (box.Info.Shape < 20000 ||
             segment.CheckList is not [{ Type: CheckType.HasBagSpace, Not: false, Malformed: false, Params: [">=", var slots] }] ||
             segment.ActList is not [{ Type: ActionType.GiveItem } give] ||
             segment.ElseActList is not [{ Type: ActionType.GiveItem, Params: [var refund, "1"] }, { Type: ActionType.LocalMessage } message] ||

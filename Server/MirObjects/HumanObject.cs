@@ -1240,6 +1240,7 @@ namespace Server.MirObjects
                                 return false;
                             }
                             break;
+                        case ItemInfo.RandomStoneShape:
                         case 2:
                             if (CurrentMap.Info.NoRandom)
                             {
