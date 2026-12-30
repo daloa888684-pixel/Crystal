@@ -18,10 +18,25 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-DungeonRecall");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         int bad = rows.Count(x => !x.StartsWith("通过 "));
-        Check.That(rows.Length == 7 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
+        Check.That(rows.Length == 11 && bad == 0, $"{rows.Length} 项中 {bad} 项失败：{rows.FirstOrDefault(x => !x.StartsWith("通过 "))}");
         Check.That(new FileInfo(Path.Combine(path, $"server-{Lab.FirstPort}-errors.log")).Length == 0,
             "副本召唤时产生了服务端错误，详见本机记录");
-        return $"{rows.Length} 项通过，核对师徒召唤、副本名单、死亡命令，以及 NPC 收走后脚本和延时页的处理";
+        return $"{rows.Length} 项通过，核对师徒召唤、副本名单、出口带宠规则、死亡命令，以及 NPC 收走后脚本和延时页的处理";
+    }
+
+    private sealed class RecallOwner : PlayerObject
+    {
+        public readonly List<string> Notices = [];
+        public override void ReceiveChat(string text, ChatType type)
+        {
+            if (type == ChatType.System) Notices.Add(text);
+            base.ReceiveChat(text, type);
+        }
+    }
+
+    private sealed class RecallCompanion(MonsterInfo info, bool exempt) : MonsterObject(info)
+    {
+        public override bool IgnoresNoPetRestriction => exempt;
     }
 
     internal static void RulesDungeonRecall(Envir world, string report) => WithRuntimeConnection(line => DungeonRecallChecks(world, report, line));
@@ -43,13 +58,14 @@ internal static partial class Scenarios
         world.DefaultNPC = NPCScript.GetOrAdd(1_000_000, Settings.DefaultNPCFilename, NPCScriptType.AutoPlayer);
         world.BuffInfoList.Clear();
         world.BuffInfoList.AddRange(BuffInfo.Load());
+        Settings.Multithreaded = false; // 本场景在离线地图上直接生成宝宝，没有启动怪物工作线程。
         Map town = Open(9, "验收甲"), cave = Open(10, "验收乙");
         int number = 980;
-        PlayerObject Person(string name, Map map)
+        RecallOwner Person(string name, Map map)
         {
             var info = new CharacterInfo { Name = name, Index = ++number, Level = 40, AccountInfo = new AccountInfo(), Heroes = new HeroInfo[1], GuildIndex = -1 };
             world.CharacterList.Add(info);
-            var player = new PlayerObject { Account = info.AccountInfo, Connection = line, Info = info, Stats = new Stats { [Stat.HP] = 100 }, HP = 100, CurrentMap = map, CurrentLocation = new Point(10, 10) };
+            var player = new RecallOwner { Account = info.AccountInfo, Connection = line, Info = info, Stats = new Stats { [Stat.HP] = 100 }, HP = 100, CurrentMap = map, CurrentLocation = new Point(10, 10) };
             info.Player = player;
             info.Mount = new MountInfo(player);
             player.Node = new LinkedListNode<MapObject>(player);
@@ -152,6 +168,69 @@ internal static partial class Scenarios
         });
         Run("脚本收走后，延时页到点就跳过", () =>
             typeof(PlayerObject).GetMethod("CompleteNPC", inner)!.Invoke(teacher, [new object[] { 1u, 987654, "[@MAIN]" }, null]));
+        RecallCompanion Bring(RecallOwner owner, bool exempt = false)
+        {
+            var info = new MonsterInfo { Name = "QaFollower", Index = 8742, Level = 5, Image = Monster.Hen };
+            info.Stats[Stat.HP] = 40;
+            var pet = new RecallCompanion(info, exempt) { Master = owner };
+            Check.That(pet.Spawn(cave, new Point(6 + owner.Pets.Count, 6)), "宝宝未能进入副本");
+            owner.Pets.Add(pet);
+            owner.Notices.Clear();
+            return pet;
+        }
+
+        void Arrive(RecallOwner owner) =>
+            typeof(PlayerObject).GetMethod("ApplyMapEntryRules", inner)!.Invoke(owner, [true]);
+
+        cave.DungeonInstance = true;
+        Run("出口不让带的宝宝收回一次", () =>
+        {
+            var owner = Person("验收甲方", town);
+            town.Info.NoPets = true;
+            int monsters = world.MonsterCount, here = cave.MonsterCount;
+            var pet = Bring(owner);
+            var second = Bring(owner);
+            Arrive(owner);
+            Collect();
+            Collect();
+            Check.That(owner.Notices is ["这里不能带宝宝，已经收回。"], "收到的提示：" + string.Join("、", owner.Notices));
+            Check.That(!pet.Dead && pet.Master == null && owner.Pets.Count == 0 && pet.Node == null &&
+                !second.Dead && second.Master == null && second.Node == null &&
+                cave.GetCell(new Point(6, 6)).Objects?.Contains(pet) != true && cave.GetCell(new Point(7, 6)).Objects?.Contains(second) != true &&
+                world.MonsterCount == monsters && cave.MonsterCount == here, "收回后宝宝、地图或计数不符");
+        });
+        foreach (bool exempt in new[] { false, true })
+        {
+            Run(exempt ? "不受限制的宝宝能跟到出口" : "普通出口照常跟随", () =>
+            {
+                var owner = Person(exempt ? "验收丙方" : "验收乙方", town);
+                town.Info.NoPets = exempt;
+                int monsters = world.MonsterCount, outside = town.MonsterCount;
+                var pet = Bring(owner, exempt);
+                Arrive(owner);
+                Collect();
+                Check.That(pet.CurrentMap == town && !pet.Dead && !pet.Frozen && pet.Node != null && pet.Master == owner &&
+                    owner.Pets.Contains(pet) && town.GetCell(pet.CurrentLocation).Objects.Contains(pet) &&
+                    owner.Notices.Count == 0 && world.MonsterCount == monsters + 1 && town.MonsterCount == outside + 1,
+                    "宝宝没有正常跟到出口");
+            });
+        }
+        Run("地图还在时保留原地等候", () =>
+        {
+            var owner = Person("验收丁方", town);
+            town.Info.NoPets = true;
+            cave.DungeonInstance = false;
+            var pet = Bring(owner);
+            Arrive(owner);
+            Check.That(owner.Notices.Count == 1 && pet.Frozen, "普通地图缺少等候提示");
+            owner.Notices.Clear();
+            pet.PetRecall();
+            Check.That(pet.CurrentMap == cave && pet.Master == owner && pet.Frozen && !pet.Dead &&
+                owner.Notices.Count == 1 && !owner.Notices[0].Contains("已经收回"), "原地等候规则不符");
+            town.Info.NoPets = false;
+            pet.PetRecall();
+            Check.That(pet.CurrentMap == town && !pet.Frozen && owner.Pets.Contains(pet), "解除限制以后没有跟回");
+        });
         File.WriteAllLines(Path.Combine(report, "核对.txt"), rows);
     }
 }

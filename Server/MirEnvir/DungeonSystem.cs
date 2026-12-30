@@ -1077,6 +1077,7 @@ namespace Server.MirEnvir
 
         internal static void ClearTransientMapObjects(Map map)
         {
+            HashSet<HumanObject> notified = null;
             foreach (Cell cell in map.Cells)
             {
                 if (cell == null || cell.Objects == null) continue;
@@ -1090,6 +1091,23 @@ namespace Server.MirEnvir
                             //人刚被送走、宝宝还没跟过去：先叫回主人身边，跟不过去的才清掉
                             if (mob.Master is HumanObject { Node: not null } master && master.CurrentMap != map)
                             {
+                                if (master.CurrentMap?.Info.NoPets == true && !mob.IgnoresNoPetRestriction)
+                                {
+                                    // 这张地图即将撤销，按召唤结束收走，不进入战斗死亡和复活流程。
+                                    master.Pets.Remove(mob);
+                                    mob.Master = null;
+                                    mob.Target = null;
+                                    map.RemoveObject(mob);
+                                    if (mob.Node != null)
+                                    {
+                                        Envir.MonsterCount--;
+                                        map.MonsterCount--;
+                                        mob.Despawn();
+                                    }
+                                    if ((notified ??= new HashSet<HumanObject>()).Add(master))
+                                        master.ReceiveChat("这里不能带宝宝，已经收回。", ChatType.System);
+                                    break;
+                                }
                                 mob.PetRecall();
                                 if (mob.CurrentMap != map) break;
                             }
