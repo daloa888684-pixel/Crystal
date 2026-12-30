@@ -16,6 +16,7 @@ try
     ProfileChecks.Run(root);
     ActorChecks.Run(root);
     PlayerLayerChecks.Run(root);
+    ItemMapChecks.Run(root);
 }
 finally
 {

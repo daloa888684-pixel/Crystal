@@ -17,7 +17,7 @@ namespace Client.MirGraphics
             UI_32bit = new MLibrary(Settings.DataPath + "UI_32bit"),
             BuffIcon = new MLibrary(Settings.DataPath + "BuffIcon"),
             Help = new MLibrary(Settings.DataPath + "Help"),
-            MiniMap = new MLibrary(Settings.DataPath + "MMap"),
+            MiniMap = new MLibrary(Settings.DataPath + "MMap") { IconName = "MMap" },
             MapLinkIcon = new MLibrary(Settings.DataPath + "MapLinkIcon"),
             Title = new MLibrary(Settings.DataPath + "Title"),
             MagIcon = new MLibrary(Settings.DataPath + "MagIcon"),
@@ -42,9 +42,9 @@ namespace Client.MirGraphics
 
         //Items
         public static readonly MLibrary
-            Items = new MLibrary(Settings.DataPath + "Items"),
-            StateItems = new MLibrary(Settings.DataPath + "StateItem"),
-            FloorItems = new MLibrary(Settings.DataPath + "DNItems"),
+            Items = new MLibrary(Settings.DataPath + "Items") { IconName = "Items" },
+            StateItems = new MLibrary(Settings.DataPath + "StateItem") { IconName = "StateItem" },
+            FloorItems = new MLibrary(Settings.DataPath + "DNItems") { IconName = "DNItems" },
             Items_Tooltip_32bit = new MLibrary(Settings.DataPath + "Items_Tooltip_32bit");
 
         //Deco
@@ -472,6 +472,9 @@ namespace Client.MirGraphics
         public const string Extention = ".Lib";
         public const int LibVersion = 3;
 
+        // 仅四个图标库采用双编号。普通库和已经换算过的原版库不能再次换号。
+        internal string IconName { get; init; }
+
         private readonly string _fileName;
         private readonly ResourceRoute _route;
         private readonly Action<string> _log;
@@ -527,6 +530,11 @@ namespace Client.MirGraphics
 
         internal MImage Resolve(int index, bool pixels, out ImageData data)
         {
+            if (IconName != null && ShandaLooks.IsOriginal(index) && Settings.Originals is { } originals)
+            {
+                data = default;
+                return originals.Library(IconName)?.Resolve(ShandaLooks.ScriptNumber(index), pixels, out data);
+            }
             if (Mapped)
             {
                 int number = _number(index);

@@ -45,7 +45,7 @@ public partial class NPCSegment
         {
             "IDX" => info.Index,
             "STDMODE" => ScriptTriggers.EtWearStdMode(info),
-            "LOOKS" => info.Image,
+            "LOOKS" => (ushort)ShandaLooks.ScriptNumber(info.Image),
             "DURA" or "DURAMAX" => info.Durability,
             "NEED" => (long)info.RequiredType,
             "NEEDLEVEL" => info.RequiredAmount,
@@ -68,11 +68,13 @@ public partial class NPCSegment
     {
         if (item?.Info == null) return null;
         var details = ItemInstanceStore.Read(item);
+        ushort Icon() => details.LooksOverride != 0 ? details.LooksOverride : item.Image;
         return key switch
         {
             "NEWNAME" or "DISPLAYNAME" => string.IsNullOrEmpty(details.Name) ? item.FriendlyName : details.Name,
             "COLOR" => details.Color,
-            "LOOKS" or "IMAGE" => details.LooksOverride != 0 ? details.LooksOverride : item.Image,
+            "LOOKS" => (ushort)ShandaLooks.ScriptNumber(Icon()),
+            "IMAGE" => Icon(),
             "SHAPE" => details.ShapeOverride != 0 ? details.ShapeOverride : item.Info.Shape,
             "DURA" or "CURRENTDURA" => item.CurrentDura,
             "DURAMAX" or "MAXDURA" => item.MaxDura,

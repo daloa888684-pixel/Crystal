@@ -20,6 +20,7 @@ internal static class Program
         try
         {
             Numbers();
+            IconNumbers();
             Storage();
             Actions();
             Editors();
@@ -173,6 +174,63 @@ internal static class Program
         public int Changes;
         public AppearanceTarget() : base(new MonsterInfo()) { }
         public override void BroadcastInfo() => Changes++;
+    }
+
+    private static void IconNumbers()
+    {
+        const BindingFlags read = BindingFlags.Static | BindingFlags.NonPublic;
+        var fields = (Dictionary<string, Func<UserItem, string>>)typeof(NPCSegment)
+            .GetField("ClassicGomItemFields", read)!.GetValue(null)!;
+        var lookup = typeof(NPCSegment).GetMethod("ReadEtItemField", read)!;
+        var instance = typeof(NPCSegment).GetMethod("ReadEtItemInstance", read)!;
+        var tokens = new Dictionary<string, Func<Server.MirObjects.PlayerObject, int, string>>();
+        typeof(NPCSegment).GetMethod("AddClassicGomValueTokens", read)!.Invoke(null, [tokens]);
+        var actor = (Server.MirObjects.PlayerObject)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
+            typeof(Server.MirObjects.PlayerObject));
+        var item = new UserItem(new ItemInfo { Name = "样例护符", Type = ItemType.Armour }) { UniqueID = 71, Count = 301 };
+        actor.NPCData = new() { ["ScriptTriggerArgs"] = new Dictionary<string, string> { ["ITEMCODE"] = item.Info.Name } };
+        Envir.Main.ItemInfoList.Add(item.Info);
+
+        int Read(string key) => Convert.ToInt32(instance.Invoke(null, [item, key]), CultureInfo.InvariantCulture);
+        try
+        {
+            foreach (ushort id in new ushort[] { 0, 15, 19999, 20000, 20015, 32767, 32768, 40015, 65535 })
+            {
+                int raw = id >= 20000 ? id - 20000 : id;
+                string expected = raw.ToString(CultureInfo.InvariantCulture);
+                item.Info.Image = id;
+                Check(item.Image == id && fields["LOOKS"](item) == expected, $"物品编号 {id}");
+                Check(tokens["CURRTEMLOOKS"](actor, 0) == expected && tokens["CURITEMLOOKS"](actor, 0) == expected,
+                    $"触发变量 {id}");
+                Check(Convert.ToInt32(lookup.Invoke(null, [item.Info, "LOOKS"])) == raw &&
+                    Read("LOOKS") == raw && Read("IMAGE") == id, $"资料与实例 {id}");
+            }
+            // 覆盖单件外观的优先级。只改内存，结束后恢复空记录。
+            var store = typeof(Envir).Assembly.GetType("Server.MirEnvir.ItemInstanceStore", true)!;
+            var set = store.GetMethod("Set", read)!;
+            object empty = store.GetMethod("Read", read)!.Invoke(null, [item])!;
+            object details = empty.GetType().GetMethod("<Clone>$")!.Invoke(empty, null)!;
+            details.GetType().GetProperty("LooksOverride")!.SetValue(details, (ushort)20015);
+            try
+            {
+                set.Invoke(null, [item, details]);
+                Check(Read("LOOKS") == 15 && Read("IMAGE") == 20015 && item.Info.Image == 65535, "单件优先且不改资料");
+            }
+            finally { set.Invoke(null, [item, empty]); }
+
+            item.Info.Type = ItemType.Amulet;
+            item.Info.StackSize = 500;
+            foreach (var (shape, icon) in new[] { (0, 3662), (1, 3675), (2, 3672) })
+            {
+                item.Info.Shape = (short)shape;
+                item.Info.Image = 15;
+                Check(item.Image == icon, $"保留分堆图标 {shape}");
+                item.Info.Image = 20015;
+                Check(item.Image == 20015 && Read("LOOKS") == 15 && item.Count == 301, $"原版分堆图标 {shape}");
+            }
+        }
+        finally { Envir.Main.ItemInfoList.Remove(item.Info); }
+        Console.WriteLine("LOOKS: item fields, event tokens, instance, stacked icons.");
     }
 
     private static void ScriptAppearances()

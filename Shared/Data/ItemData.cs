@@ -679,6 +679,8 @@ public class UserItem
     {
         get
         {
+            // 盛大图号不套用引擎护身符和毒药的分堆图号。
+            if (ShandaLooks.IsOriginal(Info.Image)) return Info.Image;
             switch (Info.Type)
             {
                 #region Amulet and Poison Stack Image changes
