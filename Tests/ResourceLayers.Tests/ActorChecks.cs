@@ -160,10 +160,24 @@ static class ActorChecks
             Settings.LoadResources();
             Check(Settings.Originals == null, "关掉开关时不分配原图库");
             Check(SpinWait.SpinUntil(() => Libraries.Loaded, 10000), "引擎原有库初始化完成");
+            npc.Image = ushort.MaxValue;
+            npc.LoadLibrary();
+            Check(npc.BodyLibrary == null && npc.BaseIndex == 0 && npc.Frames == FrameSet.DefaultNPC,
+                "从原版合图库换到缺图外观，不串用上一位 NPC 的图");
+
             npc.Image = 0;
             npc.LoadLibrary();
             Check(npc.BaseIndex == 0 && npc.BodyLibrary == Libraries.NPCs[0] &&
                 npc.Frame == npc.Frames[MirAction.Standing] && npc.DrawFrame == 0, "换回引擎 NPC 立即清除合图库偏移");
+            var previous = npc.BodyLibrary;
+            npc.Image = ushort.MaxValue;
+            npc.LoadLibrary();
+            Check(previous != null && npc.BodyLibrary == previous && npc.BaseIndex == 0,
+                "关闭原图库后脚本换到缺图外观，保留引擎 NPC 原来的库");
+            var missing = new NPCObject(73) { Image = ushort.MaxValue };
+            missing.LoadLibrary();
+            Check(missing.BodyLibrary == null && missing.Frames == FrameSet.DefaultNPC,
+                "首次出现就缺图的 NPC 不借用其他人的库");
             Check(ShandaActor.Preview(0, false, null, out var engine, out int number) &&
                 engine == Libraries.Monsters[0] && number == 20, "引擎怪物提示框保留第 20 张");
             Check(ShandaActor.Preview(0, true, null, out engine, out number) &&

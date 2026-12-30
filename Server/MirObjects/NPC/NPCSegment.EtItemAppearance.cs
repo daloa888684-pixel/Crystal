@@ -29,11 +29,28 @@ public partial class NPCSegment
         if (item?.Info == null || ItemInstanceStore.BoundElsewhere(item, player)) return;
 
         string raw = EtHumanValue(player, args[directShape ? 2 : 3]);
-        int limit = icon ? ushort.MaxValue : short.MaxValue;
-        if ((!directShape && EtHumanValue(player, args[2]) != "=") ||
-            !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value > limit)
+        int value;
+        if (icon && raw.StartsWith("SD:", StringComparison.OrdinalIgnoreCase))
         {
-            GomParseError($"{command} 需要使用等号和有效的外观编号，0 恢复数据库外观");
+            if (EtHumanValue(player, args[2]) != "=")
+            {
+                ScriptPoint.Reject("设置盛大物品图标请使用等号。");
+                return;
+            }
+            if (!int.TryParse(raw.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out int number) ||
+                !ShandaLooks.TryEncode(number, out ushort image))
+            {
+                ScriptPoint.Reject($"盛大物品图标 {raw} 无效，SD: 后面须写 0 至 45535 的原编号。");
+                return;
+            }
+            value = image;
+        }
+        else if ((!directShape && EtHumanValue(player, args[2]) != "=") ||
+                 !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out value) ||
+                 value > (icon ? ushort.MaxValue : short.MaxValue))
+        {
+            if (icon) ScriptPoint.Reject($"物品图标 {raw} 无效，请用等号和 0 至 65535 的编号，0 恢复数据库图标。");
+            else GomParseError($"{command} 需要使用等号和有效的外观编号，0 恢复数据库外观");
             return;
         }
         if (!icon && item.Info.Type is not (ItemType.Armour or ItemType.Weapon)) return;
