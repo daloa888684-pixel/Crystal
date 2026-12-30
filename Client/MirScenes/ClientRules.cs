@@ -64,6 +64,56 @@ namespace Client.MirScenes
         /// <summary>滚动条每挪一行走几个像素。行数刚好放得下时也给一个能用的数。</summary>
         public static int ScrollStep(int length, int lines, int shown) => Math.Max(1, length / Math.Max(1, lines - shown));
 
+        /// <summary>大窗口可能自行打开背包。只恢复被它暂时遮住的专属栏。</summary>
+        public sealed class BagPanelState
+        {
+            private bool _closed, _open, _waitForBag;
+
+            public void SetExpanded(bool expanded)
+            {
+                _closed = !expanded;
+                _waitForBag = false;
+                if (_closed) _open = false;
+            }
+
+            public bool Update(bool inventory, bool hasSlots, bool covered)
+            {
+                if (!inventory)
+                {
+                    _open = _waitForBag = false;
+                    return false;
+                }
+                if (covered)
+                {
+                    if (!_open) _waitForBag = true;
+                    return false;
+                }
+                _open = !_closed && !_waitForBag && hasSlots;
+                return _open;
+            }
+        }
+
+#nullable enable
+        /// <summary>旧服只发费率时不猜开关。普修与服务端一样，缺失耐久除以 30 舍去小数。</summary>
+        public static string RepairPreview(PanelType type, UserItem? item, bool? losesDurability)
+        {
+            if (type != PanelType.Repair || item == null || !losesDurability.HasValue || item.CurrentDura >= item.MaxDura)
+                return string.Empty;
+            int loss = losesDurability.Value ? (item.MaxDura - item.CurrentDura) / 30 : 0;
+            int after = item.MaxDura - loss;
+            return $"修后 {after}/{after}，" + (loss == 0 ? "上限不变" : $"上限少 {loss}");
+        }
+
+        /// <summary>货架换过一批后只认同一件物品，不能把另一个同名商品当作原来的选中项。</summary>
+        public static UserItem? RefreshedGood(IEnumerable<UserItem> goods, UserItem? selected)
+        {
+            if (selected == null) return null;
+            return goods.FirstOrDefault(item => ReferenceEquals(item, selected) ||
+                selected.UniqueID != 0 && item.UniqueID == selected.UniqueID &&
+                item.ItemIndex == selected.ItemIndex && item.IsShopItem == selected.IsShopItem);
+        }
+#nullable restore
+
         /// <summary>按服务端的顺序先乘费率，再舍去不足一金币的部分。</summary>
         public static uint ServicePrice(uint basePrice, float rate) => (uint)(basePrice * rate);
 

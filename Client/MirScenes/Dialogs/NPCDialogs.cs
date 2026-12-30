@@ -1068,6 +1068,7 @@ namespace Client.MirScenes.Dialogs
                 HoverIndex = 313,
                 Index = 312,
                 Location = new Point(77, 304),
+                Enabled = false,
                 Library = Libraries.Title,
                 Parent = this,
                 PressedIndex = 314,
@@ -1162,7 +1163,7 @@ namespace Client.MirScenes.Dialogs
 
         private void BuyItem()
         {
-            if (SelectedItem == null) return;
+            if (!Visible || !BuyButton.Enabled || SelectedItem == null) return;
 
             if (CheckSubGoods())
             {
@@ -1218,13 +1219,15 @@ namespace Client.MirScenes.Dialogs
                     SelectedItem.Count = tempCount;
                 }
 
-                MirAmountBox amountBox = new(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PurchaseAmount), SelectedItem.Image, maxQuantity, 0, SelectedItem.Count);
+                var requested = SelectedItem;
+                MirAmountBox amountBox = new(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PurchaseAmount), requested.Image, maxQuantity, 0, requested.Count);
 
                 amountBox.OKButton.Click += (o, e) =>
                 {
-                    if (amountBox.Amount > 0)
+                    // 弹出数量框后可能换过货架，不能再买旧货或把数量套到新选中的商品。
+                    if (amountBox.Amount > 0 && Visible && BuyButton.Enabled && ReferenceEquals(requested, SelectedItem))
                     {
-                        Network.Enqueue(new C.BuyItem { ItemIndex = SelectedItem.UniqueID, Count = (ushort)amountBox.Amount, Type = PanelType.Buy });
+                        Network.Enqueue(new C.BuyItem { ItemIndex = requested.UniqueID, Count = (ushort)amountBox.Amount, Type = PanelType.Buy });
                     }
                 };
 
@@ -1264,6 +1267,7 @@ namespace Client.MirScenes.Dialogs
         }
         private void Update()
         {
+            BuyButton.Enabled = SelectedItem != null && PType != PanelType.Craft;
             if (StartIndex > DisplayGoods.Count - 8) StartIndex = DisplayGoods.Count - 8;
             if (StartIndex <= 0) StartIndex = 0;
 
@@ -1283,13 +1287,14 @@ namespace Client.MirScenes.Dialogs
                 if (i + StartIndex >= DisplayGoods.Count)
                 {
                     Cells[i].Visible = false;
+                    Cells[i].Item = null;
+                    Cells[i].Border = false;
+                    Cells[i].MultipleAvailable = false;
                     continue;
                 }
                 Cells[i].Visible = true;
-
-                var matchingGoods = Goods.Where(x => x.Info.Index == Cells[i].Item.Info.Index);
-
                 Cells[i].Item = DisplayGoods[i + StartIndex];
+                var matchingGoods = Goods.Where(x => x.Info.Index == Cells[i].Item.Info.Index);
                 Cells[i].MultipleAvailable = matchingGoods.Count() > 1 && matchingGoods.Any(x => x.IsShopItem == false);
                 Cells[i].Border = SelectedItem != null && Cells[i].Item == SelectedItem;
                 Cells[i].UsePearls = UsePearls;
@@ -1344,16 +1349,22 @@ namespace Client.MirScenes.Dialogs
                 DisplayGoods.Add(item);
             }
 
-            if (GameScene.Scene.NPCSubGoodsDialog.Visible)
-            {
-                CheckSubGoods();
-            }
+            if (PType != PanelType.Craft)
+                SelectedItem = ClientRules.RefreshedGood(DisplayGoods, SelectedItem);
+
+            if (PType == PanelType.Buy && GameScene.Scene.NPCSubGoodsDialog.Visible && !CheckSubGoods())
+                GameScene.Scene.NPCSubGoodsDialog.Hide();
 
             Update();
         }
 
         public override void Hide()
         {
+            if (PType != PanelType.Craft)
+            {
+                SelectedItem = null;
+                BuyButton.Enabled = false;
+            }
             Visible = false;
 
             if (GameScene.Scene.CraftDialog.Visible)
@@ -1383,8 +1394,9 @@ namespace Client.MirScenes.Dialogs
         public readonly MirItemCell ItemCell;
         public MirItemCell OldCell;
         public readonly MirLabel InfoLabel;
-        private readonly MirLabel _taxNotice;
+        private readonly MirLabel _taxNotice, _repairPreview;
         public PanelType PType;
+        public bool? NormalRepairLosesDurability;
         public int SpecialRepairMultiplier = S.NPCSRepair.DefaultMultiplier;
 
         private static uint LevelServicePrice => ClientRules.ServicePrice(TargetItem.Info.RequiredAmount * 10u, GameScene.NPCRate);
@@ -1427,6 +1439,15 @@ namespace Client.MirScenes.Dialogs
             ConfirmButton.Click += (o, e) => Confirm();
 
             _taxNotice = NPCDialog.TaxLabel(this, new Point(25, 32));
+            _repairPreview = new MirLabel
+            {
+                Parent = this,
+                AutoSize = true,
+                NotControl = true,
+                Visible = false,
+                BackColour = Color.FromArgb(235, 24, 20, 16),
+                ForeColour = Color.Gold
+            };
             InfoLabel = new MirLabel
             {
                 AutoSize = true,
@@ -1695,6 +1716,17 @@ namespace Client.MirScenes.Dialogs
             InfoLabel.Location = new Point(30, 10);
 
             ItemCell.Location = new Point(38, 72);
+            string preview = ClientRules.RepairPreview(PType, TargetItem, NormalRepairLosesDurability);
+            _repairPreview.Visible = preview.Length > 0;
+            if (_repairPreview.Visible)
+            {
+                _repairPreview.Text = preview;
+                // 另起一行，避开价格、税额提示和两个按钮。底部不够放时贴在上边。
+                int x = Math.Clamp(DisplayLocation.X, 0, Math.Max(0, Settings.ScreenWidth - _repairPreview.Size.Width));
+                int y = DisplayLocation.Y + Size.Height + _repairPreview.Size.Height <= Settings.ScreenHeight
+                    ? Size.Height : -_repairPreview.Size.Height;
+                _repairPreview.Location = new Point(x - DisplayLocation.X, y);
+            }
 
             switch (PType)
             {

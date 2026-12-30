@@ -3732,7 +3732,9 @@ namespace Server.MirObjects
                 foreach (var pair in _unavailableTargetHints)
                     if (pair.Value <= now) _unavailableTargetHints.Remove(pair.Key);
                 _unavailableTargetHints[targetID] = now + 5 * Settings.Second;
-                ReceiveChat("它还没醒，走近一点再打", ChatType.Hint);
+                bool nearby = target is ZumaMonster { Stoned: true } or DigOutZombie { Visible: false } or
+                    CannibalPlant { Visible: false } or EvilCentipede { Visible: false };
+                ReceiveChat(nearby ? "它还没醒，走近一点再打" : "这个目标现在打不了", ChatType.Hint);
             }
             Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
             return true;

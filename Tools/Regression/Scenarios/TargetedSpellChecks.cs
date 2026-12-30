@@ -75,8 +75,8 @@ internal static partial class Scenarios
             await lab.Start(Lab.FirstPort, token, "storage-TargetedSpells");
         var lines = File.ReadAllLines(Path.Combine(path, "目标.txt"));
         var failed = lines.Where(line => line.StartsWith("失败 ")).ToList();
-        Check.That(lines.Length == 36 && failed.Count == 0, string.Join("；", failed));
-        return $"{lines.Length} 项通过，逐招核对单体技能，检查同目标五秒提示、切换目标、苏醒、范围和地面技能";
+        Check.That(lines.Length == 43 && failed.Count == 0, string.Join("；", failed));
+        return $"{lines.Length} 项通过，逐招核对单体技能，检查石像、地下、卫士、城门和免疫提示，以及提示间隔、范围和地面技能";
     }
 
     internal static void RulesTargetedSpells(Envir world, string report) => WithRuntimeConnection(connection =>
@@ -212,6 +212,37 @@ internal static partial class Scenarios
                 int hints = Hints();
                 Cast(spell, second, true);
                 Check.That(player.MP == 1524 && Hints() == hints, "范围、对地或辅助技能消耗不符");
+            });
+        const string unavailable = "这个目标现在打不了";
+        foreach (var (label, ai, x, expected) in new[]
+        {
+            ("食人花未出现", 5, 4, hint), ("地下的触龙神", 14, 5, hint), ("地下的僵尸", 24, 6, hint),
+            ("卫士", 6, 7, unavailable), ("定时恢复的首领", 52, 8, unavailable),
+            ("暂时无敌的首领", 171, 9, unavailable), ("自家城门", 81, 13, unavailable)
+        })
+            Run(label, () =>
+            {
+                Reset();
+                var blocked = Target((byte)ai, x);
+                if (blocked is EvilMir boss) boss.Sleeping = true;
+                if (blocked is HornedCommander commander)
+                    typeof(HornedCommander).GetField("_Immune", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(commander, true);
+                if (blocked is Gate gate)
+                {
+                    gate.Closed = true;
+                    gate.Conquest = new ConquestObject(new ConquestGuildInfo
+                    {
+                        Info = new ConquestInfo { Index = 61, Name = "验收城", MapIndex = 97 },
+                        Owner = 71, AttackerID = -1
+                    });
+                    player.MyGuild = new GuildObject(new GuildInfo(player, "守城盟") { GuildIndex = 71 }) { Conquest = gate.Conquest };
+                }
+                int before = sent.OfType<S.Chat>().Count();
+                var magic = Cast(Spell.ThunderBolt, blocked);
+                Cast(Spell.ThunderBolt, blocked);
+                var replies = sent.OfType<S.Chat>().Skip(before).Where(c => c.Type == ChatType.Hint).Select(c => c.Message).ToList();
+                Check.That(replies.SequenceEqual([expected]) && player.MP == 1536 && magic.CastTime == 0 &&
+                    player.SpellTime == 0 && player.ActionList.Count == 0, $"提示 {string.Join("/", replies)}，剩蓝 {player.MP}");
             });
         File.WriteAllLines(Path.Combine(report, "目标.txt"), lines);
     });

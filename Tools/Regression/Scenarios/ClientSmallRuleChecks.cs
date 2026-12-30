@@ -47,6 +47,58 @@ internal static partial class Scenarios
         string[] list = ["甲", null];
         Check.That(ClientRules.Pick(list, 0) == "甲" && ClientRules.Pick(list, 1) == null && ClientRules.Pick(list, 2) == null &&
                    ClientRules.Pick(list, -1) == null && ClientRules.Pick<string>(null, 0) == null, "按编号取东西越了界");
-        return Task.FromResult("括号名字、聊天点名、脱装备找空格、滚动条、价格、寄信间隔、选中的目标和按编号取图都对");
+        VerifyBagPanelAndGoods();
+        VerifyNormalRepair();
+        return Task.FromResult("聊天、状态、背包和专属栏、回购选中项、交易报价、修后耐久、寄信间隔和选中目标均符合预期");
+    }
+
+    private static void VerifyBagPanelAndGoods()
+    {
+        var panel = new ClientRules.BagPanelState();
+        bool Open(bool covered = false) => panel.Update(true, true, covered);
+        Check.That(Open() && !Open(true) && !Open(true) && Open(), "大窗口叠开时专属栏提前恢复");
+        panel.SetExpanded(false);
+        Check.That(!Open() && !Open(true) && !Open(), "玩家主动收起的专属栏被展开");
+        panel.SetExpanded(true);
+        Check.That(Open() && !Open(true) && !panel.Update(false, true, false), "背包关闭后专属栏未收起");
+        Check.That(!Open(true) && !Open(), "大窗口代开背包时不应代开专属栏");
+        Check.That(!panel.Update(false, true, false) && Open() && !panel.Update(true, false, false), "重开背包或空栏显示不符");
+
+        var info = new ItemInfo { Index = 19, Type = ItemType.Bracelet };
+        var original = new UserItem(info) { UniqueID = 7 };
+        var refreshed = new UserItem(info) { UniqueID = 7 };
+        var other = new UserItem(info) { UniqueID = 8 };
+        Check.That(ClientRules.RefreshedGood([], original) == null &&
+            ClientRules.RefreshedGood([other], original) == null &&
+            ClientRules.RefreshedGood([other], null) == null, "空货架或同名另一件物品仍保留旧选择");
+        Check.That(ReferenceEquals(ClientRules.RefreshedGood([other, refreshed], original), refreshed),
+            "仍在货架上的商品没有使用最新数据");
+        refreshed.IsShopItem = true;
+        Check.That(ClientRules.RefreshedGood([refreshed], original) == null, "更换货架种类沿用旧选择");
+    }
+
+    private static void VerifyNormalRepair()
+    {
+        var item = new UserItem(new ItemInfo { Durability = 5000, Price = 10000 }) { Count = 1, MaxDura = 5000, CurrentDura = 247 };
+        foreach (bool? flag in new bool?[] { true, false, null })
+        {
+            var packet = new ServerPackets.NPCRepair { Rate = 1.25F, LosesDurability = flag };
+            byte[] bytes = packet.GetPacketBytes().ToArray();
+            Check.That(bytes.Length == Packet.HeaderSize + sizeof(float) + (flag.HasValue ? 1 : 0) &&
+                BitConverter.ToSingle(bytes, Packet.HeaderSize) == 1.25F, "旧客户端读到的报价有变化");
+            var decoded = (ServerPackets.NPCRepair)Packet.ReadServerFrame(bytes, 0, bytes.Length);
+            Check.That(decoded.Rate == packet.Rate && decoded.LosesDurability == flag, "新旧修理报价读回不一致");
+            string expected = flag switch { true => "修后 4842/4842，上限少 158", false => "修后 5000/5000，上限不变", _ => "" };
+            Check.That(ClientRules.RepairPreview(PanelType.Repair, item, decoded.LosesDurability) == expected &&
+                ClientRules.RepairPreview(PanelType.SpecialRepair, item, flag) == "", "普修或特修预览不符");
+        }
+        Check.That(item.CurrentDura == 247 && item.MaxDura == 5000, "预览修改了物品");
+        item.CurrentDura = 4971;
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 5000/5000，上限不变", "缺 29 点不应减上限");
+        item.CurrentDura = 4970;
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "修后 4999/4999，上限少 1", "缺 30 点应减一点");
+        item.CurrentDura = item.MaxDura;
+        Check.That(ClientRules.RepairPreview(PanelType.Repair, item, true) == "" &&
+            ClientRules.RepairPreview(PanelType.Repair, null, true) == "", "满耐久或取回物品后预览应消失");
     }
 }

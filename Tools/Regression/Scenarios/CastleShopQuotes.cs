@@ -10,14 +10,22 @@ namespace Regression;
 internal abstract class CastleQuoteProfile(string name, uint daily) : FixtureProfile
 {
     public override string Name => name;
-    public override void Config() => File.WriteAllText("Configs/CastleFinance.ini", $"[Gold]\nDailyTaxLimit={daily}\n");
+    public override void Config()
+    {
+        File.WriteAllText("Configs/CastleFinance.ini", $"[Gold]\nDailyTaxLimit={daily}\n");
+        if (Name == "quote-town")
+            File.AppendAllText("Configs/Setup.ini", "\n[Optional]\nNormalRepairLosesDurability=False\n");
+    }
 
     public override void World(Envir world)
     {
         var sword = world.GetItemInfo(Fixture.Sword);
-        sword.Price = 300;
+        bool example = Name is "quote-zero" or "quote-town";
+        sword.Price = example ? 10000u : 300u;
+        if (example) sword.Durability = 5000;
         var role = Role(world, 1, false, 10, sword, sword);
-        role.Inventory[0].CurrentDura = role.Inventory[1].CurrentDura = 1000;
+        if (example) role.AccountInfo.Gold = 20000;
+        role.Inventory[0].CurrentDura = role.Inventory[1].CurrentDura = example ? (ushort)247 : (ushort)1000;
         var potion = world.GetItemInfo(Fixture.Potion);
         potion.Price = 40;
         potion.StackSize = 10;
@@ -118,9 +126,13 @@ internal static partial class Scenarios
                 {
                     var sword = swords.Dequeue();
                     sword.Info = player.Items[Fixture.Sword];
+                    ushort oldMax = sword.MaxDura;
+                    string preview = "";
                     if (kind == "普修")
                     {
                         var repair = await player.Expect<S.NPCRepair>(token);
+                        Check.That(repair.LosesDurability == (profile != "quote-town"), profile + " 普修报价没有带实际开关");
+                        preview = ClientRules.RepairPreview(PanelType.Repair, sword, repair.LosesDurability);
                         basis = sword.RepairPrice();
                         quote = ClientRules.ServicePrice(basis, repair.Rate);
                         target = ClientRules.ServicePrice(basis, rate);
@@ -129,12 +141,22 @@ internal static partial class Scenarios
                     else
                     {
                         var repair = await player.Expect<S.NPCSRepair>(token);
+                        preview = ClientRules.RepairPreview(PanelType.SpecialRepair, sword, true);
                         basis = sword.SpecialRepairPrice(1F, repair.Multiplier);
                         quote = sword.SpecialRepairPrice(repair.Rate, repair.Multiplier);
                         target = sword.SpecialRepairPrice(rate, repair.Multiplier);
                         await player.Send(new C.SRepairItem { UniqueID = sword.UniqueID }, token);
                     }
-                    await player.Expect<S.ItemRepaired>(token, p => p.UniqueID == sword.UniqueID && p.CurrentDura == p.MaxDura);
+                    var fixedItem = await player.Expect<S.ItemRepaired>(token, p => p.UniqueID == sword.UniqueID && p.CurrentDura == p.MaxDura);
+                    int loss = oldMax - fixedItem.MaxDura;
+                    string expectedPreview = kind == "特修" ? "" : $"修后 {fixedItem.CurrentDura}/{fixedItem.MaxDura}，" +
+                        (loss == 0 ? "上限不变" : $"上限少 {loss}");
+                    Check.That(preview == expectedPreview && (kind == "普修" || loss == 0), $"{profile} {kind} {preview} 与实际 {expectedPreview} 不一致");
+                    if (kind == "普修" && profile == "quote-zero")
+                        Check.That(quote == 2377 && preview == "修后 4842/4842，上限少 158", $"普修 {quote} {preview}");
+                    if (kind == "普修" && profile == "quote-town")
+                        Check.That(preview == "修后 5000/5000，上限不变", "关闭普修损耗后预览不符");
+                    rows.Add($"{profile} {kind} 预览 {preview} 实际 {fixedItem.CurrentDura}/{fixedItem.MaxDura}");
                 }
                 uint paid = (await player.Expect<S.LoseGold>(token)).Gold;
                 if (kind == "商店") await player.Expect<S.GainedItem>(token, p => p.Item.ItemIndex == Fixture.Potion);

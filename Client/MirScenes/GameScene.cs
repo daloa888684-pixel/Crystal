@@ -4539,6 +4539,7 @@ namespace Client.MirScenes
         {
             NPCRate = p.Rate;
             if (!NPCDialog.Visible) return;
+            NPCDropDialog.NormalRepairLosesDurability = p.LosesDurability;
             NPCDropDialog.PType = PanelType.Repair;
             NPCDropDialog.Show();
         }
