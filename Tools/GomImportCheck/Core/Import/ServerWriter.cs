@@ -166,11 +166,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
         }
     }
 
-    /// <summary>
-    /// 引擎的 00Default 可以只写几行 #INSERT，页面都在别的文件里。同名页面在哪个文件，就接到哪个文件里，
-    /// 顺序和引擎读的一样：先是本文件，再是引用的，引用里还有引用的接在最后。
-    /// </summary>
-    private string MergeAll(string root, string engine, string gom)
+    internal static List<(string Path, string Text)> Insertions(string root, string engine)
     {
         var inserted = new List<(string Path, string Text)>();
         var queue = new Queue<string>([engine]);
@@ -183,6 +179,16 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
                 inserted.Add((file, string.Join("\r\n", read.Lines)));
                 queue.Enqueue(inserted[^1].Text);
             }
+        return inserted;
+    }
+
+    /// <summary>
+    /// 引擎的 00Default 可以只写几行 #INSERT，页面都在别的文件里。同名页面在哪个文件，就接到哪个文件里，
+    /// 顺序和引擎读的一样：先是本文件，再是引用的，引用里还有引用的接在最后。
+    /// </summary>
+    private string MergeAll(string root, string engine, string gom)
+    {
+        var inserted = Insertions(root, engine);
         var own = Pages(engine).Pages.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var (head, extras) = Pages(gom);
         foreach (var (file, text) in inserted)
@@ -233,7 +239,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
         return string.Join("\r\n", head.Concat(pages.SelectMany(p => p.Lines.Prepend(p.Name))));
     }
 
-    private static (List<string> Head, List<(string Name, List<string> Lines)> Pages) Pages(string text)
+    internal static (List<string> Head, List<(string Name, List<string> Lines)> Pages) Pages(string text)
     {
         var head = new List<string>();
         var pages = new List<(string, List<string>)>();

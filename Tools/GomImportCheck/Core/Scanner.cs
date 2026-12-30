@@ -19,12 +19,12 @@ public static class Scanner
     internal static T Alone<T>(Func<T> work) { lock (Gate) return work(); }
 
     // 搬入时还要算上底板保留的地图、物品和出生点，只在最终数据上读一次地形。
-    internal static ScanResult ForImport(string folder, Action<string> progress, string? pictures)
+    internal static ScanResult ForImport(string folder, Action<string> progress, string? pictures, string server)
     {
-        lock (Gate) return Run(folder, progress, pictures, false);
+        lock (Gate) return Run(folder, progress, pictures, false, server);
     }
 
-    private static ScanResult Run(string folder, Action<string> progress, string? pictures, bool readOnly)
+    private static ScanResult Run(string folder, Action<string> progress, string? pictures, bool readOnly, string? server = null)
     {
         progress("找版本文件…");
         var version = new GameVersion(folder);
@@ -45,7 +45,7 @@ public static class Scanner
         progress("检查脚本…");
         var scripts = new ScriptConverter(engine, rewriter, result, data.Maps);
         scripts.Read();
-        scripts.Convert();
+        scripts.Convert(server);
         progress("检查地图、刷怪、爆率…");
         data.ConvertMaps();
         data.ConvertSpawns();

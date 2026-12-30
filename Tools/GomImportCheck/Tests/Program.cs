@@ -8,6 +8,7 @@ using Server.MirDatabase;
 using Server.MirEnvir;
 
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
+if (args is ["--个人菜单试开"]) return ScriptButtonTests.Host();
 
 // 不带参数：跑全部测试。
 // --样例 文件夹：在那里生成一个自己写的样例版本，可以拿来试工具。
@@ -65,6 +66,8 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--个人菜单自检"]) { await ScriptButtonTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--菜单配置自检"]) { ScriptButtonTests.Config(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -81,6 +84,8 @@ try
     Rules();
     NamedReferences();
     Databases();
+    await ScriptButtonTests.Run(work, self, Check);
+    ScriptButtonTests.Config(work, Check);
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);

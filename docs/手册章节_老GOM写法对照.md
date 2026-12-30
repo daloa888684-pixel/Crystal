@@ -325,7 +325,7 @@
 | 放音乐 | `PLAYMUSIC 1.mp3` | 能用 | 同左 | 先在 Configs\GomSounds.txt 里写一行 1.mp3 19000，19000 是客户端 Sound 文件夹里的编号。不写没有声音，日志会报错。 |
 | 打开网页 | `OPENWEBSITE http://example.com` | 要改写 | `OPENBROWSER http://example.com` | 照抄这一步不会做，日志会报错。 |
 | 大对话框 | `OPENMERCHANTBIGDLG 3 607 0 1 1 1 1` | 要改写 | `<Panel>、<Img> 排版标签` | 不用命令，在 #SAY 里用排版标签自己摆。看手册第二十二章。照抄这一步不会做，日志会报错。 |
-| 界面按钮 | `ADDBUTTON 1 1 100 100` | 要改写 | `SHOWMAINBUTTON 按钮名` | 按钮先在配置里写好。看手册第二十一章。照抄这一步不会做，日志会报错。 |
+| 界面按钮 | `ADDBUTTON 0 1 100 101 102 10 80 0 任务` | 工具改写 | `SHOWMAINBUTTON 按钮名` | 导入工具配好常驻菜单，点击后执行原来的 `[@ButtonClick1]`。`DELBUTTON 1` 改成个人隐藏。见老 GOM 版本试搬的“核对主界面个人按钮”。 |
 | 掷骰子 | `PLAYDICE 1 @页` | 能用 | 同左 | 动画放完跳到那一页，点数在 D0。押金在它前面收，别放在输了那一支里收。 |
 | 替玩家说话 | `ENABLESENDSAY 你好` | 没有 | — | 照抄这一步不会做，日志会报错。 |
 | 执行 GM 命令 | `GMEXECUTE @make 木剑` | 认得，意思不一样 | 同左 | 要点的人自己是管理员才行，普通玩家点了没反应。 |
