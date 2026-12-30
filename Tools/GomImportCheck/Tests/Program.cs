@@ -62,6 +62,12 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--同名核对"])
+    {
+        MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();

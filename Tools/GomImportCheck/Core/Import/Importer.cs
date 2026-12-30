@@ -664,7 +664,7 @@ public sealed partial class Importer
 
     private void ImportMonsters()
     {
-        var rows = new List<(Row Row, string Name, string Race, string Appr, MonsterInfo? Reference)>();
+        var rows = new List<(Row Row, string Name, string Race, string Appr, MonsterInfo? Reference, bool Uncertain)>();
         var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in _scan.Database.MonsterTables)
             foreach (var row in SourceRows(table))
@@ -673,17 +673,18 @@ public sealed partial class Importer
                 if (name.Length == 0) { Count("怪物")[3]++; continue; }
                 if (Repeated(seen, name.Replace(" ", ""), "怪物", name, row)) continue;
                 string appr = LookNumber(row, "Appr"), race = Whole(row.Number("Race"));
-                var reference = _names.Monster(name);
-                rows.Add((row, name, race, appr, reference));
+                var reference = _names.Monster(name, out bool uncertain);
+                rows.Add((row, name, race, appr, reference, uncertain));
                 _result.Looks.Use(LookBook.Monster, appr, name);
-                if (reference != null) _result.Looks.Learn(LookBook.Monster, appr, (int)reference.Image, name);
+                if (reference != null && !uncertain) _result.Looks.Learn(LookBook.Monster, appr, (int)reference.Image, name);
             }
 
         // 打法：Race 相同的里面，按名字对上的如果全是同一种打法，就跟着用
-        var known = rows.Where(r => r.Reference != null).ToList();
+        // 同名有多种外观或打法时，临时选中的只给这一只用，不能用来推定同组其他怪物。
+        var known = rows.Where(r => r.Reference != null && !r.Uncertain).ToList();
         var byRace = known.GroupBy(r => r.Race).ToDictionary(g => g.Key, g => g.Select(r => r.Reference!.AI).Distinct().ToList());
         var byBoth = known.GroupBy(r => (r.Race, r.Appr))
-            .Where(g => g.Select(r => (r.Reference!.AI, r.Reference.Effect, r.Reference.ViewRange)).Distinct().Count() == 1)
+            .Where(g => g.Select(r => (r.Reference!.Image, r.Reference.AI)).Distinct().Count() == 1)
             .ToDictionary(g => g.Key, g => g.First().Reference!);
         var samples = MonsterSamples();
         var names = rows.Select(r => r.Name).Concat(Envir.Main.MonsterInfoList.Select(m => m.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -702,18 +703,25 @@ public sealed partial class Importer
         }
 
         byte AiOf(string race, string appr, MonsterInfo? own) => _races.ContainsKey(race) ? chosen[race].Ai : own?.AI ?? byBoth.GetValueOrDefault((race, appr))?.AI ?? chosen[race].Ai;
+        foreach (var r in rows.Where(r => r.Uncertain))
+        {
+            var entry = _result.Looks[LookBook.Monster, r.Appr];
+            if (entry.Basis == LookBasis.Unsure) entry.Conflicting = true;
+        }
         _result.Looks.Settle(LookBook.Monster, entry =>
         {
             // 借一个打法一样的，动作才不会错
             var user = rows.First(r => r.Name == entry.Users[0]);
-            byte ai = AiOf(user.Race, user.Appr, user.Reference);
+            if (entry.UserCount == 1 && user.Uncertain && user.Reference is { } candidate)
+                return ((int)candidate.Image, $"同名怪物外观或打法拿不准，暂用“{candidate.Name}”的");
+            byte ai = AiOf(user.Race, user.Appr, user.Uncertain ? null : user.Reference);
             var borrowed = known.FirstOrDefault(r => r.Reference!.AI == ai).Reference ?? _names.Monsters.FirstOrDefault(m => m.AI == ai) ?? _names.Monsters.FirstOrDefault();
             return borrowed == null ? ((int)Monster.Deer, "引擎里一个怪物都没有，先用鹿") : ((int)borrowed.Image, $"没有依据，先借“{borrowed.Name}”的");
         });
 
         var world = Envir.Main;
         var own = world.MonsterInfoList.GroupBy(m => m.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        foreach (var (row, name, race, appr, reference) in rows)
+        foreach (var (row, name, race, appr, reference, uncertain) in rows)
         {
             var existing = own.GetValueOrDefault(name.Replace(" ", ""));
             var monster = new MonsterInfo { Name = name };
@@ -749,15 +757,17 @@ public sealed partial class Importer
             if (_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
                 monster.Image = (Monster)ShandaNumber(LookBook.Monster, appr, name, (int)monster.Image);
             _result.Monsters.Add(monster);
-            bool imageUncertain = reference == null && special.Contains(Import.Tables.Look) &&
-                _result.Looks[LookBook.Monster, appr].Basis == LookBasis.Unsure;
-            bool aiUncertain = reference == null && special.Contains(Import.Tables.Behaviour) &&
-                !byBoth.ContainsKey((race, appr)) && chosen[race].Basis == "拿不准";
+            var basis = _result.Looks[LookBook.Monster, appr].Basis;
+            bool imageUncertain = special.Contains(Import.Tables.Look) &&
+                (uncertain ? basis != LookBasis.Filled : reference == null && basis == LookBasis.Unsure);
+            bool aiUncertain = special.Contains(Import.Tables.Behaviour) &&
+                (uncertain ? !_races.ContainsKey(race) : reference == null && !byBoth.ContainsKey((race, appr)) && chosen[race].Basis == "拿不准");
             if (imageUncertain || aiUncertain)
             {
                 _result.MonsterPlaceholders.Add(monster);
                 string what = imageUncertain && aiUncertain ? "外观和打法" : imageUncertain ? "外观" : "打法";
-                Note("怪物", name, $"{row.Where}，原 Appr {appr}，Race {race}，{what} 暂用占位。请核对外观和行为对照表。");
+                string reason = uncertain ? $"同名怪物拿不准，{what}暂用底板“{reference!.Name}”（{reference.Index} 号）" : $"{what} 暂用占位";
+                Note("怪物", name, $"{row.Where}，原 Appr {appr}，Race {race}，{reason}。请核对外观和行为对照表。");
             }
         }
     }
