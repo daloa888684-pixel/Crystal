@@ -184,6 +184,7 @@ public sealed partial class ScriptConverter
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         PrepareButtons(server);
+        PrepareOnlineNames();
         NameCalls();
         ReadMetrics();
         SpreadWindows();
@@ -209,6 +210,7 @@ public sealed partial class ScriptConverter
             bodies[doc] = pages;
         }
         ProtectGrants();
+        ProtectSplitTitles();
         SpreadStops();
         foreach (var (doc, pages) in bodies)
         {
@@ -268,6 +270,10 @@ public sealed partial class ScriptConverter
 
         // 全局脚本里没有别的页面跳过来的，就是等引擎触发的
         if (MenuCallback(page.Label) is { } callback) return Mapped(callback, "主界面按钮点击后执行", false);
+        if (!linked && _onlineNames.Contains(name))
+            return Mapped($"[@_Online({name})]", "定时通知在线角色时，按各自的条件更新称号或头顶显示", true);
+        if (!linked && TitlePage(name) is { } title)
+            return Mapped(title, "换上或卸下称号后触发，请核对称号编号或名称", true);
         if (_engine.AutoLoadsPage($"[{bare}]"))
         {
             Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
@@ -615,6 +621,25 @@ public sealed partial class ScriptConverter
             }
             if (!check && Jump.IsMatch(line))
                 foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>]+")) CheckPage(doc, number, PageLink(link.Value), line);
+            if (robot && !check && Regex.IsMatch(line, @"^GMEXECUTE(?:\s|$)", RegexOptions.IgnoreCase))
+            {
+                var call = OnlineCall.Match(line);
+                if (call.Success && _onlineNames.Contains(call.Groups[1].Value))
+                {
+                    string notify = "NOTIFYONLINE " + call.Groups[1].Value;
+                    Report("命令", "GMEXECUTE", Outcome.Auto, doc.Name, number, line, notify,
+                        "机器人只通知在线角色，按指定页核对称号和显示，不执行管理命令", true);
+                    output.Add(notify);
+                }
+                else
+                {
+                    const string why = "机器人只认 GMEXECUTE TRIGGER @独立全局页，缺页、重名、其他动作或参数不明时整页停用";
+                    Report("命令", "GMEXECUTE", Outcome.No, doc.Name, number, line, "", why);
+                    output.Add("; [不支持] " + line);
+                    Halt(number, line, why, whole: true);
+                }
+                return;
+            }
             line = FixLinks(line);
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
@@ -628,6 +653,17 @@ public sealed partial class ScriptConverter
             if (!check && trouble.Length == 0 && _result.Database.ItemNames.Count > 0 &&
                 ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
                 trouble = $"物品表里没有“{item.Groups[3].Value}”，无法发放";
+            if (!check && rewrite.Name is ("CONFERTITLE" or "GIVETITLE" or "DELTITLE" or "TAKETITLE" or "WEARTITLE") &&
+                !Regex.IsMatch(line, @"^\S+\s+\S+$"))
+                trouble = "称号动作只认一个名称或编号，请先核对参数含义";
+            if (!check && !robot && rewrite.Name is ("SETICON" or "SETRANKLEVELNAME") &&
+                (rewrite.Outcome == Outcome.No || trouble.Length > 0))
+            {
+                Report(category, rewrite.Name, Outcome.No, doc.Name, number, line, "",
+                    "仅跳过显示，保留本段其他动作。" + (trouble.Length > 0 ? trouble : note), true);
+                output.Add($"; [仅跳过显示] {line}");
+                return;
+            }
             if (!check)
             {
                 if (!Talk.IsMatch(rewrite.Name) && !Harmless.IsMatch(rewrite.Name)) heavy.Add(block);
@@ -652,6 +688,7 @@ public sealed partial class ScriptConverter
             {
                 var write = ClassifyWrite(rewrite.Name, line);
                 bool deducts = write == WriteKind.Cost;
+                if (!_again && !robot) TitlePart(Key(doc, page), block, section == Section.ElseAct, number, rewrite.Name, deducts);
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
                 // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
                 if (!_again && (deducts || (write == WriteKind.Other && rewrite.Lines.Any(l => Deducts(First(l), l)))))
