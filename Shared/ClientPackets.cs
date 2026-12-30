@@ -36,6 +36,7 @@ namespace ClientPackets
         public byte ScriptUiVersion;
         public bool SupportsCrossSiege;
         public bool SupportsListParts;
+        public bool SupportsHeadIcons;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -60,6 +61,7 @@ namespace ClientPackets
             if (reader.BaseStream.Position < reader.BaseStream.Length) ScriptUiVersion = reader.ReadByte();
             SupportsCrossSiege = ReadCapability(reader);
             SupportsListParts = ReadCapability(reader);
+            SupportsHeadIcons = ReadCapability(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -155,13 +157,14 @@ namespace ClientPackets
                 writer.Write(true);
             }
 
-            if (ScriptUiVersion != 0 || SupportsCrossSiege || SupportsListParts)
+            if (ScriptUiVersion != 0 || SupportsCrossSiege || SupportsListParts || SupportsHeadIcons)
             {
                 while (writer.BaseStream.Position < bodyScaleCapabilityOffset + 3) writer.Write(false);
                 writer.Write(ScriptUiVersion);
             }
-            if (SupportsCrossSiege || SupportsListParts) writer.Write(SupportsCrossSiege);
-            if (SupportsListParts) writer.Write(true);
+            if (SupportsCrossSiege || SupportsListParts || SupportsHeadIcons) writer.Write(SupportsCrossSiege);
+            if (SupportsListParts || SupportsHeadIcons) writer.Write(SupportsListParts);
+            if (SupportsHeadIcons) writer.Write(true);
         }
 
         private static bool ReadCapability(BinaryReader reader) =>

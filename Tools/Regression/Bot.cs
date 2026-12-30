@@ -71,6 +71,7 @@ internal sealed class Bot : IDisposable
             SupportsItemInstanceDetails = true, SupportsClientConvenience = true, ScriptUiVersion = uiVersion,
             SupportsNpcAdvancedLayout = uiVersion >= C.ClientVersion.EtNpcFieldsVersion,
             SupportsScriptVisuals = scriptVisuals, SupportsScriptRunTrail = scriptVisuals,
+            SupportsHeadIcons = scriptVisuals,
             SupportsScriptMapWeather = mapWeather, SupportsScriptNotices = scriptNotices, SupportsCustomItemTooltip = customTooltip, SupportsMultiItemBox = multiItemBox
         }, token);
         var response = await Expect<S.ClientVersion>(token);

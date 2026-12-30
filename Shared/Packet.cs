@@ -1110,6 +1110,8 @@ public abstract class Packet
                 return new S.ScriptExperience();
             case (short)ServerPacketIds.ScriptRunTrail:
                 return new S.ScriptRunTrail();
+            case (short)ServerPacketIds.ScriptHeadIcons:
+                return new S.ScriptHeadIcons();
             case (short)ServerPacketIds.ListPart:
                 return new S.ListPart();
             case (short)ServerPacketIds.CrossSiegeTravel:

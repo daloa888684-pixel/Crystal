@@ -90,6 +90,7 @@ namespace Server.MirObjects
                 if (_hidden == value) return;
                 _hidden = value;
                 CurrentMap.Broadcast(new S.ObjectHidden { ObjectID = ObjectID, Hidden = value }, CurrentLocation);
+                if (this is PlayerObject player) player.HeadIconVisibilityChanged();
             }
         }
 
@@ -104,6 +105,7 @@ namespace Server.MirObjects
             {
                 if (_observer == value) return;
                 _observer = value;
+                if (this is PlayerObject player) player.HeadIconVisibilityChanged(selfOnly: true);
                 if (!_observer)
                     BroadcastInfo();
                 else
