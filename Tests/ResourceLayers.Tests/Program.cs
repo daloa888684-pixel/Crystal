@@ -15,6 +15,7 @@ try
     EngineLibraryChecks.Run(root);
     ProfileChecks.Run(root);
     ActorChecks.Run(root);
+    PlayerLayerChecks.Run(root);
 }
 finally
 {

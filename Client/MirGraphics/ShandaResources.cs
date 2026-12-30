@@ -3,7 +3,7 @@ using Client.MirObjects;
 namespace Client.MirGraphics;
 
 // 跟本次启用的版本一起创建和释放。只在第一次需要时打开原版分卷。
-internal sealed class ShandaResources : IDisposable
+internal sealed partial class ShandaResources : IDisposable
 {
     private readonly VersionProfile profile;
     private readonly Action<string> log;
@@ -75,5 +75,6 @@ internal sealed class ShandaResources : IDisposable
         libraries.Clear();
         npcs.Clear();
         monsters.Clear();
+        players.Clear();
     }
 }

@@ -478,9 +478,26 @@ namespace Client.MirGraphics
         private readonly object _initializeLock = new();
         private volatile ResourceLayers _layers;
 
+        // 合图库视图只借用源库。换算与回退放在 Resolve，测量、绘制和命中使用同一帧。
+        private readonly MLibrary _source, _fallback;
+        private readonly Func<int, int> _number;
+        internal bool Mapped => _source != null;
+
+        internal MLibrary(MLibrary source, Func<int, int> number, MLibrary fallback)
+        {
+            _source = source;
+            _number = number;
+            _fallback = fallback;
+        }
+
         public FrameSet Frames
         {
-            get { Initialize(); return _layers.Frames; }
+            get
+            {
+                if (Mapped) return _fallback?.Frames;
+                Initialize();
+                return _layers.Frames;
+            }
         }
 
         public MLibrary(string filename) : this(filename, null, CMain.SaveError) { }
@@ -494,7 +511,7 @@ namespace Client.MirGraphics
 
         public void Initialize()
         {
-            if (_layers != null) return;
+            if (Mapped || _layers != null) return;
             lock (_initializeLock)
                 _layers ??= new ResourceLayers(_fileName, _route ?? Settings.ResourceProfile?.Route(_fileName, _log), _log);
         }
@@ -510,6 +527,15 @@ namespace Client.MirGraphics
 
         internal MImage Resolve(int index, bool pixels, out ImageData data)
         {
+            if (Mapped)
+            {
+                int number = _number(index);
+                if (number >= 0 && _source.Resolve(number, pixels, out data) is { Width: > 0, Height: > 0 } image)
+                    return image;
+                if (_fallback != null) return _fallback.Resolve(index, pixels, out data);
+                data = default;
+                return null;
+            }
             Initialize();
             return _layers.Resolve(index, pixels, out data);
         }

@@ -457,10 +457,9 @@ namespace Client.MirControls
         {
             WeaponImage.Visible = false;
             WeaponImage2.Visible = false;
-            if (GameScene.User.Equipment[(int)EquipmentSlot.Armour] != null)
-                PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape);
-            else
-                PreviewImage.Library = Libraries.CArmours[0];
+            int equipped = GameScene.User.Equipment[(int)EquipmentSlot.Armour]?.Info.Shape ?? 0;
+            PreviewImage.Library = Settings.Originals?.Armour(equipped, GameScene.User.Gender) ??
+                ClientRules.Pick(Libraries.CArmours, equipped);
 
             if (GameScene.User.Gender == MirGender.Male)
                 PreviewImage.Index = 448 + (8 * (Direction - 1));
@@ -483,10 +482,9 @@ namespace Client.MirControls
         {
             MountImage.Visible = false;
 
-            if (GameScene.User.Equipment[(int)EquipmentSlot.Armour] != null)
-                PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, GameScene.User.Equipment[(int)EquipmentSlot.Armour].Info.Shape);
-            else
-                PreviewImage.Library = Libraries.CArmours[0];
+            int equipped = GameScene.User.Equipment[(int)EquipmentSlot.Armour]?.Info.Shape ?? 0;
+            PreviewImage.Library = Settings.Originals?.Armour(equipped, GameScene.User.Gender) ??
+                ClientRules.Pick(Libraries.CArmours, equipped);
 
             if (GameScene.User.Gender == MirGender.Male)
                 PreviewImage.Index = 32 + (6 * (Direction - 1));
@@ -533,7 +531,10 @@ namespace Client.MirControls
                 WeaponImage2.Visible = false;
 
             }
-            if (ViewerItem.Info.Shape >= 200)
+            var weapon = Settings.Originals?.Weapon(ViewerItem.Info.Shape, GameScene.User.Gender);
+            if (weapon != null)
+                WeaponImage.Library = weapon;
+            else if (ViewerItem.Info.Shape >= 200)
             {
                 WeaponImage.Library = ClientRules.Pick(Libraries.ARWeapons, ViewerItem.Info.Shape - 200);
                 if (Direction >= 6 && Direction <= 8)
@@ -547,7 +548,8 @@ namespace Client.MirControls
             if (ViewerItem.Info.Shape < 100) WeaponImage.Library = ClientRules.Pick(Libraries.CWeapons, ViewerItem.Info.Shape);
 
 
-            WeaponImage.Index = 32 + (6 * (Direction - 1));
+            int offset = weapon != null && GameScene.User.Gender == MirGender.Female ? 416 : 0;
+            WeaponImage.Index = offset + 32 + (6 * (Direction - 1));
 
             PreviewImage.AnimationCount = 6;
             PreviewImage.Animated = true;
@@ -563,12 +565,13 @@ namespace Client.MirControls
             WeaponImage2.Visible = false;
             MountImage.Visible = false;
 
-            if (ViewerItem.Info.RequiredGender == RequiredGender.Male)
-                PreviewImage.Index = 32 + (6 * (Direction - 1));
-            else
-                PreviewImage.Index = 840 + (6 * (Direction - 1));
-
-            PreviewImage.Library = ClientRules.Pick(Libraries.CArmours, ViewerItem.Info.Shape);
+            var gender = ViewerItem.Info.RequiredGender == RequiredGender.Male ? MirGender.Male : MirGender.Female;
+            if (ViewerItem.Info.RequiredGender == RequiredGender.None && Settings.Originals != null &&
+                ShandaLooks.IsOriginal(ViewerItem.Info.Shape))
+                gender = GameScene.User.Gender;
+            PreviewImage.Index = (gender == MirGender.Female ? 840 : 32) + 6 * (Direction - 1);
+            PreviewImage.Library = Settings.Originals?.Armour(ViewerItem.Info.Shape, gender) ??
+                ClientRules.Pick(Libraries.CArmours, ViewerItem.Info.Shape);
             PreviewImage.AnimationCount = 6;
             PreviewImage.Animated = true;
             

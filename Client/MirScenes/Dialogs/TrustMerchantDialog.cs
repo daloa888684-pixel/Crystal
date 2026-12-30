@@ -15,6 +15,14 @@ namespace Client.MirScenes.Dialogs
         public static bool UserMode = false;
         public static MarketPanelType MarketType;
 
+        // 普通搜索沿用封包原来的缺省值。开启共用图库后才放宽到 Shape 的完整范围。
+        internal static C.MarketSearch SearchRequest(MarketPanelType market, string match = "", bool userMode = false)
+        {
+            var request = new C.MarketSearch { MarketType = market, Match = match, Usermode = userMode };
+            if (Settings.Originals != null) request.MaxShape = short.MaxValue;
+            return request;
+        }
+
         public uint Amount = 0,
             MinConsignAmount = Globals.MinConsignment, MaxConsignAmount = Globals.MaxConsignment,
             MinBidAmount = Globals.MinStartingBid, MaxBidAmount = Globals.MaxStartingBid;
@@ -505,11 +513,7 @@ namespace Client.MirScenes.Dialogs
                 }
 
                 SearchTime = CMain.Time + Globals.SearchDelay;
-                Network.Enqueue(new C.MarketSearch
-                {
-                    Match = SearchTextBox.Text,
-                    MarketType = MarketType
-                });
+                Network.Enqueue(SearchRequest(MarketType, SearchTextBox.Text));
             };
 
             #endregion
@@ -1035,11 +1039,7 @@ namespace Client.MirScenes.Dialogs
                     e.Handled = true;
                     if (string.IsNullOrEmpty(SearchTextBox.Text)) return;
                     SearchTime = CMain.Time + Globals.SearchDelay;
-                    Network.Enqueue(new C.MarketSearch
-                    {
-                        Match = SearchTextBox.Text,
-                        MarketType = MarketType
-                    });
+                    Network.Enqueue(SearchRequest(MarketType, SearchTextBox.Text));
                     Program.Form.ActiveControl = null;
                     break;
                 case (char)Keys.Escape:
@@ -1145,13 +1145,7 @@ namespace Client.MirScenes.Dialogs
                     RefreshButton.Visible = true;
                     HelpLabel.Visible = false;
                     MarketType = MarketPanelType.Market;
-                    Network.Enqueue(new C.MarketSearch
-                    {
-                        Match = "",
-                        Type = ItemType.Nothing,
-                        Usermode = false,
-                        MarketType = MarketType
-                    });
+                    Network.Enqueue(SearchRequest(MarketType));
                     break;
                 case MarketPanelType.Consign:
                     Index = 787;
@@ -1195,13 +1189,7 @@ namespace Client.MirScenes.Dialogs
                     }
 
                     MarketType = MarketPanelType.Consign;
-                    Network.Enqueue(new C.MarketSearch
-                    {
-                        Match = "",
-                        Type = ItemType.Nothing,
-                        Usermode = true,
-                        MarketType = MarketType
-                    });
+                    Network.Enqueue(SearchRequest(MarketType, userMode: true));
                     break;
                 case MarketPanelType.Auction:
                     Index = 787;
@@ -1245,13 +1233,7 @@ namespace Client.MirScenes.Dialogs
                     }
 
                     MarketType = MarketPanelType.Auction;
-                    Network.Enqueue(new C.MarketSearch
-                    {
-                        Match = "",
-                        Type = ItemType.Nothing,
-                        Usermode = true,
-                        MarketType = MarketType
-                    });
+                    Network.Enqueue(SearchRequest(MarketType, userMode: true));
                     break;
                 case MarketPanelType.GameShop:
                     Index = 786;
@@ -1288,13 +1270,7 @@ namespace Client.MirScenes.Dialogs
                     TitleExpiryLabel.Text = "";
 
                     MarketType = MarketPanelType.GameShop;
-                    Network.Enqueue(new C.MarketSearch
-                    {
-                        Match = "",
-                        Type = ItemType.Nothing,
-                        Usermode = false,
-                        MarketType = MarketType
-                    });
+                    Network.Enqueue(SearchRequest(MarketType));
                     break;
             }
 
