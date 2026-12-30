@@ -1891,9 +1891,19 @@ namespace Server.MirObjects
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
                         break;
+                    case CheckType.GomPlayer:
+                        // 开服时已有区名和全局变量。只复用不需要玩家的两个文本判断。
+                        if (param.Count == 3 && param[0].ToUpperInvariant() is "CHECKCONTAINSTEXT" or "COMPARETEXT")
+                        {
+                            if (param[1].Contains("<$") || param[2].Contains("<$"))
+                                ScriptPoint.Reject("开服时文本条件中有无法取值的标记");
+                            else
+                                failed = !RunGomPlayerCheck(null, param);
+                        }
+                        else failed = true;
+                        break;
                     case CheckType.CustomCurrency:
                     case CheckType.OldGom:
-                    case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;

@@ -1106,6 +1106,13 @@ namespace Server.MirObjects
                     try
                     {
                         RunSegments(page, segment => ProcessSegment(player, page, segment, objectID), () => frame?.Returned == true);
+                        // 只有内置仓库链接时，空页没有脚本段可登记。沿用上面核过的 NPC 和链接上下文。
+                        if (invokeSpecial && page.SegmentList.Count == 0 && key == StorageKey)
+                        {
+                            player.NPCObjectID = objectID;
+                            player.NPCScriptID = ScriptID;
+                            player.NPCPage = page;
+                        }
                         rolls = player.PendingNpcRolls;
                     }
                     finally { player.PendingNpcRolls = outerRolls; }
@@ -1177,6 +1184,33 @@ namespace Server.MirObjects
         };
 
         private static bool IsServicePage(string key) => ServicePages.Contains(key);
+
+        // 广播只发一页选择题。回答沿用各自的 NPC 会话，不代玩家执行命令或跳转。
+        internal void InviteToActivity(string id)
+        {
+            string key = $"[@_Trigger({id})]";
+            var prompts = NPCPages.Where(page => page.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).ToArray();
+            bool Option(string label, bool accept)
+            {
+                if (string.IsNullOrEmpty(label)) return !accept;
+                if (label.ToUpperInvariant() is "@EXIT" or "@CLOSE") return !accept;
+                return Regex.IsMatch(label, @"^@[0-9A-Za-z_\u4e00-\u9fff]+$") && HasFlowPage($"[{label}]");
+            }
+            if (prompts.Length != 1 || prompts[0].SegmentList is not [var segment] ||
+                segment.CheckList.Count != 0 || segment.Say.Count != 0 || segment.ElseSay.Count != 0 ||
+                segment.ElseActList.Count != 0 || segment.ActList is not [var action] ||
+                action.Type != ActionType.GomFlow || action.Params is not ["MESSAGEBOX", var text, var yes, var no] ||
+                string.IsNullOrWhiteSpace(text) || !Option(yes, true) || !Option(no, false))
+            {
+                ScriptPoint.Reject($"活动邀请 {key} 须是单独一条 MESSAGEBOX，确认和取消须指向有效页面");
+                return;
+            }
+            foreach (var target in Envir.Players)
+            {
+                if (target.Dead || target.Connection == null) continue;
+                target.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Time, LoadedObjectID, ScriptID, key, prompts[0]));
+            }
+        }
 
         private void ProcessSpecial(PlayerObject player, NPCPage page)
         {
@@ -1324,7 +1358,7 @@ namespace Server.MirObjects
                     else if (player.MyGuild == null)
                     {
                         player.CanCreateGuild = true;
-                        player.Enqueue(new S.GuildNameRequest());
+                        player.Enqueue(new S.GuildNameRequest { NameLength = Settings.Guild_NameLength });
                     }
                     else
                         player.ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.YouAreInGuild), ChatType.System);

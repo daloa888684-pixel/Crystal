@@ -182,8 +182,10 @@ public sealed partial class ScriptConverter
             foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
+        foreach (var doc in _docs.Values) PrepareItemBoxes(doc);
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         PrepareButtons(server);
+        PrepareInvites();
         NameCalls();
         ReadMetrics();
         SpreadWindows();
@@ -246,6 +248,10 @@ public sealed partial class ScriptConverter
 
     private static string Bare(string label) => label.Trim('[', ']', '~').Trim();
 
+    private static bool GuildEntry(string page) => page.ToUpperInvariant() is
+        "@BUILDGUILD" or "@@BUILDGUILD" or "@BUILDGUILDNOW" or "@@BUILDGUILDNOW" or
+        "@MAKEGUILD" or "@@MAKEGUILD" or "@GUILDCREATE" or "@@GUILDCREATE" or "@@CREATEGUILD";
+
     private string PageLink(string page)
     {
         var parts = Regex.Match(page, @"^(~?)(@[^(]+)(.*)$");
@@ -266,6 +272,9 @@ public sealed partial class ScriptConverter
 
         // 全局脚本里没有别的页面跳过来的，就是等引擎触发的
         if (MenuCallback(page.Label) is { } callback) return Mapped(callback, "主界面按钮点击后执行", false);
+        if (TriggerPage.Match(page.Label) is { Success: true } invite &&
+            _invites.GetValueOrDefault(invite.Groups[1].Value) == page && !bare.StartsWith("@_"))
+            return Mapped($"[@_Trigger({invite.Groups[1].Value})]", "活动邀请确认页", false);
         if (_engine.AutoLoadsPage($"[{bare}]"))
         {
             Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
@@ -311,6 +320,7 @@ public sealed partial class ScriptConverter
     {
         var stops = new List<Stop>();
         var lines = Body(doc, page, stops, IsTrigger(doc, page, links));
+        if (_boxStops.TryGetValue(page, out var problem)) stops.Add(problem);
         // 同名的页 GOM 只用第一个，后面的不该影响它
         if (stops.Count > 0) _stops.TryAdd(Key(doc, page), stops);
         return lines;
@@ -607,7 +617,8 @@ public sealed partial class ScriptConverter
             if (!check && Jump.IsMatch(line))
                 foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>]+")) CheckPage(doc, number, PageLink(link.Value), line);
             line = FixLinks(line);
-            var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
+            var rewrite = (!check && !robot ? ActivityInvite(line) : null)
+                ?? (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);
@@ -761,12 +772,21 @@ public sealed partial class ScriptConverter
             if (!_again && Regex.Match(line, @"<(?!\$)(?:<\$[^<>]*>|[^<>/])*/(~?@(?:<\$[^<>]*>|[^<>/])*)") is { Success: true } moving && DialogLayout.Moves(moving.Groups[1].Value))
                 Report("对话标签", "<文字/@变量>", Outcome.Auto, doc.Name, number, text, "（照写，点了没反应）", DialogLayout.MovesNote, true);
             line = Tags(doc, number, line);
-            foreach (Match link in Regex.Matches(line, @"/(~?@[^<>/\s:|]+)"))
+            line = Regex.Replace(line, @"/(~?@[^<>/\s:|]+)", link =>
             {
                 string page = link.Groups[1].Value;
-                if (PageLink(page) != page) line = line.Replace("/" + page, "/" + PageLink(page));
-                else CheckPage(doc, number, page, text);
-            }
+                // 只接旧内置入口。商人自己写了同名流程时，保留整个流程和原来的条件。
+                if (doc.Kind == ScriptKind.Npc && GuildEntry(page) &&
+                    !doc.Pages.Any(p => Bare(p.Label).Equals(page, StringComparison.OrdinalIgnoreCase)))
+                {
+                    string target = Bare(NPCScript.GuildCreateKey);
+                    Report("功能页面", page, Outcome.Auto, doc.Name, number, text, target, "打开引擎建会输入框，费用由行会设置决定");
+                    return "/" + target;
+                }
+                string mapped = PageLink(page);
+                if (mapped == page) CheckPage(doc, number, page, text);
+                return "/" + mapped;
+            });
             foreach (Match token in Regex.Matches(line, @"<\$[^<>]+>")) Token(doc, number, token.Value, text);
             bool slash = line.Contains('\\');
             string[] pieces = line.Split('\\');

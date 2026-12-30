@@ -268,7 +268,7 @@ namespace Client.MirScenes
             return false;
         }
 
-        public static UserItem[] Storage = new UserItem[80];
+        public static UserItem[] Storage = new UserItem[Globals.StorageGridSize];
         public static UserItem[] GuildStorage = new UserItem[112];
         public static UserItem[] Refine = new UserItem[16];
         public static UserItem HoverItem, SelectedItem;
@@ -3133,7 +3133,7 @@ namespace Client.MirScenes
                 {
                     for (int i = 0; i < 4; i++)
                     {
-                        if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                        if (array[i] != null || (p.Grid == MirGridType.Storage && !Globals.StorageSlotOpen(i, array.Length, User.HasExpandedStorage))) continue;
                         array[i] = p.Item;
                         User.RefreshStats();
                         return;
@@ -3143,7 +3143,7 @@ namespace Client.MirScenes
                 {
                     for (int i = 4; i < GameScene.User.BeltIdx; i++)
                     {
-                        if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                        if (array[i] != null || (p.Grid == MirGridType.Storage && !Globals.StorageSlotOpen(i, array.Length, User.HasExpandedStorage))) continue;
                         array[i] = p.Item;
                         User.RefreshStats();
                         return;
@@ -3153,7 +3153,7 @@ namespace Client.MirScenes
 
             for (int i = GameScene.User.BeltIdx; i < array.Length; i++)
             {
-                if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                if (array[i] != null || (p.Grid == MirGridType.Storage && !Globals.StorageSlotOpen(i, array.Length, User.HasExpandedStorage))) continue;
                 array[i] = p.Item;
                 User.RefreshStats();
                 return;
@@ -3161,7 +3161,7 @@ namespace Client.MirScenes
 
             for (int i = 0; i < GameScene.User.BeltIdx; i++)
             {
-                if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                if (array[i] != null || (p.Grid == MirGridType.Storage && !Globals.StorageSlotOpen(i, array.Length, User.HasExpandedStorage))) continue;
                 array[i] = p.Item;
                 User.RefreshStats();
                 return;
@@ -5274,6 +5274,7 @@ namespace Client.MirScenes
                 if (Storage[i] == null) continue;
                 Bind(Storage[i]);
             }
+            StorageDialog.RefreshStorage();
         }
         private void SwitchGroup(S.SwitchGroup p)
         {
@@ -6133,7 +6134,10 @@ namespace Client.MirScenes
 
         private void GuildNameRequest(S.GuildNameRequest p)
         {
-            MirInputBox inputBox = new MirInputBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.EnterGuildNameLengthLimit));
+            var inputBox = new MirInputBox(p.NameLength == 20
+                ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.EnterGuildNameLengthLimit)
+                : $"请输入行会名称，长度为 3 至 {p.NameLength} 个字符。");
+            inputBox.InputTextBox.MaxLength = p.NameLength;
             inputBox.InputTextBox.TextBox.KeyPress += (o, e) =>
             {
                 if (!ClientText.GuildLetter(e.KeyChar) && !char.IsControl(e.KeyChar))
@@ -6141,9 +6145,9 @@ namespace Client.MirScenes
             };
             inputBox.OKButton.Click += (o, e) =>
             {
-                if (!ClientText.GuildName(inputBox.InputTextBox.Text))
+                if (!ClientText.GuildName(inputBox.InputTextBox.Text, p.NameLength))
                 {
-                    ChatDialog.ReceiveChat("行会名要 3 到 20 个字，只能用中文、英文、数字、下划线和横线。", ChatType.System);
+                    ChatDialog.ReceiveChat($"行会名要 3 到 {p.NameLength} 个字，只能用中文、英文、数字、下划线和横线。", ChatType.System);
                     return;
                 }
                 Network.Enqueue(new C.GuildNameReturn { Name = inputBox.InputTextBox.Text.Trim() });
@@ -6220,6 +6224,7 @@ namespace Client.MirScenes
 
         private void GuildStatus(S.GuildStatus p)
         {
+            GuildDialog.RanksName.MaxLength = p.RankNameLength;
             if ((User.GuildName == "") && (p.GuildName != ""))
             {
                 GuildDialog.NoticeChanged = true;
@@ -6924,7 +6929,7 @@ namespace Client.MirScenes
             User.HasExpandedStorage = p.HasExpandedStorage;
             User.ExpandedStorageExpiryTime = p.ExpiryTime;
 
-            StorageDialog.RefreshStorage2();
+            StorageDialog.RefreshStorage();
         }
 
         private void MailCost(S.MailCost p)

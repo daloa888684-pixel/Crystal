@@ -46,13 +46,25 @@ public partial class NPCSegment
         return GomCompare(parts[2], total, threshold);
     }
 
+    private static string ReadElementChange(PlayerObject player, IList<string> parts, out string slot, out Stat stat, out int amount)
+    {
+        slot = EtElementSlot(player, parts[1]);
+        stat = Stat.Unknown;
+        amount = 0;
+        if (slot == null) return $"SETNEWITEMVALUE 装备位置「{parts[1]}」有误";
+        if (!TryEtItemElement(player, parts[2], out stat)) return $"SETNEWITEMVALUE 元素编号「{parts[2]}」有误";
+        int limit = EtElementCatalog.PermanentLimit(stat);
+        if (!TryScriptInt(player, parts[4], 0, limit, out amount))
+            return $"SETNEWITEMVALUE 元素数值「{parts[4]}」须在 0 至 {limit} 之间";
+        return null;
+    }
+
     private void ChangeEtItemElement(PlayerObject player, IList<string> parts)
     {
-        string slot = EtElementSlot(player, parts[1]);
-        if (slot == null || !TryEtItemElement(player, parts[2], out Stat stat) ||
-            !TryScriptInt(player, parts[4], 0, EtElementCatalog.PermanentLimit(stat), out int amount)) return;
+        string error = ReadElementChange(player, parts, out string slot, out Stat stat, out int amount);
+        if (error != null) { ScriptPoint.Reject(error); return; }
         UserItem item = ItemBoxSystem.GetItem(player, slot, out _);
-        if (item == null) return;
+        if (item == null) { ScriptPoint.Reject("SETNEWITEMVALUE 所选位置没有装备"); return; }
 
         int previous = item.AddedStats[stat];
         long next = parts[3] switch

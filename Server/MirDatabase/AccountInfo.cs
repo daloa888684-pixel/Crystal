@@ -66,7 +66,7 @@ namespace Server.MirDatabase
 
         public List<CharacterInfo> Characters = new List<CharacterInfo>();
 
-        public UserItem[] Storage = new UserItem[80];
+        public UserItem[] Storage = new UserItem[Globals.StorageGridSize];
         public bool HasExpandedStorage;
         public DateTime ExpandedStorageExpiryDate;
         public uint Gold;
@@ -244,28 +244,18 @@ namespace Server.MirDatabase
             return list;
         }
 
-        public int ExpandStorage()
+        public int ExpandStorage(int page = 2)
         {
-            if (!HasExpandedStorage)
-            {
-                if (Storage.Length == Globals.StorageGridSize)
-                    Array.Resize(ref Storage, Storage.Length + Globals.StorageGridSize);
-            }
-
+            if (page is not (2 or 3)) throw new ArgumentOutOfRangeException(nameof(page));
+            int size = page * Globals.StorageGridSize;
+            if (Storage.Length < size) Array.Resize(ref Storage, size);
             return Storage.Length;
         }
 
-        public bool IsValidStorageIndex(int index)
-        {
-            if (index < 0) return false;
-            if (index >= Globals.StorageGridSize)
-            {
-                var level = index / Globals.StorageGridSize;
-                if (level > (HasExpandedStorage ? 1 : 0))
-                    return false;
-            }
-            return true;
-        }
+        public bool SecondStorageOpen => HasExpandedStorage && ExpandedStorageExpiryDate > Envir.Now;
+
+        public bool IsValidStorageIndex(int index) =>
+            Globals.StorageSlotOpen(index, Storage.Length, SecondStorageOpen);
 
         public bool ValidateStoragePassword(string rawPassword)
         {

@@ -4790,6 +4790,7 @@ namespace ServerPackets
         public byte BuffCount;
         public GuildRankOptions MyOptions;
         public int MyRankId;
+        public int RankNameLength = 20;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -4807,6 +4808,8 @@ namespace ServerPackets
             BuffCount = reader.ReadByte();
             MyOptions = (GuildRankOptions)reader.ReadByte();
             MyRankId = reader.ReadInt32();
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+                RankNameLength = Math.Clamp((int)reader.ReadByte(), 3, 20);
         }
         protected override void WritePacket(BinaryWriter writer)
         {
@@ -4824,6 +4827,7 @@ namespace ServerPackets
             writer.Write(BuffCount);
             writer.Write((byte)MyOptions);
             writer.Write(MyRankId);
+            if (RankNameLength != 20) writer.Write((byte)RankNameLength);
         }
     }
     public sealed class GuildInvite : Packet
@@ -4857,11 +4861,16 @@ namespace ServerPackets
     public sealed class GuildNameRequest : Packet
     {
         public override short Index { get { return (short)ServerPacketIds.GuildNameRequest; } }
+        public int NameLength = 20;
+
         protected override void ReadPacket(BinaryReader reader)
         {
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+                NameLength = Math.Clamp((int)reader.ReadByte(), 3, 20);
         }
         protected override void WritePacket(BinaryWriter writer)
         {
+            if (NameLength != 20) writer.Write((byte)NameLength);
         }
     }
 

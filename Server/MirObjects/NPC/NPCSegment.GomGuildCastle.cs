@@ -58,7 +58,7 @@ namespace Server.MirObjects
                 case "CHECKGUILDMEMBERMAXLIMITCOUNT":
                     var guild = ScriptGuild(player, Get(1));
                     return guild != null && TryGuildNumber(Get(3), 0, int.MaxValue, out int count) &&
-                        CompareGuildValue(guild.Info.MemberCap, Get(2), count);
+                        CompareGuildValue(guild.MemberLimit, Get(2), count);
                 case "MAPHUMISSAMEGUILD":
                     Map map = p.Count == 2 ? player?.CurrentMap : VFMap(player, Get(1));
                     if (map == null || !TryGuildNumber(Get(p.Count - 1), 0, 1, out int ignore)) return false;
@@ -241,15 +241,24 @@ namespace Server.MirObjects
 
         private static void AdjustGuildCap(GuildObject guild, string op, string value)
         {
-            if (guild == null || !TryGuildNumber(value, 0, 1000, out int count)) return;
+            if (guild == null || !TryGuildNumber(value, 0, 1000, out int count))
+            {
+                ScriptPoint.Reject(guild == null ? "找不到要调整人数上限的行会" : "行会人数调整值须为 0 至 1000 的整数");
+                return;
+            }
             long cap = op switch
             {
-                "+" => (long)guild.Info.MemberCap + count,
-                "-" => (long)guild.Info.MemberCap - count,
+                "+" => (long)guild.MemberLimit + count,
+                "-" => (long)guild.MemberLimit - count,
                 "=" => count,
                 _ => -1,
             };
-            if (cap < 0 || cap > 1000 || cap < guild.Info.Membercount) return;
+            if (cap < 0 || cap > 1000 || cap < guild.Info.Membercount ||
+                Settings.Guild_MemberLimit > 0 && cap > Settings.Guild_MemberLimit)
+            {
+                ScriptPoint.Reject("行会人数上限调整无效，不能低于现有人数或超过全服限制和 1000 人");
+                return;
+            }
             guild.Info.MemberCap = (int)cap;
             guild.NeedSave = true;
             foreach (PlayerObject member in ScriptGuildMembers(guild)) guild.SendGuildStatus(member);

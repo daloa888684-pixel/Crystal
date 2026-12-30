@@ -88,15 +88,21 @@ public partial class NPCSegment
         table["CHANGEBAGCOUNT"] = new("CHANGEBAGCOUNT + 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), a.Count == 0 || a[0] is "+" or "=" ? null : a[0] == "-" ? "引擎的背包只能加不能减" : $"「{a[0]}」不对，要写 + 或 =",
             ClassicGomNumberAt(a, 1, 1, 206, "格数")), Act: ChangeClassicGomBag);
 
-        table["SETSTORAGEOPEN"] = new("SETSTORAGEOPEN 2 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 2, 2, "第几个仓库"), ClassicGomNumberAt(a, 1, 1, 1, "开")), Act: call =>
+        table["SETSTORAGEOPEN"] = new("SETSTORAGEOPEN 2 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 2, 3, "第几个仓库"), ClassicGomNumberAt(a, 1, 1, 1, "开")), Act: call =>
         {
             if (ClassicGomInTrigger(call)) return;
-            if (!call.Number(0, 2, 2, "第几个仓库", out _) || !call.Number(1, 1, 1, "开", out _)) return;
+            if (!call.Number(0, 2, 3, "第几个仓库", out long page) || !call.Number(1, 1, 1, "开", out _)) return;
             var account = call.Player.Account;
-            int size = account.ExpandStorage();
-            account.HasExpandedStorage = true;
-            account.ExpandedStorageExpiryDate = new DateTime(2999, 1, 1);
-            call.Player.Enqueue(new S.ResizeStorage { Size = size, HasExpandedStorage = true, ExpiryTime = account.ExpandedStorageExpiryDate });
+            int size = account.ExpandStorage((int)page);
+            if (page == 2)
+            {
+                account.HasExpandedStorage = true;
+                account.ExpandedStorageExpiryDate = new DateTime(2999, 1, 1);
+            }
+            call.Player.Enqueue(new S.ResizeStorage
+            {
+                Size = size, HasExpandedStorage = account.SecondStorageOpen, ExpiryTime = account.ExpandedStorageExpiryDate
+            });
         });
 
         table["ADDGUILDMEMBER"] = new("ADDGUILDMEMBER 行会 [人名]", a => a.Count < 2 ? ClassicGomPassOn : ClassicGomCount(a, 2, 2), Act: call =>

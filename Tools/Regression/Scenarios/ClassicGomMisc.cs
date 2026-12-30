@@ -8,6 +8,14 @@ namespace Regression;
 
 internal sealed class ClassicGomMiscProfile() : ClassicGomProfile("Misc")
 {
+    public override void Scripts()
+    {
+        base.Scripts();
+        // 第三仓已是有效输入。越界样例仍在原来的那一行，核对实际报错位置。
+        var guide = File.ReadAllText(Path.Combine(Settings.NPCPath, "RegressionGuide.txt"));
+        GuideScript(guide.Replace("SETSTORAGEOPEN 3 1", "SETSTORAGEOPEN 4 1"));
+    }
+
     public override void World(Envir world)
     {
         ItemInfo blade = Item(world, "验收重剑", ItemType.Weapon), stuff = Item(world, "验收杂物", ItemType.Nothing), ore = Item(world, "验收矿", ItemType.Ore, item => item.Durability = 20_000);

@@ -1450,7 +1450,7 @@ namespace Client.MirControls
                                 }
 
                                 for (int x = 0; x < ItemArray.Length; x++)
-                                    if (ItemArray[x] == null)
+                                    if (ItemArray[x] == null && Globals.StorageSlotOpen(x, ItemArray.Length, GameScene.User.HasExpandedStorage))
                                     {
                                         Network.Enqueue(new C.StoreItem { From = GameScene.SelectedCell.ItemSlot, To = x });
 
@@ -1495,7 +1495,7 @@ namespace Client.MirControls
                                 }
 
                                 for (int x = 0; x < ItemArray.Length; x++)
-                                    if (ItemArray[x] == null)
+                                    if (ItemArray[x] == null && Globals.StorageSlotOpen(x, ItemArray.Length, GameScene.User.HasExpandedStorage))
                                     {
                                         Network.Enqueue(new C.RemoveItem { Grid = GridType, UniqueID = GameScene.SelectedCell.Item.UniqueID, To = x });
 

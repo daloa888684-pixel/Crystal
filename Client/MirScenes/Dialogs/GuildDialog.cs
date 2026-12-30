@@ -1911,12 +1911,15 @@ namespace Client.MirScenes.Dialogs
         }
         public void RanksChangeName()
         {
-            if (!string.IsNullOrEmpty(RanksName.Text))
+            if (RanksName.Text.Length < 3 || RanksName.Text.Length > RanksName.MaxLength || RanksName.Text.Contains('\\'))
             {
-                Network.Enqueue(new C.EditGuildMember { ChangeType = 3, RankIndex = (byte)Ranks[RanksSelectBox.SelectedIndex].Index, RankName = RanksName.Text });
-                LastRankNameChange = CMain.Time + 5000;
-                RanksName.Enabled = false;
+                GameScene.Scene.ChatDialog.ReceiveChat($"行会职位名须为 3 至 {RanksName.MaxLength} 个字符，不能带反斜杠。", ChatType.System);
+                return;
             }
+            if (RanksSelectBox.SelectedIndex < 0 || RanksSelectBox.SelectedIndex >= Ranks.Count) return;
+            Network.Enqueue(new C.EditGuildMember { ChangeType = 3, RankIndex = (byte)Ranks[RanksSelectBox.SelectedIndex].Index, RankName = RanksName.Text });
+            LastRankNameChange = CMain.Time + 5000;
+            RanksName.Enabled = false;
         }
         public void RanksName_KeyPress(object sender, KeyPressEventArgs e)
         {

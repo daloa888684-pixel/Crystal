@@ -2070,7 +2070,7 @@ namespace Server.MirObjects
                 QuestInventory = new UserItem[Info.QuestInventory.Length],
                 Gold = Account.Gold,
                 Credit = Account.Credit,
-                HasExpandedStorage = Account.ExpandedStorageExpiryDate > Envir.Now ? true : false,
+                HasExpandedStorage = Account.SecondStorageOpen,
                 HasStoragePassword = Account.HasStoragePassword,
                 RequireStoragePassword = Settings.RequireStoragePassword,
                 StoragePasswordLastSet = Account.StoragePasswordLastSet,
@@ -5019,6 +5019,12 @@ namespace Server.MirObjects
 
             // 同一次执行已经停下，排在后面的页也不再跑。脚本已经撤掉的跳过。
             if (page.Length == 0 || action?.ScriptRun?.Stopped == true || !Envir.Scripts.TryGetValue(scriptid, out var script)) return;
+            if (data.Count == 4 && data[3] is NPCPage invitation)
+            {
+                // 发出后如有重载，旧邀请作废，不能改去执行同名的新页。
+                if (script != Envir.DefaultNPC || !script.NPCPages.Contains(invitation)) return;
+                Enqueue(new S.NPCUpdate { NPCID = npcid });
+            }
 
             NPCDelayed = true;
             try
@@ -10937,12 +10943,12 @@ namespace Server.MirObjects
 
         #region Guilds
 
-        internal const string GuildNameHint = "行会名须为 3 至 20 个字符，只能使用汉字、英文字母、数字、下划线和横线。";
+        internal static string GuildNameHint => $"行会名须为 3 至 {Settings.Guild_NameLength} 个字符，只能使用汉字、英文字母、数字、下划线和横线。";
 
         internal static bool TryGuildName(string value, out string name)
         {
             name = value?.Trim() ?? "";
-            return name.Length is >= 3 and <= 20 && name.All(c =>
+            return name.Length >= 3 && name.Length <= Settings.Guild_NameLength && name.All(c =>
                 char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or >= '\u3400' and <= '\u4dbf' or >= '\u4e00' and <= '\u9fff');
         }
 
@@ -11180,13 +11186,14 @@ namespace Server.MirObjects
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NotAllowedChangeRank), ChatType.System);
                         return;
                     }
-                    if ((RankName == "") || (RankName.Length < 3))
+                    if (string.IsNullOrEmpty(RankName) || RankName.Length < 3)
                     {
                         ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.RankNameTooShort), ChatType.System);
                         return;
                     }
-                    if (RankName.Contains("\\") || RankName.Length > 20)
+                    if (RankName.Contains("\\") || RankName.Length > Settings.Guild_RankNameLength)
                     {
+                        ReceiveChat($"行会职位名最多 {Settings.Guild_RankNameLength} 个字符，不能带反斜杠。", ChatType.System);
                         return;
                     }
                     if (!MyGuild.ChangeRankName(this, RankName, RankIndex))
