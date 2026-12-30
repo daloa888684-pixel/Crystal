@@ -16,6 +16,10 @@ internal static class ImportTests
         static string Prints(string folder) => string.Join("|", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(f => f + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) + File.GetLastWriteTimeUtc(f).Ticks));
 
         string version = ImportSamples.Version(Path.Combine(work, "搬入版本")), server = ImportSamples.Server(Path.Combine(work, "搬入服务端")), output = Path.Combine(work, "搬入结果");
+        string shopFile = Path.Combine(version, "Mir200", "Envir", "Market_Def", "样例店-3.txt");
+        string shopText = File.ReadAllText(shopFile, Samples.Gbk).Replace("<买东西/@buy>", "<买东西/@buy> <卖东西/@sell>")
+            .Replace("[goods]", "[@sell]\r\n可以卖东西。\r\n[goods]");
+        File.WriteAllText(shopFile, shopText, Samples.Gbk);
         string versionBefore = Prints(version), serverBefore = Prints(server);
         ImportResult Go(bool trial, bool keep = false, string? to = null, params string[] useGom)
         {
@@ -255,6 +259,7 @@ internal static class ImportTests
         Check("正式服一个字没动", Prints(server) == serverBefore);
 
         SafetyTests.Import(work, version, server, Check);
+        ImportReadinessTests.Run(work, server, check);
 
         // ---------- 真的开服 ----------
         var start = TrialStart.Run(test, self, _ => { });
@@ -264,7 +269,7 @@ internal static class ImportTests
             foreach (string file in Directory.EnumerateFiles(Path.Combine(test, "Envir", "NPCs"), "*.txt", SearchOption.AllDirectories))
                 File.WriteAllLines(file, File.ReadAllLines(file).Select(l => l.StartsWith("#INCLUDE") ? l.Replace('\\', '/') : l));
         var walk = await Walk.Run(test, self, "样例掌柜", "样例药", "样例鸡", "样例药", "样例捆药", "样例匕首", new() { ["样例铁"] = 2, ["样例矿渣"] = 3 });
-        Check("机器人出生、买药、拆捆装、打造、打怪、捡掉落、用药", walk.Count == 9 && walk[0].Contains("样例土城") && walk[^1].StartsWith("用掉"), string.Join(" → ", walk));
+        Check("机器人出生、买卖对账、拆捆装、打造、打怪、捡物和金币、用药", walk.Count == 11 && walk[0].Contains("样例土城") && walk[^1].StartsWith("用掉"), string.Join(" → ", walk));
         Console.WriteLine("机器人：" + string.Join(" → ", walk));
     }
 }

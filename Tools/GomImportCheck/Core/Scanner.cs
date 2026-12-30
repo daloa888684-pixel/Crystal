@@ -12,13 +12,19 @@ public static class Scanner
     public static ScanResult Scan(string folder, Action<string>? progress = null, string? pictures = null)
     {
         // 引擎用全局状态，同一时间只能扫一个
-        lock (Gate) return Run(folder, progress ?? (_ => { }), pictures);
+        lock (Gate) return Run(folder, progress ?? (_ => { }), pictures, true);
     }
 
     /// <summary>别的也要用引擎全局状态的活，和扫描排队做。</summary>
     internal static T Alone<T>(Func<T> work) { lock (Gate) return work(); }
 
-    private static ScanResult Run(string folder, Action<string> progress, string? pictures)
+    // 搬入时还要算上底板保留的地图、物品和出生点，只在最终数据上读一次地形。
+    internal static ScanResult ForImport(string folder, Action<string> progress, string? pictures)
+    {
+        lock (Gate) return Run(folder, progress, pictures, false);
+    }
+
+    private static ScanResult Run(string folder, Action<string> progress, string? pictures, bool readOnly)
     {
         progress("找版本文件…");
         var version = new GameVersion(folder);
@@ -49,6 +55,8 @@ public static class Scanner
         AddVariables(result, rewriter);
         progress("让引擎把改好的脚本载入一遍…");
         Verify(engine, result, progress);
+        scripts.CheckNpcLinks();
+        if (readOnly) result.Checks.Inspect(result);
         result.Pitfalls = Pitfalls.Find(result);
         if (result.ScriptFiles == 0 && result.Encrypted.Count == 0) result.Warnings.Add("Market_Def、QuestDiary 这些文件夹里没有读到脚本，确认一下拖的是不是完整的版本");
         return result;

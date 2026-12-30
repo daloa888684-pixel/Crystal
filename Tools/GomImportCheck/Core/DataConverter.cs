@@ -100,14 +100,15 @@ public sealed class DataConverter
                 maps++;
                 var head = Regex.Match(line, @"^\[\s*(\S+?)(?:\s+([^\]]*?))?\s*\](.*)$");
                 if (!head.Success) { failed++; Bad(title, name, number, line, "方括号没写完整"); continue; }
-                string id = head.Groups[1].Value, caption = head.Groups[2].Value.Trim(), note = "";
-                if (id.Contains('|'))
+                string[] mapNames = head.Groups[1].Value.Split('|', 2);
+                string id = mapNames[0], caption = head.Groups[2].Value.Trim(), note = "";
+                if (mapNames.Any(n => n.Length == 0 || n is "." or ".." || n.IndexOfAny(['/', '\\', ':', '|']) >= 0))
                 {
-                    string[] pair = id.Split('|');
                     failed++;
-                    Bad(title, name, number, line, $"一张地图文件当两张用，引擎没有这种写法。把客户端和服务端的 {pair[^1]}.map 复制一份改名叫 {pair[0]}.map 就行，导入文件里已经按 {pair[0]} 写好");
-                    id = pair[0];
+                    Bad(title, name, number, line, "地图号或引用的地图号无效");
+                    continue;
                 }
+                _result.Sources.Maps.TryAdd(id, new(number, mapNames.ElementAtOrDefault(1)));
                 string[] words = TextFile.Columns(caption);
                 if (words.Length > 1 && Int(words[^1], out _)) words = words[..^1];
                 if (words.Length == 0) { words = [id]; note = "没写地图名，先用编号当名字"; }
@@ -115,6 +116,7 @@ public sealed class DataConverter
                 var kept = new List<string>();
                 foreach (var flag in Flags(head.Groups[3].Value))
                 {
+                    if (flag.Name == "SAFE") _result.Sources.SafeMaps.Add(id);
                     string key = flag.Name, target = renamed.GetValueOrDefault(key, key);
                     string? argument = flag.Argument;
                     if (target == "MINIMAP") CheckImageNumber(Import.LookBook.MiniMap, name, number, id, argument ?? "");
@@ -150,6 +152,7 @@ public sealed class DataConverter
             if (!good) { failed++; Bad(title, name, number, line, "连接的地图没有登记，引擎会跳过这一条"); continue; }
             string extra = Regex.IsMatch(link.Groups[7].Value, "NEEDHOLE", RegexOptions.IgnoreCase) ? " NEEDHOLE" : "";
             (from, to) = (Real(from), Real(to));
+            _result.Sources.Entrances.Add((to, number, from, link.Groups[2].Value, link.Groups[3].Value));
             string clean = $"{from} {link.Groups[2].Value},{link.Groups[3].Value} -> {to} {link.Groups[5].Value},{link.Groups[6].Value}{extra}";
             body.Append(clean).Append("\r\n");
             if (clean == line) direct++; else changed++;
@@ -191,6 +194,7 @@ public sealed class DataConverter
             int size = c.Length > 4 && Int(c[4], out int range) ? range : 10;
             if (size <= 0) { failed++; Bad(title, name, i + 1, line, "多边形安全区，引擎只有方形的，要在地图编辑里自己画一个差不多大的"); continue; }
             if (Maps.Count > 0 && !Maps.Contains(c[0])) { failed++; _result.Missing.Add(new("地图", c[0], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
+            _result.Sources.Starts.Add(new(Real(c[0]), x, y, size, $"StartPoint.txt 第 {i + 1} 行"));
             _mapText.Append($"STARTZONE({Real(c[0])},{size},{x},{y})\r\n");
             good++;
         }
@@ -290,6 +294,8 @@ public sealed class DataConverter
                 if (_version.Find(script) == null && _version.Find($"{folder}/{c[0]}.txt") != null) script = $"{folder}/{c[0]}.txt";
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
+                _result.Sources.Npcs.Add(new(name, i + 1, c[4], Real(c[1]), _version.RealName(script) ?? script,
+                    $"{folder}/{c[0]}-{c[1]}.txt", $"{folder}/{c[0]}.txt"));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
                 CheckImageNumber(Import.LookBook.Npc, name, i + 1, c[4], c[6]);
                 rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");

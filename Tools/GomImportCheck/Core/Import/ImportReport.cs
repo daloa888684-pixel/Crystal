@@ -21,12 +21,9 @@ public static class ImportReport
         string look = unsure > 0 ? $"有 {unsure:N0} 个外观编号拿不准，先用了占位图，在外观对照表里填。" : "";
         if (r.Options.UseShandaNumbers) look = $"盛大编号换算 {r.Looks.Entries.Sum(e => e.ShandaUses):N0} 处。{look}";
         string lost = failed > 0 ? $"{failed:N0} 条搬不了，报告里有原因。" : "";
+        if (!r.Checks.CanStart) return (r.Checks.Title, r.Checks.Advice, false);
         if (r.Broken.Count > 0) return (r.Options.Trial ? "先别正式搬：有关键文件没读出来" : "没搬全：有关键文件没读出来", $"{string.Join("；", r.Broken)}。{lost}", false);
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
-        // 只有脚本没有地图文件，是最常见的缺法：开服一定失败，试搬时就要说
-        const string noMaps = "版本里一个 .map 地图文件都没有，这样开不了服。把这个版本的 Map 文件夹放进 Mir200 里再搬。";
-        bool blind = r.MissingMaps.Count > 0 && r.MapFiles.Count == 0 && !r.Options.KeepWorld;
-        if (blind) return (r.Options.Trial ? "试搬完了，缺地图文件" : "搬完了，但是缺地图文件，开不了服", noMaps, false);
         if (r.Options.Trial) return ("试搬完了，还没写数据", $"正式搬会搬进：{counts}。{lost}{look}", true);
         if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault(p => !p.StartsWith("Envir Stop")) ?? "看报告里的服务端提示", false);
         return (r.Start == null ? "搬完了" : "搬完了，测试服试开成功", $"搬进：{counts}。{lost}{look}", true);
@@ -66,8 +63,11 @@ public static class ImportReport
         h.Append($"<h1>{E(name)} · {(r.Options.Trial ? "试搬" : "搬入")}报告</h1><p class=\"mute\">{DateTime.Now:yyyy-MM-dd HH:mm}　正式服和原来的版本都只读，没有改。</p>");
         h.Append($"<div class=\"card\"><div class=\"verdict {(good ? "green" : "red")}\">{E(title)}</div><div>{E(text)}</div></div>");
 
+        r.Checks.WriteHtml(h);
         h.Append("<h2>接下来</h2><div class=\"card\"><ol>");
-        if (r.Options.Trial)
+        if (!r.Checks.CanStart)
+            h.Append("<li>先按上面的提示补齐出生点和地图，或选好可用的出生点，再试搬。</li>");
+        else if (r.Options.Trial)
             h.Append("<li>看下面的数量对不对，再看“先看这几项”。</li><li>要改的，用 Excel 打开“对照表”文件夹里的表，只填“我填的”“我的选择”那一列，存盘。不改也行。</li><li>回到窗口点“正式搬”。会新建一个测试服，正式服不动。</li>");
         else
             h.Append($"<li>先关掉正式服（两个用同一个端口），再打开“{E(Path.GetFileName(r.TestServer))}”里的服务端程序。</li>")

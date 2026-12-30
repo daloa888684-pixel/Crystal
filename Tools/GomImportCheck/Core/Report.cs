@@ -135,6 +135,7 @@ public static class Report
 
     public static (string Title, string Text) Conclusion(ScanResult r)
     {
+        if (!r.Checks.CanStart) return (r.Checks.Title, r.Checks.Advice + " 第一次检查只看版本，已有底板地图时请再试搬核对。");
         int score = r.Score, bad = r.Count(Outcome.No);
         bool blind = r.Encrypted.Any(f => ScanResult.IsGlobal(f.Name));
         if (r.Findings.Count == 0) return r.Encrypted.Count > 0
@@ -217,11 +218,12 @@ public static class Report
         h.Append($"<h1>{E(name)} · 导入雄哥引擎检查报告</h1><p class=\"mute\">{DateTime.Now:yyyy-MM-dd HH:mm}　原来的版本文件一个字都没动。</p>");
 
         h.Append("<div class=\"card\"><div class=\"top\"><div class=\"score\">").Append(r.Findings.Count == 0 ? "—" : $"{r.Score}<small>%</small>").Append("</div>")
-            .Append($"<div><div class=\"verdict\">{E(title)}</div><div>{E(text)}</div></div></div>");
+            .Append($"<div><div class=\"verdict{(r.Checks.CanStart ? "" : " red")}\">{E(title)}</div><div>{E(text)}</div></div></div>");
         h.Append($"<div class=\"bar\"><i class=\"b-ok\" style=\"width:{100.0 * ok / all:0.##}%\"></i><i class=\"b-auto\" style=\"width:{100.0 * auto / all:0.##}%\"></i><i class=\"b-no\" style=\"width:{100.0 * no / all:0.##}%\"></i></div>")
             .Append($"<div class=\"key\"><span><i class=\"b-ok\"></i>能直接跑 {ok:N0}</span><span><i class=\"b-auto\"></i>已自动改好 {auto:N0}</span><span><i class=\"b-no\"></i>不支持 {no:N0}</span></div>")
             .Append("<p class=\"mute\" style=\"margin:10px 0 0\">百分比 = 能直接跑的加上自动改好的，占脚本里全部命令、条件、触发点、对话的多少。它说的是命令认不认得，不等于玩起来一模一样。</p></div>");
 
+        r.Checks.WriteHtml(h);
         var first = Priorities(r);
         if (first.Count > 0) h.Append("<h2>先处理这几项</h2><div class=\"card\"><ol>").Append(string.Concat(first.Select(f => $"<li>{E(f)}</li>"))).Append("</ol></div>");
 
