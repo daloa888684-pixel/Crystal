@@ -228,6 +228,15 @@ public sealed partial class ScriptConverter
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Npc)) WriteNpc(doc, pages);
         WriteGlobal(bodies);
         WriteRobots(bodies.Where(b => b.Key.Kind == ScriptKind.Robot));
+        foreach (var doc in bodies.Keys)
+            _result.ScriptPaths[doc.Name] = doc.Kind switch
+            {
+                ScriptKind.Npc => NpcPath(doc.Name),
+                ScriptKind.Global => "Envir/NPCs/00Default.txt",
+                ScriptKind.Robot => "Envir/Robot_def/RobotManage.txt",
+                _ => "Envir/" + OutputPath(doc.Name)
+            };
+        WriteInitialValues();
         CopyLists();
         if (_notes.Count > 0) _result.Warnings.Add($"有 {_notes.Values.Sum()} 行夹在命令里的说明文字（在 {_notes.Count} 个文件里），GOM 本来就不执行，改好的里面加了分号");
     }
@@ -649,6 +658,10 @@ public sealed partial class ScriptConverter
             string note = rewrite.Note;
             string category = check ? "检测" : "命令";
             string trouble = rewrite.Outcome == Outcome.No ? "" : Trouble(line, check);
+            if (!check && trouble.Length == 0 && rewrite.Outcome != Outcome.No && rewrite.Name == "READCONFIGFILEITEM")
+                trouble = InitialValue(rewrite.Lines.FirstOrDefault() ?? line);
+            if (!check && trouble.Length == 0 && rewrite.Outcome != Outcome.No && rewrite.Name == "LOADVAR")
+                trouble = InitialGlobal(line, ref note);
             bool grant = !check && (IsGrant(rewrite.Name) || EquipmentSkill(rewrite.Name, page));
             if (!check && trouble.Length == 0 && _result.Database.ItemNames.Count > 0 &&
                 ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))

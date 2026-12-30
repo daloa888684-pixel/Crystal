@@ -36,6 +36,7 @@ if (args is ["--扫描", var version, ..])
 // --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
+if (args is [SiegeRegistrationTests.HostArgument, var siegePort]) return SiegeRegistrationTests.Host(int.Parse(siegePort));
 if (args is [Walk.HostArgument, var place3, var port])
 {
     // 父进程按 UTF-8 读试开结果，隐藏窗口时系统的默认代码页可能不同。
@@ -79,6 +80,7 @@ Directory.CreateDirectory(work);
 try
 {
     if (args is ["--城防自检"]) { SiegeImportTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--攻城报名自检"]) { await SiegeRegistrationTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--迎新自检"]) { await NewPlayerTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--双击道具自检"])
@@ -158,6 +160,7 @@ try
     await NewPlayerTests.Run(work, self, Check);
     await MapQuestTests.Run(work, self, Check);
     SiegeImportTests.Run(work, Check);
+    await SiegeRegistrationTests.Run(work, self, Check);
     await ImportedWearTests.Play(EquipmentMigrationTests.Run(work, Check), self, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);

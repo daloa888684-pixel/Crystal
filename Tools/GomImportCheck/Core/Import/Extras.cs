@@ -114,6 +114,7 @@ public sealed partial class Importer
         Recipes();
         Levels();
         Castles();
+        SiegeRegistration();
         Speech();
         Parameters();
         ConfigItems();
@@ -327,6 +328,8 @@ public sealed partial class Importer
         {
             found++;
             string where = "Castle/" + Path.GetRelativePath(folder, file).Replace('\\', '/');
+            string directory = Path.GetFileName(Path.GetDirectoryName(file)) ?? "";
+            _siegeIds.Add((int.TryParse(directory, out int old) ? old : null, null));
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var numbers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var source = Lines(file, where) ?? [];
@@ -362,6 +365,7 @@ public sealed partial class Importer
 
             int sentries = ImportDefences(castle, main, where, values, numbers);
             world.ConquestInfoList.Add(castle);
+            _siegeIds[^1] = (_siegeIds[^1].Source, castle);
             done++;
             Count("沙城")[0]++;
             Tell("沙城", where, Partly, $"{name}：{castle.ConquestGates.Count} 个城门、{castle.ConquestWalls.Count} 段城墙、{castle.ConquestGuards.Count - sentries} 个弓箭手、{sentries} 个卫士，每天 {hour} 点起打 {minutes} 分钟，要先报名。归属和金库不搬，从没人占开始。NPC 上的管理页面（雇人、修墙、收税）两边写法不一样，要按引擎的写");

@@ -64,12 +64,14 @@ namespace Server.MirObjects
         internal DurableStore.Extra PendingScriptWar() => _scriptWarChanged
             ? new DurableStore.Extra($"siege/{Info.Index}", JsonSerializer.SerializeToUtf8Bytes(_scriptWar)) : null;
 
-        internal void RegisterScriptWar(IEnumerable<GuildObject> applicants, int days)
+        // 自动报名和会长交件走同一份登记。先算出候选结果，收件和登记在主循环内一起完成。
+        private ScriptWarState PlanScriptWar(IEnumerable<GuildObject> applicants, int days)
         {
-            if (WarIsOn || Info.WarLength < 1) return;
-            var ids = applicants.Where(g => g != Guild && !string.Equals(g.Name, Settings.NewbieGuild, StringComparison.OrdinalIgnoreCase))
+            if (WarIsOn || Info.WarLength < 1) return null;
+            var ids = applicants.Where(g => g != Guild && g.Guildindex != GuildInfo.Owner &&
+                !string.Equals(g.Name, Settings.NewbieGuild, StringComparison.OrdinalIgnoreCase))
                 .Select(g => g.Guildindex).ToArray();
-            if (ids.Length == 0) return;
+            if (ids.Length == 0) return null;
             var state = new ScriptWarState
             {
                 LastWar = _scriptWar.LastWar, OwnerSince = _scriptWar.OwnerSince, OwnerId = _scriptWar.OwnerId,
@@ -79,7 +81,37 @@ namespace Server.MirObjects
                 Applicants = new HashSet<int>(_scriptWar.Applicants),
             };
             state.Applicants.UnionWith(ids);
-            SaveScriptWar(state);
+            return state;
+        }
+
+        internal void RegisterScriptWar(IEnumerable<GuildObject> applicants, int days)
+        {
+            if (PlanScriptWar(applicants, days) is { } plan) SaveScriptWar(plan);
+        }
+
+        internal bool SubmitSiege(PlayerObject player, ItemInfo relic, int days)
+        {
+            bool Refuse(string reason)
+            {
+                player.ReceiveChat(reason, ChatType.System);
+                return false;
+            }
+            var guild = player.MyGuild;
+            if (guild == null || guild.Ranks.Count == 0 || player.MyGuildRank != guild.Ranks[0])
+                return Refuse("请由行会会长提交攻城申请。");
+            if (guild == Guild || guild.Guildindex == GuildInfo.Owner) return Refuse("守城行会不用报名。");
+            if (Info.Type != ConquestType.Request || CrossSiegeWar.Manages(this) || WarIsOn || _scriptWar.Ongoing != null)
+                return Refuse("这座城现在不受理报名。");
+            if (_scriptWar.Applicants.Contains(guild.Guildindex))
+                return Refuse($"本行会已报名，开战时间：{_scriptWar.StartsAt:yyyy-MM-dd HH:mm}。");
+            if (PlanScriptWar([guild], days) is not { } plan) return Refuse("当前行会或城堡不能报名。");
+            if (!player.GomTakeItems(item => item.Info.Index == relic.Index, 1, false))
+                return Refuse($"背包里需要一个可用的{relic.FriendlyName}。");
+
+            SaveScriptWar(plan);
+            player.RefreshStats();
+            player.ReceiveChat($"{Info.Name}攻城申请已受理，开战时间：{plan.StartsAt:yyyy-MM-dd HH:mm}。", ChatType.System);
+            return true;
         }
 
         private void RestoreRunningWar()

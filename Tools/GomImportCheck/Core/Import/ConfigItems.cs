@@ -6,6 +6,16 @@ namespace GomImportCheck.Import;
 
 public sealed partial class Importer
 {
+    private HashSet<string>? _unmappedNames;
+
+    private bool AmbiguousConfigItem(string name)
+    {
+        _unmappedNames ??= _scan.Database.ItemTables.SelectMany(SourceRows).Where(r => _unmapped.Contains(r.Cells))
+            .Select(r => FirstText(r, "Name", "ItemName", "名称", "物品名称", "名字").Replace(" ", ""))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _duplicateBaseItems.Contains(name) || _unmappedNames.Contains(name);
+    }
+
     // 只换引擎默认项。先认数据库原名，找不到再核对引擎和底板两份中文名。
     private void ConfigItems()
     {
@@ -16,9 +26,6 @@ public sealed partial class Importer
             Lines(Path.Combine(_options.Server, "Localization", "Chinese", "Items.txt"), "Localization/Chinese/Items.txt") ?? [] }
             .SelectMany(lines => lines).Where(l => !l.StartsWith('#')).Select(l => l.Trim().Split('\t'))
             .Where(c => c.Length == 2).ToLookup(c => c[0], c => c[1], StringComparer.OrdinalIgnoreCase);
-        var duplicates = _scan.Database.ItemTables.SelectMany(SourceRows).Where(r => _unmapped.Contains(r.Cells))
-            .Select(r => FirstText(r, "Name", "ItemName", "名称", "物品名称", "名字").Replace(" ", ""))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (string code in defaults)
         {
@@ -28,7 +35,7 @@ public sealed partial class Importer
             if (code.EndsWith("Ore", StringComparison.Ordinal) && !candidates.Any())
                 candidates = labels[code[..^3]].Where(n => n.EndsWith('矿'));
             var keys = candidates.Select(n => n.Replace(" ", "")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if (keys.Any(n => duplicates.Contains(n) || _duplicateBaseItems.Contains(n))) continue;
+            if (keys.Any(AmbiguousConfigItem)) continue;
             var matches = keys.Select(ItemNamed).OfType<ItemInfo>().Distinct().ToArray();
             if (matches is [var match]) names[code] = match.Name;
         }
