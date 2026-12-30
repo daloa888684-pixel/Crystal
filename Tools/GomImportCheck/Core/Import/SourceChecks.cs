@@ -15,6 +15,7 @@ namespace GomImportCheck.Import
         internal HashSet<string> SafeMaps { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal List<(string To, int Line, string From, string X, string Y)> Entrances { get; } = [];
         internal List<StartChoice> Starts { get; } = [];
+        internal HashSet<(string Map, int X, int Y, bool First)> Arrivals { get; } = [];
         internal List<Npc> Npcs { get; } = [];
         internal sealed record Spawn(string Table, int Line, string Map, int X, int Y, string Name, bool Guard);
         internal List<Spawn> Spawns { get; } = [];
@@ -52,12 +53,47 @@ namespace GomImportCheck
                 }
         }
 
+        // 只从引擎实际读回的登录页取落点。注释、停用页和只给假人的传送不能参与选点。
+        private void ReadArrivals(IEnumerable<NPCScript> scripts)
+        {
+            foreach (var page in scripts.SelectMany(s => s.NPCPages))
+            {
+                if (!page.Key.Equals("[@_Login]", StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var part in page.SegmentList)
+                {
+                    if (part.CheckNeed > 0) continue;
+                    bool first = _rewriter.CountsLogins && part.CheckList.Any(c => !c.Not &&
+                        c.Type == CheckType.ScriptVar && c.Params is ["=", Rewriter.LoginCount, "1"]);
+                    var dummy = part.CheckList.Where(c => c.Type == CheckType.ClassicGom && c.Params is ["ISDUMMY"]).ToList();
+                    if (dummy.Count > 0 && dummy.Any(c => !c.Not))
+                    {
+                        if (part.CheckList.Count == 1) Read(part.ElseActList, false);
+                        continue;
+                    }
+                    if (first || dummy.Count > 0) Read(part.ActList, first);
+                }
+            }
+
+            void Read(List<NPCActions> actions, bool first)
+            {
+                foreach (var action in actions)
+                {
+                    if (action.Type is ActionType.Goto or ActionType.Break) break;
+                    if (action.Type != ActionType.Move || action.Params is not [var map, var x, var y] ||
+                        !int.TryParse(x, out int column) || !int.TryParse(y, out int row) ||
+                        column < 0 || row < 0 || (column == 0 && row == 0)) continue;
+                    _result.Sources.Arrivals.Add((map, column, row, first));
+                }
+            }
+        }
+
         // 在引擎载入之后核对，只认这个 NPC 实际能用的页面，包含引进来的页。
         internal void CheckNpcLinks()
         {
             CheckItemBoxes();
             var source = _result.Sources;
             var loaded = Envir.Main.Scripts.Values.ToLookup(s => s.FileName.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
+            ReadArrivals(loaded["00Default"]);
             foreach (var group in source.Npcs.GroupBy(n => n.Script, StringComparer.OrdinalIgnoreCase))
             {
                 string file = group.Key;

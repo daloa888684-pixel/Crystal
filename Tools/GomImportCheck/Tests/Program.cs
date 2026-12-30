@@ -7,6 +7,7 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
@@ -69,6 +70,7 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--迎新自检"]) { await NewPlayerTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--双击道具自检"])
     {
@@ -122,6 +124,7 @@ try
     DialogTests.Run(work, Check);
     HeadIconTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
+    await NewPlayerTests.Run(work, self, Check);
     await MapQuestTests.Run(work, self, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
@@ -237,7 +240,9 @@ void Rules()
     Line("GAMEGOLD + 2 3", Outcome.No);
     Line("GAMEGOLD + 3.5", Outcome.No);
     Line("GAMEGOLD + $(S1)", Outcome.No);
-    If("NOT ISDUMMY", Outcome.No);
+    If("ISDUMMY", Outcome.Ok, "ISDUMMY");
+    If("NOT ISDUMMY", Outcome.Ok, "NOT ISDUMMY");
+    If("NOT ISDUMMY 1", Outcome.No);
     If("CHECKITEMADDVALUE -1 2 < 5", Outcome.No);
     Line("CHANGEITEMADDVALUE -1 2 = 5", Outcome.No);
     Line("TAKEONITEM 样例剑 99", Outcome.No);
