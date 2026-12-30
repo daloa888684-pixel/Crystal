@@ -11,9 +11,81 @@ public partial class NPCSegment
         act is { Type: ActionType.TakeExtraLook, Params: ["0", _] } ||
         act is { Type: ActionType.GomPlayer, Params: [var command, _] } && command.Equals("DEPRIVETITLE", StringComparison.OrdinalIgnoreCase);
 
-    // 同一分支可能先发新称号再撤旧称号、最后收款。只模拟归属，全部通过才执行脚本。
-    private bool PromotionReady(PlayerObject player, IList<NPCActions> acts)
+    // 预检只看本段已经赋过的值，不执行脚本，也不修改玩家或全服变量。
+    private sealed class PromotionValues(PlayerObject player)
     {
+        private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
+        public int? Rebirth = player.RebirthLevel;
+
+        private static string Key(ScriptVars.VarRef v) => $"{v.Scope}:{v.Temporary}:{v.IsString}:{v.Key}";
+
+        public string Read(string text, bool plainVariable = false)
+        {
+            if (text.Equals("<$REBIRTH>", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("<$RELEVEL>", StringComparison.OrdinalIgnoreCase)) return Rebirth?.ToString();
+
+            var wrapped = ClassicGomWrapped.Match(text);
+            string name;
+            if (wrapped.Success && wrapped.Groups[1].Length == 0)
+            {
+                name = wrapped.Groups[2].Value;
+                string arg = name.ToUpperInvariant();
+                if (arg is ("S0" or "S1" or "S2" or "N0" or "M0") &&
+                    ScriptTriggers.TryGetArg(player, arg, out string value)) return value;
+            }
+            else if (text.StartsWith('%')) name = text[1..];
+            else if (plainVariable && ScriptVars.TryParseVar(text, out var source)) return _values.GetValueOrDefault(Key(source));
+            else return text.Contains("<$") || text.Contains('%') ? null : text;
+
+            return SLTarget(player, name, out var v) ? _values.GetValueOrDefault(Key(v)) : null;
+        }
+
+        public void Observe(NPCActions act)
+        {
+            var p = act.Params;
+            string name, op, rhs;
+            switch (act.Type)
+            {
+                case ActionType.ScriptVar when p.Count == 3:
+                    (op, name, rhs) = (p[0], p[1], p[2]);
+                    break;
+                case ActionType.Mov when p.Count == 2:
+                    (op, name, rhs) = ("=", p[0], p[1]);
+                    break;
+                case ActionType.Calc when p.Count >= 3:
+                    (op, name, rhs) = (p[1], p[0].TrimStart('%'), p[2]);
+                    break;
+                case ActionType.ClassicGom when p is ["MOV" or "INC" or "DEC", _, ..]:
+                    var wrapped = ClassicGomWrapped.Match(p[1]);
+                    if (wrapped.Groups[1].Length != 0) return;
+                    name = wrapped.Success ? wrapped.Groups[2].Value : p[1];
+                    op = p[0] == "INC" ? "+" : p[0] == "DEC" ? "-" : "=";
+                    rhs = p.Count == 2 ? "1" : string.Join(" ", p.Skip(2));
+                    break;
+                case ActionType.ScriptLang or ActionType.VarsFetch or ActionType.ClassicGom:
+                    _values.Clear(); // 可能改写同名变量，不拿之前的值当本次结果。
+                    return;
+                default:
+                    return;
+            }
+            if (!SLTarget(player, name, out var variable)) return;
+            string key = Key(variable);
+            string value = Read(rhs, act.Type == ActionType.ScriptVar);
+            _values.Remove(key, out string previous);
+            if (value == null) return;
+            if (op == "=") _values[key] = value;
+            else if (op is "+" or "-" && long.TryParse(previous, out long left) && long.TryParse(value, out long right))
+            {
+                try { _values[key] = ScriptVars.Calculate(op, left, right).ToString(); }
+                catch (OverflowException) { _values[key] = ScriptVars.TooLarge; }
+            }
+        }
+    }
+
+    // 同一分支可能先发新称号再撤旧称号、最后收款。只模拟归属，全部通过才执行脚本。
+    private bool PromotionReady(PlayerObject player, IList<NPCActions> acts, bool scroll = false)
+    {
+        var values = new PromotionValues(player);
         HashSet<short> owned = null;
         HashSet<short> granted = null;
         bool renewed = false;
@@ -21,30 +93,45 @@ public partial class NPCSegment
         {
             var act = acts[i];
             var p = act.Params;
-            if (act.Type == ActionType.RenewLevel)
+            if (act.Type is ActionType.RenewLevel or ActionType.SetRebirth)
             {
-                if (renewed || !RebirthTitleConfig.RebirthEnabled || p.Count != 2 || !ushort.TryParse(p[1], out _))
-                    return Refuse(act, "转生功能未开启、转后等级不明或一次设置多次转生");
+                bool renew = act.Type == ActionType.RenewLevel;
+                if (renewed || !RebirthTitleConfig.RebirthEnabled || p.Count != (renew ? 2 : 1))
+                    return Refuse(act, "转生功能未开启、转生参数不全或一次设置多次转生");
                 renewed = true;
                 int current = player.RebirthLevel;
                 int limit = RebirthTitleConfig.MaxRebirth;
-                if (p[0].Equals("<$STR(U9999)>", StringComparison.OrdinalIgnoreCase) && i >= 2 &&
-                    acts[i - 2] is { Type: ActionType.ScriptVar, Params: ["=", "U9999", "<$REBIRTH>"] } &&
-                    acts[i - 1] is { Type: ActionType.ScriptVar, Params: ["+", "U9999", var delta] })
+                if (current >= limit) return Refuse(act, $"已到转生上限 {limit}");
+                string level = renew ? values.Read(p[1]) : "0";
+                if (level != null && !ushort.TryParse(level, out _)) return Refuse(act, $"转后等级「{level}」无效");
+                string target = values.Read(p[0]);
+                if (target == null) values.Rebirth = null;
+                else
                 {
-                    if (!int.TryParse(delta, out int step) || step <= 0 || step > limit - current)
-                        return Refuse(act, $"转生增加次数「{delta}」不明、没有增加或超过上限 {limit}");
+                    if (!int.TryParse(target, out int next) || next <= current)
+                        return Refuse(act, $"转生目标「{target}」无效或没有增加");
+                    // 与 SetRebirth、RenewLevel 相同，未满时本次最多升到上限。
+                    values.Rebirth = Math.Min(limit, next);
                 }
-                else if (!int.TryParse(p[0], out int target) || target <= current || target > limit)
-                    return Refuse(act, $"转生目标「{p[0]}」不明、没有增加或超过上限 {limit}");
+                if (level == null || target == null) Dynamic(act, "转数或转后等级");
                 continue;
             }
-            if (act.Type == ActionType.SetRebirth || act.Type == ActionType.Rebirth ||
+            if (act.Type == ActionType.Rebirth ||
                 act.Type == ActionType.VarsFetch && p[0].Equals("TAKESTORAGEITEM", StringComparison.OrdinalIgnoreCase))
                 return Refuse(act, "本段另有转生或收取仓库物品，无法一起核对");
-            if (!GivesTitle(act) && !TakesTitle(act) && act is not { Type: ActionType.WearExtraLook, Params: ["0", _] }) continue;
+            if (!GivesTitle(act) && !TakesTitle(act) && act is not { Type: ActionType.WearExtraLook, Params: ["0", _] })
+            {
+                values.Observe(act);
+                continue;
+            }
             if (!RebirthTitleConfig.TitleEnabled) return Refuse(act, "没有开启称号");
-            string text = p[1];
+            string text = values.Read(p[1]);
+            if (text == null)
+            {
+                if (scroll) return Refuse(act, "称号卷需要明确的称号名称或编号");
+                Dynamic(act, "称号名称或编号");
+                continue;
+            }
             if (act.Type == ActionType.WearExtraLook && text == "0") continue;
             short index = PlayerObject.ResolveLook(0, text);
             if (index <= 0 || !RebirthTitleConfig.GetList(0).ContainsKey(index))
@@ -63,6 +150,9 @@ public partial class NPCSegment
             else if (!owned.Contains(index)) return Refuse(act, $"尚未拥有要佩戴的称号「{text}」");
         }
         return true;
+
+        void Dynamic(NPCActions act, string field) =>
+            (act.Source with { Role = player.Name, Page = Page?.Key }).Report($"晋升预检无法确定{field}，按原脚本执行，请核对运行时的值");
 
         bool Refuse(NPCActions act, string reason)
         {
@@ -103,7 +193,7 @@ public partial class NPCSegment
             player.ReceiveChat("未满足领取条件，原卷已保留。", ChatType.System);
             return false;
         }
-        if (!segment.PromotionReady(player, acts)) return false;
+        if (!segment.PromotionReady(player, acts, scroll: true)) return false;
         using var run = ScriptRun.Begin();
         segment.Act(acts, player, out bool failed);
         return !failed && acts.Where(GivesTitle).All(a => player.HasLook(0, PlayerObject.ResolveLook(0, a.Params[1])));

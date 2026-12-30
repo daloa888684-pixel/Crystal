@@ -16,7 +16,7 @@ public partial class NPCSegment
         foreach (var act in acts)
         {
             var p = act.Params;
-            changes |= act.Type == ActionType.RenewLevel || GivesTitle(act);
+            changes |= act.Type is ActionType.RenewLevel or ActionType.SetRebirth || GivesTitle(act);
             pays |= act.Type is ActionType.InvalidCost or ActionType.TakeItem or ActionType.TakeCredit or ActionType.TakeGold
                 or ActionType.TakePearls or ActionType.TakeGuildGold || TakesTitle(act) ||
                 act.Type == ActionType.CustomCurrency && p.ElementAtOrDefault(1) == "-" ||

@@ -224,9 +224,15 @@ internal static class ItemUseTests
                     Test("运行时缺页也保留未拆原件", await Request("账") == $"{missing},5,123");
                     ulong reward = ulong.Parse(await Request("换号奖励"));
                     await Use(reward, true);
-                    Test("换号只跑来表页一次，余额只增加三", await Request("账") == $"{missing},5,126");
+                    // 使用回包只说明道具已处理，双击脚本排在主循环的后续动作里。
+                    var receipt = await bot.Expect<S.GainedGold>(token, seconds: 4);
+                    string paid = await Request("账");
+                    Test("换号只跑来表页一次，余额只增加三", receipt.Gold == 3 && bot.Gold == 126 && paid == $"{missing},5,126",
+                        $"到账 {receipt.Gold}，客户端 {bot.Gold}，主循环 {paid}");
                     await Use(reward, false);
-                    Test("原道具不能重复领取换号奖励", await Request("账") == $"{missing},5,126");
+                    string repeated = await Request("账");
+                    Test("原道具不能重复领取换号奖励", bot.Gold == 126 && repeated == $"{missing},5,126",
+                        $"客户端 {bot.Gold}，主循环 {repeated}");
                 }
             }
             finally

@@ -7,8 +7,11 @@ namespace Regression;
 internal sealed class TitleChangeFixture : FixtureProfile
 {
     public override string Name => "title-changes";
-    public override void Config() =>
+    public override void Config()
+    {
         File.WriteAllText("Configs/Titles.txt", "11|新兵|Gold|生命:1\n12|队正|Gold|生命:2\n13|校尉|Gold|生命:3\n");
+        File.WriteAllText("Configs/RebirthTitle.ini", "[Rebirth]\nEnabled=True\nMaxRebirth=10\n");
+    }
 
     public override void World(Envir world)
     {
@@ -36,7 +39,14 @@ internal sealed class TitleChangeFixture : FixtureProfile
             ("卸", "", "WEARTITLE 0", "好"),
             ("戴", "", "WEARTITLE 队正", "好"),
             ("转生", "", "TAKEITEM QaTitlePowder 1\nTAKEGOLD 21\nMOV U9999 <$REBIRTH>\nINC U9999 1\nRENEWLEVEL <$STR(U9999)> 0 0", "好"),
-            ("超限", "", "TAKEGOLD 1\nMOV U9999 <$REBIRTH>\nINC U9999 20\nRENEWLEVEL <$STR(U9999)> 0 0", "好"),
+            ("命名次数", "", "TAKEGOLD 21\nMOV N$转 <$RELEVEL>\nINC N$转 1\nRENEWLEVEL <$STR(N$转)> 30", "好"),
+            ("目标次数", "", "TAKEGOLD 21\nSETREBIRTH 1\nCONFERTITLE 13", "好"),
+            ("同一次数", "", "TAKEGOLD 21\nSETREBIRTH 1", "好"),
+            ("卸校尉", "", "DELTITLE 13", "好"),
+            ("文字称号", "", "TAKEGOLD 21\nMOV S1 校尉\nCONFERTITLE <$STR(S1)>", "好"),
+            ("文字无效", "", "TAKEGOLD 21\nMOV S1 校尉\nMOV S1 未设称号\nCONFERTITLE <$STR(S1)>", "好"),
+            ("动态次数", "", "TAKEGOLD 2\nRENEWLEVEL <$LEVEL> 0", "好"),
+            ("封顶", "", "TAKEGOLD 1\nMOV U9999 <$REBIRTH>\nINC U9999 20\nRENEWLEVEL <$STR(U9999)> 0 0", "好"),
             ("设榜", "", "MOV G90 7\nMOV G91 8", "好"),
             ("看榜", "CHECKCALC <$STR(G90)> = 0\nCHECKCALC <$STR(G91)> = 8", "BREAK", "")));
         DefaultScript("""
@@ -116,7 +126,7 @@ internal static partial class Scenarios
                 await Task.Delay(550, token);
             }
 
-            foreach (string page in new[] { "缺称号", "缺旧", "缺料", "缺钱", "撤错", "超限" })
+            foreach (string page in new[] { "缺称号", "缺旧", "缺料", "缺钱", "撤错", "文字无效" })
             {
                 await OldGomPages.Stops(a, page, token);
                 Ledger(a, 1000, 30, 4, 2);
@@ -145,13 +155,44 @@ internal static partial class Scenarios
             await Act("转生");
             Ledger(a, 979, 23, 1, 1);
             await Panel(a, 1, 12);
+            await Act("命名次数");
+            Ledger(a, 958, 23, 1, 1);
+            await Panel(a, 2, 12);
+            await Act("封顶");
+            Ledger(a, 957, 23, 1, 1);
+            await Panel(a, 10, 12);
+            foreach (string page in new[] { "封顶", "命名次数", "动态次数", "目标次数" })
+            {
+                await OldGomPages.Stops(a, page, token);
+                Ledger(a, 957, 23, 1, 1);
+            }
+            await Panel(a, 10, 12);
+        }
+        using (var b = await Join(2, port, false, token))
+        {
+            await OldGomPages.Page(b, "目标次数", "好", token);
+            await Panel(b, 1, 13);
+            Check.That(b.Gold == 979, "指定转数并授称号的余额不符");
+            await OldGomPages.Stops(b, "同一次数", token);
+            await OldGomPages.Page(b, "卸校尉", "好", token);
+            await Panel(b, 1);
+            Check.That(b.Gold == 979, "重复设置转数时余额改变");
+            await OldGomPages.Page(b, "文字称号", "好", token);
+            await Panel(b, 1, 13);
+            Check.That(b.Gold == 958, "按本段文字授称号的余额不符");
+            await OldGomPages.Stops(b, "文字称号", token);
+            await OldGomPages.Page(b, "动态次数", "好", token);
+            await Panel(b, 10, 13);
+            Check.That(b.Gold == 956, "重复领称号或动态目标结算不符");
         }
         await lab.Stop();
+        OldGomPages.Logs(Path.Combine(evidence, "称号结算", $"server-{port}.log"), "晋升预检无法确定", "RENEWLEVEL");
         await lab.Start(port, token, "resume-node");
         using var back = await Join(1, port, false, token);
-        Ledger(back, 979, 23, 1, 1);
-        await Panel(back, 1, 12);
-        return "无效称号、旧称号缺失、重复领取、累计缺钱缺料和超限不收取。卷轴原编号保留，换戴先卸后戴，重启后称号、转数和物品余额一致";
+        Ledger(back, 957, 23, 1, 1);
+        await Panel(back, 10, 12);
+        Check.That(back.EnteredLevel == 30, "转后等级未保留");
+        return "编号、命名和文字变量晋升按次结算。到顶后、无效称号、重复领取或累计缺钱缺料不收取。卷轴原编号保留，换戴先卸后戴，重启后称号、转数、等级和余额一致";
 
         void Ledger(Bot bot, uint gold, uint credit, int pieces, int rolls)
         {
