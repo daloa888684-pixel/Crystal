@@ -273,5 +273,34 @@ static void Run(string root)
             "图数与索引实际长度不符时只读有效部分");
         Pixels(lib, 0, 8, indexedOut);
     }
+    // 每个库各留两张正常图夹住三个坏号，顺序读和回头读都不能串到邻图。
+    foreach (bool wz in new[] { false, true })
+    {
+        byte[] ok = wz ? Frame(Pack(rgba, true), type: 7, flag: 1) : Frame([8, 0, 0, 0, 0, 0, .. Pack(rgba, false)]);
+        byte[] shortFrame = ok[..^3];
+        byte[] broken = wz ? Frame(new byte[rgba.Length], type: 7, flag: 1)
+            : Frame([8, 0, 0, 0, 0, 0, 255, 255, 255, 255]);
+        int start = wz ? 48 : 52;
+        string path = Write(root, wz ? "独立读图.wzl" : "独立读图.wil", wz ? new byte[64] : WilHeader(32, true),
+            start, ok, shortFrame, broken, null, ok);
+        using (var index = new BinaryWriter(File.OpenWrite(Path.ChangeExtension(path, wz ? ".WzX" : ".WiX"))))
+        {
+            index.BaseStream.Position = start + 3 * sizeof(int);
+            index.Write(int.MaxValue);
+        }
+        messages.Clear();
+        using var lib = ShandaLibrary.Open(path, messages.Add);
+        Pixels(lib, 0, 32, rgbaOut);
+        foreach (int number in new[] { 1, 3, 2 })
+        {
+            Rejected(lib, path, number);
+            messages.Clear();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Check(lib.Read(number) == null && messages.Count == 0, "重复访问坏图不再报错");
+                Pixels(lib, pass == 0 ? 4 : 0, 32, rgbaOut);
+            }
+        }
+    }
     Console.WriteLine($"异常文件与后续读图通过 {passed - good} 项，总计 {passed} 项通过");
 }
