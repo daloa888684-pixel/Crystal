@@ -120,6 +120,13 @@ try
     }
     if (args is ["--发奖试走"]) { await SafetyTests.PlayGrants(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--发奖自检"]) { SafetyTests.Grants(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--技能升重自检"])
+    {
+        SafetyTests.Grants(work, Check);
+        SafetyTests.SkillRanks(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
@@ -149,6 +156,7 @@ try
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
     SafetyTests.Grants(work, Check);
+    SafetyTests.SkillRanks(work, Check);
     await SafetyTests.PlayGrants(work, self, Check);
     RepairScrollTests.Run(work, Check);
     Folders();
@@ -389,7 +397,7 @@ void Rules()
     If("NOT ISNEWHUMAN", Outcome.Auto, "NOT EQUAL U9997 1");
     Line("GETRANDOMLINETEXT ..\\QuestDiary\\名单.txt S1", Outcome.Auto, "GETRANDOMTEXT ..\\QuestDiary\\名单.txt T5001");
     If("GENDERMAN", Outcome.Auto, "CHECKGENDER Male");
-    If("CHECKMAGIC 雷电术", Outcome.Auto, "CHECKSKILL 雷电术");
+    If("CHECKMAGIC 雷电术", Outcome.Auto, "CHECKSKILL ThunderBolt");
     If("ISSYSOP", Outcome.Auto, "ISADMIN");
     If("CHECKSLAVENAME 神兽", Outcome.Auto, "CHECKPET 神兽");
     If("CHECKMONMAP 3 = 0", Outcome.Auto, "CHECKMON = 0 3");

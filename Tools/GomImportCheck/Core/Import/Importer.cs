@@ -833,6 +833,7 @@ public sealed partial class Importer
     private void ImportMagics()
     {
         var seen = new Dictionary<Spell, string>();
+        var missing = new List<(string Name, string Job, string Where, string Issue)>();
         foreach (var table in _scan.Database.MagicTables)
             foreach (var row in SourceRows(table))
             {
@@ -840,7 +841,13 @@ public sealed partial class Importer
                 if (name.Length == 0) { Count("技能")[3]++; continue; }
                 var spell = _names.Skill(name, out string issue);
                 int at = spell == Spell.None ? -1 : Envir.Main.MagicInfoList.FindIndex(m => m.Spell == spell);
-                if (at < 0) { Count("技能")[3]++; Note("技能", name, $"{row.Where}，{issue}", true); continue; }
+                if (at < 0)
+                {
+                    Count("技能")[3]++;
+                    Note("技能", name, $"{row.Where}，{issue}", true);
+                    missing.Add((name, FirstText(row, "Job", "Class", "职业", "职业要求"), row.Where, issue));
+                    continue;
+                }
                 if (Repeated(seen, spell, "技能", name, row)) continue;
                 var old = Envir.Main.MagicInfoList[at];
                 var magic = Copy(old);
@@ -858,6 +865,61 @@ public sealed partial class Importer
                 _result.Magics.Add(magic);
                 Count("技能")[1]++;
             }
+        _result.SkillGaps.AddRange(SkillGaps(missing, _scan));
+    }
+
+    private static IEnumerable<SkillGap> SkillGaps(
+        List<(string Name, string Job, string Where, string Issue)> missing, ScanResult scan)
+    {
+        if (missing.Count == 0) yield break;
+        // 只数脚本中真的引用这一招的命令行。同一行多次扫描、技能表同名多行都不重复计数。
+        var uses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var found in scan.Findings.Where(f => f.Name is "ADDSKILL" or "GIVESKILL" or "DELSKILL"
+                     or "REMOVESKILL" or "CHECKSKILL" or "CHECKMAGIC" or "SKILLLEVEL" or "CHANGETRANPOINT"
+                     or "SETSKILLDECCD" or "GETSKILLDECCD" or "GETSKILLCD" or "CLEARSKILLWAITTIME")
+                 .DistinctBy(f => (f.File, f.Line)))
+        {
+            var words = TextFile.Columns(TextFile.StripComment(found.Before));
+            int index = words.Length > 0 && words[0].Equals("NOT", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+            if (words.Length <= index) continue;
+            string name = ReferenceNames.Key(words[index].Trim('"'));
+            uses[name] = uses.GetValueOrDefault(name) + 1;
+        }
+
+        var groups = missing.GroupBy(m => ReferenceNames.Key(m.Name), StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var jobs = g.Select(r => Rewriter.Job(r.Job)).Distinct().ToArray();
+                string job = jobs.Length > 1 ? "职业冲突" : jobs[0] switch
+                {
+                    "Warrior" => "战士", "Wizard" => "法师", "Taoist" => "道士", _ => "未标明或其他职业"
+                };
+                var first = g.First();
+                bool candidate = first.Issue == SkillNames.Unmatched && job is "战士" or "法师" or "道士";
+                return (first.Name, Job: job, first.Issue, Uses: uses.GetValueOrDefault(g.Key), Candidate: candidate,
+                    Rows: g.Count(), Source: string.Join("、", g.Select(r => r.Where)));
+            }).OrderByDescending(g => g.Candidate).ThenByDescending(g => g.Uses)
+              .ThenBy(g => g.Job, StringComparer.Ordinal).ThenBy(g => g.Name, StringComparer.Ordinal);
+        int priority = 0;
+        foreach (var g in groups)
+        {
+            int rank = g.Candidate ? ++priority : 0;
+            string suggestion = rank is >= 1 and <= 5 ? Suggest(g.Name, g.Job) : "";
+            yield return new(g.Name, g.Job, g.Issue, g.Uses, g.Rows, g.Source, rank, suggestion);
+        }
+
+        static string Suggest(string name, string job)
+        {
+            if (name.Contains("盾") || name.Contains("护体")) return "建议先核对护盾类效果，复用现有减伤和持续时间配置";
+            if (name.Contains("治疗") || name.Contains("治愈")) return "建议先核对单体或群体，复用已有恢复逻辑";
+            return job switch
+            {
+                "战士" when name.Contains("斩") => "建议先确认攻击距离和方向，复用现有直线剑术判定",
+                "战士" => "建议先确认主动或被动，复用现有剑术的攻击和消耗流程",
+                "法师" => "建议先确认单体或范围，复用现有法术的选点和伤害流程",
+                _ => "建议先确认符毒消耗和目标，复用现有道术的施法流程"
+            };
+        }
     }
 
     private static MagicInfo Copy(MagicInfo magic)

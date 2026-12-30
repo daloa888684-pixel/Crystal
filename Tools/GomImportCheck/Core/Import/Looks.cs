@@ -136,7 +136,7 @@ public sealed class ReferenceNames
 {
     private readonly Dictionary<string, List<ItemInfo>> _items = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<MonsterInfo>> _monsters = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Spell> _skills = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SkillNames _skills;
     public IReadOnlyList<ItemInfo> Items { get; }
     public IReadOnlyList<MonsterInfo> Monsters { get; }
 
@@ -148,19 +148,16 @@ public sealed class ReferenceNames
         if (localization != null) DisplayNames.Load(localization);
         try
         {
+            _skills = new(Envir.Main.MagicInfoList.Select(skill => skill.Spell));
             foreach (var skill in Envir.Main.MagicInfoList)
             {
                 if (skill.Spell == Spell.None || !Enum.IsDefined(skill.Spell)) continue;
                 string code = skill.Spell.ToString();
-                Register(skill.Name, skill.Spell);
-                Register(code, skill.Spell);
-                Register(DisplayNames.Magic(skill.Name), skill.Spell);
-                Register(DisplayNames.Magic(code), skill.Spell);
+                _skills.Register(skill.Name, skill.Spell);
+                _skills.Register(code, skill.Spell);
+                _skills.Register(DisplayNames.Magic(skill.Name), skill.Spell);
+                _skills.Register(DisplayNames.Magic(code), skill.Spell);
             }
-            foreach (string line in Engine.Source("Magics.txt").Split('\n'))
-                if (!line.StartsWith('#') && line.Trim().Split('\t') is [var code, var name] &&
-                    Enum.TryParse(code, true, out Spell spell) && spell != Spell.None && Envir.Main.MagicInfoList.Exists(m => m.Spell == spell))
-                    Register(name, spell);
             foreach (var item in Items) Add(_items, item, item.Name, localization == null ? "" : DisplayNames.Item(item.Name, item.BaseName));
             foreach (var monster in Monsters)
                 Add(_monsters, monster, monster.Name, localization == null && monster.LegacyGameName == null ? "" : monster.GameName,
@@ -169,19 +166,7 @@ public sealed class ReferenceNames
         finally { DisplayNames.Load(""); }
     }
 
-    private void Register(string name, Spell spell)
-    {
-        string key = Key(name);
-        if (key.Length == 0 || key.All(char.IsDigit)) return;
-        if (!_skills.TryAdd(key, spell) && _skills[key] != spell) _skills[key] = Spell.None;
-    }
-
-    public Spell Skill(string name, out string issue)
-    {
-        bool found = _skills.TryGetValue(Key(name), out var spell);
-        issue = !found ? "底板没有能按名字确认的技能" : spell == Spell.None ? "名字对应多个技能，请核对底板" : "";
-        return found ? spell : Spell.None;
-    }
+    public Spell Skill(string name, out string issue) => _skills.Resolve(name, out issue);
 
     private static void Add<T>(Dictionary<string, List<T>> index, T value, params string[] names)
     {

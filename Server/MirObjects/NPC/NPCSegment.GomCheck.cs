@@ -168,15 +168,17 @@ namespace Server.MirObjects
                     break;
 
                 case "CHECKSKILL":
-                    //CHECKSKILL 技能名 [比较符 等级] [0|1] [存等级变量] [存强化等级变量]
-                    if (p.Length < 2) err = "写法是 CHECKSKILL 技能名 [比较符 等级]";
+                    // CHECKSKILL 技能名 [比较符 等级] [0普通|1重数] [存等级变量] [存重数变量]
+                    if (p.Length is < 2 or > 7) err = "写法是 CHECKSKILL 技能名 [比较符 等级] [0|1] [存等级变量] [存重数变量]";
+                    else if (p.Length > 4 && p[4] is not ("0" or "1")) err = "CHECKSKILL 模式只能是 0 普通或 1 重数";
+                    else if (p.Skip(5).Any(s => !RankOutput(GmpVarName(s)))) err = "CHECKSKILL 输出要填数字变量";
                     else if (p.Length >= 3 && !GomIsOp(p[2])) err = "比较符 " + p[2] + " 不对，能用 = != > < >= <=";
                     else if (p.Length == 3) err = "CHECKSKILL 写了比较符没写等级";
                     else
                     {
                         CheckList.Add(new NPCChecks(CheckType.GomCheck, cmd, p[1],
                             p.Length > 2 ? p[2] : string.Empty, p.Length > 3 ? p[3] : string.Empty,
-                            p.Length > 4 ? p[4] : "0", p.Length > 5 ? p[5] : string.Empty, p.Length > 6 ? p[6] : string.Empty));
+                            p.Length > 4 ? p[4] : "0", p.Length > 5 ? GmpVarName(p[5]) : string.Empty, p.Length > 6 ? GmpVarName(p[6]) : string.Empty));
                         return true;
                     }
                     break;
@@ -226,7 +228,8 @@ namespace Server.MirObjects
             }
 
             //命令认出来了但写错：报错，并且这一行按不成立算（不像原版那样直接跳过这一行）
-            GomParseError(err);
+            if (cmd == "CHECKSKILL") ScriptPoint.Reject(err);
+            else GomParseError(err);
             CheckList.Add(new NPCChecks(CheckType.GomCheck, "BAD"));
             return true;
         }
@@ -399,21 +402,7 @@ namespace Server.MirObjects
                     return GomCmp(p[1], player.Experience, p[2], "CHECKEXP");
 
                 case "CHECKSKILL":
-                    {
-                        UserMagic magic = GomFindMagic(player, p[1]);
-                        bool enhanced = p[4].Trim() == "1";
-                        long level = magic == null ? 0 : enhanced ? 0 : magic.Level; //雄哥引擎没有强化技能，强化等级一律按 0
-
-                        if (magic != null)
-                        {
-                            if (p[5].Length > 0 && ScriptVars.TryParseTarget(p[5], out ScriptVars.VarRef v1) && !v1.IsString) ScriptVars.SetInt(player, v1, magic.Level);
-                            if (p[6].Length > 0 && ScriptVars.TryParseTarget(p[6], out ScriptVars.VarRef v2) && !v2.IsString) ScriptVars.SetInt(player, v2, 0);
-                        }
-
-                        if (magic == null) return false; //没学过：不管怎么比都不成立
-                        if (p[2].Length == 0) return true;
-                        return GomCmp(p[2], level, p[3], "CHECKSKILL");
-                    }
+                    return CheckSkill(player, p);
 
                 case "CHECKUSEITEM":
                     {

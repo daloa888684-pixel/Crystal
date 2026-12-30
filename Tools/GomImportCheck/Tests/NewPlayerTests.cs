@@ -11,6 +11,17 @@ namespace GomImportCheck.Tests;
 
 internal static class NewPlayerTests
 {
+    private static readonly (string Name, int Mode, int Position, EquipmentSlot Slot)[] ExtraGear =
+    [
+        ("样例战衣", 10, 0, EquipmentSlot.Armour), ("样例战链", 19, 3, EquipmentSlot.Necklace),
+        ("样例战盔", 15, 4, EquipmentSlot.Helmet), ("样例右镯", 24, 5, EquipmentSlot.BraceletR),
+        ("样例左镯", 24, 6, EquipmentSlot.BraceletL), ("样例右戒", 22, 7, EquipmentSlot.RingR),
+        ("样例左戒", 22, 8, EquipmentSlot.RingL), ("样例战带", 54, 10, EquipmentSlot.Belt),
+        ("样例战靴", 52, 11, EquipmentSlot.Boots)
+    ];
+
+    private static readonly Spell[] StarterSkills = [Spell.Fencing, Spell.Slaying, Spell.Thrusting, Spell.HalfMoon, Spell.FlamingSword];
+
     public static async Task Run(string work, (string File, string[] Arguments) self, Action<string, bool, string> check)
     {
         void Test(string what, bool ok, string detail = "") => check("接待：" + what, ok, detail);
@@ -23,7 +34,7 @@ internal static class NewPlayerTests
             Test("不是发放指令", rewrite.Line("ISDUMMY", false, false).Outcome == Outcome.No);
         }
 
-        string version = ImportSamples.Version(Path.Combine(work, "接待样例"));
+        string version = ImportSamples.Version(Path.Combine(work, "接待样例"), ExtraGear.Select(g => (g.Name, g.Mode)));
         string mir = Path.Combine(version, "Mir200"), envir = Path.Combine(mir, "Envir");
         void Put(string name, string text) => File.WriteAllText(Path.Combine(envir, name), text, Samples.Gbk);
         const string global = "MapQuest_def/QManage.txt";
@@ -49,7 +60,8 @@ internal static class NewPlayerTests
         Put(global, first + "CHECKQAUNKNOWN 1\n" + desk);
         Test("不取停用动作的目的地", Scanner.Scan(version).Checks.Applied?.Map == "3");
 
-        const string login = """
+        string wear = string.Join("\n", ExtraGear.Select(g => $"GIVE {g.Name} 1\nTAKEONITEM {g.Name} {g.Position}"));
+        string login = $$"""
             [@Login]
             #IF
             ISDUMMY
@@ -63,7 +75,13 @@ internal static class NewPlayerTests
             #ACT
             GIVE 样例匕首 1
             TAKEONITEM 样例匕首 1
+            {{wear}}
+            ADDSKILL 基本剑术 1
             ADDSKILL slaying 2
+            ADDSKILL 刺杀剑术 1
+            ADDSKILL 半月弯刀 1
+            ADDSKILL 烈火剑法 1
+            CONFERTITLE 1
             SET [823] 1
             MAPMOVE N0 8 8
             #IF
@@ -136,6 +154,7 @@ internal static class NewPlayerTests
                 Test("真人标记、七处安全区和接待点", values[0] == "011" && values[1] == "N0" && values[2] == "7,1", state);
                 Test("唯一武器、穿戴和技能", values[3] == "1,样例匕首,2" && values[4] != "0", state);
                 Test("原尺寸地图正常载入", values[7] == "256,272", state);
+                Test("十件穿戴、五招和一个称号", values[8] == "9,5,True", state);
                 if (create)
                 {
                     string picked = await Query("回收");
@@ -216,8 +235,13 @@ internal static class NewPlayerTests
                     int potions = info.Inventory.Where(i => i?.Info.Name == "样例药").Sum(i => (int)i.Count);
                     string flags = string.Concat(info.Flags[821..824].Select(f => f ? '1' : '0'));
                     var land = world.GetMapByNameAndInstance("3");
+                    int worn = ExtraGear.Count(g => info.Equipment[(int)g.Slot]?.Info.Name == g.Name &&
+                        info.Inventory.All(i => i?.Info.Name != g.Name));
+                    int learned = StarterSkills.Count(id => info.Magics.Count(m => m.Spell == id) == 1);
+                    string ids = string.Join(",", ExtraGear.Select(g => info.Equipment[(int)g.Slot]?.UniqueID ?? 0));
                     Console.WriteLine($"{flags}|{player.CurrentMap.Info.FileName}|{zones.Count},{zones.Count(z => z.StartPoint)}|" +
-                        $"{total},{sword?.Info.Name},{spell?.Level}|{sword?.UniqueID ?? 0}|{player.Account.Gold}|{potions}|{land.Width},{land.Height}");
+                        $"{total},{sword?.Info.Name},{spell?.Level}|{sword?.UniqueID ?? 0}|{player.Account.Gold}|{potions}|{land.Width},{land.Height}|" +
+                        $"{worn},{learned},{player.HasLook(0, 1)}|{ids}");
                 });
             }
             return 0;

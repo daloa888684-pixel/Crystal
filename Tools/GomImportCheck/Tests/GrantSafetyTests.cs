@@ -104,6 +104,10 @@ internal static partial class SafetyTests
             TAKE 样例石 10
             skilllevel 雷电术 + 1 1 ; 按强化重数
             SENDMSG 6 已提升
+            [@错重数]
+            #ACT
+            TAKE 样例石 10
+            SKILLLEVEL 雷电术 = 11 1
             [@跨页强化]
             #ACT
             TAKE 样例石 10
@@ -226,8 +230,10 @@ internal static partial class SafetyTests
         Check("公用页缺一奖，免费调用照常", Menu("免费调用").Contains("GIVE 样例剑 1|LOOPGOTO @一份 1") &&
             Menu("一份").Contains(@"#INCLUDE [QuestDiary\礼物.txt] @一份") && shared.Contains("GIVE 样例药 1") &&
             !shared.Contains("缺少"), Menu("一份") + " / " + shared);
-        foreach (string title in new[] { "付费调用", "收在子页", "分别调用", "先收后选", "跳转", "跨段", "后收", "强化",
-            "跨页强化", "强化页", "读强化", "条件", "计算", "登记", "空的一支" })
+        Check("同段先收材料后升重", Menu("强化").Contains("TAKE 样例石 10|SKILLLEVEL ThunderBolt + 1 1"), Menu("强化"));
+        Check("读强化不当普通等级", Menu("读强化").Contains("CHECKSKILL ThunderBolt = 0 1"), Menu("读强化"));
+        foreach (string title in new[] { "付费调用", "收在子页", "分别调用", "先收后选", "跳转", "跨段", "后收",
+            "跨页强化", "强化页", "错重数", "条件", "计算", "登记", "空的一支" })
             Check(title + "整笔停用", Menu(title) == $"#ACT|LOCALMESSAGE \"{ScriptConverter.StoppedMessage}\" System", Menu(title));
         foreach (string page in new[] { "积分", "个人积分", "奖券", "组合", "命名组合", "名单组合", "积分调用" })
             Check("收取核对 " + page, Menu(page) == $"#ACT|LOCALMESSAGE \"{ScriptConverter.StoppedMessage}\" System", Menu(page));
@@ -242,7 +248,7 @@ internal static partial class SafetyTests
         foreach (string line in new[] { "DEC P5 2", "dec d3", "DEC M1 1", "DEC N7 1", "DEC S11 2", "DEC I8 1",
             "CALC N17 - 8", "INC n1 -1", "DEC N9999 1", "CALCVAR HUMAN 积分 + 10 ; -1", "CALCVAR HUMAN 积分 + 100", "CHANGEVAR GLOBAL 日-月 + 9", "ADDNAMELIST 券.txt" })
             Check("普通计算和登记 " + line, !ScriptConverter.Deducts(TextFile.Columns(line)[0], line));
-        Check("普通技能等级保留", Menu("普通等级").Contains("SKILLLEVEL 雷电术 + 1|SKILLLEVEL 雷电术 = 2 0"), Menu("普通等级"));
+        Check("普通技能等级保留", Menu("普通等级").Contains("SKILLLEVEL ThunderBolt + 1|SKILLLEVEL ThunderBolt = 2 0"), Menu("普通等级"));
         Check("强化原因注明重数", r.Findings.Any(f => f.Name == "SKILLLEVEL" && f.Outcome == Outcome.No && f.Note.Contains("重数")));
         Check("新人有装备、穿戴和可用技能", Event("_Login").Contains("GIVE 样例剑 1|TAKEONITEM 样例剑 武器|GIVESKILL ThunderBolt 1"), Event("_Login"));
         string on = Event(all.Contains("[@TakeOnEx]", StringComparison.OrdinalIgnoreCase) ? "TakeOnEx" : "_Equip");
@@ -387,6 +393,7 @@ internal static partial class SafetyTests
             await LabPorts.Connect(bot, port, token);
             await bot.Enter("GrantTrial", Guid.NewGuid().ToString("N")[..12], "领奖验收", true, token);
             await bot.Until(() => bot.Npcs.Values.Any(n => n.Name.Contains("样例掌柜")), token);
+            await Walk.WaitForLogin(bot, token);
             uint npc = bot.Npcs.Values.First(n => n.Name.Contains("样例掌柜")).ObjectID;
             uint initial = bot.Gold, credit = bot.Credit;
             async Task Choose(string page)
@@ -424,7 +431,8 @@ internal static partial class SafetyTests
             foreach (string page in new[] { "@Learn", "@Improve", "@Points", "@Score", "@List", "@Both" })
             {
                 await Choose(page);
-                await bot.Expect<S.Chat>(token, m => m.Message.Contains(ScriptConverter.StoppedMessage));
+                string reason = page == "@Improve" ? "请先永久学会" : ScriptConverter.StoppedMessage;
+                await bot.Expect<S.Chat>(token, m => m.Message.Contains(reason));
                 await Verify(page + " 不收费、不收材料");
                 await VerifyRecords(page);
             }
