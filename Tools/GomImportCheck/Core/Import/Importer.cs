@@ -94,7 +94,7 @@ public sealed partial class Importer
         Compare(before);
         WriteTables();
 
-        if (!_options.Trial)
+        if (!_options.Trial && !_result.Checks.NeedsStartChoice)
         {
             _result.TestServer = FolderTools.Fresh(Path.Combine(_options.Output, "测试服"));
             new ServerWriter(_result, _progress).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));
@@ -910,6 +910,7 @@ public sealed partial class Importer
     {
         var world = Envir.Main;
         var edit = Envir.Edit;
+        _result.Checks.PrepareNames(_scan, world.NPCInfoList.Select(n => n.Name));
         // 搬地图时编号已经改过，读 NPC 列表时按现在的编号找
         edit.MapInfoList.Clear();
         foreach (var map in staged) edit.MapInfoList.Add(world.MapInfoList.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase)) ?? map);

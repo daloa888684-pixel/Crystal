@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Server.MirEnvir;
+using Server.MirObjects;
 
 namespace GomImportCheck.Import
 {
@@ -7,7 +8,9 @@ namespace GomImportCheck.Import
     internal sealed class SourceLocations
     {
         internal sealed record MapRow(int Line, string? Alias);
-        internal sealed record Npc(string Table, int Line, string Name, string Map, string Script, string Specific, string Common);
+        internal sealed record Npc(string Table, int Line, string Name, string Map, string Script, string Specific, string Common, int X, int Y);
+        internal HashSet<string> Interactive { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal HashSet<string> BuyScripts { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal Dictionary<string, MapRow> Maps { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal HashSet<string> SafeMaps { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal List<(string To, int Line, string From, string X, string Y)> Entrances { get; } = [];
@@ -31,8 +34,8 @@ namespace GomImportCheck
             {
                 string file = group.Key;
                 string key = NpcPath(file)["Envir/NPCs/".Length..^4];
-                var pages = loaded[key].SelectMany(s => s.NPCPages).Where(p => p.SegmentList.Count > 0)
-                    .Select(p => Target(p.Key)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var live = loaded[key].SelectMany(s => s.NPCPages).Where(p => p.SegmentList.Count > 0).ToList();
+                var pages = live.Select(p => Target(p.Key)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 if (!_docs.TryGetValue(file, out var npc) || !pages.Contains("@main"))
                 {
                     foreach (var n in group)
@@ -41,6 +44,11 @@ namespace GomImportCheck
                         source.Scripts.Add($"{n.Table} 第 {n.Line} 行，{n.Name}（地图 {n.Map}）可以显示，但没有可执行的对话。{why}。");
                     }
                     if (npc == null) continue;
+                }
+                else
+                {
+                    source.Interactive.Add(file);
+                    if (HasBuyButton(live)) source.BuyScripts.Add(file);
                 }
 
                 foreach (var page in npc.Pages) Inspect(npc, page);
@@ -63,6 +71,27 @@ namespace GomImportCheck
                         }
                     }
                 }
+            }
+
+            // 只沿引擎实际载入的按钮和跳转走，不把注释或孤立的购买页当成药铺入口。
+            bool HasBuyButton(List<NPCPage> live)
+            {
+                var links = live.ToLookup(p => Target(p.Key), StringComparer.OrdinalIgnoreCase);
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var queue = new Queue<string>();
+                queue.Enqueue("@main");
+                while (queue.TryDequeue(out var key))
+                {
+                    if (!seen.Add(key)) continue;
+                    foreach (var button in links[key].SelectMany(p => p.Buttons))
+                    {
+                        string next = Target(button);
+                        if (("[" + next.ToUpperInvariant() + "]") is NPCScript.BuyKey or NPCScript.BuySellKey or
+                            NPCScript.BuyNewKey or NPCScript.BuySellNewKey) return true;
+                        if (links.Contains(next)) queue.Enqueue(next);
+                    }
+                }
+                return false;
             }
 
             string Target(string key) => PageLink(Bare(key).TrimStart('~').Split('(', 2)[0]);
