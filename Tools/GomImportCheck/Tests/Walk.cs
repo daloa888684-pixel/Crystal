@@ -12,6 +12,16 @@ namespace GomImportCheck.Tests
     {
         public const string HostArgument = "--开服";
 
+        // 上线触发和店主共用当前对话页。首次点店主前留出上线时间，用来回包确认连接仍然正常。
+        internal static async Task WaitForLogin(Bot bot, CancellationToken token)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                await Task.Delay(500, token);
+                await bot.Ping(token);
+            }
+        }
+
         /// <summary>子进程：在测试服文件夹里开服，等标准输入来一行就退出。</summary>
         public static int Host(string server, int port)
         {
@@ -63,8 +73,7 @@ namespace GomImportCheck.Tests
                 done.Add($"出生在“{bot.MapTitle}”{bot.Location.X},{bot.Location.Y}");
 
                 await bot.Until(() => bot.Npcs.Values.Any(n => n.Name == shop), token);
-                // 上线触发也走 NPC 那一套，等它做完再点店主，不然会被它打断
-                for (int i = 0; i < 4; i++) { await Task.Delay(500, token); await bot.Ping(token); }
+                await WaitForLogin(bot, token);
                 var npc = bot.Npcs.Values.First(n => n.Name == shop);
                 await bot.Call(npc.ObjectID, token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);

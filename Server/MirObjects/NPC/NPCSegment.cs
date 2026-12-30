@@ -3509,7 +3509,7 @@ namespace Server.MirObjects
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
             bool rewardGiven = false;
-            if (!BoxActionsReady(player, acts) || NothingToTrade(acts, player, out int lastCost, out bool exchange))
+            if (!BoxActionsReady(player, acts, out var rankChange) || NothingToTrade(acts, player, out int lastCost, out bool exchange))
             {
                 costFailed = true;
                 return;
@@ -3521,6 +3521,11 @@ namespace Server.MirObjects
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
                 ScriptRun.Step();
+                if (rankChange != null && ReferenceEquals(rankChange.Action, act))
+                {
+                    rankChange.Apply(player);
+                    continue;
+                }
                 if (act.Type == ActionType.SetRankLevelName)
                 {
                     player.SetRankName(act.RankTemplate);

@@ -17,7 +17,7 @@ public sealed partial class Rewriter
     private readonly Engine _engine;
     private readonly DialogPictures? _pictures;
     private readonly HashSet<string> _maps;
-    private readonly Dictionary<string, string> _spells = new();
+    internal Import.SkillNames Skills { get; } = new();
     private readonly Dictionary<string, string> _purposes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Func<string[], string, Plan?>> _acts, _checks;
 
@@ -60,8 +60,6 @@ public sealed partial class Rewriter
         _maps = new(maps, StringComparer.OrdinalIgnoreCase);
         // 引擎自己的 N1、S1 这些只有一位数，MUL、DIV 也不认，所以一律换成 U、T、G。
         foreach (var (letter, target) in AllLetters) _letters[letter] = target;
-        foreach (string line in Engine.Source("Magics.txt").Split('\n'))
-            if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var english, var chinese]) _spells.TryAdd(chinese, english);
         foreach (string line in Engine.Source("GOM命令说明.txt").Split('\n'))
             if (!line.StartsWith('#') && line.Trim('\r', ' ').Split('\t') is [var name, var purpose]) _purposes[name] = purpose;
         _acts = BuildActs();
@@ -208,8 +206,7 @@ public sealed partial class Rewriter
             string[] parts = Spaces.Split(mapped)[1..];
             Plan? plan = (check, name) switch
             {
-                (false, "SKILLLEVEL") or (true, "CHECKSKILL") when parts.Length >= 4 && parts[3] != "0" =>
-                    No("技能强化重数还不能读写，只支持普通技能等级（第四个参数省略或写 0）。请先核对扣料条件"),
+                (false, "SKILLLEVEL") or (true, "CHECKSKILL") => SkillLine(name, parts, check),
                 (true, "CHECKITEMADDVALUE") or (false, "CHANGEITEMADDVALUE" or "GETITEMADDVALUE") =>
                     ExtraValue(parts, mapped, name, boxType),
                 _ => (check ? _checks : _acts).GetValueOrDefault(name)?.Invoke(parts, mapped)
@@ -277,7 +274,7 @@ public sealed partial class Rewriter
     private static bool IsOperator(string text) => text is "=" or ">" or "<" or ">=" or "<=";
     private static string Rest(string line, int skip) => Regex.Replace(line, @"^\s*(\S+\s*){" + skip + "}", "");
 
-    private static string? Job(string text) => text.ToUpperInvariant() switch
+    internal static string? Job(string text) => text.ToUpperInvariant() switch
     {
         "WARR" or "WARRIOR" or "0" or "战士" => "Warrior",
         "WIZARD" or "WIZ" or "1" or "法师" => "Wizard",
@@ -296,7 +293,28 @@ public sealed partial class Rewriter
         return Regex.Replace(text, "\"", _ => (open = !open) ? "“" : "”").Trim();
     }
 
-    private string? Spell(string name) => _spells.GetValueOrDefault(name) ?? (_spells.ContainsValue(name) ? name : null);
+    private string? ResolveSkill(string name)
+    {
+        var id = Skills.Resolve(name, out _);
+        return id == Spell.None ? null : id.ToString();
+    }
+
+    private Plan SkillLine(string command, string[] p, bool check)
+    {
+        if (p.Length < 1 || ResolveSkill(p[0]) is not { } id)
+            return No("技能名未能唯一确认，不能读写技能等级或重数");
+        if ((!check && p.Length is < 3 or > 4) || (check && (p.Length == 2 || p.Length > 6)) ||
+            (p.Length >= 4 && p[3] is not ("0" or "1")))
+            return No("请核对技能参数，第四个参数只认 0 普通或 1 重数");
+        bool rank = p.Length >= 4 && p[3] == "1";
+        if (rank && (!int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value > 10 ||
+            !check && p[1] is not ("+" or "-" or "=")))
+            return No("技能重数应为 0 至 10 的整数，操作只认 +、- 或 =");
+        if (check && p.Skip(4).Any(s => !Server.MirEnvir.ScriptVars.TryParseTarget(s, out var v) || v.IsString))
+            return No("技能等级和重数要写到数字变量中");
+        p[0] = id;
+        return new([command + " " + string.Join(" ", p)], rank ? "按技能编号读写重数，普通等级单独保留" : "按技能编号核对普通等级");
+    }
 
     private Dictionary<string, Func<string[], string, Plan?>> BuildActs()
     {
@@ -396,15 +414,15 @@ public sealed partial class Rewriter
         rules["ADDSKILL"] = (p, line) =>
         {
             if (p.Length is < 1 or > 2) return No("学技能只写技能名和可选的等级（0 到 3）");
-            string name = p[0];
-            if (name.Length >= 2 && name[0] == '"' && name[^1] == '"') name = name[1..^1];
-            var spell = Spell(name) ?? _spells.Values.FirstOrDefault(s => s.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var spell = ResolveSkill(p[0]);
             if (spell == null) return No($"引擎里没有技能“{p[0]}”");
             if (!Number(p.Length == 2 ? p[1] : "0", out int level) || level is < 0 or > 3)
                 return No("学技能等级必须是 0 到 3 的整数，引擎会把不合要求的等级改成别的数");
             return new([$"GIVESKILL {spell} {level}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
         };
-        rules["DELSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"REMOVESKILL {spell}"], "删技能用 REMOVESKILL，技能名换成引擎内部名");
+        rules["GIVESKILL"] = rules["ADDSKILL"];
+        rules["REMOVESKILL"] = rules["DELSKILL"] = (p, line) => p.Length != 1 || ResolveSkill(p[0]) is not { } spell
+            ? No("删技能应填写一个能唯一确认的技能名") : new([$"REMOVESKILL {spell}"], "删技能用 REMOVESKILL，技能名换成引擎内部名");
         rules["CHANGEJOB"] = (p, line) => p.Length < 1 || Job(p[0]) is not { } job ? null : new([$"CHANGECLASS {job}"], "转职业用 CHANGECLASS");
         rules["CHANGEPKPOINT"] = (p, line) => p switch
         {
@@ -462,7 +480,7 @@ public sealed partial class Rewriter
         };
         rules["GENDERMAN"] = (p, line) => new(["CHECKGENDER Male"], "查性别用 CHECKGENDER");
         rules["GENDERWOMAN"] = (p, line) => new(["CHECKGENDER Female"], "查性别用 CHECKGENDER");
-        rules["CHECKMAGIC"] = (p, line) => p.Length == 1 ? new([$"CHECKSKILL {p[0]}"], "学没学技能用 CHECKSKILL") : null;
+        rules["CHECKMAGIC"] = (p, line) => p.Length == 1 ? SkillLine("CHECKSKILL", p, true) : No("查技能应写一个技能名");
         rules["ISSYSOP"] = (p, line) => new(["ISADMIN"], "查管理员用 ISADMIN");
         rules["CHECKSLAVENAME"] = (p, line) => p.Length >= 1 ? new([$"CHECKPET {p[0]}"], "有没有这种宝宝用 CHECKPET") : null;
         rules["CHECKITEM"] = (p, line) => (p.Length > 0 && !Items.Contains(p[0]) ? p[0] : "") switch

@@ -96,8 +96,13 @@ namespace Server.MirObjects
                     acts.Add(new NPCActions(ActionType.GomMovePet, cmd == "GETSKILLCD" ? "GETCD" : "GETDECCD", P(1), GmpVarName(P(2))));
                     return true;
                 case "SKILLLEVEL":
-                    if (parts.Length < 4) return GmpBad(line);
-                    acts.Add(new NPCActions(ActionType.GomMovePet, "SKILLLEVEL", P(1), P(2), P(3), P(4, "0")));
+                    if (parts.Length is < 4 or > 5)
+                    {
+                        ScriptPoint.Reject("应写 SKILLLEVEL 技能名 +/-/= 数值 [0普通或1重数]");
+                        acts.Add(new NPCActions(ActionType.GomMovePet, cmd, "", "", "", "?"));
+                        return true;
+                    }
+                    acts.Add(new NPCActions(ActionType.GomMovePet, cmd, P(1), P(2), P(3), P(4, "0")));
                     return true;
                 case "CHANGETRANPOINT":
                     //说明书格式行写的是 CHANGETRANPOINT 控制符 点数，例子里带了技能名；雄哥引擎要写技能名
@@ -272,7 +277,7 @@ namespace Server.MirObjects
                     {
                         UserMagic magic = GomMovePet.FindMagic(player, Q(1));
                         if (magic == null) return;
-                        if (Q(4).Trim() == "1") { GmpLog("SKILLLEVEL：雄哥引擎没有强化技能等级，第 4 个参数 1 不生效"); return; }
+                        // 重数由 Act 按扣费前核对的结果写入。这里只处理普通等级。
                         long value = GmpNum(player, Q(3), -1);
                         if (!GomMovePet.IsOp(Q(2)) || value < 0) return;
                         GomMovePet.SetSkillLevel(player, magic, Q(2).Trim(), value);

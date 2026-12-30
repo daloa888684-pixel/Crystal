@@ -467,6 +467,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine(Envir.ConsoleSaveAlert.Length == 0 ? "QA-EIGHT-SAVED" : "QA-EIGHT-BLOCKED");
                         continue;
                     }
+                    if (profile == "skill-ranks" && action == "rank-save")
+                    {
+                        await world.RunOnMainLoop(() => world.SaveAccounts());
+                        Console.WriteLine(Envir.ConsoleSaveAlert.Contains("账号") ? "QA-RANK-BLOCKED" : "QA-RANK-OTHER");
+                        continue;
+                    }
                     if (profile == "weapon-oils" && action == "oil-save")
                     {
                         await world.RunOnMainLoop(() => world.SaveAccounts());

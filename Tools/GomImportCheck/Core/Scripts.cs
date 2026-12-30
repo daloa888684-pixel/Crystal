@@ -183,9 +183,11 @@ public sealed partial class ScriptConverter
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
+        _rewriter.Skills.ReadServer(server);
         PrepareButtons(server);
         PrepareOnlineNames();
         NameCalls();
+        PrepareEquipmentSkills();
         ReadMetrics();
         SpreadWindows();
         Measure();
@@ -209,6 +211,7 @@ public sealed partial class ScriptConverter
             }
             bodies[doc] = pages;
         }
+        ProtectSkillRanks();
         ProtectGrants();
         ProtectSplitTitles();
         SpreadStops();
@@ -649,7 +652,7 @@ public sealed partial class ScriptConverter
             string note = rewrite.Note;
             string category = check ? "检测" : "命令";
             string trouble = rewrite.Outcome == Outcome.No ? "" : Trouble(line, check);
-            bool grant = !check && (IsGrant(rewrite.Name) || EquipmentSkill(rewrite.Name, page));
+            bool grant = !check && (IsGrant(rewrite.Name) || EquipmentSkill(rewrite.Name, Key(doc, page)));
             if (!check && trouble.Length == 0 && _result.Database.ItemNames.Count > 0 &&
                 ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
                 trouble = $"物品表里没有“{item.Groups[3].Value}”，无法发放";
@@ -691,8 +694,12 @@ public sealed partial class ScriptConverter
                 if (!_again && !robot) TitlePart(Key(doc, page), block, section == Section.ElseAct, number, rewrite.Name, deducts);
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
                 // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
-                if (!_again && (deducts || (write == WriteKind.Other && rewrite.Lines.Any(l => Deducts(First(l), l)))))
-                    RecordCost(Key(doc, page), block);
+                if (!_again)
+                {
+                    bool cost = deducts || write == WriteKind.Other && rewrite.Lines.Any(l => Deducts(First(l), l));
+                    if (cost) RecordCost(Key(doc, page), block);
+                    if (!robot) RecordRankPart(Key(doc, page), block, section == Section.ElseAct, number, rewrite, cost);
+                }
                 if (grant)
                 {
                     given.Add((block, section == Section.ElseAct));

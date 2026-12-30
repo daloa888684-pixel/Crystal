@@ -19,6 +19,14 @@ internal sealed class ScriptRun
         List<DelayedAction> PageJumps = null, List<DelayedAction> SegmentJumps = null, PlayerObject DeadPlayer = null);
     [ThreadStatic] private static Frame now;
 
+    // 同一点击可能接着走下一档判断或立即跳往子页。按角色记一次成功的收费升重。
+    private HashSet<int> paidRanks;
+    internal static bool HasPaidRank(PlayerObject player) => now.Run?.paidRanks?.Contains(player.Info.Index) == true;
+    internal static void RecordPaidRank(PlayerObject player)
+    {
+        if (now.Run != null) (now.Run.paidRanks ??= []).Add(player.Info.Index);
+    }
+
     private int steps;
     private volatile bool stopped;
     internal bool Stopped => stopped;

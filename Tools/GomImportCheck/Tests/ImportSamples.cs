@@ -27,7 +27,7 @@ internal static class ImportSamples
     ];
 
     /// <summary>GOM 版本：两张地图，有店、有怪、有爆率。</summary>
-    public static string Version(string root)
+    public static string Version(string root, IEnumerable<(string Name, int Mode)>? extraGear = null)
     {
         string envir = Path.Combine(root, "Mir200", "Envir"), map = Path.Combine(root, "Mir200", "Map"), db = Path.Combine(root, "Mud2", "DB");
         foreach (string folder in new[] { envir, map, db }) Directory.CreateDirectory(folder);
@@ -111,6 +111,7 @@ internal static class ImportSamples
             Item(22, "样例捆药", 31, 9, 202, price: 90),
             Item(23, "样例铁", 43, 0, 223, 3000, price: 5),
             Item(24, "样例匕首", 5, 1, 30, 4000),
+            .. (extraGear ?? []).Select((gear, i) => Item(25 + i, gear.Name, gear.Mode, 0, 300 + i, 5000)),
         ]));
         File.WriteAllText(Path.Combine(db, "Monster.csv"), """
             Name,Race,RaceImg,Appr,Lvl,Undead,CoolEye,Exp,HP,MP,AC,MAC,DC,DCMAX,MC,SC,SPEED,HIT,WALK_SPD,WalkStep,WalkWait,ATTACK_SPD
