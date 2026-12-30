@@ -179,7 +179,7 @@ static void Run(string root)
         Frame([], type: 3, length: int.MaxValue), [1,2,3], null, Frame(indexed, type: 3));
     using (var lib = ShandaLibrary.Open(damaged, messages.Add))
     {
-        Rejected(lib, damaged, 0, "还不支持图头 05 09");
+        Rejected(lib, damaged, 0, "有图头 05 09 的图，还不支持");
         for (int i = 1; i <= 10; i++)
             if (i != 4) Rejected(lib, damaged, i);
         messages.Clear();
@@ -188,6 +188,18 @@ static void Run(string root)
         Rejected(lib, damaged, -1);
         Rejected(lib, damaged, lib.Count);
         Pixels(lib, 12, 8, indexedOut);
+    }
+
+    var unsupported = Write(root, "不支持的图头.wzl", new byte[64], 48,
+        Frame([1,2,3,4,5,6], type: 5, flag: 9), Frame([1,2,3,4,5,6], type: 5, flag: 9),
+        Frame([1,2,3,4,5,6], type: 5, flag: 9), Frame(indexed, type: 3));
+    messages.Clear();
+    using (var lib = ShandaLibrary.Open(unsupported, messages.Add))
+    {
+        for (int i = 0; i < 3; i++) Check(lib.Read(i) == null, "跳过暂不支持的图头");
+        Check(messages.Count == 1 && messages[0].Contains("05 09") && messages[0].Contains(unsupported),
+            "同一库同类提示只报一次");
+        Pixels(lib, 3, 8, indexedOut);
     }
 
     var reports = new System.Collections.Concurrent.ConcurrentQueue<string>();

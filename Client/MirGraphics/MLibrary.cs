@@ -1,9 +1,6 @@
 ﻿using SlimDX;
 using SlimDX.Direct3D9;
-using System.IO.Compression;
-using Frame = Client.MirObjects.Frame;
 using Client.MirObjects;
-using System.Text.RegularExpressions;
 
 namespace Client.MirGraphics
 {
@@ -200,12 +197,7 @@ namespace Client.MirGraphics
                 Directory.CreateDirectory(path);
             }
 
-            var allFiles = Directory.GetFiles(path, "*" + suffix + MLibrary.Extention, SearchOption.TopDirectoryOnly).OrderBy(x => int.Parse(Regex.Match(x, @"\d+").Value));
-
-            var lastFile = allFiles.Count() > 0 ? Path.GetFileName(allFiles.Last()) : "0";
-
-            var count = int.Parse(Regex.Match(lastFile, @"\d+").Value) + 1;
-
+            int count = ResourceLayers.VolumeCount(path, toStringValue, suffix);
             library = new MLibrary[count];
 
             for (int i = 0; i < count; i++)
@@ -473,168 +465,86 @@ namespace Client.MirGraphics
 
     }
 
-    public sealed class MLibrary
+    public sealed class MLibrary : IDisposable
     {
         public const string Extention = ".Lib";
         public const int LibVersion = 3;
 
         private readonly string _fileName;
-
-        private MImage[] _images;
-        private FrameSet _frames;
-        private int[] _indexList;
-        private int _count;
-        private bool _initialized;
-
-        private BinaryReader _reader;
-        private FileStream _fStream;
+        private readonly ResourceRoute _route;
+        private readonly Action<string> _log;
+        private readonly object _initializeLock = new();
+        private volatile ResourceLayers _layers;
 
         public FrameSet Frames
         {
-            get { return _frames; }
+            get { Initialize(); return _layers.Frames; }
         }
 
-        public MLibrary(string filename)
+        public MLibrary(string filename) : this(filename, null, CMain.SaveError) { }
+
+        internal MLibrary(string filename, ResourceRoute route, Action<string> log)
         {
             _fileName = Path.ChangeExtension(filename, Extention);
+            _route = route;
+            _log = log;
         }
 
         public void Initialize()
         {
-            _initialized = true;
+            if (_layers != null) return;
+            lock (_initializeLock)
+                _layers ??= new ResourceLayers(_fileName, _route, _log);
+        }
 
-            if (!File.Exists(_fileName))
-                return;
-
-            try
+        public void Dispose()
+        {
+            lock (_initializeLock)
             {
-                _fStream = new FileStream(_fileName, FileMode.Open, FileAccess.Read);
-                _reader = new BinaryReader(_fStream);
-                int currentVersion = _reader.ReadInt32();
-                if (currentVersion < 2)
-                {
-                    System.Windows.Forms.MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ImageLibraryVersionMismatch, LibVersion, currentVersion), _fileName, System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error, System.Windows.Forms.MessageBoxDefaultButton.Button1);
-                    System.Windows.Forms.Application.Exit();
-                    return;
-                }
-                _count = _reader.ReadInt32();
-
-                int frameSeek = 0;
-                if (currentVersion >= 3)
-                {
-                    frameSeek = _reader.ReadInt32();
-                }
-
-                _images = new MImage[_count];
-                _indexList = new int[_count];
-
-                for (int i = 0; i < _count; i++)
-                    _indexList[i] = _reader.ReadInt32();
-
-                if (currentVersion >= 3)
-                {
-                    _fStream.Seek(frameSeek, SeekOrigin.Begin);
-
-                    var frameCount = _reader.ReadInt32();
-
-                    if (frameCount > 0)
-                    {
-                        _frames = new FrameSet();
-                        for (int i = 0; i < frameCount; i++)
-                        {
-                            _frames.Add((MirAction)_reader.ReadByte(), new Frame(_reader));
-                        }
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                _initialized = false;
-                throw;
+                _layers?.Dispose();
+                _layers = null;
             }
         }
 
-        private bool CheckImage(int index)
+        internal MImage Resolve(int index, bool pixels, out ImageData data)
         {
-            if (!_initialized)
-                Initialize();
+            Initialize();
+            return _layers.Resolve(index, pixels, out data);
+        }
 
-            if (_images == null || index < 0 || index >= _images.Length)
-                return false;
-
-            if (_images[index] == null)
+        private MImage Prepare(int index)
+        {
+            var image = Resolve(index, true, out var data);
+            if (image == null || image.Width == 0 || image.Height == 0) return null;
+            if (!image.TextureValid)
             {
-                _fStream.Position = _indexList[index];
-                _images[index] = new MImage(_reader);
+                if (data.Pixels == null) return null;
+                image.CreateTexture(data);
             }
-            MImage mi = _images[index];
-            if (!mi.TextureValid)
-            {
-                if ((mi.Width == 0) || (mi.Height == 0))
-                    return false;
-                _fStream.Seek(_indexList[index] + 17, SeekOrigin.Begin);
-                mi.CreateTexture(_reader);
-            }
-
-            return true;
+            return image;
         }
 
         public Point GetOffSet(int index)
         {
-            if (!_initialized) Initialize();
-
-            if (_images == null || index < 0 || index >= _images.Length)
-                return Point.Empty;
-
-            if (_images[index] == null)
-            {
-                _fStream.Seek(_indexList[index], SeekOrigin.Begin);
-                _images[index] = new MImage(_reader);
-            }
-
-            return new Point(_images[index].X, _images[index].Y);
+            var image = Resolve(index, false, out _);
+            return image == null ? Point.Empty : new Point(image.X, image.Y);
         }
+
         public Size GetSize(int index)
         {
-            if (!_initialized) Initialize();
-            if (_images == null || index < 0 || index >= _images.Length)
-                return Size.Empty;
-
-            if (_images[index] == null)
-            {
-                _fStream.Seek(_indexList[index], SeekOrigin.Begin);
-                _images[index] = new MImage(_reader);
-            }
-
-            return new Size(_images[index].Width, _images[index].Height);
+            var image = Resolve(index, false, out _);
+            return image == null ? Size.Empty : new Size(image.Width, image.Height);
         }
+
         public Size GetTrueSize(int index)
         {
-            if (!_initialized)
-                Initialize();
-
-            if (_images == null || index < 0 || index >= _images.Length)
-                return Size.Empty;
-
-            if (_images[index] == null)
-            {
-                _fStream.Position = _indexList[index];
-                _images[index] = new MImage(_reader);
-            }
-            MImage mi = _images[index];
-            if (mi.TrueSize.IsEmpty)
-            {
-                if (!mi.TextureValid)
-                {
-                    if ((mi.Width == 0) || (mi.Height == 0))
-                        return Size.Empty;
-
-                    _fStream.Seek(_indexList[index] + 17, SeekOrigin.Begin);
-                    mi.CreateTexture(_reader);
-                }
-                return mi.GetTrueSize();
-            }
-            return mi.TrueSize;
+            var image = Resolve(index, false, out _);
+            if (image == null || image.Width == 0 || image.Height == 0) return Size.Empty;
+            if (!image.TrueSize.IsEmpty) return image.TrueSize;
+            if (image.HasCoverage) return image.GetTrueSize();
+            image = Resolve(index, true, out var data);
+            if (image?.PixelsFailed == true) return Size.Empty;
+            return image?.GetTrueSize(data.Pixels) ?? Size.Empty;
         }
 
         public void Draw(int index, int x, int y)
@@ -642,10 +552,8 @@ namespace Client.MirGraphics
             if (x >= Settings.ScreenWidth || y >= Settings.ScreenHeight)
                 return;
 
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (x + mi.Width < 0 || y + mi.Height < 0)
                 return;
@@ -657,10 +565,8 @@ namespace Client.MirGraphics
         }
         public void Draw(int index, Point point, Color colour, bool offSet = false)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (offSet) point.Offset(mi.X, mi.Y);
 
@@ -674,10 +580,8 @@ namespace Client.MirGraphics
 
         public void Draw(int index, Point point, Color colour, bool offSet, float opacity)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (offSet) point.Offset(mi.X, mi.Y);
 
@@ -691,10 +595,8 @@ namespace Client.MirGraphics
 
         public void DrawBlend(int index, Point point, Color colour, bool offSet = false, float rate = 1)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (offSet) point.Offset(mi.X, mi.Y);
 
@@ -711,10 +613,8 @@ namespace Client.MirGraphics
         }
         public void Draw(int index, Rectangle section, Point point, Color colour, bool offSet)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (offSet) point.Offset(mi.X, mi.Y);
 
@@ -734,10 +634,8 @@ namespace Client.MirGraphics
         }
         public void Draw(int index, Rectangle section, Point point, Color colour, float opacity)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
 
             if (point.X >= Settings.ScreenWidth || point.Y >= Settings.ScreenHeight || point.X + mi.Width < 0 || point.Y + mi.Height < 0)
@@ -755,10 +653,8 @@ namespace Client.MirGraphics
         }
         public void Draw(int index, Point point, Size size, Color colour)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (point.X >= Settings.ScreenWidth || point.Y >= Settings.ScreenHeight || point.X + size.Width < 0 || point.Y + size.Height < 0)
                 return;
@@ -778,9 +674,8 @@ namespace Client.MirGraphics
         /// <summary>把图里的一块画到指定的地方，大小不一样就拉伸（claude/npc-layout-more）。</summary>
         public void Draw(int index, Rectangle section, Rectangle target, float opacity)
         {
-            if (!CheckImage(index)) return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
             section.Intersect(new Rectangle(0, 0, mi.Width, mi.Height));
             DXManager.DrawStretched(mi.Image, section, target, opacity);
             mi.CleanTime = CMain.Time + Settings.CleanDelay;
@@ -788,10 +683,8 @@ namespace Client.MirGraphics
 
         public void DrawTinted(int index, Point point, Color colour, Color Tint, bool offSet = false)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             if (offSet) point.Offset(mi.X, mi.Y);
 
@@ -802,7 +695,7 @@ namespace Client.MirGraphics
 
             if (mi.HasMask)
             {
-                DXManager.Draw(mi.MaskImage, new Rectangle(0, 0, mi.Width, mi.Height), new Vector3((float)point.X, (float)point.Y, 0.0F), Tint);
+                DXManager.Draw(mi.MaskImage, new Rectangle(0, 0, mi.MaskWidth, mi.MaskHeight), new Vector3((float)point.X, (float)point.Y, 0.0F), Tint);
             }
 
             mi.CleanTime = CMain.Time + Settings.CleanDelay;
@@ -813,10 +706,8 @@ namespace Client.MirGraphics
             if (x >= Settings.ScreenWidth)
                 return;
 
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
             y -= mi.Height;
             if (y >= Settings.ScreenHeight)
                 return;
@@ -829,10 +720,8 @@ namespace Client.MirGraphics
         }
         public void DrawUpBlend(int index, Point point)
         {
-            if (!CheckImage(index))
-                return;
-
-            MImage mi = _images[index];
+            MImage mi = Prepare(index);
+            if (mi == null) return;
 
             point.Y -= mi.Height;
 
@@ -851,19 +740,21 @@ namespace Client.MirGraphics
 
         public bool VisiblePixel(int index, Point point, bool accuate)
         {
-            if (!CheckImage(index))
-                return false;
+            var image = Resolve(index, false, out _);
+            if (image == null || image.Width == 0 || image.Height == 0 || image.PixelsFailed) return false;
+            if (!image.HasCoverage)
+            {
+                image = Resolve(index, true, out var data);
+                if (image == null || data.Pixels == null) return false;
+                image.RememberCoverage(data.Pixels);
+            }
 
-            if (accuate)
-                return _images[index].VisiblePixel(point);
-
-            int accuracy = 2;
-
+            if (accuate) return image.VisiblePixel(point);
+            const int accuracy = 2;
             for (int x = -accuracy; x <= accuracy; x++)
                 for (int y = -accuracy; y <= accuracy; y++)
-                    if (_images[index].VisiblePixel(new Point(point.X + x, point.Y + y)))
+                    if (image.VisiblePixel(new Point(point.X + x, point.Y + y)))
                         return true;
-
             return false;
         }
     }
@@ -886,11 +777,25 @@ namespace Client.MirGraphics
         public long CleanTime;
         public Size TrueSize;
 
-        public unsafe byte* Data;
+        // 纹理解锁后不再保存显存指针。命中只需每个像素的一位透明标记。
+        private byte[] _coverage;
 
-        public MImage(BinaryReader reader)
+        internal bool PixelsFailed;
+        internal bool HasCoverage => _coverage != null;
+
+        internal void RememberCoverage(byte[] pixels)
         {
-            //read layer 1
+            if (HasCoverage) return;
+            byte[] coverage = new byte[(Width * Height + 7) / 8];
+            for (int i = 0; i < Width * Height; i++)
+                if (pixels[4 * i + 3] != 0) coverage[i >> 3] |= (byte)(1 << (i & 7));
+            _coverage = coverage;
+        }
+
+        internal MImage() { }
+
+        internal MImage(BinaryReader reader, long end, bool patch)
+        {
             Width = reader.ReadInt16();
             Height = reader.ReadInt16();
             X = reader.ReadInt16();
@@ -899,56 +804,96 @@ namespace Client.MirGraphics
             ShadowY = reader.ReadInt16();
             Shadow = reader.ReadByte();
             Length = reader.ReadInt32();
+            if (Width == 0 || Height == 0) return;
+            Validate(Width, Height, Length, end - reader.BaseStream.Position, patch);
 
-            //check if there's a second layer and read it
-            HasMask = ((Shadow >> 7) == 1) ? true : false;
-            if (HasMask)
+            HasMask = (Shadow & 128) != 0;
+            if (!HasMask) return;
+            if (Length < 0 || end - reader.BaseStream.Position - Length < 12)
             {
-                reader.ReadBytes(Length);
-                MaskWidth = reader.ReadInt16();
-                MaskHeight = reader.ReadInt16();
-                MaskX = reader.ReadInt16();
-                MaskY = reader.ReadInt16();
-                MaskLength = reader.ReadInt32();
+                if (patch) throw new InvalidDataException("遮罩图头不完整");
+                HasMask = false;
+                return;
             }
+            reader.BaseStream.Position += Length;
+            MaskWidth = reader.ReadInt16();
+            MaskHeight = reader.ReadInt16();
+            MaskX = reader.ReadInt16();
+            MaskY = reader.ReadInt16();
+            MaskLength = reader.ReadInt32();
+            Validate(MaskWidth, MaskHeight, MaskLength, end - reader.BaseStream.Position, patch);
         }
 
-        public unsafe void CreateTexture(BinaryReader reader)
+        private static void Validate(int width, int height, int size, long remaining, bool patch)
         {
-            int w = Width;// + (4 - Width % 4) % 4;
-            int h = Height;// + (4 - Height % 4) % 4;
-
-            Image = new Texture(DXManager.Device, w, h, 1, Usage.None, Format.A8R8G8B8, Pool.Managed);
-            DataRectangle stream = Image.LockRectangle(0, LockFlags.Discard);
-            Data = (byte*)stream.Data.DataPointer;
-
-            DecompressImage(reader.ReadBytes(Length), stream.Data);
-
-            stream.Data.Dispose();
-            Image.UnlockRectangle(0);
-
-            if (HasMask)
-            {
-                reader.ReadBytes(12);
-                w = Width;// + (4 - Width % 4) % 4;
-                h = Height;// + (4 - Height % 4) % 4;
-
-                MaskImage = new Texture(DXManager.Device, w, h, 1, Usage.None, Format.A8R8G8B8, Pool.Managed);
-                stream = MaskImage.LockRectangle(0, LockFlags.Discard);
-
-                DecompressImage(reader.ReadBytes(Length), stream.Data);
-
-                stream.Data.Dispose();
-                MaskImage.UnlockRectangle(0);
-            }
-
-            DXManager.TextureList.Add(this);
-            TextureValid = true;
-
-            CleanTime = CMain.Time + Settings.CleanDelay;
+            if (!ClientGuards.CanMakeTexture(new Size(width, height)))
+                throw new InvalidDataException($"图像尺寸 {width}×{height} 不合理");
+            if (patch && (size < 18 || size > remaining || size > width * height * 4L + 1048576))
+                throw new InvalidDataException("压缩数据长度超出本图范围");
         }
 
-        public unsafe void DisposeTexture()
+        internal void CreateTexture(ImageData data)
+        {
+            try
+            {
+                Image = Upload(Width, Height, data.Pixels);
+                if (HasMask) MaskImage = Upload(MaskWidth, MaskHeight, data.Mask);
+
+                RememberCoverage(data.Pixels);
+
+                DXManager.TextureList.Add(this);
+                TextureValid = true;
+                CleanTime = CMain.Time + Settings.CleanDelay;
+            }
+            catch
+            {
+                DisposeTexture();
+                throw;
+            }
+        }
+
+        private static Texture Upload(int width, int height, byte[] pixels)
+        {
+            var texture = new Texture(DXManager.Device, width, height, 1, Usage.None, Format.A8R8G8B8, Pool.Managed);
+            try
+            {
+                var rectangle = texture.LockRectangle(0, LockFlags.Discard);
+                try
+                {
+                    using var stream = rectangle.Data;
+                    WriteRows(stream, rectangle.Pitch, width, height, pixels);
+                }
+                finally
+                {
+                    texture.UnlockRectangle(0);
+                }
+                return texture;
+            }
+            catch
+            {
+                texture.Dispose();
+                throw;
+            }
+        }
+
+        internal static void WriteRows(Stream stream, int pitch, int width, int height, byte[] pixels)
+        {
+            int stride = width * 4;
+            if (pitch < stride || pixels.Length != (long)stride * height)
+                throw new InvalidDataException("像素或纹理行宽不正确");
+            if (pitch == stride)
+            {
+                stream.Write(pixels, 0, pixels.Length);
+                return;
+            }
+            for (int y = 0; y < height; y++)
+            {
+                stream.Position = (long)y * pitch;
+                stream.Write(pixels, y * stride, stride);
+            }
+        }
+
+        public void DisposeTexture()
         {
             DXManager.TextureList.Remove(this);
 
@@ -965,33 +910,22 @@ namespace Client.MirGraphics
             TextureValid = false;
             Image = null;
             MaskImage = null;
-            Data = null;
+            _coverage = null;
         }
 
-        public unsafe bool VisiblePixel(Point p)
+        public bool VisiblePixel(Point p) => VisiblePixel(p, null);
+
+        internal bool VisiblePixel(Point p, byte[] pixels)
         {
-            if (p.X < 0 || p.Y < 0 || p.X >= Width || p.Y >= Height)
-                return false;
-
-            int w = Width;
-
-            bool result = false;
-            if (Data != null)
-            {
-                int x = p.X;
-                int y = p.Y;
-                
-                int index = (y * (w << 2)) + (x << 2) + 3;
-                
-                byte col = Data[index];
-
-                if (col == 0) return false;
-                else return true;
-            }
-            return result;
+            if ((uint)p.X >= Width || (uint)p.Y >= Height) return false;
+            int index = p.Y * Width + p.X;
+            if (pixels != null) return pixels[index * 4 + 3] != 0;
+            return _coverage != null && (_coverage[index >> 3] & (1 << (index & 7))) != 0;
         }
 
-        public Size GetTrueSize()
+        public Size GetTrueSize() => GetTrueSize(null);
+
+        internal Size GetTrueSize(byte[] pixels)
         {
             if (TrueSize != Size.Empty) return TrueSize;
 
@@ -1002,7 +936,7 @@ namespace Client.MirGraphics
             {
                 for (int y = 0; y < b; y++)
                 {
-                    if (!VisiblePixel(new Point(x, y))) continue;
+                    if (!VisiblePixel(new Point(x, y), pixels)) continue;
 
                     visible = true;
                     break;
@@ -1019,7 +953,7 @@ namespace Client.MirGraphics
             {
                 for (int x = l; x < r; x++)
                 {
-                    if (!VisiblePixel(new Point(x, y))) continue;
+                    if (!VisiblePixel(new Point(x, y), pixels)) continue;
 
                     visible = true;
                     break;
@@ -1036,7 +970,7 @@ namespace Client.MirGraphics
             {
                 for (int y = 0; y < b; y++)
                 {
-                    if (!VisiblePixel(new Point(x, y))) continue;
+                    if (!VisiblePixel(new Point(x, y), pixels)) continue;
 
                     visible = true;
                     break;
@@ -1053,7 +987,7 @@ namespace Client.MirGraphics
             {
                 for (int x = l; x < r; x++)
                 {
-                    if (!VisiblePixel(new Point(x, y))) continue;
+                    if (!VisiblePixel(new Point(x, y), pixels)) continue;
 
                     visible = true;
                     break;
@@ -1068,37 +1002,6 @@ namespace Client.MirGraphics
             TrueSize = Rectangle.FromLTRB(l, t, r, b).Size;
 
             return TrueSize;
-        }
-
-        private static byte[] DecompressImage(byte[] image)
-        {
-            using (GZipStream stream = new GZipStream(new MemoryStream(image), CompressionMode.Decompress))
-            {
-                const int size = 4096;
-                byte[] buffer = new byte[size];
-                using (MemoryStream memory = new MemoryStream())
-                {
-                    int count = 0;
-                    do
-                    {
-                        count = stream.Read(buffer, 0, size);
-                        if (count > 0)
-                        {
-                            memory.Write(buffer, 0, count);
-                        }
-                    }
-                    while (count > 0);
-                    return memory.ToArray();
-                }
-            }
-        }
-
-        private static void DecompressImage(byte[] data, Stream destination)
-        {
-            using (var stream = new GZipStream(new MemoryStream(data), CompressionMode.Decompress))
-            {
-                stream.CopyTo(destination);
-            }
         }
     }
 }

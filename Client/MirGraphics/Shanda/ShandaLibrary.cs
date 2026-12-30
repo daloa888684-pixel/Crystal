@@ -11,6 +11,7 @@ internal sealed class ShandaLibrary : IDisposable
     private readonly int[] _offsets;
     private readonly int[] _positions;
     private readonly HashSet<int> _failed = new();
+    private bool _reported0509;
     private readonly int[] _palette = NpcLayout.Palette;
     private readonly int _bits;
     private readonly int _header = 16;
@@ -148,7 +149,16 @@ internal sealed class ShandaLibrary : IDisposable
             if (_wzl)
             {
                 if (header[0] == 5 && header[1] == 9)
-                    return Failed(number, "还不支持图头 05 09");
+                {
+                    lock (_failed)
+                    {
+                        _failed.Add(number);
+                        if (_reported0509) return null;
+                        _reported0509 = true;
+                    }
+                    _report($"图库提示｜{_file.Name}｜图号 {number}｜有图头 05 09 的图，还不支持");
+                    return null;
+                }
                 bits = header[0] switch { 3 => 8, 5 => 16, 6 => 24, 7 => 32, _ => 0 };
             }
 
