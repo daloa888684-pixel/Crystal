@@ -225,7 +225,7 @@ internal static class EquipmentSyntaxTests
             SENDMSG 6 QA-BOX-<$STR(M10)>-<$STR(M11)>
             [@Wash]
             #SAY
-            <ITEMBOX:37:12:40>放入装备。<确认/@Confirm> <检查/@Bad> <核对/@Target> <分级/@Grade>
+            <ITEMBOX:37:12:40>放入装备。<确认/@Confirm> <检查/@Bad> <核对/@Target> <分级/@Grade> <先扣/@Before> <晋升/@Together>
             [@ItemIntoBox37]
             #ACT
             SETUPGRADEITEM 37
@@ -250,6 +250,25 @@ internal static class EquipmentSyntaxTests
             #ACT
             SETUPGRADEITEM 37
             TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 5
+            DELBOXITEM 37 1
+            UPDATEBOXITEM 37
+            [@Before]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            DELBOXITEM 37 1
+            SETNEWITEMVALUE -1 7 = 5
+            UPDATEBOXITEM 37
+            [@Together]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETREBIRTH 1
             SETNEWITEMVALUE -1 7 = 5
             DELBOXITEM 37 1
             UPDATEBOXITEM 37
@@ -339,6 +358,14 @@ internal static class EquipmentSyntaxTests
                     await bot.Select(npc, "@Target", token);
                     await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
                     check("洗炼目标和扣料分别核对", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Before", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
+                    check("先扣框内原件再洗炼也不收费", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Together", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("晋升没有完成"));
+                    check("晋升和洗炼同段时保留目标和费用", gold == bot.Gold && credit == bot.Credit, "");
                     await PutForWash();
                     await bot.Select(npc, "@Bad", token);
                     await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));

@@ -4,6 +4,10 @@ namespace Client.MirControls
 {
     public class MirImageControl : MirControl
     {
+        internal InterfacePanel SkinPanel { get; set; }
+        internal int SkinSlot { get; set; }
+        protected bool DrewSkin { get; private set; }
+
         public override Point DisplayLocation { get { return UseOffSet && Library != null ? base.DisplayLocation.Add(Library.GetOffSet(Index)) : base.DisplayLocation; } }
         public Point DisplayLocationWithoutOffSet { get { return base.DisplayLocation; } }
 
@@ -183,10 +187,14 @@ namespace Client.MirControls
                     DXManager.SetGrayscale(true);
                 }
 
-                if (Blending)
-                    Library.DrawBlend(Index, DisplayLocation, ForeColour, false, BlendingRate);
-                else
-                    Library.Draw(Index, DisplayLocation, ForeColour, false, Opacity);
+                DrewSkin = SkinPanel != InterfacePanel.None && InterfaceImages.Current?.TryDraw(this) == true;
+                if (!DrewSkin)
+                {
+                    if (Blending)
+                        Library.DrawBlend(Index, DisplayLocation, ForeColour, false, BlendingRate);
+                    else
+                        Library.Draw(Index, DisplayLocation, ForeColour, false, Opacity);
+                }
 
                 if (GrayScale) DXManager.SetGrayscale(oldGray);
             }

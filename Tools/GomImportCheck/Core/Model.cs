@@ -45,6 +45,7 @@ public sealed class ScanResult
     internal List<Import.Lost> ShandaNumberIssues { get; } = [];
     public List<Change> Changes { get; } = [];
     public List<StoppedPage> Stopped { get; } = [];
+    internal Dictionary<(string File, string Label), TradePage> Trades { get; } = [];
     public List<Pitfall> Pitfalls { get; set; } = [];
     public List<TextFile> Encrypted { get; } = [];
     public List<TextFile> Unreadable { get; } = [];

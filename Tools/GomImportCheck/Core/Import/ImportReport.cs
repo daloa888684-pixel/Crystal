@@ -24,6 +24,7 @@ public static class ImportReport
         if (!r.Checks.CanStart) return (r.Checks.Title, r.Checks.Advice, false);
         if (r.Broken.Count > 0) return (r.Options.Trial ? "先别正式搬：有关键文件没读出来" : "没搬全：有关键文件没读出来", $"{string.Join("；", r.Broken)}。{lost}", false);
         if (added == 0) return ("没有东西可搬", "版本里的东西引擎里都有了，或者都没读出来，看报告。", false);
+        if (r.Start is { Started: true, Playable: false }) return ("未通过，试开时没有可用的地图或出生点", r.Checks.Advice, false);
         if (r.Options.Trial) return ("试搬完了，还没写数据", $"正式搬会搬进：{counts}。{lost}{look}", true);
         if (r.Start is { Started: false } bad) return ("搬完了，但是测试服没开起来", bad.Problems.FirstOrDefault(p => !p.StartsWith("Envir Stop")) ?? "看报告里的服务端提示", false);
         return (r.Start == null ? "搬完了" : "搬完了，测试服试开成功", $"搬进：{counts}。{lost}{look}", true);
@@ -42,11 +43,11 @@ public static class ImportReport
             Csv.Write(Path.Combine(details, "没搬进来的和要看一眼的.csv"), ["种类", "名字或原来那一行", "搬了没有", "说明"], r.Remarks.OrderByDescending(m => m.Skipped).Select(m => new object[] { m.Kind, m.Name, m.Skipped ? "没搬" : "搬了", m.Text }));
             Csv.Write(Path.Combine(details, "双击道具.csv"), ["编号", "名字", "原编号", "原表位置", "StdMode", "Shape", "AniCount", "用途", "搬入结果", "核对说明", "获取线索"],
                 r.ItemUses.Select(i => new object[] { i.Index, i.Name, i.Original, i.At, i.Mode, i.Shape, i.AniCount, i.Purpose, i.State, i.Why, i.Sources }));
-            Csv.Write(Path.Combine(details, "搬进来的物品.csv"), ["编号", "名字", "类型", "图标", "外观或用途", "要求", "要求数值", "重量", "持久", "叠加", "价格", "属性"],
-                r.Items.Select(i => new object[] { i.Index, i.Name, i.Type, i.Image, i.Shape, i.RequiredType, i.RequiredAmount, i.Weight, i.Durability, i.StackSize, i.Price, Stats(i.Stats) }));
+            Csv.Write(Path.Combine(details, "搬进来的物品.csv"), ["编号", "名字", "类型", "图标", "外观或用途", "要求", "要求数值", "重量", "持久", "叠加", "价格", "属性", "名字颜色"],
+                r.Items.Select(i => new object[] { i.Index, i.Name, i.Type, i.Image, i.Shape, i.RequiredType, i.RequiredAmount, i.Weight, i.Durability, i.StackSize, i.Price, Stats(i.Stats), r.ItemNameColors.TryGetValue(i.Index, out byte color) ? color.ToString() : "" }));
             Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性", "视野", "可推动"],
                 r.Monsters.Select(m => new object[] { m.Index, m.Name, (int)m.Image, m.AI, m.Level, m.Experience, m.MoveSpeed, m.AttackSpeed, Stats(m.Stats), m.ViewRange, m.CanPush }));
-            if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text }));
+            if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行", "已启用的设置", "未启用原因"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text, s.Active, s.Reason }));
             if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");
             File.WriteAllText(r.Report, Html(r, quick), new UTF8Encoding(true));
@@ -95,10 +96,11 @@ public static class ImportReport
         if (r.Start is { } s)
         {
             h.Append("<h2>测试服试开</h2><div class=\"card\">");
-            if (s.Started) h.Append($"<span class=\"green\">开起来了</span>，用了 {s.Seconds:0.0} 秒。载入 {s.Maps:N0} 张地图、{s.Npcs:N0} 个 NPC、{s.Items:N0} 种物品、{s.StartPoints:N0} 个出生点，刷出 {s.Monsters:N0} 只怪（配置里一共 {s.ExpectedMonsters:N0} 只，位置站不下的会少几只）。商铺 {s.Shop:N0} 件、打造配方 {s.Recipes:N0} 份、城堡 {s.Castles:N0} 座（城门、城墙、弓箭手站好了 {s.CastleUnits:N0} 个）。");
+            if (s.Playable) h.Append($"<span class=\"green\">开起来了</span>，用了 {s.Seconds:0.0} 秒。载入 {s.Maps:N0} 张地图、{s.Npcs:N0} 个 NPC、{s.Items:N0} 种物品、{s.StartPoints:N0} 个出生点，刷出 {s.Monsters:N0} 只怪（配置里一共 {s.ExpectedMonsters:N0} 只，位置站不下的会少几只）。商铺 {s.Shop:N0} 件、打造配方 {s.Recipes:N0} 份、城堡 {s.Castles:N0} 座（城门、城墙、弓箭手站好了 {s.CastleUnits:N0} 个）。");
+            else if (s.Started) h.Append($"<span class=\"red\">试开未通过。地图 {s.Maps} 张，出生点 {s.StartPoints} 个。</span>");
             else h.Append("<span class=\"red\">没开起来</span>。");
             h.Append("</div>");
-            if (s.Problems.Count > 0) h.Append($"<details{(s.Started ? "" : " open")}><summary>服务端的提示（{s.Problems.Count:N0}）</summary><p>").Append(string.Join("<br>", s.Problems.Take(100).Select(E))).Append("</p></details>");
+            if (s.Problems.Count > 0) h.Append($"<details{(s.Playable ? "" : " open")}><summary>服务端的提示（{s.Problems.Count:N0}）</summary><p>").Append(string.Join("<br>", s.Problems.Take(100).Select(E))).Append("</p></details>");
         }
 
         if (r.Features.Count > 0)

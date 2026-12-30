@@ -13,6 +13,7 @@ namespace GomImportCheck.Import;
 public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs, int Monsters, int ExpectedMonsters, int StartPoints, int Items, List<string> Problems)
 {
     public const string Argument = "--试开服";
+    public bool Playable => Started && Maps > 0 && StartPoints > 0;
     public int Shop { get; init; }
     public int Recipes { get; init; }
     public int Castles { get; init; }
@@ -53,7 +54,7 @@ public sealed record TrialStart(bool Started, double Seconds, int Maps, int Npcs
         try { result = Load(null, out _); }
         catch (Exception error) { result = Failed("服务端报错：" + error.Message); }
         File.WriteAllText(report, JsonSerializer.Serialize(result), new UTF8Encoding(false));
-        return result.Started ? 0 : 1;
+        return result.Playable ? 0 : 1;
     }
 
     /// <param name="port">空的话随便找一个空闲端口。</param>

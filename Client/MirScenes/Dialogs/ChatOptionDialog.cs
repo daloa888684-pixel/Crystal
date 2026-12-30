@@ -16,6 +16,7 @@ namespace Client.MirScenes.Dialogs
 
         public ChatOptionDialog()
         {
+            SkinPanel = InterfacePanel.Chat;
             Index = 466;
             Library = Libraries.Title;
             Size = new Size(224, 180);
@@ -27,6 +28,7 @@ namespace Client.MirScenes.Dialogs
 
             FilterTabButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 463,
                 PressedIndex = 462,
                 Parent = this,
@@ -38,6 +40,7 @@ namespace Client.MirScenes.Dialogs
 
             ChatTabButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 464,
                 PressedIndex = 465,
                 Parent = this,
@@ -49,6 +52,7 @@ namespace Client.MirScenes.Dialogs
 
             CloseButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 HoverIndex = 361,
                 Index = 360,
                 Location = new Point(198, 3),
@@ -63,6 +67,7 @@ namespace Client.MirScenes.Dialogs
 
             AllButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2087,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -74,6 +79,7 @@ namespace Client.MirScenes.Dialogs
 
             GeneralButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2071,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -88,6 +94,7 @@ namespace Client.MirScenes.Dialogs
 
             WhisperButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2075,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -102,6 +109,7 @@ namespace Client.MirScenes.Dialogs
 
             ShoutButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2073,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -116,6 +124,7 @@ namespace Client.MirScenes.Dialogs
 
             SystemButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2085,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -130,6 +139,7 @@ namespace Client.MirScenes.Dialogs
 
             LoverButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2077,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -158,6 +168,7 @@ namespace Client.MirScenes.Dialogs
 
             GroupButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2081,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -172,6 +183,7 @@ namespace Client.MirScenes.Dialogs
 
             GuildButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2083,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -190,6 +202,7 @@ namespace Client.MirScenes.Dialogs
 
             TransparencyOffButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 471,
                 HoverIndex = 472,
                 PressedIndex = 470,
@@ -207,6 +220,7 @@ namespace Client.MirScenes.Dialogs
 
             TransparencyOnButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 474,
                 HoverIndex = 475,
                 PressedIndex = 473,
@@ -226,6 +240,8 @@ namespace Client.MirScenes.Dialogs
 
             CheckAllFilters();
             UpdateTransparency();
+            if (LayoutStore.Apply(this, nameof(ChatOptionDialog), "过滤", 0) > 0)
+                Location = new Point((Settings.ScreenWidth - Size.Width) / 2, (Settings.ScreenHeight - Size.Height) / 2);
         }
 
         private void ChatFilterPanel_BeforeDraw(object sender, EventArgs e)
@@ -284,6 +300,7 @@ namespace Client.MirScenes.Dialogs
         private void SwitchTab(int tab = 0)
         {
             ClearEtFilter();
+            LayoutStore.Restore(this);
             if(tab == 0)
             {
                 FilterTabButton.Index = 463;
@@ -330,6 +347,7 @@ namespace Client.MirScenes.Dialogs
                 TransparencyOffButton.Visible = true;
                 TransparencyOnButton.Visible = true;
             }
+            LayoutStore.Apply(this, nameof(ChatOptionDialog), tab == 0 ? "过滤" : "背景", 0);
         }
 
         private void CheckAllFilters()

@@ -121,6 +121,7 @@ namespace Client.MirScenes.Dialogs
             Actor = actor;
             GridType = gridType;
 
+            SkinPanel = gridType == MirGridType.Equipment ? InterfacePanel.Character : InterfacePanel.None;
             Index = 504;
             Library = Libraries.Title;
             Location = new Point(Settings.ScreenWidth - 264, 0);
@@ -131,6 +132,7 @@ namespace Client.MirScenes.Dialogs
 
             CharacterPage = new MirImageControl
             {
+                SkinPanel = this.SkinPanel,
                 Index = 340,
                 Parent = this,
                 Library = Libraries.Prguse,
@@ -177,6 +179,7 @@ namespace Client.MirScenes.Dialogs
 
             StatusPage = new MirImageControl
             {
+                SkinPanel = this.SkinPanel,
                 Index = 506,
                 Parent = this,
                 Library = Libraries.Title,
@@ -203,6 +206,7 @@ namespace Client.MirScenes.Dialogs
 
             StatePage = new MirImageControl
             {
+                SkinPanel = this.SkinPanel,
                 Index = 507,
                 Parent = this,
                 Library = Libraries.Title,
@@ -228,6 +232,7 @@ namespace Client.MirScenes.Dialogs
 
             SkillPage = new MirImageControl
             {
+                SkinPanel = this.SkinPanel,
                 Index = 508,
                 Parent = this,
                 Library = Libraries.Title,
@@ -238,6 +243,7 @@ namespace Client.MirScenes.Dialogs
 
             CharacterButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Index = 500,
                 Library = Libraries.Title,
                 Location = new Point(8, 70),
@@ -249,6 +255,7 @@ namespace Client.MirScenes.Dialogs
             CharacterButton.Click += (o, e) => ShowCharacterPage();
             StatusButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Library = Libraries.Title,
                 Location = new Point(70, 70),
                 Parent = this,
@@ -260,6 +267,7 @@ namespace Client.MirScenes.Dialogs
 
             StateButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Library = Libraries.Title,
                 Location = new Point(132, 70),
                 Parent = this,
@@ -271,6 +279,7 @@ namespace Client.MirScenes.Dialogs
 
             SkillButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Library = Libraries.Title,
                 Location = new Point(194, 70),
                 Parent = this,
@@ -282,6 +291,7 @@ namespace Client.MirScenes.Dialogs
 
             CloseButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 HoverIndex = 361,
                 Index = 360,
                 Location = new Point(241, 3),
@@ -310,6 +320,7 @@ namespace Client.MirScenes.Dialogs
             };
             ClassImage = new MirImageControl
             {
+                SkinPanel = this.SkinPanel,
                 Index = 100,
                 Library = Libraries.Prguse,
                 Location = new Point(15, 33),
@@ -667,10 +678,11 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
+            var skillPanel = gridType == MirGridType.Equipment ? InterfacePanel.Skills : InterfacePanel.None;
             Magics = new MagicButton[7];
 
             for (int i = 0; i < Magics.Length; i++)
-                Magics[i] = new MagicButton 
+                Magics[i] = new MagicButton(skillPanel)
                 { 
                     Parent = SkillPage, 
                     Visible = false, 
@@ -680,6 +692,7 @@ namespace Client.MirScenes.Dialogs
 
             NextButton = new MirButton
             {
+                SkinPanel = skillPanel,
                 Index = 396,
                 Location = new Point(140, 250),
                 Library = Libraries.Prguse,
@@ -697,6 +710,7 @@ namespace Client.MirScenes.Dialogs
 
             BackButton = new MirButton
             {
+                SkinPanel = skillPanel,
                 Index = 398,
                 Location = new Point(90, 250),
                 Library = Libraries.Prguse,

@@ -604,6 +604,9 @@ namespace Server.MirObjects
                     if (parts.Length < 3) return;
                     acts.Add(new NPCActions(ActionType.RenewLevel, parts[1], parts[2]));
                     break;
+                case "NOTIFYONLINE":
+                    acts.Add(new NPCActions(ActionType.NotifyOnline, parts[1..]));
+                    break;
                 case "CONFERTITLE": //996 写法：给称号（名称或编号）
                     if (parts.Length < 2) return;
                     acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
@@ -3375,6 +3378,9 @@ namespace Server.MirObjects
                 ChatType chatType;
                 switch (act.Type)
                 {
+                    case ActionType.NotifyOnline:
+                        ScriptTriggers.NotifyOnline(act.Params);
+                        break;
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;
@@ -4766,11 +4772,11 @@ namespace Server.MirObjects
                         {
                             if (!int.TryParse(param[0], out int tempInt)) { ScriptPoint.Reject($"第 1 个参数「{param[0]}」写错了，停在这一行"); return; }
                             var conquest = Envir.Conquests.FirstOrDefault(z => z.Info.Index == tempInt);
-                            if (conquest == null) return;
+                            if (conquest == null) { ScriptPoint.Reject($"找不到城堡编号 {tempInt}"); return; }
 
                             if (!int.TryParse(param[1], out tempInt)) { ScriptPoint.Reject($"第 2 个参数「{param[1]}」写错了，停在这一行"); return; }
                             ConquestGuildArcherInfo conquestArcher = conquest.ArcherList.FirstOrDefault(z => z.Index == tempInt);
-                            if (conquestArcher == null) return;
+                            if (conquestArcher == null) { ScriptPoint.Reject($"城堡 {conquest.Info.Index} 找不到守兵编号 {tempInt}"); return; }
 
                             if (conquestArcher.ArcherMonster != null)
                                 if (!conquestArcher.ArcherMonster.Dead) return;
@@ -4782,7 +4788,7 @@ namespace Server.MirObjects
                             else
                             {
                                 if (!TryPayCastleRepair(player, conquest, conquestArcher.GetRepairCost(),
-                                    conquestArcher.ArcherMonster == null || conquestArcher.ArcherMonster.Dead, () => conquestArcher.Spawn(true))) return;
+                                    () => conquestArcher.Spawn(true), () => conquestArcher.ArcherMonster is { Dead: false, Node: not null })) return;
                             }
                         }
                         break;
@@ -4799,7 +4805,8 @@ namespace Server.MirObjects
 
                             if (player.IsGM)
                                 conquestGate.Repair();
-                            else if (!TryPayCastleRepair(player, conquest, conquestGate.GetRepairCost(), true, conquestGate.Repair))
+                            else if (!TryPayCastleRepair(player, conquest, conquestGate.GetRepairCost(), conquestGate.Repair,
+                                () => !conquestGate.NeedsRepair && conquestGate.Gate?.Node != null))
                                 return;
                         }
                         break;
@@ -4816,7 +4823,8 @@ namespace Server.MirObjects
 
                             if (player.IsGM)
                                 conquestWall.Repair();
-                            else if (!TryPayCastleRepair(player, conquest, conquestWall.GetRepairCost(), true, conquestWall.Repair))
+                            else if (!TryPayCastleRepair(player, conquest, conquestWall.GetRepairCost(), conquestWall.Repair,
+                                () => !conquestWall.NeedsRepair && conquestWall.Wall?.Node != null))
                                 return;
                         }
                         break;
@@ -4833,7 +4841,8 @@ namespace Server.MirObjects
 
                             if (player.IsGM)
                                 conquestSiege.Repair();
-                            else if (!TryPayCastleRepair(player, conquest, conquestSiege.GetRepairCost(), true, conquestSiege.Repair))
+                            else if (!TryPayCastleRepair(player, conquest, conquestSiege.GetRepairCost(), conquestSiege.Repair,
+                                () => !conquestSiege.NeedsRepair && conquestSiege.Gate?.Node != null))
                                 return;
                         }
                         break;

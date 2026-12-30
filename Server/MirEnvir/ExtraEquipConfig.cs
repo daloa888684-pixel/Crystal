@@ -55,7 +55,7 @@ namespace Server.MirEnvir
                 if (!Directory.Exists(Settings.ConfigPath)) Directory.CreateDirectory(Settings.ConfigPath);
                 if (!File.Exists(IniPath)) File.WriteAllText(IniPath, DefaultIni(), new UTF8Encoding(false));
 
-                var ini = ReadIni(IniPath);
+                var ini = ReadSections(File.ReadLines(IniPath, Encoding.UTF8));
                 ExtraEquipTable table = new ExtraEquipTable();
                 bool[] deathDrop = new bool[ExtraEquipTable.MaxSlots];
 
@@ -121,12 +121,12 @@ namespace Server.MirEnvir
         }
 
         /// <summary>很简单的 ini：[节] 和 键=值，; # // 开头是注释，键不分大小写。</summary>
-        private static Dictionary<string, Dictionary<string, string>> ReadIni(string path)
+        public static Dictionary<string, Dictionary<string, string>> ReadSections(IEnumerable<string> lines)
         {
             var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, string> current = null;
 
-            foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
+            foreach (string raw in lines)
             {
                 string line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("#") || line.StartsWith("//")) continue;
@@ -245,7 +245,7 @@ namespace Server.MirEnvir
 
         #region 默认配置
 
-        private static string DefaultIni()
+        public static string DefaultIni()
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("; ==========================================================");
@@ -285,13 +285,13 @@ namespace Server.MirEnvir
             sb.AppendLine(";   Name       格子名字（扩展页上显示，脚本里也用这个名字找格子）");
             sb.AppendLine(";   Enabled    true 开 / false 关。关掉的格子不能再穿；已经穿着的照算属性，能脱下来。");
             sb.AppendLine(";   Types      允许放进来的物品类型，逗号分开。");
-            sb.AppendLine(";              新类型：斗笠 面巾 盾牌 魂珠 血石 勋章");
+            sb.AppendLine(";              新类型：斗笠 面巾 盾牌 魂珠 血石 勋章 时装衣服 时装武器");
             sb.AppendLine(";              原有类型也能写：武器 衣服 头盔 项链 手镯 戒指 护身符 腰带 靴子 宝石 火把");
             sb.AppendLine(";              （例：Types=戒指 就是多一个戒指位）");
             sb.AppendLine(";   DeathDrop  死亡时这个格子的装备会不会按爆装规则掉落。true 会掉 / false 不掉（默认不掉）。");
             sb.AppendLine(";");
             sb.AppendLine("; 物品要放进扩展位，物品数据库里这件物品的类型（Type）要改成对应的新类型：");
-            sb.AppendLine(";   斗笠=Hat  面巾=Veil  盾牌=Shield  魂珠=SoulOrb  血石=BloodStone  勋章=Medal");
+            sb.AppendLine(";   斗笠=Hat  面巾=Veil  盾牌=Shield  魂珠=SoulOrb  血石=BloodStone  勋章=Medal  时装衣服=FashionArmour  时装武器=FashionWeapon");
             sb.AppendLine("; 属性照常在物品数据库里填，穿上就生效。");
             sb.AppendLine("; ----------------------------------------------------------");
             sb.AppendLine();

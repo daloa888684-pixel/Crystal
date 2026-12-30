@@ -62,7 +62,7 @@ public static class WorldCoordinateRules
         for (int x = Math.Max(0, centre.X - radius); x <= Math.Min(map.Width - 1, centre.X + radius); x++)
         {
             var candidate = new Point(x, y);
-            if (candidate != centre && map.ValidPoint(candidate) && map.GetSafeZone(candidate) != null)
+            if (candidate != centre && map.ValidPoint(candidate) && map.GetLocalSafeZone(candidate) != null)
                 sites.Add(candidate);
         }
 

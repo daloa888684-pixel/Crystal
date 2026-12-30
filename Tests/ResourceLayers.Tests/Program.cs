@@ -2,7 +2,9 @@ using Client.MirGraphics;
 using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
-if (args.Length > 0 && !measure)
+bool images = args is ["--interface-images"];
+bool panels = args is ["--主界面布局"];
+if (args.Length > 0 && !measure && !images && !panels)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -12,6 +14,17 @@ Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
 {
+    if (images)
+    {
+        InterfaceImageTests.Run(root);
+        return;
+    }
+    if (panels)
+    {
+        try { PanelLayoutChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        return;
+    }
     if (measure)
     {
         LibraryCostChecks.Run(root, args[0] == "--large-library-on");
@@ -26,6 +39,7 @@ try
     PlayerLayerChecks.Run(root);
     ItemMapChecks.Run(root);
     VersionSwitchChecks.Run(root);
+    InterfaceImageTests.Run(root);
 }
 finally
 {

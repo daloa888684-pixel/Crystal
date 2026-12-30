@@ -35,6 +35,7 @@ internal sealed class RobotSchedules
             using var run = ScriptRun.Begin();
             try
             {
+                if (!ScriptTriggers.NotificationsReady(job.Page)) continue;
                 NPCScript.RunSegments(job.Page, segment => segment.Check());
             }
             catch (Exception error) when (ScriptRun.Locate())

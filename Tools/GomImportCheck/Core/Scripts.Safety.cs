@@ -176,7 +176,7 @@ public sealed partial class ScriptConverter
     private bool OnlyTalks(ScriptPage page) => !Calls(page).Any() && Acts(page).All(l => Talk.IsMatch(First(l)) || Harmless.IsMatch(First(l)));
 
     private IEnumerable<(string File, string Label)> Calls(ScriptPage page) => page.Lines
-        .Where(l => Regex.IsMatch(l.Text, @"^#\s*CALL", RegexOptions.IgnoreCase)).Select(l => CallTarget(l.Text)).OfType<(string File, string Label)>()
+        .Where(l => Regex.IsMatch(l.Text, @"^#\s*CALL", RegexOptions.IgnoreCase)).Select(l => CallTarget(l.Text)).Where(t => t.HasValue).Select(t => t!.Value)
         .Where(t => _docs.ContainsKey(t.File)).Select(t => (_docs[t.File].Name, t.Label.ToLowerInvariant()));
 
     private ScriptPage? PageAt((string File, string Label) key) =>

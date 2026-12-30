@@ -93,7 +93,22 @@ internal static class PlacementChecksTests
         Write("MonAI/重复怪.ini", "[Config]\nCanMove=0\nCanAttack=1\nAttackRange=2\nAttackRange=3\n");
         Write("MonAI/关攻击.ini", "[Config]\nCanMove=0\nCanAttack=0\nAttackRange=3\n");
         File.WriteAllText(Path.Combine(root, "Mir200", "!Setup.txt"), "[Setup]\nBuildGuild=5150\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(root, "Mir200", "Exps.ini"), "[Exp]\nGuildMemberMaxLimit=坏值\n", Samples.Gbk);
         var config = Trial();
+        config.ItemNameColors[config.Items.Single(i => i.Name == "沃玛号角").Index] = 45;
+        config.Suits.Add(new(4, ["样例装备"], "示例", "生命", "未知属性"));
+        ImportReport.Write(config);
+        bool ReportRow(string table, string header, string name, params string[] values)
+        {
+            string csv = Path.Combine(config.Options.Output, "明细", table + ".csv");
+            string first = File.ReadLines(csv).First();
+            int size = first.Split(',').Length;
+            return first.EndsWith("," + header) && Csv.Read(csv).Any(row =>
+                row.Length == size && row[1] == name && row.TakeLast(values.Length).SequenceEqual(values));
+        }
+        Check("物品表的名字颜色单列保留", ReportRow("搬进来的物品", "名字颜色", "沃玛号角", "45"));
+        Check("怪物表的视野和可推动单列保留", ReportRow("搬进来的怪物", "视野,可推动", "定点甲", "3", "False"));
+        Check("套装表分列写出启用设置和未启用原因", ReportRow("套装", "已启用的设置,未启用原因", "样例装备", "生命", "未知属性"));
         Check("单怪定点、攻击和范围按各自配置", config.Monsters.Single(m => m.Name == "定点甲") is { AI: 13, ViewRange: 3, CanPush: false } &&
             config.Monsters.Single(m => m.Name == "定点乙") is { AI: 13, ViewRange: 4, CanPush: false });
         Check("分节按全名识别，未知名字标记原节", config.Monsters.Single(m => m.Name == "定点丙") is { AI: 13, ViewRange: 2, CanPush: false } &&
@@ -104,6 +119,7 @@ internal static class PlacementChecksTests
         Check("关闭攻击的配置留给人工核对", config.Remarks.Any(m => m.Text.Contains("关攻击.ini 第 3 行") && m.Text.Contains("攻击")));
         string Apply(string path, string old = "") => config.Edits.Where(e => e.Path == "Configs/" + path).Aggregate(old, (t, e) => e.Change(t));
         string guild = Apply("GuildSettings.ini");
+        Check("经验表同名键不算行会设置", Ini.Get(guild, "Guilds", "MemberLimit") == null);
         Check("号角用唯一引擎物品，保留费用和数量", Ini.Get(guild, "Required-1", "ItemName") == "沃玛号角" &&
             Ini.Get(guild, "Required-0", "Amount") == "5150" && Ini.Get(guild, "Required-1", "Amount") == "1");
         string custom = Apply("GuildSettings.ini", "[Required-0]\r\nItemName=特别令牌\r\nAmount=8\r\n");

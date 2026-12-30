@@ -5,7 +5,9 @@ using System.Text;
 public sealed class LayoutSection
 {
     public int Line { get; init; }
+    public int LocationLine { get; internal set; }
     public Point? Location { get; internal set; }
+    public int SizeLine { get; internal set; }
     public Size? Size { get; internal set; }
     public string Library { get; internal set; }
     /// <summary>普通、悬停、按下、禁用，写几个有几个。</summary>
@@ -134,11 +136,13 @@ public sealed class LayoutFile
         {
             case "位置":
                 if (!Pair(value, -MaximumCoordinate, out x, out y)) return "位置要写成 横,竖 两个整数，这一项用内置的";
+                section.LocationLine = line;
                 section.Location = new Point(x, y);
                 return null;
             case "大小":
                 if (value == "随图") return null;
                 if (!Pair(value, 1, out x, out y)) return "大小要写成 宽,高 两个正整数，或者写 随图，这一项用内置的";
+                section.SizeLine = line;
                 section.Size = new Size(x, y);
                 return null;
             case "图":

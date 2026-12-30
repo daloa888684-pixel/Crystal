@@ -22,6 +22,7 @@ namespace Client.MirScenes.Dialogs
         // 这几个按钮的图由程序切换，布局文件不能改
         private static readonly string[] CodeImages = { nameof(ItemButton), nameof(ItemButton2), nameof(QuestButton), nameof(DelItemButton), nameof(WeightBar) };
         private BagLayoutKind _serverLayout, _layout;
+        private InterfaceImageId _pageImage;
         private BagShape _shape = BagLayouts.Shape(BagLayoutKind.TwoPages);
         private bool _playerMayChoose, _patchMissing, _stitched;
         private bool _singlePage;
@@ -39,6 +40,7 @@ namespace Client.MirScenes.Dialogs
 
         public InventoryDialog()
         {
+            SkinPanel = InterfacePanel.Bag;
             Index = 196;
             Library = Libraries.Title;
             Movable = true;
@@ -57,6 +59,7 @@ namespace Client.MirScenes.Dialogs
 
             ItemButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 Index = 197,
                 Library = Libraries.Title,
                 Location = new Point(6, 7),
@@ -68,6 +71,7 @@ namespace Client.MirScenes.Dialogs
 
             ItemButton2 = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 Index = 738,
                 Library = Libraries.Title,
                 Location = new Point(76, 7),
@@ -79,6 +83,7 @@ namespace Client.MirScenes.Dialogs
 
             QuestButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 Index = 739,
                 Library = Libraries.Title,
                 Location = new Point(146, 7),
@@ -90,6 +95,7 @@ namespace Client.MirScenes.Dialogs
 
             AddButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 Index = 483,
                 HoverIndex = 484,
                 PressedIndex = 485,
@@ -115,6 +121,7 @@ namespace Client.MirScenes.Dialogs
 
             CloseButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 HoverIndex = 361,
                 Index = 360,
                 Location = new Point(289, 3),
@@ -127,6 +134,7 @@ namespace Client.MirScenes.Dialogs
 
             DelItemButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bag,
                 Index = 366,
                 HoverIndex = 367,
                 PressedIndex = 368,
@@ -139,6 +147,7 @@ namespace Client.MirScenes.Dialogs
 
             _deleteCursorIcon = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Bag,
                 Parent = GameScene.Scene,
                 Library = Libraries.Prguse2,
                 Index = 366,
@@ -260,6 +269,7 @@ namespace Client.MirScenes.Dialogs
             {
                 LockBar[i] = new MirImageControl
                 {
+                    SkinPanel = InterfacePanel.Bag,
                     Index = 307,
                     Library = Libraries.Prguse2,
                     Location = new Point(9 + i % 2 * 148, 37 + i / 2 * 33),
@@ -440,7 +450,12 @@ namespace Client.MirScenes.Dialogs
             // 自带布局的格子可能挪了地方，拼出来会对不上，所以也用程序画
             _stitched = expanded && !ownArt && !ownSize && !(file && _layout == BagLayoutKind.Patch) &&
                 Settings.StitchBagArt && CanStitch();
-            bool painted = expanded && !ownArt && !_stitched;
+            // 只替换三种固定排列。单独指定的布局底图或尺寸仍优先。
+            _pageImage = expanded && !ownArt && !ownSize && InterfaceImages.Current != null
+                ? InterfaceImageIds.SinglePage(_layout) : default;
+            if (_pageImage.Number != 0 && InterfaceImages.Current.Get(_pageImage) == null)
+                _pageImage = default;
+            bool painted = expanded && !ownArt && !_stitched && _pageImage.Number == 0;
 
             AutoSize = !expanded;
             DrawImage = !expanded || ownArt;
@@ -518,6 +533,7 @@ namespace Client.MirScenes.Dialogs
         protected internal override void DrawControl()
         {
             base.DrawControl();
+            if (_pageImage.Number != 0 && InterfaceImages.Current?.TryDrawPage(_pageImage, DisplayLocation) == true) return;
             if (_stitched) DrawStitched();
         }
         #endregion
@@ -742,7 +758,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size((int)((WeightBar.Size.Width - 3) * percent), WeightBar.Size.Height)
             };
 
-            WeightBar.Library.Draw(WeightBar.Index, section, WeightBar.DisplayLocation, Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Bag, WeightBar.Library, WeightBar.Index, section, WeightBar.DisplayLocation);
         }
 
 
@@ -774,6 +790,7 @@ namespace Client.MirScenes.Dialogs
                 case 0:
                     animEffect = new MirAnimatedControl
                     {
+                        SkinPanel = InterfacePanel.Bag,
                         Animated = true,
                         AnimationCount = 9,
                         AnimationDelay = 150,

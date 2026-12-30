@@ -56,7 +56,7 @@ namespace Client.MirControls
         }
 
         private static void Report(string path, int line, string text) =>
-            CMain.SaveError($"配置报错｜{DirectoryName}\\{Path.GetFileName(path)}｜{(line > 0 ? $"第 {line} 行｜" : string.Empty)}{text}");
+            CMain.SaveError($"配置报错｜{path}｜{(line > 0 ? $"第 {line} 行｜" : string.Empty)}{text}");
 
         /// <summary>把上次 Apply 改过的控件放回去。</summary>
         public static void Restore(MirControl window)
@@ -78,18 +78,30 @@ namespace Client.MirControls
 
             void Problem(int line, string text) => Once(cached, path, line, text);
 
+            var states = PanelLayouts.States(name);
+            bool panel = states.Count > 0;
             int applied = 0;
             string prefix = state + "/";
             Dictionary<string, MirControl> controls = null;
             foreach (var (key, section) in cached.File.Sections)
             {
-                if (!key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                if (!key.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    if (panel && !states.Any(s => key.StartsWith(s + "/", StringComparison.Ordinal)))
+                        Problem(section.Line, $"「{key}」的状态要写 {string.Join("、", states)} 其中一种，跳过这一段");
+                    continue;
+                }
                 string target = key[prefix.Length..];
-                bool images = !codeImages.Contains(target);
+                if (panel && PanelLayouts.LockedReason(name, target) is { } reason)
+                {
+                    Problem(section.Line, $"「{target}」{reason}，跳过这一段");
+                    continue;
+                }
+                bool images = !codeImages.Contains(target) && !(panel && PanelLayouts.CodeImage(name, target));
                 if (target == "窗口")
                 {
                     // 窗口摆在屏幕哪里由各处代码和玩家拖动决定，文件不管
-                    if (section.Location.HasValue) Problem(section.Line, "窗口自己不能写位置，跳过这一项");
+                    if (section.Location.HasValue) Problem(section.LocationLine, "窗口自己不能写位置，跳过这一项");
                     Set(window, section, null, images, Problem);
                     applied++;
                     continue;
@@ -112,7 +124,34 @@ namespace Client.MirControls
                 }
                 else Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
             }
+            if (panel && applied > 0)
+            {
+                var frame = cached.File.Find(prefix + "窗口");
+                var area = new Rectangle(Point.Empty, window.Size);
+                if (area.Width <= 0 || area.Height <= 0 || area.Width > Settings.ScreenWidth || area.Height > Settings.ScreenHeight)
+                    return Reject(frame, "窗口尺寸超出屏幕");
+                foreach (var (target, child) in controls ?? Named(window))
+                {
+                    if (child.Parent != window || child is not (MirButton or MirTextBox) || PanelLayouts.LockedReason(name, target) != null)
+                        continue;
+                    var setting = cached.File.Find(prefix + target);
+                    if (setting == null && frame == null) continue;
+                    if (child.Size.Width > area.Width || child.Size.Height > area.Height)
+                        return Reject(setting?.Size != null || setting?.Images != null ? setting : frame, $"「{target}」比窗口大");
+                    if (!area.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2))
+                        return Reject(setting ?? frame, $"「{target}」超出窗口", location: true);
+                }
+            }
             return applied;
+
+            int Reject(LayoutSection section, string reason, bool location = false)
+            {
+                int line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
+                    section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
+                Problem(line, $"「{state}」{reason}，这一状态用内置排列");
+                Restore(window);
+                return 0;
+            }
 
             void Set(MirControl control, LayoutSection section, Point? location, bool allowImages, Action<int, string> problem)
             {
@@ -149,6 +188,34 @@ namespace Client.MirControls
                     control.Location = point;
                 }
             }
+        }
+
+        /// <summary>供编辑器和验收读取内置排列。只返回文本，游戏运行时不写布局文件。</summary>
+        internal static string ExportPanel(MirControl window, string state)
+        {
+            string name = window.GetType().Name;
+            if (!PanelLayouts.States(name).Contains(state)) throw new ArgumentException("窗口状态不匹配", nameof(state));
+            var text = new System.Text.StringBuilder();
+            var controls = Named(window);
+            controls.Add("窗口", window);
+            foreach (var (target, control) in controls)
+            {
+                if (PanelLayouts.LockedReason(name, target) != null) continue;
+                text.AppendLine($"[{state}/{target}]");
+                if (control != window) text.AppendLine($"位置={control.Location.X},{control.Location.Y}");
+                if (control is not (MirLabel { AutoSize: true } or MirImageControl { AutoSize: true }) &&
+                    control.Size is { Width: > 0, Height: > 0 } size)
+                    text.AppendLine($"大小={size.Width},{size.Height}");
+                if (PanelLayouts.CodeImage(name, target) || control is not MirImageControl { Library: not null } image) continue;
+                string library = typeof(Libraries).GetFields(BindingFlags.Static | BindingFlags.Public)
+                    .FirstOrDefault(f => f.FieldType == typeof(MLibrary) && f.GetValue(null) == image.Library)?.Name;
+                int[] indexes = image is MirButton button
+                    ? [button.BaseIndex, button.HoverIndex, button.PressedIndex, button.DisabledIndex]
+                    : [image.Index];
+                if (library != null && indexes[0] >= 0)
+                    text.AppendLine($"图={library},{string.Join(",", indexes.TakeWhile(i => i >= 0))}");
+            }
+            return text.ToString();
         }
 
         private static void SetImage(MirImageControl image, MLibrary library, int[] indexes, List<Action> changes)

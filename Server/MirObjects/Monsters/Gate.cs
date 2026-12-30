@@ -87,7 +87,7 @@ namespace Server.MirObjects.Monsters
         {
             CheckDirection();
 
-            if (Conquest?.WarIsOn != true) return 0;
+            if (Conquest?.CanDamageDefence(attacker) != true) return 0;
 
             return base.Attacked(attacker, damage, type);
         }

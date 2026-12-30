@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Text;
 using GomImportCheck.Import;
 using Regression;
+using Server.MirDatabase;
 using Server.MirEnvir;
 using Server.MirObjects;
 
@@ -63,10 +64,35 @@ internal static class MapQuestTests
             Global(result).Contains("SET [702]") && Global(result).Contains("<$MONMAP>"), string.Join("；", result.LoadProblems));
         Test("原表没有改写", File.ReadAllText(Path.Combine(envir, table), Samples.Gbk) == rules);
         string target = ImportSamples.Server(Path.Combine(work, "任务底板"));
+        string maps = File.ReadAllText(Path.Combine(envir, "MapInfo.txt"), Samples.Gbk);
+        Put("MapInfo.txt", maps.Replace("NORECONNECT(N0)", "NORECONNECT(N0) NODROPUSEITEMS")
+            .Replace("[3 样例土城 0]", "[3 样例土城 0] SAFE noallowuseitems(回城卷,,样例药) NOTALLOWUSEITEMS(样例药|样例神水) NOTALLOWUSEMAGIC(火球术,双龙斩，半月弯刀)")
+            .Replace("[N0 样例擂台 0]", "[N0 样例擂台 0] NODROPUSEITEMS NOALLOWUSEMAGIC(流星火雨) NOALLOWUSEITEMS(缺样品) NOTALLOWUSEMAGIC(缺招式)"));
+        const string manual = """{"3":{"BlockedItems":"Candle"}}""";
+        File.WriteAllText(Path.Combine(target, "Configs", "MapParameters.json"), manual);
+        // 保留底板时，地图 0 的原名单应原样保留，3 的旧规则不应带到新图。
+        var keep = Importer.Run(new() { Version = version, Server = target, Output = Path.Combine(work, "地图限制试搬"), KeepWorld = true, Trial = true });
+        string merged = keep.Edits.Where(e => e.Path == "Configs/MapRestrictions.txt")
+            .Aggregate("0\t禁物品\tCandle\n3\t死亡保装备\n", (old, edit) => edit.Change(old));
+        Test("只按被采用的图替换规则", merged.Contains("0\t禁物品\tCandle") && !merged.Split("\r\n").Contains("0\t死亡保装备") &&
+            !merged.Contains("3\t死亡保装备") && merged.Contains("3\t整图安全"));
+        Test("空名称所在行有提示，保留能确认的物品", keep.Remarks.Any(r => r.Skipped && r.Text.Contains("MapInfo.txt 第 2 行") &&
+            r.Text.Contains("有效名称")) && merged.Contains("3\t禁物品\t样例药"));
         var moved = Importer.Run(new() { Version = version, Server = target, Output = Path.Combine(work, "任务输出"), Trial = false });
         string server = moved.TestServer;
         Test("搬入后保留任务和已有触发点", server.Length != 0 && File.ReadAllText(Path.Combine(server, "Envir", "NPCs", "00Default.txt")).Contains("SET [701]"));
         if (server.Length == 0) return;
+        string path = Path.Combine(server, "Configs", "MapRestrictions.txt");
+        var limits = File.Exists(path) ? File.ReadAllLines(path) : [];
+        Test("两种物品写法合并去重", limits.Count(x => x.StartsWith("3\t禁物品\t")) == 3 &&
+            limits.Contains("3\t禁物品\t回城卷") && limits.Contains("3\t禁物品\t样例药") && limits.Contains("3\t禁物品\t样例神水"));
+        Test("两种禁招写法按底板技能名转换", limits.Contains("3\t禁技能\tFireBall") && limits.Contains("N0\t禁技能\tMeteorStrike"));
+        Test("整图安全与死亡保护分别落到对应地图", limits.Contains("3\t整图安全") && limits.Contains("N0\t死亡保装备") && limits.Contains("0\t死亡保装备"));
+        Test("缺项有文件和原始行号", new[] { "缺样品", "缺招式" }.All(name =>
+            moved.Remarks.Any(x => x.Skipped && x.Text.Contains("MapInfo.txt 第 3 行") && x.Text.Contains(name)) &&
+            !limits.Any(x => x.Contains(name))));
+        Test("不改原设置和底板", File.ReadAllText(Path.Combine(server, "Configs", "MapParameters.json")) == manual &&
+            !File.Exists(Path.Combine(target, "Configs", "MapRestrictions.txt")));
         Put("MapQuest_def/QManage.txt", "; 没有公共触发页");
         Put("Market_Def/QFunction-0.txt", "; 也没有功能页");
         var solo = Scanner.Scan(version, _ => { });
@@ -106,7 +132,10 @@ internal static class MapQuestTests
                 {
                     // 701、702 是任务进度，703、704 表示误接第二次，705、706 原有页，707、708 后续任务。
                     await Step("别处击杀", "00000100");
+                    await Step("图内限制", "111111");
+                    await Step("禁图使用", "111");
                     await Step("进图", "10001110");
+                    await Step("换图解除", "000000");
                     await Step("别的怪", "10001110");
                     await Step("击杀后换图", "11001111");
                 }
@@ -145,6 +174,63 @@ internal static class MapQuestTests
             Console.WriteLine(endpoint.Port);
             while (await Console.In.ReadLineAsync() is { } order)
             {
+                if (order == "禁图使用")
+                {
+                    await world.RunOnMainLoop(() =>
+                    {
+                        var p = world.Players.Single();
+                        int slot = Array.FindLastIndex(p.Info.Inventory, item => item == null);
+                        var potion = world.CreateFreshItem(world.GetItemInfo("样例药"));
+                        p.Info.Inventory[slot] = potion;
+                        int mp = p.MP;
+                        bool half = p.Info.HalfMoon;
+                        var slash = new UserMagic(Spell.TwinDrakeBlade);
+                        var moon = new UserMagic(Spell.HalfMoon);
+                        p.Info.Magics.AddRange([slash, moon]);
+                        try
+                        {
+                            p.UseItem(potion.UniqueID);
+                            bool kept = p.Info.Inventory[slot] == potion && potion.Count == 1;
+                            p.MP = 500;
+                            p.SpellToggle(Spell.TwinDrakeBlade, SpellToggleState.True);
+                            p.Info.HalfMoon = false;
+                            p.SpellToggle(Spell.HalfMoon, SpellToggleState.True);
+                            bool blocked = !p.Info.HalfMoon && !p.TwinDrakeBlade && p.MP == 500;
+                            p.Info.HalfMoon = true;
+                            p.SpellToggle(Spell.HalfMoon, SpellToggleState.None);
+                            p.Attack(MirDirection.Up, Spell.HalfMoon);
+                            bool closed = !p.Info.HalfMoon && p.MP == 500;
+                            Console.WriteLine($"{(kept ? 1 : 0)}{(blocked ? 1 : 0)}{(closed ? 1 : 0)}");
+                        }
+                        finally
+                        {
+                            p.Info.Inventory[slot] = null;
+                            p.Info.Magics.Remove(slash);
+                            p.Info.Magics.Remove(moon);
+                            p.Info.HalfMoon = half;
+                            p.MP = mp;
+                        }
+                    });
+                    continue;
+                }
+                if (order is "图内限制" or "换图解除")
+                {
+                    await world.RunOnMainLoop(() =>
+                    {
+                        var p = world.Players.Single();
+                        bool Blocks(string name, object value) => (bool)typeof(MapParameters)
+                            .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                            .Invoke(null, [p, value])!;
+                        var here = p.CurrentMap;
+                        bool Safe(Point at) => here.GetSafeZone(at) != null;
+                        bool[] checks = [p.InSafeZone, Safe(new Point(1, 1)) && !Safe(new Point(-1, 0)) &&
+                            p.BindLocation == new Point(30, 30) && !here.Info.NoDropPlayer && !here.Info.NoFight,
+                            Blocks("BlocksItem", world.GetItemInfo("回城卷")), Blocks("BlocksItem", world.GetItemInfo("样例神水")),
+                            Blocks("BlocksItem", world.GetItemInfo("Candle")), Blocks("BlocksSpell", Spell.FireBall)];
+                        Console.WriteLine(string.Concat(checks.Select(b => b ? '1' : '0')));
+                    });
+                    continue;
+                }
                 long started = 0;
                 await world.RunOnMainLoop(() =>
                 {

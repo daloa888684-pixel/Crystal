@@ -2,6 +2,10 @@
 
 public class ItemInfo
 {
+    // 接在既有卷轴用途之后。计次石沿用物品实例的持久字段，一点一次。
+    public const short RandomStoneShape = 16;
+    public const short EquipmentRepairShape = 17;
+
     public int Index;
     public string Name = string.Empty;
     public ItemType Type;

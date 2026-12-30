@@ -147,12 +147,12 @@ public partial class NPCSegment
     #endregion
 
     /// <summary>和特修一样算价、一样有修不了的东西，只是修的是穿在身上的。先扣钱再修。</summary>
-    private static bool RepairClassicGomEquipment(PlayerObject player, bool charge)
+    internal static bool RepairClassicGomEquipment(PlayerObject player, bool charge, bool usingItem = false)
     {
         var worn = player.Info.Equipment.Where((item, slot) => item != null && !BagSlotTable.IsBagIndex(slot) && item.CurrentDura < item.MaxDura).ToList();
-        if (worn.Count == 0) return true;
+        if (worn.Count == 0) return !usingItem;
 
-        var script = NPCScript.Get(player.NPCScriptID);
+        var script = usingItem ? null : NPCScript.Get(player.NPCScriptID);
         var items = worn.Where(item => !item.Info.Bind.HasFlag(BindMode.DontRepair) && !item.Info.Bind.HasFlag(BindMode.NoSRepair) &&
             !ItemInstanceStore.HasMailRule(item, EtMailRule.Repair) &&
             (script == null || script.Types.Count == 0 || script.Types.Contains(item.Info.Type))).ToList();

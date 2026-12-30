@@ -55,6 +55,7 @@ public sealed class ImportResult
     public List<string> Broken { get; } = [];
     /// <summary>搬进来的每一条，写进明细给用户核对。</summary>
     public List<ItemInfo> Items { get; } = [];
+    public Dictionary<int, byte> ItemNameColors { get; } = [];
     public List<MonsterInfo> Monsters { get; } = [];
     public List<ItemUse> ItemUses { get; } = [];
     public List<MagicInfo> Magics { get; } = [];
@@ -75,5 +76,5 @@ public sealed class ImportResult
     public TrialStart? Start { get; set; }
 }
 
-/// <summary>套装表里的一行：引擎没有对应的功能，原样列出来。</summary>
-public sealed record Suit(int Line, List<string> Items, string Text);
+/// <summary>保留套装来源。已启用的行列出生成值，草稿列出不能确认的原因。</summary>
+public sealed record Suit(int Line, List<string> Items, string Text, string Active = "", string Reason = "");

@@ -886,13 +886,14 @@ namespace Server.MirObjects
         private void RedDeathDrop(MapObject killer)
         {
             int remaining = PKRules.MaxDropStacks > 0 ? PKRules.MaxDropStacks : int.MaxValue;
+            bool keepEquipment = MapRestrictions.For(CurrentMap)?.KeepEquipment == true;
             if (PKRules.RedEquipDropRate > 0 && (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer)) //红名PK规则：EquipDropWhenKilledByPlayer
             {
                 for (var i = 0; i < Info.Equipment.Length; i++)
                 {
                     var item = Info.Equipment[i];
 
-                    if (item == null)
+                    if (item == null || keepEquipment && !BagSlotTable.IsBagIndex(i))
                         continue;
 
                     if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
@@ -1385,7 +1386,7 @@ namespace Server.MirObjects
         protected override void SetBindSafeZone(SafeZoneInfo szi)
         {
             // 独立副本和镜像里的安全区照常保护人物，回城点只记在常驻地图。
-            if (CurrentMap.DungeonInstance) return;
+            if (CurrentMap.DungeonInstance || CurrentMap.IsWholeMapZone(szi)) return;
             BindLocation = szi.Location;
             BindMapIndex = CurrentMapIndex;
         }
@@ -6624,7 +6625,9 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item)
+            var beforeUseMap = CurrentMap;
+            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item ||
+                beforeUseMap != CurrentMap && !CanUseItem(item))
             {
                 Enqueue(p);
                 return;
@@ -6733,6 +6736,14 @@ namespace Server.MirObjects
                                 ac.FlaggedToRemove = true;
                             }
                             break;
+                        case ItemInfo.RandomStoneShape:
+                            if (item.Count != 1 || item.CurrentDura == 0 || item.CurrentDura > item.MaxDura)
+                            {
+                                ReceiveChat("随机传送石的数量或次数不对，原物已保留。", ChatType.Hint);
+                                Enqueue(p);
+                                return;
+                            }
+                            goto case 2;
                         case 2: //RT
                             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName), ("MOVETYPE", "随机卷")) ||
                                 !RequestEtTeleport(CurrentMap, null, "随机卷", stillEligible: () => !Dead && Info.Inventory[index] == item))
@@ -6743,6 +6754,21 @@ namespace Server.MirObjects
                             foreach (DelayedAction ac in ActionList.Where(u => u.Type == DelayedType.NPC))
                             {
                                 ac.FlaggedToRemove = true;
+                            }
+                            if (item.Info.Shape == ItemInfo.RandomStoneShape && item.CurrentDura > 1)
+                            {
+                                item.CurrentDura--;
+                                Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
+                                // 旧客户端收到成功包会删去一件。这里只更新剩余次数并解锁物品格。
+                                Enqueue(p);
+                                return;
+                            }
+                            break;
+                        case ItemInfo.EquipmentRepairShape:
+                            if (!NPCSegment.RepairClassicGomEquipment(this, charge: false, usingItem: true))
+                            {
+                                Enqueue(p);
+                                return;
                             }
                             break;
                         case 3: //BenedictionOil
@@ -6918,7 +6944,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
-                    if (NPCSegment.TryFixedPack(this, item) is bool opened)
+                    if ((NPCSegment.TryFixedUse(this, item) ?? NPCSegment.TryTitleScroll(this, item)) is bool opened)
                     {
                         if (opened) break;
                         Enqueue(p);

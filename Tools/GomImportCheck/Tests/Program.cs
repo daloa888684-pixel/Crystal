@@ -7,8 +7,11 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
+if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();
 if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
+if (args is ["--成品试开"]) return SafetyTests.ProductHost();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 if (args is ["--双击道具试开"]) return await ItemUseTests.Host();
 if (args is ["--个人菜单试开"]) return ScriptButtonTests.Host();
@@ -33,7 +36,12 @@ if (args is ["--扫描", var version, ..])
 // --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
-if (args is [Walk.HostArgument, var place3, var port]) return Walk.Host(place3, int.Parse(port));
+if (args is [Walk.HostArgument, var place3, var port])
+{
+    // 父进程按 UTF-8 读试开结果，隐藏窗口时系统的默认代码页可能不同。
+    Console.OutputEncoding = new UTF8Encoding(false);
+    return Walk.Host(place3, int.Parse(port));
+}
 var self = (Environment.ProcessPath!, Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet" ? new[] { typeof(Samples).Assembly.Location } : []);
 if (args is ["--压测", var bigRoot, var bigScripts, var bigMonsters, var bigDrops])
 {
@@ -50,8 +58,9 @@ if (args is ["--搬入", var from, var server, var output, ..])
     var moved = Importer.Run(new() { Version = from, Server = server, Output = output, Trial = !args.Contains("正式"), KeepWorld = args.Contains("加进现有") }, Console.WriteLine);
     if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, self, Console.WriteLine);
     Console.WriteLine(ImportReport.Write(moved));
-    Console.WriteLine($"{ImportReport.Conclusion(moved)} {watch.Elapsed.TotalSeconds:0.0} 秒");
-    return 0;
+    var verdict = ImportReport.Conclusion(moved);
+    Console.WriteLine($"{verdict} {watch.Elapsed.TotalSeconds:0.0} 秒");
+    return verdict.Good ? 0 : 1;
 }
 if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
 
@@ -69,6 +78,8 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--城防自检"]) { SiegeImportTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--迎新自检"]) { await NewPlayerTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--双击道具自检"])
     {
@@ -78,6 +89,20 @@ try
     }
     if (args is ["--个人菜单自检"]) { await ScriptButtonTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--菜单配置自检"]) { ScriptButtonTests.Config(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--成品自检"] or ["--成品试走"])
+    {
+        var sample = SafetyTests.Products(work, Check);
+        if (failed == 0 && args[0] == "--成品试走") await SafetyTests.TryProducts(sample.TestServer, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
+    if (args is ["--装备试搬自检"] or ["--装备进服自检"])
+    {
+        var migration = EquipmentMigrationTests.Run(work, Check);
+        if (args[0] == "--装备进服自检") await ImportedWearTests.Play(migration, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -93,6 +118,8 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--发奖试走"]) { await SafetyTests.PlayGrants(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--发奖自检"]) { SafetyTests.Grants(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
@@ -104,6 +131,7 @@ try
         return failed;
     }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
+    if (args is ["--称号显示自检"]) { TitleDisplayTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--动态名字自检"]) { RankNameTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     Encodings();
     Rules();
@@ -111,18 +139,26 @@ try
     await EquipmentSyntaxTests.Play(work, self, Check);
     NamedReferences();
     RankNameTests.Run(work, Check);
+    TitleDisplayTests.Run(work, Check);
     Databases();
+    var products = SafetyTests.Products(work, Check);
+    await SafetyTests.TryProducts(products.TestServer, self, Check);
     await ScriptButtonTests.Run(work, self, Check);
     ScriptButtonTests.Config(work, Check);
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
+    SafetyTests.Grants(work, Check);
+    await SafetyTests.PlayGrants(work, self, Check);
     RepairScrollTests.Run(work, Check);
     Folders();
     DialogTests.Run(work, Check);
     HeadIconTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
+    await NewPlayerTests.Run(work, self, Check);
     await MapQuestTests.Run(work, self, Check);
+    SiegeImportTests.Run(work, Check);
+    await ImportedWearTests.Play(EquipmentMigrationTests.Run(work, Check), self, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);
@@ -237,7 +273,9 @@ void Rules()
     Line("GAMEGOLD + 2 3", Outcome.No);
     Line("GAMEGOLD + 3.5", Outcome.No);
     Line("GAMEGOLD + $(S1)", Outcome.No);
-    If("NOT ISDUMMY", Outcome.No);
+    If("ISDUMMY", Outcome.Ok, "ISDUMMY");
+    If("NOT ISDUMMY", Outcome.Ok, "NOT ISDUMMY");
+    If("NOT ISDUMMY 1", Outcome.No);
     If("CHECKITEMADDVALUE -1 2 < 5", Outcome.No);
     Line("CHANGEITEMADDVALUE -1 2 = 5", Outcome.No);
     Line("TAKEONITEM 样例剑 99", Outcome.No);

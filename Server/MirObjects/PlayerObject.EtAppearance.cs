@@ -14,6 +14,8 @@ public partial class PlayerObject
         short shape = ItemInstanceStore.Read(item).ShapeOverride;
         if (shape <= 0) return original;
 
+        if (ScriptFashionShown && FashionItem(slot == EquipmentSlot.Weapon ? ItemType.FashionWeapon : ItemType.FashionArmour) != null)
+            return original;
         var fashion = ScriptFashionShown ? GetActiveLook(1) : null;
         short? fashionShape = slot == EquipmentSlot.Weapon ? fashion?.Weapon : fashion?.Armour;
         return fashionShape is >= 0 ? original : shape;

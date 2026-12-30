@@ -27,6 +27,12 @@ namespace Server.MirObjects.Monsters
         }
         protected override void Attack()
         {
+            if (AttackRange == 1)
+            {
+                base.Attack();
+                return;
+            }
+
             if (!Target.IsAttackTarget(this))
             {
                 Target = null;

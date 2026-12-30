@@ -55,12 +55,12 @@ internal static class Program
                 var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), UseShandaNumbers = args.Contains("--用盛大编号"), Pictures = pictures });
                 if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, (Environment.ProcessPath!, []), _ => { });
                 ImportReport.Write(moved);
-                return moved.Start is { Started: false } || moved.Tallies.Any(t => t.Failed > 0) || moved.Looks.Entries.Any(e => e.Basis == LookBasis.Unsure) ? 1 : 0;
+                return !ImportReport.Conclusion(moved).Good || moved.Tallies.Any(t => t.Failed > 0) || moved.Looks.Entries.Any(e => e.Basis == LookBasis.Unsure) ? 1 : 0;
             }
             if (output.Length == 0) output = Report.DefaultOutput(source);
             var result = Scanner.Scan(source, null, pictures);
             Report.Write(result, output);
-            return result.Count(Outcome.No) + result.Missing.Count + result.Encrypted.Count + result.LoadProblems.Count > 0 ? 1 : 0;
+            return !result.Checks.CanStart || result.Count(Outcome.No) + result.Missing.Count + result.Encrypted.Count + result.LoadProblems.Count > 0 ? 1 : 0;
         }
         catch (Exception error)
         {

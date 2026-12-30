@@ -288,6 +288,8 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 名字前后加文字 | `SETRANKLEVELNAME [王者]%s` | 能用 | 同左 | 只改本次登录的头顶显示，真名、称号和属性都不变。 |
 | 改人名颜色 | `CHANGENAMECOLOR 250` | 认得，意思不一样 | `CHANGENAMECOLOR #00FF00` | 颜色写 #红绿蓝 或英文名，GOM 的色号对不上。DEFAULT 恢复原样。 |
 | 给称号 | `CONFERTITLE 称号名` | 能用 | 同左 | 收称号 DEPRIVETITLE，全收写 DEPRIVETITLE ALL。 |
+| 戴上和卸下称号 | `[@TitleOn11]`、`[@TitleOff11]` | 要改写 | `[@_TitleOn(11)]`、`[@_TitleOff(11)]` | 独立全局页可按编号或括号内的称号名转换，`TakeOnTitle11`、`TakeOffTitle11` 同理。请核对触发名和称号表。 |
+| 定时通知在线角色重算称号 | `GMEXECUTE TRIGGER @榜后` | 要改写 | `NOTIFYONLINE 榜后`、`[@_Online(榜后)]` | 只认唯一、独立的称号或头顶显示页，不执行管理命令。其他定时写法请核对报告。 |
 | 人物改名 | `CHANGEHUMNAME 新名字` | 能用 | 同左 | 先改名再收钱：没改成会停在这一行，后面的 TAKEGOLD 不跑。按名字记的名单要自己在 [@ChangeHumNameOK] 里换。 |
 | 设会员等级 | `SETMEMBERLEVEL = 1` | 能用 | 同左 |  |
 | 踢下线 | `KICK` | 能用 | 同左 | 踢别人写 KICK 名字，踢全部 KICKALLPLAY。 |

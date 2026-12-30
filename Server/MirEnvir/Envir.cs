@@ -3498,9 +3498,11 @@ namespace Server.MirEnvir
             MonsterCount = 0;
 
             if (!LoadDB()) throw new InvalidDataException($"无法读取 {DatabasePath}，请恢复备份。");
+            MapRestrictions.Load(this);
             // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
             CheckRegionalData();
             CrossSiege.Load();
+            ItemNameColors.Load(this);
             CustomEquipmentSets.Bind(); //套装里的物品名对上数据库（claude/custom-equipment-sets）
 
             BuffInfoList.Clear();
@@ -4576,7 +4578,8 @@ namespace Server.MirEnvir
             {
                 UniqueID = Interlocked.Increment(ref NextUserItemID),
                 MaxDura = info.Durability,
-                CurrentDura = (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
+                CurrentDura = info is { Type: ItemType.Scroll, Shape: ItemInfo.RandomStoneShape }
+                    ? info.Durability : (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
             };
 
             UpgradeItem(item, origin);
