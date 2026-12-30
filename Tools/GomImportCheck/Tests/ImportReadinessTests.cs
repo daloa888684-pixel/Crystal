@@ -10,6 +10,7 @@ internal static class ImportReadinessTests
         OpeningChecksTests.Run(work, server, check);
         MappingChecksTests.Run(work, server, check);
         PlacementChecksTests.Run(work, server, check);
+        ReferenceChecksTests.Run(work, server, check);
         var root = ImportSamples.Version(Path.Combine(work, "开服核对"));
         string Env(string file) => Path.Combine(root, "Mir200", "Envir", file);
         void Write(string file, string text) => File.WriteAllText(Env(file), text, Samples.Gbk);
