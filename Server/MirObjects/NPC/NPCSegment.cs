@@ -1053,8 +1053,14 @@ namespace Server.MirObjects
                     break;
 
                 case "ADDTOGUILD":
-                    if (parts.Length < 2) return;
-                    acts.Add(new NPCActions(ActionType.AddToGuild, parts[1]));
+                    if (parts.Length < 2) ScriptPoint.Reject("ADDTOGUILD 需要一个行会名");
+                    else if (FileFields(line, 1, out var guildName))
+                    {
+                        acts.Add(new NPCActions(ActionType.AddToGuild, guildName[0]));
+                        break;
+                    }
+                    // 报过错也要保留这一步，执行时拦住本段后面的登记和成功提示。
+                    acts.Add(new NPCActions(ActionType.AddToGuild));
                     break;
 
                 case "REMOVEFROMGUILD":
@@ -4566,16 +4572,27 @@ namespace Server.MirObjects
 
                     case ActionType.AddToGuild:
                         {
-                            if (player.MyGuild != null) return;
+                            if (param.Count == 0)
+                                player.ReceiveChat("招募的行会名设置有误，你未加入行会。请联系管理员。", ChatType.System);
+                            else if (player.MyGuild != null)
+                                player.ReceiveChat("你已经有行会了。", ChatType.System);
+                            else if (Envir.GetGuild(param[0]) is not { } guild)
+                            {
+                                ScriptPoint.Reject(string.IsNullOrWhiteSpace(param[0]) ? "招募的行会名为空" : $"找不到行会「{param[0]}」");
+                                player.ReceiveChat("招募的行会不存在，你未加入行会。请联系管理员。", ChatType.System);
+                            }
+                            else
+                            {
+                                player.PendingGuildInvite = guild;
+                                player.GuildInvite(true);
+                                if (player.MyGuild == guild && player.Info.GuildIndex == guild.Guildindex) break;
+                            }
 
-                            GuildObject guild = Envir.GetGuild(param[0]);
-
-                            if (guild == null) return;
-
-                            player.PendingGuildInvite = guild;
-                            player.GuildInvite(true);
+                            // 未入会时，名单、成功对话和本段预排的跳转都不能生效。正常的满员、行会战等提示由 GuildInvite 发送。
+                            costFailed = true;
+                            ScriptRun.DropSegmentJumps();
+                            return;
                         }
-                        break;
 
                     case ActionType.RemoveFromGuild:
                         {
