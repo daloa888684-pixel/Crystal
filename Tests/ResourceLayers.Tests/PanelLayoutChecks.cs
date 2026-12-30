@@ -26,7 +26,7 @@ internal static class PanelLayoutChecks
         Library("Prguse", 2300, (1, 1024, 150), (2, 1024, 150), (8, 1004, 7), (76, 74, 12),
             (12, 65, 95), (13, 69, 104), (2012, 2, 21), (2013, 2, 69), (2014, 2, 116), (2015, 7, 14),
             (2034, 629, 15), (2090, 126, 154), (2091, 126, 45), (2221, 629, 67), (2224, 629, 115), (2227, 629, 163));
-        Library("Title", 500, (466, 222, 180), (467, 222, 180));
+        Library("Title", 500, (196, 316, 236), (466, 222, 180), (467, 222, 180));
         Library("Prguse2", 400, (360, 21, 21));
     }
 
@@ -101,6 +101,82 @@ internal static class PanelLayoutChecks
         if (!ok) throw new InvalidDataException(title);
     }
 
+    private static void CheckLoginSelection()
+    {
+        // 不触发登录窗口的 Shown（它会联网），只交一条登录成功消息，驱动真实的动画结束回调。
+        Client.MirSounds.SoundManager.Dispose();
+        var previous = MirScene.ActiveScene;
+        long time = CMain.Time;
+        try
+        {
+            using var login = new LoginScene();
+            var background = login.Controls.OfType<MirAnimatedControl>().Single();
+            login.ProcessPacket(new ServerPackets.LoginSuccess { InterfaceSkin = "青石" });
+            Check(background.Animated && InterfaceImages.Current == null, "登录动画沿用本地预览");
+            for (int i = 0; i < background.AnimationCount && !login.IsDisposed; i++)
+            {
+                CMain.Time += background.AnimationDelay + 1;
+                background.UpdateOffSet();
+            }
+            Check(MirScene.ActiveScene is SelectScene && InterfaceImages.Current != null &&
+                LayoutStore.Find(BagLayouts.File) != null, "进入选人前已经切套");
+            using var next = new LoginScene();
+            Check(InterfaceImages.Current == null, "返回登录时恢复原来的空预览");
+            Console.WriteLine("登录动画、选人前换套和返回登录通过");
+        }
+        finally
+        {
+            if (MirScene.ActiveScene != previous) MirScene.ActiveScene?.Dispose();
+            MirScene.ActiveScene = previous;
+            CMain.Time = time;
+            InterfaceImages.RestorePreview();
+        }
+    }
+
+    private static void CheckInventorySets(string root)
+    {
+        Settings.ScreenWidth = Settings.Resolution = 1024;
+        Settings.ScreenHeight = 768;
+        Settings.UseLayoutFiles = true;
+        var item = new UserItem(new ItemInfo { Type = ItemType.Potion }) { Count = 5 };
+        GameScene.User.Inventory[6] = item;
+        string state = BagLayouts.State(BagLayoutKind.TwoPages);
+        foreach (var (name, x) in new[] { ("青石", 271), ("木纹", 276) })
+        {
+            string layout = Directory.CreateDirectory(Path.Combine(root, "界面", name, "布局")).FullName;
+            File.WriteAllText(Path.Combine(layout, BagLayouts.File + ".txt"), $"[{state}/CloseButton]\n位置={x},3\n");
+        }
+        try
+        {
+            CheckLoginSelection();
+            foreach (var (name, x) in new[] { ("青石", 271), ("木纹", 276), ("青石", 271), ("自带", 289) })
+            {
+                InterfaceImages.SelectForLogin(name);
+                using var bag = new InventoryDialog();
+                bag.SetLayout(BagLayoutKind.TwoPages, false);
+                bag.Show();
+                Check(bag.CloseButton.Location == new Point(x, 3) && bag.Grid.Length == 80 &&
+                    bag.Grid.Select(cell => cell.ItemSlot).SequenceEqual(Enumerable.Range(6, 80)) &&
+                    bag.Grid[0].Item == item && bag.Grid[0].Visible && !bag.Grid[40].Visible, $"{name} 背包格与位置");
+                bag.ItemButton2.InvokeMouseClick(EventArgs.Empty);
+                Check(!bag.Grid[0].Visible && bag.Grid[40].Visible, $"{name} 物品二翻页");
+                bag.QuestButton.InvokeMouseClick(EventArgs.Empty);
+                Check(bag.QuestGrid[0].Visible && !bag.Grid[40].Visible, $"{name} 任务页");
+                bag.ItemButton.InvokeMouseClick(EventArgs.Empty);
+                Check(!bag.QuestGrid[0].Visible && bag.Grid[0].Visible && bag.Grid[0].Item == item &&
+                    item.Count == 5 && bag.CloseButton.Location.X == x, $"{name} 回物品一");
+                bag.CloseButton.InvokeMouseClick(EventArgs.Empty);
+                Check(!bag.Visible, $"{name} 关闭按钮");
+            }
+            Console.WriteLine("背包换套四次，80 格、物品引用和四个按钮通过");
+        }
+        finally
+        {
+            InterfaceImages.RestorePreview();
+            GameScene.User.Inventory[6] = null;
+        }
+    }
+
     public static void Run(string root)
     {
         string previous = Directory.GetCurrentDirectory();
@@ -108,6 +184,7 @@ internal static class PanelLayoutChecks
         try
         {
             Prepare(root);
+            CheckInventorySets(root);
             foreach (var (width, height) in Screens)
             {
                 Settings.ScreenWidth = Settings.Resolution = width;

@@ -309,6 +309,8 @@ namespace ServerPackets
         }
 
         public List<SelectInfo> Characters = new List<SelectInfo>();
+        // null 是没有下发过设置的旧格式，和明确选择「自带」分开。
+        public string InterfaceSkin;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -316,6 +318,14 @@ namespace ServerPackets
 
             for (int i = 0; i < count; i++)
                 Characters.Add(new SelectInfo(reader));
+
+            long tail = reader.BaseStream.Length - reader.BaseStream.Position;
+            if (tail <= 0) return;
+            // 界面名字不是进入游戏的必要条件。无效尾段交给客户端提示并回退。
+            InterfaceSkin = string.Empty;
+            if (tail > 3 * InterfaceSetName.MaximumLength + 2) return;
+            try { InterfaceSkin = reader.ReadString(); }
+            catch (Exception error) when (error is IOException or FormatException) { }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -324,6 +334,7 @@ namespace ServerPackets
 
             for (int i = 0; i < Characters.Count; i++)
                 Characters[i].Save(writer);
+            if (InterfaceSkin != null) writer.Write(InterfaceSkin);
         }
     }
     public sealed class NewCharacter : Packet

@@ -111,6 +111,7 @@ namespace Server
                            RequireStoragePassword = true;
 
         public static volatile ServerPackets.ClientDisplayOptions ClientDisplay = new();
+        public static volatile string InterfaceSkin;
         public const int MinimumResolution = 1;
         public static int AllowedResolution = 1024;
 
@@ -545,6 +546,13 @@ namespace Server
                 ClientDisplay = ClientDisplay.WithBagLayout(ClientDisplay.SinglePageInventory ? BagLayoutKind.Tall : BagLayoutKind.TwoPages);
             else if (BagLayouts.IsKnown(bagLayout)) ClientDisplay = ClientDisplay.WithBagLayout((BagLayoutKind)bagLayout);
             else Reader.ReportInvalid("Client", "InventoryLayout", $"背包排列只有 0 到 {BagLayouts.Count - 1}，沿用原来的显示方式");
+            string skin = Reader.ReadString("Client", "InterfaceSkin", null, false);
+            if (skin != null && !InterfaceSetName.Valid(skin))
+            {
+                Reader.ReportInvalid("Client", "InterfaceSkin", "界面套名只能是一个文件夹名，已使用自带界面");
+                skin = InterfaceSetName.BuiltIn;
+            }
+            InterfaceSkin = skin;
 
             TryNormalizeM2HintBackground(Reader.ReadString("M2Appearance", "HintBackground", string.Empty, false),
                 out M2HintBackground);
@@ -961,6 +969,7 @@ namespace Server
             Reader.Write("Client", "PlayerInventoryLayout", panel.PlayerBagLayout);
             Reader.Write("Client", "CycleRebirthNameColour", panel.CycleRebirthNameColour);
             Reader.Write("Client", "RebirthNameColourInterval", panel.RebirthNameColourInterval);
+            if (InterfaceSkin != null) Reader.Write("Client", "InterfaceSkin", InterfaceSkin);
 
             Reader.Write("M2Appearance", "HintBackground", M2HintBackground);
 

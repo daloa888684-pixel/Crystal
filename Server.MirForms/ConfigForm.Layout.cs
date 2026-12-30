@@ -23,6 +23,7 @@ namespace Server
         };
 
         private readonly BagLayoutPicker _inventoryLayout = new() { Name = "InventoryLayout" };
+        private readonly InterfaceSetPicker _interfaceSet = new();
         private readonly CheckBox _playerInventoryLayout = new()
         {
             AutoSize = true, Name = "PlayerInventoryLayout", Text = BagLayoutPicker.PlayerChoiceCaption
@@ -188,7 +189,8 @@ namespace Server
                 },
                 new Control[]
                 {
-                    M2OptionLayout.Group("背包 · 显示方式（保存后在线更新）", (null, _inventoryLayout), (null, _playerInventoryLayout))
+                    M2OptionLayout.Group("背包 · 显示方式（保存后在线更新）", (null, _inventoryLayout), (null, _playerInventoryLayout)),
+                    _interfaceSet.Group()
                 });
 
             M2OptionLayout.ArrangePage(tabPage5,

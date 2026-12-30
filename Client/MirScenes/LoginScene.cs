@@ -27,6 +27,7 @@ namespace Client.MirScenes
 
         public LoginScene()
         {
+            InterfaceImages.RestorePreview();
             SoundManager.PlayMusic(SoundList.IntroMusic, true);
             Disposing += (o, e) => SoundManager.StopMusic();
 
@@ -350,10 +351,17 @@ namespace Client.MirScenes
         }
         private void Login(S.LoginSuccess p)
         {
+            // 登录动画仍用预览图。普通登录和跨服都在创建选人窗口前一次换完。
+            SelectScene CreateSelection()
+            {
+                InterfaceImages.SelectForLogin(p.InterfaceSkin);
+                return new SelectScene(p.Characters);
+            }
+
             if (Network.CrossPassport.Length != 0 && p.Characters.Count == 1)
             {
                 Network.ClearCrossPassport();
-                var scene = new SelectScene(p.Characters);
+                var scene = CreateSelection();
                 scene.Shown += (_, _) => scene.StartGame();
                 ActiveScene = scene;
                 Dispose();
@@ -368,7 +376,7 @@ namespace Client.MirScenes
             _background.AfterAnimation += (o, e) =>
                 {
                     Dispose();
-                    ActiveScene = new SelectScene(p.Characters);
+                    ActiveScene = CreateSelection();
                 };
         }
 

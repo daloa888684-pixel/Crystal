@@ -508,6 +508,7 @@ namespace Server
             var y = Spin("ExtraEquipButtonY", current.ExtraButtonY, 0, ServerPackets.ClientDisplayOptions.MaximumCoordinate);
             var resolution = Spin("MaxResolution", Settings.AllowedResolution, Settings.MinimumResolution, int.MaxValue);
             var inventory = new BagLayoutPicker { Name = "InventoryLayout", Selected = current.BagLayout };
+            var interfaceSet = new InterfaceSetPicker();
             var playerInventory = new CheckBox
             {
                 Name = "PlayerInventoryLayout", Text = BagLayoutPicker.PlayerChoiceCaption, AutoSize = true,
@@ -516,6 +517,8 @@ namespace Server
 
             var view = Page("界面显示", "Setup.ini · 人物面板和背包在线更新。分辨率在重新进游戏时生效。", () => Settings.ApplySetup(() =>
             {
+                if (!interfaceSet.TrySelection(out var skin)) throw new InvalidOperationException(InterfaceSetPicker.Error);
+                Settings.InterfaceSkin = skin;
                 Settings.ClientDisplay = Settings.ClientDisplay.WithBagLayout(inventory.Selected) with
                 {
                     ShowCombatPower = combatPower.Checked,
@@ -539,7 +542,8 @@ namespace Server
                     ("切换间隔（毫秒）", nameColourInterval)),
             }, new Control[]
             {
-                M2OptionLayout.Group("背包 · 显示方式", (null, inventory), (null, playerInventory))
+                M2OptionLayout.Group("背包 · 显示方式", (null, inventory), (null, playerInventory)),
+                interfaceSet.Group()
             }, new Control[]
             {
                 M2OptionLayout.Group("主界面按钮",
