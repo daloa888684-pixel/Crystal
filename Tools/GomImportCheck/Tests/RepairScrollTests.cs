@@ -51,6 +51,25 @@ internal static class RepairScrollTests
         var original = File.ReadAllBytes(path);
         var lines = File.ReadAllBytes(table);
 
+        foreach (var (id, name, other) in new[] { (707, "WarGodOil", "[H]WarGodOil"), (708, "[H]WarGodOil", "WarGodOil") })
+        {
+            void CheckEnglish(string what, string internalName, int shape, string description, bool duplicate, int expected)
+            {
+                var item = new ItemInfo { Index = id, Name = internalName, Type = ItemType.Scroll, Shape = (short)shape, ToolTip = description };
+                var data = new List<ItemInfo> { item };
+                if (duplicate) data.Add(new ItemInfo { Index = 808, Name = internalName.ToLowerInvariant().Insert(2, " ") });
+                var messages = new List<string>();
+                RepairScrollChecks.Check(data, (_, message) => messages.Add(message));
+                check($"英文底板 {id} {what}", item.Shape == expected && messages.Count == 1 &&
+                    messages[0].Contains(expected == 5 ? "改为用途 5" : "保留原值"), string.Join("、", messages));
+            }
+            CheckEnglish("原始卷轴", name, 0, tip, false, 5);
+            CheckEnglish("编号对调", other, 0, tip, false, 0);
+            CheckEnglish("内部名重复", name, 0, tip, true, 0);
+            CheckEnglish("说明不符", name, 0, "修满武器", false, 0);
+            CheckEnglish("用途已改", name, 4, tip, false, 4);
+        }
+
         foreach (bool adopt in new[] { false, true })
         {
             string output = Path.Combine(work, adopt ? "改用来表" : "保留底板");

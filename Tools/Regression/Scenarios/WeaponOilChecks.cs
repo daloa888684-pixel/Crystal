@@ -218,6 +218,17 @@ internal static partial class Scenarios
         Check.That(world.LoadDB(), "读取同编号不同来源失败");
         Verify(707, 0, 0, 1);
         Verify(708, 0, 0, 1);
+
+        Find(707).Name = "WarGodOil";
+        Find(708).Name = "[H]WarGodOil";
+        Find(708).ToolTip = tip;
+        world.SaveDB();
+        raw = File.ReadAllBytes(Envir.DatabasePath);
+        log.Clear();
+        Check.That(world.LoadDB() && File.ReadAllBytes(Envir.DatabasePath).SequenceEqual(raw), "英文底板加载改动了原库");
+        Verify(707, 0, 5, 1);
+        Verify(708, 0, 5, 1);
+
         // 同编号或重名的底板由维护者选择，不能猜哪一条是原物。
         foreach (var other in new[] { new ItemInfo { Index = 707, Name = "他物" }, new ItemInfo { Index = 717, Name = "战 神油[707]" } })
         {

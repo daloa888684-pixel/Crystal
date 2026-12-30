@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Server.MirEnvir;
 
@@ -13,6 +12,7 @@ public sealed partial class Importer
     private readonly Dictionary<int, string> _useReasons = [];
     private readonly Dictionary<int, List<string>> _usePages = [];
     private readonly HashSet<int> _reservedUses = [], _ambiguousUses = [];
+    private readonly Dictionary<int, int> _newUseNumbers = [];
     private readonly List<(int Item, string Pack)> _packSources = [];
     private int _nextUse = short.MaxValue;
 
@@ -23,30 +23,69 @@ public sealed partial class Importer
     private bool IsBundle(Row row, int mode) => mode == 31 && (row.Text("AniCount") is "" or "0") &&
         int.TryParse(row.Text("Shape"), out int shape) && _unbind.ContainsKey(shape);
 
+    private int FreeUse()
+    {
+        while (_nextUse >= UnbindBase && !_reservedUses.Add(_nextUse)) _nextUse--;
+        return _nextUse < UnbindBase ? 0 : _nextUse--;
+    }
+
     private void ReadItemPages()
     {
-        void Read(string text, bool original)
+        const string script = "Envir/NPCs/00Default.txt";
+        static int Number(string label)
         {
-            foreach (var (key, lines) in ServerWriter.Pages(text).Pages)
-            {
-                var m = Regex.Match(key, @"^\[@_UseItem\((\d+)\)\]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                if (!m.Success || !int.TryParse(m.Groups[1].Value, out int id)) continue;
-                _reservedUses.Add(id);
-                if (original || id.ToString(CultureInfo.InvariantCulture) != m.Groups[1].Value || !_usePages.TryAdd(id, lines))
-                    _ambiguousUses.Add(id);
-            }
+            var m = Regex.Match(label, @"^\[@_UseItem\(([0-9]+)\)\]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return m.Success && int.TryParse(m.Groups[1].Value, out int id) ? id : -1;
+        }
+        void ReserveBase(string text)
+        {
+            foreach (var (key, _) in ServerWriter.Pages(text).Pages)
+                if (Number(key) is >= 0 and var id) _reservedUses.Add(id);
         }
 
         string path = Path.Combine(_options.Server, "Envir", "NPCs", "00Default.txt");
         if (File.Exists(path) && TextFile.Read(path, "00Default.txt") is { State: FileState.Normal } file)
         {
             string main = string.Join("\r\n", file.Lines);
-            Read(main, true);
-            foreach (var (_, text) in ServerWriter.Insertions(_options.Server, main)) Read(text, true);
+            ReserveBase(main);
+            foreach (var (_, text) in ServerWriter.Insertions(_options.Server, main)) ReserveBase(text);
         }
-        Read(_scan.Output.GetValueOrDefault("Envir/NPCs/00Default.txt", ""), false);
         foreach (var item in Envir.Main.ItemInfoList.Where(i => i.Type == ItemType.Script)) _reservedUses.Add(item.Shape);
+        var occupied = _reservedUses.ToHashSet();
         foreach (var item in _scan.Database.Items.Where(i => i.StdMode is 2 or 31)) _reservedUses.Add(item.AniCount);
+
+        // 先登记全部来表编号，再分空号。否则会抢到后面一页、另一件道具或拆包的编号。
+        var (head, pages) = ServerWriter.Pages(_scan.Output.GetValueOrDefault(script, ""));
+        var collisions = new List<(int Index, int Id)>();
+        for (int i = 0; i < pages.Count; i++)
+        {
+            var (key, lines) = pages[i];
+            int id = Number(key);
+            if (id < 0) continue;
+            _reservedUses.Add(id);
+            if (!key.Equals($"[@_UseItem({id})]", StringComparison.OrdinalIgnoreCase) || !_usePages.TryAdd(id, lines))
+                _ambiguousUses.Add(id);
+            if (occupied.Contains(id)) collisions.Add((i, id));
+        }
+
+        if (collisions.Count == 0) return;
+        foreach (var (index, id) in collisions)
+        {
+            var (key, lines) = pages[index];
+            if (id is > 0 and <= short.MaxValue && !_ambiguousUses.Contains(id) && Usable(lines))
+            {
+                int next = _newUseNumbers[id] = FreeUse();
+                if (next != 0)
+                {
+                    _usePages.Add(next, lines);
+                    pages[index] = ($"[@_UseItem({next})]", lines);
+                    continue;
+                }
+            }
+            // 没能搬入的页也不能接到底板同名页后面。保留注释，便于核对。
+            pages[index] = ("; " + key, lines.Select(line => "; " + line).ToList());
+        }
+        _scan.Output[script] = string.Join("\r\n", head.Concat(pages.SelectMany(p => p.Lines.Prepend(p.Name))));
     }
 
     private void DisableUse(ItemInfo item, string why)
@@ -69,15 +108,11 @@ public sealed partial class Importer
         {
             int shape = (int)row.Number("Shape");
             int use = shape <= short.MaxValue - UnbindBase ? UnbindBase + shape : 0;
-            if (use == 0 || !_reservedUses.Add(use))
+            if (use == 0 || !_reservedUses.Add(use)) use = FreeUse();
+            if (use == 0)
             {
-                while (_nextUse >= UnbindBase && !_reservedUses.Add(_nextUse)) _nextUse--;
-                if (_nextUse < UnbindBase)
-                {
-                    DisableUse(item, $"{row.Where}，找不到空闲的拆包页编号");
-                    return;
-                }
-                use = _nextUse--;
+                DisableUse(item, $"{row.Where}，找不到空闲的拆包页编号");
+                return;
             }
             (item.Shape, item.Effect) = ((short)use, 1);
             _packs.Add(use, (item, shape));
@@ -90,7 +125,14 @@ public sealed partial class Importer
             : !_usePages.TryGetValue(id, out var page) ? $"没有找到双击页 {id}"
             : !Usable(page) ? $"双击页 {id} 为空或已被停用" : null;
         if (issue != null) DisableUse(item, $"{row.Where}，{issue}");
-        else _useReasons[item.Index] = $"沿用双击页 {id}，具体效果按脚本条件核对";
+        else if (!_newUseNumbers.TryGetValue(id, out int number))
+            _useReasons[item.Index] = $"沿用双击页 {id}，具体效果按脚本条件核对";
+        else if (number == 0) DisableUse(item, $"{row.Where}，底板已占用双击页 {id}，找不到空闲编号");
+        else
+        {
+            item.Shape = (short)number;
+            _useReasons[item.Index] = $"底板已占号，双击页 {id} 改为 {number}，具体效果按脚本条件核对";
+        }
     }
 
     private static IEnumerable<string> Actions(List<string> lines, bool includeText = false)

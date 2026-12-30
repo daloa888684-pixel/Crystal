@@ -48,7 +48,8 @@ internal static class ItemUseTests
             "26,无动作令,31,0,46,0,1,1",
             "27,重名内物,0,0,0,0,1,1",
             "28,重名内物,0,0,0,0,1,1",
-            "29,模糊包,31,22,0,0,1,1"
+            "29,模糊包,31,22,0,0,1,1",
+            "30,共用奖励令,31,0,45,0,1,1"
         ];
         File.WriteAllLines(Path.Combine(db, "StdItems.csv"), rows, Samples.Gbk);
         const string bundles = "9 样例药 3 1\n12001 样例药 2 1\n8 样例药 错\n7 没有的东西 1\n6 样例药 2\n6 样例药 3\n5 样例药\n3 自指包 1\n4 样例药 65536\n10 样例药 1\n21 样例药 1\n22 重名内物 2\n";
@@ -88,10 +89,12 @@ internal static class ItemUseTests
         Put("ShopItemList.txt", "0 样例礼盒 200 5 0 0 样例\n");
         string target = ImportSamples.Server(Path.Combine(work, "道具底板"));
         string defaults = Path.Combine(target, "Envir", "NPCs", "00Default.txt");
-        File.AppendAllText(defaults, "#INSERT [NPCs/Old.txt]\r\n");
-        File.AppendAllText(Path.Combine(target, "Envir", "NPCs", "Old.txt"), "[@_UseItem(20021)]\r\n#ACT\r\nGIVEGOLD 1\r\n");
+        File.AppendAllText(defaults, "#INSERT [NPCs/Old.txt]\r\n[@_UseItem(45)]\r\n#ACT\r\nGIVEGOLD 600\r\n");
+        const string oldPages = "[@_UseItem(20021)]\r\n#ACT\r\nGIVEGOLD 1\r\n[@_useitem(44)]\r\n#ACT\r\nGIVEGOLD 700\r\n[@_UseItem(32767)]\r\n#ACT\r\nBREAK\r\n";
+        File.WriteAllText(Path.Combine(target, "Envir", "NPCs", "Old.txt"), oldPages);
+        var originalDefault = File.ReadAllBytes(defaults);
         string output = Path.Combine(work, "道具输出");
-        var moved = Importer.Run(new() { Version = version, Server = target, Output = output, Trial = false });
+        var moved = Importer.Run(new() { Version = version, Server = target, Output = output, Trial = false, KeepWorld = true });
         var items = moved.Items.ToDictionary(i => i.Name);
         var server = moved.TestServer;
         string html = File.ReadAllText(ImportReport.Write(moved));
@@ -118,6 +121,23 @@ internal static class ItemUseTests
         Test("表内错误列出文件和行号", moved.Remarks.Any(r => r.Text.Contains("UnbindList.txt 第 3 行") && r.Text.Contains("数量")));
         Test("生成可试开的底板", server.Length > 0);
         if (server.Length == 0) return;
+
+        short goldPage = items["经验令"].Shape, mapPage = items["行走令"].Shape;
+        bool changed = items["经验令"].Type == ItemType.Script && goldPage is > 0 and not 45 and not 32767 &&
+            mapPage is > 0 and not 44 and not 32767 && goldPage != mapPage;
+        Test("底板主文件和引用文件占号时给两页各自换号", changed, $"{goldPage}, {mapPage}");
+        Test("同页物品只换一次，避开原拆包和新拆包", items["共用奖励令"].Shape == goldPage &&
+            new[] { "样例礼盒", "同号包", "旧页留号" }.All(name => items[name].Shape != goldPage && items[name].Shape != mapPage));
+        Test("报告逐件标明原号与新号", Line("经验令").Contains($"双击页 45 改为 {goldPage}") &&
+            Line("共用奖励令").Contains($"双击页 45 改为 {goldPage}") && Line("行走令").Contains($"双击页 44 改为 {mapPage}"));
+        Test("换号不动底板原文件", originalDefault.SequenceEqual(File.ReadAllBytes(defaults)) &&
+            File.ReadAllText(Path.Combine(target, "Envir", "NPCs", "Old.txt")) == oldPages);
+        if (!changed) return;
+        string main = File.ReadAllText(Path.Combine(server, "Envir", "NPCs", "00Default.txt"));
+        Test("两边各有自己的脚本页", main.Contains($"[@_UseItem({goldPage})]") && main.Contains($"[@_UseItem({mapPage})]") &&
+            main.Contains("[@_UseItem(45)]") && main.Contains("GIVEGOLD 600") &&
+            !moved.SharedPages.Any(p => p.Equals("[@_UseItem(45)]", StringComparison.OrdinalIgnoreCase) || p.Equals("[@_UseItem(44)]", StringComparison.OrdinalIgnoreCase)) &&
+            File.ReadAllText(Path.Combine(server, "Envir", "NPCs", "Old.txt")) == oldPages);
 
         ulong original = 0;
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -202,6 +222,11 @@ internal static class ItemUseTests
                     string missing = await Request("移除页面");
                     await Use(ulong.Parse(missing), false);
                     Test("运行时缺页也保留未拆原件", await Request("账") == $"{missing},5,123");
+                    ulong reward = ulong.Parse(await Request("换号奖励"));
+                    await Use(reward, true);
+                    Test("换号只跑来表页一次，余额只增加三", await Request("账") == $"{missing},5,126");
+                    await Use(reward, false);
+                    Test("原道具不能重复领取换号奖励", await Request("账") == $"{missing},5,126");
                 }
             }
             finally
@@ -259,12 +284,12 @@ internal static class ItemUseTests
                         world.SaveAccounts();
                         Console.WriteLine(Envir.ConsoleSaveAlert.Length > 0 ? "已报警" : "正常");
                     }
-                    else if (order is "另包" or "移除页面" or "未启用" or "未启用编号")
+                    else if (order is "换号奖励" or "另包" or "移除页面" or "未启用" or "未启用编号")
                     {
                         if (order != "未启用编号")
                         {
                             int slot = Array.FindIndex(bag, i => i == null);
-                            bag[slot] = Make(order switch { "另包" => "样例礼盒", "移除页面" => "样例捆药", _ => "停用礼盒" });
+                            bag[slot] = Make(order switch { "换号奖励" => "经验令", "另包" => "样例礼盒", "移除页面" => "样例捆药", _ => "停用礼盒" });
                             player.RefreshBagWeight();
                             Console.WriteLine(bag[slot].UniqueID);
                         }
