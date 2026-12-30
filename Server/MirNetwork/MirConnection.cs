@@ -1452,13 +1452,34 @@ namespace Server.MirNetwork
             }
         }
 
-        // 动作还没做完就收到的操作先等着，每圈再试一次。最多等这么多个，再多的不要了，免得越积越多。
+        // 动作没做完时，每圈再试一次。等满后只让较早的普通攻击和移动给技能腾位。
         private const int MostWaiting = 20;
 
         private void RetryLater(Packet p)
         {
-            if (_retryList.Count < MostWaiting) _retryList.Enqueue(p);
-            else CorrectPlayerLocation(); // 告诉客户端现在真正站在哪里
+            if (_retryList.Count < MostWaiting)
+            {
+                _retryList.Enqueue(p);
+                return;
+            }
+
+            if (p is C.Magic { Spell: not Spell.None } or C.Attack { Spell: not Spell.None })
+            {
+                // 只转一圈，保留其余动作的先后顺序。技能仍排在队尾。
+                bool removed = false;
+                for (int left = _retryList.Count; left > 0; left--)
+                {
+                    Packet waiting = _retryList.Dequeue();
+                    if (!removed && waiting is (C.Walk or C.Run or C.RangeAttack or C.Attack { Spell: Spell.None }))
+                    {
+                        removed = true;
+                        continue;
+                    }
+                    _retryList.Enqueue(waiting);
+                }
+                if (removed) _retryList.Enqueue(p);
+            }
+            CorrectPlayerLocation();
         }
 
         private void Turn(C.Turn p)
