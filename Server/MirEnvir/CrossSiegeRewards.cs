@@ -176,6 +176,7 @@ internal static class CrossSiegeRewards
             return false;
         }
 
+        if (Envir.Main.Saving) return false;
         var changes = new List<(CharacterInfo Member, CharacterExtra Extra, bool Added)>();
         foreach (CharacterInfo member in members)
         {
@@ -189,7 +190,8 @@ internal static class CrossSiegeRewards
         }
 
         if (changes.Count == 0) return true;
-        if (!CharacterExtraStore.TrySave())
+        // 角色扩展里也有离线挂机等记录，称号和领取凭据要跟账号一起落盘。
+        if (!Envir.Main.TrySaveAccounts())
         {
             foreach (var change in changes)
             {
