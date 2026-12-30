@@ -62,6 +62,16 @@ namespace Client.MirControls
         // 只用来看的格子（收到的包裹）用自己的一份，不和寄包裹的窗口共用。
         public UserItem[] OwnItems;
 
+        // 配件窗口可能比主装备晚一个刷新周期关闭。换成普通武器时不能读它的宝石槽。
+        private static UserItem[] AttachmentSlots(EquipmentSlot slot)
+        {
+            var equipment = MapObject.User?.Equipment;
+            if (equipment == null || (int)slot >= equipment.Length) return null;
+            var holder = equipment[(int)slot];
+            if (slot == EquipmentSlot.Weapon && holder?.Info?.IsFishingRod != true) return null;
+            return holder?.Slots;
+        }
+
         public UserItem[] ItemArray
         {
             get
@@ -85,9 +95,9 @@ namespace Client.MirControls
                     case MirGridType.GuestTrade:
                         return GuestTradeDialog.GuestItems;
                     case MirGridType.Mount:
-                        return MapObject.User.Equipment[(int)EquipmentSlot.Mount].Slots;
+                        return AttachmentSlots(EquipmentSlot.Mount);
                     case MirGridType.Fishing:
-                        return MapObject.User.Equipment[(int)EquipmentSlot.Weapon].Slots;
+                        return AttachmentSlots(EquipmentSlot.Weapon);
                     case MirGridType.QuestInventory:
                         return MapObject.User.QuestInventory;
                     case MirGridType.AwakenItem:

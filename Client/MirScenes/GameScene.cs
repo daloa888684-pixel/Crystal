@@ -5686,12 +5686,16 @@ namespace Client.MirScenes
         //鼠标上拿着的东西被用掉、收走或者换成别的了，就当没拿着
         private void CheckHeldItem()
         {
+            var held = SelectedCell?.Item;
+            if (held == null && SelectedCell?.GridType is MirGridType.Mount or MirGridType.Fishing)
+                SelectedCell = null;
+
             if (SelectedCell != _heldCell)
             {
                 _heldCell = SelectedCell;
-                _heldItem = SelectedCell?.Item?.UniqueID ?? 0;
+                _heldItem = held?.UniqueID ?? 0;
             }
-            else if (SelectedCell != null && ClientGuards.HeldGone(_heldItem, SelectedCell.Item?.UniqueID ?? 0))
+            else if (SelectedCell != null && ClientGuards.HeldGone(_heldItem, held?.UniqueID ?? 0))
                 SelectedCell = _heldCell = null;
         }
 
