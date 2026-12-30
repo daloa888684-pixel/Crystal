@@ -100,6 +100,7 @@ public sealed partial class Importer
         _progress("搬商铺、打造、沙城、经验这些…");
         ImportExtras();
         CheckReferences();
+        ListItemUses();
         _progress("核对出生点、地图、对话和商店…");
         _result.Checks.Inspect(_scan, _result);
 
@@ -429,6 +430,7 @@ public sealed partial class Importer
 
     private void ImportItems()
     {
+        ReadItemPages();
         var rows = new List<(Row Row, string Name, int Mode, ItemType Type, ItemInfo? Reference)>();
         var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in _scan.Database.ItemTables)
@@ -440,8 +442,7 @@ public sealed partial class Importer
                 int mode = (int)row.Number("StdMode");
                 var type = TypeOf(mode);
                 if (mode == 30 && row.Number("Source") == 1 && type == ItemType.Torch) type = ItemType.Medal;
-                if (mode is 2 or 31 && row.Number("AniCount") > 0) type = ItemType.Script;
-                else if (mode == 31 && _unbind.ContainsKey((int)row.Number("Shape"))) type = ItemType.Script;
+                if (mode is 2 or 31 && row.Number("AniCount") > 0 || IsBundle(row, mode)) type = ItemType.Script;
                 var reference = _names.Item(name, type);
                 rows.Add((row, name, mode, type, reference));
                 // 先把能按名字对上的外观全部记下来，再定没对上的
@@ -505,7 +506,7 @@ public sealed partial class Importer
                     item.Shape = (short)ShandaNumber(WornLook(type)!, LookNumber(row, "Shape"), name, item.Shape);
             }
             _result.Items.Add(item);
-            if (item.Type == ItemType.Script && item.Shape >= UnbindBase && _unbind.ContainsKey(item.Shape - UnbindBase)) Pack(item);
+            TrackItemUse(item, row, mode);
         }
         if (lastDigit > 0) _result.Warnings.Add($"有 {lastDigit} 件物品的名字结尾带数字或方括号，引擎显示时会把这一段去掉（只是显示，脚本和爆率不受影响）");
     }
@@ -534,8 +535,8 @@ public sealed partial class Importer
         if (special.Contains(Import.Tables.Shape)) SetShape();
         if (special.Contains(Import.Tables.Requirement)) SetRequirement();
         if (special.Contains(Import.Tables.Stack)) SetStack();
-        if (type == ItemType.Script && mode == 31 && row.Number("AniCount") <= 0) (item.Shape, item.Effect) = ((short)(UnbindBase + shape), 1);
-        else if (special.Contains(Import.Tables.Count) && type == ItemType.Script) (item.Shape, item.Effect) = ((short)Clamp(kind, name, "AniCount", row.Number("AniCount"), 0, short.MaxValue), 1);
+        if (special.Contains(Import.Tables.Count) && type == ItemType.Script && row.Number("AniCount") is > 0 and <= short.MaxValue and var page)
+            (item.Shape, item.Effect) = ((short)page, 1);
         if (special.Contains(Import.Tables.Speed) && row.Number("MAC2") is not 0 and var speed) values["AttackSpeed"] = values.GetValueOrDefault("AttackSpeed") + (speed > 10 ? speed - 10 : -speed);
         if (special.Contains(Import.Tables.Source) && row.Number("Source") is not 0 and var source)
         {

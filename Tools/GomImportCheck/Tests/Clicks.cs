@@ -278,7 +278,7 @@ internal static class Clicks
         return [new(times.All(t => t == 1) ? "对" : "时有时无", "连着上线", "5 次的欢迎：" + string.Join(",", times))];
     }
 
-    /// <summary>双击的那一页停用了：不收元宝，礼盒退回来。</summary>
+    /// <summary>双击页停用时不收元宝，原礼盒编号和数量都不变。</summary>
     private static async Task<List<Hit>> Boxes(int index, int port, CancellationToken token)
     {
         using var bot = await Enter(index, port, true, token);
@@ -291,10 +291,13 @@ internal static class Clicks
             var box = bot.Bag.Values.FirstOrDefault(b => bot.Items.TryGetValue(b.ItemIndex, out var kind) && kind.Name == "样例礼盒");
             if (box == null) { got.Add("没有礼盒了"); break; }
             var before = Wealth(bot);
+            ushort count = box.Count;
             await bot.Use(box.UniqueID, token);
-            var (_, chats) = await Drain(bot, token, 700);
-            got.Add(Text(Change(before, Wealth(bot))) + (Off(chats) ? "，说没搬好" : ""));
+            await Drain(bot, token, 700);
+            bool kept = bot.Items[box.ItemIndex].Type == ItemType.Nothing &&
+                bot.Bag.TryGetValue(box.UniqueID, out var original) && original.Count == count;
+            got.Add(Text(Change(before, Wealth(bot))) + (kept ? "，原件保留" : ""));
         }
-        return [new(got.All(g => g == "没变，说没搬好") ? "停用" : "数目不对", "双击礼盒", string.Join(" | ", got))];
+        return [new(got.All(g => g == "没变，原件保留") ? "停用" : "数目不对", "双击礼盒", string.Join(" | ", got))];
     }
 }

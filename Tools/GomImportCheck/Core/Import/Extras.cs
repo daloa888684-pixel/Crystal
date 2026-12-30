@@ -21,7 +21,7 @@ public sealed partial class Importer
     public const string Moved = "搬了", Partly = "搬了一部分", NotThere = "引擎没有", Unknown = "格式没把握，没搬";
     private readonly Dictionary<string, string> _setup = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>捆装编号 → 拆出来的东西。</summary>
-    private readonly Dictionary<int, (string Name, int Count)> _unbind = [];
+    private readonly Dictionary<int, (string Name, int Count, int Line)> _unbind = [];
     private const int UnbindBase = 20000;
 
     private string Mir200 => Path.GetDirectoryName(_scan.Version.Envir)!;
@@ -77,13 +77,27 @@ public sealed partial class Importer
                 else _setup.TryAdd(key, value);
             }
         }
-        foreach (string line in Rows(_scan.Version.Find("UnbindList.txt"), "UnbindList.txt"))
+        const string file = "UnbindList.txt";
+        var lines = Lines(_scan.Version.Find(file), file) ?? [];
+        var seen = new HashSet<int>();
+        for (int i = 0; i < lines.Length; i++)
         {
+            string line = TextFile.StripComment(lines[i]);
+            if (TextFile.Skip(line) || string.IsNullOrWhiteSpace(line)) continue;
             string[] c = TextFile.Columns(line);
-            if (c.Length < 2 || !int.TryParse(c[0], out int shape) || shape is < 0 or > 12000) { Note("拆包", line, "看不懂这一行", true); continue; }
-            // 老格式没有数量，固定拆 6 个
-            int count = c.Length > 2 && int.TryParse(c[2], out int given) && given > 0 ? given : 6;
-            if (!_unbind.TryAdd(shape, (c[1], count))) Note("拆包", line, $"编号 {shape} 前面已经有了，用前面那一行", true);
+            void Invalid(string why) => Note("拆包", line, $"{file} 第 {i + 1} 行，{why}", true);
+            if (c.Length < 2 || !int.TryParse(c[0], out int shape) || shape < 0) { Invalid("看不懂这一行的编号或物品名"); continue; }
+            if (!seen.Add(shape))
+            {
+                _unbind.Remove(shape);
+                Invalid($"拆包编号 {shape} 重复，未启用");
+                continue;
+            }
+            // 只有省略数量的老格式才默认给六件。
+            int count = 6;
+            if (c.Length > 2 && (!int.TryParse(c[2], out count) || count is <= 0 or > ushort.MaxValue))
+            { Invalid("数量必须是 1 到 65535 的整数"); continue; }
+            _unbind.Add(shape, (c[1], count, i + 1));
         }
     }
 
@@ -190,21 +204,7 @@ public sealed partial class Importer
 
     // ---------- 捆装拆包 ----------
 
-    /// <summary>引擎里的双击编号 → 捆装的名字，和它在拆包表里的编号。</summary>
-    private readonly Dictionary<int, (string Name, int Shape)> _packs = [];
-    private int _sparePack = UnbindBase + 12000;
-
-    /// <summary>几种捆装用同一个拆包编号时，各给各的：拆不开要退回，不能把便宜的退成贵的。</summary>
-    private void Pack(ItemInfo item)
-    {
-        int shape = item.Shape - UnbindBase;
-        if (_packs.ContainsKey(item.Shape))
-        {
-            if (_sparePack >= short.MaxValue) { item.Type = ItemType.Nothing; item.Shape = 0; Note("拆包", item.Name, "同一个拆包编号的捆装太多，引擎的编号不够用，这个搬成了普通物品"); return; }
-            item.Shape = (short)++_sparePack;
-        }
-        _packs[item.Shape] = (item.Name, shape);
-    }
+    private readonly Dictionary<int, (ItemInfo Box, int Shape)> _packs = [];
 
     /// <summary>护身符这类 GOM 按包、引擎按张的，一包是几张。</summary>
     private readonly Dictionary<string, int> _sheets = new(StringComparer.OrdinalIgnoreCase);
@@ -215,18 +215,32 @@ public sealed partial class Importer
         if (_unbind.Count == 0) return;
         var pages = new StringBuilder();
         int done = 0;
-        foreach (var (use, (pack, shape)) in _packs.OrderBy(p => p.Key))
+        foreach (var (use, (box, shape)) in _packs.OrderBy(p => p.Key))
         {
-            var (name, count) = _unbind[shape];
-            if (ItemNamed(name) is not { } item) { Note("拆包", pack, $"要拆出来的“{name}”数据库里没有，双击只会提示", true); pages.Append(Page(use, $"#IF\r\n#ACT\r\nGIVEITEM {pack} 1\r\nLOCALMESSAGE \"拆不开：少了{name}\" System\r\n")); continue; }
-            count = Math.Min(count * Sheets(item), ushort.MaxValue);
-            int slots = (count + Math.Max(1, (int)item.StackSize) - 1) / Math.Max(1, (int)item.StackSize);
+            string pack = box.Name;
+            var (name, packs, line) = _unbind[shape];
+            ItemInfo? item = ItemNamed(name);
+            string? issue = item == null || _firstRows.ContainsKey(ReferenceKey("物品", name)) ? $"找不到唯一的拆出物品“{name}”"
+                : item.Index == box.Index ? "不能拆出自身"
+                : !ScriptName(item.Name) || !ScriptName(pack) ? "物品名不能直接写入脚本"
+                : null;
+            long amount = item == null ? 0 : (long)packs * Sheets(item);
+            if (issue == null && amount is <= 0 or > ushort.MaxValue) issue = "按张换算的数量超出范围";
+            if (issue != null || item == null)
+            {
+                DisableUse(box, $"UnbindList.txt 第 {line} 行，{issue}");
+                continue;
+            }
+            int stack = Math.Max(1, (int)item.StackSize);
+            int count = (int)amount, slots = (count + stack - 1) / stack;
+            _packSources.Add((item.Index, pack));
+            _useReasons[box.Index] = $"UnbindList.txt 第 {line} 行，拆出{item.Name} {count} 件";
             pages.Append(Page(use, $"#IF\r\nHASBAGSPACE >= {slots}\r\n#ACT\r\nGIVEITEM {item.Name} {count}\r\n#ELSEACT\r\nGIVEITEM {pack} 1\r\nLOCALMESSAGE \"背包满了，先腾出 {slots} 格再拆\" System\r\n"));
             done++;
         }
         if (pages.Length > 0) Edit("Envir/NPCs/00Default.txt", old => ServerWriter.Merge(old, pages.ToString(), _result.SharedPages));
         int idle = _unbind.Keys.Count(k => !_packs.Values.Any(p => p.Shape == k));
-        Tell("捆装拆包", "UnbindList.txt", Moved, $"{done:N0} 种捆装，双击拆开，做成了 00Default 里的脚本。药吃完自动拆下一捆是 GOM 内挂的功能，引擎没有。" + (idle > 0 ? $"表里另外 {idle:N0} 行没有对应的捆装物品。" : ""));
+        Tell("捆装拆包", "UnbindList.txt", done == _packs.Count ? Moved : Partly, $"{done:N0} 种捆装，双击拆开，做成了 00Default 里的脚本。药吃完自动拆下一捆是 GOM 内挂的功能，引擎没有。" + (idle > 0 ? $"表里另外 {idle:N0} 行没有对应的捆装物品。" : ""));
 
         static string Page(int use, string body) => $"[@_UseItem({use})]\r\n{body}\r\n";
     }

@@ -40,6 +40,8 @@ public static class ImportReport
             Directory.CreateDirectory(details);
             Csv.Write(Path.Combine(details, "没搬的字段和放不下的数值.csv"), ["表", "字段", "名字", "GOM 里的值", "原因"], r.Lost.Select(l => new object[] { l.Table, l.Field, l.Name, l.Value, l.Reason }));
             Csv.Write(Path.Combine(details, "没搬进来的和要看一眼的.csv"), ["种类", "名字或原来那一行", "搬了没有", "说明"], r.Remarks.OrderByDescending(m => m.Skipped).Select(m => new object[] { m.Kind, m.Name, m.Skipped ? "没搬" : "搬了", m.Text }));
+            Csv.Write(Path.Combine(details, "双击道具.csv"), ["编号", "名字", "原编号", "原表位置", "StdMode", "Shape", "AniCount", "用途", "搬入结果", "核对说明", "获取线索"],
+                r.ItemUses.Select(i => new object[] { i.Index, i.Name, i.Original, i.At, i.Mode, i.Shape, i.AniCount, i.Purpose, i.State, i.Why, i.Sources }));
             Csv.Write(Path.Combine(details, "搬进来的物品.csv"), ["编号", "名字", "类型", "图标", "外观或用途", "要求", "要求数值", "重量", "持久", "叠加", "价格", "属性"],
                 r.Items.Select(i => new object[] { i.Index, i.Name, i.Type, i.Image, i.Shape, i.RequiredType, i.RequiredAmount, i.Weight, i.Durability, i.StackSize, i.Price, Stats(i.Stats) }));
             Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性"],
@@ -109,6 +111,18 @@ public static class ImportReport
         Looks(r, h);
         Names(r, h);
         Fields(r, h);
+
+        if (r.ItemUses.Count > 0)
+        {
+            h.Append("<h2>双击道具</h2><p>按实际搬入的物品计数。普通物品只可保管或交给脚本。脚本类按页面里的动作归类，是否能拿到还要看条件。<a href=\"明细/双击道具.csv\">逐件核对原编号和获取线索</a></p>");
+            h.Append("<table><tr><th>用途</th><th>件数</th><th>其中普通物品</th><th>获取线索（举例）</th></tr>");
+            foreach (var group in r.ItemUses.GroupBy(i => i.Purpose).OrderByDescending(g => g.Count()))
+            {
+                string found = string.Join("；", group.Select(i => i.Sources).Distinct().Take(3));
+                h.Append($"<tr><td>{E(group.Key)}</td><td>{group.Count()}</td><td>{group.Count(i => i.State == "普通物品")}</td><td>{E(found)}</td></tr>");
+            }
+            h.Append("</table>");
+        }
 
         if (r.MonsterPlaceholders.Count > 0)
         {
