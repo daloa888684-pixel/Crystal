@@ -1059,8 +1059,8 @@ namespace Server.MirObjects
                 arguments = jump;
             if (arguments != null) key = arguments.Key;
 
-            // 解析器会替缺页建空壳。内置服务本身就能处理空页，输入、骰子和内部回调沿用各自的规则。
-            if (source is ScriptPoint origin && !diceResult && key != "[@EXIT]" && !key.StartsWith("[@@") &&
+            // 关闭链接和内置服务允许空页。保留解析器建的空壳以收起窗口，写了关闭页则照常执行。
+            if (source is ScriptPoint origin && !diceResult && key is not ("[@EXIT]" or "[@CLOSE]") && !key.StartsWith("[@@") &&
                 !(invokeSpecial && IsServicePage(key)) && !HasFlowPage(key))
             {
                 if ((_missingLinks ??= new()).Add((origin.File, origin.Number, key)))

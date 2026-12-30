@@ -100,8 +100,11 @@ namespace Client.MirScenes
             if (type != PanelType.Repair || item == null || !losesDurability.HasValue || item.CurrentDura >= item.MaxDura)
                 return string.Empty;
             int loss = losesDurability.Value ? (item.MaxDura - item.CurrentDura) / 30 : 0;
-            int after = item.MaxDura - loss;
-            return $"修后 {after}/{after}，" + (loss == 0 ? "上限不变" : $"上限少 {loss}");
+            // 与物品说明一致，先算实际损耗，再分别取修前、修后显示的整数刻度。
+            int after = (item.MaxDura - loss) / 1000;
+            int difference = item.MaxDura / 1000 - after;
+            string limit = loss == 0 ? "上限不变" : difference == 0 ? "上限略降" : $"上限少 {difference}";
+            return $"修后 {after}/{after}，{limit}";
         }
 
         /// <summary>货架换过一批后只认同一件物品，不能把另一个同名商品当作原来的选中项。</summary>
