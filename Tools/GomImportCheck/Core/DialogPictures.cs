@@ -16,6 +16,8 @@ public sealed class DialogPictures
 {
     public const string ListFile = "EffectImageList.txt", Folder = "GOM";
     private readonly List<string> _libraries = [];
+    private readonly List<string> _originalNames = [];
+    internal string LibraryRow(int index) => index >= 0 && index < _originalNames.Count ? _originalNames[index] : "";
     private readonly Dictionary<(string Library, int Index), (string Path, int Width, int Height)> _files = [];
     private readonly HashSet<(string Library, int Index)> _taken = [];
 
@@ -28,7 +30,11 @@ public sealed class DialogPictures
     public DialogPictures(IEnumerable<string> list, string? folder)
     {
         // 空行也占一个号，GOM 是按行数数的
-        foreach (string line in list) _libraries.Add(Clean(line));
+        foreach (string line in list)
+        {
+            _originalNames.Add(line);
+            _libraries.Add(Clean(line));
+        }
         while (_libraries.Count > 0 && _libraries[^1].Length == 0) _libraries.RemoveAt(_libraries.Count - 1);
         if (string.IsNullOrWhiteSpace(folder)) return;
         Source = folder.Trim().Trim('"');

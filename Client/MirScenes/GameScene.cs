@@ -1934,6 +1934,13 @@ namespace Client.MirScenes
                 case (short)ServerPacketIds.MapEffect:
                     MapEffect((S.MapEffect)p);
                     break;
+                case (short)ServerPacketIds.ScriptHeadIcons:
+                    var iconMessage = (S.ScriptHeadIcons)p;
+                    if (User != null && User.ObjectID == iconMessage.ObjectId) User.ApplyHeadIcons(iconMessage.Icons);
+                    else if (MapControl.Objects.TryGetValue(iconMessage.ObjectId, out var iconActor) &&
+                        iconActor is PlayerObject iconOwner && iconOwner is not global::Client.MirObjects.HeroObject)
+                        iconOwner.ApplyHeadIcons(iconMessage.Icons);
+                    break;
                 case (short)ServerPacketIds.ScriptVisual:
                     ReceiveScriptVisual((S.ScriptVisual)p);
                     break;
@@ -11510,6 +11517,7 @@ namespace Client.MirScenes
                 if (Settings.NameView && !(ob is ItemObject) && !ob.Dead)
                     ob.DrawName();
 
+                if (ob is PlayerObject iconPlayer) iconPlayer.DrawHeadIcons();
                 ob.DrawChat();
                 //ob.DrawHealth();
                 ob.DrawPoison();

@@ -76,6 +76,12 @@ try
 #endif
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--头顶图标自检"])
+    {
+        HeadIconTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     if (args is ["--动态名字自检"]) { RankNameTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     Encodings();
@@ -88,6 +94,7 @@ try
     SafetyTests.Again(work, Check);
     Folders();
     DialogTests.Run(work, Check);
+    HeadIconTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);

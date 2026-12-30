@@ -48,6 +48,7 @@ namespace Server.MirNetwork
         public bool SupportsScriptRunTrail { get; private set; }
         internal bool SupportsCrossSiege { get; private set; }
         internal bool SupportsListParts { get; private set; }
+        internal bool SupportsHeadIcons { get; private set; }
         internal CrossSiegeSession CrossSiegeSession { get; private set; }
         private int crossSiegeSelectedCharacter;
         private bool leavingForCrossSiege;
@@ -250,10 +251,15 @@ namespace Server.MirNetwork
         public void Enqueue(Packet p)
         {
             if (p == null) return;
-            TrackTooltipItems(p);
-            _sendList?.Enqueue(p is S.Chat { HasStyle: true } chat && !SupportsStyledChat
-                ? new S.Chat { Message = chat.Message, Type = chat.Type }
-                : p);
+            // 旁观连接也要单独检查能力。不能按被旁观者的版本决定是否转发。
+            if (p is not S.ScriptHeadIcons || SupportsHeadIcons)
+            {
+                TrackTooltipItems(p);
+                _sendList?.Enqueue(p is S.Chat { HasStyle: true } chat && !SupportsStyledChat
+                    ? new S.Chat { Message = chat.Message, Type = chat.Type }
+                    : p);
+                if (SupportsHeadIcons && p is S.ObjectPlayer { HeadIcons: { } icons }) _sendList?.Enqueue(icons);
+            }
 
             if (!p.Observable) return;
             foreach (MirConnection c in Observers)
@@ -1025,6 +1031,7 @@ namespace Server.MirNetwork
             SupportsScriptRunTrail = p.SupportsScriptRunTrail;
             SupportsCrossSiege = p.SupportsCrossSiege;
             SupportsListParts = p.SupportsListParts;
+            SupportsHeadIcons = p.SupportsHeadIcons;
             SupportsScriptBodyScale = p.SupportsScriptBodyScale;
             SupportsScriptSpellRangeFrame = p.SupportsScriptSpellRangeFrame;
             SupportsScriptEquipmentSlotText = p.SupportsScriptEquipmentSlotText;

@@ -20,3 +20,39 @@ internal static class ClientViewRules
         cells != null && p.X >= 0 && p.Y >= 0 && p.X < width && p.Y < height &&
         p.X < cells.GetLength(0) && p.Y < cells.GetLength(1) && cells[p.X, p.Y] != null;
 }
+
+/// <summary>只在图标更新时计算位置，缺图库或图号不占空位，同一库的同一张缺图只记一次。</summary>
+internal sealed class HeadIconLayout
+{
+    private readonly HashSet<string> _missing = new(System.StringComparer.OrdinalIgnoreCase);
+
+    internal static bool Visible(bool hidden, bool dead) => !hidden && !dead;
+
+    internal (HeadIconCommand Icon, Point Offset)[] Arrange(HeadIconCommand[] icons,
+        System.Func<HeadIconCommand, Size> measure, System.Action<string> log)
+    {
+        if (icons.Length == 0) return [];
+        var row = new List<(HeadIconCommand Icon, Point Offset)>(icons.Length);
+        int width = 0;
+        foreach (var icon in icons)
+        {
+            Size size = measure(icon);
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                if (_missing.Add($"{icon.Library}/{icon.Image}"))
+                    log($"头顶图标｜客户端图库 {icon.Library} 找不到图号 {icon.Image}，已跳过。");
+                continue;
+            }
+
+            if (width != 0) width += 2;
+            row.Add((icon, new Point(width, -size.Height)));
+            width += size.Width;
+        }
+        for (int i = 0; i < row.Count; i++)
+        {
+            var (icon, offset) = row[i];
+            row[i] = (icon, new Point(offset.X - width / 2, offset.Y));
+        }
+        return row.ToArray();
+    }
+}

@@ -9,6 +9,20 @@ namespace Server.MirObjects
         private static bool ParseVisualAct(List<NPCActions> actions, string[] parts)
         {
             string name = parts[0].ToUpperInvariant();
+            if (name == "SETICON")
+            {
+                try
+                {
+                    if (HeadIconCommand.TryRead(parts[1..], HeadIconLibrary, true, out var icon, out string reason))
+                        actions.Add(new NPCActions(ActionType.ScriptVisual, icon.Script.Split(' ')));
+                    else ScriptPoint.Reject(reason);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    ScriptPoint.Reject($"读取 {Path.Combine(Settings.EnvirPath, HeadIconCommand.ListFile)} 失败，{error.Message}");
+                }
+                return true;
+            }
             // HUMANHP 没写符号的是百分比写法，由人物命令处理
             if (name == "HUMANHP" && parts.Length > 1 && parts[1].Length > 0 && !"+-=".Contains(parts[1][0])) return false;
             switch (name)
@@ -30,6 +44,13 @@ namespace Server.MirObjects
                 default:
                     return false;
             }
+        }
+
+        // 原始数字库号仅在加载脚本时查顺序表。改写后的命令只保留库名，不在玩家使用时读文件。
+        private static string HeadIconLibrary(int index)
+        {
+            string path = Path.Combine(Settings.EnvirPath, HeadIconCommand.ListFile);
+            return File.Exists(path) ? File.ReadLines(path).ElementAtOrDefault(index) : null;
         }
 
         private static int Arg(List<string> args, int index, int fallback = 0)
@@ -69,6 +90,12 @@ namespace Server.MirObjects
             string name = args[0].ToUpperInvariant();
             switch (name)
             {
+                case "SETICON":
+                    if (player == null) ScriptPoint.Reject("SETICON 需要玩家。");
+                    else if (HeadIconCommand.TryRead(args.Skip(1).ToArray(), _ => "", true, out var icon, out string problem))
+                        player.SetHeadIcon(icon);
+                    else ScriptPoint.Reject(problem);
+                    return;
                 case "HUMANHP":
                 case "M.HUMANHP":
                     ApplyVisualHealth(name == "M.HUMANHP" ? (MapObject)monster ?? ScriptTriggers.CurrentTarget(player, chosen: false) : player == null ? monster : player, player, args);

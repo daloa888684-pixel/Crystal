@@ -2160,6 +2160,7 @@ namespace Server.MirObjects
         }
         private void GetObjectsPassive(MirConnection c = null)
         {
+            if (_headIcons != null) Enqueue(CurrentHeadIcons(), c);
             for (int y = CurrentLocation.Y - Globals.DataRange; y <= CurrentLocation.Y + Globals.DataRange; y++)
             {
                 if (y < 0) continue;
@@ -5425,6 +5426,7 @@ namespace Server.MirObjects
             return new S.ObjectPlayer
             {
                 ObjectID = ObjectID,
+                HeadIcons = _headIcons != null && CanShowHeadIcons ? _headIcons : null,
                 Name = hideNames ? "?????" : Name,
                 NameColour = NameColour,
                 GuildName = anonymous ? string.Empty : hideNames ? "?????" : gName,

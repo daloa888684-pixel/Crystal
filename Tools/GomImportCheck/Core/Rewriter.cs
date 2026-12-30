@@ -15,6 +15,7 @@ public sealed record Rewrite(Outcome Outcome, string Name, IReadOnlyList<string>
 public sealed partial class Rewriter
 {
     private readonly Engine _engine;
+    private readonly DialogPictures? _pictures;
     private readonly HashSet<string> _maps;
     private readonly Dictionary<string, string> _spells = new();
     private readonly Dictionary<string, string> _purposes = new(StringComparer.OrdinalIgnoreCase);
@@ -52,9 +53,10 @@ public sealed partial class Rewriter
     public Dictionary<string, string> RobotVariables { get; } = [];
     private bool _robot;
 
-    public Rewriter(Engine engine, IEnumerable<string> maps)
+    public Rewriter(Engine engine, IEnumerable<string> maps, DialogPictures? pictures = null)
     {
         _engine = engine;
+        _pictures = pictures;
         _maps = new(maps, StringComparer.OrdinalIgnoreCase);
         // 引擎自己的 N1、S1 这些只有一位数，MUL、DIV 也不认，所以一律换成 U、T、G。
         foreach (var (letter, target) in AllLetters) _letters[letter] = target;
@@ -295,6 +297,13 @@ public sealed partial class Rewriter
         void Rename(string from, string to, string note, bool confirm = false) =>
             rules[from] = (p, line) => new([to + line[from.Length..]], note, confirm);
 
+        rules["SETICON"] = (p, _) =>
+        {
+            if (!HeadIconCommand.TryRead(p, index => _pictures?.LibraryRow(index) ?? "", false, out var icon, out string why))
+                return No(why);
+            return new([icon.Script], icon.Clear ? "只清除指定位置" :
+                $"按 {DialogPictures.ListFile} 换为客户端库名 {icon.Library}。缺图不显示。");
+        };
         rules["SENDMSG"] = (p, line) =>
         {
             if (p.Length < 2 || !Number(p[0], out int type)) return null;

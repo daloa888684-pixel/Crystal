@@ -931,6 +931,9 @@ namespace ServerPackets
             get { return (short)ServerPacketIds.ObjectPlayer; }
         }
 
+        // 仅供服务器在角色包之后排队发送，原来的角色包和派生的英雄包格式不变。
+        public ScriptHeadIcons HeadIcons;
+
         public uint ObjectID;
         public string Name = string.Empty;
         public string GuildName = string.Empty;

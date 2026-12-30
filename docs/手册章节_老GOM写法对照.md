@@ -268,6 +268,8 @@
 | 改速度 | `CHANGESPEED 0 3` | 要改写 | `CHANGESPEED 1 3` | 第一个数写 1 到 3，1 跑步、2 攻击、3 施法。写 0 没反应。 |
 | 强制攻击模式 | `SETHUMATTACKMODE 1` | 认得，意思不一样 | `SETHUMATTACKMODE 全体` | 照抄不报错，但数字和 GOM 不一样，1 在这里是组队。写中文。 |
 | 在线泡经验 | `SETAUTOGETEXP 60 100 1 3` | 能用 | 同左 | 依次是秒、经验、是不是只在安全区、地图。SETAUTOGETEXP 0 0 是停掉。 |
+| 头顶静态图标 | `SETICON 2 3 7` | 要改写 | `SETICON 2 LIB:Title 7` | 假设 EffectImageList.txt 第 4 行是 Title.lib。位置 0 到 9，同位置再设置就是换图，图号 0 到 65535。 |
+| 清除一个头顶图标 | `SETICON 2 -1` | 能用 | 同左 | 清掉位置 2，保留其他位置。只有两个参数时第二项必须为 -1。 |
 | 右上角 BUFF 图标 | `SETCLIENTBUFF 1 100 60 1 0` | 要改写 | `ADDCUSTOMBUFF 名字 60` | 图标、名字、属性都在 Configs\CustomBuffs.ini 里配。照抄这一步不会做，日志会报错。 |
 | 变身 | `CHANGEAPPR 10 60` | 能用 | 同左 | 外观编号只到 99，和 GOM 的编号对不上。 |
 
