@@ -268,7 +268,7 @@ public partial class NPCSegment
 
     private static readonly Dictionary<string, Func<MonsterInfo, string>> ClassicGomMonsterFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["APPR"] = info => ClassicGomDigits((long)info.Image),
+        ["APPR"] = info => ClassicGomDigits(ShandaLooks.ScriptNumber((ushort)info.Image)),
         ["RACE"] = info => ClassicGomDigits(info.AI),
         ["LVL"] = info => ClassicGomDigits(info.Level),
         ["UNDEAD"] = info => info.Undead ? "1" : "0",

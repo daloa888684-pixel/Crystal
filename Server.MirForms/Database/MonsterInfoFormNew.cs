@@ -79,6 +79,41 @@ namespace Server.Database
             this.MonsterImage.DataSource = Enum2DataTable<Monster>(true);
             this.MonsterImage.ValueMember = "Value";
             this.MonsterImage.DisplayMember = "Display";
+            InitializeAppearanceEditor();
+        }
+
+        private void InitializeAppearanceEditor()
+        {
+            MonsterImage.ToolTipText = MonsterAppearanceEditor.Help;
+            var choices = (DataTable)MonsterImage.DataSource;
+            var added = new HashSet<Monster>();
+            void Include(Monster image)
+            {
+                if (!Enum.IsDefined(image) && added.Add(image))
+                    choices.Rows.Add((ushort)image, ((ushort)image).ToString());
+            }
+
+            foreach (var monster in Envir.MonsterInfoList) Include(monster.Image);
+
+            // 翻页、排序后行号会变，按右键点中的数据行回写。
+            DataRow target = null;
+            var menu = new MonsterAppearanceEditor(monsterInfoGridView,
+                () => target.IsNull("MonsterImage") ? null : (Monster)target["MonsterImage"],
+                image =>
+                {
+                    DataRow row = target;
+                    if (!monsterInfoGridView.EndEdit() || row.RowState is DataRowState.Deleted or DataRowState.Detached) return;
+                    Include(image);
+                    row["MonsterImage"] = image;
+                    row["Modified"] = true;
+                });
+            monsterInfoGridView.CellContextMenuStripNeeded += (_, e) =>
+            {
+                if (e.ColumnIndex != MonsterImage.Index || e.RowIndex < 0 || menu.Visible) return;
+                if (monsterInfoGridView.Rows[e.RowIndex].DataBoundItem is not DataRowView view) return;
+                target = view.Row;
+                e.ContextMenuStrip = menu;
+            };
         }
 
         public static DataTable Enum2DataTable<T>(bool sort = false) where T : Enum
