@@ -204,6 +204,7 @@ internal sealed class ShandaLibrary : IDisposable
                 length == ShandaPixels.RowSize(width, bits) * height)) return stored;
             compressed = length > 2 && (stored[0] & 15) == 8 && (stored[0] >> 4) <= 7
                 && BinaryPrimitives.ReadUInt16BigEndian(stored) % 31 == 0;
+            if (header[1] == 1 && !compressed) throw new InvalidDataException("WZL 压缩数据头不完整或格式不对");
         }
         else
         {

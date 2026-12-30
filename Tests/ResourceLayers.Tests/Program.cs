@@ -6,6 +6,8 @@ string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).
 try
 {
     Run(root);
+    FrameReadChecks.Run(root, args is ["--timing"]);
+    if (args is ["--timing"]) return;
     EngineLibraryChecks.Run(root);
     ProfileChecks.Run(root);
 }

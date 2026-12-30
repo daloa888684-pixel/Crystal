@@ -9,12 +9,13 @@ internal sealed class CrystalLibrary : IDisposable
 {
     private readonly BinaryReader _reader;
     private readonly int[] _offsets;
-    private readonly MImage[] _images;
+    private MImage[] _images;
     private readonly long _first, _end;
     private readonly bool _patch;
     private readonly Action<string> _log;
     private readonly string _file;
     private static readonly MImage Bad = new();
+    private HashSet<int> _reported;
     public FrameSet Frames { get; }
 
     public static CrystalLibrary Open(string path, bool patch, Action<string> log)
@@ -52,7 +53,6 @@ internal sealed class CrystalLibrary : IDisposable
 
         _offsets = new int[count];
         stream.ReadExactly(MemoryMarshal.AsBytes(_offsets.AsSpan()));
-        _images = new MImage[count];
         if (version == 2) return;
         try
         {
@@ -95,7 +95,9 @@ internal sealed class CrystalLibrary : IDisposable
     public MImage Read(int index, bool pixels, out ImageData data)
     {
         data = default;
-        if ((uint)index >= (uint)_images.Length) return null;
+        if ((uint)index >= (uint)_offsets.Length) return null;
+        // 只取动作表或查空号时，无须按整个图库大小分配图头缓存。
+        if (_images == null) Interlocked.CompareExchange(ref _images, new MImage[_offsets.Length], null);
         MImage image = _images[index];
         if (image == Bad) return null;
         bool first = image == null;
@@ -115,7 +117,7 @@ internal sealed class CrystalLibrary : IDisposable
                 stream.Position = offset;
                 image = new MImage(_reader, end, _patch);
                 if (!_patch && (image.Shadow & 128) != 0 && !image.HasMask && image.Width > 0 && image.Height > 0)
-                    _log($"图库报错｜{_file}｜图号 {index}｜遮罩图头不完整，只使用底图");
+                    Report(index, "遮罩图头不完整，跳过遮罩");
                 if (image.Width == 0 || image.Height == 0)
                 {
                     // 部分老库的空图仍有偏移。只有补丁空号需要继续向下查。
@@ -142,7 +144,7 @@ internal sealed class CrystalLibrary : IDisposable
         }
         catch (Exception error) when (FileError(error))
         {
-            _log($"图库报错｜{_file}｜图号 {index}｜读取失败，{error.Message}");
+            Report(index, $"读取失败，{error.Message}");
             // 引擎老图库有些图只用来占位。像素损坏也不能让量过的尺寸和坐标消失。
             if (!_patch && image != null)
             {
@@ -151,6 +153,32 @@ internal sealed class CrystalLibrary : IDisposable
             }
             _images[index] = Bad;
             return null;
+        }
+    }
+
+    private void Report(int index, string reason)
+    {
+        if ((_reported ??= new()).Add(index)) _log($"图库报错｜{_file}｜图号 {index}｜{reason}");
+    }
+
+    // 解码器读到输入末尾还要数据时，可能是查找下一个 gzip 成员，也可能是本段被截断。
+    // 完整成员后面允许有填充，不能一律把整块的最后四字节当作像素数。
+    private sealed class FrameInput(byte[] data) : MemoryStream(data, writable: false)
+    {
+        public bool ReachedEnd { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = base.Read(buffer, offset, count);
+            if (read == 0 && count > 0) ReachedEnd = true;
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = base.Read(buffer);
+            if (read == 0 && !buffer.IsEmpty) ReachedEnd = true;
+            return read;
         }
     }
 
@@ -168,18 +196,31 @@ internal sealed class CrystalLibrary : IDisposable
         }
 
         byte[] stored = _reader.ReadBytes(length);
-        if (stored.Length != length) throw new InvalidDataException("压缩图提前结束");
-        if (_patch && BitConverter.ToInt32(stored, length - 4) != size)
-            throw new InvalidDataException("像素长度与图头不符");
-        using var gzip = new GZipStream(new MemoryStream(stored, false), CompressionMode.Decompress);
-        byte[] buffer = new byte[size];
-        if (!_patch)
+        if (stored.Length < 18 || stored.Length != length) throw new InvalidDataException("压缩图提前结束");
+        int declared = BitConverter.ToInt32(stored, length - 4);
+        bool exact = declared == size;
+        if (_patch && !exact) throw new InvalidDataException("像素长度与图头不符");
+        using var input = exact ? new MemoryStream(stored, false) : new FrameInput(stored);
+        using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        // 图头和压缩尾一致时必须读满，直接写满整块。只有旧图补行才需要先填透明。
+        byte[] buffer = exact ? GC.AllocateUninitializedArray<byte>(size) : new byte[size];
+        int decoded = gzip.ReadAtLeast(buffer, size, throwOnEndOfStream: exact);
+        // 原库只取可见区域。长度相符且整个压缩块已经交给解码器时，不额外探读下一段。
+        if (exact && !_patch && input.Position == length) return buffer;
+        if (decoded == size && gzip.ReadByte() != -1)
         {
-            gzip.ReadAtLeast(buffer, size, throwOnEndOfStream: false);
-            return buffer;
+            if (_patch) throw new InvalidDataException("像素数据过长");
+            // 少量旧图比标注的行数多。只保留可见区域，但仍让解码器核对尾部。
+            decoded++;
+            var extra = new byte[4096];
+            int n;
+            while ((n = gzip.Read(extra)) > 0)
+            {
+                decoded += n;
+                if (decoded > width * ClientGuards.MaxTexture * 4) throw new InvalidDataException("像素行数过多");
+            }
         }
-        gzip.ReadExactly(buffer);
-        if (gzip.ReadByte() != -1) throw new InvalidDataException("像素数据过长");
+        if (input is FrameInput { ReachedEnd: true } && declared != decoded) throw new InvalidDataException("压缩图提前结束");
         return buffer;
     }
 
@@ -189,6 +230,7 @@ internal sealed class CrystalLibrary : IDisposable
     public void Dispose()
     {
         _reader.Dispose();
+        if (_images == null) return;
         foreach (var image in _images)
             if (image?.TextureValid == true) image.DisposeTexture();
     }
