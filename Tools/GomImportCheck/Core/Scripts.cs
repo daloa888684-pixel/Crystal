@@ -221,10 +221,9 @@ public sealed partial class ScriptConverter
             for (int i = 0; i < pages.Count; i++) pages[i] = (pages[i].Page, pages[i].Label, ClearOnOpen(doc, pages[i].Page, pages[i].Lines));
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Diary)) WriteDiary(doc, pages);
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Npc)) WriteNpc(doc, pages);
-        WriteGlobal(bodies.Where(b => b.Key.Kind == ScriptKind.Global).OrderBy(b => b.Key.Name.Contains("QManage", StringComparison.OrdinalIgnoreCase) ? 0 : 1));
+        WriteGlobal(bodies);
         WriteRobots(bodies.Where(b => b.Key.Kind == ScriptKind.Robot));
         CopyLists();
-        MapQuests();
         if (_notes.Count > 0) _result.Warnings.Add($"有 {_notes.Values.Sum()} 行夹在命令里的说明文字（在 {_notes.Count} 个文件里），GOM 本来就不执行，改好的里面加了分号");
     }
 
@@ -939,7 +938,7 @@ public sealed partial class ScriptConverter
     public static string NpcPath(string name) =>
         "Envir/NPCs/" + (name.StartsWith("Market_Def/", StringComparison.OrdinalIgnoreCase) ? name["Market_Def/".Length..] : name);
 
-    private void WriteGlobal(IEnumerable<KeyValuePair<ScriptDoc, List<(ScriptPage Page, string Label, List<string> Lines)>>> docs)
+    private void WriteGlobal(Dictionary<ScriptDoc, List<(ScriptPage Page, string Label, List<string> Lines)>> bodies)
     {
         var order = new List<string>();
         var merged = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -953,6 +952,8 @@ public sealed partial class ScriptConverter
             string[] join = head == null || head.StartsWith("#IF") || head == "#OR" ? [] : head.StartsWith('#') ? ["#IF"] : ["#IF", "#SAY"];
             merged[label] = [.. before, .. join, .. after];
         }
+        var docs = bodies.Where(b => b.Key.Kind == ScriptKind.Global)
+            .OrderBy(b => b.Key.Name.Contains("QManage", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
         foreach (var (doc, pages) in docs)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -966,6 +967,7 @@ public sealed partial class ScriptConverter
             }
             if (repeated.Count > 0) _result.Warnings.Add($"{doc.Name} 里有 {repeated.Count} 个页面写重复了，GOM 只用第一个，改好的也只留第一个：{string.Join("、", repeated.Take(8))}{(repeated.Count > 8 ? " 等" : "")}");
         }
+        MapQuests(bodies, merged.Keys, Add);
         ResetVariables(Add);
         if (merged.Count == 0) return;
         if (!merged.ContainsKey("[@Main]")) { order.Insert(0, "[@Main]"); merged["[@Main]"] = ["#ACT", "BREAK"]; }
@@ -1127,13 +1129,5 @@ public sealed partial class ScriptConverter
             // CHECKNAMELIST 一类从 Envir\NameLists 开始找，GOM 从 Envir 开始找
             if (!name.Contains('/') || _nameLists.Contains(name)) _result.Output["Envir/NameLists/" + name] = text;
         }
-    }
-
-    private void MapQuests()
-    {
-        if (_version.Find("MapQuest.txt") is not { } path || Open("MapQuest.txt", path, false) is not { } file) return;
-        for (int i = 0; i < file.Lines.Length; i++)
-            if (!TextFile.Skip(file.Lines[i]))
-                Report("触发点", "MapQuest.txt 地图任务", Outcome.No, "MapQuest.txt", i + 1, file.Lines[i].Trim(), "", "引擎没有地图任务表，杀怪的可以写进 [@_KillMob]，进地图的写进 [@EnterMap]");
     }
 }
