@@ -82,17 +82,18 @@ namespace Server.Database
             InitializeAppearanceEditor();
         }
 
+        private readonly HashSet<Monster> addedAppearances = new();
+
+        private void Include(Monster image)
+        {
+            if (Enum.IsDefined(image) || !addedAppearances.Add(image)) return;
+            var choices = (DataTable)MonsterImage.DataSource;
+            choices.Rows.Add((ushort)image, ((ushort)image).ToString());
+        }
+
         private void InitializeAppearanceEditor()
         {
             MonsterImage.ToolTipText = MonsterAppearanceEditor.Help;
-            var choices = (DataTable)MonsterImage.DataSource;
-            var added = new HashSet<Monster>();
-            void Include(Monster image)
-            {
-                if (!Enum.IsDefined(image) && added.Add(image))
-                    choices.Rows.Add((ushort)image, ((ushort)image).ToString());
-            }
-
             foreach (var monster in Envir.MonsterInfoList) Include(monster.Image);
 
             // 翻页、排序后行号会变，按右键点中的数据行回写。
@@ -418,13 +419,22 @@ namespace Server.Database
             using var ofd = new OpenFileDialog { Filter = "CSV (*.csv)|*.csv" };
             if (ofd.ShowDialog() != DialogResult.OK || !monsterInfoGridView.EndEdit()) return;
             BindingContext[Table]?.EndCurrentEdit();
-            string result = Server.MirDatabase.EditorChecks.Import(ofd.FileName, Table, "Monster", (row, before, after) =>
+            MessageBox.Show(ImportMonsters(ofd.FileName));
+        }
+
+        private string ImportMonsters(string fileName)
+        {
+            string result = EditorChecks.Import(fileName, Table, "Monster", (row, before, after) =>
             {
                 KeepDrops(row, before, after);
                 MonsterNameChange(before, after);
             });
+            // 同一张表可能含有多页。先把所有有效行的实际值加到选项中，再刷新绑定。
+            foreach (DataRow row in Table.Rows)
+                if (row.RowState != DataRowState.Deleted && !row.IsNull("MonsterImage"))
+                    Include((Monster)row["MonsterImage"]);
             _pages.Refresh();
-            MessageBox.Show(result);
+            return result;
         }
 
         private void btnExport_Click(object sender, EventArgs e)

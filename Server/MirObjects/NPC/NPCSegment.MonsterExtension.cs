@@ -66,11 +66,41 @@ namespace Server.MirObjects
                     (!origin.HasValue || Functions.InRange(origin.Value, m.CurrentLocation, radius)));
         }
 
+        // 一条命令可能选中整张图的怪。先解析一次，避免为每个实例重复报错。
+        private static bool TryMonsterAppearance(IList<string> args, int offset, out Monster? appearance)
+        {
+            appearance = null;
+            if (args.Count <= offset || args[offset].ToUpperInvariant() is not ("APPR" or "APPEARANCE" or "IMAGE"))
+                return true;
+            if (args.Count <= offset + 2) return ScriptPoint.Reject("怪物外观缺少操作符或外观值。");
+
+            string raw = args[offset + 2];
+            if (raw.Equals("RESET", StringComparison.OrdinalIgnoreCase)) return true;
+            if (raw.StartsWith("SD:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (args[offset + 1] != "=") return ScriptPoint.Reject("设置盛大怪物外观请使用等号。");
+                if (!int.TryParse(raw.AsSpan(3), System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out int number) ||
+                    !ShandaLooks.TryEncode(number, out ushort image))
+                    return ScriptPoint.Reject($"盛大怪物外观 {raw} 无效，SD: 后面须写 0 至 45535 的原编号。");
+                appearance = (Monster)image;
+                return true;
+            }
+
+            if (!Enum.TryParse(raw, true, out Monster existing) || !Enum.IsDefined(existing))
+                return ScriptPoint.Reject($"怪物外观 {raw} 不存在，请用引擎已有外观、SD:原编号或 RESET。");
+            appearance = existing;
+            return true;
+        }
+
         private static void RunMonsterExtension(PlayerObject player, List<string> args, MonsterObject current = null)
         {
             string command = args[0].ToUpperInvariant();
             bool targetCurrent = command.StartsWith("M.");
             if (targetCurrent) command = command[2..];
+            Monster? appearance = null;
+            if (command == "CHANGEMONABILITY" && !TryMonsterAppearance(args, targetCurrent ? 1 : 3, out appearance))
+                return;
             MonsterObject direct = TriggerMonster(player, current);
             switch (command)
             {
@@ -126,7 +156,7 @@ namespace Server.MirObjects
 
             if (targetCurrent && direct != null)
             {
-                if (command == "CHANGEMONABILITY") ChangeMonsterValue(direct, args, 1);
+                if (command == "CHANGEMONABILITY") ChangeMonsterValue(direct, args, 1, appearance);
                 else if (command == "RECALCMONABILITY") direct.RecalcScriptStats();
                 else if (command == "SETMONDAMAGECAP") direct.SetScriptDamageCap(MonNumber(args, 1), MonNumber(args, 2));
                 return;
@@ -157,7 +187,7 @@ namespace Server.MirObjects
                 switch (command)
                 {
                     case "CHANGEMONABILITY":
-                        ChangeMonsterValue(target, args, 3);
+                        ChangeMonsterValue(target, args, 3, appearance);
                         break;
                     case "RECALCMONABILITY":
                         target.RecalcScriptStats();
@@ -177,7 +207,7 @@ namespace Server.MirObjects
             }
         }
 
-        private static void ChangeMonsterValue(MonsterObject target, IList<string> args, int offset)
+        private static void ChangeMonsterValue(MonsterObject target, IList<string> args, int offset, Monster? appearance)
         {
             if (args.Count < offset + 3) return;
             string property = args[offset].ToUpperInvariant();
@@ -193,9 +223,7 @@ namespace Server.MirObjects
             }
             if (property is "APPR" or "APPEARANCE" or "IMAGE")
             {
-                if (raw.Equals("RESET", StringComparison.OrdinalIgnoreCase)) target.SetScriptVisual(null, null, true);
-                else if (Enum.TryParse(raw, true, out Monster image) && Enum.IsDefined(image))
-                    target.SetScriptVisual(image, null, true);
+                target.SetScriptVisual(appearance, null, true);
                 return;
             }
             if (!int.TryParse(raw, out int value) || op is not ("=" or "+" or "-")) return;
