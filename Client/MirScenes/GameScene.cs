@@ -21,6 +21,14 @@ namespace Client.MirScenes
         public static bool Observing;
         public static bool AllowObserve;
         public S.ClientDisplayOptions DisplayOptions { get; private set; } = new();
+        internal GameFeature DisabledFeatures { get; private set; }
+
+        internal static bool RefuseClosed(GameFeature feature)
+        {
+            if (Scene == null || !Scene.DisabledFeatures.Blocks(feature)) return false;
+            Scene.ChatDialog?.ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
+            return true;
+        }
 
         public static UserObject User
         {
@@ -1604,6 +1612,10 @@ namespace Client.MirScenes
                     ExtraEquipTable.Current = equipment.Table ?? new ExtraEquipTable();
                     if (DisplayOptions.Pickup != equipment.Display.Pickup) TickPickup(true);
                     DisplayOptions = equipment.Display;
+                    DisabledFeatures = equipment.Disabled;
+                    if (DisabledFeatures.Blocks(GameFeature.Ranking)) RankingDialog?.Hide();
+                    if (DisabledFeatures.Blocks(GameFeature.AutoPlay)) AutoPlayDialog?.Hide();
+                    if (DisabledFeatures.Blocks(GameFeature.Appearance)) ExtraLookDialog?.Hide();
                     ApplyItemTip(equipment.Tooltip);
                     InventoryDialog.SetLayout(DisplayOptions.BagLayout, DisplayOptions.PlayerBagLayout);
                     RefreshCreditOverlay();
@@ -5990,7 +6002,11 @@ namespace Client.MirScenes
             for (int i = 0; i < p.Listings.Count; i++)
                 Bind(p.Listings[i].Item);
 
-            TrustMerchantDialog.Show();
+            MarketPanelType? collect = null;
+            if (p.UserMode && DisabledFeatures.Blocks(GameFeature.Market))
+                collect = p.Listings.FirstOrDefault()?.ItemType == MarketItemType.Auction
+                    ? MarketPanelType.Auction : MarketPanelType.Consign;
+            TrustMerchantDialog.Show(collect: collect);
             TrustMerchantDialog.UserMode = p.UserMode;
             TrustMerchantDialog.Listings = p.Listings;
             TrustMerchantDialog.Page = 0;
@@ -6010,7 +6026,7 @@ namespace Client.MirScenes
         }
         private void ConsignItem(S.ConsignItem p)
         {
-            if (!p.Success)
+            if (!p.Success && !DisabledFeatures.Blocks(GameFeature.Market))
                 ChatDialog.ReceiveChat("没有挂上，东西还在背包里。手续费不够、价钱超出范围、或者这件不能寄售，都会这样。", ChatType.System);
 
             MirItemCell cell = InventoryDialog.GetCell(p.UniqueID) ?? BeltDialog.GetCell(p.UniqueID);

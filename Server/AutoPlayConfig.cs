@@ -175,7 +175,11 @@ namespace Server
 
         public static string AttackDeniedMessage
         {
-            get { return Enabled && AllowAttack ? DisabledMessage : "服务器已关闭内挂"; }
+            get
+            {
+                if (Settings.Closed(GameFeature.AutoPlay)) return GameFeatures.ClosedNotice;
+                return Enabled && AllowAttack ? DisabledMessage : "服务器已关闭内挂";
+            }
         }
 
         private static string PresetClientName(string name)
@@ -188,8 +192,9 @@ namespace Server
 
         public static S.AutoPlayRules CreateRules(Map map)
         {
-            bool attack = AttackAllowed(map);
-            bool potion = PotionAllowed(map);
+            bool open = !Settings.Closed(GameFeature.AutoPlay);
+            bool attack = open && AttackAllowed(map);
+            bool potion = open && PotionAllowed(map);
 
             string message = string.Empty;
             if (!attack) message = AttackDeniedMessage;

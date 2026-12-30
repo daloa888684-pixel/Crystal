@@ -60,6 +60,12 @@ namespace Server
                 st.Hunting = false;
                 return;
             }
+            if (Settings.Closed(GameFeature.AutoPlay))
+            {
+                st.Hunting = false;
+                ForceStop(player, st, GameFeatures.ClosedNotice, "内挂已关闭，拒绝开始挂机");
+                return;
+            }
             bool fresh = !st.Hunting;
 
             if (!AutoPlayConfig.ServerCheck)
@@ -103,7 +109,7 @@ namespace Server
         /// <summary>让客户端开始挂机。范围和打法用玩家在内挂窗口里设的。本地图不让挂返回 false。</summary>
         internal static bool StartByScript(PlayerObject player)
         {
-            if (!AutoPlayConfig.AttackAllowed(player.CurrentMap)) return false;
+            if (Settings.Closed(GameFeature.AutoPlay) || !AutoPlayConfig.AttackAllowed(player.CurrentMap)) return false;
             if (IsHunting(player)) return true;
             Get(player).CalledUntil = Envir.Time + 5000;
             var rules = AutoPlayConfig.CreateRules(player.CurrentMap);
@@ -211,6 +217,11 @@ namespace Server
         public static void AutoUseItem(PlayerObject player, C.AutoPlayUseItem p)
         {
             if (player == null || player.CurrentMap == null) return;
+            if (player.RefuseClosed(GameFeature.AutoPlay))
+            {
+                Fail(player, p.UniqueID);
+                return;
+            }
             State st = Get(player);
 
             UserItem item = null;

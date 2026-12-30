@@ -94,6 +94,14 @@ namespace Server.MirEnvir
                             BadArguments(args, page);
                         break;
                     }
+                    GameFeature feature = request.Id switch
+                    {
+                        EtDialogId.Ranking => GameFeature.Ranking,
+                        EtDialogId.Title => GameFeature.Appearance | GameFeature.Titles,
+                        EtDialogId.Fashion => GameFeature.Appearance | GameFeature.Fashion,
+                        _ => GameFeature.None
+                    };
+                    if (request.Mode != EtDialogMode.Hide && player.RefuseClosed(feature)) break;
                     if (request.Id == EtDialogId.Trade && player.TradePartner == null)
                     {
                         if (request.Mode != EtDialogMode.Hide)

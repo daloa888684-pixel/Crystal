@@ -207,7 +207,7 @@ namespace Client.MirScenes.Dialogs
             if (!t.Enabled)
             {
                 ItemNameLabel.Text = string.Empty;
-                InfoLabel.Text = "服务器没有开启强化功能。";
+                InfoLabel.Text = GameFeatures.ClosedNotice;
                 StrengthenButton.Visible = false;
                 return;
             }
@@ -329,6 +329,11 @@ namespace Client.MirScenes.Dialogs
         public override void Show()
         {
             if (Visible) return;
+            if (!StrengthenTable.Current.Enabled)
+            {
+                GameScene.Scene?.ChatDialog?.ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
+                return;
+            }
             base.Show();
             RefreshInfo();
         }

@@ -73,7 +73,13 @@ namespace Client.MirScenes.Dialogs
             {
                 byte kind = (byte)i;
                 TabLabels[i] = MakeButton(KindNames[i], new Point(12 + i * 70, 56));
-                TabLabels[i].Click += (o, e) => { Kind = kind; Page = 0; RefreshRows(); };
+                TabLabels[i].Click += (o, e) =>
+                {
+                    if (GameScene.RefuseClosed(TabFeature(kind))) return;
+                    Kind = kind;
+                    Page = 0;
+                    RefreshRows();
+                };
             }
 
             for (int i = 0; i < RowCount; i++)
@@ -122,7 +128,7 @@ namespace Client.MirScenes.Dialogs
         public void SetInfo(S.UserExtraInfo p)
         {
             Entries = p.Entries ?? new List<S.ExtraLookEntry>();
-            RebirthLabel.Text = p.MaxRebirth > 0 ? string.Format("转生：{0} / {1}", p.RebirthLevel, p.MaxRebirth) : "转生未开放";
+            RebirthLabel.Text = p.MaxRebirth > 0 ? string.Format("转生：{0} / {1}", p.RebirthLevel, p.MaxRebirth) : GameFeatures.ClosedNotice;
             RebirthButton.Visible = p.MaxRebirth > 0 && p.RebirthLevel < p.MaxRebirth;
             RefreshRows();
         }
@@ -187,8 +193,22 @@ namespace Client.MirScenes.Dialogs
             Page = 0;
         }
 
+        private static GameFeature TabFeature(byte kind) => kind switch
+        {
+            0 => GameFeature.Titles,
+            1 => GameFeature.Fashion,
+            _ => GameFeature.None
+        };
+
         public override void Show()
         {
+            if (GameScene.RefuseClosed(GameFeature.Appearance)) return;
+            if (GameScene.Scene?.DisabledFeatures.Blocks(TabFeature(Kind)) == true)
+            {
+                Kind = (byte)(!GameScene.Scene.DisabledFeatures.Blocks(GameFeature.Titles) ? 0 :
+                    !GameScene.Scene.DisabledFeatures.Blocks(GameFeature.Fashion) ? 1 : 2);
+                Page = 0;
+            }
             base.Show();
             RefreshRows();
         }

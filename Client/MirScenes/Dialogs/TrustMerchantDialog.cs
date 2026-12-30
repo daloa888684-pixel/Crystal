@@ -1102,8 +1102,10 @@ namespace Client.MirScenes.Dialogs
             }
         }
 
-        public void TMerchantDialog(MarketPanelType type)
+        public void TMerchantDialog(MarketPanelType type, bool received = false)
         {
+            bool collecting = type != MarketPanelType.GameShop && GameScene.Scene.DisabledFeatures.Blocks(GameFeature.Market);
+            if (type == MarketPanelType.Market && GameScene.RefuseClosed(GameFeature.Market)) return;
             MarketButton.Index = 789;
             ConsignmentButton.Index = 791;
             AuctionButton.Index = 817;
@@ -1189,7 +1191,7 @@ namespace Client.MirScenes.Dialogs
                     }
 
                     MarketType = MarketPanelType.Consign;
-                    Network.Enqueue(SearchRequest(MarketType, userMode: true));
+                    if (!received) Network.Enqueue(SearchRequest(MarketType, userMode: true));
                     break;
                 case MarketPanelType.Auction:
                     Index = 787;
@@ -1233,7 +1235,7 @@ namespace Client.MirScenes.Dialogs
                     }
 
                     MarketType = MarketPanelType.Auction;
-                    Network.Enqueue(SearchRequest(MarketType, userMode: true));
+                    if (!received) Network.Enqueue(SearchRequest(MarketType, userMode: true));
                     break;
                 case MarketPanelType.GameShop:
                     Index = 786;
@@ -1274,6 +1276,13 @@ namespace Client.MirScenes.Dialogs
                     break;
             }
 
+            if (collecting)
+            {
+                PriceTextBox.Visible = ItemCell.Visible = SellItemButton.Visible = SellNowButton.Visible = false;
+                TitleSalePriceLabel.Visible = TitleSellLabel.Visible = false;
+                CollectSoldButton.Visible = true;
+                HelpLabel.Text = "只可取回自己的物品和货款。取回竞拍物品时，出价原额退给买家。";
+            }
             UpdateInterface();
         }
 
@@ -1374,9 +1383,10 @@ namespace Client.MirScenes.Dialogs
             }
             GameScene.Scene.InventoryDialog.Location = new Point(0, 0);
         }
-        public void Show(bool gameshop = false)
+        public void Show(bool gameshop = false, MarketPanelType? collect = null)
         {
             if (Visible) return;
+            if (!gameshop && !collect.HasValue && GameScene.RefuseClosed(GameFeature.Market)) return;
             Visible = true;
 
             if (gameshop)
@@ -1389,11 +1399,11 @@ namespace Client.MirScenes.Dialogs
             }
             else
             {
-                MarketButton.Visible = true;
+                MarketButton.Visible = !collect.HasValue;
                 ConsignmentButton.Visible = true;
                 AuctionButton.Visible = true;
                 GameShopButton.Visible = false;
-                TMerchantDialog(MarketPanelType.Market);
+                TMerchantDialog(collect ?? MarketPanelType.Market, received: collect.HasValue);
             }
 
             GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);

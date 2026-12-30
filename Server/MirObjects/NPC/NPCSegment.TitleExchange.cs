@@ -96,8 +96,9 @@ public partial class NPCSegment
             if (act.Type is ActionType.RenewLevel or ActionType.SetRebirth)
             {
                 bool renew = act.Type == ActionType.RenewLevel;
-                if (renewed || !RebirthTitleConfig.RebirthEnabled || p.Count != (renew ? 2 : 1))
-                    return Refuse(act, "转生功能未开启、转生参数不全或一次设置多次转生");
+                if (!RebirthTitleConfig.RebirthEnabled) return Refuse(act, "转生功能未开启", closed: true);
+                if (renewed || p.Count != (renew ? 2 : 1))
+                    return Refuse(act, "转生参数不全或一次设置多次转生");
                 renewed = true;
                 int current = player.RebirthLevel;
                 int limit = RebirthTitleConfig.MaxRebirth;
@@ -124,7 +125,7 @@ public partial class NPCSegment
                 values.Observe(act);
                 continue;
             }
-            if (!RebirthTitleConfig.TitleEnabled) return Refuse(act, "没有开启称号");
+            if (!RebirthTitleConfig.TitleEnabled) return Refuse(act, "没有开启称号", closed: true);
             string text = values.Read(p[1]);
             if (text == null)
             {
@@ -154,11 +155,11 @@ public partial class NPCSegment
         void Dynamic(NPCActions act, string field) =>
             (act.Source with { Role = player.Name, Page = Page?.Key }).Report($"晋升预检无法确定{field}，按原脚本执行，请核对运行时的值");
 
-        bool Refuse(NPCActions act, string reason)
+        bool Refuse(NPCActions act, string reason, bool closed = false)
         {
             using var location = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
             ScriptPoint.RejectCost(reason);
-            player.ReceiveChat("晋升没有完成，原称号、材料和费用均保留。", ChatType.System);
+            player.ReceiveChat(closed ? GameFeatures.ClosedNotice : "晋升没有完成，原称号、材料和费用均保留。", ChatType.System);
             return false;
         }
     }

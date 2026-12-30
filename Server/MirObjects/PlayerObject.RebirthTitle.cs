@@ -192,7 +192,7 @@ namespace Server.MirObjects
             S.UserExtraInfo p = new S.UserExtraInfo
             {
                 RebirthLevel = (byte)Math.Min(255, x.Rebirth),
-                MaxRebirth = (byte)Math.Min(255, RebirthTitleConfig.MaxRebirth),
+                MaxRebirth = (byte)(RebirthTitleConfig.RebirthEnabled ? Math.Min(255, RebirthTitleConfig.MaxRebirth) : 0),
                 ExtraStats = new Stats(ExtraStats),
                 OpenDialog = openDialog,
             };
@@ -272,7 +272,7 @@ namespace Server.MirObjects
         {
             if (!RebirthTitleConfig.RebirthEnabled)
             {
-                ReceiveChat("本服没有开启转生。", ChatType.System);
+                ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
                 return;
             }
 
@@ -331,7 +331,7 @@ namespace Server.MirObjects
         {
             if (!RebirthTitleConfig.RebirthEnabled)
             {
-                if (!quiet) ReceiveChat("本服没有开启转生。", ChatType.System);
+                if (!quiet) ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
                 return false;
             }
 
@@ -507,7 +507,7 @@ namespace Server.MirObjects
 
             if (!RebirthTitleConfig.KindEnabled(kind))
             {
-                ReceiveChat(string.Format("本服没有开启{0}。", kindName), ChatType.System);
+                ReceiveChat(kind == 2 ? $"本服没有开启{kindName}。" : GameFeatures.ClosedNotice, ChatType.System);
                 return;
             }
 
@@ -583,6 +583,7 @@ namespace Server.MirObjects
             {
                 case "转生":
                 case "REBIRTH":
+                    if (RefuseClosed(GameFeature.Rebirth)) return true;
                     if (!RebirthTitleConfig.RebirthPlayerCommand && !IsGM)
                     {
                         ReceiveChat("请找转生 NPC 转生。", ChatType.System);
@@ -606,11 +607,12 @@ namespace Server.MirObjects
                     TryKind(cmd, out kind);
                     if (!RebirthTitleConfig.KindEnabled(kind))
                     {
-                        ReceiveChat(string.Format("本服没有开启{0}。", RebirthTitleConfig.KindName(kind)), ChatType.System);
+                        ReceiveChat(kind == 2 ? "本服没有开启翅膀。" : GameFeatures.ClosedNotice, ChatType.System);
                         return true;
                     }
                     if (parts.Length < 2)
                     {
+                        if (RefuseClosed(GameFeature.Appearance)) return true;
                         ListLooks(kind);
                         SendUserExtraInfo(true); //打开称号窗口
                         return true;

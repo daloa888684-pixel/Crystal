@@ -1310,10 +1310,26 @@ namespace Server.MirObjects
                     }
                     break;
                 case ConsignKey:
+                    if (player.RefuseClosed(GameFeature.Market)) break;
                     player.Enqueue(new S.NPCConsign());
                     break;
                 case MarketKey:
-                    player.UserMatch = false;
+                    player.UserMatch = Settings.Closed(GameFeature.Market);
+                    if (player.UserMatch)
+                    {
+                        // 只取本人原有的货和钱。没有寄售时直接列出本人拍卖。
+                        if (player.Account.Auctions.Any(a => a.ItemType == MarketItemType.Consign))
+                            player.MarketPanelType = MarketPanelType.Consign;
+                        else if (player.Account.Auctions.Any(a => a.ItemType == MarketItemType.Auction))
+                            player.MarketPanelType = MarketPanelType.Auction;
+                        else
+                        {
+                            player.ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
+                            break;
+                        }
+                        player.MinShapes = short.MinValue;
+                        player.MaxShapes = short.MaxValue;
+                    }
                     player.GetMarket(string.Empty, ItemType.Nothing);
                     break;
                 case GuildCreateKey:

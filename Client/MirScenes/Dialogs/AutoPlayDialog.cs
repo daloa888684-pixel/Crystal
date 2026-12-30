@@ -529,7 +529,7 @@ namespace Client.MirScenes.Dialogs
 
         public override void Show()
         {
-            if (Visible) return;
+            if (Visible || GameScene.RefuseClosed(GameFeature.AutoPlay)) return;
             AutoPlay.EnsureLoaded();
             foreach (Action refresh in _refreshers) refresh();
             RefreshState();

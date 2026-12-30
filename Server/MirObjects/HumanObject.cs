@@ -2108,7 +2108,7 @@ namespace Server.MirObjects
 
                 RefreshSocketStats(temp, skillsToAdd);
 
-                if (realItem.Set == ItemSet.None) continue;
+                if (realItem.Set == ItemSet.None || (this is PlayerObject && Settings.Closed(GameFeature.EquipmentSets))) continue;
 
                 ItemSets itemSet = ItemSets.Where(set => set.Set == realItem.Set && !set.Type.Contains(realItem.Type) && !set.SetComplete).FirstOrDefault();
 
@@ -2211,6 +2211,8 @@ namespace Server.MirObjects
         private Stats RefreshItemSetStats()
         {
             var result = new Stats();
+            // 仍下发空属性，避免客户端按装备自行补算。关停期间不改祈祷套的到期记录。
+            if (this is PlayerObject && Settings.Closed(GameFeature.EquipmentSets)) return result;
             var strongest = new Stats();
             var player = this as PlayerObject;
             var activeSets = player != null ? new HashSet<ItemSet>() : null;
