@@ -187,6 +187,18 @@ internal static partial class Scenarios
         Check.That(messages.Count == 2 && messages.Any(s => s.Contains("没有库")) && messages.Any(s => s.Contains("图号 10")) &&
             layout.Arrange([], Measure, messages.Add).Length == 0 && HeadIconLayout.Visible(false, false) &&
             !HeadIconLayout.Visible(true, false) && !HeadIconLayout.Visible(false, true), "缺图日志、清除或显隐判断不符");
-        return Task.FromResult("验证八组协商组合、连续帧、原角色包、居中排布、隐身与死亡遮挡、缺图只报一次");
+        static int Bottom(string[]? lines, bool title = false) =>
+            HeadIconLayout.Bottom(200, title, lines, Color.White, static (line, _) => line switch
+            {
+                "甲" => 12, "乙" => 19, _ => throw new InvalidOperationException("只应测量名字末行上方的文字")
+            });
+        var one = RankNameFormat.Create("[勇士]", "").Lines("名字");
+        var two = RankNameFormat.Create("甲\n\n", "").Lines("名字");
+        var three = RankNameFormat.Create("甲\n乙\n", "").Lines("名字");
+        Check.That(Bottom(null) == 162 && Bottom(one) == 162 && Bottom(one, true) == 132, "单行名字原有的图标位置改变");
+        Check.That(Bottom(two) == 148 && Bottom(two, true) == 118, "图标应为新增的一行保留至少 14 像素");
+        Check.That(Bottom(three) == 129 && Bottom(three, true) == 99 && Bottom(null, true) == 132,
+            "多行名字应按实际行高上移图标，清掉装饰后恢复原位");
+        return Task.FromResult("验证八组协商组合、连续帧、原角色包、居中排布、多行名字与称号、隐身与死亡遮挡、缺图只报一次");
     }
 }

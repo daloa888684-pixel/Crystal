@@ -388,6 +388,7 @@ internal sealed class Lab : IAsyncDisposable
                     string? action = await control;
                     if (action is null or "stop") break;
                     control = Task.Run(Console.ReadLine);
+                    if (profile == "rank-name" && await RankNameFixture.SetAnonymity(world, action)) continue;
                     if (action.StartsWith("fort-", StringComparison.Ordinal) &&
                         (profile == "castle-records" || (profile == "resume-node" && action == "fort-reopen")))
                     {

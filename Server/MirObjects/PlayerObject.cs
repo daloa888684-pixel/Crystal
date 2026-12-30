@@ -619,7 +619,8 @@ namespace Server.MirObjects
             if (_mapNamesHidden != hiddenNames)
             {
                 _mapNamesHidden = hiddenNames;
-                if (_rankTemplate != null) Enqueue(GetExtraUpdate());
+                // 原有称号和转生也受地图显隐控制，未设置名字装饰时同样要同步给本人。
+                Enqueue(GetExtraUpdate());
                 BroadcastInfo();
                 if (HeroSpawned) Hero?.BroadcastInfo();
             }
@@ -653,7 +654,7 @@ namespace Server.MirObjects
             _lastMapRadius = -1;
             _mapNamesHidden = MapParameters.HideNames(CurrentMap);
             MapParameters.Enter(this, charge);
-            if (_rankTemplate != null) Enqueue(GetExtraUpdate());
+            Enqueue(GetExtraUpdate());
         }
 
         //内挂：登录后和每次换地图后，把这张地图的挂机规则发给客户端

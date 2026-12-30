@@ -19,7 +19,8 @@ public partial class PlayerObject
     {
         if (_headIcons.Length == 0 || !HeadIconLayout.Visible(Hidden, Dead)) return;
         int x = DisplayRectangle.X + MapCellSize.HalfWidth + 1;
-        int y = DisplayRectangle.Y - (RebirthLevel > 0 || TitleIndex > 0 ? 68 : 38);
+        int y = HeadIconLayout.Bottom(DisplayRectangle.Y, RebirthLevel > 0 || TitleIndex > 0,
+            RankLines(), GetRebirthNameColour(), static (line, colour) => RankLabel(line, colour).Size.Height);
         foreach (var (icon, offset) in _headIcons)
             NpcLayoutAssets.GetLibrary(icon.Library)?.Draw(icon.Image, x + offset.X, y + offset.Y);
     }

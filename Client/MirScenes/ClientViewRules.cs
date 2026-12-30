@@ -16,6 +16,8 @@ internal static class ClientViewRules
         return true;
     }
 
+    internal static int RankLineHeight(int height) => System.Math.Max(14, height);
+
     internal static bool HasCell<T>(T?[,]? cells, int width, int height, Point p) where T : class =>
         cells != null && p.X >= 0 && p.Y >= 0 && p.X < width && p.Y < height &&
         p.X < cells.GetLength(0) && p.Y < cells.GetLength(1) && cells[p.X, p.Y] != null;
@@ -27,6 +29,16 @@ internal sealed class HeadIconLayout
     private readonly HashSet<string> _missing = new(System.StringComparer.OrdinalIgnoreCase);
 
     internal static bool Visible(bool hidden, bool dead) => !hidden && !dead;
+
+    internal static int Bottom(int y, bool hasTitle, string[]? lines, Color colour, System.Func<string, Color, int> measure)
+    {
+        y -= hasTitle ? 68 : 38;
+        // 末行已经在原坐标内，只给它上面的文字腾出位置。
+        if (lines != null)
+            for (int i = lines.Length - 2; i >= 0; i--)
+                y -= ClientViewRules.RankLineHeight(measure(lines[i], colour));
+        return y;
+    }
 
     internal (HeadIconCommand Icon, Point Offset)[] Arrange(HeadIconCommand[] icons,
         System.Func<HeadIconCommand, Size> measure, System.Action<string> log)
