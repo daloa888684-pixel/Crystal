@@ -97,6 +97,7 @@ public sealed partial class Rewriter
     public string Tokens(string text, bool robot = false)
     {
         _robot = robot;
+        text = VariableTokens(text, out _);
         text = InText.Replace(text, m => MapVariable(m.Groups[2].Value, m.Groups[3].Value) is { } mapped ? $"<${m.Groups[1].Value}STR({mapped})>" : m.Value);
         // GOM 里 GAMEGOLD 是元宝，引擎里是金币
         return Regex.Replace(text, @"<\$(C\.)?(GAMEGOLD|GOLDCOUNT)>", m => $"<${m.Groups[1].Value}{(m.Groups[2].Value.Equals("GAMEGOLD", StringComparison.OrdinalIgnoreCase) ? "CREDIT" : "GAMEGOLD")}>", RegexOptions.IgnoreCase);
@@ -191,6 +192,7 @@ public sealed partial class Rewriter
         string name = Regex.Match(line, @"^\S+").Value.ToUpperInvariant();
         if (name.Length == 0) return new(Outcome.No, "（空条件）", [], "只写了 NOT，没有写条件");
         if (HardPath.IsMatch(line) && !Message.IsMatch(name)) return new(Outcome.No, name, [], "写的是硬盘上的完整路径，引擎只能读 Envir 里面的文件");
+        if (CommonVariables(name, ref line) is { } error) return new(Outcome.No, name, [], error);
         if (BadNumber(name, line) is { Length: > 0 } number) return new(Outcome.No, name, [], number);
         line = Compares(line, check, out bool compared, out string wrong);
         if (wrong.Length > 0) return new(Outcome.No, name, [], $"不认识的比较符“{wrong}”，照搬进引擎会出大错");
@@ -239,6 +241,7 @@ public sealed partial class Rewriter
     private static string BadNumber(string name, string line)
     {
         string[] p = Spaces.Split(line)[1..];
+        if (name == "GAMEGOLD" && p.Length != 2) return "元宝命令只写运算符和一个数量，请核对。";
         int at = CountSecond.IsMatch(name) ? 1 : CountFirst.IsMatch(name) ? 0 : -1;
         if (at >= 0 && p.Length > at)
         {

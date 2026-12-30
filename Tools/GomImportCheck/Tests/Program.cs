@@ -66,6 +66,7 @@ try
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();
     Rules();
+    NamedReferences();
     Databases();
     Whole();
     SafetyTests.Run(work, Check);
@@ -115,6 +116,28 @@ void Encodings()
 }
 
 // ---------- 改写规则，每条都由引擎判过 ----------
+void NamedReferences()
+{
+    string source = Samples.Create(Path.Combine(work, "变量示例"));
+    string folder = Path.Combine(source, "Mir200", "Envir", "Market_Def");
+    void Put(string name, string body) => File.WriteAllText(Path.Combine(folder, name + "-3.txt"),
+        "[@main]\r\n" + body, Samples.Utf8);
+    Put("问路", "#SAY\n物品-说明 <$STR(N$步数-今日)> <$STR(S$来客-名)>\n");
+    Put("记录", "#ACT\nMOV N$步数-今日 2\nINC N$步数-今日 1\nMOV S$来客-名 山客\nSETSTRINGBLANK S$来客-名 $(N$步数-今日) 1\n");
+    Put("已有", "#ACT\nMOV N$GOM_N_星_H数 7\n");
+    Put("同名", "#ACT\nMOV N$星-数 5\nGAMEGOLD + N$星-数\n");
+    Put("说明", "#SAY\n图鉴 <$STR(N$星-数)>\n");
+    var result = Scanner.Scan(source);
+    string Output(string name) => result.Output["Envir/NPCs/" + name + "-3.txt"];
+    Check("不同文件里的读写同名", Output("问路").Contains("物品-说明 <$STR(N$GOM_N_步数_H今日)> <$STR(S$GOM_S_来客_H名)>") &&
+        Output("记录").Contains("SETSTRINGBLANK S$GOM_S_来客_H名 <$STR(N$GOM_N_步数_H今日)> 1") &&
+        !Output("记录").Contains("整页停用"));
+    Check("保留已有命名变量", Output("已有").Contains("MOV N$GOM_N_星_H数 7") &&
+        Output("同名").Contains("整页停用") && !Output("同名").Contains("GIVECREDIT"));
+    Check("重名提示标出文件和行", result.Findings.Any(f => f.File.EndsWith("说明-3.txt") && f.Line == 3 &&
+        f.Outcome == Outcome.No && f.Note.Contains("重名")));
+}
+
 void Rules()
 {
     using var engine = new Engine();
@@ -137,6 +160,38 @@ void Rules()
     Line("SENDMSG 5 250 0 {红字|249}在此", Outcome.Auto, "LOCALMESSAGE \"红字在此\" System");
     Line("GIVE 金币 500", Outcome.Auto, "GIVEGOLD 500");
     Line("TAKE 金币 500", Outcome.Auto, "TAKEGOLD 500");
+    Line("MOV $(N12) 7", Outcome.Auto, "MOV U5012 7");
+    Line("INC $(U27) 2", Outcome.Auto, "INC U27 2");
+    Line("DEC $(N$余量) 1", Outcome.Auto, "DEC N$余量 1");
+    Line("MOV $(未定义) 3", Outcome.No);
+    Line("MOV $(N99999) 3", Outcome.No);
+    Line("MOV $(N3+1) 3", Outcome.No);
+    Line("SETSTRINGBLANK <$STR(S$称呼)> $(N12) 1", Outcome.Auto, "SETSTRINGBLANK <$STR(S$称呼)> <$STR(U5012)> 1");
+    Line("SETSTRINGBLANK S1 $(S2) 1", Outcome.No);
+    Line("SETSTRINGBLANK S1 $(宽度) 0", Outcome.No);
+    Line("MOV N$图鉴-进度 7", Outcome.Auto, "MOV N$GOM_N_图鉴_H进度 7");
+    Line("INC N$图鉴-进度 2", Outcome.Auto, "INC N$GOM_N_图鉴_H进度 2");
+    Line("DEC N$图鉴-进度 1", Outcome.Auto, "DEC N$GOM_N_图鉴_H进度 1");
+    Line("MOV S$图鉴-页 文字", Outcome.Auto, "MOV S$GOM_S_图鉴_H页 文字");
+    Line("MOV S$图鉴-页 <$STR(S$图鉴-页)>尾", Outcome.Auto, "MOV S$GOM_S_图鉴_H页 <$STR(S$GOM_S_图鉴_H页)>尾");
+    Line("MOV N$甲_乙-丙 1", Outcome.Auto, "MOV N$GOM_N_甲__乙_H丙 1");
+    Line("MOV N$甲-乙_丙 2", Outcome.Auto, "MOV N$GOM_N_甲_H乙__丙 2");
+    Line("MOV N$甲_乙 3", Outcome.Ok, "MOV N$甲_乙 3");
+    Line("MOV N$" + new string('长', 60) + "-尾 1", Outcome.No);
+    Line("GAMEGOLD + 82", Outcome.Auto, "GIVECREDIT 82");
+    Line("GAMEGOLD + N$奖励", Outcome.Auto, "GIVECREDIT <$STR(N$奖励)>");
+    Line("GAMEGOLD + $(N12)", Outcome.Auto, "GIVECREDIT <$STR(U5012)>");
+    Line("GAMEGOLD + S$文本", Outcome.No);
+    Line("GAMEGOLD + $(未定义)", Outcome.No);
+    Line("GAMEGOLD + 2 3", Outcome.No);
+    Line("GAMEGOLD + 3.5", Outcome.No);
+    Line("GAMEGOLD + $(S1)", Outcome.No);
+    If("NOT ISDUMMY", Outcome.No);
+    If("CHECKITEMADDVALUE -1 2 < 5", Outcome.No);
+    Line("CHANGEITEMADDVALUE -1 2 = 5", Outcome.No);
+    Line("TAKEONITEM 样例剑 99", Outcome.No);
+    Line("UPDATEBOXITEM 99", Outcome.No);
+    Line("SETSUCKDAMAGE = 2 3 4", Outcome.No);
     Line("GAMEGOLD - 5", Outcome.Auto, "TAKECREDIT 5");
     Line("GAMEGOLD = 5", Outcome.Auto, "TAKECREDIT <$CREDIT> / GIVECREDIT 5");
     Line("DELAYGOTO 2500 @页", Outcome.Auto, "DELAYGOTO 3 @页");
