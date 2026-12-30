@@ -148,15 +148,16 @@ public sealed partial class ImportChecks
         var suggested = backups.ToLookup(p => p.Map, names);
 
         // 同图只读一次。只给空的 MapInfo 读地形，不挂 NPC、脚本或刷怪。
-        foreach (string map in active.Select(p => p.Map).Concat(backups.Select(p => p.Map)).Concat(source.SafeMaps).Concat(spots.Select(g => g.Key)).Distinct(names))
+        foreach (string map in active.Select(p => p.Map).Concat(backups.Select(p => p.Map)).Concat(source.SafeMaps).Concat(spots.Select(g => g.Key)).Concat(_defences.Keys).Distinct(names))
         {
             bool checkStart = valid.Count == 0 || defined.Contains(map);
-            if (!checkStart && !spots.Contains(map)) continue;
+            if (!checkStart && !spots.Contains(map) && !_defences.ContainsKey(map)) continue;
             bool registered = moved == null ? source.Maps.ContainsKey(map) :
                 Envir.Main.MapInfoList.Exists(m => names.Equals(m.FileName, map));
             if (!registered || !files.TryGetValue(map, out var file))
             {
                 UncheckedSpots(spots[map], moved);
+                CheckDefences(map, null, moved);
                 if (defined.Contains(map)) missing.Add(map + ".map");
                 foreach (var point in suggested[map]) InvalidStarts.Add($"{point} 的地图未登记或缺文件。");
                 foreach (var start in defined[map])
@@ -167,11 +168,13 @@ public sealed partial class ImportChecks
             if (!land.Load())
             {
                 UncheckedSpots(spots[map], moved);
+                CheckDefences(map, null, moved);
                 foreach (var start in defined[map].Concat(suggested[map])) InvalidStarts.Add($"{start.Source}，出生地图 {map}.map 读取失败。");
                 continue;
             }
 
             if (spots.Contains(map)) CheckSpots(scan, moved, land, map, spots[map], npcs, spawns);
+            CheckDefences(map, land, moved);
             if (!checkStart) continue;
             foreach (var start in defined[map])
             {

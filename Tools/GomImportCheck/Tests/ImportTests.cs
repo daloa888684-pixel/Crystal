@@ -50,11 +50,11 @@ internal static class ImportTests
         Check("试搬不写测试服", trial.TestServer.Length == 0 && Directory.GetDirectories(output).Select(d => Path.GetFileName(d)!).Order(StringComparer.Ordinal).SequenceEqual(new[] { "对照表", "明细" }.Order(StringComparer.Ordinal)));
         Check("试搬没有数据库文件", Directory.GetFiles(output, "*.MirDB", SearchOption.AllDirectories).Length == 0);
         Tally Of(ImportResult r, string kind) => r.Tallies.Single(t => t.Kind == kind);
-        Check("数量", Of(trial, "物品") is { InVersion: 25, Added: 23, Skipped: 1, Failed: 1, Before: 7, After: 30 } && Of(trial, "怪物") is { Added: 9, Skipped: 1, After: 13 } && Of(trial, "技能") is { Skipped: 2, Failed: 1, Added: 0 }
+        Check("数量", Of(trial, "物品") is { InVersion: 25, Added: 23, Skipped: 1, Failed: 1, Before: 7, After: 30 } && Of(trial, "怪物") is { Added: 10, Skipped: 1, After: 14 } && Of(trial, "技能") is { Skipped: 2, Failed: 1, Added: 0 }
             && Of(trial, "地图") is { Added: 5, After: 5 } && Of(trial, "NPC") is { Added: 2, After: 2 } && Of(trial, "刷怪和守卫") is { Added: 5, After: 5 }, string.Join(" ", trial.Tallies));
         ItemInfo Item(ImportResult r, string name) => r.Items.Single(i => i.Name == name);
         MonsterInfo Monster(ImportResult r, string name) => r.Monsters.Single(m => m.Name == name);
-        Check("编号接在后面", trial.Items.Select(i => i.Index).SequenceEqual(Enumerable.Range(501, 23)) && trial.Monsters.Select(m => m.Index).SequenceEqual(Enumerable.Range(301, 9)));
+        Check("编号接在后面", trial.Items.Select(i => i.Index).SequenceEqual(Enumerable.Range(501, 23)) && trial.Monsters.Select(m => m.Index).SequenceEqual(Enumerable.Range(301, 10)));
         var sword = Item(trial, "木剑");
         Check("武器", sword is { Type: ItemType.Weapon, Image: 1040, Shape: 4, Durability: 4000, Weight: 8, Price: 50 } && sword.Stats[Stat.Luck] == 1 && sword.Stats[Stat.Accuracy] == 2 && sword.Stats[Stat.AttackSpeed] == 2 && sword.Stats[Stat.Strong] == 3 && sword.Stats[Stat.MinDC] == 2 && sword.Stats[Stat.MaxDC] == 5 && sword.Stats[Stat.MaxAC] == 0);
         var holy = Item(trial, "样例神剑");
@@ -140,7 +140,7 @@ internal static class ImportTests
         Check("打造交代", trial.Recipes.SequenceEqual(["样例匕首"]) && Why("打造", "6 格") && Why("打造", "没有这件物品"));
         Check("经验交代", Why("升级经验", "Level3") && Of2("升级").Text.Contains("1 到 4 级"));
         Check("城门城墙的打法", Monster(trial, "样例城门") is { AI: 81, Effect: 1 } && Monster(trial, "样例城墙").AI == 82 && Monster(trial, "样例弓手").AI == 57 && Monster(trial, "样例弓手_攻城") is { AI: 80 } unit && unit.Stats[Stat.HP] == 900);
-        Check("沙城交代", Why("沙城", "守卫") && Why("沙城", "没这墙") && trial.Remarks.Any(m => m.Kind == "沙城" && m.Text.Contains("没这图")) && trial.Remarks.Any(m => m.Text.Contains("缩到 119 分钟")));
+        Check("沙城交代", trial.Features.Any(f => f.Name == "沙城" && f.Text.Contains("1 个卫士")) && Why("沙城", "没这墙") && trial.Remarks.Any(m => m.Kind == "沙城" && m.Text.Contains("没这图")) && trial.Remarks.Any(m => m.Text.Contains("缩到 119 分钟")));
         Check("说话交代", Why("怪物说话", "不会替换") && Why("怪物说话", "杀了人以后"));
         Check("套装列出来", trial.Suits is [{ Line: 2 } suit, { Line: 3, Items.Count: 0 }, { Line: 4 }] && suit.Items.SequenceEqual(["木剑", "布衣(男)"]) && Of2("套装").State == Importer.Partly && File.ReadAllText(Path.Combine(output, "明细", "套装.csv")).Contains("样例套"));
         Check("编号触发交代", Of2("编号").State == Importer.Partly && Why("编号触发", "样例绝学") && Why("编号触发", "物品 500"), Of2("编号").Text);
@@ -162,7 +162,7 @@ internal static class ImportTests
         var real = Go(false);
         string test = real.TestServer;
         Check("填的编号生效", Item(real, "样例怪刀").Shape == 88 && Monster(real, "样例鸡").AI == 29 && Item(real, "木剑").Price == 100, $"{Item(real, "样例怪刀").Shape} {Monster(real, "样例鸡").AI} {Item(real, "木剑").Price}");
-        Check("选了用 GOM 的才换", Of(real, "怪物") is { Replaced: 1, Skipped: 0, Added: 9 } && Of(real, "技能") is { Replaced: 1 } && Of(real, "物品") is { Skipped: 1 } && Monster(real, "老怪") is { Index: 300, Level: 5 } && real.Magics.Single() is { Level1: 8, Level2: 11, Level3: 16, Need1: 60, BaseCost: 3, LevelCost: 2 });
+        Check("选了用 GOM 的才换", Of(real, "怪物") is { Replaced: 1, Skipped: 0, Added: 10 } && Of(real, "技能") is { Replaced: 1 } && Of(real, "物品") is { Skipped: 1 } && Monster(real, "老怪") is { Index: 300, Level: 5 } && real.Magics.Single() is { Level1: 8, Level2: 11, Level3: 16, Need1: 60, BaseCost: 3, LevelCost: 2 });
         Check("填过的还留在表里", File.ReadAllText(Path.Combine(output, "对照表", Tables.Looks)).Contains("武器外观,77,88,88,你填的") && File.ReadAllText(Path.Combine(output, "对照表", Tables.Names)).Contains("用GOM的,用GOM的"));
 
         // ---------- 正式搬出来的测试服 ----------
@@ -206,7 +206,9 @@ internal static class ImportTests
             Check("刷怪", Map("3").Respawns.Count == 4 && Map("3").Respawns.Exists(r => r.MonsterIndex == Monster(real, "样例鸡").Index && r is { Count: 3, Spread: 1, Delay: 1 }) && Map("0").Respawns.Single().Count == 2);
             Check("NPC", world.NPCInfoList.Single(n => n.Name == "样例掌柜") is { Image: 5, Rate: 100, FileName: "样例店-3" } keeper && keeper.MapIndex == Map("3").Index && world.NPCInfoList.Single(n => n.Name == "擂台管事").MapIndex == Map("N0").Index);
             Check("商铺", world.GameShopList.Count == 3 && world.GameShopList[0] is { GIndex: 4, CreditPrice: 5, GoldPrice: 0, CanBuyCredit: true, CanBuyGold: false, Category: "装饰", Class: "All" } first && first.Info.Name == "样例药" && Written("Configs/GameShopDescriptions.json").Contains("好喝") && Written("Configs/GameShopDescriptions.json").Contains($"\"DateTicks\": {first.Date.Ticks}") && world.GameShopList[1].Category == "其他");
-            Check("城堡", world.ConquestInfoList.Single() is { Name: "样例城", StartHour: 22, WarLength: 119, Size: 15, Saturday: true } castle && castle.MapIndex == Map("3").Index && castle.PalaceIndex == Map("N0").Index && castle.ExtraMaps.SequenceEqual([Map("K01").Index, Map("0").Index]) && castle.ConquestGates.Single() is { RepairCost: 777 } door && door.Location == new System.Drawing.Point(80, 30) && castle.ConquestWalls.Count == 1 && castle.ConquestGuards.Count == 1);
+            Check("城堡", world.ConquestInfoList.Single() is { Name: "样例城", StartHour: 22, WarLength: 119, Size: 15, Saturday: true } castle && castle.MapIndex == Map("3").Index && castle.PalaceIndex == Map("N0").Index && castle.ExtraMaps.SequenceEqual([Map("K01").Index, Map("0").Index]) && castle.ConquestGates.Single() is { RepairCost: 777 } door && door.Location == new System.Drawing.Point(80, 30) && castle.ConquestWalls.Count == 1 && castle.ConquestGuards.Count == 2 &&
+                castle.ConquestGuards.Any(g => g.Name == "卫士1" && g.Location == new System.Drawing.Point(80, 22) &&
+                    world.GetMonsterInfo(g.MobIndex) is { AI: 80, Effect: Server.MirObjects.Monsters.ConquestArcher.MeleeGuardEffect }));
             Check("引擎原有的一件不少", new[] { "WoodenSword", "老装备" }.All(n => world.ItemInfoList.Exists(i => i.Name == n)) && world.ItemInfoList.Single(i => i.Name == "老装备").Stats[Stat.MaxAC] == 1);
         }
         Check("再搬一次不盖旧的", Go(false).TestServer.EndsWith("测试服_2"));
@@ -263,7 +265,7 @@ internal static class ImportTests
 
         // ---------- 真的开服 ----------
         var start = TrialStart.Run(test, self, _ => { });
-        Check("试开服", start is { Started: true, Maps: 4, Npcs: 2, StartPoints: 1 } && start.Monsters == start.ExpectedMonsters && start is { Shop: 3, Recipes: 1, Castles: 1, CastleUnits: 3 } && start.Problems.Any(p => p.Contains("没文件的图")), start.ToString() + string.Join("；", start.Problems));
+        Check("试开服", start is { Started: true, Maps: 4, Npcs: 2, StartPoints: 1 } && start.Monsters == start.ExpectedMonsters && start is { Shop: 3, Recipes: 1, Castles: 1, CastleUnits: 4 } && start.Problems.Any(p => p.Contains("没文件的图")), start.ToString() + string.Join("；", start.Problems));
         // 引用文件里的反斜杠只有 Windows 认；在 Linux 上跑测试时换一下
         if (Path.DirectorySeparatorChar == '/')
             foreach (string file in Directory.EnumerateFiles(Path.Combine(test, "Envir", "NPCs"), "*.txt", SearchOption.AllDirectories))
