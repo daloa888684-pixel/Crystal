@@ -39,9 +39,9 @@ public static class Tables
 
     // 引擎字段里带 〔〕 的，不是照抄一个数，由程序按说明处理
     public const string Ignore = "〔不搬〕", Tell = "〔没搬，列出来〕", Look = "〔外观对照表〕", Behaviour = "〔怪物行为对照表〕", Requirement = "〔需要条件〕", Speed = "〔武器攻速〕", Source = "〔强度或神圣〕",
-        Special = "〔特殊戒指〕", Stack = "〔持久或叠加〕", Shape = "〔用途〕", Time = "〔持续时间〕", Count = "〔触发编号〕", Cost = "〔耗蓝〕";
+        Special = "〔特殊戒指〕", Stack = "〔持久或叠加〕", Shape = "〔用途〕", Time = "〔持续时间〕", Count = "〔触发编号〕", Cost = "〔耗蓝〕", Health = "〔装备体力〕", Mana = "〔装备魔法〕";
 
-    public static readonly string[] Handled = [Ignore, Tell, Look, Behaviour, Requirement, Speed, Source, Special, Stack, Shape, Time, Count, Cost];
+    public static readonly string[] Handled = [Ignore, Tell, Look, Behaviour, Requirement, Speed, Source, Special, Stack, Shape, Time, Count, Cost, Health, Mana];
 
     private const string Formula = "两边伤害公式不一样，照抄会很强或者很弱，继续用引擎的";
 
@@ -79,6 +79,11 @@ public static class Tables
             R("物品", speedNecklace, "AC", "AttackSpeed", "", "攻速加"), R("物品", speedNecklace, "MAC", "AttackSpeed", "*-1", "攻速减"), R("物品", speedNecklace, "AC2", "HealthRecovery", "", "体力恢复"), R("物品", speedNecklace, "MAC2", "SpellRecovery", "", "魔法恢复"),
             R("物品", speedRing, "AC", "AttackSpeed", "", "攻速加"), R("物品", speedRing, "MAC", "AttackSpeed", "*-1", "攻速减"), R("物品", speedRing, "AC2", "PoisonResist", "", "毒物躲避"), R("物品", speedRing, "MAC2", "PoisonRecovery", "", "中毒恢复"),
         ]);
+        const string gear = "5 6 10 11 15 16 19 20 21 22 23 24 26 30 48 52 53 54 62 63 64";
+        foreach (string field in new[] { "体力", "HP" }) list.Add(R("物品", gear, field, Health, "", "装备加血上限，同值只算一次"));
+        foreach (string field in new[] { "魔法", "MP" }) list.Add(R("物品", gear, field, Mana, "", "装备加蓝上限，同值只算一次，魔攻仍看 MC 和 MC2"));
+        foreach (string field in new[] { "物品颜色", "NameColor", "Color" })
+            list.Add(R("物品", "*", field, Tell, "", "物品模板没有独立的名字颜色，不用装备品级代替"));
         // 其余的装备：AC、MAC 就是防御和魔防
         foreach (var (from, to, note) in new[] { ("AC", "MinAC", "防御下限"), ("AC2", "MaxAC", "防御上限"), ("MAC", "MinMAC", "魔防下限"), ("MAC2", "MaxMAC", "魔防上限") })
             list.Add(R("物品", "10 11 15 16 22 26 48 52 53 54 62 63 64", from, to, "", note));

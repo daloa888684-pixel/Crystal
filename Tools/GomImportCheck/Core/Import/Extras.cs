@@ -50,8 +50,16 @@ public sealed partial class Importer
     private void Tell(string name, string source, string state, string text) => _result.Features.Add(new(name, source, state, text));
     private void Edit(string path, Func<string, string> change) => _result.Edits.Add(new(path, change));
 
-    private ItemInfo? ItemNamed(string name) => (_itemsByName ??= Envir.Main.ItemInfoList.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)).GetValueOrDefault(name.Replace(" ", ""));
-    private Dictionary<string, ItemInfo>? _itemsByName;
+    private ItemInfo? ItemNamed(string name)
+    {
+        string key = name.Replace(" ", "");
+        if (!_itemsByName.TryGetValue(key, out var item))
+            _itemsByName[key] = item = _duplicateBaseItems.Contains(key) ? null : Envir.Main.GetItemInfo(key);
+        return item;
+    }
+
+    private readonly Dictionary<string, ItemInfo?> _itemsByName = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _duplicateBaseItems = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>搬物品之前要先知道的：参数、拆包表。</summary>
     private void ReadExtras()
@@ -510,33 +518,66 @@ public sealed partial class Importer
             }
         if (used.Count == 0) return;
 
+        var blockedItems = new Dictionary<int, string>();
+        var blockedSkills = new Dictionary<int, string>();
         var items = new Dictionary<int, ItemInfo>();
-        foreach (var table in _scan.Database.ItemTables)
-            foreach (var row in table.Rows.Select(cells => new Row(table, cells)).Where(r => r.Has("Idx") && r.Text("Idx").Length > 0))
-                if (ItemNamed(FirstText(row, "Name", "ItemName", "名称", "物品名称", "名字")) is { } item) items.TryAdd((int)Math.Clamp(row.Number("Idx"), -1, int.MaxValue), item);
+        foreach (var (id, row) in ByNumber(_scan.Database.ItemTables, "Idx", blockedItems))
+        {
+            string name = FirstText(row, "Name", "ItemName", "名称", "物品名称", "名字");
+            if (ItemNamed(name) is { } item) items[id] = item;
+            else blockedItems[id] = $"{row.Where}，物品“{name}”没找到或有重名";
+        }
         var spells = new Dictionary<int, (string Name, Spell Spell)>();
-        foreach (var table in _scan.Database.MagicTables)
-            foreach (var row in table.Rows.Select(cells => new Row(table, cells)).Where(r => r.Has("MagID") && r.Text("MagID").Length > 0))
+        foreach (var (id, row) in ByNumber(_scan.Database.MagicTables, "MagID", blockedSkills))
+        {
+            string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
+            var spell = _names.Skill(name, out string issue);
+            if (spell != Spell.None) spells[id] = (name, spell);
+            else blockedSkills[id] = $"{row.Where}，“{name}”{issue}";
+        }
+
+        Dictionary<int, Row> ByNumber(IEnumerable<Table> tables, string column, Dictionary<int, string> blocked)
+        {
+            var first = new Dictionary<int, Row>();
+            foreach (var row in tables.SelectMany(SourceRows))
             {
-                string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
-                spells.TryAdd((int)Math.Clamp(row.Number("MagID"), -1, int.MaxValue), (name, FindSpell(name)));
+                if (!int.TryParse(row.Text(column), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0) continue;
+                if (!first.TryAdd(id, row)) blocked[id] = $"{row.Where} 和 {first[id].Where} 原编号重复";
+                else if (_unmapped.Contains(row.Cells)) blocked[id] = $"{row.Where} 重名跳过";
             }
+            foreach (int id in blocked.Keys) first.Remove(id);
+            return first;
+        }
 
         var rows = new List<string>();
         int lost = 0;
         foreach (int id in used.GetValueOrDefault("技能") ?? [])
-            if (spells.TryGetValue(id, out var magic) && magic.Spell != Spell.None) rows.Add($"; {id} 号是“{magic.Name}”\r\n技能 {id} {magic.Spell}");
-            else if (id > 33) Lost($"技能 {id}", magic.Name is { Length: > 0 } name ? $"版本里叫“{name}”，引擎里没有这个技能，它的触发页不会响" : "技能表里没有这个号，它的触发页不会响");
+            if (spells.TryGetValue(id, out var magic)) rows.Add($"; {id} 号是“{magic.Name}”\r\n技能 {id} {magic.Spell}");
+            else if (!blockedSkills.ContainsKey(id) && id > 33) Lost($"技能 {id}", "技能表里没有这个号，它的触发页不会响");
         foreach (int id in used.GetValueOrDefault("DropItem") ?? [])
-            if (items.TryGetValue(id, out var item) && id > 0) rows.Add($"物品 {id} {item.Name}");
-            else if (id > 0) Lost($"物品 {id}", "物品表里没有这个号，[@DropItem] 这一页不会响");
-        foreach (int id in (used.GetValueOrDefault("PickUpItem") ?? []).Where(id => id > 0 && !items.ContainsKey(id))) Lost($"物品 {id}", "物品表里没有这个号，[@PickUpItem] 这一页可能对到别的物品上，检查一下");
+            if (items.TryGetValue(id, out var item)) rows.Add($"物品 {id} {item.Name}");
+            else if (id > 0 && !blockedItems.ContainsKey(id)) Lost($"物品 {id}", "物品表里没有这个号，[@DropItem] 这一页不会响");
+        foreach (int id in (used.GetValueOrDefault("PickUpItem") ?? []).Where(id => id > 0 && !items.ContainsKey(id) && !blockedItems.ContainsKey(id)))
+            Lost($"物品 {id}", "物品表里没有这个号，[@PickUpItem] 这一页可能对到别的物品上，检查一下");
 
         // 0 号页是“捡任何东西都触发”，不是物品表里的第 0 件
         int moved = used.GetValueOrDefault("PickUpItem")?.Count(id => id > 0 && items.ContainsKey(id)) ?? 0;
-        if (moved > 0)
+        if (moved > 0 || blockedItems.Count > 0 || blockedSkills.Count > 0)
             foreach (string name in _scan.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList())
-                _scan.Output[name] = Regex.Replace(_scan.Output[name], @"(?i)(@PickUpItem)(\d{1,8})\b", m => int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) is > 0 and var id && items.TryGetValue(id, out var item) ? m.Groups[1].Value + item.Index : m.Value);
+            {
+                // 只把冲突的入口改成普通页，保留整页内容供逐项核查。避免原号碰巧命中其他物品或默认技能。
+                string text = Regex.Replace(_scan.Output[name], @"(?im)^([ \t]*\[@)(MagSelfFunc|MagTagFuncEx|MagTagFunc|MagMonFunc|DropItem|PickUpItem)(\d{1,8})\]", m =>
+                {
+                    var blocked = m.Groups[2].Value.StartsWith("Mag", StringComparison.OrdinalIgnoreCase) ? blockedSkills : blockedItems;
+                    int id = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                    if (!blocked.TryGetValue(id, out string? why)) return m.Value;
+                    string page = m.Groups[2].Value + m.Groups[3].Value;
+                    Lost(page, $"{why}，{name} 的 [@{page}] 已停用，按原编号核对后再启用。");
+                    return m.Groups[1].Value + "GomDisabled_" + page + "]";
+                });
+                _scan.Output[name] = Regex.Replace(text, @"(?i)(@PickUpItem)(\d{1,8})\b", m =>
+                    items.TryGetValue(int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), out var item) ? m.Groups[1].Value + item.Index : m.Value);
+            }
         if (rows.Count > 0)
             Edit("Configs/GomIds.txt", old => (old.Length > 0 ? old.TrimEnd() + "\r\n;\r\n" : "") + "; 从 GOM 版本搬来的，脚本里用到的号都在这里\r\n" + string.Join("\r\n", rows) + "\r\n");
         Tell("编号触发", "Magic.DB、StdItems.DB", lost > 0 ? Partly : Moved, $"脚本里按技能号、物品号写的触发页：{rows.Count:N0} 个号写进测试服的 Configs\\GomIds.txt" + (moved > 0 ? $"，{moved:N0} 个捡物品的页换成了引擎的物品编号" : "") + (lost > 0 ? $"，{lost:N0} 个号对不上，见“明细”" : "") + "。");

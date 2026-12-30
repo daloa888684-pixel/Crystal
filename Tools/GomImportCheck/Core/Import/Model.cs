@@ -45,6 +45,7 @@ public sealed class ImportResult
     public ImportChecks Checks { get; } = new();
     public LookBook Looks { get; } = new();
     public List<Behaviour> Behaviours { get; } = [];
+    internal List<MonsterInfo> MonsterPlaceholders { get; } = [];
     public List<SameName> SameNames { get; } = [];
     public List<Lost> Lost { get; } = [];
     public List<Remark> Remarks { get; } = [];
