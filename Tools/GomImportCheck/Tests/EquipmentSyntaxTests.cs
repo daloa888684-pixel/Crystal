@@ -225,7 +225,7 @@ internal static class EquipmentSyntaxTests
             SENDMSG 6 QA-BOX-<$STR(M10)>-<$STR(M11)>
             [@Wash]
             #SAY
-            <ITEMBOX:37:12:40>放入装备。<确认/@Confirm> <检查/@Bad> <核对/@Target> <分级/@Grade> <先扣/@Before> <晋升/@Together>
+            <ITEMBOX:37:12:40>放入装备。<确认/@Confirm> <检查/@Bad> <核对/@Target> <分级/@Grade> <先扣/@Before> <晋升/@Together> <随机/@Random> <固定/@Constant> <递增/@Increase> <越界/@Outside>
             [@ItemIntoBox37]
             #ACT
             SETUPGRADEITEM 37
@@ -280,6 +280,47 @@ internal static class EquipmentSyntaxTests
             TAKE 金币 37
             SETNEWITEMVALUE -1 7 = 101
             UPDATEBOXITEM 37
+            [@Random]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOVR N25 1 99
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Constant]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOV N25 14
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Increase]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOV N25 13
+            INC N25 2
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Outside]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOVR N25 101 120
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
             [@Confirm]
             #IF
             CHECKBOXITEMCOUNT 37 1
@@ -370,14 +411,35 @@ internal static class EquipmentSyntaxTests
                     await bot.Select(npc, "@Bad", token);
                     await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
                     check("洗炼参数越界不收费", gold == bot.Gold && credit == bot.Credit, "");
+                    async Task Wash(string page, int min = 0, int max = 0)
+                    {
+                        await PutForWash();
+                        uint before = bot.Gold;
+                        int previous = bot.Bag[boxed].AddedStats[Stat.HPRatePercent];
+                        await bot.Select(npc, page, token);
+                        var message = await bot.Expect<S.Chat>(token, x =>
+                            x.Message.Contains("QA-VALUE-") || x.Message.Contains("未收取"));
+                        await bot.Ping(token);
+                        int actual = bot.Bag[boxed].AddedStats[Stat.HPRatePercent];
+                        bool valid = max > 0;
+                        bool result = valid ? actual >= min && actual <= max && message.Message.Contains($"QA-VALUE-{actual}-END")
+                            : previous == actual && message.Message.Contains("未收取");
+                        check(page + " 洗炼读数、原件和收费一致", result && bot.Credit == credit &&
+                            bot.Gold == before - (valid ? 37u : 0u) && bot.Bag[boxed].UniqueID == boxed,
+                            $"{message.Message}，实际 {actual}，金币 {before} 到 {bot.Gold}");
+                    }
+                    await Wash("@Constant", 14, 14);
+                    await Wash("@Increase", 15, 15);
+                    await Wash("@Random", 1, 99);
+                    await Wash("@Outside");
                     await PutForWash();
                     await bot.Select(npc, "@Confirm", token);
                     await bot.Expect<S.Chat>(token, p => p.Message.Contains("QA-WASH-OK"));
-                    check("确认洗炼只收约定金额", gold >= 37 && gold - 37 == bot.Gold && credit == bot.Credit, bot.Gold.ToString());
+                    check("确认洗炼只收约定金额", gold >= 148 && gold - 148 == bot.Gold && credit == bot.Credit, bot.Gold.ToString());
                 }
                 await host.StandardInput.WriteLineAsync("核对");
                 string? data = await host.StandardOutput.ReadLineAsync(token);
-                string expected = $"{worn} 2 3 0 0 {boxed} 0 0 4 12 2 {count + 2} {gold - 37} {credit}";
+                string expected = $"{worn} 2 3 0 0 {boxed} 0 0 4 12 2 {count + 2} {gold - 148} {credit}";
                 check(restore ? "重读存档逐项一致" : "服务端核对两件实例、属性、技能、总量和余额", data == expected, $"得到 {data}，预期 {expected}");
             }
             finally

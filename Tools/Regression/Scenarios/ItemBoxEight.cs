@@ -33,6 +33,28 @@ internal sealed class EightBoxProfile : FixtureProfile
             <六格/@Six> <七格/@Seven> <八格/@Eight> <老写法/@Tags> <门槛/@Gate> <标签门槛/@TagGate>
             <确认/@Take> <奖励错/@Broken> <重复扣/@Twice> <拒绝/@Fail> <错数量/@Short> <老扣法/@Del>
             <按名/@Named> <关联/@Linked> <费用/@Fee>
+            <洗炼/@Roll> <核对/@HighRoll> <读数/@Stored>
+            [@HighRoll]
+            #ACT
+            SETUPGRADEITEM 0
+            TAKEGOLD 7
+            DELBOXITEM 1 1
+            MOVR U705 101 110
+            SETNEWITEMVALUE -1 7 = <$STR(U705)>
+            UPDATEBOXITEM 0
+            [@Stored]
+            #ACT
+            LOCALMESSAGE "QA-STORED-<$STR(U705)>" System
+            [@Roll]
+            #ACT
+            SETUPGRADEITEM 0
+            TAKEGOLD 7
+            DELBOXITEM 1 1
+            MOVR N25 2 89
+            INC N25 2
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 0
+            LOCALMESSAGE "QA-ITEM-<$STR(N25)>" System
             [@Six]
             #ACT
             OPENMULTIITEMBOX 6
@@ -127,6 +149,50 @@ internal sealed class EightBoxProfile : FixtureProfile
 
 internal static partial class Scenarios
 {
+    [Scenario(1618, "付费洗炼共用抽值、材料原件与重新登录")]
+    public static async Task<string> PaidElementRoll(string root, string evidence, CancellationToken token)
+    {
+        await using var lab = new Lab(root, Path.Combine(evidence, "洗炼核对"));
+        const int port = Lab.FirstPort;
+        await lab.Start(port, token, "eight-boxes");
+        ulong[] ids;
+        uint before;
+        int rolled;
+        using (var bot = await Join(1, port, false, token, uiVersion: C.ClientVersion.EightItemBoxVersion, multiItemBox: true))
+        {
+            ids = bot.Bag.Keys.Order().ToArray();
+            before = bot.Gold;
+            async Task Select(string page)
+            {
+                await OpenBoxTest(bot, "@Eight", 8, token);
+                await PutBoxTest(bot, 0, ids[0], token);
+                await PutBoxTest(bot, 1, ids[1], token);
+                await ClickBoxTest(bot, page, token);
+            }
+            await Select("@HighRoll");
+            await bot.Expect<S.Chat>(token, c => c.Message.Contains("未收取"));
+            await ClickBoxTest(bot, "@Stored", token);
+            await bot.Expect<S.Chat>(token, c => c.Message == "QA-STORED-0");
+            Check.That(bot.Gold == before && bot.Bag.Keys.Order().SequenceEqual(ids) &&
+                bot.Bag[ids[0]].AddedStats[Stat.HPRatePercent] == 0, "越界时不应写变量、收费或改动物品");
+            await Select("@Roll");
+            var msg = await bot.Expect<S.Chat>(token, c => c.Message.StartsWith("QA-ITEM-"));
+            await bot.Ping(token);
+            rolled = bot.Bag[ids[0]].AddedStats[Stat.HPRatePercent];
+            Check.That(rolled is >= 4 and <= 91 && msg.Message == $"QA-ITEM-{rolled}", $"洗炼读数不符，收到 {msg.Message}，装备 {ids[0]} 生命百分比 {rolled}，金币 {before} 到 {bot.Gold}");
+            Verify(bot);
+        }
+        await lab.Stop();
+        await lab.Start(port, token, "resume-node");
+        using var back = await Join(1, port, false, token);
+        Verify(back);
+        return "越界保留余额、材料和原变量，成功时只收一份，原装备属性与脚本读数和重启后相同";
+
+        void Verify(Bot actor) => Check.That(actor.Gold == before - 7 &&
+            actor.Bag.Keys.Order().SequenceEqual(ids.Where(id => id != ids[1])) &&
+            actor.Bag[ids[0]].AddedStats[Stat.HPRatePercent] == rolled, "洗炼费用、材料或原装备写回结果有误");
+    }
+
     [Scenario(1568, "旧端六格可用，八格强化先提示更新且不收费")]
     public static async Task<string> BoxLegacyGate(string root, string evidence, CancellationToken token)
     {

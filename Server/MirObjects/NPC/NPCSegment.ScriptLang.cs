@@ -360,6 +360,15 @@ namespace Server.MirObjects
 
         private static Random SLRandom => RandomProvider.GetThreadRandom();
 
+        // 单上限从零开始，不含上限。写两个端点时沿用原来的双闭区间。
+        private static long RollScriptNumber(long first, long? second = null)
+        {
+            if (!second.HasValue) return first <= 0 ? 0 : SLRandom.NextInt64(0, first);
+            long last = second.Value;
+            if (first > last) (first, last) = (last, first);
+            return SLRandom.NextInt64(first, last == long.MaxValue ? last : last + 1);
+        }
+
         #endregion
 
         #region 检查
@@ -594,7 +603,7 @@ namespace Server.MirObjects
                         {
                             //GOM 写法：MOVR U1 100 = 0 到 99
                             if (!SLLong(player, p[2], out long n, "MOVR 的范围")) return;
-                            SLSet(player, target, n <= 0 ? 0 : SLRandom.NextInt64(0, n));
+                            SLSet(player, target, RollScriptNumber(n));
                             return;
                         }
                         goto case "RANDOMNUM";
@@ -602,8 +611,7 @@ namespace Server.MirObjects
                 case "RANDOMNUM":
                     {
                         if (!SLLong(player, p[2], out long a, cmd + " 的最小值") || !SLLong(player, p[3], out long b, cmd + " 的最大值")) return;
-                        if (a > b) (a, b) = (b, a);
-                        SLSet(player, target, b == long.MaxValue ? SLRandom.NextInt64(a, b) : SLRandom.NextInt64(a, b + 1));
+                        SLSet(player, target, RollScriptNumber(a, b));
                         return;
                     }
                 case "RANDOMWEIGHT":

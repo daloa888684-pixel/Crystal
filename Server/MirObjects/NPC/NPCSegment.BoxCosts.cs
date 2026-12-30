@@ -8,8 +8,9 @@ public partial class NPCSegment
     // 标签框本来在发对话时才开。载入时分开记录两支，先拦不支持的客户端，不能等扣完再看。
     internal int SayBoxSlots, ElseBoxSlots;
 
-    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts)
+    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts, out Dictionary<NPCActions, long> wash)
     {
+        wash = null;
         int size = ReferenceEquals(acts, ActList) ? SayBoxSlots : ElseBoxSlots;
         bool expanded = ItemBoxSystem.IsExtended(player);
         bool costs = false, changes = false, pays = false, upgrade = false;
@@ -61,12 +62,18 @@ public partial class NPCSegment
         bool paidUpgrade = upgrade && paid;
         if (promotion && !PromotionReady(player, acts)) return false;
         if (!promotion && !paidUpgrade && !(extended && costs)) return true;
-        return CheckBoxCosts(player, acts, promotion, paidUpgrade);
+        // 只为本次确认预留洗炼结果。循环中同一行可能运行多次，不能共用一次抽值。
+        if (paidUpgrade && acts.Any(a => a.Type == ActionType.ItemBox &&
+                a.Params is ["SETNEWITEMVALUE", _, _, _, var amount] && !int.TryParse(amount, out _)) &&
+            !acts.Any(a => a.Type == ActionType.GomFlow && a.Params[0] == "WHILE"))
+            wash = new();
+        return CheckBoxCosts(player, acts, promotion, paidUpgrade, wash);
     }
 
     // 框内仍是背包中的原件。先按本次选中的 #ACT 或 #ELSEACT 顺序核对数量，
     // 普通扣物和按格收取共用同一份余量，全部通过才由原命令实际扣发。
-    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts, bool promotion, bool paidUpgrade)
+    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts, bool promotion, bool paidUpgrade,
+        Dictionary<NPCActions, long> wash)
     {
         var left = new Dictionary<ulong, int>();
         var money = new Dictionary<ActionType, long>();
@@ -74,11 +81,13 @@ public partial class NPCSegment
         var returned = new HashSet<int>();
         bool closed = false, unknownWrite = false;
         HashSet<string> changed = null;
+        var values = wash == null ? null : new CostValues(player, wash);
         UserItem linked = ScriptTriggers.LinkedByScript(player, out bool hasLink);
         UserItem upgrading = null;
         foreach (var act in acts)
         {
             using var here = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+            values?.Observe(act);
             string error = Check(act);
             if (error == null) continue;
             ScriptPoint.RejectCost(error);
@@ -109,8 +118,9 @@ public partial class NPCSegment
             switch (act.Type)
             {
                 // 收料参数依赖本段刚写的变量时，不能拿执行前的旧值当成实际数量。
+                case ActionType.ClassicGom or ActionType.ClassicGomWorld when paidUpgrade && raw is ["MOV" or "INC" or "DEC", _, ..]:
                 case ActionType.Mov or ActionType.Calc or ActionType.ScriptVar:
-                    string target = act.Type == ActionType.ScriptVar ? raw[1] : raw[0].TrimStart('%');
+                    string target = act.Type is ActionType.Mov or ActionType.Calc ? raw[0].TrimStart('%') : raw[1];
                     if (SLTarget(player, target, out var write))
                         (changed ??= new(StringComparer.OrdinalIgnoreCase)).Add(write.Key);
                     else unknownWrite = true;
@@ -146,6 +156,14 @@ public partial class NPCSegment
             var p = new List<string>(raw.Count);
             foreach (string arg in raw)
             {
+                // 只替换已算定的元素数值。费用、数量、装备位置都继续走原来的核对。
+                if (values != null && act.Type == ActionType.ItemBox && p.Count == 4 &&
+                    (arg.StartsWith('%') || ClassicGomWrapped.IsMatch(arg) || ScriptVars.TryParseVar(arg, out _)) &&
+                    values.Read(arg, plainVariable: true) is { } prepared && prepared != arg)
+                {
+                    p.Add(prepared);
+                    continue;
+                }
                 string value = arg;
                 if (!TryTradeValue(player, ref value, changed, unknownWrite) ||
                     act.Type is (ActionType.ClassicGom or ActionType.VarsFetch or ActionType.ItemBox) &&
@@ -156,8 +174,9 @@ public partial class NPCSegment
 
             if (act.Type == ActionType.ItemBox)
             {
-                string error = ReadElementChange(player, p, out string position, out _, out _);
+                string error = ReadElementChange(player, p, out string position, out _, out int washAmount);
                 if (error != null) return error;
+                if (wash != null && p[4] != raw[4]) wash[act] = washAmount;
                 if (!ItemBoxSystem.TryGetBoxSlot(position, out int boxSlot)) return "洗炼格号有误";
                 var target = boxSlot == 0 && hasLink ? linked : InBox(boxSlot);
                 if (!CanChangeEtUpgradeCount(player, target) || !PlayerObject.CanUseAsMaterial(target) ||
