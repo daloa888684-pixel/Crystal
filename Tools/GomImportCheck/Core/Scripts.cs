@@ -175,7 +175,7 @@ public sealed partial class ScriptConverter
     private string Constant(string text) => _constants.Count == 0 || !text.Contains("($") ? text :
         Regex.Replace(text, @"\((\$[^()\s]+)\)", m => _constants.GetValueOrDefault(m.Groups[1].Value, m.Value));
 
-    public void Convert()
+    public void Convert(string? server = null)
     {
         // 输入框：引擎把玩家填的字放进同号的 S 变量
         foreach (var (_, text) in _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines))
@@ -183,6 +183,7 @@ public sealed partial class ScriptConverter
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
+        PrepareButtons(server);
         NameCalls();
         ReadMetrics();
         SpreadWindows();
@@ -264,6 +265,7 @@ public sealed partial class ScriptConverter
         if (doc.Kind != ScriptKind.Global) return page.Label;
 
         // 全局脚本里没有别的页面跳过来的，就是等引擎触发的
+        if (MenuCallback(page.Label) is { } callback) return Mapped(callback, "主界面按钮点击后执行", false);
         if (_engine.AutoLoadsPage($"[{bare}]"))
         {
             Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
@@ -303,7 +305,7 @@ public sealed partial class ScriptConverter
     private static bool IsTrigger(ScriptDoc doc, ScriptPage page, HashSet<string> links) =>
         doc.Kind == ScriptKind.Robot || doc.Kind == ScriptKind.Global && !links.Contains(Bare(page.Label)) && !Asked.IsMatch(page.Label);
 
-    private static readonly Regex Asked = new(@"^\[@(StdModeFunc\d|UserCmd\d|_UseItem\(|_CustomCommand\()", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex Asked = new(@"^\[@(StdModeFunc\d|ButtonClick\d|UserCmd\d|_UseItem\(|_CustomCommand\()", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private List<string> Checked(ScriptDoc doc, ScriptPage page, HashSet<string> links)
     {
@@ -600,7 +602,8 @@ public sealed partial class ScriptConverter
             if (!check && Jump.IsMatch(line))
                 foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>]+")) CheckPage(doc, number, PageLink(link.Value), line);
             line = FixLinks(line);
-            var rewrite = _rewriter.Line(line, check, robot, section == Section.Or);
+            var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
+                ?? _rewriter.Line(line, check, robot, section == Section.Or);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);
             foreach (Match token in Regex.Matches(line, @"<\$[^<>]+>")) Token(doc, number, token.Value, line);
@@ -968,6 +971,7 @@ public sealed partial class ScriptConverter
             if (repeated.Count > 0) _result.Warnings.Add($"{doc.Name} 里有 {repeated.Count} 个页面写重复了，GOM 只用第一个，改好的也只留第一个：{string.Join("、", repeated.Take(8))}{(repeated.Count > 8 ? " 等" : "")}");
         }
         MapQuests(bodies, merged.Keys, Add);
+        ResetMenu(Add);
         ResetVariables(Add);
         if (merged.Count == 0) return;
         if (!merged.ContainsKey("[@Main]")) { order.Insert(0, "[@Main]"); merged["[@Main]"] = ["#ACT", "BREAK"]; }

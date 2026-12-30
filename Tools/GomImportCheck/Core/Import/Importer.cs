@@ -35,7 +35,7 @@ public sealed partial class Importer
     {
         progress ??= _ => { };
         options = Checked(options);
-        var scan = Scanner.ForImport(options.Version, progress, options.Pictures);
+        var scan = Scanner.ForImport(options.Version, progress, options.Pictures, options.Server);
         return RunChecked(options, scan, progress, false);
     }
 
@@ -83,6 +83,8 @@ public sealed partial class Importer
         FindBroken();
         ReadTables();
         ReadExtras();
+        if (_scan.Output.TryGetValue(ScriptConverter.MenuFile, out var menu))
+            Edit(ScriptConverter.MenuFile, old => old.TrimEnd('\r', '\n') + menu);
         _lastRespawn = Envir.Main.RespawnIndex;
         var before = Snapshot();
         (_oldMaps, _oldNpcs) = ([.. Envir.Main.MapInfoList], [.. Envir.Main.NPCInfoList]);
