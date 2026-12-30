@@ -1221,7 +1221,7 @@ namespace Server.MirObjects
                     player.Enqueue(new S.NPCSell { PricePercent = Settings.GoodsSellPercent });
                     break;
                 case RepairKey:
-                    player.Enqueue(new S.NPCRepair { Rate = QuoteRate(player, shop: false) });
+                    player.Enqueue(new S.NPCRepair { Rate = QuoteRate(player, shop: false), LosesDurability = Settings.NormalRepairLosesDurability });
                     break;
                 case SRepairKey:
                     player.SpecialRepairQuoteMultiplier = Settings.SpecialRepairPriceMultiplier;

@@ -22,6 +22,7 @@ namespace Client.MirScenes.Dialogs
 
         private InventoryDialog _inventory;
         private string _layoutKey = string.Empty;
+        private readonly ClientRules.BagPanelState _panel = new();
 
         public BagSlotDialog(CharacterDialog owner, MirGridType gridType)
         {
@@ -85,13 +86,12 @@ namespace Client.MirScenes.Dialogs
             if (gridType == MirGridType.Equipment && GameScene.Scene != null)
             {
                 _inventory = GameScene.Scene.InventoryDialog;
-                if (_inventory != null) _inventory.BeforeDraw += Inventory_BeforeDraw;
+                if (_inventory != null)
+                {
+                    _inventory.BeforeDraw += Inventory_BeforeDraw;
+                    _inventory.VisibleChanged += Inventory_VisibleChanged;
+                }
             }
-
-            BeforeDraw += (o, e) =>
-            {
-                if (!ShouldShow()) Hide();
-            };
         }
 
         /// <summary>专属格，下标 0 = 身上装备下标 24。给 CharacterDialog.Grid 用。</summary>
@@ -100,16 +100,47 @@ namespace Client.MirScenes.Dialogs
             return index >= 0 && index < Cells.Length ? Cells[index] : null;
         }
 
-        private void Inventory_BeforeDraw(object sender, EventArgs e)
+        private static bool Covered
         {
-            if (!ShouldShow())
+            get
             {
-                if (Visible) Hide();
-                return;
+                var scene = GameScene.Scene;
+                return scene?.TrustMerchantDialog?.Visible == true || scene?.StorageDialog?.Visible == true ||
+                       scene?.TradeDialog?.Visible == true || scene?.GuestTradeDialog?.Visible == true;
             }
+        }
 
-            if (!Visible) Show();
-            RefreshLayout();
+        // 窗口打开后立即让出鼠标，不等背包的下一次绘制。
+        public override bool Visible
+        {
+            get => base.Visible && _inventory?.Visible == true && !Covered;
+            set => base.Visible = value;
+        }
+
+        public override void Hide()
+        {
+            _panel.SetExpanded(false);
+            base.Visible = false;
+        }
+
+        public override void Show()
+        {
+            _panel.SetExpanded(true);
+            UpdatePanel();
+        }
+
+        private void Inventory_VisibleChanged(object sender, EventArgs e)
+        {
+            if (!_inventory.Visible) UpdatePanel();
+        }
+
+        private void Inventory_BeforeDraw(object sender, EventArgs e) => UpdatePanel();
+
+        private void UpdatePanel()
+        {
+            bool open = _inventory is { IsDisposed: false, Visible: true };
+            base.Visible = _panel.Update(open, open && ShouldShow(), Covered);
+            if (Visible) RefreshLayout();
         }
 
         private bool SlotVisible(BagSlotTable t, int i)
@@ -195,7 +226,10 @@ namespace Client.MirScenes.Dialogs
         protected override void Dispose(bool disposing)
         {
             if (disposing && _inventory != null)
+            {
                 _inventory.BeforeDraw -= Inventory_BeforeDraw;
+                _inventory.VisibleChanged -= Inventory_VisibleChanged;
+            }
             _inventory = null;
             base.Dispose(disposing);
         }

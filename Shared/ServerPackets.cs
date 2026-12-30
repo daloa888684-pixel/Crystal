@@ -3335,14 +3335,18 @@ namespace ServerPackets
     {
         public override short Index { get { return (short)ServerPacketIds.NPCRepair; } }
         public float Rate;
+        public bool? LosesDurability;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             Rate = reader.ReadSingle();
+            LosesDurability = reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadBoolean() : null;
         }
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(Rate);
+            // 旧客户端只读前面的费率。没有附加字段的旧报价仍能原样读写。
+            if (LosesDurability.HasValue) writer.Write(LosesDurability.Value);
         }
     }
     public sealed class NPCSRepair : Packet

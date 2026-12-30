@@ -8,7 +8,13 @@ namespace Regression;
 internal class GuardPlayerProfile : FixtureProfile
 {
     public override string Name => "qa-guard-player";
-    public override void Config() => File.WriteAllText("Configs/MonsterRarity.ini", "[General]\nEnabled=False\n");
+    public override void Config()
+    {
+        File.WriteAllText("Configs/MonsterRarity.ini", "[General]\nEnabled=False\n");
+        // 玩家暴击封顶 18。仅此角色样例用 6 倍，确保第一次击杀能核对暴击包。
+        if (Name == "qa-guard-player")
+            File.AppendAllText("Configs/Setup.ini", "\n[Items]\nCriticalRateWeight=6\n");
+    }
     public override void World(Envir world)
     {
         var target = world.MonsterInfoList.Single(m => m.Index == 1);
