@@ -1,20 +1,9 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Net;
 using GomImportCheck.Import;
 using Regression;
 using C = ClientPackets;
 using S = ServerPackets;
-
-namespace Regression
-{
-    /// <summary>自动测试里的机器人只认隔离服的端口和地址，这里给它搬入测试用的那一个。</summary>
-    internal static class Lab
-    {
-        public const int FirstPort = 17761, LastPort = 17769;
-        public static IPAddress Address(int port) => IPAddress.Parse("127.0.0.47");
-    }
-}
 
 namespace GomImportCheck.Tests
 {
@@ -125,27 +114,7 @@ namespace GomImportCheck.Tests
                 {
                     // 用样例里的武器单独买卖，药和打造材料保持原样。
                     var weapon = list.List.Single(i => bot.Items[i.ItemIndex].Name == "木剑");
-                    weapon.Info = bot.Items[weapon.ItemIndex];
-                    uint cost = (uint)(weapon.Price() * list.Rate);
-                    uint start = bot.Gold;
-                    long count = await Quantity(weapon.ItemIndex);
-                    var held = await Buy(weapon.Info.Name);
-                    held.Info = weapon.Info;
-                    await bot.Ping(token);
-                    if (cost == 0 || start - bot.Gold != cost || await Quantity(weapon.ItemIndex) != count + 1)
-                        throw new InvalidOperationException("买入金额或背包增加量不符");
-
-                    await bot.Call(npc.ObjectID, token);
-                    await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0);
-                    await bot.Select(npc.ObjectID, "@SELL", token);
-                    var quote = await bot.Expect<S.NPCSell>(token);
-                    uint refund = held.ShopSellPrice(quote.PricePercent);
-                    await bot.Send(new C.SellItem { UniqueID = held.UniqueID, Count = 1 }, token);
-                    await bot.Expect<S.SellItem>(token, s => s.Success && s.UniqueID == held.UniqueID && s.Count == 1);
-                    var paid = await bot.Expect<S.GainedGold>(token);
-                    if (paid.Gold != refund || bot.Gold != start - cost + refund || await Quantity(weapon.ItemIndex) != count)
-                        throw new InvalidOperationException("卖回金额、差价或背包减少量不符");
-                    done.Add($"买入 {cost}，卖回 {refund}，差价 {(long)cost - refund}，背包 {count}→{count + 1}→{count}");
+                    done.Add(await TrialRobot.Trade(bot, npc.ObjectID, list, weapon, Quantity, token));
 
                     await bot.Call(npc.ObjectID, token);
                     await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0);
@@ -180,34 +149,7 @@ namespace GomImportCheck.Tests
                     done.Add($"打造出“{craft}”");
                 }
 
-                await bot.Until(() => bot.Monsters.Values.Any(m => m.Name == prey && !m.Dead), token, 40);
-                // 怪会走动，所以每一步都重新看它在哪：不挨着就走一步，挨着就砍一刀
-                var hit = new HashSet<uint>();
-                S.ObjectDied? died = null;
-                for (int step = 0; step < 90 && died == null; step++)
-                {
-                    var near = bot.Monsters.Values.Where(m => m.Name == prey && !m.Dead).OrderBy(m => Functions.MaxDistance(m.Location, bot.Location)).FirstOrDefault();
-                    if (near == null) { await Task.Delay(1000, token); await bot.Ping(token); continue; }
-                    var way = Functions.DirectionFromPoint(bot.Location, near.Location);
-                    if (Functions.MaxDistance(near.Location, bot.Location) <= 1)
-                    {
-                        if (hit.Count == 0) done.Add($"走到怪物旁边 {bot.Location.X},{bot.Location.Y}");
-                        hit.Add(near.ObjectID);
-                        await bot.Attack(way, token);
-                        await Task.Delay(1500, token);
-                        await bot.Ping(token);
-                        if (bot.HasBuffered<S.ObjectDied>(d => hit.Contains(d.ObjectID))) died = await bot.Expect<S.ObjectDied>(token, d => hit.Contains(d.ObjectID));
-                        continue;
-                    }
-                    var from = bot.Location;
-                    await bot.Walk(way, token);
-                    await bot.Ping(token);
-                    // 被别的怪挡住就换个方向绕一步
-                    if (bot.Location == from) { await Task.Delay(300, token); await bot.Walk((MirDirection)(((int)way + 1 + step % 2 * 6) % 8), token); await bot.Ping(token); }
-                    await Task.Delay(550, token);
-                }
-                if (died == null) throw new InvalidOperationException($"砍了很久没打死，人在 {bot.Location.X},{bot.Location.Y}");
-                done.Add($"打死“{prey}”");
+                await TrialRobot.Fight(bot, prey, done.Add, token);
 
                 await bot.Until(() => bot.Drops.Values.Any(d => d.Name == loot), token);
                 var drop = bot.Drops.Values.First(d => d.Name == loot);

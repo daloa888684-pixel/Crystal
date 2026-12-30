@@ -15,6 +15,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
         // 搬完试开服时，自己再开一个自己，在里面跑引擎
         if (args is [TrialStart.Argument, var server, var report]) return TrialStart.Host(server, report);
         if (args.Contains("--检查") || args.Contains("--搬入")) return RunCommand(args);
