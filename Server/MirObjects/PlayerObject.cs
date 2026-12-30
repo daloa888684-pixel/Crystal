@@ -1899,7 +1899,7 @@ namespace Server.MirObjects
             // NoPets: freeze combat pets while allowing pickup creatures to keep working
             if (CurrentMap.Info.NoPets)
             {
-                bool restrictedPetFound = false;
+                bool waitingPetFound = false;
 
                 foreach (var pet in Pets)
                 {
@@ -1911,10 +1911,11 @@ namespace Server.MirObjects
 
                     // small visual nudge
                     pet.Broadcast(new S.ObjectTurn { Direction = pet.Direction, Location = pet.CurrentLocation });
-                    restrictedPetFound = true;
+                    // 独立副本和镜像关闭时会收回宝宝，由清场处提示，不能先说会在原地等。
+                    waitingPetFound |= pet.CurrentMap?.DungeonInstance != true;
                 }
 
-                if (restrictedPetFound)
+                if (waitingPetFound)
                     ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.PetsNotAllowedOnMap), ChatType.System);
             }
 
