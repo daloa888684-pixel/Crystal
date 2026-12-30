@@ -388,6 +388,9 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(Settings.Resolution != 800 ? 899 : 675, Settings.Resolution != 800 ? -463 : -295),
                 Visible = Settings.ModeView
             };
+
+            if (LayoutStore.Apply(this, nameof(MainDialog), Settings.Resolution > 1024 ? "宽屏" : "标准", 0) > 0)
+                Location = new Point(Settings.ScreenWidth / 2 - Size.Width / 2, Settings.ScreenHeight - Size.Height);
         }
 
         public void Process()
@@ -727,6 +730,8 @@ namespace Client.MirScenes.Dialogs
                 Sound = SoundList.None,
             };
             PositionBar.OnMoving += PositionBar_OnMoving;
+            if (LayoutStore.Apply(this, nameof(ChatDialog), "四行", 0) > 0)
+                Location = new Point(Location.X, Settings.ScreenHeight - 30 - Size.Height);
         }
 
         public void SetChatText(string newText)
@@ -1288,6 +1293,7 @@ namespace Client.MirScenes.Dialogs
             if (++WindowSize >= 3) WindowSize = 0;
 
             int y = DisplayRectangle.Bottom;
+            LayoutStore.Restore(this);
             switch (WindowSize)
             {
                 case 0:
@@ -1316,10 +1322,9 @@ namespace Client.MirScenes.Dialogs
                     break;
             }
 
-            Location = new Point(Location.X, y - Size.Height);
-
             UpdateBackground();
-
+            LayoutStore.Apply(this, nameof(ChatDialog), PanelLayouts.States(nameof(ChatDialog))[WindowSize], 0);
+            Location = new Point(Location.X, y - Size.Height);
             Update();
         }
 
@@ -1560,6 +1565,9 @@ namespace Client.MirScenes.Dialogs
             };
 
             ToggleChatFilter("All");
+            bool arranged = LayoutStore.Apply(this, nameof(ChatControlBar), "常规", 0) > 0;
+            if (GameScene.Scene.ChatDialog is { } chat && (arranged || chat.Location.Y != Settings.ScreenHeight - 97))
+                Location = new Point(Location.X, chat.Location.Y - Size.Height);
         }
 
         public void ToggleChatFilter(string chatFilter)
@@ -1997,6 +2005,7 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(230, 125),
                 Visible = false
             };
+            LayoutStore.Apply(this, nameof(MiniMapDialog), "展开", 0);
         }
 
         private void MiniMapDialog_AfterDraw(object sender, EventArgs e)
@@ -2184,30 +2193,21 @@ namespace Client.MirScenes.Dialogs
             Redraw();
         }
 
-        private void SetSmallMode()
+        private void SetSmallMode() => SetMapFrame(false);
+
+        private void SetBigMode() => SetMapFrame(true);
+
+        private void SetMapFrame(bool expanded)
         {
-            Index = 2091;
+            LayoutStore.Restore(this);
+            Index = expanded ? 2090 : 2091;
             int y = Size.Height - 23;
             MailButton.Location = new Point(4, y);
             NewMail.Location = new Point(5, y + 1);
             BigMapButton.Location = new Point(25, y);
             LocationLabel.Location = new Point(46, y);
             LightSetting.Location = new Point(102, y);
-
-            GameScene.Scene.DuraStatusPanel.Location = new Point(GameScene.Scene.MiniMapDialog.Location.X + 86,
-            GameScene.Scene.MiniMapDialog.Size.Height);
-        }
-
-        private void SetBigMode()
-        {
-            Index = 2090;
-            int y = Size.Height - 23;
-            MailButton.Location = new Point(4, y);
-            NewMail.Location = new Point(5, y + 1);
-            BigMapButton.Location = new Point(25, y);
-            LocationLabel.Location = new Point(46, y);
-            LightSetting.Location = new Point(102, y);
-
+            LayoutStore.Apply(this, nameof(MiniMapDialog), expanded ? "展开" : "收起", 0);
             GameScene.Scene.DuraStatusPanel.Location = new Point(GameScene.Scene.MiniMapDialog.Location.X + 86,
             GameScene.Scene.MiniMapDialog.Size.Height);
         }
