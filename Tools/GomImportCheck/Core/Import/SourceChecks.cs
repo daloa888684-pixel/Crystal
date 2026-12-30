@@ -16,6 +16,8 @@ namespace GomImportCheck.Import
         internal List<(string To, int Line, string From, string X, string Y)> Entrances { get; } = [];
         internal List<StartChoice> Starts { get; } = [];
         internal List<Npc> Npcs { get; } = [];
+        internal sealed record Spawn(string Table, int Line, string Map, int X, int Y, string Name, bool Guard);
+        internal List<Spawn> Spawns { get; } = [];
         internal Locations Scripts { get; } = new();
         internal Locations Buttons { get; } = new();
     }

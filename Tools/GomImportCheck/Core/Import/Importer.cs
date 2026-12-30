@@ -904,8 +904,10 @@ public sealed partial class Importer
             map.MiniMap = (ushort)Pick(LookBook.MiniMap, number, _oldMaps.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase))?.MiniMap is > 0 and var own ? own : null);
 
         var world = Envir.Main;
+        int index = -1;
         foreach (string line in _scan.Output.GetValueOrDefault("导入用/MonGen.txt", "").Split("\r\n", StringSplitOptions.RemoveEmptyEntries))
         {
+            index++;
             string[] c = line.Split(',');
             var map = world.MapInfoList.Find(m => m.FileName.Equals(c[0], StringComparison.OrdinalIgnoreCase));
             var monster = c.Length == 8 ? world.GetMonsterInfo(c[3]) : null;
@@ -919,6 +921,7 @@ public sealed partial class Importer
             {
                 MonsterIndex = monster.Index, Location = new(int.Parse(c[1]), int.Parse(c[2])), Spread = ushort.Parse(c[4]), Count = ushort.Parse(c[5]), Delay = ushort.Parse(c[6]), Direction = byte.Parse(c[7]), RespawnIndex = ++world.RespawnIndex,
             });
+            _result.Checks.SpawnTargets[index] = map.Respawns[^1];
             Count("刷怪")[0]++;
         }
     }
@@ -931,8 +934,10 @@ public sealed partial class Importer
         // 搬地图时编号已经改过，读 NPC 列表时按现在的编号找
         edit.MapInfoList.Clear();
         foreach (var map in staged) edit.MapInfoList.Add(world.MapInfoList.Find(m => m.FileName.Equals(map.FileName, StringComparison.OrdinalIgnoreCase)) ?? map);
+        int index = -1;
         foreach (string line in _scan.Output.GetValueOrDefault("导入用/NPC.csv", "").Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1))
         {
+            index++;
             int count = edit.NPCInfoList.Count;
             // 引擎按大小写完全一样找地图，版本里常常大小写混写
             string[] cells = line.Split(',');
@@ -942,6 +947,7 @@ public sealed partial class Importer
                 NPCInfo.FromText(string.Join(',', cells));
             }
             if (edit.NPCInfoList.Count == count) { Count("NPC")[3]++; Note("NPC", line, "引擎没有收下这一行", true); }
+            else _result.Checks.NpcTargets[index] = edit.NPCInfoList[^1];
         }
         foreach (var npc in edit.NPCInfoList) _result.Looks.Use(LookBook.Npc, npc.Image.ToString(CultureInfo.InvariantCulture), npc.Name);
         _result.Looks.Settle(LookBook.Npc, entry =>

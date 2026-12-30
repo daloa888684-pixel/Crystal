@@ -99,6 +99,7 @@ public sealed partial class Importer
         Castles();
         Speech();
         Parameters();
+        ConfigItems();
         Suits();
         Numbers();
         if (_scan.Version.Files.Any(f => f.Name.StartsWith("MonUseItems/", StringComparison.OrdinalIgnoreCase))) Tell("人形怪的装备", "MonUseItems", NotThere, "引擎的怪物没有“穿装备”这一说，人形怪搬过来是普通怪物，外观要自己找一个像的");
