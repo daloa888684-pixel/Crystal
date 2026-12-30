@@ -29,6 +29,7 @@ namespace Server.MirObjects
         public List<NPCChecks> CheckList = new List<NPCChecks>();
         public List<NPCActions> ActList = new List<NPCActions>(), ElseActList = new List<NPCActions>();
         public List<string> Say, ElseSay, Buttons, ElseButtons, GotoButtons;
+        internal Dictionary<(bool Passed, string Link), ScriptPoint> LinkSources;
 
         public string Param1;
         public int Param1Instance, Param2, Param3;

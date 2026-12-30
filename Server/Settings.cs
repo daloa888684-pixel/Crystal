@@ -219,6 +219,9 @@ namespace Server
                           RestedMaxBonus = 24,
                           NewbieGuildMaxSize = 1000;
 
+        internal static void ReportMissingSummon(string key, string name) =>
+            Reader.ReportInvalid("Game", key, string.IsNullOrWhiteSpace(name) ? "召唤怪物名称为空" : $"找不到召唤怪物「{name}」");
+
         public static string NewbieGuild = "NewbieGuild",
                              SkeletonName = "BoneFamiliar",
                              ShinsuName = "Shinsu",
