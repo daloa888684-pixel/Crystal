@@ -35,7 +35,17 @@ namespace GomImportCheck.Tests
             // 引擎不让一个地址一小时内建很多账号和角色，测试里把记录随时清掉
             using var forget = new System.Threading.Timer(_ => Server.MirEnvir.Envir.ConnectionLogs.Clear(), null, 0, 5);
             Console.WriteLine(start.Started ? "开好了" : "没开起来 " + string.Join("；", start.Problems));
-            Console.ReadLine();
+            // 自检时从主循环读取刚成交的余额和背包数，对照客户端实收。空行仍然结束。
+            while (int.TryParse(Console.ReadLine(), out int index))
+            {
+                var world = Server.MirEnvir.Envir.Main;
+                world.RunOnMainLoop(() =>
+                {
+                    var player = world.Players.Single();
+                    long count = player.Info.Inventory.Where(i => i?.ItemIndex == index).Sum(i => (long)i.Count);
+                    Console.WriteLine($"{player.Account.Gold} {count}");
+                }).GetAwaiter().GetResult();
+            }
             // 走不下去时，服务端说过的话最有用
             while (Server.MessageQueue.Instance.MessageLog.TryDequeue(out string? text)) Console.Write(text);
             return 0;
@@ -79,11 +89,27 @@ namespace GomImportCheck.Tests
                 await bot.Select(npc.ObjectID, "@BUY", token);
                 var list = await bot.Expect<S.NPCGoods>(token, null, 6);
                 await bot.Until(() => list.List.All(i => bot.Items.ContainsKey(i.ItemIndex)), token);
+                async Task<long> Quantity(int index)
+                {
+                    await host.StandardInput.WriteLineAsync(index.ToString());
+                    var response = (await host.StandardOutput.ReadLineAsync(token))?.Split(' ');
+                    if (response is not [var balance, var count] || !uint.TryParse(balance, out var serverGold) ||
+                        serverGold != bot.Gold || !long.TryParse(count, out long amount))
+                        throw new InvalidOperationException("账面和实际金币不一致");
+                    return amount;
+                }
                 var wanted = list.List.First(i => bot.Items[i.ItemIndex].Name == goods);
+                long beforeBuy = parts == null ? 0 : await Quantity(wanted.ItemIndex);
                 uint gold = bot.Gold;
                 await bot.Send(new C.BuyItem { ItemIndex = wanted.UniqueID, Count = 1, Type = PanelType.Buy }, token);
                 var bought = await bot.Expect<S.GainedItem>(token, i => i.Item.ItemIndex == wanted.ItemIndex);
                 await bot.Until(() => bot.Gold < gold, token);
+                if (parts != null)
+                {
+                    wanted.Info = bot.Items[wanted.ItemIndex];
+                    if (gold - bot.Gold != (uint)(wanted.Price() * list.Rate) || await Quantity(wanted.ItemIndex) != beforeBuy + 1)
+                        throw new InvalidOperationException("买药的单价或入包数量不符");
+                }
                 done.Add($"在“{shop}”买到“{goods}”，花了 {gold - bot.Gold} 金币");
 
                 async Task<UserItem> Buy(string what)
@@ -95,6 +121,37 @@ namespace GomImportCheck.Tests
                     return gained.Item;
                 }
                 int Has(string what) => bot.Bag.Values.Where(i => bot.Items.TryGetValue(i.ItemIndex, out var x) && x.Name == what).Sum(i => (int)i.Count);
+                if (parts != null)
+                {
+                    // 用样例里的武器单独买卖，药和打造材料保持原样。
+                    var weapon = list.List.Single(i => bot.Items[i.ItemIndex].Name == "木剑");
+                    weapon.Info = bot.Items[weapon.ItemIndex];
+                    uint cost = (uint)(weapon.Price() * list.Rate);
+                    uint start = bot.Gold;
+                    long count = await Quantity(weapon.ItemIndex);
+                    var held = await Buy(weapon.Info.Name);
+                    held.Info = weapon.Info;
+                    await bot.Ping(token);
+                    if (cost == 0 || start - bot.Gold != cost || await Quantity(weapon.ItemIndex) != count + 1)
+                        throw new InvalidOperationException("买入金额或背包增加量不符");
+
+                    await bot.Call(npc.ObjectID, token);
+                    await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0);
+                    await bot.Select(npc.ObjectID, "@SELL", token);
+                    var quote = await bot.Expect<S.NPCSell>(token);
+                    uint refund = held.ShopSellPrice(quote.PricePercent);
+                    await bot.Send(new C.SellItem { UniqueID = held.UniqueID, Count = 1 }, token);
+                    await bot.Expect<S.SellItem>(token, s => s.Success && s.UniqueID == held.UniqueID && s.Count == 1);
+                    var paid = await bot.Expect<S.GainedGold>(token);
+                    if (paid.Gold != refund || bot.Gold != start - cost + refund || await Quantity(weapon.ItemIndex) != count)
+                        throw new InvalidOperationException("卖回金额、差价或背包减少量不符");
+                    done.Add($"买入 {cost}，卖回 {refund}，差价 {(long)cost - refund}，背包 {count}→{count + 1}→{count}");
+
+                    await bot.Call(npc.ObjectID, token);
+                    await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0);
+                    await bot.Select(npc.ObjectID, "@BUY", token);
+                    list = await bot.Expect<S.NPCGoods>(token);
+                }
                 if (pack != null)
                 {
                     var bundle = await Buy(pack);
@@ -154,17 +211,39 @@ namespace GomImportCheck.Tests
 
                 await bot.Until(() => bot.Drops.Values.Any(d => d.Name == loot), token);
                 var drop = bot.Drops.Values.First(d => d.Name == loot);
-                for (int step = 0; step < 20 && bot.Location != drop.Location; step++)
+                async Task PickAt(Point at)
                 {
-                    await Task.Delay(550, token);
-                    await bot.Walk(Functions.DirectionFromPoint(bot.Location, drop.Location), token);
+                    for (int step = 0; step < 20 && bot.Location != at; step++)
+                    {
+                        await Task.Delay(550, token);
+                        await bot.Walk(Functions.DirectionFromPoint(bot.Location, at), token);
+                        await bot.Ping(token);
+                    }
+                    if (bot.Location != at) throw new InvalidOperationException("没有走到掉落格");
+                    await bot.PickUp(token);
                     await bot.Ping(token);
                 }
-                await bot.PickUp(token);
+                if (parts != null)
+                {
+                    var pile = await bot.Expect<S.ObjectGold>(token);
+                    long count = await Quantity(wanted.ItemIndex);
+                    uint start = bot.Gold;
+                    await PickAt(drop.Location);
+                    await PickAt(pile.Location);
+                    var pickup = await bot.Expect<S.GainedGold>(token);
+                    if (pile.Gold == 0 || pickup.Gold != pile.Gold || bot.Gold - start != pile.Gold ||
+                        await Quantity(wanted.ItemIndex) != count + 1)
+                        throw new InvalidOperationException("地面金币、实际到账或拾取入包数量不符");
+                    done.Add($"拾取金币 {pickup.Gold}，余额 {start}→{bot.Gold}，药 {count}→{count + 1}");
+                }
+                else await PickAt(drop.Location);
                 await bot.Until(() => bot.Bag.Values.Any(i => i.UniqueID != bought.Item.UniqueID && bot.Items.TryGetValue(i.ItemIndex, out var x) && x.Name == loot) || bot.Bag.Values.Any(i => i.ItemIndex == bought.Item.ItemIndex && i.Count > 1), token);
                 done.Add($"捡到“{loot}”");
+                long beforeUse = parts == null ? 0 : await Quantity(wanted.ItemIndex);
                 await bot.Use(bought.Item.UniqueID, token);
                 await bot.Expect<S.UseItem>(token, u => u.UniqueID == bought.Item.UniqueID && u.Success);
+                if (parts != null && await Quantity(wanted.ItemIndex) != beforeUse - 1)
+                    throw new InvalidOperationException("用药后库存不符");
                 done.Add($"用掉“{goods}”");
             }
             catch (Exception error) when (error is TimeoutException or OperationCanceledException or InvalidOperationException or IOException) { done.Add($"走不下去：{error.Message}　看得见的 NPC：{string.Join("、", bot.Npcs.Values.Select(n => n.Name))}；怪物：{string.Join("、", bot.Monsters.Values.Select(m => $"{m.Name}{m.Location.X},{m.Location.Y}"))}"); }

@@ -14,6 +14,8 @@ public sealed class ImportOptions
     public bool Trial { get; init; } = true;
     /// <summary>false：新区，地图、NPC、刷怪、任务全部换成这个版本的。true：加进现有的世界，同名地图跳过。</summary>
     public bool KeepWorld { get; init; }
+    /// <summary>上一次试搬中选中的备用出生点。每次搬入都按当前地图重新核对。</summary>
+    public StartChoice? SelectedStart { get; init; }
     /// <summary>给支持的外观字段填写盛大原编号加 20000。默认按外观对照表搬。</summary>
     public bool UseShandaNumbers { get; init; }
     /// <summary>同名时默认改用 GOM 数值的种类：物品、怪物、技能、地图。不在里面的跳过。</summary>
@@ -40,6 +42,7 @@ public sealed class ImportResult
 {
     public required ImportOptions Options { get; init; }
     public required ScanResult Scan { get; init; }
+    public ImportChecks Checks { get; } = new();
     public LookBook Looks { get; } = new();
     public List<Behaviour> Behaviours { get; } = [];
     public List<SameName> SameNames { get; } = [];

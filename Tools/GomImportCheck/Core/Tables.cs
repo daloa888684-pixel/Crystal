@@ -7,6 +7,8 @@ namespace GomImportCheck;
 /// <summary>一张数据表：列名 + 每行文字。</summary>
 public sealed record Table(string Name, string[] Columns, List<string[]> Rows)
 {
+    internal string Source { get; set; } = Name;
+    internal int[]? SourceLines { get; init; }
     public int Column(params string[] names)
     {
         foreach (string name in names)
@@ -293,11 +295,13 @@ public static class TextTable
     {
         var file = TextFile.Read(path, Path.GetFileName(path));
         if (file.State != FileState.Normal) throw new UserException(file.Reason);
-        var lines = file.Lines.Where(l => l.Trim().Length > 0).ToList();
+        var positions = Enumerable.Range(0, file.Lines.Length).Where(i => file.Lines[i].Trim().Length > 0).ToArray();
+        var lines = positions.Select(i => file.Lines[i]).ToList();
         if (lines.Count == 0) throw new UserException("里面是空的");
         char separator = new[] { ',', '\t', ';', '|' }.MaxBy(c => lines[0].Count(x => x == c));
         var rows = lines.Select(l => Split(l, separator)).ToList();
-        return new(Path.GetFileNameWithoutExtension(path), rows[0], rows.Skip(1).Select(r => r.Length >= rows[0].Length ? r : [.. r, .. Enumerable.Repeat("", rows[0].Length - r.Length)]).ToList());
+        return new(Path.GetFileNameWithoutExtension(path), rows[0], rows.Skip(1).Select(r => r.Length >= rows[0].Length ? r : [.. r, .. Enumerable.Repeat("", rows[0].Length - r.Length)]).ToList())
+        { SourceLines = positions.Skip(1).Select(i => i + 1).ToArray() };
     }
 
     private static string[] Split(string line, char separator)
@@ -370,6 +374,7 @@ public sealed class GomDatabase
                     int kind = Kind(table.Name);
                     // 同一种表只用一张，不然备份里的旧东西会混进来
                     if (used.TryGetValue(kind, out string? first)) { spare.Add($"{Title(kind)}表没用，用的是 {first}"); continue; }
+                    table.Source = tables.Count > 1 ? $"{name} 里的 {table.Name}" : name;
                     if (Add(table) is not { } text) continue;
                     parts.Add(text);
                     used[kind] = tables.Count > 1 ? $"{name} 里的 {table.Name}" : name;

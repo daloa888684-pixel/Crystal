@@ -35,7 +35,7 @@ public sealed partial class Importer
     {
         progress ??= _ => { };
         options = Checked(options);
-        var scan = Scanner.Scan(options.Version, progress, options.Pictures);
+        var scan = Scanner.ForImport(options.Version, progress, options.Pictures);
         // 少一张就停：物品没读到，爆率、商店、脚本里的东西全是空的，看着像搬完了
         string absent = string.Join("和", new[] { (scan.Database.ItemTables.Count, "物品"), (scan.Database.MonsterTables.Count, "怪物") }.Where(t => t.Count == 0).Select(t => t.Item2));
         if (absent.Length > 0)
@@ -56,7 +56,7 @@ public sealed partial class Importer
         if (FolderTools.Inside(output, version) || FolderTools.Inside(version, output)) throw new UserException("结果不能放在版本文件夹里面，换一个地方。");
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any() && !Directory.Exists(Path.Combine(output, "对照表")))
             throw new UserException("结果文件夹里已经有别的东西了，换一个空的：" + output);
-        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, UseGom = o.UseGom, Pictures = o.Pictures };
+        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, UseGom = o.UseGom, Pictures = o.Pictures, SelectedStart = o.SelectedStart };
     }
 
     private ImportResult Work()
@@ -83,11 +83,10 @@ public sealed partial class Importer
         _progress("搬地图、NPC、刷怪…");
         ImportWorld(engine.Sandbox);
         LostLines();
-        FindMapFiles();
-        CheckWorld();
         _progress("搬商铺、打造、沙城、经验这些…");
         ImportExtras();
-        CheckStartMaps();
+        _progress("核对出生点、地图、对话和商店…");
+        _result.Checks.Inspect(_scan, _result);
 
         _progress("存盘，再用引擎读回来核对…");
         Envir.Main.SaveDB();
@@ -946,56 +945,5 @@ public sealed partial class Importer
         }
         edit.MapInfoList.Clear();
         edit.NPCInfoList.Clear();
-    }
-
-    private void FindMapFiles()
-    {
-        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in new[] { Outside("Map") ?? Path.Combine(Mir200, "Map"), Path.Combine(_scan.Version.Envir, "Map"), Path.Combine(_scan.Version.Root, "Map"), Path.Combine(_scan.Version.Root, "Mir200", "Map") }.Distinct())
-            if (Directory.Exists(folder))
-                foreach (string file in Directory.EnumerateFiles(folder, "*.map", new EnumerationOptions { IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true, MaxRecursionDepth = 3 }))
-                    // 空文件不是地图
-                    if (new FileInfo(file).Length > 0) files.TryAdd(Path.GetFileNameWithoutExtension(file), file);
-        // [K01|D001] 是 D001 的文件当 K01 用
-        var shared = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var bad in _scan.BadLines)
-            if (Regex.Match(bad.Text, @"^\[\s*([^\s\]|]+)\|([^\s\]|]+)") is { Success: true } m) shared[m.Groups[1].Value] = m.Groups[2].Value;
-        var wanted = _scan.Output.GetValueOrDefault("导入用/MapInfo.txt", "").Split("\r\n").Where(l => l.StartsWith('[')).Select(l => l[1..l.IndexOf(' ')]).Distinct(StringComparer.OrdinalIgnoreCase);
-        foreach (string map in wanted)
-        {
-            if (files.TryGetValue(map, out string? file) || shared.TryGetValue(map, out string? other) && files.TryGetValue(other, out file)) _result.MapFiles[map] = file;
-            else if (!File.Exists(Path.Combine(_options.Server, "Maps", map + ".map"))) _result.MissingMaps.Add(map);
-        }
-        if (_result.MissingMaps.Count > 0)
-            _result.Warnings.Add($"有 {_result.MissingMaps.Count} 张地图没有 .map 文件（{string.Join("、", _result.MissingMaps.Take(8))}），版本的 Map 文件夹和引擎的 Maps 里都没有。服务端开得起来，但这些地图进不去");
-    }
-
-    /// <summary>出生点那张图没有文件，服务端开不起来。</summary>
-    private void CheckStartMaps()
-    {
-        var starts = Envir.Main.MapInfoList.Where(m => m.SafeZones.Any(z => z.StartPoint)).ToList();
-        var absent = starts.Where(m => _result.MissingMaps.Contains(m.FileName, StringComparer.OrdinalIgnoreCase)).Select(m => m.FileName).ToList();
-        if (absent.Count == 0) return;
-        if (absent.Count == starts.Count) _result.Broken.Add($"出生点的地图没有文件，开不了服，先补这张图：{string.Join("、", absent.Select(m => m + ".map"))}");
-        else _result.Warnings.Add($"有 {absent.Count} 个出生点的地图没有文件，这几个出生点用不了，先补图：{string.Join("、", absent.Select(m => m + ".map"))}");
-    }
-
-    /// <summary>没有出生点，新角色进不了游戏。GOM 会用 !Setup.txt 里的 HomeMap，这里也照着补。</summary>
-    private void CheckWorld()
-    {
-        var world = Envir.Main;
-        if (world.MapInfoList.Any(m => m.SafeZones.Any(z => z.StartPoint))) return;
-        string setup = Path.Combine(Path.GetDirectoryName(_scan.Version.Envir)!, "!Setup.txt");
-        if (File.Exists(setup) && TextFile.Read(setup, "!Setup.txt") is { State: FileState.Normal } file)
-        {
-            string Value(string key) => file.Lines.Select(l => l.Split('=', 2)).FirstOrDefault(p => p.Length == 2 && p[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))?[1].Trim() ?? "";
-            if (world.MapInfoList.Find(m => m.FileName.Equals(Value("HomeMap"), StringComparison.OrdinalIgnoreCase)) is { } map && int.TryParse(Value("HomeX"), out int x) && int.TryParse(Value("HomeY"), out int y))
-            {
-                map.SafeZones.Add(new SafeZoneInfo { Info = map, Location = new(x, y), Size = 10, StartPoint = true });
-                _result.Warnings.Add($"StartPoint.txt 里没有能用的出生点，按 !Setup.txt 的 HomeMap 在 {map.FileName} {x},{y} 补了一个");
-                return;
-            }
-        }
-        _result.Warnings.Add("没有出生点，新角色进不了游戏！在服务端的地图窗口里选一张地图，加一个安全区并勾上出生点");
     }
 }

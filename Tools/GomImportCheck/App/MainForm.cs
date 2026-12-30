@@ -166,8 +166,8 @@ internal sealed class MainForm : Form
     private void ShowResult(ScanResult r)
     {
         var (title, text) = Report.Conclusion(r);
-        Color colour = r.Score >= 92 ? Color.SeaGreen : r.Score >= 80 ? Color.DarkGoldenrod : Color.Firebrick;
-        Show(r.Findings.Count == 0 ? title : $"{r.Score}%　{title}", text + $"\n能直接跑 {r.Count(Outcome.Ok):N0}　已自动改好 {r.Count(Outcome.Auto):N0}　不支持 {r.Count(Outcome.No):N0}　加密文件 {r.Encrypted.Count}　找不到的东西 {r.Missing.Select(m => m.Name).Distinct().Count()}", colour);
+        Color colour = !r.Checks.CanStart ? Color.Firebrick : r.Score >= 92 ? Color.SeaGreen : r.Score >= 80 ? Color.DarkGoldenrod : Color.Firebrick;
+        Show(!r.Checks.CanStart || r.Findings.Count == 0 ? title : $"{r.Score}%　{title}", text + $"\n能直接跑 {r.Count(Outcome.Ok):N0}　已自动改好 {r.Count(Outcome.Auto):N0}　不支持 {r.Count(Outcome.No):N0}　加密文件 {r.Encrypted.Count}　找不到的东西 {r.Missing.Select(m => m.Name).Distinct().Count()}", colour);
         _list.BeginUpdate();
         foreach (var g in r.Groups.Where(g => g.Outcome == Outcome.No).Take(200))
             _list.Items.Add(new ListViewItem([g.Name + (g.Purpose.Length > 0 ? $"（{g.Purpose}）" : ""), g.Count.ToString("N0"), g.Files.ToString("N0"), g.Note]) { ToolTipText = g.Example });

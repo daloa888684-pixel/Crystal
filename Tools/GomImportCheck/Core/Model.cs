@@ -35,6 +35,8 @@ public sealed record StoppedPage(string File, string Page, int Line, Stopping Ho
 public sealed class ScanResult
 {
     public required GameVersion Version { get; init; }
+    internal Import.SourceLocations Sources { get; } = new();
+    public Import.ImportChecks Checks { get; } = new();
     public required GomDatabase Database { get; init; }
     public List<Finding> Findings { get; } = [];
     public List<Missing> Missing { get; } = [];

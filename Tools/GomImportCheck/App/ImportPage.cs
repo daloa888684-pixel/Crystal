@@ -20,6 +20,8 @@ internal sealed class ImportPage : UserControl
     private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 6, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 0, Visible = false };
     private readonly Button _trial = Make("① 试搬"), _real = Make("② 正式搬"), _tables = Make("打开对照表"), _report = Make("看报告"), _folder = Make("打开测试服");
     private readonly List<Control> _inputs = [];
+    private readonly ComboBox _starts = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    private readonly Label _startLabel = Caption("备用出生点");
     private string _suggested = "", _reportPath = "", _testServer = "";
 
     public bool Busy { get; private set; }
@@ -63,6 +65,14 @@ internal sealed class ImportPage : UserControl
         grid.Controls.Add(Line(Caption("默认跳过。改用版本的数值："), _items, _monsters, _magics), 1, 4);
         grid.Controls.Add(Caption("外观"), 0, 5);
         grid.Controls.Add(Line(_shanda, Caption("原编号加 20000，需要客户端有对应图库")), 1, 5);
+        grid.Controls.Add(_startLabel, 0, 8);
+        grid.Controls.Add(_starts, 1, 8);
+        grid.SetColumnSpan(_starts, 2);
+        ShowChoices(null);
+        _version.TextChanged += (_, _) => ShowChoices(null);
+        _server.TextChanged += (_, _) => ShowChoices(null);
+        _keep.CheckedChanged += (_, _) => ShowChoices(null);
+        _inputs.Add(_starts);
         _headline.Font = new Font("Microsoft YaHei UI", 14F, FontStyle.Bold);
         foreach (var (label, row) in new[] { (_headline, 6), (_detail, 7) }) { grid.Controls.Add(label, 0, row); grid.SetColumnSpan(label, 3); }
         grid.SizeChanged += (_, _) => _headline.MaximumSize = _detail.MaximumSize = new Size(Math.Max(100, grid.ClientSize.Width - 10), 0);
@@ -110,10 +120,20 @@ internal sealed class ImportPage : UserControl
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
     }
 
+    private void ShowChoices(ImportChecks? checks)
+    {
+        _starts.Items.Clear();
+        _startLabel.Visible = _starts.Visible = checks?.Choices.Count > 0;
+        if (checks == null || checks.Choices.Count == 0) return;
+        _starts.Items.AddRange(checks.Choices.Cast<object>().ToArray());
+        _starts.Items.Add("不采用建议，保留原来的设置");
+        _starts.SelectedItem = checks.Applied ?? checks.Choices[0];
+    }
+
     private ImportOptions ReadOptions(bool trial) => new()
     {
         Version = _version.Text, Server = _server.Text, Output = _output.Text, Trial = trial, KeepWorld = _keep.Checked,
-        Pictures = Pictures, UseShandaNumbers = _shanda.Checked,
+        Pictures = Pictures, UseShandaNumbers = _shanda.Checked, SelectedStart = _starts.SelectedItem as StartChoice,
         UseGom = [.. new[] { _items, _monsters, _magics }.Where(c => c.Checked).Select(c => c.Text)],
     };
 
@@ -139,6 +159,7 @@ internal sealed class ImportPage : UserControl
                 return moved;
             });
             (_reportPath, _testServer) = (result.Report, result.TestServer);
+            ShowChoices(result.Checks);
             var (title, text, good) = ImportReport.Conclusion(result);
             Say(title, text, good ? Color.SeaGreen : Color.Firebrick);
             foreach (var t in result.Tallies) _list.Items.Add(new ListViewItem([t.Kind, $"{t.InVersion:N0}", $"{t.Added:N0}", $"{t.Replaced:N0}", $"{t.Skipped:N0}", $"{t.Failed:N0}", $"{t.After:N0}", t.Note]) { ToolTipText = t.Note });
