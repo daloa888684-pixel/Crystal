@@ -6,6 +6,14 @@
     <Nullable>enable</Nullable>
     <RootNamespace>StatTool.Tests</RootNamespace>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(WindowChecks)' == 'true'">
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WindowChecks)' == 'true'">
+    <ProjectReference Include="..\App\StatTool.App.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\StatTool.Core.csproj" />
   </ItemGroup>
