@@ -522,6 +522,8 @@ namespace Server.MirObjects
                     case 14: slot = StrengthenSystem.ParseSlot("军鼓"); break;
                     case 15: slot = (int)EquipmentSlot.Mount; break;
                     case 16: slot = StrengthenSystem.ParseSlot("盾牌"); break;
+                    case 17: slot = ExtraEquipTable.Current.FirstSlotFor(ItemType.FashionArmour); break;
+                    case 18: slot = ExtraEquipTable.Current.FirstSlotFor(ItemType.FashionWeapon); break;
                     default: slot = -1; break;
                 }
             }
@@ -541,6 +543,8 @@ namespace Server.MirObjects
                 {
                     case 5: case 6: return ItemType.Weapon;
                     case 10: case 11: return ItemType.Armour;
+                    case 66: case 67: return ItemType.FashionArmour;
+                    case 68: case 69: return ItemType.FashionWeapon;
                     case 15: return ItemType.Helmet;
                     case 19: case 20: case 21: return ItemType.Necklace;
                     case 22: case 23: return ItemType.Ring;

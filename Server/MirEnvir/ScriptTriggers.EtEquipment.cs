@@ -56,7 +56,7 @@ public static partial class ScriptTriggers
 
     private static int EtEquipmentPosition(PlayerObject player, int slot)
     {
-        for (int position = 0; position <= 16; position++)
+        for (int position = 0; position <= 18; position++)
             if (NPCSegment.GomSlot(player, position.ToString(CultureInfo.InvariantCulture)) == slot) return position;
         return -1;
     }
@@ -65,6 +65,8 @@ public static partial class ScriptTriggers
     {
         ItemType.Weapon => 5,
         ItemType.Armour => item.RequiredGender == RequiredGender.Female ? 11 : 10,
+        ItemType.FashionArmour => item.RequiredGender == RequiredGender.Female ? 67 : 66,
+        ItemType.FashionWeapon => 68,
         ItemType.Helmet => 15,
         ItemType.Necklace => 19,
         ItemType.Ring => 22,

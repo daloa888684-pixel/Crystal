@@ -8,6 +8,7 @@ using Server.MirDatabase;
 using Server.MirEnvir;
 
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
+if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();
 if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 if (args is ["--双击道具试开"]) return await ItemUseTests.Host();
@@ -50,8 +51,9 @@ if (args is ["--搬入", var from, var server, var output, ..])
     var moved = Importer.Run(new() { Version = from, Server = server, Output = output, Trial = !args.Contains("正式"), KeepWorld = args.Contains("加进现有") }, Console.WriteLine);
     if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, self, Console.WriteLine);
     Console.WriteLine(ImportReport.Write(moved));
-    Console.WriteLine($"{ImportReport.Conclusion(moved)} {watch.Elapsed.TotalSeconds:0.0} 秒");
-    return 0;
+    var verdict = ImportReport.Conclusion(moved);
+    Console.WriteLine($"{verdict} {watch.Elapsed.TotalSeconds:0.0} 秒");
+    return verdict.Good ? 0 : 1;
 }
 if (args is ["--走一遍", var where, var shop, var goods, var prey, var loot]) { foreach (string line in await Walk.Run(where, self, shop, goods, prey, loot)) Console.WriteLine(line); return 0; }
 
@@ -78,6 +80,13 @@ try
     }
     if (args is ["--个人菜单自检"]) { await ScriptButtonTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--菜单配置自检"]) { ScriptButtonTests.Config(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--装备试搬自检"] or ["--装备进服自检"])
+    {
+        var migration = EquipmentMigrationTests.Run(work, Check);
+        if (args[0] == "--装备进服自检") await ImportedWearTests.Play(migration, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -123,6 +132,7 @@ try
     HeadIconTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await MapQuestTests.Run(work, self, Check);
+    await ImportedWearTests.Play(EquipmentMigrationTests.Run(work, Check), self, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);

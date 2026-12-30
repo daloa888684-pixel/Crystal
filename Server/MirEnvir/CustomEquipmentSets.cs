@@ -130,7 +130,7 @@ namespace Server.MirEnvir
 
         private static string Compact(string name) => (name ?? string.Empty).Replace(" ", string.Empty);
 
-        private static Tier Parse(string text, int line, out string reason)
+        public static Tier Parse(string text, int line, out string reason)
         {
             reason = null;
             string[] p = Columns(text);

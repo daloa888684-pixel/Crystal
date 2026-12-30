@@ -929,6 +929,8 @@ public enum ItemType : byte
     BloodStone, //血石
     Medal,      //勋章
     Exclusive,  //专属物品（claude/bag-side-slots）：背包侧边专属格用的新物品类型，接在最后
+    FashionArmour, //时装衣服，仅限扩展位
+    FashionWeapon, //时装武器，仅限扩展位
 }
 
 public enum MirGridType : byte

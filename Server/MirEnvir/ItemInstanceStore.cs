@@ -269,7 +269,7 @@ namespace Server.MirEnvir
                 BoundTo = OwnerLabel(item, world),
                 Restrictions = details.Restrictions,
                 DisplayName = details.Name,
-                NameColor = details.Color,
+                NameColor = ItemNameColors.Resolve(item, details.Color),
                 DropSource = details.DropOrigin?.ToString() ?? "",
                 LooksOverride = details.LooksOverride,
                 ShapeOverride = details.ShapeOverride,
@@ -282,7 +282,7 @@ namespace Server.MirEnvir
         {
             Details details = StackDetails(item);
             return IsBound(details) || details.Restrictions != Restriction.None || details.MailRules != EtMailRule.None ||
-                details.Name.Length != 0 || details.Color != 0 || details.DropOrigin != null ||
+                details.Name.Length != 0 || ItemNameColors.Resolve(item, details.Color) != 0 || details.DropOrigin != null ||
                 details.LooksOverride != 0 || details.ShapeOverride != 0 || details.EtUpgradeCount.HasValue;
         }
     }

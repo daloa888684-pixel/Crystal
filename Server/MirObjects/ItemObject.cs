@@ -362,12 +362,14 @@ namespace Server.MirObjects
         {
             if (Item != null)
             {
-                ushort icon = ItemInstanceStore.Read(Item).LooksOverride;
+                var details = ItemInstanceStore.Read(Item);
+                ushort icon = details.LooksOverride;
+                int color = ItemNameColors.Resolve(Item, details.Color);
                 return new S.ObjectItem
                 {
                     ObjectID = ObjectID,
                     Name = Item.Count > 1 ? string.Format("{0} ({1})", Name, Item.Count) : Name,
-                    NameColour = NameColour,
+                    NameColour = color != 0 ? Color.FromArgb(color) : NameColour,
                     Location = CurrentLocation,
                     Image = icon == 0 ? Item.Image : icon,
                     grade = Item.Info.Grade,

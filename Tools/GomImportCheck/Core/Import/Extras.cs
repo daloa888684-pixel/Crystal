@@ -507,12 +507,34 @@ public sealed partial class Importer
         if (path == null) return;
         string source = Path.GetFileName(path);
         int line = 0;
-        // 每一列的意思各版本说法不一：物品和名字认得出来就填好，编号、件数、属性要人看过才能生效，所以行首都留着分号
-        var draft = new List<string> { $"; 从 GOM 版本的 {source} 搬来的草稿。对一下编号、件数，把“无”换成属性，再去掉行首的分号就生效。每一套上面是版本里原来的那一行。" };
+        var draft = new List<string> { $"; 从 {source} 搬入。原表和待核对的草稿保留在注释中。" };
+        string[]? header = null;
+        var seen = new Dictionary<(int, int), int>();
+        var existing = Path.Combine(_options.Server, "Configs", "CustomSets.txt");
+        if (File.Exists(existing))
+        {
+            int oldLine = 0;
+            foreach (string entry in Lines(existing, "Configs/CustomSets.txt") ?? [])
+            {
+                oldLine++;
+                if (!TextFile.Skip(entry) && CustomEquipmentSets.Parse(entry.Trim(), oldLine, out _) is { } tier)
+                    seen[(tier.Id, tier.Required)] = 0;
+            }
+        }
         foreach (string raw in Lines(path, source) ?? [])
         {
             line++;
+            if (SetHeader(raw, out var fields)) { header = fields; continue; }
             if (TextFile.Skip(raw)) continue;
+            string? error = ReadSet(raw, line, header, seen, out string converted, out var matched);
+            if (error == null)
+            {
+                draft.Add($"; 第 {line} 行：{raw.Trim()}");
+                draft.Add(converted);
+                _result.Suits.Add(new(line, matched, raw.Trim(), converted));
+                continue;
+            }
+            Note("套装", source, $"{source} 第 {line} 行，{error}。保留原文，未启用。", true);
             var words = raw.Split([' ', '\t', ',', '|', '/', ';', '=', ':'], StringSplitOptions.RemoveEmptyEntries).Where(w => !double.TryParse(w, NumberStyles.Any, CultureInfo.InvariantCulture, out _)).ToList();
             var worn = words.Select(ItemNamed).OfType<ItemInfo>().Select(i => i.Name).ToList();
             var items = worn.Distinct().ToList();
@@ -521,13 +543,15 @@ public sealed partial class Importer
             draft.Add($"; 第 {line} 行：{raw.Trim()}");
             if (strange.Count > 1) draft.Add($"; 上面这几个字没认出来：{string.Join("、", strange.Skip(1))}。要是装备，数据库里没有它，补上以后件数也要加");
             draft.Add(items.Count == 0 ? "; 这一行里一件认得的装备都没有" : $";{_result.Suits.Count}\t{name}\t{worn.Count}\t{string.Join('|', items)}\t无");
-            _result.Suits.Add(new(line, items, raw.Trim()));
+            _result.Suits.Add(new(line, items, raw.Trim(), Reason: error));
         }
         if (_result.Suits.Count == 0) return;
         int pages = _scan.Output.Values.Sum(t => Regex.Count(t, @"(?im)^\[@GroupItemO(n|ff)\d+\]"));
         Edit("Configs/CustomSets.txt", old => (old.Length > 0 ? old.TrimEnd() + "\r\n;\r\n" : "") + string.Join("\r\n", draft) + "\r\n");
-        int ready = _result.Suits.Count(s => s.Items.Count > 0);
-        Tell("套装", source, Partly, $"{ready:N0} 套的名字和装备已经填进测试服的 Configs\\CustomSets.txt，还没生效。这个文件每一列是什么意思各版本不一样，属性不猜：打开它，照上面那一行原文把编号、件数、属性填对，去掉行首的分号。" + (pages > 0 ? $"脚本里有 {pages} 个凑齐、拆散触发页，编号要和它们对上。" : "") + "全部在“明细\\套装.csv”。");
+        int ready = _result.Suits.Count(s => s.Active.Length > 0);
+        Tell("套装", source, ready == _result.Suits.Count ? Moved : Partly,
+            $"Configs\\CustomSets.txt 启用 {ready:N0} 档，其余 {_result.Suits.Count - ready:N0} 行保留草稿。明细\\套装.csv 列出了原行、生成结果和未启用原因。" +
+            (pages > 0 ? $"脚本里有 {pages} 个凑齐、拆散触发页，请核对套装编号。" : ""));
     }
 
     // ---------- 技能号、物品号 ----------

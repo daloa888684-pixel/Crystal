@@ -34,7 +34,8 @@ public sealed partial class Importer
         {
             var parsed = new HashSet<int>();
             string? issue = null;
-            if (type is not (ItemType.Armour or ItemType.Weapon or ItemType.Shield or ItemType.Helmet or ItemType.Hat or
+            bool color = target == Import.Tables.NameColor;
+            if (!color && type is not (ItemType.Armour or ItemType.Weapon or ItemType.FashionArmour or ItemType.FashionWeapon or ItemType.Shield or ItemType.Helmet or ItemType.Hat or
                 ItemType.Necklace or ItemType.Ring or ItemType.Bracelet or ItemType.Belt or ItemType.Boots or ItemType.Stone or ItemType.Medal))
                 issue = "这类物品不按穿戴装备处理";
             else if (values.ContainsKey(target)) issue = $"另有字段已指定 {target}，不叠加";
@@ -42,9 +43,10 @@ public sealed partial class Importer
             {
                 foreach (var (_, text) in entries)
                 {
-                    if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
+                    if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ||
+                        color && (n < 0 || n > 255))
                     {
-                        issue = "装备属性须为引擎可保存的整数";
+                        issue = color ? "名字颜色须为 0 到 255 的整数" : "装备属性须为引擎可保存的整数";
                         break;
                     }
                     parsed.Add(n);
