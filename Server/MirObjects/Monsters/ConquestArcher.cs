@@ -8,14 +8,24 @@ namespace Server.MirObjects.Monsters
         public ConquestObject Conquest;
         public int ArcherIndex;
 
+        // 城防仍用 AI 80 和原有守兵存档。只给近战卫士的专用怪物设置这个副类型。
+        public const byte MeleeGuardEffect = byte.MaxValue;
+
         protected override bool CanMove
         {
             get { return Route.Count > 0 && !Dead && Envir.Time > MoveTime && Envir.Time > ActionTime && Envir.Time > ShockTime; }
         }
 
-        protected internal ConquestArcher(MonsterInfo info) 
-            : base(info) 
-        { 
+        protected internal ConquestArcher(MonsterInfo info) : base(info)
+        {
+            if (info.Effect == MeleeGuardEffect) AttackRange = 1;
+        }
+
+        protected override void ProcessTarget()
+        {
+            // 停战或易主后不能继续打上一次选中的守方。
+            if (Target != null && Conquest?.CanDamageDefence(Target) != true) Target = null;
+            base.ProcessTarget();
         }
 
         public override bool IsAttackTarget(MonsterObject attacker) { return false; }
@@ -27,7 +37,8 @@ namespace Server.MirObjects.Monsters
         
         protected override void FindTarget()
         {
-            for (int d = 0; d <= Info.ViewRange; d++)
+            if (Conquest?.WarIsOn != true) return;
+            for (int d = 0; d <= Math.Min(Info.ViewRange, AttackRange); d++)
             {
                 for (int y = CurrentLocation.Y - d; y <= CurrentLocation.Y + d; y++)
                 {
@@ -48,9 +59,8 @@ namespace Server.MirObjects.Monsters
                             switch (ob.Race)
                             {
                                 case ObjectType.Player:
-                                    PlayerObject playerob = (PlayerObject)ob;
-                                    if (!ob.IsAttackTarget(this)) continue;
-                                    if (playerob.MyGuild != null && playerob.MyGuild.Conquest != null && Conquest.Info.Index == playerob.MyGuild.Conquest.Info.Index || ob.Hidden && (!CoolEye || Level < ob.Level) || !Conquest.WarIsOn) continue;
+                                    if (!Conquest.CanDamageDefence(ob) || !ob.IsAttackTarget(this)) continue;
+                                    if (ob.Hidden && (!CoolEye || Level < ob.Level)) continue;
                                     Target = ob;
                                     return;
                                 default:
@@ -70,7 +80,7 @@ namespace Server.MirObjects.Monsters
         }
         public override int Attacked(MonsterObject attacker, int damage, DefenceType type = DefenceType.ACAgility)
         {
-            if (Conquest?.WarIsOn != true) return 0;
+            if (Conquest?.CanDamageDefence(attacker) != true) return 0;
 
             return base.Attacked(attacker, damage, type);
         }

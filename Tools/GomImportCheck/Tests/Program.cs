@@ -69,6 +69,7 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--城防自检"]) { SiegeImportTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--双击道具自检"])
     {
@@ -123,6 +124,7 @@ try
     HeadIconTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await MapQuestTests.Run(work, self, Check);
+    SiegeImportTests.Run(work, Check);
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);

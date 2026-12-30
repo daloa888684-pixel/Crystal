@@ -20,6 +20,7 @@ public sealed partial class Importer
 {
     public const string Moved = "搬了", Partly = "搬了一部分", NotThere = "引擎没有", Unknown = "格式没把握，没搬";
     private readonly Dictionary<string, string> _setup = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _setupLocations = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>捆装编号 → 拆出来的东西。</summary>
     private readonly Dictionary<int, (string Name, int Count, int Line)> _unbind = [];
     private const int UnbindBase = 20000;
@@ -67,14 +68,16 @@ public sealed partial class Importer
         foreach (string name in new[] { "!Setup.txt", "Exps.ini" })
         {
             string section = "";
+            int number = 0;
             foreach (string raw in Lines(Outside(name), name) ?? [])
             {
+                number++;
                 string line = raw.Trim();
                 if (line.StartsWith('[')) { section = line; continue; }
                 if (TextFile.Skip(line) || line.IndexOf('=') is not (> 0 and var at)) continue;
                 string key = line[..at].Trim(), value = line[(at + 1)..].Trim();
                 if (Regex.IsMatch(key, @"^Level\d+$", RegexOptions.IgnoreCase)) { if (section.Equals("[Exp]", StringComparison.OrdinalIgnoreCase) || name == "Exps.ini") _setup[key] = value; }
-                else _setup.TryAdd(key, value);
+                else if (_setup.TryAdd(key, value)) _setupLocations[key] = $"{name} 第 {number} 行";
             }
         }
         const string file = "UnbindList.txt";
@@ -325,8 +328,16 @@ public sealed partial class Importer
             found++;
             string where = "Castle/" + Path.GetRelativePath(folder, file).Replace('\\', '/');
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in Lines(file, where) ?? [])
-                if (line.IndexOf('=') is > 0 and var at && !TextFile.Skip(line)) values.TryAdd(line[..at].Trim(), line[(at + 1)..].Trim());
+            var numbers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var source = Lines(file, where) ?? [];
+            for (int i = 0; i < source.Length; i++)
+            {
+                string line = source[i];
+                if (line.IndexOf('=') is not (> 0 and var at) || TextFile.Skip(line)) continue;
+                string key = line[..at].Trim();
+                if (values.TryAdd(key, line[(at + 1)..].Trim())) numbers[key] = i + 1;
+                else Note("沙城", key, $"{where} 第 {i + 1} 行，{key} 重复，沿用第 {numbers[key]} 行。", true);
+            }
             string Text(string key) => values.GetValueOrDefault(key, "");
             int Number(string key, int fallback = 0) => int.TryParse(Text(key), out int value) ? value : fallback;
             MapInfo? Map(string name) => world.MapInfoList.Find(m => m.FileName.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -349,41 +360,11 @@ public sealed partial class Importer
             (castle.StartHour, castle.WarLength, castle.Type, castle.Game) = ((byte)hour, minutes, ConquestType.Request, ConquestGame.CapturePalace);
             castle.Monday = castle.Tuesday = castle.Wednesday = castle.Thursday = castle.Friday = castle.Saturday = castle.Sunday = true;
 
-            if (Unit(Text("MainDoorName"), 81, "城门") is { } gate && Point("MainDoor") is { } door) castle.ConquestGates.Add(new() { Index = ++castle.GateIndex, Location = door, MobIndex = gate.Index, Name = "城门", RepairCost = Cost("RepairDoor", 2000000) });
-            foreach (var (key, title) in new[] { ("LeftWall", "左城墙"), ("CenterWall", "中城墙"), ("RightWall", "右城墙") })
-                if (Point(key) is { } spot && Unit(Text(key + "Name"), 82, title) is { } wall) castle.ConquestWalls.Add(new() { Index = ++castle.WallIndex, Location = spot, MobIndex = wall.Index, Name = title, RepairCost = Cost("RepairWall", 500000) });
-            for (int i = 1; i <= 20; i++)
-                if (Point($"Archer_{i}_") is { } spot && Unit(Text($"Archer_{i}_Name"), 80, "弓箭手") is { } archer) castle.ConquestGuards.Add(new() { Index = ++castle.GuardIndex, Location = spot, MobIndex = archer.Index, Name = $"弓箭手{i}", RepairCost = (uint)Cost("HireArcher", 300000) });
-            int guards = Enumerable.Range(1, 20).Count(i => Point($"Guard_{i}_") != null);
-            if (guards > 0) Note("沙城", name, $"有 {guards} 个守卫（卫士）没放，引擎的城堡只有弓箭手、城门、城墙", true);
+            int sentries = ImportDefences(castle, main, where, values, numbers);
             world.ConquestInfoList.Add(castle);
             done++;
             Count("沙城")[0]++;
-            Tell("沙城", where, Partly, $"{name}：{castle.ConquestGates.Count} 个城门、{castle.ConquestWalls.Count} 段城墙、{castle.ConquestGuards.Count} 个弓箭手，每天 {hour} 点起打 {minutes} 分钟，要先报名。归属和金库不搬，从没人占开始。NPC 上的管理页面（雇人、修墙、收税）两边写法不一样，要按引擎的写");
-
-            Point? Point(string key) => Number(key + "X") is > 0 and var x && Number(key + "Y") is > 0 and var y ? new Point(x, y) : null;
-            int Cost(string key, int fallback) => int.TryParse(_setup.GetValueOrDefault(key), out int cost) && cost >= 0 ? cost : fallback;
-            MonsterInfo? Unit(string monster, byte ai, string title)
-            {
-                if (monster.Length == 0) return null;
-                if (world.GetMonsterInfo(monster) is not { } info) { Note("沙城", name, $"{title}用的怪物“{monster}”数据库里没有", true); return null; }
-                if (info.AI == ai)
-                {
-                    // 城门要写明是哪种门，不然门关着人也能从旁边穿过去
-                    if (ai == 81 && info.Effect == 0 && _result.Monsters.Contains(info)) info.Effect = _names.Monsters.FirstOrDefault(m => m.AI == ai && m.Effect > 0)?.Effect ?? 1;
-                    return info;
-                }
-                // 引擎的城堡只认专门的打法；平时站岗的同一只怪物不能动，另外复制一份
-                string copy = $"{info.Name}_攻城";
-                if (world.GetMonsterInfo(copy) is { } made) return made;
-                var model = _names.Monsters.FirstOrDefault(m => m.AI == ai);
-                var unit = new MonsterInfo { Index = ++world.MonsterIndex, Name = copy, AI = ai, Image = ai == 80 || model == null ? info.Image : model.Image, Effect = ai == 81 ? model?.Effect ?? 1 : info.Effect, ViewRange = info.ViewRange, CoolEye = info.CoolEye, Level = info.Level, Light = info.Light, AttackSpeed = info.AttackSpeed, MoveSpeed = info.MoveSpeed, CanTame = false, CanPush = false, Stats = new Stats(info.Stats) };
-                world.MonsterInfoList.Add(unit);
-                Count("怪物")[0]++;
-                _result.Monsters.Add(unit);
-                Note("沙城", monster, $"平时的打法不能守城，另外加了一只“{copy}”给{title}用" + (unit.Image == info.Image ? "" : "，外观借引擎的"));
-                return unit;
-            }
+            Tell("沙城", where, Partly, $"{name}：{castle.ConquestGates.Count} 个城门、{castle.ConquestWalls.Count} 段城墙、{castle.ConquestGuards.Count - sentries} 个弓箭手、{sentries} 个卫士，每天 {hour} 点起打 {minutes} 分钟，要先报名。归属和金库不搬，从没人占开始。NPC 上的管理页面（雇人、修墙、收税）两边写法不一样，要按引擎的写");
         }
         if (found > 0 && done == 0) Tell("沙城", "Castle", Partly, "没搬成，原因在下面");
     }
