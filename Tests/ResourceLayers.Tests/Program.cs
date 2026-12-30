@@ -2,7 +2,8 @@ using Client.MirGraphics;
 using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
-if (args.Length > 0 && !measure)
+bool panels = args is ["--主界面布局"];
+if (args.Length > 0 && !measure && !panels)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -12,6 +13,12 @@ Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
 {
+    if (panels)
+    {
+        try { PanelLayoutChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        return;
+    }
     if (measure)
     {
         LibraryCostChecks.Run(root, args[0] == "--large-library-on");

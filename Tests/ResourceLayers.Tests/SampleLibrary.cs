@@ -3,7 +3,7 @@ using System.IO.Compression;
 static class SampleLibrary
 {
     public static byte[] Record(int width, int height, byte colour, bool clear = false,
-        bool mask = false, bool damaged = false)
+        bool mask = false, bool damaged = false, bool fullSize = false)
     {
         using var record = new MemoryStream();
         using var writer = new BinaryWriter(record);
@@ -26,6 +26,7 @@ static class SampleLibrary
                 {
                     pixels[0] = value;
                     pixels[3] = 255;
+                    if (fullSize) pixels[^1] = 255;
                 }
                 zip.Write(pixels);
             }

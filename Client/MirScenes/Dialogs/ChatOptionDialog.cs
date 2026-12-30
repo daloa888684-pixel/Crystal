@@ -226,6 +226,8 @@ namespace Client.MirScenes.Dialogs
 
             CheckAllFilters();
             UpdateTransparency();
+            if (LayoutStore.Apply(this, nameof(ChatOptionDialog), "过滤", 0) > 0)
+                Location = new Point((Settings.ScreenWidth - Size.Width) / 2, (Settings.ScreenHeight - Size.Height) / 2);
         }
 
         private void ChatFilterPanel_BeforeDraw(object sender, EventArgs e)
@@ -284,6 +286,7 @@ namespace Client.MirScenes.Dialogs
         private void SwitchTab(int tab = 0)
         {
             ClearEtFilter();
+            LayoutStore.Restore(this);
             if(tab == 0)
             {
                 FilterTabButton.Index = 463;
@@ -330,6 +333,7 @@ namespace Client.MirScenes.Dialogs
                 TransparencyOffButton.Visible = true;
                 TransparencyOnButton.Visible = true;
             }
+            LayoutStore.Apply(this, nameof(ChatOptionDialog), tab == 0 ? "过滤" : "背景", 0);
         }
 
         private void CheckAllFilters()
