@@ -6912,7 +6912,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
-                    if (NPCSegment.TryFixedPack(this, item) is bool opened)
+                    if ((NPCSegment.TryFixedPack(this, item) ?? NPCSegment.TryTitleScroll(this, item)) is bool opened)
                     {
                         if (opened) break;
                         Enqueue(p);

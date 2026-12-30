@@ -12,10 +12,15 @@ public partial class NPCSegment
     {
         int size = ReferenceEquals(acts, ActList) ? SayBoxSlots : ElseBoxSlots;
         bool expanded = ItemBoxSystem.IsExtended(player);
-        bool costs = false;
+        bool costs = false, changes = false, pays = false;
         foreach (var act in acts)
         {
             var p = act.Params;
+            changes |= act.Type == ActionType.RenewLevel || GivesTitle(act);
+            pays |= act.Type is ActionType.InvalidCost or ActionType.TakeItem or ActionType.TakeCredit or ActionType.TakeGold
+                or ActionType.TakePearls or ActionType.TakeGuildGold || TakesTitle(act) ||
+                act.Type == ActionType.CustomCurrency && p.ElementAtOrDefault(1) == "-" ||
+                act.Type == ActionType.VarsFetch && p[0].ToUpperInvariant() is ("TAKE" or "TAKEITEM" or "TAKESTORAGEITEM");
             if (act.Type == ActionType.ItemBox)
             {
                 if (p[0] == "OPENMULTI" && int.TryParse(p[1], out int opened)) size = Math.Max(size, opened);
@@ -47,15 +52,17 @@ public partial class NPCSegment
             player.ReceiveChat("物品框格数超限，请联系管理员。", ChatType.System);
             return false;
         }
-        if (!expanded && size <= ItemBoxSlotLimits.LegacySlots) return true;
-        if (!ItemBoxSystem.CanOpenExtended(player)) return false;
-        if (!costs) return true;
-        return CheckBoxCosts(player, acts);
+        bool extended = expanded || size > ItemBoxSlotLimits.LegacySlots;
+        if (extended && !ItemBoxSystem.CanOpenExtended(player)) return false;
+        bool promotion = changes && (pays || costs);
+        if (promotion && !PromotionReady(player, acts)) return false;
+        if (!promotion && !(extended && costs)) return true;
+        return CheckBoxCosts(player, acts, promotion);
     }
 
     // 框内仍是背包中的原件。先按本次选中的 #ACT 或 #ELSEACT 顺序核对数量，
     // 普通扣物和按格收取共用同一份余量，全部通过才由原命令实际扣发。
-    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts)
+    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts, bool promotion)
     {
         var left = new Dictionary<ulong, int>();
         var money = new Dictionary<ActionType, long>();
@@ -70,8 +77,9 @@ public partial class NPCSegment
             string error = Check(act);
             if (error == null) continue;
             ScriptPoint.RejectCost(error);
-            ItemBoxSystem.Close(player);
-            player.ReceiveChat("强化没有完成，未收取材料和费用。请核对材料、数量和余额。", ChatType.System);
+            if (!promotion) ItemBoxSystem.Close(player);
+            player.ReceiveChat(promotion ? "晋升没有完成，原称号、材料和费用均保留。" :
+                "强化没有完成，未收取材料和费用。请核对材料、数量和余额。", ChatType.System);
             return false;
         }
         return true;
@@ -176,7 +184,7 @@ public partial class NPCSegment
                     p.Count > 2 && !GomItemNumber(player, p[2], 0, int.MaxValue, out count) ||
                     p.Count > 3 && !GomItemNumber(player, p[3], 0, ushort.MaxValue / 1000, out dura)) return "扣料参数有误";
                 foreach (var item in player.Info.Inventory.Where(item => PlayerObject.CanUseAsMaterial(item) &&
-                    filter(item) && item.CurrentDura >= dura * 1000).OrderBy(PlayerObject.IsEnhancedMaterial))
+                    (!promotion || !PlayerObject.PastExpiry(item)) && filter(item) && item.CurrentDura >= dura * 1000).OrderBy(PlayerObject.IsEnhancedMaterial))
                 {
                     int take = Math.Min(count, Left(item));
                     left[item.UniqueID] = Left(item) - take;

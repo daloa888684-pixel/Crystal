@@ -604,6 +604,9 @@ namespace Server.MirObjects
                     if (parts.Length < 3) return;
                     acts.Add(new NPCActions(ActionType.RenewLevel, parts[1], parts[2]));
                     break;
+                case "NOTIFYONLINE":
+                    acts.Add(new NPCActions(ActionType.NotifyOnline, parts[1..]));
+                    break;
                 case "CONFERTITLE": //996 写法：给称号（名称或编号）
                     if (parts.Length < 2) return;
                     acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
@@ -3365,6 +3368,9 @@ namespace Server.MirObjects
                 ChatType chatType;
                 switch (act.Type)
                 {
+                    case ActionType.NotifyOnline:
+                        ScriptTriggers.NotifyOnline(act.Params);
+                        break;
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
                         break;

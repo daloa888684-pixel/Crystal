@@ -450,6 +450,13 @@ namespace Server.MirObjects
             return Extra?.Owned(kind).Contains(index) ?? false;
         }
 
+        private void ChangeActiveLook(CharacterExtra x, byte kind, short index)
+        {
+            short previous = x.GetActive(kind);
+            x.SetActive(kind, index);
+            if (kind == 0 && previous != index) ScriptTriggers.OnTitleChanged(this, previous, index);
+        }
+
         /// <summary>给一个称号/时装/翅膀。autoWear = 没有佩戴中的就自动戴上。</summary>
         public bool GiveLook(byte kind, short index, bool autoWear = true)
         {
@@ -459,7 +466,7 @@ namespace Server.MirObjects
             List<short> owned = x.Owned(kind);
             if (!owned.Contains(index)) owned.Add(index);
 
-            if (autoWear && x.GetActive(kind) <= 0) x.SetActive(kind, index);
+            if (autoWear && x.GetActive(kind) <= 0) ChangeActiveLook(x, kind, index);
 
             ReceiveChat(string.Format("获得{0}：{1}", RebirthTitleConfig.KindName(kind), info.Name), ChatType.Hint);
             RefreshExtra();
@@ -472,7 +479,7 @@ namespace Server.MirObjects
             List<short> owned = x.Owned(kind);
             if (!owned.Remove(index)) return false;
 
-            if (x.GetActive(kind) == index) x.SetActive(kind, 0);
+            if (x.GetActive(kind) == index) ChangeActiveLook(x, kind, 0);
 
             string name = RebirthTitleConfig.GetList(kind).TryGetValue(index, out ExtraLookInfo info) ? info.Name : index.ToString();
             ReceiveChat(string.Format("失去{0}：{1}", RebirthTitleConfig.KindName(kind), name), ChatType.Hint);
@@ -494,7 +501,7 @@ namespace Server.MirObjects
 
             if (index <= 0)
             {
-                x.SetActive(kind, 0);
+                ChangeActiveLook(x, kind, 0);
                 ReceiveChat(string.Format("已卸下{0}。", kindName), ChatType.Hint);
                 RefreshExtra();
                 return;
@@ -506,7 +513,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            x.SetActive(kind, index);
+            ChangeActiveLook(x, kind, index);
             ReceiveChat(string.Format("已佩戴{0}：{1}", kindName, info.Name), ChatType.Hint);
             RefreshExtra();
         }

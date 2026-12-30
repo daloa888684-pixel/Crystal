@@ -170,5 +170,6 @@ namespace Server.MirObjects
         ClassicGomWorld, //老 GOM 常用命令第二批，没有玩家也能用（claude/gom-cmd2-basic）
         CloseNpcDialog, //CLOSE（claude/script-blank-lines）
         SetRankLevelName,
+        NotifyOnline,
     }
 }
