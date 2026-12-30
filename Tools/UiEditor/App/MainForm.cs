@@ -123,7 +123,7 @@ internal sealed class MainForm : Form
 
         _tools.Items.AddRange(
         [
-            create, Tool("打开", "打开 NPC 脚本（Ctrl+O）", () => { if (MayDiscard()) AskOpen(); }), Tool("保存", "Ctrl+S", () => Save(false)), Tool("另存为", "", () => Save(true)),
+            create, Tool("自带窗口", "摆底栏、背包、聊天和小地图，核对编号 PNG", OpenBuiltIn), Tool("打开", "打开 NPC 脚本（Ctrl+O）", () => { if (MayDiscard()) AskOpen(); }), Tool("保存", "Ctrl+S", () => Save(false)), Tool("另存为", "", () => Save(true)),
             new ToolStripSeparator(), _undo, _redo, new ToolStripSeparator(), align, _snap, _grid,
             new ToolStripSeparator(), new ToolStripLabel("缩放"), _zoom, new ToolStripLabel("游戏分辨率"), _screen, Tool("背景图", "选一张游戏截图垫在后面", PickBackdrop),
             new ToolStripSeparator(), Tool("图库", "看图、选客户端 Data 文件夹", () => PickPicture("", false)), Tool("放新图", "把自己的一张 PNG 放进来用。也可以直接拖到窗口里", AskPicture), Tool("物品库", "选服务端的 Server.MirDB，用来查物品名", () => PickDatabase()),
@@ -152,6 +152,12 @@ internal sealed class MainForm : Form
         _owner.Items.AddRange(["普通 NPC 脚本", "00Default 里"]);
         _owner.ToolTipText = "常驻窗口只能放在 00Default 里";
         _owner.SelectedIndexChanged += (_, _) => { if (!_syncing) { _session.DefaultNpc = _owner.SelectedIndex == 1; _session.Refresh(); } };
+    }
+
+    private void OpenBuiltIn()
+    {
+        using var form = new BuiltInForm(_images, _pictures, current => PickPicture(current, true), Screens, _options.Screen);
+        form.ShowDialog(this);
     }
 
     private void OpenNpcPages()

@@ -31,6 +31,8 @@ static void Says(Analysis analysis, params string[] words)
 static void Clean(Analysis analysis) => Check(!analysis.Problems.Any(p => p.Level != Level.Info), "不该有提示：" + string.Join(" / ", analysis.Problems));
 
 // ---------------- NPC 对话框 ----------------
+BuiltInTests.Run(root, Test);
+
 Test("NPC 对话框：只换那一个属性，同一行别的字不动", () =>
 {
     var document = ScriptDocument.FromText("[@Main]\r\n#IF\r\n#SAY\r\n  前面 <Text|x=1| Y =2|text=a=b <$USERNAME>|link=@去> 后面 <Img|img=Prguse/1|x=5>\r\n; <Text|text=注释>\r\n普通一行\r\n#ELSESAY\r\n<返回/@Main>\r\n\r\n[@去]\r\n#SAY\r\n到了\r\n");
