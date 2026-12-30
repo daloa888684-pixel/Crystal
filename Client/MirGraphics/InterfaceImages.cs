@@ -160,31 +160,57 @@ internal sealed class InterfaceImages : IDisposable
         return texture;
     }
 
-    private static InterfaceImageId Match(InterfacePanel panel, MLibrary library, int index, bool pressed = false)
+    private static InterfaceImageId Match(InterfacePanel panel, MLibrary library, int index,
+        bool pressed = false, bool hovered = false, int slot = 0)
     {
         string source = library == Libraries.Prguse ? "Prguse" :
             library == Libraries.Prguse2 ? "Prguse2" : library == Libraries.Title ? "Title" :
-            library == Libraries.UI_32bit ? "UI_32bit" : null;
-        return InterfaceImageIds.Find(panel, source, index, pressed);
+            library == Libraries.UI_32bit ? "UI_32bit" : library == Libraries.ChrSel ? "ChrSel" : null;
+        return InterfaceImageIds.Find(panel, source, index, pressed, hovered, slot);
+    }
+
+    internal static InterfaceImageId ForControl(MirImageControl control)
+    {
+        bool hovered = control.Enabled && MirControl.MouseControl == control;
+        bool pressed = hovered && MirControl.ActiveControl == control;
+        int index = control.Index;
+        // 只切换 PNG 编号，不动原控件的尺寸、命中或自带图。
+        if (control.SkinPanel == InterfacePanel.Chat && Settings.TransparentChat &&
+            index is 2201 or 2204 or 2207 or 2221 or 2224 or 2227) index--;
+        return Match(control.SkinPanel, control.Library, index, pressed, hovered, control.SkinSlot);
     }
 
     internal bool TryDraw(MirImageControl control)
     {
-        bool pressed = control.Enabled && MirControl.ActiveControl == control && MirControl.MouseControl == control;
-        var id = Match(control.SkinPanel, control.Library, control.Index, pressed);
-        var image = Prepare(id);
+        var image = Prepare(ForControl(control));
         if (image == null) return false;
-        var position = new Vector3(control.DisplayLocation.X, control.DisplayLocation.Y, 0);
-        var bounds = new Rectangle(Point.Empty, id.Canvas);
-        if (control.Blending)
+        Draw(image, control.DisplayLocation, control.ForeColour, control.Opacity, control.Blending, control.BlendingRate);
+        return true;
+    }
+
+    // 直接绘制的技能条、人物叠光等仍使用各自原图的偏移与混合方式。
+    internal bool TryDrawLayer(InterfacePanel panel, MLibrary library, int index, Point point,
+        bool useOffset = false, float opacity = 1F, bool blend = false)
+    {
+        var image = Prepare(Match(panel, library, index));
+        if (image == null) return false;
+        if (useOffset) point.Offset(library.GetOffSet(index));
+        Draw(image, point, Color.White, opacity, blend, 1F);
+        return true;
+    }
+
+    private static void Draw(MImage image, Point point, Color colour, float opacity, bool blend, float rate)
+    {
+        var position = new Vector3(point.X, point.Y, 0);
+        var bounds = new Rectangle(0, 0, image.Width, image.Height);
+        if (blend)
         {
             bool old = DXManager.Blending;
-            DXManager.SetBlend(true, control.BlendingRate);
-            try { DXManager.Draw(image.Image, bounds, position, control.ForeColour); }
+            DXManager.SetBlend(true, rate);
+            try { DXManager.Draw(image.Image, bounds, position, colour); }
             finally { DXManager.SetBlend(old); }
         }
-        else DXManager.DrawOpaque(image.Image, bounds, position, control.ForeColour, control.Opacity);
-        return true;
+        else DXManager.DrawOpaque(image.Image, bounds, position, colour, opacity);
     }
 
     internal static void DrawPart(InterfacePanel panel, MLibrary library, int index, Rectangle part, Point point)

@@ -5,6 +5,7 @@ namespace Client.MirControls
     public class MirImageControl : MirControl
     {
         internal InterfacePanel SkinPanel { get; set; }
+        internal int SkinSlot { get; set; }
         protected bool DrewSkin { get; private set; }
 
         public override Point DisplayLocation { get { return UseOffSet && Library != null ? base.DisplayLocation.Add(Library.GetOffSet(Index)) : base.DisplayLocation; } }

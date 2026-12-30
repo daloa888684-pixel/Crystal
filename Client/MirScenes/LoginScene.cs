@@ -32,6 +32,7 @@ namespace Client.MirScenes
 
             _background = new MirAnimatedControl
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Animated = false,
                     AnimationCount = 19,
                     AnimationDelay = 100,
@@ -79,6 +80,7 @@ namespace Client.MirScenes
 
             TestLabel = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Login,
                 Index = 79,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -379,6 +381,7 @@ namespace Client.MirScenes
 
             public LoginDialog()
             {
+                SkinPanel = InterfacePanel.Login;
                 Index = 1084;
                 Library = Libraries.Prguse;
                 Location = new Point((Settings.ScreenWidth - Size.Width)/2, (Settings.ScreenHeight - Size.Height)/2);
@@ -387,6 +390,7 @@ namespace Client.MirScenes
 
                 TitleLabel = new MirImageControl
                     {
+                        SkinPanel = InterfacePanel.Login,
                         Index = 30,
                         Library = Libraries.Title,
                         Parent = this,
@@ -395,6 +399,7 @@ namespace Client.MirScenes
 
                 AccountIDLabel = new MirImageControl
                     {
+                        SkinPanel = InterfacePanel.Login,
                         Index = 31,
                         Library = Libraries.Title,
                         Parent = this,
@@ -403,6 +408,7 @@ namespace Client.MirScenes
 
                 PassLabel = new MirImageControl
                     {
+                        SkinPanel = InterfacePanel.Login,
                         Index = 32,
                         Library = Libraries.Title,
                         Parent = this,
@@ -411,6 +417,7 @@ namespace Client.MirScenes
 
                 OKButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
                         Enabled = false,
                         Size = new Size(42,42),
                         HoverIndex = 321,
@@ -424,6 +431,7 @@ namespace Client.MirScenes
 
                 AccountButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
                         HoverIndex = 324,
                         Index = 323,
                         Library = Libraries.Title,
@@ -434,6 +442,7 @@ namespace Client.MirScenes
 
                 PassButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
                         HoverIndex = 327,
                         Index = 326,
                         Library = Libraries.Title,
@@ -444,6 +453,7 @@ namespace Client.MirScenes
 
                 ViewKeyButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     HoverIndex = 333,
                     Index = 332,
                     Library = Libraries.Title,
@@ -454,6 +464,7 @@ namespace Client.MirScenes
 
                 CloseButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
                         HoverIndex = 330,
                         Index = 329,
                         Library = Libraries.Title,
@@ -615,6 +626,7 @@ namespace Client.MirScenes
             {
                 _loginDialog = loginDialog;
 
+                SkinPanel = InterfacePanel.Login;
                 Index = 1080;
                 Library = Libraries.Prguse;
                 Location = new Point((Client.Settings.ScreenWidth - Size.Width) / 2 + 285, (Client.Settings.ScreenHeight - Size.Height) / 2 + 150);
@@ -622,6 +634,7 @@ namespace Client.MirScenes
 
                 KeyEscButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BtnEsc),
                     HoverIndex = 301,
                     Index = 300,
@@ -635,6 +648,7 @@ namespace Client.MirScenes
 
                 KeyDelButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BtnDelete),
                     HoverIndex = 304,
                     Index = 303,
@@ -648,6 +662,7 @@ namespace Client.MirScenes
 
                 KeyEnterButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BtnEnter),
                     HoverIndex = 307,
                     Index = 306,
@@ -667,6 +682,7 @@ namespace Client.MirScenes
 
                 KeyRandButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.BtnRandom),
                     HoverIndex = 310,
                     Index = 309,
@@ -705,6 +721,8 @@ namespace Client.MirScenes
 
                     MirButton numButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
+                        SkinSlot = i,
                         HoverIndex = 1082,
                         Index = 1081,
                         Size = new Size(32, 30),
@@ -726,6 +744,8 @@ namespace Client.MirScenes
 
                     MirButton alphButton = new MirButton
                     {
+                        SkinPanel = InterfacePanel.Login,
+                        SkinSlot = _numbers.Length + i,
                         HoverIndex = 1082,
                         Index = 1081,
                         Size = new Size(32, 30),
@@ -820,6 +840,7 @@ namespace Client.MirScenes
 
             public NewAccountDialog()
             {
+                SkinPanel = InterfacePanel.Login;
                 Index = 63;
                 Library = Libraries.Prguse;
                 Size = new Size();
@@ -827,6 +848,7 @@ namespace Client.MirScenes
 
                 CancelButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     HoverIndex = 204,
                     Index = 203,
                     Library = Libraries.Title,
@@ -838,6 +860,7 @@ namespace Client.MirScenes
 
                 OKButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Enabled = false,
                     HoverIndex = 201,
                     Index = 200,
@@ -1226,12 +1249,14 @@ namespace Client.MirScenes
             
             public ChangePasswordDialog()
             {
+                SkinPanel = InterfacePanel.Login;
                 Index = 50;
                 Library = Libraries.Prguse;
                 Location = new Point((Settings.ScreenWidth - Size.Width) / 2, (Settings.ScreenHeight - Size.Height) / 2);
 
                 CancelButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     HoverIndex = 111,
                     Index = 110,
                     Library = Libraries.Title,
@@ -1243,6 +1268,7 @@ namespace Client.MirScenes
 
                 OKButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.Login,
                     Enabled = false,
                     HoverIndex = 108,
                     Index = 107,

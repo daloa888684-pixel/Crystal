@@ -603,6 +603,7 @@ namespace Client.MirScenes.Dialogs
 
         public ChatDialog()
         {
+            SkinPanel = InterfacePanel.Chat;
             Index = Settings.Resolution != 800 ? 2221 : 2201;
             Library = Libraries.Prguse;
             Location = new Point(GameScene.Scene.MainDialog.Location.X + 230, Settings.ScreenHeight - 97);
@@ -630,6 +631,7 @@ namespace Client.MirScenes.Dialogs
 
             HomeButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2018,
                 HoverIndex = 2019,
                 Library = Libraries.Prguse,
@@ -648,6 +650,7 @@ namespace Client.MirScenes.Dialogs
 
             UpButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2021,
                 HoverIndex = 2022,
                 Library = Libraries.Prguse,
@@ -666,6 +669,7 @@ namespace Client.MirScenes.Dialogs
 
             EndButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2027,
                 HoverIndex = 2028,
                 Library = Libraries.Prguse,
@@ -683,6 +687,7 @@ namespace Client.MirScenes.Dialogs
 
             DownButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2024,
                 HoverIndex = 2025,
                 Library = Libraries.Prguse,
@@ -702,6 +707,7 @@ namespace Client.MirScenes.Dialogs
 
             CountBar = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2012,
                 Library = Libraries.Prguse,
                 Location = new Point(Settings.Resolution != 800 ? 622 : 398, 16),
@@ -710,6 +716,7 @@ namespace Client.MirScenes.Dialogs
 
             PositionBar = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2015,
                 HoverIndex = 2016,
                 Library = Libraries.Prguse,
@@ -1349,12 +1356,14 @@ namespace Client.MirScenes.Dialogs
 
         public ChatControlBar()
         {
+            SkinPanel = InterfacePanel.Chat;
             Index = Settings.Resolution != 800 ? 2034 : 2035;
             Library = Libraries.Prguse;
             Location = new Point(GameScene.Scene.MainDialog.Location.X + 230, Settings.ScreenHeight - 112);
 
             SizeButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2057,
                 HoverIndex = 2058,
                 PressedIndex = 2059,
@@ -1378,6 +1387,7 @@ namespace Client.MirScenes.Dialogs
 
             SettingsButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2060,
                 HoverIndex = 2061,
                 PressedIndex = 2062,
@@ -1400,6 +1410,7 @@ namespace Client.MirScenes.Dialogs
 
             NormalButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2036,
                 HoverIndex = 2037,
                 PressedIndex = 2038,
@@ -1416,6 +1427,7 @@ namespace Client.MirScenes.Dialogs
 
             ShoutButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2039,
                 HoverIndex = 2040,
                 PressedIndex = 2041,
@@ -1432,6 +1444,7 @@ namespace Client.MirScenes.Dialogs
 
             WhisperButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2042,
                 HoverIndex = 2043,
                 PressedIndex = 2044,
@@ -1448,6 +1461,7 @@ namespace Client.MirScenes.Dialogs
 
             LoverButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2045,
                 HoverIndex = 2046,
                 PressedIndex = 2047,
@@ -1480,6 +1494,7 @@ namespace Client.MirScenes.Dialogs
 
             GroupButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2051,
                 HoverIndex = 2052,
                 PressedIndex = 2053,
@@ -1496,6 +1511,7 @@ namespace Client.MirScenes.Dialogs
 
             GuildButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2054,
                 HoverIndex = 2055,
                 PressedIndex = 2056,
@@ -1513,6 +1529,7 @@ namespace Client.MirScenes.Dialogs
 
             TradeButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2004,
                 HoverIndex = 2005,
                 PressedIndex = 2006,
@@ -1526,6 +1543,7 @@ namespace Client.MirScenes.Dialogs
 
             ReportButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Chat,
                 Index = 2063,
                 HoverIndex = 2064,
                 PressedIndex = 2065,
@@ -1622,6 +1640,7 @@ namespace Client.MirScenes.Dialogs
 
         public SkillBarDialog()
         {
+            SkinPanel = InterfacePanel.Skills;
             Index = 2190;
             Library = Libraries.Prguse;
             Movable = true;
@@ -1633,6 +1652,7 @@ namespace Client.MirScenes.Dialogs
 
             _switchBindsButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Skills,
                 Index = 2247,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -1664,6 +1684,7 @@ namespace Client.MirScenes.Dialogs
 
                 CoolDowns[i] = new MirImageControl
                 {
+                    SkinPanel = InterfacePanel.Skills,
                     Library = Libraries.Prguse2,
                     Parent = this,
                     Location = new Point(i * 25 + 15, 3),
@@ -1759,7 +1780,10 @@ namespace Client.MirScenes.Dialogs
 
         void MagicKeyDialog_BeforeDraw(object sender, EventArgs e)
         {
-            Libraries.Prguse.Draw(2193, new Point(DisplayLocation.X + 12, DisplayLocation.Y), Color.White, true, 0.5F);
+            var point = new Point(DisplayLocation.X + 12, DisplayLocation.Y);
+            if (InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Skills, Libraries.Prguse, 2193, point,
+                useOffset: true, opacity: 0.5F) != true)
+                Libraries.Prguse.Draw(2193, point, Color.White, true, 0.5F);
         }
 
         public void Update()
@@ -1864,6 +1888,7 @@ namespace Client.MirScenes.Dialogs
 
         public MiniMapDialog()
         {
+            SkinPanel = InterfacePanel.MiniMap;
             Index = 2090;
             Library = Libraries.Prguse;
             Location = new Point(Settings.ScreenWidth - 126, 0);
@@ -1893,6 +1918,7 @@ namespace Client.MirScenes.Dialogs
 
             MailButton = new MirButton
             {
+                SkinPanel = InterfacePanel.MiniMap,
                 Index = 2099,
                 HoverIndex = 2100,
                 PressedIndex = 2101,
@@ -1906,6 +1932,7 @@ namespace Client.MirScenes.Dialogs
 
             NewMail = new MirImageControl
             {
+                SkinPanel = InterfacePanel.MiniMap,
                 Index = 544,
                 Location = new Point(5, 132),
                 Parent = this,
@@ -1916,6 +1943,7 @@ namespace Client.MirScenes.Dialogs
 
             BigMapButton = new MirButton
             {
+                SkinPanel = InterfacePanel.MiniMap,
                 Index = 2096,
                 HoverIndex = 2097,
                 PressedIndex = 2098,
@@ -1929,6 +1957,7 @@ namespace Client.MirScenes.Dialogs
 
             ToggleButton = new MirButton
             {
+                SkinPanel = InterfacePanel.MiniMap,
                 Index = 2102,
                 HoverIndex = 2103,
                 PressedIndex = 2104,
@@ -1942,6 +1971,7 @@ namespace Client.MirScenes.Dialogs
 
             LightSetting = new MirImageControl
             {
+                SkinPanel = InterfacePanel.MiniMap,
                 Index = 2093,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -3439,7 +3469,9 @@ namespace Client.MirScenes.Dialogs
 
         string[] Prefixes = new string[] { "", "CTRL", "Shift" };
 
-        public MagicButton()
+        public MagicButton() : this(InterfacePanel.None) { }
+
+        internal MagicButton(InterfacePanel skillPanel)
         {
             Size = new Size(231, 33);
 
@@ -3498,6 +3530,7 @@ namespace Client.MirScenes.Dialogs
 
             LevelImage = new MirImageControl
             {
+                SkinPanel = skillPanel,
                 Index = 516,
                 Library = Libraries.Title,
                 Location = new Point(73, 7),
@@ -3507,6 +3540,7 @@ namespace Client.MirScenes.Dialogs
 
             ExpImage = new MirImageControl
             {
+                SkinPanel = skillPanel,
                 Index = 517,
                 Library = Libraries.Title,
                 Location = new Point(73, 19),
@@ -3548,6 +3582,7 @@ namespace Client.MirScenes.Dialogs
 
             CoolDown = new MirImageControl
             {
+                SkinPanel = skillPanel,
                 Library = Libraries.Prguse2,
                 Parent = this,
                 Location = new Point(36, 0),
@@ -3983,6 +4018,7 @@ namespace Client.MirScenes.Dialogs
         {
             Magic = magic;
             Key = magic.Key;
+            SkinPanel = keyOffset == 1 ? InterfacePanel.Skills : InterfacePanel.None;
             KeyOffset = keyOffset;
 
             Modal = true;
@@ -4011,6 +4047,7 @@ namespace Client.MirScenes.Dialogs
 
             NoneButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Index = 287, //154
                 HoverIndex = 288,
                 PressedIndex = 289,
@@ -4022,6 +4059,7 @@ namespace Client.MirScenes.Dialogs
 
             SaveButton = new MirButton
             {
+                SkinPanel = this.SkinPanel,
                 Library = Libraries.Title,
                 Parent = this,
                 Location = new Point(284, 101),
@@ -4051,6 +4089,8 @@ namespace Client.MirScenes.Dialogs
             {
                 FKeys[i] = new MirButton
                 {
+                    SkinPanel = this.SkinPanel,
+                    SkinSlot = i,
                     Index = 0,
                     PressedIndex = 1,
                     Library = Libraries.Prguse,

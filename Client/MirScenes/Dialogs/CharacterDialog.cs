@@ -678,10 +678,11 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
+            var skillPanel = gridType == MirGridType.Equipment ? InterfacePanel.Skills : InterfacePanel.None;
             Magics = new MagicButton[7];
 
             for (int i = 0; i < Magics.Length; i++)
-                Magics[i] = new MagicButton 
+                Magics[i] = new MagicButton(skillPanel)
                 { 
                     Parent = SkillPage, 
                     Visible = false, 
@@ -691,6 +692,7 @@ namespace Client.MirScenes.Dialogs
 
             NextButton = new MirButton
             {
+                SkinPanel = skillPanel,
                 Index = 396,
                 Location = new Point(140, 250),
                 Library = Libraries.Prguse,
@@ -708,6 +710,7 @@ namespace Client.MirScenes.Dialogs
 
             BackButton = new MirButton
             {
+                SkinPanel = skillPanel,
                 Index = 398,
                 Location = new Point(90, 250),
                 Library = Libraries.Prguse,

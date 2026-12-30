@@ -48,6 +48,7 @@ namespace Client.MirControls
 
             NewIcon = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Shop,
                 Index = 550,
                 Library = Libraries.Prguse,
                 Parent = this,

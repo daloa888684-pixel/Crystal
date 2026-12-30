@@ -45,6 +45,7 @@ namespace Client.MirScenes.Dialogs
 
         public NewCharacterDialog()
         {
+            SkinPanel = InterfacePanel.Selection;
             Index = 73;
             Library = Libraries.Prguse;
             Location = new Point((Settings.ScreenWidth - Size.Width) / 2, (Settings.ScreenHeight - Size.Height) / 2);
@@ -52,6 +53,7 @@ namespace Client.MirScenes.Dialogs
 
             TitleLabel = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Selection,
                 Index = 20,
                 Library = Libraries.Title,
                 Location = new Point(206, 11),
@@ -60,6 +62,7 @@ namespace Client.MirScenes.Dialogs
 
             CancelButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 281,
                 Index = 280,
                 Library = Libraries.Title,
@@ -71,6 +74,7 @@ namespace Client.MirScenes.Dialogs
 
             OKButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 Enabled = false,
                 HoverIndex = 361,
                 Index = 360,
@@ -94,6 +98,7 @@ namespace Client.MirScenes.Dialogs
 
             CharacterDisplay = new MirAnimatedControl
             {
+                SkinPanel = InterfacePanel.Selection,
                 Animated = true,
                 AnimationCount = 16,
                 AnimationDelay = 250,
@@ -106,12 +111,18 @@ namespace Client.MirScenes.Dialogs
             CharacterDisplay.AfterDraw += (o, e) =>
             {
                 if (Class == MirClass.Wizard)
-                    Libraries.ChrSel.DrawBlend(CharacterDisplay.Index + 560, CharacterDisplay.DisplayLocationWithoutOffSet, Color.White, true);
+                {
+                    int frame = CharacterDisplay.Index + 560;
+                    if (InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Selection, Libraries.ChrSel, frame,
+                        CharacterDisplay.DisplayLocationWithoutOffSet, useOffset: true, blend: true) != true)
+                        Libraries.ChrSel.DrawBlend(frame, CharacterDisplay.DisplayLocationWithoutOffSet, Color.White, true);
+                }
             };
 
 
             WarriorButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 2427,
                 Index = 2427,
                 Library = Libraries.Prguse,
@@ -129,6 +140,7 @@ namespace Client.MirScenes.Dialogs
 
             WizardButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 2430,
                 Index = 2429,
                 Library = Libraries.Prguse,
@@ -146,6 +158,7 @@ namespace Client.MirScenes.Dialogs
 
             TaoistButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 2433,
                 Index = 2432,
                 Library = Libraries.Prguse,
@@ -195,6 +208,7 @@ namespace Client.MirScenes.Dialogs
 
             MaleButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 2421,
                 Index = 2421,
                 Library = Libraries.Prguse,
@@ -211,6 +225,7 @@ namespace Client.MirScenes.Dialogs
 
             FemaleButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 2424,
                 Index = 2423,
                 Library = Libraries.Prguse,

@@ -32,6 +32,7 @@ namespace Client.MirScenes
 
             Background = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Selection,
                 Index = 65,
                 Library = Libraries.Prguse,
                 Parent = this,
@@ -39,6 +40,7 @@ namespace Client.MirScenes
 
             Title = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Selection,
                 Index = 40,
                 Library = Libraries.Title,
                 Parent = this,
@@ -59,6 +61,7 @@ namespace Client.MirScenes
 
             StartGameButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 Enabled = false,
                 HoverIndex = 341,
                 Index = 340,
@@ -71,6 +74,7 @@ namespace Client.MirScenes
 
             NewCharacterButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 344,
                 Index = 343,
                 Library = Libraries.Title,
@@ -82,6 +86,7 @@ namespace Client.MirScenes
 
             DeleteCharacterButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 347,
                 Index = 346,
                 Library = Libraries.Title,
@@ -94,6 +99,7 @@ namespace Client.MirScenes
 
             CreditsButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 350,
                 Index = 349,
                 Library = Libraries.Title,
@@ -108,6 +114,7 @@ namespace Client.MirScenes
 
             ExitGame = new MirButton
             {
+                SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 353,
                 Index = 352,
                 Library = Libraries.Title,
@@ -120,6 +127,7 @@ namespace Client.MirScenes
 
             CharacterDisplay = new MirAnimatedControl
             {
+                SkinPanel = InterfacePanel.Selection,
                 Animated = true,
                 AnimationCount = 16,
                 AnimationDelay = 250,
@@ -136,13 +144,18 @@ namespace Client.MirScenes
             CharacterDisplay.AfterDraw += (o, e) =>
             {
                 // if (_selected >= 0 && _selected < Characters.Count && characters[_selected].Class == MirClass.Wizard)
-                Libraries.ChrSel.DrawBlend(CharacterDisplay.Index + 560, CharacterDisplay.DisplayLocationWithoutOffSet, Color.White, true);
+                int frame = CharacterDisplay.Index + 560;
+                if (InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Selection, Libraries.ChrSel, frame,
+                    CharacterDisplay.DisplayLocationWithoutOffSet, useOffset: true, blend: true) != true)
+                    Libraries.ChrSel.DrawBlend(frame, CharacterDisplay.DisplayLocationWithoutOffSet, Color.White, true);
             };
 
             CharacterButtons = new CharacterButton[4];
 
             CharacterButtons[0] = new CharacterButton
             {
+                SkinPanel = InterfacePanel.Selection,
+                SkinSlot = 0,
                 Location = new Point(637, 194),
                 Parent = Background,
                 Sound = SoundList.ButtonA,
@@ -157,6 +170,8 @@ namespace Client.MirScenes
 
             CharacterButtons[1] = new CharacterButton
             {
+                SkinPanel = InterfacePanel.Selection,
+                SkinSlot = 1,
                 Location = new Point(637, 298),
                 Parent = Background,
                 Sound = SoundList.ButtonA,
@@ -170,6 +185,8 @@ namespace Client.MirScenes
 
             CharacterButtons[2] = new CharacterButton
             {
+                SkinPanel = InterfacePanel.Selection,
+                SkinSlot = 2,
                 Location = new Point(637, 402),
                 Parent = Background,
                 Sound = SoundList.ButtonA,
@@ -184,6 +201,8 @@ namespace Client.MirScenes
 
             CharacterButtons[3] = new CharacterButton
             {
+                SkinPanel = InterfacePanel.Selection,
+                SkinSlot = 3,
                 Location = new Point(637, 506),
                 Parent = Background,
                 Sound = SoundList.ButtonA,
@@ -258,6 +277,7 @@ namespace Client.MirScenes
             {
                 MirAnimatedControl loadProgress = new MirAnimatedControl
                 {
+                    SkinPanel = InterfacePanel.Selection,
                     Library = Libraries.Prguse,
                     Index = 940,
                     Visible = true,
