@@ -73,44 +73,7 @@ namespace Server.MirEnvir
             return false;
         }
 
-        private byte FindType(byte[] input)
-        {
-            //c# custom map format
-            if ((input[2] == 0x43) && (input[3] == 0x23))
-            {
-                return 100;
-            }
-            //wemade mir3 maps have no title they just start with blank bytes
-            if (input[0] == 0)
-                return 5;
-            //shanda mir3 maps start with title: (C) SNDA, MIR3.
-            if ((input[0] == 0x0F) && (input[5] == 0x53) && (input[14] == 0x33))
-                return 6;
-
-            //wemades antihack map (laby maps) title start with: Mir2 AntiHack
-            if ((input[0] == 0x15) && (input[4] == 0x32) && (input[6] == 0x41) && (input[19] == 0x31))
-                return 4;
-
-            //wemades 2010 map format i guess title starts with: Map 2010 Ver 1.0
-            if ((input[0] == 0x10) && (input[2] == 0x61) && (input[7] == 0x31) && (input[14] == 0x31))
-                return 1;
-
-            //shanda's 2012 format and one of shandas(wemades) older formats share same header info, only difference is the filesize
-            if ((input[4] == 0x0F) || (input[4] == 0x03) && (input[18] == 0x0D) && (input[19] == 0x0A))
-            {
-                int W = input[0] + (input[1] << 8);
-                int H = input[2] + (input[3] << 8);
-                if (input.Length > (52 + (W * H * 14)))
-                    return 3;
-                else
-                    return 2;
-            }
-
-            //3/4 heroes map format (myth/lifcos i guess)
-            if ((input[0] == 0x0D) && (input[1] == 0x4C) && (input[7] == 0x20) && (input[11] == 0x6D))
-                return 7;
-            return 0;
-        }
+        private static byte FindType(byte[] input) => MapFileFormat.Detect(input);
 
         private void LoadMapCellsv0(byte[] fileBytes)
         {
