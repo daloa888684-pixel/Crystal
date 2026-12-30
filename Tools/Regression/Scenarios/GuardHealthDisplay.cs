@@ -8,6 +8,7 @@ namespace Regression;
 internal class GuardPlayerProfile : FixtureProfile
 {
     public override string Name => "qa-guard-player";
+    public override void Config() => File.WriteAllText("Configs/MonsterRarity.ini", "[General]\nEnabled=False\n");
     public override void World(Envir world)
     {
         var target = world.MonsterInfoList.Single(m => m.Index == 1);
@@ -17,12 +18,17 @@ internal class GuardPlayerProfile : FixtureProfile
         sword.NeedIdentify = false;
         sword.Stats[Stat.MinDC] = sword.Stats[Stat.MaxDC] = 25;
         sword.Stats[Stat.Accuracy] = 100;
+        if (Name == "qa-guard-player")
+        {
+            sword.Stats[Stat.CriticalRate] = 100;
+            sword.Stats[Stat.CriticalDamage] = 5;
+        }
         var role = Role(world, 1, true, 10);
         role.Equipment[(int)EquipmentSlot.Weapon] = world.CreateFreshItem(sword);
     }
 }
 
-internal sealed class GuardHealthProfile : GuardPlayerProfile
+internal class GuardHealthProfile : GuardPlayerProfile
 {
     public override string Name => "qa-guard-health";
     public const int Life = 97;
@@ -44,9 +50,19 @@ internal sealed class GuardHealthProfile : GuardPlayerProfile
             guard.Stats[Stat.HP] = 100;
             guard.Stats[Stat.MinDC] = guard.Stats[Stat.MaxDC] = 8;
             guard.Stats[Stat.Accuracy] = 100;
+            // 守卫对怪走怪物结算。普通组固定高暴击属性，变异组关闭，分开验证血量上限。
+            guard.Stats[Stat.CriticalRate] = this is UncommonGuardHealthProfile ? 0 : 100;
+            guard.Stats[Stat.CriticalDamage] = 5;
             world.MonsterInfoList.Add(guard);
         }
     }
+}
+
+internal sealed class UncommonGuardHealthProfile : GuardHealthProfile
+{
+    public override string Name => "qa-guard-uncommon";
+    public override void Config() => File.WriteAllText("Configs/MonsterRarity.ini",
+        "[General]\nEnabled=True\nUncommonChancePercent=100\nRareChancePercent=0\nEliteChancePercent=0\n[Uncommon]\nHpMultiplier=1.25\n");
 }
 
 internal static partial class Scenarios
@@ -62,24 +78,32 @@ internal static partial class Scenarios
             await DefeatFixtureChicken(player, token);
             var shown = await player.Expect<S.DamageIndicator>(token,
                 p => p.ObjectID != player.ObjectId && p.Type == DamageType.Hit && p.Damage < 0);
+            await player.Expect<S.DamageIndicator>(token, p => p.ObjectID == shown.ObjectID && p.Type == DamageType.Critical);
             Check.That(shown.Damage < -1, "玩家致命一击未显示打出的数字 " + shown.Damage);
             var exp = await player.Expect<S.GainExperience>(token);
             await player.Expect<S.ObjectItem>(token, p => p.Name == "验收药水");
             Check.That(exp.Amount > 0, "玩家击杀没有获得经验");
-            hits.Add($"玩家打 1 点血的怪 {shown.Damage}，经验 {exp.Amount}，药水正常掉落");
+            hits.Add($"玩家暴击打 1 点血的怪 {shown.Damage}，经验 {exp.Amount}，药水正常掉落");
         }
 
         var errors = new List<string>();
-        foreach (var (name, wounded) in new[] { ("QaWatch", false), ("QaArcher", false), ("QaKeeper", false), ("QaWatch", true) })
+        foreach (var (name, wounded, uncommon) in new[]
         {
-            string label = name + (wounded ? "残血" : "满血");
+            ("QaWatch", false, false), ("QaArcher", false, false), ("QaKeeper", false, false),
+            ("QaWatch", true, false), ("QaWatch", false, true), ("QaWatch", true, true)
+        })
+        {
+            string label = name + (uncommon ? "变异" : "普通") + (wounded ? "残血" : "满血");
             await using var lab = new Lab(root, Path.Combine(evidence, label));
-            await lab.Start(Lab.FirstPort, token, "qa-guard-health");
+            await lab.Start(Lab.FirstPort, token, uncommon ? "qa-guard-uncommon" : "qa-guard-health");
             using var actor = await Join(1, Lab.FirstPort, false, token);
             await Place(actor, 19, 15, token);
             await actor.Until(() => actor.Monsters.Values.Any(m => m.Name == "验收鸡" && !m.Dead), token);
             uint id = actor.Monsters.Values.Single(m => m.Name == "验收鸡" && !m.Dead).ObjectID;
-            int left = GuardHealthProfile.Life;
+            var type = uncommon ? MonsterType.Uncommon : MonsterType.Normal;
+            Check.That(actor.Monsters[id].Rarity == type, "目标品级与设定不符");
+            int full = type == MonsterType.Uncommon ? 121 : GuardHealthProfile.Life; // 97 × 1.25，按变异配置取整
+            int left = full;
             if (wounded)
             {
                 Point target = actor.Monsters[id].Location;
@@ -88,7 +112,7 @@ internal static partial class Scenarios
                 await Swing(actor, Functions.DirectionFromPoint(actor.Location, actor.Monsters[id].Location), token);
                 var first = await actor.Expect<S.DamageIndicator>(token, p => p.ObjectID == id && p.Damage < 0);
                 left += first.Damage;
-                Check.That(left is > 0 and < GuardHealthProfile.Life, "玩家第一击后的血量不符");
+                Check.That(left > 0 && left < full, "玩家第一击后的血量不符");
                 await Place(actor, 19, 15, token);
                 await actor.Until(() => actor.Monsters.ContainsKey(id), token);
             }
@@ -101,12 +125,12 @@ internal static partial class Scenarios
             while (actor.HasBuffered<S.DamageIndicator>(p => p.ObjectID == id && p.Damage > 0))
             {
                 var healed = await actor.Expect<S.DamageIndicator>(token, p => p.ObjectID == id && p.Damage > 0);
-                left = Math.Min(GuardHealthProfile.Life, left + healed.Damage);
+                left = Math.Min(full, left + healed.Damage);
             }
             await actor.Ping(token);
             Check.That(!actor.HasBuffered<S.GainExperience>(_ => true) && actor.Drops.Count == 0,
                 "守卫击杀的经验或掉落归属变化");
-            if (wounded) Check.That(left < GuardHealthProfile.Life, "守卫攻击前应仍是残血");
+            if (wounded) Check.That(left < full, "守卫攻击前应仍是残血");
             Check.That(!actor.HasBuffered<S.DamageIndicator>(p => p.ObjectID == id && p.Damage < 0), "同一击多次飘字");
             if (hit.Damage != -left) errors.Add($"{label} 血量 {left}，显示 {hit.Damage}");
             hits.Add(label + " " + hit.Damage);

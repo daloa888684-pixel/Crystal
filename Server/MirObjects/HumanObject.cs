@@ -3708,6 +3708,36 @@ namespace Server.MirObjects
             return true;
         }
 
+        private Dictionary<uint, long> _unavailableTargetHints;
+
+        private bool RejectUnavailableTarget(UserMagic magic, uint targetID)
+        {
+            if (this is not PlayerObject || magic.IsScriptCast || targetID == 0 || targetID == ObjectID) return false;
+
+            // 范围、地面和辅助技能也可能带目标编号。元素箭无元素时只集气。
+            bool single = magic.Spell is
+                Spell.ThunderBolt or Spell.FireBall or Spell.GreatFireBall or Spell.FrostCrunch or
+                Spell.ElectricShock or Spell.Poisoning or Spell.SoulFireBall or Spell.FlameDisruptor or
+                Spell.TurnUndead or Spell.Vampirism or Spell.Entrapment or Spell.Hallucination or
+                Spell.Trap or Spell.CatTongue or Spell.StraightShot or Spell.DoubleShot or
+                Spell.DelayedExplosion or Spell.VampireShot or Spell.PoisonShot or Spell.CrippleShot ||
+                magic.Spell == Spell.ElementalShot && HasElemental;
+            if (!single || FindObject(targetID, 10) is not MonsterObject { Dead: false, Master: null } target ||
+                target.IsAttackTarget(this)) return false;
+
+            long now = Envir.Time;
+            _unavailableTargetHints ??= new Dictionary<uint, long>();
+            if (!_unavailableTargetHints.TryGetValue(targetID, out long until) || now >= until)
+            {
+                foreach (var pair in _unavailableTargetHints)
+                    if (pair.Value <= now) _unavailableTargetHints.Remove(pair.Key);
+                _unavailableTargetHints[targetID] = now + 5 * Settings.Second;
+                ReceiveChat("它还没醒，走近一点再打", ChatType.Hint);
+            }
+            Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+            return true;
+        }
+
         private void CastMagic(UserMagic magic, MirDirection dir, uint targetID, Point location, bool spellTargetLock,
             bool silent = false, bool bypassAction = false)
         {
@@ -3725,6 +3755,8 @@ namespace Server.MirObjects
 
             Spell spell = magic.Spell;
             if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
+            // 在改动作计时、破隐和扣蓝前拦截。脚本可改变目标，执行技能时仍按原逻辑重新查找。
+            if (RejectUnavailableTarget(magic, targetID)) return;
 
             if (Hidden)
             {
