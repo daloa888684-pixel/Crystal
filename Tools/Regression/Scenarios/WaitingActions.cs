@@ -1,3 +1,5 @@
+using System.Reflection;
+using Server.MirNetwork;
 using C = ClientPackets;
 using S = ServerPackets;
 
@@ -5,9 +7,65 @@ namespace Regression;
 
 internal static partial class Scenarios
 {
+    private static void CheckWaitingSkills(MirConnection connection)
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var retry = typeof(MirConnection).GetMethod("RetryLater", hidden)!.CreateDelegate<Action<Packet>>(connection);
+        var pending = (Queue<Packet>)typeof(MirConnection).GetField("_retryList", hidden)!.GetValue(connection)!;
+        var sent = (IEnumerable<Packet>)typeof(MirConnection).GetField("_sendList", hidden)!.GetValue(connection)!;
+        connection.Player = new() { Info = new() { CurrentLocation = new(17, 23) } };
+        try
+        {
+            const int limit = 20;
+            for (int round = 0; round < 75; round++)
+            {
+                pending.Clear();
+                Packet[] held = Enumerable.Range(0, limit).Select(i => (Packet)((i % 4) switch
+                {
+                    0 => new C.Turn(),
+                    1 => new C.Harvest(),
+                    2 => new C.Attack { Spell = Spell.HalfMoon },
+                    _ => new C.Magic { Spell = Spell.FireBall }
+                })).ToArray();
+                int oldest = round % limit;
+                held[oldest] = (round / limit) switch
+                {
+                    0 => new C.Walk(),
+                    1 => new C.Run(),
+                    2 => new C.Attack(),
+                    _ => new C.RangeAttack()
+                };
+                if (oldest + 1 < limit) held[oldest + 1] = new C.Walk();
+                foreach (var action in held) retry(action);
+                Check.That(pending.SequenceEqual(held), "空位够时，原动作没按顺序排好");
+                if (round > 0)
+                {
+                    retry(new C.Attack());
+                    Check.That(pending.SequenceEqual(held), "普通攻击挤走了原动作");
+                }
+                Packet skill = round % 2 == 0 ? new C.Magic { Spell = Spell.FireBall } : new C.Attack { Spell = Spell.Thrusting };
+                retry(skill);
+                if (round == 0)
+                    Check.That(sent.OfType<S.UserLocation>().Any(p => p.Location == connection.Player.CurrentLocation),
+                        "让出走动位置时没发回实际坐标");
+                Check.That(pending.SequenceEqual(held.Where((_, i) => i != oldest).Append(skill)),
+                    $"第 {round + 1} 轮，技能和原动作的先后顺序不对");
+            }
+
+            pending.Clear();
+            for (int i = 0; i < limit; i++) retry(new C.Magic { Spell = Spell.FireBall });
+            var skills = pending.ToArray();
+            retry(new C.Attack { Spell = Spell.HalfMoon });
+            Check.That(skills.Length == limit && pending.SequenceEqual(skills), "已排好的技能或等待上限有变");
+
+        }
+        finally { connection.Player = null; }
+    }
+
     [Scenario(333, "提前发来的动作照样做完，等着的有上限")]
     public static async Task<string> WaitingActions(string root, string evidence, CancellationToken token)
     {
+        WithRuntimeConnection(CheckWaitingSkills);
         await using var lab = new Lab(root, Path.Combine(evidence, "等着的动作"));
         await lab.Start(Lab.FirstPort, token);
         using var actor = await Join(1, Lab.FirstPort, true, token);
@@ -34,7 +92,7 @@ internal static partial class Scenarios
         await actor.Ping(token);
         await Place(actor, 21, 18, token);
         await watcher.Ping(token);
-        return $"挤在一起的 {few} 个全部做完，发来 80 个时停手 12 秒内停下，之后走动正常";
+        return $"挤在一起的 {few} 个全部做完，发来 80 个时停手 12 秒内停下，之后走动正常，75 轮技能顺序、等待上限和位置回正通过";
 
         // 每两秒报一次平安，免得被当成掉线
         async Task Rest(int times)
