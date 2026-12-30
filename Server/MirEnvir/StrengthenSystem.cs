@@ -288,7 +288,7 @@ namespace Server.MirEnvir
             StrengthenTable t = StrengthenTable.Current;
             if (!t.Enabled)
             {
-                player.ReceiveChat("强化功能没有开启。", ChatType.System);
+                player.ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
                 return;
             }
 
@@ -362,7 +362,7 @@ namespace Server.MirEnvir
             StrengthenTable t = StrengthenTable.Current;
             if (!t.Enabled)
             {
-                Result(player, uniqueID, StrengthenResultType.Error, 0, "强化功能没有开启。", ChatType.System);
+                Result(player, uniqueID, StrengthenResultType.Error, 0, GameFeatures.ClosedNotice, ChatType.System);
                 return;
             }
 
@@ -651,7 +651,7 @@ namespace Server.MirEnvir
             {
                 case "强化":
                 case "STRENGTHEN":
-                    if (!StrengthenTable.Current.PlayerCommand && !player.IsGM)
+                    if (StrengthenTable.Current.Enabled && !StrengthenTable.Current.PlayerCommand && !player.IsGM)
                     {
                         player.ReceiveChat("请找强化 NPC 强化装备。", ChatType.System);
                         return true;

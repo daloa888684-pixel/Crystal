@@ -2515,6 +2515,8 @@ namespace Server.MirEnvir
 
         private void ProcessAuction()
         {
+            // 不改上架时间、出价和归属。重开后按原到期日继续结算。
+            if (Settings.Closed(GameFeature.Market)) return;
             LinkedListNode<AuctionInfo> current = Auctions.First;
 
             while (current != null)

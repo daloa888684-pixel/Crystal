@@ -622,9 +622,10 @@ namespace Server.MirObjects
                     }
                     break;
                 case "SHOWWINDOW":
-                    if (!AutoPlayConfig.Panel.AllowWindow) return;
                     if (SLInt(player, p[1], out long pageNumber) && pageNumber is 0 or 1 or 2021)
                     {
+                        if (pageNumber != 0 && player.RefuseClosed(GameFeature.AutoPlay)) return;
+                        if (!AutoPlayConfig.Panel.AllowWindow) return;
                         var panelRules = AutoPlayConfig.CreateRules(player.CurrentMap);
                         panelRules.Window = pageNumber switch
                         {

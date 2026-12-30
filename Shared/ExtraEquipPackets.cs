@@ -138,6 +138,7 @@ namespace ServerPackets
         public ExtraEquipTable Table = new ExtraEquipTable();
         public ClientDisplayOptions Display = new();
         public ItemTipOptions Tooltip;
+        public GameFeature Disabled;
 
         protected override void ReadPacket(BinaryReader reader)
         {
@@ -171,6 +172,7 @@ namespace ServerPackets
                     Tooltip = Missing(reader) ? null : ItemTipOptions.Read(reader);
                     Display = Display with { Pickup = Missing(reader) ? null : PickupPanelOptions.Read(reader) };
                     Display = Display.ReadBagTail(reader);
+                    if (reader.BaseStream.Position < reader.BaseStream.Length) Disabled = (GameFeature)reader.ReadByte();
                 }
             }
         }
@@ -197,17 +199,20 @@ namespace ServerPackets
             writer.Write(Display.AllowMiniMapPath);
             byte flags = (byte)((Display.ShowCreditOverlay ? 1 : 0) |
                 (Display.ExperienceInChat ? 2 : 0) | (Display.LockVolumeControls ? 4 : 0));
-            if (Display.HasBagTail || Display.Pickup != null || Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
+            // 有关闭项才追加一字节。前面的可选段按旧协议补齐，不改变全开时的包长。
+            bool bagTail = Display.HasBagTail || Disabled != GameFeature.None;
+            if (bagTail || Display.Pickup != null || Tooltip != null || flags != 0 || Display.CreditOverlayX != ClientDisplayOptions.DefaultCreditOverlayX ||
                 Display.CreditOverlayY != ClientDisplayOptions.DefaultCreditOverlayY)
             {
                 writer.Write(flags);
                 writer.Write(Display.CreditOverlayX);
                 writer.Write(Display.CreditOverlayY);
                 if (Tooltip != null) Tooltip.Write(writer);
-                else if (Display.Pickup != null || Display.HasBagTail) writer.Write((byte)0);
+                else if (Display.Pickup != null || bagTail) writer.Write((byte)0);
                 if (Display.Pickup != null) Display.Pickup.Write(writer);
-                else if (Display.HasBagTail) writer.Write((byte)0);
-                if (Display.HasBagTail) Display.WriteBagTail(writer);
+                else if (bagTail) writer.Write((byte)0);
+                if (bagTail) Display.WriteBagTail(writer);
+                if (Disabled != GameFeature.None) writer.Write((byte)Disabled);
             }
         }
     }

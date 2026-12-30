@@ -232,13 +232,14 @@ namespace Client.MirScenes.Dialogs
 
         public override void Show()
         {
-            if (Visible) return;
+            if (Visible || GameScene.RefuseClosed(GameFeature.Ranking)) return;
             Visible = true;
             RequestRanks(RankType);
         }
 
         public override void Hide()
         {
+            NextRequestTime = DateTime.MinValue;
             if (!Visible) return;
             Visible = false;
         }
@@ -279,7 +280,7 @@ namespace Client.MirScenes.Dialogs
 
         public void RequestRanks(byte RankType)
         {
-            if (RankType > 6) return;
+            if (RankType > 6 || GameScene.Scene?.DisabledFeatures.Blocks(GameFeature.Ranking) == true) return;
             MirNetwork.Network.Enqueue(new ClientPackets.GetRanking { RankType = RankType, RankIndex = RowOffset, OnlineOnly = OnlineOnly });
         }
 

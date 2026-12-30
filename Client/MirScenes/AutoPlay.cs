@@ -338,6 +338,7 @@ namespace Client.MirScenes
 
         public static void Start()
         {
+            if (GameScene.RefuseClosed(GameFeature.AutoPlay)) return;
             EnsureLoaded();
             if (User == null || Map == null) return;
 
@@ -1582,7 +1583,7 @@ namespace Client.MirScenes
 
         private static void Chat(string text)
         {
-            GameScene.Scene?.ChatDialog?.ReceiveChat("[内挂] " + text, ChatType.Hint);
+            GameScene.Scene?.ChatDialog?.ReceiveChat(text == GameFeatures.ClosedNotice ? text : "[内挂] " + text, ChatType.Hint);
         }
     }
 }

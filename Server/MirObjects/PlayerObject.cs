@@ -8925,6 +8925,13 @@ namespace Server.MirObjects
             //Enqueue(new S.ChatItemStats { ChatItemId = id, Stats = whatever });
         }
 
+        public bool RefuseClosed(GameFeature feature)
+        {
+            if (!Settings.Closed(feature)) return false;
+            ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
+            return true;
+        }
+
         public override void ReceiveChat(string text, ChatType type)
         {
             Enqueue(new S.Chat { Message = text, Type = type });
@@ -9393,7 +9400,7 @@ namespace Server.MirObjects
         {
             S.ConsignItem p = new S.ConsignItem { UniqueID = uniqueID };
 
-            if (!IsAtNPC(NPCScript.MarketKey))
+            if (RefuseClosed(GameFeature.Market) || !IsAtNPC(NPCScript.MarketKey))
             {
                 Enqueue(p);
                 return;
@@ -9524,6 +9531,7 @@ namespace Server.MirObjects
 
         public void MarketPage(int page)
         {
+            if (!UserMatch && MarketPanelType != MarketPanelType.GameShop && RefuseClosed(GameFeature.Market)) return;
             if (Dead || Envir.Time < SearchTime || page < 0) return;
             long start = (long)page * 10;
             if (start != 0 && start >= Search.Count) return;
@@ -9572,6 +9580,7 @@ namespace Server.MirObjects
 
         public void GetMarket(string name, ItemType type)
         {
+            if (!UserMatch && MarketPanelType != MarketPanelType.GameShop && RefuseClosed(GameFeature.Market)) return;
             Search.Clear();
             MatchName = name.Replace(" ", "");
             MatchType = type;
@@ -9620,6 +9629,7 @@ namespace Server.MirObjects
 
         public void MarketSearch(string match, ItemType type)
         {
+            if (!UserMatch && MarketPanelType != MarketPanelType.GameShop && RefuseClosed(GameFeature.Market)) return;
             if (Dead || Envir.Time < SearchTime) return;
 
             SearchTime = Envir.Time + Globals.SearchDelay;
@@ -9646,6 +9656,7 @@ namespace Server.MirObjects
 
         public void MarketBuy(ulong auctionID, uint bidPrice = 0)
         {
+            if (MarketPanelType != MarketPanelType.GameShop && RefuseClosed(GameFeature.Market)) return;
             if (Dead)
             {
                 Enqueue(new S.MarketFail { Reason = 0 });
@@ -9793,6 +9804,7 @@ namespace Server.MirObjects
 
         public void MarketSellNow(ulong auctionID)
         {
+            if (RefuseClosed(GameFeature.Market)) return;
             if (Dead)
             {
                 Enqueue(new S.MarketFail { Reason = 0 });

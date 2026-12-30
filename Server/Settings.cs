@@ -8,6 +8,14 @@ namespace Server
 {
     public static class Settings
     {
+        private static GameFeature _disabledFeatures;
+        public static GameFeature DisabledFeatures => _disabledFeatures
+            | (MirEnvir.RebirthTitleConfig.TitleEnabled ? GameFeature.None : GameFeature.Titles)
+            | (MirEnvir.RebirthTitleConfig.FashionEnabled ? GameFeature.None : GameFeature.Fashion)
+            | (MirEnvir.RebirthTitleConfig.RebirthEnabled ? GameFeature.None : GameFeature.Rebirth);
+
+        public static bool Closed(GameFeature feature) => DisabledFeatures.Blocks(feature);
+
         private static MessageQueue MessageQueue
         {
             get { return MessageQueue.Instance; }
@@ -694,6 +702,13 @@ namespace Server
             ArchiveEnabled = Reader.ReadBoolean("Archive", "Enabled", false, writeWhenNull: false);
             ArchiveInactiveCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "InactiveCharacterMonths", ArchiveInactiveCharacterAfterMonths, 1, int.MaxValue);
             ArchiveDeletedCharacterAfterMonths = Reader.ReadBoundedInt("Archive", "DeletedCharacterMonths", ArchiveDeletedCharacterAfterMonths, 1, int.MaxValue);
+            GameFeature ReadSwitch(string key, GameFeature feature) =>
+                Reader.ReadBoolean("功能开关", key, true) ? GameFeature.None : feature;
+            _disabledFeatures = ReadSwitch("排行", GameFeature.Ranking)
+                | ReadSwitch("F12内挂", GameFeature.AutoPlay)
+                | ReadSwitch("外观页", GameFeature.Appearance)
+                | ReadSwitch("内置套装", GameFeature.EquipmentSets)
+                | ReadSwitch("寄售", GameFeature.Market);
 
         }
 

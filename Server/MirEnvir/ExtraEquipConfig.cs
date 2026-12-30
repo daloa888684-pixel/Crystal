@@ -26,6 +26,7 @@ namespace Server.MirEnvir
         {
             public int Version;
             public S.ClientDisplayOptions Display;
+            public GameFeature Disabled;
         }
 
         private static readonly ConditionalWeakTable<PlayerObject, SentState> Sent = new();
@@ -177,11 +178,16 @@ namespace Server.MirEnvir
 
             SentState state = Sent.GetOrCreateValue(player);
             S.ClientDisplayOptions display = Settings.ClientDisplay;
-            if (state.Version == _version && state.Display == display) return;
+            GameFeature disabled = Settings.DisabledFeatures;
+            if (state.Version == _version && state.Display == display && state.Disabled == disabled) return;
 
             state.Version = _version;
             state.Display = display;
-            player.Enqueue(new S.ExtraEquipInfo { Table = ExtraEquipTable.Current, Display = display, Tooltip = Tooltip });
+            state.Disabled = disabled;
+            player.Enqueue(new S.ExtraEquipInfo
+            {
+                Table = ExtraEquipTable.Current, Display = display, Tooltip = Tooltip, Disabled = disabled
+            });
         }
 
         #endregion

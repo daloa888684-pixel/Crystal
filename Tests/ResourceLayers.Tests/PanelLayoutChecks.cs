@@ -101,6 +101,61 @@ internal static class PanelLayoutChecks
         if (!ok) throw new InvalidDataException(title);
     }
 
+    private static void CheckFeatureSwitches()
+    {
+        var scene = (GameScene)RuntimeHelpers.GetUninitializedObject(typeof(GameScene));
+        GameScene.Scene = scene;
+        typeof(MirControl).GetProperty(nameof(MirControl.Controls))!.SetValue(scene, new List<MirControl>());
+        var disabled = typeof(GameScene).GetProperty("DisabledFeatures", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        disabled.SetValue(scene, GameFeature.Ranking | GameFeature.AutoPlay | GameFeature.Appearance | GameFeature.Market);
+        scene.KeyboardLayoutDialog = (KeyboardLayoutDialog)RuntimeHelpers.GetUninitializedObject(typeof(KeyboardLayoutDialog));
+        using var main = scene.MainDialog = new MainDialog();
+        using var chat = scene.ChatDialog = new ChatDialog();
+        using var rank = scene.RankingDialog = new RankingDialog { Visible = false };
+        using var auto = scene.AutoPlayDialog = new AutoPlayDialog { Visible = false };
+        using var looks = scene.ExtraLookDialog = new ExtraLookDialog { Visible = false };
+        using var market = scene.TrustMerchantDialog = new TrustMerchantDialog { Visible = false };
+        var keyDown = typeof(GameScene).GetMethod("GameScene_KeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var original = CMain.InputKeys.Keylist;
+        try
+        {
+            CMain.InputKeys.Keylist = [
+                new KeyBind { function = KeybindOptions.AutoPlayWindow, Key = Keys.F12 },
+                new KeyBind { function = KeybindOptions.Ranking, Key = Keys.R },
+                new KeyBind { function = KeybindOptions.AutoPlayToggle, Key = Keys.F11 }];
+            foreach (Keys key in new[] { Keys.F12, Keys.R, Keys.F11 })
+                Closed(() => keyDown.Invoke(scene, [scene, new KeyEventArgs(key)]), key.ToString());
+            Closed(auto.Show, "内挂");
+            Closed(rank.Show, "排行");
+            Closed(looks.Toggle, "外观页");
+            Closed(() => market.Show(), "公共市场");
+            using var bag = scene.InventoryDialog = new InventoryDialog();
+            market.Show(collect: MarketPanelType.Auction);
+            foreach (var tab in new[] { MarketPanelType.Auction, MarketPanelType.Consign })
+            {
+                market.TMerchantDialog(tab, received: true);
+                Check(market.Visible && !market.MarketButton.Visible && market.CollectSoldButton.Visible &&
+                    !market.SellNowButton.Visible && !market.SellItemButton.Visible && !market.PriceTextBox.Visible &&
+                    !market.ItemCell.Visible && market.ConsignmentButton.Visible && market.AuctionButton.Visible,
+                    $"取回页显示错误 {tab}");
+            }
+            market.Hide();
+            disabled.SetValue(scene, GameFeature.None);
+            looks.Toggle();
+            Check(looks.Visible, "重新开放后外观页无法打开");
+        }
+        finally { CMain.InputKeys.Keylist = original; }
+
+        void Closed(Action action, string name)
+        {
+            int before = chat.FullHistory.Count;
+            action();
+            Check(!auto.Visible && !rank.Visible && !looks.Visible && !market.Visible && !AutoPlay.Hunting &&
+                chat.FullHistory.Count == before + 1 && chat.FullHistory[^1].Text == "本区没开",
+                $"{name} 关闭时应只显示一次提示");
+        }
+    }
+
     public static void Run(string root)
     {
         string previous = Directory.GetCurrentDirectory();
@@ -193,6 +248,8 @@ internal static class PanelLayoutChecks
                         "配置错误记录文件、行号和原因");
                 }
             }
+            CheckFeatureSwitches();
+            Console.WriteLine("关闭排行、内挂、外观和寄售后，按键与点击仅提示一次，寄售仍能取回");
             Console.WriteLine($"主界面四档分辨率通过，逐控件比对 {checkedControls} 项");
         }
         finally

@@ -1752,6 +1752,7 @@ namespace Server.MirNetwork
 
             if (p.Ranking)
             {
+                if (RankingClosed()) return;
                 Envir.Inspect(this, (int)p.ObjectID);
             }
             else if (p.Hero)
@@ -2022,9 +2023,15 @@ namespace Server.MirNetwork
         {
             if (Stage != GameStage.Game) return;
 
+            bool collecting = p.MarketType != MarketPanelType.GameShop && Settings.Closed(GameFeature.Market);
+            if (collecting && !p.Usermode)
+            {
+                Player.ReceiveChat(GameFeatures.ClosedNotice, ChatType.System);
+                return;
+            }
             Player.UserMatch = p.Usermode;
-            Player.MinShapes = p.MinShape;
-            Player.MaxShapes = p.MaxShape;
+            Player.MinShapes = collecting ? short.MinValue : p.MinShape;
+            Player.MaxShapes = collecting ? short.MaxValue : p.MaxShape;
             Player.MarketPanelType = p.MarketType;
 
             Player.MarketSearch(p.Match, p.Type);
@@ -2521,9 +2528,18 @@ namespace Server.MirNetwork
             //     Image.Clear();
             // }
         }
+        private bool RankingClosed()
+        {
+            if (!Settings.Closed(GameFeature.Ranking)) return false;
+            // 观察者也可以发排行请求，此时没有自己的角色。
+            Enqueue(new S.Chat { Message = GameFeatures.ClosedNotice, Type = ChatType.System });
+            return true;
+        }
+
         private void GetRanking(C.GetRanking p)
         {
             if (Stage != GameStage.Game && Stage != GameStage.Observer) return;
+            if (RankingClosed()) return;
             Envir.GetRanking(this, p.RankType, p.RankIndex, p.OnlineOnly);
         }
 

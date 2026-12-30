@@ -172,6 +172,8 @@ internal static class Fixture
             AllowStartGame=True
             """);
 
+        if (profile == "auction-expiry-disabled")
+            File.AppendAllText("Configs/Setup.ini", "\n[功能开关]\n寄售=False\n");
         if (profile == "observer-links")
             File.AppendAllText("Configs/Setup.ini", "\n[Observe]\nAllowObserve=True\n");
         if (etShop)
@@ -1054,7 +1056,7 @@ internal static class Fixture
         }
         Check.That(File.Exists(Envir.DatabasePath), "验收世界库没有生成");
         if (world.AccountList.Count > 0) world.SaveAccounts();
-        if (profile == "auction-expiry") SeedExpiredAuctions(world, sword);
+        if (profile is "auction-expiry" or "auction-expiry-disabled") SeedExpiredAuctions(world, sword);
         if (profile.StartsWith("archive-", StringComparison.Ordinal)) Scenarios.SetupRoleProbe(world, profile);
         if (profile is "gm-equipped-binding" or "chat-extra-style" or "tooltip-display" or "console-page" or "equipment-names")
         {
