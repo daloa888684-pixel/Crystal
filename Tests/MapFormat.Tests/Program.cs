@@ -66,6 +66,78 @@ try
 {
     Directory.SetCurrentDirectory(root);
     Directory.CreateDirectory("Maps");
+    byte[] EngineMap(short width, short height)
+    {
+        var bytes = new byte[8 + width * height * 26];
+        bytes[0] = 1;
+        bytes[2] = 0x43;
+        bytes[3] = 0x23;
+        BitConverter.TryWriteBytes(bytes.AsSpan(4), width);
+        BitConverter.TryWriteBytes(bytes.AsSpan(6), height);
+        bytes[10] = 9;
+        bytes[^1] = 110;
+        return bytes;
+    }
+
+    const string sample = "引擎图";
+    string engineFile = Path.Combine("Maps", sample + ".map");
+    int matches = 0;
+    foreach (var (w, h) in new (short, short)[] { (91, 145), (145, 91), (65, 203), (203, 65), (35, 377),
+                 (377, 35), (29, 455), (455, 29), (8, 521), (521, 8) })
+    {
+        var bytes = EngineMap(w, h);
+        try
+        {
+            if (TypeOf(server, bytes) != 100 || TypeOf(editor, bytes) != 100) continue;
+        }
+        catch (Exception e) when (e.GetBaseException() is InvalidDataException) { continue; }
+
+        File.WriteAllBytes(engineFile, bytes);
+        var cells = ReadClient(engineFile);
+        Check(cells.GetLength(0) == w && cells.GetLength(1) == h && cells[0, 0].BackImage == 9 &&
+              cells[w - 1, h - 1].FishingCell, $"客户端引擎地图 {w} × {h}");
+        var map = ReadServer(sample, true);
+        Check(map.Width == w && map.Height == h, $"服务端引擎地图 {w} × {h}");
+        var preview = new ReadMap { mapFile = sample };
+        preview.Load();
+        using var clip = preview.clippingZone;
+        Check(clip != null && clip.Width == w && clip.Height == h, $"预览引擎地图 {w} × {h}");
+        matches++;
+    }
+    Console.WriteLine($"三端引擎地图 {matches}/10");
+
+    void CheckEmpty(string path, string reason)
+    {
+        string[] Logs() => File.Exists("Error.txt") ? File.ReadAllLines("Error.txt") : [];
+        int before = Logs().Length;
+        var cells = ReadClient(path);
+        Check(cells.GetLength(0) == 1000 && cells.GetLength(1) == 1000 && cells[0, 0].BackImage == 0 &&
+              cells[999, 999] != null && cells[0, 0] != cells[0, 1], $"空图 {path}");
+        var added = Logs().Skip(before).ToArray();
+        Check(reason == null ? added.Length == 0 :
+              added.Length == 1 && added[0].Contains(Path.GetFileName(path)) && added[0].Contains(reason),
+              $"地图提示 {path} {reason}");
+    }
+
+    string cut = Path.Combine("Maps", "未读完.map");
+    File.WriteAllBytes(cut, EngineMap(2, 2)[..^27]);
+    CheckEmpty(cut, "空地图");
+    Check(matches == 10, "引擎专用格式优先");
+    CheckEmpty(Path.Combine("Maps", "不存在.map"), null);
+    string broken = Path.Combine("Maps", "短文件.map");
+    File.WriteAllBytes(broken, [1, 2, 3]);
+    CheckEmpty(broken, "文件头");
+    using (File.Open(engineFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        CheckEmpty(engineFile, "空地图");
+    var impossible = EngineMap(1, 1);
+    BitConverter.TryWriteBytes(impossible.AsSpan(4), short.MaxValue);
+    BitConverter.TryWriteBytes(impossible.AsSpan(6), short.MaxValue);
+    File.WriteAllBytes(engineFile, impossible);
+    CheckEmpty(engineFile, "格子");
+    var unsupported = EngineMap(2, 2);
+    unsupported[0] = 2;
+    ExpectError(() => MapFileFormat.Detect(unsupported), "不支持");
+
     foreach (var (stride, number) in new[] { (12, 0), (14, 2), (36, 3) })
     {
         foreach (short width in new short[] { 2, 256 })
@@ -134,7 +206,7 @@ try
             const string id = "高清";
             string path = Path.Combine("Maps", id + ".map");
             File.WriteAllBytes(path, hd);
-            ExpectError(() => ReadClient(path), "38 字节");
+            if (width == 1 && title == 0) CheckEmpty(path, "38 字节");
             Server.MessageQueue.Instance.MessageLog.Clear();
             var map = ReadServer(id, false);
             Check(map.Cells == null && Server.MessageQueue.Instance.MessageLog.Any(x => x.Contains("不支持")),

@@ -145,25 +145,25 @@
 
         private void initiate()
         {
-            if (File.Exists(FileName))
+            if (!File.Exists(FileName))
             {
-                Bytes = File.ReadAllBytes(FileName);
-            }
-            else
-            {
-                Width = 1000;
-                Height = 1000;
-                MapCells = new CellInfo[Width, Height];
-
-                for (int x = 0; x < Width; x++)
-                    for (int y = 0; y < Height; y++)
-                    {
-                        MapCells[x, y] = new CellInfo();
-                    }
+                UseEmptyMap();
                 return;
             }
 
-            switch (MapFileFormat.Detect(Bytes, FileName))
+            byte format;
+            try
+            {
+                Bytes = File.ReadAllBytes(FileName);
+                format = MapFileFormat.Detect(Bytes);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                UseEmptyMap(ex);
+                return;
+            }
+
+            switch (format)
             {
                 case 0: LoadMapType0(); break;
                 case 1: LoadMapType1(); break;
@@ -177,6 +177,32 @@
             }
         }
 
+        private CellInfo[,] CreateCells()
+        {
+            // 所有已支持的格式每格至少 12 字节。先挡住损坏的尺寸，再按各格式读取。
+            if (Width <= 0 || Height <= 0 || (long)Width * Height * 12 > Bytes.Length)
+                throw new InvalidDataException("宽高无效或格子数据不完整。");
+
+            return new CellInfo[Width, Height];
+        }
+
+        private void UseEmptyMap(Exception error = null)
+        {
+            if (error != null && Settings.LogErrors)
+            {
+                string reason = error is ArgumentException or IndexOutOfRangeException or OverflowException
+                    ? "地图格子数据不完整。" : error.Message;
+                CMain.SaveError($"客户端地图读取失败｜{FileName}｜{reason}｜已使用空地图。");
+            }
+
+            Bytes = null;
+            Width = Height = 1000;
+            MapCells = new CellInfo[Width, Height];
+            for (int x = 0; x < Width; x++)
+                for (int y = 0; y < Height; y++)
+                    MapCells[x, y] = new CellInfo();
+        }
+
         private void LoadMapType0()
         {
             try
@@ -185,7 +211,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 2;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 52;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -216,7 +242,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
 
         }
@@ -234,7 +260,7 @@
                 int h = BitConverter.ToInt16(Bytes, offSet);
                 Width = w ^ xor;
                 Height = h ^ xor;
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
 
                 offSet = 54;
 
@@ -270,7 +296,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 
@@ -282,7 +308,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 2;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 52;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -311,7 +337,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
 
         }
@@ -324,7 +350,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 2;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 52;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -359,7 +385,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 
@@ -375,7 +401,7 @@
                 int h = BitConverter.ToInt16(Bytes, offset);
                 Width = w ^ xor;
                 Height = h ^ xor;
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 64;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -404,7 +430,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 
@@ -420,7 +446,7 @@
                 //ignoring eventfile and fogcolor for now (seems unused in maps i checked)
                 offset = 28;
                 //initiate all cells
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
                         MapCells[x, y] = new CellInfo();
@@ -473,7 +499,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 
@@ -486,7 +512,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 2;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 40;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -524,7 +550,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
 
         }
@@ -537,7 +563,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 4;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
 
                 offset = 54;
 
@@ -569,7 +595,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 
@@ -582,7 +608,7 @@
                 Width = BitConverter.ToInt16(Bytes, offset);
                 offset += 2;
                 Height = BitConverter.ToInt16(Bytes, offset);
-                MapCells = new CellInfo[Width, Height];
+                MapCells = CreateCells();
                 offset = 8;
                 for (int x = 0; x < Width; x++)
                     for (int y = 0; y < Height; y++)
@@ -619,7 +645,7 @@
             }
             catch (Exception ex)
             {
-                if (Settings.LogErrors) CMain.SaveError(ex.ToString());
+                UseEmptyMap(ex);
             }
         }
 

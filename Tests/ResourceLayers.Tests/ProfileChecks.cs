@@ -28,6 +28,7 @@ static class ProfileChecks
             var launcher = (AMain)RuntimeHelpers.GetUninitializedObject(typeof(AMain));
             GC.SuppressFinalize(launcher);
             launcher.DownloadList = new();
+            CheckSaveFailure(Check);
             launcher.CheckFile(new FileInformation { FileName = @"补丁\demo_1\Data\Items.Lib" });
             Check(launcher.DownloadList.Count == 0 && !launcher.ErrorFound, "补丁目录不更新也不报失败");
             launcher.CheckFile(new FileInformation { FileName = ResourcePaths.LocalFile });
@@ -225,6 +226,51 @@ static class ProfileChecks
             Directory.SetCurrentDirectory(working);
         }
         Console.WriteLine($"本机选择与更新范围检查通过 {count} 项");
+    }
+
+    private static void CheckSaveFailure(Action<bool, string> check)
+    {
+        // 只监听本机临时端口。等实际下载一个字节后，让更新器遇到被占用的测试文件。
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var response = Task.Run(async () =>
+        {
+            using var peer = await listener.AcceptTcpClientAsync(timeout.Token);
+            using var stream = peer.GetStream();
+            using var reader = new StreamReader(stream);
+            while (await reader.ReadLineAsync(timeout.Token) is { Length: > 0 }) { }
+            await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nX"u8.ToArray(), timeout.Token);
+        });
+
+        string host = Settings.P_Host;
+        bool login = Settings.P_NeedLogin;
+        try
+        {
+            Settings.P_Host = $"http://{listener.LocalEndpoint}/";
+            Settings.P_NeedLogin = false;
+            var launcher = (AMain)RuntimeHelpers.GetUninitializedObject(typeof(AMain));
+            GC.SuppressFinalize(launcher);
+            launcher.DownloadList = new();
+            launcher.ActiveDownloads = new();
+            // 超过单项提示次数，不弹出对话框。
+            typeof(AMain).GetField("errorcount", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(launcher, 5);
+            const string name = "sample.bin";
+            File.WriteAllBytes(name, [42]);
+            var download = new Download { Info = new FileInformation
+                { FileName = name, Length = 1, Compressed = 1, Creation = DateTime.Now } };
+            using (File.Open(name, FileMode.Open, FileAccess.Read, FileShare.None))
+                launcher.DownloadFile(download);
+            response.GetAwaiter().GetResult();
+            check(download.Completed && launcher.Completed && File.ReadAllBytes(name).SequenceEqual(new byte[] { 42 }),
+                "已下载但无法替换时保留原文件");
+            check(launcher.ErrorFound, "写盘失败后保留失败状态");
+        }
+        finally
+        {
+            Settings.P_Host = host;
+            Settings.P_NeedLogin = login;
+        }
     }
 
     private static void CheckDialog(string game, string original, Action<string> log, Action<bool, string> check)
