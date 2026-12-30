@@ -182,6 +182,7 @@ public sealed partial class ScriptConverter
             foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
+        _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         NameCalls();
         ReadMetrics();
         SpreadWindows();
@@ -798,6 +799,15 @@ public sealed partial class ScriptConverter
     private void Token(ScriptDoc doc, int number, string token, string line)
     {
         string name = Regex.Match(token, @"^<\$([^(<>]+)").Groups[1].Value.Trim();
+        if (token.Contains('-'))
+        {
+            _rewriter.VariableTokens(token, out bool refused);
+            if (refused)
+            {
+                Report("显示变量", token, Outcome.No, doc.Name, number, line, token, "变量名过长、无效或改名后重名，请核对。");
+                return;
+            }
+        }
         if (name.Equals("STR", StringComparison.OrdinalIgnoreCase)) return;
         if (_again) return;
         bool known = _engine.SupportsToken(token);
