@@ -556,15 +556,18 @@ namespace Client.MirObjects
                     case MirClass.Wizard:
 
                         #region Armours
-                        BodyLibrary = Armour < Libraries.CArmours.Length ? Libraries.CArmours[Armour] : Libraries.CArmours[0];
+                        var clothes = Settings.Originals?.Armour(Armour, Gender);
+                        BodyLibrary = clothes ?? (Armour < Libraries.CArmours.Length ? Libraries.CArmours[Armour] : Libraries.CArmours[0]);
                         HairLibrary = Hair < Libraries.CHair.Length ? Libraries.CHair[Hair] : null;
+                        if (clothes != null) HairLibrary = Settings.Originals.Hair(Hair, Gender, HairLibrary);
 						#endregion
 
 						#region Weapons
 
 						if (Weapon >= 0)
 						{
-							WeaponLibrary1 = Weapon < Libraries.CWeapons.Length ? Libraries.CWeapons[Weapon] : null;
+							WeaponLibrary1 = Settings.Originals?.Weapon(Weapon, Gender) ??
+								(Weapon < Libraries.CWeapons.Length ? Libraries.CWeapons[Weapon] : null);
 							if (WeaponEffect > 0)
 								WeaponEffectLibrary1 = WeaponEffect < Libraries.CWeaponEffect.Length ? Libraries.CWeaponEffect[WeaponEffect] : null;
 							else
@@ -601,7 +604,7 @@ namespace Client.MirObjects
 
             #region Common
             //Harvest
-            if (CurrentAction == MirAction.Harvest && TransformType < 0)
+            if (CurrentAction == MirAction.Harvest && TransformType < 0 && WeaponLibrary1?.Mapped != true)
             {
                 WeaponLibrary1 = 1 < Libraries.CWeapons.Length ? Libraries.CWeapons[1] : null;
             }
@@ -861,8 +864,9 @@ namespace Client.MirObjects
 
             if (BodyLibrary != null && update)
             {
-                FinalDrawLocation = DrawLocation.Add(BodyLibrary.GetOffSet(DrawFrame));
-                DisplayRectangle = new Rectangle(DrawLocation, BodyLibrary.GetTrueSize(DrawFrame));
+                int bodyIndex = BodyLibrary.Mapped ? DrawFrame + ArmourOffSet : DrawFrame;
+                FinalDrawLocation = DrawLocation.Add(BodyLibrary.GetOffSet(bodyIndex));
+                DisplayRectangle = new Rectangle(DrawLocation, BodyLibrary.GetTrueSize(bodyIndex));
             }
 
             for (int i = 0; i < Effects.Count; i++)
@@ -3578,24 +3582,8 @@ namespace Client.MirObjects
         {
             int x = CurrentLocation.X - CurrentLocation.X % 2;
             int y = CurrentLocation.Y - CurrentLocation.Y % 2;
-            if (GameScene.Scene.MapControl.M2CellInfo[x, y].FrontIndex > 199) return; //prevents any move sounds on non mir2 maps atm
-            if (GameScene.Scene.MapControl.M2CellInfo[x, y].MiddleIndex > 199) return; //prevents any move sounds on non mir2 maps atm
-            if (GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex > 199) return; //prevents any move sounds on non mir2 maps atm
-
-            int moveSound;
-
-            if (GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex > 99 && GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex < 199) //shanda tiles
-            {
-                PlayShandaStepSound(x, y, out moveSound);
-            }
-            else if (GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex > 199 && GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex < 299) //mir3 tiles
-            {
-                PlayWemadeMir3StepSound(x, y, out moveSound);
-            }
-            else //wemade tiles
-            {
-                PlayWemadeStepSound(x, y, out moveSound);
-            }
+            int moveSound = StepSound(GameScene.Scene.MapControl.M2CellInfo[x, y]);
+            if (moveSound < 0) return;
 
             if (RidingMount) moveSound = SoundList.MountWalkL;
 
@@ -3604,10 +3592,21 @@ namespace Client.MirObjects
 
             SoundManager.PlaySound(moveSound);
         }
-        private void PlayWemadeStepSound(int x, int y, out int moveSound)
+
+        internal static int StepSound(CellInfo cell)
         {
-            int index = (GameScene.Scene.MapControl.M2CellInfo[x, y].BackImage & 0x1FFFF) - 1;
-            //index = (GameScene.Scene.MapControl.M2CellInfo[x, y].FrontIndex - 2) * 10000 + index;
+            // 继续沿用地砖所属的脚步声表，非 Mir2 地图不播放。
+            if (cell.FrontIndex > 199 || cell.MiddleIndex > 199 || cell.BackIndex > 199) return -1;
+
+            int moveSound;
+            if (cell.BackIndex is > 99 and < 199) PlayShandaStepSound(cell, out moveSound);
+            else PlayWemadeStepSound(cell, out moveSound);
+            return moveSound;
+        }
+
+        private static void PlayWemadeStepSound(CellInfo cell, out int moveSound)
+        {
+            int index = (cell.BackImage & 0x1FFFF) - 1;
 
             if (index >= 0 && index <= 10000)
             {
@@ -3648,13 +3647,13 @@ namespace Client.MirObjects
                 if ((index >= 1375 && index <= 1799) && (index - 1375) / 25 % 2 == 0) moveSound = SoundList.WalkCaveL;
                 if (index == 1385 || index == 1386 || index == 1391 || index == 1392) moveSound = SoundList.WalkWoodL;
 
-                index = (GameScene.Scene.MapControl.M2CellInfo[x, y].MiddleImage & 0x7FFF) - 1;
+                index = (cell.MiddleImage & 0x7FFF) - 1;
                 if (index >= 0 && index <= 115)
                     moveSound = SoundList.WalkGroundL;
                 else if (index >= 120 && index <= 124)
                     moveSound = SoundList.WalkLawnL;
 
-                index = (GameScene.Scene.MapControl.M2CellInfo[x, y].FrontImage & 0x7FFF) - 1;
+                index = (cell.FrontImage & 0x7FFF) - 1;
                 if ((index >= 221 && index <= 289) || (index >= 583 && index <= 658) || (index >= 1183 && index <= 1206) ||
                     (index >= 7163 && index <= 7295) || (index >= 7404 && index <= 7414))
                     moveSound = SoundList.WalkStoneL;
@@ -3667,17 +3666,12 @@ namespace Client.MirObjects
                 moveSound = SoundList.WalkGroundL;
         }
 
-        private void PlayShandaStepSound(int x, int y, out int moveSound)
+        private static void PlayShandaStepSound(CellInfo cell, out int moveSound)
         {
-            int index = (GameScene.Scene.MapControl.M2CellInfo[x, y].BackImage & 0x1FFFF) - 1;
-            //index = (GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex - 100) * 100000 + index;
-
-            var tt = GameScene.Scene.MapControl.M2CellInfo[x, y];
-
-            //CMain.SendDebugMessage(string.Format("BackImage : {0}. BackIndex : {1}. MiddleImage : {2}. MiddleIndex {3}", tt.BackImage, tt.BackIndex, tt.MiddleImage, tt.MiddleIndex));
+            int index = (cell.BackImage & 0x1FFFF) - 1;
 
             #region Back Tiles (Tiles)
-            switch (GameScene.Scene.MapControl.M2CellInfo[x, y].BackIndex)
+            switch (cell.BackIndex)
             {
                 case 100:
                     {
@@ -4020,10 +4014,10 @@ namespace Client.MirObjects
             }
             #endregion
             
-            index = (GameScene.Scene.MapControl.M2CellInfo[x, y].MiddleImage & 0x1FFFF) - 1;
+            index = (cell.MiddleImage & 0x1FFFF) - 1;
 
             #region Middle Tiles
-            switch (GameScene.Scene.MapControl.M2CellInfo[x, y].MiddleIndex)
+            switch (cell.MiddleIndex)
             {
                 case 114:
                     {
@@ -4091,7 +4085,7 @@ namespace Client.MirObjects
             }
             #endregion
 
-            index = (GameScene.Scene.MapControl.M2CellInfo[x, y].MiddleIndex - 110) * 100000 + index;
+            index = (cell.MiddleIndex - 110) * 100000 + index;
 
             #region Middle Tiles old code method
 

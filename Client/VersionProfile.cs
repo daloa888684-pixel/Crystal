@@ -171,6 +171,20 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
 
     internal string PatchDirectory(string directory) => Resolve(Patch, DataKey(directory));
 
+    // 首次进图和切换地图都使用 .\Map\ 下的逻辑文件名。只替换读取位置，保留场景名。
+    internal string ExternalMap(string file)
+    {
+        if (!PreferOriginalMaps || string.IsNullOrEmpty(file) ||
+            !file.StartsWith(Settings.MapPath, IgnoreCase) || !file.EndsWith(".map", IgnoreCase))
+            return null;
+
+        string relative = Path.Combine("Map", file[Settings.MapPath.Length..]);
+        string patch = Resolve(Patch, relative);
+        if (File.Exists(patch)) return patch;
+        string original = Resolve(Original, relative);
+        return File.Exists(original) ? original : null;
+    }
+
     private static bool AllowedPatch(string file) => file.EndsWith(".Lib", IgnoreCase) &&
         ShandaLibrary.Accepts(Path.ChangeExtension(file, ".wzl"));
 
@@ -186,6 +200,12 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
         if (!Regex.IsMatch(name, @"^(?:(?:SmTiles|Tiles|Objects)[0-9]*|AniTiles1)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             return new(enginePatch);
+        return OriginalRoute(name, log, enginePatch);
+    }
+
+    internal ResourceRoute OriginalRoute(string name, Action<string> log, string enginePatch = null)
+    {
+        if (!ValidPart(name) || name.Contains('.') || !AllowedPatch(name + ".Lib")) return null;
         string stem = Path.Combine("Data", name);
         string original = null;
         foreach (string ext in new[] { ".wzl", ".wil" })

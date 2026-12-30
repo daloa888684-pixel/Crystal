@@ -61,6 +61,7 @@ namespace Server
         public static bool Multithreaded = false;
         public static int ThreadLimit = 2;
         public static bool TestServer = false;
+        public static bool ShandaMapDoors;
         public static ushort TestStartLevel = 1;
         public static uint TestStartGold;
         public static ushort TestMaxConnections;
@@ -487,6 +488,7 @@ namespace Server
             Multithreaded = Reader.ReadBoolean("General", "Multithreaded", false);
             ThreadLimit = Reader.ReadInt32("General", "ThreadLimit", ThreadLimit);
             TestServer = Reader.ReadBoolean("General", "TestServer", TestServer);
+            ShandaMapDoors = Reader.ReadBoolean("General", "ShandaMapDoors", false, false);
             TestStartLevel = Reader.ReadPositiveUInt16("General", "TestStartLevel", 1, false);
             TestStartGold = Reader.ReadUInt32("General", "TestStartGold", 0, false);
             TestMaxConnections = Reader.ReadUInt16("General", "TestMaxConnections", 0, false);

@@ -1,6 +1,12 @@
 using Client.MirGraphics;
 using static SampleLibrary;
 
+if (args.Length > 0)
+{
+    Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
+    return;
+}
+
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
@@ -8,6 +14,8 @@ try
     Run(root);
     EngineLibraryChecks.Run(root);
     ProfileChecks.Run(root);
+    ActorChecks.Run(root);
+    PlayerLayerChecks.Run(root);
 }
 finally
 {

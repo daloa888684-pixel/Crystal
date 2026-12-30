@@ -24,6 +24,7 @@ namespace Client.MirObjects
             EffectFrameIndex, EffectFrameInterval, QuestIndex;
 
         public ushort Image;
+        private ShandaActor original;
         public Color Colour = Color.White;
 
         public QuestIcon QuestIcon = QuestIcon.None;
@@ -63,21 +64,36 @@ namespace Client.MirObjects
             Colour = info.Colour;
 
             LoadLibrary();
-
-            Frames = BodyLibrary?.Frames ?? FrameSet.DefaultNPC;
-
             Light = 10;
-            BaseIndex = 0;
 
             SetAction(true);
         }
 
         public void LoadLibrary()
         {
-            if (Image < Libraries.NPCs.Length)
+            bool wasOriginal = original != null;
+            original = Settings.Originals?.Npc(Image);
+            if (original != null)
+                BodyLibrary = original.Library;
+            else if (Image < Libraries.NPCs.Length)
                 BodyLibrary = Libraries.NPCs[Image];
-            else if (Image >= 1000 && Image < 1100)
+            else if (Image >= 1000 && Image < 1100 && Image - 1000 < Libraries.Flags.Length)
                 BodyLibrary = Libraries.Flags[Image - 1000];
+            else
+                BodyLibrary = null;
+
+            Frames = original?.Frames ?? BodyLibrary?.Frames ?? FrameSet.DefaultNPC;
+            BaseIndex = original?.Picture(original.Start, Direction) ?? 0;
+            if (wasOriginal || original != null)
+            {
+                // 收到换形消息后不能再沿用上一个 NPC 的帧号或任务图标位置。
+                CurrentAction = MirAction.Standing;
+                Frame = FrameFallback.Pick(Frames, CurrentAction, "NPC " + Name, CMain.SaveError);
+                FrameIndex = EffectFrameIndex = DrawWingFrame = 0;
+                FrameInterval = Frame?.Interval ?? 0;
+                EffectFrameInterval = Frame?.EffectInterval ?? 0;
+                DrawFrame = original?.Picture(BaseIndex, Direction) ?? Frame?.Start ?? 0;
+            }
         }
 
         public override void Process()
@@ -99,6 +115,7 @@ namespace Client.MirObjects
             else
             {
                 DrawFrame = Frame.Start + (Frame.OffSet * (byte)Direction) + FrameIndex;
+                if (original != null) DrawFrame = original.Picture(DrawFrame, Direction);
                 DrawWingFrame = Frame.EffectStart + (Frame.EffectOffSet * (byte)Direction) + EffectFrameIndex;
             }
 
