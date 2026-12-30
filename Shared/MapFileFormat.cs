@@ -10,6 +10,9 @@ public static class MapFileFormat
         InvalidDataException Error(string reason) => new(name == null ? reason : $"读取地图 {name} 失败，{reason}");
         if (file.Length < 20) throw Error("地图文件头不完整。");
 
+        // 引擎格式的前四字节是版本和标记，实际尺寸在后面。不能当作普通图的宽高。
+        if (file[0] == 1 && file[1] == 0 && file[2] == 0x43 && file[3] == 0x23) return 100;
+
         // 普通地图前两个 Int16 是宽、高。先核对完整的格子区，不能把宽 256 的低字节当作标题。
         int width = BinaryPrimitives.ReadInt16LittleEndian(file);
         int height = BinaryPrimitives.ReadInt16LittleEndian(file[2..]);
@@ -27,11 +30,7 @@ public static class MapFileFormat
         }
 
         // 独立格式的尺寸和格子起点不同，仍由原来的读取器处理。
-        if (file[2] == 0x43 && file[3] == 0x23)
-        {
-            if (file[0] != 1 || file[1] != 0) throw Error("不支持此版本的 C# 地图。");
-            return 100;
-        }
+        if (file[2] == 0x43 && file[3] == 0x23) throw Error("不支持此版本的 C# 地图。");
         if (file[0] == 0)
         {
             if (file.Length < 28 || BinaryPrimitives.ReadInt16LittleEndian(file[22..]) <= 0 ||

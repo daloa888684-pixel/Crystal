@@ -331,6 +331,7 @@ namespace Launcher
             }
             catch (Exception ex)
             {
+                ErrorFound = true;
                 SaveError(ex.ToString());
                 errorcount++;
                 if (errorcount == 5)
