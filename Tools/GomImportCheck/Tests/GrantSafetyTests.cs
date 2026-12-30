@@ -111,6 +111,47 @@ internal static partial class SafetyTests
             [@强化页]
             #ACT
             SKILLLEVEL 雷电术 = 1 1
+            [@积分]
+            #ACT
+            DEC U5 100
+            ADDSKILL 缺少的招十一 1
+            [@个人积分]
+            #ACT
+            CALCVAR HUMAN 积分 - 100
+            SAVEVAR HUMAN 积分
+            ADDSKILL 缺少的招十二 1
+            [@奖券]
+            #ACT
+            DELNAMELIST 抽奖券.txt
+            ADDSKILL 缺少的招十三 1
+            [@组合]
+            #ACT
+            DEC U6 100
+            GIVE 样例药 1
+            GIVE 缺少的礼物 1
+            [@命名组合]
+            #ACT
+            CALCVAR HUMAN 积分 - 100
+            SAVEVAR HUMAN 积分
+            GIVE 缺少的礼物 1
+            [@名单组合]
+            #ACT
+            DELTEXTLIST 抽奖券.txt <$USERNAME>
+            GIVE 样例剑 1
+            GIVE 缺少的礼物 1
+            [@临时]
+            #ACT
+            DEC N5 1
+            GIVE 样例药 1
+            GIVE 缺少的礼物 1
+            [@有奖励]
+            #ACT
+            DEC U5 10
+            GIVE 样例剑 1
+            [@积分调用]
+            #ACT
+            DEC U8 10
+            #CALL [\礼物.txt] @一份
             [@普通等级]
             #ACT
             SKILLLEVEL 雷电术 + 1
@@ -188,6 +229,19 @@ internal static partial class SafetyTests
         foreach (string title in new[] { "付费调用", "收在子页", "分别调用", "先收后选", "跳转", "跨段", "后收", "强化",
             "跨页强化", "强化页", "读强化", "条件", "计算", "登记", "空的一支" })
             Check(title + "整笔停用", Menu(title) == $"#ACT|LOCALMESSAGE \"{ScriptConverter.StoppedMessage}\" System", Menu(title));
+        foreach (string page in new[] { "积分", "个人积分", "奖券", "组合", "命名组合", "名单组合", "积分调用" })
+            Check("收取核对 " + page, Menu(page) == $"#ACT|LOCALMESSAGE \"{ScriptConverter.StoppedMessage}\" System", Menu(page));
+        Check("正常兑换保留", Menu("有奖励").Contains("DEC U5 10|GIVE 样例剑 1"), Menu("有奖励"));
+        Check("临时计数照常", Menu("临时").Contains("GIVE 样例药 1") && !Menu("临时").Contains("缺少"), Menu("临时"));
+        foreach (string line in new[] { "DEC U5 2", "dec T3", "DEC G1 1", "DEC A7 1", "DEC N$里程 3", "DEC $(N$里程) 3",
+            "DEC 自定义 1", "CALC U6 - 8", "CALCVAR HUMAN 积分 - 100", "CHANGEVAR GLOBAL 排名 -9",
+            "DELNAMELIST 券.txt", "DELTEXTLIST 券.txt 角色", "DELACCOUNTLIST 券.txt", "DELIPLIST 券.txt",
+            "CLEARNAMELIST 券.txt", "DELGUILDLIST 券.txt", "DELGUILDNAMELIST 券.txt", "CALCVAR HUMAN N1 - 3",
+            "DEC N$1 1", "INC U3 -5", "CALC U5 + -7", "DEC J1 1", "CALCVAR\tGLOBAL\t点数\t-\t8" })
+            Check("共用收取判断 " + line, ScriptConverter.Deducts(TextFile.Columns(line)[0], line));
+        foreach (string line in new[] { "DEC P5 2", "dec d3", "DEC M1 1", "DEC N7 1", "DEC S11 2", "DEC I8 1",
+            "CALC N17 - 8", "INC n1 -1", "DEC N9999 1", "CALCVAR HUMAN 积分 + 10 ; -1", "CALCVAR HUMAN 积分 + 100", "CHANGEVAR GLOBAL 日-月 + 9", "ADDNAMELIST 券.txt" })
+            Check("普通计算和登记 " + line, !ScriptConverter.Deducts(TextFile.Columns(line)[0], line));
         Check("普通技能等级保留", Menu("普通等级").Contains("SKILLLEVEL 雷电术 + 1|SKILLLEVEL 雷电术 = 2 0"), Menu("普通等级"));
         Check("强化原因注明重数", r.Findings.Any(f => f.Name == "SKILLLEVEL" && f.Outcome == Outcome.No && f.Note.Contains("重数")));
         Check("新人有装备、穿戴和可用技能", Event("_Login").Contains("GIVE 样例剑 1|TAKEONITEM 样例剑 武器|GIVESKILL ThunderBolt 1"), Event("_Login"));
@@ -206,10 +260,11 @@ internal static partial class SafetyTests
     {
         string version = ImportSamples.Version(Path.Combine(work, "领奖样例"));
         string source = Path.Combine(version, "Mir200", "Envir", "Market_Def", "样例店-3.txt");
+        File.WriteAllText(Path.Combine(version, "Mir200", "Envir", "QuestDiary", "登记.txt"), "", Samples.Gbk);
         File.WriteAllText(source, """
             [@main]
             #SAY
-            <领一次/@Gift> <学招/@Learn> <提升/@Improve>
+            <领一次/@Gift> <学招/@Learn> <提升/@Improve> <登记/@Init> <积分/@Points> <记录/@Score> <凭证/@List> <组合/@Both> <核对/@Audit>
             [@Gift]
             #IF
             CHECK [73] 0
@@ -237,6 +292,39 @@ internal static partial class SafetyTests
             #ACT
             TAKE 样例药 10
             SKILLLEVEL 雷电术 + 1 1
+            [@Init]
+            #ACT
+            MOV U5 210
+            CALCVAR HUMAN 里程 = 220
+            ADDNAMELIST ..\QuestDiary\登记.txt
+            SENDMSG 6 QA-READY
+            [@Points]
+            #ACT
+            DEC U5 100
+            ADDSKILL 缺少的招三 1
+            [@Score]
+            #ACT
+            CALCVAR HUMAN 里程 - 100
+            SAVEVAR HUMAN 里程
+            GIVE 缺少的礼物 1
+            [@List]
+            #ACT
+            DELNAMELIST ..\QuestDiary\登记.txt
+            ADDSKILL 缺少的招四 1
+            [@Both]
+            #ACT
+            DEC U5 100
+            GIVE 样例药 1
+            GIVE 缺少的礼物 1
+            [@Audit]
+            #IF
+            EQUAL U5 210
+            CHECKVAR HUMAN 里程 = 220
+            CHECKNAMELIST ..\QuestDiary\登记.txt
+            #ACT
+            SENDMSG 6 QA-MATCH
+            #ELSEACT
+            SENDMSG 6 QA-MISMATCH
             """, Samples.Gbk);
         var import = Importer.Run(new()
         {
@@ -255,6 +343,7 @@ internal static partial class SafetyTests
         using var host = Process.Start(start)!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(80));
         var token = timeout.Token;
+        string? pending = "进入样例";
         try
         {
             string? ready = await host.StandardOutput.ReadLineAsync(token);
@@ -267,6 +356,7 @@ internal static partial class SafetyTests
             uint initial = bot.Gold, credit = bot.Credit;
             async Task Choose(string page)
             {
+                pending = page;
                 await bot.Call(npc, token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(x => x.Contains(page, StringComparison.OrdinalIgnoreCase)));
                 await bot.Select(npc, page, token);
@@ -287,12 +377,23 @@ internal static partial class SafetyTests
             await Choose("@Gift");
             await bot.Expect<S.Chat>(token, m => m.Message.Contains("QA-DONE"));
             await Verify("已登记的奖励不重复");
-            foreach (string page in new[] { "@Learn", "@Improve" })
+            await Choose("@Init");
+            await bot.Expect<S.Chat>(token, m => m.Message.Contains("QA-READY"));
+            async Task VerifyRecords(string step)
+            {
+                await Choose("@Audit");
+                var result = await bot.Expect<S.Chat>(token, m => m.Message.Contains("QA-MATCH") || m.Message.Contains("QA-MISMATCH"));
+                check(step + " 两项数值和名单核对", result.Message.Contains("QA-MATCH"), result.Message);
+            }
+            await VerifyRecords("登记后");
+            foreach (string page in new[] { "@Learn", "@Improve", "@Points", "@Score", "@List", "@Both" })
             {
                 await Choose(page);
                 await bot.Expect<S.Chat>(token, m => m.Message.Contains(ScriptConverter.StoppedMessage));
                 await Verify(page + " 不收费、不收材料");
+                await VerifyRecords(page);
             }
+            pending = null;
         }
         finally
         {
@@ -300,6 +401,7 @@ internal static partial class SafetyTests
             var log = host.StandardOutput.ReadToEndAsync();
             if (!host.WaitForExit(10000)) { host.Kill(); await host.WaitForExitAsync(); }
             string text = await log;
+            if (pending != null) Console.WriteLine($"领奖试走中断 {pending}，{(text.Length > 1500 ? text[^1500..] : text)}");
             check("领奖试走退出", host.ExitCode == 0, text.Length > 200 ? text[^200..] : text);
         }
     }

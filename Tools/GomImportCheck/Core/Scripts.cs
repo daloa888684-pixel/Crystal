@@ -651,8 +651,8 @@ public sealed partial class ScriptConverter
             {
                 bool deducts = Deducts(rewrite.Name, line);
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
-                if (!_again && (deducts || rewrite.Lines.Any(l => Deducts(First(l), l)) ||
-                    Regex.IsMatch(rewrite.Name, @"^(?:REDUCE|AUTOSUB|USEBONUSPOINT)", RegexOptions.IgnoreCase)))
+                // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
+                if (!_again && (deducts || (!VariableMath(rewrite.Name) && rewrite.Lines.Any(l => Deducts(First(l), l)))))
                     RecordCost(Key(doc, page), block);
                 if (grant)
                 {
@@ -701,8 +701,27 @@ public sealed partial class ScriptConverter
         }
     }
 
-    public static bool Deducts(string name, string line) =>
-        Regex.IsMatch(name, @"^(H\.)?(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM)", RegexOptions.IgnoreCase) || Regex.IsMatch(line, @"^\S+\s+-\s*\S");
+    private static bool VariableMath(string name) => name is "DEC" or "INC" or "CALC" or "CALCVAR" or "CHANGEVAR";
+
+    public static bool Deducts(string name, string line)
+    {
+        name = name.ToUpperInvariant();
+        if (name.StartsWith("H.", StringComparison.Ordinal)) name = name[2..];
+        if (VariableMath(name))
+        {
+            string[] parts = TextFile.Columns(TextFile.StripComment(line));
+            bool named = name is "CALCVAR" or "CHANGEVAR";
+            // 命名变量的名字也可以叫 N1。只有原文里明确的临时编号才豁免。
+            if (!named && parts.Length > 1 && Regex.IsMatch(parts[1], @"^[PDMNSI][0-9]{1,4}$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
+            if (name == "DEC") return true;
+            int op = named ? 3 : 2;
+            if (name != "INC" && parts.Length <= op) return true;
+            return parts.Skip(op).Any(p => p.Contains('-'));
+        }
+        return Regex.IsMatch(name, @"^(TAKE(?!ON|OFF)|DELITEM|SUB|RECLAIM|REDUCE|AUTOSUB|USEBONUSPOINT|(?:DEL|CLEAR)[A-Z]*LIST|DELTEXT$)") ||
+            Regex.IsMatch(line, @"^\S+\s+-\s*\S");
+    }
 
     private string FixLinks(string line) => Regex.Replace(line, @"(?<=\s)~?@[A-Za-z_]\w*(?=\s|$)", m => PageLink(m.Value));
 
