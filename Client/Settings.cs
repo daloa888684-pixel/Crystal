@@ -295,6 +295,7 @@ namespace Client
             DisplayDamage = Reader.ReadBoolean("Game", "DisplayDamage", DisplayDamage);
             TargetDead = Reader.ReadBoolean("Game", "TargetDead", TargetDead);
             UseLayoutFiles = Reader.ReadBoolean("Layout", "UseFiles", UseLayoutFiles);
+            MirGraphics.InterfaceImages.Configure(Reader, P_Client, CMain.SaveError);
             BagLayout = Reader.ReadInt32("Layout", "Bag", BagLayout);
             StitchBagArt = Reader.ReadBoolean("Layout", "StitchBagArt", StitchBagArt);
             HighlightTarget = Reader.ReadBoolean("Game", "HighlightTarget", HighlightTarget);

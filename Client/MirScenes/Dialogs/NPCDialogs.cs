@@ -49,6 +49,7 @@ namespace Client.MirScenes.Dialogs
         
         public NPCDialog()
         {
+            SkinPanel = InterfacePanel.Npc;
             Index = 995;
             Library = Libraries.Prguse;
 
@@ -77,6 +78,7 @@ namespace Client.MirScenes.Dialogs
 
             UpButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Npc,
                 Index = 197,
                 HoverIndex = 198,
                 PressedIndex = 199,
@@ -99,6 +101,7 @@ namespace Client.MirScenes.Dialogs
 
             DownButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Npc,
                 Index = 207,
                 HoverIndex = 208,
                 Library = Libraries.Prguse2,
@@ -121,6 +124,7 @@ namespace Client.MirScenes.Dialogs
 
             PositionBar = new MirButton
             {
+                SkinPanel = InterfacePanel.Npc,
                 Index = 205,
                 HoverIndex = 206,
                 PressedIndex = 206,
@@ -135,6 +139,7 @@ namespace Client.MirScenes.Dialogs
 
             CloseButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Npc,
                 HoverIndex = 361,
                 Index = 360,
                 Location = new Point(413, 3),
@@ -147,6 +152,7 @@ namespace Client.MirScenes.Dialogs
 
             HelpButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Npc,
                 Index = 257,
                 HoverIndex = 258,
                 PressedIndex = 259,
@@ -164,6 +170,7 @@ namespace Client.MirScenes.Dialogs
 
             QuestButton = new MirAnimatedButton()
             {
+                SkinPanel = InterfacePanel.Npc,
                 Animated = true,
                 AnimationCount = 10,
                 Loop = true,
@@ -339,6 +346,7 @@ namespace Client.MirScenes.Dialogs
 
                         BigButton button = new BigButton
                         {
+                            SkinPanel = InterfacePanel.NpcOptions,
                             Index = 841,
                             HoverIndex = 842,
                             PressedIndex = 843,
@@ -3322,6 +3330,7 @@ namespace Client.MirScenes.Dialogs
             {
                 MirImageControl background = new MirImageControl()
                 {
+                    SkinPanel = InterfacePanel.NpcOptions,
                     Parent = this,
                     Library = Libraries.Title,
                     Location = new Point(buttons.Count == 1 ? -1 : 0, Size.Height),
@@ -3337,6 +3346,7 @@ namespace Client.MirScenes.Dialogs
 
             MirImageControl footer = new MirImageControl()
             {
+                SkinPanel = InterfacePanel.NpcOptions,
                 Parent = this,
                 Library = Libraries.Title,
                 Location = new Point(-1, Size.Height),
@@ -3350,6 +3360,7 @@ namespace Client.MirScenes.Dialogs
             {
                 MirButton upButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.NpcOptions,
                     Index = 197,
                     HoverIndex = 198,
                     PressedIndex = 199,
@@ -3366,6 +3377,7 @@ namespace Client.MirScenes.Dialogs
 
                 MirButton downButton = new MirButton
                 {
+                    SkinPanel = InterfacePanel.NpcOptions,
                     Index = 207,
                     HoverIndex = 208,
                     Library = Libraries.Prguse2,
@@ -3541,7 +3553,7 @@ namespace Client.MirScenes.Dialogs
         {
             base.DrawControl();
 
-            if (DrawImage && Library != null)
+            if (!DrewSkin && DrawImage && Library != null)
             {
                 bool oldGray = DXManager.GrayScale;
 

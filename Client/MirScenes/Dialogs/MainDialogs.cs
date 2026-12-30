@@ -34,6 +34,7 @@ namespace Client.MirScenes.Dialogs
 
         public MainDialog()
         {
+            SkinPanel = InterfacePanel.Bottom;
             Index = Settings.Resolution == 800 ? 0 : Settings.Resolution == 1024 ? 1 : 2;
             Library = Libraries.Prguse;
             Location = new Point(((Settings.ScreenWidth / 2) - (Size.Width / 2)), Settings.ScreenHeight - Size.Height);
@@ -41,6 +42,7 @@ namespace Client.MirScenes.Dialogs
 
             LeftCap = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Bottom,
                 Index = 12,
                 Library = Libraries.Prguse,
                 Location = new Point(-67, this.Size.Height - 96),
@@ -49,6 +51,7 @@ namespace Client.MirScenes.Dialogs
             };
             RightCap = new MirImageControl
             {
+                SkinPanel = InterfacePanel.Bottom,
                 Index = 13,
                 Library = Libraries.Prguse,
                 Location = new Point(1024, this.Size.Height - 104),
@@ -64,6 +67,7 @@ namespace Client.MirScenes.Dialogs
 
             InventoryButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1904,
                 Index = 1903,
                 Library = Libraries.Prguse,
@@ -83,6 +87,7 @@ namespace Client.MirScenes.Dialogs
 
             CharacterButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1901,
                 Index = 1900,
                 Library = Libraries.Prguse,
@@ -105,6 +110,7 @@ namespace Client.MirScenes.Dialogs
 
             SkillButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1907,
                 Index = 1906,
                 Library = Libraries.Prguse,
@@ -127,6 +133,7 @@ namespace Client.MirScenes.Dialogs
 
             QuestButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1910,
                 Index = 1909,
                 Library = Libraries.Prguse,
@@ -145,6 +152,7 @@ namespace Client.MirScenes.Dialogs
 
             OptionButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1913,
                 Index = 1912,
                 Library = Libraries.Prguse,
@@ -163,6 +171,7 @@ namespace Client.MirScenes.Dialogs
 
             MenuButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 1961,
                 Index = 1960,
                 Library = Libraries.Prguse,
@@ -180,6 +189,7 @@ namespace Client.MirScenes.Dialogs
 
             GameShopButton = new MirButton
             {
+                SkinPanel = InterfacePanel.Bottom,
                 HoverIndex = 827,
                 Index = 826,
                 Library = Libraries.Prguse,
@@ -496,7 +506,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             Rectangle r = new Rectangle(0, 80 - height, hpOnly ? 100 : 50, height);
-            Libraries.Prguse.Draw(orbImage, r, new Point(((Settings.ScreenWidth / 2) - (Size.Width / 2)), HealthOrb.DisplayLocation.Y + 80 - height), Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Bottom, Libraries.Prguse, orbImage, r, new Point(((Settings.ScreenWidth / 2) - (Size.Width / 2)), HealthOrb.DisplayLocation.Y + 80 - height));
 
             if (hpOnly) return;
 
@@ -509,7 +519,7 @@ namespace Client.MirScenes.Dialogs
             if (height > 80) height = 80;
             r = new Rectangle(51, 80 - height, 50, height);
 
-            Libraries.Prguse.Draw(4, r, new Point(((Settings.ScreenWidth / 2) - (Size.Width / 2)) + 51, HealthOrb.DisplayLocation.Y + 80 - height), Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Bottom, Libraries.Prguse, 4, r, new Point(((Settings.ScreenWidth / 2) - (Size.Width / 2)) + 51, HealthOrb.DisplayLocation.Y + 80 - height));
         }
 
         private void ExperienceBar_BeforeDraw(object sender, EventArgs e)
@@ -525,7 +535,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size((int)((ExperienceBar.Size.Width - 3) * percent), ExperienceBar.Size.Height)
             };
 
-            ExperienceBar.Library.Draw(ExperienceBar.Index, section, ExperienceBar.DisplayLocation, Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Bottom, ExperienceBar.Library, ExperienceBar.Index, section, ExperienceBar.DisplayLocation);
         }
 
         private void WeightBar_BeforeDraw(object sender, EventArgs e)
@@ -557,7 +567,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size((int)((WeightBar.Size.Width - 2) * percent), WeightBar.Size.Height)
             };
 
-            WeightBar.Library.Draw(WeightBar.Index, section, WeightBar.DisplayLocation, Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Bottom, WeightBar.Library, WeightBar.Index, section, WeightBar.DisplayLocation);
         }
     }
     public sealed class ChatDialog : MirImageControl
