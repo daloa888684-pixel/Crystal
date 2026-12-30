@@ -7288,6 +7288,7 @@ namespace Client.MirScenes
             {
                 switch (HoverItem.Info.Type)
                 {
+                    case ItemType.Scroll when HoverItem.Info.Shape == ItemInfo.RandomStoneShape:
                     case ItemType.Amulet:
                         if (HoverItem.CurrentDura > 0 || HoverItem.MaxDura > 0)
                             text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.UsageCurrentMax, HoverItem.CurrentDura, HoverItem.MaxDura);

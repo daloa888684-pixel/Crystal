@@ -6730,6 +6730,14 @@ namespace Server.MirObjects
                                 ac.FlaggedToRemove = true;
                             }
                             break;
+                        case ItemInfo.RandomStoneShape:
+                            if (item.Count != 1 || item.CurrentDura == 0 || item.CurrentDura > item.MaxDura)
+                            {
+                                ReceiveChat("随机传送石的数量或次数不对，原物已保留。", ChatType.Hint);
+                                Enqueue(p);
+                                return;
+                            }
+                            goto case 2;
                         case 2: //RT
                             if (!ScriptTriggers.BeforeSocialEvent(this, "ConfirmMove", ("NEWMAP", CurrentMap.Info.FileName), ("MOVETYPE", "随机卷")) ||
                                 !RequestEtTeleport(CurrentMap, null, "随机卷", stillEligible: () => !Dead && Info.Inventory[index] == item))
@@ -6740,6 +6748,21 @@ namespace Server.MirObjects
                             foreach (DelayedAction ac in ActionList.Where(u => u.Type == DelayedType.NPC))
                             {
                                 ac.FlaggedToRemove = true;
+                            }
+                            if (item.Info.Shape == ItemInfo.RandomStoneShape && item.CurrentDura > 1)
+                            {
+                                item.CurrentDura--;
+                                Enqueue(new S.DuraChanged { UniqueID = item.UniqueID, CurrentDura = item.CurrentDura });
+                                // 旧客户端收到成功包会删去一件。这里只更新剩余次数并解锁物品格。
+                                Enqueue(p);
+                                return;
+                            }
+                            break;
+                        case ItemInfo.EquipmentRepairShape:
+                            if (!NPCSegment.RepairClassicGomEquipment(this, charge: false, usingItem: true))
+                            {
+                                Enqueue(p);
+                                return;
                             }
                             break;
                         case 3: //BenedictionOil
@@ -6915,7 +6938,7 @@ namespace Server.MirObjects
                     RefreshStats();
                     break;
                 case ItemType.Script:
-                    if ((NPCSegment.TryFixedPack(this, item) ?? NPCSegment.TryTitleScroll(this, item)) is bool opened)
+                    if ((NPCSegment.TryFixedUse(this, item) ?? NPCSegment.TryTitleScroll(this, item)) is bool opened)
                     {
                         if (opened) break;
                         Enqueue(p);

@@ -23,6 +23,59 @@ public sealed partial class Importer
     private bool IsBundle(Row row, int mode) => mode == 31 && (row.Text("AniCount") is "" or "0") &&
         int.TryParse(row.Text("Shape"), out int shape) && _unbind.ContainsKey(shape);
 
+    private static bool Zero(Row row, string field) =>
+        row.Text(field).Length == 0 || int.TryParse(row.Text(field), out int value) && value == 0;
+
+    // 只有类型、用途、触发号、来源都明确时才采用原生用途。脚本物品先按来表的触发号处理。
+    private static bool NativeSupply(Row row) => Zero(row, "AniCount") && Zero(row, "Source") &&
+        int.TryParse(row.Text("Shape"), out int shape) && shape is 2 or 9;
+
+    private void SetSupply(ItemInfo item, Row row)
+    {
+        if (row.Number("Shape") == 9)
+        {
+            item.Shape = ItemInfo.EquipmentRepairShape;
+            return;
+        }
+        if (!Zero(row, "OverLap") || !int.TryParse(row.Text("DuraMax"), out int dura) ||
+            dura < 1000 || dura / 1000 > ushort.MaxValue || dura % 1000 != 0)
+        {
+            item.Type = ItemType.Nothing;
+            item.Shape = 0;
+            Note("双击道具", item.Name, $"{row.Where}，随机传送次数不明确，OverLap 应为 0，DuraMax 应为 1000 到 65535000 的整千数，未启用", true);
+            return;
+        }
+        item.Shape = ItemInfo.RandomStoneShape;
+        item.Durability = (ushort)(dura / 1000);
+        item.StackSize = 1;
+        item.Bind |= BindMode.DontRepair | BindMode.NoSRepair;
+    }
+
+    // 底板的普通材料可以补一条确定的金币用途。旧编号、价格、叠数及其它属性原样保留。
+    private bool AttachGoldPage(Row row, int mode, ItemInfo existing, ItemInfo incoming)
+    {
+        if (existing.Type is not (ItemType.Nothing or ItemType.CraftingMaterial) ||
+            incoming.Type != ItemType.Script || IsBundle(row, mode) || incoming.Shape <= 0 ||
+            _options.UseGom.Contains("物品") || _choices.GetValueOrDefault(("物品", incoming.Name.ToUpperInvariant()), "").Length != 0 ||
+            _ambiguousUses.Contains(incoming.Shape) || !_usePages.TryGetValue(incoming.Shape, out var page) ||
+            _newUseNumbers.GetValueOrDefault(incoming.Shape, incoming.Shape) == 0 ||
+            row.Number("AniCount") != incoming.Shape || !Usable(page)) return false;
+
+        var body = page.Where(line => !TextFile.Skip(line)).Select(line => TextFile.StripComment(line).Trim()).ToArray();
+        if (!Regex.IsMatch(string.Join('\n', body), @"\A(?:#IF\n)?#ACT\nGIVEGOLD[ \t]+([0-9]+)(?:\nLOCALMESSAGE[^\n]+)*(?:\nBREAK(?:\n#IF\n#ACT)?)?\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
+        string[] grant = TextFile.Columns(Actions(page).First());
+        if (grant.Length != 2 || !uint.TryParse(grant[1], out var gold) || gold == 0) return false;
+        _result.SameNames.Add(new("物品", incoming.Name, $"{existing.Index} 号，{existing.Type}", "保留底板属性，只补固定金币双击页", true, ""));
+        existing.Type = ItemType.Script;
+        existing.Shape = incoming.Shape;
+        existing.Effect = incoming.Effect;
+        TrackItemUse(existing, row, mode);
+        _result.Items.Add(existing);
+        Count("物品")[1]++;
+        return true;
+    }
+
     private int FreeUse()
     {
         while (_nextUse >= UnbindBase && !_reservedUses.Add(_nextUse)) _nextUse--;
@@ -100,7 +153,7 @@ public sealed partial class Importer
     private void TrackItemUse(ItemInfo item, Row row, int mode)
     {
         if (item.Type is not (ItemType.Nothing or ItemType.Script or ItemType.Quest) &&
-            !(item.Type == ItemType.Scroll && item.Shape is 0 or 1 or 2 or 11) &&
+            !(item.Type == ItemType.Scroll && item.Shape is 0 or 1 or 2 or 11 or ItemInfo.RandomStoneShape or ItemInfo.EquipmentRepairShape) &&
             !(item.Type == ItemType.Potion && item.Shape == 3)) return;
         _useRows.Add((item, row, mode));
         if (item.Type != ItemType.Script) return;
@@ -168,7 +221,7 @@ public sealed partial class Importer
     {
         if (item.Type == ItemType.Quest) return "任务";
         if (item.Type == ItemType.Potion) return "限时属性";
-        if (item.Type == ItemType.Scroll) return "传送回城";
+        if (item.Type == ItemType.Scroll) return item.Shape == ItemInfo.EquipmentRepairShape ? "全身特修" : "传送回城";
         if (item.Type == ItemType.Nothing) return mode == 4 ? "其他（技能书）" : "待核";
         if (_packs.ContainsKey(item.Shape)) return "开箱拆包";
         var kinds = new HashSet<string>();
@@ -177,6 +230,7 @@ public sealed partial class Importer
             string? purpose = TextFile.Columns(line).FirstOrDefault()?.ToUpperInvariant() switch
             {
                 "GIVEITEM" or "GIVE" => "开箱拆包",
+                "CHANGEITEMADDVALUE" => "装备属性",
                 "GIVEGOLD" or "GIVECREDIT" or "GIVEEXP" or "GAINEXP" => "经验或钱",
                 "GOHOME" or "MAP" or "MAPMOVE" => "传送回城",
                 "ADDBUFF" => "限时属性",

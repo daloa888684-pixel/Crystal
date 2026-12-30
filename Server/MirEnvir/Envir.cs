@@ -4577,7 +4577,8 @@ namespace Server.MirEnvir
             {
                 UniqueID = Interlocked.Increment(ref NextUserItemID),
                 MaxDura = info.Durability,
-                CurrentDura = (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
+                CurrentDura = info is { Type: ItemType.Scroll, Shape: ItemInfo.RandomStoneShape }
+                    ? info.Durability : (ushort)Math.Min(info.Durability, Random.Next(info.Durability) + 1000)
             };
 
             UpgradeItem(item, origin);
