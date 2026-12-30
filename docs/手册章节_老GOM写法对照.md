@@ -222,6 +222,35 @@
 | 行会加进名单 | `ADDGUILDLIST ..\QuestDiary\行会.txt` | 能用 | 同左 | 删是 DELGUILDLIST。 |
 | 加会员到期时间 | `ADDUSERDATE ..\QuestDiary\会员.txt` | 能用 | 同左 |  |
 
+### 搬入时确认装备部位和附加属性
+
+导入工具会把老编号换成部位名和属性名。手写引擎脚本也建议直接用名字。
+
+| 老写法 | 搬入结果 | 含义 |
+|---|---|---|
+| `CHECKITEMADDVALUE 1 7 = 3` | `CHECKITEMADDVALUE 武器 强度 = 3` | 判断这把武器的附加强度 |
+| `CHANGEITEMADDVALUE 1 6 + 2` | `CHANGEITEMADDVALUE 武器 攻击速度 + 2` | 增加武器附加攻速 |
+| `GETITEMADDVALUE 1 6 <$STR(M10)>` | `GETITEMADDVALUE 武器 攻击速度 U4010` | 结果存进数字变量，后文的 M10 一起改 |
+| `TAKEONITEM 木剑 <$STR(N1)>` | `TAKEON 木剑 <$STR(U5001)>` | 按物品名找木剑，运行时按老位置号穿戴 |
+| `ADDSKILL "雷电术" 2` | `GIVESKILL ThunderBolt 2` | 技能可用对照表中的中文名或英文内部名，英文不分大小写。省略等级为 0，明确填写时限 0 到 3 |
+
+**物品框里的属性号要结合物品类型看。** 同是 2 号，武器是道术，衣服和头盔是攻击。位置 `-1` 优先指脚本关联的物品，单看框里放了什么还不够。下面这页先清关联，再判断类型，导入后两行操作的仍是框里的武器。
+
+```text
+[@查看]
+#ACT
+CLEARLINKITEM
+#IF
+CHECKOKITEMTYPE 武器
+CHECKITEMADDVALUE -1 2 < 3
+#ACT
+GETITEMADDVALUE -1 2 <$STR(M10)>
+```
+
+页首无条件执行 `SETUPGRADEITEM 0` 也能明确关联到第一格。下一段开头必须直接检查武器、衣服（盔甲）或头盔。改用取反、任选条件、其他分支，或中间又换了关联物，工具就不再沿用这个类型。原来需要关联物的脚本请保留关联，按实际物品写属性名。
+
+**穿戴位置。** 13 和 16 分别按斗笠、盾牌处理，搬入后核对 `Configs\ExtraEquip.ini` 里同名格是否启用。14 是军鼓，底板默认没有对应格，保留待核。位置用变量时只支持已写明的物品名，物品实例编号不能当名字用。
+
 ## 动作：人物
 
 | 干什么 | GOM 写法 | 照抄 | 这里写 | 不同的地方 |

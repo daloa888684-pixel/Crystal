@@ -180,7 +180,7 @@ public sealed partial class Rewriter
     }
 
     /// <param name="any">在 #OR 段里：条件不能拆成两行。</param>
-    public Rewrite Line(string original, bool check, bool robot = false, bool any = false)
+    public Rewrite Line(string original, bool check, bool robot = false, bool any = false, string? boxType = null)
     {
         _robot = robot;
         string line = Tidy(TextFile.StripComment(original));
@@ -204,7 +204,12 @@ public sealed partial class Rewriter
             if (keepBare && best != null && mapped == MapVariables(line, false, check)) break;
             if (NameList.IsMatch(name)) mapped = Regex.Replace(mapped, @"[^\s""]+\.txt", m => @"..\" + GameVersion.Normalize(m.Value).Replace('/', '\\'), RegexOptions.IgnoreCase);
             string[] parts = Spaces.Split(mapped)[1..];
-            Plan? plan = (check ? _checks : _acts).GetValueOrDefault(name)?.Invoke(parts, mapped);
+            Plan? plan = (check, name) switch
+            {
+                (true, "CHECKITEMADDVALUE") or (false, "CHANGEITEMADDVALUE" or "GETITEMADDVALUE") =>
+                    ExtraValue(parts, mapped, name, boxType),
+                _ => (check ? _checks : _acts).GetValueOrDefault(name)?.Invoke(parts, mapped)
+            };
             if (plan?.Refuse is { Length: > 0 } refused) return new(Outcome.No, name, [], refused);
             string[] lines = plan?.Lines ?? [mapped];
             if (check && lines.Length > 1 && (any || prefix.Length > 0))
@@ -377,7 +382,17 @@ public sealed partial class Rewriter
             int count = p.Length > 1 && Number(p[1], out int n) ? n : 1;
             return count is < 1 or > 1000 ? null : new(Enumerable.Range(start, count).Select(i => $"SET [{i}] 0").ToArray(), "逐个把标记清成 0");
         };
-        rules["ADDSKILL"] = (p, line) => p.Length < 1 ? null : Spell(p[0]) is not { } spell ? No($"引擎里没有技能“{p[0]}”") : new([$"GIVESKILL {spell} {(p.Length > 1 ? p[1] : "0")}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
+        rules["ADDSKILL"] = (p, line) =>
+        {
+            if (p.Length is < 1 or > 2) return No("学技能只写技能名和可选的等级（0 到 3）");
+            string name = p[0];
+            if (name.Length >= 2 && name[0] == '"' && name[^1] == '"') name = name[1..^1];
+            var spell = Spell(name) ?? _spells.Values.FirstOrDefault(s => s.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (spell == null) return No($"引擎里没有技能“{p[0]}”");
+            if (!Number(p.Length == 2 ? p[1] : "0", out int level) || level is < 0 or > 3)
+                return No("学技能等级必须是 0 到 3 的整数，引擎会把不合要求的等级改成别的数");
+            return new([$"GIVESKILL {spell} {level}"], "学技能用 GIVESKILL，技能名换成引擎内部名");
+        };
         rules["DELSKILL"] = (p, line) => p.Length < 1 || Spell(p[0]) is not { } spell ? null : new([$"REMOVESKILL {spell}"], "删技能用 REMOVESKILL，技能名换成引擎内部名");
         rules["CHANGEJOB"] = (p, line) => p.Length < 1 || Job(p[0]) is not { } job ? null : new([$"CHANGECLASS {job}"], "转职业用 CHANGECLASS");
         rules["CHANGEPKPOINT"] = (p, line) => p switch

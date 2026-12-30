@@ -48,20 +48,90 @@ public sealed partial class Rewriter
     /// <summary>GOM 的极品属性号每种装备不一样。武器、衣服、头盔照说明书；项链、手镯、戒指的 0 和 1 要看是哪一种，不猜。</summary>
     private static string? Extra(string place, int number) => Array.IndexOf(Places, place) switch
     {
-        1 => number switch { 0 => "攻击", 1 => "魔法", 2 => "道术", 3 => "幸运", 5 => "准确", _ => null },
+        1 => number switch { 0 => "攻击", 1 => "魔法", 2 => "道术", 3 => "幸运", 5 => "准确", 6 => "攻击速度", 7 => "强度", _ => null },
         0 or 4 => number switch { 0 => "防御", 1 => "魔御", 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null },
         3 or 5 or 6 or 7 or 8 => number switch { 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null },
         _ => null,
     };
 
-    private Func<string[], string, Plan?> ExtraValue(bool check) => (p, line) =>
+    // 带尖括号的是变量的值。GET 写回时只能用变量名，穿戴时则保留运行时取值。
+    private static string? NumericOperand(string token)
     {
-        if (p.Length < 2 || !Accepts(line, check)) return null;
-        if (!Number(p[1], out int number)) return Placed(0, check)(p, line);
-        if (Place(p[0]) is not { } place || Extra(place, number) is not { } name) return No($"位置 {p[0]} 的第 {number} 号属性，对不上引擎的哪一种，照抄会改到别的属性");
-        (p[0], p[1]) = (place, name);
-        return new([Join(line, p)], "位置和属性换成名字，两边的编号不一样");
-    };
+        var match = Regex.Match(token, @"^<\$STR\(([^<>()\s]+)\)>$", RegexOptions.IgnoreCase);
+        return match.Success && Server.MirEnvir.ScriptVars.TryParseVar(match.Groups[1].Value, out var variable)
+            && !variable.IsString ? match.Groups[1].Value : null;
+    }
+
+    private static string UnquoteNumber(string value) =>
+        value.Length >= 3 && value[0] == '"' && value[^1] == '"' && Number(value[1..^1], out _) ? value[1..^1] : value;
+
+    private static bool StatValue(string value, bool allowRange)
+    {
+        if (Number(value, out _) || NumericOperand(value) != null) return true;
+        if (value.ToUpperInvariant() is "<$LEVEL>" or "<$REBIRTH>" or "<$GAMEGOLD>" or "<$CREDIT>") return true;
+        if (Server.MirEnvir.ScriptVars.TryParseVar(value, out var variable)) return !variable.IsString;
+        if (!allowRange) return false;
+        var range = Regex.Match(value, @"^(?:(?:RANDOM|随机)\((-?\d+)[,，](-?\d+)\)|(-?\d+)~(-?\d+))$", RegexOptions.IgnoreCase);
+        int first = range.Groups[1].Success ? 1 : 3;
+        return range.Success && Number(range.Groups[first].Value, out _) && Number(range.Groups[first + 1].Value, out _);
+    }
+
+    private Plan? ExtraValue(string[] p, string line, string command, string? boxType)
+    {
+        bool read = command == "GETITEMADDVALUE";
+        if (read)
+        {
+            if (p.Length != 3 && !(p.Length == 4 && Server.MirEnvir.ScriptVars.TryParseScope(p[2], out _)))
+                return No("读取附加属性要写位置、属性和一个接收变量");
+            if (p[2].StartsWith("<$"))
+            {
+                if (NumericOperand(p[2]) is not { } target) return No("接收附加属性要写能确认的数字变量");
+                p[2] = target;
+            }
+        }
+        else if (p.Length != 4) return No("附加属性只写位置、属性、符号和一个数值");
+        p[0] = UnquoteNumber(p[0]);
+        p[1] = UnquoteNumber(p[1]);
+        if (Place(p[0]) is not { } place || p[0].Contains('%') || p[0].Contains('"'))
+            return No($"装备位置“{p[0]}”不能换成确定的部位名");
+        if (Number(p[1], out int number))
+        {
+            string kind = place == "-1" && boxType != null ? boxType : place;
+            if (Extra(kind, number) is not { } name) return No($"位置 {p[0]} 的第 {number} 号属性，对不上引擎的哪一种，照抄会改到别的属性");
+            if (!read && !StatValue(p[3], command == "CHANGEITEMADDVALUE"))
+                return No($"附加属性数值“{p[3]}”无法确认是有效整数或数字变量");
+            p[1] = name;
+        }
+        else if (p[1].Contains("<$") || p[1].Contains('%')) return No("属性号是变量，不知道代表哪种属性");
+        p[0] = place;
+        string note = place == "-1" && boxType != null ? $"按已确认的框内{boxType}换算附加属性" : "按装备部位换算附加属性";
+        return new([Join(line, p)], read ? note + "，读取结果写回原变量" : note);
+    }
+
+    private Plan? Wear(string[] p, string line)
+    {
+        if (p.Length != 2) return null;
+        p[1] = UnquoteNumber(p[1]);
+        if (Number(p[1], out int slot))
+        {
+            if (slot < 0) return No("穿戴位置不能是物品框或负数");
+            // 底板 ExtraEquip.ini 默认启用斗笠、盾牌，军鼓没有默认格。原样保留按实例号取物的写法。
+            if (slot is 13 or 16)
+            {
+                p[1] = slot == 13 ? "斗笠" : "盾牌";
+                return new([Join(line, p)], $"扩展位按名字穿戴，请确认 ExtraEquip.ini 启用了“{p[1]}”", true);
+            }
+        }
+        else if (NumericOperand(p[1]) != null)
+        {
+            // TAKEON 运行时按 GOM 的编号找位置，但它只按物品名查找，不能拿实例编号替换。
+            if (!Regex.IsMatch(p[0], @"^[\p{L}_][\p{L}\d_()（）·-]*$")) return No("位置是变量时，穿戴物品要写确定的名字");
+            return new([$"TAKEON {p[0]} {p[1]}"], "按物品名穿戴，运行时按 GOM 编号查部位");
+        }
+        else if (p[1].Contains('%') || p[1].Contains('"') || Regex.IsMatch(p[1], @"^[+-]?\d"))
+            return No("穿戴位置不是有效的装备编号或数字变量");
+        return Placed(1, false)(p, line);
+    }
 
     private static string? StateItem(string[] p) => p.Length > 1 && Number(p[1], out int item) && item is not (0 or 1 or 2)
         ? $"第 {item} 项（禁止修、卖、爆这些）引擎没有，照抄不报错，也不起作用" : null;
@@ -96,8 +166,7 @@ public sealed partial class Rewriter
         foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => StateItem, "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
         var custom = rules["CHANGECUSTOMITEMABIL"];
         rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
-        rules["TAKEONITEM"] = Placed(1, false);
-        rules["CHANGEITEMADDVALUE"] = rules["GETITEMADDVALUE"] = ExtraValue(false);
+        rules["TAKEONITEM"] = Wear;
         var place = rules["GETUSERITEMNAME"];
         rules["GETUSERITEMNAME"] = (p, line) =>
         {
@@ -131,7 +200,6 @@ public sealed partial class Rewriter
     private void CheckMeanings(Dictionary<string, Func<string[], string, Plan?>> rules)
     {
         foreach (string name in PlacedChecks) rules[name] = Placed(0, true, name == "CHECKITEMSTATE" ? StateItem : null);
-        rules["CHECKITEMADDVALUE"] = ExtraValue(true);
         rules["CHECKSTATEVALUE"] = Named(Poison, "中毒的种类", true);
         rules["CHECKATTACKMODE"] = Named(Attack, "攻击模式", true);
         rules["CHECKPOSEGENDER"] = Named(text => text.ToUpperInvariant() switch { "MAN" => "男", "WOMAN" => "女", _ => text }, "性别", true);
