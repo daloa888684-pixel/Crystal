@@ -218,6 +218,8 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
             if (original == null) original = image;
             else log($"两种图库同时存在，优先使用 {original}，跳过 {image}");
         }
+        if (original == null && !Directory.Exists(Resolve(Original, "Data")))
+            log($"图库目录不可用｜{Original}｜无法读取 Data，缺少的分卷回退到引擎图库。");
         return new(enginePatch, Resolve(Patch, stem + ".Lib"), original);
     }
 }

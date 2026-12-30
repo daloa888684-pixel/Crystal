@@ -225,8 +225,10 @@ namespace Client
 
         internal static void LoadResources(IEnumerable<string> arguments = null)
         {
+            var next = VersionProfile.Load(P_Client, CMain.SaveError);
             Originals?.Dispose();
-            ResourceProfile = VersionProfile.Load(P_Client, CMain.SaveError);
+            if (ResourceProfile != null || next != null) MirGraphics.MLibrary.ReleaseVersion();
+            ResourceProfile = next;
             Originals = ResourceProfile == null ? null : new MirGraphics.ShandaResources(
                 ResourceProfile, arguments ?? Environment.GetCommandLineArgs().Skip(1), CMain.SaveError);
         }

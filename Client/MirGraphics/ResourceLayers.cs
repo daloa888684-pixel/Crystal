@@ -22,6 +22,7 @@ internal sealed class ResourceLayers : IDisposable
     private readonly Func<int, int> _map;
     private readonly Dictionary<int, MImage> _originalImages;
     public FrameSet Frames { get; }
+    internal bool HasOriginal => _originalPatch != null || _original != null;
 
     public ResourceLayers(string engine, ResourceRoute route, Action<string> log)
     {
@@ -52,7 +53,7 @@ internal sealed class ResourceLayers : IDisposable
         data = default;
         if (index < 0) return null;
         if (_patch?.Read(index, pixels, out data) is { } patch) return patch;
-        if (_originalPatch != null || _original != null)
+        if (HasOriginal)
         {
             int number = _map?.Invoke(index) ?? index;
             if (_originalPatch?.Read(number, pixels, out data) is { } originalPatch) return originalPatch;
