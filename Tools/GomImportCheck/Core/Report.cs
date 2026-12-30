@@ -15,7 +15,9 @@ public static class Report
     }
 
     /// <returns>报告.html 的位置。</returns>
-    public static string Write(ScanResult result, string output)
+    public static string Write(ScanResult result, string output) => Write(result, output, false);
+
+    internal static string Write(ScanResult result, string output, bool quick)
     {
         output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(output));
         if (Inside(output, result.Version.Root) || Inside(output, result.Version.Envir)) throw new UserException("结果不能放在版本文件夹里面，换一个地方。");
@@ -23,18 +25,21 @@ public static class Report
         try
         {
             GameVersion.Mark(output);
-            foreach (var (name, text) in result.Output)
+            if (!quick)
             {
-                string path = Path.GetFullPath(Path.Combine(output, "改好的", name.Replace('/', Path.DirectorySeparatorChar)));
-                if (!Inside(path, output)) continue;
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, text, new UTF8Encoding(false));
+                foreach (var (name, text) in result.Output)
+                {
+                    string path = Path.GetFullPath(Path.Combine(output, "改好的", name.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!Inside(path, output)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllText(path, text, new UTF8Encoding(false));
+                }
+                if (result.Pictures.Source.Length > 0) result.Pictures.Write(Path.Combine(output, "改好的", "客户端", "Data", "NpcUI"));
             }
-            if (result.Pictures.Source.Length > 0) result.Pictures.Write(Path.Combine(output, "改好的", "客户端", "Data", "NpcUI"));
             if (result.Pictures.Uses.Count > 0) File.WriteAllText(Path.Combine(output, "要导出的图.txt"), PictureList(result), new UTF8Encoding(true));
             WriteTables(result, Path.Combine(output, "明细"));
             string report = Path.Combine(output, "报告.html");
-            File.WriteAllText(report, Html(result), new UTF8Encoding(true));
+            File.WriteAllText(report, Html(result, quick), new UTF8Encoding(true));
             return report;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"结果写不进去：{output}（{error.Message}）"); }
@@ -207,7 +212,9 @@ public static class Report
         .red{color:var(--no)}.green{color:var(--ok)}
         """;
 
-    public static string Html(ScanResult r)
+    public static string Html(ScanResult r) => Html(r, false);
+
+    private static string Html(ScanResult r, bool quick)
     {
         var h = new StringBuilder();
         var (title, text) = Conclusion(r);
@@ -315,11 +322,14 @@ public static class Report
         if (fine.Count > 0)
             h.Append($"<h2>能直接跑的</h2><details><summary>{fine.Count} 种，{ok:N0} 处</summary><p>").Append(string.Join("　", fine.Select(g => $"<code>{E(g.Name)}</code>×{g.Count}"))).Append("</p></details>");
 
-        h.Append("<h2>怎么导入</h2><div class=\"card\"><ol>")
-            .Append("<li>回到窗口，点第二页“搬进引擎”，选好雄哥引擎服务端的文件夹。</li>")
-            .Append("<li>点“试搬”，只出报告，什么都不写。</li>")
-            .Append("<li>没问题再点“正式搬”，会另外新建一个测试服，物品、怪物、地图、NPC、刷怪、脚本、爆率都放好。正式服不动。</li></ol>")
-            .Append("<p class=\"mute\">也可以自己手工导：先建好物品和怪物，再在服务端的地图窗口导入“改好的\\导入用”里的 MapInfo.txt 和 MonGen.txt，在 NPC 窗口导入 NPC.csv，最后合并“改好的\\Envir”。注意服务端的“导入地图信息”会清空所有地图原来的连接、矿区和安全区，不要对着正式服做。</p></div>");
+        if (quick)
+            h.Append("<h2>一键转</h2><p>这里是只读检查明细。请回到上一级的“一键转结果”查看搬入和试走进度。</p>");
+        else
+            h.Append("<h2>怎么导入</h2><div class=\"card\"><ol>")
+                .Append("<li>回到窗口，点第二页“搬进引擎”，选好雄哥引擎服务端的文件夹。</li>")
+                .Append("<li>点“试搬”，只出报告，什么都不写。</li>")
+                .Append("<li>没问题再点“正式搬”，会另外新建一个测试服，物品、怪物、地图、NPC、刷怪、脚本、爆率都放好。正式服不动。</li></ol>")
+                .Append("<p class=\"mute\">也可以自己手工导：先建好物品和怪物，再在服务端的地图窗口导入“改好的\\导入用”里的 MapInfo.txt 和 MonGen.txt，在 NPC 窗口导入 NPC.csv，最后合并“改好的\\Envir”。注意服务端的“导入地图信息”会清空所有地图原来的连接、矿区和安全区，不要对着正式服做。</p></div>");
 
         h.Append("<h2>这次扫了什么</h2><div class=\"card\">");
         h.Append($"脚本 {r.ScriptFiles:N0} 个。").Append(r.Encodings.Count == 0 ? "" : $"文字编码：{E(string.Join("，", r.Encodings.OrderByDescending(e => e.Value).Select(e => $"{e.Key} {e.Value} 个")))}。改好的副本统一是 UTF-8。");

@@ -7,6 +7,8 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
+
 // 不带参数：跑全部测试。
 // --样例 文件夹：在那里生成一个自己写的样例版本，可以拿来试工具。
 // --扫描 版本文件夹 结果文件夹 [图片文件夹]：不开窗口扫一次。
@@ -36,6 +38,7 @@ if (args is ["--压测", var bigRoot, var bigScripts, var bigMonsters, var bigDr
     return wrong;
 }
 if (args is ["--扫", var only]) { var one = Scanner.Scan(only, t => Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} {t}")); Console.WriteLine($"{one.ScriptFiles} 个脚本，{one.Findings.Count} 处"); return 0; }
+if (args is ["--一键样例", var trialFolder]) { QuickTrialTests.Version(trialFolder); return 0; }
 if (args is ["--搬入样例", var sampleRoot]) { ImportSamples.Version(Path.Combine(sampleRoot, "样例版本")); ImportSamples.Server(Path.Combine(sampleRoot, "样例服务端")); return 0; }
 if (args is ["--搬入", var from, var server, var output, ..])
 {
@@ -68,6 +71,10 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+#if WINDOWS
+    if (args is ["--一键窗口自检"]) return QuickWindowTests.Run(work);
+#endif
+    if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (clicks) { await Clicks.Run(work, self, Check, true); return failed == 0 ? 0 : 1; }
     Encodings();
@@ -81,6 +88,7 @@ try
     DialogTests.Run(work, Check);
     Stress.Run(Path.Combine(work, "压测版本"), 300, 60, 200, 120, Check);
     await ImportTests.Run(work, self, Check);
+    await QuickTrialTests.Run(work, self, Check);
     await Clicks.Run(work, self, Check);
 }
 finally { Directory.Delete(work, true); }

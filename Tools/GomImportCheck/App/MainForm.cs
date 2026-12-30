@@ -15,6 +15,7 @@ internal sealed class MainForm : Form
     private readonly Button _start = MakeButton("重新检查"), _openReport = MakeButton("看报告"), _openFolder = MakeButton("打开结果文件夹");
     private readonly TabControl _pages = new() { Dock = DockStyle.Fill };
     private readonly ImportPage _import = new() { Dock = DockStyle.Fill };
+    private readonly QuickPage _quick = new() { Dock = DockStyle.Fill };
     private bool _busy;
     private string _report = "";
 
@@ -29,14 +30,17 @@ internal sealed class MainForm : Form
         AllowDrop = true;
         BuildLayout();
 
-        // 拖到哪一页都行：第一页直接开始检查，第二页只填上版本位置
-        foreach (Control target in new Control[] { this, _import })
+        // 第一页直接检查，另外两页拖入后只填路径，等用户点按钮。
+        foreach (Control target in new Control[] { this, _import, _quick })
         {
-            target.DragEnter += (_, e) => e.Effect = !_busy && !_import.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+            target.DragEnter += (_, e) => e.Effect = !_busy && !_import.Busy && !_quick.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
             target.DragDrop += async (_, e) =>
             {
                 if (e.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
-                if (_pages.SelectedIndex == 1) _import.Version = paths[0]; else await ScanAsync(paths[0]);
+                if (_busy || _import.Busy || _quick.Busy) return;
+                if (_pages.SelectedIndex == 2) _quick.Version = paths[0];
+                else if (_pages.SelectedIndex == 1) _import.Version = paths[0];
+                else await ScanAsync(paths[0]);
             };
         }
         Shown += async (_, _) =>
@@ -44,7 +48,18 @@ internal sealed class MainForm : Form
             Show("把版本文件夹拖进来就开始", "拖整个服务端文件夹最好（里面有 Mir200 和 Mud2），只拖 Mir200 或者 Envir 也行。原来的文件只读，不会改。");
             if (start != null) await ScanAsync(start);
         };
-        FormClosing += (_, e) => e.Cancel = (_busy || _import.Busy) && MessageBox.Show(this, "还没做完，要关掉吗？正式服和原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
+        _pages.Deselecting += (_, e) => { if (_quick.Busy) e.Cancel = true; };
+        _pages.Selecting += (_, e) => { if (e.TabPageIndex == 2 && (_busy || _import.Busy)) e.Cancel = true; };
+        FormClosing += (_, e) =>
+        {
+            if (_quick.Busy)
+            {
+                e.Cancel = true;
+                _quick.WaitToClose();
+                return;
+            }
+            e.Cancel = (_busy || _import.Busy) && MessageBox.Show(this, "还没做完，要关掉吗？正式服和原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
+        };
     }
 
     private static Label MakeLabel(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 6, 3) };
@@ -101,7 +116,9 @@ internal sealed class MainForm : Form
         check.Controls.Add(inputs);
         var move = new TabPage("2 搬进引擎") { UseVisualStyleBackColor = true };
         move.Controls.Add(_import);
-        _pages.TabPages.AddRange([check, move]);
+        var quick = new TabPage("3 一键转") { UseVisualStyleBackColor = true };
+        quick.Controls.Add(_quick);
+        _pages.TabPages.AddRange([check, move, quick]);
         Padding = new Padding(6);
         Controls.Add(_pages);
     }
@@ -146,6 +163,7 @@ internal sealed class MainForm : Form
             });
             _report = report;
             _import.Version = source;
+            _quick.Version = source;
             ShowResult(result);
         }
         catch (UserException error) { Show("没有检查成", error.Message, Color.Firebrick); }
