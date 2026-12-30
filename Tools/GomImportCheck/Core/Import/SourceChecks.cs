@@ -13,6 +13,7 @@ namespace GomImportCheck.Import
         internal HashSet<string> BuyScripts { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal Dictionary<string, MapRow> Maps { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal HashSet<string> SafeMaps { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal List<(string Map, int Line, string Rule, string Name)> MapRestrictions { get; } = [];
         internal List<(string To, int Line, string From, string X, string Y)> Entrances { get; } = [];
         internal List<StartChoice> Starts { get; } = [];
         internal HashSet<(string Map, int X, int Y, bool First)> Arrivals { get; } = [];

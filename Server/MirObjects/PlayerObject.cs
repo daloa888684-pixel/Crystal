@@ -886,13 +886,14 @@ namespace Server.MirObjects
         private void RedDeathDrop(MapObject killer)
         {
             int remaining = PKRules.MaxDropStacks > 0 ? PKRules.MaxDropStacks : int.MaxValue;
+            bool keepEquipment = MapRestrictions.For(CurrentMap)?.KeepEquipment == true;
             if (PKRules.RedEquipDropRate > 0 && (killer == null || killer.Race != ObjectType.Player || PKRules.RedEquipDropByPlayer)) //红名PK规则：EquipDropWhenKilledByPlayer
             {
                 for (var i = 0; i < Info.Equipment.Length; i++)
                 {
                     var item = Info.Equipment[i];
 
-                    if (item == null)
+                    if (item == null || keepEquipment && !BagSlotTable.IsBagIndex(i))
                         continue;
 
                     if (ItemInstanceStore.IsBound(ItemInstanceStore.Read(item)) || item.Info.Bind.HasFlag(BindMode.DontDeathdrop) || ItemInstanceStore.HasMailRule(item, EtMailRule.KeepOnDeath))
@@ -1385,7 +1386,7 @@ namespace Server.MirObjects
         protected override void SetBindSafeZone(SafeZoneInfo szi)
         {
             // 独立副本和镜像里的安全区照常保护人物，回城点只记在常驻地图。
-            if (CurrentMap.DungeonInstance) return;
+            if (CurrentMap.DungeonInstance || CurrentMap.IsWholeMapZone(szi)) return;
             BindLocation = szi.Location;
             BindMapIndex = CurrentMapIndex;
         }
@@ -6618,7 +6619,9 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item)
+            var beforeUseMap = CurrentMap;
+            if (!ScriptTriggers.BeforePersonUseItem(this, item, index) || Info.Inventory[index] != item ||
+                beforeUseMap != CurrentMap && !CanUseItem(item))
             {
                 Enqueue(p);
                 return;

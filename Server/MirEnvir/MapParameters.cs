@@ -224,8 +224,12 @@ namespace Server.MirEnvir
             if (ForMap(map)?.Values.StartRadius > 0) Rings.Remove(map);
         }
 
-        internal static bool BlocksSpell(HumanObject user, Spell spell) => ForMap(user.CurrentMap)?.BlockedSpells.Contains(spell) == true;
-        internal static bool BlocksItem(HumanObject user, ItemInfo item) => ForMap(user.CurrentMap)?.BlockedItems.Contains(item.Name) == true;
+        internal static bool BlocksSpell(HumanObject user, Spell spell) =>
+            ForMap(user.CurrentMap)?.BlockedSpells.Contains(spell) == true ||
+            MapRestrictions.For(user.CurrentMap)?.Spells.Contains(spell) == true;
+        internal static bool BlocksItem(HumanObject user, ItemInfo item) =>
+            ForMap(user.CurrentMap)?.BlockedItems.Contains(item.Name) == true ||
+            MapRestrictions.For(user.CurrentMap)?.Items.Contains(item.Index) == true;
 
         internal static bool CanEnter(PlayerObject player, Map destination, bool returning = false, bool hint = true)
         {

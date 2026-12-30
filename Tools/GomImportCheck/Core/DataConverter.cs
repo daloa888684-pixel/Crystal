@@ -116,12 +116,37 @@ public sealed class DataConverter
                 var kept = new List<string>();
                 foreach (var flag in Flags(head.Groups[3].Value))
                 {
-                    if (flag.Name == "SAFE") _result.Sources.SafeMaps.Add(id);
                     string key = flag.Name, target = renamed.GetValueOrDefault(key, key);
                     string? argument = flag.Argument;
                     if (target == "MINIMAP") CheckImageNumber(Import.LookBook.MiniMap, name, number, id, argument ?? "");
                     Outcome outcome = known.Contains(target) ? target == key ? Outcome.Ok : Outcome.Auto : Outcome.No;
                     string why = outcome == Outcome.Auto ? $"换成 {target}" : outcome == Outcome.No ? FlagHint(key) : "";
+                    string? rule = key switch
+                    {
+                        "SAFE" => "整图安全",
+                        "NODROPUSEITEMS" => "死亡保装备",
+                        "NOALLOWUSEITEMS" or "NOTALLOWUSEITEMS" => "禁物品",
+                        "NOALLOWUSEMAGIC" or "NOTALLOWUSEMAGIC" => "禁技能",
+                        _ => null
+                    };
+                    if (rule != null)
+                    {
+                        (outcome, why) = (Outcome.Auto, "搬入时按地图另写 Configs/MapRestrictions.txt");
+                        bool list = rule is "禁物品" or "禁技能";
+                        string[] names = list ? (argument ?? "").Split([',', '，', '|'], StringSplitOptions.TrimEntries) : [""];
+                        foreach (string value in names)
+                            if (list ? value.Length != 0 && !value.Any(char.IsControl) : argument == null)
+                            {
+                                if (key == "SAFE") _result.Sources.SafeMaps.Add(id);
+                                _result.Sources.MapRestrictions.Add((id, number, rule, value));
+                            }
+                            else
+                            {
+                                why = list ? $"{key} 需要在括号内写有效名称" : $"{key} 不带参数";
+                                Bad("地图限制", name, number, line, why);
+                                outcome = Outcome.No;
+                            }
+                    }
                     if (outcome != Outcome.No && numeric.Contains(target))
                     {
                         if (target == "MINE" && argument == null) (argument, outcome, why) = ("1", Outcome.Auto, "引擎要写矿区编号，先填 1");
@@ -131,7 +156,7 @@ public sealed class DataConverter
                     var old = flags.GetValueOrDefault(key, (Outcome.Ok, 0, line, ""));
                     // 同一个参数有的写法收、有的不收，按最差的显示
                     flags[key] = (outcome > old.Item1 ? outcome : old.Item1, old.Item2 + 1, old.Item3, outcome >= old.Item1 && why.Length > 0 ? why : old.Item4);
-                    if (outcome == Outcome.No) continue;
+                    if (outcome == Outcome.No || rule != null) continue;
                     if (target == "NORECONNECT" && argument != null) argument = Real(argument);
                     kept.Add(argument == null ? target : $"{target}({argument})");
                 }
@@ -172,10 +197,9 @@ public sealed class DataConverter
 
     private static string FlagHint(string flag) => flag switch
     {
-        "NOTALLOWUSEMAGIC" or "NOTALLOWUSEITEMS" or "NOALLOWUSEITEMS" or "SECRET" or "TIMEMAP" or "NEEDLEVELTIME" or "NEEDLEVEL" => "导入文件带不过来，在服务端的“地图参数”里给这张图设",
+        "SECRET" or "TIMEMAP" or "NEEDLEVELTIME" or "NEEDLEVEL" => "导入文件带不过来，在服务端的“地图参数”里给这张图设",
         "EXPRATE" => "导入文件带不过来，可以在 [@EnterMap] 里用 KILLMONEXPRATE 设",
         "FIGHT2" or "FIGHT3" or "FIGHT4" => "引擎只有一种战斗地图，没有自动改成 FIGHT，要的话自己加上",
-        "SAFE" => "整张图安全：导入后给地图加一个大范围的安全区",
         _ => "引擎没有这个地图参数，导入文件里去掉了",
     };
 
