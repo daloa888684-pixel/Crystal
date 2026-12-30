@@ -191,7 +191,19 @@ public sealed class DataConverter
             total++;
             string[] c = TextFile.Columns(line.Replace(',', ' '));
             if (c.Length < 3 || !Int(c[1], out int x) || !Int(c[2], out int y)) { failed++; Bad(title, name, i + 1, line, "看不懂这一行"); continue; }
-            int size = c.Length > 4 && Int(c[4], out int range) ? range : 10;
+            if (x < 0 || y < 0 || !Fits(x, y))
+            {
+                failed++;
+                Bad(title, name, i + 1, line, "安全区坐标应在 0 到 32767 之间，请按地图大小核对");
+                continue;
+            }
+            int size = 10;
+            if (c.Length > 4 && (!Int(c[4], out size) || size > ushort.MaxValue))
+            {
+                failed++;
+                Bad(title, name, i + 1, line, "方形安全区半径应为 1 到 65535 的整数");
+                continue;
+            }
             if (size <= 0) { failed++; Bad(title, name, i + 1, line, "多边形安全区，引擎只有方形的，要在地图编辑里自己画一个差不多大的"); continue; }
             if (Maps.Count > 0 && !Maps.Contains(c[0])) { failed++; _result.Missing.Add(new("地图", c[0], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记"); continue; }
             _result.Sources.Starts.Add(new(Real(c[0]), x, y, size, $"StartPoint.txt 第 {i + 1} 行"));
@@ -295,7 +307,7 @@ public sealed class DataConverter
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
                 _result.Sources.Npcs.Add(new(name, i + 1, c[4], Real(c[1]), _version.RealName(script) ?? script,
-                    $"{folder}/{c[0]}-{c[1]}.txt", $"{folder}/{c[0]}.txt"));
+                    $"{folder}/{c[0]}-{c[1]}.txt", $"{folder}/{c[0]}.txt", x, y));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
                 CheckImageNumber(Import.LookBook.Npc, name, i + 1, c[4], c[6]);
                 rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");

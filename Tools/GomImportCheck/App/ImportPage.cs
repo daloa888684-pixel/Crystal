@@ -126,7 +126,8 @@ internal sealed class ImportPage : UserControl
         _startLabel.Visible = _starts.Visible = checks?.Choices.Count > 0;
         if (checks == null || checks.Choices.Count == 0) return;
         _starts.Items.AddRange(checks.Choices.Cast<object>().ToArray());
-        _starts.Items.Add("不采用建议，保留原来的设置");
+        _startLabel.Text = checks.MultipleStarts ? "新角色出生点" : "备用出生点";
+        if (!checks.MultipleStarts) _starts.Items.Add("不采用建议，保留原来的设置");
         _starts.SelectedItem = checks.Applied ?? checks.Choices[0];
     }
 

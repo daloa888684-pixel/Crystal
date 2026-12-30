@@ -24,7 +24,7 @@ public sealed class Locations
 }
 
 /// <summary>第一页按版本原件检查。试搬和搬入按最终选用的地图、坐标和价格检查。</summary>
-public sealed class ImportChecks
+public sealed partial class ImportChecks
 {
     public Locations Maps { get; } = new();
     public Locations Scripts { get; private set; } = new();
@@ -34,14 +34,17 @@ public sealed class ImportChecks
     public List<StartChoice> Choices { get; } = [];
     public StartChoice? Applied { get; private set; }
     public bool CanStart { get; private set; }
-    public string Title => "未通过，未找到有效出生点，无法开服";
-    public string Advice => (InvalidStarts.Examples.FirstOrDefault() ?? "没有标为出生点的安全区。") +
+    public string Title => NeedsStartChoice ? "未通过，请先确定新角色出生点" : "未通过，未找到有效出生点，无法开服";
+    public string Advice => NeedsStartChoice
+        ? "StartPoint.txt 有多处安全区，不能唯一确定开局位置，或原来的选择已经失效。选好新角色出生点再试搬，其余安全区会保留。这次未写出服务端。"
+        : (InvalidStarts.Examples.FirstOrDefault() ?? "没有标为出生点的安全区。") +
         " 在 MapInfo.txt 登记地图、在 Map 补齐 .map，在 StartPoint.txt 补地图号、可站的坐标和范围，或在 M2 地图的安全区勾选出生点。" +
         (Choices.Count == 0 ? "" : " 可在试搬后选用建议的出生点再试搬。");
 
     internal void Inspect(ScanResult scan, ImportResult? moved = null)
     {
         var source = scan.Sources;
+        if (moved == null) PrepareNames(scan, []);
         Scripts = source.Scripts;
         Buttons = source.Buttons;
         var paths = ResolveMaps(scan, moved);
@@ -116,6 +119,8 @@ public sealed class ImportChecks
     private void CheckStarts(ScanResult scan, Dictionary<string, string> files, ImportResult? moved)
     {
         var source = scan.Sources;
+        foreach (var bad in scan.BadLines.Where(b => b.File == "StartPoint.txt"))
+            InvalidStarts.Add($"{bad.File} 第 {bad.Line} 行，{bad.Reason}。");
         var active = new List<StartChoice>();
         var backups = new List<StartChoice>();
         var names = StringComparer.OrdinalIgnoreCase;
@@ -133,7 +138,8 @@ public sealed class ImportChecks
         }
         ReadReturns(scan, backups);
         var missing = new List<string>();
-        int usable = 0;
+        var valid = new List<StartChoice>();
+        var shops = source.Npcs.Where(n => source.BuyScripts.Contains(n.Script)).ToLookup(n => n.Map, names);
         var seen = new HashSet<(string Map, int X, int Y)>();
         var defined = active.ToLookup(p => p.Map, names);
         var suggested = backups.ToLookup(p => p.Map, names);
@@ -141,7 +147,7 @@ public sealed class ImportChecks
         // 同图只读一次。只给空的 MapInfo 读地形，不挂 NPC、脚本或刷怪。
         foreach (string map in active.Select(p => p.Map).Concat(backups.Select(p => p.Map)).Concat(source.SafeMaps).Distinct(names))
         {
-            if (usable > 0 && !defined.Contains(map)) continue;
+            if (valid.Count > 0 && !defined.Contains(map)) continue;
             bool registered = moved == null ? source.Maps.ContainsKey(map) :
                 Envir.Main.MapInfoList.Exists(m => names.Equals(m.FileName, map));
             if (!registered || !files.TryGetValue(map, out var file))
@@ -159,10 +165,12 @@ public sealed class ImportChecks
                 continue;
             }
 
+            foreach (var shop in shops[map])
+                if (land.ValidPoint(shop.X, shop.Y)) _shopsOnLand.Add((shop.Table, shop.Line));
             foreach (var start in defined[map])
             {
                 if (land.ValidPoint(start.X, start.Y))
-                    usable++;
+                    valid.Add(start);
                 else
                 {
                     InvalidStarts.Add($"{start} 站不住。");
@@ -200,8 +208,18 @@ public sealed class ImportChecks
                 if (!inside) InvalidStarts.Add($"{point} 范围内没有可站的格子。");
             }
         }
-        CanStart = usable > 0;
-        if (CanStart) { Choices.Clear(); return; }
+        CanStart = valid.Count > 0;
+        if (CanStart)
+        {
+            if (moved?.Options.KeepWorld != true && source.Starts.Count > 1)
+                ChooseStart(scan, moved, valid);
+            else
+            {
+                if (valid.Count == 1) _startMap = valid[0].Map;
+                Choices.Clear();
+            }
+            return;
+        }
         if (moved?.Options.SelectedStart is not { } pick || !Choices.Contains(pick))
         {
             if (missing.Count > 0) moved?.Broken.Add($"出生点的地图没有文件，开不了服，先补这张图：{string.Join("、", missing.Take(20))}");
@@ -218,6 +236,7 @@ public sealed class ImportChecks
         }
         slot.StartPoint = true;
         Applied = pick;
+        _startMap = pick.Map;
         CanStart = true;
         moved.Warnings.Add($"已按选择把 {pick} 标为出生点，原来无效的出生点只保留安全区。");
     }
@@ -282,19 +301,30 @@ public sealed class ImportChecks
                 prices.TryAdd(item, (at, why));
             }
         }
-        var actual = new Dictionary<string, uint?>(StringComparer.OrdinalIgnoreCase);
+        var actual = new Dictionary<string, ItemInfo?>(StringComparer.OrdinalIgnoreCase);
+        var medicine = scan.Database.Items.Where(i => i.StdMode == 0).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var good in scan.Findings.Where(f => f.Category == "NPC 商店" && f.Name == "[goods] 出售物品"))
         {
             string item = good.After;
             if (!prices.TryGetValue(item, out var entry)) continue;
             string why = entry.Why;
+            bool potion = medicine.Contains(item);
             if (moved != null)
             {
-                if (!actual.TryGetValue(item, out var price)) actual[item] = price = Envir.Main.GetItemInfo(item)?.Price;
-                if (price != 0) continue;
-                if (why.Length == 0) why = "搬入后价格为 0，请查字段换算";
+                if (!actual.TryGetValue(item, out var info)) actual[item] = info = Envir.Main.GetItemInfo(item);
+                if (info == null) continue;
+                potion = info.Type == ItemType.Potion && (info.Stats[Stat.HP] > 0 || info.Stats[Stat.MP] > 0);
+                if (info.Price > 0) why = "";
+                else if (why.Length == 0) why = "搬入后价格为 0，请查字段换算";
             }
-            if (why.Length == 0) continue;
+            if (why.Length == 0)
+            {
+                if (potion)
+                    foreach (var shop in shops[good.File])
+                        if (shop.Map.Equals(_startMap, StringComparison.OrdinalIgnoreCase) && _shopsOnLand.Contains((shop.Table, shop.Line)))
+                            Pharmacies.Add($"{shop.Name}（{shop.X},{shop.Y}），{shop.Table} 第 {shop.Line} 行，{item}，{good.File} 第 {good.Line} 行。");
+                continue;
+            }
             foreach (var shop in shops[good.File])
                 Prices.Add($"{shop.Name}（{shop.Table} 第 {shop.Line} 行）出售 {item}，{good.File} 第 {good.Line} 行。{entry.At} {why}。");
         }
@@ -313,6 +343,10 @@ public sealed class ImportChecks
             foreach (var point in Choices.Take(20)) h.Append($"<li>{E(point.ToString())}</li>");
             h.Append("</ol>");
         }
+        WriteOpening(h);
+        Group("NPC 名称待核", NamesToCheck);
+        Group("按脚本名补出的 NPC 名称", NamesFilled);
+        Group("购药入口和药品", Pharmacies);
         Group("地图缺文件", Maps);
         Group("NPC 缺脚本或入口", Scripts);
         Group("按钮找不到页面", Buttons);
