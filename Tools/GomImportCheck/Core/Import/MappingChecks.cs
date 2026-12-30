@@ -20,6 +20,7 @@ public sealed partial class Importer
         string at = row.Where + (id.Length == 0 ? "" : $"（原编号 {id}）");
         if (seen.TryAdd(key, at)) return false;
 
+        if (kind is "物品" or "怪物") _firstRows.TryAdd(ReferenceKey(kind, name), seen[key]);
         _unmapped.Add(row.Cells);
         Count(kind)[3]++;
         Note(kind, name, $"{at} 与 {seen[key]} {(kind == "技能" ? "是同一技能" : "重名")}，只处理第一条。请按原编号核对脚本、配方和爆率。", true);

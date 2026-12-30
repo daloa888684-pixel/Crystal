@@ -85,6 +85,7 @@ public sealed partial class Importer
         LostLines();
         _progress("搬商铺、打造、沙城、经验这些…");
         ImportExtras();
+        CheckReferences();
         _progress("核对出生点、地图、对话和商店…");
         _result.Checks.Inspect(_scan, _result);
 
@@ -353,15 +354,18 @@ public sealed partial class Importer
         var values = new Dictionary<string, double>();
         Dictionary<string, List<(string Field, string Text)>>? equipment = null;
         handled = [];
-        foreach (string column in row.Table.Columns)
+        for (int column = 0; column < row.Table.Columns.Length; column++)
         {
-            string field = column.Trim(), text = row.Text(field);
+            string field = row.Table.Columns[column].Trim();
+            string text = column < row.Cells.Length ? row.Cells[column].Trim() : "";
+            string At(string why) => kind == "物品" && field.ToUpperInvariant() is "HP" or "MP" or "体力" or "魔法" or "COLOR" or "NAMECOLOR" or "物品颜色"
+                ? $"{row.Where}，{why}" : why;
             bool any = _rules.Any(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase));
             var rules = _rules.Where(r => r.Table == kind && r.From.Equals(field, StringComparison.OrdinalIgnoreCase) && r.Covers(mode)).ToList();
             bool empty = text.Length == 0 || double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double number) && number == 0;
             if (rules.Count == 0)
             {
-                if (!empty) Lose(kind, field, name, text, any ? $"这个字段在 {mode} 类物品上没有对应的" : "引擎没有对应的字段");
+                if (!empty) Lose(kind, field, name, text, At(any ? $"这个字段在 {mode} 类物品上没有对应的" : "引擎没有对应的字段"));
                 continue;
             }
             foreach (var rule in rules)
@@ -378,7 +382,7 @@ public sealed partial class Importer
                 if (rule.To == Import.Tables.Tell)
                 {
                     // 换算完是 0 的，说明是平常值，不用提
-                    if (!empty && !(double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double usual) && rule.Apply(usual) == 0)) Lose(kind, field, name, text, rule.Note);
+                    if (!empty && !(double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double usual) && rule.Apply(usual) == 0)) Lose(kind, field, name, text, At(rule.Note));
                     continue;
                 }
                 if (rule.To.StartsWith('〔')) { handled.Add(rule.To); continue; }
@@ -681,14 +685,19 @@ public sealed partial class Importer
         var byBoth = known.GroupBy(r => (r.Race, r.Appr))
             .Where(g => g.Select(r => (r.Reference!.AI, r.Reference.Effect, r.Reference.ViewRange)).Distinct().Count() == 1)
             .ToDictionary(g => g.Key, g => g.First().Reference!);
+        var samples = MonsterSamples();
+        var names = rows.Select(r => r.Name).Concat(Envir.Main.MonsterInfoList.Select(m => m.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var chosen = new Dictionary<string, (byte Ai, string Basis, string Detail)>();
         foreach (var group in rows.GroupBy(r => r.Race))
         {
             var (ai, basis, detail) = _races.GetValueOrDefault(group.Key) is { } filled ? (byte.Parse(filled), "你填的", "")
                 : byRace.GetValueOrDefault(group.Key) is [var only] ? (only, "按名字对上", $"对上名字的“{known.First(r => r.Race == group.Key).Name}”在引擎里是这种打法")
                 : KnownRaces.TryGetValue(group.Key, out var fixedRace) ? (fixedRace.Ai, "资料写明", fixedRace.Note)
+                : !byRace.ContainsKey(group.Key) && BehaviourSample(group.Select(r => (r.Row, r.Name)), samples, names) is { } sample
+                    ? (sample.Ai, "按同组推定", sample.Detail)
                 : ((byte)0, "拿不准", byRace.ContainsKey(group.Key) ? "对上名字的那些打法不一样，没对上的先当普通近身怪" : "没有依据，先当普通近身怪");
             chosen[group.Key] = (ai, basis, detail);
+            if (basis == "按同组推定") Note("怪物行为", "Race " + group.Key, detail);
             _result.Behaviours.Add(new(group.Key, ai, _races.GetValueOrDefault(group.Key, ""), basis, detail, group.Select(r => r.Name).ToList()));
         }
 

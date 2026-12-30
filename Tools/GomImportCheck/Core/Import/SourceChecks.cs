@@ -18,6 +18,8 @@ namespace GomImportCheck.Import
         internal List<Npc> Npcs { get; } = [];
         internal sealed record Spawn(string Table, int Line, string Map, int X, int Y, string Name, bool Guard);
         internal List<Spawn> Spawns { get; } = [];
+        internal HashSet<(string Kind, string Name, string File, int Line)> References { get; } = [];
+        internal List<string> BoxWarnings { get; } = [];
         internal Locations Scripts { get; } = new();
         internal Locations Buttons { get; } = new();
     }
@@ -27,9 +29,33 @@ namespace GomImportCheck
 {
     public sealed partial class ScriptConverter
     {
+        private static readonly Regex ItemBoxTag = new(@"<ITEMBOX:(\d{1,4})(?::[^>]*)?>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private void CheckItemBoxes()
+        {
+            foreach (var doc in _docs.Values)
+                foreach (var page in doc.Pages)
+                {
+                    int last = ItemBoxSlotLimits.MaxSlots - 1, at = 0;
+                    foreach (var (number, raw) in page.Lines)
+                    {
+                        if (TextFile.Skip(raw) || !raw.Contains("<ITEMBOX:", StringComparison.OrdinalIgnoreCase)) continue;
+                        foreach (Match tag in ItemBoxTag.Matches(TextFile.StripComment(raw)))
+                            if (int.TryParse(tag.Groups[1].Value, out int slot) && slot > last) (last, at) = (slot, number);
+                    }
+                    if (at == 0) continue;
+                    string issue = $"这个强化要 {last + 1} 格，引擎只有 {ItemBoxSlotLimits.MaxSlots} 格。请核对放入位置和扣料条件。";
+                    string message = $"{doc.Name} 第 {at} 行，{page.Label}，{issue}";
+                    _result.Sources.BoxWarnings.Add(message);
+                    _result.Warnings.Add(message);
+                    Report("物品框", "格数超限", Outcome.No, doc.Name, at, page.Label, "", issue);
+                }
+        }
+
         // 在引擎载入之后核对，只认这个 NPC 实际能用的页面，包含引进来的页。
         internal void CheckNpcLinks()
         {
+            CheckItemBoxes();
             var source = _result.Sources;
             var loaded = Envir.Main.Scripts.Values.ToLookup(s => s.FileName.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
             foreach (var group in source.Npcs.GroupBy(n => n.Script, StringComparer.OrdinalIgnoreCase))

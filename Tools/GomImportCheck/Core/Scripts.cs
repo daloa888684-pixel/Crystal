@@ -856,7 +856,13 @@ public sealed partial class ScriptConverter
 
         void Look(string kind, string name, HashSet<string> known, params string[] skip)
         {
-            if (name.StartsWith('<') || Regex.IsMatch(name, @"^[A-Za-z]\d+$") && kind != "地图" || skip.Contains(name) || known.Contains(name) || known.Contains(name.Split(['|', ','])[0])) return;
+            if (name.StartsWith('<') || Regex.IsMatch(name, @"^[A-Za-z]\d+$") && kind != "地图" || skip.Contains(name)) return;
+            string literal = known.Contains(name) ? name : name.Split(['|', ','])[0];
+            if (known.Contains(literal))
+            {
+                if (kind is "物品" or "怪物") _result.Sources.References.Add((kind, literal, doc.Name, number));
+                return;
+            }
             if (kind == "地图" && (Regex.IsMatch(name, @"^[UTGNSPDMAI]\$") )) return;
             Miss(kind, name, doc.Name, number, line);
         }
@@ -873,6 +879,7 @@ public sealed partial class ScriptConverter
             string name = TextFile.Columns(line)[0];
             if (_result.Database.ItemNames.Count > 0 && !_result.Database.ItemNames.Contains(name)) { Miss("物品", name, doc.Name, number, "NPC 出售：" + line); output.Add("; [数据库里没有] " + name); continue; }
             output.Add(name);
+            _result.Sources.References.Add(("物品", name, doc.Name, number));
             _result.Findings.Add(new("NPC 商店", "[goods] 出售物品", Outcome.Auto, doc.Name, number, line, name, "引擎的商店不限库存，补货数量和时间去掉", false));
         }
         return output;

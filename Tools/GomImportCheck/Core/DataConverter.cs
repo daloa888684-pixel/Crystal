@@ -337,6 +337,7 @@ public sealed class DataConverter
             if (Open(name) is not { } file) continue;
             files++;
             string monster = Path.GetFileNameWithoutExtension(name);
+            _result.Sources.References.Add(("怪物", monster, name, 0));
             if (_result.Database.Monsters.Count > 0 && !_result.Database.Monsters.Contains(monster))
                 _result.Missing.Add(new("怪物", monster, name, 0, "有爆率文件，数据库里没有这个怪"));
             var output = new StringBuilder();
@@ -423,6 +424,7 @@ public sealed class DataConverter
                 }
                 else
                 {
+                    _result.Sources.References.Add(("物品", item, file, number));
                     if (_result.Database.ItemNames.Count > 0 && !_result.Database.ItemNames.Contains(item))
                     {
                         failed++;

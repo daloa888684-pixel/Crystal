@@ -237,11 +237,22 @@ public sealed partial class Importer
     {
         string? path = _scan.Version.Find("MakeItem.txt");
         var recipes = new List<(string Name, List<(string Name, int Count)> Parts)>();
-        foreach (string line in Rows(path, "MakeItem.txt"))
+        string[] raw = Lines(path, "MakeItem.txt") ?? [];
+        for (int i = 0; i < raw.Length; i++)
         {
-            if (line.StartsWith('[') && line.IndexOf(']') is > 1 and var end) { recipes.Add((line[1..end].Trim(), [])); continue; }
+            if (TextFile.Skip(raw[i])) continue;
+            string line = TextFile.StripComment(raw[i]);
+            if (line.Length == 0) continue;
+            if (line.StartsWith('[') && line.IndexOf(']') is > 1 and var end)
+            {
+                string product = line[1..end].Trim();
+                _scan.Sources.References.Add(("物品", product, "MakeItem.txt", i + 1));
+                recipes.Add((product, []));
+                continue;
+            }
             string[] c = TextFile.Columns(line);
             if (recipes.Count == 0 || c.Length == 0) { Note("打造", line, "前面没有 [物品名]，不知道是谁的材料", true); continue; }
+            _scan.Sources.References.Add(("物品", c[0], "MakeItem.txt", i + 1));
             recipes[^1].Parts.Add((c[0], c.Length > 1 && int.TryParse(c[1], out int count) && count > 0 ? count : 1));
         }
         if (recipes.Count == 0) return;
