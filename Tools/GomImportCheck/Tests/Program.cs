@@ -10,6 +10,7 @@ using Server.MirEnvir;
 if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
+if (args is ["--成品试开"]) return SafetyTests.ProductHost();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 if (args is ["--双击道具试开"]) return await ItemUseTests.Host();
 if (args is ["--个人菜单试开"]) return ScriptButtonTests.Host();
@@ -81,6 +82,13 @@ try
     }
     if (args is ["--个人菜单自检"]) { await ScriptButtonTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--菜单配置自检"]) { ScriptButtonTests.Config(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--成品自检"] or ["--成品试走"])
+    {
+        var sample = SafetyTests.Products(work, Check);
+        if (failed == 0 && args[0] == "--成品试走") await SafetyTests.TryProducts(sample.TestServer, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -115,6 +123,8 @@ try
     NamedReferences();
     RankNameTests.Run(work, Check);
     Databases();
+    var products = SafetyTests.Products(work, Check);
+    await SafetyTests.TryProducts(products.TestServer, self, Check);
     await ScriptButtonTests.Run(work, self, Check);
     ScriptButtonTests.Config(work, Check);
     Whole();

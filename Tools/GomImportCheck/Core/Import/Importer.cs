@@ -92,6 +92,7 @@ public sealed partial class Importer
 
         _progress("搬物品…");
         ImportItems();
+        CheckTradeProducts();
         _progress("搬怪物…");
         ImportMonsters();
         _progress("对技能…");
