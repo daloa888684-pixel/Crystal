@@ -91,7 +91,7 @@ public sealed partial class Rewriter
             if (p.Length is 0 or > 3 || !p.All(IsValue) || !Accepts($"RENEWLEVEL {p[0]} 0 0", false)) return null;
             bool points = p.Length > 2 && p[2] != "0";
             return new(["MOV U9999 <$REBIRTH>", $"INC U9999 {p[0]}", $"RENEWLEVEL <$STR(U9999)> {(p.Length > 1 ? p[1] : "0")} 0"],
-                "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，满了就不收也不转；要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth，再把 00Default.txt 里 [@Startup] 的 G9990 改成一样" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
+                "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，转生前按 G9990 核对上限；要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth，再把 00Default.txt 里 [@Startup] 的 G9990 改成一样" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
         };
         foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => StateItem, "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
         var custom = rules["CHANGECUSTOMITEMABIL"];
