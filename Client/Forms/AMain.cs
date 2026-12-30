@@ -109,7 +109,7 @@ namespace Launcher
             {
                 Completed = true;
 
-                CleanUp();
+                if (!ErrorFound) CleanUp();
                 return;
             }
 
@@ -184,15 +184,23 @@ namespace Launcher
                 OldList.Add(new FileInformation(reader));
         }
 
+        // 本机选择和补丁不属于更新清单。普通资源无法写入时需要让玩家知道更新没有完成。
+        private string UpdateFile(string name)
+        {
+            string path = ResourcePaths.UpdateTarget(Settings.P_Client, name);
+            if (path == null && !ResourcePaths.Reserved(name))
+            {
+                ErrorFound = true;
+                SaveError($"更新失败｜{name}｜目录包含链接、路径无效或无法访问");
+            }
+            return path;
+        }
+
         public void CheckFile(FileInformation old)
         {
             _currentCount++;
-            string path = ResourcePaths.UpdateTarget(Settings.P_Client, old.FileName);
-            if (path == null)
-            {
-                SaveError($"更新器跳过受保护或无效的文件名｜{old.FileName}");
-                return;
-            }
+            string path = UpdateFile(old.FileName);
+            if (path == null) return;
             FileInformation info = GetFileInformation(path);
 
             if (info == null || old.Length != info.Length || old.Creation != info.Creation)
@@ -207,7 +215,7 @@ namespace Launcher
         public void DownloadFile(Download dl)
         {
             var info = dl.Info;
-            if (ResourcePaths.UpdateTarget(Settings.P_Client, info.FileName) == null)
+            if (UpdateFile(info.FileName) == null)
             {
                 dl.Completed = true;
                 BeginDownload();
@@ -264,7 +272,7 @@ namespace Launcher
                         data = Functions.DecompressBytes(data);
                     }
 
-                    var fileNameOut = ResourcePaths.UpdateTarget(Settings.P_Client, info.FileName)
+                    var fileNameOut = UpdateFile(info.FileName)
                         ?? throw new IOException("更新目标不在可写目录中。");
                     var dirName = Path.GetDirectoryName(fileNameOut);
                     if (!Directory.Exists(dirName))
@@ -319,6 +327,7 @@ namespace Launcher
             {
                 SaveError($"更新文件下载失败｜{info.FileName}｜{e.Message}");
                 ErrorFound = true;
+                MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FileDownload_Failure, fileName));
             }
             catch (Exception ex)
             {
@@ -328,13 +337,6 @@ namespace Launcher
                     MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.TooManyErrors));
                 if (errorcount < 5)
                     MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ErrorSavingFile) + dl.Info.FileName);
-            }
-            finally
-            {
-                if (ErrorFound)
-                {
-                    MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.FileDownload_Failure), fileName));
-                }
             }
 
             BeginDownload();
@@ -540,6 +542,7 @@ namespace Launcher
         {
             Config_pb.Image = Client.Resources.Images.Config_Base;
             if (e.Button != MouseButtons.Right) return;
+            if (ConfigForm.Visible) ConfigForm.Hide();
             _choosingResources = true;
             try
             {
@@ -549,8 +552,9 @@ namespace Launcher
             finally { _choosingResources = false; }
         }
 
-        private void Config_pb_Click(object sender, EventArgs e)
+        private void Config_pb_Click(object sender, MouseEventArgs e)
         {
+            if (e.Button != MouseButtons.Left) return;
             if (ConfigForm.Visible) ConfigForm.Hide();
             else ConfigForm.Show(Program.PForm);
             ConfigForm.Location = new Point(Location.X + Config_pb.Location.X - 183, Location.Y + 36);
@@ -570,7 +574,9 @@ namespace Launcher
                 if (Completed && ActiveDownloads.Count == 0)
                 {
                     ActionLabel.Text = "";
-                    CurrentFile_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.UpToDate);
+                    bool failed = ErrorFound;
+                    CurrentFile_label.Text = GameLanguage.ClientTextMap.GetLocalization(
+                        failed ? ClientTextKeys.DownloadFailed : ClientTextKeys.UpToDate);
                     SpeedLabel.Text = "";
                     ProgressCurrent_pb.Width = 550;
                     TotalProg_pb.Width = 550;
@@ -581,13 +587,13 @@ namespace Launcher
                     TotalPercent_label.Text = "100%";
                     InterfaceTimer.Enabled = false;
                     Launch_pb.Enabled = true;
-                    if (ErrorFound) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FilesDownloadFailed), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DownloadFailed));
+                    if (failed) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.FilesDownloadFailed), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.DownloadFailed));
                     ErrorFound = false;
 
                     if (CleanFiles)
                     {
                         CleanFiles = false;
-                        MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YourFilesCleanedUp), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CleanFiles));
+                        if (!failed) MessageBox.Show(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.YourFilesCleanedUp), GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.CleanFiles));
                     }
 
                     if (Restart)
@@ -597,7 +603,7 @@ namespace Launcher
                         Close();
                     }
 
-                    if (Settings.P_AutoStart && !_choosingResources)
+                    if (!failed && Settings.P_AutoStart && !_choosingResources)
                     {
                         Launch();
                     }

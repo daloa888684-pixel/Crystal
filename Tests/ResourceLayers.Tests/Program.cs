@@ -6,6 +6,7 @@ string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).
 try
 {
     Run(root);
+    EngineLibraryChecks.Run(root);
     ProfileChecks.Run(root);
 }
 finally

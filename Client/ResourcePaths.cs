@@ -55,13 +55,15 @@ internal static class ResourcePaths
         return path;
     }
 
-    internal static string UpdateTarget(string root, string relative)
+    internal static bool Reserved(string relative)
     {
-        if (string.IsNullOrEmpty(relative)) return null;
+        if (string.IsNullOrEmpty(relative)) return false;
         string name = relative.Split('\\', '/')[0];
-        if (name.Equals(Patches, IgnoreCase) || name.Equals(LocalFile, IgnoreCase)) return null;
-        return Resolve(root, relative);
+        return name.Equals(Patches, IgnoreCase) || name.Equals(LocalFile, IgnoreCase);
     }
+
+    internal static string UpdateTarget(string root, string relative) =>
+        Reserved(relative) ? null : Resolve(root, relative);
 
     // 清理和恢复也从同一个入口取文件，受保护的子树不进入遍历。
     internal static IEnumerable<string> Files(string root, bool updating = false)

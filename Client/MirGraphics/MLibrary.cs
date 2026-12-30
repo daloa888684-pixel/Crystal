@@ -518,7 +518,11 @@ namespace Client.MirGraphics
         {
             var image = Resolve(index, true, out var data);
             if (image == null || image.Width == 0 || image.Height == 0) return null;
-            if (!image.TextureValid) image.CreateTexture(data);
+            if (!image.TextureValid)
+            {
+                if (data.Pixels == null) return null;
+                image.CreateTexture(data);
+            }
             return image;
         }
 
@@ -539,7 +543,9 @@ namespace Client.MirGraphics
             var image = Resolve(index, false, out _);
             if (image == null || image.Width == 0 || image.Height == 0) return Size.Empty;
             if (!image.TrueSize.IsEmpty) return image.TrueSize;
+            if (image.HasCoverage) return image.GetTrueSize();
             image = Resolve(index, true, out var data);
+            if (image?.PixelsFailed == true) return Size.Empty;
             return image?.GetTrueSize(data.Pixels) ?? Size.Empty;
         }
 
@@ -736,19 +742,21 @@ namespace Client.MirGraphics
 
         public bool VisiblePixel(int index, Point point, bool accuate)
         {
-            var image = Resolve(index, true, out var data);
-            if (image == null) return false;
+            var image = Resolve(index, false, out _);
+            if (image == null || image.Width == 0 || image.Height == 0 || image.PixelsFailed) return false;
+            if (!image.HasCoverage)
+            {
+                image = Resolve(index, true, out var data);
+                if (image == null || data.Pixels == null) return false;
+                image.RememberCoverage(data.Pixels);
+            }
 
-            if (accuate)
-                return image.VisiblePixel(point, data.Pixels);
-
-            int accuracy = 2;
-
+            if (accuate) return image.VisiblePixel(point);
+            const int accuracy = 2;
             for (int x = -accuracy; x <= accuracy; x++)
                 for (int y = -accuracy; y <= accuracy; y++)
-                    if (image.VisiblePixel(new Point(point.X + x, point.Y + y), data.Pixels))
+                    if (image.VisiblePixel(new Point(point.X + x, point.Y + y)))
                         return true;
-
             return false;
         }
     }
@@ -774,9 +782,21 @@ namespace Client.MirGraphics
         // 纹理解锁后不再保存显存指针。命中只需每个像素的一位透明标记。
         private byte[] _coverage;
 
+        internal bool PixelsFailed;
+        internal bool HasCoverage => _coverage != null;
+
+        internal void RememberCoverage(byte[] pixels)
+        {
+            if (HasCoverage) return;
+            byte[] coverage = new byte[(Width * Height + 7) / 8];
+            for (int i = 0; i < Width * Height; i++)
+                if (pixels[4 * i + 3] != 0) coverage[i >> 3] |= (byte)(1 << (i & 7));
+            _coverage = coverage;
+        }
+
         internal MImage() { }
 
-        internal MImage(BinaryReader reader, long end)
+        internal MImage(BinaryReader reader, long end, bool patch)
         {
             Width = reader.ReadInt16();
             Height = reader.ReadInt16();
@@ -787,26 +807,30 @@ namespace Client.MirGraphics
             Shadow = reader.ReadByte();
             Length = reader.ReadInt32();
             if (Width == 0 || Height == 0) return;
-            Validate(Width, Height, Length, end - reader.BaseStream.Position);
+            Validate(Width, Height, Length, end - reader.BaseStream.Position, patch);
 
             HasMask = (Shadow & 128) != 0;
             if (!HasMask) return;
-            if (end - reader.BaseStream.Position - Length < 12)
-                throw new InvalidDataException("遮罩图头不完整");
+            if (Length < 0 || end - reader.BaseStream.Position - Length < 12)
+            {
+                if (patch) throw new InvalidDataException("遮罩图头不完整");
+                HasMask = false;
+                return;
+            }
             reader.BaseStream.Position += Length;
             MaskWidth = reader.ReadInt16();
             MaskHeight = reader.ReadInt16();
             MaskX = reader.ReadInt16();
             MaskY = reader.ReadInt16();
             MaskLength = reader.ReadInt32();
-            Validate(MaskWidth, MaskHeight, MaskLength, end - reader.BaseStream.Position);
+            Validate(MaskWidth, MaskHeight, MaskLength, end - reader.BaseStream.Position, patch);
         }
 
-        private static void Validate(int width, int height, int size, long remaining)
+        private static void Validate(int width, int height, int size, long remaining, bool patch)
         {
             if (!ClientGuards.CanMakeTexture(new Size(width, height)))
                 throw new InvalidDataException($"图像尺寸 {width}×{height} 不合理");
-            if (size < 18 || size > remaining || size > width * height * 4L + 1048576)
+            if (patch && (size < 18 || size > remaining || size > width * height * 4L + 1048576))
                 throw new InvalidDataException("压缩数据长度超出本图范围");
         }
 
@@ -817,9 +841,7 @@ namespace Client.MirGraphics
                 Image = Upload(Width, Height, data.Pixels);
                 if (HasMask) MaskImage = Upload(MaskWidth, MaskHeight, data.Mask);
 
-                _coverage = new byte[(Width * Height + 7) / 8];
-                for (int i = 0; i < Width * Height; i++)
-                    if (data.Pixels[4 * i + 3] != 0) _coverage[i >> 3] |= (byte)(1 << (i & 7));
+                RememberCoverage(data.Pixels);
 
                 DXManager.TextureList.Add(this);
                 TextureValid = true;

@@ -29,7 +29,51 @@ static class ProfileChecks
             GC.SuppressFinalize(launcher);
             launcher.DownloadList = new();
             launcher.CheckFile(new FileInformation { FileName = @"补丁\demo_1\Data\Items.Lib" });
-            Check(launcher.DownloadList.Count == 0, "版本文件应保留在更新队列之外");
+            Check(launcher.DownloadList.Count == 0 && !launcher.ErrorFound, "补丁目录不更新也不报失败");
+            launcher.CheckFile(new FileInformation { FileName = ResourcePaths.LocalFile });
+            Check(!launcher.ErrorFound && launcher.DownloadList.Count == 0, "本机设置正常保留");
+
+            // 可以传入本次测试预先建好的目录联接。权限允许时另用临时符号链接覆盖同一条逻辑。
+            void CheckLinked(string folder)
+            {
+                string previousClient = Settings.P_Client;
+                try
+                {
+                    Settings.P_Client = folder + Path.DirectorySeparatorChar;
+                    Check(File.GetAttributes(Path.Combine(folder, "Data")).HasFlag(FileAttributes.ReparsePoint),
+                        "确认样本使用联接目录");
+                    launcher.CheckFile(new FileInformation { FileName = @"Data\Items.Lib" });
+                    Check(launcher.ErrorFound && launcher.DownloadList.Count == 0, "普通资源无法更新时标明失败");
+                    launcher.ErrorFound = false;
+                }
+                finally { Settings.P_Client = previousClient; }
+            }
+
+            string prepared = Environment.GetEnvironmentVariable("CRYSTAL_TEST_JUNCTION");
+            if (!string.IsNullOrEmpty(prepared)) CheckLinked(prepared);
+            else
+            {
+                string linkRoot = Directory.CreateDirectory(Path.Combine(root, "链接检查")).FullName;
+                string linkTarget = Directory.CreateDirectory(Path.Combine(root, "链接目标")).FullName;
+                string link = Path.Combine(linkRoot, "Data");
+                try { Directory.CreateSymbolicLink(link, linkTarget); }
+                catch (Exception error) when (error is UnauthorizedAccessException || (error.HResult & 65535) == 1314)
+                {
+                    Console.WriteLine("本机不能创建目录链接，跳过链接检查。");
+                }
+                if (Directory.Exists(link))
+                {
+                    try { CheckLinked(linkRoot); }
+                    finally { Directory.Delete(link); }
+                }
+            }
+
+            var click = typeof(AMain).GetMethod("Config_pb_Click", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            foreach (var button in new[] { MouseButtons.Right, MouseButtons.Middle, MouseButtons.XButton1 })
+            {
+                click.Invoke(launcher, [null, new MouseEventArgs(button, 1, 0, 0, 0)]);
+                Check(!launcher.ErrorFound, "非左键不会打开普通设置");
+            }
             launcher.CheckFile(new FileInformation { FileName = @"Data\Items.Lib" });
             Check(launcher.DownloadList.Count == 1, "正常文件照常更新");
 
