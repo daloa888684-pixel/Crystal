@@ -56,7 +56,7 @@ public sealed partial class Importer
         if (FolderTools.Inside(output, version) || FolderTools.Inside(version, output)) throw new UserException("结果不能放在版本文件夹里面，换一个地方。");
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any() && !Directory.Exists(Path.Combine(output, "对照表")))
             throw new UserException("结果文件夹里已经有别的东西了，换一个空的：" + output);
-        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseGom = o.UseGom, Pictures = o.Pictures };
+        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, UseGom = o.UseGom, Pictures = o.Pictures };
     }
 
     private ImportResult Work()
@@ -429,12 +429,12 @@ public sealed partial class Importer
                 var reference = _names.Item(name, type);
                 rows.Add((row, name, mode, type, reference));
                 // 先把能按名字对上的外观全部记下来，再定没对上的
-                string looks = Whole(row.Number("Looks"));
+                string looks = LookNumber(row, "Looks");
                 _result.Looks.Use(LookBook.Icon, looks, name);
                 if (reference != null) _result.Looks.Learn(LookBook.Icon, looks, reference.Image, name);
                 if (WornLook(type) is { } kind)
                 {
-                    string shape = Whole(row.Number("Shape"));
+                    string shape = LookNumber(row, "Shape");
                     _result.Looks.Use(kind, shape, name);
                     if (reference is { Shape: >= 0 }) _result.Looks.Learn(kind, shape, reference.Shape, name);
                 }
@@ -456,7 +456,7 @@ public sealed partial class Importer
         foreach (var (row, name, mode, type, reference) in rows)
         {
             var existing = own.GetValueOrDefault(name.Replace(" ", ""));
-            var item = BuildItem(row, name, mode, type, reference);
+            var item = BuildItem(row, name, mode, type, reference, out var fields);
             if (Regex.IsMatch(name, @"(\d|\[[^\]]*\])$")) lastDigit++;
             if (existing != null)
             {
@@ -473,6 +473,13 @@ public sealed partial class Importer
                 world.ItemInfoList.Add(item);
                 Count("物品")[0]++;
             }
+            if (_options.UseShandaNumbers)
+            {
+                if (fields.Contains(Import.Tables.Look))
+                    item.Image = (ushort)ShandaNumber(LookBook.Icon, LookNumber(row, "Looks"), name, item.Image);
+                if (fields.Contains(Import.Tables.Shape) && type is ItemType.Armour or ItemType.Weapon)
+                    item.Shape = (short)ShandaNumber(WornLook(type)!, LookNumber(row, "Shape"), name, item.Shape);
+            }
             _result.Items.Add(item);
             if (item.Type == ItemType.Script && item.Shape >= UnbindBase && _unbind.ContainsKey(item.Shape - UnbindBase)) Pack(item);
         }
@@ -486,11 +493,12 @@ public sealed partial class Importer
     private ItemType TypeOf(int mode) =>
         _rules.FirstOrDefault(r => r.Table == "分类" && r.Modes != "*" && r.Covers(mode)) is { } rule && Enum.TryParse(rule.To, true, out ItemType type) ? type : ItemType.Nothing;
 
-    private ItemInfo BuildItem(Row row, string name, int mode, ItemType type, ItemInfo? reference)
+    private ItemInfo BuildItem(Row row, string name, int mode, ItemType type, ItemInfo? reference, out HashSet<string> fields)
     {
         const string kind = "物品";
         var item = new ItemInfo { Name = name, Type = type, ToolTip = "" };
         var values = Convert(kind, row, name, mode, out var special);
+        fields = special;
         if (type == ItemType.Nothing && mode is not (44 or 45 or 46 or 47)) Note(kind, name, $"{mode} 类在引擎里没有对应的物品类型，搬成了普通物品，只能放背包、交给脚本");
         if (mode == 31 && type == ItemType.Nothing && row.Number("Shape") > 0) Note(kind, name, "捆装物品在引擎里不会自动拆开，UnbindList.txt 里也没有它的编号");
         if (type == ItemType.Medal) Note(kind, name, "当勋章搬的，要在引擎里打开扩展装备位才戴得上");
@@ -498,7 +506,7 @@ public sealed partial class Importer
         if (mode == 11) item.RequiredGender = RequiredGender.Female;
 
         int shape = (int)Math.Clamp(row.Number("Shape"), int.MinValue, int.MaxValue), seconds = special.Contains(Import.Tables.Time) ? (int)Math.Clamp(row.Number("MAC2"), 0, int.MaxValue) : 0;
-        if (special.Contains(Import.Tables.Look)) item.Image = (ushort)Pick(LookBook.Icon, Whole(row.Number("Looks")), reference?.Image);
+        if (special.Contains(Import.Tables.Look)) item.Image = (ushort)Pick(LookBook.Icon, LookNumber(row, "Looks"), reference?.Image);
         if (special.Contains(Import.Tables.Shape)) SetShape();
         if (special.Contains(Import.Tables.Requirement)) SetRequirement();
         if (special.Contains(Import.Tables.Stack)) SetStack();
@@ -527,7 +535,7 @@ public sealed partial class Importer
             switch (type)
             {
                 case ItemType.Armour or ItemType.Weapon or ItemType.Shield:
-                    item.Shape = (short)Math.Min(short.MaxValue, Pick(WornLook(type)!, Whole(shape), reference?.Shape));
+                    item.Shape = (short)Math.Min(short.MaxValue, Pick(WornLook(type)!, _options.UseShandaNumbers ? LookNumber(row, "Shape") : Whole(shape), reference?.Shape));
                     break;
                 case ItemType.Potion:
                     item.Shape = (short)(seconds > 0 ? 3 : shape switch { 1 => 1, 2 => 2, _ => 0 });
@@ -655,7 +663,7 @@ public sealed partial class Importer
                 string name = FirstText(row, "Name", "MonName", "名称", "怪物名称", "名字");
                 if (name.Length == 0) { Count("怪物")[3]++; continue; }
                 if (!seen.Add(name)) { Count("怪物")[3]++; Note("怪物", name, "版本里有重名的，只搬了第一个", true); continue; }
-                string appr = Whole(row.Number("Appr")), race = Whole(row.Number("Race"));
+                string appr = LookNumber(row, "Appr"), race = Whole(row.Number("Race"));
                 var reference = _names.Monster(name);
                 rows.Add((row, name, race, appr, reference));
                 _result.Looks.Use(LookBook.Monster, appr, name);
@@ -722,6 +730,8 @@ public sealed partial class Importer
                 world.MonsterInfoList.Add(monster);
                 Count("怪物")[0]++;
             }
+            if (_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
+                monster.Image = (Monster)ShandaNumber(LookBook.Monster, appr, name, (int)monster.Image);
             _result.Monsters.Add(monster);
         }
     }
@@ -818,6 +828,14 @@ public sealed partial class Importer
         foreach (var map in fresh)
             foreach (var link in map.Movements) link.MapIndex = numbers[link.MapIndex];
         Spawns();
+        if (_options.UseShandaNumbers)
+        {
+            _result.Lost.AddRange(_scan.ShandaNumberIssues);
+            var added = fresh.ToHashSet();
+            foreach (var (map, number) in _miniMaps)
+                if (added.Contains(map))
+                    map.MiniMap = (ushort)ShandaNumber(LookBook.MiniMap, number, map.FileName, map.MiniMap);
+        }
         Npcs(numbers, staged);
     }
 
@@ -918,7 +936,10 @@ public sealed partial class Importer
         foreach (var npc in edit.NPCInfoList)
         {
             if (_options.KeepWorld && world.NPCInfoList.Exists(n => n.MapIndex == npc.MapIndex && n.Location == npc.Location)) Note("NPC", npc.Name, "引擎里同一个位置已经有 NPC，两个会叠在一起");
-            npc.Image = (ushort)Pick(LookBook.Npc, npc.Image.ToString(CultureInfo.InvariantCulture), null);
+            string number = npc.Image.ToString(CultureInfo.InvariantCulture);
+            npc.Image = (ushort)Pick(LookBook.Npc, number, null);
+            if (_options.UseShandaNumbers)
+                npc.Image = (ushort)ShandaNumber(LookBook.Npc, number, npc.Name, npc.Image);
             npc.Index = ++world.NPCIndex;
             world.NPCInfoList.Add(npc);
             Count("NPC")[0]++;

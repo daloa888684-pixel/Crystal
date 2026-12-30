@@ -18,6 +18,14 @@ public sealed class DataConverter
 
     public DataConverter(Engine engine, ScanResult result) => (_engine, _result, _version) = (engine, result, result.Version);
 
+    // 搬入时再决定是否使用盛大编号。这里保留原文件位置，包括不能写入中间清单的值。
+    private void CheckImageNumber(string kind, string file, int line, string name, string raw)
+    {
+        if (ushort.TryParse(raw, out var number) && number <= Import.Importer.MaxShandaImage) return;
+        _result.ShandaNumberIssues.Add(new(kind, $"{file} 第 {line} 行", name, raw,
+            $"原编号应为 0 到 {Import.Importer.MaxShandaImage} 的整数，未换成盛大编号"));
+    }
+
     private TextFile? Open(string name)
     {
         if (_version.Find(name) is not { } path) return null;
@@ -72,8 +80,14 @@ public sealed class DataConverter
 
         var minimaps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (Open("MiniMap.txt") is { } mini)
-            foreach (string line in mini.Lines)
-                if (!TextFile.Skip(line) && TextFile.Columns(line) is [var map, var number, ..] && ushort.TryParse(number, out _)) minimaps[map] = number;
+            for (int i = 0; i < mini.Lines.Length; i++)
+            {
+                string line = mini.Lines[i];
+                if (TextFile.Skip(line)) continue;
+                string[] parts = TextFile.Columns(line);
+                CheckImageNumber(Import.LookBook.MiniMap, "MiniMap.txt", i + 1, parts.FirstOrDefault() ?? "", parts.ElementAtOrDefault(1) ?? "");
+                if (parts is [var map, var number, ..] && ushort.TryParse(number, out _)) minimaps[map] = number;
+            }
 
         var flags = new Dictionary<string, (Outcome Outcome, int Count, string Example, string Note)>();
         int maps = 0, links = 0, direct = 0, changed = 0, failed = 0;
@@ -103,6 +117,7 @@ public sealed class DataConverter
                 {
                     string key = flag.Name, target = renamed.GetValueOrDefault(key, key);
                     string? argument = flag.Argument;
+                    if (target == "MINIMAP") CheckImageNumber(Import.LookBook.MiniMap, name, number, id, argument ?? "");
                     Outcome outcome = known.Contains(target) ? target == key ? Outcome.Ok : Outcome.Auto : Outcome.No;
                     string why = outcome == Outcome.Auto ? $"换成 {target}" : outcome == Outcome.No ? FlagHint(key) : "";
                     if (outcome != Outcome.No && numeric.Contains(target))
@@ -276,6 +291,7 @@ public sealed class DataConverter
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
+                CheckImageNumber(Import.LookBook.Npc, name, i + 1, c[4], c[6]);
                 rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");
                 good++;
             }

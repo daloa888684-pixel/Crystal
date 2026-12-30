@@ -72,6 +72,60 @@ internal static class ImportTests
         Check("同名列出来默认跳过", trial.SameNames.Select(s => s.Kind + s.Name + s.UseGom).Order(StringComparer.Ordinal).SequenceEqual(new[] { "物品老装备False", "怪物老怪False", "技能火球术False", "技能流星火雨False" }.Order(StringComparer.Ordinal)));
         Check("缺地图文件", trial.MissingMaps.SequenceEqual(["X9"]) && trial.MapFiles.Keys.Order(StringComparer.Ordinal).SequenceEqual(["0", "3", "K01", "N0"]));
 
+        // 原编号换算只针对所选的外观字段。试搬也会在临时目录存盘、读回。
+        Check("默认不换盛大编号", !trial.Options.UseShandaNumbers &&
+            trial.Looks.Entries.All(e => e.ShandaUses == 0) && !File.ReadAllText(trial.Report).Contains("盛大编号"));
+        foreach (string kind in new[] { LookBook.Icon, LookBook.Monster, LookBook.Npc, LookBook.MiniMap, LookBook.Armour, LookBook.Weapon })
+        {
+            int max = kind is LookBook.Armour or LookBook.Weapon ? 12767 : 45535;
+            Check(kind + "的编号边界", Importer.TryShandaNumber(kind, "0", out int zero) && zero == 20000 &&
+                Importer.TryShandaNumber(kind, max.ToString(), out int last) && last == max + 20000 &&
+                new[] { (max + 1).ToString(), "-1", "1.2", "", "x", "999999999999" }
+                    .All(bad => !Importer.TryShandaNumber(kind, bad, out _)));
+        }
+        Check("盾牌沿用原对照", !Importer.TryShandaNumber(LookBook.Shield, "12", out _));
+        string numberedOutput = Path.Combine(work, "盛大编号");
+        ImportResult Numbered(string from, string to, bool use, bool keep = false) => Importer.Run(new()
+            { Version = from, Server = server, Output = to, KeepWorld = keep, UseShandaNumbers = use });
+        var numbered = Numbered(version, numberedOutput, true);
+        ImportReport.Write(numbered);
+        Check("同名与同号物品按各自字段换算", Item(numbered, "木剑") is { Image: 20030, Shape: 20001 } &&
+            Item(numbered, "样例神剑") is { Image: 20030, Shape: 20001 } &&
+            Item(numbered, "布衣(男)") is { Image: 20060, Shape: 20000 } && Item(numbered, "样例高级衣").Shape == 20003);
+        Check("非外观用途原样保留", Item(numbered, "样例神水") is { Image: 20201, Shape: 3 } &&
+            Item(numbered, "回城卷").Shape == 1 && Item(numbered, "火球术").Shape == (short)Spell.FireBall &&
+            Item(numbered, "样例捆药").Shape == Item(trial, "样例捆药").Shape);
+        Check("原编号不改变怪物行为", Monster(numbered, "样例教主") is { Image: (global::Monster)20034, AI: 11 } &&
+            (ushort)Monster(numbered, "鹿").Image == 20021);
+        Check("临时库读回六种外观", Envir.Main.ItemInfoList.Any(i => i.Name == "木剑" && i.Image == 20030 && i.Shape == 20001) &&
+            Envir.Main.ItemInfoList.Any(i => i.Name == "布衣(男)" && i.Shape == 20000) &&
+            Envir.Main.MonsterInfoList.Any(m => m.Name == "样例教主" && (ushort)m.Image == 20034) &&
+            Envir.Main.NPCInfoList.Any(n => n.Name == "擂台管事" && n.Image == 20977) &&
+            Envir.Main.MapInfoList.Any(m => m.FileName == "0" && m.MiniMap == 20101 && m.BigMap == 56));
+        Check("报告按实际字段计数", numbered.Looks.Entries.Sum(e => e.ShandaUses) == 41 &&
+            numbered.Looks[LookBook.Weapon, "1"].ShandaUses == 3 &&
+            numbered.Looks[LookBook.Monster, "88"].ShandaUses == 0 &&
+            numbered.Looks[LookBook.MiniMap, "103"].Target == 20103 &&
+            File.ReadAllText(numbered.Report).Contains("共换算 41 处"));
+        string numberTable = Path.Combine(numberedOutput, "对照表", Tables.Looks);
+        File.WriteAllText(numberTable, File.ReadAllText(numberTable).Replace("武器外观,77,20077,,", "武器外观,77,20077,88,"));
+        var keepOriginal = Numbered(version, numberedOutput, true, true);
+        Check("保留同名地图不计换号", keepOriginal.Looks[LookBook.MiniMap, "101"].ShandaUses == 0 &&
+            Envir.Main.MapInfoList.Any(m => m.FileName == "0" && m.MiniMap == 55));
+        Check("手填值保留，取消勾选后恢复", Item(keepOriginal, "样例怪刀").Shape == 20077 &&
+            Item(Numbered(version, numberedOutput, false), "样例怪刀").Shape == 88);
+
+        string limits = ImportSamples.Version(Path.Combine(work, "编号边界样例"));
+        string config = Path.Combine(limits, "Mir200", "Envir");
+        File.AppendAllText(Path.Combine(config, "MiniMap.txt"), "N0 65536\r\nK01 45536\r\n", Samples.Gbk);
+        string merchant = Path.Combine(config, "Merchant.txt");
+        File.WriteAllText(merchant, File.ReadAllText(merchant, Samples.Gbk).Replace(" 977 ", " 45536 "), Samples.Gbk);
+        var limited = Numbered(limits, Path.Combine(work, "编号边界结果"), true);
+        Check("超出范围的地图和 NPC 标出原文件原行", limited.Lost.Any(l => l is { Field: "MiniMap.txt 第 3 行", Value: "65536" }) &&
+            limited.Lost.Any(l => l is { Field: "MiniMap.txt 第 4 行", Value: "45536" }) &&
+            limited.Lost.Any(l => l is { Field: "Merchant.txt 第 2 行", Value: "45536" }) &&
+            limited.Looks[LookBook.Npc, "45536"].ShandaUses == 0);
+
         // ---------- 商铺、限爆、拆包、打造、经验、沙城、说话、参数、套装 ----------
         Feature Of2(string name) => trial.Features.Single(f => f.Name.StartsWith(name));
         bool Why(string kind, string text) => trial.Remarks.Any(m => m.Kind == kind && m.Skipped && (m.Text.Contains(text) || m.Name.Contains(text)));

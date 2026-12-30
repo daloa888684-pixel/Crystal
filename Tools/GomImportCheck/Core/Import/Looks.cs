@@ -16,6 +16,8 @@ public enum LookBasis
     SameNumbering,
     /// <summary>没有依据，先放一个占位的，等用户确认。</summary>
     Unsure,
+    /// <summary>主动选择用盛大原编号换算。</summary>
+    Shanda,
 }
 
 /// <summary>一个 GOM 外观编号对到引擎的哪个编号，依据是什么。</summary>
@@ -25,6 +27,7 @@ public sealed class LookEntry(string kind, string number)
     /// <summary>GOM 编号。</summary>
     public string Number { get; } = number;
     public int Target { get; set; }
+    public int ShandaUses { get; internal set; }
     public LookBasis Basis { get; set; } = LookBasis.Unsure;
     public string Detail { get; set; } = "";
     public string Filled { get; set; } = "";
@@ -32,9 +35,8 @@ public sealed class LookEntry(string kind, string number)
 }
 
 /// <summary>
-/// 图片外观编号的对照。两边的图库不是同一套编号，不能照抄，也不猜：
-/// 只认三种依据（用户填的、同名、整批同号），都没有的放占位图并列出来。
-/// 写进数据库的永远是引擎的编号；引擎编号对盛大原版第几张图，由客户端那边的共享映射表负责（见 说明.md）。
+/// 默认按手填、同名和整批同号依次选择，其余列出占位图。
+/// 选择盛大编号时只换算确实搬入的外观字段，保留手填栏。
 /// </summary>
 public sealed class LookBook
 {
@@ -104,7 +106,7 @@ public sealed class LookBook
 
     public static string Word(LookBasis basis) => basis switch
     {
-        LookBasis.Filled => "你填的", LookBasis.SameName => "按名字对上", LookBasis.SameNumbering => "整批同号", _ => "拿不准",
+        LookBasis.Filled => "你填的", LookBasis.SameName => "按名字对上", LookBasis.SameNumbering => "整批同号", LookBasis.Shanda => "盛大编号", _ => "拿不准",
     };
 
     public void Write(string path) => Csv.Write(path, ["种类", "GOM 编号", "现在用的引擎编号", "我填的引擎编号", "依据", "说明", "用在几个上", "例子"],
