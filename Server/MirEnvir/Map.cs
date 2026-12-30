@@ -103,12 +103,14 @@ namespace Server.MirEnvir
 
                     if (Cells[x, y] == null) Cells[x, y] = new Cell { Attribute = CellAttribute.Walk };
 
-                    offSet += 4;
+                    // 旧引擎取第 9 字节。盛大图第 7 字节是门号，第 9 字节是物件动画。
+                    byte door = Settings.ShandaMapDoors
+                        ? (byte)(fileBytes[offSet + 2] & 0x7F)
+                        : fileBytes[offSet + 4];
+                    if (door > 0)
+                        DoorIndex[x, y] = AddDoor(door, new Point(x, y));
 
-                    if (fileBytes[offSet] > 0)
-                        DoorIndex[x, y] = AddDoor(fileBytes[offSet], new Point(x, y));
-
-                    offSet += 3;
+                    offSet += 7;
 
                     byte light = fileBytes[offSet++];
 
