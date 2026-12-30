@@ -207,7 +207,8 @@ namespace Server.MirObjects
                     Experience = Info.Experience,
                     MaxExperience = Info.MaxExperience,
                     MemberCount = Info.Membercount,
-                    MaxMembers = Info.MemberCap,
+                    MaxMembers = MemberLimit,
+                    RankNameLength = Settings.Guild_RankNameLength,
                     Gold = Info.Gold,
                     Level = Info.Level,
                     Voting = Info.Voting,
@@ -717,17 +718,23 @@ namespace Server.MirObjects
             }
         }
 
+        // 等级或脚本配置的容量仍有效，另受全服上限约束。零表示未单独限制。
+        public int MemberLimit
+        {
+            get
+            {
+                int limit = Info.MemberCap;
+                if (limit == 0 && Info.Level < Settings.Guild_MembercapList.Count)
+                    limit = Settings.Guild_MembercapList[Info.Level];
+                if (Settings.Guild_MemberLimit == 0) return limit;
+                return limit == 0 ? Settings.Guild_MemberLimit : Math.Min(limit, Settings.Guild_MemberLimit);
+            }
+        }
+
         public bool HasRoom()
         {
-            if (Info.Level < Settings.Guild_MembercapList.Count)
-            {
-                if ((Settings.Guild_MembercapList[Info.Level] != 0) && (Info.Membercount >= Settings.Guild_MembercapList[Info.Level]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            int limit = MemberLimit;
+            return limit == 0 || Info.Membercount < limit;
         }
         public void GainExp(uint amount)
         {

@@ -20,6 +20,7 @@ public sealed partial class Importer
 {
     public const string Moved = "搬了", Partly = "搬了一部分", NotThere = "引擎没有", Unknown = "格式没把握，没搬";
     private readonly Dictionary<string, string> _setup = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (int Line, string Key)> _guildOrigins = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _setupLocations = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>捆装编号 → 拆出来的东西。</summary>
     private readonly Dictionary<int, (string Name, int Count, int Line)> _unbind = [];
@@ -76,7 +77,14 @@ public sealed partial class Importer
                 if (line.StartsWith('[')) { section = line; continue; }
                 if (TextFile.Skip(line) || line.IndexOf('=') is not (> 0 and var at)) continue;
                 string key = line[..at].Trim(), value = line[(at + 1)..].Trim();
-                if (Regex.IsMatch(key, @"^Level\d+$", RegexOptions.IgnoreCase)) { if (section.Equals("[Exp]", StringComparison.OrdinalIgnoreCase) || name == "Exps.ini") _setup[key] = value; }
+                string? guildKey = GuildParameter(key);
+                if (guildKey != null)
+                {
+                    if (name != "!Setup.txt") continue;
+                    if (_guildOrigins.TryAdd(guildKey, (number, key))) _setup[guildKey] = value;
+                    else Note("参数", key, $"!Setup.txt 第 {number} 行，{key} 和第 {_guildOrigins[guildKey].Line} 行设置了同一项，只用第一处", true);
+                }
+                else if (Regex.IsMatch(key, @"^Level\d+$", RegexOptions.IgnoreCase)) { if (section.Equals("[Exp]", StringComparison.OrdinalIgnoreCase) || name == "Exps.ini") _setup[key] = value; }
                 else if (_setup.TryAdd(key, value)) _setupLocations[key] = $"{name} 第 {number} 行";
             }
         }
@@ -397,6 +405,17 @@ public sealed partial class Importer
 
     // ---------- !Setup.txt 里的参数 ----------
 
+    private static string? GuildParameter(string key) => key.ToUpperInvariant() switch
+    {
+        "GUILDMEMBERMAXLIMIT" => "GuildMemberMaxLimit",
+        "GUILDNAMELEN" or "GUILDNAMELENGTH" or "GUILDNAMEMAXLEN" or "GUILDNAMEMAXLENGTH" or
+            "GUILDNAMELENLIMIT" or "MAXGUILDNAMELEN" => "GuildNameLen",
+        "GUILDRANKNAMELEN" or "GUILDRANKNAMELENGTH" or "GUILDRANKNAMEMAXLEN" or "GUILDRANKNAMEMAXLENGTH" or
+            "GUILDRANKNAMELENLIMIT" or "MAXGUILDRANKNAMELEN" or
+            "GUILDTITLELEN" or "GUILDOFFICIALNAMELEN" or "GUILDJOBNAMELEN" => "GuildRankNameLen",
+        _ => null
+    };
+
     private sealed record Parameter(string Key, string Meaning, string File, string Section, string Name, Func<long, long>? Convert = null);
     private static readonly Parameter[] KnownParameters =
     [
@@ -414,6 +433,9 @@ public sealed partial class Importer
         new("GuildWarFee", "行会战费用", "Configs/GuildSettings.ini", "Guilds", "WarCost"),
         new("GuildWarTime", "行会战多久（毫秒→分钟）", "Configs/GuildSettings.ini", "Guilds", "WarTime", v => Math.Max(1, v / 60000)),
         new("BuildGuild", "建行会的金币", "Configs/GuildSettings.ini", "", "", null),
+        new("GuildMemberMaxLimit", "行会最多几个人", "Configs/GuildSettings.ini", "Guilds", "MemberLimit"),
+        new("GuildNameLen", "行会名最多几个字", "Configs/GuildSettings.ini", "Guilds", "NameLength"),
+        new("GuildRankNameLen", "行会职位名最多几个字", "Configs/GuildSettings.ini", "Guilds", "RankNameLength"),
     ];
     private static readonly (string Key, string Meaning, string Why)[] OtherParameters =
     [
@@ -423,7 +445,6 @@ public sealed partial class Importer
         ("GroupMembersMax", "队伍最多几个人", "引擎写在程序里，改不了"),
         ("HumanMaxGold", "身上最多带多少金币", "引擎没有这个设置，上限约 42 亿"),
         ("UpgradeWeaponPrice", "武器升级费用", "两边的升级规则不一样，引擎在“武器升级”里设"),
-        ("GuildMemberMaxLimit", "行会最多几个人", "引擎按行会等级设人数"),
         ("GetCastleTime", "结束前多久不能占领", "引擎没有"),
         ("StartCastleWarDays", "报名几天后开打", "引擎写在报名的脚本命令里"),
         ("HireGuard", "雇守卫的费用", "引擎的城堡没有守卫"),
@@ -440,9 +461,24 @@ public sealed partial class Importer
         foreach (var p in KnownParameters)
         {
             string raw = _setup.GetValueOrDefault(p.Key, ""), mine = filled.GetValueOrDefault(p.Key, "");
-            if (raw.Length == 0 && mine.Length == 0) continue;
+            if (raw.Length == 0 && mine.Length == 0 && !_guildOrigins.ContainsKey(p.Key)) continue;
             string value, note = "";
             if (mine == "不搬") { value = ""; note = "你选了不搬"; }
+            else if (GuildParameter(p.Key) != null)
+            {
+                bool members = p.Name == "MemberLimit";
+                int low = members ? 0 : 3, high = members ? int.MaxValue : 20;
+                value = mine.Length > 0 ? mine : raw;
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int limit) || limit < low || limit > high)
+                {
+                    string why = $"{p.Meaning}要填 {low} 到 {high} 的整数，本项未搬";
+                    if (mine.Length > 0) throw new UserException($"{Import.Tables.Parameters} 的 {p.Key}，{why}");
+                    var source = _guildOrigins[p.Key];
+                    note = $"!Setup.txt 第 {source.Line} 行，{source.Key}={value}，{why}";
+                    Note("参数", source.Key, note, true);
+                    value = "";
+                }
+            }
             else if (mine.Length > 0) value = mine;
             else if (p.Key == "RedHomeMap") value = raw;
             else if (!long.TryParse(raw, out long number) || number is < 0 or > int.MaxValue) { value = ""; note = "不是能用的数字，没搬"; }

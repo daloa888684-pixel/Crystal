@@ -25,6 +25,7 @@
         MaxGuildNoticeLineLength = 100,
 
         StorageGridSize = 80,
+        StorageMaxSize = StorageGridSize * 3,
 
         MaxGroup = 15,
 
@@ -43,6 +44,19 @@
         LogDelay = 10000,
 
         DataRange = 16;//Was 24
+
+    // 账号原有的仓库长度标识是否开了第三页，租期只管第二页。
+    public static bool StorageSlotOpen(int slot, int length, bool secondOpen)
+    {
+        if (slot < 0 || slot >= length) return false;
+        return (slot / StorageGridSize) switch
+        {
+            0 => true,
+            1 => secondOpen,
+            2 => length == StorageMaxSize,
+            _ => false,
+        };
+    }
 
     public static float Commission = 0.05F;
 

@@ -103,6 +103,7 @@ namespace Server.MirObjects
             ["DETOXIFCATION"] = (1, 2),
             ["GETSTATEVALUE"] = (3, 4),
             ["GMEXECUTE"] = (2, 24),
+            ["ACTIVITYINVITE"] = (2, 2),
             ["SETSUCKDAMAGE"] = (2, 2),
             ["STRUCKDAMAGEABSORB"] = (3, 3),
             ["HIGHLEVELKILLMONFIXEXP"] = (2, 2),
@@ -158,6 +159,12 @@ namespace Server.MirObjects
         private bool ParseGomPlayerAct(List<NPCActions> actions, string command, string line)
         {
             if (!PlayerActions.TryGetValue(command, out var arity)) return false;
+            if (command.Equals("ACTIVITYINVITE", StringComparison.OrdinalIgnoreCase) &&
+                !System.Text.RegularExpressions.Regex.IsMatch(line.Trim(), @"^\S+\s+[0-9A-Za-z_\u4e00-\u9fff]{1,32}$"))
+            {
+                ScriptPoint.Reject("活动邀请只接受固定的触发编号或名称");
+                return true;
+            }
             string[] tokens = ParseArguments(ScriptLangTokens(line).ToArray());
             if (tokens.Length < arity.Min || tokens.Length > arity.Max)
             {
@@ -664,6 +671,9 @@ namespace Server.MirObjects
                         return;
                     }
                     break;
+                case "ACTIVITYINVITE":
+                    Envir.DefaultNPC.InviteToActivity(original[1]);
+                    return;
                 case "GMEXECUTE":
                     if (player.GomExecuteGm(string.Join(" ", p.Skip(1).Select(token => SLValue(player, token))))) return;
                     break;

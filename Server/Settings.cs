@@ -419,6 +419,7 @@ namespace Server
         public static bool NewbieGuildBuffEnabled = true;
         public static int NewbieGuildExpBuff = 5;
         public static byte Guild_RequiredLevel = 22, Guild_PointPerLevel = 0;
+        public static int Guild_MemberLimit, Guild_NameLength = 20, Guild_RankNameLength = 20;
         public static float Guild_ExpRate = 0.01f;
         public static uint Guild_WarCost = 3000;
         public static long Guild_WarTime = 180;
@@ -1632,6 +1633,8 @@ namespace Server
 
         public static void LoadGuildSettings()
         {
+            Guild_MemberLimit = 0;
+            Guild_NameLength = Guild_RankNameLength = 20;
             if (!File.Exists(Path.Combine(ConfigPath, "GuildSettings.ini")))
             {
                 Guild_CreationCostList.Add(new GuildItemVolume(){Amount = 1000000});
@@ -1640,6 +1643,9 @@ namespace Server
             }
             InIReader reader = InIReader.OpenSettings(Path.Combine(ConfigPath, "GuildSettings.ini"));
             Guild_RequiredLevel = reader.ReadByte("Guilds", "MinimumLevel", Guild_RequiredLevel);
+            Guild_MemberLimit = reader.ReadBoundedInt("Guilds", "MemberLimit", 0, 0, int.MaxValue, false);
+            Guild_NameLength = reader.ReadBoundedInt("Guilds", "NameLength", 20, 3, 20, false);
+            Guild_RankNameLength = reader.ReadBoundedInt("Guilds", "RankNameLength", 20, 3, 20, false);
             Guild_ExpRate = reader.ReadFloat("Guilds", "ExpRate", Guild_ExpRate);
             Guild_PointPerLevel = reader.ReadByte("Guilds", "PointPerLevel", Guild_PointPerLevel);
             Guild_WarTime = reader.ReadInt64("Guilds", "WarTime", Guild_WarTime);
@@ -1686,6 +1692,9 @@ namespace Server
                 ? Numbered(section, "Required-") || Numbered(section, "Buff-")
                 : section is "Exp" or "Cap" && Numbered(key, "Level-"));
             reader.Write("Guilds", "MinimumLevel", Guild_RequiredLevel);
+            reader.Write("Guilds", "MemberLimit", Guild_MemberLimit);
+            reader.Write("Guilds", "NameLength", Guild_NameLength);
+            reader.Write("Guilds", "RankNameLength", Guild_RankNameLength);
             reader.Write("Guilds", "ExpRate", Guild_ExpRate);
             reader.Write("Guilds", "PointPerLevel", Guild_PointPerLevel);
             reader.Write("Guilds", "TotalBuffs", Guild_BuffList.Count);

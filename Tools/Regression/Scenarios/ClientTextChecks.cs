@@ -31,6 +31,7 @@ internal static partial class Scenarios
 
         Check.That(ClientText.GuildName("沙巴克") && ClientText.GuildName("abc_1-中") && !ClientText.GuildName("两字") &&
                    !ClientText.GuildName("有 空格") && !ClientText.GuildName("斜\\杠子") && !ClientText.GuildName(null) &&
+                   ClientText.GuildName(new string('长', 16), 16) && !ClientText.GuildName(new string('长', 17), 16) &&
                    !ClientText.GuildName(new string('长', 21)), "行会名的规则和服务端不一样");
         return Task.FromResult("长说明折行、太高的另起一列、公告切段、鼠标位置换算和行会名规则都对");
     }

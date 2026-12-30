@@ -124,6 +124,68 @@ internal static class EquipmentSyntaxTests
                 found?.Outcome == Outcome.Auto && found.After == text, $"{found?.After} {found?.Note}");
         }
         check("保留原脚本", original.SequenceEqual(File.ReadAllBytes(file)), "");
+
+        File.WriteAllText(file, """
+            [@main]
+            #SAY
+            <ITEMBOX:0:37:40><ITEMBOX:37:37:40><ITEMBOX:50:50:40>
+            <$BOXITEM[37].NAME> <确认/@Confirm>
+            ; <ITEMBOX:2:0:0>
+            [@ItemIntoBox37]
+            #ACT
+            SETUPGRADEITEM 37
+            GETITEMFIELDVALUE -1 SC2 N21
+            ETGETITEMFIELDVALUE 137 SC2 N22
+            UPDATEBOXITEM 37
+            [@ItemOutBox50]
+            #ACT
+            CLEARLINKITEM
+            [@Confirm]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 12
+            SENDUPGRADEITEM 37
+            RETURNBOXITEM 50
+            """, Samples.Gbk);
+        original = File.ReadAllBytes(file);
+        scan = Scanner.Scan(version);
+        string converted = string.Join("\n", scan.Output.Where(t => t.Key.EndsWith("样例店-3.txt")).Select(t => t.Value));
+        check("低号框及坐标照旧，两个高号分开安排", converted.Contains("<ITEMBOX:0:37:40>") &&
+            converted.Contains("<ITEMBOX:1:37:40>") && converted.Contains("<ITEMBOX:2:50:40>"), converted);
+        check("放入、取回、读取、选择和刷新同一格", new[] { "[@ItemIntoBox1]", "[@ItemOutBox2]", "<$BOXITEM[1].NAME>",
+            "CHECKBOXITEMCOUNT 1 1", "SETUPGRADEITEM 1", "GETITEMFIELDVALUE -1 SC2 U5021", "ETGETITEMFIELDVALUE 101 SC2 U5022",
+            "UPDATEBOXITEM 1", "SENDUPGRADEITEM 1", "RETURNBOXITEM 2", "TAKEGOLD 37" }.All(converted.Contains) &&
+            !scan.Stopped.Any(s => s.File.EndsWith("样例店-3.txt")), converted);
+        check("逐行说明改过的格号，旧文件保持不变", scan.Findings.Any(f => f.Name == "对应格号" && f.Line == 8 &&
+            f.Before == "SETUPGRADEITEM 37" && f.After == "SETUPGRADEITEM 1") && original.SequenceEqual(File.ReadAllBytes(file)), "");
+        foreach (string conflict in new[] {
+            string.Concat(Enumerable.Range(0, 8).Select(i => $"<ITEMBOX:{i}:0:0>")),
+            "\n#ACT\nRETURNBOXITEM <$STR(N1)>", "\n#ACT\nDELBOXITEM 38 1", "\n[@ItemIntoBox37]\n#ACT\nBREAK" })
+        {
+            File.WriteAllText(file, $"""
+                [@main]
+                #SAY
+                <ITEMBOX:37:12:40>{conflict}
+                [@ItemIntoBox37]
+                #ACT
+                SETUPGRADEITEM 37
+                [@Confirm]
+                #ACT
+                TAKE 金币 37
+                SETNEWITEMVALUE -1 7 = 12
+                UPDATEBOXITEM 37
+                [@Other]
+                #SAY
+                另外的页照常。
+                """, Samples.Gbk);
+            scan = Scanner.Scan(version);
+            var stopped = scan.Stopped.Where(s => s.File.EndsWith("样例店-3.txt")).Select(s => s.Page).ToList();
+            check("格号不明确时放入与扣费一起停，其他页保留", stopped.Contains("[@ItemIntoBox37]") &&
+                stopped.Contains("[@Confirm]") && !stopped.Contains("[@Other]"), string.Join("/", stopped));
+        }
     }
 
     // 同名两把武器分别穿上、放框，断开后重读存档，比对编号、属性和实际收支。
@@ -134,7 +196,8 @@ internal static class EquipmentSyntaxTests
         File.WriteAllText(file, """
             [@main]
             #SAY
-            <试装备/@Test>
+            <试装备/@Test>\
+            <洗炼/@Wash>
             [@Test]
             #ACT
             GIVE 样例匕首 1
@@ -160,6 +223,114 @@ internal static class EquipmentSyntaxTests
             CHANGEITEMADDVALUE -1 2 = 4
             GETITEMADDVALUE -1 2 <$STR(M11)>
             SENDMSG 6 QA-BOX-<$STR(M10)>-<$STR(M11)>
+            [@Wash]
+            #SAY
+            <ITEMBOX:37:12:40>放入装备。<确认/@Confirm> <检查/@Bad> <核对/@Target> <分级/@Grade> <先扣/@Before> <晋升/@Together> <随机/@Random> <固定/@Constant> <递增/@Increase> <越界/@Outside>
+            [@ItemIntoBox37]
+            #ACT
+            SETUPGRADEITEM 37
+            GETITEMFIELDVALUE -1 SC2 N21
+            GETITEMFIELDVALUE -1 DURAMAX N22
+            SENDMSG 6 QA-BASE-<$STR(N21)>-<$STR(N22)>
+            UPDATEBOXITEM 37
+            [@Grade]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            CHECKITEMUPGRADECOUNT 0 -1 > 0
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 5
+            UPDATEBOXITEM 37
+            #ELSEACT
+            SENDMSG 6 QA-WASH-GRADE
+            [@Target]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 5
+            DELBOXITEM 37 1
+            UPDATEBOXITEM 37
+            [@Before]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            DELBOXITEM 37 1
+            SETNEWITEMVALUE -1 7 = 5
+            UPDATEBOXITEM 37
+            [@Together]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETREBIRTH 1
+            SETNEWITEMVALUE -1 7 = 5
+            DELBOXITEM 37 1
+            UPDATEBOXITEM 37
+            [@Bad]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 101
+            UPDATEBOXITEM 37
+            [@Random]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOVR N25 1 99
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Constant]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOV N25 14
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Increase]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOV N25 13
+            INC N25 2
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Outside]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            MOVR N25 101 120
+            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-VALUE-<$STR(N25)>-END
+            [@Confirm]
+            #IF
+            CHECKBOXITEMCOUNT 37 1
+            CHECKITEMUPGRADECOUNT 0 -1 = 0
+            #ACT
+            SETUPGRADEITEM 37
+            TAKE 金币 37
+            SETNEWITEMVALUE -1 7 = 12
+            UPDATEBOXITEM 37
+            SENDMSG 6 QA-WASH-OK
             """, Samples.Gbk);
         string target = ImportSamples.Server(Path.Combine(work, "装备底板"));
         var moved = Importer.Run(new() { Version = version, Server = target, Output = Path.Combine(work, "装备输出"), Trial = false });
@@ -206,10 +377,69 @@ internal static class EquipmentSyntaxTests
                     var result = await bot.Expect<S.Chat>(token, p => p.Message.Contains("QA-BOX-"));
                     check("穿戴和框内分别写回原变量", worn != 0 && boxed != 0 && worn != boxed && result.Message.Contains("QA-BOX-2-4"), result.Message);
                     check("玩家余额不变", gold == bot.Gold && credit == bot.Credit, "");
+
+                    async Task PutForWash()
+                    {
+                        await Task.Delay(300, token);
+                        await bot.Call(npc, token);
+                        await bot.Expect<S.NPCResponse>(token, p => p.Page.Any(t => t.Contains("@Wash", StringComparison.OrdinalIgnoreCase)));
+                        await bot.Select(npc, "@Wash", token);
+                        await bot.Expect<S.ItemBox>(token, p => p.Mode == 1);
+                        await bot.Send(new C.ItemBoxPut { UniqueID = boxed }, token);
+                        await bot.Expect<S.ItemBox>(token, p => p.Mode == 2 && p.UniqueID == boxed);
+                        var read = await bot.Expect<S.Chat>(token, p => p.Message.Contains("QA-BASE-"));
+                        check("读到基础道术和持久上限，附加道术不混入原属性", read.Message.Contains("QA-BASE-0-4000"), read.Message);
+                        await Task.Delay(300, token);
+                    }
+                    await PutForWash();
+                    await bot.Select(npc, "@Grade", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("QA-WASH-GRADE"));
+                    check("等级不符不收费", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Target", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
+                    check("洗炼目标和扣料分别核对", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Before", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
+                    check("先扣框内原件再洗炼也不收费", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Together", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("晋升没有完成"));
+                    check("晋升和洗炼同段时保留目标和费用", gold == bot.Gold && credit == bot.Credit, "");
+                    await PutForWash();
+                    await bot.Select(npc, "@Bad", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("未收取"));
+                    check("洗炼参数越界不收费", gold == bot.Gold && credit == bot.Credit, "");
+                    async Task Wash(string page, int min = 0, int max = 0)
+                    {
+                        await PutForWash();
+                        uint before = bot.Gold;
+                        int previous = bot.Bag[boxed].AddedStats[Stat.HPRatePercent];
+                        await bot.Select(npc, page, token);
+                        var message = await bot.Expect<S.Chat>(token, x =>
+                            x.Message.Contains("QA-VALUE-") || x.Message.Contains("未收取"));
+                        await bot.Ping(token);
+                        int actual = bot.Bag[boxed].AddedStats[Stat.HPRatePercent];
+                        bool valid = max > 0;
+                        bool result = valid ? actual >= min && actual <= max && message.Message.Contains($"QA-VALUE-{actual}-END")
+                            : previous == actual && message.Message.Contains("未收取");
+                        check(page + " 洗炼读数、原件和收费一致", result && bot.Credit == credit &&
+                            bot.Gold == before - (valid ? 37u : 0u) && bot.Bag[boxed].UniqueID == boxed,
+                            $"{message.Message}，实际 {actual}，金币 {before} 到 {bot.Gold}");
+                    }
+                    await Wash("@Constant", 14, 14);
+                    await Wash("@Increase", 15, 15);
+                    await Wash("@Random", 1, 99);
+                    await Wash("@Outside");
+                    await PutForWash();
+                    await bot.Select(npc, "@Confirm", token);
+                    await bot.Expect<S.Chat>(token, p => p.Message.Contains("QA-WASH-OK"));
+                    check("确认洗炼只收约定金额", gold >= 148 && gold - 148 == bot.Gold && credit == bot.Credit, bot.Gold.ToString());
                 }
                 await host.StandardInput.WriteLineAsync("核对");
                 string? data = await host.StandardOutput.ReadLineAsync(token);
-                string expected = $"{worn} 2 3 0 {boxed} 0 0 4 2 {count + 2} {gold} {credit}";
+                string expected = $"{worn} 2 3 0 0 {boxed} 0 0 4 12 2 {count + 2} {gold - 148} {credit}";
                 check(restore ? "重读存档逐项一致" : "服务端核对两件实例、属性、技能、总量和余额", data == expected, $"得到 {data}，预期 {expected}");
             }
             finally
@@ -241,7 +471,7 @@ internal static class EquipmentSyntaxTests
                 var worn = role.Equipment[(int)EquipmentSlot.Weapon];
                 var boxed = role.Inventory.FirstOrDefault(i => i != null && i.ItemIndex == worn?.ItemIndex);
                 static string Stats(UserItem? item) => item == null ? "空" :
-                    $"{item.UniqueID} {item.AddedStats[Stat.AttackSpeed]} {item.AddedStats[Stat.Strong]} {item.AddedStats[Stat.MaxSC]}";
+                    $"{item.UniqueID} {item.AddedStats[Stat.AttackSpeed]} {item.AddedStats[Stat.Strong]} {item.AddedStats[Stat.MaxSC]} {item.AddedStats[Stat.HPRatePercent]}";
                 long count = role.Inventory.Concat(role.Equipment).Sum(i => (long)(i?.Count ?? 0));
                 var skill = role.Magics.SingleOrDefault(m => m.Spell == Spell.Slaying);
                 Console.WriteLine($"{Stats(worn)} {Stats(boxed)} {skill?.Level} {count} {account.Gold} {account.Credit}");

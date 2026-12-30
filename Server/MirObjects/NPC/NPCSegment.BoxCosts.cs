@@ -8,11 +8,12 @@ public partial class NPCSegment
     // 标签框本来在发对话时才开。载入时分开记录两支，先拦不支持的客户端，不能等扣完再看。
     internal int SayBoxSlots, ElseBoxSlots;
 
-    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts)
+    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts, out Dictionary<NPCActions, long> wash)
     {
+        wash = null;
         int size = ReferenceEquals(acts, ActList) ? SayBoxSlots : ElseBoxSlots;
         bool expanded = ItemBoxSystem.IsExtended(player);
-        bool costs = false, changes = false, pays = false;
+        bool costs = false, changes = false, pays = false, upgrade = false;
         foreach (var act in acts)
         {
             var p = act.Params;
@@ -27,6 +28,7 @@ public partial class NPCSegment
                 if (p[0] == "OPENMULTI" && int.TryParse(p[1], out int opened)) size = Math.Max(size, opened);
                 if (p.Count > 1 && ItemBoxSystem.TryGetBoxSlot(p[1], out int slot)) size = Math.Max(size, slot + 1);
                 costs |= p[0] == "TAKE";
+                upgrade |= p[0] == "INVALIDUPGRADE" || p[0] == "SETNEWITEMVALUE" && ItemBoxSystem.IsBoxSlot(p[1]);
             }
             else if (act.Type == ActionType.ClassicGom)
             {
@@ -55,15 +57,23 @@ public partial class NPCSegment
         }
         bool extended = expanded || size > ItemBoxSlotLimits.LegacySlots;
         if (extended && !ItemBoxSystem.CanOpenExtended(player)) return false;
-        bool promotion = changes && (pays || costs);
+        bool paid = pays || costs;
+        bool promotion = changes && paid;
+        bool paidUpgrade = upgrade && paid;
         if (promotion && !PromotionReady(player, acts)) return false;
-        if (!promotion && !(extended && costs)) return true;
-        return CheckBoxCosts(player, acts, promotion);
+        if (!promotion && !paidUpgrade && !(extended && costs)) return true;
+        // 只为本次确认预留洗炼结果。循环中同一行可能运行多次，不能共用一次抽值。
+        if (paidUpgrade && acts.Any(a => a.Type == ActionType.ItemBox &&
+                a.Params is ["SETNEWITEMVALUE", _, _, _, var amount] && !int.TryParse(amount, out _)) &&
+            !acts.Any(a => a.Type == ActionType.GomFlow && a.Params[0] == "WHILE"))
+            wash = new();
+        return CheckBoxCosts(player, acts, promotion, paidUpgrade, wash);
     }
 
     // 框内仍是背包中的原件。先按本次选中的 #ACT 或 #ELSEACT 顺序核对数量，
     // 普通扣物和按格收取共用同一份余量，全部通过才由原命令实际扣发。
-    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts, bool promotion)
+    private bool CheckBoxCosts(PlayerObject player, IList<NPCActions> acts, bool promotion, bool paidUpgrade,
+        Dictionary<NPCActions, long> wash)
     {
         var left = new Dictionary<ulong, int>();
         var money = new Dictionary<ActionType, long>();
@@ -71,10 +81,13 @@ public partial class NPCSegment
         var returned = new HashSet<int>();
         bool closed = false, unknownWrite = false;
         HashSet<string> changed = null;
-        UserItem linked = ScriptTriggers.LinkedByScript(player, out _);
+        var values = wash == null ? null : new CostValues(player, wash);
+        UserItem linked = ScriptTriggers.LinkedByScript(player, out bool hasLink);
+        UserItem upgrading = null;
         foreach (var act in acts)
         {
             using var here = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+            values?.Observe(act);
             string error = Check(act);
             if (error == null) continue;
             ScriptPoint.RejectCost(error);
@@ -92,6 +105,7 @@ public partial class NPCSegment
         {
             if (!PlayerObject.CanUseAsMaterial(item) || PlayerObject.PastExpiry(item) ||
                 !player.Info.Inventory.Contains(item)) return where + "缺少可用材料";
+            if (item == upgrading) return "不能把本次要洗炼的装备再当成材料收走";
             int have = Left(item);
             if (have == 0 || count > have) return where + "的材料数量不足或已被收取";
             left[item.UniqueID] = count == 0 ? 0 : have - (int)count;
@@ -104,13 +118,20 @@ public partial class NPCSegment
             switch (act.Type)
             {
                 // 收料参数依赖本段刚写的变量时，不能拿执行前的旧值当成实际数量。
+                case ActionType.ClassicGom or ActionType.ClassicGomWorld when paidUpgrade && raw is ["MOV" or "INC" or "DEC", _, ..]:
                 case ActionType.Mov or ActionType.Calc or ActionType.ScriptVar:
-                    string target = act.Type == ActionType.ScriptVar ? raw[1] : raw[0].TrimStart('%');
+                    string target = act.Type is ActionType.Mov or ActionType.Calc ? raw[0].TrimStart('%') : raw[1];
                     if (SLTarget(player, target, out var write))
                         (changed ??= new(StringComparer.OrdinalIgnoreCase)).Add(write.Key);
                     else unknownWrite = true;
                     return null;
                 case ActionType.InvalidCost: return "强化收取参数有误";
+                case ActionType.ItemBox when paidUpgrade && raw[0] == "INVALIDUPGRADE":
+                    return "SETNEWITEMVALUE 洗炼命令参数不完整或操作符有误";
+                case ActionType.ItemBox when paidUpgrade && raw[0] == "SETNEWITEMVALUE" && ItemBoxSystem.IsBoxSlot(raw[1]):
+                    break;
+                case ActionType.ClassicGom when paidUpgrade && raw[0] is "LINKGIVEITEM" or "LINKBAGITEM" or "BAGITEMINTOBOX":
+                    return "请先放好装备，再单独确认洗炼";
                 case ActionType.ItemBox:
                     if (raw[0] == "CLOSE") closed = true;
                     if (raw[0] is not ("TAKE" or "RETURN")) return null;
@@ -135,12 +156,36 @@ public partial class NPCSegment
             var p = new List<string>(raw.Count);
             foreach (string arg in raw)
             {
+                // 只替换已算定的元素数值。费用、数量、装备位置都继续走原来的核对。
+                if (values != null && act.Type == ActionType.ItemBox && p.Count == 4 &&
+                    (arg.StartsWith('%') || ClassicGomWrapped.IsMatch(arg) || ScriptVars.TryParseVar(arg, out _)) &&
+                    values.Read(arg, plainVariable: true) is { } prepared && prepared != arg)
+                {
+                    p.Add(prepared);
+                    continue;
+                }
                 string value = arg;
                 if (!TryTradeValue(player, ref value, changed, unknownWrite) ||
-                    act.Type is (ActionType.ClassicGom or ActionType.VarsFetch) &&
+                    act.Type is (ActionType.ClassicGom or ActionType.VarsFetch or ActionType.ItemBox) &&
                     ScriptVars.TryParseTarget(arg, out var read) && (unknownWrite || changed?.Contains(read.Key) == true))
                     return $"不能提前核对强化参数 {arg}，请先算好再放进收取段";
                 p.Add(value);
+            }
+
+            if (act.Type == ActionType.ItemBox)
+            {
+                string error = ReadElementChange(player, p, out string position, out _, out int washAmount);
+                if (error != null) return error;
+                if (wash != null && p[4] != raw[4]) wash[act] = washAmount;
+                if (!ItemBoxSystem.TryGetBoxSlot(position, out int boxSlot)) return "洗炼格号有误";
+                var target = boxSlot == 0 && hasLink ? linked : InBox(boxSlot);
+                if (!CanChangeEtUpgradeCount(player, target) || !PlayerObject.CanUseAsMaterial(target) ||
+                    PlayerObject.PastExpiry(target) || Left(target) <= 0 ||
+                    !Enumerable.Range(0, ItemBoxSlotLimits.MaxSlots).Any(slot => InBox(slot) == target))
+                    return "洗炼装备不在框内、已经被收取或不能强化";
+                if (upgrading != null && target != upgrading) return "同一次洗炼选择了不同装备";
+                upgrading = target;
+                return null;
             }
 
             if (act.Type is (ActionType.ClassicGom or ActionType.VarsFetch) && p[0].Equals("TAKEDLGITEM", StringComparison.OrdinalIgnoreCase))
@@ -154,12 +199,24 @@ public partial class NPCSegment
                     if (call.Count > 0 && !call.Number(0, 0, ushort.MaxValue, "数量", out count)) return "关联收取数量有误";
                     return Take(linked, count, "关联物品");
                 }
-                if (p[0] is "CLEARLINKITEM" or "UPDATEBOXITEM" or "SENDUPGRADEITEM") { linked = null; return null; }
+                if (p[0] is "CLEARLINKITEM" or "UPDATEBOXITEM" or "SENDUPGRADEITEM")
+                {
+                    if (p[0] != "CLEARLINKITEM")
+                    {
+                        if (call.Count == 0) return null;
+                        if (!call.Number(0, -1, ClassicGomLastBox, "格子", out long refresh)) return "物品框刷新格号有误";
+                        if (refresh < 0) return null;
+                    }
+                    hasLink = false;
+                    linked = null;
+                    return null;
+                }
                 if (!call.Number(0, 0, ClassicGomLastBox, "格子", out long number)) return "物品框格号有误";
                 int slot = (int)number;
                 if (p[0] == "RETURNBOXITEM") { returned.Add(slot); return null; }
                 if (p[0] == "SETUPGRADEITEM")
                 {
+                    hasLink = true;
                     linked = InBox(slot);
                     return linked == null || Left(linked) == 0 ? $"第 {slot + 1} 格没有可关联的物品" : null;
                 }
@@ -188,6 +245,7 @@ public partial class NPCSegment
                     (!promotion || !PlayerObject.PastExpiry(item)) && filter(item) && item.CurrentDura >= dura * 1000).OrderBy(PlayerObject.IsEnhancedMaterial))
                 {
                     int take = Math.Min(count, Left(item));
+                    if (take != 0 && item == upgrading) return "扣料会拿走本次洗炼的装备";
                     left[item.UniqueID] = Left(item) - take;
                     count -= take;
                     if (count == 0) break;

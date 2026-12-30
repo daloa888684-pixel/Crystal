@@ -1894,9 +1894,19 @@ namespace Server.MirObjects
                     case CheckType.ScriptLang: //脚本语言补强（claude/script-lang）
                         failed = !RunScriptLangCheck(null, param);
                         break;
+                    case CheckType.GomPlayer:
+                        // 开服时已有区名和全局变量。只复用不需要玩家的两个文本判断。
+                        if (param.Count == 3 && param[0].ToUpperInvariant() is "CHECKCONTAINSTEXT" or "COMPARETEXT")
+                        {
+                            if (param[1].Contains("<$") || param[2].Contains("<$"))
+                                ScriptPoint.Reject("开服时文本条件中有无法取值的标记");
+                            else
+                                failed = !RunGomPlayerCheck(null, param);
+                        }
+                        else failed = true;
+                        break;
                     case CheckType.CustomCurrency:
                     case CheckType.OldGom:
-                    case CheckType.GomPlayer:
                     case CheckType.GomCheck: //人物判断只对玩家有意义（claude/gom-check-flow）
                         failed = true;
                         break;
@@ -3509,7 +3519,7 @@ namespace Server.MirObjects
             Dictionary<int, int> gomWhileCount = null; //While 每个循环转了几圈（claude/gom-check-flow）
 
             bool rewardGiven = false;
-            if (!BoxActionsReady(player, acts) || NothingToTrade(acts, player, out int lastCost, out bool exchange))
+            if (!BoxActionsReady(player, acts, out var wash) || NothingToTrade(acts, player, out int lastCost, out bool exchange))
             {
                 costFailed = true;
                 return;
@@ -3630,7 +3640,10 @@ namespace Server.MirObjects
                         RunScriptCombat(player, param);
                         break;
                     case ActionType.ScriptLang: //脚本语言补强（claude/script-lang）
-                        RunScriptLangAct(player, param);
+                        if (wash != null && wash.TryGetValue(act, out long rolled))
+                            SLSet(player, param[1], rolled);
+                        else
+                            RunScriptLangAct(player, param);
                         break;
                     case ActionType.GomFlow: //新 GOM 写法的流程命令（claude/gom-check-flow）
                         RunGomFlowAct(player, acts, ref i, param, ref gomWhileCount);
@@ -3681,6 +3694,8 @@ namespace Server.MirObjects
                         DungeonSystem.Act(player, param);
                         break;
                     case ActionType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
+                        if (wash != null && wash.TryGetValue(act, out long washAmount))
+                            param[4] = washAmount.ToString(CultureInfo.InvariantCulture);
                         RunItemBoxAct(player, param);
                         break;
                     case ActionType.PlayerAttr: //人物属性和自定义BUFF（claude/player-attr-buff）

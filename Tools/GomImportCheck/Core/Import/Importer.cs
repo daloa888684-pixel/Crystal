@@ -763,6 +763,7 @@ public sealed partial class Importer
 
         var world = Envir.Main;
         var own = world.MonsterInfoList.GroupBy(m => m.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var fixedAttacks = ReadFixedAttacks(rows.Select(row => row.Name));
         foreach (var (row, name, race, appr, reference, uncertain) in rows)
         {
             var existing = own.GetValueOrDefault(name.Replace(" ", ""));
@@ -781,12 +782,27 @@ public sealed partial class Importer
             if (monster.Stats[Stat.HP] == 0) Note("怪物", name, "血量是 0，引擎里一刷出来就是死的");
             if (monster.MoveSpeed == 0) monster.MoveSpeed = 1800;
             if (monster.AttackSpeed == 0) monster.AttackSpeed = 2500;
+            var stationary = fixedAttacks.GetValueOrDefault(name);
+            if (stationary != null)
+            {
+                if (!special.Contains(Import.Tables.Behaviour) || _races.ContainsKey(race) || values.ContainsKey("ViewRange"))
+                {
+                    Note("怪物单独配置", name, $"{stationary.At}，保留手填的行为或视野对照", true);
+                    stationary = null;
+                }
+                else
+                {
+                    monster.AI = 13;
+                    monster.ViewRange = stationary.Range;
+                    monster.CanPush = false;
+                }
+            }
             if (existing != null)
             {
                 if (!TakeGom("怪物", name, $"{existing.Index} 号，{existing.Level} 级", Describe(existing, monster))) { Count("怪物")[2]++; continue; }
                 monster.Index = existing.Index;
                 monster.Name = existing.Name;
-                (monster.DropPath, monster.IsBoss, monster.CanRecall, monster.CanTame, monster.CanPush, monster.AutoRev, monster.Light) = (existing.DropPath, existing.IsBoss, existing.CanRecall, existing.CanTame, existing.CanPush, existing.AutoRev, existing.Light);
+                (monster.DropPath, monster.IsBoss, monster.CanRecall, monster.CanTame, monster.CanPush, monster.AutoRev, monster.Light) = (existing.DropPath, existing.IsBoss, existing.CanRecall, existing.CanTame, stationary == null && existing.CanPush, existing.AutoRev, existing.Light);
                 world.MonsterInfoList[world.MonsterInfoList.IndexOf(existing)] = monster;
                 Count("怪物")[1]++;
             }
@@ -798,11 +814,13 @@ public sealed partial class Importer
             }
             if (_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
                 monster.Image = (Monster)ShandaNumber(LookBook.Monster, appr, name, (int)monster.Image);
+            if (stationary != null)
+                Note("怪物单独配置", name, $"{stationary.At}，定点攻击，行为 13，范围 {stationary.Range} 格，不可推动");
             _result.Monsters.Add(monster);
             var basis = _result.Looks[LookBook.Monster, appr].Basis;
             bool imageUncertain = special.Contains(Import.Tables.Look) &&
                 (uncertain ? basis != LookBasis.Filled : reference == null && basis == LookBasis.Unsure);
-            bool aiUncertain = special.Contains(Import.Tables.Behaviour) &&
+            bool aiUncertain = stationary == null && special.Contains(Import.Tables.Behaviour) &&
                 (uncertain ? !_races.ContainsKey(race) : reference == null && !byBoth.ContainsKey((race, appr)) && chosen[race].Basis == "拿不准");
             if (imageUncertain || aiUncertain)
             {
@@ -825,6 +843,8 @@ public sealed partial class Importer
         Part("攻击", $"{a.Stats[Stat.MinDC]}-{a.Stats[Stat.MaxDC]}", $"{b.Stats[Stat.MinDC]}-{b.Stats[Stat.MaxDC]}");
         Part("走路", a.MoveSpeed, b.MoveSpeed);
         Part("攻速", a.AttackSpeed, b.AttackSpeed);
+        Part("行为", a.AI, b.AI);
+        Part("视野", a.ViewRange, b.ViewRange);
         return parts.Count == 0 ? "主要数值一样" : string.Join("；", parts);
     }
 

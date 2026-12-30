@@ -45,8 +45,8 @@ public static class ImportReport
                 r.ItemUses.Select(i => new object[] { i.Index, i.Name, i.Original, i.At, i.Mode, i.Shape, i.AniCount, i.Purpose, i.State, i.Why, i.Sources }));
             Csv.Write(Path.Combine(details, "搬进来的物品.csv"), ["编号", "名字", "类型", "图标", "外观或用途", "要求", "要求数值", "重量", "持久", "叠加", "价格", "属性", "名字颜色"],
                 r.Items.Select(i => new object[] { i.Index, i.Name, i.Type, i.Image, i.Shape, i.RequiredType, i.RequiredAmount, i.Weight, i.Durability, i.StackSize, i.Price, Stats(i.Stats), r.ItemNameColors.TryGetValue(i.Index, out byte color) ? color.ToString() : "" }));
-            Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性"],
-                r.Monsters.Select(m => new object[] { m.Index, m.Name, (int)m.Image, m.AI, m.Level, m.Experience, m.MoveSpeed, m.AttackSpeed, Stats(m.Stats) }));
+            Csv.Write(Path.Combine(details, "搬进来的怪物.csv"), ["编号", "名字", "外观", "行为", "等级", "经验", "走路", "攻速", "属性", "视野", "可推动"],
+                r.Monsters.Select(m => new object[] { m.Index, m.Name, (int)m.Image, m.AI, m.Level, m.Experience, m.MoveSpeed, m.AttackSpeed, Stats(m.Stats), m.ViewRange, m.CanPush }));
             if (r.Suits.Count > 0) Csv.Write(Path.Combine(details, "套装.csv"), ["第几行", "认出来的装备", "原来那一行", "已启用的设置", "未启用原因"], r.Suits.Select(s => new object[] { s.Line, string.Join("、", s.Items), s.Text, s.Active, s.Reason }));
             if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");

@@ -150,7 +150,11 @@ namespace Server.MirObjects
 
                 case "SETNEWITEMVALUE":
                     if (parts.Length != 5 || parts[3] is not ("+" or "-" or "="))
-                        ItemBoxScriptError("SETNEWITEMVALUE 要写 位置 元素 +|-|= 数值", line);
+                    {
+                        ScriptPoint.Reject("SETNEWITEMVALUE 要写 位置 元素 +|-|= 数值");
+                        // 保留命令位置，付费确认时要在收取之前拦住这一段。
+                        acts.Add(new NPCActions(ActionType.ItemBox, "INVALIDUPGRADE"));
+                    }
                     else acts.Add(new NPCActions(ActionType.ItemBox, "SETNEWITEMVALUE", parts[1], parts[2], parts[3], parts[4]));
                     return true;
 

@@ -63,6 +63,7 @@ namespace Client.MirScenes
         internal static bool GuildLetter(char c) =>
             char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or >= '\u3400' and <= '\u4dbf' or >= '\u4e00' and <= '\u9fff';
 
-        internal static bool GuildName(string name) => name?.Trim() is { Length: >= 3 and <= 20 } value && value.All(GuildLetter);
+        internal static bool GuildName(string name, int limit = 20) =>
+            name?.Trim() is { Length: >= 3 } value && value.Length <= limit && value.All(GuildLetter);
     }
 }

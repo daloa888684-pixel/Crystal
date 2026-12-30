@@ -175,6 +175,7 @@
 | 取反 | `NOT CHECKITEM 骨头 1` | 能用 | 同左 | 任何判断前面都能加 NOT。 |
 | 或者 | `#OR` | 能用 | 同左 | 一样，一行成立就算成立。#IF(2) 是满足两行。 |
 | 文字里有没有 | `CHECKCONTAINSTEXT S1 你好` | 认得，意思不一样 | `CHECKCONTAINSTEXT <$STR(S$话)> 你好` | 照抄不报错，但会拿「S1」这两个字去比。变量要写成 `<$STR(…)>`。 |
+| 开服核对区名 | `CHECKCONTAINSTEXT <$SERVERNAME> 二区` | 能用 | 同左 | 开服时不必有在线角色。`COMPARETEXT <$SERVERNAME> 二区` 比较完整名称。按区名初始化名额前，先用原有条件核对是否已经登记。 |
 | 文字长度 | `CHECKSTRINGLENGTH S1 > 5` | 认得，意思不一样 | `CHECKSTRINGLENGTH <$STR(S$话)> > 5` | 同上，要写成 `<$STR(…)>`。一个汉字算 2。 |
 | 文本里有没有这一行 | `CHECKTEXTLIST ..\QuestDiary\对照试.txt 你好` | 能用 | 同左 |  |
 | 文件在不在 | `FILEEXISTS ..\QuestDiary\没有这个.txt` | 能用 | 同左 |  |
@@ -368,6 +369,7 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 掷骰子 | `PLAYDICE 1 @页` | 能用 | 同左 | 动画放完跳到那一页，点数在 D0。押金在它前面收，别放在输了那一支里收。 |
 | 替玩家说话 | `ENABLESENDSAY 你好` | 没有 | — | 照抄这一步不会做，日志会报错。 |
 | 执行 GM 命令 | `GMEXECUTE @make 木剑` | 认得，意思不一样 | 同左 | 要点的人自己是管理员才行，普通玩家点了没反应。 |
+| 邀请在线玩家 | `GMEXECUTE @TRIGGER 12` | 有条件改写 | `ACTIVITYINVITE 12` | 只接固定编号和唯一全局确认页。页面只执行一条 `MESSAGEBOX`，确认和取消按接收人的选择各自处理。带角色名、变量或混有其他动作的写法不自动转成全服邀请。 |
 | 发邮件 | `SENDMAIL 标题 内容 3 张三` | 能用 | 同左 | 3 是寄给后面写的人。0 或者不写是自己，1 是在线的人，2 是所有人。标题和内容有空格要加双引号。带东西的看手册「邮件命令」。 |
 
 ## 动作：行会沙城婚姻

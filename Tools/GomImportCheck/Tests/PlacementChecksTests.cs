@@ -83,11 +83,43 @@ internal static class PlacementChecksTests
         string db = Path.Combine(root, "Mud2", "DB");
         File.WriteAllText(Path.Combine(db, "StdItems.csv"), "Idx,Name,StdMode,Shape,Looks,Price\n1,沃玛号角,41,0,11,50\n" +
             string.Concat(ores.Select((name, i) => $"{i + 2},{name},43,0,21,200\n")), Samples.Gbk);
-        File.WriteAllText(Path.Combine(db, "Monster.csv"), "Name,Race,RaceImg,Appr,Lvl,HP\n样例鹿,51,19,1,4,42\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(db, "Monster.csv"), "Name,Race,RaceImg,Appr,Lvl,HP\n样例鹿,51,19,1,4,42\n" +
+            "定点甲,51,19,1,50,500\n定点乙,51,19,1,55,600\n定点丙,51,19,1,6,80\n越界怪,51,19,1,5,50\n重复怪,51,19,1,6,60\n关攻击,51,19,1,7,70\n", Samples.Gbk);
+        Directory.CreateDirectory(Path.Combine(root, "Mir200", "Envir", "MonAI"));
+        Write("MonAI/定点甲.ini", "[Config]\nCanMove=0\nCanAttack=1\nAttackRange=3\n");
+        Write("MonAI/定点乙.txt", "固定位置=是\n允许攻击=是\n攻击范围=4\n");
+        Write("MonAI.ini", "[定点丙]\nFixedPosition=1\nCanAttack=1\nAttackRange=2\n[找不到的怪]\nFixedPosition=1\n");
+        Write("MonAI/越界怪.ini", "[Config]\nCanMove=0\nCanAttack=1\nAttackRange=999\n");
+        Write("MonAI/重复怪.ini", "[Config]\nCanMove=0\nCanAttack=1\nAttackRange=2\nAttackRange=3\n");
+        Write("MonAI/关攻击.ini", "[Config]\nCanMove=0\nCanAttack=0\nAttackRange=3\n");
         File.WriteAllText(Path.Combine(root, "Mir200", "!Setup.txt"), "[Setup]\nBuildGuild=5150\n", Samples.Gbk);
+        File.WriteAllText(Path.Combine(root, "Mir200", "Exps.ini"), "[Exp]\nGuildMemberMaxLimit=坏值\n", Samples.Gbk);
         var config = Trial();
+        config.ItemNameColors[config.Items.Single(i => i.Name == "沃玛号角").Index] = 45;
+        config.Suits.Add(new(4, ["样例装备"], "示例", "生命", "未知属性"));
+        ImportReport.Write(config);
+        bool ReportRow(string table, string header, string name, params string[] values)
+        {
+            string csv = Path.Combine(config.Options.Output, "明细", table + ".csv");
+            string first = File.ReadLines(csv).First();
+            int size = first.Split(',').Length;
+            return first.EndsWith("," + header) && Csv.Read(csv).Any(row =>
+                row.Length == size && row[1] == name && row.TakeLast(values.Length).SequenceEqual(values));
+        }
+        Check("物品表的名字颜色单列保留", ReportRow("搬进来的物品", "名字颜色", "沃玛号角", "45"));
+        Check("怪物表的视野和可推动单列保留", ReportRow("搬进来的怪物", "视野,可推动", "定点甲", "3", "False"));
+        Check("套装表分列写出启用设置和未启用原因", ReportRow("套装", "已启用的设置,未启用原因", "样例装备", "生命", "未知属性"));
+        Check("单怪定点、攻击和范围按各自配置", config.Monsters.Single(m => m.Name == "定点甲") is { AI: 13, ViewRange: 3, CanPush: false } &&
+            config.Monsters.Single(m => m.Name == "定点乙") is { AI: 13, ViewRange: 4, CanPush: false });
+        Check("分节按全名识别，未知名字标记原节", config.Monsters.Single(m => m.Name == "定点丙") is { AI: 13, ViewRange: 2, CanPush: false } &&
+            config.Remarks.Any(m => m.Text.Contains("MonAI.ini 第 5 行") && m.Text.Contains("找不到的怪")));
+        Check("同组其他怪物不跟着改", config.Monsters.Where(m => m.Name is "样例鹿" or "越界怪" or "重复怪" or "关攻击").All(m => m.AI != 13));
+        Check("错误范围和重复值报原文件行号", config.Remarks.Any(m => m.Text.Contains("越界怪.ini 第 4 行") && m.Text.Contains("范围")) &&
+            config.Remarks.Any(m => m.Text.Contains("重复怪.ini 第 5 行") && m.Text.Contains("重复")));
+        Check("关闭攻击的配置留给人工核对", config.Remarks.Any(m => m.Text.Contains("关攻击.ini 第 3 行") && m.Text.Contains("攻击")));
         string Apply(string path, string old = "") => config.Edits.Where(e => e.Path == "Configs/" + path).Aggregate(old, (t, e) => e.Change(t));
         string guild = Apply("GuildSettings.ini");
+        Check("经验表同名键不算行会设置", Ini.Get(guild, "Guilds", "MemberLimit") == null);
         Check("号角用唯一引擎物品，保留费用和数量", Ini.Get(guild, "Required-1", "ItemName") == "沃玛号角" &&
             Ini.Get(guild, "Required-0", "Amount") == "5150" && Ini.Get(guild, "Required-1", "Amount") == "1");
         string custom = Apply("GuildSettings.ini", "[Required-0]\r\nItemName=特别令牌\r\nAmount=8\r\n");
@@ -98,10 +130,51 @@ internal static class PlacementChecksTests
             Ini.Get(mines, "Mine1", "D3-MaxSlot") == "56" && Ini.Get(mines, "Mine0", "D1-BonusChance") == "20");
         const string oldMine = "[Mine0]\r\nSpotRegenRate=7\r\nD0-ItemName=GoldOre\r\nD0-MinSlot=6\r\nD0-MaxSlot=9\r\nD1-ItemName=已有矿\r\n";
         Check("旧配置只改确认的名称", Apply("Mines.ini", oldMine) == oldMine.Replace("GoldOre", "金矿"));
+        Write("Market_Def/商人-3.txt", "[@main]\n#SAY\n<申请建会/@@BuildGuildNow> <创建行会/@BuildGuild> <说明/@BuildGuildHelp>\n[@BuildGuildHelp]\n#SAY\n流程\n");
+        Write("Market_Def/登记员-3.txt", "[@main]\n#SAY\n<本地流程/@BuildGuild>\n[@BuildGuild]\n#SAY\n本地说明\n");
+        Write("Market_Def/仓管-3.txt", "[@main]\n#ACT\nSETSTORAGEOPEN 2 1\nSETSTORAGEOPEN 3 1\n");
+        Write("Market_Def/活动员-3.txt", "[@main]\n#ACT\nGMEXECUTE @TRIGGER 807\nGMEXECUTE @TRIGGER 808\nGMEXECUTE @TRIGGER 807 某人\n");
+        Write("Market_Def/QFunction-0.txt", "[@Trigger(807)]\n#IF\n#ACT\nMESSAGEBOX 参加吗 @Go @Exit\n[@Go]\n#SAY\n出发\n" +
+            "[@_Trigger(808)]\n#ACT\nSENDMSG 6 原提示\n");
+        string rulesFile = Path.Combine(root, "Mir200", "!Setup.txt");
+        File.WriteAllText(rulesFile, "[Setup]\nBuildGuild=5150\nGuildMemberMaxLimit=200\nGuildNameLen=16\nGuildRankNameLen=15\n", Samples.Gbk);
+        config = Trial();
+        string MovedDialog() => string.Join("\n", config.Scan.Output.Values);
+        guild = Apply("GuildSettings.ini");
+        Check("行会人数、会名和职位各自搬入", Ini.Get(guild, "Guilds", "MemberLimit") == "200" &&
+            Ini.Get(guild, "Guilds", "NameLength") == "16" && Ini.Get(guild, "Guilds", "RankNameLength") == "15");
+        Check("分级上限和建会材料仍在", Ini.Get(Apply("GuildSettings.ini", "[Cap]\nLevel-0=45\n"), "Cap", "Level-0") == "45" &&
+            Ini.Get(guild, "Required-1", "ItemName") == "沃玛号角" && Ini.Get(guild, "Required-0", "Amount") == "5150");
+        Check("建会入口对到引擎输入框，前缀同名的说明页保持原样", MovedDialog().Contains("<申请建会/@CREATEGUILD>") &&
+            MovedDialog().Contains("<创建行会/@CREATEGUILD>") && MovedDialog().Contains("<说明/@BuildGuildHelp>"));
+        Check("有自订建会流程的 NPC 不改入口", MovedDialog().Contains("<本地流程/@BuildGuild>") && MovedDialog().Contains("[@BuildGuild]"));
+        Check("第二仓和第三仓的开通动作均保留", new[] { "SETSTORAGEOPEN 2 1", "SETSTORAGEOPEN 3 1" }
+            .All(command => MovedDialog().Split('\n').Any(line => line.Trim() == command)));
+        Check("只转换能配对的全服确认邀请", MovedDialog().Split('\n').Count(line => line.Trim() == "ACTIVITYINVITE 807") == 1 &&
+            MovedDialog().Contains("[@_Trigger(807)]", StringComparison.OrdinalIgnoreCase));
+        Check("非邀请页和给个人的命令保留原来权限", MovedDialog().Contains("GMEXECUTE @TRIGGER 808") &&
+            MovedDialog().Contains("GMEXECUTE @TRIGGER 807 某人") && !MovedDialog().Contains("ACTIVITYINVITE 808"));
+        File.WriteAllText(rulesFile, "[Setup]\nGuildMemberMaxLimit=-1\nGuildNameLen=2\nGuildRankNameLen=21\n", Samples.Gbk);
+        config = Trial();
+        guild = Apply("GuildSettings.ini");
+        Check("错误行会参数保留原值并指出原文件和行", Ini.Get(guild, "Guilds", "MemberLimit") == null &&
+            Ini.Get(guild, "Guilds", "NameLength") == null && Ini.Get(guild, "Guilds", "RankNameLength") == null &&
+            new[] { 2, 3, 4 }.All(i => config.Remarks.Any(m => m.Text.Contains($"!Setup.txt 第 {i} 行"))));
         File.AppendAllText(Path.Combine(db, "StdItems.csv"), "99,金 矿,43,0,30,18\n", Samples.Gbk);
         config = Trial();
         Check("中文材料重名保留原配置并报位置", Ini.Get(Apply("Mines.ini"), "Mine0", "D0-ItemName") == "GoldOre" &&
             config.Remarks.Any(m => m.Name == "GoldOre" && m.Text.Contains("Mines.ini 第") && m.Text.Contains("唯一")));
         Check("底板已有材料不重复造", config.Items.Count(i => i.Name.Replace(" ", "") == "金矿") == 1);
+
+        string table = Path.Combine(work, $"落点{run + 1}", "对照表");
+        Directory.CreateDirectory(table);
+        Csv.Write(Path.Combine(table, Tables.Races), ["GOM 的 Race", "现在用的引擎行为编号", "我填的引擎行为编号"], [new object[] { "51", 0, 5 }]);
+        File.WriteAllText(rulesFile, "[Setup]\nGuildNameMaxLength=14\nGuildNameLen=15\nGuildRankNameMaxLength=13\n", Samples.Gbk);
+        config = Trial();
+        guild = Apply("GuildSettings.ini");
+        Check("手填行为优先于单怪推定", config.Monsters.Single(m => m.Name == "定点甲").AI == 5 &&
+            config.Remarks.Any(m => m.Text.Contains("定点甲.ini 第 4 行") && m.Text.Contains("手填")));
+        Check("行会同义参数按原行核对", Ini.Get(guild, "Guilds", "NameLength") == "14" && Ini.Get(guild, "Guilds", "RankNameLength") == "13" &&
+            config.Remarks.Any(m => m.Text.Contains("!Setup.txt 第 3 行") && m.Text.Contains("第 2 行")));
     }
 }

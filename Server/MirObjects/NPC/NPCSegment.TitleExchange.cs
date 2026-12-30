@@ -1,3 +1,4 @@
+using System.Globalization;
 using Server.MirEnvir;
 
 namespace Server.MirObjects;
@@ -11,10 +12,11 @@ public partial class NPCSegment
         act is { Type: ActionType.TakeExtraLook, Params: ["0", _] } ||
         act is { Type: ActionType.GomPlayer, Params: [var command, _] } && command.Equals("DEPRIVETITLE", StringComparison.OrdinalIgnoreCase);
 
-    // 预检只看本段已经赋过的值，不执行脚本，也不修改玩家或全服变量。
-    private sealed class PromotionValues(PlayerObject player)
+    // 晋升和洗炼只预演变量，不执行脚本或写入角色。抽值只保存在当前动作段。
+    private sealed class CostValues(PlayerObject player, Dictionary<NPCActions, long> wash = null)
     {
         private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
+        private bool _originals = wash != null;
         public int? Rebirth = player.RebirthLevel;
 
         private static string Key(ScriptVars.VarRef v) => $"{v.Scope}:{v.Temporary}:{v.IsString}:{v.Key}";
@@ -40,12 +42,36 @@ public partial class NPCSegment
             return SLTarget(player, name, out var v) ? _values.GetValueOrDefault(Key(v)) : null;
         }
 
+        private bool Operand(string text, out long number)
+        {
+            string value = Read(text, plainVariable: true);
+            if (value == null && _originals && ScriptVars.TryParseVar(text, out var source) && !_values.ContainsKey(Key(source)))
+                value = ScriptVars.GetString(player, source);
+            return long.TryParse(value, NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out number);
+        }
+
         public void Observe(NPCActions act)
         {
             var p = act.Params;
             string name, op, rhs;
             switch (act.Type)
             {
+                case ActionType.ScriptLang when wash != null && p[0] == "MOVR" && p.Count is 3 or 4:
+                    if (!SLTarget(player, p[1], out var target)) return;
+                    string destination = Key(target);
+                    long last = 0;
+                    if (!Operand(p[2], out long first) || p.Count == 4 && !Operand(p[3], out last))
+                    {
+                        _values[destination] = null;
+                        return;
+                    }
+                    long roll = RollScriptNumber(first, p.Count == 3 ? null : last);
+                    wash[act] = roll;
+                    _values[destination] = roll.ToString(CultureInfo.InvariantCulture);
+                    return;
+                case ActionType.ClassicGom when wash != null && p[0] is "SETUPGRADEITEM" or "UPDATEBOXITEM" or "SENDUPGRADEITEM":
+                    return;
                 case ActionType.ScriptVar when p.Count == 3:
                     (op, name, rhs) = (p[0], p[1], p[2]);
                     break;
@@ -55,14 +81,15 @@ public partial class NPCSegment
                 case ActionType.Calc when p.Count >= 3:
                     (op, name, rhs) = (p[1], p[0].TrimStart('%'), p[2]);
                     break;
-                case ActionType.ClassicGom when p is ["MOV" or "INC" or "DEC", _, ..]:
+                case ActionType.ClassicGom or ActionType.ClassicGomWorld when p is ["MOV" or "INC" or "DEC", _, ..]:
                     var wrapped = ClassicGomWrapped.Match(p[1]);
                     if (wrapped.Groups[1].Length != 0) return;
                     name = wrapped.Success ? wrapped.Groups[2].Value : p[1];
                     op = p[0] == "INC" ? "+" : p[0] == "DEC" ? "-" : "=";
-                    rhs = p.Count == 2 ? "1" : string.Join(" ", p.Skip(2));
+                    rhs = p.Count == 2 && op != "=" ? "1" : string.Join(" ", p.Skip(2));
                     break;
                 case ActionType.ScriptLang or ActionType.VarsFetch or ActionType.ClassicGom:
+                    _originals = false;
                     _values.Clear(); // 可能改写同名变量，不拿之前的值当本次结果。
                     return;
                 default:
@@ -71,7 +98,9 @@ public partial class NPCSegment
             if (!SLTarget(player, name, out var variable)) return;
             string key = Key(variable);
             string value = Read(rhs, act.Type == ActionType.ScriptVar);
-            _values.Remove(key, out string previous);
+            if (!_values.Remove(key, out string previous) && _originals && op is "+" or "-")
+                previous = ScriptVars.GetString(player, variable);
+            if (wash != null) _values[key] = null; // 后续计算失败也不能再取执行前的旧值。
             if (value == null) return;
             if (op == "=") _values[key] = value;
             else if (op is "+" or "-" && long.TryParse(previous, out long left) && long.TryParse(value, out long right))
@@ -85,7 +114,7 @@ public partial class NPCSegment
     // 同一分支可能先发新称号再撤旧称号、最后收款。只模拟归属，全部通过才执行脚本。
     private bool PromotionReady(PlayerObject player, IList<NPCActions> acts, bool scroll = false)
     {
-        var values = new PromotionValues(player);
+        var values = new CostValues(player);
         HashSet<short> owned = null;
         HashSet<short> granted = null;
         bool renewed = false;
