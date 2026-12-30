@@ -3163,7 +3163,12 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (spell != Spell.None && !MapAllowsSpell(spell)) return;
+            if (spell != Spell.None && MapParameters.BlocksSpell(this, spell))
+            {
+                // 自动出刀不逐刀提示。攻杀这一刀已在客户端消耗，服务端同步收掉蓄力。
+                if (spell == Spell.Slaying) Slaying = false;
+                spell = Spell.None;
+            }
             if (this is PlayerObject attackPlayer) ScriptTriggers.OnAttack(attackPlayer, spell); //脚本触发（feature-script-vars）
 
             if (Hidden)
