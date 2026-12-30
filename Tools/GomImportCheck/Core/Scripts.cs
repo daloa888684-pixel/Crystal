@@ -396,6 +396,7 @@ public sealed partial class ScriptConverter
         var output = new List<string>();
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
+        string? boxType = null;
         bool robot = doc.Kind == ScriptKind.Robot, broke = false;
         // 要按坐标排的页，先整页排好
         var plan = Plan(doc, page);
@@ -503,6 +504,7 @@ public sealed partial class ScriptConverter
         {
             string upper = Regex.Replace(line.ToUpperInvariant(), @"^#\s+", "#");
             string word = Regex.Match(upper, @"^#[A-Z]*").Value;
+            if (word != "#ACT" || section != Section.If) boxType = null;
             broke &= word is "#CALL" or "#CALLEX";
             switch (word)
             {
@@ -591,6 +593,9 @@ public sealed partial class ScriptConverter
 
         void Command(string line, int number, bool check)
         {
+            // -1 优先指向已关联的物品。只认页首先无条件清关联或关联零号框，下一段先核对框里类型的写法。
+            // 中间插入其他动作、转去别的分支或调用其他页，都不能再据此判断。
+            if (boxType != null && !Regex.IsMatch(line, @"^(?:CHECK|GET|CHANGE)ITEMADDVALUE\s", RegexOptions.IgnoreCase)) boxType = null;
             if (!check && !robot && WindowCommand(doc, page, line, number, output)) return;
             if (!Regex.IsMatch(line, @"^(NOT\s+|!)?[A-Za-z][\w.]*(\s|$|\[|"")", RegexOptions.IgnoreCase) && _rewriter.Line(line, check).Outcome == Outcome.No)
             {
@@ -603,7 +608,7 @@ public sealed partial class ScriptConverter
                 foreach (Match link in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>]+")) CheckPage(doc, number, PageLink(link.Value), line);
             line = FixLinks(line);
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
-                ?? _rewriter.Line(line, check, robot, section == Section.Or);
+                ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);
             foreach (Match token in Regex.Matches(line, @"<\$[^<>]+>")) Token(doc, number, token.Value, line);
@@ -662,6 +667,12 @@ public sealed partial class ScriptConverter
                 }
             }
             Report(category, rewrite.Name, rewrite.Outcome, doc.Name, number, line, rewrite.Outcome == Outcome.Ok ? "" : after, note, rewrite.Confirm);
+            if (!robot && section == Section.If && rewrite.Name == "CHECKOKITEMTYPE" &&
+                output is ["#ACT", _, "#IF"] or ["#IF", "#ACT", _, "#IF"] &&
+                Regex.IsMatch(output[^2], @"^(CLEARLINKITEM|SETUPGRADEITEM\s+0)$", RegexOptions.IgnoreCase) &&
+                rewrite.Lines is [var typeCheck] &&
+                Regex.Match(typeCheck, @"^CHECKOKITEMTYPE\s+(武器|衣服|盔甲|头盔)$", RegexOptions.IgnoreCase) is { Success: true } kind)
+                boxType = kind.Groups[1].Value == "盔甲" ? "衣服" : kind.Groups[1].Value;
             output.AddRange(rewrite.Lines);
         }
     }

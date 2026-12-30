@@ -8,6 +8,7 @@ using Server.MirDatabase;
 using Server.MirEnvir;
 
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
+if (args is ["--旧装备试开"]) return EquipmentSyntaxTests.Host();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 if (args is ["--双击道具试开"]) return await ItemUseTests.Host();
 if (args is ["--个人菜单试开"]) return ScriptButtonTests.Host();
@@ -92,6 +93,8 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--窗口"]) { DialogTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--头顶图标自检"])
@@ -104,6 +107,8 @@ try
     if (args is ["--动态名字自检"]) { RankNameTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     Encodings();
     Rules();
+    EquipmentSyntaxTests.Run(work, Check);
+    await EquipmentSyntaxTests.Play(work, self, Check);
     NamedReferences();
     RankNameTests.Run(work, Check);
     Databases();
