@@ -6,6 +6,7 @@ internal static class MappingChecksTests
 {
     public static void Run(string work, string server, Action<string, bool, string> check)
     {
+        IdentityChecks.Run(work, server, check);
         void Check(string name, bool ok) => check("对照：" + name, ok, "");
         string root = DialogSamples.Create(Path.Combine(work, "核对名字"));
         void Table(string name, string text) => File.WriteAllText(Path.Combine(root, "Mud2", "DB", name + ".csv"), text, Samples.Gbk);
@@ -38,17 +39,26 @@ internal static class MappingChecksTests
             48,新小怪,79,0,22,2,90
             """);
         Table("Magic", """
-            MagID,MagName,NeedL1,Spell,DefSpell
-            3,雷 电 术,21,8,1
-            4,旧名烈焰,22,12,2
-            5,两招同名,23,8,1
-            6,217,24,8,1
-            7,雷电术,25,8,1
-            8,样例未实现,26,8,1
+            MagID,MagName,NeedL1,Spell,DefSpell,Descr
+            3,雷 电 术,21,8,1,普通
+            4,旧名烈焰,22,12,2,普通
+            5,两招同名,23,8,1,普通
+            6,217,24,8,1,普通
+            7,雷电术,25,8,1,普通
+            8,样例未实现,26,8,1,普通
+            3,ThunderBolt,39,12,2,英雄
+            9,旧名烈焰,18,8,1,普通
+            9,FireBall,30,12,2,英雄
+            10,FireBall,31,8,1,普通
+            10,雷电术,32,12,1,英雄
+            10,火球术,33,16,2,普通
+            11,样例未实现,31,8,1,普通
+            11,火球术,32,12,1,英雄
             """);
         string triggers = Path.Combine(root, "Mir200", "Envir", "Market_Def", "QFunction-0.txt");
         string pages = string.Concat(new[] { "PickUpItem0", "PickUpItem31", "PickUpItem32", "DropItem31", "DropItem32",
-            "DropItem42", "PickUpItem42", "MagSelfFunc3", "MagSelfFunc5", "MagSelfFunc7" }.Select(page => $"[@{page}]\n#ACT\nBREAK\n"));
+            "DropItem42", "PickUpItem42", "MagSelfFunc3", "MagSelfFunc5", "MagSelfFunc7", "MagMonFunc3",
+            "MagTagFunc9", "MagTagFuncEx9", "MagSelfFunc10", "MagSelfFunc11" }.Select(page => $"[@{page}]\n#ACT\nBREAK\n"));
         File.WriteAllText(triggers, pages, Samples.Gbk);
         var baseline = File.ReadAllBytes(Path.Combine(server, "Server.MirDB"));
         var output = Path.Combine(work, "核对结果");
@@ -95,8 +105,14 @@ internal static class MappingChecksTests
             !outputPages.Contains("[@PickUpItem32]") && !outputPages.Contains("[@DropItem32]"));
         Check("同编号不同物品两页均停用", !ids.Contains("物品 42 ") && !outputPages.Contains("[@DropItem42]") &&
             !outputPages.Contains("[@PickUpItem42]") && r.Remarks.Any(m => m.Kind == "编号触发" && m.Text.Contains("原编号重复")));
-        Check("多解和重名技能不能触发其他技能", ids.Contains("技能 3 ThunderBolt") && !ids.Contains("技能 7 ") &&
-            outputPages.Contains("[@MagSelfFunc3]") && !outputPages.Contains("[@MagSelfFunc5]") && !outputPages.Contains("[@MagSelfFunc7]"));
+        Check("同号同技能保留首行和普通触发", ids.Split("技能 3 ThunderBolt").Length == 2 &&
+            outputPages.Contains("[@MagSelfFunc3]") && outputPages.Contains("[@MagMonFunc3]") &&
+            r.Magics.Single(m => m.Spell == Spell.ThunderBolt).Level1 == 21);
+        Check("同技能的别号可单独触发", ids.Contains("技能 7 ThunderBolt") && outputPages.Contains("[@MagSelfFunc7]"));
+        Check("同号别名按同一招处理", ids.Contains("技能 9 FireBall") && ids.Contains("9 号是“旧名烈焰”") &&
+            outputPages.Contains("[@MagTagFunc9]") && outputPages.Contains("[@MagTagFuncEx9]"));
+        Check("同号不同技能、未确认技能和多解均保留停用提示", new[] { 5, 10, 11 }.All(id =>
+            !ids.Contains($"技能 {id} ") && outputPages.Contains($"[@GomDisabled_MagSelfFunc{id}]")));
         Check("停用的页标明原因，原文件不改", r.Remarks.Any(m => m.Kind == "编号触发" && m.Text.Contains("停用") && m.Skipped) &&
             File.ReadAllText(triggers, Samples.Gbk) == pages);
 

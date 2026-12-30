@@ -539,14 +539,18 @@ public sealed partial class Importer
             if (ItemNamed(name) is { } item) items[id] = item;
             else blockedItems[id] = $"{row.Where}，物品“{name}”没找到或有重名";
         }
-        var spells = new Dictionary<int, (string Name, Spell Spell)>();
-        foreach (var (id, row) in ByNumber(_scan.Database.MagicTables, "MagID", blockedSkills))
+        // 普通行和英雄行可以共用编号。同一招只搬一次，触发页仍按各自的原编号对应。
+        var spells = new Dictionary<int, (string Name, Spell Spell, string Where)>();
+        foreach (var row in _scan.Database.MagicTables.SelectMany(SourceRows))
         {
+            if (!int.TryParse(row.Text("MagID"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0) continue;
             string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
             var spell = _names.Skill(name, out string issue);
-            if (spell != Spell.None) spells[id] = (name, spell);
-            else blockedSkills[id] = $"{row.Where}，“{name}”{issue}";
+            if (spell == Spell.None) blockedSkills.TryAdd(id, $"{row.Where}，“{name}”{issue}");
+            else if (!spells.TryAdd(id, (name, spell, row.Where)) && spells[id].Spell != spell)
+                blockedSkills[id] = $"{row.Where} 和 {spells[id].Where} 原编号重复，对应不同技能";
         }
+        foreach (int id in blockedSkills.Keys) spells.Remove(id);
 
         Dictionary<int, Row> ByNumber(IEnumerable<Table> tables, string column, Dictionary<int, string> blocked)
         {

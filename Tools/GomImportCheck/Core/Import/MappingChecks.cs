@@ -11,7 +11,7 @@ public sealed partial class Importer
             yield return new Row(table, table.Rows[i], i);
     }
 
-    // 原表中跳过的那一行不能再凭同名绑定到另一件物品或另一招技能。
+    // 物品表中跳过的行不能改绑首件。技能触发页另按原编号和实际技能核对。
     private readonly HashSet<string[]> _unmapped = [];
 
     private bool Repeated<TKey>(Dictionary<TKey, string> seen, TKey key, string kind, string name, Row row) where TKey : notnull

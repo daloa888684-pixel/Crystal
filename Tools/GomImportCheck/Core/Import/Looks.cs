@@ -199,13 +199,13 @@ public sealed class ReferenceNames
         .OrderByDescending(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
 
     /// <summary>GOM 的怪物名后面常带数字（白野猪1），引擎显示时会去掉，所以去掉数字再找一次。</summary>
-    public MonsterInfo? Monster(string name)
+    public MonsterInfo? Monster(string name, out bool uncertain)
     {
         var matches = _monsters.GetValueOrDefault(Key(name)) ?? _monsters.GetValueOrDefault(Key(Regex.Replace(name, @"\d+$", "")));
+        uncertain = matches != null && matches.Select(m => (m.Image, m.AI)).Distinct().Skip(1).Any();
         if (matches == null) return null;
-        var exact = matches.Where(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (exact.Count > 0) matches = exact;
-        return matches.Select(m => (m.Image, m.AI, m.ViewRange, m.Effect)).Distinct().Count() == 1
-            ? matches.MinBy(m => m.Index) : null;
+        if (uncertain)
+            return matches.OrderBy(m => m.Name.Any(char.IsDigit)).ThenBy(m => m.Index).First();
+        return matches.OrderByDescending(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ThenBy(m => m.Index).First();
     }
 }
