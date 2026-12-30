@@ -20,6 +20,9 @@ public partial class NPCSegment
 {
     static partial void AddClassicGomChecks(Dictionary<string, ClassicGomCommand> table)
     {
+        // 与 DUMMYCOUNT 一致，当前没有假人角色。保留条件本身，让 NOT、#OR 和分支照常执行。
+        table["ISDUMMY"] = new("ISDUMMY", a => ClassicGomCount(a, 0, 0), Check: _ => false);
+
         table["CHECKSLAVELEVEL"] = new("CHECKSLAVELEVEL > 3",
             a => ClassicGomFirstError(ClassicGomCompareAt(a, 0), ClassicGomNumberAt(a, 1, 0, 255, "等级"), ClassicGomCount(a, 2, 2)),
             Check: call =>

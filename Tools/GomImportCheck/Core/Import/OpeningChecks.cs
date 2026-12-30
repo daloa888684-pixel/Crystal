@@ -15,6 +15,31 @@ public sealed partial class ImportChecks
     private readonly HashSet<(string Table, int Line)> _shopsOnLand = [];
     private string? _startMap;
 
+    private bool _arrivalSelected;
+
+    // 首登和回城可在不同地图。普通真人的转场还须有同一区内可交互的接待员佐证。
+    private List<StartChoice> ArrivalChoices(ScanResult scan)
+    {
+        var source = scan.Sources;
+        if (source.Arrivals.Count == 0) return [];
+        var desks = source.Npcs.Where(n => source.Interactive.Contains(n.Script) &&
+            (n.Name.Contains("接待") || Path.GetFileNameWithoutExtension(n.Common).Contains("接待"))).ToList();
+        var newcomers = new HashSet<StartChoice>();
+        var reception = new HashSet<StartChoice>();
+        foreach (var zone in Choices)
+        {
+            bool Contains(string map, int x, int y) => zone.Map.Equals(map, StringComparison.OrdinalIgnoreCase) &&
+                Functions.InRange(new(zone.X, zone.Y), new(x, y), zone.Size);
+            foreach (var move in source.Arrivals)
+            {
+                if (!Contains(move.Map, move.X, move.Y)) continue;
+                if (move.First) newcomers.Add(zone);
+                else if (desks.Any(n => Contains(n.Map, n.X, n.Y))) reception.Add(zone);
+            }
+        }
+        return (newcomers.Count != 0 ? newcomers : reception).ToList();
+    }
+
     // 多处安全区不等于允许新角色在每一处随机出生。按原表顺序显示，不能让地图载入顺序决定开局。
     private void ChooseStart(ScanResult scan, ImportResult? moved, List<StartChoice> valid)
     {
@@ -30,6 +55,14 @@ public sealed partial class ImportChecks
         StartChoice? pick = null;
         if (selected != null) pick = Choices.Find(c => c == selected);
         else if (Choices.Count == 1) pick = Choices[0];
+        else if (ArrivalChoices(scan) is { Count: > 0 } arrivals)
+        {
+            if (arrivals.Count == 1)
+            {
+                pick = arrivals[0];
+                _arrivalSelected = true;
+            }
+        }
         else if (home != null)
         {
             var matches = Choices.Where(p => p.Map.Equals(home.Map, StringComparison.OrdinalIgnoreCase) &&
@@ -99,6 +132,7 @@ public sealed partial class ImportChecks
 
     private void WriteOpening(StringBuilder h)
     {
+        if (_arrivalSelected) h.Append("<p>根据登录分流选定新角色接待点，原有回城坐标不变。请核对接待和登记流程。</p>");
         if (MultipleStarts && Applied != null)
             h.Append($"<p>新角色出生点只留上述一处，其他 {OtherStarts} 处仍是安全区。可以在窗口改选后再试搬。</p>");
         if (_startMap == null) return;
