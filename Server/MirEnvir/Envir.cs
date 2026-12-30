@@ -2780,11 +2780,14 @@ namespace Server.MirEnvir
 
         public bool LoadDB() => LoadDatabase(DatabasePath, true);
 
+        // 导入工具须先核对原库能否原样读写，再对临时库执行同一套卷轴检查。
+        public bool LoadDBForImportComparison() => LoadDatabase(DatabasePath, true, preserveScrolls: true);
+
         internal bool LoadMergeDatabase(string path) => LoadDatabase(path, false);
 
         internal static bool ReadingMergeData { get; set; }
 
-        private bool LoadDatabase(string path, bool allowCreate)
+        private bool LoadDatabase(string path, bool allowCreate, bool preserveScrolls = false)
         {
             lock (LoadLock)
             {
@@ -2798,6 +2801,7 @@ namespace Server.MirEnvir
                 try
                 {
                     if (!ReadDatabaseContents(path)) return false;
+                    if (!preserveScrolls) RepairScrollChecks.Check(ItemInfoList);
                     if (this == Main) lock (DatabaseWriteLock) editedWorldTail = null;
                     databaseState = ReadState.Complete;
                     Recovered(Area.世界);

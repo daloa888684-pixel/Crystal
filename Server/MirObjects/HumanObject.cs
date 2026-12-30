@@ -1219,6 +1219,11 @@ namespace Server.MirObjects
             switch (item.Info.Type)
             {
                 case ItemType.Scroll:
+                    if (RepairScrollChecks.Conflict(item.Info).Length != 0)
+                    {
+                        ReceiveChat("卷轴说明和修理用途不一致，请联系管理员核对。物品已保留。", ChatType.Hint);
+                        return false;
+                    }
                     switch (item.Info.Shape)
                     {
                         case 0:
