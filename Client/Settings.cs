@@ -221,8 +221,15 @@ namespace Client
 
         internal static VersionProfile ResourceProfile { get; private set; }
 
-        internal static void LoadResources() =>
+        internal static MirGraphics.ShandaResources Originals { get; private set; }
+
+        internal static void LoadResources(IEnumerable<string> arguments = null)
+        {
+            Originals?.Dispose();
             ResourceProfile = VersionProfile.Load(P_Client, CMain.SaveError);
+            Originals = ResourceProfile == null ? null : new MirGraphics.ShandaResources(
+                ResourceProfile, arguments ?? Environment.GetCommandLineArgs().Skip(1), CMain.SaveError);
+        }
 
         public static void Load()
         {

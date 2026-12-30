@@ -44,6 +44,7 @@ namespace Client.MirObjects
         }
 
         public Monster BaseImage;
+        private ShandaActor original;
         public byte Effect;
         public bool Skeleton;
 
@@ -150,6 +151,7 @@ namespace Client.MirObjects
 
             Stage = info.ExtraByte;
 
+            original = null;
             //Library
             switch (BaseImage)
             {
@@ -209,7 +211,9 @@ namespace Client.MirObjects
                     BodyLibrary = Libraries.Monsters[(ushort)Monster.CaveStatue];
                     break;
                 default:
-                    BodyLibrary = Libraries.Monsters[(ushort)BaseImage];
+                    int image = (ushort)BaseImage;
+                    original = Settings.Originals?.Monster(image);
+                    BodyLibrary = original?.Library ?? (image < Libraries.Monsters.Length ? Libraries.Monsters[image] : null);
                     break;
             }
 
@@ -275,10 +279,7 @@ namespace Client.MirObjects
                     Frames = FrameFallback.At(FrameSet.CaveStatue, (byte)Direction);
                     break;
                 default:
-                    if (BodyLibrary != null)
-                    {
-                        Frames = BodyLibrary.Frames ?? FrameSet.DefaultMonster;
-                    }
+                    Frames = original?.Frames ?? BodyLibrary?.Frames ?? FrameSet.DefaultMonster;
                     break;
             }
 
@@ -358,6 +359,7 @@ namespace Client.MirObjects
             else
             {
                 DrawFrame = Frame.Start + (Frame.OffSet * (byte)Direction) + FrameIndex;
+                if (original != null) DrawFrame = original.Picture(DrawFrame, Direction);
                 DrawWingFrame = Frame.EffectStart + (Frame.EffectOffSet * (byte)Direction) + EffectFrameIndex;
             }
 

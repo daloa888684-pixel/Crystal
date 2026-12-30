@@ -570,10 +570,10 @@ namespace Client.MirScenes.Dialogs
                             content = GetMonsterInfo(linkName);
 
                             // Show monster image
-                            if ((ushort)monsterInfo.Image < Libraries.Monsters.Length)
+                            if (ShandaActor.Preview((ushort)monsterInfo.Image, false, null, out var library, out var index))
                             {
-                                _tooltipImage.Library = Libraries.Monsters[(ushort)monsterInfo.Image];
-                                _tooltipImage.Index = 20;
+                                _tooltipImage.Library = library;
+                                _tooltipImage.Index = index;
                                 _tooltipImage.Location = new Point(10, 10);
                                 showImage = true;
                             }
@@ -602,10 +602,10 @@ namespace Client.MirScenes.Dialogs
                             content = GetNPCInfo(linkName);
 
                             // Show NPC image
-                            if (npcInfo.Image < Libraries.NPCs.Length)
+                            if (ShandaActor.Preview(npcInfo.Image, true, null, out var library, out var index))
                             {
-                                _tooltipImage.Library = Libraries.NPCs[npcInfo.Image];
-                                _tooltipImage.Index = 0;
+                                _tooltipImage.Library = library;
+                                _tooltipImage.Index = index;
                                 _tooltipImage.Location = new Point(10, 10);
                                 showImage = true;
                             }

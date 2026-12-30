@@ -84,7 +84,8 @@ namespace Client
                 if (Launch)
                 {
                     Settings.LoadResources();
-                    Application.Run(Form = new CMain());
+                    try { Application.Run(Form = new CMain()); }
+                    finally { Settings.Originals?.Dispose(); }
                 }
 
                 Settings.Save();

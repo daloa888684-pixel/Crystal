@@ -1,6 +1,7 @@
 using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
+using Client.MirObjects;
 using C = ClientPackets;
 
 namespace Client.MirScenes.Dialogs
@@ -155,12 +156,11 @@ namespace Client.MirScenes.Dialogs
                     {
                         int image = tag.GetInt("image", -1);
                         int frame = Math.Clamp(tag.GetInt("frame"), 0, 4096);
-                        if (Libraries.Monsters == null || image < 0 || image >= Libraries.Monsters.Length ||
-                            Libraries.Monsters[image] == null) return null;
+                        if (!ShandaActor.Preview(image, false, frame, out var library, out var index)) return null;
                         return new MirImageControl
                         {
-                            Parent = this, Location = point, Index = frame,
-                            Library = Libraries.Monsters[image], NotControl = true
+                            Parent = this, Location = point, Index = index,
+                            Library = library, NotControl = true
                         };
                     }
                 case "ITEMBOX":
