@@ -33,6 +33,9 @@ namespace Server
             Disposed += (_, _) => _aiTip.Dispose();
 
             ImageComboBox.Items.AddRange(Enum.GetValues(typeof(Monster)).Cast<object>().ToArray());
+            _aiTip.SetToolTip(ImageComboBox, MonsterAppearanceEditor.Help);
+            ImageComboBox.ContextMenuStrip = new MonsterAppearanceEditor(ImageComboBox,
+                () => ImageComboBox.SelectedItem as Monster?, SetAppearance);
             UpdateInterface();
         }
 
@@ -116,9 +119,7 @@ namespace Server
             MonsterNameTextBox.Text = info.Name;
             DropPathTextBox.Text = info.DropPath;
 
-            ImageComboBox.SelectedItem = null;
-            ImageComboBox.SelectedItem = info.Image;
-            fileNameLabel.Text = ((int)info.Image).ToString() + ".Lib";
+            ShowAppearance(info.Image);
             AITextBox.Text = info.AI.ToString();
             EffectTextBox.Text = info.Effect.ToString();
             LevelTextBox.Text = info.Level.ToString();
@@ -656,15 +657,27 @@ namespace Server
                 _selectedMonsterInfos[i].CoolEye = temp;
         }
 
+        private void SetAppearance(Monster image)
+        {
+            foreach (MonsterInfo info in _selectedMonsterInfos) info.Image = image;
+            ShowAppearance(image);
+        }
+
+        private void ShowAppearance(Monster image)
+        {
+            if (!Enum.IsDefined(image) && !ImageComboBox.Items.Contains(image))
+                ImageComboBox.Items.Add(image);
+            // 刷新选中项只回显，不能触发批量修改。
+            ImageComboBox.SelectedIndexChanged -= ImageComboBox_SelectedIndexChanged;
+            try { ImageComboBox.SelectedItem = image; }
+            finally { ImageComboBox.SelectedIndexChanged += ImageComboBox_SelectedIndexChanged; }
+            fileNameLabel.Text = ShandaLooks.MonsterLibrary((ushort)image) ?? $"{(int)image}.Lib";
+        }
+
         private void ImageComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (ActiveControl != sender) return;
-
-            for (int i = 0; i < _selectedMonsterInfos.Count; i++)
-            {
-                _selectedMonsterInfos[i].Image = (Monster)ImageComboBox.SelectedItem;
-                fileNameLabel.Text = ((int)((Monster)ImageComboBox.SelectedItem)).ToString() + ".Lib";
-            }
+            if (ActiveControl == sender && ImageComboBox.SelectedItem is Monster image)
+                SetAppearance(image);
         }
 
         private void ExportAllButton_Click(object sender, EventArgs e)
