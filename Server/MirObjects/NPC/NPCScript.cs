@@ -505,6 +505,7 @@ namespace Server.MirObjects
             var checkSources = new List<ScriptPoint>();
             var actSources = new List<ScriptPoint>();
             var elseSources = new List<ScriptPoint>();
+            int sayBoxes = 0, elseBoxes = 0;
             Dictionary<(bool Passed, string Link), ScriptPoint> linkSources = null;
             List<string> currentSay = say, currentButtons = buttons;
             int checkNeed = 0; //#OR = 1，#IF(n) = n（claude/gom-check-flow）
@@ -677,11 +678,22 @@ namespace Server.MirObjects
                 if (currentSay == checks) checkSources.Add(lines.Origin(i));
                 else if (currentSay == acts) actSources.Add(lines.Origin(i));
                 else if (currentSay == elseActs) elseSources.Add(lines.Origin(i));
+                else if (currentSay == say || currentSay == elseSay)
+                {
+                    foreach (int slot in ItemBoxSystem.TagSlots(lines[i]))
+                    {
+                        if (slot >= ItemBoxSlotLimits.MaxSlots)
+                            using (lines.Origin(i).Enter("ITEMBOX"))
+                                ScriptPoint.Reject($"物品框编号 {slot} 越界，应为 0 到 {ItemBoxSlotLimits.MaxSlots - 1}");
+                        if (currentSay == say) sayBoxes = Math.Max(sayBoxes, slot + 1);
+                        else elseBoxes = Math.Max(elseBoxes, slot + 1);
+                    }
+                }
                 currentSay.Add(currentSay == say || currentSay == elseSay ? DisplayNames.Text(lines[i].TrimEnd()) : lines[i].TrimEnd());
             }
 
             NPCSegment segment = new NPCSegment(page, say, buttons, elseSay, elseButtons, gotoButtons)
-                { LinkSources = linkSources };
+                { LinkSources = linkSources, SayBoxSlots = sayBoxes, ElseBoxSlots = elseBoxes };
             segment.CheckNeed = checkNeed; //#OR / #IF(n)（claude/gom-check-flow）
 
             for (int i = 0; i < checks.Count; i++)

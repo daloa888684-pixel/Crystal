@@ -1,6 +1,7 @@
 public static class ItemBoxSlotLimits
 {
-    public const int MaxSlots = 6;
+    public const int LegacySlots = 6;
+    public const int MaxSlots = 8;
 }
 
 namespace ServerPackets

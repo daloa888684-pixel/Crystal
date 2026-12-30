@@ -8,7 +8,7 @@ namespace Server.MirEnvir;
 
 /// <summary>
 /// 老 GOM 的“自定义 OK 框”（claude/gom-cmd4-bag）。对话里写 &lt;ITEMBOX:编号:…:能放的 StdMode:颜色#提示&gt;，
-/// 引擎把标签去掉，换成自己的多格物品框（最多六格，编号 0 到 5）。编号 0 就是 BOX1。
+/// 引擎把标签去掉，换成自己的多格物品框（最多八格，编号 0 到 7）。编号 0 就是 BOX1。
 /// 玩家放进、取回时，跑这个 NPC 脚本里的 [@ItemIntoBox编号] [@ItemOutBox编号]。
 /// </summary>
 public static partial class ItemBoxSystem
@@ -66,6 +66,7 @@ public static partial class ItemBoxSystem
             return clean ?? speech;
         }
 
+        if (slots > ItemBoxSlotLimits.LegacySlots && !CanOpenExtended(player)) return [];
         int before = GetState(player)?.ScriptID ?? 0;
         TagBoxes.AddOrUpdate(player, new TagBox { Npc = player.NPCObjectID, Script = player.NPCScriptID, Allowed = allowed });
         if (slots == 1) Open(player, string.Empty, string.Empty, hint);
@@ -125,6 +126,8 @@ public static partial class ItemBoxSystem
         var state = GetState(player);
         if (state == null || !StillAtNPC(player, state) || (uint)slot >= (uint)state.Items.Length) return $"没有开 {slot} 号格子";
         if (state.Items[slot] != 0 && FindInInventory(player, state.Items[slot], out _) != null) return $"{slot} 号格子里已经有东西";
+        if (!PlayerObject.CanUseAsMaterial(item) || PlayerObject.PastExpiry(item)) return "这件物品不能作为材料";
+        if (!AllowBound && item.SoulBoundId != -1) return "不能放绑定的物品";
         string refusal = TagRefusal(player, state, slot, item);
         if (!string.IsNullOrEmpty(refusal)) return refusal;
         state.Items[slot] = item.UniqueID;

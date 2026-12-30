@@ -155,8 +155,11 @@ public sealed partial class Rules
                         if (Later.Page("ItemIntoBox") is { } wait) Report(Severity.重要, "522", "物品框的标签要等引擎更新才认得", line, $"这一版引擎还不认得 <ITEMBOX:…>，框弹不出来，玩家看到的是一串乱字。要等{wait}合进来。", Upcoming.Fix(wait, null), page);
                         break;
                     }
-                    else if (int.Parse(tag.Groups[1].Value) > 5)
-                        Report(Severity.重要, "522", "物品框的编号最多到 5", line, $"编号 {tag.Groups[1].Value} 太大，这一格不会开。引擎一次最多六格。", "编号写 0 到 5。后面 CHECKBOXITEMCOUNT、DELBOXITEM、[@ItemIntoBox编号] 里的编号跟着改。", page);
+                    else if (!int.TryParse(tag.Groups[1].Value, out int slot) || slot >= ItemBoxSlotLimits.MaxSlots)
+                    {
+                        const int last = ItemBoxSlotLimits.MaxSlots - 1;
+                        Report(Severity.重要, "522", $"物品框的编号最多到 {last}", line, $"编号 {tag.Groups[1].Value} 太大，最多开 {ItemBoxSlotLimits.MaxSlots} 格。", $"编号写 0 到 {last}。后面 CHECKBOXITEMCOUNT、DELBOXITEM、[@ItemIntoBox编号] 里的编号跟着改。", page);
+                    }
             }
         }
     }

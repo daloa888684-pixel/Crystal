@@ -116,8 +116,7 @@ namespace Server.MirObjects
                     if (parts.Length < 2 || !int.TryParse(parts[1], out int slots) ||
                         slots < 2 || slots > ItemBoxSlotLimits.MaxSlots)
                     {
-                        ItemBoxScriptError("OPENMULTIITEMBOX 需要 2 至 6 个格子。", line);
-                        return true;
+                        return InvalidCost(acts, $"OPENMULTIITEMBOX 需要 2 至 {ItemBoxSlotLimits.MaxSlots} 个格子");
                     }
                     string multiTitle = parts.Length >= 3 ? parts[2].Trim('"') : string.Empty;
                     string multiHint = parts.Length >= 4 ? string.Join(" ", parts, 3, parts.Length - 3).Trim('"') : string.Empty;
@@ -133,10 +132,10 @@ namespace Server.MirObjects
                     string slot = parts.Length >= 2 ? parts[1] : "BOX1";
                     if (parts[0].Equals("TAKEOKITEM", StringComparison.OrdinalIgnoreCase) &&
                         (parts.Length > 2 || !ItemBoxSystem.TryGetBoxSlot(slot, out _)))
-                        return InvalidCost(acts, "收取位置请写 BOX1 至 BOX6");
+                        return InvalidCost(acts, $"收取位置请写 BOX1 至 BOX{ItemBoxSlotLimits.MaxSlots}");
                     if (!ItemBoxSystem.TryGetBoxSlot(slot, out _))
                     {
-                        ItemBoxScriptError("物品框位置请写 BOX1 至 BOX6。", line);
+                        ItemBoxScriptError($"物品框位置请写 BOX1 至 BOX{ItemBoxSlotLimits.MaxSlots}。", line);
                         return true;
                     }
                     string action = parts[0].Equals("RETURNOKITEM", StringComparison.OrdinalIgnoreCase) ? "RETURN" : "TAKE";

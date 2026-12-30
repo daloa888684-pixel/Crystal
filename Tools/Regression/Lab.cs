@@ -460,6 +460,12 @@ internal sealed class Lab : IAsyncDisposable
                         Console.WriteLine("QA-SAVE-START");
                         continue;
                     }
+                    if (profile == "eight-boxes" && action == "eight-save")
+                    {
+                        await world.RunOnMainLoop(() => world.SaveAccounts());
+                        Console.WriteLine(Envir.ConsoleSaveAlert.Length == 0 ? "QA-EIGHT-SAVED" : "QA-EIGHT-BLOCKED");
+                        continue;
+                    }
                     if (profile == "early-features" && action == "early-crash")
                     {
                         world.SaveAccounts();
