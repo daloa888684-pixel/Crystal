@@ -556,15 +556,18 @@ namespace Client.MirObjects
                     case MirClass.Wizard:
 
                         #region Armours
-                        BodyLibrary = Armour < Libraries.CArmours.Length ? Libraries.CArmours[Armour] : Libraries.CArmours[0];
+                        var clothes = Settings.Originals?.Armour(Armour, Gender);
+                        BodyLibrary = clothes ?? (Armour < Libraries.CArmours.Length ? Libraries.CArmours[Armour] : Libraries.CArmours[0]);
                         HairLibrary = Hair < Libraries.CHair.Length ? Libraries.CHair[Hair] : null;
+                        if (clothes != null) HairLibrary = Settings.Originals.Hair(Hair, Gender, HairLibrary);
 						#endregion
 
 						#region Weapons
 
 						if (Weapon >= 0)
 						{
-							WeaponLibrary1 = Weapon < Libraries.CWeapons.Length ? Libraries.CWeapons[Weapon] : null;
+							WeaponLibrary1 = Settings.Originals?.Weapon(Weapon, Gender) ??
+								(Weapon < Libraries.CWeapons.Length ? Libraries.CWeapons[Weapon] : null);
 							if (WeaponEffect > 0)
 								WeaponEffectLibrary1 = WeaponEffect < Libraries.CWeaponEffect.Length ? Libraries.CWeaponEffect[WeaponEffect] : null;
 							else
@@ -601,7 +604,7 @@ namespace Client.MirObjects
 
             #region Common
             //Harvest
-            if (CurrentAction == MirAction.Harvest && TransformType < 0)
+            if (CurrentAction == MirAction.Harvest && TransformType < 0 && WeaponLibrary1?.Mapped != true)
             {
                 WeaponLibrary1 = 1 < Libraries.CWeapons.Length ? Libraries.CWeapons[1] : null;
             }
@@ -861,8 +864,9 @@ namespace Client.MirObjects
 
             if (BodyLibrary != null && update)
             {
-                FinalDrawLocation = DrawLocation.Add(BodyLibrary.GetOffSet(DrawFrame));
-                DisplayRectangle = new Rectangle(DrawLocation, BodyLibrary.GetTrueSize(DrawFrame));
+                int bodyIndex = BodyLibrary.Mapped ? DrawFrame + ArmourOffSet : DrawFrame;
+                FinalDrawLocation = DrawLocation.Add(BodyLibrary.GetOffSet(bodyIndex));
+                DisplayRectangle = new Rectangle(DrawLocation, BodyLibrary.GetTrueSize(bodyIndex));
             }
 
             for (int i = 0; i < Effects.Count; i++)
