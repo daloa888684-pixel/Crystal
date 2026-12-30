@@ -23,6 +23,7 @@ internal static class Program
             Storage();
             Actions();
             Editors();
+            ScriptAppearances();
             Console.WriteLine($"PASS {checks}/{checks}");
             return 0;
         }
@@ -154,6 +155,7 @@ internal static class Program
     private static void EnterNumber(ContextMenuStrip menu, string current, string value)
     {
         menu.GetType().GetMethod("OnOpening", Hidden)!.Invoke(menu, [new CancelEventArgs()]);
+        Check(menu.Items.OfType<ToolStripLabel>().Any(label => label.Text.Contains("未设置盛大图库")), "显示图库要求");
         var input = (ToolStripTextBox)menu.Items["AppearanceNumber"]!;
         Check(input.Text == current, $"current {input.Text}, expected {current}");
         foreach (string invalid in new[] { "65536", "-1", "2e4", "", "19999" })
@@ -164,6 +166,57 @@ internal static class Program
         input.Text = value;
         Check(menu.Items[2].Enabled, $"accept {value}");
         menu.Items[2].PerformClick();
+    }
+
+    private sealed class AppearanceTarget : Server.MirObjects.MonsterObject
+    {
+        public int Changes;
+        public AppearanceTarget() : base(new MonsterInfo()) { }
+        public override void BroadcastInfo() => Changes++;
+    }
+
+    private static void ScriptAppearances()
+    {
+        var subject = (AppearanceTarget)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AppearanceTarget));
+        var run = typeof(NPCSegment).GetMethod("RunMonsterExtension", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var field = typeof(Server.MirObjects.MonsterObject).GetField("_scriptAppearance", Hidden)!;
+        var pointType = typeof(NPCSegment).Assembly.GetType("Server.MirObjects.ScriptPoint", true)!;
+        var log = Server.MessageQueue.Instance.MessageLog;
+        void Run(string property, string raw, string op = "=", bool group = false)
+        {
+            string command = group ? "CHANGEMONABILITY" : "M.CHANGEMONABILITY";
+            object point = Activator.CreateInstance(pointType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, ["原脚本.txt", 17, command, null], null)!;
+            using var scope = (IDisposable)pointType.GetMethod("Enter")!.Invoke(point, [null])!;
+            List<string> args = group ? [command, "self", "Demo", property, op, raw, "0", "ALL"] :
+                [command, property, op, raw, "0"];
+            run.Invoke(null, [null, args, subject]);
+        }
+        void Good(string property, string raw, Monster? expected)
+        {
+            int changes = subject.Changes, before = log.Count;
+            Run(property, raw);
+            Check(Equals(field.GetValue(subject), expected) && subject.Changes == changes + 1 &&
+                log.Count == before, $"换形 {property} {raw}");
+        }
+        Good("APPR", "Hen", Monster.Hen);
+        Good("IMAGE", ((ushort)Monster.Hen).ToString(CultureInfo.InvariantCulture), Monster.Hen);
+        Good("APPR", "SD:0", (Monster)20000);
+        Good("appearance", "sd:15", (Monster)20015);
+        Good("IMAGE", "SD:45535", (Monster)65535);
+        foreach (string raw in new[] { "SD:-1", "SD:45536", "SD:", "SD:1.5", "20015", "SD:15" })
+        {
+            foreach (bool group in new[] { false, true })
+            {
+                int changes = subject.Changes, before = log.Count;
+                Run("APPR", raw, raw == "SD:15" ? "+" : "=", group);
+                string report = log.Skip(before).Single();
+                Check(report.Contains("脚本报错｜原脚本.txt｜第 17 行｜") && report.Contains("外观"), $"换形报错 {raw}");
+                Check(subject.Changes == changes && Equals(field.GetValue(subject), (Monster)65535), $"出错保留外观 {raw}");
+            }
+        }
+        Good("APPR", "RESET", null);
+        Console.WriteLine("Script appearances: legacy, SD limits, errors, reset.");
     }
 
     private static void Editors()
@@ -217,6 +270,27 @@ internal static class Program
             Check(choices.Rows.Cast<DataRow>().Count(r => (ushort)r["Value"] == 32768) == 1, "no duplicate choice");
             form.GetType().GetMethod("SaveForm", Hidden)!.Invoke(form, null);
             Check((ushort)first.Image == 20010 && (ushort)second.Image == 32768, "new grid saves correct row");
+
+            string csv = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(csv, "MonsterIndex,MonsterImage\r\n2,40789\r\n1,65535\r\n");
+                var import = form.GetType().GetMethod("ImportMonsters", Hidden)!;
+                DataGridViewCell Cell(int id) => grid.Rows.Cast<DataGridViewRow>().Single(row =>
+                    row.DataBoundItem is DataRowView item && (int)item["MonsterIndex"] == id).Cells["MonsterImage"];
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    import.Invoke(form, [csv]);
+                    Check(Cell(2).FormattedValue?.ToString() == "40789" &&
+                        Cell(1).FormattedValue?.ToString() == "65535", "导入后立即显示两行新外观");
+                    Check(choices.Rows.Cast<DataRow>().Count(r => (ushort)r["Value"] == 40789) == 1,
+                        "重复导入不重复添加选项");
+                }
+                EnterNumber(Cell(2).ContextMenuStrip!, "40789", "20015");
+                form.GetType().GetMethod("SaveForm", Hidden)!.Invoke(form, null);
+                Check((ushort)first.Image == 65535 && (ushort)second.Image == 20015, "导入后右键改号仍保存到正确行");
+            }
+            finally { File.Delete(csv); }
         }
         Console.WriteLine("New editor: load, change bound row and save in memory.");
 

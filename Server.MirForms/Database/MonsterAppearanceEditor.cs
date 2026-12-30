@@ -4,14 +4,15 @@ namespace Server.Database;
 
 internal sealed class MonsterAppearanceEditor : ContextMenuStrip
 {
-    internal const string Help = "右键输入外观号。盛大外观填写原编号加 20000。";
+    private const string Requirement = "未设置盛大图库的玩家看不到这种怪物。";
+    internal const string Help = "右键输入外观号。盛大外观填写原编号加 20000。" + Requirement;
 
     internal MonsterAppearanceEditor(Control owner, Func<Monster?> read, Action<Monster> write)
     {
         var hint = new ToolStripLabel("盛大外观填原编号 + 20000");
         var input = new ToolStripTextBox { Name = "AppearanceNumber" };
         var apply = new ToolStripMenuItem("应用外观号");
-        Items.AddRange(new ToolStripItem[] { hint, input, apply });
+        Items.AddRange(new ToolStripItem[] { hint, input, apply, new ToolStripLabel(Requirement) });
         owner.Disposed += (_, _) => Dispose();
 
         Opening += (_, _) =>
