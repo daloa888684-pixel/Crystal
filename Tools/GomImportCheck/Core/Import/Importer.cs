@@ -133,7 +133,7 @@ public sealed partial class Importer
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException("正式服的 Server.MirDB 打不开：" + error.Message); }
         File.WriteAllBytes(Path.Combine(sandbox, "Server.MirDB"), data);
-        Reload();
+        Reload(preserveScrolls: true);
         RaiseCounters();
         // 这份工具编译时的引擎，要能原样写回去，才敢往里加东西
         if (Envir.LoadVersion == Envir.Version && Envir.LoadCustomVersion == Envir.CustomVersion)
@@ -144,6 +144,7 @@ public sealed partial class Importer
                 _result.Warnings.Add($"现有数据库读进来再原样存一遍，和原文件差 {Math.Abs(again.Length - data.Length):N0} 字节，一般是引擎自动补了缺的技能，或者去掉了没有物品的商城条目");
         }
         else _result.Warnings.Add($"现有数据库是 {Envir.LoadVersion} 版格式，存出来是 {Envir.Version} 版。测试服的服务端程序要用最新的");
+        RepairScrollChecks.Check(Envir.Main.ItemInfoList, (item, reason) => Note("卷轴用途", item.Name, reason));
         return data;
     }
 
@@ -187,13 +188,13 @@ public sealed partial class Importer
         void Lost(string kind, BadLine bad) { Count(kind)[3]++; Note(kind, bad.Text, $"{bad.File} 第 {bad.Line} 行：{bad.Reason}", true); }
     }
 
-    private static void Reload()
+    private static void Reload(bool preserveScrolls = false)
     {
         // LoadDB 不会清技能列表，不清的话旧的会留着
         Envir.Main.MagicInfoList.Clear();
         MessageQueue.Instance.MessageLog.Clear();
         bool loaded;
-        try { loaded = Envir.Main.LoadDB(); }
+        try { loaded = preserveScrolls ? Envir.Main.LoadDBForImportComparison() : Envir.Main.LoadDB(); }
         catch (Exception error) when (error is EndOfStreamException or IOException or ArgumentException or OutOfMemoryException) { throw new UserException("Server.MirDB 读不出来，文件可能坏了：" + error.Message); }
         if (!loaded) throw new UserException("Server.MirDB 读不出来：" + string.Join(" ", MessageQueue.Instance.MessageLog).Trim() + " 服务端比这个工具新的话，双击 编译.cmd 重新编译工具。");
     }
@@ -496,6 +497,19 @@ public sealed partial class Importer
                 item.Index = ++world.ItemIndex;
                 world.ItemInfoList.Add(item);
                 Count("物品")[0]++;
+            }
+            // 只核对实际采用的行。借用底板外观时，最终用途也可能和来表不同。
+            if (item.Type == ItemType.Scroll)
+            {
+                string tip = FirstText(row, "ToolTip", "Description", "物品说明", "说明");
+                if (tip.Length == 0) tip = existing?.ToolTip ?? reference?.ToolTip ?? "";
+                if (RepairScrollChecks.DescribesRepair(tip))
+                {
+                    item.ToolTip = tip;
+                    string conflict = RepairScrollChecks.Conflict(item);
+                    if (conflict.Length != 0)
+                        Note("卷轴用途", name, $"{row.Where}，物品编号 {item.Index}，{conflict}保留原值，核对前不能使用。");
+                }
             }
             if (_options.UseShandaNumbers)
             {

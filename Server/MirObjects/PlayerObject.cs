@@ -6883,6 +6883,10 @@ namespace Server.MirObjects
                             ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.MustBeUsedOnHero), ChatType.Hint);
                             Enqueue(p);
                             return;
+                        default:
+                            ReceiveChat("暂不支持此卷轴用途，物品已保留。", ChatType.Hint);
+                            Enqueue(p);
+                            return;
                     }
                     break;
                 case ItemType.Book:

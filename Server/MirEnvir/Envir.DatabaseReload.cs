@@ -110,6 +110,7 @@ public partial class Envir
                 throw new InvalidOperationException($"物品 {current.Name} 改动了编号、内部名、类型、镶嵌格或叠加上限。请在维护重启时应用。");
         }
 
+        RepairScrollChecks.Check(snapshot);
         var changed = new Dictionary<int, ItemInfo>();
         var live = ItemInfoList.ToDictionary(item => item.Index);
         foreach (ItemInfo next in snapshot)
