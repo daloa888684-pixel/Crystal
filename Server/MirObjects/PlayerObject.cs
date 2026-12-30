@@ -2278,6 +2278,9 @@ namespace Server.MirObjects
         private long _commandWindow;
         private int _commandCount;
         // 按钮和功能命令不算说话，只防连点：一秒最多二十条
+        private static long RemainingSeconds(long milliseconds) =>
+            milliseconds <= 0 ? 0 : 1 + (milliseconds - 1) / Settings.Second;
+
         private bool CanUseCommandNow()
         {
             if (Envir.Time >= _commandWindow)
@@ -2995,7 +2998,7 @@ namespace Server.MirObjects
 
                         if (Envir.Time < LastRecallTime)
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallForSeconds), (LastRecallTime - Envir.Time) / 1000), ChatType.System);
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallForSeconds), RemainingSeconds(LastRecallTime - Envir.Time)), ChatType.System);
                             return;
                         }
 
@@ -3035,7 +3038,7 @@ namespace Server.MirObjects
 
                         if (Envir.Time < LastRecallTime)
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), (LastRecallTime - Envir.Time) / 1000), ChatType.System);
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), RemainingSeconds(LastRecallTime - Envir.Time)), ChatType.System);
                             return;
                         }
                         if (HasCompleteSet(ItemSet.Recall))
@@ -3146,7 +3149,7 @@ namespace Server.MirObjects
 
                             if ((Envir.Time < LastRecallTime) && (Envir.Time < player.LastRecallTime))
                             {
-                                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), (LastRecallTime - Envir.Time) / 1000), ChatType.System);
+                                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotRecallSeconds), RemainingSeconds(LastRecallTime - Envir.Time)), ChatType.System);
                                 return;
                             }
 
@@ -3382,7 +3385,7 @@ namespace Server.MirObjects
                         }
                         if (Envir.Time < LastTeleportTime)
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotTeleportSecondsLeft), (LastTeleportTime - Envir.Time) / 1000), ChatType.System);
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotTeleportSecondsLeft), RemainingSeconds(LastTeleportTime - Envir.Time)), ChatType.System);
                             return;
                         }
 
@@ -3771,7 +3774,7 @@ namespace Server.MirObjects
 
                         if (Envir.Time < LastProbeTime)
                         {
-                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotSearchSeconds), (LastProbeTime - Envir.Time) / 1000), ChatType.System);
+                            ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.CannotSearchSeconds), RemainingSeconds(LastProbeTime - Envir.Time)), ChatType.System);
                             return;
                         }
 
@@ -14359,7 +14362,11 @@ namespace Server.MirObjects
                 Info.CollectTime = Envir.Time + Math.Max(0L, (long)(ready - Envir.Now).TotalMilliseconds);
             if (!expired && Info.CollectTime > Envir.Time)
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.ItemReadyInMinutes), Info.CurrentRefine.FriendlyName, ((Info.CollectTime - Envir.Time) / Settings.Minute)), ChatType.System);
+                long remaining = Info.CollectTime - Envir.Time;
+                string message = remaining < Settings.Minute
+                    ? $"{Info.CurrentRefine.FriendlyName} 还需 {RemainingSeconds(remaining)} 秒即可领取。"
+                    : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ItemReadyInMinutes, Info.CurrentRefine.FriendlyName, remaining / Settings.Minute);
+                ReceiveChat(message, ChatType.System);
                 Enqueue(p);
                 return;
             }

@@ -3758,6 +3758,13 @@ namespace Server.MirObjects
             // 在改动作计时、破隐和扣蓝前拦截。脚本可改变目标，执行技能时仍按原逻辑重新查找。
             if (RejectUnavailableTarget(magic, targetID)) return;
 
+            if (this is PlayerObject && !magic.IsScriptCast && MissingSpellMaterial(spell) is string reason)
+            {
+                ReceiveChat(reason, ChatType.Hint);
+                Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                return;
+            }
+
             if (Hidden)
             {
                 RemoveBuff(BuffType.MoonLight);
@@ -3886,7 +3893,9 @@ namespace Server.MirObjects
                     if (!SoulFireball(target, magic, out cast)) targetID = 0;
                     break;
                 case Spell.SummonSkeleton:
-                    SummonSkeleton(magic);
+                case Spell.SummonShinsu:
+                case Spell.SummonHolyDeva:
+                    SummonTaoistPet(magic);
                     break;
                 case Spell.Teleport:
                 case Spell.Blink:
@@ -3956,9 +3965,6 @@ namespace Server.MirObjects
                 case Spell.Vampirism:
                     Vampirism(target, magic);
                     break;
-                case Spell.SummonShinsu:
-                    SummonShinsu(magic);
-                    break;
                 case Spell.Purification:
                     if (target == null)
                     {
@@ -4016,9 +4022,6 @@ namespace Server.MirObjects
                     break;
                 case Spell.Curse:
                     Curse(magic, spellTargetLock ? (target != null ? target.CurrentLocation : location) : location, out cast);
-                    break;
-                case Spell.SummonHolyDeva:
-                    SummonHolyDeva(magic);
                     break;
                 case Spell.Hallucination:
                     Hallucination(target, magic);
@@ -4757,46 +4760,110 @@ namespace Server.MirObjects
 
             return true;
         }
-        private void SummonSkeleton(UserMagic magic)
+        // 这里只检查必需材料。脚本施法、可选材料以及技能命中时才发生的扣除仍由原来的技能处理。
+        private string MissingSpellMaterial(Spell spell)
         {
+            switch (spell)
+            {
+                case Spell.Poisoning:
+                case Spell.PoisonSword:
+                    return GetPoison(1) == null ? "请先装备可用的毒药。" : null;
+                case Spell.PoisonCloud:
+                    if (GetAmulet(5) == null) return "需要装备 5 张护身符。";
+                    return GetPoison(5, 1) == null ? "需要装备 5 份绿毒。" : null;
+                case Spell.Reincarnation:
+                    return GetAmulet(1, 3) == null ? "请先装备复活符。" : null;
+                case Spell.SoulFireBall:
+                case Spell.Hiding:
+                case Spell.MassHiding:
+                case Spell.SoulShield:
+                case Spell.BlessedArmour:
+                case Spell.TrapHexagon:
+                case Spell.Hallucination:
+                case Spell.UltimateEnhancer:
+                case Spell.Plague:
+                case Spell.Curse:
+                    return GetAmulet(1) == null ? "请先装备可用的护身符。" : null;
+                case Spell.SummonSkeleton:
+                case Spell.SummonShinsu:
+                case Spell.SummonHolyDeva:
+                    return CheckSummon(spell, out _, out _, out _, out _);
+                default:
+                    return null;
+            }
+        }
+
+        private string CheckSummon(Spell spell, out MonsterInfo info, out MonsterObject living, out UserItem amulet, out byte count)
+        {
+            info = null;
+            living = null;
+            amulet = null;
+            count = 0;
             if (CurrentMap.Info.NoPets)
+                return GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap);
+
+            var (configured, key, label, cost) = spell switch
             {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
+                Spell.SummonSkeleton => (Settings.SkeletonName, nameof(Settings.SkeletonName), "骷髅", 1),
+                Spell.SummonShinsu => (Settings.ShinsuName, nameof(Settings.ShinsuName), "神兽", 5),
+                Spell.SummonHolyDeva => (Settings.AngelName, nameof(Settings.AngelName), "圣兽", 2),
+                _ => throw new ArgumentOutOfRangeException(nameof(spell))
+            };
+            if (!string.IsNullOrWhiteSpace(configured)) info = Envir.GetMonsterInfo(configured);
+            if (info == null)
+            {
+                Settings.ReportMissingSummon(key, configured);
+                return $"找不到召唤{label}的怪物资料，请联系管理员。";
+            }
+
+            // 原名、现名按同一条怪物记录判断。召回不占新名额，也不用符。
+            foreach (var pet in Pets)
+            {
+                if (pet.Info != info || pet.Dead || pet.Node == null) continue;
+                living = pet;
+                return null;
+            }
+
+            if (Pets.Count(pet => pet.Race == ObjectType.Monster) >= 2) return "宝宝数量已达上限。";
+            count = (byte)cost;
+            amulet = GetAmulet(count);
+            return amulet == null ? $"需要装备 {count} 张护身符。" : null;
+        }
+
+        private void SummonTaoistPet(UserMagic magic)
+        {
+            // 施法触发可能改变宠物或装备，执行时仍要核对，不能从旧的护身符上扣。
+            string reason = CheckSummon(magic.Spell, out var info, out var living, out var item, out byte count);
+            if (reason != null)
+            {
+                ReceiveChat(reason, ChatType.System);
                 return;
             }
-            
-            MonsterObject monster;
-            for (int i = 0; i < Pets.Count; i++)
+            if (living != null)
             {
-                monster = Pets[i];
-                if ((monster.Info.Name != Settings.SkeletonName) || monster.Dead) continue;
-                if (monster.Node == null) continue;
-                monster.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
+                living.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
                 return;
             }
-
-            if (Pets.Count(x => x.Race == ObjectType.Monster) >= 2) return;
-
-            UserItem item = GetAmulet(1);
-            if (item == null) return;
-
-            MonsterInfo info = Envir.GetMonsterInfo(Settings.SkeletonName);
-            if (info == null) return;
 
             LevelMagic(magic);
-            ConsumeItem(item, 1);
-
-            monster = MonsterObject.GetMonster(info);
+            ConsumeItem(item, count);
+            var monster = MonsterObject.GetMonster(info);
             monster.PetLevel = magic.Level;
             monster.Master = this;
-            monster.MaxPetLevel = (byte)(4 + magic.Level);
             monster.ActionTime = Envir.Time + 1000;
-            monster.RefreshNameColour(false);
+            if (magic.Spell == Spell.SummonSkeleton)
+            {
+                monster.MaxPetLevel = (byte)(4 + magic.Level);
+                monster.RefreshNameColour(false);
+            }
+            else
+            {
+                monster.MaxPetLevel = (byte)(1 + magic.Level * 2);
+                monster.Direction = Direction;
+            }
 
-            //Pets.Add(monster);
-
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, monster, Front);
-            CurrentMap.ActionList.Add(action);
+            int delay = magic.Spell == Spell.SummonHolyDeva ? 1500 : 500;
+            CurrentMap.ActionList.Add(new DelayedAction(DelayedType.Magic, Envir.Time + delay, this, magic, monster, Front));
         }
         private void Purification(MapObject target, UserMagic magic)
         {
@@ -4805,47 +4872,6 @@ namespace Server.MirObjects
             DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, magic, target);
 
             ActionList.Add(action);
-        }
-        private void SummonShinsu(UserMagic magic)
-        {
-            if (CurrentMap.Info.NoPets)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
-                return;
-            }
-            
-            MonsterObject monster;
-            for (int i = 0; i < Pets.Count; i++)
-            {
-                monster = Pets[i];
-                if ((monster.Info.Name != Settings.ShinsuName) || monster.Dead) continue;
-                if (monster.Node == null) continue;
-                monster.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
-                return;
-            }
-
-            if (Pets.Count(x => x.Race == ObjectType.Monster) >= 2) return;
-
-            UserItem item = GetAmulet(5);
-            if (item == null) return;
-
-            MonsterInfo info = Envir.GetMonsterInfo(Settings.ShinsuName);
-            if (info == null) return;
-
-            LevelMagic(magic);
-            ConsumeItem(item, 5);
-
-            monster = MonsterObject.GetMonster(info);
-            monster.PetLevel = magic.Level;
-            monster.Master = this;
-            monster.MaxPetLevel = (byte)(1 + magic.Level * 2);
-            monster.Direction = Direction;
-            monster.ActionTime = Envir.Time + 1000;
-
-            //Pets.Add(monster);
-
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, monster, Front);
-            CurrentMap.ActionList.Add(action);
         }
         private void Hiding(UserMagic magic)
         {
@@ -5069,47 +5095,6 @@ namespace Server.MirObjects
                 return;
             }
             return;
-        }
-        private void SummonHolyDeva(UserMagic magic)
-        {
-            if (CurrentMap.Info.NoPets)
-            {
-                ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.CannotSummonPetsOnMap), ChatType.System);
-                return;
-            }
-            
-            MonsterObject monster;
-            for (int i = 0; i < Pets.Count; i++)
-            {
-                monster = Pets[i];
-                if ((monster.Info.Name != Settings.AngelName) || monster.Dead) continue;
-                if (monster.Node == null) continue;
-                monster.ActionList.Add(new DelayedAction(DelayedType.Recall, Envir.Time + 500));
-                return;
-            }
-
-            if (Pets.Count(x => x.Race == ObjectType.Monster) >= 2) return;
-
-            UserItem item = GetAmulet(2);
-            if (item == null) return;
-
-            MonsterInfo info = Envir.GetMonsterInfo(Settings.AngelName);
-            if (info == null) return;
-
-            LevelMagic(magic);
-            ConsumeItem(item, 2);
-
-            monster = MonsterObject.GetMonster(info);
-            monster.PetLevel = magic.Level;
-            monster.Master = this;
-            monster.MaxPetLevel = (byte)(1 + magic.Level * 2);
-            monster.Direction = Direction;
-            monster.ActionTime = Envir.Time + 1000;
-
-            //Pets.Add(monster);
-
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 1500, this, magic, monster, Front);
-            CurrentMap.ActionList.Add(action);
         }
         private void Hallucination(MapObject target, UserMagic magic)
         {
