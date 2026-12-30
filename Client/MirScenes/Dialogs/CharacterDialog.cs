@@ -141,8 +141,14 @@ namespace Client.MirScenes.Dialogs
             CharacterPage.AfterDraw += (o, e) =>
             {
                 if (Libraries.StateItems == null) return;
-                ItemInfo RealItem = null;
-                if (Grid[(int)EquipmentSlot.Armour].Item != null)
+                ItemInfo Preview(ItemInfo fashion, EquipmentSlot slot)
+                {
+                    if (fashion != null && !Libraries.StateItems.GetSize(fashion.Image).IsEmpty) return fashion;
+                    var original = Grid[(int)slot].Item;
+                    return original == null ? null : Functions.GetRealItem(original.Info, actor.Level, actor.Class, GameScene.ItemInfoList);
+                }
+
+                if (Preview(actor.ArmourPreview, EquipmentSlot.Armour) is { } dress)
                 {
                     if (actor.WingEffect == 1 || actor.WingEffect == 2)
                     {
@@ -153,16 +159,10 @@ namespace Client.MirScenes.Dialogs
                         Libraries.Prguse2.DrawBlend(1200 + wingOffset + genderOffset, DisplayLocation, Color.White, true, 1F);
                     }
 
-                    RealItem = Functions.GetRealItem(Grid[(int)EquipmentSlot.Armour].Item.Info, actor.Level, actor.Class, GameScene.ItemInfoList);
-                    Libraries.StateItems.Draw(RealItem.Image, DisplayLocation, Color.White, true, 1F);
-
+                    Libraries.StateItems.Draw(dress.Image, DisplayLocation, Color.White, true, 1F);
                 }
-                if (Grid[(int)EquipmentSlot.Weapon].Item != null)
-                {
-                    RealItem = Functions.GetRealItem(Grid[(int)EquipmentSlot.Weapon].Item.Info, actor.Level, actor.Class, GameScene.ItemInfoList);
-                    Libraries.StateItems.Draw(RealItem.Image, DisplayLocation, Color.White, true, 1F);
-
-                }
+                if (Preview(actor.WeaponPreview, EquipmentSlot.Weapon) is { } weapon)
+                    Libraries.StateItems.Draw(weapon.Image, DisplayLocation, Color.White, true, 1F);
 
                 if (Grid[(int)EquipmentSlot.Helmet].Item != null)
                     Libraries.StateItems.Draw(Grid[(int)EquipmentSlot.Helmet].Item.Info.Image, DisplayLocation, Color.White, true, 1F);

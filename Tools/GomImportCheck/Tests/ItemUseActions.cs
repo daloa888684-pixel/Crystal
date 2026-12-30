@@ -71,9 +71,20 @@ internal static partial class ItemUseTests
         ulong repair = await Set("全身");
         await Use(repair, true);
         await Read("全身特修不减上限，禁修装备和余额不变", "0,0,5000,5000,123,0,126");
-        repair = await Set("完好");
+        repair = await Set("禁修");
         await Use(repair, false);
-        await Read("无可修的装备留油", $"{repair},0,5000,5000,123,0,126");
+        await bot.Expect<S.Chat>(token, p => p.Type == ChatType.System && p.Message == "身上坏的装备都不能在这里特修。");
+        await Read("损坏的装备全部禁修时留原件", $"{repair},0,5000,5000,123,0,126");
+
+        await request("用物 完好");
+        await Use(repair, false);
+        await bot.Ping(token);
+        const string notice = "身上没有要修的装备，原物已保留。";
+        test("全部完好时给出保留提示", bot.HasBuffered<S.Chat>(p => p.Type == ChatType.System && p.Message == notice), notice);
+        if (bot.HasBuffered<S.Chat>(p => p.Message == notice))
+            await bot.Expect<S.Chat>(token, p => p.Message == notice);
+        test("保留提示只发一次", !bot.HasBuffered<S.Chat>(p => p.Message == notice), notice);
+        await Read("全部完好时留同一瓶，耐久和余额不变", $"{repair},0,5000,5000,0,0,126");
 
         ulong safe = await Set("小上限");
         await Use(safe, false);
@@ -142,9 +153,13 @@ internal static partial class ItemUseTests
                 worn[helmet].CurrentDura = 123;
                 player.RefreshStats();
                 return Put("全装修理剂");
-            case "完好":
+            case "禁修":
                 return Put("全装修理剂");
+            case "完好":
+                (worn[helmet], bag[1]) = (null, worn[helmet]);
+                break;
             case "小上限":
+                (worn[helmet], bag[1]) = (bag[1], Make("普通材料"));
                 worn[weapon].AddedStats[Stat.Luck] = 3;
                 return Put("清泉液");
             case "负值":

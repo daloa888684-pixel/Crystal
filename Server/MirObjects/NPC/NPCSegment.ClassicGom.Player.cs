@@ -150,7 +150,11 @@ public partial class NPCSegment
     internal static bool RepairClassicGomEquipment(PlayerObject player, bool charge, bool usingItem = false)
     {
         var worn = player.Info.Equipment.Where((item, slot) => item != null && !BagSlotTable.IsBagIndex(slot) && item.CurrentDura < item.MaxDura).ToList();
-        if (worn.Count == 0) return !usingItem;
+        if (worn.Count == 0)
+        {
+            if (usingItem) player.ReceiveChat("身上没有要修的装备，原物已保留。", ChatType.System);
+            return !usingItem;
+        }
 
         var script = usingItem ? null : NPCScript.Get(player.NPCScriptID);
         var items = worn.Where(item => !item.Info.Bind.HasFlag(BindMode.DontRepair) && !item.Info.Bind.HasFlag(BindMode.NoSRepair) &&
