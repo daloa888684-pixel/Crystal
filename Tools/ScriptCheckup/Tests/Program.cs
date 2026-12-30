@@ -44,9 +44,13 @@ string work = Path.Combine(Path.GetTempPath(), "ScriptCheckupTests_" + Guid.NewG
 Directory.CreateDirectory(work);
 try
 {
-    Samples.CreateDatabase(work);
-    EveryRule();
-    More.Run(work, Check);
+    if (args is not ["--刷怪测试"])
+    {
+        Samples.CreateDatabase(work);
+        EveryRule();
+        More.Run(work, Check);
+    }
+    SpawnTests.Run(work, Check);
 }
 finally { Directory.Delete(work, true); }
 Console.WriteLine($"对的 {passed} 条，不对的 {failed} 条");

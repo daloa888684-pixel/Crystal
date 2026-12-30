@@ -13,6 +13,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Contains("--刷怪体检")) return RunSpawns(args);
         if (args.Contains("--检查")) return RunCommand(args);
 
         ApplicationConfiguration.Initialize();
@@ -21,6 +22,39 @@ internal static class Program
             MessageBox.Show("程序出错了，把下面的内容发给 Claude：\n\n" + e.Exception, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
         Application.Run(new MainForm(args.FirstOrDefault(a => Directory.Exists(a) || File.Exists(a))));
         return 0;
+    }
+
+    private static int RunSpawns(string[] args)
+    {
+        try
+        {
+            string source = "", output = "";
+            string? maps = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string Next() => i + 1 < args.Length && !args[i + 1].StartsWith("--") && !string.IsNullOrWhiteSpace(args[i + 1])
+                    ? args[++i] : throw new UserException($"{args[i]} 后面少了内容。");
+                switch (args[i])
+                {
+                    case "--刷怪体检": break;
+                    case "--源": source = Next(); break;
+                    case "--地图": maps = Next(); break;
+                    case "--输出": output = Path.GetFullPath(Next()); break;
+                    default: throw new UserException($"不认识的参数 {args[i]}。");
+                }
+            }
+            if (source.Length == 0 || output.Length == 0)
+                throw new UserException("用法　--刷怪体检 --源 服务端 [--地图 地图目录] --输出 新报告.md");
+            var result = SpawnCheck.Scan(source, mapsFolder: maps);
+            SpawnReport.Write(result, output);
+            Console.WriteLine(result.Caption);
+            return result.Total > 0 || result.Notes.Count > 0 ? 1 : 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("刷怪体检没有完成。" + error.Message);
+            return 2;
+        }
     }
 
     private static int RunCommand(string[] args)

@@ -24,7 +24,7 @@ public sealed class ScanResult
 
 public static class Scanner
 {
-    private static readonly object Gate = new();
+    internal static readonly object Gate = new();
 
     /// <summary>path 可以是服务端文件夹、Envir，或者装着 NPCs 的文件夹。只读，不改任何东西。</summary>
     public static ScanResult Scan(string path, Action<string>? progress = null)

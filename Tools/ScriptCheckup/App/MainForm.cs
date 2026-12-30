@@ -5,6 +5,8 @@ namespace ScriptCheckup.App;
 
 internal sealed class MainForm : Form
 {
+    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+    private readonly SpawnPage _spawns = new() { Dock = DockStyle.Fill };
     private readonly TextBox _source = new() { Dock = DockStyle.Fill, PlaceholderText = "把服务端文件夹拖到这个窗口里" };
     private readonly Button _pick = MakeButton("选择…"), _start = MakeButton("重新检查");
     private readonly Label _headline = new() { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 10, 0, 0) };
@@ -30,8 +32,21 @@ internal sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         BuildLayout();
-        DragEnter += (_, e) => e.Effect = !_busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
-        DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths) await ScanAsync(paths[0]); };
+        DragEnter += (_, e) => e.Effect = !_busy && !_spawns.Running && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        DragDrop += async (_, e) =>
+        {
+            if (e.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+            if (_tabs.SelectedIndex == 1) await _spawns.ScanAsync(paths[0]);
+            else await ScanAsync(paths[0]);
+        };
+        _tabs.Selecting += (_, e) => e.Cancel = _busy || _spawns.Running;
+        _tabs.SelectedIndexChanged += (_, _) => { if (_tabs.SelectedIndex == 1) _spawns.SuggestFolder(_source.Text); };
+        FormClosing += (_, e) =>
+        {
+            if (!_spawns.Running) return;
+            e.Cancel = true;
+            _spawns.CancelAndClose();
+        };
         Shown += async (_, _) =>
         {
             Show("把服务端文件夹拖进来就开始", "就是里面有 Envir 的那个文件夹。只看不改，正在开着的服务端也能查。");
@@ -91,10 +106,12 @@ internal sealed class MainForm : Form
         _export.Click += (_, _) => Export();
         _repair.Click += async (_, _) => await RepairAsync();
 
-        Padding = new Padding(12);
-        Controls.Add(_list);
-        Controls.Add(bottom);
-        Controls.Add(top);
+        var scripts = new TabPage("脚本体检") { Padding = new Padding(10) };
+        scripts.Controls.AddRange([_list, bottom, top]);
+        var spawns = new TabPage("刷怪体检") { Padding = new Padding(10) };
+        spawns.Controls.Add(_spawns);
+        _tabs.TabPages.AddRange([scripts, spawns]);
+        Controls.Add(_tabs);
         Busy(false);
     }
 
