@@ -86,7 +86,9 @@ internal static class Program
         string stale = Sample(target, "启动/游戏标题.txt", "旧标题");
         string unchanged = Sample(target, "启动/公告.txt", "欢迎来到沙城");
         string backup = Path.Combine(client, "界面回退", "沙城 春");
+        string lockPath = Sample(backup, "安装中.lock", "");
         Run(0, "--安装", output, client);
+        Check(!File.Exists(lockPath), "安装可接手断电遗留的空锁，完成后释放");
         string batch = Directory.GetDirectories(backup).Single();
         Check(File.Exists(Path.Combine(batch, "回退清单.json")) && !File.Exists(Path.Combine(batch, "启动/公告.txt")),
             "保存清单且不备份未改的文件");
@@ -95,11 +97,23 @@ internal static class Program
         Check(Directory.GetDirectories(backup).Length == 1, "同版再装不覆盖上次备份");
         Check(File.ReadAllText(old) == layout && File.ReadAllText(extra) == "原样", "更新指定套名并保留无关文件");
         Check(File.ReadAllBytes(Path.Combine(target, "图/30005.png")).SequenceEqual(File.ReadAllBytes(png)), "按原图安装");
+        // 父进程模拟另一个工具正在操作同一套界面。子进程不能安装或退回，也不能先删掉锁。
+        using (var owner = new FileStream(lockPath, FileMode.CreateNew, FileAccess.ReadWrite,
+                   FileShare.None, 1, FileOptions.DeleteOnClose))
+        {
+            const string busyMessage = "另一个界面包工具";
+            Check(Run(1, "--安装", output, client).Contains(busyMessage), "同时安装给出中文占用提示");
+            Check(Run(1, "--退回", client, "沙城 春").Contains(busyMessage), "同时退回给出中文占用提示");
+            Check(File.Exists(lockPath) && File.ReadAllText(old) == layout &&
+                  File.Exists(Path.Combine(batch, "回退清单.json")), "占用时保留锁、现有界面和回退记录");
+        }
         File.WriteAllText(old, "装好后自改");
         Run(1, "--退回", client, "沙城 春");
         Check(File.ReadAllText(old) == "装好后自改", "保护玩家后来改过的文件");
         File.WriteAllText(old, layout);
+        File.WriteAllBytes(lockPath, []);
         Run(0, "--退回", client, "沙城 春");
+        Check(!File.Exists(lockPath), "退回可接手断电遗留的空锁，完成后释放");
         Check(File.ReadAllText(old) == "[标准/窗口]\n位置=1,2" && File.ReadAllText(extra) == "原样", "恢复旧内容");
         Check(!File.Exists(Path.Combine(target, "图/30005.png")), "退掉这一批新装的文件");
         Check(File.ReadAllText(stale) == "旧标题" && File.ReadAllText(unchanged) == "欢迎来到沙城", "旧版独有内容还原");
@@ -182,7 +196,9 @@ internal static class Program
         string last = Directory.EnumerateDirectories(history).OrderDescending(StringComparer.Ordinal).First();
         File.Move(Path.Combine(last, "回退清单.json"), Path.Combine(last, "准备清单.json"));
         File.Delete(Path.Combine(busySet, "启动/游戏标题.txt"));
-        Run(1, "--安装", output, busy);
+        string interrupted = Sample(history, "安装中.lock", "");
+        Check(Run(1, "--安装", output, busy).Contains("上次安装中断"), "遗留锁不遮住待恢复的准备清单");
+        File.WriteAllBytes(interrupted, []);
         Check(File.Exists(Path.Combine(busySet, "启动/游戏图标.png")), "未恢复前不能再装别的版本");
         Run(0, "--退回", busy, "沙城 春");
         Check(File.ReadAllText(notice) == "欢迎来到沙城" && !File.Exists(Path.Combine(busySet, "启动/游戏标题.txt")), "按批次退到第一版");

@@ -97,8 +97,17 @@ internal static class SkinInstall
     private static FileStream Lock(string store)
     {
         Directory.CreateDirectory(store);
-        return new FileStream(SkinPaths.Plain(Path.Combine(store, "安装中.lock")), FileMode.CreateNew,
-            FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        string path = SkinPaths.Plain(Path.Combine(store, "安装中.lock"));
+        try
+        {
+            // 断电可能留下文件，是否占用由独占句柄决定。
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33)
+        {
+            throw new InvalidOperationException("另一个界面包工具正在安装或退回这套界面，请等它完成后再试。", error);
+        }
     }
 
     private static string? Latest(string store, string kind) =>
