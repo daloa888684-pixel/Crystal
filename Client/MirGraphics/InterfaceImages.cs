@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using Client.MirControls;
@@ -106,26 +105,7 @@ internal sealed class InterfaceImages : IDisposable
     private static byte[] Decode(string path, Size size)
     {
         using var file = File.OpenRead(path);
-        // 先限制文件和画布，再交给解码器，不能按输入文件声明的任意尺寸分配。
-        if (file.Length < 45 || file.Length > 4L * size.Width * size.Height + 1048576)
-            throw new InvalidDataException("PNG 文件长度异常");
-        Span<byte> header = stackalloc byte[24];
-        file.ReadExactly(header);
-        if (BinaryPrimitives.ReadUInt64BigEndian(header) != 0x89504E470D0A1A0A ||
-            BinaryPrimitives.ReadUInt32BigEndian(header[8..]) != 13 ||
-            !header[12..16].SequenceEqual("IHDR"u8))
-            throw new InvalidDataException("不是 PNG 文件");
-        if (BinaryPrimitives.ReadInt32BigEndian(header[16..]) != size.Width ||
-            BinaryPrimitives.ReadInt32BigEndian(header[20..]) != size.Height)
-            throw new InvalidDataException($"尺寸应为 {size.Width}×{size.Height}，包括透明边");
-        file.Seek(-12, SeekOrigin.End);
-        file.ReadExactly(header[..12]);
-        if (BinaryPrimitives.ReadUInt32BigEndian(header) != 0 ||
-            BinaryPrimitives.ReadUInt64BigEndian(header[4..]) != 0x49454E44AE426082)
-            throw new InvalidDataException("PNG 结尾不完整");
-        file.Position = 0;
-        using var image = (Bitmap)Image.FromStream(file, false, true);
-        if (image.Size != size) throw new InvalidDataException("图片尺寸和文件头不符");
+        using var image = InterfacePng.Open(file, size);
         int stride = size.Width * 4;
         var pixels = new byte[stride * size.Height];
         var data = image.LockBits(new Rectangle(Point.Empty, size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
