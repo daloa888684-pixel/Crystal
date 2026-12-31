@@ -4,13 +4,14 @@ using System.Drawing;
 public enum InterfacePanel
 {
     None, Bottom, Bag, Character, Npc, NpcOptions,
-    Chat, MiniMap, Skills, Shop, Storage, Login, Selection
+    Chat, MiniMap, Skills, Shop, Storage, Login, Selection,
+    Group, Guild, Trade, Recycle, AutoPlay, GameShop, Ranking, Mail, Stall
 }
 
 /// <summary>一张 PNG 的编号及完整画布大小，包括透明边。空号永不挪作别用。</summary>
 public readonly record struct InterfaceImageId(int Number, Size Canvas);
 
-public static class InterfaceImageIds
+public static partial class InterfaceImageIds
 {
     private static readonly Dictionary<(InterfacePanel Panel, string Library, int Index, bool Alternate, int Slot), InterfaceImageId> Images = new();
 
@@ -20,7 +21,9 @@ public static class InterfaceImageIds
         bool pressed = false, bool hovered = false, int slot = 0)
     {
         // 滑块的悬停与按下、仓库页签的平常与悬停共用原图，PNG 各自留号。
-        bool alternate = panel is (InterfacePanel.Npc or InterfacePanel.Shop) && library == "Prguse2" && index == 206 && pressed ||
+        bool alternate = panel is (InterfacePanel.Npc or InterfacePanel.Shop or InterfacePanel.GameShop or InterfacePanel.Ranking) &&
+                library == "Prguse2" && index == 206 && pressed ||
+            panel == InterfacePanel.Guild && slot == 1 && library == "Prguse2" && index == 206 && pressed ||
             panel == InterfacePanel.Storage && library == "Title" && index is (743 or 745) && hovered;
         // 空位按位置区分，有人时按职业和选中状态显示。
         if (panel == InterfacePanel.Selection && library == "Title") slot = 0;
@@ -78,6 +81,8 @@ public static class InterfaceImageIds
             new(24, 25), new(24, 21), new(16, 15), new(8, 7)];
         for (int i = 0; i < frames.Length; i++)
             Add(31612 + i, frames[i].Width, frames[i].Height, p, 410 + i);
+
+        RegisterCommunityImages();
 
         panel = InterfacePanel.Character;
         Add(32000, 264, 380, title, 504);

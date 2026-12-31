@@ -952,7 +952,13 @@ namespace Client.MirScenes.Dialogs
             PositionBar.MouseUp += (o, e) => RefreshInterface();
 
             #endregion
+            foreach (var remove in MembersDelete) remove.SkinSlot = 1;
+            UpButton.SkinSlot = DownButton.SkinSlot = PositionBar.SkinSlot = 1;
+            CommunityLayout.Bind(this, InterfacePanel.Guild, () => LayoutState);
         }
+
+        private byte _leftPage, _rightPage;
+        private string LayoutState => CommunityLayouts.States(nameof(GuildDialog))[_rightPage * 4 + _leftPage];
         #endregion
 
         public void RequestBuff(byte Id)
@@ -1769,7 +1775,8 @@ namespace Client.MirScenes.Dialogs
             }
             if (StatusExpBar.Library == null) return;
 
-            StatusExpBar.Library.Draw(424, StatusExpBar.DisplayLocation, new Size(260, 22), Color.White);
+            if (InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Guild, StatusExpBar.Library, 424, StatusExpBar.DisplayLocation) != true)
+                StatusExpBar.Library.Draw(424, StatusExpBar.DisplayLocation, new Size(260, 22), Color.White);
 
             double percent = GameScene.Scene.GuildDialog.Experience / (double)GameScene.Scene.GuildDialog.MaxExperience;
             StatusExpLabel.Text = string.Format("{0:#0.##%}", percent);
@@ -1780,7 +1787,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size((int)((260 - 3) * percent), 22)
             };
 
-            StatusExpBar.Library.Draw(StatusExpBar.Index, section, StatusExpBar.DisplayLocation, Color.White, false);
+            InterfaceImages.DrawPart(InterfacePanel.Guild, StatusExpBar.Library, StatusExpBar.Index, section, StatusExpBar.DisplayLocation);
 
         }
         #endregion
@@ -2101,6 +2108,8 @@ namespace Client.MirScenes.Dialogs
                     BuffButton.Index = 96;
                     break;
             }
+            if (Rpageid <= 1) _rightPage = Rpageid;
+            CommunityLayout.Reload(this, LayoutState);
         }
         public void LeftDialog(byte Lpageid)
         {
@@ -2137,6 +2146,8 @@ namespace Client.MirScenes.Dialogs
                     RequestUpdateMembers();
                     break;
             }
+            if (Lpageid <= 3) _leftPage = Lpageid;
+            CommunityLayout.Reload(this, LayoutState);
         }
         public void StatusChanged(GuildRankOptions status)
         {
