@@ -36,6 +36,7 @@ if (args is ["--扫描", var version, ..])
 // --点按钮：只跑“搬来的脚本逐个按钮点一遍”，每个按钮的结果都列出来。
 // --走一遍 测试服文件夹 店主 买什么 打什么 掉什么：机器人进去走一遍。
 if (args is [TrialStart.Argument, var place2, var file2]) return TrialStart.Host(place2, file2);
+if (args is ["--按钮试开", var clickSample]) return Clicks.Host(clickSample);
 if (args is [Walk.HostArgument, var place3, var port])
 {
     // 父进程按 UTF-8 读试开结果，隐藏窗口时系统的默认代码页可能不同。
@@ -89,6 +90,13 @@ try
     }
     if (args is ["--个人菜单自检"]) { await ScriptButtonTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--菜单配置自检"]) { ScriptButtonTests.Config(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--拾取试走"])
+    {
+        CheckPickupSteps();
+        await ImportTests.Run(work, self, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--成品自检"] or ["--成品试走"])
     {
         var sample = SafetyTests.Products(work, Check);
@@ -159,6 +167,7 @@ try
     await MapQuestTests.Run(work, self, Check);
     SiegeImportTests.Run(work, Check);
     await ImportedWearTests.Play(EquipmentMigrationTests.Run(work, Check), self, Check);
+    CheckPickupSteps();
     await ImportTests.Run(work, self, Check);
     await ItemUseTests.Run(work, self, Check);
     await QuickTrialTests.Run(work, self, Check);
@@ -167,6 +176,23 @@ try
 finally { Directory.Delete(work, true); }
 Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
 return failed == 0 ? 0 : 1;
+
+void CheckPickupSteps()
+{
+    var from = new System.Drawing.Point(20, 20);
+    for (int i = 0; i < 8; i++)
+    {
+        var ahead = Functions.PointMove(from, (MirDirection)i, 1);
+        var target = Functions.PointMove(from, (MirDirection)i, 2);
+        var side = Walk.NextStep(from, target, p => p == ahead);
+        var other = Walk.NextStep(from, target, p => p == ahead || p == side);
+        Check($"拾取直走和两侧绕开 {i}", Walk.NextStep(from, target, _ => false) == ahead &&
+            side != ahead && other != ahead && other != side &&
+            Functions.MaxDistance(from, side) == 1 && Functions.MaxDistance(from, other) == 1);
+    }
+    Check("原地和四周被挡时不乱走", Walk.NextStep(from, from, _ => false) == from &&
+        Walk.NextStep(from, new System.Drawing.Point(22, 20), _ => true) == from);
+}
 
 // ---------- 编码和加密 ----------
 void Encodings()
