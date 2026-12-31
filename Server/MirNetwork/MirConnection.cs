@@ -128,7 +128,7 @@ namespace Server.MirNetwork
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
-            _sendList.Enqueue(new S.Connected());
+            _sendList.Enqueue(new S.Connected { AllowedClasses = Settings.OpenCreationClasses });
             _retryList = new Queue<Packet>();
 
             Connected = true;
@@ -1253,7 +1253,7 @@ namespace Server.MirNetwork
         internal void CancelCrossSiegeDetach()
         {
             leavingForCrossSiege = false;
-            Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo() });
+            Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo(), AllowedClasses = Settings.OpenCreationClasses });
         }
 
         internal bool ReturnFromCrossSiege()
@@ -1445,7 +1445,7 @@ namespace Server.MirNetwork
                 Stage = GameStage.Select;
                 Player = null;
 
-                Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo() });
+                Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo(), AllowedClasses = Settings.OpenCreationClasses });
             }
             else if (Stage == GameStage.Observer)
             {
@@ -1455,7 +1455,7 @@ namespace Server.MirNetwork
                 Observing = null;
                 Stage = GameStage.Select;
 
-                Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo() });
+                Enqueue(new S.LogOutSuccess { Characters = Account.GetSelectInfo(), AllowedClasses = Settings.OpenCreationClasses });
             }
         }
 

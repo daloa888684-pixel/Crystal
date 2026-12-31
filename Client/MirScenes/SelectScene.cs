@@ -11,6 +11,7 @@ namespace Client.MirScenes
     {
         public MirImageControl Background, Title;
         private NewCharacterDialog _character;
+        private readonly CreationClasses _creationClasses;
 
         public MirLabel ServerLabel;
         public MirAnimatedControl CharacterDisplay;
@@ -20,8 +21,9 @@ namespace Client.MirScenes
         public List<SelectInfo> Characters = new List<SelectInfo>();
         private int _selected;
 
-        public SelectScene(List<SelectInfo> characters)
+        public SelectScene(List<SelectInfo> characters, CreationClasses creationClasses = CreationClasses.All)
         {
+            _creationClasses = creationClasses & CreationClasses.All;
             SoundManager.PlayMusic(SoundList.SelectMusic, true);
             Disposing += (o, e) => SoundManager.StopMusic();
 
@@ -74,6 +76,7 @@ namespace Client.MirScenes
 
             NewCharacterButton = new MirButton
             {
+                Visible = _creationClasses != CreationClasses.None,
                 SkinPanel = InterfacePanel.Selection,
                 HoverIndex = 344,
                 Index = 343,
@@ -252,12 +255,14 @@ namespace Client.MirScenes
 
         private void OpenNewCharacterDialog()
         {
+            if (_creationClasses == CreationClasses.None) return;
             if (_character == null || _character.IsDisposed)
             {
-                _character = new NewCharacterDialog { Parent = this };
+                _character = new NewCharacterDialog(_creationClasses) { Parent = this };
 
                 _character.OnCreateCharacter += (o, e) =>
                 {
+                    if (!_creationClasses.Allows(_character.Class)) return;
                     Network.Enqueue(new C.NewCharacter
                     {
                         Name = _character.NameTextBox.Text,
@@ -342,7 +347,8 @@ namespace Client.MirScenes
 
         private void NewCharacter(S.NewCharacter p)
         {
-            _character.OKButton.Enabled = true;
+            if (_character == null || _character.IsDisposed) return;
+            _character.OKButton.Enabled = _character.CanCreate;
 
             switch (p.Result)
             {
