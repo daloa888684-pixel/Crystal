@@ -652,6 +652,7 @@ namespace ServerPackets
         public bool AllowObserve;
         public bool Observer;
         public bool GlobalFastRun;
+        public IReadOnlyDictionary<Spell, SkillRankSettings> SkillRanks;
 
 
 
@@ -735,6 +736,7 @@ namespace ServerPackets
             AllowObserve = reader.ReadBoolean();
             Observer = reader.ReadBoolean();
             GlobalFastRun = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            SkillRanks = SkillRankSettings.Read(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -828,6 +830,7 @@ namespace ServerPackets
             writer.Write(AllowObserve);
             writer.Write(Observer);
             writer.Write(GlobalFastRun);
+            SkillRankSettings.Write(writer, SkillRanks);
         }
     }
 

@@ -3,6 +3,12 @@ using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
+if (args is ["--技能分重"])
+{
+    try { SkillRankHintChecks.Run(); }
+    catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
+    return;
+}
 bool panels = args is ["--主界面布局"];
 if (args.Length > 0 && !measure && !images && !panels)
 {

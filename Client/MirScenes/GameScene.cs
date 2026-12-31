@@ -102,6 +102,7 @@ namespace Client.MirScenes
         public HeroBehaviourPanel HeroBehaviourPanel;
         public SocketDialog SocketDialog;
 
+        private IReadOnlyDictionary<Spell, SkillRankSettings> _skillRanks;
         public List<SkillBarDialog> SkillBarDialogs = new List<SkillBarDialog>();
         public ChatOptionDialog ChatOptionDialog;
         public ChatNoticeDialog ChatNoticeDialog;
@@ -2468,6 +2469,8 @@ namespace Client.MirScenes
         private void UserInformation(S.UserInformation p)
         {
             User = new UserObject(p.ObjectID);
+            _skillRanks = p.SkillRanks;
+            foreach (var magic in p.Magics) SkillRankHints.Apply(magic, _skillRanks);
             User.Load(p);
             MainDialog.PModeLabel.Visible = User.Class == MirClass.Wizard || User.Class == MirClass.Taoist;
             HasHero = p.HasHero;
@@ -4894,6 +4897,7 @@ namespace Client.MirScenes
             if (p.Hero)
                 actor = Hero;
 
+            if (!p.Hero) SkillRankHints.Apply(magic, _skillRanks);
             actor.Magics.Add(magic);
             actor.RefreshStats();
             foreach (SkillBarDialog Bar in SkillBarDialogs)
@@ -4925,6 +4929,11 @@ namespace Client.MirScenes
                 if (magic.Level != p.Level)
                 {
                     magic.Level = p.Level;
+                    if (actor == User && magic.RankSettings != null)
+                    {
+                        SkillRankHints.Apply(magic, _skillRanks);
+                        foreach (var bar in SkillBarDialogs) bar.Update();
+                    }
                     actor.RefreshStats();
                 }
 
@@ -4954,7 +4963,10 @@ namespace Client.MirScenes
                 magic = Hero.GetMagic(p.Spell);
             else
                 magic = User.GetMagic(p.Spell);
-            if (magic != null) magic.Delay = p.Delay;
+            if (magic == null) return;
+            magic.Delay = p.Delay;
+            if (magic.RankSettings != null)
+                foreach (var bar in SkillBarDialogs) bar.Update();
         }
 
         private void MagicCast(S.MagicCast p)
@@ -12321,6 +12333,13 @@ namespace Client.MirScenes
             User.QueuedAction = new QueuedAction { Action = MirAction.Walking, Direction = direction, Location = Functions.PointMove(User.CurrentLocation, direction, 1) };
         }
 
+        internal static bool SkillCoolingDown(ClientMagic magic, long now)
+        {
+            long ready = magic.CastTime + magic.Delay;
+            // 配了分重冷却的技能与服务端同一毫秒放行，未配置的沿用原判断。
+            return now < ready || now == ready && magic.RankSettings?.At(SkillRankSettings.Field.Cooldown, magic.Level) == null;
+        }
+
         public void UseMagic(ClientMagic magic, UserObject actor)
         {
             if (CMain.Time < GameScene.SpellTime || actor.Poison.HasFlag(PoisonType.Stun) ||
@@ -12330,7 +12349,7 @@ namespace Client.MirScenes
                 return;
             }
 
-            if ((CMain.Time <= magic.CastTime + magic.Delay))
+            if (SkillCoolingDown(magic, CMain.Time))
             {
                 if (CMain.Time >= OutputDelay)
                 {
