@@ -160,7 +160,12 @@ public partial class NPCSegment
     private static void ClassicGomExtra(PlayerObject player, MapObject target, Sweep sweep, long lost)
     {
         int gain = (int)Math.Min(int.MaxValue, lost * Math.Min(sweep.ExtraValue, 100) / 100);
-        if (sweep.Extra == 5 && !player.Dead) player.ChangeHP(gain);
+        if (sweep.Extra == 5 && !player.Dead)
+        {
+            int before = player.HP;
+            player.ChangeHP(gain);
+            player.ShowDrain(before);
+        }
         else if (sweep.Extra == 6 && !player.Dead) player.ChangeMP(gain);
         // 城门、城墙、守城弓箭手只掉血：推开、中毒这些都不给。
         if (target.Dead || target.Node == null || target is Wall or CastleGate or ConquestArcher) return;

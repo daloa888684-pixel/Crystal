@@ -5,6 +5,7 @@ using System.Text;
 public sealed class LayoutSection
 {
     public int Line { get; init; }
+    public CombatNames Combat { get; init; }
     public int LocationLine { get; internal set; }
     public Point? Location { get; internal set; }
     public int SizeLine { get; internal set; }
@@ -92,7 +93,11 @@ public sealed class LayoutFile
                 else if (file._sections.ContainsKey(name)) Report(number, $"「{name}」前面写过了，这一段不用");
                 else
                 {
-                    file._sections[name] = section = new LayoutSection { Line = number };
+                    file._sections[name] = section = new LayoutSection
+                    {
+                        Line = number,
+                        Combat = name == CombatNames.Section ? new CombatNames() : null
+                    };
                     seen = new Dictionary<string, int>();
                     grids.Add((section, seen));
                     skipping = false;
@@ -114,7 +119,7 @@ public sealed class LayoutFile
                 Report(number, $"「{key}」在这一段写了两遍，用前面那个");
                 continue;
             }
-            string problem = Set(section, key, value, number);
+            string problem = section.Combat != null ? section.Combat.Set(key, value) : Set(section, key, value, number);
             if (problem != null) Report(number, problem);
         }
 
