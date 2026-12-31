@@ -83,6 +83,8 @@ namespace Server.MirEnvir
             HiddenPlace = reader.ReadString("Format", "HiddenPlace", HiddenPlace);
 
             LoadBossList();
+            // 首次启动时设置先于怪物库读取，等库加载完成再按编号核对。运行中重载则在此同步刷新。
+            if (Envir.MonsterInfoList.Count > 0) BossPlay.Load(Envir);
 
             BossCache.Clear();
             _nextRebuild = 0;
@@ -256,12 +258,16 @@ namespace Server.MirEnvir
         {
             if (!Enabled || !KillNotice || monster?.Info == null || monster.Master != null) return;
             if (monster.CurrentMap != null && monster.CurrentMap.DungeonInstance) return; //副本里的怪不算世界 BOSS（合并 #18 副本）
-            if (!IsBoss(monster.Info)) return;
+            string notice = BossPlay.For(monster.Info)?.KillNotice;
+            if (notice == "关" || notice == null && !IsBoss(monster.Info)) return;
 
             string killer = KillerName(monster.EXPOwner) ?? KillerName(monster.LastHitter);
             if (killer == null) return; //没人打死（比如被 GM 清掉、自然消失），不公告
 
-            Broadcast(Format(KillFormat, BossName(monster.Info), monster.CurrentMap, monster.CurrentLocation, killer), KillChatType);
+            string format = notice is null or "开" ? KillFormat : notice;
+            if (notice != null && (!ShowMap || !ShowCoords))
+                format = format.Replace("{x}", HiddenPlace).Replace("{y}", HiddenPlace);
+            Broadcast(Format(format, BossName(monster.Info), monster.CurrentMap, monster.CurrentLocation, killer), KillChatType);
         }
 
         private static string KillerName(MapObject ob)

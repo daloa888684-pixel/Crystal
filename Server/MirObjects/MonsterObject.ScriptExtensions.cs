@@ -215,7 +215,7 @@ namespace Server.MirObjects
 
         internal void ScriptReDrop(PlayerObject player)
         {
-            if (_scriptCorpseRolled || !CanReDrop(player)) return;
+            if (_bossCorpse != null || _scriptCorpseRolled || !CanReDrop(player)) return;
             _scriptCorpseRolled = true;
             Drop();
         }

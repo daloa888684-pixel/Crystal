@@ -641,6 +641,21 @@ namespace Server.MirDatabase
             return reward;
         }
 
+        // 先按原规则选出组内物品，再剔除任务行和需要执行脚本的物品。不为被剔除的行另抽一件。
+        internal DropRewardInfo CorpseDrop(int itemBonus, int goldBonus, double multiplier)
+        {
+            if (QuestRequired || Page != null) return null;
+            var result = Roll(itemBonus, goldBonus, multiplier);
+            if (result == null) return null;
+            for (int i = result.Items.Count - 1; i >= 0; i--)
+            {
+                if (!result.Sources[i].QuestRequired && result.Sources[i].Page == null) continue;
+                result.Items.RemoveAt(i);
+                result.Sources.RemoveAt(i);
+            }
+            return result;
+        }
+
         private DropRewardInfo Roll(int itemDropRatePercentOffset, int goldDropRatePercentOffset, double mapMultiplier)
         {
             int rate = (int)(Chance / (Settings.DropRate));

@@ -3465,6 +3465,7 @@ namespace Server.MirObjects
                             if (monster == null) return;
                             monster.Direction = 0;
                             monster.ActionTime = Envir.Time + 1000;
+                            monster.SpawnedByScript = true;
                             monster.Spawn(map, new Point(Param2, Param3));
                         }
                         break;
@@ -4417,6 +4418,7 @@ namespace Server.MirObjects
                                 if (monster == null) return;
                                 monster.Direction = 0;
                                 monster.ActionTime = Envir.Time + 1000;
+                                monster.SpawnedByScript = true;
                                 monster.Spawn(targetmap, new Point(Param2, Param3));
                             }
                         }
@@ -5540,6 +5542,7 @@ namespace Server.MirObjects
                                 if (mob == null) return;
                                 mob.Direction = 0;
                                 mob.ActionTime = Envir.Time + 1000;
+                                mob.SpawnedByScript = true;
                                 mob.Spawn(map, new Point(Param2, Param3));
                             }
                         }

@@ -566,6 +566,7 @@ namespace Server.MirObjects
 
         public int HP;
         internal byte ScriptMapMarker;
+        internal bool SpawnedByScript;
         internal Color? ScriptMapNameColour;
 
         public ushort MoveSpeed;
@@ -1049,7 +1050,9 @@ namespace Server.MirObjects
             if (EXPOwner != null && EXPOwner.Node != null && Master == null && (EXPOwner.Race == ObjectType.Player || EXPOwner.Race == ObjectType.Hero))
             {
                 if (GetAttacker(EXPOwner) is PlayerObject recipient) recipient.GomLastKilledMonster = Info;
-                EXPOwner.WinExp(Experience, Level);
+                // 只认专门标出的脚本护卫，绕开经验保底；自然刷新的同号怪仍按原算法结算。
+                if (!(SpawnedByScript && Info.Experience == 0 && CurrentMap?.DungeonInstance == false && BossPlay.For(Info)?.ZeroGuard == true))
+                    EXPOwner.WinExp(Experience, Level);
 
                 if (EXPOwner.Race != ObjectType.Hero)
                 {
@@ -1105,6 +1108,7 @@ namespace Server.MirObjects
         {
             if (!Dead) return;
 
+            _bossCorpse = null;
             SetHP(hp);
 
             Dead = false;
@@ -1177,7 +1181,11 @@ namespace Server.MirObjects
             return result;
         }
 
-        protected virtual void Drop() => DropAtRate(1);
+        protected virtual void Drop()
+        {
+            DropAtRate(1);
+            PrepareBossCorpse();
+        }
 
         internal static void ScatterScriptLoot(PlayerObject player, MonsterInfo loot, int ratePercent)
         {
@@ -1203,7 +1211,7 @@ namespace Server.MirObjects
             dropper.DropAtRate(rate);
         }
 
-        private void DropAtRate(double rate)
+        private void DropAtRate(double rate, int? corpseTenths = null)
         {
             if (CurrentMap.Info.NoDropMonster)
                 return;
@@ -1222,7 +1230,11 @@ namespace Server.MirObjects
             {
                 DropInfo drop = Info.Drops[i];
 
-                var reward = drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier, EXPOwner as PlayerObject, this);
+                // 每个顶层掉落行或组只打一次折，组内仍用原表几率，避免把十折以下都取整成同一档。
+                if (corpseTenths is int chance && chance < 10 && Envir.Random.Next(10) >= chance) continue;
+                var reward = corpseTenths.HasValue
+                    ? drop.CorpseDrop(totalItemBonus, totalGoldBonus, mapMultiplier)
+                    : drop.AttemptDrop(totalItemBonus, totalGoldBonus, mapMultiplier, EXPOwner as PlayerObject, this);
 
                 if (reward != null)
                 {
@@ -1244,7 +1256,7 @@ namespace Server.MirObjects
                             item.GMMade = true;
                         }
 
-                        if (EXPOwner != null && EXPOwner.Race == ObjectType.Player)
+                        if (!corpseTenths.HasValue && EXPOwner != null && EXPOwner.Race == ObjectType.Player)
                         {
                             PlayerObject ob = (PlayerObject)EXPOwner;
 
@@ -1259,7 +1271,7 @@ namespace Server.MirObjects
                         var result = DropVisibility.TryMonsterDrop(item, () => DropItem(item)
                             ? DropVisibility.DropResult.Dropped : DropVisibility.DropResult.Failed);
                         if (result == DropVisibility.DropResult.Failed) continue;
-                        if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate)
+                        if (result == DropVisibility.DropResult.Dropped && !_scriptLootTemplate && !corpseTenths.HasValue)
                             ScriptTriggers.OnMonsterItemDropped(this, item);
                     }
                 }
@@ -3733,6 +3745,7 @@ namespace Server.MirObjects
         }
         public override void Despawn()
         {
+            _bossCorpse = null;
             SlaveList.Clear();
             base.Despawn();
         }
