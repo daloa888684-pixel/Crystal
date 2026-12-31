@@ -53,30 +53,49 @@ public sealed partial class Rewriter
         if (!line.Contains('$')) return null;
         line = VariableTokens(line, out bool refused);
         if (refused) return UnclearVariable;
-        if (command is not ("MOV" or "INC" or "DEC" or "SETSTRINGBLANK" or "GAMEGOLD")) return null;
-
-        string[] parts = Spaces.Split(line);
-        if (parts.Length < 2) return null;
-        if (command != "GAMEGOLD")
-        {
-            string target = parts[1];
-            bool wrapped = target.StartsWith("$(") && target.EndsWith(')');
-            if (wrapped || target.Length > 2 && target[1] == '$' && target.Contains('-'))
-            {
-                if (VariableName(wrapped ? target[2..^1] : target, command is "INC" or "DEC") is not { } name)
-                    return UnclearVariable;
-                line = parts[0] + " " + name + line[(parts[0].Length + 1 + target.Length)..];
-            }
-        }
-        if (parts.Length < 3 || !(command == "SETSTRINGBLANK" || command == "GAMEGOLD" && parts[1] == "+"))
+        if (command is not ("MOV" or "INC" or "DEC" or "SETSTRINGBLANK" or "GAMEGOLD" or "GETRANDOMTEXT" or "GETRANDOMLINETEXT"))
             return null;
-        string amount = parts[2];
-        bool parens = amount.StartsWith("$(") && amount.EndsWith(')');
-        if (!parens && !amount.StartsWith("N$", StringComparison.OrdinalIgnoreCase)) return null;
-        if (VariableName(parens ? amount[2..^1] : amount, true) is not { } value) return UnclearVariable;
-        string[] updated = Spaces.Split(line);
-        updated[2] = $"<$STR({value})>";
-        line = string.Join(' ', updated);
+
+        // Tidy 已统一引号外的分隔符。带空格的文本和取行文件名仍分别占一个参数。
+        string[] parts = Regex.Matches(line, @"""[^""]*""|\S+").Select(m => m.Value).ToArray();
+        if (parts.Length < 2) return null;
+
+        static bool Reference(string token) => token.StartsWith("$(", StringComparison.Ordinal) ||
+            token.Length > 2 && token[1] == '$' && char.ToUpperInvariant(token[0]) is 'N' or 'S' && token.Contains('-');
+
+        // 接收变量保留名字。数值参数显式取值，算术命令的右值则由 MapVariables 和引擎的变量读取规则处理。
+        bool ConvertAt(int index, bool number, bool expand = false)
+        {
+            if (index >= parts.Length) return true;
+            string token = parts[index];
+            if (!Reference(token) && !(expand && token.StartsWith("N$", StringComparison.OrdinalIgnoreCase))) return true;
+            if (token.StartsWith("$(", StringComparison.Ordinal) && token.EndsWith(')')) token = token[2..^1];
+            if (VariableName(token, number) is not { } variable) return false;
+            parts[index] = expand ? $"<$STR({variable})>" : variable;
+            return true;
+        }
+
+        switch (command)
+        {
+            case "MOV" or "INC" or "DEC":
+                if (!ConvertAt(1, command == "DEC")) return UnclearVariable;
+                if (parts.Length > 2 && Reference(parts[2]))
+                {
+                    bool numeric = command == "DEC" || char.ToUpperInvariant(parts[1][0]) is not ('S' or 'T' or 'A');
+                    if (parts.Length != 3 || !ConvertAt(2, numeric)) return UnclearVariable;
+                }
+                break;
+            case "GETRANDOMTEXT" or "GETRANDOMLINETEXT":
+                if (!ConvertAt(2, false) || !ConvertAt(3, true, true)) return UnclearVariable;
+                break;
+            case "SETSTRINGBLANK":
+                if (!ConvertAt(1, false) || !ConvertAt(2, true, true) || !ConvertAt(3, true, true)) return UnclearVariable;
+                break;
+            case "GAMEGOLD":
+                if (parts[1] == "+" && !ConvertAt(2, true, true)) return UnclearVariable;
+                break;
+        }
+        line = string.Join(' ', parts);
         return null;
     }
 }
