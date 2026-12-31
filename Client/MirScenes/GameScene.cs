@@ -625,7 +625,7 @@ namespace Client.MirScenes
                     case KeybindOptions.HeroSkill8: UseSpell(24); break;
                     case KeybindOptions.Inventory:
                     case KeybindOptions.Inventory2:
-                        if (!InventoryDialog.Visible) InventoryDialog.Show();
+                        if (!InventoryDialog.Visible) OpenPlayerBag();
                         else InventoryDialog.Hide();
                         break;
                     case KeybindOptions.Equipment:
@@ -1417,13 +1417,7 @@ namespace Client.MirScenes
                     Bar.Hide();
             }
 
-            for (int i = 0; i < Scene.SkillBarDialogs.Count; i++)
-            {
-                if (i * 2 > Settings.SkillbarLocation.Length) break;
-                if ((Settings.SkillbarLocation[i, 0] > Settings.Resolution - 100) || (Settings.SkillbarLocation[i, 1] > 700))
-                    continue; //in theory you'd want the y coord to be validated based on resolution, but since client only allows for wider screens and not higher :(
-                Scene.SkillBarDialogs[i].Location = new Point(Settings.SkillbarLocation[i, 0], Settings.SkillbarLocation[i, 1]);
-            }
+            SavedWindows?.CheckScreen();
 
             if (Settings.DuraView)
                 CharacterDuraPanel.Show();
@@ -2483,6 +2477,7 @@ namespace Client.MirScenes
                 Bar.Update();
             AllowObserve = p.AllowObserve;
             Observing = p.Observer;
+            BindWindowPositions(p);
         }
         private void UserSlotsRefresh(S.UserSlotsRefresh p)
         {
