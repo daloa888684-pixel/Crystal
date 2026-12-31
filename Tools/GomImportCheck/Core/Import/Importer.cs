@@ -832,6 +832,11 @@ public sealed partial class Importer
 
     private void ImportMagics()
     {
+        // 脚本可以查技能表里没有的招，单独列出原行供核对。
+        foreach (var check in _scan.Findings.Where(f => f.Confirm && f.Outcome != Outcome.No &&
+                     f.Name is "CHECKSKILL" or "CHECKMAGIC"))
+            Note("技能判断", check.Before, $"{check.File} 第 {check.Line} 行，{check.Note}");
+
         var seen = new Dictionary<Spell, string>();
         var missing = new List<(string Name, string Job, string Where, string Issue)>();
         foreach (var table in _scan.Database.MagicTables)

@@ -93,17 +93,17 @@ public partial class NPCSegment
     private bool CheckSkill(PlayerObject player, IList<string> p)
     {
         var magic = GomFindMagic(player, p[1]);
-        long rank = magic == null ? 0 : ScriptVars.GetInt(player, SkillRankKey(magic));
+        if (magic == null) return false;
+        long rank = ScriptVars.GetInt(player, SkillRankKey(magic));
         if (rank is < 0 or > MaxSkillRank)
         {
             ScriptPoint.Reject("CHECKSKILL 已存重数超出零至十重");
             return false;
         }
         if (p[5].Length > 0 && ScriptVars.TryParseTarget(p[5], out var levelVar))
-            ScriptVars.SetInt(player, levelVar, magic?.Level ?? 0);
+            ScriptVars.SetInt(player, levelVar, magic.Level);
         if (p[6].Length > 0 && ScriptVars.TryParseTarget(p[6], out var rankVar))
             ScriptVars.SetInt(player, rankVar, rank);
-        if (magic == null) return false;
         if (p[2].Length == 0) return true;
         if (!GomLong(p[3], out long wanted) || p[4] == "1" && wanted is < 0 or > MaxSkillRank)
         {
