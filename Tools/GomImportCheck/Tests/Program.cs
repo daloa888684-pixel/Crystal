@@ -214,8 +214,24 @@ void NamedReferences()
     Put("已有", "#ACT\nMOV N$GOM_N_星_H数 7\n");
     Put("同名", "#ACT\nMOV N$星-数 5\nGAMEGOLD + N$星-数\n");
     Put("说明", "#SAY\n图鉴 <$STR(N$星-数)>\n");
+    Put("正文", "#ACT\nMOV N$序号-今日 2\nINC S$来客-名 $(S1)\nMOV N12 $(N$序号-今日)\nDEC N12 $(N1)\n");
+    Put("冲突读取", "#ACT\nMOV N1 N$星-数\n");
+    Put("冲突行号", "#ACT\nGETRANDOMTEXT ..\\QuestDiary\\名-单.txt S1 $(N$星-数)\n");
+    Put("读名", "#ACT\nGETRANDOMLINETEXT ..\\QuestDiary\\名-单.txt S$来客-名 $(N$序号-今日) OLDMODE\n");
+    string data = Path.Combine(source, "Mir200", "Envir", "QuestDiary", "名-单.txt");
+    Directory.CreateDirectory(Path.GetDirectoryName(data)!);
+    File.WriteAllText(data, "山客\r\n江客\r\n", Samples.Utf8);
+    var original = File.ReadAllBytes(data);
     var result = Scanner.Scan(source);
     string Output(string name) => result.Output["Envir/NPCs/" + name + "-3.txt"];
+    Check("跨文件读取变量与指定行", Output("正文").Contains("MOV U5012 N$GOM_N_序号_H今日") &&
+        Output("正文").Contains("DEC U5012 <$STR(U5001)>") &&
+        Output("正文").Contains("INC S$GOM_S_来客_H名 <$STR(T5001)>") &&
+        Output("读名").Contains(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S$GOM_S_来客_H名 <$STR(N$GOM_N_序号_H今日)> OLDMODE") &&
+        !Output("读名").Contains("整页停用") && original.SequenceEqual(File.ReadAllBytes(data)));
+    foreach (string page in new[] { "冲突读取", "冲突行号" })
+        Check("引用改名冲突保留原行 " + page, result.Findings.Any(f => f.File.EndsWith(page + "-3.txt") &&
+            f.Line == 3 && f.Outcome == Outcome.No && f.Note.Contains("重名")));
     Check("不同文件里的读写同名", Output("问路").Contains("物品-说明 <$STR(N$GOM_N_步数_H今日)> <$STR(S$GOM_S_来客_H名)>") &&
         Output("记录").Contains("SETSTRINGBLANK S$GOM_S_来客_H名 <$STR(N$GOM_N_步数_H今日)> 1") &&
         !Output("记录").Contains("整页停用"));
@@ -248,6 +264,37 @@ void Rules()
     Line("GIVE 金币 500", Outcome.Auto, "GIVEGOLD 500");
     Line("TAKE 金币 500", Outcome.Auto, "TAKEGOLD 500");
     Line("MOV $(N12) 7", Outcome.Auto, "MOV U5012 7");
+    Line("MOV $(N2) $(N12)", Outcome.Auto, "MOV U5002 <$STR(U5012)>");
+    Line("MOV S1 $(S12)", Outcome.Auto, "MOV T5001 <$STR(T5012)>");
+    Line("INC $(N2) N$步数-今日", Outcome.Auto, "INC U5002 N$GOM_N_步数_H今日");
+    Line("DEC N$步数-今日 $(N2)", Outcome.Auto, "DEC N$GOM_N_步数_H今日 <$STR(U5002)>");
+    Line("MOV N1 $(N$步数-今日)", Outcome.Auto, "MOV U5001 N$GOM_N_步数_H今日");
+    Line("MOV S1 S$来客-名", Outcome.Auto, "MOV T5001 S$GOM_S_来客_H名");
+    Line("INC $(S1) 尾", Outcome.Auto, "INC T5001 尾");
+    Line("INC S$来客-名 $(S$称呼-后缀)", Outcome.Auto, "INC S$GOM_S_来客_H名 S$GOM_S_称呼_H后缀");
+    Line("MOV S1 \"$(N12) S$称呼-后缀\"", Outcome.Auto, "MOV T5001 \"$(N12) S$称呼-后缀\"");
+    Line("INC S$来客-名 \"有  两格\"", Outcome.Auto, "INC S$GOM_S_来客_H名 \"有  两格\"");
+    Line("MOV S1 名字-$(N12)", Outcome.Auto, "MOV T5001 名字-$(N12)");
+    Line("MOV N1 $(不确定)", Outcome.No);
+    Line("MOV N1 $(N12+3)", Outcome.No);
+    Line("INC N1 $(N1000)", Outcome.No);
+    Line("DEC N2 $(S12)", Outcome.No);
+    Line("DEC $(S2) 1", Outcome.No);
+    Line("MOV N1 N$错--名", Outcome.No);
+    Line("INC N1 $(N2) 3", Outcome.No);
+    Line("SETSTRINGBLANK $(S1) N$补-宽 $(N2)", Outcome.Auto, "SETSTRINGBLANK T5001 <$STR(N$GOM_N_补_H宽)> <$STR(U5002)>");
+    Line("SETSTRINGBLANK S1 $(N2) $(S1)", Outcome.No);
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt $(S12) $(N2)", Outcome.Auto,
+        @"GETRANDOMTEXT ..\QuestDiary\名-单.txt T5012 <$STR(U5002)>");
+    Line(@"GETRANDOMLINETEXT ..\QuestDiary\名-单.txt S$来客-名 N$第-行 OLDMODE", Outcome.Auto,
+        @"GETRANDOMTEXT ..\QuestDiary\名-单.txt S$GOM_S_来客_H名 <$STR(N$GOM_N_第_H行)> OLDMODE");
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt $(S$来客-名) OLDMODE", Outcome.Auto,
+        @"GETRANDOMTEXT ..\QuestDiary\名-单.txt S$GOM_S_来客_H名 OLDMODE");
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S1 $(S3)", Outcome.No);
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S1 $(行号)", Outcome.No);
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S1 $(N1) 2", Outcome.No);
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S1 1000001", Outcome.No);
+    Line(@"GETRANDOMTEXT ..\QuestDiary\名-单.txt S1 -1", Outcome.No);
     Line("INC $(U27) 2", Outcome.Auto, "INC U27 2");
     Line("DEC $(N$余量) 1", Outcome.Auto, "DEC N$余量 1");
     Line("MOV $(未定义) 3", Outcome.No);

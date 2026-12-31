@@ -171,7 +171,8 @@ internal static class EquipmentSyntaxTests
             [@Test]
             #ACT
             GIVE 样例匕首 1
-            MOV N1 1
+            MOV N2 1
+            MOV $(N1) $(N2)
             TAKEONITEM 样例匕首 <$STR(N1)>
             CHANGEITEMADDVALUE 1 6 = 2
             CHANGEITEMADDVALUE 1 7 = 3
