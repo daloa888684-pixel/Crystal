@@ -8,6 +8,14 @@ public static class PanelLayouts
         "ChatControlBar" => ["常规"],
         "ChatOptionDialog" => ["过滤", "背景"],
         "MiniMapDialog" => ["展开", "收起"],
+        "CharacterDialog" => ["装备", "属性", "状态", "技能"],
+        "SkillBarDialog" => ["第一条", "第二条"],
+        "AssignKeyPanel" or "CraftDialog" => ["常规"],
+        "NPCDialog" => ["短页", "长页"],
+        "BigButtonDialog" => ["多页"],
+        "NPCGoodsDialog" => ["主店", "子店", "制作列表"],
+        "NPCDropDialog" => ["出售", "修理", "特修", "分解"],
+        "StorageDialog" => ["第一页", "第二页未开", "第二页"],
         _ => []
     };
 
@@ -15,7 +23,19 @@ public static class PanelLayouts
     {
         if (control.StartsWith('_') || control.StartsWith("Hero", StringComparison.Ordinal) || control == "MentorButton")
             return "这个控件不接入布局";
-        if (control.Contains('[')) return "消息行、物品链接和任务标记由程序生成";
+        int bracket = control.IndexOf('[');
+        if (bracket >= 0)
+        {
+            // 只开放有固定槽位的组。单个装备格按部位定位，不把它们排成同一张网格。
+            return (window, control[..bracket]) switch
+            {
+                ("CharacterDialog", "Grid") when control.EndsWith(']') && int.TryParse(control.AsSpan(bracket + 1, control.Length - bracket - 2), out int slot)
+                    && slot is >= 0 and <= (int)EquipmentSlot.Stone => null,
+                ("CharacterDialog", "Magics") or ("AssignKeyPanel", "FKeys") => null,
+                ("StorageDialog" or "CraftDialog", "Grid") or ("SkillBarDialog" or "NPCGoodsDialog", "Cells") => null,
+                _ => "这一组控件由程序排列"
+            };
+        }
         return (window, control) switch
         {
             ("MainDialog", "HealthOrb" or "HealthLabel" or "ManaLabel" or "TopLabel" or "BottomLabel"
@@ -23,6 +43,10 @@ public static class PanelLayouts
             ("MainDialog" or "MiniMapDialog", "AModeLabel" or "PModeLabel" or "SModeLabel") => "模式文字跟随小地图",
             ("ChatDialog", "CountBar" or "PositionBar") => "滚动槽和滑块随聊天高度和消息数量变化",
             ("MiniMapDialog", "窗口") => "地图边框、绘图和点击寻路共用固定范围",
+            ("CharacterDialog", "ExtraButton" or "ExtraPanel" or "BagPanel") => "附加格子和入口按服务器设置排列",
+            ("NPCDialog" or "NPCGoodsDialog", "PositionBar") => "滚动滑块跟随当前显示的行",
+            ("NPCDialog", "BigButtonDialog") or ("BigButtonDialog", "窗口") => "大选项的范围取决于实际行数",
+            ("NPCDropDialog", "ItemCell" or "OldCell") => "物品格和点击范围由程序控制",
             _ => null
         };
     }
@@ -33,6 +57,12 @@ public static class PanelLayouts
             or "GuildButton" or "LoverButton" or "MentorButton",
         "ChatOptionDialog" => control is not ("窗口" or "CloseButton"),
         "MiniMapDialog" => control == "LightSetting",
+        "CharacterDialog" => control is "CharacterPage" or "ClassImage" or "CharacterButton" or "StatusButton"
+            or "StateButton" or "SkillButton" || control.StartsWith("Grid[", StringComparison.Ordinal),
+        "SkillBarDialog" => control.StartsWith("Cells[", StringComparison.Ordinal),
+        "AssignKeyPanel" => control == "MagicImage" || control.StartsWith("FKeys[", StringComparison.Ordinal),
+        "NPCDialog" => control == "QuestButton",
+        "StorageDialog" or "CraftDialog" => control.StartsWith("Grid[", StringComparison.Ordinal),
         _ => false
     };
 }
