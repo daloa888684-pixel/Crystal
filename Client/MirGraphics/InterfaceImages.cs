@@ -103,7 +103,7 @@ internal sealed class InterfaceImages : IDisposable
         _log($"界面图片｜{Path.Combine(_directory, number + ".png")}｜{reason}，用自带图");
     }
 
-    private static byte[] Decode(string path, Size size)
+    internal static byte[] Decode(string path, Size size)
     {
         using var file = File.OpenRead(path);
         // 先限制文件和画布，再交给解码器，不能按输入文件声明的任意尺寸分配。
