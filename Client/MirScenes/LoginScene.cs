@@ -20,6 +20,7 @@ namespace Client.MirScenes
 
         private MirMessageBox _connectBox;
         private int _versionAttempt = -1;
+        private CreationClasses _creationClasses = CreationClasses.All;
 
         private InputKeyDialog _ViewKey;
 
@@ -113,7 +114,9 @@ namespace Client.MirScenes
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
-                    if (p is S.Connected { SupportsGomMessages: true } greeting)
+                    var greeting = (S.Connected)p;
+                    _creationClasses = greeting.AllowedClasses;
+                    if (greeting.SupportsGomMessages)
                         Network.Enqueue(new C.GomMessagesReady { SupportsStyledChat = greeting.SupportsStyledChat });
                     if (!Network.Connected)
                         SendVersion();
@@ -353,7 +356,7 @@ namespace Client.MirScenes
             if (Network.CrossPassport.Length != 0 && p.Characters.Count == 1)
             {
                 Network.ClearCrossPassport();
-                var scene = new SelectScene(p.Characters);
+                var scene = new SelectScene(p.Characters, _creationClasses);
                 scene.Shown += (_, _) => scene.StartGame();
                 ActiveScene = scene;
                 Dispose();
@@ -368,7 +371,7 @@ namespace Client.MirScenes
             _background.AfterAnimation += (o, e) =>
                 {
                     Dispose();
-                    ActiveScene = new SelectScene(p.Characters);
+                    ActiveScene = new SelectScene(p.Characters, _creationClasses);
                 };
         }
 

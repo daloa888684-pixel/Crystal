@@ -30,17 +30,20 @@ namespace ServerPackets
 
         public bool SupportsGomMessages = true;
         public bool SupportsStyledChat = true;
+        public CreationClasses AllowedClasses = CreationClasses.All;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             SupportsGomMessages = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
             SupportsStyledChat = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            AllowedClasses = CharacterCreation.ReadOptional(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(SupportsGomMessages);
-            if (SupportsStyledChat) writer.Write(true);
+            if (SupportsStyledChat || AllowedClasses != CreationClasses.All) writer.Write(SupportsStyledChat);
+            AllowedClasses.WriteOptional(writer);
         }
     }
     public sealed class ClientVersion : Packet
@@ -2081,6 +2084,7 @@ namespace ServerPackets
 
         public override bool Observable => false;
 
+        public CreationClasses AllowedClasses = CreationClasses.All;
         public List<SelectInfo> Characters = new List<SelectInfo>();
 
         protected override void ReadPacket(BinaryReader reader)
@@ -2089,6 +2093,7 @@ namespace ServerPackets
 
             for (int i = 0; i < count; i++)
                 Characters.Add(new SelectInfo(reader));
+            AllowedClasses = CharacterCreation.ReadOptional(reader);
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2097,6 +2102,7 @@ namespace ServerPackets
 
             for (int i = 0; i < Characters.Count; i++)
                 Characters[i].Save(writer);
+            AllowedClasses.WriteOptional(writer);
         }
     }
     public sealed class LogOutFailed : Packet

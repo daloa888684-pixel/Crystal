@@ -31,6 +31,7 @@ internal sealed class Bot : IDisposable
     private NetworkStream Stream => socket.GetStream();
     public string Name { get; private set; } = "";
     public uint ObjectId { get; private set; }
+    public CreationClasses AllowedClasses { get; private set; }
     public Point Location { get; private set; }
     public string MapTitle { get; private set; } = "";
     public byte? ClosedReason { get; private set; }
@@ -64,7 +65,7 @@ internal sealed class Bot : IDisposable
         }
         await socket.ConnectAsync(Lab.Address(port), LabPorts.Current(port), token);
         socket.NoDelay = true;
-        await Expect<S.Connected>(token);
+        AllowedClasses = (await Expect<S.Connected>(token)).AllowedClasses;
         await Send(new C.ClientVersion
         {
             VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true, SupportsListParts = true,

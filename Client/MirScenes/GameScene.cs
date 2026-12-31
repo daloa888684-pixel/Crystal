@@ -3448,7 +3448,7 @@ namespace Client.MirScenes
                 CMain.SetResolution(1024, 768);
             }
 
-            ActiveScene = new SelectScene(p.Characters);
+            ActiveScene = new SelectScene(p.Characters, p.AllowedClasses);
 
             Dispose();
         }
