@@ -3,8 +3,9 @@ using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
+bool positions = args is ["--窗口位置"];
 bool panels = args is ["--主界面布局"];
-if (args.Length > 0 && !measure && !images && !panels)
+if (args.Length > 0 && !measure && !images && !panels && !positions)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -17,6 +18,12 @@ try
     if (images)
     {
         InterfaceImageTests.Run(root);
+        return;
+    }
+    if (positions)
+    {
+        try { WindowPositionChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
         return;
     }
     if (panels)

@@ -28,6 +28,8 @@ namespace Client.MirNetwork
         private static long _keepAliveTime;
         private static string _crossAddress;
         private static ushort _crossPort;
+        internal static (string Address, int Port) Destination =>
+            (_crossAddress ?? Settings.IPAddress, _crossAddress == null ? Settings.Port : _crossPort);
         private static long _crossConnectDeadline;
         internal static string CrossPassport { get; private set; } = string.Empty;
 
@@ -102,8 +104,7 @@ namespace Client.MirNetwork
                 return;
             }
 
-            string address = _crossAddress ?? Settings.IPAddress;
-            int port = _crossAddress == null ? Settings.Port : _crossPort;
+            var (address, port) = Destination;
             if (!CanDial(address, port))
             {
                 _retry = false;
