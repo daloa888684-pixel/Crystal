@@ -2,7 +2,7 @@ using Client.MirGraphics;
 using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
-bool images = args is ["--interface-images"];
+bool images = args is ["--interface-images"] or ["--启动外观"];
 bool panels = args is ["--主界面布局"];
 if (args.Length > 0 && !measure && !images && !panels)
 {
@@ -16,7 +16,12 @@ try
 {
     if (images)
     {
-        InterfaceImageTests.Run(root);
+        if (args[0] == "--启动外观")
+        {
+            try { EntrySkinTests.Run(root); }
+            catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        }
+        else InterfaceImageTests.Run(root);
         return;
     }
     if (panels)
@@ -40,6 +45,7 @@ try
     ItemMapChecks.Run(root);
     VersionSwitchChecks.Run(root);
     InterfaceImageTests.Run(root);
+    EntrySkinTests.Run(root);
 }
 finally
 {

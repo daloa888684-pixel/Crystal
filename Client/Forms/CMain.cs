@@ -77,9 +77,22 @@ namespace Client
             Graphics.TextContrast = 0;
         }
 
+        private string _gameTitle = Globals.ProductDisplayName;
+
+        internal void ApplyEntrySkin()
+        {
+            var entry = EntrySkin.Current;
+            Text = _gameTitle = entry?.Title ?? Globals.ProductDisplayName;
+            if (entry?.CreateIcon() is { } icon)
+            {
+                Icon = icon;
+                Disposed += (_, _) => icon.Dispose();
+            }
+        }
+
         private void CMain_Load(object sender, EventArgs e)
         {
-            Text = Globals.ProductDisplayName;
+            ApplyEntrySkin();
             try
             {
                 ApplyWindowMode();
@@ -366,6 +379,7 @@ namespace Client
                 _cleanTime = Time + 1000;
 
                 DXManager.Clean(); // Clean once a second.
+                SoundManager.CheckLoginMusic();
             }
 
             Network.Process();
@@ -387,7 +401,15 @@ namespace Client
             }
         }
 
-        private static void RenderEnvironment()
+        private static void RenderEnvironment() => RenderFrame(null);
+
+        internal static void ShowEntryImage()
+        {
+            if (EntrySkin.Current is { } entry && DXManager.Device != null && Program.Form.WindowState != FormWindowState.Minimized)
+                entry.ShowLoading(RenderFrame);
+        }
+
+        private static void RenderFrame(MImage loading)
         {
             if (Program.Form.WindowState == FormWindowState.Minimized)
                 return;
@@ -406,7 +428,10 @@ namespace Client
                 DXManager.Sprite.Begin(SpriteFlags.AlphaBlend);
                 DXManager.SetSurface(DXManager.MainSurface);
 
-                if (MirScene.ActiveScene != null)
+                if (loading != null)
+                    DXManager.DrawStretched(loading.Image, new Rectangle(0, 0, loading.Width, loading.Height),
+                        EntrySkin.Fit(new Size(Settings.ScreenWidth, Settings.ScreenHeight)), 1F);
+                else if (MirScene.ActiveScene != null)
                     MirScene.ActiveScene.Draw();
 
                 DXManager.Sprite.End();
@@ -516,7 +541,7 @@ namespace Client
                     DebugTextLabel = null;
                 }
 
-                Program.Form.Text = $"{Globals.ProductDisplayName} - {text}";
+                Program.Form.Text = $"{Program.Form._gameTitle} - {text}";
             }
         }
 
