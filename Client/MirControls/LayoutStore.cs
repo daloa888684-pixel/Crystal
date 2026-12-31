@@ -110,6 +110,11 @@ namespace Client.MirControls
                 controls ??= Named(window);
                 if (target.EndsWith("[*]"))
                 {
+                    if (panel && section.Location.HasValue && !section.GridOrigin.HasValue)
+                    {
+                        Problem(section.LocationLine, $"「{target}」不能把整组叠在同一位置，请用起点、每行和间距");
+                        continue;
+                    }
                     string array = target[..^3];
                     int count = 0;
                     for (; controls.TryGetValue($"{array}[{count}]", out var cell); count++)
@@ -132,22 +137,35 @@ namespace Client.MirControls
                     return Reject(frame, "窗口尺寸超出屏幕");
                 foreach (var (target, child) in controls ?? Named(window))
                 {
-                    if (child.Parent != window || child is not (MirButton or MirTextBox) || PanelLayouts.LockedReason(name, target) != null)
-                        continue;
+                    int bracket = target.IndexOf('[');
+                    if (PanelLayouts.LockedReason(name, target) != null ||
+                        bracket < 0 && (child.Parent != window || child is not (MirButton or MirTextBox))) continue;
                     var setting = cached.File.Find(prefix + target);
+                    if (bracket >= 0) setting ??= cached.File.Find(prefix + target[..bracket] + "[*]");
                     if (setting == null && frame == null) continue;
-                    if (child.Size.Width > area.Width || child.Size.Height > area.Height)
+                    var bounds = child.Parent == window ? area : new Rectangle(Point.Empty, child.Parent.Size);
+                    if (child.Size.Width > bounds.Width || child.Size.Height > bounds.Height)
                         return Reject(setting?.Size != null || setting?.Images != null ? setting : frame, $"「{target}」比窗口大");
-                    if (!area.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2))
+                    if (setting?.GridOrigin != null && bracket >= 0 &&
+                        (setting.GridColumns > 1 && setting.GridStep.Width < child.Size.Width ||
+                         setting.GridStep.Height < child.Size.Height && controls.ContainsKey($"{target[..bracket]}[{setting.GridColumns}]") &&
+                         (pageCells == 0 || setting.GridColumns < pageCells)))
+                        return Reject(setting, $"「{target}」所在的一组间距过小，格子会重叠", line: setting.GridStepLine);
+
+                    // 按钮可能贴着外框，格子需要完整容纳图标和点击区。
+                    bool inside = bracket >= 0 ? bounds.Contains(new Rectangle(child.Location, child.Size)) :
+                        bounds.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2);
+                    if (!inside)
                         return Reject(setting ?? frame, $"「{target}」超出窗口", location: true);
                 }
             }
             return applied;
 
-            int Reject(LayoutSection section, string reason, bool location = false)
+            int Reject(LayoutSection section, string reason, bool location = false, int line = 0)
             {
-                int line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
-                    section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
+                if (line == 0)
+                    line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
+                        section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
                 Problem(line, $"「{state}」{reason}，这一状态用内置排列");
                 Restore(window);
                 return 0;

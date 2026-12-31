@@ -30,10 +30,10 @@ internal static class PanelLayoutChecks
         Library("Prguse2", 400, (360, 21, 21));
     }
 
-    internal static void Prepare(string root)
+    internal static void Prepare(string root, Action<string> makeArt = null)
     {
         Directory.SetCurrentDirectory(root);
-        MakeArt(root);
+        (makeArt ?? MakeArt)(root);
         Settings.P_Client = root + Path.DirectorySeparatorChar;
         Settings.Load();
         Settings.FullScreen = Settings.TopMost = false;
