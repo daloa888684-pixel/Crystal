@@ -301,8 +301,15 @@ public sealed partial class Rewriter
 
     private Plan SkillLine(string command, string[] p, bool check)
     {
-        if (p.Length < 1 || ResolveSkill(p[0]) is not { } id)
-            return No("技能名未能唯一确认，不能读写技能等级或重数");
+        if (p.Length == 0) return No("请填写技能名");
+        var spell = Skills.Resolve(p[0], out string issue);
+        if (spell == Spell.None)
+        {
+            string name = p[0].Trim('"');
+            if (!check || issue != Import.SkillNames.Unmatched || !name.Any(char.IsLetter) ||
+                name.IndexOfAny(['<', '>', '$', '%', '"']) >= 0 || Server.MirEnvir.ScriptVars.TryParseTarget(name, out _))
+                return No("技能名未能唯一确认，不能读写技能等级或重数");
+        }
         if ((!check && p.Length is < 3 or > 4) || (check && (p.Length == 2 || p.Length > 6)) ||
             (p.Length >= 4 && p[3] is not ("0" or "1")))
             return No("请核对技能参数，第四个参数只认 0 普通或 1 重数");
@@ -312,7 +319,10 @@ public sealed partial class Rewriter
             return No("技能重数应为 0 至 10 的整数，操作只认 +、- 或 =");
         if (check && p.Skip(4).Any(s => !Server.MirEnvir.ScriptVars.TryParseTarget(s, out var v) || v.IsString))
             return No("技能等级和重数要写到数字变量中");
-        p[0] = id;
+        // 只查未收录的固定名称，沿用 CHECKSKILL 的未学分支。NOT 仍由调用处处理。
+        if (spell == Spell.None)
+            return new([command + " " + string.Join(" ", p)], $"底板未收录「{p[0]}」，保留检查，按未学过处理", true);
+        p[0] = spell.ToString();
         return new([command + " " + string.Join(" ", p)], rank ? "按技能编号读写重数，普通等级单独保留" : "按技能编号核对普通等级");
     }
 
