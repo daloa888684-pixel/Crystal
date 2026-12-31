@@ -283,11 +283,12 @@ namespace Client.MirScenes.Dialogs
             };
             #endregion
 
-            
+            CommunityLayout.Mark(this, InterfacePanel.Mail);
         }
 
         public void Reset()
         {
+            LayoutStore.Restore(this);
             for (int i = 0; i < Rows.Length; i++)
             {
                 if (Rows[i] != null) Rows[i].Dispose();
@@ -352,6 +353,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             UpdateRows();
+            LayoutStore.Apply(this, nameof(MailListDialog), "常规", 0);
         }
 
         public int FindSelectedIndex()
@@ -500,6 +502,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true,
             };
 
+            CommunityLayout.Mark(this, InterfacePanel.Mail);
             UpdateInterface();
         }
 
@@ -671,6 +674,8 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(135, 265)
             };
             CancelButton.Click += (o, e) => Hide();
+            CloseButton.SkinSlot = 1;
+            CommunityLayout.Bind(this, InterfacePanel.Mail);
         }
 
         public void ComposeMail(string recipientName, string message = "")
@@ -861,6 +866,9 @@ namespace Client.MirScenes.Dialogs
                 ResetLockedCells();
                 Hide();
             };
+            CloseButton.SkinSlot = 2;
+            CancelButton.SkinSlot = SendButton.SkinSlot = 1;
+            CommunityLayout.Bind(this, InterfacePanel.Mail, () => Stamped ? "已贴邮票" : "未贴邮票");
         }
 
         public override void Hide()
@@ -943,6 +951,7 @@ namespace Client.MirScenes.Dialogs
 
                 ItemCover.Visible = true;
             }
+            CommunityLayout.Reload(this, Stamped ? "已贴邮票" : "未贴邮票");
         }
 
 
@@ -1085,6 +1094,9 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(154, 265)
             };
             CancelButton.Click += (o, e) => Hide();
+            CloseButton.SkinSlot = 3;
+            CancelButton.SkinSlot = 2;
+            CommunityLayout.Bind(this, InterfacePanel.Mail);
         }
 
         public void ReadMail(ClientMail mail)
@@ -1202,6 +1214,9 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(135, 350)
             };
             CancelButton.Click += (o, e) => Hide();
+            CloseButton.SkinSlot = 4;
+            CancelButton.SkinSlot = 3;
+            CommunityLayout.Bind(this, InterfacePanel.Mail);
         }
 
         public void ReadMail(ClientMail mail)
@@ -1246,6 +1261,7 @@ namespace Client.MirScenes.Dialogs
 
             CollectButton.Enabled = Mail.HasAttachments;
 
+            if (Visible) CommunityLayout.Reload(this, "常规");
             Visible = true;
         }
 

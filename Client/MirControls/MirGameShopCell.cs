@@ -10,6 +10,7 @@ namespace Client.MirControls
     {
         public MirLabel nameLabel, typeLabel, goldLabel, gpLabel, stockLabel, StockLabel, countLabel;
         public GameShopItem Item;
+        private GameShopItem _layoutItem;
         public UserItem ShowItem;
         Rectangle ItemDisplayArea;
         public MirButton BuyItem, PreviewItem;
@@ -181,9 +182,8 @@ namespace Client.MirControls
                 NotControl = true,
                 Font = new Font(Settings.FontName, 8F),
             };
-
-
-
+            quantityUp.SkinSlot = quantityDown.SkinSlot = 1;
+            CommunityLayout.Mark(this, InterfacePanel.GameShop);
         }
 
         public void BuyProduct()
@@ -275,11 +275,14 @@ namespace Client.MirControls
             else stockLabel.Text = Item.Stock.ToString();
             countLabel.Text = Item.Count.ToString();
 
-            if (Item.Info.Type == ItemType.Mount || Item.Info.Type == ItemType.Weapon || Item.Info.Type == ItemType.Armour || Item.Info.Type == ItemType.Transform)
-            {
-                PreviewItem.Visible = true;
-                BuyItem.Location = new Point(75, 122);
-            }
+            // 内容每帧更新。仅在换商品时安排一次按钮，避免覆盖文件里的位置。
+            if (_layoutItem == Item) return;
+            _layoutItem = Item;
+            LayoutStore.Restore(this);
+            bool preview = Item.Info.Type is ItemType.Mount or ItemType.Weapon or ItemType.Armour or ItemType.Transform;
+            PreviewItem.Visible = preview;
+            BuyItem.Location = new Point(preview ? 75 : 42, 122);
+            LayoutStore.Apply(this, nameof(GameShopCell), preview ? "可预览" : "普通", 0);
         }
 
         protected internal override void DrawControl()
@@ -302,7 +305,7 @@ namespace Client.MirControls
         {
             base.Dispose(disposing);
 
-            Item = null;
+            Item = _layoutItem = null;
             GameScene.HoverItem = null;
             ShowItem = null;
         }
@@ -436,7 +439,8 @@ namespace Client.MirControls
 
                 UpdateViewer();
             };
-
+            LeftDirection.SkinSlot = RightDirection.SkinSlot = 2;
+            CommunityLayout.Bind(this, InterfacePanel.GameShop);
         }
 
         public void UpdateViewer()

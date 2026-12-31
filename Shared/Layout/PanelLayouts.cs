@@ -8,13 +8,14 @@ public static class PanelLayouts
         "ChatControlBar" => ["常规"],
         "ChatOptionDialog" => ["过滤", "背景"],
         "MiniMapDialog" => ["展开", "收起"],
-        _ => []
+        _ => CommunityLayouts.States(window)
     };
 
     public static string LockedReason(string window, string control)
     {
         if (control.StartsWith('_') || control.StartsWith("Hero", StringComparison.Ordinal) || control == "MentorButton")
             return "这个控件不接入布局";
+        if (CommunityLayouts.States(window).Count > 0) return CommunityLayouts.LockedReason(window, control);
         if (control.Contains('[')) return "消息行、物品链接和任务标记由程序生成";
         return (window, control) switch
         {
@@ -33,6 +34,6 @@ public static class PanelLayouts
             or "GuildButton" or "LoverButton" or "MentorButton",
         "ChatOptionDialog" => control is not ("窗口" or "CloseButton"),
         "MiniMapDialog" => control == "LightSetting",
-        _ => false
+        _ => CommunityLayouts.CodeImage(window, control)
     };
 }

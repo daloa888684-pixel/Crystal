@@ -110,11 +110,16 @@ namespace Client.MirControls
                 controls ??= Named(window);
                 if (target.EndsWith("[*]"))
                 {
+                    if (panel && section.Location.HasValue && !section.GridOrigin.HasValue)
+                    {
+                        Problem(section.LocationLine, $"「{target}」不能把整组叠在同一位置，请用起点、每行和间距");
+                        continue;
+                    }
                     string array = target[..^3];
                     int count = 0;
                     for (; controls.TryGetValue($"{array}[{count}]", out var cell); count++)
-                        Set(cell, section, section.GridOrigin.HasValue ? section.GridCell(pageCells > 0 ? count % pageCells : count) : section.Location, images, Problem);
-                    if (count == 0) Problem(section.Line, $"窗口里没有「{array}」这一组，跳过这一段");
+                        Set(cell, section, section.GridOrigin.HasValue ? section.GridCell(pageCells > 0 ? count % pageCells : CommunityLayout.Order(window, count)) : section.Location, images, Problem);
+                    if (count == 0 && CommunityLayouts.PageSlots(name, array) == 0) Problem(section.Line, $"窗口里没有「{array}」这一组，跳过这一段");
                     applied += count;
                 }
                 else if (controls.TryGetValue(target, out var control))
@@ -122,7 +127,7 @@ namespace Client.MirControls
                     Set(control, section, section.Location, images, Problem);
                     applied++;
                 }
-                else Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
+                else if (!CommunityLayouts.EmptySlot(name, target)) Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
             }
             if (panel && applied > 0)
             {
@@ -130,24 +135,63 @@ namespace Client.MirControls
                 var area = new Rectangle(Point.Empty, window.Size);
                 if (area.Width <= 0 || area.Height <= 0 || area.Width > Settings.ScreenWidth || area.Height > Settings.ScreenHeight)
                     return Reject(frame, "窗口尺寸超出屏幕");
-                foreach (var (target, child) in controls ?? Named(window))
+                bool community = CommunityLayouts.States(name).Count > 0;
+                controls ??= Named(window);
+                Dictionary<string, List<(string Name, Rectangle Area, LayoutSection Setting)>> slots = null;
+                foreach (var (target, child) in controls)
                 {
-                    if (child.Parent != window || child is not (MirButton or MirTextBox) || PanelLayouts.LockedReason(name, target) != null)
-                        continue;
+                    int bracket = target.IndexOf('[');
+                    if (PanelLayouts.LockedReason(name, target) != null ||
+                        bracket < 0 && !(community ? CommunityLayout.CheckArea(name, target, child) :
+                            child.Parent == window && child is MirButton or MirTextBox)) continue;
                     var setting = cached.File.Find(prefix + target);
+                    if (bracket >= 0) setting ??= cached.File.Find(prefix + target[..bracket] + "[*]");
+                    string group = bracket >= 0 ? target[..bracket] : null;
+                    string collision = community ? CommunityLayout.CollisionGroup(name, target, group) : null;
+                    if (collision != null)
+                    {
+                        slots ??= new();
+                        if (!slots.TryGetValue(collision, out var taken)) slots[collision] = taken = new();
+                        var cell = new Rectangle(child.Location, child.Size);
+                        foreach (var previous in taken)
+                        {
+                            if ((setting != null || previous.Setting != null) && cell.IntersectsWith(previous.Area))
+                            {
+                                var line = setting ?? previous.Setting;
+                                return Reject(line, $"「{target}」与「{previous.Name}」重叠", location: true, line: line.GridStepLine);
+                            }
+                        }
+                        taken.Add((target, cell, setting));
+                    }
                     if (setting == null && frame == null) continue;
-                    if (child.Size.Width > area.Width || child.Size.Height > area.Height)
+                    var bounds = child.Parent == window ? area : new Rectangle(Point.Empty, child.Parent.Size);
+                    if (child.Size.Width > bounds.Width || child.Size.Height > bounds.Height)
                         return Reject(setting?.Size != null || setting?.Images != null ? setting : frame, $"「{target}」比窗口大");
-                    if (!area.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2))
+                    if (setting?.GridOrigin != null && bracket >= 0 &&
+                        (setting.GridColumns > 1 && setting.GridStep.Width < child.Size.Width ||
+                         setting.GridStep.Height < child.Size.Height && controls.ContainsKey($"{target[..bracket]}[{setting.GridColumns}]") &&
+                         (pageCells == 0 || setting.GridColumns < pageCells)))
+                        return Reject(setting, $"「{target}」所在的一组间距过小，格子会重叠", line: setting.GridStepLine);
+
+                    // 按钮可能贴着外框，格子需要完整容纳图标和点击区。
+                    bool guildPage = name == "GuildDialog" && target.EndsWith("Page", StringComparison.Ordinal);
+                    if (name == "GameShopDialog" && group == "Grid" && (child.Size.Width < 125 || child.Size.Height < 146))
+                        return Reject(setting, "商品格至少需要 125×146，才能容纳购买和预览按钮");
+                    if (guildPage && target == "StoragePage" && (child.Size.Width < 352 || child.Size.Height < 372))
+                        return Reject(setting, "行会仓库页至少需要 352×372，才能放下滚动格和存取按钮");
+                    bool inside = bracket >= 0 || guildPage || collision != null ? bounds.Contains(new Rectangle(child.Location, child.Size)) :
+                        bounds.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2);
+                    if (!inside)
                         return Reject(setting ?? frame, $"「{target}」超出窗口", location: true);
                 }
             }
             return applied;
 
-            int Reject(LayoutSection section, string reason, bool location = false)
+            int Reject(LayoutSection section, string reason, bool location = false, int line = 0)
             {
-                int line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
-                    section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
+                if (line == 0)
+                    line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
+                        section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
                 Problem(line, $"「{state}」{reason}，这一状态用内置排列");
                 Restore(window);
                 return 0;
@@ -291,7 +335,8 @@ namespace Client.MirControls
                     if (parent == window) { named.TryAdd(name, control); return; }
             }
 
-            for (var type = window.GetType(); type != null && type.Namespace != typeof(MirControl).Namespace; type = type.BaseType)
+            for (var type = window.GetType(); type != null && (type.Namespace != typeof(MirControl).Namespace ||
+                 type == typeof(GameShopCell) || type == typeof(GameShopViewer)); type = type.BaseType)
                 foreach (var field in type.GetFields(Fields))
                 {
                     // 自动属性的字段名是 <名字>k__BackingField

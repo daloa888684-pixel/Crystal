@@ -476,7 +476,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             Viewer = new GameShopViewer();
-
+            CommunityLayout.Mark(this, InterfacePanel.GameShop);
         }
 
         private void PType_Clicked(object sender, EventArgs e)
@@ -712,6 +712,8 @@ namespace Client.MirScenes.Dialogs
         }
         public void UpdateShop()
         {
+            // 旧商品格将被销毁，先解除上一页的布局。
+            LayoutStore.Restore(this);
             List<GameShopItem> ShopList;
 
             if (Search.TextBox.Text != "")
@@ -769,6 +771,11 @@ namespace Client.MirScenes.Dialogs
             }
 
             GameScene.Scene.GameShopDialog.Viewer.Visible = false;
+            string state = SectionFilter switch
+            {
+                "TopItems" => "热门", "DealItems" => "优惠", "NewItems" => "新品", _ => "全部"
+            };
+            LayoutStore.Apply(this, nameof(GameShopDialog), state, 0);
 
         }
 

@@ -108,6 +108,7 @@ namespace Client.MirScenes.Dialogs
             BeforeDraw += GroupPanel_BeforeDraw;
 
             GroupList.Clear();
+            CommunityLayout.Bind(this, InterfacePanel.Group);
         }
 
         private void GroupPanel_BeforeDraw(object sender, EventArgs e)
