@@ -37,6 +37,14 @@ internal static class EquipmentSyntaxTests
             Rule("CHANGEITEMADDVALUE 1 0 + <$STR(N$加点)>", "CHANGEITEMADDVALUE 武器 攻击 + <$STR(N$加点)>");
             Rule("CHANGEITEMADDVALUE 1 6 + <$USERNAME>", null);
             Rule("CHECKITEMADDVALUE 0 0 > 5", "CHECKITEMADDVALUE 衣服 防御 > 5", true);
+            Rule("CHECKITEMADDVALUE 1 0 != 2", "CHECKITEMADDVALUE 武器 攻击 != 2", true);
+            Rule("!CHECKITEMADDVALUE 盔甲 0 <> 2", "NOT CHECKITEMADDVALUE 衣服 防御 <> 2", true);
+            Rule("CHANGEITEMADDVALUE 盔甲 1 + 3", "CHANGEITEMADDVALUE 衣服 魔御 + 3");
+            Rule("GETITEMADDVALUE 盔甲 2 N3", "GETITEMADDVALUE 衣服 攻击 U5003");
+            Rule("CHECKITEMADDVALUE 1 0 !== 2", null, true);
+            Rule("CHECKITEMADDVALUE 1 0 != <$STR(S1)>", null, true);
+            Rule("CHECKITEMADDVALUE -1 2 <> 2", null, true);
+            Rule("CHECKITEMADDVALUE 首饰 2 = 2", null, true);
             Rule("GETITEMADDVALUE 1 0 M10", "GETITEMADDVALUE 武器 攻击 U4010");
             Rule("GETITEMADDVALUE 1 0 <$STR(N$上次)>", "GETITEMADDVALUE 武器 攻击 N$上次");
             Rule("GETITEMADDVALUE 1 6 <$STR(U10000)>", null);
@@ -90,6 +98,15 @@ internal static class EquipmentSyntaxTests
             ("CLEARLINKITEM", "CHECKOKITEMTYPE 盔甲", "", "攻击"),
             ("SETUPGRADEITEM 0", "CHECKOKITEMTYPE 衣服", "", "攻击"),
             ("CLEARLINKITEM", "CHECKOKITEMTYPE 头盔", "", "攻击"),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 项链", "", "攻击"),
+            ("SETUPGRADEITEM 0", "CHECKOKITEMTYPE 手镯", "", "攻击"),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 戒指", "", "攻击"),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 首饰", "", "攻击"),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 首饰\n#OR\nLEVEL > 1", "", null),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 首饰", "[@另页]\n#ACT", "攻击"),
+            ("CLEARLINKITEM", "CHECKOKITEMTYPE 首饰", "SETUPGRADEITEM 1", "攻击"),
+            ("SETUPGRADEITEM 2", "CHECKOKITEMTYPE 戒指", "", null),
+            ("CLEARLINKITEM", "NOT CHECKOKITEMTYPE 项链", "", null),
             ("LINKGIVEITEM", "CHECKOKITEMTYPE 武器", "", null),
             ("SETUPGRADEITEM 1", "CHECKOKITEMTYPE 武器", "", null),
             ("CLEARLINKITEM", "NOT CHECKOKITEMTYPE 武器", "", null),
@@ -107,11 +124,27 @@ internal static class EquipmentSyntaxTests
             rows.AddRange([i == 0 ? "[@main]" : $"[@检测{i}]", "#ACT", setup, "#IF", .. condition.Split('\n'), "CHECKITEMADDVALUE -1 2 < 3"]);
             expected.Add((rows.Count, stat == null ? null : $"CHECKITEMADDVALUE -1 {stat} < 3"));
             rows.Add("#ACT");
-            if (action.Length != 0) { rows.Add(action); stat = null; }
+            if (action.Length != 0) { rows.AddRange(action.Split('\n')); stat = null; }
             rows.Add("CHANGEITEMADDVALUE -1 2 + 1");
             expected.Add((rows.Count, stat == null ? null : $"CHANGEITEMADDVALUE -1 {stat} + 1"));
             rows.Add("GETITEMADDVALUE -1 2 <$STR(M10)>");
             expected.Add((rows.Count, stat == null ? null : $"GETITEMADDVALUE -1 {stat} U4010"));
+        }
+        rows.AddRange(["[@首饰比较]", "#ACT", "CLEARLINKITEM", "#IF", "CHECKOKITEMTYPE 首饰"]);
+        rows.Add("NOT CHECKITEMADDVALUE -1 3 != 1");
+        expected.Add((rows.Count, "NOT CHECKITEMADDVALUE -1 魔法 != 1"));
+        rows.Add("!CHECKITEMADDVALUE -1 4 <> 2");
+        expected.Add((rows.Count, "NOT CHECKITEMADDVALUE -1 道术 <> 2"));
+        rows.Add("#ACT");
+        rows.Add("CHANGEITEMADDVALUE -1 3 + 1");
+        expected.Add((rows.Count, "CHANGEITEMADDVALUE -1 魔法 + 1"));
+        foreach (int index in new[] { 0, 1, 5 })
+        {
+            rows.AddRange([$"[@待核{index}]", "#ACT", "CLEARLINKITEM", "#IF", "CHECKOKITEMTYPE 首饰",
+                $"CHECKITEMADDVALUE -1 {index} < 2"]);
+            expected.Add((rows.Count, null));
+            rows.AddRange(["#ACT", $"CHANGEITEMADDVALUE -1 {index} + 1"]);
+            expected.Add((rows.Count, null));
         }
         File.WriteAllLines(file, rows, Samples.Gbk);
         byte[] original = File.ReadAllBytes(file);
@@ -147,6 +180,7 @@ internal static class EquipmentSyntaxTests
             GIVE 样例匕首 1
             #IF
             CHECKITEMADDVALUE 1 7 = 3
+            CHECKITEMADDVALUE 1 7 != 2
             CHECKITEMADDVALUE 1 6 < <$LEVEL>
             #ACT
             OPENITEMBOX @Placed 分开验收 选择另一件
@@ -155,6 +189,7 @@ internal static class EquipmentSyntaxTests
             CLEARLINKITEM
             #IF
             CHECKOKITEMTYPE 武器
+            NOT CHECKITEMADDVALUE -1 2 <> 0
             CHECKITEMADDVALUE -1 2 < 10
             #ACT
             CHANGEITEMADDVALUE -1 2 = 4

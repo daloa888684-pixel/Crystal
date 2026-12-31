@@ -46,13 +46,25 @@ public sealed partial class Rewriter
     };
 
     /// <summary>GOM 的极品属性号每种装备不一样。武器、衣服、头盔照说明书；项链、手镯、戒指的 0 和 1 要看是哪一种，不猜。</summary>
-    private static string? Extra(string place, int number) => Array.IndexOf(Places, place) switch
+    private static string? Extra(string place, int number, string? boxType)
     {
-        1 => number switch { 0 => "攻击", 1 => "魔法", 2 => "道术", 3 => "幸运", 5 => "准确", 6 => "攻击速度", 7 => "强度", _ => null },
-        0 or 4 => number switch { 0 => "防御", 1 => "魔御", 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null },
-        3 or 5 or 6 or 7 or 8 => number switch { 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null },
-        _ => null,
-    };
+        if (place == "-1" && boxType != null)
+        {
+            // 首饰这四种判断只能确定共同的 2–4 号属性，不能据此推断身上左右位置。
+            if (boxType is "项链" or "手镯" or "戒指" or "首饰") return AccessoryExtra(number);
+            place = boxType;
+        }
+        return Array.IndexOf(Places, place) switch
+        {
+            1 => number switch { 0 => "攻击", 1 => "魔法", 2 => "道术", 3 => "幸运", 5 => "准确", 6 => "攻击速度", 7 => "强度", _ => null },
+            0 or 4 => number switch { 0 => "防御", 1 => "魔御", 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null },
+            3 or 5 or 6 or 7 or 8 => AccessoryExtra(number),
+            _ => null,
+        };
+    }
+
+    private static string? AccessoryExtra(int number) =>
+        number switch { 2 => "攻击", 3 => "魔法", 4 => "道术", _ => null };
 
     // 带尖括号的是变量的值。GET 写回时只能用变量名，穿戴时则保留运行时取值。
     private static string? NumericOperand(string token)
@@ -94,10 +106,10 @@ public sealed partial class Rewriter
         p[1] = UnquoteNumber(p[1]);
         if (Place(p[0]) is not { } place || p[0].Contains('%') || p[0].Contains('"'))
             return No($"装备位置“{p[0]}”不能换成确定的部位名");
+        if (place == "盔甲") place = "衣服";
         if (Number(p[1], out int number))
         {
-            string kind = place == "-1" && boxType != null ? boxType : place;
-            if (Extra(kind, number) is not { } name) return No($"位置 {p[0]} 的第 {number} 号属性，对不上引擎的哪一种，照抄会改到别的属性");
+            if (Extra(place, number, boxType) is not { } name) return No($"位置 {p[0]} 的第 {number} 号属性，对不上引擎的哪一种，照抄会改到别的属性");
             if (!read && !StatValue(p[3], command == "CHANGEITEMADDVALUE"))
                 return No($"附加属性数值“{p[3]}”无法确认是有效整数或数字变量");
             p[1] = name;

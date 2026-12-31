@@ -174,7 +174,7 @@ public sealed partial class Rewriter
             string plain = Operators.GetValueOrDefault(wide, wide);
             // 动作里的 = 是赋值，写成 == 才换
             touched |= plain != m.Value;
-            if (check && plain is not ("=" or ">" or "<" or ">=" or "<=") && !(plain is "!=" or "<>" && Regex.IsMatch(name, "^(CHKVAR|CHECKVAR|CHECKCALC|CHKSTR)$", RegexOptions.IgnoreCase))) bad = m.Value;
+            if (check && plain is not ("=" or ">" or "<" or ">=" or "<=") && !(plain is "!=" or "<>" && Regex.IsMatch(name, "^(CHKVAR|CHECKVAR|CHECKCALC|CHKSTR|CHECKITEMADDVALUE)$", RegexOptions.IgnoreCase))) bad = m.Value;
             return plain;
         });
         (changed, wrong) = (touched, bad);
