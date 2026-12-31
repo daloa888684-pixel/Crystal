@@ -39,6 +39,10 @@ public static class ImportReport
         {
             GameVersion.Mark(output);
             Directory.CreateDirectory(details);
+            Csv.Write(Path.Combine(details, "待核对技能.csv"),
+                ["优先顺序", "职业", "技能名", "脚本引用行数", "原表条数", "原因", "原表位置", "前五项建议（未应用）"],
+                r.SkillGaps.Select(g => new object[] { g.Priority == 0 ? "" : g.Priority.ToString(), g.Job, g.Name,
+                    g.Uses, g.Rows, g.Issue, g.Source, g.Suggestion }));
             Csv.Write(Path.Combine(details, "没搬的字段和放不下的数值.csv"), ["表", "字段", "名字", "GOM 里的值", "原因"], r.Lost.Select(l => new object[] { l.Table, l.Field, l.Name, l.Value, l.Reason }));
             Csv.Write(Path.Combine(details, "没搬进来的和要看一眼的.csv"), ["种类", "名字或原来那一行", "搬了没有", "说明"], r.Remarks.OrderByDescending(m => m.Skipped).Select(m => new object[] { m.Kind, m.Name, m.Skipped ? "没搬" : "搬了", m.Text }));
             Csv.Write(Path.Combine(details, "双击道具.csv"), ["编号", "名字", "原编号", "原表位置", "StdMode", "Shape", "AniCount", "用途", "搬入结果", "核对说明", "获取线索"],
@@ -113,6 +117,19 @@ public static class ImportReport
         Looks(r, h);
         Names(r, h);
         Fields(r, h);
+
+        if (r.SkillGaps.Count > 0)
+        {
+            int ranked = r.SkillGaps.Count(g => g.Priority > 0);
+            h.Append($"<h2>待核对技能</h2><p>战、法、道有 {ranked:N0} 个名称没找到唯一对应。按学招、检查、修改等脚本引用行数降序排列，不能据此认定缺招或推算玩家使用次数。其余 {r.SkillGaps.Count - ranked:N0} 个名称单列核对。<a href=\"明细/待核对技能.csv\">查看原表位置和全部条目</a></p>");
+            if (ranked > 0)
+            {
+                h.Append("<div class=\"wrap\"><table><tr><th>职业</th><th>名称</th><th>引用行数</th><th>前五项建议（未应用）</th></tr>");
+                foreach (var g in r.SkillGaps.Where(g => g.Priority is > 0 and <= 5))
+                    h.Append($"<tr><td>{E(g.Job)}</td><td>{E(g.Name)}</td>{N(g.Uses)}<td>{E(g.Suggestion)}</td></tr>");
+                h.Append("</table></div>");
+            }
+        }
 
         if (r.ItemUses.Count > 0)
         {

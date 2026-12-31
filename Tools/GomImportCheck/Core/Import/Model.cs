@@ -38,6 +38,8 @@ public sealed record Behaviour(string Race, int Engine, string Filled, string Ba
 /// <summary>搬完以后数一数。</summary>
 public sealed record Tally(string Kind, int InVersion, int Added, int Replaced, int Skipped, int Failed, int Before, int After, string Note);
 
+internal sealed record SkillGap(string Name, string Job, string Issue, int Uses, int Rows, string Source, int Priority, string Suggestion);
+
 public sealed class ImportResult
 {
     public required ImportOptions Options { get; init; }
@@ -59,6 +61,7 @@ public sealed class ImportResult
     public List<MonsterInfo> Monsters { get; } = [];
     public List<ItemUse> ItemUses { get; } = [];
     public List<MagicInfo> Magics { get; } = [];
+    internal List<SkillGap> SkillGaps { get; } = [];
     public List<string> MissingMaps { get; } = [];
     /// <summary>地图编号 → 版本里的 .map 文件。客户端也要放同一份。</summary>
     public SortedDictionary<string, string> MapFiles { get; } = new(StringComparer.OrdinalIgnoreCase);

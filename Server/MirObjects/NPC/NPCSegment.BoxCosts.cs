@@ -8,20 +8,21 @@ public partial class NPCSegment
     // 标签框本来在发对话时才开。载入时分开记录两支，先拦不支持的客户端，不能等扣完再看。
     internal int SayBoxSlots, ElseBoxSlots;
 
-    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts)
+    private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts, out SkillRankChange rank)
     {
+        rank = null;
+        NPCActions rankAction = null;
         int size = ReferenceEquals(acts, ActList) ? SayBoxSlots : ElseBoxSlots;
         bool expanded = ItemBoxSystem.IsExtended(player);
         bool costs = false, changes = false, pays = false;
         foreach (var act in acts)
         {
             var p = act.Params;
+            if (IsRankAction(act)) rankAction ??= act;
             changes |= act.Type is ActionType.RenewLevel or ActionType.SetRebirth || GivesTitle(act);
             // 免费授予、收回称号照常逐句执行。只有同时收款或收料时，才核对整笔晋升。
-            pays |= act.Type is ActionType.InvalidCost or ActionType.TakeItem or ActionType.TakeCredit or ActionType.TakeGold
-                or ActionType.TakePearls or ActionType.TakeGuildGold ||
-                act.Type == ActionType.CustomCurrency && p.ElementAtOrDefault(1) == "-" ||
-                act.Type == ActionType.VarsFetch && p[0].ToUpperInvariant() is ("TAKE" or "TAKEITEM" or "TAKESTORAGEITEM");
+            pays |= BagOrCurrencyCost(act) || act.Type == ActionType.InvalidCost ||
+                act.Type == ActionType.VarsFetch && p[0].Equals("TAKESTORAGEITEM", StringComparison.OrdinalIgnoreCase);
             if (act.Type == ActionType.ItemBox)
             {
                 if (p[0] == "OPENMULTI" && int.TryParse(p[1], out int opened)) size = Math.Max(size, opened);
@@ -55,9 +56,11 @@ public partial class NPCSegment
         }
         bool extended = expanded || size > ItemBoxSlotLimits.LegacySlots;
         if (extended && !ItemBoxSystem.CanOpenExtended(player)) return false;
-        bool promotion = changes && (pays || costs);
+        bool paid = pays || costs;
+        bool promotion = changes && paid;
         if (promotion && !PromotionReady(player, acts)) return false;
-        if (!promotion && !(extended && costs)) return true;
+        if (rankAction != null && !PrepareSkillRank(player, acts, rankAction, paid, out rank)) return false;
+        if (!promotion && !(rank != null && paid) && !(extended && costs)) return true;
         return CheckBoxCosts(player, acts, promotion);
     }
 

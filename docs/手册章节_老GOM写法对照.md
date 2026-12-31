@@ -50,7 +50,8 @@
 | 查剩余属性点 | `CHECKBONUSPOINT > 10` | 能用 | 同左 |  |
 | 查幸运 | `CHECKLUCKYPOINT 5` | 能用 | 同左 |  |
 | 学没学技能 | `CHECKMAGIC 烈火剑法` | 能用 | 同左 | 技能写中文名就行。CHECKMAGICNAME 也认。 |
-| 查技能等级 | `CHECKSKILL 烈火剑法 = 3` | 能用 | 同左 |  |
+| 查技能等级 | `CHECKSKILL 烈火剑法 = 3` | 能用 | 同左 | 普通等级，第四个参数也可写 0。 |
+| 查技能重数 | `CHECKSKILL 烈火剑法 = 0 1 U2 U3` | 能用 | 同左 | 第四个参数 1 按重数比较。两个可选的数字变量依次收普通等级、重数。没学过时判断不成立，两个变量都保留原值。 |
 | 是不是新人 | `ISNEWHUMAN` | 认得，意思不一样 | 同左 | 这里看的是账号里是不是只有一个角色，不看有没有进过游戏。领新手礼包请用变量记。 |
 | 是不是管理员 | `ISSYSOP` | 要改写 | `ISADMIN` | ISADMIN 两边一样。照抄按不成立算，日志会报错。 |
 | 查会员类型 | `CHECKMEMBERTYPE = 1` | 能用 | 同左 | 比的是数，用 SETMEMBERTYPE = 1 设，存档。不带符号写 CHECKMEMBERTYPE 金卡，比的是个人文字变量「会员类型」。 |
@@ -281,6 +282,7 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 删技能 | `DELSKILL 烈火剑法` | 要改写 | `REMOVESKILL FlamingSword` | 同上。照抄这一步不会做，日志会报错。 |
 | 删全部技能 | `CLEARSKILL` | 能用 | 同左 | 只删别的职业的：DELNOJOBSKILL。 |
 | 改技能等级 | `SKILLLEVEL 烈火剑法 = 3` | 能用 | 同左 | 加一级写 SKILLLEVEL 烈火剑法 + 1。 |
+| 改技能重数 | `SKILLLEVEL 烈火剑法 + 1 1` | 能用 | 同左 | 只改零至十重，保留普通等级和熟练度。收费时同支先列收取，再升一重，之后再发提示。 |
 | 清技能冷却 | `CLEARSKILLWAITTIME 烈火剑法` | 能用 | 同左 |  |
 | 换技能 | `CONVERTSKILL 野蛮冲撞 烈火剑法` | 能用 | 同左 | 等级、熟练度、快捷键都带过去。没学过前一个，或者已经会后一个，就不做事。 |
 | 换发型 | `HAIRSTYLE 2` | 要改写 | `CHANGEHAIR 2` | 0 到 9。照抄这一步不会做，日志会报错。 |

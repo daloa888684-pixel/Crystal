@@ -9,9 +9,34 @@ public sealed partial class ScriptConverter
     private static bool IsGrant(string name) => name is "GIVE" or "GIVEITEM" or "GIVEEX" or "GIVESTATEITEM"
         or "GIVEGOLD" or "GIVECREDIT" or "GIVEEXP" or "ADDSKILL" or "GIVESKILL" or "CONFERTITLE";
 
-    private static bool EquipmentSkill(string name, ScriptPage page) =>
-        name is "DELSKILL" or "REMOVESKILL" &&
-        Regex.IsMatch(page.Label, @"^\[@(?:TakeOnEx|TakeOffEx|_Equip|_Unequip)\]$", RegexOptions.IgnoreCase);
+    private readonly HashSet<PageKey> _equipmentPages = [];
+
+    // 只沿穿脱触发的自动跳页、文件调用找加成。普通菜单以及不相干的删招仍须完整转换。
+    private void PrepareEquipmentSkills()
+    {
+        var queue = new Queue<PageKey>();
+        foreach (var doc in _docs.Values.Where(d => d.Kind == ScriptKind.Global))
+        foreach (var page in doc.Pages)
+            if (Regex.IsMatch(page.Label, @"^\[@(?:TakeOnEx|TakeOffEx|_Equip|_Unequip)\]$", RegexOptions.IgnoreCase))
+                Visit(Key(doc, page));
+
+        while (queue.TryDequeue(out var key))
+        {
+            if (PageAt(key) is not { } page) continue;
+            foreach (var next in Calls(page)) Visit(next);
+            foreach (string line in Acts(page).Where(l => AutoJump.IsMatch(l)))
+                foreach (Match m in Regex.Matches(line, @"(?<=[\s:|])~?@[^\s:|<>()]+"))
+                    if (Sibling(key.File, m.Value) is { } link) Visit(link);
+        }
+
+        void Visit(PageKey key)
+        {
+            if (_equipmentPages.Add(key)) queue.Enqueue(key);
+        }
+    }
+
+    private bool EquipmentSkill(string name, PageKey key) =>
+        name is "DELSKILL" or "REMOVESKILL" && _equipmentPages.Contains(key);
 
     private static bool IsUse(ScriptPage page) =>
         Regex.IsMatch(page.Label, @"^\[@(?:StdModeFunc\d+|_UseItem\(\d+\))\]$", RegexOptions.IgnoreCase);
