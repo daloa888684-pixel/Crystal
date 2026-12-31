@@ -138,7 +138,7 @@ internal sealed class InterfaceImages : IDisposable
         return pixels;
     }
 
-    private MImage Prepare(InterfaceImageId id)
+    internal MImage Prepare(InterfaceImageId id)
     {
         var frame = Get(id);
         if (frame == null) return null;
@@ -235,8 +235,30 @@ internal sealed class InterfaceImages : IDisposable
         return true;
     }
 
+    private readonly Dictionary<int, Cursor> _pointers = new();
+
+    internal Cursor Pointer(MouseCursor state, bool pickup)
+    {
+        var id = GamePointer.Picture(state, pickup);
+        if (id.Number == 0) return null;
+        if (_pointers.TryGetValue(id.Number, out var pointer)) return pointer;
+        var frame = Get(id);
+        if (frame == null) return null;
+        try { return _pointers[id.Number] = GamePointer.Create(frame.Pixels); }
+        catch (Exception error)
+        {
+            Reject(id.Number, error is InvalidDataException ? error.Message : "鼠标指针创建失败");
+            return null;
+        }
+    }
+
     public void Dispose()
     {
+        if (_pointers.Count != 0 && Program.Form is { IsDisposed: false } window &&
+            _pointers.Values.Any(p => ReferenceEquals(window.Cursor, p)))
+            window.Cursor = CMain.Cursors?[(int)MouseCursor.Default] ?? Cursors.Default;
+        foreach (var pointer in _pointers.Values) pointer.Dispose();
+        _pointers.Clear();
         foreach (var frame in _frames.Values)
             if (frame?.Texture.TextureValid == true) frame.Texture.DisposeTexture();
         _frames.Clear();

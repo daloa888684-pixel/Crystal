@@ -797,6 +797,7 @@ namespace Client
                 Settings.Save();
 
                 Network.Disconnect();
+                InterfaceImages.Current?.Dispose();
                 DXManager.Dispose();
                 SoundManager.Dispose();
             }
@@ -828,15 +829,13 @@ namespace Client
 
         public static Cursor[] Cursors;
         public static MouseCursor CurrentCursor = MouseCursor.None;
-        public static void SetMouseCursor(MouseCursor cursor)
+        public static void SetMouseCursor(MouseCursor cursor, bool pickup = false)
         {
-            if (!Settings.UseMouseCursors) return;
-
-            if (CurrentCursor != cursor)
-            {
-                CurrentCursor = cursor;
-                Program.Form.Cursor = Cursors[(byte)cursor];
-            }
+            if (!Settings.UseMouseCursors || Cursors == null || Program.Form is not { IsDisposed: false } window) return;
+            var pointer = InterfaceImages.Current?.Pointer(cursor, pickup) ?? Cursors[(byte)cursor];
+            if (CurrentCursor == cursor && ReferenceEquals(window.Cursor, pointer)) return;
+            CurrentCursor = cursor;
+            window.Cursor = pointer;
         }
 
         private static void LoadMouseCursors()
