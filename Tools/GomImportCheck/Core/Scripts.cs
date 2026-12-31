@@ -610,7 +610,7 @@ public sealed partial class ScriptConverter
         {
             // -1 优先指向已关联的物品。只认页首先无条件清关联或关联零号框，下一段先核对框里类型的写法。
             // 中间插入其他动作、转去别的分支或调用其他页，都不能再据此判断。
-            if (boxType != null && !Regex.IsMatch(line, @"^(?:CHECK|GET|CHANGE)ITEMADDVALUE\s", RegexOptions.IgnoreCase)) boxType = null;
+            if (boxType != null && !Regex.IsMatch(line, @"^(?:(?:NOT\s+|!\s*)?CHECK|GET|CHANGE)ITEMADDVALUE\s", RegexOptions.IgnoreCase)) boxType = null;
             if (!check && !robot && WindowCommand(doc, page, line, number, output)) return;
             if (!Regex.IsMatch(line, @"^(NOT\s+|!)?[A-Za-z][\w.]*(\s|$|\[|"")", RegexOptions.IgnoreCase) && _rewriter.Line(line, check).Outcome == Outcome.No)
             {
@@ -734,7 +734,7 @@ public sealed partial class ScriptConverter
                 output is ["#ACT", _, "#IF"] or ["#IF", "#ACT", _, "#IF"] &&
                 Regex.IsMatch(output[^2], @"^(CLEARLINKITEM|SETUPGRADEITEM\s+0)$", RegexOptions.IgnoreCase) &&
                 rewrite.Lines is [var typeCheck] &&
-                Regex.Match(typeCheck, @"^CHECKOKITEMTYPE\s+(武器|衣服|盔甲|头盔)$", RegexOptions.IgnoreCase) is { Success: true } kind)
+                Regex.Match(typeCheck, @"^CHECKOKITEMTYPE\s+(武器|衣服|盔甲|头盔|项链|手镯|戒指|首饰)$", RegexOptions.IgnoreCase) is { Success: true } kind)
                 boxType = kind.Groups[1].Value == "盔甲" ? "衣服" : kind.Groups[1].Value;
             output.AddRange(rewrite.Lines);
         }
