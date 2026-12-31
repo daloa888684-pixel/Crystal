@@ -2759,7 +2759,8 @@ namespace Server.MirObjects
 
             damage = NewStatSystem.ApplyDamage(attacker, this, damage, armour, newStatCut, type); //新属性：倍攻/增伤/减伤/切割/固定减伤
 
-            if (NewStatSystem.TryCritical(attacker, this, armour, ref damage))
+            bool critical = NewStatSystem.TryCritical(attacker, this, armour, ref damage);
+            if (critical)
             {
                 Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical });
                 BroadcastDamageIndicator(DamageType.Critical);
@@ -2813,8 +2814,10 @@ namespace Server.MirObjects
                 if (attacker.HpDrain > 2)
                 {
                     float hpGain = MathF.Floor(attacker.HpDrain);
+                    int beforeDrain = attacker.HP;
                     attacker.ChangeHP((int)Math.Min(Math.Max(0, attacker.Stats[Stat.HP]), (double)hpGain)); //回血最多回满
                     attacker.HpDrain -= hpGain;
+                    attacker.ShowDrain(beforeDrain);
                 }
             }
 
@@ -2845,7 +2848,7 @@ namespace Server.MirObjects
 
             damage = FitDamage(damage, armour);
             damage = armour + LimitScriptIncoming(damage - armour);
-            BroadcastDamageIndicator(DamageType.Hit, armour - damage);
+            ShowHit(armour - damage, newStatCut, critical);
 
             if ((long)damage - armour >= HP) _itemDropKiller = GetAttacker(attacker);
             bool wasAlive = !Dead;
@@ -2930,12 +2933,12 @@ namespace Server.MirObjects
             // 守卫和弓箭守卫只显示这次实际扣掉的血。结算和脚本仍使用原伤害值。
             bool guardHit = attacker is Guard;
             int healthBefore = HP;
-            if (!guardHit) BroadcastDamageIndicator(DamageType.Hit, armour - damage);
+            if (!guardHit) ShowHit(armour - damage, newStatCut);
 
             ClassicGomStriker = attacker; //CHECKKILLSLAVE（claude/gom-cmd3-combat）
             ApplyCombatHealthChange(armour - damage, GetAttacker(attacker.Master));
             if (guardHit && HP < healthBefore)
-                BroadcastDamageIndicator(DamageType.Hit, HP - healthBefore);
+                ShowHit(HP - healthBefore, newStatCut);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
             ScriptTriggers.PersonDamage(attacker, this, damage - armour, type);
             return damage - armour;

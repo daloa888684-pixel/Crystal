@@ -3,6 +3,18 @@ using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
+if (args is ["--战斗外观" or "--飘字计时"])
+{
+    string temp = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "飘字-" + Guid.NewGuid().ToString("N"))).FullName;
+    try
+    {
+        if (args[0] == "--飘字计时") DamageDrawingCost.Run(temp);
+        else CombatAppearanceChecks.Run(temp);
+    }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    finally { Directory.Delete(temp, true); }
+    return;
+}
 bool panels = args is ["--主界面布局"];
 if (args.Length > 0 && !measure && !images && !panels)
 {

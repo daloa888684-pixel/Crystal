@@ -2670,6 +2670,7 @@ namespace ServerPackets
     {
         public int Damage;
         public DamageType Type;
+        public CombatNumber Number;
         public uint ObjectID;
 
         public override short Index
@@ -2682,6 +2683,11 @@ namespace ServerPackets
             Damage = reader.ReadInt32();
             Type = (DamageType)reader.ReadByte();
             ObjectID = reader.ReadUInt32();
+            if (Type == DamageType.Hit && reader.BaseStream.Position < reader.BaseStream.Length)
+            {
+                var style = (CombatNumber)reader.ReadByte();
+                if (style is CombatNumber.Critical or CombatNumber.Cut) Number = style;
+            }
         }
 
         protected override void WritePacket(BinaryWriter writer)
@@ -2689,6 +2695,9 @@ namespace ServerPackets
             writer.Write(Damage);
             writer.Write((byte)Type);
             writer.Write(ObjectID);
+            // 普通伤害仍发原来的三项。暴击与含切割的命中只在尾部标记显示样式。
+            if (Type == DamageType.Hit && Number is CombatNumber.Critical or CombatNumber.Cut)
+                writer.Write((byte)Number);
         }
     }
 

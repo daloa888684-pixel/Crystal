@@ -16,10 +16,13 @@ internal sealed class InterfaceImages : IDisposable
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。
     private readonly Dictionary<int, Frame> _frames = new();
 
+    internal CombatAppearance Combat { get; }
+
     private InterfaceImages(string directory, Action<string> log)
     {
         _directory = directory;
         _log = log;
+        Combat = new CombatAppearance(this, Path.GetDirectoryName(directory), log);
     }
 
     internal static void Configure(InIReader settings, string root, Action<string> log)
@@ -36,15 +39,13 @@ internal sealed class InterfaceImages : IDisposable
 
         try
         {
-            string directory = root;
-            foreach (string part in new[] { "界面", name, "图" })
+            string skin = ResourcePaths.Resolve(root, Path.Combine("界面", name));
+            string directory = ResourcePaths.Resolve(skin, "图");
+            if (directory == null || !Directory.Exists(directory) &&
+                !File.Exists(ResourcePaths.Resolve(skin, Path.Combine("布局", CombatNames.Window + ".txt"))))
             {
-                directory = Path.Combine(directory, part);
-                if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
-                {
-                    settings.ReportInvalid("Layout", "Skin", $"找不到可用的界面目录「界面\\{name}\\图」，已使用自带图");
-                    return;
-                }
+                settings.ReportInvalid("Layout", "Skin", $"找不到可用的界面目录「界面\\{name}\\图」，已使用自带图");
+                return;
             }
             Current = new InterfaceImages(directory, log);
         }
@@ -196,6 +197,17 @@ internal sealed class InterfaceImages : IDisposable
         if (image == null) return false;
         if (useOffset) point.Offset(library.GetOffSet(index));
         Draw(image, point, Color.White, opacity, blend, 1F);
+        return true;
+    }
+
+    internal bool TryDrawFill(InterfaceImageId id, Point point, int width)
+    {
+        var image = Prepare(id);
+        if (image == null) return false;
+        width = Math.Clamp(width, 0, id.Canvas.Width);
+        if (width > 0)
+            DXManager.Draw(image.Image, new Rectangle(0, 0, width, id.Canvas.Height),
+                new Vector3(point.X, point.Y, 0), Color.White);
         return true;
     }
 

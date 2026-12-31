@@ -21,6 +21,8 @@ public partial class PlayerObject
         int x = DisplayRectangle.X + MapCellSize.HalfWidth + 1;
         int y = HeadIconLayout.Bottom(DisplayRectangle.Y, RebirthLevel > 0 || TitleIndex > 0,
             RankLines(), GetRebirthNameColour(), static (line, colour) => RankLabel(line, colour).Size.Height);
+        if (Race == ObjectType.Player && (RebirthLevel > 0 || TitleIndex > 0))
+            y -= MirGraphics.CombatAppearance.TitleHeight - CombatNames.DefaultHeight;
         foreach (var (icon, offset) in _headIcons)
             NpcLayoutAssets.GetLibrary(icon.Library)?.Draw(icon.Image, x + offset.X, y + offset.Y);
     }

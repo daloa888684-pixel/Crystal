@@ -13,6 +13,7 @@ namespace Client.MirObjects
         public double Factor;
         public int Offset;
 
+        internal CombatAppearance.Number Number;
         public MirLabel DamageLabel;
         public MLibrary SpriteLibrary;
         public int SpriteStart;
@@ -26,12 +27,19 @@ namespace Client.MirObjects
             Colour = colour;
         }
 
+        internal void Release()
+        {
+            Number?.Dispose();
+            DamageLabel?.Dispose();
+        }
+
         public void Draw(Point displayLocation)
         {
             long timeRemaining = ExpireTime - CMain.Time;
 
             displayLocation.Offset(MapCellSize.HalfWidth - 9 - Text.Length * 3, (int)(timeRemaining / Factor) - Distance - 75 - Offset);
             if (SpriteLibrary != null && DrawSprites(displayLocation)) return;
+            if (Number?.Draw(displayLocation, Text.Length) == true) return;
 
             if (DamageLabel == null)
             {

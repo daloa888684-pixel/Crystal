@@ -85,6 +85,7 @@ internal static partial class Scenarios
             var shown = await player.Expect<S.DamageIndicator>(token,
                 p => p.ObjectID != player.ObjectId && p.Type == DamageType.Hit && p.Damage < 0);
             await player.Expect<S.DamageIndicator>(token, p => p.ObjectID == shown.ObjectID && p.Type == DamageType.Critical);
+            Check.That(shown.Number == CombatNumber.Critical, "暴击伤害应带暴击数字样式");
             Check.That(shown.Damage < -1, "玩家致命一击未显示打出的数字 " + shown.Damage);
             var exp = await player.Expect<S.GainExperience>(token);
             await player.Expect<S.ObjectItem>(token, p => p.Name == "验收药水");

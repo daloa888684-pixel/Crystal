@@ -5603,7 +5603,7 @@ namespace Client.MirObjects
 
         public override void CreateLabel()
         {
-            NameLabel = GetOrCreateLabel(FormatLevelLabel(Name), NameColour, Color.Transparent, false, true);
+            NameLabel = GetOrCreateLabel(FormatLevelLabel(Name), CombatAppearance.NameColour(NameColour, player: false), Color.Transparent, false, true);
         }
 
         private string FormatLevelLabel(string name)
@@ -5660,7 +5660,7 @@ namespace Client.MirObjects
 
         public void CreateMonsterLabel(string word, int wordOrder)
         {
-            TempLabel = GetOrCreateLabel(word, NameColour, Color.Transparent, false, true);
+            TempLabel = GetOrCreateLabel(word, CombatAppearance.NameColour(NameColour, player: false), Color.Transparent, false, true);
         }
 
         public override void DrawChat()
