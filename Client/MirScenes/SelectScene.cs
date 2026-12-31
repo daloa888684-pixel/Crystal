@@ -537,6 +537,7 @@ namespace Client.MirScenes
         }
         private void UpdateInterface()
         {
+            LayoutStore.Restore(this);
             for (int i = 0; i < CharacterButtons.Length; i++)
             {
                 CharacterButtons[i].Selected = i == _selected;
@@ -579,6 +580,7 @@ namespace Client.MirScenes
                 LastAccessLabelLabel.Visible = false;
                 StartGameButton.Enabled = false;
             }
+            LayoutStore.Apply(this, nameof(SelectScene), _selected >= 0 && _selected < Characters.Count ? "已选人" : "未选人", 0);
         }
 
 

@@ -124,6 +124,18 @@ namespace Client.MirControls
                 }
                 else Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
             }
+            // 选人按钮挂在底图下面，底图和当前屏幕不一定等宽，检查实际点击范围。
+            if (window is MirScene && applied > 0 && controls != null)
+            {
+                var screen = new Rectangle(window.DisplayLocation, window.Size);
+                foreach (var (target, child) in controls)
+                {
+                    if (child is not MirButton && !target.StartsWith("CharacterButtons[", StringComparison.Ordinal)) continue;
+                    var section = cached.File.Find(prefix + target);
+                    if (section != null && !screen.Contains(new Rectangle(child.DisplayLocation, child.Size)))
+                        return Reject(section, $"「{target}」超出屏幕", location: section.Location.HasValue);
+                }
+            }
             if (panel && applied > 0)
             {
                 var frame = cached.File.Find(prefix + "窗口");

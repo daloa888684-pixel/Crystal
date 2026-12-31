@@ -1,10 +1,11 @@
 using Client.MirGraphics;
 using static SampleLibrary;
 
+bool entry = args is ["--登录选人布局"];
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
 bool panels = args is ["--主界面布局"];
-if (args.Length > 0 && !measure && !images && !panels)
+if (args.Length > 0 && !entry && !measure && !images && !panels)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -14,6 +15,12 @@ Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
 {
+    if (entry)
+    {
+        try { EntryLayoutChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        return;
+    }
     if (images)
     {
         InterfaceImageTests.Run(root);
