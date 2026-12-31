@@ -172,10 +172,28 @@ namespace Client.MirScenes
         private sealed class CustomTooltipPanel : MirControl
         {
             public int[] Background;
+            public MirLabel Title;
+            public int ColumnWidth;
+
+            protected override void DrawBorder()
+            {
+                // 零持久的红线是告警，始终保留在自制外框上。
+                if (!Border || !ItemHintAppearance.Frame.Draw(DisplayRectangle) || BorderColour == Color.Red)
+                    base.DrawBorder();
+            }
 
             protected internal override void DrawControl()
             {
-                base.DrawControl();
+                if (!ItemHintAppearance.Background.Draw(DisplayRectangle, Opacity))
+                    base.DrawControl();
+                if (Title is { Visible: true } && ColumnWidth > 8)
+                {
+                    var area = Title.DisplayRectangle;
+                    area.Inflate(0, 2);
+                    area.Width = ColumnWidth - 8;
+                    area.Intersect(DisplayRectangle);
+                    ItemHintAppearance.Title.Draw(area);
+                }
                 if (Background == null || !Settings.Effect) return;
 
                 for (int i = 0; i < Background.Length; i++)

@@ -1,4 +1,5 @@
 using Client.MirControls;
+using Client.MirGraphics;
 using S = ServerPackets;
 
 namespace Client.MirScenes;
@@ -90,19 +91,36 @@ public sealed partial class GameScene
         _tip?.Requirements != false || kind is not (RequiredType.MinDC or RequiredType.MaxDC or
             RequiredType.MinMC or RequiredType.MaxMC or RequiredType.MinSC or RequiredType.MaxSC);
 
+    private sealed class TipDivider : MirControl
+    {
+        protected internal override void DrawControl()
+        {
+            if (!ItemHintAppearance.Divider.Draw(DisplayRectangle)) base.DrawControl();
+        }
+    }
+
     private void StyleItemTip(UserItem item, MirControl[] outlines, bool hideDura)
     {
-        if (_tip == null) return;
-        Color accent = _tip.Style switch
+        if (ItemLabel is CustomTooltipPanel panel) panel.ColumnWidth = ItemLabel.Size.Width;
+        // 旧服每段各有一个矩形框。换外框或分隔线时只留一层外框，不用灰边盖住新图。
+        if (_tip == null && (ItemLabel.Size.Height > Settings.ScreenHeight ||
+            InterfaceImages.Current is not { } skin ||
+            skin.Get(ItemHintImages.Frame) == null && skin.Get(ItemHintImages.Divider) == null)) return;
+
+        Color accent = _tip?.Style switch
         {
             1 => Color.Goldenrod,
             2 => Color.Turquoise,
+            null => Color.Gray,
             _ => Color.FromArgb(148, 146, 148)
         };
-        ItemLabel.BackColour = Color.FromArgb(NpcLayout.Palette[_tip.Colour]);
-        ItemLabel.Opacity = _tip.Alpha / 255f;
-        ItemLabel.Border = _tip.Border;
-        ItemLabel.BorderColour = item.CurrentDura == 0 && item.MaxDura != 0 ? Color.Red : accent;
+        if (_tip != null)
+        {
+            ItemLabel.BackColour = Color.FromArgb(NpcLayout.Palette[_tip.Colour]);
+            ItemLabel.Opacity = _tip.Alpha / 255f;
+            ItemLabel.Border = _tip.Border;
+            ItemLabel.BorderColour = item.CurrentDura == 0 && item.MaxDura != 0 ? Color.Red : accent;
+        }
         int width = ItemLabel.Size.Width - 8;
         foreach (var outline in outlines)
             if (outline != null) outline.Visible = false;
@@ -119,15 +137,19 @@ public sealed partial class GameScene
         }
 
         // 悬浮式在标题区加一条色带。持久度与分隔线分别控制，商店要求隐藏持久时不显示进度。
-        if (_tip.Layout == 1)
+        if (_tip?.Layout == 1)
             Bar(1, 2, 2, Math.Max(1, (outlines[0]?.Size.Height ?? 5) - 4), accent);
         foreach (var outline in outlines)
         {
             if (outline == null) continue;
             int y = outline.Size.Height - 1;
-            if (_tip.Separators && y + 1 < ItemLabel.Size.Height)
-                Bar(4, y, width, 1, accent);
-            if (outline == outlines[0] && _tip.Progress && !hideDura && item.MaxDura > 0)
+            if (_tip?.Separators != false && y + 1 < ItemLabel.Size.Height)
+                _ = new TipDivider
+                {
+                    Parent = ItemLabel, Location = new Point(4, y), Size = new Size(width, 1),
+                    BackColour = accent, NotControl = true, DrawControlTexture = true
+                };
+            if (outline == outlines[0] && _tip?.Progress == true && !hideDura && item.MaxDura > 0)
             {
                 Bar(4, y - 1, width, 2, Color.DarkSlateGray);
                 int filled = (int)Math.Min(width, (long)width * item.CurrentDura / item.MaxDura);

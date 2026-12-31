@@ -228,6 +228,15 @@ namespace Client.MirObjects
 
         internal void DrawWithBodyScale()
         {
+            // 跟随插值后的脚底，先画圈再画人物。后面的悬停高亮不会再画一次。
+            if (this == TargetObject && Settings.HighlightTarget && !Dead && !Hidden &&
+                Race is ObjectType.Monster or ObjectType.Player && InterfaceImages.Current is { } skin)
+            {
+                var ring = ItemHintImages.Target;
+                var point = ScriptBodyScaleAnchor;
+                point.Offset(-ring.Canvas.Width / 2, -ring.Canvas.Height / 2);
+                skin.TryDrawPage(ring, point);
+            }
             using var scale = BeginBodyScaleDrawing();
             Draw();
         }

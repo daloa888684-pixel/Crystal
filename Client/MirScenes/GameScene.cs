@@ -480,6 +480,9 @@ namespace Client.MirScenes
                     case ObjectType.Merchant:
                         CMain.SetMouseCursor(MouseCursor.NPCTalk);
                         break;
+                    case ObjectType.Item:
+                        CMain.SetMouseCursor(MouseCursor.Default, pickup: MouseControl == MapControl);
+                        break;
                     case ObjectType.Player:
                         if (CMain.Shift)
                         {
@@ -7258,6 +7261,7 @@ namespace Client.MirScenes
                 Text = HoverItem.Info.Grade != ItemGrade.None ? $"{DisplayInstanceName(item)}\n{GradeString}" : DisplayInstanceName(item),
             };
 
+            if (ItemLabel is CustomTooltipPanel panel) panel.Title = nameLabel;
             if (HoverItem.RefineAdded > 0)
                 nameLabel.Text = "(*)" + nameLabel.Text;
 
@@ -10661,6 +10665,7 @@ namespace Client.MirScenes
         {
             if (disposing)
             {
+                if (Scene == this && InterfaceImages.Current != null) CMain.SetMouseCursor(MouseCursor.Default);
                 Scene = null;
                 User = null;
 

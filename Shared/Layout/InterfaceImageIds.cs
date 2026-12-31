@@ -32,6 +32,9 @@ public static class InterfaceImageIds
 
     static InterfaceImageIds()
     {
+        foreach (var image in ItemHintImages.All)
+            Images.Add((InterfacePanel.None, nameof(ItemHintImages), image.Number, false, 0), image);
+
         const string p = "Prguse", p2 = "Prguse2", title = "Title", ui = "UI_32bit", chr = "ChrSel";
         InterfacePanel panel = InterfacePanel.Bottom;
         void Add(int number, int width, int height, string library, int source, int frames = 1, bool alternate = false, int slot = 0)
