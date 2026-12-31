@@ -248,6 +248,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size(278, 170),
                 Text = WarriorDescription,
             };
+            if (LayoutStore.Apply(this, nameof(NewCharacterDialog), "常规", 0) > 0) Location = Center;
         }
 
         public override void Show()
