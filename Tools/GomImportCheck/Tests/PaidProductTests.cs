@@ -160,6 +160,7 @@ internal static partial class SafetyTests
             await LabPorts.Connect(bot, Lab.FirstPort, token);
             await bot.Enter("ProductTrial", Guid.NewGuid().ToString("N")[..12], "成品验收", true, token);
             await bot.Until(() => bot.Npcs.Values.Any(n => n.Name.Contains("样例掌柜")), token);
+            await Walk.WaitForLogin(bot, token);
             uint npc = bot.Npcs.Values.First(n => n.Name.Contains("样例掌柜")).ObjectID;
             async Task Choose(string page)
             {

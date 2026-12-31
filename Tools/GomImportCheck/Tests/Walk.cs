@@ -12,17 +12,33 @@ namespace GomImportCheck.Tests
     {
         public const string HostArgument = "--开服";
 
+        // 先直走。正前方不通时只试相邻的斜向和侧向，不穿过障碍，不改服务器坐标。
+        internal static Point NextStep(Point from, Point target, Func<Point, bool> blocked)
+        {
+            if (from == target) return from;
+            var straight = Functions.DirectionFromPoint(from, target);
+            foreach (int turn in new[] { 0, 1, -1, 2, -2 })
+            {
+                var cell = Functions.PointMove(from, Functions.ShiftDirection(straight, turn), 1);
+                if (!blocked(cell)) return cell;
+            }
+            return from;
+        }
+
+        // 角色和地图信息到达时，上线脚本可能还没执行。试走样例共用这句登录提示。
+        internal static async Task WaitForLogin(Bot bot, CancellationToken token)
+        {
+            await bot.Expect<S.Chat>(token, p => p.Message.Contains("欢迎来到样例区"), 12);
+            await bot.Ping(token);
+        }
+
         /// <summary>子进程：在测试服文件夹里开服，等标准输入来一行就退出。</summary>
-        public static int Host(string server, int port)
+        public static int Host(string server, int port, Action? prepare = null)
         {
             Environment.CurrentDirectory = server;
             var start = TrialStart.Load(port, out _);
-            // 一台机器上同时进很多个机器人
-            Server.Settings.MaxIP = 200;
-            Server.Settings.MaxPacket = 60000;
-            Server.Settings.IPBlockSeconds = 0;
-            // 引擎不让一个地址一小时内建很多账号和角色，测试里把记录随时清掉
-            using var forget = new System.Threading.Timer(_ => Server.MirEnvir.Envir.ConnectionLogs.Clear(), null, 0, 5);
+            if (start.Started && prepare != null)
+                Server.MirEnvir.Envir.Main.RunOnMainLoop(prepare).GetAwaiter().GetResult();
             Console.WriteLine(start.Started ? "开好了" : "没开起来 " + string.Join("；", start.Problems));
             // 自检时从主循环读取刚成交的余额和背包数，对照客户端实收。空行仍然结束。
             while (int.TryParse(Console.ReadLine(), out int index))
@@ -63,11 +79,15 @@ namespace GomImportCheck.Tests
                 done.Add($"出生在“{bot.MapTitle}”{bot.Location.X},{bot.Location.Y}");
 
                 await bot.Until(() => bot.Npcs.Values.Any(n => n.Name == shop), token);
-                // 上线触发也走 NPC 那一套，等它做完再点店主，不然会被它打断
-                for (int i = 0; i < 4; i++) { await Task.Delay(500, token); await bot.Ping(token); }
+                if (parts != null) await WaitForLogin(bot, token);
+                else
+                {
+                    // 外部样例不一定有欢迎语，保留原来的等候上限。
+                    for (int i = 0; i < 4; i++) { await Task.Delay(500, token); await bot.Ping(token); }
+                }
                 var npc = bot.Npcs.Values.First(n => n.Name == shop);
                 await bot.Call(npc.ObjectID, token);
-                await bot.Expect<S.NPCResponse>(token, r => r.Page.Count > 0, 6);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("/@办事")), 6);
                 // #CALL 引进来的菜单，里面的按钮要点得动
                 await bot.Select(npc.ObjectID, "@办事", token);
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("<帮我一下/@帮忙>")), 6);
@@ -75,6 +95,7 @@ namespace GomImportCheck.Tests
                 await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("帮你办好了")), 6);
                 done.Add("点了公用文件里的菜单按钮");
                 await bot.Call(npc.ObjectID, token);
+                await bot.Expect<S.NPCResponse>(token, r => r.Page.Any(l => l.Contains("/@buy", StringComparison.OrdinalIgnoreCase)), 6);
                 await bot.Select(npc.ObjectID, "@BUY", token);
                 var list = await bot.Expect<S.NPCGoods>(token, null, 6);
                 await bot.Until(() => list.List.All(i => bot.Items.ContainsKey(i.ItemIndex)), token);
@@ -153,15 +174,34 @@ namespace GomImportCheck.Tests
 
                 await bot.Until(() => bot.Drops.Values.Any(d => d.Name == loot), token);
                 var drop = bot.Drops.Values.First(d => d.Name == loot);
-                async Task PickAt(Point at)
+                async Task PickAt(Point at, Point? otherDrop = null)
                 {
+                    var rejected = new HashSet<Point>();
                     for (int step = 0; step < 20 && bot.Location != at; step++)
                     {
                         await Task.Delay(550, token);
-                        await bot.Walk(Functions.DirectionFromPoint(bot.Location, at), token);
                         await bot.Ping(token);
+                        if (bot.Health <= 0) throw new InvalidOperationException("到掉落格之前角色已倒下");
+                        Point from = bot.Location;
+                        if (from == at) break;
+                        var next = NextStep(from, at, cell => rejected.Contains(cell) || cell != at &&
+                            (cell == otherDrop || bot.Drops.Values.Any(d => d.Location == cell) ||
+                             bot.Npcs.Values.Any(n => n.Location == cell) ||
+                             bot.Monsters.Values.Any(m => !m.Dead && m.Location == cell)));
+                        if (next == from) { rejected.Clear(); continue; }
+
+                        await bot.Walk(Functions.DirectionFromPoint(from, next), token);
+                        await bot.Ping(token);
+                        if (bot.Location == from)
+                        {
+                            // 移动可能排在下一帧，收到实际位置再决定是否绕路。
+                            await Task.Delay(100, token);
+                            await bot.Ping(token);
+                        }
+                        if (bot.Location == from) rejected.Add(next);
+                        else rejected.Clear();
                     }
-                    if (bot.Location != at) throw new InvalidOperationException("没有走到掉落格");
+                    if (bot.Location != at) throw new InvalidOperationException($"没有走到掉落格，当前 {bot.Location}，目标 {at}");
                     await bot.PickUp(token);
                     await bot.Ping(token);
                 }
@@ -170,7 +210,7 @@ namespace GomImportCheck.Tests
                     var pile = await bot.Expect<S.ObjectGold>(token);
                     long count = await Quantity(wanted.ItemIndex);
                     uint start = bot.Gold;
-                    await PickAt(drop.Location);
+                    await PickAt(drop.Location, pile.Location);
                     await PickAt(pile.Location);
                     var pickup = await bot.Expect<S.GainedGold>(token);
                     if (pile.Gold == 0 || pickup.Gold != pile.Gold || bot.Gold - start != pile.Gold ||

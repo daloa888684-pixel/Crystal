@@ -37,7 +37,7 @@ internal static class Clicks
 
     public static async Task Run(string work, (string File, string[] Arguments) self, Action<string, bool, string> check, bool show = false)
     {
-        var cases = Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n => Regex.IsMatch(n, @"^按钮/\d")).Select(n => n["按钮/".Length..]).Order(StringComparer.Ordinal).ToList();
+        var cases = Cases();
         string version = Version(Path.Combine(work, "按钮版本"), cases), server = ImportSamples.Server(Path.Combine(work, "按钮服务端"));
         var moved = Importer.Run(new() { Version = version, Server = server, Output = Path.Combine(work, "按钮结果"), Trial = false });
         string test = moved.TestServer, npcs = Path.Combine(test, "Envir", "NPCs");
@@ -92,18 +92,62 @@ internal static class Clicks
         return root;
     }
 
+    private static List<string> Cases() =>
+        Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n => Regex.IsMatch(n, @"^按钮/\d"))
+            .Select(n => n["按钮/".Length..]).Order(StringComparer.Ordinal).ToList();
+
+    private static readonly string SessionKey = Guid.NewGuid().ToString("N")[..12];
+    private static string Account(int index) => $"Click{index:000}";
+    private static string Role(int index) => "点按钮" + (char)('甲' + index);
+
+    // 按钮自检只需要独立角色。建号、建角由试走单独验证，不清理引擎的建号记录。
+    internal static int Host(string server)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        var folder = new DirectoryInfo(server);
+        if (folder.Name != "测试服" || folder.Parent?.Name != "按钮结果" ||
+            folder.Parent.Parent?.Name.StartsWith("GomImportCheckTests_", StringComparison.Ordinal) != true ||
+            !File.Exists(Path.Combine(folder.FullName, "Server.MirDB"))) return 2;
+        string? key = Console.ReadLine();
+        if (key is not { Length: 12 }) return 2;
+        int count = Cases().Count + 2; // 另有连续登录、双击礼盒
+        return Walk.Host(folder.FullName, Lab.FirstPort + 1, () =>
+        {
+            var world = Server.MirEnvir.Envir.Main;
+            if (!Server.Settings.TestServer || world.AccountList.Count != 0)
+                throw new InvalidOperationException("按钮自检只能在空白样例库中准备角色");
+            for (int i = 0; i < count; i++)
+            {
+                var account = new Server.MirDatabase.AccountInfo
+                {
+                    Index = ++world.NextAccountID, AccountID = Account(i), Password = key
+                };
+                var role = new Server.MirDatabase.CharacterInfo
+                {
+                    Index = ++world.NextCharacterID, Name = Role(i), AccountInfo = account,
+                    Class = MirClass.Warrior, Heroes = new Server.MirDatabase.HeroInfo[1],
+                    CreationDate = world.Now, CreationIP = "127.0.0.1"
+                };
+                account.Characters.Add(role);
+                world.AccountList.Add(account);
+                world.CharacterList.Add(role);
+            }
+        });
+    }
+
     private static async Task<List<Hit>> Play(string server, (string File, string[] Arguments) self, List<string> cases)
     {
         const int port = Lab.FirstPort + 1;
-        var info = new ProcessStartInfo(self.File) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
-        foreach (string argument in self.Arguments.Concat([Walk.HostArgument, server, port.ToString()])) info.ArgumentList.Add(argument);
+        var info = new ProcessStartInfo(self.File) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+        foreach (string argument in self.Arguments.Concat(["--按钮试开", server])) info.ArgumentList.Add(argument);
         using var host = Process.Start(info)!;
+        await host.StandardInput.WriteLineAsync(SessionKey);
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(150));
         try
         {
             string? line = await host.StandardOutput.ReadLineAsync(limit.Token);
             if (line != "开好了") return [new("没开起来", "测试服", line ?? "")];
-            // 错开一点进，建号的那几步不挤在一起
+            // 错开角色进图，避免所有脚本在同一帧启动。
             async Task<List<Hit>> After(int i, Func<Task<List<Hit>>> job) { await Task.Delay(i * 150, limit.Token); return await job(); }
             var jobs = cases.Select((name, i) => Guard(name, () => After(i, () => Case(name, i, port, limit.Token)))).ToList();
             jobs.Add(Guard("连着上线", () => After(cases.Count, () => Greetings(cases.Count, port, limit.Token))));
@@ -121,17 +165,26 @@ internal static class Clicks
 
     // ---------- 一个机器人 ----------
 
-    private static async Task<Bot> Enter(int index, int port, bool create, CancellationToken token)
+    private static async Task<Bot> Enter(int index, int port, CancellationToken token)
     {
         var bot = new Bot();
-        await bot.Open(port, token);
-        await bot.Enter($"Click{index:000}", "ClickPass1", "点按钮" + (char)('甲' + index), create, token);
-        return bot;
+        try
+        {
+            await bot.Open(port, token);
+            await bot.Enter(Account(index), SessionKey, Role(index), false, token);
+            await bot.Until(() => bot.HasBuffered<S.Chat>(p => p.Message.Contains("欢迎回来")), token);
+            return bot;
+        }
+        catch
+        {
+            bot.Dispose();
+            throw;
+        }
     }
 
     private static async Task<(List<string> Pages, string Chats)> Drain(Bot bot, CancellationToken token, int wait = 260)
     {
-        await Task.Delay(wait, token);
+        await Task.Delay(Math.Max(250, wait), token);
         await bot.Ping(token);
         var pages = new List<string>();
         var chats = new StringBuilder();
@@ -177,7 +230,7 @@ internal static class Clicks
         string[] source = Read(name).Split('\n');
         var wants = source.Where(l => l.StartsWith(";期望")).Select(Parse).ToList();
         var dead = source.Where(l => l.StartsWith(";点不动")).Select(l => l.Split(' ')[1].Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        using var bot = await Enter(index, port, true, token);
+        using var bot = await Enter(index, port, token);
         uint npc = await Find(bot, name, token), manager = await Find(bot, Manager, token);
         await Drain(bot, token, 600);
         await Manage(bot, manager, token, "Rich");
@@ -272,7 +325,7 @@ internal static class Clicks
         var times = new List<int>();
         for (int i = 0; i < 5; i++)
         {
-            using (var bot = await Enter(index, port, i == 0, token)) times.Add(Regex.Matches((await Drain(bot, token, 900)).Chats, "欢迎回来").Count);
+            using (var bot = await Enter(index, port, token)) times.Add(Regex.Matches((await Drain(bot, token, 900)).Chats, "欢迎回来").Count);
             await Task.Delay(700, token);
         }
         return [new(times.All(t => t == 1) ? "对" : "时有时无", "连着上线", "5 次的欢迎：" + string.Join(",", times))];
@@ -281,7 +334,7 @@ internal static class Clicks
     /// <summary>双击页停用时不收元宝，原礼盒编号和数量都不变。</summary>
     private static async Task<List<Hit>> Boxes(int index, int port, CancellationToken token)
     {
-        using var bot = await Enter(index, port, true, token);
+        using var bot = await Enter(index, port, token);
         uint manager = await Find(bot, Manager, token);
         await Drain(bot, token, 900); // 等上线触发做完
         await Manage(bot, manager, token, "Rich");
