@@ -3499,6 +3499,7 @@ namespace Server.MirEnvir
 
             if (!LoadDB()) throw new InvalidDataException($"无法读取 {DatabasePath}，请恢复备份。");
             MapRestrictions.Load(this);
+            BossPlay.Load(this);
             // 地图加载有自己的容错，开服前先独立检查，避免把存档问题当成单张地图错误。
             CheckRegionalData();
             CrossSiege.Load();

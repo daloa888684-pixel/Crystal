@@ -275,6 +275,7 @@ namespace Server.MirObjects
                 }
                 MonsterObject monster = MonsterObject.GetMonster(info);
                 if (monster == null) return;
+                monster.SpawnedByScript = true;
                 monster.ScriptMapMarker = (byte)marker;
                 monster.ScriptMapNameColour = colour;
                 if (colour.HasValue) monster.NameColour = colour.Value;

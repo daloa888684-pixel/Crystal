@@ -3331,9 +3331,13 @@ namespace Server.MirObjects
             }
 
             damageFinal = damageBase;//incase we're not using skills
+            MonsterObject corpse = null;
             for (int i = 0; i < cell.Objects.Count; i++)
             {
                 MapObject ob = cell.Objects[i];
+                if (corpse == null && ob.Dead && spell == Spell.None && this is PlayerObject striker &&
+                    ob is MonsterObject fallen && fallen.CanStrikeCorpse(striker))
+                    corpse = fallen;
                 if (ob.Race != ObjectType.Player && ob.Race != ObjectType.Monster && ob.Race != ObjectType.Hero) continue;
                 if (!ob.IsAttackTarget(this)) continue;
 
@@ -3505,8 +3509,11 @@ namespace Server.MirObjects
                 //if (ob.Attacked(this, damage, defence) <= 0) break;
                 action = new DelayedAction(DelayedType.Damage, Envir.Time + 300, ob, damageFinal, defence, true);
                 ActionList.Add(action);
+                corpse = null; // 同格还有活的攻击目标，优先照常出刀。
                 break;
             }
+
+            if (corpse != null && this is PlayerObject source) corpse.StrikeCorpse(source);
 
         Thrusting:
             if (spell == Spell.Thrusting)
