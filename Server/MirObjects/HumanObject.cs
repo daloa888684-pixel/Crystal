@@ -2548,6 +2548,8 @@ namespace Server.MirObjects
         }
         public virtual void SendMagicInfo(UserMagic magic)
         {
+            if (magic.CastTime == 0 && SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Cooldown).HasValue)
+                magic.CastTime = int.MinValue;
             Enqueue(magic.GetInfo(false));
         }
         private void RemoveTempSkills(IEnumerable<string> skillsToRemove)
@@ -3452,7 +3454,7 @@ namespace Server.MirObjects
                 {
                     case Spell.Slaying:
                         magic = GetMagic(Spell.Slaying);
-                        damageFinal = magic.GetDamage(damageBase);
+                        damageFinal = SkillDamage(magic, damageBase);
                         LevelMagic(magic);
                         break;
                     case Spell.DoubleSlash:
@@ -3493,7 +3495,7 @@ namespace Server.MirObjects
                         break;
                     case Spell.FlamingSword:
                         magic = GetMagic(Spell.FlamingSword);
-                        damageFinal = magic.GetDamage(damageBase);
+                        damageFinal = SkillDamage(magic, damageBase);
                         FlamingSword = false;
                         defence = DefenceType.AC;
                         //action = new DelayedAction(DelayedType.Damage, Envir.Time + 400, ob, damage, DefenceType.Agility, true);
@@ -3526,7 +3528,7 @@ namespace Server.MirObjects
                     if (!ob.IsAttackTarget(this)) continue;
 
                     magic = GetMagic(spell);
-                    damageFinal = magic.GetDamage(damageBase);
+                    damageFinal = SkillDamage(magic, damageBase);
                     ob.Attacked(this, damageFinal,
                         ob is MonsterObject monster && (monster.Info.AI == 49) ? DefenceType.Repulsion : DefenceType.Agility, 
                         false);
@@ -3541,7 +3543,7 @@ namespace Server.MirObjects
                 dir = Functions.PreviousDir(dir);
 
                 magic = GetMagic(spell);
-                damageFinal = magic.GetDamage(damageBase);
+                damageFinal = SkillDamage(magic, damageBase);
                 for (int i = 0; i < 4; i++)
                 {
                     target = Functions.PointMove(CurrentLocation, dir, 1);
@@ -3570,7 +3572,7 @@ namespace Server.MirObjects
             if (spell == Spell.CrossHalfMoon)
             {
                 magic = GetMagic(spell);
-                damageFinal = magic.GetDamage(damageBase);
+                damageFinal = SkillDamage(magic, damageBase);
                 for (int i = 0; i < 8; i++)
                 {
                     target = Functions.PointMove(CurrentLocation, dir, 1);
@@ -3769,7 +3771,20 @@ namespace Server.MirObjects
             }
 
             Spell spell = magic.Spell;
-            if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
+            if (SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Distance) is int distance)
+            {
+                // 直接攻击与锁定落点以服务端实际目标为准。地图第 0 行、列也要检查。
+                bool aimed = spell is Spell.FireBall or Spell.GreatFireBall or Spell.FrostCrunch or Spell.ThunderBolt or Spell.SoulFireBall;
+                bool track = aimed || spellTargetLock && targetID != 0;
+                var selected = track ? (targetID == ObjectID ? this : FindObject(targetID, 10)) : null;
+                if (track && (selected == null || selected.Race is not (ObjectType.Player or ObjectType.Monster or ObjectType.Hero)) ||
+                    !Functions.InRange(CurrentLocation, selected?.CurrentLocation ?? location, distance))
+                {
+                    Enqueue(new S.UserLocation { Direction = Direction, Location = CurrentLocation });
+                    return;
+                }
+            }
+            else if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && !Functions.InRange(CurrentLocation, location, magic.Info.Range)) return;
             // 在改动作计时、破隐和扣蓝前拦截。脚本可改变目标，执行技能时仍按原逻辑重新查找。
             if (RejectUnavailableTarget(magic, targetID)) return;
 
@@ -3796,7 +3811,8 @@ namespace Server.MirObjects
 
             LogTime = Envir.Time + Globals.LogDelay;
 
-            long delay = ScriptCombat?.GetDelay(3, magic.GetDelay()) ?? magic.GetDelay();
+            long baseDelay = magic.GetDelay(this is PlayerObject);
+            long delay = ScriptCombat?.GetDelay(3, baseDelay) ?? baseDelay;
 
             if (!magic.IsScriptCast && Envir.Time < (magic.CastTime + delay))
             {
@@ -3990,7 +4006,7 @@ namespace Server.MirObjects
                     break;
                 case Spell.LionRoar:
                 case Spell.BattleCry:
-                    CurrentMap.ActionList.Add(new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, CurrentLocation));
+                    CurrentMap.ActionList.Add(new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, CurrentLocation, SkillRadius(magic, 2)));
                     break;
                 case Spell.Revelation:
                     Revelation(target, magic);
@@ -4316,11 +4332,22 @@ namespace Server.MirObjects
         #endregion
 
         #region Wizard Skills
+        private int SkillDamage(UserMagic magic, int power)
+        {
+            int normal = magic.GetDamage(power);
+            int bonus = SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Damage) ?? 0;
+            return (int)Math.Min(int.MaxValue, (long)normal + bonus);
+        }
+
+        // 范围和伤害同一时刻算好，途中升重不改变已经放出的技能。
+        private int SkillRadius(UserMagic magic, int original) =>
+            SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Radius) ?? original;
+
         private bool Fireball(MapObject target, UserMagic magic)
         {
             if (target == null || !target.IsAttackTarget(this) || !CanFly(target.CurrentLocation)) return false;
 
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
             int delay = Functions.MaxDistance(CurrentLocation, target.CurrentLocation) * 50 + 500; //50 MS per Step
 
@@ -4482,28 +4509,34 @@ namespace Server.MirObjects
         }
         private void HellFire(UserMagic magic)
         {
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, Direction, 4);
+            int length = SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Length) ?? 4;
+            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, Direction, length);
             CurrentMap.ActionList.Add(action);
 
             if (magic.Level != 3) return;
 
             MirDirection dir = (MirDirection)(((int)Direction + 1) % 8);
-            action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, dir, 4);
+            action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, dir, length);
             CurrentMap.ActionList.Add(action);
 
             dir = (MirDirection)(((int)Direction - 1 + 8) % 8);
-            action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, dir, 4);
+            action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, dir, length);
             CurrentMap.ActionList.Add(action);
         }
         private void ThunderBolt(MapObject target, UserMagic magic)
         {
             if (target == null || !target.IsAttackTarget(this)) return;
 
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
-            if (target.Undead) damage = (int)(damage * 1.5F);
+            if (target.Undead)
+            {
+                float scaled = damage * 1.5F;
+                damage = scaled >= int.MaxValue && SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Damage).HasValue
+                    ? int.MaxValue : (int)scaled;
+            }
 
             DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, magic, damage, target, target.CurrentLocation);
 
@@ -4521,9 +4554,9 @@ namespace Server.MirObjects
         }
         private void FireBang(UserMagic magic, Point location)
         {
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, location);
+            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, location, SkillRadius(magic, 1));
             CurrentMap.ActionList.Add(action);
         }
         private void FireWall(UserMagic magic, Point location)
@@ -4588,9 +4621,10 @@ namespace Server.MirObjects
         }
         private void Lightning(UserMagic magic)
         {
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, Direction);
+            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, Direction,
+                SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Length) ?? 6);
             CurrentMap.ActionList.Add(action);
         }
         private void TurnUndead(MapObject target, UserMagic magic)
@@ -4641,9 +4675,9 @@ namespace Server.MirObjects
         }
         private void ThunderStorm(UserMagic magic)
         {
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinMC], Stats[Stat.MaxMC]));
 
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation);
+            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, damage, CurrentLocation, SkillRadius(magic, 2));
             CurrentMap.ActionList.Add(action);
         }
         private void Mirroring(UserMagic magic)
@@ -4764,7 +4798,7 @@ namespace Server.MirObjects
 
             if (target == null || !target.IsAttackTarget(this) || !CanFly(target.CurrentLocation)) return false;
 
-            int damage = magic.GetDamage(GetAttackPower(Stats[Stat.MinSC], Stats[Stat.MaxSC]));
+            int damage = SkillDamage(magic, GetAttackPower(Stats[Stat.MinSC], Stats[Stat.MaxSC]));
 
             int delay = Functions.MaxDistance(CurrentLocation, target.CurrentLocation) * 50 + 500; //50 MS per Step
 
@@ -4930,7 +4964,7 @@ namespace Server.MirObjects
         {
             int value = magic.GetDamage(GetAttackPower(Stats[Stat.MinSC], Stats[Stat.MaxSC]));
 
-            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, value, location);
+            DelayedAction action = new DelayedAction(DelayedType.Magic, Envir.Time + 500, this, magic, value, location, SkillRadius(magic, 1));
             CurrentMap.ActionList.Add(action);
         }
         private void Revelation(MapObject target, UserMagic magic)
@@ -7357,7 +7391,7 @@ namespace Server.MirObjects
 
             if (oldLevel != magic.Level)
             {
-                long delay = magic.GetDelay();
+                long delay = magic.GetDelay(this is PlayerObject);
                 Enqueue(new S.MagicDelay { ObjectID = ObjectID, Spell = magic.Spell, Delay = delay });
             }
 
@@ -9060,14 +9094,21 @@ namespace Server.MirObjects
                     Enqueue(new S.ObjectMagic { ObjectID = ObjectID, Direction = Direction, Location = CurrentLocation, Spell = spell });
                     break;
                 case Spell.FlamingSword:
-                    if (FlamingSword || Envir.Time < FlamingSwordTime) return;
+                    if (FlamingSword) return;
                     magic = GetMagic(spell);
                     if (magic == null) return;
+                    bool customDelay = SkillRankConfig.Value(this, magic, SkillRankSettings.Field.Cooldown).HasValue;
+                    if (Envir.Time < (customDelay ? magic.CastTime + magic.GetDelay() : FlamingSwordTime)) return;
                     cost = magic.Info.BaseCost + magic.Level * magic.Info.LevelCost;
                     if (cost >= MP) return;
 
                     FlamingSword = true;
-                    FlamingSwordTime = Envir.Time + 10000;
+                    FlamingSwordTime = Envir.Time + 10000; // 蓄力仍保持 10 秒，出刀后按独立冷却决定下次开启。
+                    if (customDelay)
+                    {
+                        magic.CastTime = Envir.Time;
+                        Enqueue(new S.MagicCast { Spell = spell });
+                    }
                     Enqueue(new S.SpellToggle { ObjectID = ObjectID, Spell = Spell.FlamingSword, CanUse = true });
                     ChangeMP(-cost);
                     break;

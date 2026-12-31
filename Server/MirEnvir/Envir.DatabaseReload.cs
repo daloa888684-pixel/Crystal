@@ -261,7 +261,7 @@ public partial class Envir
         foreach (UserMagic magic in actor.Info.Magics)
         {
             if (!changed.Contains(magic.Spell)) continue;
-            actor.Enqueue(new S.MagicDelay { ObjectID = actor.ObjectID, Spell = magic.Spell, Delay = magic.GetDelay() });
+            actor.Enqueue(new S.MagicDelay { ObjectID = actor.ObjectID, Spell = magic.Spell, Delay = magic.GetDelay(actor is PlayerObject) });
         }
         actor.RefreshStats();
     }

@@ -148,12 +148,12 @@ namespace Server.MirDatabase
         {
             return new S.NewMagic
                 {
-                    Magic = CreateClientMagic(),
+                    Magic = CreateClientMagic(!hero),
                     Hero = hero
                 };
         }
 
-        public ClientMagic CreateClientMagic()
+        public ClientMagic CreateClientMagic(bool forPlayer = false)
         {
             return new ClientMagic
             {
@@ -172,8 +172,8 @@ namespace Server.MirDatabase
                     Key = Key,
                     Experience = Experience,
                     IsTempSpell = IsTempSpell,
-                    Delay = GetDelay(),
-                    Range = Info.Range,
+                    Delay = GetDelay(forPlayer),
+                    Range = forPlayer ? CastRange : Info.Range,
                     CastTime = CastTime - Envir.Time
             };
         }
@@ -217,9 +217,13 @@ namespace Server.MirDatabase
             return (int)Math.Round(power / 4F * (Level + 1) + DefPower());
         }
 
-        public long GetDelay()
+        internal byte CastRange => (byte)(SkillRankConfig.Value(this, SkillRankSettings.Field.Distance) ?? Info.Range);
+
+        public long GetDelay(bool forPlayer = true)
         {
-            return Server.MirEnvir.GomMovePet.ApplySkillDec(this, (long)Info.DelayBase - (long)Level * Info.DelayReduction); //减去 SetSkillDecCD 设的冷却（claude/gom-move-magic-pet）
+            long original = (long)Info.DelayBase - (long)Level * Info.DelayReduction;
+            long delay = forPlayer ? SkillRankConfig.Value(this, SkillRankSettings.Field.Cooldown) ?? original : original;
+            return GomMovePet.ApplySkillDec(this, delay);
         }
     }
 }

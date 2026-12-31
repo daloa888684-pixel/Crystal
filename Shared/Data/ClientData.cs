@@ -9,6 +9,7 @@ public class ClientMagic
     public ushort Need1, Need2, Need3;
 
     public byte Level, Key, Range;
+    public SkillRankSettings RankSettings; // 登录后按技能号关联，不写入单条技能记录。
     public ushort Experience;
 
     public bool IsTempSpell;

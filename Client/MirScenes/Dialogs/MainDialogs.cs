@@ -1828,7 +1828,8 @@ namespace Client.MirScenes.Dialogs
 
                     Cells[i - 1].Index = magic.Icon * 2;
                     Cells[i - 1].Hint = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SkillMpCooldownKey), magic.Name,
-                        (magic.BaseCost + (magic.LevelCost * magic.Level)), Functions.PrintTimeSpanFromMilliSeconds(magic.Delay), key);
+                        (magic.BaseCost + (magic.LevelCost * magic.Level)), SkillRankHints.Cooldown(magic), key);
+                    if (magic.RankSettings != null) Cells[i - 1].Hint += SkillRankHints.Details(magic, false);
                     string remark = SkillDescriptions.Get(magic.Spell);
                     if (remark.Length != 0) Cells[i - 1].Hint += "\n" + remark;
 
@@ -3972,6 +3973,7 @@ namespace Client.MirScenes.Dialogs
             }
 
 
+            if (magic.RankSettings != null) SkillButton.Hint += SkillRankHints.Details(magic, true);
             SkillButton.Index = Magic.Icon * 2;
             SkillButton.PressedIndex = Magic.Icon * 2 + 1;
 

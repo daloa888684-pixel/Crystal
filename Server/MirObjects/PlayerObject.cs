@@ -2079,11 +2079,12 @@ namespace Server.MirObjects
                 AllowObserve = AllowObserve,
                 Observer = c != Connection,
                 GlobalFastRun = GlobalFastRun,
+                SkillRanks = SkillRankConfig.Skills,
             };
 
             //Copy this method to prevent modification before sending packet information.
             for (int i = 0; i < Info.Magics.Count; i++)
-                packet.Magics.Add(Info.Magics[i].CreateClientMagic());
+                packet.Magics.Add(Info.Magics[i].CreateClientMagic(forPlayer: true));
 
             Info.Inventory.CopyTo(packet.Inventory, 0);
             Info.Equipment.CopyTo(packet.Equipment, 0);
@@ -3746,11 +3747,14 @@ namespace Server.MirObjects
 
                         var magic = new UserMagic(skill) { Level = spellLevel };
 
-                        if (player.Info.Magics.Any(e => e.Spell == skill))
+                        if (player.Info.Magics.FirstOrDefault(e => e.Spell == skill) is { } learned)
                         {
-                            player.Info.Magics.FirstOrDefault(e => e.Spell == skill).Level = spellLevel;
-
-                            Enqueue(new S.MagicLeveled { ObjectID = ObjectID, Spell = magic.Spell, Level = magic.Level, Experience = 0 });
+                            learned.Level = spellLevel;
+                            player.Enqueue(new S.MagicDelay { ObjectID = player.ObjectID, Spell = skill, Delay = learned.GetDelay() });
+                            player.Enqueue(new S.MagicLeveled
+                            {
+                                ObjectID = player.ObjectID, Spell = skill, Level = learned.Level, Experience = learned.Experience
+                            });
 
                             string skillChangeMsg = GameLanguage.ServerTextMap.GetLocalization((ServerTextKeys.SpellChangedByGM), player.Name, skill.ToString(), spellLevel, Name);
 

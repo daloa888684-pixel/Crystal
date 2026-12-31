@@ -855,7 +855,7 @@ namespace Server.MirEnvir
             if (player == null || player.Info == null || player.Node == null || magic == null) return;
 
             using var skillDamage = ScriptCombatState.EnterSkill(player, magic.Spell);
-            int value, value2;
+            int value, value2, radius;
             Point location;
             Cell cell;
             MirDirection dir;
@@ -949,12 +949,13 @@ namespace Server.MirEnvir
                     value = (int)data[2];
                     location = (Point)data[3];
 
-                    for (int y = location.Y - 1; y <= location.Y + 1; y++)
+                    radius = data.Count > 4 && data[4] is int blast ? blast : 1;
+                    for (int y = location.Y - radius; y <= location.Y + radius; y++)
                     {
                         if (y < 0) continue;
                         if (y >= Height) break;
 
-                        for (int x = location.X - 1; x <= location.X + 1; x++)
+                        for (int x = location.X - radius; x <= location.X + radius; x++)
                         {
                             if (x < 0) continue;
                             if (x >= Width) break;
@@ -1187,7 +1188,8 @@ namespace Server.MirEnvir
                     location = (Point)data[3];
                     dir = (MirDirection)data[4];
 
-                    for (int i = 0; i < 6; i++)
+                    int length = data.Count > 5 && data[5] is int reach ? reach : 6;
+                    for (int i = 0; i < length; i++)
                     {
                         location = Functions.PointMove(location, dir, 1);
 
@@ -1252,12 +1254,13 @@ namespace Server.MirEnvir
                     value = (int)data[2];
                     location = (Point)data[3];
 
-                    for (int y = location.Y - 1; y <= location.Y + 1; y++)
+                    radius = data.Count > 4 && data[4] is int heal ? heal : 1;
+                    for (int y = location.Y - radius; y <= location.Y + radius; y++)
                     {
                         if (y < 0) continue;
                         if (y >= Height) break;
 
-                        for (int x = location.X - 1; x <= location.X + 1; x++)
+                        for (int x = location.X - radius; x <= location.X + radius; x++)
                         {
                             if (x < 0) continue;
                             if (x >= Width) break;
@@ -1302,12 +1305,13 @@ namespace Server.MirEnvir
                 case Spell.StormEscape:
                     value = (int)data[2];
                     location = (Point)data[3];
-                    for (int y = location.Y - 2; y <= location.Y + 2; y++)
+                    radius = magic.Spell is (Spell.ThunderStorm or Spell.FlameField) && data.Count > 4 && data[4] is int storm ? storm : 2;
+                    for (int y = location.Y - radius; y <= location.Y + radius; y++)
                     {
                         if (y < 0) continue;
                         if (y >= Height) break;
 
-                        for (int x = location.X - 2; x <= location.X + 2; x++)
+                        for (int x = location.X - radius; x <= location.X + radius; x++)
                         {
                             if (x < 0) continue;
                             if (x >= Width) break;
@@ -1394,12 +1398,13 @@ namespace Server.MirEnvir
                 case Spell.LionRoar:
                     location = (Point)data[2];
 
-                    for (int y = location.Y - 2; y <= location.Y + 2; y++)
+                    radius = data.Count > 3 && data[3] is int roar ? roar : 2;
+                    for (int y = location.Y - radius; y <= location.Y + radius; y++)
                     {
                         if (y < 0) continue;
                         if (y >= Height) break;
 
-                        for (int x = location.X - 2; x <= location.X + 2; x++)
+                        for (int x = location.X - radius; x <= location.X + radius; x++)
                         {
                             if (x < 0) continue;
                             if (x >= Width) break;
