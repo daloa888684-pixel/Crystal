@@ -31,6 +31,13 @@ public sealed class ServerCheck
     public HashSet<string> Wanted { get; } = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _have = new(StringComparer.OrdinalIgnoreCase);
     public bool Has(string what) => _have.Contains(what);
+    /// <summary>东西在，但是这个工具看不到里面的。有这些就不能说“齐了”。</summary>
+    public List<string> Unseen { get; } = [];
+    /// <summary>数量明显对不上：要问卖家的，和报告里怎么写。</summary>
+    public List<(bool Must, string What, string Ask)> Mismatches { get; } = [];
+    /// <summary>NPC 表里写了、脚本没给的。</summary>
+    public List<string> AbsentScripts { get; } = [];
+    private readonly HashSet<string> _monsterNames = new(StringComparer.OrdinalIgnoreCase), _itemNames = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<string> Encrypted => Scan == null ? [] : Scan.Encrypted.Select(f => f.Name).ToList();
 
     private static readonly string[] Marks = ["Market_Def", "Npc_def", "MonItems", "QuestDiary", "MapQuest_def", "Robot_def", "MapInfo.txt", "MonGen.txt", "Merchant.txt"];
@@ -59,13 +66,23 @@ public sealed class ServerCheck
         {
             progress("检查脚本、爆率、刷怪…");
             try { Scan = Scanner.Scan(Envir == "." ? all.Root : Path.Combine(all.Root, Envir.Replace('/', Path.DirectorySeparatorChar)), progress); }
-            catch (Exception error) when (error is not OutOfMemoryException) { ScanProblem = error is UserException ? error.Message : "脚本检查中途停了：" + error.Message; }
-            if (Scan != null) foreach (var use in Scan.Pictures.Uses) Wanted.Add(use.Library);
+            catch (Exception error) when (error is not OutOfMemoryException) { ScanProblem = error is UserException ? secrets.Hide(error.Message.Replace(all.Root, "")) : error is IOException or UnauthorizedAccessException ? "检查脚本要用系统的临时文件夹，没写进去。看看 C 盘是不是满了" : $"检查到一半出错了（{error.GetType().Name}）"; }
+            if (Scan != null)
+            {
+                foreach (var use in Scan.Pictures.Uses) Wanted.Add(use.Library);
+                int big = 0;
+                foreach (var text in Scan.Unreadable.Concat(Scan.BrokenLists).DistinctBy(t => t.FullPath))
+                    if (!Inventory.Blocked(text)) { if (text.State == FileState.Unreadable) big++; }
+                    else if (Own(text.Name.Replace('\\', '/')) is { } file) all.Shut(file);
+                    else all.Closed.Add(Path.GetRelativePath(all.Root, text.FullPath).Replace('\\', '/'));
+                if (big > 0) Unseen.Add($"有 {big} 个脚本或者表太大（超过 32 MB），没读");
+            }
         }
         Databases_();
         progress("核对地图…");
         Maps_();
         Files_();
+        if (all.Real) Compare();
         Lines.Add(new("引擎程序", HasProgram ? State.Good : State.Look, HasProgram ? "有" : "没看到 M2Server.exe，想先看看原版长什么样就开不起来"));
         if (Others.Count > 0) Lines.Add(new("别的服务端", State.Look, $"还有 {Others.Count} 个像样的，这次没看：{Show(Others)}。要看哪个，把那个文件夹单独拖进来"));
         if (_spare.Count > 0) Lines.Add(new("备份的 Envir", State.Note, $"还有 {_spare.Count} 个，看名字是备份，或者只有零碎几个文件，没看：{Show(_spare)}"));
@@ -103,7 +120,7 @@ public sealed class ServerCheck
 
     private Entry? Own(string name) => _envir.GetValueOrDefault(name);
     private int CountIn(string folder, string ext = ".txt") => _envir.Count(f => f.Key.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase) && f.Value.Ext == ext && f.Value.Size != 0);
-    private TextFile? Read(string name) => _all.Real && Own(name) is { } file ? TextFile.Read(file.Full!, name) : null;
+    private TextFile? Read(string name) => _all.Real && Own(name) is { } file ? _all.Read(file, name) : null;
 
     private void Add(string key, string what, State state, string text) { if (state is State.Good or State.Look) _have.Add(key); Lines.Add(new(what, state, text)); }
 
@@ -134,6 +151,7 @@ public sealed class ServerCheck
         void Whole(string key, string file, string what, string why)
         {
             if (Own(file) is not { Size: not 0 }) { Add(key, what, tables || LuaScripts > 0 ? State.Look : State.Bad, $"没有。{why}"); return; }
+            if (_all.Real && Scan == null) { Add(key, what, State.Look, "有，里面没查成"); return; }
             bool locked = Encrypted.Any(e => e.Equals(file, StringComparison.OrdinalIgnoreCase));
             Lines.Add(new(what, locked ? State.Bad : State.Good, locked ? $"有，但是加密了，看不了也改不了。{why}" : "有"));
             _have.Add(key);
@@ -143,12 +161,12 @@ public sealed class ServerCheck
         {
             if (Own(file) is not { } own)
             {
-                if (sheet != null && _envir.Keys.Any(k => k.Contains(sheet, StringComparison.OrdinalIgnoreCase))) Add(key, what, State.Look, $"写在 {sheet}.xls 里，这个工具不读 Excel 里的内容");
+                if (sheet != null && _envir.Keys.Any(k => k.Contains(sheet, StringComparison.OrdinalIgnoreCase))) { Add(key, what, State.Look, $"写在 {sheet}.xls 里，这个工具不读 Excel 里的内容"); if (_all.Real) Unseen.Add($"{what} 写在 {sheet}.xls 里，没看里面写得对不对"); }
                 else Add(key, what, State.Bad, "没有");
                 return;
             }
             if (Read(file) is not { } text) { Add(key, what, State.Good, "清单里有"); return; }
-            if (text.State != FileState.Normal) { Lines.Add(new(what, State.Bad, "有，但是读不了：" + text.Reason)); _have.Add(key); Unreadable.Add(file); return; }
+            if (text.State != FileState.Normal) { Lines.Add(new(what, State.Bad, "有，但是读不了：" + (Inventory.Blocked(text) ? "打不开" : text.Reason))); _have.Add(key); Unreadable.Add(file); return; }
             int count = text.Lines.Count(row);
             if (count + more > 0) Add(key, what, State.Good, $"{count:N0} {unit}" + (more > 0 ? $"，另外还有 {more} 个分文件" : ""));
             else Lines.Add(new(what, State.Bad, $"有这个文件，但是空的（{own.Size} 字节）"));
@@ -163,7 +181,7 @@ public sealed class ServerCheck
             foreach (var (name, file) in _envir)
             {
                 if (!name.StartsWith("Market_Def/", StringComparison.OrdinalIgnoreCase) || file.Ext != ".txt") continue;
-                var text = TextFile.Read(file.Full!, name, true);
+                var text = _all.Read(file, name, true);
                 if (text.State != FileState.Normal) continue;
                 int at = Array.FindIndex(text.Lines, l => l.Trim().Equals("[goods]", StringComparison.OrdinalIgnoreCase));
                 if (at < 0) continue;
@@ -204,9 +222,14 @@ public sealed class ServerCheck
             try { ReadDatabase(file, about); }
             catch (Exception error) when (error is UserException or IOException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException or FormatException or OverflowException)
             {
-                if (about.Length > 0 || container) Databases.Add((about.Length > 0 ? about : "整套", file.Path, Format(file), -1, error is UserException ? error.Message : "读不了，文件可能坏了或者加了密"));
+                bool shut = error is IOException and not EndOfStreamException or UnauthorizedAccessException || error.Message.StartsWith("打不开");
+                if (shut) _all.Shut(file);
+                if (about.Length > 0 || container) Databases.Add((about.Length > 0 ? about : "整套", file.Path, Format(file), -1, shut ? "打不开" : error is UserException ? error.Message : "读不了，文件可能坏了或者加了密"));
             }
         }
+        if (_all.Real)
+            foreach (string table in new[] { "物品", "怪物", "技能" })
+                if (Databases.Where(d => d.Table == table && d.Trouble.Length == 0).ToList() is { Count: > 0 } some && some.All(d => d.Format == "Excel")) Unseen.Add($"{table}表是 Excel 的，没看里面：{_secrets.Hide(some[0].File.Replace('/', '\\'))}");
         string lacking = string.Join("、", new[] { (Items, "物品"), (Monsters, "怪物"), (Magics, "技能") }.Where(t => !t.Item1).Select(t => t.Item2));
         var good = Databases.Where(d => d.Trouble.Length == 0).ToList();
         if (Databases.Count == 0) Lines.Add(new("数据库", State.Bad, "没找到。物品、怪物、技能三张表都要有"));
@@ -220,13 +243,13 @@ public sealed class ServerCheck
         return rows.Count > 0 ? "，" + string.Join("、", rows) : good.Any(d => d.Format == "Excel") ? "，里面的内容这个工具不读" : "";
     }
 
-    private static bool Sqlite(Entry file)
+    private bool Sqlite(Entry file)
     {
         try { using var stream = File.OpenRead(file.Full!); var head = new byte[16]; stream.ReadAtLeast(head, 16, false); return SqliteFile.Is(head); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { _all.Shut(file); return false; }
     }
 
-    private static string Format(Entry file) => file.Ext switch { ".mdb" or ".accdb" => "Access", ".xls" or ".xlsx" => "Excel", ".csv" => "CSV", ".sqlite" or ".db3" => "SQLite", _ => file.Full == null ? "DB" : Sqlite(file) ? "SQLite" : "DBC2000" };
+    private string Format(Entry file) => file.Ext switch { ".mdb" or ".accdb" => "Access", ".xls" or ".xlsx" => "Excel", ".csv" => "CSV", ".sqlite" or ".db3" => "SQLite", _ => file.Full == null ? "DB" : Sqlite(file) ? "SQLite" : "DBC2000" };
 
     private void Mark(string table) { if (table == "物品") Items = true; else if (table == "怪物") Monsters = true; else if (table == "技能") Magics = true; }
 
@@ -238,16 +261,96 @@ public sealed class ServerCheck
         if (format == "SQLite")
         {
             var database = new SqliteFile(file.Full!);
-            foreach (var table in database.Tables) if (TableName(table.Name).Length > 0) tables.Add((table.Name, database.Rows(table).Count()));
+            foreach (var table in database.Tables)
+            {
+                if (TableName(table.Name).Length == 0) continue;
+                var rows = database.Rows(table).ToList();
+                tables.Add((table.Name, rows.Count));
+                Names(table.Name, table.Columns, rows);
+            }
         }
-        else if (format == "Access") tables.AddRange(new AccessFile(file.Full!).ReadTables(t => TableName(t).Length > 0).Select(t => (t.Name, t.Rows.Count)));
-        else tables.Add((file.Stem, (format == "CSV" ? TextTable.Read(file.Full!) : ParadoxFile.Read(file.Full!)).Rows.Count));
+        else if (format == "Access") foreach (var table in new AccessFile(file.Full!).ReadTables(t => TableName(t).Length > 0)) { tables.Add((table.Name, table.Rows.Count)); Names(table.Name, table.Columns, table.Rows); }
+        else
+        {
+            var table = format == "CSV" ? TextTable.Read(file.Full!) : ParadoxFile.Read(file.Full!);
+            tables.Add((file.Stem, table.Rows.Count));
+            Names(file.Stem, table.Columns, table.Rows);
+        }
         if (tables.Count == 0 && about.Length > 0) Databases.Add((about.Length > 0 ? about : "整套", file.Path, format, -1, "能打开，但里面没有物品、怪物、技能表"));
         foreach (var group in tables.GroupBy(t => TableName(t.Name)))
         {
             int rows = group.Max(t => t.Rows);
             Databases.Add((group.Key, file.Path, format, rows, rows == 0 ? "表是空的" : ""));
             if (rows > 0) Mark(group.Key);
+        }
+    }
+
+    private static readonly string[] NameColumns = ["Name", "FName", "ItemName", "MonName", "MonsterName", "名称", "名字", "物品名称", "怪物名称"];
+
+    /// <summary>抄下物品和怪物的名字，等下跟刷怪、爆率对。</summary>
+    private void Names(string table, string[] columns, IEnumerable<string[]> rows)
+    {
+        if ((TableName(table) switch { "物品" => _itemNames, "怪物" => _monsterNames, _ => null }) is not { } names) return;
+        int at = Array.FindIndex(columns, c => NameColumns.Contains(c.Trim(), StringComparer.OrdinalIgnoreCase));
+        if (at >= 0) foreach (var row in rows) if (at < row.Length && row[at]?.Trim() is { Length: > 0 } name) names.Add(name);
+    }
+
+    // ---------- 数量对不对得上 ----------
+
+    /// <summary>少得明显：十个以上并且超过一成，或者东西本来就不多、少了一大半。</summary>
+    public static bool Many(int absent, int total) => absent > 10 && absent * 10 > total || absent >= 3 && absent * 2 > total;
+
+    /// <summary>NPC 和脚本、刷怪和爆率、刷怪和数据库互相对一遍。卖家漏打包，文件夹都在，数量对不上。</summary>
+    private void Compare()
+    {
+        string Few(IEnumerable<string> names, int most) { var list = names.Select(n => _secrets.Hide(n.Replace('/', '\\'))).ToList(); return string.Join("、", list.Take(most)) + (list.Count > most ? $" 等 {list.Count} 个" : ""); }
+
+        // NPC 表点了名的脚本
+        if (Scan != null)
+        {
+            bool Table(string file) => file.Equals("Merchant.txt", StringComparison.OrdinalIgnoreCase) || file.Equals("Npcs.txt", StringComparison.OrdinalIgnoreCase);
+            var npcs = Scan.Missing.Where(m => m.Kind == "脚本文件" && Table(m.File)).ToList();
+            int total = Scan.Data.Where(d => Table(d.File)).Sum(d => d.Total);
+            AbsentScripts.AddRange(npcs.Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase));
+            if (npcs.Count > 0) Mismatches.Add((Many(npcs.Count, total), $"NPC 表里一共 {total:N0} 个 NPC，有 {npcs.Count:N0} 个没有脚本，点了没反应：{Few(AbsentScripts, 6)}", $"NPC 表里写了、包里没有的脚本：{Few(AbsentScripts, 30)}"));
+            var called = Scan.Missing.Where(m => m.Kind == "脚本文件" && !Table(m.File)).Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            if (called.Count > 0) Mismatches.Add((Many(called.Count, Math.Max(20, Scan.ScriptFiles)), $"脚本里要调用、却没有的脚本 {called.Count:N0} 个：{Few(called, 6)}", $"脚本里调用了、包里没有的脚本文件：{Few(called, 30)}"));
+            if (Scan.Findings.Count == 0 && Scan.Encrypted.Count == 0 && LuaScripts == 0 && _have.Contains("脚本")) Unseen.Add("脚本文件在，但是一条命令都没读出来，用记事本打开两个看一眼");
+        }
+        if (LuaScripts > 0 && (CountIn("Market_Def") + CountIn("Npc_def") == 0 || Own("Market_Def/QFunction-0.txt") is not { Size: not 0 })) Unseen.Add("主要的脚本是 Lua 写的，雄哥引擎不跑 Lua，这部分没检查，也搬不过来");
+
+        // 刷怪表点了名的怪
+        var spawned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, file) in _envir)
+            if (name.Equals("MonGen.txt", StringComparison.OrdinalIgnoreCase) || name.StartsWith("MonGen/", StringComparison.OrdinalIgnoreCase) && file.Ext == ".txt")
+                foreach (string line in _all.Read(file, name).Lines)
+                    if (!TextFile.Skip(line) && Regex.Matches(line, @"""([^""]*)""|\S+") is { Count: >= 7 } cells && !cells[0].Value.Equals("loadgen", StringComparison.OrdinalIgnoreCase)) spawned.Add(cells[3].Groups[1].Success ? cells[3].Groups[1].Value : cells[3].Value);
+        // 有的引擎几种同名的怪在后面加数字，共用一份
+        static string Plain(string name) => name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') is { Length: > 0 } cut ? cut : name;
+        var drops = _envir.Where(f => f.Key.StartsWith("MonItems/", StringComparison.OrdinalIgnoreCase) && f.Value.Ext == ".txt" && f.Value.Size != 0).Select(f => f.Value).ToList();
+        var dropped = drops.Select(f => f.Stem).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var bare = spawned.Where(m => !dropped.Contains(m) && !dropped.Contains(Plain(m))).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        // 练功的靶子、弓箭手这些本来就不掉东西，少一半以上才算不对劲
+        if (drops.Count > 0 && bare.Count >= 10 && bare.Count * 2 > spawned.Count) Mismatches.Add((true, $"刷怪表里有 {spawned.Count:N0} 种怪，{bare.Count:N0} 种没有爆率：{Few(bare, 6)}", $"MonItems 里的爆率不全，刷怪表里有 {bare.Count:N0} 种怪没有，比如 {Few(bare.Take(20), 20)}"));
+        if (Monsters && !Unseen.Any(u => u.StartsWith("怪物表")))
+        {
+            if (_monsterNames.Count == 0) Unseen.Add("怪物表里没认出写名字的那一列，没跟刷怪表对过");
+            else if (spawned.Where(m => !_monsterNames.Contains(m)).Order(StringComparer.OrdinalIgnoreCase).ToList() is var strange && strange.Count >= 10 && Many(strange.Count, spawned.Count))
+                Mismatches.Add((true, $"刷怪表里有 {strange.Count:N0} 种怪，数据库里没有，数据库可能不是这个版本的：{Few(strange, 6)}", $"数据库和版本对不上，刷怪表里这些怪数据库里没有：{Few(strange, 20)}。麻烦发这个版本自己的数据库"));
+        }
+        if (Items && !Unseen.Any(u => u.StartsWith("物品表")))
+        {
+            if (_itemNames.Count == 0) Unseen.Add("物品表里没认出写名字的那一列，没跟爆率对过");
+            else
+            {
+                var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in drops)
+                    foreach (string line in _all.Read(file, file.Name).Lines)
+                        if (Regex.Match(line, @"^\s*\d+/\d+\s+(?:""(?<n>[^""]+)""|(?<n>[^\s(（{;]+))") is { Success: true } m && m.Groups["n"].Value is not ("金币" or "元宝")) wanted.Add(m.Groups["n"].Value);
+                var strange = wanted.Where(i => !_itemNames.Contains(i)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+                // 老版本爆率里留着几样删掉的东西很平常，两成以上才算不对劲
+                if (strange.Count >= 10 && strange.Count * 5 > wanted.Count) Mismatches.Add((true, $"爆率里写了 {wanted.Count:N0} 种物品，{strange.Count:N0} 种数据库里没有，数据库可能不是这个版本的：{Few(strange, 6)}", $"数据库和版本对不上，爆率里这些物品数据库里没有：{Few(strange, 20)}。麻烦发这个版本自己的数据库"));
+            }
         }
     }
 
@@ -270,7 +373,7 @@ public sealed class ServerCheck
         AbsentMaps.AddRange(wanted.Where(w => !files.ContainsKey(w)).Order(StringComparer.OrdinalIgnoreCase));
         WantedMaps = wanted.Count;
         foreach (string id in wanted.Where(files.ContainsKey).Order(StringComparer.OrdinalIgnoreCase))
-            switch (Odd(files[id])) { case null: break; case "高清": TallMaps++; break; case var why: BadMaps.Add(files[id].Name); OddMaps.Add($"{files[id].Name}（{why}）"); break; }
+            switch (Odd(files[id])) { case null: break; case "打不开": _all.Shut(files[id]); OddMaps.Add($"{files[id].Name}（打不开）"); break; case "高清": TallMaps++; break; case var why: BadMaps.Add(files[id].Name); OddMaps.Add($"{files[id].Name}（{why}）"); break; }
         if (TallMaps > 0) OddMaps.Insert(0, $"{TallMaps} 张是高清地图（每格 38 字节），雄哥引擎现在读不了");
         if (files.Count == 0) Lines.Add(new("地图文件", State.Bad, "一个 .map 都没有"));
         else if (AbsentMaps.Count > 0) { Lines.Add(new("地图文件", AbsentMaps.Count * 10 > wanted.Count ? State.Bad : State.Look, $"有 {files.Count:N0} 个。地图表里写的 {wanted.Count:N0} 张图，少 {AbsentMaps.Count:N0} 张：{string.Join("、", AbsentMaps.Take(10))}{(AbsentMaps.Count > 10 ? "…" : "")}")); _have.Add("地图"); }

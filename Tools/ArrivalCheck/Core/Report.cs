@@ -39,7 +39,7 @@ public static class Report
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"结果写不进去：{output}（{error.Message}）"); }
     }
 
-    private static bool Inside(string path, string folder) => path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    internal static bool Inside(string path, string folder) => path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     private static void Csv(Arrival a, string folder, string name, string head, IEnumerable<object[]> rows)
     {
@@ -85,7 +85,7 @@ public static class Report
         if (a.Gaps.Count > 0)
         {
             h.Append("<h2>先看这几样</h2><ol>");
-            foreach (var gap in a.Gaps.OrderByDescending(g => g.Must)) h.Append($"<li>{(gap.Must ? "<b class=no>必须</b>" : "<b class=look>最好</b>")}　{E(gap.What)}</li>");
+            foreach (var gap in a.Gaps.OrderByDescending(g => g.Must && g.Unseen).ThenByDescending(g => g.Must).ThenByDescending(g => g.Unseen)) h.Append($"<li>{(gap.Unseen ? "<b class=no>没查到</b>" : gap.Must ? "<b class=no>必须</b>" : "<b class=look>最好</b>")}　{E(gap.What)}</li>");
             h.Append("</ol>");
         }
 
@@ -170,7 +170,7 @@ public static class Report
         // ---- 卖家 ----
         h.Append("<h2>五、还缺什么，找卖家要什么</h2>");
         string message = a.Message();
-        if (!good && message.Length == 0) h.Append("<p>先照最上面说的做，再清点一遍。现在看到的不全，问卖家会问错。</p>");
+        if (a.Again) h.Append("<p>先照最上面说的做，再清点一遍。现在看到的不全，问卖家会问错。</p>");
         else if (message.Length == 0) h.Append("<p><b class=ok>没有要问的。</b></p>");
         else h.Append($"<p>复制下面这段，直接发给卖家。</p><div class=say><pre id=say>{E(message)}</pre><button onclick=\"copySay()\">复制</button></div>");
 
@@ -196,10 +196,12 @@ public static class Report
                 }
             }
             if (scan.Encrypted.Count > 0) h.Append($"<p><b class=no>加密的脚本 {scan.Encrypted.Count} 个：</b>{string.Join("、", scan.Encrypted.Take(20).Select(f => N(f.Name)))}{(scan.Encrypted.Count > 20 ? "…" : "")}。没有算进上面的几成。</p>");
+            else if (a.All.Closed.Count > 0 || a.Server.Unseen.Count > 0) h.Append("<p>读到的脚本都是明文。有没读到的，写在最上面。</p>");
             else h.Append("<p><b class=ok>脚本都是明文，没有加密的。</b></p>");
-            var absent = scan.Missing.GroupBy(m => m.Kind).Select(g => $"{g.Key} {g.Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()} 个").ToList();
-            if (absent.Count > 0) h.Append($"<p>脚本和表里点了名、版本里却没有的：{E(string.Join("、", absent))}。原来就有的小毛病，不用找卖家，搬的时候“GOM 版本导入检查”会一条条列出来。</p>");
-            foreach (string warning in scan.Warnings.Take(4)) h.Append($"<p class=mute>{N(warning)}</p>");
+            // 缺脚本的单独写在最上面，要问卖家
+            var absent = scan.Missing.Where(m => m.Kind != "脚本文件").GroupBy(m => m.Kind).Select(g => $"{g.Key} {g.Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()} 个").ToList();
+            if (absent.Count > 0) h.Append($"<p>脚本和表里点了名、版本里却没有的：{E(string.Join("、", absent))}。{(a.Server.Mismatches.Any(m => m.Must) ? "少得明显的写在最上面，别的" : "少量对不上很平常，不用找卖家，")}搬的时候“GOM 版本导入检查”会一条条列出来。</p>");
+            foreach (string warning in scan.Warnings.Where(w => !w.StartsWith("文件夹打不开")).Take(4)) h.Append($"<p class=mute>{N(warning)}</p>");
         }
     }
 

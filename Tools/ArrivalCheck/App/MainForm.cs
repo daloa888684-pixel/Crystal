@@ -175,7 +175,7 @@ internal sealed class MainForm : Form
         var (title, text, good) = a.Conclusion();
         Show(title, a.Engine.Title + "　" + text, good ? Color.SeaGreen : Color.Firebrick);
         _list.BeginUpdate();
-        foreach (var gap in a.Gaps.OrderByDescending(g => g.Must)) Row(gap.Must ? "必须补" : "最好补", "还缺", gap.What, gap.Must ? Color.Firebrick : Color.DarkGoldenrod);
+        foreach (var gap in a.Gaps.OrderByDescending(g => g.Must && g.Unseen).ThenByDescending(g => g.Must).ThenByDescending(g => g.Unseen)) Row(gap.Unseen ? "没查到" : gap.Must ? "必须补" : "最好补", gap.Unseen ? "先弄清" : "还缺", gap.What, gap.Must || gap.Unseen ? Color.Firebrick : Color.DarkGoldenrod);
         foreach (var line in a.Server.Lines) Row(line.Useless ? "用不了" : line.State switch { State.Good => "齐", State.Look => "看一眼", State.Bad => "缺", _ => "" }, line.What, line.Text, line.State == State.Bad ? Color.Firebrick : line.State == State.Look ? Color.DarkGoldenrod : Color.SeaGreen);
         if (a.Tenths >= 0) Row("", "脚本能搬", $"大约 {a.Tenths} 成", SystemColors.ControlText);
         foreach (var (format, _, how) in Patches.Formats)

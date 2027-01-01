@@ -88,8 +88,18 @@ public static class PrepaySheet
         @media print{label{padding:5px 0;font-size:13px}h2{font-size:15px;margin:12px 0 2px!important;padding-top:6px}.say button,.count{display:none}}
         """;
 
+    /// <summary>要写的地方，是不是在某个版本的服务端里面。</summary>
+    private static bool InVersion(string path)
+    {
+        for (string? up = Path.GetDirectoryName(path); up != null; up = Path.GetDirectoryName(up))
+            if (Path.GetFileName(up).ToLowerInvariant() is "envir" or "mir200" || Directory.Exists(Path.Combine(up, "Mir200")) || Directory.Exists(Path.Combine(up, "Envir")) || Directory.Exists(Path.Combine(up, "Market_Def"))) return true;
+        return false;
+    }
+
     public static string Write(Arrival? a, string path)
     {
+        string full = Path.GetFullPath(path);
+        if (a is { All.Real: true } && Report.Inside(full, a.All.Root) || InVersion(full)) throw new UserException("对照单不能放在版本文件夹里面，换一个地方。");
         try { File.WriteAllText(path, Html(a), new UTF8Encoding(true)); return path; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"写不进去：{path}（{error.Message}）"); }
     }

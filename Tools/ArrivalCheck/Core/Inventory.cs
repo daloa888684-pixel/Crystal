@@ -25,10 +25,28 @@ public sealed class Inventory
     public bool Real { get; private init; }
     public List<Entry> Files { get; } = [];
     public HashSet<string> Folders { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public List<string> Problems { get; } = [];
+    /// <summary>打不开的文件和文件夹。这里面只要有东西，就不能说“齐了”。</summary>
+    public SortedSet<string> Closed { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>指到别处去的链接，没有跟过去看。</summary>
+    public List<string> Links { get; } = [];
+
+    /// <summary>这个文件没读出来，记一笔。</summary>
+    public void Shut(Entry file) { lock (Closed) Closed.Add(file.Path); }
+
+    /// <summary>读文字文件；打不开的记下来。</summary>
+    public TextFile Read(Entry file, string name, bool script = false)
+    {
+        var text = TextFile.Read(file.Full!, name, script);
+        if (Blocked(text)) Shut(file);
+        return text;
+    }
+    /// <summary>打不开，和加了密、太大没读，是三回事。</summary>
+    public static bool Blocked(TextFile text) => text.State == FileState.Unreadable && text.Reason.StartsWith("打不开");
     public long Bytes => Files.Sum(f => Math.Max(0, f.Size));
 
-    private static readonly EnumerationOptions Quiet = new() { IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
+    private static readonly EnumerationOptions Quiet = new() { IgnoreInaccessible = false, AttributesToSkip = 0 };
+    /// <summary>每个盘根上都有的系统文件夹，本来就不让看，不是版本的东西。</summary>
+    private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase) { "System Volume Information", "$RECYCLE.BIN" };
 
     public static Inventory FromFolder(string path, Action<string>? progress = null)
     {
@@ -48,18 +66,25 @@ public sealed class Inventory
                 // 自己和导入检查工具写出来的结果，不算版本的东西
                 if (folder != all.Root && files.Any(f => f.Name == GameVersion.ResultMark)) continue;
                 if (folder != all.Root) all.Folders.Add(all.Relative(folder));
-                foreach (var file in files) all.Files.Add(new(all.Relative(file.FullName), file.Length, file.FullName));
-                foreach (string child in Directory.EnumerateDirectories(folder, "*", Quiet)) queue.Push(child);
+                foreach (var file in files)
+                    if (Link(file)) all.Links.Add(all.Relative(file.FullName));
+                    else all.Files.Add(new(all.Relative(file.FullName), file.Length, file.FullName));
+                foreach (var child in new DirectoryInfo(folder).EnumerateDirectories("*", Quiet))
+                    if (Link(child)) all.Links.Add(all.Relative(child.FullName));
+                    else if (!SystemFolders.Contains(child.Name)) queue.Push(child.FullName);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                all.Problems.Add($"文件夹打不开：{all.Relative(folder)}（{error.Message}）");
+                all.Closed.Add(folder == all.Root ? "最外面这一层" : all.Relative(folder));
             }
             if (all.Folders.Count % 200 == 0) progress?.Invoke($"数文件… {all.Files.Count:N0}");
         }
         all.Files.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
         return all;
     }
+
+    /// <summary>网盘、压缩存储也会带“重解析”标记，那些照样能读；只有真指到别处的才算链接。</summary>
+    private static bool Link(FileSystemInfo item) => item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.LinkTarget != null;
 
     private string Relative(string full) => System.IO.Path.GetRelativePath(Root, full).Replace('\\', '/');
 

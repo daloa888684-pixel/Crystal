@@ -58,7 +58,7 @@ public sealed class Patches
             if (index.Length > 0)
             {
                 if (!paths.TryGetValue(file.Path[..^4] + index, out var twin)) trouble = $"少了配套的 {secrets.Hide(file.Stem + index)}，没有它读不出图";
-                else if (all.Real) (count, trouble) = Positions(twin);
+                else if (all.Real) { (count, trouble) = Positions(twin); if (trouble.EndsWith("打不开")) all.Shut(twin); }
             }
             if (trouble.Length == 0 && file.Size == 0) trouble = "是空文件";
             All.Add(new(file, format.Format, wanted.Contains(file.Stem) ? Use.Dialog : UseOf(file.Stem), count, trouble));

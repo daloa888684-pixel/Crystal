@@ -233,12 +233,14 @@ try
         secrets.Saw("Zq71kk|1"); secrets.Saw("1520");
         Same(secrets.Cover("补丁Zq71kk 有 1520 张"), "补丁＊＊＊ 有 1520 张", "纯数字的不遮掉我们自己的数");
         // 各种写法都造一份，结果里一处都不能漏
-        string[] shapes = ["{p}|{s}", "{s} {p}", "{s}----{p}", "{s}:{p}", "D:\\某\\{p}|{s}", "{p}|{s}|1", "{p} 密码{s}", "1={p}|{s}", "{p}|{s} //备注", "[{p}]\nPassword={s}", "{p}\n{s}", "{s},没有这个.pak", "{s} 没有这个.pak", "{s}|Data\\没有这个.pak", "密码{s}={p}"];
+        string[] shapes = ["{p}|{s}", "{s} {p}", "{s}----{p}", "{s}:{p}", "D:\\某\\{p}|{s}", "{p}|{s}|1", "{p} 密码{s}", "1={p}|{s}", "{p}|{s} //备注", "[{p}]\nPassword={s}", "{p}\n{s}", "{s},没有这个.pak", "{s} 没有这个.pak", "{s}|Data\\没有这个.pak", "密码{s}={p}",
+            // 紧贴在名字前面，中间没隔开
+            "{s}丢了4.pak", "{s}丢了.pak|界面补丁", "{s}lost4.pak", "{s}lost.pak|a1b2c3", "{s}{p}", "{s}{p}|", "{s}{p}|a1b2c3", "{s}丢了4.pak|a1b2c3", "File1={s}丢了.pak", "D:\\某\\{s}丢了4.pak", "D:\\某\\{s}丢了4.pak|a1b2c3"];
         for (int i = 0; i < shapes.Length; i++)
         {
             string folder = Path.Combine(work, "漏不漏" + i), secret = "Kq9xW" + i + "vT";
             Fakes.Put(folder, "补丁/Data/ui_x.pak", Fakes.Noise(50, 1));
-            Fakes.Put(folder, $"{secret}/登录器配置器/pak.txt", shapes[i].Replace("{p}", "ui_x.pak").Replace("{s}", secret));
+            Fakes.Put(folder, $"{(i < 15 ? secret : "外层")}/登录器配置器/pak.txt", shapes[i].Replace("{p}", "ui_x.pak").Replace("{s}", secret));
             var a = Arrival.FromFolder(folder);
             string output = folder + "_结果";
             Report.Write(a, output);
@@ -292,6 +294,91 @@ try
         string inner = Path.Combine(work, "差_四张图少两张", "服务端", "Mir200");
         var layer = Arrival.FromFolder(inner);
         Is(layer.Conclusion().Title == "拖错了一层" && layer.Message().Length == 0, "只拖了 Mir200，让他往外拖，不让他去问卖家", layer.Conclusion().Title);
+    }
+
+    Section("没查成、没查完，也不许说齐");
+    {
+        string At(string name) => Path.Combine(work, "没查成_" + name);
+        Arrival Made(string name, Action<string> change, bool only = false) { Fakes.Complete(At(name)); change(At(name)); return Arrival.FromFolder(At(name), only); }
+        string All(Arrival a) => string.Join("；", a.Gaps.Select(g => g.What));
+        void Npcs(string f, int npcs, int scripts)
+        {
+            Fakes.Put(f, "服务端/Mir200/Envir/Merchant.txt", string.Concat(Enumerable.Range(1, npcs).Select(i => $"商人{i:000}\t0\t{10 + i % 20}\t10\t商人{i}\t0\t12\t0\n")));
+            for (int i = 1; i <= scripts; i++) Fakes.Put(f, $"服务端/Mir200/Envir/Market_Def/商人{i:000}-0.txt", "[@main]\n你好\\\n<关闭/@exit>\n");
+        }
+
+        var few = Made("脚本少", f => Npcs(f, 200, 5));
+        Is(!few.Conclusion().Good && few.Must.Any(g => g.What.Contains("195 个没有脚本")), "200 个 NPC 只有 5 个脚本，不算齐", All(few));
+        Is(few.Message().Contains("商人006-0.txt"), "跟卖家点名要缺的脚本", few.Message());
+        Is(!Report.Html(few).Contains("不用找卖家"), "少了一大半，不许写不用找卖家");
+        var nearly = Made("脚本少三个", f => Npcs(f, 200, 197));
+        Is(nearly.Conclusion().Good && nearly.Gaps.Any(g => !g.Must && g.What.Contains("3 个没有脚本")), "只少三个，写出来，不拦着", All(nearly));
+
+        // C 盘满了、临时文件夹写不进去：检查脚本那一步起不来
+        string locked = At("脚本没检查成");
+        Fakes.Complete(locked);
+        for (int i = 0; i < 30; i++) Fakes.Put(locked, $"服务端/Mir200/Envir/Market_Def/加密{i}-0.txt", Fakes.Noise(2000, i));
+        string[] temps = ["TMPDIR", "TMP", "TEMP"];
+        var old = temps.Select(Environment.GetEnvironmentVariable).ToArray();
+        string blocker = Path.Combine(work, "不是文件夹");
+        File.WriteAllText(blocker, "");
+        Arrival stopped;
+        try { foreach (string t in temps) Environment.SetEnvironmentVariable(t, Path.Combine(blocker, "里面")); stopped = Arrival.FromFolder(locked); }
+        finally { for (int i = 0; i < temps.Length; i++) Environment.SetEnvironmentVariable(temps[i], old[i]); }
+        Is(stopped.Server.Scan == null && stopped.Conclusion() is { Good: false } s && s.Title.Contains("脚本没检查成"), "脚本检查中途停了，结论说没检查成", stopped.Conclusion().Title);
+        Is(stopped.Message().Length == 0 && stopped.Gaps.Any(g => g.Unseen && g.What.Contains("临时文件夹")), "写明为什么，先不去问卖家", All(stopped));
+        Is(!stopped.Server.Lines.Any(l => l.What.Contains("QFunction") && l.State == State.Good), "没查成的脚本不打“齐”");
+        Is(Arrival.FromFolder(locked) is var again && again.Server.Encrypted.Count == 30 && !again.Conclusion().Good, "弄好再扫，30 个加密的都报");
+
+        // 一个一个锁住，哪一个打不开都不能说齐
+        foreach (string one in new[] { "服务端/Mir200/Envir/Market_Def/QFunction-0.txt", "服务端/Mir200/Envir/MapInfo.txt", "服务端/Mir200/Envir/MonItems/*", "服务端/Mir200/Envir/Market_Def/*", "服务端/Mud2/*", "服务端/Mir200/Map/0.map", "登录器配置器/pak.txt", "登录器配置器/登录器参数/*", "补丁/Data/Weapon5.wzx" })
+        {
+            string f = At("锁住" + one.GetHashCode());
+            Fakes.Complete(f);
+            string path = one.EndsWith("/*") ? Directory.EnumerateFiles(Path.Combine(f, one[..^2]), "*", SearchOption.AllDirectories).Order().First() : Path.Combine(f, one);
+            Arrival a;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) a = Arrival.FromFolder(f);
+            Is(!a.Conclusion().Good && a.Conclusion().Title.Contains("打不开") && a.All.Closed.Count == 1 && All(a).Contains(Path.GetFileName(path)), $"{one} 打不开，结论说打不开，写出是哪个", a.Conclusion().Title + "　" + string.Join("、", a.All.Closed));
+            Is(a.Message().Length == 0, one + " 打不开，先不去问卖家");
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            string f = At("补丁进不去"), shut = Path.Combine(f, "补丁", "Resources", "Data"), secret = Path.Combine(f, "解压密码Kx93pp");
+            Fakes.Complete(f);
+            Directory.CreateDirectory(secret);
+            foreach (string folder in new[] { shut, secret }) File.SetUnixFileMode(folder, UnixFileMode.None);
+            bool works = Throws2(() => Directory.GetFiles(shut));
+            var a = Arrival.FromFolder(f);
+            if (works)
+            {
+                Is(!a.Conclusion().Good && a.Conclusion().Title.Contains("打不开") && All(a).Contains(@"补丁\Resources\Data") && All(a).Contains("有 2 个文件或文件夹打不开"), "补丁文件夹进不去，不算齐", All(a));
+                Is(!Report.Html(a).Contains("Kx93pp") && !Report.Html(a).Contains(work), "打不开的文件夹名里有密码也遮，不带电脑上的全路径");
+            }
+            else Console.WriteLine("  （用管理员跑的，文件夹锁不住，这一条没试。换普通用户再跑一遍）");
+            foreach (string folder in new[] { shut, secret }) File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var link = Made("有链接", f => Directory.CreateSymbolicLink(Path.Combine(f, "补丁", "指到别处"), work));
+            Is(!link.Conclusion().Good && link.Gaps.Any(g => g.Unseen && g.What.Contains("指到别处")), "链接没跟过去看，说出来", All(link));
+        }
+
+        foreach (var (name, change, want) in new (string, Action<string>, string)[]
+        {
+            ("没下完", f => Fakes.Put(f, "补丁/Data/Mon88.pak.downloading", Fakes.Noise(100, 1)), "没下完"),
+            ("分卷少一卷", f => { Directory.CreateDirectory(Path.Combine(f, "原包")); foreach (int n in new[] { 1, 3 }) Fakes.Put(f, $"原包.part{n}.rar", Fakes.Noise(100, n)); }, "原包.part2.rar"),
+            ("分卷少一卷7z", f => { Directory.CreateDirectory(Path.Combine(f, "原包")); foreach (int n in new[] { 1, 2, 4 }) Fakes.Put(f, $"原包.7z.00{n}", Fakes.Noise(100, n)); }, "原包.7z.003"),
+            ("还有大包没解", f => Fakes.Put(f, "更多补丁.rar", Fakes.Noise(2 * 1024 * 1024, 1)), "更多补丁.rar"),
+            ("爆率少一大半", f => Fakes.Put(f, "服务端/Mir200/Envir/MonGen.txt", string.Concat(Enumerable.Range(1, 40).Select(i => $"0 10 10 怪物甲乙{(char)('A' + i % 26)}{(char)('a' + i / 26)} 5 3 10\n"))), "没有爆率"),
+            ("数据库拿错了", f => Fakes.Put(f, "服务端/Mir200/Envir/MonGen.txt", string.Concat(Enumerable.Range(1, 40).Select(i => $"0 10 10 怪物甲乙{(char)('A' + i % 26)}{(char)('a' + i / 26)} 5 3 10\n"))), "数据库里没有"),
+            ("爆率的物品对不上", f => Fakes.Put(f, "服务端/Mir200/Envir/MonItems/鹿.txt", string.Concat(Enumerable.Range(1, 30).Select(i => $"1/{i} 没有的东西{i}\n"))), "种物品"),
+            ("补丁少一大半", f => Fakes.Put(f, "登录器配置器/pak.txt", string.Concat(Enumerable.Range(1, 30).Select(i => $"Data\\特效{i}.pak|a1b2c3\n")) + "ui_n.pak|a1b2c3\nPrguse.pak|a1b2c3\nHum90.pak|a1b2c3\nMon77.pak|a1b2c3\nItems1.pak|a1b2c3\n"), "特效1.pak"),
+            ("数据库是 Excel", f => { Directory.Delete(Path.Combine(f, "服务端", "Mud2"), true); foreach (string x in new[] { "cfg_item", "cfg_monster", "cfg_magic" }) Fakes.Put(f, $"服务端/Mir200/Envir/Data/{x}.xls", Fakes.Noise(500, 1)); }, "没看里面"),
+        })
+        {
+            var a = Made(name, change);
+            Is(!a.Conclusion().Good && All(a).Contains(want), name + "：不算齐，写明是哪样", a.Conclusion().Title + "　" + All(a));
+            Is(!Report.Html(a).Contains("齐了，可以动手"), name + "：网页上也没有齐了");
+        }
+        Is(Made("小包没解", f => Fakes.Put(f, "工具.zip", Fakes.Noise(500, 1))) is var small && small.Conclusion().Good && All(small).Contains("工具.zip"), "小压缩包提一句，不拦着", All(small));
+        Is(Throws(() => PrepaySheet.Write(null, Path.Combine(At("脚本少"), "服务端", "Mir200", "Envir", "对照.html"))) && Throws(() => PrepaySheet.Write(few, Path.Combine(At("脚本少"), "对照.html"))), "对照单也不许写进版本文件夹");
     }
 
     Section("地图格式");
@@ -376,4 +463,5 @@ finally { Directory.Delete(work, true); }
 Console.WriteLine($"\n过 {passed}，没过 {failed}");
 return failed == 0 ? 0 : 1;
 
+static bool Throws2(Action action) { try { action(); return false; } catch (UnauthorizedAccessException) { return true; } }
 static bool Throws(Action action) { try { action(); return false; } catch (UserException) { return true; } }

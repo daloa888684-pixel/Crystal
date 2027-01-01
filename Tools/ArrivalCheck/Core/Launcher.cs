@@ -30,6 +30,11 @@ public sealed class Launcher
     public List<PakSecret> Paks { get; } = [];
     /// <summary>密码文件里写了，包里却没有的 PAK。</summary>
     public List<string> ListedButAbsent { get; } = [];
+    /// <summary>也是写了、包里没有的，但名字像是跟密码粘在一起，或者没写密码分不清，只报个数。</summary>
+    public int Unnamed { get; private set; }
+    /// <summary>密码文件里一共写了几个 PAK。</summary>
+    public int Listed { get; private set; }
+    private readonly HashSet<string> _glued = new(StringComparer.OrdinalIgnoreCase);
     public bool Found => Programs.Count + Interface.Count > 0 || HasPakTxt;
 
     private static readonly Regex ProgramName = new(@"配置器|生成器|MakeGameLogin|LoginMaker|LoginConfig|登录器设置", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -44,7 +49,7 @@ public sealed class Launcher
         foreach (var file in all.Files)
         {
             if (file.Ext == ".exe" && ProgramName.IsMatch(file.Name)) Programs.Add(file);
-            else if (Known.IsMatch(file.Name) || InFolder.IsMatch(file.Folder) && Texts.Contains(file.Ext)) { if (Interface.Count < 400) Interface.Add(Look(all, file)); }
+            else if (Known.IsMatch(file.Name) || InFolder.IsMatch(file.Folder) && Texts.Contains(file.Ext)) { if (Interface.Count < 400) { Interface.Add(Look(all, file)); if (Interface[^1].Kind == "打不开") all.Shut(file); } }
         }
         HasPakTxt = all.Named(@"^paks?\.txt$").Any();
         _own = patches.Of("PAK").Select(p => p.File.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -84,8 +89,8 @@ public sealed class Launcher
     private void ReadSecrets(Inventory all, Entry file, Dictionary<string, bool> known, Secrets secrets, bool sure)
     {
         if (!all.Real) { SecretFiles.Add((file, "清单里有这个文件，里面写没写要看截图", true)); return; }
-        var text = TextFile.Read(file.Full!, file.Path);
-        if (text.State != FileState.Normal) { if (sure) SecretFiles.Add((file, "在，但是打开看不懂，可能加了密", false)); return; }
+        var text = all.Read(file, file.Path);
+        if (text.State != FileState.Normal) { if (sure) SecretFiles.Add((file, Inventory.Blocked(text) ? "在，但是打不开" : "在，但是打开看不懂，可能加了密", false)); return; }
         int lines = 0, other = 0;
         var here = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var numbered = new Dictionary<string, string>();
@@ -117,6 +122,8 @@ public sealed class Launcher
             secrets.Saw(password);
             if (name == "*.pak") { if (Real(password)) _wild.Add(folder); last = ""; continue; }
             last = "";
+            // 包里没有这个名字：密码可能紧贴在名字前面（中间没隔开），这时“名字”里就带着密码
+            if (clear && !_own.Contains(name) && (Glued(name, secrets) || !password.Any(char.IsAscii))) _glued.Add(name);
             if (!clear) { Unclear++; continue; }
             here.TryAdd(name, false);
             Set(last = name, password);
@@ -137,6 +144,15 @@ public sealed class Launcher
             if (Real(password)) here[name] = true;
         }
         static bool Real(string password) => password.Length > 0 && !LostWords.IsMatch(password) && !NoneWords.IsMatch(password);
+    }
+
+    /// <summary>名字前面像是粘着一截密码。整个名字以包里某个 PAK 的名字结尾的，或者不像平常图库名的。</summary>
+    private bool Glued(string name, Secrets secrets)
+    {
+        string? own = _own.Where(o => name.Length > o.Length && name.EndsWith(o, StringComparison.OrdinalIgnoreCase)).MaxBy(o => o.Length);
+        if (own != null) { secrets.Saw(name[..^own.Length]); return true; }
+        // 平常的图库名：汉字、字母、末尾几位数字。别的样子都不敢抄
+        return !Regex.IsMatch(name, @"^[一-鿿]*[A-Za-z_\- ]*\d{0,4}\.pak$", RegexOptions.IgnoreCase);
     }
 
     /// <summary>很短的 GBK 文字碰巧也是合法的 UTF-8（“未知”会读成两个怪字母）。读出来有怪字母、一个汉字都没有的，按 GBK 重读。</summary>
@@ -190,7 +206,10 @@ public sealed class Launcher
             var state = has ? Secret.Has : _open.Contains(group.Key) ? Secret.NoneNeeded : group.Key.Equals("NewopUI.pak", StringComparison.OrdinalIgnoreCase) ? Secret.MayBeEmpty : listed ? Secret.Empty : Secret.NotListed;
             if (judge) Paks.Add(new(group.Key, group.Count(), state, group.First().Use));
         }
-        ListedButAbsent.AddRange(known.Keys.Where(k => !_own.Contains(k)).Order(StringComparer.OrdinalIgnoreCase));
+        // 后面没有密码的那几行，密码也许就粘在名字里，名字不往外抄
+        var absent = known.Where(k => !_own.Contains(k.Key)).ToList();
+        ListedButAbsent.AddRange(absent.Where(k => k.Value && !_glued.Contains(k.Key)).Select(k => k.Key).Order(StringComparer.OrdinalIgnoreCase));
+        (Unnamed, Listed) = (absent.Count - ListedButAbsent.Count, known.Count);
         Paks.Sort((a, b) => (a.State == Secret.Has, a.Use, a.Name).CompareTo((b.State == Secret.Has, b.Use, b.Name)));
     }
 
@@ -210,10 +229,10 @@ public sealed class Launcher
         if (file.Size == 0) return new(file, "空文件", false, 0, 0, [], "里面什么都没有");
         byte[] head;
         try { using var stream = File.OpenRead(file.Full!); head = new byte[16]; stream.ReadAtLeast(head, 16, false); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(file, "打不开", false, 0, 0, [], error.Message); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(file, "打不开", false, 0, 0, [], "没有权限，或者被别的程序占着、拦着"); }
         if (SqliteFile.Is(head)) return Database(file);
         if (head.AsSpan().StartsWith("TPF0"u8)) return Binary(file);
-        var text = TextFile.Read(file.Full!, file.Path);
+        var text = all.Read(file, file.Path);
         if (text.State == FileState.Normal && !text.Lines.Any(l => l.Contains('\0'))) return Plain(file, text);
         return Binary(file);
     }
@@ -287,7 +306,7 @@ public sealed class Launcher
                 ? new(file, kind, false, -1, pictures > 0 ? -1 : 0, [], "里面看得到位置的字样，应该写着窗口位置，数值没去读，要用配置器打开看")
                 : new(file, kind, false, 0, 0, [], "看不懂，也可能加了密。原样列在这里，要用配置器打开看");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(file, "打不开", false, 0, 0, [], error.Message); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(file, "打不开", false, 0, 0, [], "读到一半读不下去"); }
 
         static int Count(string text, string word) => Regex.Count(text, word);
     }
