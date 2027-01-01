@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>界面包工具</AssemblyName>
+    <RootNamespace>UiSkinPackage</RootNamespace>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/Shared.csproj" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('../../../Client/MirGraphics/InterfacePng.cs')">
+    <DefineConstants>$(DefineConstants);CLIENT_PNG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('../../../Client/MirGraphics/InterfacePng.cs')">
+    <Compile Include="../../../Client/MirGraphics/InterfacePng.cs" Link="InterfacePng.cs" />
+  </ItemGroup>
+</Project>
