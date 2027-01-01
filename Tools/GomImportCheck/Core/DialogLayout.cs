@@ -8,7 +8,8 @@ namespace GomImportCheck;
 /// <param name="Width">九宫格拉伸到多大，0 是没写。</param>
 /// <param name="Place">开在屏幕哪里，引擎的写法；空的是左上角。</param>
 /// <param name="Close">关闭按钮，引擎的写法：0 不要，x,y 放到别处，空的是老地方。</param>
-public sealed record BigWindow(string Library, int Index, int Width, int Height, int Line, string Text, string Place = "", bool Move = false, string Close = "");
+/// <param name="Panel">ADDDLG 挂在屏幕上的面板：字从底图的哪里开始。空的是普通的大对话框。</param>
+public sealed record BigWindow(string Library, int Index, int Width, int Height, int Line, string Text, string Place = "", bool Move = false, string Close = "", (int X, int Y)? Panel = null);
 
 /// <summary>窗口排版里转不过来，或者转了但少了东西的一处。</summary>
 public sealed record WindowGap(string What, string File, string Page, int Line, string Text, string Note);
@@ -91,7 +92,8 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
         }
     }
 
-    public void Start() => (_x, _y) = (metrics.X + metrics.ShiftX, metrics.Y + metrics.ShiftY);
+    private int Left => window?.Panel?.X ?? metrics.X + metrics.ShiftX;
+    public void Start() => (_x, _y) = (Left, window?.Panel?.Y ?? metrics.Y + metrics.ShiftY);
 
     /// <summary>一个标签可以分几行写，先接起来。</summary>
     private static IEnumerable<(int Line, string Text)> Statements(IReadOnlyList<(int Line, string Text)> lines)
@@ -184,7 +186,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     private void NewLine()
     {
         Flush();
-        _x = metrics.X + metrics.ShiftX;
+        _x = Left;
         _y += metrics.Line;
         _guess = false;
     }
@@ -285,7 +287,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
         _exit |= tag.Contains("|link=@exit>", StringComparison.OrdinalIgnoreCase);
         if (_inside != null) return;
         // 引擎在大窗口的左上角写 NPC 的名字，有字放在那里会叠在一起
-        if (window != null && !_named && tag.StartsWith("<Text|") && x.Number < 105 && x.Number + width > 35 && y.Number < 25 && y.Number + height > 5)
+        if (window is { Panel: null } && !_named && tag.StartsWith("<Text|") && x.Number < 105 && x.Number + width > 35 && y.Number < 25 && y.Number + height > 5)
         {
             _named = true;
             Lose(NameGap, tag, "引擎会在大窗口的左上角写 NPC 的名字（大约 35,5 到 105,25），和这里的字叠在一起。位置没有动，挪了就和底图对不上，进游戏看一眼，嫌乱就把这几个字往右或往下挪");
@@ -304,7 +306,7 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     /// <summary>先登记底图，居中一类的坐标要用它的大小。</summary>
     public void Open()
     {
-        if (window is { Index: >= 0 }) _known = pictures.Use(window.Library, window.Index, "大对话框底图", file, page, window.Line);
+        if (window is { Index: >= 0 }) _known = pictures.Use(window.Library, window.Index, window.Panel == null ? "大对话框底图" : "面板底图", file, page, window.Line);
     }
 
     /// <summary>
@@ -313,6 +315,13 @@ internal sealed partial class DialogLayout(DialogPictures pictures, GomDatabase 
     /// </summary>
     public List<string> Frame()
     {
+        // 面板多半就是一个小图标，图没导出来时按里面的东西给个小框
+        if (window is { Panel: not null, Width: 0 })
+        {
+            var (library, index, size) = (window.Library, window.Index, $"<Panel|width={Math.Clamp(_right + 6, 40, MostWidth)}|height={Math.Clamp(_bottom + 6, 24, MostHeight)}>");
+            string back = index < 0 ? "" : $"<Img|bg=1|img={DialogPictures.Reference(library, index.ToString(CultureInfo.InvariantCulture))}>";
+            return back.Length == 0 ? [] : _known != null ? [back] : [size, back];
+        }
         int width = Math.Clamp(Math.Max(window == null ? PlainWidth : 300, _right + 20), 200, MostWidth), height = Math.Clamp(Math.Max(window == null ? PlainHeight : 200, _bottom + 20), 100, MostHeight);
         if (window == null) return _right <= PlainWidth && _bottom <= PlainHeight - 30 ? [] : [$"<Panel|width={width}|height={height}>"];
         string picture = window.Index < 0 ? "" : $"<Img|bg=1|img={DialogPictures.Reference(window.Library, window.Index.ToString(CultureInfo.InvariantCulture))}>";

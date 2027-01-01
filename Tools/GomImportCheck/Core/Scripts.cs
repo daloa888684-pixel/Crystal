@@ -229,6 +229,7 @@ public sealed partial class ScriptConverter
         WriteGlobal(bodies);
         WriteRobots(bodies.Where(b => b.Key.Kind == ScriptKind.Robot));
         CopyLists();
+        OpenPanels(server);
         if (_notes.Count > 0) _result.Warnings.Add($"有 {_notes.Values.Sum()} 行夹在命令里的说明文字（在 {_notes.Count} 个文件里），GOM 本来就不执行，改好的里面加了分号");
     }
 

@@ -98,6 +98,11 @@ public static class Scanner
             string local = Path.DirectorySeparatorChar == '\\' ? content : Regex.Replace(content, @"(?m)^#INCLUDE \[[^\]]+\]", m => m.Value.Replace('\\', '/'));
             File.WriteAllText(path, local, new UTF8Encoding(false));
         }
+        // 面板的内容页没有别的页点过去，引擎开着面板才收；上一次扫描打开过的也要关回去
+        string panels = Path.Combine(engine.Sandbox, "Configs", "ScriptPanels.ini");
+        File.Delete(panels);
+        if (result.Output.TryGetValue(ScriptConverter.PanelFile, out string? opened)) File.WriteAllText(panels, opened, new UTF8Encoding(false));
+        Server.MirEnvir.ScriptPanels.Load();
         engine.AddNames(result.Database.ItemNames, result.Database.Monsters);
         var missing = result.Missing.Where(m => m.Kind == "物品").Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var npcs = result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Server.MirEnvir;
 
 namespace GomImportCheck;
 
@@ -102,6 +103,66 @@ public sealed partial class ScriptConverter
         return new(p[1].StartsWith('<') ? "不知道" : _result.Pictures.Library(p[1]), p[1].StartsWith('<') ? -1 : N(0), picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(2)) : 0, picture.Length == 4 && N(1) == 1 ? Math.Max(0, N(3)) : 0, line, text, place, At(3) == 1, close);
     }
 
+    private static readonly Regex AddPanel = new(@"^ADDDLG(?=\s|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private bool _panels;
+    internal const string PanelFile = "Configs/ScriptPanels.ini";
+
+    /// <summary>ADDDLG 编号 图库 图号 可移动 X:Y 文字X:文字Y 位置 @QF页 [同步:刷新]。写法不全返回空。</summary>
+    private (BigWindow Window, string[] Parts, string Target)? ParsePanel(ScriptDoc doc, ScriptPage page, int line, string text)
+    {
+        var p = TextFile.Columns(Resolve(doc, page, TextFile.StripComment(text)));
+        if (p.Length is < 9 or > 10 || !p[8].StartsWith('@')) return null;
+        var from = Regex.Match(p[6], @"^(-?\d+):(-?\d+)$");
+        if (!from.Success) return null;
+        int index = int.TryParse(p[3], out int n) && n >= 0 && !p[2].StartsWith('<') ? n : -1;
+        string library = p[2].StartsWith('<') ? "不知道" : _result.Pictures.Library(p[2]);
+        return (new(library, index, 0, 0, line, text, Panel: (int.Parse(from.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(from.Groups[2].Value, CultureInfo.InvariantCulture))), p, p[8]);
+    }
+
+    /// <summary>面板的内容是 QFunction 里的页，不在写命令的那个文件里。</summary>
+    private (string File, string Label)? PanelPage(string target) => _docs.Values.Where(d => d.Kind == ScriptKind.Global).SelectMany(d => d.Pages.Select(p => (Doc: d, Page: p)))
+        .Where(x => Bare(x.Page.Label).Equals(Regex.Replace(target, @"\(.*", ""), StringComparison.OrdinalIgnoreCase)).Select(x => ((string, string)?)Key(x.Doc, x.Page)).FirstOrDefault();
+
+    /// <summary>挂面板的命令。底图写进内容那一页里，和大对话框一样用导出的图，命令本身只管挂在哪里。</summary>
+    private bool PanelCommand(ScriptDoc doc, ScriptPage page, string line, int number, List<string> output)
+    {
+        if (!AddPanel.IsMatch(line)) return false;
+        if (ParsePanel(doc, page, number, line) is not { } panel)
+        {
+            Report("命令", "ADDDLG", Outcome.No, doc.Name, number, line, "", "写法不全，或者文字偏移写的是变量，面板没有搬", true);
+            output.Add("; [仅跳过显示] " + line);
+            return true;
+        }
+        var (window, p, target) = panel;
+        if (!byte.TryParse(p[7], out byte place) || !ScriptPanelPlace.Supported(place))
+        {
+            Report("命令", "ADDDLG", Outcome.No, doc.Name, number, line, "", $"面板挂的位置是 {p[7]}，引擎还挂不到那个窗口上。能挂的是 {ScriptPanelPlace.Names}", true);
+            output.Add("; [仅跳过显示] " + line);
+            return true;
+        }
+        if (PanelPage(target) == null) Miss("脚本页面", $"[{target}]", doc.Name, number, "面板的内容要写在 QFunction 里");
+        string after = $"ADDDLG {_rewriter.Tokens(p[1])} 0 -1 {p[4]} {_rewriter.Tokens(p[5])} 0:0 {p[7]} {PageLink(target)}{(p.Length > 9 ? " " + p[9] : "")}";
+        _panels = true;
+        output.Add(after);
+        Report("命令", "ADDDLG", Outcome.Auto, doc.Name, number, line, after, window.Index < 0 ? "底图写的是变量，认不出是哪张，面板先没有底图" : "底图写在内容那一页里，导出来就有", window.Index < 0);
+        return true;
+    }
+
+    /// <summary>用到面板就把开关打开，别的设置照底板。</summary>
+    private void OpenPanels(string? server)
+    {
+        if (!_panels) return;
+        const string file = PanelFile;
+        string text = ScriptPanels.Default;
+        if (server != null && File.Exists(Path.Combine(server, file)))
+        {
+            var old = TextFile.Read(Path.Combine(server, file), file, false);
+            if (old.State != FileState.Normal) { _result.Warnings.Add("底板的 ScriptPanels.ini 读不出来，面板的开关没有改，要自己把 Enabled 改成 True"); return; }
+            text = string.Join("\r\n", old.Lines);
+        }
+        _result.Output[file] = Regex.Replace(text.Replace("\r\n", "\n"), @"^(\s*Enabled\s*=).*$", "$1True", RegexOptions.Multiline | RegexOptions.IgnoreCase).Replace("\n", "\r\n").TrimEnd() + "\r\n";
+    }
+
     /// <summary>从开着大对话框的页，点过去、跳过去、调用的页，只要自己没开没关，看到的还是这个大对话框。首页不算，那是重新点开的。</summary>
     private void SpreadWindows()
     {
@@ -122,6 +183,21 @@ public sealed partial class ScriptConverter
                 own.Add(Key(doc, page));
                 if (last != null) queue.Enqueue((Key(doc, page), new(last)));
             }
+        // 面板的内容页：谁挂的都算，几处挂法不一样就点名
+        foreach (var doc in _docs.Values.Where(d => d.Kind != ScriptKind.Robot))
+            foreach (var page in doc.Pages)
+                foreach (var (line, raw) in page.Lines)
+                {
+                    string text = Constant(raw);
+                    if (!AddPanel.IsMatch(text) || ParsePanel(doc, page, line, text) is not { } panel || PanelPage(panel.Target) is not { } to || own.Contains(to)) continue;
+                    if (_windows.TryGetValue(to, out var before))
+                    {
+                        if (before.Window is { } w && (w.Library, w.Index, w.Panel) != (panel.Window.Library, panel.Window.Index, panel.Window.Panel)) _mixed.Add(to);
+                        continue;
+                    }
+                    _windows[to] = new(panel.Window);
+                    queue.Enqueue((to, _windows[to]));
+                }
         while (queue.TryDequeue(out var next))
         {
             if (PageAt(next.From) is not { } page) continue;
@@ -145,7 +221,7 @@ public sealed partial class ScriptConverter
             foreach (var (_, raw) in page.Lines)
             {
                 string text = Constant(raw);
-                if (TextFile.Skip(text)) continue;
+                if (TextFile.Skip(text) || AddPanel.IsMatch(text)) continue;
                 if (Regex.IsMatch(text, @"^#\s*CALL", RegexOptions.IgnoreCase)) { if (CallTarget(text) is { } call && _docs.ContainsKey(call.File)) yield return (_docs[call.File].Name, call.Label.ToLowerInvariant()); continue; }
                 foreach (Match m in Regex.Matches(text, @"@[^\s/<>\[\]{}|:;,\\()]+"))
                     if (Sibling(file, m.Value) is { } to) yield return to;
@@ -272,7 +348,7 @@ public sealed partial class ScriptConverter
         }
         if (_measuring) return null;
         if (!_again) _result.LaidPages.Add((doc.Name, page.Label, talks.Any(t => t.Window != null)));
-        if (_mixed.Contains(Key(doc, page))) _result.Windows.Add(new("底图不止一种", doc.Name, page.Label, page.Line, "", "从几个不同底图的大对话框，或者从普通对话框，都能到这一页。GOM 里是谁点过来用谁的底，改好的固定用第一种大对话框"));
+        if (_mixed.Contains(Key(doc, page))) _result.Windows.Add(new("底图不止一种", doc.Name, page.Label, page.Line, "", "从几个不同底图的大对话框、面板，或者从普通对话框，都能到这一页。GOM 里是谁点过来用谁的底，改好的固定用第一种"));
         return plan;
     }
 
@@ -292,8 +368,7 @@ public sealed partial class ScriptConverter
     {
         if (!_again && Regex.IsMatch(line, @"^(MOV|INC)\s", RegexOptions.IgnoreCase) && DialogLayout.Needed.IsMatch(line))
             _result.Windows.Add(new("标签拼在变量里", doc.Name, page.Label, number, line, "引擎不会把变量里的字当标签，会原样显示出来。要把这些标签直接写进 #SAY"));
-        if (!_again && Regex.IsMatch(line, @"^ADDDLG\b", RegexOptions.IgnoreCase))
-            _result.Windows.Add(new("另外再开一个窗口", doc.Name, page.Label, number, line, "引擎一次只有一个 NPC 对话框，AddDlg 开的窗口没有搬"));
+        if (PanelCommand(doc, page, line, number, output)) return true;
         bool open = OpenWindow.IsMatch(line);
         if (!open && !CloseWindow.IsMatch(line)) return false;
         string name = Regex.Match(line, @"^\w+").Value.ToUpperInvariant();

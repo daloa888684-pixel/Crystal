@@ -14,7 +14,7 @@ namespace Server.MirEnvir;
 /// 内容就是默认脚本里的一页，#SAY 里的字、图、按钮照普通对话写；面板里点的链接仍在这个面板里打开。
 /// 玩家正开着的 NPC 对话不受影响。换地图还在，下线就没了，重进由登录页再开。
 /// </summary>
-internal static class ScriptPanels
+public static class ScriptPanels
 {
     private const string Section = "ScriptPanels", LibrarySection = "图库";
     private const int Depth = 4;
@@ -46,7 +46,7 @@ internal static class ScriptPanels
     private static (short Width, short Height) written;
     private static Dictionary<string, string> libraries = new(StringComparer.OrdinalIgnoreCase);
 
-    internal static void Load()
+    public static void Load()
     {
         Enabled = false;
         try
@@ -92,7 +92,7 @@ internal static class ScriptPanels
         }
     }
 
-    private const string Default = """
+    public const string Default = """
         ; 脚本面板：ADDDLG 在玩家屏幕上同时挂多个面板，DELDLG 关掉。改完重启服务端生效
         ; Enabled 改成 True 才能用。关着的时候脚本里写了也不会挂
         ; MaxPanels 一个玩家最多同时挂几个，1 到 50

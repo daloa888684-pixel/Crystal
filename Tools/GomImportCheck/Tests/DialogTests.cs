@@ -240,6 +240,33 @@ internal static class DialogTests
         var words2 = Whole(words1.Output["Envir/NPCs/甲-3.txt"]);
         check("窗口：转好的整个文件再转一次不变", words2.Output["Envir/NPCs/甲-3.txt"] == words1.Output["Envir/NPCs/甲-3.txt"] && words1.Output["Envir/NPCs/甲-3.txt"].Contains("一行\r\n二行\r\n<回三/@三>\r\n尾"), words2.Output["Envir/NPCs/甲-3.txt"]);
 
+        // 挂在屏幕上的面板：命令留着，底图写进内容页，字从脚本写的偏移开始，点过去的页跟着
+        ScanResult Panels(string npc, string function, string? pics = null)
+        {
+            string envir = Path.Combine(work, "面板" + Guid.NewGuid().ToString("N")[..6], "Envir");
+            Directory.CreateDirectory(Path.Combine(envir, "Market_Def"));
+            File.WriteAllText(Path.Combine(envir, "Market_Def", "甲-3.txt"), npc.Replace("\n", "\r\n"), Samples.Gbk);
+            File.WriteAllText(Path.Combine(envir, "Market_Def", "QFunction-0.txt"), function.Replace("\n", "\r\n"), Samples.Gbk);
+            return Scanner.Scan(Path.GetDirectoryName(envir)!, null, pics);
+        }
+        string Said(ScanResult r, string label) => string.Join(" ", Page(r, "00Default", label).Split("\r\n").Where(l => l.StartsWith('<')));
+        const string content = "[@活动]\n#SAY\n首充\\<领取/@领>  <&Img:120:1:60:5/@领>\\\n[@领]\n#IF\nCHECKLEVELEX > 40\n#ACT\nDELDLG 1\n#ELSESAY\n级别不够\n";
+        const string hang = "[@main]\n#IF\n#ACT\nADDDLG 1 1 100 1 10:20 30:40 0 @活动 0:1\n#SAY\n普通的话<好/@好>\n[@好]\n好\n";
+        foreach (bool pictured in new[] { false, true })
+        {
+            var panel = Panels(pictured ? hang.Replace("ADDDLG 1 1", "ADDDLG 1 ui_yl") : hang, content, pictured ? pictures : null);
+            string library = pictured ? "ui_yl" : "第1号图库", box = Said(panel, "@活动"), next = Said(panel, "@领");
+            check("面板：命令", Page(panel, "甲-3", "@main").Contains("ADDDLG 1 0 -1 1 10:20 0:0 0 @活动 0:1") && Page(panel, "甲-3", "@main").Contains("普通的话<好/@好>"), Page(panel, "甲-3", "@main"));
+            check("面板：内容从偏移开始排", box.Contains($"<Img|bg=1|img=GOM\\{library}\\100.png>") && box.Contains("<Panel|") != pictured && box.Contains("<Text|x=30|y=40|text=首充>") && box.Contains("<Text|x=30|y=56|underline=1|text=领取|link=@领>") && box.Contains("x=60|y=5|nimg="), box);
+            check("面板：点过去的页也在面板里", next.Contains("bg=1") && next.Contains("<Text|x=30|y=40|text=级别不够>") && Page(panel, "00Default", "@领").Contains("DELDLG 1"), next);
+            check("面板：开关打开，底图进清单，不报缺", panel.Output["Configs/ScriptPanels.ini"].Contains("Enabled=True") && panel.Pictures.Uses.Any(u => u.Index == 100 && u.For == "面板底图") &&
+                panel.LoadProblems.Count == 0 && panel.Windows.Count == 0 && !panel.Missing.Any(m => m.Kind == "脚本页面"), string.Join("；", panel.LoadProblems) + string.Join("；", panel.Windows.Select(w => w.What + w.Note)) + string.Join("；", panel.Missing.Select(m => m.Name)));
+        }
+        var hooked = Panels(hang.Replace("30:40 0 @", "30:40 18 @").Replace("#SAY\n普通", "ADDDLG 2 1 101 0 1:1 1:1 9 @没有\n#SAY\n普通"), content);
+        check("面板：挂不了的位置只跳过显示，缺页点名", Page(hooked, "甲-3", "@main").Contains("; [仅跳过显示] ADDDLG 1") && hooked.Findings.Any(f => f.Name == "ADDDLG" && f.Outcome == Outcome.No && f.Note.Contains("18")) &&
+            hooked.Missing.Any(m => m.Name == "[@没有]"), Page(hooked, "甲-3", "@main"));
+        check("面板：没用到就不写开关", !Whole("[@main]\n好\n").Output.ContainsKey("Configs/ScriptPanels.ini"), "");
+
         // 转好的再转一次，对话一个字不变
         var pages = new[] { ("回收员-3", "@main"), ("兑奖员-3", "@main"), ("登记员-3", "@main"), ("商人-3", "@货架") };
         string twice = Path.Combine(work, "再转一次"), market = Path.Combine(twice, "Envir", "Market_Def");
