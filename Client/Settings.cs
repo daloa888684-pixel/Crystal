@@ -229,6 +229,7 @@ namespace Client
             Originals?.Dispose();
             if (ResourceProfile != null || next != null) MirGraphics.MLibrary.ReleaseVersion();
             ResourceProfile = next;
+            MirControls.LayoutStore.PatchDirectory = next?.Patch;
             Originals = ResourceProfile == null ? null : new MirGraphics.ShandaResources(
                 ResourceProfile, arguments ?? Environment.GetCommandLineArgs().Skip(1), CMain.SaveError);
         }

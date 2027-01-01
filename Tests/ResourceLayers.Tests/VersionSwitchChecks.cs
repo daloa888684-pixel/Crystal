@@ -68,6 +68,8 @@ static class VersionSwitchChecks
                 VersionProfile.Save(game, choice with { Enabled = enabled, Version = id });
                 Settings.LoadResources();
                 var resources = Settings.Originals;
+                Check(Client.MirControls.LayoutStore.PatchDirectory == (enabled ? Path.Combine(game, "补丁", id) : null),
+                    $"界面布局跟随版本 {id}，关闭时不残留目录");
                 Check((resources != null) == enabled, $"选择 {id} 后开关");
                 if (enabled)
                 {

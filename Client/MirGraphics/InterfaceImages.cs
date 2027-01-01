@@ -11,57 +11,77 @@ internal sealed class InterfaceImages : IDisposable
 {
     internal static InterfaceImages Current { get; private set; }
 
+    private static string _root, _preview;
+    private static Action<string> _report;
+    private static bool _fromLogin;
+
+    internal string LayoutDirectory { get; }
     private readonly string _directory;
     private readonly Action<string> _log;
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。
     private readonly Dictionary<int, Frame> _frames = new();
 
-    private InterfaceImages(string directory, Action<string> log)
+    private InterfaceImages(string images, string layouts)
     {
-        _directory = directory;
-        _log = log;
+        _directory = images;
+        LayoutDirectory = layouts;
+        _log = _report;
     }
 
     internal static void Configure(InIReader settings, string root, Action<string> log)
     {
-        Current?.Dispose();
-        Current = null;
+        _root = root;
+        _report = log;
+        _fromLogin = false;
         string name = settings.ReadString("Layout", "Skin", "");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        if (!ValidName(name))
+        _preview = string.IsNullOrWhiteSpace(name) ? null : name;
+        string error = Select(_preview);
+        if (error == null) return;
+        _preview = null;
+        settings.ReportInvalid("Layout", "Skin", error);
+    }
+
+    internal static void SelectForLogin(string name)
+    {
+        if (name == null)
         {
-            settings.ReportInvalid("Layout", "Skin", "界面套名只能是一个文件夹名，已使用自带图");
+            RestorePreview();
             return;
         }
+        _fromLogin = true;
+        if (Select(name) is { } error) _report?.Invoke("登录界面｜" + error);
+    }
+
+    internal static void RestorePreview()
+    {
+        if (!_fromLogin) return;
+        _fromLogin = false;
+        if (Select(_preview) is { } error) _report?.Invoke("界面预览｜" + error);
+    }
+
+    private static string Select(string name)
+    {
+        Current?.Dispose();
+        Current = null;
+        if (name == null || name == InterfaceSetName.BuiltIn) return null;
+        if (!InterfaceSetName.Valid(name)) return "界面套名只能是一个文件夹名，已使用自带界面";
 
         try
         {
-            string directory = root;
-            foreach (string part in new[] { "界面", name, "图" })
-            {
-                directory = Path.Combine(directory, part);
-                if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
-                {
-                    settings.ReportInvalid("Layout", "Skin", $"找不到可用的界面目录「界面\\{name}\\图」，已使用自带图");
-                    return;
-                }
-            }
-            Current = new InterfaceImages(directory, log);
+            string root = ResourcePaths.Resolve(_root, Path.Combine("界面", name));
+            string images = ResourcePaths.Resolve(root, "图");
+            string layouts = ResourcePaths.Resolve(root, LayoutStore.DirectoryName);
+            if (!Directory.Exists(images)) images = null;
+            if (!Directory.Exists(layouts)) layouts = null;
+            if (images == null && layouts == null)
+                return $"找不到可用的界面目录「界面\\{name}」里的图或布局，已使用自带界面";
+            Current = new InterfaceImages(images, layouts);
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            settings.ReportInvalid("Layout", "Skin", "不能读取界面目录，已使用自带图");
+            return $"不能读取界面目录「界面\\{name}」，已使用自带界面";
         }
-    }
-
-    private static bool ValidName(string name)
-    {
-        if (name.Length > 255 || name != name.Trim() || name.EndsWith('.') ||
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return false;
-        string device = name.Split('.')[0].TrimEnd().ToUpperInvariant();
-        if (device is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") return false;
-        return !(device.Length == 4 && (device.StartsWith("COM") || device.StartsWith("LPT")) &&
-            "123456789¹²³".Contains(device[3]));
     }
 
     internal sealed class Frame
@@ -72,7 +92,7 @@ internal sealed class InterfaceImages : IDisposable
 
     internal Frame Get(InterfaceImageId id)
     {
-        if (id.Number == 0) return null;
+        if (_directory == null || id.Number == 0) return null;
         if (_frames.TryGetValue(id.Number, out var frame) &&
             (frame == null || frame.Texture.TextureValid || frame.Pixels != null)) return frame;
 

@@ -145,6 +145,8 @@ namespace Server
                 Need(tbRestedBuffLength.Text != _shownTexts[tbRestedBuffLength] ? tbRestedBuffLength : tbMaxRestedBonus, "休息经验",
                     (long)restedLength * restedTimes <= MaximumRestedMinutes, $"加成时长乘累计倍数最多 {MaximumRestedMinutes} 分钟。");
 
+            if (!_interfaceSet.TrySelection(out var skin)) throw new FormatException(InterfaceSetPicker.Error);
+            Settings.InterfaceSkin = skin;
             Settings.M2HintBackground = hintBackground;
             Settings.VersionPath = VPathTextBox.Text;
             Settings.CheckVersion = VersionCheckBox.Checked;
