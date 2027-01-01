@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\UiEditor.Core.csproj" />
+    <Compile Include="..\..\PatchConverter\Tests\TestImages.cs" Link="TestImages.cs" />
   </ItemGroup>
 </Project>
