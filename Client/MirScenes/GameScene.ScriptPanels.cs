@@ -5,11 +5,12 @@ namespace Client.MirScenes;
 
 public sealed partial class GameScene
 {
-    private readonly Dictionary<string, NPCDialog> _scriptPanels = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, NPCDialog> _scriptPanels; //没用到脚本面板时是 null
 
     /// <summary>脚本面板（claude/script-panels）。换地图不动它，退出游戏时跟着这个画面一起没。</summary>
     internal void ReceiveScriptPanel(S.ScriptPanel frame)
     {
+        _scriptPanels ??= new(StringComparer.OrdinalIgnoreCase);
         if (!frame.Open)
         {
             if (_scriptPanels.Remove(frame.Name, out var closing)) closing.ClosePanel();
@@ -31,7 +32,7 @@ public sealed partial class GameScene
 
     private void FollowScriptPanels()
     {
-        if (_scriptPanels.Count == 0) return;
+        if (_scriptPanels == null) return;
         foreach (var panel in _scriptPanels.Values) panel.FollowPanel();
     }
 }

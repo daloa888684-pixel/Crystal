@@ -65,8 +65,8 @@ namespace Client.MirScenes.Dialogs
         /// <summary>排好字以后：换上自己的底图，收起对话框才有的东西，摆到位。</summary>
         private void PanelApply()
         {
-            foreach (var extra in new MirControl[] { CloseButton, HelpButton, UpButton, DownButton, PositionBar, QuestButton, NameLabel })
-                extra.Visible = false;
+            MirControl[] extras = [CloseButton, HelpButton, UpButton, DownButton, PositionBar, QuestButton, NameLabel];
+            foreach (var extra in extras) extra.Visible = false;
 
             _panelImage = PanelLibrary(out var library);
             if (_panelImage)
@@ -83,8 +83,14 @@ namespace Client.MirScenes.Dialogs
                 if (!HasCustomPanel)
                 {
                     var used = Rectangle.Empty;
+                    // 面板这时可能还没亮出来，不能拿 Visible 判断。文字行按整行占宽，算它里面的字
                     foreach (var control in Controls)
-                        if (control.Visible) used = Rectangle.Union(used, new Rectangle(control.Location, control.Size));
+                        if (!extras.Contains(control) && control != BigButtonDialog && !TextLabel.Contains(control))
+                            used = Rectangle.Union(used, new Rectangle(control.Location, control.Size));
+                    foreach (var label in TextLabel)
+                        if (label is { IsDisposed: false } && !string.IsNullOrWhiteSpace(label.Text))
+                            used = Rectangle.Union(used, new Rectangle(label.Location, new Size(
+                                TextRenderer.MeasureText(CMain.Graphics, label.Text, label.Font).Width, label.Size.Height)));
                     Size = new Size(Math.Max(1, used.Right), Math.Max(1, used.Bottom));
                 }
             }

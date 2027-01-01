@@ -252,6 +252,10 @@ internal static class VersionInterfaceChecks
             Check(talk.MaximumLines == 3 && talk.Controls.OfType<LayoutAnimation>().Count() == 1, "回到普通页又照文件");
         }
 
+        scene.Visible = true;
+        Panels(scene);
+        scene.Visible = false;
+
         // 一行里面的图标、名字、价格单独摆；写错的说出能写哪些
         Put("NPCGoodsDialog", "[所有状态/Cells[*].NameLabel]\n位置=60,3\n颜色=#00FF00\n[所有状态/Cells[*].PriceLabel]\n位置=150,8\n[所有状态/Cells[2].PriceLabel]\n显示=否\n" +
             "[所有状态/Cells[*].物品图]\n位置=5,2\n[所有状态/Cells[*].名字]\n位置=1,1\n");
@@ -319,5 +323,54 @@ internal static class VersionInterfaceChecks
             Check(map.Location == new Point(0, 1080 - map.Size.Height), $"1920 单独一份 {map.Location}");
         }
         LayoutStore.Forget();
+    }
+
+    /// <summary>脚本面板：和普通对话同一个类，各挂各的，不吃对话框的布局文件，空白处让给地图。</summary>
+    private static void Panels(GameScene scene)
+    {
+        ServerPackets.ScriptPanel Frame(string name, int instance, params string[] lines) => new()
+        { Name = name, Instance = instance, Open = true, Library = "ui_n", Image = 336, X = 700, Y = 20, TextX = 30, TextY = 40, Movable = true, Lines = [.. lines] };
+        NPCDialog Find(string name) => scene.Controls.OfType<NPCDialog>().FirstOrDefault(p => p.PanelName == name);
+
+        using var talk = scene.NPCDialog = new NPCDialog { Parent = scene, Visible = false };
+        talk.NewText(["普通对话"]);
+        int chrome = scene.Controls.Count;
+        scene.ReceiveScriptPanel(Frame("一", 1, "第一行", "<看看/@看看>", "<Button|x=400|y=5|text=领|link=@领>"));
+        var one = Find("一");
+        Check(one is { Visible: true, Movable: true } && one.Size == new Size(368, 330) && one.Location == new Point(700, 20) &&
+            one.Library == InterfaceImages.Current.Pictures.Find("ui_n") && one.Index == 336 && one.TextLabel[0].Location == new Point(30, 40), "底图用套装图库的原图，字按偏移摆");
+        Check(!one.CloseButton.Visible && !one.HelpButton.Visible && !one.NameLabel.Visible && !one.UpButton.Visible && !one.Controls.OfType<LayoutAnimation>().Any(), "没有对话框的按钮，也不吃对话框的布局文件");
+        Check(one.IsMouseOver(new Point(1060, 300)) && one.IsMouseOver(new Point(1105, 30)) && !one.IsMouseOver(new Point(1105, 300)), "按钮摆在底图外面也点得到");
+
+        var bare = Frame("二", 2, "<Button|x=10|y=10|text=活动|link=@甲>", "<Button|x=200|y=10|text=充值|link=@乙>");
+        bare.Image = -1;
+        bare.Y = 400;
+        scene.ReceiveScriptPanel(bare);
+        var two = Find("二");
+        Check(two.IsMouseOver(new Point(715, 415)) && !two.IsMouseOver(new Point(850, 415)) && two.Size.Width >= 200, $"没有底图的面板，按钮中间让给地图 {two.Size}");
+        Check(scene.Controls.IndexOf(one) < scene.Controls.IndexOf(two), "先来的在下面");
+
+        // 原地换内容：拖走的不拉回来，写了重摆的才拉
+        one.Location = new Point(300, 300);
+        scene.ReceiveScriptPanel(Frame("一", 1, "换了"));
+        Check(Find("一") == one && one.Location == new Point(300, 300) && one.TextLabel[0].Text == "换了" && !one.Controls.OfType<NpcLayoutBoxButton>().Any(), "只换内容，位置留着，旧按钮没有剩");
+        Check(talk.TextLabel[0].Text == "普通对话" && !talk.Visible && two.Controls.OfType<NpcLayoutBoxButton>().Count() == 2, "别的面板和普通对话没动");
+        var reset = Frame("一", 1, "换了");
+        reset.Reset = true;
+        scene.ReceiveScriptPanel(reset);
+        Check(one.Location == new Point(700, 20), "写了重摆就回到脚本的位置");
+        one.Hide();
+        Check(!one.Visible, "面板自己收起，不去关别的窗口");
+
+        var odd = Frame("三", 3, "没有图");
+        odd.Library = "没有的图库";
+        scene.ReceiveScriptPanel(odd);
+        Check(Find("三") is { DrawImage: false, Visible: true } && File.ReadAllText("Error.txt").Contains("没有的图库/336 找不到"), "图找不到只显示字，写进日志");
+
+        foreach (string name in new[] { "一", "二", "三", "没开过" }) scene.ReceiveScriptPanel(new ServerPackets.ScriptPanel { Name = name });
+        Check(scene.Controls.Count == chrome && one.IsDisposed && two.IsDisposed, $"关掉以后什么都不剩 {scene.Controls.Count - chrome}");
+
+        Check(NPCDialog.Fit(10, 100, 1024, 1920) == 10 && NPCDialog.Fit(462, 100, 1024, 1920) == 910 && NPCDialog.Fit(900, 100, 1024, 1920) == 1796 && NPCDialog.Fit(900, 100, 0, 1920) == 900, "小画面的坐标搬到大画面");
+        Check(NPCDialog.Fit(1100, 100, 0, 1024) == 924 && NPCDialog.Fit(-200, 100, 0, 1024) == 0 && NPCDialog.Fit(-20, 100, 0, 1024) == -20, "整个在画面外的拉回来，露一点的照写的摆");
     }
 }
