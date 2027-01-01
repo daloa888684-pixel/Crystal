@@ -111,11 +111,14 @@ internal static partial class Scenarios
         var closed = await ClickAll();
         Check.That(closed.Count == 0, "没放开时按钮也触发了：" + string.Join("、", closed));
         File.WriteAllText(config, File.ReadAllText(config).Replace("Enabled=False", "Enabled=True"), encoding);
+        var usual = await ClickAll();
+        Check.That(usual.SequenceEqual(buttons.Where(b => b.Panel != GomPanel.Bag).Select(b => b.Page)), "背包这一组默认应当不放：" + string.Join("、", usual));
+        File.WriteAllText(config, File.ReadAllText(config).Replace("Bag=0", "Bag=5"), encoding);
         var open = await ClickAll();
         Check.That(open.SequenceEqual(buttons.Select(b => b.Page)), "放开后触发的页不对：" + string.Join("、", open));
         File.WriteAllText(config, File.ReadAllText(config).Replace("Bag=5", "Bag=0").Replace("MiniMap=14", "MiniMap=99"), encoding);
         var part = await ClickAll();
         Check.That(part.SequenceEqual(buttons.Where(b => b.Panel != GomPanel.Bag).Select(b => b.Page)), "单关背包这一组没有生效，或写错的数量没有退回默认：" + string.Join("、", part));
-        return $"{buttons.Length} 个预留位放开前都不响，放开后各触发同名页一次；单关一组只影响那一组；编造的窗口号和编号不触发";
+        return $"{buttons.Length} 个预留位放开前都不响，背包那组要单独放，放开后各触发同名页一次；单关一组只影响那一组；编造的窗口号和编号不触发";
     }
 }

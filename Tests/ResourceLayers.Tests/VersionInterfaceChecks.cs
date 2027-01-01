@@ -190,6 +190,7 @@ internal static class VersionInterfaceChecks
         Check(LayoutStore.Area("MiniMapDialog", "展开", "地图区", fallback) == new Rectangle(8, 30, 99, 88) && LayoutStore.AreaOnTop("MiniMapDialog", "展开", "地图区"), "地图区按文件");
         var scene = (GameScene)RuntimeHelpers.GetUninitializedObject(typeof(GameScene));
         GameScene.Scene = scene;
+        typeof(MirControl).GetProperty(nameof(MirControl.Controls))!.SetValue(scene, new List<MirControl>());
         foreach (var (width, height) in new[] { (1024, 768), (1920, 1080) })
         {
             Settings.ScreenWidth = Settings.Resolution = width;
@@ -204,12 +205,42 @@ internal static class VersionInterfaceChecks
             Check(map.MailButton.Location == new Point(900, 900) && map.BigMapButton.Location == new Point(7, 8) &&
                 File.ReadAllText("Error.txt").Contains("照样摆上了"), "一个按钮在外面，别的照样按文件，不把整个窗口退回去");
 
+        // 窗口外面的按钮看得见就点得到；比屏幕大的底图不用；换成比自带高的底栏，多出来那截也点得到
+        Picture(Path.Combine(Path.GetDirectoryName(layout)!, "图库", "ui_n"), "20.png", 1024, 300, Color.Gray);
+        Picture(Path.Combine(Path.GetDirectoryName(layout)!, "图库", "ui_n"), "21.png", 3000, 100, Color.Gray);
+        string numbers = Path.Combine(Path.GetDirectoryName(layout)!, "图号对照.txt"), kept = File.ReadAllText(numbers);
+        File.WriteAllText(numbers, kept + "30601=ui_n,20\n35000=ui_n,21\n");
+        InterfaceImages.SelectForLogin("自带");
+        InterfaceImages.SelectForLogin("搬来的");
+        using (var map = scene.MiniMapDialog = new MiniMapDialog())
+        {
+            map.Location = new Point(100, 100);
+            Check(map.Size == new Size(126, 154) && File.ReadAllText("Error.txt").Contains("还大，用自带图"), $"比屏幕大的图不用 {map.Size}");
+            Check(map.IsMouseOver(new Point(1002, 1002)) && !map.IsMouseOver(new Point(900, 900)), "窗口外面的按钮点得到，旁边空地不算");
+        }
+        using (var bar = new MainDialog())
+            Check(bar.Size == new Size(1024, 300) && bar.IsMouseOver(new Point(bar.Location.X + 500, bar.Location.Y + 250)), $"底栏多出来那截点得到 {bar.Size}");
+        File.WriteAllText(numbers, kept);
+        InterfaceImages.SelectForLogin("自带");
+        InterfaceImages.SelectForLogin("搬来的");
+
+        // 对话：脚本自定面板的行数听脚本的；搬来的花边不留在自定面板上
+        Put("NPCDialog", "[所有状态/正文区]\n位置=10,40\n大小=300,54\n[所有状态/+花边]\n类型=图\n图=ui_n,7\n");
+        using (var talk = scene.NPCDialog = new NPCDialog())
+        {
+            talk.NewText(Enumerable.Range(1, 12).Select(i => "第" + i + "行").ToList());
+            Check(talk.MaximumLines == 3 && talk.Controls.OfType<LayoutAnimation>().Count() == 1, $"正文区 54 高是三行 {talk.MaximumLines}");
+            talk.NewText(new[] { "<Panel|width=400|height=404>" }.Concat(Enumerable.Range(1, 15).Select(i => "第" + i + "行")).ToList());
+            Check(talk.MaximumLines == 20 && !talk.Controls.OfType<LayoutAnimation>().Any(), $"自定面板 404 高是二十行 {talk.MaximumLines}");
+            talk.NewText(["一行"]);
+            Check(talk.MaximumLines == 3 && talk.Controls.OfType<LayoutAnimation>().Count() == 1, "回到普通页又照文件");
+        }
+
         // 确认框：换底图、挪按钮、重新居中，没有的按钮不报错
         Put("MirMessageBox", "[所有状态/窗口]\n图=ui_n,336\n[是否/YesButton]\n位置=40,280\n[所有状态/CancelButton]\n位置=1,1\n[所有状态/Label]\n颜色=#FF0000\n");
         long logged = new FileInfo("Error.txt").Length;
         var active = MirScene.ActiveScene;
         MirScene.ActiveScene = scene;
-        typeof(MirControl).GetProperty(nameof(MirControl.Controls))!.SetValue(scene, new List<MirControl>());
         try
         {
             using var ask = new MirMessageBox("要回收吗？", MirMessageBoxButtons.YesNo);

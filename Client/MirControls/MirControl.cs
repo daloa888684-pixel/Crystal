@@ -537,6 +537,8 @@ namespace Client.MirControls
         #endregion
 
         #region Visible
+        /// <summary>套了布局文件：底图透明的地方、窗口外面的按钮，看得见就点得到。</summary>
+        internal bool LayoutTouched;
         private bool _layoutHidden;
         /// <summary>布局文件写了不显示。窗口自己的代码再怎么开关都不露出来，也点不到。</summary>
         internal bool LayoutHidden
@@ -804,6 +806,8 @@ namespace Client.MirControls
             OnMouseEnter();
             MouseControl = this;
         }
+
+        internal bool Clickable => Visible && !NotControl;
 
         public virtual bool IsMouseOver(Point p)
         {

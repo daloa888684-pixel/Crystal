@@ -607,6 +607,8 @@ namespace Client.MirGraphics
 
         public Size GetTrueSize(int index)
         {
+            // 界面套的图库按整张图定位和点击，透明边也算。散图和转好的 .Lib 一个结果
+            if (_frames != null) return GetSize(index);
             var image = Resolve(index, false, out _);
             if (image == null || image.Width == 0 || image.Height == 0) return Size.Empty;
             if (!image.TrueSize.IsEmpty) return image.TrueSize;

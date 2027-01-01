@@ -129,6 +129,8 @@ internal sealed class InterfaceImages : IDisposable
                 {
                     using var stream = File.OpenRead(file);
                     canvas = PictureFolder.Measure(stream);
+                    if (canvas.Width > Settings.ScreenWidth || canvas.Height > Settings.ScreenHeight)
+                        throw new InvalidDataException($"图有 {canvas.Width}×{canvas.Height}，比屏幕还大");
                     pixels = PictureFolder.Decode(stream, canvas, false);
                 }
                 else pixels = Decode(file, canvas);
@@ -196,7 +198,42 @@ internal sealed class InterfaceImages : IDisposable
         return pixels;
     }
 
-    private readonly HashSet<int> _missing = new();
+    private readonly HashSet<int> _missing = new(), _tooBig = new();
+    private readonly Dictionary<int, Size?> _sizes = new();
+
+    /// <summary>「图」文件夹里这张图多大。只读文件头，不为了问个大小就解整张图。</summary>
+    private Size? FolderSize(int number)
+    {
+        if (_sizes.TryGetValue(number, out var known)) return known;
+        Size? size = null;
+        string file = _directory == null ? null : Path.Combine(_directory, number + ".png");
+        if (File.Exists(file))
+            try
+            {
+                using var stream = File.OpenRead(file);
+                size = PictureFolder.Measure(stream);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        return _sizes[number] = size;
+    }
+
+    /// <summary>换上的图在这一点透不透明。没换就是空，按自带图算；「图」文件夹里的图整块都算。</summary>
+    internal bool? VisiblePixel(MirImageControl control, Point point)
+    {
+        if (Numbers == null) return null;
+        var id = ForControl(control);
+        if (Mapped(id, out var library, out int index)) return library.VisiblePixel(index, point, true);
+        return id.Number != 0 && Numbers.AnySize && FolderSize(id.Number) != null && Get(id) != null ? true : null;
+    }
+
+    /// <summary>换上的整张底图有多大。</summary>
+    internal Size? SizeOf(InterfaceImageId id)
+    {
+        if (Numbers == null || id.Number == 0) return null;
+        if (Mapped(id, out var library, out int index)) return library.GetSize(index);
+        // 已经知道这张坏了的，照自带图的大小
+        return Numbers.AnySize && !(_frames.TryGetValue(id.Number, out var frame) && frame == null) ? FolderSize(id.Number) : null;
+    }
 
     /// <summary>「图号对照」里给这个界面编号指了哪张图。没指、或者那张图不在，就是假，照旧用「图」文件夹和自带图。</summary>
     private bool Mapped(InterfaceImageId id, out MLibrary library, out int index)
@@ -206,7 +243,14 @@ internal sealed class InterfaceImages : IDisposable
         if (id.Number == 0 || Numbers == null || !Numbers.Images.TryGetValue(id.Number, out var target) || _missing.Contains(id.Number)) return false;
         index = target.Index;
         library = Pictures?.Find(target.Library) ?? LayoutStore.BuiltInLibrary(target.Library);
-        if (library?.GetSize(index) is { Width: > 0, Height: > 0 }) return true;
+        if (library?.GetSize(index) is { Width: > 0, Height: > 0 } size)
+        {
+            // 比屏幕大的控件整个不会画，还会挡住鼠标。换了分辨率可能又放得下，所以不记成缺图
+            if (size.Width <= Settings.ScreenWidth && size.Height <= Settings.ScreenHeight) return true;
+            if (_tooBig.Add(id.Number))
+                _log($"界面图片｜{ImageNumbers.FileName}｜{id.Number} 指到的「{target.Library},{target.Index}」有 {size.Width}×{size.Height}，比屏幕 {Settings.ScreenWidth}×{Settings.ScreenHeight} 还大，用自带图");
+            return false;
+        }
         _missing.Add(id.Number);
         _log($"界面图片｜{ImageNumbers.FileName}｜{id.Number} 指到「{target.Library},{target.Index}」，{(library == null ? "没有这个图库" : "图库里没有这张图")}，用自带图");
         return false;
@@ -218,18 +262,21 @@ internal sealed class InterfaceImages : IDisposable
     /// <summary>换上的图和自带的不一样大时，控件跟着新图走。没换、或者只按原尺寸换，返回空。</summary>
     internal Size? SizeFor(MirImageControl control)
     {
-        if (Numbers == null) return null;
-        var id = ForControl(control);
-        if (id.Number == 0) return null;
-        if (Mapped(id, out var library, out int index)) return library.GetSize(index);
-        return Numbers.AnySize && Get(id) is { } frame ? new Size(frame.Texture.Width, frame.Texture.Height) : null;
+        return Numbers == null ? null : SizeOf(ForControl(control));
     }
 
     private MImage Prepare(InterfaceImageId id)
     {
         if (Mapped(id, out var library, out int index))
         {
-            var picture = library.Prepare(index);
+            MImage picture;
+            try { picture = library.Prepare(index); }
+            catch (Exception error) when (error is SlimDX.SlimDXException or InvalidDataException or IOException or OutOfMemoryException)
+            {
+                _missing.Add(id.Number);
+                _log($"界面图片｜{ImageNumbers.FileName}｜{id.Number} 的图建不出来，用自带图");
+                return null;
+            }
             if (picture != null) picture.CleanTime = CMain.Time + Settings.CleanDelay;
             return picture;
         }

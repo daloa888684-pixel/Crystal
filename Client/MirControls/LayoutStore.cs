@@ -104,12 +104,30 @@ namespace Client.MirControls
                 foreach (var (window, call) in Last.ToArray())
                 {
                     if (window.IsDisposed) continue;
-                    Restore(window);
-                    Apply(window, call.Name, call.State, call.PageCells, call.CodeImages);
+                    // 背包和对话自己还要算页数、挑底图，走它们自己的那一套
+                    if (window is MirScenes.Dialogs.InventoryDialog bag) bag.Relayout();
+                    else if (window is MirScenes.Dialogs.NPCDialog talk) talk.Relayout();
+                    else Reapply(window);
                     (window as MirScenes.Dialogs.ChatDialog)?.SetTextArea();
                 }
             }
             finally { Reloading = false; }
+        }
+
+        /// <summary>照上次的状态重套一遍。</summary>
+        internal static void Reapply(MirControl window)
+        {
+            if (!Last.TryGetValue(window, out var call)) return;
+            Restore(window);
+            Apply(window, call.Name, call.State, call.PageCells, call.CodeImages);
+        }
+
+        /// <summary>这一页不用布局文件：改过的放回去，另外加的部件也拿掉。</summary>
+        internal static void Clear(MirControl window)
+        {
+            Restore(window);
+            window.LayoutHidden = window.LayoutTouched = false;
+            LayoutPieces.Arrange(window, [], null, null);
         }
 
         /// <summary>把上次 Apply 改过的控件放回去。</summary>
@@ -128,15 +146,16 @@ namespace Client.MirControls
         public static int Apply(MirControl window, string name, string state, int pageCells, params string[] codeImages)
         {
             var cached = Open(name, out string path);
+            Last.AddOrUpdate(window, new Call(name, state, pageCells, codeImages));
             if (cached?.File == null)
             {
-                window.LayoutHidden = false;
-                LayoutPieces.Arrange(window, [], null, null);
+                Clear(window);
                 return 0;
             }
+            window.LayoutTouched = true;
+            LayoutLook dock = null;
 
             void Problem(int line, string text) => Once(cached, path, line, text);
-            Last.AddOrUpdate(window, new Call(name, state, pageCells, codeImages));
             // 搬别的版本的整套界面时，自带但对方没有的控件常常落在外面，只提示，不把整个窗口退回去
             bool keep = InterfaceImages.Current?.AnySize == true;
 
@@ -193,7 +212,7 @@ namespace Client.MirControls
                 {
                     if (section.Location.HasValue) Problem(section.LocationLine, "窗口自己不能写位置，要用 停靠 和 偏移，跳过这一项");
                     Set(window, section, null, images, Problem);
-                    LayoutPieces.Dock(window, section.Look);
+                    dock = section.Look;
                     applied++;
                     continue;
                 }
@@ -237,7 +256,11 @@ namespace Client.MirControls
                 var frame = Setting("窗口");
                 var area = new Rectangle(Point.Empty, window.Size);
                 if (area.Width <= 0 || area.Height <= 0 || area.Width > Settings.ScreenWidth || area.Height > Settings.ScreenHeight)
+                {
+                    // 比屏幕大的窗口整个不画，这一条不能照样摆
+                    keep = false;
                     if (Rejected(frame, "窗口尺寸超出屏幕")) return 0;
+                }
                 bool community = CommunityLayouts.States(name).Count > 0;
                 controls ??= Named(window);
                 Dictionary<string, List<(string Name, Rectangle Area, LayoutSection Setting)>> slots = null;
@@ -288,6 +311,7 @@ namespace Client.MirControls
                         if (Rejected(setting ?? frame, $"「{target}」超出窗口", location: true)) return 0;
                 }
             }
+            if (dock != null) LayoutPieces.Dock(window, dock);
             LayoutPieces.Arrange(window, pieces, (section, problem) =>
                 !FindLibrary(section.Library, out var library) ? Skip(problem, section.ImageLine, $"没有「{section.Library}」这个图库，跳过这一段") :
                 Missing(library, section.Images) is { } index ? Skip(problem, section.ImageLine, $"「{section.Library}」里没有 {index} 号图，跳过这一段") :
@@ -311,8 +335,7 @@ namespace Client.MirControls
                     return false;
                 }
                 Problem(line, $"「{state}」{reason}，这一状态用内置排列");
-                Restore(window);
-                LayoutPieces.Arrange(window, [], null, null);
+                Clear(window);
                 return true;
             }
 

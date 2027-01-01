@@ -40,8 +40,10 @@ namespace Client.MirScenes
             _currencies = packet.Entries;
             bool first = _currencyBoard == null;
             _currencyBoard ??= new CurrencyBoard(InventoryDialog) { Parent = this };
+            LayoutStore.Restore(_currencyBoard);
             _currencyBoard.UpdateCurrencies(_currencies);
             if (first) LayoutStore.Bind(_currencyBoard);
+            else LayoutStore.Reapply(_currencyBoard);
 
             if (_currencySpeech != null && NPCDialog.Visible)
             {

@@ -94,6 +94,12 @@ internal static class LayoutPieces
         if (!Waiting.Contains((window, look))) Waiting.Add((window, look));
     }
 
+    /// <summary>窗口自己把位置重设了（腰带横竖切换），下次照文件再停靠一遍。</summary>
+    internal static void DockAgain(MirControl window)
+    {
+        if (Windows.TryGetValue(window, out var state)) state.Docked = null;
+    }
+
     internal static Point DockPoint(LayoutDock dock, Point offset, Size window, Size screen)
     {
         int column = ((int)dock - 1) % 3, row = ((int)dock - 1) / 3;
@@ -209,14 +215,18 @@ internal static class LayoutPieces
             if (MirScene.ActiveScene is GameScene scene) scene.SavedWindows?.Docked(window);
         }
         Waiting.Clear();
+        if (Live.Count == 0 || Environment.TickCount64 < _nextRefresh) return;
+        // 主循环一秒能转上千圈，文字和血条 30 毫秒看一次就够
+        _nextRefresh = Environment.TickCount64 + 30;
         for (int i = Live.Count - 1; i >= 0; i--)
         {
             if (Live[i].IsDisposed) Live.RemoveAt(i);
             else if (Live[i] is LayoutText text && text.Visible) text.Refresh();
+            else if (Live[i] is LayoutGauge gauge && gauge.Visible) gauge.Refresh();
         }
     }
 
-    private static long _nextPress;
+    private static long _nextPress, _nextRefresh;
 
     private static void Press(LayoutLook look)
     {
@@ -293,14 +303,31 @@ internal sealed class LayoutGauge : MirControl
         };
     }
 
+    private (int Frame, Rectangle Source, Point Shift) Now()
+    {
+        int frame = _index + (_look.Frames > 1 ? (int)(CMain.Time / _look.Interval % _look.Frames) : 0);
+        var whole = new Rectangle(Point.Empty, _library.GetSize(frame));
+        if (_look.Part is { } part) whole.Intersect(part);
+        var (source, shift) = Slice(whole, _look.Grow, LayoutValues.Ratio(_look.Value));
+        return (frame, source, shift);
+    }
+
+    private (int, Rectangle, Point) _drawn;
+
+    /// <summary>界面那一层画好后是存着的，没人说要重画就一直用旧的。换帧、涨落时说一声。</summary>
+    internal void Refresh()
+    {
+        if (GameScene.User == null) return;
+        var now = Now();
+        if (now == _drawn) return;
+        _drawn = now;
+        Redraw();
+    }
+
     protected internal override void DrawControl()
     {
         if (GameScene.User == null) return;
-        int frame = _index + (_look.Frames > 1 ? (int)(CMain.Time / _look.Interval % _look.Frames) : 0);
-        var size = _library.GetSize(frame);
-        var whole = new Rectangle(Point.Empty, size);
-        if (_look.Part is { } part) whole.Intersect(part);
-        var (source, shift) = Slice(whole, _look.Grow, LayoutValues.Ratio(_look.Value));
+        var (frame, source, shift) = Now();
         if (source.Width <= 0 || source.Height <= 0) return;
         var point = DisplayLocation;
         point.Offset(shift);

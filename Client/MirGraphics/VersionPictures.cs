@@ -36,7 +36,11 @@ internal sealed class VersionPictures : IDisposable
         if (_libraries.TryGetValue(name, out var library)) return library;
         IFrameSource source = null;
         if (ResourcePaths.ValidPart(name) && ResourcePaths.Resolve(_root, name + MLibrary.Extention) is { } file && File.Exists(file))
+        {
             source = CrystalLibrary.Open(file, true, _log);
+            if (source != null && _numbers?.BlackIsClear.Contains(name) == true)
+                _log($"界面图库｜{file}｜黑底透明只管散图。这个已经转成 .Lib，要在转之前去掉黑底");
+        }
         if (source == null && ResourcePaths.Resolve(_root, name) is { } folder && Directory.Exists(folder))
             source = new PictureFolder(folder, _numbers?.BlackIsClear.Contains(name) == true, _log);
         return _libraries[name] = source == null ? null : new MLibrary(source);

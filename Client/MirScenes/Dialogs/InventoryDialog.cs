@@ -399,6 +399,13 @@ namespace Client.MirScenes.Dialogs
             base.Show();
         }
 
+        /// <summary>布局文件改了，照现在这一页重摆。</summary>
+        internal void Relayout()
+        {
+            _arranged = null;
+            ArrangePage();
+        }
+
         private void ArrangePage()
         {
             bool quest = _page == BagPage.Quest;
@@ -424,7 +431,7 @@ namespace Client.MirScenes.Dialogs
                     LayoutStore.Problem(BagLayouts.File, window?.Line ?? 0, $"「{state}」{wrong}，{(keep ? "照样摆上了；不要它就写 显示=否" : "这个排列整个用内置的样子")}");
                     if (!keep)
                     {
-                        LayoutStore.Restore(this);
+                        LayoutStore.Clear(this);
                         Arrange(expanded, false, false, false);
                         _fromFile = false;
                     }
@@ -471,7 +478,8 @@ namespace Client.MirScenes.Dialogs
             BackColour = painted ? Color.FromArgb(255, 24, 20, 16) : Color.Empty;
             Border = painted;
             BorderColour = Color.FromArgb(255, 150, 120, 70);
-            if (expanded) Size = shape.Size;
+            // 搬来的单页底图多大，窗口就多大
+            if (expanded) Size = _pageImage.Number != 0 && InterfaceImages.Current?.SizeOf(_pageImage) is { } page ? page : shape.Size;
             _shape = shape;
 
             int right = shape.ExtraWidth, down = shape.ExtraHeight;
@@ -1069,6 +1077,7 @@ namespace Client.MirScenes.Dialogs
                 Key[i].Location = _tall ? new Point(8 + i * 35, 2) : new Point(-1, 11 + i * 35);
             }
             _tall = !_tall;
+            LayoutPieces.DockAgain(this);
             ApplyLayout();
         }
 

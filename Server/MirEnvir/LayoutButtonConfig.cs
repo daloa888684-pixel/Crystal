@@ -56,11 +56,11 @@ internal static class LayoutButtonConfig
             if (ini.ReadBoolean(Section, "Enabled", false))
                 foreach (var (panel, key, _, _, most) in Panels)
                 {
-                    int count = ini.ReadInt32(Section, key, most);
+                    int count = ini.ReadInt32(Section, key, Usual(panel, most));
                     if (count < 0 || count > most)
                     {
-                        ConfigReport.Bad(IniPath, Section, key, $"需要填 0 到 {most} 的整数", most);
-                        count = most;
+                        count = Usual(panel, most);
+                        ConfigReport.Bad(IniPath, Section, key, $"需要填 0 到 {most} 的整数", count);
                     }
                     open[panel] = count;
                 }
@@ -73,13 +73,17 @@ internal static class LayoutButtonConfig
         _reported = false;
     }
 
+    private static int Usual(GomPanel panel, int most) => panel == GomPanel.Bag ? 0 : most;
+
     private static string Default()
     {
         var text = new StringBuilder("; 界面布局文件里加的预留按钮，点了触发 QFunction 或默认脚本里对应的页\r\n" +
             "; Enabled 改成 True 才算数。数字是这一组放开几个，0 是整组不放\r\n" +
             $"[{Section}]\r\nEnabled=False\r\n");
         foreach (var (panel, key, name, _, most) in Panels)
-            text.Append($"; {name}，页名 [@{PageName(panel, 1)}] 到 [@{PageName(panel, most)}]\r\n{key}={most}\r\n");
+            text.Append($"; {name}，页名 [@{PageName(panel, 1)}] 到 [@{PageName(panel, most)}]，最多 {most} 个" +
+                (panel == GomPanel.Bag ? "。默认 0：有的老脚本只给够条件的人显示背包按钮，放开以后谁都能点，脚本里要自己查条件" : "") +
+                $"\r\n{key}={Usual(panel, most)}\r\n");
         return text.ToString();
     }
 }

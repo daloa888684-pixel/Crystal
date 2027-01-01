@@ -204,7 +204,17 @@ namespace Client.MirControls
 
         public override bool IsMouseOver(Point p)
         {
-            return base.IsMouseOver(p) && (!_pixelDetect || Library == null || Library.VisiblePixel(Index, p.Subtract(DisplayLocation),true) || Moving);
+            if (base.IsMouseOver(p))
+            {
+                if (!_pixelDetect || Library == null || Moving) return true;
+                var point = p.Subtract(DisplayLocation);
+                if (InterfaceImages.Current?.VisiblePixel(this, point) ?? Library.VisiblePixel(Index, point, true)) return true;
+            }
+            if (!LayoutTouched && SkinSize == null || !Clickable || Controls == null) return false;
+            // 别人的底栏常是半截透明的，按钮摆在透明处甚至框外，得让鼠标够得着
+            for (int i = 0; i < Controls.Count; i++)
+                if (Controls[i]?.IsMouseOver(p) == true) return true;
+            return false;
         }
 
         #region Disposable

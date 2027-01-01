@@ -387,9 +387,14 @@ namespace Client.MirScenes.Dialogs
                 }
             }                
             
-            var area = TextArea(false);
-            if (lines.Count > Math.Max(1, area.Height / 18)) area = TextArea(true);
-            MaximumLines = Math.Max(1, area.Height / 18);
+            var area = new Rectangle(8, 34, 420, 144);
+            // 脚本自定面板的行数在 LayoutBegin 里已经按面板高度算好，别动它
+            if (!HasCustomPanel)
+            {
+                area = TextArea(false);
+                if (lines.Count > Math.Max(1, area.Height / 18)) area = TextArea(true);
+                MaximumLines = Math.Max(1, area.Height / 18);
+            }
             _index = Math.Clamp(_index, 0, Math.Max(0, lines.Count - MaximumLines));
             if (preservePosition) UpdatePositionBar();
 
@@ -407,6 +412,8 @@ namespace Client.MirScenes.Dialogs
                 DownButton.Visible = false;
                 PositionBar.Visible = false;                
             }         
+            // 短页、长页的底图可能换成了不一样大的
+            if (!HasCustomPanel && BigButtons.Count == 0) Size = TrueSize;
 
             QuestButton.Location = new Point(172, Size.Height - 30);
 
@@ -468,6 +475,13 @@ namespace Client.MirScenes.Dialogs
                 LayoutStore.Apply(this, nameof(NPCDialog), lines.Count > MaximumLines ? "长页" : "短页", 0);
                 if (!PositionBar.Moving) UpdatePositionBar();
             }
+            else LayoutStore.Clear(this);
+        }
+
+        /// <summary>布局文件改了，照现在这一页重摆。</summary>
+        internal void Relayout()
+        {
+            if (CurrentLines != null) NewText(CurrentLines, false);
         }
 
         private void NewButton(string text, string key, Point p, string link = "")
