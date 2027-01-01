@@ -29,16 +29,29 @@ internal static class SkillRankHintChecks
                 new ClientMagic { Name = "治愈术", Spell = Spell.Healing, Range = 9, Delay = 1800 }
             ]
         };
-        S.UserInformation Receive()
+        S.UserInformation Receive(byte[] first)
         {
-            byte[] first = packet.GetPacketBytes().ToArray();
-            byte[] bytes = [.. first, .. new S.KeepAlive().GetPacketBytes()];
-            return (S.UserInformation)Packet.ReadServerFrame(bytes, 0, first.Length);
+            byte[] next = new S.KeepAlive().GetDeliveryBytes(false);
+            byte[] bytes = [.. first, .. next];
+            var info = (S.UserInformation)Packet.ReadServerFrame(bytes, 0, first.Length);
+            Check(Packet.ReadServerFrame(bytes, first.Length, next.Length) is S.KeepAlive, "后一帧应保持独立");
+            return info;
         }
-        var old = Receive();
+
+        byte[] empty = packet.GetDeliveryBytes(false);
+        Check(empty[^1] == 0, "未设置技能分重时也要写出零计数");
+        var decoded = Receive(empty);
+        Check(decoded.GlobalFastRun && decoded.SkillRanks == null && decoded.Magics.Count == 2, "带零计数的空表应沿用原技能");
+        packet.SkillRanks = new Dictionary<Spell, SkillRankSettings>();
+        Check(empty.SequenceEqual(packet.GetDeliveryBytes(false)), "空集合与未设置写法一致");
+
+        // 旧服在 GlobalFastRun 后直接结束这一帧。
+        byte[] legacy = empty[..^1];
+        BitConverter.TryWriteBytes(legacy, (ushort)legacy.Length);
+        var old = Receive(legacy);
         Check(old.GlobalFastRun && old.SkillRanks == null && old.Magics.Count == 2, "旧服字段或下一包被误读");
         packet.SkillRanks = new Dictionary<Spell, SkillRankSettings> { [Spell.IceStorm] = settings, [Spell.Lightning] = line };
-        var info = Receive();
+        var info = Receive(packet.GetDeliveryBytes(false));
         Check(info.GlobalFastRun && info.SkillRanks.Count == 2 && info.Magics[1].Name == "治愈术", "技能记录错位");
         var skill = info.Magics[0];
         for (byte level = 0; level <= 3; level++)

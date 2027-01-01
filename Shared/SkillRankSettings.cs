@@ -18,8 +18,8 @@ public sealed class SkillRankSettings
     // 放在角色信息的可选尾部，不改变连续的 ClientMagic 记录和旧客户端读取的字段。
     public static void Write(BinaryWriter writer, IReadOnlyDictionary<Spell, SkillRankSettings> skills)
     {
-        if (skills == null || skills.Count == 0) return;
-        writer.Write(checked((byte)skills.Count));
+        writer.Write(checked((byte)(skills?.Count ?? 0)));
+        if (skills == null) return;
         foreach (var (spell, rule) in skills)
         {
             writer.Write((byte)spell);
@@ -36,8 +36,9 @@ public sealed class SkillRankSettings
     public static IReadOnlyDictionary<Spell, SkillRankSettings> Read(BinaryReader reader)
     {
         if (reader.BaseStream.Position >= reader.BaseStream.Length) return null;
-        var skills = new Dictionary<Spell, SkillRankSettings>();
         int count = reader.ReadByte();
+        if (count == 0) return null;
+        var skills = new Dictionary<Spell, SkillRankSettings>(count);
         for (int n = 0; n < count; n++)
         {
             var spell = (Spell)reader.ReadByte();
