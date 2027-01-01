@@ -28,6 +28,9 @@ public static class PanelLayouts
         "NPCGoodsDialog" => ["主店", "子店", "制作列表"],
         "NPCDropDialog" => ["出售", "修理", "特修", "分解"],
         "StorageDialog" => ["第一页", "第二页未开", "第二页"],
+        "MirMessageBox" => ["确定", "确定取消", "是否", "是否取消", "取消"],
+        "MirInputBox" => ["常规"],
+        "MirAmountBox" => ["填数量", "只确认"],
         _ => CommunityLayouts.States(window)
     };
 

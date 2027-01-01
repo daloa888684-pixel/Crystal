@@ -232,6 +232,7 @@ namespace Client.MirControls
             if (Parent != null) return;
 
             Parent = MirScene.ActiveScene;
+            LayoutStore.ApplyBox(this, InputTextBox == null ? "只确认" : "填数量");
 
             Highlight();
 

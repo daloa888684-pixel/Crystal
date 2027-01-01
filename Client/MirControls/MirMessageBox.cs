@@ -147,6 +147,11 @@ namespace Client.MirControls
             if (Parent != null) return;
 
             Parent = MirScene.ActiveScene;
+            LayoutStore.ApplyBox(this, Buttons switch
+            {
+                MirMessageBoxButtons.OK => "确定", MirMessageBoxButtons.OKCancel => "确定取消",
+                MirMessageBoxButtons.YesNo => "是否", MirMessageBoxButtons.YesNoCancel => "是否取消", _ => "取消"
+            });
 
             Highlight();
 

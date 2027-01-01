@@ -120,7 +120,7 @@ internal static class BuiltInTests
         test("自带窗口：代码锁、图号锁、错误值均不留半次改动", () =>
         {
             var d = Open("MiniMapDialog");
-            Refuses(() => d.Edit("窗口", size: new(12, 12)), "寻路");
+            Refuses(() => Open("MainDialog").Edit("HealthOrb", size: new(12, 12)), "程序绘制");
             Refuses(() => d.Edit("LightSetting", new(4, 2), image: "Prguse,2091"), "切换");
             Refuses(() => d.Edit("MailButton", image: "并没有这个图库,2"), "图库");
             Refuses(() => d.Edit("MailButton", image: "Prguse,7\n[别的段]"), "换行");

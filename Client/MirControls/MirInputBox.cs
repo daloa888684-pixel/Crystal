@@ -115,6 +115,7 @@ namespace Client.MirControls
             if (Parent != null) return;
 
             Parent = MirScene.ActiveScene;
+            LayoutStore.ApplyBox(this, "常规");
 
             Highlight();
 

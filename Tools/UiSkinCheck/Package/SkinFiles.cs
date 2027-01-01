@@ -24,7 +24,12 @@ internal static class SkinFiles
         if (key.StartsWith("布局/", StringComparison.Ordinal) && key.EndsWith(".txt", StringComparison.Ordinal))
         {
             string window = key[3..^4];
-            return window == BagLayouts.File || PanelLayouts.States(window).Count > 0;
+            // 某个屏宽单写的一份叫 窗口名@1920
+            int width = window.IndexOf('@');
+            if (width > 0 && window.Length - width is 4 or 5 && window[(width + 1)..].All(char.IsAsciiDigit)) window = window[..width];
+            // 没单独分状态的窗口（好友、设置这类）也能写布局，名字都是英文类名
+            return window == BagLayouts.File || PanelLayouts.States(window).Count > 0 ||
+                window.Length is > 5 and < 48 && window.All(char.IsAsciiLetter) && window.EndsWith("Dialog", StringComparison.Ordinal);
         }
         return !Canvas(key).IsEmpty || key is "启动/游戏标题.txt" or "启动/公告.txt" or "启动/登录音乐.wav" or "启动/登录音乐.mp3";
     }

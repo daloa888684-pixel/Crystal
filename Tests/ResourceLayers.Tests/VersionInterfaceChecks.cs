@@ -204,6 +204,22 @@ internal static class VersionInterfaceChecks
             Check(map.MailButton.Location == new Point(900, 900) && map.BigMapButton.Location == new Point(7, 8) &&
                 File.ReadAllText("Error.txt").Contains("照样摆上了"), "一个按钮在外面，别的照样按文件，不把整个窗口退回去");
 
+        // 确认框：换底图、挪按钮、重新居中，没有的按钮不报错
+        Put("MirMessageBox", "[所有状态/窗口]\n图=ui_n,336\n[是否/YesButton]\n位置=40,280\n[所有状态/CancelButton]\n位置=1,1\n[所有状态/Label]\n颜色=#FF0000\n");
+        long logged = new FileInfo("Error.txt").Length;
+        var active = MirScene.ActiveScene;
+        MirScene.ActiveScene = scene;
+        typeof(MirControl).GetProperty(nameof(MirControl.Controls))!.SetValue(scene, new List<MirControl>());
+        try
+        {
+            using var ask = new MirMessageBox("要回收吗？", MirMessageBoxButtons.YesNo);
+            ask.Show();
+            Check(ask.Size == new Size(368, 330) && ask.Location == new Point((1920 - 368) / 2, (1080 - 330) / 2) &&
+                ask.YesButton.Location == new Point(40, 280) && ask.NoButton.Location == new Point(360, 157) &&
+                ask.Label.ForeColour.ToArgb() == Color.Red.ToArgb() && new FileInfo("Error.txt").Length == logged, $"确认框按文件摆 {ask.Size} {ask.Location}");
+        }
+        finally { MirScene.ActiveScene = active; }
+
         // 没有单独列出状态的窗口统一用「常规」，能藏整个窗口
         Settings.ScreenWidth = Settings.Resolution = 1024;
         Settings.ScreenHeight = 768;

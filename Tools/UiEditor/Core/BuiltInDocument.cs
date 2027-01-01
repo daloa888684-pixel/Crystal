@@ -138,6 +138,7 @@ public sealed class BuiltInDocument
                 var picture = Parse(["[图号]", "图=" + value]).Find("图号");
                 if (!ImageStore.ClientNames.ContainsKey(picture.Library))
                     throw new UserException($"客户端没有「{picture.Library}」这个图库");
+                if (picture.Images[0] < 0) throw new UserException("平常的图要写图号，-1 只能写在悬停、按下和禁用那几张");
                 if (!part.Button && picture.Images.Length > 1) throw new UserException("只有按钮能填悬停、按下和禁用图");
                 value = picture.Library + "," + string.Join(",", picture.Images);
             }

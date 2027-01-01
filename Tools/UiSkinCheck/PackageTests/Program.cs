@@ -68,6 +68,8 @@ internal static class Program
         Sample(source, "启动/公告.txt", "欢迎来到沙城");
         Sample(source, "图/30006.png", "坏图");
         Sample(source, "布局/随手记.txt", "不属于布局");
+        Sample(source, "布局/MainDialog@1920.txt", layout);
+        Sample(source, "布局/FriendDialog.txt", "[常规/窗口]\n停靠=居中");
         Sample(source, "启动/其他.ini", "无关");
         Sample(source, "草稿/30006.png", "不带子目录");
         Sample(source, "备注.txt", "不带根文件");
@@ -77,7 +79,7 @@ internal static class Program
         Run(0, "--打包", source, output, "--允许缺图");
         using (var archive = ZipFile.OpenRead(output))
         {
-            string[] names = ["沙城 春/图/30005.png", "沙城 春/布局/MainDialog.txt", "沙城 春/启动/公告.txt"];
+            string[] names = ["沙城 春/图/30005.png", "沙城 春/布局/MainDialog.txt", "沙城 春/布局/MainDialog@1920.txt", "沙城 春/布局/FriendDialog.txt", "沙城 春/启动/公告.txt"];
             Check(archive.Entries.Select(e => e.FullName).Order().SequenceEqual(names.Order()), "只打入确认过的内容");
         }
 

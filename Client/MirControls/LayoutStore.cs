@@ -218,7 +218,7 @@ namespace Client.MirControls
                     Set(control, section, section.Location, images, Problem);
                     applied++;
                 }
-                else if (!CommunityLayouts.EmptySlot(name, target)) Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
+                else if (!CommunityLayouts.EmptySlot(name, target) && !(any && name == nameof(MirMessageBox) && target.EndsWith("Button"))) Problem(section.Line, $"窗口里没有「{target}」，跳过这一段");
             }
             // 选人按钮挂在底图下面，底图和当前屏幕不一定等宽，检查实际点击范围。
             if (window is MirScene && applied > 0 && controls != null)
@@ -418,6 +418,13 @@ namespace Client.MirControls
             }
         }
 
+        /// <summary>确认框、输入框、数量框：弹出来时套一遍，换了大小重新居中。</summary>
+        internal static void ApplyBox(MirControl box, string state)
+        {
+            if (Apply(box, box.GetType().Name, state, 0) > 0)
+                box.Location = new Point((Settings.ScreenWidth - box.Size.Width) / 2, (Settings.ScreenHeight - box.Size.Height) / 2);
+        }
+
         /// <summary>供编辑器和验收读取内置排列。只返回文本，游戏运行时不写布局文件。</summary>
         internal static string ExportPanel(MirControl window, string state)
         {
@@ -538,7 +545,8 @@ namespace Client.MirControls
             }
 
             for (var type = window.GetType(); type != null && (type.Namespace != typeof(MirControl).Namespace ||
-                 type == typeof(GameShopCell) || type == typeof(GameShopViewer)); type = type.BaseType)
+                 type == typeof(GameShopCell) || type == typeof(GameShopViewer) || type == typeof(MirMessageBox) ||
+                 type == typeof(MirInputBox) || type == typeof(MirAmountBox)); type = type.BaseType)
                 foreach (var field in type.GetFields(Fields))
                 {
                     // 自动属性的字段名是 <名字>k__BackingField
