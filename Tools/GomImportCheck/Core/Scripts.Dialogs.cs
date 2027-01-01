@@ -197,7 +197,7 @@ public sealed partial class ScriptConverter
             if (CloseWindow.IsMatch(text) && !say) { window = null; continue; }
             if (!say) continue;
             if (current == null) talks.Add(new(current = [], block, other, conditional || other, window));
-            current.Add((line, text));
+            current.Add((line, _rewriter.ExpandBracketReads(text)));
         }
         // 自己这一页才开的大窗口：说这句话的时候还没开、也不会开的，GOM 用普通对话框
         if (state?.Window == null && opens.Count > 0)

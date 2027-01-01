@@ -194,7 +194,9 @@ public sealed partial class Rewriter
         string name = Regex.Match(line, @"^\S+").Value.ToUpperInvariant();
         if (name.Length == 0) return new(Outcome.No, "（空条件）", [], "只写了 NOT，没有写条件");
         if (HardPath.IsMatch(line) && !Message.IsMatch(name)) return new(Outcome.No, name, [], "写的是硬盘上的完整路径，引擎只能读 Envir 里面的文件");
+        line = ExpandBracketArguments(line, check);
         if (CommonVariables(name, ref line) is { } error) return new(Outcome.No, name, [], error);
+        if (line.Contains("$(")) return new(Outcome.No, name, [], UnclearVariable);
         if (BadNumber(name, line) is { Length: > 0 } number) return new(Outcome.No, name, [], number);
         line = Compares(line, check, out bool compared, out string wrong);
         if (wrong.Length > 0) return new(Outcome.No, name, [], $"不认识的比较符“{wrong}”，照搬进引擎会出大错");

@@ -68,6 +68,95 @@ public sealed partial class Rewriter
         return text;
     }
 
+
+    private static readonly Regex BracketRead = new(@"(<\$STR\(\s*)(\$\([^()\s]+\))(\s*\)>)", VarOptions);
+    private static readonly Regex BracketCommand = new(@"^(NOT\s+|!)?([A-Z][A-Z0-9_]*)\s+(.*)$", VarOptions);
+
+    internal string ExpandBracketReads(string text) =>
+        BracketRead.Replace(text, m => BracketVariable(m.Groups[2].Value, false) is { } name
+            ? m.Groups[1].Value + name + m.Groups[3].Value
+            : m.Value);
+
+    internal string ExpandBracketArguments(string line, bool check)
+    {
+        if (!line.Contains("$(")) return line;
+        string expanded = ExpandBracketReads(line);
+        Match command = BracketCommand.Match(Tidy(TextFile.StripComment(expanded)));
+        if (!command.Success || !expanded.Contains("$(")) return expanded;
+        string name = command.Groups[2].Value.ToUpperInvariant();
+        string[] args = Regex.Matches(command.Groups[3].Value, @"""[^""]*""|\S+").Select(m => m.Value).ToArray();
+        bool changed = false;
+
+        if (check && (name is "CHECKVAR" or "CHKVAR") && args is [var scope, var target, _, _] &&
+            IsBracketVariable(target) && BracketVariable(target, false) is { } canonical &&
+            Server.MirEnvir.ScriptVars.TryParseScope(scope, out var expected) &&
+            Server.MirEnvir.ScriptVars.TryParseVar(canonical, out var variable) && variable.Scope == expected)
+        {
+            args = args[1..];
+            args[0] = canonical;
+            changed = true;
+        }
+
+        if (check)
+        {
+            switch (name)
+            {
+                case "CHECKVAR": case "CHKVAR":
+                    if (args.Length == 3) { Replace(0, false, false); Replace(2, true, false); }
+                    break;
+                case "CHECKCALC": case "CHKSTR":
+                    Replace(0, false, name == "CHECKCALC");
+                    Replace(2, true, name == "CHECKCALC");
+                    break;
+                case "SMALL": case "LARGE": case "EQUAL":
+                    Replace(0, false, name != "EQUAL");
+                    Replace(1, true, name != "EQUAL");
+                    break;
+                case "CHECKITEM": case "CHECKITEMW":
+                    Replace(1, true, true);
+                    break;
+                case "CHECKGOLD": case "CHECKCREDIT":
+                    Replace(args.Length - 1, true, true);
+                    break;
+            }
+        }
+        else
+        {
+            switch (name)
+            {
+                case "MOV": case "INC": case "DEC":
+                    Replace(0, false, name != "MOV");
+                    Replace(1, true, name != "MOV");
+                    break;
+                case "GIVE": case "GIVEITEM": case "TAKE": case "TAKEW":
+                    Replace(1, true, true);
+                    break;
+                case "GIVEGOLD": case "TAKEGOLD": case "GIVECREDIT": case "TAKECREDIT":
+                    Replace(0, true, true);
+                    break;
+                case "SETSTRINGBLANK":
+                    Replace(0, false, false, false);
+                    Replace(1, true, true);
+                    break;
+                case "GAMEGOLD" when args.Length >= 2 && args[0] == "+":
+                    Replace(1, true, true, false);
+                    break;
+            }
+        }
+
+        return changed ? command.Groups[1].Value + command.Groups[2].Value + " " + string.Join(' ', args) : expanded;
+
+        void Replace(int i, bool value, bool number, bool allowAlias = true)
+        {
+            if (i < 0 || i >= args.Length || !IsBracketVariable(args[i])) return;
+            string? replacement = allowAlias ? BracketVariable(args[i], number) : VariableName(args[i][2..^1], number);
+            if (replacement == null) return;
+            args[i] = value ? $"<$STR({replacement})>" : replacement;
+            changed = true;
+        }
+    }
+
+
     private const string UnclearVariable = "变量名不明确、过长或改名后重名，请核对变量写法。";
 
     // 只在确定需要变量名或数字的参数位置解释 $(...)。没有类型的名字和动态表达式留给人核对。
@@ -80,28 +169,14 @@ public sealed partial class Rewriter
 
         string[] parts = Spaces.Split(line);
         if (parts.Length < 2) return null;
-        bool arithmetic = command is "MOV" or "INC" or "DEC";
-        bool number = command is "INC" or "DEC";
         if (command != "GAMEGOLD")
         {
             string target = parts[1];
-            bool wrapped = IsBracketVariable(target);
-            if (wrapped || target.Length > 2 && target[1] == '$' && target.Contains('-'))
+            if (target.Length > 2 && target[1] == '$' && target.Contains('-'))
             {
-                string? name = wrapped && arithmetic
-                    ? BracketVariable(target, number)
-                    : VariableName(wrapped ? target[2..^1] : target, number);
-                if (name == null) return UnclearVariable;
-                parts[1] = name;
+                if (VariableName(target, command is "INC" or "DEC") is not { } name) return UnclearVariable;
                 line = parts[0] + " " + name + line[(parts[0].Length + 1 + target.Length)..];
             }
-        }
-        if (arithmetic && parts.Length >= 3 && IsBracketVariable(parts[2]))
-        {
-            if (BracketVariable(parts[2], number) is not { } operand) return UnclearVariable;
-            int at = parts[0].Length + parts[1].Length + 2;
-            line = line[..at] + $"<$STR({operand})>" + line[(at + parts[2].Length)..];
-            return null;
         }
         if (parts.Length < 3 || !(command == "SETSTRINGBLANK" || command == "GAMEGOLD" && parts[1] == "+"))
             return null;

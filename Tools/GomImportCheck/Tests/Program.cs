@@ -9,6 +9,7 @@ using Server.MirEnvir;
 
 if (args is ["--括号变量", var bracketSample]) return BracketVariables(bracketSample);
 
+if (args is [BracketSafetyTests.HostArgument]) return BracketSafetyTests.Host();
 if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();
@@ -76,10 +77,13 @@ void Check(string what, bool good, string detail = "")
 }
 string Throws(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
 
+if (args is ["--别名领取自检", var bracketWork]) return await BracketSafetyTests.Run(bracketWork, self);
+
 string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(work);
 try
 {
+
     if (args is ["--城防自检"]) { SiegeImportTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--迎新自检"]) { await NewPlayerTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }

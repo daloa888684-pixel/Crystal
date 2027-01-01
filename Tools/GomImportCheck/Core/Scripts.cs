@@ -441,6 +441,18 @@ public sealed partial class ScriptConverter
                 Report("段落", "太长的行", Outcome.No, doc.Name, number, line[..60] + "…", "", $"一行有 {line.Length:N0} 个字，引擎载入会卡住。多半是文件坏了，或者忘了换行");
                 continue;
             }
+            bool dialog = section is Section.Say or Section.ElseSay;
+            bool directive = line[0] == '#';
+            if (line.Contains("$(") && (dialog || directive) &&
+                !Regex.IsMatch(line, @"^#\s*DEFINE\b", RegexOptions.IgnoreCase))
+            {
+                line = directive ? line : _rewriter.ExpandBracketReads(line);
+                if ((directive ? TextFile.StripComment(line) : line).Contains("$("))
+                {
+                    StopBracketPage(number, raw, directive ? "段落" : "对话", "括号变量");
+                    continue;
+                }
+            }
             if (line[0] == '#')
             {
                 FlushSay();
@@ -518,6 +530,15 @@ public sealed partial class ScriptConverter
         }
 
         void Halt(int number, string text, string why, bool whole = false, bool check = false) => stops.Add(new(number, text, why, whole, block, check));
+
+        void StopBracketPage(int number, string text, string category, string command)
+        {
+            const string why = "括号变量名无法确认、声明冲突或在这里不能使用，整页停用。";
+            Report(category, command, Outcome.No, doc.Name, number, text, "", why);
+            FlushSay();
+            output.Add("; [不支持] " + text);
+            Halt(number, text, why, whole: true);
+        }
 
         void Start() { block = output.Count; blocks.Add(block); }
 
@@ -647,8 +668,18 @@ public sealed partial class ScriptConverter
                 return;
             }
             line = FixLinks(line);
-            var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
-                ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
+            string expanded = _rewriter.ExpandBracketArguments(line, check);
+            var rewrite = (!check ? MenuAction(expanded, robot || MenuStartup(page)) : null)
+                ?? _rewriter.Line(expanded, check, robot, section == Section.Or, boxType);
+            if (TextFile.StripComment(expanded).Contains("$(") &&
+                (rewrite.Name != "SETSTRINGBLANK" || rewrite.Outcome == Outcome.No || rewrite.Lines.Any(l => l.Contains("$("))))
+            {
+                StopBracketPage(number, line, check ? "检测" : "命令", rewrite.Name);
+                return;
+            }
+            if (!expanded.Equals(line, StringComparison.Ordinal) && rewrite.Outcome == Outcome.Ok)
+                rewrite = rewrite with { Outcome = Outcome.Auto, Note = "按已确认的声明换成引擎变量。" };
+            line = expanded;
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);
             foreach (Match token in Regex.Matches(line, @"<\$[^<>]+>")) Token(doc, number, token.Value, line);
