@@ -20,6 +20,7 @@ namespace Client.MirScenes
 
         private MirMessageBox _connectBox;
         private int _versionAttempt = -1;
+        private MirLabel _resourceNotice;
 
         private InputKeyDialog _ViewKey;
 
@@ -113,8 +114,12 @@ namespace Client.MirScenes
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
-                    if (p is S.Connected { SupportsGomMessages: true } greeting)
-                        Network.Enqueue(new C.GomMessagesReady { SupportsStyledChat = greeting.SupportsStyledChat });
+                    if (p is S.Connected greeting)
+                    {
+                        if (greeting.SupportsGomMessages)
+                            Network.Enqueue(new C.GomMessagesReady { SupportsStyledChat = greeting.SupportsStyledChat });
+                        if (!Network.Connected) Settings.ConfirmRealmVersion(greeting.ResourceVersion);
+                    }
                     if (!Network.Connected)
                         SendVersion();
                     break;
@@ -190,6 +195,15 @@ namespace Client.MirScenes
                     Network.Connected = true;
                     _connectBox?.Dispose();
                     _connectBox = null;
+                    if (Settings.RealmResourceNotice.Length > 0)
+                    {
+                        _resourceNotice ??= new MirLabel
+                        {
+                            AutoSize = true, ForeColour = Color.Gold, BackColour = Color.FromArgb(210, 32, 32, 32),
+                            Location = new Point(5, Settings.ScreenHeight - 42), Parent = _background
+                        };
+                        _resourceNotice.Text = Settings.RealmResourceNotice;
+                    }
                     if (Network.CrossPassport.Length != 0)
                         Network.Enqueue(new C.CrossSiegePassport { Ticket = Network.CrossPassport });
                     else

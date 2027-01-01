@@ -24,13 +24,18 @@ internal sealed class InterfaceImages : IDisposable
 
     internal static void Configure(InIReader settings, string root, Action<string> log)
     {
+        Configure(settings?.ReadString("Layout", "Skin", "") ?? "", root, log,
+            note => settings?.ReportInvalid("Layout", "Skin", note));
+    }
+
+    internal static void Configure(string name, string root, Action<string> log, Action<string> report)
+    {
         Current?.Dispose();
         Current = null;
-        string name = settings.ReadString("Layout", "Skin", "");
         if (string.IsNullOrWhiteSpace(name)) return;
         if (!ValidName(name))
         {
-            settings.ReportInvalid("Layout", "Skin", "界面套名只能是一个文件夹名，已使用自带图");
+            report("界面套名只能是一个文件夹名，已使用自带图");
             return;
         }
 
@@ -42,7 +47,7 @@ internal sealed class InterfaceImages : IDisposable
                 directory = Path.Combine(directory, part);
                 if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
                 {
-                    settings.ReportInvalid("Layout", "Skin", $"找不到可用的界面目录「界面\\{name}\\图」，已使用自带图");
+                    report($"找不到可用的界面目录「界面\\{name}\\图」，已使用自带图");
                     return;
                 }
             }
@@ -50,7 +55,7 @@ internal sealed class InterfaceImages : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            settings.ReportInvalid("Layout", "Skin", "不能读取界面目录，已使用自带图");
+            report("不能读取界面目录，已使用自带图");
         }
     }
 

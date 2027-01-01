@@ -15,15 +15,16 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
     internal const string VersionFile = "版本.ini";
     private const StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
     private static readonly UTF8Encoding Utf8 = new(false, true);
+    internal string PatchId => Path.GetFileName(Patch) ?? "";
 
-    private sealed class Options(string path)
+    private sealed class Options(string path, int defaultLine = 1)
     {
         private readonly Dictionary<string, (string Value, int Line)> entries = new();
         internal string Value(string key, string fallback = "") =>
             entries.TryGetValue(key, out var item) ? item.Value : fallback;
 
         internal InvalidDataException Error(string key, string cause, int? line = null) =>
-            new($"配置报错｜{path}｜第 {line ?? (entries.TryGetValue(key, out var row) ? row.Line : 1)} 行｜{cause}");
+            new($"配置报错｜{path}｜第 {line ?? (entries.TryGetValue(key, out var row) ? row.Line : defaultLine)} 行｜{cause}");
 
         internal void Read(string section, params string[] keys)
         {
@@ -72,13 +73,17 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
         return new(enabled, options.Value("盛大目录"), options.Value("版本"));
     }
 
-    internal static VersionProfile Load(string game, Action<string> report)
+    internal static VersionProfile Load(string game, Action<string> report, RealmEntry realm = null)
     {
         try
         {
-            if (!File.Exists(Path.Combine(game, LocalFile))) return null;
+            if (!File.Exists(Path.Combine(game, LocalFile)) && realm is not { Version.Length: > 0 }) return null;
             var local = new Options(LocalPath(game));
-            return Bind(game, ReadChoice(local), local);
+            var choice = File.Exists(Path.Combine(game, LocalFile)) ? ReadChoice(local) : new ResourceChoice();
+            if (realm is not { Version.Length: > 0 }) return Bind(game, choice, local);
+
+            var realmFile = new Options(Path.Combine(game, RealmEntry.FileName), realm.Line);
+            return Bind(game, new ResourceChoice(true, choice.Enabled ? choice.Original : "", realm.Version), realmFile);
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {

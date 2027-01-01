@@ -75,6 +75,7 @@ void Check(string what, bool good, string detail = "")
 string Throws(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
 
 if (args is ["--导图搬入自检", var artworkCheck]) return await ExportedArtTests.Run(artworkCheck, self);
+if (args is ["--区服声明自检", var realmSource, var realmOutput]) return await RealmServerChecks.Run(realmSource, realmOutput, self);
 
 string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(work);

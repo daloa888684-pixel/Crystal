@@ -83,6 +83,7 @@ namespace Server
 
         //Network
         public static string IPAddress = "127.0.0.1";
+        public static string ClientResourceVersion = "";
 
         public static ushort Port = 7000,
                              TimeOut = 10000,
@@ -501,6 +502,12 @@ namespace Server
 
             //Paths
             IPAddress = Reader.ReadString("Network", "IPAddress", IPAddress);
+            ClientResourceVersion = Reader.ReadString("Network", "ClientResourceVersion", "");
+            if (ClientResourceVersion.Length != 0 && !RealmEntry.ValidVersion(ClientResourceVersion))
+            {
+                Reader.ReportInvalid("Network", "ClientResourceVersion", "版本补丁名无效，使用空版本提示");
+                ClientResourceVersion = "";
+            }
             Port = Reader.ReadUInt16("Network", "Port", Port);
             TimeOut = ReadLimit("TimeOut", TimeOut);
             MaxUser = ReadLimit("MaxUser", MaxUser);

@@ -30,17 +30,27 @@ namespace ServerPackets
 
         public bool SupportsGomMessages = true;
         public bool SupportsStyledChat = true;
+        public string ResourceVersion = "";
 
         protected override void ReadPacket(BinaryReader reader)
         {
             SupportsGomMessages = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
             SupportsStyledChat = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+            if (reader.BaseStream.Position == reader.BaseStream.Length) return;
+            int length = reader.ReadByte();
+            if (length is < 1 or > 48 || length > reader.BaseStream.Length - reader.BaseStream.Position) return;
+            string id = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(length));
+            if (RealmEntry.ValidVersion(id)) ResourceVersion = id;
         }
 
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(SupportsGomMessages);
-            if (SupportsStyledChat) writer.Write(true);
+            bool version = RealmEntry.ValidVersion(ResourceVersion);
+            if (SupportsStyledChat || version) writer.Write(SupportsStyledChat);
+            if (!version) return;
+            writer.Write((byte)ResourceVersion.Length);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes(ResourceVersion));
         }
     }
     public sealed class ClientVersion : Packet

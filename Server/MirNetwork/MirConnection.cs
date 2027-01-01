@@ -128,7 +128,7 @@ namespace Server.MirNetwork
 
             _receiveList = new ConcurrentQueue<Packet>();
             _sendList = new ConcurrentQueue<Packet>();
-            _sendList.Enqueue(new S.Connected());
+            _sendList.Enqueue(new S.Connected { ResourceVersion = Settings.ClientResourceVersion });
             _retryList = new Queue<Packet>();
 
             Connected = true;

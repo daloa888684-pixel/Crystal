@@ -486,9 +486,15 @@ namespace Client.MirGraphics
         // 同时不让临时预览库因登记在册而常驻内存。
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MLibrary, ResourceLayers> Bound = new();
 
-        internal static void ReleaseVersion()
+        private static readonly object VersionGate = new();
+
+        internal static void RebindVersion(Action change)
         {
-            foreach (var entry in Bound) entry.Key.Dispose();
+            lock (VersionGate)
+            {
+                foreach (var entry in Bound) entry.Key.Dispose();
+                change();
+            }
         }
 
         // 合图库视图只借用源库。换算与回退放在 Resolve，测量、绘制和命中使用同一帧。
@@ -534,6 +540,7 @@ namespace Client.MirGraphics
         public void Initialize()
         {
             if (Mapped || _layers != null) return;
+            lock (VersionGate)
             lock (_initializeLock)
             {
                 if (_layers != null) return;

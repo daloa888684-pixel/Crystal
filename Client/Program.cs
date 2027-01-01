@@ -76,10 +76,16 @@ namespace Client
                 CheckResolutionSetting();
 
                 Launch = false;
+                var realms = RealmSelection.Read(Settings.P_Client, CMain.SaveError);
                 if (Settings.P_Patcher)
-                    Application.Run(PForm = new AMain());
-                else
+                    Application.Run(PForm = new AMain(realms));
+                else if (realms.Length == 0)
                     Launch = true;
+                else
+                {
+                    Settings.Realm = RealmSelection.Choose(realms);
+                    Launch = Settings.Realm != null;
+                }
 
                 if (Launch)
                 {

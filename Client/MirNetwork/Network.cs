@@ -102,8 +102,8 @@ namespace Client.MirNetwork
                 return;
             }
 
-            string address = _crossAddress ?? Settings.IPAddress;
-            int port = _crossAddress == null ? Settings.Port : _crossPort;
+            string address = _crossAddress ?? Settings.Realm?.Host ?? Settings.IPAddress;
+            int port = _crossAddress == null ? Settings.Realm?.Port ?? Settings.Port : _crossPort;
             if (!CanDial(address, port))
             {
                 _retry = false;

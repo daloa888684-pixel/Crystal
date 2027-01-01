@@ -7,6 +7,13 @@ if (args is ["--导图图层自检", var patchClient])
     return;
 }
 
+if (args is ["--切区资源自检", var clientCase, var oldShared])
+{
+    try { RealmChecks.Run(Path.GetFullPath(clientCase), Path.GetFullPath(oldShared)); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
 bool panels = args is ["--主界面布局"];

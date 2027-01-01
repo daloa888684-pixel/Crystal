@@ -30,6 +30,7 @@ internal sealed class Bot : IDisposable
     private readonly ServerListReader lists = new();
     private NetworkStream Stream => socket.GetStream();
     public string Name { get; private set; } = "";
+    public string ResourceVersion { get; private set; } = "";
     public uint ObjectId { get; private set; }
     public Point Location { get; private set; }
     public string MapTitle { get; private set; } = "";
@@ -64,7 +65,7 @@ internal sealed class Bot : IDisposable
         }
         await socket.ConnectAsync(Lab.Address(port), LabPorts.Current(port), token);
         socket.NoDelay = true;
-        await Expect<S.Connected>(token);
+        ResourceVersion = (await Expect<S.Connected>(token)).ResourceVersion;
         await Send(new C.ClientVersion
         {
             VersionHash = [], SupportsCurrencyDisplay = true, SupportsCrossSiege = true, SupportsListParts = true,

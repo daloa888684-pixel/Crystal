@@ -31,9 +31,22 @@ namespace Launcher
 
         private bool Restart = false;
 
-        public AMain()
+        private readonly ComboBox _realms;
+
+        public AMain() : this([]) { }
+
+        internal AMain(RealmEntry[] realms)
         {
             InitializeComponent();
+            if (realms.Length != 0)
+            {
+                _realms = RealmSelection.Picker(realms);
+                _realms.Location = new Point(443, 460);
+                _realms.Width = 174;
+                _realms.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+                Controls.Add(_realms);
+                _realms.BringToFront();
+            }
             LauncherLocalizer.Apply(this);
             Credit_label.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.LauncherPoweredBy, Globals.ProductDisplayName);
 
@@ -443,6 +456,7 @@ namespace Launcher
         {
             if (ConfigForm.Visible) ConfigForm.Visible = false;
 
+            Settings.Realm = _realms?.SelectedItem as RealmEntry;
             Program.Launch = true;
             Close();
         }
@@ -604,7 +618,7 @@ namespace Launcher
                         Close();
                     }
 
-                    if (!failed && Settings.P_AutoStart && !_choosingResources)
+                    if (!failed && Settings.P_AutoStart && !_choosingResources && (_realms?.Items.Count ?? 0) <= 1)
                     {
                         Launch();
                     }

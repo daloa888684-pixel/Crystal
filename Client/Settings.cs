@@ -223,14 +223,48 @@ namespace Client
 
         internal static MirGraphics.ShandaResources Originals { get; private set; }
 
+        internal static RealmEntry Realm { get; set; }
+        internal static string RealmResourceNotice { get; private set; } = string.Empty;
+
         internal static void LoadResources(IEnumerable<string> arguments = null)
         {
-            var next = VersionProfile.Load(P_Client, CMain.SaveError);
-            Originals?.Dispose();
-            if (ResourceProfile != null || next != null) MirGraphics.MLibrary.ReleaseVersion();
-            ResourceProfile = next;
-            Originals = ResourceProfile == null ? null : new MirGraphics.ShandaResources(
-                ResourceProfile, arguments ?? Environment.GetCommandLineArgs().Skip(1), CMain.SaveError);
+            RealmResourceNotice = "";
+            var next = VersionProfile.Load(P_Client, CMain.SaveError, Realm);
+            BindResources(next, arguments);
+            if (Realm?.Version is { Length: > 0 } version && next == null)
+                RealmResourceNotice = $"所选区需要版本补丁“{version}”。本机没装好，先用自带图库。";
+
+            if (Realm?.Skin is { Length: > 0 } skin)
+                MirGraphics.InterfaceImages.Configure(skin, P_Client, CMain.SaveError, note =>
+                {
+                    CMain.SaveError($"配置报错｜{Path.Combine(P_Client, RealmEntry.FileName)}｜第 {Realm.Line} 行｜{note}");
+                    RealmResourceNotice += (RealmResourceNotice.Length == 0 ? "" : " ") + $"界面套“{skin}”暂不可用，先用自带界面。";
+                });
+            else
+                MirGraphics.InterfaceImages.Configure(Reader, P_Client, CMain.SaveError);
+        }
+
+        internal static void ConfirmRealmVersion(string announced)
+        {
+            if (announced.Length == 0 || string.Equals(ResourceProfile?.PatchId, announced, StringComparison.Ordinal)) return;
+            string actual = ResourceProfile?.PatchId;
+            string detail = string.IsNullOrEmpty(actual) ? "本机没装好这个补丁" : $"本机选了“{actual}”";
+            RealmResourceNotice = $"本区需要版本补丁“{announced}”，{detail}。先用自带图继续登录。";
+            CMain.SaveError(RealmResourceNotice);
+            BindResources(null);
+            MirGraphics.InterfaceImages.Configure("", P_Client, CMain.SaveError, CMain.SaveError);
+        }
+
+        private static void BindResources(VersionProfile next, IEnumerable<string> arguments = null)
+        {
+            if (ResourceProfile == null && next == null) return;
+            MirGraphics.MLibrary.RebindVersion(() =>
+            {
+                Originals?.Dispose();
+                ResourceProfile = next;
+                Originals = next == null ? null : new MirGraphics.ShandaResources(next,
+                    arguments ?? Environment.GetCommandLineArgs().Skip(1), CMain.SaveError);
+            });
         }
 
         public static void Load()
