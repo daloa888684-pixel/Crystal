@@ -273,7 +273,17 @@ namespace Client.MirControls
                     else if (control is not MirImageControl image) problem(section.ImageLine, "这个控件不用图，跳过这一项");
                     else if (!FindLibrary(section.Library, out var library)) problem(section.ImageLine, $"没有「{section.Library}」这个图库，这一项用内置的");
                     else if (Missing(library, section.Images) is { } index) problem(section.ImageLine, $"「{section.Library}」里没有 {index} 号图，这一项用内置的。要是新加的图，看看客户端更新了没有");
-                    else SetImage(image, library, section.Images, changes);
+                    else
+                    {
+                        SetImage(image, library, section.Images, changes);
+                        // 自己定了大小的窗口（NPC 对话这类）换底图时跟着新图走，不然新图只露出一角
+                        if (control == window && section.Size == null && !image.AutoSize && section.Images[0] >= 0)
+                        {
+                            var old = image.Size;
+                            changes.Add(() => image.Size = old);
+                            image.Size = library.GetSize(section.Images[0]);
+                        }
+                    }
                 }
                 if (section.Size is { } size)
                 {
@@ -308,8 +318,11 @@ namespace Client.MirControls
         internal static void Forget() => Areas.Clear();
 
         /// <summary>程序画的那块写了「层=顶」，要盖在窗口底图上面。</summary>
-        internal static bool AreaOnTop(string name, string state, string target) =>
-            Areas.TryGetValue((name, state, target), out var known) && known.Section?.Look.Under == false;
+        internal static bool AreaOnTop(string name, string state, string target)
+        {
+            Area(name, state, target, Rectangle.Empty);
+            return Areas[(name, state, target)].Section?.Look.Under == false;
+        }
 
         /// <summary>开头写这个的段，窗口的每种状态都用。</summary>
         public const string AnyState = "所有状态/";

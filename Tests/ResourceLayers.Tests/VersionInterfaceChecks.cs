@@ -1,0 +1,198 @@
+using System.Drawing.Imaging;
+using System.Runtime.CompilerServices;
+using Client;
+using Client.MirControls;
+using Client.MirGraphics;
+using Client.MirScenes;
+using Client.MirScenes.Dialogs;
+
+/// <summary>把别的版本整套界面按原号、原尺寸放进来：图库、藏控件、停靠、另外加的部件。图全是程序画的色块。</summary>
+internal static class VersionInterfaceChecks
+{
+    private static int _passed;
+
+    private static void Check(bool ok, string title)
+    {
+        if (!ok) throw new InvalidDataException(title);
+        _passed++;
+    }
+
+    private static void Picture(string folder, string name, int width, int height, Color colour, ImageFormat format = null)
+    {
+        Directory.CreateDirectory(folder);
+        using var image = new Bitmap(width, height, format == null ? PixelFormat.Format32bppArgb : PixelFormat.Format24bppRgb);
+        using (var canvas = Graphics.FromImage(image)) canvas.Clear(colour);
+        image.Save(Path.Combine(folder, name), format ?? ImageFormat.Png);
+    }
+
+    public static void Run(string root)
+    {
+        // 中文报错在没有控制台代码页的机器上也看得懂
+        Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+        Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
+        string previous = Directory.GetCurrentDirectory();
+        try
+        {
+            PanelLayoutChecks.Prepare(root);
+            Settings.UseLayoutFiles = true;
+            string skin = Path.Combine(root, "界面", "搬来的"), art = Path.Combine(skin, "图库"), layout = Path.Combine(skin, "布局");
+            Directory.CreateDirectory(layout);
+            Picture(Path.Combine(art, "ui_n"), "000336.png", 368, 330, Color.Maroon);
+            Picture(Path.Combine(art, "ui_n"), "7.bmp", 30, 20, Color.Black, ImageFormat.Bmp);
+            Picture(Path.Combine(art, "ui_n"), "8.png", 30, 20, Color.Black);
+            Picture(Path.Combine(art, "ui_n"), "9.png", 300, 2, Color.Gold);
+            Picture(Path.Combine(art, "黑底"), "8.png", 30, 20, Color.Black);
+            File.WriteAllText(Path.Combine(art, "ui_n", "坏图.txt"), "不是图");
+            File.WriteAllBytes(Path.Combine(art, "ui_n", "10.png"), new byte[40]);
+            Directory.CreateDirectory(Path.Combine(art, "ui_n", "Placements"));
+            File.WriteAllText(Path.Combine(art, "ui_n", "Placements", "8.txt"), "-12\r\n34\r\n");
+            // 和引擎自带图库同名，套装里的要先用
+            Picture(Path.Combine(art, "Prguse"), "100.png", 77, 33, Color.Navy);
+            File.WriteAllText(Path.Combine(skin, "图号对照.txt"), "尺寸=随图\n黑底透明=黑底\n31000=ui_n,336\n31017-31019=ui_n,7\n");
+
+            Folder(art);
+            Docking();
+            Slicing();
+            Window(root, layout);
+            Console.WriteLine($"别的版本整套界面检查通过 {_passed} 项");
+        }
+        finally
+        {
+            InterfaceImages.RestorePreview();
+            LayoutStore.PatchDirectory = null;
+            Client.Program.Form?.Dispose();
+            foreach (var library in new[] { Libraries.Prguse, Libraries.Prguse2, Libraries.Title }) library.Dispose();
+            Directory.SetCurrentDirectory(previous);
+        }
+    }
+
+    private static void Folder(string art)
+    {
+        var log = new List<string>();
+        using var pictures = new VersionPictures(art, ImageNumbers.Parse(["尺寸=随图", "黑底透明=黑底"], (_, _) => { }), log.Add);
+        var ui = pictures.Find("UI_N");
+        Check(ui != null && ui == pictures.Find("ui_n") && pictures.Find("没有的") == null, "图库按名字找，不分大小写");
+        Check(ui.GetSize(336) == new Size(368, 330) && ui.GetTrueSize(336) == new Size(368, 330), "原号原尺寸，前面补零也认");
+        Check(ui.GetOffSet(8) == new Point(-12, 34) && ui.GetOffSet(336) == Point.Empty, "导出工具给的偏移");
+        ui.Resolve(7, true, out var bitmap);
+        ui.Resolve(8, true, out var plain);
+        pictures.Find("黑底").Resolve(8, true, out var listed);
+        Check(bitmap.Pixels[3] == 0 && plain.Pixels[3] == 255 && listed.Pixels[3] == 0, "BMP 和点了名的图库去黑底，别的 PNG 保留");
+        Check(ui.GetSize(10).IsEmpty && ui.GetSize(10).IsEmpty && log.Count == 1, $"坏图只报一次，当没有 {ui.GetSize(10)} {string.Join("/", log)}");
+        Check(ui.GetSize(11).IsEmpty && log.Count == 1, "没有的号不报错");
+    }
+
+    private static void Docking()
+    {
+        var window = new Size(200, 100);
+        var screen = new Size(1920, 1080);
+        var places = Enumerable.Range(1, 9).Select(i => LayoutPieces.DockPoint((LayoutDock)i, Point.Empty, window, screen)).ToArray();
+        Check(places.SequenceEqual(new[] { 0, 490, 980 }.SelectMany(y => new[] { 0, 860, 1720 }.Select(x => new Point(x, y)))), "九个停靠位");
+        Check(LayoutPieces.DockPoint(LayoutDock.BottomRight, new Point(-10, -20), window, new Size(1024, 768)) == new Point(814, 648), "停靠加偏移");
+        Check(LayoutPieces.DockPoint(LayoutDock.TopLeft, new Point(-9999, 9999), window, screen) == new Point(-180, 1060), "不会整个跑出屏幕");
+    }
+
+    private static void Slicing()
+    {
+        var whole = new Rectangle(10, 20, 100, 50);
+        Check(LayoutGauge.Slice(whole, '下', 0.5) == (new Rectangle(10, 45, 100, 25), new Point(0, 25)), "血球从下往上涨");
+        Check(LayoutGauge.Slice(whole, '左', 0.3) == (new Rectangle(10, 20, 30, 50), Point.Empty), "经验条从左往右涨");
+        Check(LayoutGauge.Slice(whole, '右', 0.3) == (new Rectangle(80, 20, 30, 50), new Point(70, 0)), "从右往左涨");
+        Check(LayoutGauge.Slice(whole, '上', 2) == (whole, Point.Empty), "超过满值按满画");
+        Check(LayoutGauge.Slice(whole, '下', 0).Source.Height == 0 && LayoutGauge.Slice(whole, '下', 0.0001).Source.Height == 1 &&
+            LayoutGauge.Slice(whole, '下', double.NaN).Source.Height == 0, "空血不画，残血留一线");
+    }
+
+    private static void Window(string root, string layout)
+    {
+        void Put(string name, string text) => File.WriteAllText(Path.Combine(layout, name + ".txt"), text);
+        string state = BagLayouts.State(BagLayoutKind.TwoPages);
+        string bagFile = $"[{state}/CloseButton]\n位置=336,6\n[{state}/WeightBar]\n显示=否\n[{state}/GoldLabel]\n颜色=#123456\n" +
+            $"[{state}/Grid[*]]\n起点=22,40\n每行=8\n间距=41,41\n" +
+            "[所有状态/+条]\n类型=血条\n数值=背包\n起头=左\n图=ui_n,9\n位置=1,2\n层=底\n[所有状态/+同名]\n类型=图\n图=Prguse,100\n位置=3,4\n" +
+            "[所有状态/+字]\n类型=文字\n文字=没有的{空格}\n位置=5,6\n[所有状态/+缺图]\n类型=图\n[所有状态/+钮]\n类型=按钮\n图=ui_n,7,-1,-1,-1\n触发=背包,2\n大小=50,40\n";
+        Put(BagLayouts.File, bagFile);
+        Put("MiniMapDialog", "[展开/地图区]\n位置=8,30\n大小=99,88\n层=顶\n[所有状态/窗口]\n停靠=右上\n偏移=-10,10\n");
+        Put("ChatNoticeDialog", "[常规/窗口]\n显示=否\n");
+
+        Dictionary<string, (Point, Size, bool, Color)> Look(InventoryDialog bag) => new()
+        {
+            ["窗口"] = (bag.Location, bag.Size, bag.Visible, default), ["关"] = (bag.CloseButton.Location, bag.CloseButton.Size, bag.CloseButton.Visible, default),
+            ["重"] = (bag.WeightBar.Location, bag.WeightBar.Size, bag.WeightBar.Visible, default), ["钱"] = (bag.GoldLabel.Location, default, bag.GoldLabel.Visible, bag.GoldLabel.ForeColour),
+            ["格"] = (bag.Grid[9].Location, bag.Grid[9].Size, true, default)
+        };
+        InterfaceImages.SelectForLogin("自带");
+        Dictionary<string, (Point, Size, bool, Color)> before;
+        int children;
+        using (var bag = new InventoryDialog())
+        {
+            bag.SetLayout(BagLayoutKind.TwoPages, false);
+            bag.Show();
+            before = Look(bag);
+            children = bag.Controls.Count;
+        }
+
+        InterfaceImages.SelectForLogin("搬来的");
+        using (var bag = new InventoryDialog())
+        {
+            bag.SetLayout(BagLayoutKind.TwoPages, false);
+            bag.Show();
+            Check(bag.Size == new Size(368, 330), $"背包窗口跟着别人的底图变大 {bag.Size}");
+            Check(bag.CloseButton.Location == new Point(336, 6) && bag.CloseButton.Size == new Size(30, 20), "关闭按钮跟着图变大");
+            Check(!bag.WeightBar.Visible && bag.GoldLabel.ForeColour == Color.FromArgb(255, 0x12, 0x34, 0x56), "藏负重条、换金币颜色");
+            bag.WeightBar.Visible = true;
+            Check(!bag.WeightBar.Visible, "程序再打开也还是藏着");
+            Check(bag.Grid[9].Location == new Point(22 + 41, 40 + 41), $"格子按文件排 {bag.Grid[9].Location}");
+            var added = bag.Controls.Where(c => c is LayoutGauge or LayoutAnimation or LayoutText || c is MirButton { BaseIndex: 7 }).ToArray();
+            Check(bag.Controls[0] is LayoutGauge && added.OfType<LayoutAnimation>().Single().Size == new Size(77, 33), "垫底的在最下面；同名图库先用套装里的");
+            Check(added.OfType<LayoutText>().Single().Text == "没有的{空格}", "不认识的空原样留着");
+            Check(added.OfType<MirButton>().Single().Size == new Size(50, 40), "按钮点击范围可以另给");
+            Check(File.Exists("Error.txt") && File.ReadAllText("Error.txt").Contains("缺图"), "缺图的部件说明原因");
+            var gauge = bag.Controls[0];
+            bag.SetLayout(BagLayoutKind.TwoPages, false);
+            Check(bag.Controls[0] == gauge && bag.Controls.Count(c => c is LayoutText) == 1, "重排时不重复加、不重头放");
+        }
+
+        // 换回自带，什么都不留下
+        InterfaceImages.SelectForLogin("自带");
+        using (var bag = new InventoryDialog())
+        {
+            bag.SetLayout(BagLayoutKind.TwoPages, false);
+            bag.Show();
+            var after = Look(bag);
+            Check(bag.Controls.Count == children && before.All(row => row.Value.Equals(after[row.Key])),
+                "换回自带后和原来不一样：" + string.Join("；", before.Where(row => !row.Value.Equals(after[row.Key])).Select(row => $"{row.Key} {row.Value} {after[row.Key]}")));
+        }
+
+        // 小地图：地图画在哪、盖不盖在边框上、停在屏幕哪个角
+        var fallback = new Rectangle(1, 2, 3, 4);
+        Check(LayoutStore.Area("MiniMapDialog", "展开", "地图区", fallback) == fallback && !LayoutStore.AreaOnTop("MiniMapDialog", "展开", "地图区"), "没写就用原来的地方");
+        LayoutStore.Forget();
+        InterfaceImages.SelectForLogin("搬来的");
+        Check(LayoutStore.Area("MiniMapDialog", "展开", "地图区", fallback) == new Rectangle(8, 30, 99, 88) && LayoutStore.AreaOnTop("MiniMapDialog", "展开", "地图区"), "地图区按文件");
+        var scene = (GameScene)RuntimeHelpers.GetUninitializedObject(typeof(GameScene));
+        GameScene.Scene = scene;
+        foreach (var (width, height) in new[] { (1024, 768), (1920, 1080) })
+        {
+            Settings.ScreenWidth = Settings.Resolution = width;
+            Settings.ScreenHeight = height;
+            using var map = scene.MiniMapDialog = new MiniMapDialog();
+            LayoutPieces.Process();
+            Check(map.Location == new Point(width - map.Size.Width - 10, 10), $"{width} 小地图停靠 {map.Location}");
+        }
+
+        // 没有单独列出状态的窗口统一用「常规」，能藏整个窗口
+        Settings.ScreenWidth = Settings.Resolution = 1024;
+        Settings.ScreenHeight = 768;
+        // 同一个文件可以给某个分辨率另写一份
+        Put("MiniMapDialog@1920", "[所有状态/窗口]\n停靠=左下\n");
+        Settings.ScreenWidth = Settings.Resolution = 1920;
+        Settings.ScreenHeight = 1080;
+        using (var map = scene.MiniMapDialog = new MiniMapDialog())
+        {
+            LayoutPieces.Process();
+            Check(map.Location == new Point(0, 1080 - map.Size.Height), $"1920 单独一份 {map.Location}");
+        }
+        LayoutStore.Forget();
+    }
+}

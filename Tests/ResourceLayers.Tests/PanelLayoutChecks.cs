@@ -241,7 +241,7 @@ internal static class PanelLayoutChecks
                                 { BaseIndex: 100, HoverIndex: 101, PressedIndex: 102, DisabledIndex: 103 } &&
                             bar.ExperienceBar.Location == new Point(9, 143),
                         ChatDialog box => box.PositionBar.Location == new Point(619, 16) &&
-                            box.CountBar.Index == 2012 + box.WindowSize &&
+                            box.CountBar.Index == (state == "七行" ? 100 : 2012 + box.WindowSize) &&
                             box.HomeButton.Location == new Point(state == "四行" ? 601 : 618, 1) &&
                             box.ChatTextBox.Location == (state == "七行" ? new Point(2, 101) : new Point(1, state == "四行" ? 54 : 150)) &&
                             box.EndButton.Location == (state == "十一行" ? new Point(601, 141) : new Point(618, state == "四行" ? 45 : 93)),

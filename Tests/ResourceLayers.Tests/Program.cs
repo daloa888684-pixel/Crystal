@@ -32,7 +32,7 @@ if (args is ["--登录器外观"])
     return;
 }
 bool images = args is ["--interface-images"] or ["--启动外观"];
-bool panels = args is ["--主界面布局"] or ["--常用窗口布局"] or ["--社交窗口布局"];
+bool panels = args is ["--主界面布局"] or ["--常用窗口布局"] or ["--社交窗口布局"] or ["--搬来的界面"];
 if (args.Length > 0 && !entry && !measure && !images && !panels && !positions)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
@@ -70,6 +70,7 @@ try
         try
         {
             if (args[0] == "--常用窗口布局") WindowLayoutChecks.Run(root);
+            else if (args[0] == "--搬来的界面") VersionInterfaceChecks.Run(root);
             else if (args[0] == "--社交窗口布局") CommunityLayoutChecks.Run(root);
             else PanelLayoutChecks.Run(root);
         }

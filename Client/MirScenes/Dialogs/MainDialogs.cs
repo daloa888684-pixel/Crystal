@@ -2037,11 +2037,15 @@ namespace Client.MirScenes.Dialogs
 
         private void MiniMap_BeforeDraw(object sender, EventArgs e)
         {
-            _questIconCount = 0;
             // 自带边框中间是空的，地图画在边框下面透出来；别人的底图中间是实心的，就要画在上面
-            _ = MapArea;
             _mapOnTop = LayoutStore.AreaOnTop(nameof(MiniMapDialog), "展开", "地图区");
-            if (!_mapOnTop) DrawMap();
+            if (!_mapOnTop) DrawMapAndIcons();
+        }
+
+        private void DrawMapAndIcons()
+        {
+            _questIconCount = 0;
+            DrawMap();
             for (int i = QuestIcons.Count - 1; i >= _questIconCount; i--)
             {
                 QuestIcons[i].Dispose();
@@ -2055,7 +2059,7 @@ namespace Client.MirScenes.Dialogs
         protected internal override void DrawControl()
         {
             base.DrawControl();
-            if (_mapOnTop) DrawMap();
+            if (_mapOnTop) DrawMapAndIcons();
         }
 
         // 上一帧的图标接着用，只改变了的地方。
