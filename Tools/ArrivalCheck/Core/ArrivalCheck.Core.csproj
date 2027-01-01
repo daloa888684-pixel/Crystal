@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ArrivalCheck</RootNamespace>
+    <AssemblyName>ArrivalCheck.Core</AssemblyName>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 脚本、数据库、地图表、加密判断都用“GOM 版本导入检查”现成的，命令支不支持由引擎自己的解析器说了算 -->
+    <ProjectReference Include="..\..\GomImportCheck\Core\GomImportCheck.Core.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ArrivalCheck.Tests" />
+  </ItemGroup>
+</Project>
