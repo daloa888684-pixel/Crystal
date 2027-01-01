@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ArrivalCheck.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\ArrivalCheck.Core.csproj" />
+    <!-- 服务端的样例用导入检查工具现成的，自己写的，没有别人版本里的东西 -->
+    <Compile Include="..\..\GomImportCheck\Tests\Samples.cs" Link="Samples.cs" />
+    <!-- 两个样例数据库，用 Python 自带的 sqlite3 现做的 -->
+    <EmbeddedResource Include="样例\*.db" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
