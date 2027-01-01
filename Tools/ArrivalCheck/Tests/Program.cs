@@ -377,6 +377,31 @@ try
             Is(!a.Conclusion().Good && All(a).Contains(want), name + "：不算齐，写明是哪样", a.Conclusion().Title + "　" + All(a));
             Is(!Report.Html(a).Contains("齐了，可以动手"), name + "：网页上也没有齐了");
         }
+        // 物品名里带括号、后面带“|@页面”的，数据库里明明有，不许冤枉卖家
+        foreach (var (name, item, drop) in new (string, Func<int, string>, Func<int, string>)[]
+        {
+            ("半角括号", i => $"金创药{i}(小量)", i => $"金创药{i}(小量)"),
+            ("全角括号", i => $"金创药{i}（绑定）", i => $"金创药{i}（绑定） 2"),
+            ("带页面", i => $"屠龙{i}", i => $"屠龙{i}|@爆出{i}"),
+            ("括号加页面", i => $"屠龙{i}(大)", i => $"屠龙{i}(大)|@爆出{i} ; 备注"),
+            ("括号是备注", i => $"裁决{i}", i => $"裁决{i}(极品)"),
+        })
+            foreach (bool there in new[] { true, false })
+            {
+                var a = Made("物品" + name + there, f =>
+                {
+                    Directory.Delete(Path.Combine(f, "服务端", "Mir200", "Envir", "MonItems"), true);
+                    Fakes.Put(f, "服务端/Mir200/Envir/MonItems/鹿.txt", string.Concat(Enumerable.Range(1, 40).Select(i => $"1/{i} {drop(i)}\n")));
+                    File.Delete(Path.Combine(f, "服务端", "Mud2", "DB", "StdItems.DB"));
+                    Fakes.Put(f, "服务端/Mud2/DB/StdItems.csv", "Idx,Name,StdMode\n" + string.Concat(Enumerable.Range(1, 40).Select(i => $"{i},{(there ? item(i) : "别的东西" + i)},5\n")));
+                });
+                bool blamed = a.Gaps.Any(g => g.What.Contains("种物品")) || a.Message().Contains("数据库和版本对不上");
+                Is(blamed == !there, $"物品名{name}：数据库里{(there ? "有，不冤枉卖家" : "没有，照样报")}", All(a));
+                if (there) Is(a.Conclusion().Good, $"物品名{name}：结论还是齐了", All(a));
+            }
+        string desk = Path.Combine(work, "桌面");
+        Directory.CreateDirectory(Path.Combine(desk, "Mir200"));
+        Is(File.Exists(PrepaySheet.Write(null, Path.Combine(desk, "付钱前对照单.html"))), "桌面上正好有个 Mir200，对照单照样出");
         Is(Made("小包没解", f => Fakes.Put(f, "工具.zip", Fakes.Noise(500, 1))) is var small && small.Conclusion().Good && All(small).Contains("工具.zip"), "小压缩包提一句，不拦着", All(small));
         Is(Throws(() => PrepaySheet.Write(null, Path.Combine(At("脚本少"), "服务端", "Mir200", "Envir", "对照.html"))) && Throws(() => PrepaySheet.Write(few, Path.Combine(At("脚本少"), "对照.html"))), "对照单也不许写进版本文件夹");
     }

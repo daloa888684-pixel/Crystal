@@ -92,7 +92,7 @@ public static class PrepaySheet
     private static bool InVersion(string path)
     {
         for (string? up = Path.GetDirectoryName(path); up != null; up = Path.GetDirectoryName(up))
-            if (Path.GetFileName(up).ToLowerInvariant() is "envir" or "mir200" || Directory.Exists(Path.Combine(up, "Mir200")) || Directory.Exists(Path.Combine(up, "Envir")) || Directory.Exists(Path.Combine(up, "Market_Def"))) return true;
+            if (Path.GetFileName(up).ToLowerInvariant() is "envir" or "mir200" || Directory.Exists(Path.Combine(up, "Market_Def"))) return true;
         return false;
     }
 

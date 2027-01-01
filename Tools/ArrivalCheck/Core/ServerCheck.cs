@@ -346,8 +346,10 @@ public sealed class ServerCheck
                 var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var file in drops)
                     foreach (string line in _all.Read(file, file.Name).Lines)
-                        if (Regex.Match(line, @"^\s*\d+/\d+\s+(?:""(?<n>[^""]+)""|(?<n>[^\s(（{;]+))") is { Success: true } m && m.Groups["n"].Value is not ("金币" or "元宝")) wanted.Add(m.Groups["n"].Value);
-                var strange = wanted.Where(i => !_itemNames.Contains(i)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+                        // 名字取到空格为止，后面的“|@页面”是问脚本的，不是名字
+                        if (Regex.Match(line, @"^\s*\d+/\d+\s+(?:""(?<n>[^""]+)""|(?<n>[^\s;|]+))") is { Success: true } m && m.Groups["n"].Value.Split('|')[0].Trim() is { Length: > 0 } item && item.ToLowerInvariant() is not ("金币" or "元宝" or "gold")) wanted.Add(item);
+                // 金创药(小量) 的括号是名字里的；找不到再当备注去掉试一次，两个都没有才算少
+                var strange = wanted.Where(i => !_itemNames.Contains(i) && !_itemNames.Contains(i.Split('(', '（', '{')[0])).Order(StringComparer.OrdinalIgnoreCase).ToList();
                 // 老版本爆率里留着几样删掉的东西很平常，两成以上才算不对劲
                 if (strange.Count >= 10 && strange.Count * 5 > wanted.Count) Mismatches.Add((true, $"爆率里写了 {wanted.Count:N0} 种物品，{strange.Count:N0} 种数据库里没有，数据库可能不是这个版本的：{Few(strange, 6)}", $"数据库和版本对不上，爆率里这些物品数据库里没有：{Few(strange, 20)}。麻烦发这个版本自己的数据库"));
             }
