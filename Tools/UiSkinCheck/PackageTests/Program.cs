@@ -214,6 +214,25 @@ internal static class Program
         Run(0, "--安装", third, other);
         string saved = Directory.GetFiles(Path.Combine(other, "界面回退"), "公告.txt", SearchOption.AllDirectories).Single();
         Check(File.ReadAllText(saved) == original, "只保存实际改动的旧内容");
+        // 准备清单只能整份出现。直接新建再写，断在中间会让安装和退回都卡住。
+        var opened = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var renamed = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using (var watch = new FileSystemWatcher(Path.Combine(other, "界面回退")) { IncludeSubdirectories = true })
+        {
+            watch.Created += (_, e) => opened.Enqueue(Path.GetFileName(e.Name!));
+            watch.Renamed += (_, e) => renamed.Enqueue(Path.GetFileName(e.Name!));
+            watch.EnableRaisingEvents = true;
+            Run(0, "--安装", second, other);
+            SpinWait.SpinUntil(() => renamed.Contains("回退清单.json"), 5000);
+        }
+        Check(!opened.Contains("准备清单.json") && renamed.Contains("准备清单.json") && renamed.Contains("回退清单.json"),
+            "准备清单写完才改成正式名字");
+        // 断在改名以前，只多出一份没用的临时清单，安装和退回都照常。
+        string half = Path.Combine(other, "界面回退", "沙城 春", "99990101000000000000-断电", "准备清单.json.tmp");
+        Directory.CreateDirectory(Path.GetDirectoryName(half)!);
+        File.WriteAllText(half, "{\"Name\":\"沙");
+        Run(0, "--退回", other, "沙城 春");
+        Check(File.ReadAllText(modified) == "下次再来", "没写完的清单不挡退回");
         File.WriteAllText(saved, "改过的备份");
         Run(1, "--退回", other, "沙城 春");
         Check(File.ReadAllText(modified) == "下次再来", "备份被修改时不覆盖已安装内容");

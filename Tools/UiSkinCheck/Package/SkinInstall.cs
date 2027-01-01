@@ -161,7 +161,11 @@ internal static class SkinInstall
             foreach (var edit in changes)
                 if (edit.Old != null) Save(SkinPaths.Inside(batch, edit.Key), edit.Old);
             string journal = Path.Combine(batch, Pending);
-            Save(journal, manifest);
+            // 有了准备清单就当作装到一半，所以先写好临时文件，落盘后再改名。写到一半断电不会留下读不懂的清单。
+            string draft = journal + ".tmp";
+            Save(draft, manifest);
+            File.Move(draft, journal);
+            created.Add(journal);
             Commit(target, changes, journal, Path.Combine(batch, Ready));
         }
         catch (AggregateException) { throw; } // 未全部还原时保留清单和原件，供下次恢复。
