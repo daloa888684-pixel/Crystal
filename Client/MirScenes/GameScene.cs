@@ -1277,6 +1277,7 @@ namespace Client.MirScenes
                 return;
 
             CheckHeldItem();
+            CharacterDialog?.BagPanel?.RedrawIfOpenedLate();
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
             TickPickup();

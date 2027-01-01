@@ -139,8 +139,19 @@ namespace Client.MirScenes.Dialogs
         private void UpdatePanel()
         {
             bool open = _inventory is { IsDisposed: false, Visible: true };
-            base.Visible = _panel.Update(open, open && ShouldShow(), Covered);
+            bool show = _panel.Update(open, open && ShouldShow(), Covered);
+            if (show != base.Visible) _redrawLater = true;
+            base.Visible = show;
             if (Visible) RefreshLayout();
+        }
+
+        //专属栏是在画背包的中途打开的，这一帧的重画标记会被盖掉，下一轮再补画一次，不然要等鼠标动了才看得见。
+        private bool _redrawLater;
+        public void RedrawIfOpenedLate()
+        {
+            if (!_redrawLater) return;
+            _redrawLater = false;
+            Redraw();
         }
 
         private bool SlotVisible(BagSlotTable t, int i)
