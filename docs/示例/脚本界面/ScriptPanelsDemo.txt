@@ -1,0 +1,38 @@
+; 脚本面板示例：放进 Envir/NPCs/00Default.txt，图换成自己界面套里的。先打开 Configs/ScriptPanels.ini
+[@_Login]
+#IF
+#ACT
+ADDDLG 图标 0 -1 0 400:8 0:0 0 @图标栏
+
+[@图标栏]
+#SAY
+<Img|x=0|y=0|img=NewopUI/10|link=@开首充|tips=首充礼包>
+<Img|x=60|y=0|img=NewopUI/11|link=@开签到|tips=每日签到>
+
+[@开首充]
+#IF
+#ACT
+ADDDLG 首充 NewopUI 440 1 300:200 30:40 0 @首充
+
+[@首充]
+#SAY
+首充礼包
+<领取/@领首充>  <关掉/@关首充>
+
+[@领首充]
+#IF
+CHECK [350] 0
+#ACT
+SET [350] 1
+GIVE 金币 10000
+#SAY
+领到了
+<关掉/@关首充>
+#ELSESAY
+已经领过了
+<关掉/@关首充>
+
+[@关首充]
+#IF
+#ACT
+DELDLG 首充

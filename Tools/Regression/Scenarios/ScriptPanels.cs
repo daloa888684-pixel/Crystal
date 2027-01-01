@@ -107,6 +107,52 @@ internal static partial class Scenarios
         活动 <$STR(S5)>
         <看看/@看看>
 
+        [@_CustomCommand(QaDemo)]
+        #IF
+        #ACT
+        ADDDLG 图标 0 -1 0 400:8 0:0 0 @图标栏
+
+        [@图标栏]
+        #SAY
+        <Img|x=0|y=0|img=NewopUI/10|link=@开首充|tips=首充礼包>
+        <Img|x=60|y=0|img=NewopUI/11|link=@开签到|tips=每日签到>
+
+        [@开首充]
+        #IF
+        #ACT
+        ADDDLG 首充 NewopUI 440 1 300:200 30:40 0 @首充
+
+        [@首充]
+        #SAY
+        首充礼包
+        <领取/@领首充>  <关掉/@关首充>
+
+        [@领首充]
+        #IF
+        CHECK [350] 0
+        #ACT
+        SET [350] 1
+        GIVE 金币 10000
+        #SAY
+        领到了
+        <关掉/@关首充>
+        #ELSESAY
+        已经领过了
+        <关掉/@关首充>
+
+        [@关首充]
+        #IF
+        #ACT
+        DELDLG 首充
+
+        [@_CustomCommand(QaStore)]
+        #ACT
+        ADDDLG 首充 0 -1 0 0:0 0:0 0 @办事
+
+        [@办事]
+        #SAY
+        <仓库/@STORAGE>
+
         [@引导]
         #SAY
         跟着做
@@ -269,6 +315,28 @@ internal static partial class Scenarios
             await back.Chat("@QaAll", token);
             var left = new[] { await Any(back), await Any(back) };
             Check.That(left.All(panel => !panel.Open) && left.Select(panel => panel.Name).ToHashSet().SetEquals(["活动", "3"]), "DELDLG ALL 应当把剩下的都关掉");
+
+            // 手册里的例子照抄能跑，老格式的领取标记只给一次
+            await back.Chat("@QaDemo", token);
+            var bar = await Panel(back, "图标");
+            Check.That(bar is { Image: -1, Lines.Count: 2 }, "手册例子的图标栏不对");
+            await Click(back, bar, "@开首充");
+            var gift = await Panel(back, "首充");
+            Check.That(gift is { Library: "NewopUI", Image: 440, Movable: true }, "手册例子的首充面板不对");
+            await Click(back, gift, "@领首充");
+            Check.That((await Panel(back, "首充")).Lines[0] == "领到了", "手册例子第一次应当领到");
+            await Click(back, gift, "@关首充");
+            Check.That(!(await Panel(back, "首充")).Open, "手册例子关不掉");
+            await Click(back, bar, "@开首充");
+            gift = await Panel(back, "首充");
+            await Click(back, gift, "@领首充");
+            Check.That((await Panel(back, "首充")).Lines[0] == "已经领过了", "手册例子领了两次");
+
+            // 引擎自带的页从面板上点，照常开窗口
+            await back.Chat("@QaStore", token);
+            var desk = await Panel(back, "首充");
+            await Click(back, desk, "@STORAGE");
+            await back.Expect<S.NPCStorage>(token);
         }
 
         var missing = await Logged("已经挂了 3 个面板", "图片文件序号 7 不知道是哪个图库", "图号「一」不对", "坐标要写成", "位置「20」还挂不了", "找不到 @没写的页", "套了超过", "放不了输入框");
