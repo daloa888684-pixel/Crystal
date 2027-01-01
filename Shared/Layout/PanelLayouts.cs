@@ -19,7 +19,7 @@ public static class PanelLayouts
         "NPCGoodsDialog" => ["主店", "子店", "制作列表"],
         "NPCDropDialog" => ["出售", "修理", "特修", "分解"],
         "StorageDialog" => ["第一页", "第二页未开", "第二页"],
-        _ => []
+        _ => CommunityLayouts.States(window)
     };
 
     public static string LockedReason(string window, string control)
@@ -35,6 +35,7 @@ public static class PanelLayouts
             return control.EndsWith("[*]", StringComparison.Ordinal) ? "请按槽号逐个调整" : null;
         if (control.StartsWith('_') || control.StartsWith("Hero", StringComparison.Ordinal) || control == "MentorButton")
             return "这个控件不接入布局";
+        if (CommunityLayouts.States(window).Count > 0) return CommunityLayouts.LockedReason(window, control);
         int bracket = control.IndexOf('[');
         if (bracket >= 0)
         {
@@ -79,6 +80,6 @@ public static class PanelLayouts
         "AssignKeyPanel" => control == "MagicImage" || control.StartsWith("FKeys[", StringComparison.Ordinal),
         "NPCDialog" => control == "QuestButton",
         "StorageDialog" or "CraftDialog" => control.StartsWith("Grid[", StringComparison.Ordinal),
-        _ => false
+        _ => CommunityLayouts.CodeImage(window, control)
     };
 }

@@ -197,6 +197,9 @@ internal sealed class InterfaceImages : IDisposable
         // 只切换 PNG 编号，不动原控件的尺寸、命中或自带图。
         if (control.SkinPanel == InterfacePanel.Chat && Settings.TransparentChat &&
             index is 2201 or 2204 or 2207 or 2221 or 2224 or 2227) index--;
+        // 行会权限包会把公告编辑按钮的常态从 560 切到 85。两种状态共用编辑图。
+        if (control.SkinPanel == InterfacePanel.Guild && control.Library == Libraries.Prguse && index == 85)
+            index = 560;
         return Match(control.SkinPanel, control.Library, index, pressed, hovered, control.SkinSlot);
     }
 
@@ -245,6 +248,14 @@ internal sealed class InterfaceImages : IDisposable
         part.Intersect(new Rectangle(0, 0, image.Width, image.Height));
         if (part.Width > 0 && part.Height > 0)
             DXManager.Draw(image.Image, part, new Vector3(point.X, point.Y, 0), Color.White);
+    }
+
+    internal bool TryDrawPanel(InterfacePanel panel, MirControl window, int style = 0)
+    {
+        var image = Prepare(InterfaceImageIds.Find(panel, "画布", style));
+        if (image == null) return false;
+        Draw(image, window.DisplayLocation, Color.White, window.Opacity, false, 1F);
+        return true;
     }
 
     internal bool TryDrawPage(InterfaceImageId id, Point point)

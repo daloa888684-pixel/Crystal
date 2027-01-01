@@ -16,14 +16,16 @@ namespace Client.MirScenes.Dialogs
         private static readonly Color ActiveTabColour = Color.FromArgb(255, 120, 90, 40);
         private static readonly Color BorderGold = Color.FromArgb(255, 150, 120, 70);
 
-        private readonly MirButton[] _tabButtons = new MirButton[4];
-        private readonly MirControl[] _pages = new MirControl[4];
+        private readonly MirButton[] TabButtons = new MirButton[4];
+        private readonly MirControl[] Pages = new MirControl[4];
         private readonly List<Action> _refreshers = new List<Action>();
 
-        private readonly MirLabel _ruleLabel, _stateLabel, _title;
-        private readonly MirButton _close;
-        private readonly MirButton _startButton;
-        private int _row;
+        private readonly MirLabel RuleLabel, StateLabel, TitleLabel;
+        private readonly MirButton CloseButton;
+        private readonly MirButton StartButton;
+        private int _row, _activeTab;
+        private readonly MirLabel ShortcutHint;
+        private readonly MirControl[] Protect, Hunt, Skills;
 
         private static AutoPlayConfig Cfg => AutoPlay.Config;
 
@@ -39,7 +41,7 @@ namespace Client.MirScenes.Dialogs
             Sort = true;
             Location = new Point(Settings.ScreenWidth - DialogWidth - 30, 120);
 
-            _title = new MirLabel
+            TitleLabel = new MirLabel
             {
                 Parent = this,
                 Text = "内挂设置",
@@ -49,7 +51,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
-            _close = new MirButton
+            CloseButton = new MirButton
             {
                 HoverIndex = 361,
                 Index = 360,
@@ -59,16 +61,16 @@ namespace Client.MirScenes.Dialogs
                 Parent = this,
                 Sound = SoundList.ButtonA,
             };
-            _close.Click += (o, e) => Hide();
+            CloseButton.Click += (o, e) => Hide();
 
             string[] tabs = { "保护", "挂机", "战法道", "弓刺" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
-                _tabButtons[i] = MakeButton(this, tabs[i], new Point(10 + i * 72, 30), new Size(68, 22));
-                _tabButtons[i].Click += (o, e) => SwitchTab(index);
+                TabButtons[i] = MakeButton(this, tabs[i], new Point(10 + i * 72, 30), new Size(68, 22));
+                TabButtons[i].Click += (o, e) => SwitchTab(index);
 
-                _pages[i] = new MirControl
+                Pages[i] = new MirControl
                 {
                     Parent = this,
                     Location = new Point(8, 58),
@@ -78,12 +80,12 @@ namespace Client.MirScenes.Dialogs
                 };
             }
 
-            BuildProtectPage(_pages[0]);
-            BuildHuntPage(_pages[1]);
-            BuildSkillPage(_pages[2]);
-            BuildSkillPage2(_pages[3]);
+            BuildProtectPage(Pages[0]);
+            BuildHuntPage(Pages[1]);
+            BuildSkillPage(Pages[2]);
+            BuildSkillPage2(Pages[3]);
 
-            _ruleLabel = new MirLabel
+            RuleLabel = new MirLabel
             {
                 Parent = this,
                 Location = new Point(10, DialogHeight - 68),
@@ -92,7 +94,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
-            _stateLabel = new MirLabel
+            StateLabel = new MirLabel
             {
                 Parent = this,
                 Location = new Point(10, DialogHeight - 48),
@@ -100,10 +102,10 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true
             };
 
-            _startButton = MakeButton(this, "开始挂机", new Point(DialogWidth - 120, DialogHeight - 50), new Size(108, 26));
-            _startButton.Click += (o, e) => AutoPlay.Toggle();
+            StartButton = MakeButton(this, "开始挂机", new Point(DialogWidth - 120, DialogHeight - 50), new Size(108, 26));
+            StartButton.Click += (o, e) => AutoPlay.Toggle();
 
-            var shortcutHint = new MirLabel
+            ShortcutHint = new MirLabel
             {
                 Parent = this,
                 Location = new Point(10, DialogHeight - 22),
@@ -116,10 +118,15 @@ namespace Client.MirScenes.Dialogs
                 if (!Visible) return;
                 string windowKey = CMain.InputKeys.GetKey(KeybindOptions.AutoPlayWindow);
                 string toggleKey = CMain.InputKeys.GetKey(KeybindOptions.AutoPlayToggle);
-                shortcutHint.Text = (windowKey.Length == 0 ? "打开未绑定" : windowKey + " 打开") +
+                ShortcutHint.Text = (windowKey.Length == 0 ? "打开未绑定" : windowKey + " 打开") +
                     "，" + (toggleKey.Length == 0 ? "启停未绑定" : toggleKey + " 启停");
             };
 
+            Protect = Pages[0].Controls.ToArray();
+            Hunt = Pages[1].Controls.ToArray();
+            Skills = Pages[2].Controls.ToArray();
+            CloseButton.SkinPanel = InterfacePanel.AutoPlay;
+            for (int tab = 0; tab < 3; tab++) CommunityLayout.Mark(Pages[tab], InterfacePanel.AutoPlay);
             AutoPlay.StateChanged += RefreshState;
             SwitchTab(0);
         }
@@ -449,13 +456,35 @@ namespace Client.MirScenes.Dialogs
 
         #endregion
 
+        protected internal override void DrawControl()
+        {
+            int style = AutoPlay.Panel.ClassicStyle ? 1 : 0;
+            if (_activeTab >= 3 || InterfaceImages.Current?.TryDrawPanel(InterfacePanel.AutoPlay, this, style) != true)
+                base.DrawControl();
+        }
+
+        private void ApplyLayout(bool keepOnScreen = false)
+        {
+            if (_activeTab < 3)
+            {
+                int state = _activeTab + (AutoPlay.Panel.ClassicStyle ? 3 : 0);
+                keepOnScreen |= LayoutStore.Apply(this, nameof(AutoPlayDialog), CommunityLayouts.States(nameof(AutoPlayDialog))[state], 0) > 0;
+            }
+            if (keepOnScreen)
+                Location = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - Size.Width)),
+                    Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
+        }
+
         private void SwitchTab(int index)
         {
-            for (int i = 0; i < _pages.Length; i++)
+            LayoutStore.Restore(this);
+            _activeTab = index;
+            for (int i = 0; i < Pages.Length; i++)
             {
-                _pages[i].Visible = i == index;
-                _tabButtons[i].BackColour = i == index ? ActiveTabColour : ButtonColour;
+                Pages[i].Visible = i == index;
+                TabButtons[i].BackColour = i == index ? ActiveTabColour : ButtonColour;
             }
+            ApplyLayout();
         }
 
         internal void RequestWindow(ServerPackets.AutoPlayWindowRequest request)
@@ -483,23 +512,23 @@ namespace Client.MirScenes.Dialogs
 
         private void ApplyPanel()
         {
+            LayoutStore.Restore(this);
             var rules = AutoPlay.Panel;
             bool classic = rules.ClassicStyle;
-            _title.Text = (classic ? "内挂设置 · 侧栏" : "内挂设置") + (rules.LockSettings ? "（只读）" : "");
-            for (int i = 0; i < _pages.Length; ++i)
+            TitleLabel.Text = (classic ? "内挂设置 · 侧栏" : "内挂设置") + (rules.LockSettings ? "（只读）" : "");
+            for (int i = 0; i < Pages.Length; ++i)
             {
-                _pages[i].Enabled = !rules.LockSettings;
-                _tabButtons[i].Location = classic ? new Point(8, 44 + i * 32) : new Point(10 + i * 72, 30);
-                _pages[i].Location = classic ? new Point(86, 42) : new Point(8, 58);
+                Pages[i].Enabled = !rules.LockSettings;
+                TabButtons[i].Location = classic ? new Point(8, 44 + i * 32) : new Point(10 + i * 72, 30);
+                Pages[i].Location = classic ? new Point(86, 42) : new Point(8, 58);
             }
             int width = classic ? DialogWidth + 78 : DialogWidth;
             Size = new Size(width, DialogHeight);
             BackColour = classic ? Color.FromArgb(255, 20, 36, 44) : PanelColour;
-            _close.Location = new Point(width - 26, 3);
-            _startButton.Location = new Point(width - 120, DialogHeight - 50);
-            _ruleLabel.Size = new Size(width - 20, 18);
-            Location = new Point(Math.Clamp(Location.X, 0, Math.Max(0, Settings.ScreenWidth - width)),
-                Math.Clamp(Location.Y, 0, Math.Max(0, Settings.ScreenHeight - DialogHeight)));
+            CloseButton.Location = new Point(width - 26, 3);
+            StartButton.Location = new Point(width - 120, DialogHeight - 50);
+            RuleLabel.Size = new Size(width - 20, 18);
+            ApplyLayout(keepOnScreen: true);
         }
 
         public void RefreshState()
@@ -509,8 +538,8 @@ namespace Client.MirScenes.Dialogs
 
             if (!AutoPlay.ServerAllowAttack)
             {
-                _ruleLabel.Text = string.IsNullOrEmpty(AutoPlay.ServerMessage) ? "本地图禁止挂机" : AutoPlay.ServerMessage;
-                _ruleLabel.ForeColour = Color.OrangeRed;
+                RuleLabel.Text = string.IsNullOrEmpty(AutoPlay.ServerMessage) ? "本地图禁止挂机" : AutoPlay.ServerMessage;
+                RuleLabel.ForeColour = Color.OrangeRed;
             }
             else
             {
@@ -518,13 +547,13 @@ namespace Client.MirScenes.Dialogs
                 string text = $"本地图可以挂机，最大半径 {AutoPlay.ServerMaxRadius} 格";
                 if (Cfg.Radius > AutoPlay.ServerMaxRadius) text += $"（你设了 {Cfg.Radius}，按 {radius} 算）";
                 if (!AutoPlay.ServerAllowPotion) text += "，不能自动喝药";
-                _ruleLabel.Text = text;
-                _ruleLabel.ForeColour = AutoPlay.ServerAllowPotion ? Color.LightGray : Color.Orange;
+                RuleLabel.Text = text;
+                RuleLabel.ForeColour = AutoPlay.ServerAllowPotion ? Color.LightGray : Color.Orange;
             }
 
-            _stateLabel.Text = AutoPlay.Hunting ? "状态：挂机中" : "状态：未挂机";
-            _stateLabel.ForeColour = AutoPlay.Hunting ? Color.LimeGreen : Color.LightGray;
-            _startButton.Text = AutoPlay.Hunting ? "停止挂机" : "开始挂机";
+            StateLabel.Text = AutoPlay.Hunting ? "状态：挂机中" : "状态：未挂机";
+            StateLabel.ForeColour = AutoPlay.Hunting ? Color.LimeGreen : Color.LightGray;
+            StartButton.Text = AutoPlay.Hunting ? "停止挂机" : "开始挂机";
         }
 
         public override void Show()

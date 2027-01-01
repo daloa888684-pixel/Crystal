@@ -17,6 +17,7 @@ namespace Client.MirScenes.Dialogs
         private const int DialogWidth = 300, DialogHeight = 300;
 
         private readonly MirLabel TitleLabel, HintLabel;
+        private readonly MirLabel GradeLabel, TypeLabel, LevelLabel, LevelTo, LevelHint;
         private readonly MirButton CloseButton;
         private readonly MirCheckBox[] GradeBoxes = new MirCheckBox[RecycleOptions.GradeCount];
         private readonly MirCheckBox[] TypeBoxes = new MirCheckBox[RecycleOptions.CategoryCount];
@@ -77,7 +78,7 @@ namespace Client.MirScenes.Dialogs
             CloseButton.Click += (o, e) => Hide();
 
             //品质：两行三列
-            CreateRowLabel(ClientTextKeys.RecycleGradeLabel, 34);
+            GradeLabel = CreateRowLabel(ClientTextKeys.RecycleGradeLabel, 34);
             for (int i = 0; i < GradeBoxes.Length; i++)
             {
                 GradeBoxes[i] = CreateCheckBox(Text(GradeKeys[i]), new Point(62 + (i % 3) * 76, 34 + (i / 3) * 20));
@@ -86,7 +87,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             //类型：三行三列
-            CreateRowLabel(ClientTextKeys.RecycleTypeLabel, 82);
+            TypeLabel = CreateRowLabel(ClientTextKeys.RecycleTypeLabel, 82);
             for (int i = 0; i < TypeBoxes.Length; i++)
             {
                 TypeBoxes[i] = CreateCheckBox(Text(TypeKeys[i]), new Point(62 + (i % 3) * 76, 82 + (i / 3) * 20));
@@ -95,9 +96,9 @@ namespace Client.MirScenes.Dialogs
             }
 
             //等级范围
-            CreateRowLabel(ClientTextKeys.RecycleLevelLabel, 152);
+            LevelLabel = CreateRowLabel(ClientTextKeys.RecycleLevelLabel, 152);
             MinLevelBox = CreateNumberBox(new Point(80, 150));
-            new MirLabel
+            LevelTo = new MirLabel
             {
                 Parent = this,
                 Location = new Point(124, 152),
@@ -107,7 +108,7 @@ namespace Client.MirScenes.Dialogs
                 NotControl = true,
             };
             MaxLevelBox = CreateNumberBox(new Point(146, 150));
-            new MirLabel
+            LevelHint = new MirLabel
             {
                 Parent = this,
                 Location = new Point(190, 152),
@@ -140,6 +141,12 @@ namespace Client.MirScenes.Dialogs
             RecycleButton = CreateTextButton(Text(ClientTextKeys.RecycleNow), new Point(164, 262));
             RecycleButton.ForeColour = Color.Gold;
             RecycleButton.Click += (o, e) => Send(true);
+            CommunityLayout.Bind(this, InterfacePanel.Recycle);
+        }
+
+        protected internal override void DrawControl()
+        {
+            if (InterfaceImages.Current?.TryDrawPanel(InterfacePanel.Recycle, this) != true) base.DrawControl();
         }
 
         private static string Text(ClientTextKeys key)
@@ -147,9 +154,9 @@ namespace Client.MirScenes.Dialogs
             return GameLanguage.ClientTextMap.GetLocalization(key);
         }
 
-        private void CreateRowLabel(ClientTextKeys key, int y)
+        private MirLabel CreateRowLabel(ClientTextKeys key, int y)
         {
-            new MirLabel
+            return new MirLabel
             {
                 Parent = this,
                 Location = new Point(14, y),

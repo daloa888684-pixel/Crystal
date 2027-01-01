@@ -122,6 +122,7 @@ namespace Client.MirScenes.Dialogs
                 }
             }
             #endregion
+            CommunityLayout.Bind(this, InterfacePanel.Trade, () => GameScene.User?.TradeLocked == true ? "已锁定" : "未锁定");
         }
 
         // 服务端扣了钱才算放上去，不收的不能显示成放了
@@ -146,6 +147,8 @@ namespace Client.MirScenes.Dialogs
             {
                 ConfirmButton.Index = 520;
             }
+
+            CommunityLayout.Reload(this, lockState ? "已锁定" : "未锁定");
 
             //if (!cancelled)
             //{
@@ -266,6 +269,7 @@ namespace Client.MirScenes.Dialogs
                 }
             }
             #endregion
+            CommunityLayout.Bind(this, InterfacePanel.Trade);
         }
 
         public void RefreshInterface()

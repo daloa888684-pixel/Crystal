@@ -3,7 +3,8 @@ using static SampleLibrary;
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
-bool panels = args is ["--主界面布局"] or ["--常用窗口布局"];
+bool panels = args is ["--主界面布局"] or ["--常用窗口布局"] or ["--社交窗口布局"];
+if (args.Length > 0 && !entry && !measure && !images && !panels)
 if (args.Length > 0 && !measure && !images && !panels)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
@@ -24,6 +25,7 @@ try
         try
         {
             if (args[0] == "--常用窗口布局") WindowLayoutChecks.Run(root);
+            else if (args[0] == "--社交窗口布局") CommunityLayoutChecks.Run(root);
             else PanelLayoutChecks.Run(root);
         }
         catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }

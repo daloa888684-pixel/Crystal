@@ -219,7 +219,13 @@ namespace Client.MirScenes.Dialogs
             {
                 RankList[i] = new List<RankCharacterInfo>();
             }
+            CommunityLayout.Bind(this, InterfacePanel.Ranking, () => LayoutState);
         }
+
+        private string LayoutState => RankType switch
+        {
+            0 => "全部", 1 => "战士", 2 => "法师", 3 => "道士", _ => null
+        };
 
         public void Process()
         {
@@ -306,6 +312,7 @@ namespace Client.MirScenes.Dialogs
             }
 
             RowOffset = 0;
+            CommunityLayout.Reload(this, LayoutState);
             RequestRanks(RankType);
         }
 
