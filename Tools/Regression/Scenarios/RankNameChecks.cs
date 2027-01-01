@@ -39,6 +39,8 @@ internal sealed class RankNameFixture : FixtureProfile
         File.Copy(Path.Combine(Settings.MapPath, "regression.map"), Path.Combine(Settings.MapPath, "no-names.map"), true);
         GuideScript(OldGomPages.Script(
             ("显示", "", "MOV U7 5\n" + @"SETRANKLEVELNAME <$LEVEL>级%S\<$RELEVEL>转·<$TITLE>\战绩:<$STR(U7)>", "好"),
+            ("原爆率", "", @"SETRANKLEVELNAME %s\爆率:<$KILLMONBURSTRATE>", "好"),
+            ("改爆率", "", "KILLMONBURSTRATE 250 60\n" + @"SETRANKLEVELNAME %s\爆率:<$KILLMONBURSTRATE>", "好"),
             ("改级", "", "CHANGELEVEL 42", "好"),
             ("降级", "", "CHANGELEVEL 39", "好"),
             ("称号", "", "CONFERTITLE 11", "好"),
@@ -49,6 +51,32 @@ internal sealed class RankNameFixture : FixtureProfile
 
 internal static partial class Scenarios
 {
+    [Scenario(1589, "名字装饰读取个人杀怪爆率")]
+    public static async Task<string> RankNameBurstRate(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        await using var lab = new Lab(root, Path.Combine(evidence, "名字装饰爆率"));
+        await lab.Start(port, token, "rank-name");
+        using var player = await Join(1, port, false, token);
+
+        static RankNameFormat Display(int rate) => RankNameFormat.Create("", $"\n爆率:{rate}");
+        async Task Show(string page, int rate)
+        {
+            await OldGomPages.Page(player, page, "好", token);
+            await player.Expect<S.ObjectExtraUpdate>(token, p => p.ObjectID == player.ObjectId &&
+                p.RankName == Display(rate), 4);
+        }
+        await Show("原爆率", 100);
+        await Show("改爆率", 250);
+
+        using var nearby = await Join(2, port, false, token);
+        var view = await nearby.Expect<S.ObjectPlayer>(token, p => p.ObjectID == player.ObjectId);
+        Check.That(view.Name == player.Name && view.TitleIndex == 0 && view.RankName == Display(250),
+            "应保留角色名并显示当前个人爆率");
+        return "默认 100、设置后 250，本人和邻近玩家读到相同的爆率装饰";
+    }
+
+
     [Scenario(1587, "角色名字装饰按等级转生称号刷新，匿名、换图、清除和重登")]
     public static async Task<string> RankNameFlow(string root, string evidence, CancellationToken token)
     {

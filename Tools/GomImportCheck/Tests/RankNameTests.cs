@@ -10,6 +10,7 @@ internal static class RankNameTests
         [
             "SETRANKLEVELNAME [王者]%s", @"setranklevelname %S\等级:<$LEVEL>\转生:<$RELEVEL>·战绩:<$STR(U7)>",
             "SETRANKLEVELNAME <$TITLE>%s·<$REBIRTH>", "SETRANKLEVELNAME %s",
+            @"SETRANKLEVELNAME %s\爆率:<$KILLMONBURSTRATE>",
             "SETRANKLEVELNAME", "SETRANKLEVELNAME 甲", "SETRANKLEVELNAME %S%s", "SETRANKLEVELNAME %d%s",
             "SETRANKLEVELNAME %s 乙", "SETRANKLEVELNAME %s<$没认出的参数>", "SETRANKLEVELNAME %s<$STR(G3)>",
             "SETRANKLEVELNAME <$STR(U10000)>%s", "SETRANKLEVELNAME <$STR(U1)%s", "SETRANKLEVELNAME %s%INPUTSTR",
@@ -22,7 +23,7 @@ internal static class RankNameTests
         {
             var found = scan.Findings.SingleOrDefault(f => f.File.EndsWith("样例店-3.txt") &&
                 f.Line == i + 3 && f.Name == "SETRANKLEVELNAME");
-            check($"名字格式第 {i + 3} 行", i < 4 ? found?.Outcome is Outcome.Ok or Outcome.Auto :
+            check($"名字格式第 {i + 3} 行", i < 5 ? found?.Outcome is Outcome.Ok or Outcome.Auto :
                 found is { Outcome: Outcome.No, Note.Length: > 0 }, $"{commands[i]} 得到 {found?.Outcome} {found?.Note}");
         }
         check("保留原始版本", source.SequenceEqual(File.ReadAllBytes(file)), file);

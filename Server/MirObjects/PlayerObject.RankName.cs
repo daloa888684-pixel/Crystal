@@ -36,6 +36,9 @@ internal sealed class RankNameTemplate
                 case "<$LEVEL>":
                     target.Add(p => p.Level.ToString(CultureInfo.InvariantCulture));
                     break;
+                case "<$KILLMONBURSTRATE>":
+                    target.Add(p => GomAdminRates.GetRate(p, GomAdminRates.RateKind.Burst).ToString(CultureInfo.InvariantCulture));
+                    break;
                 case "<$RELEVEL>": case "<$REBIRTH>": case "<$REBORN>":
                     target.Add(p => p.RebirthLevel.ToString(CultureInfo.InvariantCulture));
                     break;
