@@ -128,7 +128,7 @@ namespace Launcher
             foreach (string path in ResourcePaths.Files(root, updating: true))
             {
                 string relative = Path.GetRelativePath(root, path);
-                if (relative.StartsWith(@"Screenshots\", StringComparison.OrdinalIgnoreCase)) continue;
+                if (ResourcePaths.KeptByCleaning(relative)) continue;
                 string name = Path.GetFileName(path);
                 if (name == "Mir2Config.ini" || name == System.AppDomain.CurrentDomain.FriendlyName) continue;
                 try
