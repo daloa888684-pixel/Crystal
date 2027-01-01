@@ -39,6 +39,7 @@ namespace Launcher
 
             BackColor = Color.FromArgb(1, 0, 0);
             TransparencyKey = Color.FromArgb(1, 0, 0);
+            ApplyAppearance();
         }
 
         public static void SaveError(string ex)
@@ -477,42 +478,42 @@ namespace Launcher
 
         private void Launch_pb_MouseEnter(object sender, EventArgs e)
         {
-            Launch_pb.Image = Client.Resources.Images.Launch_Hover;
+            Launch_pb.Image = _launchArt?.Hover ?? Client.Resources.Images.Launch_Hover;
         }
 
         private void Launch_pb_MouseLeave(object sender, EventArgs e)
         {
-            Launch_pb.Image = Client.Resources.Images.Launch_Base1;
+            Launch_pb.Image = _launchArt?.Normal ?? Client.Resources.Images.Launch_Base1;
         }
 
         private void Close_pb_MouseEnter(object sender, EventArgs e)
         {
-            Close_pb.Image = Client.Resources.Images.Cross_Hover;
+            Close_pb.Image = _closeArt?.Hover ?? Client.Resources.Images.Cross_Hover;
         }
 
         private void Close_pb_MouseLeave(object sender, EventArgs e)
         {
-            Close_pb.Image = Client.Resources.Images.Cross_Base;
+            Close_pb.Image = _closeArt?.Normal ?? Client.Resources.Images.Cross_Base;
         }
 
         private void Launch_pb_MouseDown(object sender, MouseEventArgs e)
         {
-            Launch_pb.Image = Client.Resources.Images.Launch_Pressed;
+            Launch_pb.Image = _launchArt?.Pressed ?? Client.Resources.Images.Launch_Pressed;
         }
 
         private void Launch_pb_MouseUp(object sender, MouseEventArgs e)
         {
-            Launch_pb.Image = Client.Resources.Images.Launch_Base1;
+            Launch_pb.Image = _launchArt?.Normal ?? Client.Resources.Images.Launch_Base1;
         }
 
         private void Close_pb_MouseDown(object sender, MouseEventArgs e)
         {
-            Close_pb.Image = Client.Resources.Images.Cross_Pressed;
+            Close_pb.Image = _closeArt?.Pressed ?? Client.Resources.Images.Cross_Pressed;
         }
 
         private void Close_pb_MouseUp(object sender, MouseEventArgs e)
         {
-            Close_pb.Image = Client.Resources.Images.Cross_Base;
+            Close_pb.Image = _closeArt?.Normal ?? Client.Resources.Images.Cross_Base;
         }
 
         private void ProgressCurrent_pb_SizeChanged(object sender, EventArgs e)
@@ -524,24 +525,24 @@ namespace Launcher
 
         private void Config_pb_MouseDown(object sender, MouseEventArgs e)
         {
-            Config_pb.Image = Client.Resources.Images.Config_Pressed;
+            Config_pb.Image = _configArt?.Pressed ?? Client.Resources.Images.Config_Pressed;
         }
 
         private void Config_pb_MouseEnter(object sender, EventArgs e)
         {
-            Config_pb.Image = Client.Resources.Images.Config_Hover;
+            Config_pb.Image = _configArt?.Hover ?? Client.Resources.Images.Config_Hover;
         }
 
         private void Config_pb_MouseLeave(object sender, EventArgs e)
         {
-            Config_pb.Image = Client.Resources.Images.Config_Base;
+            Config_pb.Image = _configArt?.Normal ?? Client.Resources.Images.Config_Base;
         }
 
         private bool _choosingResources;
 
         private void Config_pb_MouseUp(object sender, MouseEventArgs e)
         {
-            Config_pb.Image = Client.Resources.Images.Config_Base;
+            Config_pb.Image = _configArt?.Normal ?? Client.Resources.Images.Config_Base;
             if (e.Button != MouseButtons.Right) return;
             if (ConfigForm.Visible) ConfigForm.Hide();
             _choosingResources = true;

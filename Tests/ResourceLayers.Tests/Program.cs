@@ -11,6 +11,12 @@ if (args is ["--建角职业"])
 }
 
 bool measure = args is ["--large-library-on" or "--large-library-off"];
+if (args is ["--登录器外观"])
+{
+    try { LauncherAppearanceChecks.Run(); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
 bool images = args is ["--interface-images"];
 bool panels = args is ["--主界面布局"] or ["--常用窗口布局"] or ["--社交窗口布局"];
 if (args.Length > 0 && !entry && !measure && !images && !panels)
