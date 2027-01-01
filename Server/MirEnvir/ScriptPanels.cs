@@ -22,9 +22,10 @@ public static class ScriptPanels
     internal static string IniPath => Path.Combine(Settings.ConfigPath, "ScriptPanels.ini");
 
     /// <summary>某个面板跑的某一次。跳转带着它走，当场的只归排它的那一次接着跑，过后的按名字和号找面板。</summary>
-    internal sealed class Target(string name, int instance, string page, Target outer)
+    internal sealed class Target(string name, int instance, Target outer)
     {
-        internal readonly string Name = name, Page = page;
+        internal readonly string Name = name;
+        internal string Page; //现在跑到哪一页
         internal readonly int Instance = instance;
         internal readonly Target Outer = outer;
     }
@@ -184,7 +185,7 @@ public static class ScriptPanels
             return;
         }
         for (var outer = Running(player); outer != null; outer = outer.Outer)
-            if (outer.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && outer.Page.Equals(page, StringComparison.OrdinalIgnoreCase))
+            if (outer.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && outer.Page == PageName(page))
             {
                 Problem($"{page} 这一页正在面板「{name}」里跑，又让它从头跑一遍，到此为止。请检查有没有自己开自己");
                 return;
@@ -204,9 +205,16 @@ public static class ScriptPanels
             panel.Frame = frame;
         }
         panel.Page = page;
-        Run(player, name, panel.Frame.Instance, panel, Envir.Main.DefaultNPC, page);
+        Run(player, name, panel.Frame.Instance, panel, Envir.Main.DefaultNPC, page, nested: true);
         // 出错了没跑完的新面板不占名额
         if (isNew && panel.Sent == null && open.GetValueOrDefault(name) == panel) open.Remove(name);
+    }
+
+    /// <summary>[@_页]、[@页]、@页 是同一页。带参数的连参数一起算。</summary>
+    private static string PageName(string page)
+    {
+        page = (page ?? "").Trim().Trim('[', ']');
+        return (page.StartsWith("@_") ? "@" + page[2..] : page).ToUpperInvariant();
     }
 
     private static bool TryFrame(string name, string[] args, out S.ScriptPanel frame)
@@ -250,9 +258,9 @@ public static class ScriptPanels
 
     /// <summary>
     /// 跑一页，把它的字放进这个面板。panel 是空的：面板已经关了，照样跑完，字不弹出来。
-    /// 返回有没有这一页。typed：玩家刚填完字，不用再问一遍。
+    /// 返回有没有这一页。typed：玩家刚填完字，不用再问一遍。nested：别的页正跑到一半，由它的命令开的。
     /// </summary>
-    private static bool Run(PlayerObject player, string name, int instance, Panel panel, NPCScript script, string page, bool typed = false)
+    private static bool Run(PlayerObject player, string name, int instance, Panel panel, NPCScript script, string page, bool typed = false, bool nested = false)
     {
         var outer = running;
         if (outer.Depth >= Depth)
@@ -261,7 +269,7 @@ public static class ScriptPanels
             return true;
         }
 
-        var target = new Target(name, instance, page, outer.Player == player ? outer.Panel : null);
+        var target = new Target(name, instance, outer.Player == player ? outer.Panel : null);
         running = (player, target, outer.Depth + 1);
         bool worked = false;
         try
@@ -296,13 +304,26 @@ public static class ScriptPanels
         bool Enter(NPCScript home, string link, bool answered)
         {
             string bare = link.Trim('[', ']');
-            if (!answered && bare.StartsWith("@@"))
+            target.Page = PageName(link);
+            if (Leaves(home, bare))
+            {
+                if (Current() != null) Close(player, Sessions.GetOrCreateValue(player).Open, name);
+                return true;
+            }
+            bool ask = !answered && bare.StartsWith("@@"), service = panel != null && home.IsPanelService(bare);
+            if (nested && panel != null && (ask || service))
+            {
+                // 外面那一页跑完会把填字、商店这些状态还原，等它跑完再开
+                player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Main.Time + 1, home.LoadedObjectID, home.ScriptID, "[" + bare + "]") { ScriptPanel = target });
+                return worked = true;
+            }
+            if (ask)
             {
                 worked = true;
                 if (panel != null) home.RequestPanelInput(player, target, bare);
                 return true;
             }
-            if (panel != null && home.OpenPanelService(player, bare)) return worked = true;
+            if (service && home.OpenPanelService(player, bare)) return worked = true;
             if (!home.RunPanelPage(player, link, out var speech, out var links)) return false;
             worked |= speech != null;
             // 没写 #SAY 的页只做事，面板上原来的字留着
@@ -313,6 +334,10 @@ public static class ScriptPanels
             return true;
         }
     }
+
+    /// <summary>@exit 关掉面板；@close 在脚本没自己写 [@CLOSE] 时也是。</summary>
+    private static bool Leaves(NPCScript script, string link) =>
+        link.Equals("@exit", StringComparison.OrdinalIgnoreCase) || link.Equals("@close", StringComparison.OrdinalIgnoreCase) && !script.HasFlowPage("[@CLOSE]");
 
     private static DelayedAction NextJump(PlayerObject player, Target target)
     {
@@ -394,12 +419,6 @@ public static class ScriptPanels
         long now = Envir.Main.Time;
         if (now < session.NextClick) return;
         session.NextClick = now + clickMs;
-
-        if (link.Equals("@exit", StringComparison.OrdinalIgnoreCase) || link.Equals("@close", StringComparison.OrdinalIgnoreCase) && !(Envir.Main.Scripts.GetValueOrDefault(panel.Script)?.HasFlowPage("[@CLOSE]") == true))
-        {
-            Close(player, session.Open, packet.Name);
-            return;
-        }
 
         if (!Envir.Main.Scripts.TryGetValue(panel.Script, out var script)) return;
         ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算，和点 NPC 对话一样

@@ -16,7 +16,7 @@ namespace Client.MirScenes.Dialogs
         private S.ScriptPanel _panel, _panelNext;
         private bool _panelPlaced, _panelImage;
         private Point _panelHome, _panelOffset;
-        private long _panelClick;
+        private long _panelClick, _panelShown;
 
         internal static NPCDialog CreatePanel(GameScene scene) => new() { Parent = scene, SkinPanel = InterfacePanel.None, Visible = false, Sort = false };
 
@@ -36,6 +36,7 @@ namespace Client.MirScenes.Dialogs
             _panelNext = null;
             bool same = _panel == frame;
             if (!same && (_panel == null || _panel.Instance != frame.Instance || _panel.Anchor != frame.Anchor || frame.Reset)) _panelPlaced = false;
+            if (!same) _panelShown = CMain.Time;
             _panel = frame;
             HideTooltip(); // 旧的字没了，它带出来的说明也收掉
             BigButtons.Clear();

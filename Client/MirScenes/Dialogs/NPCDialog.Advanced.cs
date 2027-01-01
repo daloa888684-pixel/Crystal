@@ -103,7 +103,7 @@ namespace Client.MirScenes.Dialogs
                 case "COUNTDOWN":
                     {
                         int seconds = Math.Clamp(tag.GetInt("seconds", 10), 0, 86400);
-                        long end = CMain.Time + seconds * 1000L;
+                        long end = (_panel == null ? CMain.Time : _panelShown) + seconds * 1000L; // 面板因为余额变了重画，倒计时接着数
                         string text = tag.Get("text", "剩余 %d 秒");
                         var label = new MirLabel
                         {

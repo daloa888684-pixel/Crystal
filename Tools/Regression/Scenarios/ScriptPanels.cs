@@ -277,6 +277,61 @@ internal static partial class Scenarios
         #ACT
         CALL PanelExt
 
+        [@_CustomCommand(RevMore)]
+        #ACT
+        ADDDLG 丁 0 -1 0 10:20 0:0 0 @丁
+
+        [@丁]
+        #SAY
+        丁首页
+        <1/@开改名> <2/@领> <3/@走了> <4/@等刷>
+
+        [@开改名]
+        #ACT
+        ADDDLG 改名 0 -1 0 10:20 0:0 0 @改名
+
+        [@改名]
+        #ACT
+        GOTO @@InputString1
+
+        [@领]
+        #IF
+        CHECK [351] 1
+        #SAY
+        领过了
+        <回/@丁>
+        #ELSEACT
+        GOTO @真领
+
+        [@真领]
+        #ACT
+        SET [351] 1
+        REFRESHDLG 丁 @领
+
+        [@走了]
+        #ACT
+        GOTO @exit
+
+        [@等刷]
+        #ACT
+        DELAYGOTO 1 @刷自己
+
+        [@刷自己]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:刷了一遍" System
+        REFRESHDLG 丁 @刷自己
+
+        [@_CustomCommand(RevNest)]
+        #SAY
+        前半段
+        <接着说/@接着说>
+        #ACT
+        ADDDLG 丙 0 -1 0 10:20 0:0 0 @跳仓库
+        #IF
+        CHECKLEVELEX > 0
+        #SAY
+        后半段
+
         """;
 
     [Scenario(1693, "脚本面板：跳转、填字、收不到、关掉以后、死了、别的脚本里的页")]
@@ -340,6 +395,33 @@ internal static partial class Scenarios
         await Panel("甲");
         await Silent("给钱页跑了", 600, "钱没收到，前面排的 GOTO 还是跑了");
 
+        // 面板里开面板、领完刷自己、跳 @exit
+        await bot.Chat("@RevMore", token);
+        var four = await Panel("丁");
+        await Click(four, "@开改名");
+        ask = await bot.Expect<S.NPCRequestInput>(token);
+        await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "新名" }, token);
+        await Heard("填了新名");
+        await Click(four, "@领");
+        Check.That((await Panel("丁")).Lines[0] == "领过了", "领完刷新自己这一页，没有显示领过了");
+        await Click(four, "@丁");
+        await Panel("丁");
+        await Click(four, "@等刷");
+        await Heard("刷了一遍");
+        await Silent("刷了一遍", 600, "自己刷自己，整页多做了一遍");
+        await Click(four, "@走了");
+        Check.That(!(await Panel("丁")).Open, "GOTO @exit 没有关掉面板");
+
+        // 对话跑到一半开的面板去开仓库，对话前后两段都在
+        await Drain();
+        await bot.Chat("@RevNest", token);
+        var halves = await bot.Expect<S.NPCResponse>(token, p => p.Page.Count > 0);
+        Check.That(halves.Page.Contains("前半段") && halves.Page.Contains("后半段"), "对话里开面板，对话的字少了：" + string.Join("|", halves.Page));
+        await bot.Expect<S.NPCStorage>(token);
+        await Panel("改名");
+        await Panel("丙");
+        await Drain();
+
         // 普通对话开着，面板关掉以后才到的页：照样跑完，不弹字，也不动普通对话
         await Click(two, "@开甲");
         await Panel("甲");
@@ -370,7 +452,7 @@ internal static partial class Scenarios
 
         await old.Ping(token);
         Check.That(!old.HasBuffered<S.ScriptPanel>(_ => true) && old.ClosedReason == null, "旁观的老客户端收到了面板");
-        return $"跳仓库、跳填字都照常；别的脚本里的页能接着点；收不到钱不跑后面的；面板关掉以后到的页跑完不弹字，也不动普通对话；人死了不接着跑；旁观的人收不到；600 页互相连着，开服 {started / 1000.0:0.0} 秒";
+        return $"跳仓库、跳填字都照常；别的脚本里的页能接着点；收不到钱不跑后面的；面板关掉以后到的页跑完不弹字，也不动普通对话；人死了不接着跑；面板里开面板也能填字，领完刷自己、跳 @exit 都对；旁观的人收不到；600 页互相连着，开服 {started / 1000.0:0.0} 秒";
 
         async Task Untouched(string what)
         {

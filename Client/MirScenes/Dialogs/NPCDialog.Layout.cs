@@ -146,8 +146,10 @@ namespace Client.MirScenes.Dialogs
             LayoutWindowApply();
         }
 
-        private static Size ClampPanel(Size s)
+        private Size ClampPanel(Size s)
         {
+            if (_panel != null) // 挂在屏幕上的常是一个小图标，多大就是多大，不然空白处会挡住地图
+                return new Size(Math.Clamp(s.Width, 1, NpcLayout.MaxPanelWidth), Math.Clamp(s.Height, 1, NpcLayout.MaxPanelHeight));
             int w = Math.Min(NpcLayout.MaxPanelWidth, Math.Max(NpcLayout.MinPanelWidth, s.Width));
             int h = Math.Min(NpcLayout.MaxPanelHeight, Math.Max(NpcLayout.MinPanelHeight, s.Height));
             return new Size(w, h);

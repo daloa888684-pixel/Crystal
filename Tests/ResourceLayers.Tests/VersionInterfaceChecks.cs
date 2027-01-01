@@ -362,13 +362,19 @@ internal static class VersionInterfaceChecks
         one.Hide();
         Check(!one.Visible, "面板自己收起，不去关别的窗口");
 
+        // 搬来的脚本把底写在内容里：小图标多大，面板就多大
+        var icon = Frame("图标", 5, "<Panel|width=40|height=24>", "<Button|x=0|y=0|text=领|link=@领>");
+        icon.Image = -1;
+        scene.ReceiveScriptPanel(icon);
+        Check(Find("图标").Size == new Size(40, 24) && !Find("图标").IsMouseOver(new Point(760, 60)), $"小图标的面板不撑大 {Find("图标").Size}");
+
         var odd = Frame("三", 3, "没有图");
         odd.Library = "没有的图库";
         scene.ReceiveScriptPanel(odd);
         Check(Find("三") is { DrawImage: false, Visible: true } && File.ReadAllText("Error.txt").Contains("没有的图库/336 找不到"), "图找不到只显示字，写进日志");
 
         // 余额变了只重画写着余额的面板，普通对话不动，拖走的不拉回来
-        var money = Frame("钱", 4, "余额 \uE0000\uE001");
+        var money = Frame("钱", 4, "余额 \uE0000\uE001", "<COUNTDOWN|seconds=60|text=剩 %d>");
         money.Reset = true;
         const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         var balances = typeof(GameScene).GetField("_currencies", Hidden);
@@ -383,7 +389,7 @@ internal static class VersionInterfaceChecks
         Check(purse.TextLabel[0].Text == "余额 77" && empty != "余额 77" && purse.Location == new Point(200, 200) && talk.TextLabel[0].Text == "普通对话", $"余额变了面板跟着变 {purse.TextLabel[0].Text}");
         balances.SetValue(scene, before);
 
-        foreach (string name in new[] { "一", "二", "三", "钱", "没开过" }) scene.ReceiveScriptPanel(new ServerPackets.ScriptPanel { Name = name });
+        foreach (string name in new[] { "一", "二", "三", "钱", "图标", "没开过" }) scene.ReceiveScriptPanel(new ServerPackets.ScriptPanel { Name = name });
         Check(scene.Controls.Count == chrome && one.IsDisposed && two.IsDisposed, $"关掉以后什么都不剩 {scene.Controls.Count - chrome}");
 
         Check(NPCDialog.Fit(10, 100, 1024, 1920) == 10 && NPCDialog.Fit(462, 100, 1024, 1920) == 910 && NPCDialog.Fit(900, 100, 1024, 1920) == 1796 && NPCDialog.Fit(900, 100, 0, 1920) == 900, "小画面的坐标搬到大画面");

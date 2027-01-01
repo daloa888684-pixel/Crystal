@@ -78,12 +78,16 @@ public partial class NPCScript
         return links;
     }
 
+    private NPCPage PanelService(string key) =>
+        IsServicePage(key) ? NPCPages.FirstOrDefault(known => string.Equals(known.Key, key, StringComparison.OrdinalIgnoreCase)) : null;
+
+    internal bool IsPanelService(string link) => PanelService("[" + link.ToUpperInvariant() + "]") != null;
+
     /// <summary>面板上点了 [@BUY] [@STORAGE] 这类引擎自带的页：照普通对话开窗口。</summary>
     internal bool OpenPanelService(PlayerObject player, string link)
     {
         string key = "[" + link.ToUpperInvariant() + "]";
-        if (!IsServicePage(key)) return false;
-        var page = NPCPages.FirstOrDefault(known => string.Equals(known.Key, key, StringComparison.OrdinalIgnoreCase));
+        var page = PanelService(key);
         if (page == null) return false;
 
         using var run = ScriptRun.Begin();
