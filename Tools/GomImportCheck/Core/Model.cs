@@ -62,6 +62,7 @@ public sealed class ScanResult
     public SortedDictionary<string, string> Output { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> Encodings { get; } = [];
     public int ScriptFiles { get; set; }
+    public int? MapCount { get; internal set; }
     /// <summary>改好的脚本再交给引擎载入一遍的结果。</summary>
     public int LoadedScripts { get; set; }
     public List<(string File, string Message)> LoadProblems { get; } = [];

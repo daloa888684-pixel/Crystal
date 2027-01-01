@@ -15,6 +15,7 @@ if (args is ["--成品试开"]) return SafetyTests.ProductHost();
 if (QuickTrial.Handles(args)) return QuickTrial.Command(args);
 if (args is ["--双击道具试开"]) return await ItemUseTests.Host();
 if (args is ["--个人菜单试开"]) return ScriptButtonTests.Host();
+if (args is ["--批量版本", var batchSamples, var batchOriginal]) return BatchScannerTests.Run(batchSamples, batchOriginal);
 
 // 不带参数：跑全部测试。
 // --样例 文件夹：在那里生成一个自己写的样例版本，可以拿来试工具。

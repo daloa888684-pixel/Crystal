@@ -40,6 +40,8 @@ public static class Scanner
         using var engine = new Engine();
         var data = new DataConverter(engine, result);
         data.ReadMaps();
+        if (version.Find("MapInfo.txt") != null && !result.Encrypted.Concat(result.Unreadable).Any(f => f.Name == "MapInfo.txt"))
+            result.MapCount = data.Maps.Count;
         var rewriter = new Rewriter(engine, data.Maps, result.Pictures);
         result.Purpose = rewriter.Purpose;
         progress("检查脚本…");

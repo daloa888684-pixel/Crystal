@@ -16,6 +16,7 @@ internal sealed class MainForm : Form
     private readonly TabControl _pages = new() { Dock = DockStyle.Fill };
     private readonly ImportPage _import = new() { Dock = DockStyle.Fill };
     private readonly QuickPage _quick = new() { Dock = DockStyle.Fill };
+    private readonly BatchPage _batch = new() { Dock = DockStyle.Fill };
     private bool _busy;
     private string _report = "";
 
@@ -31,14 +32,15 @@ internal sealed class MainForm : Form
         BuildLayout();
 
         // 第一页直接检查，另外两页拖入后只填路径，等用户点按钮。
-        foreach (Control target in new Control[] { this, _import, _quick })
+        foreach (Control target in new Control[] { this, _import, _quick, _batch })
         {
-            target.DragEnter += (_, e) => e.Effect = !_busy && !_import.Busy && !_quick.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+            target.DragEnter += (_, e) => e.Effect = !_busy && !_import.Busy && !_quick.Busy && !_batch.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
             target.DragDrop += async (_, e) =>
             {
                 if (e.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
-                if (_busy || _import.Busy || _quick.Busy) return;
-                if (_pages.SelectedIndex == 2) _quick.Version = paths[0];
+                if (_busy || _import.Busy || _quick.Busy || _batch.Busy) return;
+                if (_pages.SelectedIndex == 3) _batch.ParentFolder = paths[0];
+                else if (_pages.SelectedIndex == 2) _quick.Version = paths[0];
                 else if (_pages.SelectedIndex == 1) _import.Version = paths[0];
                 else await ScanAsync(paths[0]);
             };
@@ -48,8 +50,8 @@ internal sealed class MainForm : Form
             Show("把版本文件夹拖进来就开始", "拖整个服务端文件夹最好（里面有 Mir200 和 Mud2），只拖 Mir200 或者 Envir 也行。原来的文件只读，不会改。");
             if (start != null) await ScanAsync(start);
         };
-        _pages.Deselecting += (_, e) => { if (_quick.Busy) e.Cancel = true; };
-        _pages.Selecting += (_, e) => { if (e.TabPageIndex == 2 && (_busy || _import.Busy)) e.Cancel = true; };
+        _pages.Deselecting += (_, e) => { if (_quick.Busy || _batch.Busy) e.Cancel = true; };
+        _pages.Selecting += (_, e) => { if (e.TabPageIndex is 2 or 3 && (_busy || _import.Busy)) e.Cancel = true; };
         FormClosing += (_, e) =>
         {
             if (_quick.Busy)
@@ -58,7 +60,7 @@ internal sealed class MainForm : Form
                 _quick.WaitToClose();
                 return;
             }
-            e.Cancel = (_busy || _import.Busy) && MessageBox.Show(this, "还没做完，要关掉吗？正式服和原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
+            e.Cancel = (_busy || _import.Busy || _batch.Busy) && MessageBox.Show(this, "还没做完，要关掉吗？正式服和原来的版本文件不受影响。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
         };
     }
 
@@ -118,7 +120,9 @@ internal sealed class MainForm : Form
         move.Controls.Add(_import);
         var quick = new TabPage("3 一键转") { UseVisualStyleBackColor = true };
         quick.Controls.Add(_quick);
-        _pages.TabPages.AddRange([check, move, quick]);
+        var batch = new TabPage("多版本对比") { UseVisualStyleBackColor = true, Padding = new Padding(8) };
+        batch.Controls.Add(_batch);
+        _pages.TabPages.AddRange([check, move, quick, batch]);
         Padding = new Padding(6);
         Controls.Add(_pages);
     }
