@@ -114,7 +114,11 @@ public sealed partial class ScriptConverter
     {
         foreach (string folder in new[] { "Defines", "QuestDiary" })
             foreach (var (name, path) in _version.Files.Where(f => f.Name.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase) && f.Name.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)))
-                if (Open(name, path, false) is { } file) ReadConstants(file.Lines);
+                if (Open(name, path, false) is { } file)
+                {
+                    ReadConstants(file.Lines);
+                    ReadPaddingWidths(name, file.Lines);
+                }
         if (_version.Find("UserCmd.txt") is { } commands && Open("UserCmd.txt", commands, false) is { } list)
             foreach (string line in list.Lines.Where(l => !TextFile.Skip(l)))
                 if (TextFile.Columns(line) is [var text, var number, ..]) _userCommands.TryAdd(number, text);
@@ -181,7 +185,12 @@ public sealed partial class ScriptConverter
         foreach (var (_, text) in _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines))
             foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
         _rewriter.Items = _result.Database.ItemNames;
-        foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
+        foreach (var doc in _docs.Values)
+        {
+            var lines = doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text));
+            ReadConstants(lines);
+            ReadPaddingWidths(doc.Name, lines);
+        }
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         PrepareButtons(server);
         PrepareOnlineNames();
@@ -641,7 +650,7 @@ public sealed partial class ScriptConverter
                 return;
             }
             line = FixLinks(line);
-            var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
+            var rewrite = (!check ? RewritePaddingWidth(line, doc.Name, robot) ?? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);
