@@ -200,6 +200,7 @@ public sealed partial class Rewriter
     private void CheckMeanings(Dictionary<string, Func<string[], string, Plan?>> rules)
     {
         foreach (string name in PlacedChecks) rules[name] = Placed(0, true, name == "CHECKITEMSTATE" ? StateItem : null);
+        rules["CHECKCUSTOMITEMVALUE"] = Placed(0, true, CustomLine);
         rules["CHECKSTATEVALUE"] = Named(Poison, "中毒的种类", true);
         rules["CHECKATTACKMODE"] = Named(Attack, "攻击模式", true);
         rules["CHECKPOSEGENDER"] = Named(text => text.ToUpperInvariant() switch { "MAN" => "男", "WOMAN" => "女", _ => text }, "性别", true);

@@ -30,6 +30,7 @@ public partial class NPCSegment
         AddClassicGomPlayer(table);
         AddClassicGomCombat(table);
         AddClassicGomValues(table);
+        AddCustomTooltipChecks(table);
         AddClassicGomState(table);
         AddClassicGomPlaces(table);
         AddClassicGomTriggers(table);

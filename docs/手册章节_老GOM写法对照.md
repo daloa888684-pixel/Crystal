@@ -202,6 +202,7 @@
 | 加泡点 | `GAMEPOINT + 100` | 能用 | 同左 | 金刚石 GAMEDIAMOND、灵符 GAMEGIRD、荣誉 GAMEGLORY、声望 CREDITPOINT 一样。扣的时候不够，一点都不扣，停在这一行。 |
 | 定时加元宝 | `AUTOADDGAMEGOLD START 60 1` | 要改写 | `SETONTIMER 9 60` | 开个 60 秒的定时器，在 [@OnTimer9] 里写 GIVECREDIT 1。停用 SETOFFTIMER 9。照抄这一步不会做，日志会报错。 |
 | 收刚查的那件 | `TAKECHECKITEM` | 没有 | — | 再写一遍物品名去收。照抄这一步不会做，日志会报错。 |
+| 比较装备自定义行 | CHECKCUSTOMITEMVALUE 位置 行号 比较符 数值 | 支持 | 按位置读取装备的自定义行，和指定数值比较。行号从 0 开始。没设置的行按 0 比较，位置没有装备时不通过。 |
 | 改装备附加属性 | `CHANGEITEMADDVALUE 1 0 + 5` | 认得，意思不一样 | `CHANGEITEMADDVALUE 武器 攻击 + 5` | 照抄不报错，但会改到别的部位、别的属性。位置和属性写中文名。 |
 | 装备改名 | `CHANGEITEMNAME 1 我的屠龙` | 认得，意思不一样 | `CHANGEITEMNAME 武器 我的屠龙` | 照抄不报错，但 1 在这里是衣服，改到衣服上去了。写中文名。 |
 | 装备名字改颜色 | `CHANGEITEMNAMECOLOR 1 250` | 认得，意思不一样 | `CHANGEITEMNAMECOLOR 武器 250` | 照抄不报错，但 1 在这里是衣服。写中文名。 |

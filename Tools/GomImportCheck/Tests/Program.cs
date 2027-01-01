@@ -7,6 +7,28 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (args is ["--自定义装备值判断"])
+{
+    using var engine = new Engine();
+    var rewriter = new Rewriter(engine, []);
+    void CheckCustomValue(string script, Outcome outcome, string? expected = null)
+    {
+        var result = rewriter.Line(script, true);
+        if (result.Outcome != outcome || expected != null && !result.Lines.SequenceEqual(new[] { expected }))
+            throw new InvalidOperationException($"自定义装备值判断未通过：{script}");
+    }
+
+    CheckCustomValue("CHECKCUSTOMITEMVALUE 1 0 > 8", Outcome.Auto, "CHECKCUSTOMITEMVALUE 武器 0 > 8");
+    CheckCustomValue("CHECKCUSTOMITEMVALUE -1 9 = 0", Outcome.Ok);
+    CheckCustomValue("CHECKCUSTOMITEMVALUE -1 10 = 0", Outcome.No);
+    CheckCustomValue("CHECKCUSTOMITEMVALUE -2 0 = 0", Outcome.No);
+    CheckCustomValue("CHECKCUSTOMITEMVALUE 框 0 <= 8", Outcome.Ok);
+    CheckCustomValue("CHECKCUSTOMITEMVALUE 武器 0 ? 8", Outcome.Auto, "CHECKCUSTOMITEMVALUE 武器 0 >= 8");
+    CheckCustomValue("CHECKCUSTOMITEMVALUE 武器 0 ?? 8", Outcome.No);
+    Console.WriteLine("自定义装备值的七种导入检查通过");
+    return 0;
+}
+
 if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();

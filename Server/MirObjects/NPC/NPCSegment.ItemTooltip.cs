@@ -6,6 +6,36 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
+        private static void AddCustomTooltipChecks(Dictionary<string, ClassicGomCommand> table)
+        {
+            table["CHECKCUSTOMITEMVALUE"] = new("CHECKCUSTOMITEMVALUE 武器 行号 > 数值",
+                args => ClassicGomFirstError(
+                    ClassicGomCompareAt(args, 2),
+                    ClassicGomCount(args, 4, 4),
+                    args.Count > 0 && !ItemBoxSystem.IsBoxSlot(args[0]) && StrengthenSystem.ParseSlot(args[0]) < 0
+                        ? "装备位置必须是已有的装备位或物品框" : null,
+                    ClassicGomNumberAt(args, 1, 0, CustomItemTooltip.MaxLines - 1, "自定义行号"),
+                    ClassicGomNumberAt(args, 3, int.MinValue, int.MaxValue, "比较数值")),
+                Check: call =>
+                {
+                    if (!call.Number(1, 0, CustomItemTooltip.MaxLines - 1, "自定义行号", out long slot) ||
+                        !call.Number(3, int.MinValue, int.MaxValue, "比较数值", out long wanted))
+                        return false;
+
+                    var item = ItemBoxSystem.GetItem(call.Player, call.Name(0), out _);
+                    if (item?.Info == null || item.UniqueID == 0 || item.Count != 1 ||
+                        !ItemBoxSystem.IsEquipment(item.Info.Type))
+                    {
+                        // 空位时连反选都不通过，避免把没放装备当成属性符合。
+                        call.Stop();
+                        return false;
+                    }
+
+                    int value = ItemTooltipStore.Find(item)?.Lines.Find(line => line.Slot == slot)?.Value ?? 0;
+                    return call.Compare(2, value, wanted);
+                });
+        }
+
         private static bool ParseCustomTooltipAct(List<NPCActions> actions, string[] parts)
         {
             switch (parts[0].ToUpperInvariant())
