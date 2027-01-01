@@ -314,6 +314,7 @@ namespace Client.MirScenes.Dialogs
 
         public void NewText(List<string> lines, bool resetIndex = true, bool preservePosition = false)
         {
+            LayoutStore.Restore(this);
             Size = TrueSize;
 
             if (resetIndex)
@@ -462,6 +463,9 @@ namespace Client.MirScenes.Dialogs
             }
 
             LayoutApply(); //自定面板大小（claude/npc-text-layout）
+            // 脚本自定义面板和大选项页按内容算大小，不能再套普通对话框。
+            if (!HasLayout && BigButtons.Count == 0)
+                LayoutStore.Apply(this, nameof(NPCDialog), lines.Count > MaximumLines ? "长页" : "短页", 0);
         }
 
         private void NewButton(string text, string key, Point p, string link = "")
@@ -1395,6 +1399,14 @@ namespace Client.MirScenes.Dialogs
                 Cells[i].Recipe = PType == PanelType.Craft;
             }
 
+            LayoutStore.Restore(this);
+            string state = PType switch
+            {
+                PanelType.BuySub => "子店",
+                PanelType.Craft => "制作列表",
+                _ => "主店"
+            };
+            LayoutStore.Apply(this, nameof(NPCGoodsDialog), state, 0);
             _taxNotice.Visible = !UsePearls && PType != PanelType.Craft && GameScene.Scene.NPCDialog.HasTaxNotice;
             Location = new Point(Location.X, GameScene.Scene.NPCDialog.Size.Height);
             Visible = true;
@@ -1490,9 +1502,10 @@ namespace Client.MirScenes.Dialogs
 
         private void NPCDropPanel_AfterDraw(object sender, EventArgs e)
         {
-            if (Hold && InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Shop, Libraries.Title, 295,
-                new Point(114 + DisplayLocation.X, 36 + DisplayLocation.Y)) != true)
-                Libraries.Title.Draw(295, 114 + DisplayLocation.X, 36 + DisplayLocation.Y);
+            if (!Hold) return;
+            var point = HoldButton.DisplayLocation;
+            if (InterfaceImages.Current?.TryDrawLayer(InterfacePanel.Shop, HoldButton.Library, HoldButton.PressedIndex, point) != true)
+                HoldButton.Library.Draw(HoldButton.PressedIndex, point.X, point.Y);
         }
 
         private void NPCDropPanel_Click(object sender, EventArgs e)
@@ -1717,24 +1730,51 @@ namespace Client.MirScenes.Dialogs
             if (Hold) Confirm();
         }
 
+        private PanelType? _arrangedType;
+
+        private void ArrangeDrop()
+        {
+            if (_arrangedType == PType) return;
+            _arrangedType = PType;
+            LayoutStore.Restore(this);
+            Index = 351;
+            Library = Libraries.Prguse2;
+            ConfirmButton.HoverIndex = 291;
+            ConfirmButton.Index = 290;
+            ConfirmButton.PressedIndex = 292;
+            ConfirmButton.Location = new Point(114, 62);
+            InfoLabel.Location = new Point(30, 10);
+            ItemCell.Location = new Point(38, 72);
+            if (PType == PanelType.Disassemble)
+            {
+                Index = 711;
+                Library = Libraries.Title;
+                ConfirmButton.HoverIndex = 716;
+                ConfirmButton.Index = 715;
+                ConfirmButton.PressedIndex = 717;
+                ConfirmButton.Location = new Point(62, 190);
+                InfoLabel.Location = new Point(44, 60);
+                ItemCell.Location = new Point(83, 94);
+            }
+
+            string state = PType switch
+            {
+                PanelType.Sell => "出售",
+                PanelType.Repair => "修理",
+                PanelType.SpecialRepair => "特修",
+                PanelType.Disassemble => "分解",
+                _ => null
+            };
+            if (state != null) LayoutStore.Apply(this, nameof(NPCDropDialog), state, 0);
+        }
+
         private void NPCDropPanel_BeforeDraw(object sender, EventArgs e)
         {
             string text;
 
             HoldButton.Visible = true;
-
-            Index = 351;
-            Library = Libraries.Prguse2;
+            ArrangeDrop();
             Location = new Point(264, GameScene.Scene.NPCDialog.Size.Height);
-
-            ConfirmButton.HoverIndex = 291;
-            ConfirmButton.Index = 290;
-            ConfirmButton.PressedIndex = 292;
-            ConfirmButton.Location = new Point(114, 62);
-
-            InfoLabel.Location = new Point(30, 10);
-
-            ItemCell.Location = new Point(38, 72);
             string preview = ClientRules.RepairPreview(PType, TargetItem, NormalRepairLosesDurability);
             _repairPreview.Visible = preview.Length > 0;
             if (_repairPreview.Visible)
@@ -1764,15 +1804,7 @@ namespace Client.MirScenes.Dialogs
                 case PanelType.Disassemble:
                     text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ItemWillBeDestroyed);
                     HoldButton.Visible = false;
-                    Index = 711;
-                    Library = Libraries.Title;
                     Location = new Point(234, 224);
-                    ConfirmButton.HoverIndex = 716;
-                    ConfirmButton.Index = 715;
-                    ConfirmButton.PressedIndex = 717;
-                    ConfirmButton.Location = new Point(62, 190);
-                    InfoLabel.Location = new Point(44, 60);
-                    ItemCell.Location = new Point(83, 94);
                     break;
                 case PanelType.Downgrade:
                     text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Downgrade);
@@ -1851,6 +1883,7 @@ namespace Client.MirScenes.Dialogs
         }
         public override void Show()
         {
+            _arrangedType = null;
             Hold = false;
             _taxNotice.Visible = (PType == PanelType.Repair || PType == PanelType.SpecialRepair) &&
                 GameScene.Scene.NPCDialog.HasTaxNotice;
@@ -2447,6 +2480,8 @@ namespace Client.MirScenes.Dialogs
 
         public override void Show()
         {
+            LayoutStore.Restore(this);
+            LayoutStore.Apply(this, nameof(CraftDialog), "常规", 0);
             Visible = true;
 
             var bag = GameScene.Scene.InventoryDialog;
@@ -2808,7 +2843,7 @@ namespace Client.MirScenes.Dialogs
     {
         public MirItemCell[] Grid;
         public MirButton Storage1Button, Storage2Button, RentButton, ProtectButton, CloseButton;
-        public MirImageControl LockedPage;
+        public MirImageControl LockedPage, TitleLabel;
         public MirLabel RentalLabel, StoragePasswordLabel;
         private bool _storageUnlocked;
         private bool _pendingOpenAfterPasswordSet;
@@ -2822,7 +2857,7 @@ namespace Client.MirScenes.Dialogs
             Location = new Point(0, 0);
             Sort = true;
 
-            MirImageControl TitleLabel = new MirImageControl
+            TitleLabel = new MirImageControl
             {
                 SkinPanel = InterfacePanel.Storage,
                 Index = 0,
@@ -2981,9 +3016,9 @@ namespace Client.MirScenes.Dialogs
             if (!GameScene.User.RequireStoragePassword)
             {
                 _storageUnlocked = true;
+                RefreshStorage1();
                 GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
                 GameScene.Scene.InventoryDialog.Show();
-                RefreshStorage1();
                 Visible = true;
                 return;
             }
@@ -3004,9 +3039,9 @@ namespace Client.MirScenes.Dialogs
                 return;
             }
 
+            RefreshStorage1();
             GameScene.Scene.InventoryDialog.PlaceBeside(this, Location.Y);
             GameScene.Scene.InventoryDialog.Show();
-            RefreshStorage1();
 
             Visible = true;
         }
@@ -3258,6 +3293,7 @@ namespace Client.MirScenes.Dialogs
         public void RefreshStorage1()
         {
             if (GameScene.User == null) return;
+            LayoutStore.Restore(this);
 
             Storage1Button.Index = 743;
             Storage1Button.HoverIndex = 743;
@@ -3276,11 +3312,13 @@ namespace Client.MirScenes.Dialogs
             LockedPage.Visible = false;
             RentalLabel.Visible = false;
             StoragePasswordLabel.Visible = false;
+            LayoutStore.Apply(this, nameof(StorageDialog), "第一页", Globals.StorageGridSize);
         }
 
         public void RefreshStorage2()
         {
             if (GameScene.User == null) return;
+            LayoutStore.Restore(this);
 
             Storage1Button.Index = 744;
             Storage1Button.HoverIndex = 744;
@@ -3312,6 +3350,7 @@ namespace Client.MirScenes.Dialogs
                     grid.Visible = true;
             }
             StoragePasswordLabel.Visible = false;
+            LayoutStore.Apply(this, nameof(StorageDialog), GameScene.User.HasExpandedStorage ? "第二页" : "第二页未开", Globals.StorageGridSize);
         }
 
         public MirItemCell GetCell(ulong id)
@@ -3327,6 +3366,7 @@ namespace Client.MirScenes.Dialogs
     public sealed class BigButtonDialog : MirImageControl
     {
         const int MaximumRows = 8;
+        private MirButton UpButton, DownButton;
         private List<BigButton> CurrentButtons;
         private List<BigButton> _made = new List<BigButton>();
         private int ScrollOffset = 0;
@@ -3338,6 +3378,7 @@ namespace Client.MirScenes.Dialogs
         public void Show(List<BigButton> buttons, int minimumButtons)
         {
             if (Visible) return;
+            LayoutStore.Restore(this);
             foreach (BigButton old in _made)
                 if (!old.IsDisposed && !buttons.Contains(old)) old.Dispose();
             _made = buttons.ToList();
@@ -3382,7 +3423,7 @@ namespace Client.MirScenes.Dialogs
 
             if (buttons.Count > MaximumRows)
             {
-                MirButton upButton = new MirButton
+                UpButton = new MirButton
                 {
                     SkinPanel = InterfacePanel.NpcOptions,
                     Index = 197,
@@ -3394,12 +3435,12 @@ namespace Client.MirScenes.Dialogs
                     Sound = SoundList.ButtonA,
                     Location = new Point(Size.Width - 26, 17)
                 };
-                upButton.Click += (o, e) =>
+                UpButton.Click += (o, e) =>
                 {
                     ScrollUp();
                 };
 
-                MirButton downButton = new MirButton
+                DownButton = new MirButton
                 {
                     SkinPanel = InterfacePanel.NpcOptions,
                     Index = 207,
@@ -3411,10 +3452,11 @@ namespace Client.MirScenes.Dialogs
                     Sound = SoundList.ButtonA,
                     Location = new Point(Size.Width - 26, Size.Height - 57)
                 };
-                downButton.Click += (o, e) =>
+                DownButton.Click += (o, e) =>
                 {
                     ScrollDown();
                 };
+                LayoutStore.Apply(this, nameof(BigButtonDialog), "多页", 0);
             }
 
             Visible = true;

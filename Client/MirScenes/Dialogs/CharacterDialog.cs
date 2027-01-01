@@ -725,12 +725,21 @@ namespace Client.MirScenes.Dialogs
                 StartIndex -= 7;
                 RefreshInterface();
             };
+            ApplyLayout("装备");
+        }
+
+        private void ApplyLayout(string state)
+        {
+            if (GridType != MirGridType.Equipment) return;
+            LayoutStore.Restore(this);
+            LayoutStore.Apply(this, nameof(CharacterDialog), state, 0);
         }
 
         public override void Show()
         {
             if (Visible) return;
             Visible = true;
+            ApplyLayout(SkillPage.Visible ? "技能" : StatePage.Visible ? "状态" : StatusPage.Visible ? "属性" : "装备");
         }
 
         public override void Hide()
@@ -769,6 +778,7 @@ namespace Client.MirScenes.Dialogs
             StatusButton.Index = -1;
             StateButton.Index = -1;
             SkillButton.Index = -1;
+            ApplyLayout("装备");
         }
 
         private void ShowStatusPage()
@@ -781,6 +791,7 @@ namespace Client.MirScenes.Dialogs
             StatusButton.Index = 501;
             StateButton.Index = -1;
             SkillButton.Index = -1;
+            ApplyLayout("属性");
         }
 
         private void ShowStatePage()
@@ -793,6 +804,7 @@ namespace Client.MirScenes.Dialogs
             StatusButton.Index = -1;
             StateButton.Index = 502;
             SkillButton.Index = -1;
+            ApplyLayout("状态");
         }
 
         public void ShowSkillPage()
@@ -805,6 +817,7 @@ namespace Client.MirScenes.Dialogs
             StatusButton.Index = -1;
             StateButton.Index = -1;
             SkillButton.Index = 503;
+            ApplyLayout("技能");
             //StartIndex = 0;
         }
 
@@ -829,7 +842,7 @@ namespace Client.MirScenes.Dialogs
 
             int offSet = Actor.Gender == MirGender.Male ? 0 : 1;
 
-            Index = 504;// +offSet;
+            // 外框在构造时设好，刷新人物资料只换性别底图和职业标记。
             CharacterPage.Index = 340 + offSet;
 
             switch (Actor.Class)

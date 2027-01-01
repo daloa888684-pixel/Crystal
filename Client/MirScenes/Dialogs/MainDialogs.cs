@@ -1632,7 +1632,7 @@ namespace Client.MirScenes.Dialogs
 
     public sealed class SkillBarDialog : MirImageControl
     {
-        private readonly MirButton _switchBindsButton;
+        private readonly MirButton SwitchBindsButton;
 
         public bool AltBind;
         public bool HasSkill = false;
@@ -1658,7 +1658,7 @@ namespace Client.MirScenes.Dialogs
 
             BeforeDraw += MagicKeyDialog_BeforeDraw;
 
-            _switchBindsButton = new MirButton
+            SwitchBindsButton = new MirButton
             {
                 SkinPanel = InterfacePanel.Skills,
                 Index = 2247,
@@ -1668,7 +1668,7 @@ namespace Client.MirScenes.Dialogs
                 Size = new Size(16, 28),
                 Location = new Point(0, 0)
             };
-            _switchBindsButton.Click += (o, e) =>
+            SwitchBindsButton.Click += (o, e) =>
             {
                 //Settings.SkillSet = !Settings.SkillSet;
 
@@ -1804,8 +1804,9 @@ namespace Client.MirScenes.Dialogs
             }
 
             if (!Visible) return;
+            LayoutStore.Restore(this);
             Index = 2190;
-            _switchBindsButton.Index = 2247;
+            SwitchBindsButton.Index = 2247;
             BindNumberLabel.Text = (BarIndex + 1).ToString();
             BindNumberLabel.Location = new Point(0, 1);
 
@@ -1834,6 +1835,14 @@ namespace Client.MirScenes.Dialogs
 
                     KeyNameLabels[i - 1].Text = "";
                 }
+            }
+            LayoutStore.Apply(this, nameof(SkillBarDialog), BarIndex == 0 ? "第一条" : "第二条", 0);
+            for (int i = 0; i < Cells.Length; i++)
+            {
+                var cell = Cells[i].Location;
+                CoolDowns[i].Location = cell;
+                cooldownNumbers[i].Location = new Point(cell.X, cell.Y + 3);
+                KeyNameLabels[i].Location = new Point(cell.X - 2, cell.Y - 3);
             }
         }
 
@@ -4106,6 +4115,8 @@ namespace Client.MirScenes.Dialogs
                 };
             }
 
+            if (keyOffset == 1 && LayoutStore.Apply(this, nameof(AssignKeyPanel), "常规", 0) > 0)
+                Location = Center;
             BeforeDraw += AssignKeyPanel_BeforeDraw;
         }
 

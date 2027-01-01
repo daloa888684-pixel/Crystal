@@ -14,6 +14,7 @@ public sealed class LayoutSection
     public int[] Images { get; internal set; }
     public int ImageLine { get; internal set; }
     public Point? GridOrigin { get; internal set; }
+    public int GridStepLine { get; internal set; }
     public Size GridStep { get; internal set; }
     public int GridColumns { get; internal set; }
     public int? Pages { get; internal set; }
@@ -158,6 +159,7 @@ public sealed class LayoutFile
                 return null;
             case "起点":
                 if (!Pair(value, -MaximumCoordinate, out x, out y)) return "起点要写成 横,竖 两个整数";
+                section.LocationLine = line;
                 section.GridOrigin = new Point(x, y);
                 return null;
             case "每行":
@@ -166,6 +168,7 @@ public sealed class LayoutFile
                 return null;
             case "间距":
                 if (!Pair(value, 1, out x, out y)) return "间距要写成 横,竖 两个正整数";
+                section.GridStepLine = line;
                 section.GridStep = new Size(x, y);
                 return null;
             case "页数":
