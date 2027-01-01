@@ -81,9 +81,12 @@ namespace Client.MirScenes.Dialogs
 
             if (_layoutPlaced == null) return;
             var screen = new Size(Settings.ScreenWidth, Settings.ScreenHeight);
-            if (_layoutPlacePending || Location == _layoutPlacedAt) //没拖过的，换到大小不同的页也重新摆
-                _layoutPlacedAt = Location = _layoutWindow.WindowPosition(Size, screen) ?? Point.Empty;
+            var home = _layoutWindow.WindowPosition(Size, screen) ?? Point.Empty;
+            if (!Movable || _layoutPlacePending || Location == _layoutPlacedAt)
+                Location = home;
             else Location = NpcLayoutExtras.Inside(Location, Size, screen);
+            _layoutPlacedAt = home;
+            if (Movable) GameScene.Scene?.SavedWindows?.PlaceNpc(this, home);
             _layoutPlacePending = false;
         }
 

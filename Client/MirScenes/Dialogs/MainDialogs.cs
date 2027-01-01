@@ -82,7 +82,7 @@ namespace Client.MirScenes.Dialogs
                 if (GameScene.Scene.InventoryDialog.Visible)
                     GameScene.Scene.InventoryDialog.Hide();
                 else
-                    GameScene.Scene.InventoryDialog.Show();
+                    GameScene.Scene.OpenPlayerBag();
             };
 
             CharacterButton = new MirButton
@@ -1737,14 +1737,6 @@ namespace Client.MirScenes.Dialogs
                     NotControl = true
                 };
             }
-            OnMoving += SkillBar_OnMoving;
-        }
-
-        private void SkillBar_OnMoving(object sender, MouseEventArgs e)
-        {
-            if (BarIndex * 2 >= Settings.SkillbarLocation.Length) return;
-            Settings.SkillbarLocation[BarIndex, 0] = this.Location.X;
-            Settings.SkillbarLocation[BarIndex, 1] = this.Location.Y;
         }
 
         private string GetKey(int barindex, int i)
@@ -2996,6 +2988,21 @@ namespace Client.MirScenes.Dialogs
                 Hint = "切换其他玩家看到的时装和翅膀"
             };
             fashionToggle.Click += (_, _) => GameScene.Scene?.ToggleConvenienceFashion();
+
+            var reset = new MirLabel
+            {
+                Parent = this,
+                Location = new Point(127, 40),
+                Size = new Size(102, 22),
+                DrawFormat = TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter,
+                BackColour = fashionToggle.BackColour,
+                Border = true,
+                BorderColour = fashionToggle.BorderColour,
+                ForeColour = Color.Wheat,
+                Text = "窗口恢复原位",
+                Hint = "只重置当前角色在本机拖过的游戏窗口"
+            };
+            reset.Click += (_, _) => GameScene.Scene?.SavedWindows?.Reset();
             BeforeDraw += (_, _) =>
             {
                 fashionToggle.Visible = GameScene.Scene?.ConvenienceAvailable == true;
