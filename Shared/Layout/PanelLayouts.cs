@@ -3,6 +3,9 @@ public static class PanelLayouts
 {
     public static IReadOnlyList<string> States(string window) => window switch
     {
+        "LoginScene" or "LoginDialog" or "InputKeyDialog" or "NewAccountDialog" or
+            "ChangePasswordDialog" or "NewCharacterDialog" => ["常规"],
+        "SelectScene" => ["未选人", "已选人"],
         "MainDialog" => ["标准", "宽屏"],
         "ChatDialog" => ["四行", "七行", "十一行"],
         "ChatControlBar" => ["常规"],
@@ -21,6 +24,15 @@ public static class PanelLayouts
 
     public static string LockedReason(string window, string control)
     {
+        if (window is "LoginScene" or "SelectScene" && control == "窗口")
+            return "场景尺寸跟随屏幕";
+        if (window == "NewCharacterDialog" && control is "AssassinButton" or "ArcherButton")
+            return "这个职业按钮不接入布局";
+        if (window == "SelectScene" && control == "Background")
+            return "场景底图与按钮共用坐标，换图请用界面编号";
+        if (window == "InputKeyDialog" && control.StartsWith("KeyButtons[", StringComparison.Ordinal) ||
+            window == "SelectScene" && control.StartsWith("CharacterButtons[", StringComparison.Ordinal))
+            return control.EndsWith("[*]", StringComparison.Ordinal) ? "请按槽号逐个调整" : null;
         if (control.StartsWith('_') || control.StartsWith("Hero", StringComparison.Ordinal) || control == "MentorButton")
             return "这个控件不接入布局";
         int bracket = control.IndexOf('[');
@@ -53,6 +65,10 @@ public static class PanelLayouts
 
     public static bool CodeImage(string window, string control) => window switch
     {
+        "InputKeyDialog" => control.StartsWith("KeyButtons[", StringComparison.Ordinal),
+        "SelectScene" => control == "CharacterDisplay" || control.StartsWith("CharacterButtons[", StringComparison.Ordinal),
+        "NewCharacterDialog" => control is "CharacterDisplay" or "MaleButton" or "FemaleButton"
+            or "WarriorButton" or "WizardButton" or "TaoistButton",
         "ChatControlBar" => control is "NormalButton" or "ShoutButton" or "WhisperButton" or "GroupButton"
             or "GuildButton" or "LoverButton" or "MentorButton",
         "ChatOptionDialog" => control is not ("窗口" or "CloseButton"),

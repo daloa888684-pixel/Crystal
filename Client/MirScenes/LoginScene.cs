@@ -96,6 +96,7 @@ namespace Client.MirScenes
                     Network.Connect();
                     _connectBox.Show();
                 };
+            LayoutStore.Apply(this, nameof(LoginScene), "常规", 0);
         }
 
         public override void Process()
@@ -506,7 +507,7 @@ namespace Client.MirScenes
                 AccountIDTextBox.TextBox.TextChanged += AccountIDTextBox_TextChanged;
                 AccountIDTextBox.TextBox.KeyPress += TextBox_KeyPress;
                 AccountIDTextBox.Text = Settings.AccountID;
-
+                if (LayoutStore.Apply(this, nameof(LoginDialog), "常规", 0) > 0) Location = Center;
             }
 
             private void AccountIDTextBox_TextChanged(object sender, EventArgs e)
@@ -625,7 +626,7 @@ namespace Client.MirScenes
 
             private LoginDialog _loginDialog;
 
-            private List<MirButton> _buttons = new List<MirButton>();
+            private readonly List<MirButton> KeyButtons = new();
 
             private char[] _letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".ToCharArray();
             private char[] _numbers = "0123456789".ToCharArray();
@@ -637,7 +638,6 @@ namespace Client.MirScenes
                 SkinPanel = InterfacePanel.Login;
                 Index = 1080;
                 Library = Libraries.Prguse;
-                Location = new Point((Client.Settings.ScreenWidth - Size.Width) / 2 + 285, (Client.Settings.ScreenHeight - Size.Height) / 2 + 150);
                 Visible = true;
 
                 KeyEscButton = new MirButton
@@ -713,14 +713,16 @@ namespace Client.MirScenes
 
             private void DisposeKeys()
             {
-                foreach(MirButton button in _buttons)
+                foreach (MirButton button in KeyButtons)
                 {
                     if (button != null && !button.IsDisposed) button.Dispose();
                 }
+                KeyButtons.Clear();
             }
 
             private void UpdateKeys()
             {
+                LayoutStore.Restore(this);
                 DisposeKeys();
 
                 for (int i = 0; i < _numbers.Length; i++)
@@ -743,7 +745,7 @@ namespace Client.MirScenes
                     };
                     numButton.Click += (o, e) => SecureKeyPress(key);
 
-                    _buttons.Add(numButton);
+                    KeyButtons.Add(numButton);
                 }
 
                 for (int i = 0; i < _letters.Length; i++)
@@ -767,8 +769,14 @@ namespace Client.MirScenes
 
                     alphButton.Click += (o, e) => SecureKeyPress(key);
 
-                    _buttons.Add(alphButton);
+                    KeyButtons.Add(alphButton);
                 }
+
+                // 字符打乱后仍按原来的槽号排列，点击委托跟着各自的键。
+                int applied = LayoutStore.Apply(this, nameof(InputKeyDialog), "常规", 0);
+                Location = applied == 0 ? new Point(Center.X + 285, Center.Y + 150) :
+                    new Point(Math.Clamp(Center.X + 285, 0, Math.Max(0, Settings.ScreenWidth - Size.Width)),
+                        Math.Clamp(Center.Y + 150, 0, Math.Max(0, Settings.ScreenHeight - Size.Height)));
             }
 
             private void SecureKeyPress(char chr)
@@ -997,6 +1005,7 @@ namespace Client.MirScenes
                 AccountIDTextBox.TextBox.MaxLength = Globals.MaxAccountIDLength;
                 AccountIDTextBox.TextBox.TextChanged += AccountIDTextBox_TextChanged;
                 AccountIDTextBox.TextBox.GotFocus += AccountIDTextBox_GotFocus;
+                if (LayoutStore.Apply(this, nameof(NewAccountDialog), "常规", 0) > 0) Location = Center;
             }
 
 
@@ -1339,7 +1348,7 @@ namespace Client.MirScenes
                     TextBox = { MaxLength = Globals.MaxPasswordLength },
                 };
                 NewPassword2TextBox.TextBox.TextChanged += NewPassword2TextBox_TextChanged;
-
+                if (LayoutStore.Apply(this, nameof(ChangePasswordDialog), "常规", 0) > 0) Location = Center;
             }
 
             void RefreshConfirmButton()
